@@ -485,10 +485,10 @@ misunderstanding = "an equation whose ensures empties its value has not applied,
 
 [[mutation]]
 id = "t13-closure-none-taken"
-misunderstanding = "kk:t13-fn-no-equation's reading closure-none is taken: an application whose value no equation fixes denotes nothing (against the registry's decided default rest, parameter function-application-without-equation: per interpretation none or one element, so the end is conditioned on the application; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is uncoveredBy's rule [t13-rest]. Renamed from eq-closure-none-taken, whose find was the open point's named silence. native/controls/c13-t13-uncovered kills it (d => f(c), f(c) uncovered: the default gives the conditioned-end interim, unsupported KK-EQ-SILENT; taken, d's right side has no value, d applies under t03's applied-blocks and is no final, the end {})"
+misunderstanding = "kk:t13-fn-no-equation's reading closure-none is taken: an application whose value no equation fixes denotes nothing (against the registry's decided default rest, parameter function-application-without-equation: per interpretation none or one element, so the end is conditioned on the application; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is uncoveredBy's rule [t13-rest]. Renamed from eq-closure-none-taken, whose find was the open point's named silence. Since KDROWS3 the default leaves the residual f(Vs) (k-rust-a8). native/controls/c136-kd4-t13-uninspected kills it (start f(c), no rewrite axiom: the default's end is the residual {f(c)}; taken, the start has no value, the end {}), and c182-t13-residual-in-successor (d => e(f(c)): the default's end {e(f(c))}; taken, d's right side has no value, d applies under t03's applied-blocks and is no final, the end {}). c13-t13-uncovered, its killer before, has a conditioned end whose document waits (CONDITIONED_END_WAITS)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => evStop(silentAnswer())"
+  find = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnknown)"
   replace = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => vals(.List)"
 
 [[mutation]]
@@ -564,10 +564,10 @@ misunderstanding = "an unnamed value (an uncovered application whose one-value f
 
 [[mutation]]
 id = "t13-any-member-taken"
-misunderstanding = "kk:t13-fn-no-equation's reading any-member is taken: an application whose value no equation fixes is one element the text does not name, kept as the unnamed application, as where a one-value fact is written (against the registry's decided default rest, parameter function-application-without-equation: per interpretation none or one element; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is uncoveredBy's rule [t13-rest]. It replaces unnamed-value-without-one-value-fact, which took the same reading at uncovered's one-value test and so also passed over the total{}() ticket. native/controls/c136-kd4-t13-uninspected kills it (start f(c), no rewrite axiom: the default gives the conditioned-end interim, unsupported KK-EQ-SILENT; taken, the start is the unnamed application, final, the end {f(c)}); c13-t13-uncovered too (taken, d steps to f(c) and the next match, with no one-value fact written, answers KK-WAVE0-L3-UNSTATED)"
+misunderstanding = "kk:t13-fn-no-equation's reading any-member is taken: an application whose value no equation fixes is one element the text does not name, kept as the unnamed application, as where a one-value fact is written (against the registry's decided default rest, parameter function-application-without-equation: per interpretation none or one element; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is uncoveredBy's rule [t13-rest]. It replaces unnamed-value-without-one-value-fact, which took the same reading at uncovered's one-value test and so also passed over the total{}() ticket. Since KDROWS3 the default leaves the residual f(Vs), marked of unknown definedness (k-rust-a8), which this edit's unnamed value is not. native/controls/c182-t13-residual-in-successor kills it (d => e(f(c)): the default's successor e(f(c)) holds a residual, which under applied-blocks denotes the successors in every model, the end {e(f(c))}; taken, the successor's f(c) rests on a one-value fact of f, which no sentence writes, KK-WAVE0-L3-UNSTATED). c136-kd4-t13-uninspected, its killer before, no longer tells it apart: any-member's {f(c)} is the residual's pattern"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => evStop(silentAnswer())"
+  find = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnknown)"
   replace = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => unnamedValue(F, Vs)"
 
 [[mutation]]

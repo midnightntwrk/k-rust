@@ -2325,10 +2325,35 @@ module KORE-NATIVE
   rule dropAt(ListItem(res(J, _, _)) Rs, I) => dropAt(Rs, I) requires J ==Int I
   rule dropAt(ListItem(R) Rs, I) => ListItem(R) dropAt(Rs, I) [owise]
 
-  rule <k> stepped(Cx, _, _, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(termsValuesWhy(cxFa(Cx), ListItem(T) Us)))) ... </k>
-    requires termsValuesWhy(cxFa(Cx), ListItem(T) Us) =/=K noWhy
+  rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us)))) ... </k>
+    requires stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) =/=K noWhy
   rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
-    requires termsValuesWhy(cxFa(Cx), ListItem(T) Us) ==K noWhy
+    requires stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) ==K noWhy
+  // termsValuesWhy, where a residual the readings mark (residual, beside unnamedValue) is read by
+  // its definedness instead of a one-value fact of its head, which it does not rest on. Its
+  // arguments are values apply checked. A residual of unknown definedness ([t13-rest]) passes
+  // under t03's applied-blocks: where it denotes nothing, the successor holding it does too, the
+  // rule applies there and gives no successor, so the pattern denotes the successors in every
+  // model; under undefined-rhs-does-not-block whether the state is final turns on it, an end
+  // conditioned on its definedness, silentAnswer's until the end writer writes that form.
+  syntax Why ::= stepValuesWhy(Facts, Map, List)          [function, total, symbol(stepValuesWhy)]
+               | stepValuesIn(Facts, Map, KorePattern)    [function, total, symbol(stepValuesIn)]
+               | stepValuesInAll(Facts, Map, KorePatterns) [function, total, symbol(stepValuesInAll)]
+               | residStepBy(KItem, KItem)                [function, total, symbol(residStepBy)]
+  rule stepValuesWhy(_, _, .List) => noWhy
+  rule stepValuesWhy(Fa, Sg, ListItem(T:KorePattern) Ts) => worse(stepValuesIn(Fa, Sg, T), stepValuesWhy(Fa, Sg, Ts))
+  rule stepValuesWhy(Fa, Sg, ListItem(_) Ts) => stepValuesWhy(Fa, Sg, Ts) [owise]
+  rule stepValuesIn(_, Sg, P:KorePattern) => residStepBy(Sg[pBlocks] orDefault blocksDefault(), Sg[pResid(P)] orDefault resUnknown)
+    requires pResid(P) in_keys(Sg)
+  rule stepValuesIn(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueWhy(Fa, F, Ps), stepValuesInAll(Fa, Sg, Ps))
+    requires notBool pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg)
+  rule stepValuesIn(Fa, _, P:KorePattern) => valuesIn(Fa, P) [owise]
+  rule stepValuesInAll(_, _, .KorePatterns) => noWhy
+  rule stepValuesInAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(stepValuesIn(Fa, Sg, P), stepValuesInAll(Fa, Sg, Ps))
+  rule residStepBy(true, _) => noWhy
+  rule residStepBy(false, resDefined(_)) => noWhy
+  rule residStepBy(false, resUnknown) => why(silentAnswer())
+  rule residStepBy(_, _) => why(unsupported(ticketUnbuilt())) [owise]
 
   // A fork (section 8): the state runs to its end under each reading of the parameter in turn, and
   // the ends are combined (endsOf). Each reading's end is compared as it is written, each final in
@@ -2422,6 +2447,29 @@ module KORE-NATIVE
   // one. No reading is taken: under every reading of t14 the term denotes that reading's value.
   syntax EvRes ::= unnamedValue(KoreSymbolId, KorePatterns) [function, total, symbol(unnamedValue)]
   rule unnamedValue(F:KoreSymbolId, Vs:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
+
+  // A residual (k-rust-a8, KDROWS3; ../SCHEMA.md 2.3, "A value the text names none of"): an
+  // application the decided default leaves unevaluated, because no value is computed for it, held
+  // in the run as the application F(Vs) itself. The pattern F(Vs) denotes, in each model, exactly
+  // the application's value there, so it may stand in a configuration and in a final one. Unlike
+  // the unnamed value it rests on no one-value fact, so it is marked, with its definedness, in the
+  // readings the run is under (pResid, section 8): resUnknown where each interpretation gives none
+  // or one element (kk:t13-fn-no-equation's rest, rule [t13-rest], section 7), resDefined(Ls) where
+  // every class of a decided default's interpretations gives one element, Ls their values (built
+  // for no default yet). The mark is set by a fork of one reading, which runs the state again with
+  // it (begun, stepAt); apply then gives the residual itself (section 7). The readers that read it:
+  //   - stepped (stepValuesWhy): a successor holding a residual of unknown definedness under t03's
+  //     applied-blocks denotes nothing exactly where the residual does, and there the rule applies
+  //     and gives no successor, so the pattern is the successors in every model and passes; under
+  //     undefined-rhs-does-not-block whether the state is final turns on the residual's definedness,
+  //     a conditioned end: silentAnswer. A defined residual passes.
+  //   - every other reader reads it as the application of a symbol with no one-value fact, so a
+  //     match against a left side whose head is another symbol (unnamedApart), a \ceil and an
+  //     \equals of it, and an equation's argument fall to their gap or ticket, never to a value.
+  syntax ResDef ::= "resUnknown"      [symbol(resUnknown)]
+                  | resDefined(List)  [symbol(resDefined)]
+  syntax EvRes ::= residual(KoreSymbolId, KorePatterns, ResDef) [function, total, symbol(residual)]
+  rule residual(F:KoreSymbolId, Vs:KorePatterns, D:ResDef) => evNeeds(pResid(`kore'App`(F, .KoreSorts, Vs)), ListItem(D))
 
   // The answer where the run inspects such a value (match, section 4), produced here alone: the end
   // there would be conditioned on which element it is, and waits on the normal form of a
@@ -2891,6 +2939,11 @@ module KORE-NATIVE
                  | applyEqs(Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(applyEqs)]
   rule apply(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns)
     => applyBy(`kore'App`(F, .KoreSorts, Vs) in Stk, termsValuesWhy(cxFa(Cx), patList(Vs)), Cx, Sg, Stk, F, Vs)
+    requires notBool pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
+  // A residual the readings mark (residual, beside unnamedValue; [t13-rest]) is the application
+  // itself: its value was decided once, at the fork that set the mark.
+  rule apply(_, Sg, _, F:KoreSymbolId, Vs:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
+    requires pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   // Dispatch by rule: no test that reads the context stands where a backend may skip it.
   syntax EvRes ::= applyBy(Bool, Why, Ctx, Map, List, KoreSymbolId, KorePatterns) [function, total, symbol(applyBy)]
   rule applyBy(true, _, _, _, _, _, _) => evStop(unsupported(ticketCycle()))
@@ -3182,14 +3235,15 @@ module KORE-NATIVE
   // 2026-11-27): parameter function-application-without-equation, default rest. No sentence closes
   // f's graph to its equations and none gives the application a value, so in each interpretation
   // f(Vs) is none or one element, as that interpretation gives, and the text holds only what holds
-  // under every choice. The end of a run that reaches the application is then conditioned on its
-  // definedness, \ceil(f(Vs)), and where it has a value on which element it is
-  // (kk:t423-unstated-fact-conditional-end's kind); a conditioned pattern's normal form is not ruled
-  // (../SCHEMA.md 2.3, "The patterns"), so the answer is silentAnswer's, the interim of a
-  // conditioned end. Computed in every run, the strict run included; no hypothesis of t13 is read.
-  // The alternatives are edits of the rule: closure-none (no value, t13-closure-none-taken) and
-  // any-member (the one unnamed element, t13-any-member-taken). Before KD-DECIDE4 this answered
-  // openAt of t13, KK-EQ-OPEN-SET-PARTIAL.
+  // under every choice. Rest computes nothing there (k-rust-a8, KDROWS3): the application stays
+  // unevaluated, a residual of unknown definedness (residual, beside unnamedValue), which denotes in each
+  // model exactly the value that model gives. Where the run inspects it (a left side matched
+  // against it), the end is conditioned on a term fact, and the answer there is silentAnswer's
+  // (unnamedApart, section 4) until kore.k's end writer writes the conditioned normal form
+  // (../SCHEMA.md 2.3). Computed in every run, the strict run included; no hypothesis of t13 is
+  // read. The alternatives are edits of the rule: closure-none (no value, t13-closure-none-taken)
+  // and any-member (the one unnamed element, t13-any-member-taken). Before KD-DECIDE4 this answered
+  // openAt of t13, KK-EQ-OPEN-SET-PARTIAL; from KD-DECIDE4 to KDROWS3, silentAnswer at the point.
   syntax EvRes ::= uncovered(Ctx, KoreSymbolId, KorePatterns) [function, total, symbol(uncovered)]
   rule uncovered(Cx, F:KoreSymbolId, Vs:KorePatterns)
     => uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,
@@ -3201,7 +3255,7 @@ module KORE-NATIVE
   rule [t397-functional-uncovered]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, true, T:Bool)
     => uncoveredBy(F, Vs, false, false, false, T)
   rule uncoveredBy(_, _, false, false, false, true) => evStop(unsupported(ticketTotalAttr()))
-  rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => evStop(silentAnswer())
+  rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnknown)
 
   // ---- premises
   //
@@ -3376,6 +3430,10 @@ module KORE-NATIVE
   // the ends then tells where it does, and none that bears is missed.
   syntax Param ::= pNum(Int, String) [symbol(pNum)]
                  | "pBlocks"         [symbol(pBlocks)]
+  // pResid(T) is no open point: it marks the application T as a residual (section 7, residual),
+  // its one reading the residual's definedness. It is set by a fork of one reading, the one way an
+  // evaluation passes a fact up to the readings the rest of the run is under.
+                 | pResid(KorePattern) [symbol(pResid)]
   // pAnyNum is no parameter: the readings hold under it the place of the equation whose number a
   // reading fixed, so that a second open number is told without reading the keys in an order
   // (keys_list's order is the implementation's).
@@ -3394,6 +3452,7 @@ module KORE-NATIVE
   rule entryOf(pTotalAttr) => "kk:t464-total-attribute-alone"
   rule entryOf(pInjectiveAttr) => "kk:t493-injective-attribute-alone"
   rule entryOf(pCtorAttr) => ctorAlone()
+  rule entryOf(pResid(_)) => "kk:t13-fn-no-equation"   // the one residual built so far ([t13-rest])
 
   syntax KItem ::= withReading(KItem, Param, KItem) [function, symbol(withReading)]
   rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, withParam(Sg, Pm, R), P)
@@ -3504,6 +3563,9 @@ module KORE-NATIVE
   rule stopAnswerOf(evStop(openAt(_))) => partialAnswer()
   rule stopAnswerOf(_) => unsupported(ticketEndsUndecided()) [owise]
   rule endsOf(Fa, Pm, Es) => endsBy(Fa, Pm, Es, anyStopEnd(Es), openEnds(Es)) [owise]
+  // A residual's mark (pResid, section 7, residual) is one reading, no open point: the run under
+  // it is the run, and its end the end.
+  rule endsOf(_, pResid(_), ListItem(E:RunEnd)) => E
   // kk:t409-priority-not-numeral's decided default, parameter priority-not-a-numeral, reading
   // kk:t409-priority-not-numeral#unstated (KDROWS3; numReadings's rule [t409-unstated], above):
   // the ends of the classes of numbers are the ends of interpretations of one reading, so they
