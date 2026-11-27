@@ -45,6 +45,6 @@ theorem refused_nil : scanAll.refused = [] := by kernel_rfl
 theorem valid : Kore.valid kore = .ok () := by kernel_rfl
 
 theorem parse_defn : KCore.Parse.parse kore = .ok defn :=
-  KCore.Parse.parse_of_scan valid last_module prelude_eq scan_eq refused_nil finish_defn
+  KCore.Parse.parse_of_scan valid last_module prelude_eq (by kernel_rfl) scan_eq refused_nil finish_defn
 
 end Peano
