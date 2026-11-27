@@ -1656,7 +1656,8 @@ module KORE-NATIVE
   // instantiates element variables only (allFormed, ctorTerm, match), so it cannot form that step;
   // it answers the construct, whatever the numbers at S, until SETVARSLICE reads set variables.
   // Before KDROWS3's rule-site ruling it answered open(kk:t411-rewrite-free-set-variable) here.
-  // Then the forms slice 1 reads (unsupported otherwise).
+  // The forms slice 1 reads (unsupported otherwise) are checked next, and only then t409's
+  // classes: the construct gates hold whatever the rule's number.
   syntax Bool ::= badBears(List) [function, total, symbol(badBears)]   // a List of nrule
   rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2
   syntax Prep ::= ready(List)      [symbol(ready)]   // rl items
