@@ -706,18 +706,21 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
             Spec::value(Str(units[clamp(start)..clamp(end)].concat()))
         }
         // The first occurrence at or after `index` (`find`), or the last at or before it
-        // (`rfind`), in code points; -1 if there is none. The index is a position
-        // `0..=length` of the haystack. `find` past the length is the open point find-past-end,
-        // whose default `not-found`, which the models' default-mode scope takes, gives -1; from
-        // a negative start it is find-negative-index, whose default `rest` names no value, so
-        // the hook leaves the application unevaluated; from a start outside the haystack
-        // `rfind` is not described, and its value there is of class `outside-domain`.
+        // (`rfind`, rfind-direction's `at-or-before`, which the models' default-mode scope
+        // takes, past the length included), in code points; -1 if there is none. `find` past
+        // the length is -1 at every needle: no occurrence starts there. From a negative start
+        // both are open points decided `rest` (find-negative-index, rfind-below-zero), which
+        // names no value, so the hook leaves the application unevaluated. So does the empty
+        // needle at a start at or past the length, `find`'s at the length and `rfind`'s at
+        // every such start: whether `""` occurs at the length is search-at-length, decided
+        // `rest`. Below the length the empty needle occurs at the start itself.
         ("STRING.find" | "STRING.rfind", [Str(haystack), Str(needle), Int(start)]) => {
             let units = units(haystack);
-            if hook == "STRING.find" && *start > BigInt::from(units.len()) {
+            let length = BigInt::from(units.len());
+            if hook == "STRING.find" && *start > length {
                 return Spec::value(Val::int(-1));
             }
-            if start.is_negative() || *start > BigInt::from(units.len()) {
+            if start.is_negative() || (needle.is_empty() && *start >= length) {
                 return Spec::open();
             }
             let occurs =

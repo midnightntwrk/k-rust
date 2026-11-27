@@ -1101,28 +1101,29 @@ fn an_empty_range_inside_a_string_is_the_point_substr_empty_range_inside() {
     }
 }
 
-/// kk:t172-find-out-of-range: `findString` from a start past the end, `I > n`, is the open point
-/// find-past-end, whose default `not-found` a default-mode run takes and records, giving -1, at
-/// a nonempty and at the empty needle alike: one leaf, `doneI(-1)`; a strict run stops there.
+/// kk:t172-find-out-of-range: `findString` from a start past the end, `I > n`, is -1 at a
+/// nonempty and at the empty needle alike, in both modes, with no reading: no occurrence starts
+/// past the length, which the text settles, so it is no open point. One leaf, `doneI(-1)`, and
+/// no stop.
 ///
-/// Moved back: the default `rest` left a residual here (cause: KCore's final row find-past-end,
-/// default `not-found` again).
+/// Moved: a default-mode run recorded find-past-end's `not-found` here and a strict run stopped
+/// (cause: KCore's release drops the row find-past-end).
 #[test]
-fn a_search_from_past_the_end_is_the_point_find_past_end() {
-    let point = OpenPoint::FIND_PAST_END;
-    assert_eq!(
-        point.parameter().reading_id("not-found"),
-        "kk:t172-find-out-of-range#not-found"
-    );
+fn a_search_from_past_the_end_is_minus_one_with_no_reading() {
     for (needle, start) in [("c", 5), ("", 4)] {
-        assert_reads_beside(
-            STRINGS,
-            "doneI",
-            &find("abc", needle, start),
-            point,
-            "not-found",
-            Pick::Value(int(-1)),
+        let application = find("abc", needle, start);
+        let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+        let end = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneI{{}}({})", int(-1)))
         );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(end.clone(), vec![], None)],
+                "{application} {mode:?}"
+            );
+        }
     }
 }
 
@@ -1248,8 +1249,12 @@ fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
     }
 }
 
-/// The contrasts beside the three `STRING` points take no reading in either mode: a valid range,
-/// the empty ranges at 0 and at the length (`""` in every reading) and a search from the length.
+/// The contrasts beside the `STRING` points take no reading in either mode: a valid range, the
+/// empty ranges at 0 and at the length (`""` in every reading), a search for a nonempty needle
+/// from the length, and the empty needle below the length (found where the search starts).
+///
+/// Moved: `findString("abc", "", 3)` was this contrast, 3 with no reading; it is the open point
+/// search-at-length now (cause: KCore's row search-at-length, decided rest).
 #[test]
 fn the_string_applications_beside_the_points_take_no_reading() {
     for (wrap, application, value) in [
@@ -1257,7 +1262,7 @@ fn the_string_applications_beside_the_points_take_no_reading() {
         ("doneS", substr("abc", 0, 0), text("")),
         ("doneS", substr("abc", 3, 3), text("")),
         ("doneI", find("abc", "c", 3), int(-1)),
-        ("doneI", find("abc", "", 3), int(3)),
+        ("doneI", find("abc", "", 2), int(2)),
     ] {
         let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", wrap, &application)));
         let end = format!(
