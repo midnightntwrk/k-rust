@@ -384,8 +384,9 @@ fn every_row_of_the_registry_and_the_pending_set_has_one_krust_disposition() {
     );
 }
 
-/// The rows no disposition fits yet (`registry_rows::BLOCKED`), pinned: the list may only
-/// shrink, as krust's behaviour is changed to conform to a ruling, so a new entry needs this
+/// The rows no disposition fits yet (`registry_rows::BLOCKED`), pinned: the list shrinks as
+/// krust's behaviour is changed to conform to a ruling, and never grows for new behaviour; an
+/// entry recording behaviour already on main names its fixing branch. A new entry needs this
 /// test changed too.
 #[test]
 fn the_blocked_rows_are_exactly_the_known_ones() {
@@ -396,6 +397,11 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "overload-uncovered-arguments",
             "cell-below-its-collection",
             "float-abs-zero",
+            // Removed by krust-plain-t491-recorded's land commit, together with their
+            // PENDING_ROWS lines.
+            "total-attribute-meaning",
+            "injective-attribute-meaning",
+            "anywhere-production-value",
         ]
     );
 }

@@ -83,6 +83,12 @@ pub const EFFECT_ORDER: &str = "effect-order";
 pub const FRESH_ASSOCIATION: &str = "fresh-association";
 /// The chosen class `float-rounding`.
 pub const FLOAT_ROUNDING: &str = "float-rounding";
+/// A symbol declared `total{}()` without `function{}()` or `functional{}()`.
+pub const TOTAL_ATTRIBUTE_MEANING: &str = "total-attribute-meaning";
+/// What `injective{}()` states of a symbol.
+pub const INJECTIVE_ATTRIBUTE_MEANING: &str = "injective-attribute-meaning";
+/// An application of a non-function production under an `anywhere` rule.
+pub const ANYWHERE_PRODUCTION_VALUE: &str = "anywhere-production-value";
 
 /// The READROWS rows KCore's registry does not carry yet. A row leaves this list in the commit
 /// that adds it to [`PARAMETERS`] (the registry mirror), and never comes back: a test fails while
@@ -203,6 +209,18 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_ROUNDING,
         point: "Float2Int at a tie",
+    },
+    PendingRow {
+        name: TOTAL_ATTRIBUTE_MEANING,
+        point: "a symbol declared total{}() without function{}() or functional{}() facts that give it a value",
+    },
+    PendingRow {
+        name: INJECTIVE_ATTRIBUTE_MEANING,
+        point: "what injective{}() alone states of a symbol: one value at every argument, or distinct values at distinct arguments",
+    },
+    PendingRow {
+        name: ANYWHERE_PRODUCTION_VALUE,
+        point: "an application of a non-function production under an anywhere rule, at arguments with values",
     },
 ];
 
@@ -578,7 +596,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
 /// A row where krust takes, silently, a reading other than the row's decided one, or
 /// some reading of an undecided row: no disposition fits (`differs` is rejected), so the row
 /// waits here, with the code behind the verdict, until krust's behaviour is changed to conform
-/// to a ruling. This list may only shrink.
+/// to a ruling. This list never grows for new behaviour: an entry is added only to record
+/// behaviour already on main that a row newly shared exposes, naming the branch that fixes it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BlockedRow {
     pub row: &'static str,
@@ -599,6 +618,20 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: FLOAT_ABS_ZERO,
         problem: "float.rs evaluates absFloat of +0.0 and -0.0 to +0.0 (KFloat::abs clears the sign bit) at binary32 and binary64, and builtin::chosen_value has no FLOAT.abs arm, so it is unmarked in every mode where the pending row has no reading; at any other format it is the ArgumentOutOfRange refusal",
+    },
+    // The next three are removed by krust-plain-t491-recorded's land commit, together with their
+    // PENDING_ROWS lines.
+    BlockedRow {
+        row: TOTAL_ATTRIBUTE_MEANING,
+        problem: "states-nothing, not the default at-least-one, unrecorded: definition.rs symbol_attributes reads exactly one value only from functional{}() or from function{}() beside total{}() and makes a symbol with total{}() and no function{}() SymbolType::Plain (a macro or alias one Function(Partial)), so term.rs SymbolAttributes::owes_definedness keeps its \\ceil owed unless a written sentence states one value (StatedSymbolFacts); nothing discharges definedness from total{}() and no open point records it; fixed on krust-plain-t491-recorded",
+    },
+    BlockedRow {
+        row: INJECTIVE_ATTRIBUTE_MEANING,
+        problem: "injectivity-axiom, not the default unique-output, unrecorded: term.rs SymbolAttributes::head_role gives a declared function with injective{}() (no anywhere, no assoc/comm/idem) and a functional{}() injective{}() symbol without function{}() HeadRole::Function { injective: true }, so unification.rs unification_root_policy decomposes f(a) = f(b) into a = b (Decomposition::InjectiveFunction) and matching/mod.rs compares_applications compares them by arguments (is_injective_function); on a plain symbol the attribute reads nothing (SymbolType::Plain), one value is never read from it, and no open point records it; fixed on krust-plain-t491-recorded",
+    },
+    BlockedRow {
+        row: ANYWHERE_PRODUCTION_VALUE,
+        problem: "is-value, the default, but silent and in every reading mode: kompile writes such a production function{}() beside value-production{}() without functional{}() (module_to_kore.rs partial_value_production), definition.rs symbol_attributes makes it partial and no declared function (term.rs head_role: HeadRole::EquationHead), and definedness.rs apply_ceil_equation discharges its \\ceil by BackendDefinition::irreducible_application_is_defined (then value_production_ceil_equations) wherever the simplifier's certificate or instance normality shows no equation reduces it (data_term.rs H2 admits it as a data head on the same marker), elsewhere keeping the \\ceil owed; no open point records it and strict mode does not halt there; fixed on krust-plain-t491-recorded",
     },
 ];
 
