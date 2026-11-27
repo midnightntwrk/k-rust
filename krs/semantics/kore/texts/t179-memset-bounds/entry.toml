@@ -1,5 +1,6 @@
 id = "t179-memset-bounds"
 kind = "text"
+family = "strings"
 subject = 'memsetBytes(dest, index, count, v) with count >= 1 where index + count is not a valid index and the run of count bytes starting at index leaves dest: past its end (0 <= index, index + count > L, L the length of dest) or from below zero (index < 0), at any v: here memsetBytes(b"abcd", 3, 2, 0) and memsetBytes(b"abcd", -1, 5, 0). The description names no value there.'
 retro = ["BY3"]
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]
@@ -158,12 +159,14 @@ name = "no-value"
 statement = "memsetBytes has no value at these points. The exception sentence neither states nor excludes it: a candidate the text leaves open."
 answer = 'memsetBytes(b"abcd", 3, 2, 0) and memsetBytes(b"abcd", -1, 5, 0) denote nothing'
 consequence = "A rule whose right side holds such an application has no successor there."
+value = "none"
 
 [[reading]]
 name = "rest"
 statement = "The exception describes a run only: in each interpretation memsetBytes there takes some value or none, as the interpretation gives, and the text holds of it only what holds under every choice."
 answer = 'memsetBytes(b"abcd", 3, 2, 0) and memsetBytes(b"abcd", -1, 5, 0) are what each interpretation gives: a Bytes, or none'
 consequence = "Any Bytes, or none, is consistent with the text there."
+value = "some-or-none"
 
 [default]
 parameter = "memset-bounds"

@@ -1,5 +1,6 @@
 id = "t413-inj-no-subsort-pair"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text that declares inj{From, To}(From) : To [sortInjection{}()], as kompile declares it, and applies it at SortA{}, SortB{} and at SortA{}, SortA{}, with no sentence carrying subsort{SortA{}, SortB{}}() or subsort{SortA{}, SortA{}}(). Whether such an injection is ill-formed, so that the text has no meaning, or a well-sorted application of a declared symbol; and what kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct add there."
 rests_on = ["kk:t412-ill-sorted-application", "kk:t399-inj-coherence-convention", "kk:t401-inj-ctor-distinct", "kk:t241-kitem-nojunk-sort-left-out", "kk:t02-step-successors", "kk:t06-final-configuration"]
 

@@ -1,5 +1,6 @@
 id = "t210-eq-several-owise"
 kind = "text"
+family = "priority"
 subject = "Several [owise] equations of one function, two of which apply at some arguments and agree there: what f denotes."
 retro = ["P2"]
 rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise"]

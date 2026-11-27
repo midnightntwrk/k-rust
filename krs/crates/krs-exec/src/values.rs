@@ -704,109 +704,115 @@ struct BackendSymbols {
 
 impl BackendSymbols {
     fn scan(backend: &BackendDefinition) -> Self {
-        let mut known = HashSet::new();
-        let mut free_constructors = HashSet::new();
-        let mut equational_partial = HashSet::new();
-        let mut hooked_functions = HashMap::new();
-        let mut collection_builders = HashSet::new();
-        let mut equation_heads = HashSet::new();
-        let mut result_sorts = HashMap::new();
-        let mut collections = HashMap::new();
-        let mut builders: [CollectionSymbols; 3] = Default::default();
+        let mut symbols = Self {
+            known: HashSet::new(),
+            free_constructors: HashSet::new(),
+            equational_partial: HashSet::new(),
+            hooked_functions: HashMap::new(),
+            collection_builders: HashSet::new(),
+            equation_heads: HashSet::new(),
+            result_sorts: HashMap::new(),
+            collections: HashMap::new(),
+            builders: Default::default(),
+        };
         for (name, symbol) in backend.symbols() {
-            let name = name.to_string();
-            known.insert(name.clone());
-            match symbol.attributes.head_role() {
-                HeadRole::FreeConstructor => {
-                    free_constructors.insert(name.clone());
-                }
-                HeadRole::EquationHead => {
-                    equation_heads.insert(name.clone());
-                }
-                HeadRole::Function { declared: true, .. }
-                    if symbol.attributes.is_partial_function()
-                        && symbol.attributes.hook.is_none()
-                        && symbol.attributes.smt.is_none()
-                        && symbol.attributes.has_evaluators =>
-                {
-                    equational_partial.insert(name.clone());
-                }
-                HeadRole::Function { .. }
-                | HeadRole::Uninterpreted
-                | HeadRole::Residual
-                | HeadRole::Plain => {}
-            }
-            if matches!(
-                symbol.attributes.head_role(),
-                HeadRole::Function { declared: true, .. }
-            ) && let Some(hook) = &symbol.attributes.hook
-            {
-                hooked_functions.insert(name.clone(), hook.to_string());
-            }
-            if symbol.attributes.collection.is_some() {
-                collection_builders.insert(name.clone());
-            }
-            if let k_rust::k_rust_backend::term::SortNode::Application {
-                name: sort,
-                arguments,
-            } = symbol.result_sort.node()
-                && arguments.is_empty()
-            {
-                result_sorts.insert(name.clone(), sort.to_string());
-            }
-            let Some(hook) = symbol.attributes.hook.as_ref().map(ToString::to_string) else {
-                continue;
-            };
-            let Some((namespace, operation)) = hook.split_once('.') else {
-                continue;
-            };
-            let collection = match namespace {
-                "LIST" => Collection::List,
-                "SET" => Collection::Set,
-                "MAP" => Collection::Map,
-                _ => continue,
-            };
-            let role = match operation {
-                "unit" => Role::Unit,
-                "element" => Role::Element,
-                "concat" => Role::Concat,
-                _ => continue,
-            };
-            collections.insert(name.clone(), (collection, role));
-            // The builders of a value are the symbols of K's own collection sort; a cell
-            // collection has symbols with the same hooks at its own sort.
-            let own_sort = match collection {
-                Collection::List => BuiltinSort::List,
-                Collection::Set => BuiltinSort::Set,
-                Collection::Map => BuiltinSort::Map,
-            };
-            let result = match symbol.result_sort.node() {
-                k_rust::k_rust_backend::term::SortNode::Application { name, .. } => {
-                    name.to_string()
-                }
-                k_rust::k_rust_backend::term::SortNode::Variable(_) => continue,
-            };
-            if result == kore_sort_name(own_sort.k_name()) {
-                let slot = &mut builders[collection_slot(collection)];
-                let target = match role {
-                    Role::Unit => &mut slot.unit,
-                    Role::Element => &mut slot.element,
-                    Role::Concat => &mut slot.concat,
-                };
-                *target = Some(name);
-            }
+            symbols.record(name.to_string(), symbol);
         }
-        let equational_partial = crate::decided::decided_at_values(backend, &equational_partial);
-        Self {
-            known,
-            free_constructors,
-            equational_partial,
-            hooked_functions,
-            collection_builders,
-            equation_heads,
-            result_sorts,
-            collections,
-            builders,
+        symbols.equational_partial =
+            crate::decided::decided_at_values(backend, &symbols.equational_partial);
+        symbols
+    }
+
+    /// Record the backend symbol `name`: its head role, its hook where it is a declared
+    /// function, whether it builds a builtin collection, its result sort where that sort has
+    /// no parameters, and its collection role ([`Self::record_collection`]). The equational
+    /// partial functions it records are candidates, which [`Self::scan`] narrows to those
+    /// decided at values once every symbol is recorded.
+    fn record(&mut self, name: String, symbol: &k_rust::k_rust_backend::term::Symbol) {
+        self.known.insert(name.clone());
+        match symbol.attributes.head_role() {
+            HeadRole::FreeConstructor => {
+                self.free_constructors.insert(name.clone());
+            }
+            HeadRole::EquationHead => {
+                self.equation_heads.insert(name.clone());
+            }
+            HeadRole::Function { declared: true, .. }
+                if symbol.attributes.is_partial_function()
+                    && symbol.attributes.hook.is_none()
+                    && symbol.attributes.smt.is_none()
+                    && symbol.attributes.has_evaluators =>
+            {
+                self.equational_partial.insert(name.clone());
+            }
+            HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Residual
+            | HeadRole::Plain => {}
+        }
+        if matches!(
+            symbol.attributes.head_role(),
+            HeadRole::Function { declared: true, .. }
+        ) && let Some(hook) = &symbol.attributes.hook
+        {
+            self.hooked_functions.insert(name.clone(), hook.to_string());
+        }
+        if symbol.attributes.collection.is_some() {
+            self.collection_builders.insert(name.clone());
+        }
+        if let k_rust::k_rust_backend::term::SortNode::Application {
+            name: sort,
+            arguments,
+        } = symbol.result_sort.node()
+            && arguments.is_empty()
+        {
+            self.result_sorts.insert(name.clone(), sort.to_string());
+        }
+        self.record_collection(name, symbol);
+    }
+
+    /// Record the collection role of the backend symbol `name`, where its hook is a `LIST`,
+    /// `SET` or `MAP` unit, element or concatenation, and record it as that collection's
+    /// builder where its result sort is K's own collection sort.
+    fn record_collection(&mut self, name: String, symbol: &k_rust::k_rust_backend::term::Symbol) {
+        let Some(hook) = symbol.attributes.hook.as_ref().map(ToString::to_string) else {
+            return;
+        };
+        let Some((namespace, operation)) = hook.split_once('.') else {
+            return;
+        };
+        let collection = match namespace {
+            "LIST" => Collection::List,
+            "SET" => Collection::Set,
+            "MAP" => Collection::Map,
+            _ => return,
+        };
+        let role = match operation {
+            "unit" => Role::Unit,
+            "element" => Role::Element,
+            "concat" => Role::Concat,
+            _ => return,
+        };
+        self.collections.insert(name.clone(), (collection, role));
+        // The builders of a value are the symbols of K's own collection sort; a cell
+        // collection has symbols with the same hooks at its own sort.
+        let own_sort = match collection {
+            Collection::List => BuiltinSort::List,
+            Collection::Set => BuiltinSort::Set,
+            Collection::Map => BuiltinSort::Map,
+        };
+        let result = match symbol.result_sort.node() {
+            k_rust::k_rust_backend::term::SortNode::Application { name, .. } => name.to_string(),
+            k_rust::k_rust_backend::term::SortNode::Variable(_) => return,
+        };
+        if result == kore_sort_name(own_sort.k_name()) {
+            let slot = &mut self.builders[collection_slot(collection)];
+            let target = match role {
+                Role::Unit => &mut slot.unit,
+                Role::Element => &mut slot.element,
+                Role::Concat => &mut slot.concat,
+            };
+            *target = Some(name);
         }
     }
 }

@@ -1,5 +1,6 @@
 id = "c52-subsort-one-entry"
 kind = "case"
+family = "sorts"
 subject = "One stated subsort, Int < Val, and a sort Other with none: an Int in the <k> cell matches a variable of sort Val through that subsort, and does not match a variable of sort Other."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t16-match-inj", "kk:t231-generated-symbol-definition", "kk:t397-functional-attribute-alone", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

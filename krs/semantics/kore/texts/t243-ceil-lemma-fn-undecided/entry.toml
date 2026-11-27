@@ -1,5 +1,6 @@
 id = "t243-ceil-lemma-fn-undecided"
 kind = "text"
+family = "equations"
 subject = "A function d with the one equation d(A, B) => A requires B =/=Int 0, and the [simplification] sentence #Ceil(d(A, B)) => {(B =/=Int 0) #Equals true} over element variables. What the sentence states of d(A, 0), of which no equation of d states anything, and how it stands to the equation."
 origin = "kcore-spec fixture kk-ceil-lemma-fn-undecided"
 rests_on = ["kk:t11-eq-applies", "kk:t91-set-variable-lemmas", "kk:t10-fn-innermost", "kk:t217-simp-ens"]

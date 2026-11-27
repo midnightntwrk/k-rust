@@ -1,5 +1,6 @@
 id = "t467-rangemap-inclusion"
 kind = "text"
+family = "collections"
 subject = "<=RangeMap (RANGEMAP.inclusion, total), described as \"strict subset\" with only keys within equal or overlapping ranges bound to the same value counted equal: its value at a range map whose range lies inside a larger range of the other, as ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1), where inclusion by keys and inclusion of the written range/value pairs part; at a key the second map binds to another value; and at two equal range maps. Keys are Int keys here; ranges over other keys are not ruled."
 rests_on = ["kk:t405-hook-attribute", "kk:t455-map-inclusion"]
 

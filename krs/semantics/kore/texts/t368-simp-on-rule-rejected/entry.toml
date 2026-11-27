@@ -1,5 +1,6 @@
 id = "t368-simp-on-rule-rejected"
 kind = "text"
+family = "validity"
 subject = "The simplification attribute on a rewrite rule over the k cell, rule <k> a(X) => X ... </k> [simplification]: whether the K text has a KORE text."
 origin = "kcore-spec fixture e2-simp-on-rule"
 

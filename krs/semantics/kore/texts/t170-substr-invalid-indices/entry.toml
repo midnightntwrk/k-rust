@@ -1,5 +1,6 @@
 id = "t170-substr-invalid-indices"
 kind = "text"
+family = "strings"
 subject = 'substrString at a startIndex greater than its endIndex, here substrString("abc", 2, 1): the symbol is total and the prose says it is only defined on valid indices. At an endIndex beyond the length, as substrString("abc", 0, 5), the reason states a silent point and no reading.'
 retro = ["ST1"]
 rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]

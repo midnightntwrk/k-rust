@@ -1,0 +1,16 @@
+[]
+module C116-KDEFAULTS-T493-ONE-WAY-UNSTATED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // k carries injective{}() alone: no constructor{}(), no functional{}()
+  symbol Lblk{}(SortS{}) : SortS{} [injective{}()]
+  // a, b and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortS{}))) []
+  // a and b are apart; no sentence states whether k is injective
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // k(a) steps to a
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lbla{}()), Lbla{}()) []
+endmodule []

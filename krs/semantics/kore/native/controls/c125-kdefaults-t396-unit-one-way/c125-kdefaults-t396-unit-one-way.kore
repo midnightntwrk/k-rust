@@ -1,0 +1,16 @@
+[]
+module C125-KDEFAULTS-T396-UNIT-ONE-WAY
+  sort SortS{} []
+  // e, x and r carry no attribute; c carries constructor{}() and unit{}(e()), the one constructor of S
+  symbol Lble{}() : SortS{} []
+  symbol Lblx{}() : SortS{} []
+  symbol Lblr{}() : SortS{} []
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]
+  // x and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblx{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) []
+  // r and x are apart; no sentence states whether c is injective
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblr{}(), Lblx{}())) []
+  // c(r, x) steps to x
+  axiom{} \rewrites{SortS{}} (Lblc{}(Lblr{}(), Lblx{}()), Lblx{}()) []
+endmodule []

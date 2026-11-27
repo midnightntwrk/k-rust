@@ -1,5 +1,6 @@
 id = "t213-rule-owise-prio40"
 kind = "text"
+family = "priority"
 subject = "A rewrite rule with both owise and priority(40), alone in the text: which priority the rule has, and what it states of a(X)."
 retro = ["P5"]
 origin = "kcore-spec fixture c3-rule-prio-owise-one"

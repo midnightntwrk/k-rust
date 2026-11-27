@@ -1,5 +1,6 @@
 id = "c27-set-choice"
 kind = "case"
+family = "collections"
 subject = "A rule whose left side is SetItem(X) S, with S a frame variable, matched against a set of three elements: the substitutions it matches at (one per element with the rest bound to S, and whether also with S holding X), and the successor each gives."
 retro = ["A3"]
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t34-collection-values", "kk:t35-set-concat-overlap", "kk:t38-collection-patterns"]
