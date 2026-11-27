@@ -307,7 +307,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 ### 6.1 STRING (on kore.k's host; kore.k applies part of it, family 1)
 
 **(a) Value representation.**
-- **Decoding.** An object `\dv{S}(L)`, where S is declared with STRING.String, is the string L decodes to under KORE's escapes (t405 (12); kore-syntax.md:41-76, which are K's, domains.md:1692-1703). kore.k decodes no escape today (`unreadNum`, kore.k:1051). The first STRING slice reads literals with no backslash. A decoder in K over host strings follows, and it needs `chrChar` up to 0x10FFFF.
+- **Decoding.** An object `\dv{S}(L)`, where S is declared with STRING.String, is the string L decodes to under KORE's escapes (t405 (12); kore-syntax.md:41-76, which are K's, domains.md:1692-1703). Built in STRSLICE (`decodeLit`, a decoder in K over host strings, `chrChar` applied at scalar values only), and since its fourth lane read for Int and Bool literals too (section 6.1 (c)).
 - **Encoding.** The way back escapes `"`, `\` and the characters KORE's literal syntax excludes, by one fixed choice of escape, so that each string has one spelling.
 - **An open point.** Whether the surrogate code points are characters is t405 reason (12)'s open point.
 
