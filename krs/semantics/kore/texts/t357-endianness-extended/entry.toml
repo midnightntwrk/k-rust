@@ -50,18 +50,21 @@ name = "described"
 statement = "kk:t495-bytes-foreign-enum-value#described at Bytes2Int: the conversions treat each value of Endianness as one of LE and BE and each of Signedness as one of Signed and Unsigned, so Bytes2Int at ME reads in LE's or BE's order and at Biased as Signed or Unsigned does."
 answer = "atME() is 24930 or 25185 (b\"ab\" read big or little endian, unsigned); atBiased() is 97 (b\"a\" read as two's complement or unsigned, which agree)."
 consequence = "A consumer may compute atBiased() as 97, and atME() as one of two integers without knowing which."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "kk:t495-bytes-foreign-enum-value#rest at Bytes2Int: the sorts are open and Bytes2Int is total, so in each interpretation atME() and atBiased() are each some integer, and the text holds of them only what holds under every choice."
 answer = "atME() and atBiased() are the integers each interpretation gives: a described value or another."
 consequence = "A consumer may compute Bytes2Int only at LE or BE and Signed or Unsigned; at a constructor the text adds, a value it computes is one interpretation's, not the text's."
+value = "some"
 
 [[reading]]
 name = "closed-sort"
 statement = "kk:t495-bytes-foreign-enum-value#closed-sort at Bytes2Int: Endianness has the values LE and BE and Signedness Signed and Unsigned, and a definition that adds ME and Biased is outside the text."
 answer = "No value of atME() or atBiased(): the definition is refused, the refusal naming kk:t495-bytes-foreign-enum-value."
 consequence = "A consumer refuses the definition, naming kk:t495-bytes-foreign-enum-value, and computes Bytes2Int only at BYTES' four constructors."
+value = "not-a-value"
 
 [ruling.kore]
 statement = "kompile declares ME and Biased as constructors of SortEndianness and SortSignedness (kore.txt:20, 10), writes their no-confusion axioms against BYTES' constructors (kore.txt:102, 104, 110, 130), and the two sorts' no-junk axioms with three constructors each (kore.txt:152, 156). The two equations are atBiased() = Bytes2Int(\\dv{SortBytes}(\"a\"), BE, Biased) and atME() = Bytes2Int(\\dv{SortBytes}(\"ab\"), ME, Unsigned) (kore.txt:160-171, 173-184). Bytes2Int's functional axiom, one Int element equal to Bytes2Int(K0, K1, K2) at every K0, K1 and K2, is among the sentences the text adds (kore.txt:42), BYTES not being imported by an empty module: at ME and at Biased it states that the application is one element, as [ruling] says. No written sentence states which: none applies Bytes2Int at a literal but the two equations."
@@ -88,3 +91,9 @@ contains = '''LblmiddleEndianBytes{}(), \bottom{SortEndianness{}}()) [constructo
 [[note]]
 implementation = "kcore"
 text = "kcore account of this text's kompiled definition (kcore of kcore-spec 915a09c07, q-kk2b's build, run on the text as tools/case.py kompiles it): 6 read [user], 0 stage refusals, wf true, coreOK true. KCore's silentTable keeps Bytes2Int a key at an Endianness or Signedness that is no constructor of BYTES (KcoreSpec/Hooks.lean: 'a negative length, or an Endianness or Signedness that is no constructor of BYTES, is not described'): the value is the interpretation's, not none (findings/work/decision-silent-float-cmp.md:48; test/SilentPoints.lean bytes2Int_extra), coreOK not excluding a definition that extends Endianness. That is the reading rest."
+
+[default]
+parameter = "bytes2int-added-enum-constructor"
+reading = "described"
+decided_by = "KCore"
+reason = "Composition (rule 5): the entry has no reading of its own; its readings are kk:t495-bytes-foreign-enum-value's restated at Bytes2Int, and row bytes-conversion-added-enum-constructor decides that entry on described, a named reading, so this point takes described, and the two rows are one decision and land together. Evidence at the point itself agrees: LLVM's Bytes2Int reads big endian exactly at BE's tag and little endian at every other Endianness, and unsigned exactly at Unsigned's tag and two's complement at every other Signedness (llvm-backend runtime/strings/bytes.cpp:95-111) [source], so atME() is 25185 and atBiased() 97, inside described's answers. The Haskell backend's evaluator matches only BYTES' own constructors (kore/src/Kore/Builtin/InternalBytes.hs:488-494, 518-520) and leaves the application at ME or Biased unevaluated, rest's treatment [source]. A default names a hypothesis; it discharges nothing."
