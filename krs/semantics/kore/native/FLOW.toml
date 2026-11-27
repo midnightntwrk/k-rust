@@ -147,20 +147,10 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-DV"
 reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAVE0-S2-DV) and expires with it: c80, the one program with a sort named SortInt, kills the mutant once its expectation holds, and until then counts towards no kill; by t405 [ruling.kore] (1) to (3) a sort is a hook's domain by its sort hook, never its name"
 
-# A survivor no program can kill yet (k-rust-a8's ruling, graph v85): t396-stated-laws-only-apart
-# withholds the apart fact of two constructor{}() symbols of a sort where one of them carries the
-# unit law, and every text where that changes kore.k's answer has no model under the decided
-# default (t396 [ruling.kore] (4), reason (5)). kore.k does not decide that a theory has no model at
-# a fact, so no control can state an end that kore.k gives and the mutant does not. No waived
-# expectation stands behind it, so it has no `while_waived`. Its ticket names the work, not an
-# answer: node NOMODEL, kore.k detecting no model under the decided defaults (no TICKETS.toml row,
-# which holds the tickets of unsupported answers). The waiver lapses once a program kills it.
-[[waiver]]
-check = "mutation"
-mutation = "t396-stated-laws-only-apart"
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "NOMODEL"
-reason = "the mutant parts from the default constructors-for-sort only on texts with two constructor{}() symbols of one sort, one with the unit law, which have no model under the default by t396 [ruling.kore] (4) and reason (5); kore.k does not detect that no model, so no program states an end that tells the two apart; waits on NOMODEL, no-model detection under the decided defaults, as c72 and c73 detect it across t12's readings"
+# t396-stated-laws-only-apart had a mutation waiver here (ticket NOMODEL): no program could kill it
+# while kore.k did not detect a theory with no model at a fact. NOMODEL built that check (kore.k
+# section 3, "no model under the unit law"), and native/controls/c170-nomodel-t396-unit-ctor kills
+# it, so the waiver is gone.
 
 # The order controls c67-c69 and c83 had expectation waivers here (INTEG-G, ticket KK-GUARDED-FACT):
 # dropped by GUARD, which builds the guarded fact (kore.k section 12, headValueWhy), so they hold
@@ -189,18 +179,9 @@ cites = "kk:t35-set-concat-overlap"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "statements (3) and (4) of the ruling: the idempotency equality under a premise is not the erratum's form and stays, and the theory has no model; kore.k answers its interim hook-equation ticket at the start's application of cat"
 
-# t100 (4)(b) with its inner pairs exchanged (KERR-4): not of the erratum's form, so it stays, and it
-# states the negation of the unit law, so the theory has no model by kk:t100-ctor-unit (3) and (4).
-# kore.k reads it as a one-way fact and decides no model only at an evaluated application; at the
-# start plus(x, x) against the left side x it answers c99's interim apart ticket (TICKETS.toml,
-# KK-NOMODEL-UNIT-FACT; a8's ruling of 2026-11-27 on KERR-3's question).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c106-kerr-t100-b-swapped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t100-ctor-unit"
-ticket = "KK-NOMODEL-UNIT-FACT"
-reason = "statements (3) and (4) of the ruling: (4)(b) with its inner pairs exchanged is not the erratum's form and stays, and with the unit law the theory has no model; kore.k reads it as a fact and answers the interim missing-apart-fact ticket at plus(x, x) against x"
+# c106-kerr-t100-b-swapped (t100 (4)(b) with its inner pairs exchanged, KERR-4) had an expectation
+# waiver here (ticket KK-NOMODEL-UNIT-FACT): NOMODEL's check (kore.k section 3, "no model under the
+# unit law", case (b)) reaches its ruled end nomodel(kk:t100-ctor-unit), so the waiver is gone.
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell

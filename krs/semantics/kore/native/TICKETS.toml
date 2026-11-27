@@ -323,9 +323,9 @@ prose = "NOT BUILT; no run answers this name. erratumOf leaves kk:t35-set-concat
 [[ticket]]
 ticket = "KK-NOMODEL-UNIT-FACT"
 family = "KK-UNIT"
-construct = "no model of a written sentence against the unit law (NOT BUILT)"
-function = "evUnit"
-prose = "NOT BUILT; no answer of kore.k is this ticket. A sentence of another form than kk:t100-ctor-unit [ruling.kore] (4)'s that states the negation of the unit law stays in the theory, and the text has no model there by (3)'s principle (t100 (4)): for example (4)(b) with its inner pairs exchanged, which kore.k reads as a one-way fact. kore.k decides no model only at an application the run evaluates (section 7), never from a written fact against the law, so it gives such a text an end of its other sentences. The work that closes c106-kerr-t100-b-swapped's expectation waiver (native/FLOW.toml), whose ruled end is nomodel(kk:t100-ctor-unit). The function column names where the law is read; no kore.k function produces this ticket. KERR-4."
+construct = "no model of a written sentence against the unit law (BUILT by NOMODEL)"
+function = "unitNoModel"
+prose = "BUILT (NOMODEL, 2026-11-28); no answer of kore.k is this ticket. kore.k section 3's check \"no model under the unit law\" (unitNoModel, read at modelOf before any step) meets the law with the facts, written or by a decided default, and answers nomodel(kk:t100-ctor-unit); c106's expectation waiver is dropped. What follows is the ticket as written before. A sentence of another form than kk:t100-ctor-unit [ruling.kore] (4)'s that states the negation of the unit law stays in the theory, and the text has no model there by (3)'s principle (t100 (4)): for example (4)(b) with its inner pairs exchanged, which kore.k reads as a one-way fact. kore.k decides no model only at an application the run evaluates (section 7), never from a written fact against the law, so it gives such a text an end of its other sentences. The work that closes c106-kerr-t100-b-swapped's expectation waiver (native/FLOW.toml), whose ruled end is nomodel(kk:t100-ctor-unit). The function column names where the law is read; no kore.k function produces this ticket. KERR-4."
 
 [[ticket]]
 ticket = "KK-KOREK-FN-HARNESS"

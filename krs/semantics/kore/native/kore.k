@@ -1905,8 +1905,8 @@ module KORE-NATIVE
   // states it within one result sort only (its reason (6)). Both hold at every symbol that carries
   // the attribute, whatever sentences stand, one carrying unit{}() among them: there the unit law
   // (kk:t100-ctor-unit [ruling.kore] (2)) and the default leave no model, or only one where the
-  // sort has one element (t396 [ruling.kore] (4)), and whether the theory has a model is not decided
-  // here (the head of this section). No junk is read by no rule (an uncovered application stays
+  // sort has one element (t396 [ruling.kore] (4)), which "no model under the unit law" (below)
+  // reads from these facts. No junk is read by no rule (an uncovered application stays
   // kk:t13-fn-no-equation's point). The facts were openAt(t396) before KDEFAULTS.
   // The alternatives: stated-laws-only states neither fact at a symbol whose terms the unit law,
   // unitOf's unitLaw(E), equates with others of its sort, and both elsewhere; it is two mutations,
@@ -1919,6 +1919,83 @@ module KORE-NATIVE
   rule [t396-one-way]: ctorOneWay(_, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId"))
   rule [t396-apart]: ctorApart(_, At, F:KoreSymbolId, G:KoreSymbolId)
     => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+  //
+  // ---- no model under the unit law (NOMODEL)
+  //
+  // At a symbol c : S, S -> S whose declaration gives the unit law with e (unitOf's unitLaw(E);
+  // kk:t100-ctor-unit [ruling.kore] (2): c(K, e()) = K and c(e(), K) = K), the law meets the facts
+  // above, whatever source each fact has (a written sentence, or a decided default of this
+  // section). Three meetings leave the theory no model, each by t100 [ruling.kore] (3)'s steps (a
+  // conjunction of two different elements is empty, and a symbol applied to the empty set is empty):
+  //   (a) c apart from a symbol d of S (apartWhy), where d's term has a value (valuedAt) or d is e.
+  //       Every element x of S is in c(x, e()), so e() is not empty (S's carrier is not), and x is
+  //       in c(x, u) for some u of e(): every element of S is a c-term's. An element of d's term
+  //       is then both a c-term's and a d-term's, which the apart fact denies. e() has an element,
+  //       so d = e needs no value of its own. (t396 [ruling.kore] (4), "Where e also carries
+  //       constructor{}()"; t100 [ruling.kore] (5) under t396's no-confusion and
+  //       constructors-for-sort.)
+  //   (b) c one way (oneWayWhy), and a symbol d of S apart from e whose term has a value. An
+  //       element x of S is in c(x, e()) and in c(e(), x), so in c(x, u1) and c(u2, x) for some u1,
+  //       u2 of e(), and by the one-way fact in c(x and u2, u1 and x), which is empty unless x is
+  //       u2: every element of S is e()'s (t396 [ruling.kore] (4), "Where e does not carry
+  //       constructor{}()"). d's element is then e()'s, which the apart fact denies.
+  //   (c) c one way and e one value (oneValueWhy): by (b)'s steps S is e(), one element; two
+  //       symbols of S apart from each other whose terms have values give it two.
+  // Where one holds the run answers nomodel(kk:t100-ctor-unit), a settled entry (its (3) rules the
+  // no model of the law against such facts, and its (4) a written sentence of another form than
+  // its errata that states the law's negation), before any step: the theory has no model, so no
+  // start has an end in one. The check reads the facts only, so a fact the run would not ask
+  // still counts: a theory has a model or not whatever the start. It is a sufficient condition,
+  // not a decision of every theory that has no model. A fact the facts do not hold (an erratum
+  // of t100 (4)'s form, left out of the theory; a fact no sentence or default states) is no
+  // meeting. A symbol is read with its result sort, so ctorApart, which reads no sort, meets the
+  // law only within S (t396 reason (6)).
+  syntax Bool ::= unitNoModel(Facts)                                  [function, total, symbol(unitNoModel)]
+                | unitNoModelIn(Facts, List)                          [function, total, symbol(unitNoModelIn)]
+                | unitClash(Facts, KoreSymbolId, UnitLaw)             [function, total, symbol(unitClash)]
+                | apartValued(Facts, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(apartValued)]   // f, a symbol of S, the symbols
+                | twoApartValued(Facts, KoreSymbolId, List, List)     [function, total, symbol(twoApartValued)]
+                | valuedAt(Facts, KoreSymbolId)                       [function, total, symbol(valuedAt)]
+                | sameResult(Map, KoreSymbolId, KoreSymbolId)         [function, total, symbol(sameResult)]
+                | unitSameResult(SymDecl, SymDecl)                    [function, total, symbol(unitSameResult)]
+  rule unitNoModel(facts(Fu, Di, In, At, Sy)) => unitNoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule unitNoModelIn(_, .List) => false
+  rule unitNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(C:KoreSymbolId) L)
+    => unitClash(facts(Fu, Di, In, At, Sy), C, unitOf(Sy, At, C)) orBool unitNoModelIn(facts(Fu, Di, In, At, Sy), L)
+  rule unitNoModelIn(Fa, ListItem(_) L) => unitNoModelIn(Fa, L) [owise]
+  rule unitClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, unitLaw(E:KoreSymbolId))
+    => (C =/=K E andBool apartWhy(facts(Fu, Di, In, At, Sy), C, E) ==K noWhy)
+       orBool apartValued(facts(Fu, Di, In, At, Sy), C, E, keys_list(Sy))
+       orBool (oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy
+               andBool (apartValued(facts(Fu, Di, In, At, Sy), E, E, keys_list(Sy))
+                        orBool (oneValueWhy(facts(Fu, Di, In, At, Sy), E) ==K noWhy
+                                andBool twoApartValued(facts(Fu, Di, In, At, Sy), E, keys_list(Sy), keys_list(Sy)))))
+  rule unitClash(_, _, _) => false [owise]
+  // apartValued(Fa, F, E, Ds): some D of Ds, of E's result sort and not F, whose term has a value,
+  // is apart from F.
+  rule apartValued(_, _, _, .List) => false
+  rule apartValued(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, E:KoreSymbolId, ListItem(D:KoreSymbolId) L)
+    => (D =/=K F andBool sameResult(Sy, D, E) andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
+        andBool apartWhy(facts(Fu, Di, In, At, Sy), F, D) ==K noWhy)
+       orBool apartValued(facts(Fu, Di, In, At, Sy), F, E, L)
+  rule apartValued(Fa, F:KoreSymbolId, E:KoreSymbolId, ListItem(_) L) => apartValued(Fa, F, E, L) [owise]
+  // twoApartValued(Fa, E, Ds, All): some D of Ds, of E's result sort, whose term has a value, is
+  // apart from another such symbol of All.
+  rule twoApartValued(_, _, .List, _) => false
+  rule twoApartValued(facts(Fu, Di, In, At, Sy), E:KoreSymbolId, ListItem(D:KoreSymbolId) L, All)
+    => (sameResult(Sy, D, E) andBool valuedAt(facts(Fu, Di, In, At, Sy), D) andBool apartValued(facts(Fu, Di, In, At, Sy), D, E, All))
+       orBool twoApartValued(facts(Fu, Di, In, At, Sy), E, L, All)
+  rule twoApartValued(Fa, E:KoreSymbolId, ListItem(_) L, All) => twoApartValued(Fa, E, L, All) [owise]
+  // A term of the symbol has a value at every argument (its one value; or total{}()'s at least
+  // one, totalAtLeastOne); the argument sorts' carriers are not empty, so it has one somewhere.
+  rule valuedAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId) => oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool totalAtLeastOne(At, F)
+  rule sameResult(Sy, D:KoreSymbolId, E:KoreSymbolId) => unitSameResult({Sy[D]}:>SymDecl, {Sy[E]}:>SymDecl)
+    requires D in_keys(Sy) andBool E in_keys(Sy)
+  rule sameResult(_, _, _) => false [owise]
+  rule unitSameResult(sym(_, _, R:KoreSort, _), sym(_, _, R2:KoreSort, _)) => R ==K R2
+  rule unitSameResult(_, _) => false [owise]
+  syntax String ::= unitLawEntry() [function, total, symbol(unitLawEntry)]
+  rule unitLawEntry() => "kk:t100-ctor-unit"
   //
   // kk:t464-total-attribute-alone, parameter total-attribute-meaning, default at-least-one. The
   // reading's statement: total{}() on a symbol that carries no function{}() "states that every
@@ -2270,10 +2347,18 @@ module KORE-NATIVE
 
   rule <k> prepared(stopWith(A:Answer), _) => .K </k>
        <answer> _ => A </answer>
-  rule <k> prepared(ready(Rs), P:KorePattern) => begin(ctxOf(St, At, Sy), Rs, readingsMap(H), P) ... </k>
+  rule <k> prepared(ready(Rs), P:KorePattern) => modelOf(ctxOf(St, At, Sy), Rs, readingsMap(H), P) ... </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated> <readings> H:KorePattern </readings>
+  // A theory the unit law leaves no model (section 3, "no model under the unit law") has no end
+  // in a model: nomodel, before the start is read. Dispatch by rule.
+  syntax KItem ::= modelOf(Ctx, List, Map, KorePattern)       [symbol(modelOf)]
+                 | modelBy(Bool, Ctx, List, Map, KorePattern) [symbol(modelBy)]
+  rule <k> modelOf(Cx, Rs, Sg, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, Rs, Sg, P) ... </k>
+  rule <k> modelBy(false, Cx, Rs, Sg, P:KorePattern) => begin(Cx, Rs, Sg, P) ... </k>
+  rule <k> modelBy(true, _, _, _, _) => .K </k>
+       <answer> _ => nomodel(unitLawEntry()) </answer>
 
   // The start is evaluated (kk:t10-fn-innermost); one element is where the search starts. A start
   // that denotes nothing has no element, so no configuration is reached from it and the finals are
