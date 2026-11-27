@@ -93,6 +93,29 @@ fn finals_end_gives_its_patterns_in_written_order() {
     );
 }
 
+/// A final is KORE text, so the string literal grammar holds of it (`kore-syntax.md`:17-29): a
+/// literal that writes U+00E9 as itself makes it no KORE text, refused naming the end, the index,
+/// the entry and the character. The contrast is the code point written as an escape, which is a
+/// final. Both TOML strings are literal ones, which keep the escape's backslash as written.
+#[test]
+fn a_final_whose_literal_writes_a_raw_non_ascii_character_is_refused() {
+    let raw = format!(r#"\dv{{SortString{{}}}}("caf{}")"#, '\u{e9}');
+    assert_error(
+        &format!("[ruling.kore.end]\nfinals = ['Lblc{{}}()', '{raw}']\n"),
+        &[
+            "[ruling.kore.end] finals[1] is not a KORE pattern",
+            "invalid KORE (kk:t492-raw-non-ascii-literal): pattern node 1:",
+            "U+00E9",
+            "kore-syntax.md:323",
+        ],
+    );
+    let escaped = r#"\dv{SortString{}}("caf\xe9")"#;
+    assert_eq!(
+        ends(&format!("[ruling.kore.end]\nfinals = ['{escaped}']\n")),
+        json!([strict("finals", &[], &[escaped])])
+    );
+}
+
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("test/fixtures/entries")
