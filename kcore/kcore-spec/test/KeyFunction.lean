@@ -101,7 +101,8 @@ def steps : IO String := do
   let .ok k := Kore.parseDefinition (← IO.FS.readFile "f2-examples/keyfn-partial.kompile.kore")
     | return "KORE read error"
   let .ok d := Parse.parse k | return "refused"
-  let c := d.sem
+  let ready ← IO.ofExcept (CExec.ready? d.sem)
+  let c := ready.val
   let sym := fun (n : String) => ((List.range (nRegSyms + c.symNames.length)).find? (c.symName · == n)).getD 0
   let srt := fun (n : String) => nRegSorts + c.sortNames.idxOf n
   let int := fun (i : Int) => GroundTerm.dv Srt.int (.int i)

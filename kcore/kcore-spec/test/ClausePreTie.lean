@@ -16,7 +16,7 @@
 import KcoreSpec.ClausePreTie
 import KcoreSpec.ClausePreCore
 import KcoreSpec.PreReadBound
-import KcoreSpec.ModelUndefRhsWitness
+import KcoreSpec.WitnessCells
 
 set_option autoImplicit false
 set_option maxRecDepth 100000

@@ -43,7 +43,8 @@ use crate::backend::{
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::session::BackendSession;
 use k_rust_kore::kore::ast::Pattern;
-use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+use k_rust_kore::kore::parser::parse_definition;
+use k_rust_kore::kore::validity::{PatternTextError, pattern_from_text};
 
 /// The tickets of krust's `unsupported` answers: whole names, compared by whole-value equality
 /// only, in the spelling of kore.k's tickets (`native/TICKETS.toml`; `native/tools/expect.ts`'s
@@ -938,13 +939,23 @@ pub fn direct_record(
             ));
         }
     };
-    let start = match parse_pattern(start_kore) {
+    // The start is KORE text, read as such: a literal that writes a character outside printable
+    // ASCII as itself makes it no KORE text, refused naming the entry that rules it.
+    let start = match pattern_from_text(start_kore) {
         Ok(start) => start,
-        Err(error) => {
+        Err(PatternTextError::Parse(error)) => {
             return before_search(Ok(DirectAnswer::Unsupported {
                 ticket: tickets::UNPARSED,
                 cause: format!("krust's KORE parser refuses the start: {error}"),
             }));
+        }
+        Err(PatternTextError::Invalid(violation)) => {
+            let entry = violation.condition.entry();
+            let error = PatternTextError::Invalid(violation);
+            return before_search(reason_answer(
+                Reason::Refused(entry),
+                format!("the start is no KORE text: {error}"),
+            ));
         }
     };
     let mut backend = match Backend::from_session(

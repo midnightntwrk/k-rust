@@ -6364,6 +6364,58 @@ endmodule
         );
     }
 
+    /// An added module arrives as KORE text inside the request's JSON, so the string literal
+    /// grammar holds of it (`kore-syntax.md`:17-29): a literal that writes U+00E9 as itself makes
+    /// it no KORE text, refused as an invalid module naming the entry, the sentence and the
+    /// character. The contrast is the same module with the code point written as an escape, which
+    /// is added. The two differ in that literal alone, so the refusal is the literal's.
+    #[test]
+    fn add_module_refuses_a_raw_non_ascii_literal_and_adds_its_escape() {
+        let module = |label: &str| {
+            format!(
+                r#"module RAW-LABEL
+                    import TEST []
+                    axiom{{}} \rewrites{{SortState{{}}}}(
+                        \and{{SortState{{}}}}(state{{}}(), \top{{SortState{{}}}}()),
+                        \and{{SortState{{}}}}(next{{}}(), \top{{SortState{{}}}}())
+                    ) [label{{}}("{label}")]
+                endmodule []"#
+            )
+        };
+        let mut service = service();
+
+        let raw = request(
+            &mut service,
+            0,
+            "add-module",
+            json!({ "module": module(&format!("caf{}", '\u{e9}')) }),
+        );
+        assert_eq!(raw["error"]["code"], 8, "{raw:#}");
+        assert_eq!(raw["error"]["message"], "Invalid module", "{raw:#}");
+        let error = raw["error"]["data"]["error"]
+            .as_str()
+            .unwrap_or_else(|| panic!("the refusal names its cause: {raw:#}"));
+        assert!(
+            error.starts_with("invalid KORE (kk:t492-raw-non-ascii-literal): module 'm"),
+            "{error}"
+        );
+        for part in [
+            ", sentence 1: ",
+            "U+00E9",
+            "(kore-syntax.md:17-29, String literals)",
+        ] {
+            assert!(error.contains(part), "{error:?} does not contain {part:?}");
+        }
+
+        let escaped = request(
+            &mut service,
+            1,
+            "add-module",
+            json!({ "module": module(r"caf\xe9") }),
+        );
+        assert!(escaped["result"]["module"].is_string(), "{escaped:#}");
+    }
+
     #[test]
     fn add_module_reports_invalid_and_duplicate_modules_with_their_error_codes() {
         let mut service = service();

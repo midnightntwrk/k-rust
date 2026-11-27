@@ -24,7 +24,7 @@ use std::sync::Arc;
 use num_bigint::BigInt;
 
 use super::{
-    BuiltinError, BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason, bool_term,
+    BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason, bool_term,
     collection_item::{self, Operand},
     expect_arity, int_term, values_differ,
 };
@@ -48,16 +48,20 @@ pub(super) fn evaluate(
     if let Some(repeat) = arguments.iter().find(|argument| {
         !argument.attributes().ceil_free() && argument.repeated_set_element().is_some()
     }) {
-        // At a sort where the repeat's value is open (`SetSortKind`), the hook stops there.
+        // At a sort where the repeat's value is the open point hook-at-declared-sort
+        // (`SetSortKind`), the argument is `\bottom` under the reading `hook-carries`, and the
+        // application with it; it is answered as every point is (`answered_at_open_point`). A
+        // `total` declaration of this hook states a value at every argument that has one, and
+        // so excludes nothing about an argument that has none: the point is answered here
+        // whatever the declaration (not `at_open_point`).
         if let TermKind::Set { definition, .. } = repeat.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
-            crate::open_point::stops_unread(point);
-            return Err(BuiltinError::OpenPoint {
-                point,
-                term: repeat.clone(),
-            }
-            .into());
+            let reading = crate::open_point::chosen_reading(point, false);
+            return super::answered_at_open_point(point, &[reading], repeat, || {
+                (reading? == crate::open_point::HOOK_CARRIES)
+                    .then_some(BuiltinResult::Bottom(Undefinedness::Stated))
+            });
         }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
@@ -178,19 +182,21 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
     // of `n` and `m` elements, rather than a pass over both.
     let united = left_elements.union(right_elements);
     if united.summary().collision {
-        // At a sort where the overlap's value is open (`SetSortKind`): the concatenation is the
-        // set holding the shared element twice, the open term, and the hook stops there.
+        // At a sort where the overlap's value is the open point hook-at-declared-sort
+        // (`SetSortKind`), the concatenation is the set holding the shared element twice, the
+        // open term. Under the reading `hook-carries` the hook is the library's operation at
+        // this sort too, whose concatenation of sets sharing an element has no value; the point
+        // is answered as every point is (`absent_at_open_point`).
         if let Some(point) = left_definition.set_kind.repeat_open_point() {
-            crate::open_point::stops_unread(point);
-            return Err(BuiltinError::OpenPoint {
+            return super::absent_at_open_point(
                 point,
-                term: Term::set_of_items(
+                crate::open_point::HOOK_CARRIES,
+                &Term::set_of_items(
                     left_definition.clone(),
                     united,
                     left_rest.clone().or_else(|| right_rest.clone()),
                 ),
-            }
-            .into());
+            );
         }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
@@ -808,6 +814,158 @@ mod tests {
                 Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
                 "{hook}"
             );
+        }
+    }
+
+    /// A cell collection's `Set` sort, at which a set holding an element twice is the open point
+    /// hook-at-declared-sort (`SetSortKind::CellCollection`).
+    fn cell_set_definition() -> Arc<SetDefinition> {
+        Arc::new(ListDefinition {
+            set_kind: crate::term::SetSortKind::CellCollection,
+            ..(*shape("SortXCellSet")).clone()
+        })
+    }
+
+    fn cell_set(values: &[&str]) -> Term {
+        Term::set(
+            cell_set_definition(),
+            values.iter().map(|value| item(value)).collect(),
+            None,
+        )
+    }
+
+    /// At a cell collection's sort, the concatenation of two sets sharing an element, and a hook
+    /// given a set holding an element twice, are the open point hook-at-declared-sort: a strict
+    /// run stops there; a default-mode run takes `hook-carries`, under which the hook is the
+    /// library's operation, whose concatenation of sets sharing an element has no value, and
+    /// records it; work that takes no reading leaves the application unevaluated with its
+    /// definedness unknown. Sets with no element in common are concatenated in every mode,
+    /// taking no reading: the point is the overlap and nothing else.
+    #[test]
+    fn an_overlap_at_a_cell_collection_sort_is_the_point_hook_at_declared_sort() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{HOOK_CARRIES, OpenPoint, ReadingMode, ReadingScope};
+        let point = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let cells = CollectionMetadata::Set(cell_set_definition());
+        let overlap = || {
+            concat(
+                &[cell_set(&["a", "b"]), cell_set(&["b", "c"])],
+                into(&cells),
+            )
+        };
+        let bottom = BuiltinResult::Bottom(Undefinedness::Stated);
+        assert_reads(point, HOOK_CARRIES, &bottom, overlap);
+        let repeated = Term::set(cell_set_definition(), vec![item("a"), item("a")], None);
+        assert_reads(point, HOOK_CARRIES, &bottom, || {
+            evaluate(
+                "SET.size",
+                std::slice::from_ref(&repeated),
+                None,
+                into(&lists()),
+            )
+        });
+        {
+            let _withholding = ReadingScope::withholding();
+            assert!(matches!(
+                overlap(),
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified { defined: false, .. }
+                ))
+            ));
+        }
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || concat(
+                    &[cell_set(&["a"]), cell_set(&["b"])],
+                    into(&cells)
+                )),
+                Ok((BuiltinResult::Value(cell_set(&["a", "b"])), vec![])),
+                "{mode:?}"
+            );
+        }
+    }
+
+    /// The two applications of the test above under an Explore assignment, recorded as the
+    /// point's every answer is: unassigned, the hook stops there and the run needs the point;
+    /// `hook-carries` assigned, the hook takes it and has no value; `dedup` or `rest` assigned,
+    /// the application is left unevaluated with its definedness unknown and the run records a
+    /// gap: krust computes no value under `dedup`, and `rest` names none.
+    #[test]
+    fn an_overlap_at_a_cell_collection_sort_is_needed_read_or_a_gap_under_explore() {
+        use crate::open_point::{
+            Assignment, ExploreGap, GapCause, HOOK_CARRIES, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let cells = CollectionMetadata::Set(cell_set_definition());
+        let repeated = Term::set(cell_set_definition(), vec![item("a"), item("a")], None);
+        let applications: [&dyn Fn() -> HookResult<BuiltinResult>; 2] = [
+            &|| {
+                concat(
+                    &[cell_set(&["a", "b"]), cell_set(&["b", "c"])],
+                    into(&cells),
+                )
+            },
+            &|| {
+                evaluate(
+                    "SET.size",
+                    std::slice::from_ref(&repeated),
+                    None,
+                    into(&lists()),
+                )
+            },
+        ];
+        let assigned = |reading| {
+            ReadingMode::explore(
+                Assignment::empty()
+                    .with(point.parameter, reading)
+                    .expect("a reading of hook-at-declared-sort"),
+            )
+        };
+        for application in applications {
+            {
+                let scope = ReadingScope::enter(ReadingMode::explore(Assignment::empty()));
+                assert!(matches!(
+                    application(),
+                    Err(crate::stop::Unwind::Fail(failure)) if matches!(
+                        *failure,
+                        crate::builtin::BuiltinError::OpenPoint { point: stopped, .. }
+                            if stopped == point
+                    )
+                ));
+                assert_eq!((scope.needed(), scope.gaps()), (Some(point), vec![]));
+            }
+            {
+                let scope = ReadingScope::enter(assigned(HOOK_CARRIES));
+                assert_eq!(
+                    application().ok(),
+                    Some(BuiltinResult::Bottom(Undefinedness::Stated))
+                );
+                assert_eq!((scope.needed(), scope.gaps()), (None, vec![]));
+            }
+            for (reading, cause) in [
+                ("dedup", GapCause::NotComputed),
+                ("rest", GapCause::NamesNoValue),
+            ] {
+                let scope = ReadingScope::enter(assigned(reading));
+                assert!(matches!(
+                    application(),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified { defined: false, .. }
+                    ))
+                ));
+                assert_eq!(
+                    (scope.needed(), scope.gaps()),
+                    (
+                        None,
+                        vec![ExploreGap {
+                            point,
+                            reading,
+                            cause,
+                        }]
+                    ),
+                    "{reading}"
+                );
+            }
         }
     }
 

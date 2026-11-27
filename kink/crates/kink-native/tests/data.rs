@@ -622,6 +622,23 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// and `ground_defined` stays one-sided. The four are re-pinned, and the helpers whose condition
 /// a wrong `\top` could come from are pinned: `power_region`, whose `stated` is the owed
 /// condition, `power_domain_in_every_reading`, and `length_bound`. The rest is byte-identical.
+///
+/// Set definedness at hook-at-declared-sort (k-rust `7108c2a01e`, ticket
+/// `krust-set-nilpotence-silent-strict`; re-pinned on its land head, which the lane's own checks
+/// did not run): in `ceil_term_node`'s set arm, where the walk would state the disequalities of
+/// the set's elements and their absences from its rest (`after` not empty) at a sort whose
+/// repeated element is the open point hook-at-declared-sort (any `SET.Set` sort but the
+/// library's Set), and `repeat_reading_stated` does not take the reading `hook-carries`, the
+/// walk now pushes the set's own `\ceil` onto `before` and returns no atoms, in place of
+/// returning those atoms. `repeat_reading_stated` takes `hook-carries` only in a default-mode
+/// scope or an Explore scope that assigns it, so under the walk's withholding scope
+/// (`reading_free`) it never does. The change owes an opaque `\ceil` where it owed atoms: no
+/// route to `\top` is added, and where the atoms would have been decided true the set is now
+/// still owed. At the library's Set, and where `after` is empty, the walk is unchanged. So
+/// `ground_defined` stays one-sided; it answers yes at fewer sets of other `SET.Set` sorts.
+/// `ceil_term_node` is re-pinned, and `repeat_reading_stated` is pinned: kink's reading of the
+/// set arm rests on it answering false under `reading_free`, and a change there could restore
+/// the atoms without moving `ceil_term_node`. The rest is byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -820,6 +837,10 @@ fn the_data_judgement_kink_reads_is_pinned() {
             between(LISTS, "\nfn length_bound(", "\n}\n"),
             "length_bound",
         ),
+        (
+            between(DEFINEDNESS, "\nfn repeat_reading_stated(", "\n}\n"),
+            "repeat_reading_stated",
+        ),
     ]
     .map(|(text, name)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -891,7 +912,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_node",
-                "4e6f05e62e2155e0962c128dff45bfb6a4f8723edcb0db393e975110ee0a34d8"
+                "1c777eca900c403cf9cd4a32803b1ea16f4587fde8f3f0f6ba2a3036f5d1319d"
             ),
             (
                 "apply_ceil_equation",
@@ -996,6 +1017,10 @@ fn the_data_judgement_kink_reads_is_pinned() {
             (
                 "length_bound",
                 "5b6536339e77a24ca227ad728a6cd97ec349ea69dd9c6d3628c932611c14a8a9"
+            ),
+            (
+                "repeat_reading_stated",
+                "28ebdd14cb93ca55946b6bee18da90132c2c04325e57f83507f96d81242f1313"
             ),
         ]
         .map(|(name, digest)| (name, digest.to_owned()))

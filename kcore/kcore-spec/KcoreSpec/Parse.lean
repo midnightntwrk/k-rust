@@ -7262,9 +7262,9 @@ def hookedSortAttrOK (a : Kore.AppPattern) : Bool :=
 /-- Why `assoc` or `comm` on the declaration of a function is refused: kompile writes neither key
 on a function's declaration. It writes a function production's `assoc` as the associativity axiom,
 which the reader reads as a law of the function (`fnLaw`, owed as `FnLaws`), and its `comm` as no
-sentence (e2-fn-assoc/kore.txt:4, 62; c3-fn-comm/kore.txt:4). -/
+sentence. -/
 def fnDeclLawWhy : String :=
-  "kompile writes the key on no function's declaration: a function production's assoc is the associativity axiom it writes beside the declaration, which the reader reads as a law of the function (fnLaw, owed as FnLaws), and its comm no sentence (e2-fn-assoc/kore.txt:4, 62; c3-fn-comm/kore.txt:4); only a KORE text written by hand carries it, and no text gives it a meaning on the declaration"
+  "kompile writes the key on no function's declaration: a function production's assoc is the associativity axiom it writes beside the declaration, which the reader reads as a law of the function (fnLaw, owed as FnLaws), and its comm no sentence; only a KORE text written by hand carries it, and no text gives it a meaning on the declaration"
 
 /-- The first attribute of a symbol or hooked-symbol declaration the reader refuses, as the reason
 and the attribute's name with why: `attrFault?` at class `symbol`, except that on the declaration

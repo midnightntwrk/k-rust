@@ -40,7 +40,7 @@ The text is `examples/ref-kimp/RefKimp/definition.kore`: 901 sentences of its us
 - `test/TotalsAgreeGen01.lean`: `totals_agree`, `test/TieKimpReach.lean::fns_count`
 - `test/TieKimpWf.lean`: `wf_defn`
 
-The record's `totals_note`: AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test/TotalsAgreeGen01.lean's totals_agree in namespace t_examples_ref_kimp_RefKimp_definition (the file states one per text; the name is checked here by text only). On this text it is a statement about an empty list: c.fns = [] (fns_count), so no function's total flag is read; the 20 functions of allFns are the sort predicates, whose functional sentences are tied directly (class function functional)
+The record's `totals_note`: C9 release cells are L, not checked on land; last green at c93a7f5ad4 (INTEG2). The C14 per-text proof sweep is also L (see DONE-0, 2026-11-27). AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test/TotalsAgreeGen01.lean's totals_agree in namespace t_examples_ref_kimp_RefKimp_definition (the file states one per text; the name is checked here by text only). On this text it is a statement about an empty list: c.fns = [] (fns_count), so no function's total flag is read; the 20 functions of allFns are the sort predicates, whose functional sentences are tied directly (class function functional)
 
 A definition read from a text carries some of the text's sentences as written (`Presentation.carried`, `CarriedForm`, `KcoreSpec/Carried.lean`): no part of Γ reads them, and `emit` writes each back unchanged, so the generated tie (`Tied`: the text is `emit` of its reading up to the order of its sentences) holds of a text that has them. They are of these forms, each as its docstring says what it is to the theory:
 

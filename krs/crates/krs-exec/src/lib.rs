@@ -3516,6 +3516,33 @@ impl Semantics {
         )
     }
 
+    /// [`Self::declared_class`], with every declared `refused` end that holds at `configuration`,
+    /// in the order of declaring package, module and item name, each with its reason.
+    ///
+    /// Each refused end that holds is a refusal of its own, its item and its reason, since a
+    /// refusal names the end it refuses at: where several hold, the definition gives several
+    /// refusals there, and the first in order is no more the definition's answer than the others.
+    /// So every one is given, and where the reason of any of them is not decided, the class is
+    /// not. A gap, and a `finished` end, are one [`RunEnd`] as [`Self::declared_class`] gives
+    /// them: which `finished` end holds is no part of the class.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::declared_class`].
+    pub fn declared_refusals(
+        &mut self,
+        configuration: Pattern,
+        budget: Option<u64>,
+    ) -> Option<Result<Result<Vec<RunEnd>, EndUndecided>, ExecError>> {
+        if self.ends.is_empty() {
+            return None;
+        }
+        Some(
+            self.term(configuration)
+                .and_then(|state| self.declared_ends_held(&state, 0, budget, true)),
+        )
+    }
+
     /// The declared class of `state`, a state no rule applies to, `steps` steps into its run
     /// ([module documentation](declared_ends#the-class-of-an-end)); or the declared end left
     /// undecided, each evaluation bounded by `budget` polls when there is one.
@@ -3529,6 +3556,22 @@ impl Semantics {
         steps: u64,
         budget: Option<u64>,
     ) -> Result<Result<RunEnd, EndUndecided>, ExecError> {
+        Ok(self
+            .declared_ends_held(state, steps, budget, false)?
+            .map(|mut ends| ends.swap_remove(0)))
+    }
+
+    /// [`Self::declared_end`]'s reading of `state`: one [`RunEnd`] for a gap or a `finished`
+    /// end, and for `refused` ends the first that holds, or each that holds where
+    /// `every_refusal`, in order, each with its reason (whose evaluation costs one more
+    /// simplification each). Never empty.
+    fn declared_ends_held(
+        &mut self,
+        state: &Term,
+        steps: u64,
+        budget: Option<u64>,
+        every_refusal: bool,
+    ) -> Result<Result<Vec<RunEnd>, EndUndecided>, ExecError> {
         let declared = self.ends.clone();
         let mut held: Vec<&declared_ends::Declared> = Vec::new();
         let mut undecided = None;
@@ -3575,41 +3618,55 @@ impl Semantics {
                 steps,
             });
         }
-        let Some(end) = held.first() else {
-            return Ok(Ok(RunEnd {
+        let Some(first) = held.first() else {
+            return Ok(Ok(vec![RunEnd {
                 class: DeclaredClass::None,
                 item: None,
                 reason: None,
-            }));
+            }]));
         };
-        let reason = match &end.reason {
-            None => None,
-            Some((symbol, ty)) => {
-                let unvalued = |reason: String, budget_spent| EndUndecided {
-                    item: end.item.clone(),
-                    reason: format!("it holds, and the evaluation of its reason {reason}"),
-                    budget_spent,
-                };
-                match self.apply_end(symbol, state, budget)? {
-                    Err((reason, budget_spent)) => return Ok(Err(unvalued(reason, budget_spent))),
-                    Ok((value, short)) if declared_ends::applies(&value, symbol) => {
-                        let (cause, budget_spent) = short.unwrap_or_else(|| (String::new(), false));
-                        return Ok(Err(unvalued(
-                            format!(
-                                "ended short of a value: no equation of the reason applied{cause}"
-                            ),
-                            budget_spent,
-                        )));
+        // A finished end gives no reason, and which finished end holds is no part of the class.
+        let read = if every_refusal && first.class == krs_ir::EndClass::Refused {
+            held.len()
+        } else {
+            1
+        };
+        let mut ends = Vec::with_capacity(read);
+        for end in &held[..read] {
+            let reason = match &end.reason {
+                None => None,
+                Some((symbol, ty)) => {
+                    let unvalued = |reason: String, budget_spent| EndUndecided {
+                        item: end.item.clone(),
+                        reason: format!("it holds, and the evaluation of its reason {reason}"),
+                        budget_spent,
+                    };
+                    match self.apply_end(symbol, state, budget)? {
+                        Err((reason, budget_spent)) => {
+                            return Ok(Err(unvalued(reason, budget_spent)));
+                        }
+                        Ok((value, short)) if declared_ends::applies(&value, symbol) => {
+                            let (cause, budget_spent) =
+                                short.unwrap_or_else(|| (String::new(), false));
+                            return Ok(Err(unvalued(
+                                format!(
+                                    "ended short of a value: no equation of the reason \
+                                     applied{cause}"
+                                ),
+                                budget_spent,
+                            )));
+                        }
+                        Ok((value, _)) => Some(self.end_reason_of(&value, ty.as_ref())?),
                     }
-                    Ok((value, _)) => Some(self.end_reason_of(&value, ty.as_ref())?),
                 }
-            }
-        };
-        Ok(Ok(RunEnd {
-            class: DeclaredClass::of(end.class),
-            item: Some(end.item.clone()),
-            reason,
-        }))
+            };
+            ends.push(RunEnd {
+                class: DeclaredClass::of(end.class),
+                item: Some(end.item.clone()),
+                reason,
+            });
+        }
+        Ok(Ok(ends))
     }
 
     /// The function `symbol` of the configuration applied to `state` and simplified, under

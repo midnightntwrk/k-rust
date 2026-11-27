@@ -586,3 +586,41 @@ fn every_ticket_is_a_named_ticket() {
         assert!(seen.insert(ticket), "{ticket} twice");
     }
 }
+
+const BOXED_STRING: &str = r#"
+[]
+module M
+  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+  sort SortS{} []
+  symbol Lblbox{}(SortString{}) : SortS{} [constructor{}()]
+endmodule []
+"#;
+
+/// A start whose literal writes U+00E9 as itself is no KORE text: it is refused naming
+/// kk:t492-raw-non-ascii-literal, with the citation and the literal's pre-order node in the
+/// cause. The contrast, the same code point written as an escape, runs: no rule applies, so its
+/// one final is the start.
+#[test]
+fn a_start_with_a_raw_character_is_refused_by_its_entry() {
+    match answer(
+        BOXED_STRING,
+        "M",
+        "Lblbox{}(\\dv{SortString{}}(\"caf\u{e9}\"))",
+    ) {
+        DirectAnswer::Refused { entry, cause } => {
+            assert_eq!(entry, "kk:t492-raw-non-ascii-literal", "{cause}");
+            assert!(cause.contains("pattern node 2"), "{cause}");
+            assert!(cause.contains("U+00E9"), "{cause}");
+            assert!(
+                cause.contains("kore-syntax.md:17-29, String literals; kore-syntax.md:323"),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    let escaped = r#"Lblbox{}(\dv{SortString{}}("caf\xe9"))"#;
+    match answer(BOXED_STRING, "M", escaped) {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact(escaped)]),
+        other => panic!("{other:?}"),
+    }
+}

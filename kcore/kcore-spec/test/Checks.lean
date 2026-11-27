@@ -30,7 +30,6 @@ import KcoreSpec.LazySound
 import KcoreSpec.FnExclusive
 import KcoreSpec.Kore.Import
 import KcoreSpec.ModelKindsWitness
-import KcoreSpec.ModelItesWitness
 import KcoreSpec.ModelOvlTwiceWitness
 import KcoreSpec.ModelSortsWitness
 

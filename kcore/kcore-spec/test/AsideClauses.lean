@@ -1,6 +1,6 @@
 /-
   Clauses that are `aside` (a `non-executable` equation: an axiom of the text that no `[owise]`
-  premise negates, so it blocks no clause). Run from the package root:
+  premise negates, so it blocks no clause). Run from the package root after `lake build KcoreSpec KcoreTests`:
   `lake env lean test/AsideClauses.lean`.
 
   - `E5`: `f2-examples/owisene.kompile.kore` (`owisene.k`, a text neighbouring fixture
@@ -25,6 +25,7 @@
     `Fails` ranges over. `FnSolves` holds (`fnSolves_c`).
 -/
 import KcoreSpec
+import KcoreTests.ModelJunkWitness
 
 set_option autoImplicit false
 set_option maxRecDepth 1000000

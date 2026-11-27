@@ -316,6 +316,10 @@ impl Display for AtSort<'_, ProofIndeterminateReason> {
         match self.reason {
             ProofIndeterminateReason::Implication => formatter
                 .write_str("whether the state implies the claim's right-hand side was not decided"),
+            ProofIndeterminateReason::Emptiness(error) => write!(
+                formatter,
+                "whether the state has an instance was not decided: {error}"
+            ),
             ProofIndeterminateReason::Rewrite(reason) => {
                 write!(formatter, "{}", reason.at(self.sort))
             }
