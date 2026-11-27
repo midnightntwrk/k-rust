@@ -3,8 +3,9 @@
 //! `plain-one-value`, naming the symbol; and a mutant that declares one is `not-admitted`, outside
 //! the score.
 //!
-//! kompile gives every equation head `function{}()`, so a K specification declares no plain
-//! symbol: the class comes from hand-written KORE, which kink-flow's own front end does not read.
+//! kompile declares every equation head it emits `function{}()` and refuses `total` without
+//! `function`, so no K specification is known to declare a plain symbol: in practice the class
+//! comes from hand-written KORE, which kink-flow's own front end does not read.
 //! The refusal is checked on the input backend of a KORE text through kink-corpus's
 //! `plain_one_value_refusal`, the function kink-flow's admission calls at stage `inputs`, and a
 //! K specification with an `anywhere` head is shown not to be refused for it.
