@@ -673,10 +673,10 @@ mod tests {
     use k_rust::backend::{
         BackendDiagnosticOutput, BindingOutput, BudgetSubjectOutput, ChainCompletionOutput,
         ChainMatchesOutput, ChainPartOutput, ChainStepMatchOutput, ChainUndecidedOutput,
-        ChosenValueOutput, ExecutionLeaf, ExecutionResult, HaltReasonOutput, KoreExecutionResult,
-        ObservedInOutput, ResultModalityOutput, SearchFailureOutput, StateMatchOutput,
-        StateMatchesOutput, UndecidedMatchReasonOutput, UndecidedStateMatchesOutput,
-        UnevaluatedHookOutput,
+        ChosenValueOutput, CountReadingsOutput, ExecutionLeaf, ExecutionResult, HaltReasonOutput,
+        KoreExecutionResult, ObservedInOutput, ResultModalityOutput, SearchFailureOutput,
+        StateMatchOutput, StateMatchesOutput, UndecidedMatchReasonOutput,
+        UndecidedStateMatchesOutput, UnevaluatedHookOutput,
     };
     use k_rust::kompile::initial_configuration::kore_sort;
     use k_rust::kore::ast::{Variable, VariableKind};
@@ -766,6 +766,7 @@ mod tests {
                 undecided: Vec::new(),
                 matched: 3,
                 refuted: 3,
+                count_readings: CountReadingsOutput::default(),
                 smt_unknowns: 0,
                 stack_stops: 0,
                 chain: None,
