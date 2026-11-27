@@ -290,8 +290,9 @@ fn awaits_decision(point: &Point, reading: &str) {
         point.entry
     );
     let krs = krs_outcomes(point);
+    // what krs does now: it stops at every input, each of which writes abc where the readings part
     assert!(
-        krs.contains(&Halt),
+        krs.iter().all(|outcome| *outcome == Halt),
         "{}: krs's outcomes {krs:?} take a reading, and the entry decides none",
         point.entry
     );
@@ -348,7 +349,7 @@ fn not_told_apart(point: &Point, reading: &str, by: &[&str]) {
         );
     }
     let krs = krs_outcomes(point);
-    assert!(krs.contains(&Halt), "{}: {krs:?}", point.entry);
+    assert!(krs.iter().all(|outcome| *outcome == Halt), "{}: {krs:?}", point.entry);
     assert!(!vectors(point, reading).contains(&krs.as_slice()));
 }
 
