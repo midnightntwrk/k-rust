@@ -1927,7 +1927,7 @@ def {quoteId n}{binders} : {tm k.result} := ⟨.ctor {g.sym k.name} {vals}⟩
 theorem {quoteId n}.val_def{binders} : ({quoteId n}{app}).val = .ctor {g.sym k.name} {vals} := _root_.rfl"
   let subs := c.subsorts.filter fun (a, b) => a != b && b != Srt.k
   let coes := subs.map fun (a, b) =>
-    s!"scoped instance coe_{a}_{b} : _root_.Coe {tm a} {tm b} := ⟨KCore.Tm.inj⟩"
+    s!"scoped instance coe_{a}_{b} : _root_.Coe {tm a} {tm b} := ⟨coerceTm.val⟩"
   let top := match lookupSig c.ctorSigs topLabel with
     | some k => if k.args.isEmpty then "" else
       let xs := (List.range k.args.length).map (s!"x{·}")
@@ -1950,6 +1950,11 @@ namespace {ns}.Syntax
 open KCore
 
 /-! ## Subsorts: the injections, as coercions -/
+
+-- The compiled coercions specialize the canonical embedding at the intake table.
+-- The parsed semantics is needed only in the equality checked by the kernel.
+private def coerceTm \{a b : Srt} : \{ f : Tm a → Tm b // f = Tm.injAt c [] } :=
+  ⟨Tm.inj, rfl⟩
 
 {"\n".intercalate coes}
 

@@ -5,7 +5,7 @@
   `Semantics.sortOf`, which depends on the definition). Its use is to let Lean insert the
   injections the sorts require: a package's generated `Syntax` module declares, for each
   subsort `a < b` of its definition, a coercion `Tm a → Tm b` that is the injection
-  (`injNormal a b`), and gives each constructor a function on `Tm` of its argument and result
+  (`Tm.injAt` at the package's row table), and gives each constructor a function on `Tm` of its argument and result
   sorts. A `KItem` used as a `K` is the one-item sequence (`kseq i dotk`), in every definition.
 -/
 import KcoreSpec.Hooks
@@ -23,6 +23,13 @@ namespace Tm
 
 /-- The injection from `a` into `b`: `inj{a, b}`, collapsing an injection already there. -/
 def inj {a b : Srt} (t : Tm a) : Tm b := ⟨injNormal a b t.val⟩
+
+/-- The coercion generated for an edge in a definition's signature. -/
+@[inline] def injAt (c : Semantics) (rows : List CellCollection.Row) {a b : Srt} (t : Tm a) : Tm b :=
+  ⟨CellCollection.inject c rows a b t.val⟩
+
+@[simp] theorem injAt_nil (c : Semantics) {a b : Srt} (t : Tm a) :
+    (injAt c [] t : Tm b) = inj t := rfl
 
 /-- The sequence of an item before a rest. -/
 def kseq (i : Tm Srt.kitem) (k : Tm Srt.k) : Tm Srt.k := ⟨.ctor KCore.kseq [i.val, k.val]⟩

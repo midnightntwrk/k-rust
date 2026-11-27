@@ -6,6 +6,7 @@ import KcoreSpec.DecreasingL
 import KcoreSpec.CollExecSound
 import KcoreSpec.Cert
 import KcoreSpec.CollExecCmd
+import KcoreSpec.Fire
 
 namespace CanonValueTest
 open KCore KCore.CellCollection
@@ -245,6 +246,15 @@ private def inConcat (first : Term) := Term.app concat [first, .var 1]
 private def injPart := inConcat (.inj C Y (.var 0))
 private def elemPart := inConcat (.app entry [.var 0])
 private def parts : Subst := [(1,.set Y []), (0,x)]
+
+private def namedImage := Term.as (.inj C Y (.var 0)) 1
+private def imageBindings : Subst := [(1,sx), (0,x)]
+
+theorem fire_singleton_alias : PatValAt s ss imageBindings namedImage sx :=
+  PatValAt.of_instP imageBindings namedImage (by decide +kernel) (by decide +kernel)
+
+example : (Tm.injAt s ss (⟨x⟩ : Tm C) : Tm Y).val = sx ∧
+    (Tm.injAt m ms (⟨mx⟩ : Tm Y) : Tm I).val = .inj C I x := by decide +kernel
 
 private def certCore (map : Bool) : Semantics :=
   let c := fixture map
