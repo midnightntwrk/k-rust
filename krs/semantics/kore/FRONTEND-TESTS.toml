@@ -17,6 +17,14 @@
 # analogue of an equivalent mutant. The test checks it over the tabulated inputs; the argument
 # closes the rest.
 #
+# [[evidence]]: `mutant`, an evidence mutant <tNNN>-<what>-evidence of a settled frontend entry (an
+# alternative a tool's behaviour supports that is no reading of the text, so no reading id), with
+# `kompile_exit`, the exit evidence.json records for the entry's text, `test` and `argument`. Its
+# test asserts what krs does on the input that tells the mutant from the ruling. kore.k's mutants
+# are native/MUTATIONS.toml's, kink's edits of kore.k, which has no KORE of the text to edit, so a
+# frontend evidence mutant stands here. It is uncovered until a test asserts that krs computes the
+# ruling's outcome there (no row form records that yet).
+#
 # The test `the_index_names_exactly_the_tests_here` of krs/crates/krs-exec/tests/frontend_readings.rs
 # checks that these rows are exactly the tests there.
 
@@ -68,9 +76,11 @@ test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_prec_order"
 reading = "kk:t435-literal-rule-view#rest"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_rest"
 
-[[control]]
-reading = "kk:t112-prio-owise-written-rejected#sentences-as-written"
-test = "krs/crates/krs-exec/tests/frontend_readings.rs::t112_sentences_as_written"
+[[evidence]]
+mutant = "t112-not-a-definition-evidence"
+kompile_exit = 113
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t112_not_a_definition_evidence"
+argument = '''kk:t112-prio-owise-written-rejected is settled: the K text is a definition, its two rules as written. kompile 7.1.337 writes a definition and then refuses it (exit 113, kompile.txt), and no sentence of K's text supports reading that refusal as the text having no meaning (k-rust-a8, 2026-11-28), so not-a-definition is no reading of the text: it is this evidence mutant, a consumer that refuses the text as kompile does. The text, compiled, is the one input: the ruling compiles it, the mutant refuses it. krs's frontend refuses it now, as the mutant does, so the mutant is uncovered until krs compiles the text.'''
 
 [[not_distinguishable]]
 reading = "kk:t431-literal-keyword-and-token#per-production-arbitrary"

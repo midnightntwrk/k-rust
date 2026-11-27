@@ -4,8 +4,9 @@
 //! `kk:t430-literal-two-prec`, `kk:t431-literal-keyword-and-token`,
 //! `kk:t433-literal-own-prec-before-regex`, `kk:t434-literal-equal-prec-regex` and
 //! `kk:t435-literal-rule-view` ask how a literal token production ranks against another literal or
-//! against a regular expression; `kk:t112-prio-owise-written-rejected` asks whether a rule that
-//! writes `owise` and `priority` beside another rule leaves a definition. kompile rejects every text
+//! against a regular expression; `kk:t112-prio-owise-written-rejected`, settled, rules that the text
+//! whose rule writes `owise` and `priority` beside another rule is a definition, kompile's rejection
+//! of it being the evidence mutant `t112-not-a-definition-evidence`. kompile rejects every text
 //! of these entries, so they have no KORE and kore.k cannot speak to them. Each test here loads the
 //! entry's committed text (`include_str!`), runs krs's frontend (the pinned `k-rust` loader,
 //! program parser, rule parser and compiler) on the inputs where the readings differ, and compares
@@ -201,9 +202,11 @@ const T435: Point = Point {
 };
 
 /// `kk:t112-prio-owise-written-rejected`: a rule writing `[owise, priority(40)]` beside a second
-/// rewrite rule. sentences-as-written: the text is a definition, its two rules as written;
-/// not-a-definition: the text is refused. The one input is the text, compiled by krs's frontend;
-/// the control is the same module with the first rule's attributes removed.
+/// rewrite rule. The entry is settled: the text is a definition, its two rules as written (its
+/// ruling, `ruling`). kompile's rejection of the text (exit 113) is no reading but the evidence
+/// mutant `t112-not-a-definition-evidence`, a consumer that refuses the text. The one input is the
+/// text, compiled by krs's frontend; the control is the same module with the first rule's
+/// attributes removed.
 const T112: Point = Point {
     entry: "kk:t112-prio-owise-written-rejected",
     text: include_str!(
@@ -224,8 +227,8 @@ endmodule
     },
     control: None,
     readings: &[
-        ("sentences-as-written", &[&[Parses]]),
-        ("not-a-definition", &[&[NoParse]]),
+        ("ruling", &[&[Parses]]),
+        ("t112-not-a-definition-evidence", &[&[NoParse]]),
     ],
     krs: &[NoParse],
     krs_compiles: false,
@@ -458,9 +461,28 @@ control_tests! {
         t435_literal_first(T435, "literal-first", false);
     "kk:t435-literal-rule-view#prec-order" => t435_prec_order(T435, "prec-order", false);
     "kk:t435-literal-rule-view#rest" => t435_rest(T435, "rest", true);
-    "kk:t112-prio-owise-written-rejected#sentences-as-written" =>
-        t112_sentences_as_written(T112, "sentences-as-written", false);
 }
+
+/// `t112-not-a-definition-evidence`, the evidence mutant of the settled
+/// `kk:t112-prio-owise-written-rejected`: a consumer that refuses the text, as kompile does (exit
+/// 113). The text tells it from the ruling, which compiles it; krs's frontend refuses it now, as the
+/// mutant does, so the mutant is not killed: it is killed once krs compiles the text (and this test
+/// is rewritten to assert so). The registry has no row for the entry.
+#[test]
+fn t112_not_a_definition_evidence() {
+    distinguishing_control(&T112, "t112-not-a-definition-evidence", true);
+    assert!(
+        !vectors(&T112, "ruling").contains(&T112.krs),
+        "krs computes the ruling's outcome on the text now: the mutant is killed"
+    );
+}
+
+/// Each frontend evidence mutant and the name of its test, which the index's `[[evidence]]` rows
+/// are checked against.
+const EVIDENCE_TESTS: &[(&str, &str)] = &[(
+    "t112-not-a-definition-evidence",
+    "t112_not_a_definition_evidence",
+)];
 
 /// The test of a reading no input tells apart: every outcome vector it admits is admitted by the
 /// readings `by` too, so a parser whose outcomes are the reading's implements one of those as well.
@@ -585,8 +607,8 @@ fn every_point_states_one_outcome_per_input_for_each_reading() {
     }
 }
 
-/// The `reading` and `test` of each row of FRONTEND-TESTS.toml's table `key`, and every row's other
-/// string fields, by name.
+/// The `reading` (for `[[evidence]]`, the `mutant`) and `test` of each row of FRONTEND-TESTS.toml's
+/// table `key`, every row's other string fields checked present.
 fn index_rows(index: &toml::Table, key: &str) -> Vec<(String, String)> {
     index
         .get(key)
@@ -601,8 +623,17 @@ fn index_rows(index: &toml::Table, key: &str) -> Vec<(String, String)> {
                     .unwrap_or_else(|| panic!("a [[{key}]] row without {name}: {row:?}"))
                     .to_owned()
             };
-            if key == "not_distinguishable" {
+            if key == "not_distinguishable" || key == "evidence" {
                 field("argument");
+            }
+            if key == "evidence" {
+                assert!(
+                    row.get("kompile_exit")
+                        .and_then(toml::Value::as_integer)
+                        .is_some_and(|code| code != 0),
+                    "an [[evidence]] row without a nonzero kompile_exit: {row:?}"
+                );
+                return (field("mutant"), field("test"));
             }
             (field("reading"), field("test"))
         })
@@ -623,6 +654,7 @@ fn the_index_names_exactly_the_tests_here() {
     for (key, tests) in [
         ("control", CONTROL_TESTS),
         ("not_distinguishable", NOT_TOLD_APART_TESTS),
+        ("evidence", EVIDENCE_TESTS),
     ] {
         let mut indexed = index_rows(&index, key);
         let mut expected = tests

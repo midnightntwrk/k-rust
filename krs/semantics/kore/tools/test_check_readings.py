@@ -1229,7 +1229,7 @@ class Frontend(unittest.TestCase):
         lines = check.readings_lines(report, seen)
         self.assertTrue(lines[0].startswith('readings: 3 reading ids, '), lines[0])
         self.assertIn('frontend: 3 frontend ids: 0 covered, 1 with a distinguishing control, 1 not distinguishable, '
-                      '1 with no control (FRONTEND-TESTS.toml), 0 faults', lines)
+                      '1 with no control (FRONTEND-TESTS.toml); 0 evidence mutants, uncovered (no krs test compiles the text); 0 faults', lines)
         self.assertFalse(check.readings_fail(report, seen))
 
     def test_no_file_and_header_only_file(self):
@@ -1240,7 +1240,7 @@ class Frontend(unittest.TestCase):
             self.assertEqual(report['frontend']['faults'], [])
             lines = check.readings_lines(report, check.ratchet(report, None))
             self.assertIn('frontend: 0 frontend ids: 0 covered, 0 with a distinguishing control, 0 not '
-                          'distinguishable, 0 with no control (FRONTEND-TESTS.toml), 0 faults', lines)
+                          'distinguishable, 0 with no control (FRONTEND-TESTS.toml); 0 evidence mutants, uncovered (no krs test compiles the text); 0 faults', lines)
             self.assertTrue(lines[0].startswith('readings: 6 reading ids, '), lines[0])
 
     def test_row_faults_fail_the_run(self):
@@ -1274,7 +1274,7 @@ class Frontend(unittest.TestCase):
         lines = check.readings_lines(report, seen)
         self.assertIn(f'frontend: FAIL {c} 1: unknown key status', lines)
         self.assertIn('frontend: 3 frontend ids: 0 covered, 1 with a distinguishing control, 0 not distinguishable, '
-                      '2 with no control (FRONTEND-TESTS.toml), 9 faults', lines)
+                      '2 with no control (FRONTEND-TESTS.toml); 0 evidence mutants, uncovered (no krs test compiles the text); 9 faults', lines)
 
     def test_file_faults(self):
         for text, fault in (('[[control]\n', 'FRONTEND-TESTS.toml does not parse: '),
@@ -1295,6 +1295,40 @@ class Frontend(unittest.TestCase):
             report = self.package(frontend((self.FIRST, self.TEST)), exit_code=code).report()
             self.assertEqual(report['frontend']['faults'], [fault])
             self.assertTrue(check.readings_fail(report, check.ratchet(report, None)))
+
+    def test_an_evidence_row_records_an_uncovered_evidence_mutant(self):
+        row = {'mutant': 't91-refused-evidence', 'kompile_exit': 113, 'test': self.TEST, 'argument': 'kompile refuses it'}
+        p = self.package(frontend(row, form='evidence'))
+        report = p.report()
+        self.assertEqual(report['frontend']['faults'], [])
+        self.assertEqual(report['frontend']['ids'], [])
+        self.assertEqual(report['frontend']['evidence'], ['t91-refused-evidence'])
+        self.assertEqual(report['evidence_mutants']['t91-refused-evidence'],
+                         {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered', 'frontend': True,
+                          'kompile_exit': 113, 'test': self.TEST, 'why': check.NO_KRS_KILL})
+        seen = check.ratchet(report, {'strict': False})
+        self.assertIn('evidence mutant t91-refused-evidence: uncovered and not in the baseline', seen['faults'])
+        self.assertIn('frontend: 0 frontend ids: 0 covered, 0 with a distinguishing control, 0 not distinguishable, '
+                      '0 with no control (FRONTEND-TESTS.toml); 1 evidence mutants, uncovered (no krs test compiles '
+                      'the text); 0 faults', check.readings_lines(report, seen))
+
+    def test_evidence_row_faults(self):
+        good = {'mutant': 't91-refused-evidence', 'kompile_exit': 113, 'test': self.TEST, 'argument': 'x'}
+        p = self.package(frontend(
+            dict(good, kompile_exit=0),
+            dict(good, mutant='t99-refused-evidence'),
+            dict(good, mutant='t91-refused'),
+            dict(good, mutant='t91-kore-evidence'),
+            dict(good, kompile_exit=1),
+            dict(good, kompile_exit=1), form='evidence'), mutations=mutation('t91-kore-evidence', 'x'))
+        e = 'FRONTEND-TESTS.toml [[evidence]]'
+        self.assertEqual(p.report()['frontend']['faults'], [
+            f'{e} 1: kompile_exit is no nonzero integer',
+            f'{e} 2: t99-refused-evidence is no evidence mutant of one entry (<tNNN>-<what>-evidence)',
+            f'{e} 3: t91-refused is no evidence mutant of one entry (<tNNN>-<what>-evidence)',
+            f'{e} 4: t91-kore-evidence is a mutant of native/MUTATIONS.toml, an edit of kore.k',
+            f'{e} 6: another row names t91-refused-evidence',
+            'FRONTEND-TESTS.toml: kk:t91-one-point: an [[evidence]] row states kompile exit 1, evidence.json records 113'])
 
     def test_a_record_of_a_frontend_id_is_a_fault(self):
         p = self.package(frontend((self.FIRST, self.TEST)), unmutated=record(self.SECOND))

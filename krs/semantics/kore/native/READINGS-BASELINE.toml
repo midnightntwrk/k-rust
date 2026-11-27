@@ -40,8 +40,6 @@ strict = false
 "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t104-kseq-attributes#free-sequences" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t104-kseq-attributes#stated-laws-only" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t112-prio-owise-written-rejected#not-a-definition" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t112-prio-owise-written-rejected#sentences-as-written" = { status = "distinguishing-control" }
 "kk:t125-req-or#can-evaluate-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t125-req-or#evaluates-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t13-fn-no-equation#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
@@ -296,3 +294,4 @@ strict = false
 "kk:t90-float-literal-forms#prose-form" = { status = "uncovered", waits_on = "MUTCOV" }
 
 [evidence]
+"t112-not-a-definition-evidence" = { status = "uncovered" }

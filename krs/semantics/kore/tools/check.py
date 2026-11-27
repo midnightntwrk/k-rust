@@ -89,7 +89,12 @@ why no input separates it. A frontend id is covered-by-krs-case only where KCore
 its point and a test asserts that krs computes the decided reading's outcome on its control; no
 row form records that yet, since no frontend point is decided, and the Rust test beside the named
 tests fails once a registry row lands for its entry. A frontend id no row names is uncovered (no krs
-control). A row of the wrong form, naming no reading id of the catalogue, naming one twice, or
+control). An [[evidence]] row (`mutant`, `kompile_exit`, `test`, `argument`; a8, 2026-11-28) records
+an evidence mutant of a frontend entry, kompile's rejection where the entry rules the text a
+definition: named <tNNN>-<what>-evidence of one entry, no mutant of native/MUTATIONS.toml (kink
+edits kore.k, which has no KORE of the text), its `kompile_exit` the exit evidence.json records. It
+is listed with the evidence mutants, uncovered until a test asserts that krs compiles the text (no
+row form records that yet). A row of the wrong form, naming no reading id of the catalogue, naming one twice, or
 naming one a mutant takes, is a fault, and fails the run. A default (or a policy's picks) whose conditions hold with every
 alternative killed or recorded-no-mutation, at least one recorded, is covered-with-recorded (a8), a
 status of its own that lists the recorded alternatives. A mutant takes a reading
@@ -125,7 +130,8 @@ apart, covered iff killed. A READINGS.toml row covers nothing.
   frontend   a row of FRONTEND-TESTS.toml of the wrong form, naming no reading it may name, or of
              an entry whose text kompile accepted, fails the run; the frontend ids are counted on a
              line of their own, `N frontend ids: C covered, D with a distinguishing control, E not
-             distinguishable, U with no control`, and out of the readings line's counts.
+             distinguishable, U with no control; V evidence mutants`, and out of the readings
+             line's counts; an [[evidence]] row's exit that is not evidence.json's fails the run.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -1452,8 +1458,17 @@ NOT_DISTINGUISHABLE = 'not-distinguishable'
 # (`reading`, `test`, `argument`); a Rust test beside the named tests checks the rows against the
 # tests that exist, and that KCore's registry has no row for their entries
 FRONTEND_FILE = 'FRONTEND-TESTS.toml'
-FRONTEND_FORMS = {'control': ('reading', 'test'), 'not_distinguishable': ('reading', 'test', 'argument')}
+# [[evidence]] rows (a8, 2026-11-28): an evidence mutant of a frontend point, kompile's rejection of a
+# text a settled entry reads as a definition (`mutant` <tNNN>-<what>-evidence, `kompile_exit` the
+# exit evidence.json records, `test`, `argument`). native/MUTATIONS.toml holds kore.k's mutants only,
+# and kink mutates kore.k, which has no KORE of such a text to edit, so the mutant is recorded here;
+# it is killed only where a test asserts that krs's frontend compiles the text, a form no row
+# records yet, so it is uncovered
+FRONTEND_FORMS = {'control': ('reading', 'test'), 'not_distinguishable': ('reading', 'test', 'argument'),
+                  'evidence': ('mutant', 'kompile_exit', 'test', 'argument')}
 FRONTEND_STATUS = {'control': DISTINGUISHING_CONTROL, 'not_distinguishable': NOT_DISTINGUISHABLE}
+# the why of a frontend evidence mutant: no form records a kill
+NO_KRS_KILL = 'no krs test compiles the text'
 # the why of a frontend id no row names
 NO_KRS_CASE = f'no krs control ({FRONTEND_FILE})'
 # a default (or a policy's picks) whose alternatives are each killed or recorded-no-mutation, at least
@@ -1609,23 +1624,44 @@ def is_test_path(text):
             and name.isidentifier() and name.isascii())
 
 
-def frontend_check(rows, ids):
-    """(cases, faults) of FRONTEND-TESTS.toml's (form, row)s against the report's `ids` (each with
-    its `mutants`): cases, reading id -> (its status class, its test), of the rows without a fault. A
-    row's keys are its form's, each a non-empty string, `test` of the form `<path>.rs::<name>`; its
+def frontend_check(rows, ids, numbers=None, mutations=()):
+    """(cases, evidence, faults) of FRONTEND-TESTS.toml's (form, row)s against the report's `ids`
+    (each with its `mutants`): cases, reading id -> (its status class, its test), and evidence,
+    mutant id -> its row, of the rows without a fault. A row's keys are its form's, each a non-empty
+    string but `kompile_exit`, a nonzero integer; `test` is of the form `<path>.rs::<name>`. A
     reading is a reading id of the catalogue, named once in the file, and taken by no mutant (one
-    that takes it is a kore.k edit that speaks to it, so its entry is not out of kore.k's reach)."""
+    that takes it is a kore.k edit that speaks to it, so its entry is not out of kore.k's reach). An
+    evidence mutant is named <tNNN>-<what>-evidence of one entry (`numbers`, number -> entry ids),
+    once, and is no mutant of native/MUTATIONS.toml (`mutations`, its ids)."""
     by_id = {r['id']: r for r in ids}
-    cases, faults, seen = {}, [], {}
+    cases, evidence, faults, seen = {}, {}, [], {}
     index = dict.fromkeys(FRONTEND_FORMS, 0)
     for form, row in rows:
         index[form] += 1
         where = f'{FRONTEND_FILE} [[{form}]] {index[form]}'
         keys = FRONTEND_FORMS[form]
         own = [f'unknown key {k}' for k in sorted(set(row) - set(keys))]
-        own += [f'{k} is no non-empty string' for k in keys if not is_text(row.get(k))]
+        own += [f'{k} is no non-empty string' for k in keys if k != 'kompile_exit' and not is_text(row.get(k))]
+        if 'kompile_exit' in keys:
+            code = row.get('kompile_exit')
+            if not isinstance(code, int) or isinstance(code, bool) or code == 0:
+                own.append('kompile_exit is no nonzero integer')
         if not own and not is_test_path(row['test']):
             own.append(f'test {row["test"]!r} is not <path>.rs::<test name>')
+        if not own and form == 'evidence':
+            mid = row['mutant']
+            entry = evidence_entry(mid, numbers or {})
+            if entry is None:
+                own.append(f'{mid} is no evidence mutant of one entry (<tNNN>-<what>{EVIDENCE})')
+            elif mid in evidence:
+                own.append(f'another row names {mid}')
+            elif mid in mutations:
+                own.append(f'{mid} is a mutant of native/MUTATIONS.toml, an edit of kore.k')
+            if own:
+                faults += [f'{where}: {f}' for f in own]
+            else:
+                evidence[mid] = dict(row, entry=entry)
+            continue
         if not own:
             hid = row['reading']
             r = by_id.get(hid)
@@ -1640,14 +1676,15 @@ def frontend_check(rows, ids):
             faults += [f'{where}: {f}' for f in own]
         else:
             cases[row['reading']] = (FRONTEND_STATUS[form], row['test'])
-    return cases, faults
+    return cases, evidence, faults
 
 
-def frontend_only_faults(package, entries):
+def frontend_only_faults(package, entries, exits=None):
     """The faults of the frontend-only property at the entries `entries` (their ids): every text of
     such an entry is rejected by kompile, as its evidence.json records (`kompile.exit`, nonzero).
     An entry whose evidence records no kompile run, or an accepted text (exit 0), is a fault: kore.k
-    can speak to a text kompile accepts, so its readings are no frontend ids. JSON plumbing only."""
+    can speak to a text kompile accepts, so its readings are no frontend ids. `exits`, entry id -> the
+    exits that [[evidence]] rows state for it: each must be the recorded one. JSON plumbing only."""
     dirs = {}
     for d in entries_of(package):
         entry, _ = load(d)
@@ -1664,6 +1701,10 @@ def frontend_only_faults(package, entries):
         elif exit_code == 0:
             faults.append(f'{FRONTEND_FILE}: kk:{eid}: kompile accepted its text (evidence.json, exit 0); '
                           'it is no frontend entry')
+        else:
+            faults += [f'{FRONTEND_FILE}: kk:{eid}: an [[evidence]] row states kompile exit {code}, '
+                       f'evidence.json records {exit_code}'
+                       for code in sorted((exits or {}).get(eid, ())) if code != exit_code]
     return faults
 
 
@@ -2116,11 +2157,15 @@ def reading_coverage(package, registry=None):
     # a reading of, outside kore.k's coverage; each such entry is frontend-only, kompile rejecting
     # its text
     frontend_raw, frontend_fault = frontend_rows(package)
-    cases, frontend_faults = frontend_check(frontend_raw, ids)
+    cases, frontend_evidence, frontend_faults = frontend_check(
+        frontend_raw, ids, numbers, {mid for mid, _ in mutations})
     if frontend_fault:
         frontend_faults.insert(0, frontend_fault)
     frontend_entries = {r['entry'] for r in ids if r['id'] in cases}
-    frontend_faults += frontend_only_faults(package, frontend_entries)
+    exits = {}
+    for row in frontend_evidence.values():
+        exits.setdefault(row['entry'][3:], set()).add(row['kompile_exit'])
+    frontend_faults += frontend_only_faults(package, frontend_entries | set(exits), exits)
     for row in ids:
         row['frontend'] = row['entry'] in frontend_entries
     frontend_ids = [r['id'] for r in ids if r['frontend']]
@@ -2245,6 +2290,11 @@ def reading_coverage(package, registry=None):
                            'status': 'covered' if mid in killed else UNCOVERED,
                            **({'waived': waived_why(waived[mid])} if mid in waived else {})}
                      for mid, _ in mutations if mid in evidence}
+    # a frontend evidence mutant (FRONTEND-TESTS.toml [[evidence]]): kompile's rejection, killed only
+    # where a test asserts that krs compiles the text, which no row form records yet
+    for mid, row in sorted(frontend_evidence.items()):
+        evidence_rows[mid] = {'entry': row['entry'], 'killed': False, 'status': UNCOVERED, 'frontend': True,
+                              'kompile_exit': row['kompile_exit'], 'test': row['test'], 'why': NO_KRS_KILL}
     hypothesis_ids = sorted(blocks)
     return {'counts': counts, 'ids': ids,
             'families': dict(sorted(families.items(), key=lambda kv: (-kv[1], kv[0]))),
@@ -2256,6 +2306,7 @@ def reading_coverage(package, registry=None):
                          'counts': {cls: sum(1 for r in ids if r['frontend'] and status_class(r['status']) == cls)
                                     for cls in FRONTEND_CLASSES},
                          'tests': {h: cases[h][1] for h in frontend_ids if h in cases},
+                         'evidence': sorted(frontend_evidence),
                          'faults': frontend_faults},
             'hypotheses_without_readings_row': [h for h in hypothesis_ids if h not in rows],
             'mismatched_taken_names': mismatched,
@@ -2437,7 +2488,8 @@ def readings_lines(report, verdict):
     lines.append(f'frontend: {len(frontend["ids"])} frontend ids: {fc[COVERED_BY_KRS_CASE]} covered, '
                  f'{fc[DISTINGUISHING_CONTROL]} with a distinguishing control, '
                  f'{fc[NOT_DISTINGUISHABLE]} not distinguishable, {fc[UNCOVERED]} with no control '
-                 f'({FRONTEND_FILE}), {len(frontend["faults"])} faults')
+                 f'({FRONTEND_FILE}); {len(frontend["evidence"])} evidence mutants, uncovered ({NO_KRS_KILL}); '
+                 f'{len(frontend["faults"])} faults')
     word ='FAIL' if verdict['strict'] else 'would fail'
     # report only, an uncovered id with no node is counted, not listed (--readings-report lists it)
     nodeless = [f for f in verdict['faults'] if f.endswith(NO_NODE)]
