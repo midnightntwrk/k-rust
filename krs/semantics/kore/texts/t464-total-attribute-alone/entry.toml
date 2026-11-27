@@ -106,3 +106,9 @@ text = "Ticket TOTALATTR (2026-11-27): krust reads total{}() as exactly one valu
 [[note]]
 implementation = "kore.k"
 text = "Ticket TOTALATTR (2026-11-27): the native kore.k reads nothing from total{}() (KK-EQ-TOTAL-ATTR). At a symbol without function{}(), this entry's text, reading nothing is the reading states-nothing. At a symbol that also carries function{}() it reads less than kk:t465-total-with-function rules (it drops the lower bound)."
+
+[default]
+parameter = "total-attribute-meaning"
+reading = "at-least-one"
+decided_by = "KCore"
+reason = '''K's text defines total without condition: a total symbol's application "cannot be equal to bottom" (user_manual.md:546-548), and :551-552 restates that meaning in its own parenthesis while speaking of what tools implement. At-least-one is the sentence that definition states (definedness at every argument). Exactly one is not a reading of the text for total alone; with function{}() it is kk:t465-total-with-function's settled case. States-nothing is the weakest reading and stays the invariant baseline: it claims nothing the default does not.'''
