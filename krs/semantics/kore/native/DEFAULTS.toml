@@ -242,3 +242,26 @@ entry = "kk:t356-list-off-range"
 parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
 labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]
+
+# MINTSLICE (HOOK-PLAN.md 6.2): an MInt literal out of range under some reading of "value" is the
+# machine integer of its residue modulo 2^N (kore.k section 11, MINTSLICE, mintIn). Alternatives:
+# no-value, t427-no-value-taken; rest, t427-rest-taken (c340-mintslice-values,
+# c341-mintslice-t427-residue).
+[[default]]
+entry = "kk:t427-mint-literal-width"
+parameter = "mint-literal-out-of-range"
+reading = "kk:t427-mint-literal-width#residue"
+labels = ["KORE-NATIVE.t427-mint-literal-residue"]
+
+# MINTSLICE: the four MInt divisions at a zero divisor (kore.k section 11, MINTSLICE, mintDivZero).
+# Alternatives: rest, t441-rest-taken; some-value, t441-some-value-taken; no-value at the moduli,
+# t441-no-value-taken; modulus-dividend at the quotients, t441-modulus-dividend-taken.
+[[default]]
+entry = "kk:t441-mint-division-by-zero"
+parameter = "mint-division-by-zero"
+policy = "stated-value-else-none"
+picks = ["modulus-dividend", "no-value"]
+labels = ["KORE-NATIVE.t441-mint-rem-zero-dividend", "KORE-NATIVE.t441-mint-div-zero-no-value"]
+[default.controls]
+modulus-dividend = ["c342-mintslice-t441-rem-zero"]
+no-value = ["c343-mintslice-t441-div-zero"]
