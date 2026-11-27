@@ -340,11 +340,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "definition.rs reads functional{}() as exactly one value per argument (functional-axiom)",
     ),
     row(
-        "constructor-term-value-count",
-        "follows",
-        "term.rs SymbolAttributes::exactly_one_value is true at every constructor (one-value), built in on every route and recorded nowhere",
-    ),
-    row(
         "rule-with-two-priorities",
         "follows",
         "rule_order reads priority-smaller and records it (OpenPoint::RULE_WITH_TWO_PRIORITIES)",
@@ -637,6 +632,12 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: ANYWHERE_PRODUCTION_VALUE,
         problem: "is-value, the default, but silent and in every reading mode: kompile writes such a production function{}() beside value-production{}() without functional{}() (module_to_kore.rs partial_value_production), definition.rs symbol_attributes makes it partial and no declared function (term.rs head_role: HeadRole::EquationHead), and definedness.rs apply_ceil_equation discharges its \\ceil by BackendDefinition::irreducible_application_is_defined (then value_production_ceil_equations) wherever the simplifier's certificate or instance normality shows no equation reduces it (data_term.rs H2 admits it as a data head on the same marker), elsewhere keeping the \\ceil owed; no open point records it and strict mode does not halt there; fixed on krust-plain-t491-recorded",
+    },
+    // Pre-existing behaviour found on main: the default is taken but recorded nowhere, the
+    // silent-decision defect, so no disposition fits.
+    BlockedRow {
+        row: "constructor-term-value-count",
+        problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
     },
 ];
 

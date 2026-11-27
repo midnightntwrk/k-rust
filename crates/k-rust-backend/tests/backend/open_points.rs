@@ -448,6 +448,8 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "total-attribute-meaning",
             "injective-attribute-meaning",
             "anywhere-production-value",
+            // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
+            "constructor-term-value-count",
         ]
     );
 }
