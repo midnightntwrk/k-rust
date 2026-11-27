@@ -829,7 +829,9 @@ inductive ReadingNote where
   An equation reads the conjunction as the strict conjunction of the Bᵢ (`conjTerms`), the K
   sequence of the Bᵢ `_==K_` that of as many `true`, which is `⌈B₁ = true⌉ ∧ … ∧ ⌈Bₙ = true⌉` under
   `_==K_`'s `functional` axiom and its sentence `((K1 ==K K2) = true) = (K1 = K2)`, which a text
-  declaring `_==K_` must hold (`hookEqualityUnstated`). An equation's `ensures`, and its `requires`
+  declaring `_==K_` must hold to use that encoding. Where the declaration lacks those sentences,
+  `eqnReqCut` reads an equation's `requires` conjunct by conjunct, omitting `true = true`.
+  An equation's `ensures`, and its `requires`
   under the negation of an `[owise]` or larger-priority equation, ask the converse of the
   entailment too, so an equation reads the conjunction only where every Bᵢ is `singleValued`
   (`eqnCondTerm`). -/
@@ -2601,15 +2603,31 @@ def condCuts (N : Names) (vs : List Var) (b : Kore.Pattern) :
     let (cs, vs) ← condCutMems N vs ms
     pure (ts, cs, ps, vs)
 
-/-- An equation's `requires` B: where `condCutTaken` holds, the strict conjunction of the terms
-`condCuts` gives (none for none) and its conditions, which are `Clause.pre`'s, refused
-`patternConnective` (`\and`) where two or more terms are read and a conjunct as cut is not
-`singleValued` (as `eqnCondOK`); otherwise `eqnCondTerm` and no condition. -/
+/-- The Bool literal `b`. -/
+def boolT (b : Bool) : Term := .dv Srt.bool (.bool b)
+
+/-- `\equals{Bool,_}(b, true)`: the Bool term b is true. -/
+def isTrueC (b : Term) : Cond := .equals Srt.bool b (boolT true)
+
+/-- A Boolean intersection whose strict conjunction would need an unstated K equality law. -/
+def needsDirectGuard (N : Names) (b : Kore.Pattern) : Bool :=
+  (boolConj b).length > 1 && !isPred b && (N.eqUnstated.lookup kEq).isSome
+
+/-- An equation's `requires` B. A cut contributes its memberships to `Clause.pre`.
+For a conjunction of single-valued Bool terms, their intersection is exactly the singleton
+`true` iff each term is exactly that singleton. When the text lacks the equality law needed
+by `conjTerms`, omit reflexive `true = true` tests, keep the first remaining term as the guard
+and the remaining equalities in `Clause.pre`.
+Both forms use the same single-valuedness check, also under a priority exclusion. -/
 def eqnReqCut (N : Names) (vs : List Var) (b : Kore.Pattern) :
     Rd (Option Term × List Cond × List Var) :=
-  if condCutTaken b then do
+  let direct := needsDirectGuard N b
+  if condCutTaken b || direct then do
     let (ts, cs, ps, vs) ← condCuts N vs b
     unless ps.length ≤ 1 || singleValuedList N ps do fail .patternConnective "\\and"
+    if direct then
+      let guards := ts.filter (!Term.beq · (boolT true))
+      return (guards.head?, guards.tail.map isTrueC ++ cs, vs)
     if ts.length > 1 then N.hookEqE kEq
     pure (conjTerms ts, cs, vs)
   else do
@@ -3279,12 +3297,6 @@ def disjC : List Cond → Cond
   | p :: ps => .or p (disjC ps)
 
 /-! ## Shared -/
-
-/-- The Bool literal `b`. -/
-def boolT (b : Bool) : Term := .dv Srt.bool (.bool b)
-
-/-- `\equals{Bool,_}(b, true)`: the Bool term b is true. -/
-def isTrueC (b : Term) : Cond := .equals Srt.bool b (boolT true)
 
 /-- The text holds the `functional` sentence of the equation's function: the function has exactly
 one element at every argument list. -/
@@ -4744,7 +4756,9 @@ def clauseExclRead (N : Names) (msrc : String) (e : RawEqn) (excl : Option Kore.
         match ← need (req? r) .requiresShape with
         | none => pure (ps, evs)
         | some rq =>
-          if condCutTaken rq then do let (_, _, _, evs) ← condCuts N evs rq; pure (ps, evs)
+          if condCutTaken rq || needsDirectGuard N rq then do
+            let (_, _, _, evs) ← condCuts N evs rq
+            pure (ps, evs)
           else do let (_, evs) ← condTerm N evs rq; pure (ps, evs)
       | _ => fail .exclusionShape
     let π ← need (bs.mapM fun b => do
