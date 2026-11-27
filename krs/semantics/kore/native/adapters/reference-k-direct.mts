@@ -396,8 +396,10 @@ export class LiveBackend implements Backend {
   }
 
   async open(): Promise<Opened> {
+    // Under `timeout` at the clock, as kore-exec is: the server's scope is not the adapter's, so a
+    // stop of the adapter by kink's time_ms would otherwise leave it running.
     this.server = startGuarded(this.dir, "server", [
-      this.tools.rpc, this.definition, "--module", this.module, "--server-port", "0", "--fallback-on", FALLBACK_ON,
+      "timeout", "-k", "5", `${Math.max(1, Math.ceil(this.remaining() / 1000))}s`, this.tools.rpc, this.definition, "--module", this.module, "--server-port", "0", "--fallback-on", FALLBACK_ON,
     ]);
     const started = Date.now();
     for (;;) {
