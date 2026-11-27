@@ -16365,6 +16365,76 @@ fn a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative() 
     );
 }
 
+/// An instance at a non-free head differs from another only in the variables of its pattern that
+/// another instance may bind otherwise. `f(X) => d()` reads no such variable: every instance from
+/// `f(a)` gives `d()`, so `d()` is every successor, and the run ends there with nothing open, at a
+/// declared function and at an uninterpreted head alike. `f(\and(a, X)) => b(X)` binds `X` to
+/// `a` at every instance (one binding it otherwise gives the conjunction no value), so `b(a)` is
+/// every successor too. Contrast: `f(X) => b(X)` reads `X`, and leaves `f(a)` open
+/// (`a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative`). Such an
+/// instance also refutes: a `requires` reading no variable another instance binds otherwise,
+/// false at it, hands the subject to a lower priority.
+#[test]
+fn an_instance_step_reading_no_variable_another_instance_binds_is_every_successor() {
+    for head in ["f", "u"] {
+        for (left, right, successor) in [
+            (format!("{head}{{}}(X:SortS{{}})"), "d{}()", "d{}()"),
+            (
+                format!("{head}{{}}(\\and{{SortS{{}}}}(a{{}}(), X:SortS{{}}))"),
+                "b{}(X:SortS{})",
+                "b{}(a{}())",
+            ),
+        ] {
+            let definition = instance_step_definition(&[(
+                &left,
+                None,
+                right,
+                r#"UNIQUE'Unds'ID{}("exact-instance-step")"#,
+            )]);
+            let initial = format!("{head}{{}}(a{{}}())");
+            let leaves =
+                instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == internal_term(&definition, successor)
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                ),
+                "{left}: {leaves:#?}"
+            );
+        }
+        // A `requires` that reads no such variable is false at every instance once it is false
+        // at this one: the higher rule `f(\and(a, X)) => b(X) requires X = c` is refuted at
+        // `f(a)`, as every instance binds `X` to `a`, so the lower `f(Y) => d()` takes it, and
+        // `d()` is the one leaf. Contrast: `a_requires_false_at_an_instance_decides_no_priority`,
+        // whose `requires` reads an `X` another instance may bind otherwise.
+        let definition = instance_step_definition(&[
+            (
+                &format!("{head}{{}}(\\and{{SortS{{}}}}(a{{}}(), X:SortS{{}}))"),
+                Some(r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())"),
+                "b{}(X:SortS{})",
+                r#"UNIQUE'Unds'ID{}("exact-instance-high"), priority{}("40")"#,
+            ),
+            (
+                &format!("{head}{{}}(Y:SortS{{}})"),
+                None,
+                "d{}()",
+                r#"UNIQUE'Unds'ID{}("exact-instance-low"), priority{}("60")"#,
+            ),
+        ]);
+        let initial = format!("{head}{{}}(a{{}}())");
+        let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == internal_term(&definition, "d{}()")
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+            ),
+            "{head}: {leaves:#?}"
+        );
+    }
+}
+
 /// kk:t493 + a8 option 3: `f(X) => b(X) requires X = c` from `f(a)`: the instance `X = a` fails
 /// the `requires`, but that refutes this instance only; another argument with `f`'s value at `a`
 /// may satisfy it. So `f(a)` is not stuck: the run ends it undecided, naming `f`'s injectivity.
