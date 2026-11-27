@@ -253,6 +253,11 @@ pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
 /// kk:t427-mint-literal-width's reading `residue`: a machine-integer literal names its numeral
 /// modulo 2^N, whatever its magnitude or sign.
 pub(crate) const RESIDUE: &str = "residue";
+/// kk:t411-rewrite-free-set-variable's reading `model-condition`: a step is an instance of a rule
+/// at some valuation, set variables included, so a rewrite axiom's left-side set variable bound
+/// to the matched element gives a successor, and the closure admits others the text does not
+/// name.
+pub(crate) const MODEL_CONDITION: &str = "model-condition";
 /// kk:t202-int-pow-negative's and kk:t208-int-powmod-negative's reading `integer-power`: at
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
@@ -391,19 +396,22 @@ pub const PARAMETERS: &[Parameter] = &[
             "distinct",
             "as-written",
         ],
-        choice: Choice::Undecided,
+        choice: Choice::Policy {
+            name: "meet-closed-family",
+            picks: &["overload-equal", "overload-equal-covered-only"],
+        },
     },
     Parameter {
         name: "priority-not-a-numeral",
         entry: "kk:t409-priority-not-numeral",
         readings: &["unread-is-50", "unstated", "as-integer"],
-        choice: Choice::Undecided,
+        choice: Choice::Default("unstated"),
     },
     Parameter {
         name: "rewrite-free-set-variable",
         entry: "kk:t411-rewrite-free-set-variable",
         readings: &["model-condition", "outside-step"],
-        choice: Choice::Undecided,
+        choice: Choice::Default(MODEL_CONDITION),
     },
     Parameter {
         name: "cell-below-its-collection",
@@ -1282,7 +1290,7 @@ mod tests {
     fn an_undecided_parameter_is_open_in_both_modes() {
         let _scope = ReadingScope::enter(ReadingMode::Default);
         let point = OpenPoint {
-            parameter: "priority-not-a-numeral",
+            parameter: "function-application-without-equation",
         };
         assert!(!takes_readings(point, &[]));
     }
