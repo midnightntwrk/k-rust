@@ -877,7 +877,9 @@ module KORE-NATIVE
   // [ruling.kore] (4) and kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1).
   // The shape test is one function, erratumOf. It reads an axiom's sort variables and its pattern,
   // never the axiom's attributes (each entry: "the sentence is the form"), and gives the id of the
-  // entry whose form the sentence has, or "" where it has none. Each entry's form is stated by its
+  // entry whose form the sentence has, or "" where it has none, or ticketUnitUndeclared() where it
+  // has t100's form only at symbols whose unit attributes name nothing ("t100 (4)'s condition on
+  // c", below). Each entry's form is stated by its
   // own rules below, which cite it and state nothing beyond it. Variables are matched up to their
   // renaming: a rule binds each by a K variable, so only which of them are the same is read.
   // The filter is applied once, to the axioms of $MODULE's theory before they are sorted by kind
@@ -903,19 +905,19 @@ module KORE-NATIVE
 
   // kk:t100-ctor-unit [ruling.kore] (4)(a): axiom{} \not{S}(\and{S}(c{}(X1, .., Xn), d{}(Y1, .., Ym))),
   // c's application first or second, c a symbol whose declaration carries unit{}(e{}()) for any e
-  // (carriesUnit), d any symbol, the Xi and Yj pairwise different element variables.
-  rule erratumOf(errCx(_, At, _), axiom { Vs:KoreSortVars } \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+  // (unitMark), d any symbol, the Xi and Yj pairwise different element variables.
+  rule erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
                   `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ) _:KoreAttrs)
-    => "kk:t100-ctor-unit"
-    requires Vs ==K .KoreSortVars andBool (carriesUnit(At, F) orBool carriesUnit(At, G))
+    => t100Of(unitMark(Sy, At, F) |M unitMark(Sy, At, G))
+    requires Vs ==K .KoreSortVars andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone
              andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs))
   // kk:t100-ctor-unit [ruling.kore] (4)(b): axiom{} \implies{S}(\and{S}(c{}(X1, .., Xn), c{}(Y1, .., Yn)),
   // c{}(\and{S1}(X1, Y1), .., \and{Sn}(Xn, Yn))), each inner pair strictly in the order written
   // (orderedAnds), c carrying unit{}(e{}()), the variables pairwise different element variables.
-  rule erratumOf(errCx(_, At, _), axiom { Vs:KoreSortVars } \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+  rule erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
                   `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, Zs:KorePatterns) ) _:KoreAttrs)
-    => "kk:t100-ctor-unit"
-    requires Vs ==K .KoreSortVars andBool carriesUnit(At, F)
+    => t100Of(unitMark(Sy, At, F))
+    requires Vs ==K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone
              andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool orderedAnds(Xs, Ys, Zs)
   // kk:t35-set-concat-overlap [ruling.kore] (4): axiom{R} \equals{S, R}(f{}(K:S, K:S), K:S), up to
   // renaming R and K, f declared with hook{}("SET.concat") (the one hook K's text makes nilpotent
@@ -950,15 +952,45 @@ module KORE-NATIVE
 
   // t100 (4)'s condition on c: an attribute unit{}(e{}()) on its declaration, for any e. A symbol's
   // attributes are its symbol or hooked-symbol sentence's (symAttrs); a sort's unit{}() is no
-  // symbol's (a sort and a symbol never share a name, section 1).
-  syntax Bool ::= carriesUnit(Map, KoreSymbolId) [function, total, symbol(carriesUnit)]
-                | unitAttrIn(List)               [function, total, symbol(unitAttrIn)]
-  rule carriesUnit(At, F:KoreSymbolId) => unitAttrIn({At[F]}:>List) requires F in_keys(At)
-  rule carriesUnit(At, F:KoreSymbolId) => false requires notBool F in_keys(At)
-  rule unitAttrIn(.List) => false
-  rule unitAttrIn(ListItem(`kore'App`(U:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))) _)
-    => true requires U ==K #token("unit", "KoreId")
-  rule unitAttrIn(ListItem(_) L) => unitAttrIn(L) [owise]
+  // symbol's (a sort and a symbol never share a name, section 1). unitMark gives markNamed where
+  // some such attribute names a symbol declared in scope, markUnnamed where every such attribute
+  // names none, markNone where there is no such attribute. An e declared nowhere names nothing, so
+  // whether c carries unit{}(e()) is not read (a8's ruling on KERR Q3, 2026-11-27): a sentence of
+  // (a)'s or (b)'s form at such symbols alone gives ticketUnitUndeclared, not t100's id (t100Of),
+  // and the theory read answers unsupported with it (unitNamedCheck, at judge). In (a) the mark of
+  // the two applications is joined (|M), so a declared unit at either symbol, in either order of
+  // the conjuncts, makes the sentence t100's erratum.
+  syntax UnitMark ::= "markNone"    [symbol(markNone)]
+                    | "markNamed"   [symbol(markNamed)]
+                    | "markUnnamed" [symbol(markUnnamed)]
+  syntax UnitMark ::= unitMark(Map, Map, KoreSymbolId)  [function, total, symbol(unitMark)]   // symbols, attributes
+                    | markIn(Map, List, UnitMark)        [function, total, symbol(markIn)]
+                    | markOf(Bool)                       [function, total, symbol(markOf)]
+  syntax UnitMark ::= UnitMark "|M" UnitMark             [function, total, left, symbol(joinMark)]
+  rule unitMark(Sy, At, F:KoreSymbolId) => markIn(Sy, {At[F]}:>List, markNone) requires F in_keys(At)
+  rule unitMark(_, At, F:KoreSymbolId) => markNone requires notBool F in_keys(At)
+  rule markIn(_, .List, M) => M
+  rule markIn(Sy, ListItem(`kore'App`(U:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))) L, M)
+    => markIn(Sy, L, M |M markOf(E in_keys(Sy))) requires U ==K #token("unit", "KoreId")
+  rule markIn(Sy, ListItem(_) L, M) => markIn(Sy, L, M) [owise]
+  rule markOf(true)  => markNamed
+  rule markOf(false) => markUnnamed
+  rule markNone    |M M           => M
+  rule markNamed   |M _           => markNamed
+  rule markUnnamed |M markNamed   => markNamed
+  rule markUnnamed |M markUnnamed => markUnnamed
+  rule markUnnamed |M markNone    => markUnnamed
+  syntax String ::= t100Of(UnitMark) [function, total, symbol(t100Of)]
+  rule t100Of(markNamed)   => "kk:t100-ctor-unit"
+  rule t100Of(markUnnamed) => ticketUnitUndeclared()
+  rule t100Of(markNone)    => ""
+  // The theory read is unsupported where some axiom has t100's form at symbols whose unit
+  // attributes name nothing (above).
+  syntax Check ::= unitNamedCheck(ErrCx, List) [function, total, symbol(unitNamedCheck)]   // a List of axiom sentences
+  rule unitNamedCheck(_, .List) => pass
+  rule unitNamedCheck(Ec, ListItem(S:KoreSentence) L) => partial(ticketUnitUndeclared()) &&C unitNamedCheck(Ec, L)
+    requires erratumOf(Ec, S) ==String ticketUnitUndeclared()
+  rule unitNamedCheck(Ec, ListItem(_) L) => unitNamedCheck(Ec, L) [owise]
 
   // t35's signature (S, S) : S.
   syntax Bool ::= sigSSS(Map, KoreSymbolId, KoreSort) [function, total, symbol(sigSSS)]
@@ -971,8 +1003,9 @@ module KORE-NATIVE
 
   // kk:t405-hook-attribute [ruling.kore] (5)'s reader's test, from the written text alone. A sort S
   // with no sort parameter declared with hook{}("SET.Set") or hook{}("MAP.Map") is a cell
-  // collection's sort where (a) S is the argument sort of a symbol declared with cell{}() (one
-  // argument, S), and (b) the symbol S's element{}() attribute names is declared at (C) for SET.Set,
+  // collection's sort where (a) S is the argument sort of a symbol declared with cell{}() (read as
+  // one argument, S: a reading this lane added from (a)'s "the argument sort", which states no
+  // number of arguments; not settled, KERR Q2), and (b) the symbol S's element{}() attribute names is declared at (C) for SET.Set,
   // at (K, C) for MAP.Map, C the result sort of a symbol declared with cell{}() (the instance) and,
   // for MAP.Map, K that symbol's first argument sort. instanceSort gives C, or noSort where S fails.
   syntax MaybeSort ::= instanceSort(Map, Map, List, KoreSort)     [function, total, symbol(instanceSort)]
@@ -992,7 +1025,8 @@ module KORE-NATIVE
   rule instanceAt(Cs, S:KoreSort, "MAP.Map", sym(_, `kore'Sorts`(K:KoreSort, `kore'Sorts`(C:KoreSort, .KoreSorts)), _, _)) => someSort(C)
     requires collCell(Cs, S) andBool keyedInst(Cs, someSort(K), C)
   rule instanceAt(_, _, _, _) => noSort [owise]
-  // (a): a cell symbol at (S); (b): a cell symbol of result C, and of first argument K where K is given.
+  // (a): a cell symbol at (S), one argument by the lane's reading above; (b): a cell symbol of result
+  // C, and of first argument K where K is given.
   syntax Bool ::= collCell(List, KoreSort)             [function, total, symbol(collCell)]
                 | keyedInst(List, MaybeSort, KoreSort) [function, total, symbol(keyedInst)]
                 | firstIs(KoreSorts, MaybeSort)        [function, total, symbol(firstIs)]
@@ -1030,14 +1064,22 @@ module KORE-NATIVE
   // applies a symbol carrying a unit attribute and holds a variable is not matched (section 4,
   // ticketUnitMatch): under the law c(X, Y) holds an element t at X = t, Y = e as well, so a syntactic
   // match would miss valuations.
+  // unitUndeclared: a unit attribute unit{}(e{}()) whose e is declared nowhere in scope. It names
+  // nothing (c(K, e()) is no pattern of the text), so no law is read, and the answer is
+  // ticketUnitUndeclared (a8's ruling on KERR Q3, 2026-11-27); it comes before the shape test.
   syntax UnitLaw ::= "noUnit"               [symbol(noUnit)]
                    | unitLaw(KoreSymbolId)  [symbol(unitLaw)]
                    | "unitOther"            [symbol(unitOther)]
+                   | "unitUndeclared"       [symbol(unitUndeclared)]
   syntax UnitLaw ::= unitOf(Map, Map, KoreSymbolId)       [function, total, symbol(unitOf)]   // symbols, attributes
                    | unitAt(Map, SymDecl, List)            [function, total, symbol(unitAt)]
   syntax List ::= unitAttrs(List) [function, total, symbol(unitAttrs)]
+  rule unitOf(Sy, At, F:KoreSymbolId) => unitUndeclared
+    requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
+             andBool markIn(Sy, unitAttrs({At[F]}:>List), markNone) ==K markUnnamed
   rule unitOf(Sy, At, F:KoreSymbolId) => unitAt(Sy, {Sy[F]}:>SymDecl, unitAttrs({At[F]}:>List))
     requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
+             andBool markIn(Sy, unitAttrs({At[F]}:>List), markNone) =/=K markUnnamed
   rule unitOf(_, _, _) => noUnit [owise]
   rule unitAt(Sy, sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _),
               ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))))
@@ -1053,6 +1095,8 @@ module KORE-NATIVE
   syntax String ::= ticketUnitShape() [function, total, symbol(ticketUnitShape)]   // t100 states no form of the law at the declaration
                   | ticketUnitFn()    [function, total, symbol(ticketUnitFn)]      // the law at a function symbol, which the equations do not read
                   | ticketUnitMatch() [function, total, symbol(ticketUnitMatch)]   // a pattern with a variable under a unit symbol
+                  | ticketUnitUndeclared() [function, total, symbol(ticketUnitUndeclared)]   // unit{}(e{}()) with e declared nowhere in scope
+  rule ticketUnitUndeclared() => "KK-UNIT-UNDECLARED"
   rule ticketUnitShape() => "KK-UNIT-SHAPE"
   rule ticketUnitFn()    => "KK-UNIT-FN"
   rule ticketUnitMatch() => "KK-UNIT-MATCH"
@@ -1073,7 +1117,7 @@ module KORE-NATIVE
        <attrs> _ => sortAttrs(L, symAttrs(L)) </attrs>
 
   // The axioms of the theory: the written ones but the errata ("errata", above).
-  rule <k> judge(sig(So, Sy, Ax, C), Cm, Cs) => verdict(C &&C Cm, keptAxioms(errCx(Sy, At, Cs), Ax)) </k>
+  rule <k> judge(sig(So, Sy, Ax, C), Cm, Cs) => verdict(C &&C Cm &&C unitNamedCheck(errCx(Sy, At, Cs), Ax), keptAxioms(errCx(Sy, At, Cs), Ax)) </k>
        <sorts> _ => So </sorts>
        <symbols> _ => Sy </symbols>
        <attrs> At </attrs>
@@ -2533,6 +2577,7 @@ module KORE-NATIVE
                  | evFnUnit(UnitLaw, Ctx, Map, List, KoreSymbolId, EvArgs)    [function, total, symbol(evFnUnit)]
   rule evUnit(noUnit, _, _, F:KoreSymbolId, A) => evCtor(F, A)
   rule evUnit(unitOther, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
+  rule evUnit(unitUndeclared, _, _, _, _) => evStop(unsupported(ticketUnitUndeclared()))
   rule evUnit(unitLaw(E:KoreSymbolId), Sy, At, F:KoreSymbolId, argVals(Vs)) => unitVal(Sy, At, E, F, Vs)
   rule evUnit(unitLaw(_), _, _, _, argNone) => vals(.List)
   rule evUnit(unitLaw(_), _, _, _, argStop(X)) => X
@@ -2551,6 +2596,7 @@ module KORE-NATIVE
   rule evFnUnit(noUnit, Cx, Sg, Stk, F:KoreSymbolId, A) => evApply(Cx, Sg, Stk, F, A)
   rule evFnUnit(unitLaw(_), _, _, _, _, _) => evStop(unsupported(ticketUnitFn()))
   rule evFnUnit(unitOther, _, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
+  rule evFnUnit(unitUndeclared, _, _, _, _, _) => evStop(unsupported(ticketUnitUndeclared()))
   rule evApp(otherKind, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
   syntax EvRes ::= evCtor(KoreSymbolId, EvArgs)                    [function, total, symbol(evCtor)]
                  | evApply(Ctx, Map, List, KoreSymbolId, EvArgs)   [function, total, symbol(evApply)]
