@@ -14,6 +14,7 @@ use k_rust_backend::{
         execute_with_solver, rewrite_step_with_solver,
     },
     rule::Predicate,
+    simplify::SimplificationError,
     smt::{NoSolver, Satisfiability, SmtError, SmtSolver, Validity},
     stop::Stoppable,
     substitution::Substitution,
@@ -232,6 +233,51 @@ fn an_undecided_undefined_part_is_an_undecided_leaf_never_a_trivial_one() {
         !empty
             .iter()
             .any(|halt| matches!(halt, HaltReason::Indeterminate(_))),
+        "{empty:#?}"
+    );
+}
+
+/// The run of the initial configuration `done(undef())`, which no rule rewrites, with a partial
+/// `undef` that has no equation: the configuration is defined only where `undef()` is, which
+/// only the solver can show to happen.
+fn undefined_initial_run(solver: &dyn SmtSolver) -> Vec<HaltReason> {
+    let definition = definition("");
+    let initial = Pattern {
+        term: internal_term(&definition, "done{}(undef{}())"),
+        constraints: Vec::new(),
+    };
+    execute_with_solver(&definition, initial, ExecutionOptions::default(), solver)
+        .leaves
+        .into_iter()
+        .map(|leaf| leaf.halt_reason)
+        .collect()
+}
+
+/// An initial configuration whose defined instances the solver leaves undecided is neither
+/// stepped nor read as empty: with none it would be a `Vacuous` leaf, and with one it is stuck,
+/// so the run stops at it with the solver's answer on its definedness, for an `Unknown`, a
+/// timeout and no solver alike. The contrast: `Sat` shows a defined instance, so the
+/// configuration is stuck; `Unsat` shows none, so it is a `Vacuous` leaf.
+#[test]
+fn an_undecided_initial_definedness_stops_the_run_undecided() {
+    for (solver, error) in undecided_solvers() {
+        let halts = undefined_initial_run(solver.as_ref());
+        assert!(
+            matches!(
+                halts.as_slice(),
+                [HaltReason::Simplification(SimplificationError::SmtPredicate {
+                    predicate,
+                    error: found,
+                })] if matches!(predicate.as_ref(), Predicate::Ceil(_)) && *found == error
+            ),
+            "{error:?}: {halts:#?}"
+        );
+    }
+    let shown = undefined_initial_run(&sat());
+    assert!(matches!(shown.as_slice(), [HaltReason::Stuck]), "{shown:#?}");
+    let empty = undefined_initial_run(&unsat());
+    assert!(
+        matches!(empty.as_slice(), [HaltReason::Vacuous { .. }]),
         "{empty:#?}"
     );
 }

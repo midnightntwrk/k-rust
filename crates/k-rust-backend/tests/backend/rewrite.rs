@@ -1673,12 +1673,14 @@ fn initial_bottom_metadata_requires_completed_bottom_simplification_for_every_in
 /// `pair(X, X /Int 0)` denotes `⌈X /Int 0⌉ ∧ pair(X, X /Int 0)`, and the ceil axiom makes
 /// `⌈X /Int 0⌉` the false `0 =/=Int 0`: the initial configuration has no instance, so it is
 /// vacuous before any step, as the same configuration with `⌈X /Int 0⌉` written as a constraint
-/// is. `pair(X, 10 /Int X)` is defined where `X =/=Int 0`, an undecided fact, and stays a
-/// depth-bounded state.
+/// is. `pair(X, 10 /Int X)` is defined where `X =/=Int 0`: with a solver that shows an instance
+/// there, it stays a depth-bounded state; without one, whether it has a defined instance is not
+/// decided (with none it would be vacuous), so the run stops at it with the missing solver's
+/// answer on that obligation.
 #[test]
 fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
     let definition = ceil_div_definition();
-    let execute = |term: &str| {
+    let execute_with = |term: &str, solver: &dyn SmtSolver| {
         execute_disjunction_with_solver_and_observer_with_initial_status(
             &definition,
             vec![Pattern {
@@ -1689,10 +1691,11 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
                 max_depth: 0,
                 ..ExecutionOptions::default()
             },
-            &NoSolver,
+            solver,
             |_| {},
         )
     };
+    let execute = |term: &str| execute_with(term, &NoSolver);
 
     let (empty, empty_status) =
         execute(r#"pair{}(X:SortInt{}, divInt{}(X:SortInt{}, \dv{SortInt{}}("0")))"#);
@@ -1709,8 +1712,14 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
     );
     assert!(empty_status.simplified_to_bottom());
 
-    let (defined, defined_status) =
-        execute(r#"pair{}(X:SortInt{}, divInt{}(\dv{SortInt{}}("10"), X:SortInt{}))"#);
+    let defined_term = r#"pair{}(X:SortInt{}, divInt{}(\dv{SortInt{}}("10"), X:SortInt{}))"#;
+    let (defined, defined_status) = execute_with(
+        defined_term,
+        &FixedSolver {
+            satisfiability: Ok(Satisfiability::Sat),
+            validity: Ok(Validity::Contingent),
+        },
+    );
     assert!(
         matches!(
             defined.leaves.as_slice(),
@@ -1723,6 +1732,24 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         defined.leaves
     );
     assert!(!defined_status.simplified_to_bottom());
+
+    let (undecided, undecided_status) = execute(defined_term);
+    assert!(
+        matches!(
+            undecided.leaves.as_slice(),
+            [ExecutionLeaf {
+                halt_reason: HaltReason::Simplification(SimplificationError::SmtPredicate {
+                    error: SmtError::Unavailable,
+                    ..
+                }),
+                depth: 0,
+                ..
+            }]
+        ),
+        "{:#?}",
+        undecided.leaves
+    );
+    assert!(!undecided_status.simplified_to_bottom());
 }
 
 #[test]
