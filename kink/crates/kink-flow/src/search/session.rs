@@ -969,7 +969,16 @@ pub(crate) fn search_derived(
         Err(reason) => (None, Some(reason)),
     };
     let ends = ends_store(manifest, spec, cache, tier1.as_ref());
+    // `coverage`'s kills: a program whose run ends at an end the flow declares incomplete covers
+    // nothing (`crate::results::covers`), so it is no killer of a flip, and O leaves it out. The
+    // floor of polls stays `run`'s, the corpus's, so each program's bound, and with it every
+    // outcome record a run of it writes or reads, is the one `run` uses.
     let candidates = candidates(manifest, &update.rows);
+    let floor = poll_floor(&candidates);
+    let candidates = candidates
+        .into_iter()
+        .filter(|candidate| update.rows[candidate.index].covers())
+        .collect::<Vec<_>>();
     let mut search = Search {
         spec,
         manifest,
@@ -980,7 +989,7 @@ pub(crate) fn search_derived(
         starts: kink_campaign::MutantStarts::new(),
         excluded: BTreeSet::new(),
         grammar: None,
-        floor: poll_floor(&candidates),
+        floor,
         candidates,
         mode,
         tier1,

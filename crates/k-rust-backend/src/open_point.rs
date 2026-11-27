@@ -1075,18 +1075,57 @@ thread_local! {
         const { std::cell::Cell::new((0, None)) };
 }
 
-/// A mark of the stops at open points on this thread so far ([`stopped_since`]).
-pub(crate) fn stops() -> u64 {
-    STOPPED.get().0
+/// A mark of the stops at open points on this thread so far, and of what the innermost scope
+/// had recorded of the stops of its work ([`stops`]): the point it first stopped at, the point
+/// it first needed, and its gaps.
+#[must_use = "a mark is read by `stopped_since` or given back by `withdraw_stops`"]
+pub(crate) struct StopMark {
+    stopped: (u64, Option<OpenPoint>),
+    recorded: Option<(Option<OpenPoint>, Option<OpenPoint>, BTreeSet<ExploreGap>)>,
+}
+
+/// A mark of the stops at open points on this thread so far ([`stopped_since`],
+/// [`withdraw_stops`]).
+pub(crate) fn stops() -> StopMark {
+    StopMark {
+        stopped: STOPPED.get(),
+        recorded: SCOPE.with_borrow(|scope| {
+            scope
+                .as_ref()
+                .map(|record| (record.opened, record.needed, record.gaps.clone()))
+        }),
+    }
 }
 
 /// The last point a run's scope stopped at since `mark` ([`stops`]), `None` where it stopped at
 /// none: a rewrite attempt whose work stopped at one stops there too, even where the route that
 /// met it read the stop as an undecided outcome (a definedness fold, a solver's domain), since
-/// what the attempt decided may differ between the parameter's readings.
-pub(crate) fn stopped_since(mark: u64) -> Option<OpenPoint> {
+/// what the attempt decided may differ between the parameter's readings, unless its outcome
+/// holds in every reading (a refutation, [`withdraw_stops`]).
+pub(crate) fn stopped_since(mark: &StopMark) -> Option<OpenPoint> {
     let (count, point) = STOPPED.get();
-    (count != mark).then_some(point).flatten()
+    (count != mark.stopped.0).then_some(point).flatten()
+}
+
+/// Withdraw the stops of the work done since `mark` ([`stops`]), work whose outcome holds in
+/// every reading of the points it stopped at, so that the outcome depends on none of them: it
+/// is no step at those points. What the innermost scope recorded since the mark is given back
+/// (the point it first stopped at, the point it first needed, an Explore scope's, and its
+/// gaps), and so is the count an enclosing attempt polls ([`stopped_since`]); a stop before the
+/// mark stays. The innermost scope is the one the mark was taken in: scopes are dropped
+/// innermost first, and one opened inside the work was dropped before, giving its record to it.
+/// The count of answered points ([`answered`]) stays, so that no cache keeps the work's result.
+pub(crate) fn withdraw_stops(mark: StopMark) {
+    STOPPED.set(mark.stopped);
+    if let Some((opened, needed, gaps)) = mark.recorded {
+        SCOPE.with_borrow_mut(|scope| {
+            if let Some(record) = scope {
+                record.opened = opened;
+                record.needed = needed;
+                record.gaps = gaps;
+            }
+        });
+    }
 }
 
 /// The number of points work on this thread answered so far: a cache of evaluations compares
@@ -1339,7 +1378,7 @@ mod tests {
             &[READING]
         ));
         assert_eq!(
-            stopped_since(before),
+            stopped_since(&before),
             Some(OpenPoint::RULE_WITH_TWO_PRIORITIES)
         );
         assert_eq!(empty.needed(), Some(OpenPoint::RULE_WITH_TWO_PRIORITIES));
@@ -1361,6 +1400,42 @@ mod tests {
         assert_eq!((assigned.needed(), assigned.gaps()), (None, vec![]));
     }
 
+    /// Withdrawn stops (work whose outcome holds in every reading) leave no trace: no stop for
+    /// an enclosing poll, and neither the point stopped at nor the point needed in the scope. A
+    /// stop before the mark stays, in the poll of an earlier mark and in the scope; the contrast
+    /// is the same stop not withdrawn, which the poll and the scope keep (above).
+    #[test]
+    fn withdrawn_stops_leave_no_trace_but_an_earlier_stop_stays() {
+        let empty = ReadingScope::enter(explore(&[]));
+        let before = stops();
+        let inner = stops();
+        assert!(!takes_readings(
+            OpenPoint::RULE_WITH_TWO_PRIORITIES,
+            &[READING]
+        ));
+        withdraw_stops(inner);
+        assert_eq!(stopped_since(&before), None);
+        assert_eq!((empty.opened(), empty.needed()), (None, None));
+
+        let earlier = stops();
+        assert!(!takes_readings(
+            OpenPoint::RULE_WITH_TWO_PRIORITIES,
+            &[READING]
+        ));
+        let later = stops();
+        assert_eq!(
+            answer(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, &[]),
+            Answer::Open
+        );
+        withdraw_stops(later);
+        assert_eq!(
+            stopped_since(&earlier),
+            Some(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+        );
+        assert_eq!(empty.opened(), Some(OpenPoint::RULE_WITH_TWO_PRIORITIES));
+        assert_eq!(empty.needed(), Some(OpenPoint::RULE_WITH_TWO_PRIORITIES));
+    }
+
     /// A step whose code computes another reading than the assigned one takes none: a gap,
     /// recorded with the assigned reading, and the step neither reads nor stops. The contrast is
     /// the same step with the reading it computes assigned (above).
@@ -1373,7 +1448,7 @@ mod tests {
             answer(OpenPoint::RULE_WITH_TWO_PRIORITIES, &[READING]),
             Answer::Withhold
         );
-        assert_eq!(stopped_since(before), None);
+        assert_eq!(stopped_since(&before), None);
         assert_eq!(
             scope.gaps(),
             [ExploreGap {

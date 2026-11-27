@@ -4,14 +4,18 @@ import {
   collectionHooksNative,
   compileBackendNative,
   compileDefinitionNative,
+  controlExpectedEndNative,
   createBackendNative,
   decodeKoreLabelNative,
   entryExpectedEndsNative,
+  entryRulingStatusNative,
+  erratumSentencesNative,
   formatKoreDefinitionNative,
   hookPartsNative,
   kastApplyNative,
   kastFirstDifferenceNative,
   kastSequenceItemsNative,
+  kastStringValueNative,
   kastTokenNative,
   kastTokensNative,
   koreDefinitionFromJsonNative,
@@ -2932,6 +2936,17 @@ export function kastToken(text: string, sort: string): Kast {
   return JSON.parse(kastTokenNative(text, sort)) as Kast
 }
 
+/**
+ * The value a K `String` token denotes: its text's quotes removed and each escape decoded by
+ * k-rust's decoder of K's `String` literals (`\"`, `\\`, `\n`, `\x41`, `é`, an octal `\101`,
+ * ...), so a caller never unquotes a token itself. The token's sort must be K's `String`; a term
+ * that is no token, a token of another sort (`not a String token`), and a literal with an escape
+ * K does not define throw, naming the cause.
+ */
+export function kastStringValue(token: Kast): string {
+  return kastStringValueNative(JSON.stringify(token))
+}
+
 /** Parse textual KORE and return both canonical text and typed KORE JSON v1. */
 export function parseKore(source: string, width?: number): SerializedKore {
   const parsed = parseKoreNative(source, width)
@@ -3152,15 +3167,60 @@ export interface ExpectedEnd {
   ids: string[]
   /** The number of patterns of a `finals` end, each parsed as a KORE pattern; 0 otherwise. */
   finals: number
+  /**
+   * The patterns of a `finals` end in written order, each as k-rust's KORE parser reads it, in
+   * `parseKore`'s form: its canonical text and its KORE JSON v1 document. Empty otherwise; its
+   * length is `finals`.
+   */
+  patterns: SerializedKore[]
 }
 
 /**
  * The expected ends the `entry.toml` of the catalogue entry directory `entryDir` states: the
- * strict end, then the default-mode end where one stands beside an open end; `[]` where the entry
- * has no `[ruling.kore.end]`. Throws where the file is missing or the end is malformed.
+ * strict end, then the default-mode end where one stands beside an open end; `null` where the
+ * entry states no `[ruling.kore.end]`. No end stated is never a list: a stated empty end
+ * (`finals = []`) is one record with `finals` 0. Throws where the file is missing or the end is
+ * malformed; a final that is no KORE pattern throws `… finals[i] is not a KORE pattern`.
  */
-export function entryExpectedEnds(entryDir: string): ExpectedEnd[] {
-  return JSON.parse(entryExpectedEndsNative(entryDir)) as ExpectedEnd[]
+export function entryExpectedEnds(entryDir: string): ExpectedEnd[] | null {
+  return JSON.parse(entryExpectedEndsNative(entryDir)) as ExpectedEnd[] | null
+}
+
+/**
+ * The `status` of the `[ruling]` table of the `entry.toml` of the catalogue entry or case
+ * directory `entryDir`, as written (the schema's values are `settled` and `unsettled`); `null`
+ * where there is no `[ruling]` table or it has no `status`. Throws where the file is missing or
+ * is no valid TOML, where `[ruling]` is no table, and where `status` is no string
+ * (`[ruling] status is a <type>, not a string`).
+ */
+export function entryRulingStatus(entryDir: string): string | null {
+  return entryRulingStatusNative(entryDir) ?? null
+}
+
+/**
+ * The end a native control states in its `end.toml` (`krs/semantics/kore/native/README.md`,
+ * "Controls"): its `[end]`, of the forms of an entry's `[ruling.kore.end]`, under the hypotheses
+ * of its optional `readings` key.
+ */
+export interface ControlEnd {
+  /**
+   * The hypotheses of `readings` (`kk:<entry>#<reading>`), each whole, in written order; `null`
+   * where the key is absent. The native README reads both an absent key and `[]` as the strict
+   * run; the two are kept apart as written.
+   */
+  hypotheses: string[] | null
+  kind: ExpectedEnd['kind']
+  ids: string[]
+  finals: number
+}
+
+/**
+ * The end the `end.toml` of the native control directory `controlDir` states, read by the reader
+ * of `entryExpectedEnds`. Throws where the file is missing, states no `[end]`, holds a key other
+ * than `module`, `argument`, `end` and `readings`, or its end or readings are malformed.
+ */
+export function controlExpectedEnd(controlDir: string): ControlEnd {
+  return JSON.parse(controlExpectedEndNative(controlDir)) as ControlEnd
 }
 
 /**
@@ -3274,6 +3334,22 @@ export class RunnableDefinition {
   koreToKast(kore: Kore): ConvertedKast {
     const converted = this.native.koreToKast(JSON.stringify(kore))
     return { text: converted.text ?? null, kast: JSON.parse(converted.json) as Kast }
+  }
+
+  /**
+   * The KORE pattern `kast`, a term at `sort`, spells as text of the syntax module's grammar:
+   * the term written back through that grammar's own productions (terminals in order, injections
+   * as nothing, a user list as its elements and separators, the empty list as no text), read back
+   * by the program parser as the same term, and parsed as KORE. With the native kore.k's grammar
+   * at `KorePattern` this is the KORE pattern an element of a `done(S)` answer encodes. Not
+   * `programKore`, which is the term's own KORE. Throws, naming the cause, where the grammar
+   * cannot write the term (a variable, a label of no syntax-module production such as a main
+   * module function, a term not at `sort`, a text that reads back otherwise) or where the text is
+   * not a KORE pattern. `text` is printed at `width` (100 by default).
+   */
+  korePatternOf(kast: Kast, sort: string, width?: number): SerializedKore {
+    const pattern = this.native.korePatternOf(JSON.stringify(kast), sort, width)
+    return { text: pattern.text, kore: JSON.parse(pattern.json) as Kore }
   }
 
   /**
@@ -3422,6 +3498,29 @@ export interface KoreLexicalCensus {
  */
 export function koreLexicalCensus(text: string): KoreLexicalCensus {
   return JSON.parse(koreLexicalCensusNative(text)) as KoreLexicalCensus
+}
+
+/** A sentence k-rust-kore's errata matcher names (`erratumSentences`). */
+export interface ErratumSentence {
+  /** The id of the catalogue entry that rules the erratum. */
+  entry: string
+  /** The module that writes the sentence. */
+  module: string
+  /** The sentence's position among its module's sentences, from 0, every kind counted. */
+  sentenceIndex: number
+  /** The sentence as `printKore`'s printer prints it. */
+  text: string
+}
+
+/**
+ * The sentences of the module `moduleName` of the KORE definition `definitionText`, and of every
+ * module it imports, transitively, that k-rust-kore's errata matcher names: the sentences krust's
+ * emission leaves out. Modules come in the text's order, and sentences in their module's. Throws
+ * where the text does not parse, does not declare `moduleName`, or imports a module it does not
+ * declare.
+ */
+export function erratumSentences(definitionText: string, moduleName: string): ErratumSentence[] {
+  return erratumSentencesNative(definitionText, moduleName)
 }
 
 /** A term in canonical form (`RunnableDefinition.canonicalTerm`). */

@@ -445,7 +445,7 @@ pub(super) fn apply_rule_reporting(
     ground_halt: bool,
     site: Option<&Cell<RefutationSite>>,
 ) -> Stoppable<RuleAttempt> {
-    let stops = crate::open_point::stops();
+    let mark = crate::open_point::stops();
     let attempt = apply_rule_with_match(
         definition,
         rule,
@@ -461,7 +461,20 @@ pub(super) fn apply_rule_reporting(
     )?;
     // An open point the attempt reached is the rule's: the step stops there, naming both. So is
     // one its work stopped at on a route that read the stop as undecided (a definedness fold,
-    // a solver's domain): what the attempt decided may differ between the readings.
+    // a solver's domain, a collection match that refutes nothing there): what the attempt
+    // decided may differ between the readings.
+    //
+    // Except a refutation. Every such route reads the stop as no information about the point
+    // (an application left as written, a definedness neither shown nor denied, no refutation),
+    // so a refutation the attempt reached all the same rests on the rest of its work and holds
+    // in every reading: the rule gives no successor at this subject whichever reading the point
+    // has, and the step does not depend on it. Its stops are withdrawn, with what the scope
+    // recorded of them, so that an Explore run needs no point a refuted attempt met.
+    //
+    // over-stop: an attempt that unifies, or ends undecided, after such a stop stops at the
+    // point although its outcome may hold nothing the stopped work computed (a sub-case of a
+    // split that stopped beside one that applies). Which parts of an outcome rest on the
+    // stopped work is not tracked, so the stop is kept.
     let open = |point| {
         RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
             rule_id: rule.attributes.unique_id.clone(),
@@ -474,7 +487,11 @@ pub(super) fn apply_rule_reporting(
                 open(point)
             }
             attempt @ RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint { .. }) => attempt,
-            attempt => match crate::open_point::stopped_since(stops) {
+            RuleAttempt::NotApplicable => {
+                crate::open_point::withdraw_stops(mark);
+                RuleAttempt::NotApplicable
+            }
+            attempt => match crate::open_point::stopped_since(&mark) {
                 Some(point) => open(point),
                 None => attempt,
             },
@@ -1775,6 +1792,7 @@ fn requires(
     };
     // The instance satisfies `requires` only where its terms are defined; state that before the
     // simplifier or a solver can answer for instances where they are not.
+    let mark = crate::open_point::stops();
     let simplified = simplify_rule_condition(
         context.definition,
         rule.requires.instantiate(substitution),
@@ -1787,6 +1805,13 @@ fn requires(
     }
     let requires = match simplified? {
         Ok(requires) => requires,
+        Err(SimplificationError::OpenPoint { .. })
+            if requires_refuted_in_every_reading(context, substitution, &match_knowledge)? =>
+        {
+            crate::open_point::withdraw_stops(mark);
+            condition_verdict(guard, Decided::Refuted);
+            return Err(PhaseExit::Attempt(RuleAttempt::NotApplicable));
+        }
         Err(error) => {
             condition_verdict(guard, Decided::Undecided(AttemptCause::Simplification));
             return Err(PhaseExit::Attempt(RuleAttempt::Simplification(error)));
@@ -1831,6 +1856,38 @@ fn requires(
         }
     }
     Ok((requires, match_knowledge, guard))
+}
+
+/// Whether the rule's `requires`, instantiated by `substitution`, whose simplification under
+/// `known` stopped at an open point, is false in every reading of the parameters it meets:
+/// simplified as work that must hold in every reading (`open_point::reading_free`), which takes
+/// no reading and leaves each point it meets undecided (an application left as written, its
+/// definedness unknown) instead of stopping, it is `\bottom`. Such a refutation rests on the
+/// condition's other parts only (`false andBool B`, with `B` the application's reader, is
+/// `false` under `\ceil(B)`, and `\bottom` where `B` has no value), so the instance satisfies
+/// the `requires` under no reading, and the attempt's outcome, a refutation, depends on no point
+/// the stopped simplification met. Anything else (a condition left undecided, true, or a
+/// failure) answers `false`, and the attempt stops at the point as before: what it would decide
+/// past the stop may differ between the readings. What the work emits explains no result: a
+/// refuted attempt keeps no report, and an attempt that stops keeps the reports of its own
+/// stopped simplification only.
+fn requires_refuted_in_every_reading(
+    context: RuleContext<'_>,
+    substitution: &Substitution,
+    known: &[Predicate],
+) -> Stoppable<bool> {
+    let simplified = crate::open_point::reading_free(|| {
+        diagnostic::discarded(|| {
+            simplify_rule_condition(
+                context.definition,
+                context.rule.requires.instantiate(substitution),
+                known,
+                context.simplification_options,
+                context.solver,
+            )
+        })
+    })?;
+    Ok(matches!(simplified, Ok(requires) if predicates_truth(&requires) == Truth::False))
 }
 
 /// A rewrite rule's `requires` or `ensures`, instantiated, simplified under `known` with the
