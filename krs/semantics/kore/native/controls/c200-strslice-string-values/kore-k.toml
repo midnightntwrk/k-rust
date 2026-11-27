@@ -19,12 +19,13 @@
 #   233; len's is the number of code points of L3, 2 (domains.md:1733). Both are total and described at
 #   every argument, so the right side is c of two values, one element by c's one-value axiom.
 #   The end. go steps to that c-term and nothing steps from it; it is final (kk:t02-step-successors,
-#   kk:t06-final-configuration). A value in an end is written in kore.k's one spelling of it
-#   (HOOK-PLAN 6.1 (c)): a printable ASCII character but the quote and the backslash as itself, every
-#   other code point at or below U+00FF as \x and two lowercase hex digits; an Int in its numeral
-#   without leading zeros. So the end is {c("aA\x0a\x22\x5c\xe9", "2")}; any other spelling of the same
-#   code points is a literal of the same value (t405 (3)), and the spelling is fixed so that the end is
-#   one pattern.
+#   kk:t06-final-configuration). A value in an end is written in the one spelling of it that the
+#   canonical form of a pattern gives (../SCHEMA.md 2.3, "The patterns"; HOOK-PLAN 6.1 (c)): the code
+#   points 10, 34 and 92 by their letter escapes \n, \" and \\, a printable ASCII character otherwise as
+#   itself, and another code point at or below U+00FF as \x and two lowercase hex digits; an Int in its
+#   numeral without leading zeros. So the end is {c("aA\n\"\\\xe9", "2")}; any other spelling of the
+#   same code points is a literal of the same value (t405 (3)), and the spelling is fixed so that the
+#   end is one pattern.
 
 [inputs]
 DEF = { "$file" = "c200-strslice-string-values.kore" }
@@ -33,4 +34,4 @@ MODULE = "C200-STRSLICE-STRING-VALUES"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"aA\\\\x0a\\\\x22\\\\x5c\\\\xe9\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"aA\\\\n\\\\\\\"\\\\\\\\\\\\xe9\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -4320,11 +4320,17 @@ module KORE-NATIVE
   // is not read (decBad, dvLitEsc, ticketDv where a fact of it is needed), as before.
   //
   // Writing (strDv), one spelling per string, so that a String value is one pattern in a
-  // configuration and in an end: each character U+0020 to U+007E but " and \ as itself; every other
-  // as \xhh at or below U+00FF, \uhhhh at or below U+FFFF, \Uhhhhhhhh above, the hex digits
-  // lowercase and of that fixed width. The spelling is kore.k's own, built from its own digits
-  // (hexN), never from Base2String (whose letter case is kk:t466-string-int-conversions-off-syntax's
-  // open point). Any spelling of one string is a literal of the same value (t405 (3)).
+  // configuration and in an end. Which spelling is not kore.k's to choose: an end is compared
+  // through the project's canonical form of a pattern (../SCHEMA.md 2.3, "The patterns": k-rust's
+  // canonical form; native/tools/expect.ts, CANONICAL_FIXED_POINT: every finals pattern is its own
+  // canonical form), and that form writes a \dv's decoded string in one spelling, which an end must
+  // therefore be written in for the answer term to equal the finals term: the six code points a
+  // letter escape names (U+0009, U+000A, U+000C, U+000D, U+0022, U+005C) as \t, \n, \f, \r, \" and
+  // \\ (escLetter); every other character U+0020 to U+007E as itself; every other code point as
+  // \xhh at or below U+00FF, \uhhhh at or below U+FFFF, \Uhhhhhhhh above, the hex digits lowercase
+  // and of that fixed width. It is built from kore.k's own digits (hexN), never from Base2String
+  // (whose letter case is kk:t466-string-int-conversions-off-syntax's open point). Any spelling of
+  // one string is a literal of the same value (t405 (3)).
   //
   // The hooks (hookSig, hookValue; HOOK-PLAN 6.1 (b)): concat, length and the six comparisons, total
   // and described at every argument (domains.md:1725, 1733, 1865-1872: the comparisons by code point,
@@ -4411,13 +4417,22 @@ module KORE-NATIVE
   syntax String ::= encStr(String, Int, String) [function, total, symbol(encStr)]
                   | encChar(Int)                [function, total, symbol(encChar)]
                   | hexN(Int, Int)              [function, total, symbol(hexN)]   // the number, the digits
+                  | escLetter(Int)              [function, total, symbol(escLetter)]   // escCode's inverse; "" at another code point
   rule encStr(T, I, Acc) => Acc requires I >=Int lengthString(T)
   rule encStr(T, I, Acc) => encStr(T, I +Int 1, Acc +String encChar(ordChar(substrString(T, I, I +Int 1))))
     requires I <Int lengthString(T)
-  rule encChar(V) => chrChar(V) requires V >=Int 32 andBool V <=Int 126 andBool V =/=Int 34 andBool V =/=Int 92
+  rule encChar(V) => "\\" +String escLetter(V) requires escLetter(V) =/=String ""
+  rule encChar(V) => chrChar(V) requires escLetter(V) ==String "" andBool V >=Int 32 andBool V <=Int 126
   rule encChar(V) => "\\x" +String hexN(V, 2)
-    requires (V <Int 32 orBool V >Int 126 orBool V ==Int 34 orBool V ==Int 92) andBool V <=Int 255
+    requires escLetter(V) ==String "" andBool (V <Int 32 orBool V >Int 126) andBool V <=Int 255
   rule encChar(V) => "\\u" +String hexN(V, 4) requires V >Int 255 andBool V <=Int 65535
+  rule escLetter(V) => "t"  requires V ==Int 9
+  rule escLetter(V) => "n"  requires V ==Int 10
+  rule escLetter(V) => "f"  requires V ==Int 12
+  rule escLetter(V) => "r"  requires V ==Int 13
+  rule escLetter(V) => "\"" requires V ==Int 34
+  rule escLetter(V) => "\\" requires V ==Int 92
+  rule escLetter(_) => "" [owise]
   rule encChar(V) => "\\U" +String hexN(V, 8) requires V >Int 65535
   rule hexN(_, N) => "" requires N <=Int 0
   rule hexN(V, N) => hexN(V /Int 16, N -Int 1) +String substrString("0123456789abcdef", V %Int 16, (V %Int 16) +Int 1)
