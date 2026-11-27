@@ -1,0 +1,11 @@
+[]
+module T413-INJ-NO-SUBSORT-PAIR
+  sort SortA{} []
+  sort SortB{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+  // no sentence carries subsort{SortA{}, SortB{}}() or subsort{SortA{}, SortA{}}()
+  axiom{R} \equals{SortB{}, R} (inj{SortA{}, SortB{}}(Lbla{}()), Lblb{}()) []
+  axiom{R} \equals{SortA{}, R} (inj{SortA{}, SortA{}}(Lbla{}()), Lbla{}()) []
+endmodule []

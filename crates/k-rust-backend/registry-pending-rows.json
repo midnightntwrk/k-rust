@@ -72,10 +72,6 @@
     "point": "the sign bit signFloat gives of a NaN"
   },
   {
-    "name": "letter-case",
-    "point": "the case of Base2String's letter digits"
-  },
-  {
     "name": "signed-zero",
     "point": "minFloat and maxFloat of +0.0 and -0.0"
   },

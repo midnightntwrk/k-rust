@@ -41,15 +41,19 @@ quote = 'rule rfindChar(S1:String, S2:String, I:Int) => maxInt(rfindString(S1, s
 
 [[reading]]
 name = "bound-at-or-before"
+points = ["below-zero"]
 statement = "Under kk:t245-rfind-direction's at-or-before. The index bounds the search from above, at every index (1763-1765 read as at kk:t245-rfind-direction (4)): past the length it covers every position of the haystack, and below 0 none."
 answer = 'rfindString("abc", "b", 5) = 1; rfindString("abc", "d", 5) = -1; rfindString("abc", "b", -1) = -1'
 consequence = "rfindString(S, T, I) past the length is the last occurrence of T in S, -1 where there is none; below 0 it is -1 at every needle."
+value = {below-zero = "some"}
 
 [[reading]]
 name = "bound-at-or-after"
+points = ["below-zero"]
 statement = "Under kk:t245-rfind-direction's at-or-after. The index bounds the search from below, at every index (1763-1765 read as at kk:t245-rfind-direction (4)): past the length it covers no position of the haystack, and below 0 every one."
 answer = 'rfindString("abc", "b", 5) = -1; rfindString("abc", "b", -1) = 1; rfindString("abc", "d", -1) = -1'
 consequence = "rfindString(S, T, I) past the length is -1 at every needle; below 0 it is the last occurrence of T in S, -1 where there is none."
+value = {below-zero = "some"}
 
 [[note]]
 implementation = "llvm"
@@ -58,3 +62,10 @@ text = "LLVM's hook_STRING_rfind (llvm-backend runtime/strings/strings.cpp:123-1
 [[note]]
 implementation = "haskell"
 text = "The pinned Kore registers no evaluator for STRING.rfind (kore/src/Kore/Builtin/String.hs, builtinFunctions; read in source): no evidence at either point."
+
+[[default]]
+parameter = "rfind-below-zero"
+point = "below-zero"
+reading = "rest"
+decided_by = "KCore"
+reason = "Text against an implementation (a8, 2026-11-28). Under the decided direction (rfind-direction, at-or-before) the text gives -1 below 0: no occurrence starts at or before a negative index (kk:t494-rfind-out-of-range). LLVM's gs throws at a negative index (strings.cpp:72-77, called at :128): rfindString(\"abc\", \"b\", -1) throws [measured: HOOKPROBE case 34], and an LLVM throw counts as no-value (owner's evidence ruling via a8, 2026-11-28). Haskell has no STRING.rfind evaluator. The two disagree, so the decision is rest: each interpretation gives its own value or none. rfindChar takes the same answer through its equation (1893). Past the length the entry has no row: its answer is rfind-direction's pick (at-or-before, the last occurrence), on which the text and LLVM agree. A default names a hypothesis; it discharges nothing."

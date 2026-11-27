@@ -80,8 +80,9 @@ pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
 pub const FLOAT_DESTINATION: &str = "float-destination";
 /// The chosen class `nan-sign`.
 pub const NAN_SIGN: &str = "nan-sign";
-/// The chosen class `letter-case`.
-pub const LETTER_CASE: &str = "letter-case";
+/// The case of `STRING.base2string`'s letter digits, the row of the chosen class `letter-case`
+/// (kk:t466-string-int-conversions-off-syntax, point base2string-letter-case).
+pub const BASE2STRING_LETTER_CASE: &str = "base2string-letter-case";
 /// The chosen class `signed-zero`.
 pub const SIGNED_ZERO: &str = "signed-zero";
 /// The chosen class `fresh-name`.
@@ -173,10 +174,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: NAN_SIGN,
         point: "the sign bit signFloat gives of a NaN",
-    },
-    PendingRow {
-        name: LETTER_CASE,
-        point: "the case of Base2String's letter digits",
     },
     PendingRow {
         name: SIGNED_ZERO,
@@ -438,6 +435,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::string reads no-value and records it (OpenPoint::CHR_ORD_OFF_RANGE)",
     ),
     row(
+        BASE2STRING_LETTER_CASE,
+        "weaker",
+        "an execution takes lowercase, the decided reading (builtin::string base_to_string, to_str_radix), and marks the leaf ImplementationChosenValue naming this row (builtin::chosen_value, chosen_row); a choice_sampling seed may take uppercase; every other route leaves the application unevaluated",
+    ),
+    row(
         "collection-order-and-choice",
         "follows",
         "builtin::map and builtin::set read empty-no-value at an empty choice and record it (OpenPoint::COLLECTION_ORDER_AND_CHOICE)",
@@ -671,7 +673,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(FLOAT_DESTINATION, "weaker", MARKED),
     row(NAN_SIGN, "weaker", MARKED),
-    row(LETTER_CASE, "weaker", MARKED),
     row(SIGNED_ZERO, "weaker", MARKED),
     row(FRESH_NAME, "weaker", MARKED),
     row(
@@ -814,8 +815,8 @@ pub fn disposition_problems(
 }
 
 /// The row a recorded implementation-chosen value of class `class` at `hook` names: a class
-/// names its own row, except `order` and `item` (collection-member-order) and `outside-domain`,
-/// whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
+/// names its own row, except `order` and `item` (collection-member-order), `letter-case`
+/// (base2string-letter-case) and `outside-domain`, whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
 /// row for: a hook a definition's own table serves outside krust's default table.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
@@ -828,7 +829,7 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
             "FLOAT.neg" => FLOAT_NEG_NAN,
             _ => NAN_SIGN,
         },
-        ChosenClass::LetterCase => LETTER_CASE,
+        ChosenClass::LetterCase => BASE2STRING_LETTER_CASE,
         ChosenClass::SignedZero => match hook {
             "FLOAT.sub" => FLOAT_ZERO_RESULT_SIGN,
             _ => SIGNED_ZERO,
@@ -1063,8 +1064,11 @@ mod tests {
             let named = chosen_row("ANY.hook", class).expect("a class names its row");
             assert!(is_known_row(named), "{class:?}: {named}");
             // A class of its own row is spelled as the row, so a warning naming the class
-            // names the row.
-            if !matches!(class, ChosenClass::Order | ChosenClass::Item) {
+            // names the row; `letter-case`'s row is the registry's base2string-letter-case.
+            if !matches!(
+                class,
+                ChosenClass::Order | ChosenClass::Item | ChosenClass::LetterCase
+            ) {
                 assert_eq!(named, class.name(), "{class:?}");
             }
         }
@@ -1111,7 +1115,7 @@ mod tests {
         // base2string's letter digits are its own row, told apart by class.
         assert_eq!(
             chosen_row("STRING.base2string", ChosenClass::LetterCase),
-            Some(LETTER_CASE)
+            Some(BASE2STRING_LETTER_CASE)
         );
         assert_eq!(
             chosen_row("STRING.length", ChosenClass::OutsideDomain),

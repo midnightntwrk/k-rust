@@ -703,6 +703,11 @@ export interface StateMatches {
   matched: number
   /** The states every required mode refuted. */
   refuted: number
+  /**
+   * For each count of states that have no entry of their own, keyed by the count's name, the
+   * readings their matches took; absent when no count lists one.
+   */
+  countReadings?: CountReadings
   /** The undecided solver answers of the matcher, which the run's `smtUnknowns` leaves out; absent when none. */
   smtUnknowns?: number
   /** The matcher's stops for lack of native stack, which the run's `stackStops` leaves out; absent when none. */
@@ -775,7 +780,11 @@ export interface StateMatch {
   depth: number
   state: Kore
   diagnostics?: BackendDiagnostic[]
-  /** The readings of open parameters the path's steps took up to the state; absent when none. */
+  /**
+   * The readings of open parameters the verdict holds under: those the path's steps took up to the
+   * state and those the state's own match took in the run's reading mode (never among the run's
+   * readings); absent when none.
+   */
   readings?: ParameterReading[]
   /** Present (true) when the state's term holds a term-level `\and`. */
   termConjunction?: boolean
@@ -785,6 +794,27 @@ export interface UndecidedStateMatches {
   reason: UndecidedMatchReason
   count: number
   first: StateMatch
+}
+
+/**
+ * The readings each count of `StateMatches` rests on, keyed by the count's name, for the counts
+ * whose states have no entry of their own: each key lists the readings of open parameters those
+ * states' own matches took in the run's reading mode (never among the run's readings), sorted,
+ * each once, and is absent when it lists none. A strict run's match takes none, and a state whose
+ * verdict would rest on one is 'undecided-match' there instead. `smtUnknowns` and `stackStops`
+ * have no key (they count answers and stops), nor has an `undecided` entry's count (an undecided
+ * state is no answer).
+ */
+export interface CountReadings {
+  /** Those of the refuted states (`refuted`). */
+  refuted?: ParameterReading[]
+  /** Those of the dirty reaches after the first (`dirtyReaches`); `firstDirtyReach` lists its own. */
+  dirtyReaches?: ParameterReading[]
+  /**
+   * Those of the states counted in `matched` and left without an entry: a refuted state, a clean
+   * reach `firstCleanReach` replaced or never kept, and a dirty reach after the first.
+   */
+  matched?: ParameterReading[]
 }
 
 /**

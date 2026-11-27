@@ -181,9 +181,12 @@ test('each sentence of a parsed text reports the lines it is written on', () => 
   assert.ok(back.sentences().every((located) => located.span === undefined))
 })
 
+// The texts under `fixtures/catalogue/texts` are frozen copies of krs catalogue texts (t412 copied
+// at c21cb6e922, t413 at 30eeea335b), so that a krs edit moving a text's sentences or lines does
+// not move this test of validity's answer.
 test('validity names the first condition a text breaks, and a valid text breaks none', () => {
   const t412 = KoreDefinition.parse(
-    fixture('../krs/semantics/kore/texts/t412-ill-sorted-application/t412-ill-sorted-application.kore'),
+    fixture('k-rust-napi/test/fixtures/catalogue/texts/t412-ill-sorted-application/t412-ill-sorted-application.kore'),
   )
   const violation = t412.validity()
   assert.ok(violation !== null)
@@ -192,7 +195,7 @@ test('validity names the first condition a text breaks, and a valid text breaks 
   assert.equal(violation.sentence, 6)
   assert.deepEqual(violation.span, { startLine: 10, endLine: 10 })
   const t413 = KoreDefinition.parse(
-    fixture('../krs/semantics/kore/texts/t413-inj-no-subsort-pair/t413-inj-no-subsort-pair.kore'),
+    fixture('k-rust-napi/test/fixtures/catalogue/texts/t413-inj-no-subsort-pair/t413-inj-no-subsort-pair.kore'),
   )
   assert.equal(t413.validity(), null)
 })

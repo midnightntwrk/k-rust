@@ -9,9 +9,9 @@
 use k_rust::{
     backend::{
         Backend, BackendOptions, ChainCompletionOutput, ChainMatchesOutput, ChainRequest,
-        ChainStepRequest, ExecuteRequest, KoreExecutionResult, ResultModalityOutput,
-        SearchPatternRequest, SearchTypeArg, StateMatchOutput, StateMatchRequest,
-        StateMatchesOutput, UndecidedMatchReasonOutput,
+        ChainStepRequest, ExecuteRequest, KoreExecutionResult, ReadingModeArg,
+        ResultModalityOutput, SearchPatternRequest, SearchTypeArg, StateMatchOutput,
+        StateMatchRequest, StateMatchesOutput, UndecidedMatchReasonOutput,
     },
     builtin::embedded,
     kompile::{CompilationBackend, CompileOptions, compile_loaded_definition},
@@ -1298,4 +1298,233 @@ fn the_wire_spells_a_chain_in_camel_case() {
     .unwrap();
     assert!(single["stateMatches"].is_object());
     assert!(single["stateMatches"].get("chain").is_none(), "{single}");
+}
+
+/// A SET-hooked sort other than the library's Set, whose element is declared at `Int`: a set
+/// pattern's frame beside an element takes the subject's other elements only under the reading
+/// `hook-carries` of hook-at-declared-sort (under `dedup` it may hold the matched element
+/// again).
+const ISET_DEFINITION: &str = r#"[]
+module MAIN
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortISet{}
+    [hook{}("SET.Set"), unit{}(isetUnit{}()), element{}(isetItem{}()), concat{}(isetConcat{}())]
+  hooked-symbol isetUnit{}() : SortISet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol isetItem{}(SortInt{}) : SortISet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol isetConcat{}(SortISet{}, SortISet{}) : SortISet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  sort SortC{} []
+  symbol dropI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol builtI{}(SortISet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(dropI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{})), \top{SortC{}}()),
+    builtI{}(R:SortISet{})) [label{}("drop-i")]
+endmodule []"#;
+
+/// The state match follows the run's reading mode, and reports its readings on the verdict,
+/// never on the run: `matchStates` with the pattern `dropI({X} R)` over `dropI({1, 2})` at
+/// depth zero, where the run takes no step, so only the match reads hook-at-declared-sort. In
+/// default mode the verdict is a clean reach whose `readings` list `hook-carries`, and the run's
+/// leaf lists no reading; in strict mode the match withholds, and the state is undecided. In
+/// both, the result without `stateMatches` is the result of the request without `matchStates`.
+#[test]
+fn a_state_match_reads_in_the_run_s_mode_and_lists_its_readings_on_the_verdict() {
+    let mut backend = Backend::new(ISET_DEFINITION, "MAIN", BackendOptions::DEFAULT).unwrap();
+    let initial = format!(
+        "dropI{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})))",
+        int(1),
+        int(2)
+    );
+    let target = "dropI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{}))";
+    let carries =
+        serde_json::json!([{"parameter": "hook-at-declared-sort", "reading": "hook-carries"}]);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let plain = ExecuteRequest {
+            max_depth: Some(0),
+            reading_mode: mode,
+            ..ExecuteRequest::new(parse_pattern(&initial).unwrap())
+        };
+        let without: serde_json::Value =
+            serde_json::from_str(&backend.execute_json(plain.clone()).unwrap()).unwrap();
+        let with = ExecuteRequest {
+            match_states: Some(StateMatchRequest::new(parse_pattern(target).unwrap())),
+            ..plain
+        };
+        let mut with: serde_json::Value =
+            serde_json::from_str(&backend.execute_json(with).unwrap()).unwrap();
+        let found = with
+            .as_object_mut()
+            .unwrap()
+            .remove("stateMatches")
+            .expect("the request matched states");
+        assert_eq!(with, without, "{mode:?}");
+        assert_eq!(without["leaves"].as_array().unwrap().len(), 1, "{without}");
+        assert!(without["leaves"][0].get("readings").is_none(), "{without}");
+        assert_eq!(found["matched"], 1, "{found}");
+        match mode {
+            ReadingModeArg::Default => {
+                assert_eq!(found["firstCleanReach"]["readings"], carries, "{found}");
+                assert!(found.get("undecided").is_none(), "{found}");
+            }
+            ReadingModeArg::Strict => {
+                assert!(found.get("firstCleanReach").is_none(), "{found}");
+                assert_eq!(
+                    found["undecided"][0]["reason"], "undecided-match",
+                    "{found}"
+                );
+                assert!(
+                    found["undecided"][0]["first"].get("readings").is_none(),
+                    "{found}"
+                );
+            }
+        }
+    }
+}
+
+/// A refutation lists on the wire the readings it rests on, and is not made in strict mode:
+/// `matchStates` over `dropI({1, 2})` at depth zero, where only the match reads. With the
+/// pattern `dropI({3} R)` no element of the state is `3`, but an instance whose `R` holds `3`
+/// concatenates two sets with an element in common, whose value the reading `rest` of
+/// hook-at-declared-sort leaves to the interpretation, possibly the state's set. So in default
+/// mode the match refutes the state under `hook-carries`, and `countReadings` lists it under
+/// `refuted` and `matched`, with no `dirtyReaches` key; in strict mode the match takes no reading and the state
+/// is `undecided-match`, with no `refuted` count and no `countReadings`. The contrast: the
+/// pattern `builtI(R)` clashes with the state's constructor, which no reading changes, so it
+/// refutes the state in both modes and `countReadings` is omitted. In every case the result
+/// without `stateMatches` is the result of the request without `matchStates`.
+#[test]
+fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode() {
+    let mut backend = Backend::new(ISET_DEFINITION, "MAIN", BackendOptions::DEFAULT).unwrap();
+    let initial = format!(
+        "dropI{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})))",
+        int(1),
+        int(2)
+    );
+    let frame = format!(
+        "dropI{{}}(isetConcat{{}}(isetItem{{}}({}), R:SortISet{{}}))",
+        int(3)
+    );
+    let clash = "builtI{}(R:SortISet{})";
+    let carries =
+        serde_json::json!([{"parameter": "hook-at-declared-sort", "reading": "hook-carries"}]);
+    let mut matched = |target: &str, mode: ReadingModeArg| -> serde_json::Value {
+        let plain = ExecuteRequest {
+            max_depth: Some(0),
+            reading_mode: mode,
+            ..ExecuteRequest::new(parse_pattern(&initial).unwrap())
+        };
+        let without: serde_json::Value =
+            serde_json::from_str(&backend.execute_json(plain.clone()).unwrap()).unwrap();
+        let with = ExecuteRequest {
+            match_states: Some(StateMatchRequest::new(parse_pattern(target).unwrap())),
+            ..plain
+        };
+        let mut with: serde_json::Value =
+            serde_json::from_str(&backend.execute_json(with).unwrap()).unwrap();
+        let found = with
+            .as_object_mut()
+            .unwrap()
+            .remove("stateMatches")
+            .expect("the request matched states");
+        assert_eq!(with, without, "{target} {mode:?}");
+        assert!(without["leaves"][0].get("readings").is_none(), "{without}");
+        assert_eq!(found["matched"], 1, "{found}");
+        found
+    };
+
+    let found = matched(&frame, ReadingModeArg::Default);
+    assert_eq!(
+        (&found["refuted"], &found["countReadings"]),
+        (
+            &serde_json::json!(1),
+            &serde_json::json!({ "refuted": carries, "matched": carries })
+        ),
+        "{found}"
+    );
+    assert!(found.get("undecided").is_none(), "{found}");
+
+    let found = matched(&frame, ReadingModeArg::Strict);
+    assert_eq!(found["refuted"], 0, "{found}");
+    assert!(found.get("countReadings").is_none(), "{found}");
+    assert_eq!(
+        (
+            &found["undecided"][0]["reason"],
+            &found["undecided"][0]["count"]
+        ),
+        (&serde_json::json!("undecided-match"), &serde_json::json!(1)),
+        "{found}"
+    );
+    assert!(
+        found["undecided"][0]["first"].get("readings").is_none(),
+        "{found}"
+    );
+
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let found = matched(clash, mode);
+        assert_eq!(found["refuted"], 1, "{mode:?}: {found}");
+        assert!(found.get("countReadings").is_none(), "{mode:?}: {found}");
+        assert!(found.get("undecided").is_none(), "{mode:?}: {found}");
+    }
+}
+
+/// A dirty reach after the first lists on the wire the readings its match took under
+/// `countReadings.dirtyReaches`: a default run of `dropI({1, 2, 3})` steps by `drop-i` under
+/// `hook-carries` to `builtI` of each pair, three states on a prefix that is not clean. With the
+/// pattern `builtI({X} R)` each reaches under `hook-carries`, its match's own reading: the first
+/// is `firstDirtyReach`, listing it with its path's, and `countReadings` lists it once under
+/// `dirtyReaches` and under `matched` (each a count of the two later reaches), with no `refuted`
+/// key, since the constructor clash at depth zero took none.
+/// The contrast: with the pattern `builtI(R)` the states reach taking no reading of their own,
+/// and `countReadings` is omitted although the path took `hook-carries`. In both, the result
+/// without `stateMatches` is the result of the request without `matchStates`.
+#[test]
+fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
+    let mut backend = Backend::new(ISET_DEFINITION, "MAIN", BackendOptions::DEFAULT).unwrap();
+    let initial = format!(
+        "dropI{{}}(isetConcat{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})), isetItem{{}}({})))",
+        int(1),
+        int(2),
+        int(3)
+    );
+    let carries =
+        serde_json::json!([{"parameter": "hook-at-declared-sort", "reading": "hook-carries"}]);
+    let mut matched = |target: &str| -> serde_json::Value {
+        let plain = ExecuteRequest::new(parse_pattern(&initial).unwrap());
+        let without: serde_json::Value =
+            serde_json::from_str(&backend.execute_json(plain.clone()).unwrap()).unwrap();
+        let with = ExecuteRequest {
+            match_states: Some(StateMatchRequest::new(parse_pattern(target).unwrap())),
+            ..plain
+        };
+        let mut with: serde_json::Value =
+            serde_json::from_str(&backend.execute_json(with).unwrap()).unwrap();
+        let found = with
+            .as_object_mut()
+            .unwrap()
+            .remove("stateMatches")
+            .expect("the request matched states");
+        assert_eq!(with, without, "{target}");
+        assert_eq!(without["leaves"].as_array().unwrap().len(), 3, "{without}");
+        assert_eq!(
+            (&found["matched"], &found["refuted"], &found["dirtyReaches"]),
+            (
+                &serde_json::json!(4),
+                &serde_json::json!(1),
+                &serde_json::json!(3)
+            ),
+            "{found}"
+        );
+        assert_eq!(found["firstDirtyReach"]["readings"], carries, "{found}");
+        found
+    };
+
+    let found = matched("builtI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{}))");
+    assert_eq!(
+        found["countReadings"],
+        serde_json::json!({ "dirtyReaches": carries, "matched": carries }),
+        "{found}"
+    );
+
+    let found = matched("builtI{}(R:SortISet{})");
+    assert!(found.get("countReadings").is_none(), "{found}");
 }

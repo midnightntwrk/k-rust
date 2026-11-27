@@ -24417,18 +24417,28 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         r"\bottom{SortGeneratedTopCell{}}()",
         "{stderr}"
     );
-    assert!(
-        stderr.contains(
-            "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
-        ),
+    // The run takes the reading at many steps; the warning is printed once per run per point.
+    assert_eq!(
+        stderr
+            .matches(
+                "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
+            )
+            .count(),
+        1,
         "{stderr}"
     );
-    // The contrast: a strict run takes no reading there, so it halts at that step, naming the
-    // parameter, and gives no configuration.
+    // The contrast: a strict run takes no reading of the point, so it halts at the first step
+    // that depends on it, naming the parameter, and gives no configuration: strict's contract of
+    // withholding at every open point, here hook-at-declared-sort. That is the first step: the
+    // rule that applies there matches its `<task>` beside the collection's frame, which takes
+    // the collection's other tasks only under `hook-carries` (under `dedup` it may hold the
+    // matched task again). A rule whose `<task>` matches no task of the collection reads the
+    // point too, since its frame may hold that task again, an overlap whose value the reading
+    // `rest` leaves to the interpretation.
     let (success, stdout, stderr) = set_cell_run(&["--strict-readings"]);
     assert!(!success, "strict Set-cell variant: {stdout}");
     assert!(
-        stderr.contains("halted at depth 9")
+        stderr.contains("halted at depth 0")
             && stderr.contains(
                 "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
             )
@@ -24438,6 +24448,11 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     assert_eq!(stdout.trim(), "", "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
+
+/// The warning a default run prints once when it took the default reading of
+/// hook-at-declared-sort.
+const SET_CELL_READING: &str =
+    "the run took the reading hook-carries of the open parameter hook-at-declared-sort";
 
 #[test]
 fn krun_surface_pattern_projects_set_typed_star_cell() {
@@ -24481,10 +24496,16 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
                 ])
                 .output()
                 .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(
                 output.status.success(),
-                "{program}, {surface_pattern}: {}",
-                String::from_utf8_lossy(&output.stderr)
+                "{program}, {surface_pattern}: {stderr}"
+            );
+            // The run's readings, the match's among them, are printed once per point.
+            assert_eq!(
+                stderr.matches(SET_CELL_READING).count(),
+                1,
+                "{program}, {surface_pattern}: {stderr}"
             );
             let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
             if let Some(expected_binding) = expected_binding {
@@ -24502,28 +24523,50 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
         }
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args(["krun", "--definition"])
-        .arg(&compiled)
-        .arg(fixtures.join("two.pgm"))
-        .args([
-            "--sort",
-            "Stmt",
-            "--io",
-            "off",
-            "--depth",
-            "0",
-            "--pattern",
-            "<k> KK:K </k>",
-        ])
-        .output()
-        .unwrap();
+    // At depth zero the run takes no step, so the only work that reads hook-at-declared-sort is
+    // the `--pattern` match: its `<task>` stands beside the collection's frame, which takes the
+    // collection's other tasks only under `hook-carries` (under `dedup` it may hold the matched
+    // task again). The match is part of the run's answer and reads the point in the run's mode.
+    let depth_zero = |extra: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .arg(fixtures.join("two.pgm"))
+            .args([
+                "--sort",
+                "Stmt",
+                "--io",
+                "off",
+                "--depth",
+                "0",
+                "--pattern",
+                "<k> KK:K </k>",
+            ])
+            .args(extra)
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    // The contrast: a strict run's match withholds, taking no reading, so the match is
+    // undecided and the run fails naming the point, printing no match.
+    let (success, stdout, stderr) = depth_zero(&["--strict-readings"]);
+    assert!(!success, "strict --pattern match: {stdout}");
     assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+        stderr.contains(
+            "the --pattern match of the final states stopped at a match depending on hook-at-declared-sort, taking no reading of it"
+        ) && !stderr.contains("took the reading"),
+        "{stderr}"
     );
-    let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
+    assert_eq!(stdout.trim(), "", "{stdout}");
+    // A default run's match takes `hook-carries` and reports it with the run's readings.
+    let (success, stdout, stderr) = depth_zero(&[]);
+    assert!(success, "{stderr}");
+    assert_eq!(stderr.matches(SET_CELL_READING).count(), 1, "{stderr}");
+    let actual = parse_pattern(&stdout).unwrap();
     let binding = pattern_binding(&actual, "VarKK").expect("KK binding");
     let Pattern::Application { symbol, arguments } = binding else {
         panic!("expected K sequence, got {binding:?}");
@@ -24596,13 +24639,15 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
     // no successor, warning that it took the reading
     // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The undefined step is
     // reported at the depth it would reach. A strict run halts at the state of the first step
-    // that depends on the point: for `pos-two.pgm` and `pos2-two.pgm` that is the undefined
-    // step's, one depth earlier; for `two.pgm` an earlier step, at depth 7, already depends on
-    // it, which the default run also answers by `hook-carries`.
+    // that depends on the point, strict's contract of withholding at every open point, here
+    // hook-at-declared-sort: that is the first step, whose rule matches a `<task>` beside the
+    // collection's frame, which takes the collection's other tasks only under `hook-carries`
+    // (under `dedup` it may hold the matched task again). The default run answers that match
+    // by `hook-carries` too, recording it, and its results are as before.
     for (program, depth, strict_depth) in [
-        ("pos-two.pgm", 11, 10),
-        ("pos2-two.pgm", 11, 10),
-        ("two.pgm", 12, 7),
+        ("pos-two.pgm", 11, 0),
+        ("pos2-two.pgm", 11, 0),
+        ("two.pgm", 12, 0),
     ] {
         let output = run(program);
         let stderr = String::from_utf8_lossy(&output.stderr);
