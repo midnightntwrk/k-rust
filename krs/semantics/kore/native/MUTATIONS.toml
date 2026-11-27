@@ -140,22 +140,8 @@
 #     (kk:t396-ctor-attribute-alone, constructor-attribute-meaning, constructors-for-sort) (kore.k
 #     section 3, "the decided defaults"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27)
 #
-# A reading with no mutation: kk:t396-ctor-attribute-alone's no-confusion. a8's ruling (graph v85)
-# asks for it as an equivalent mutant, an in-place edit that adds no sentence; no in-place edit of
-# kore.k expresses it, so it is recorded here instead. no-confusion states what the decided default
-# constructors-for-sort states but no junk. kore.k computes the two facts both readings state, the
-# one-way fact (rule t396-one-way) and the apart fact (rule t396-apart), and does not compute no
-# junk anywhere: no rule, function or value of kore.k stands for it (kore.k section 3, "No junk is read
-# by no rule"; an uncovered application stays kk:t13-fn-no-equation's point), so no text of kore.k
-# can be edited to drop it. An edit that changes some answer is a reading other than no-confusion;
-# an edit that changes none, a rewording of the two rules, is no edit of no junk, and it would
-# survive every later kore.k, one that reads no junk included, so its `expect = "survive"` could
-# never fail where the reading comes to matter. The equivalence argument such a mutant would carry
-# holds of the reading itself: it differs from the default only on no junk, and no kore.k rule reads
-# no junk, so no kore.k answer tells the two apart. It reopens if kore.k ever reads no junk (proof
-# obligations, an owise equation's or a definition by cases' completeness over a sort's
-# constructors): no junk then has a rule, the default's choice of it is one rule as the other
-# defaults' are, and no-confusion is an edit of that rule, killed or argued equivalent on its own.
+# A reading no in-place edit of kore.k expresses has no mutation here: it is recorded in
+# native/UNMUTATED.toml with its argument (kk:t396-ctor-attribute-alone's no-confusion).
 
 # --- validity ------------------------------------------------------------------------------
 

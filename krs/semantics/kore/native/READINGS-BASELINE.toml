@@ -150,7 +150,7 @@ strict = false
 "kk:t359-rangemap-remove-absent#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t359-rangemap-remove-absent#unchanged" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t396-ctor-attribute-alone#constructors-for-sort" = { status = "uncovered", waits_on = "KDEFAULTS" }
-"kk:t396-ctor-attribute-alone#no-confusion" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t396-ctor-attribute-alone#no-confusion" = { status = "recorded-no-mutation" }
 "kk:t396-ctor-attribute-alone#stated-laws-only" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t397-functional-attribute-alone#functional-axiom" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t397-functional-attribute-alone#stated-laws-only" = { status = "uncovered", waits_on = "KDEFAULTS" }
