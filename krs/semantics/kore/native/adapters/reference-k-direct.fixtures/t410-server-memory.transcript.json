@@ -1,0 +1,9 @@
+[
+ {
+  "call": "open",
+  "reply": {
+   "halt": "memory",
+   "detail": "the scope's MemoryMax 16G was reached (memory.events oom_kill 1)"
+  }
+ }
+]
