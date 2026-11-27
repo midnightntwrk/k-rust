@@ -134,7 +134,9 @@ t171-rest-taken = ["hooks"]
 t176-letter-taken = ["hooks"]
 t176-rest-taken = ["hooks"]
 # The STRING points KCore's staged rows decide (KDSTRLAG): their -taken mutants edit a labelled
-# rule of a decided default, as t174's and t175's do, and are `defaults`.
+# rule of a decided default, as t174's and t175's do, and are `defaults`;
+# t494-below-zero-bound-at-or-after-taken edits the two rules that reach t494's labelled rule, which
+# takes no argument, and takes a reading of the same decided point, so it is `defaults` too.
 t245-direction-at-or-after-taken = ["defaults"]
 t184-from-start-taken = ["defaults"]
 t184-no-value-taken = ["defaults"]

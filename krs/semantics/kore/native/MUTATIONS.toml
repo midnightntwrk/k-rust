@@ -1188,8 +1188,9 @@ misunderstanding = "kk:t176-count-empty-needle's reading rest is taken: the equa
 # KCore's staged registry rows decide them: rfind-direction (at-or-before), find-negative-index,
 # search-at-length and rfind-below-zero (each rest: the application stays a residual of unknown
 # definedness, h2Rest). Each decided answer is one labelled rule, shared by every hook that meets
-# it, and each alternative reading is a -taken mutant of that rule. At-or-before, the default, is
-# no mutant.
+# it, and each alternative reading is a -taken mutant of that rule, but t494's bound-at-or-after:
+# rfindBelowZero takes no argument, so its mutant edits the two rules that reach it below 0. At-or-before,
+# the default, is no mutant.
 
 [[mutation]]
 id = "t245-direction-at-or-after-taken"
