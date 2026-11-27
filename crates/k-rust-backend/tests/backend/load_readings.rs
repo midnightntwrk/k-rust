@@ -11,8 +11,9 @@
 //! row, and until that row lands krust records it under the orchestrator's ruling (c) of
 //! 2026-11-27.
 //!
-//! The fixture's `vp` is such a head, plain (`anywhere` alone, `kk:t490`), in the shape krust's
-//! from-source frontend emits (`value-production` without a functional axiom). That emission is
+//! The fixture's `vp` is such a head: plain (`anywhere` alone, `kk:t490`), and, in one row, with
+//! the attributes krust's Rust target writes (`function` beside the marker). Both are what krust's
+//! from-source frontend emits in place of a functional axiom (`value-production`). That emission is
 //! a translation mutant of kompile's, which writes `functional` and the axiom (KK-ANYWHERE-VALUE,
 //! krust-frontend-value-production-follows-t491), not the ruled translation; these tests cover
 //! how the backend reads it. The contrast is the same definition with `vp` declared `anywhere`
@@ -23,8 +24,8 @@ use k_rust_backend::{
     open_point::{
         GapCause, OpenPoint, Parameter, ParameterReading, ReadingMode, RequestAnswer, read_request,
     },
-    proof::{ProofOptions, ProofResult, prove_claim},
-    rewrite::{ExecutionLeaf, ExecutionOptions, HaltReason, Pattern},
+    proof::{ProofOptions, ProofResult, ProofStatus, prove_claim},
+    rewrite::{ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern},
     search::{IncompleteSearch, SearchOptions, search_graph},
     simplify::SimplificationOptions,
     smt::NoSolver,
@@ -36,6 +37,11 @@ use crate::support::internal_term;
 /// The attributes of the plain value production `vp`: `anywhere` without `function` or
 /// `functional`, whose definedness no sentence states.
 const PLAIN_VALUE_PRODUCTION: &str = "anywhere{}(), value-production{}()";
+
+/// The attributes krust's Rust target writes for a value production it withholds `functional`
+/// from (`kompile::module_to_kore`): `function` beside the marker, which keeps the head an
+/// equation head whose definedness no sentence states.
+const EMITTED_VALUE_PRODUCTION: &str = "function{}(), anywhere{}(), value-production{}()";
 
 /// The contrast: `vp` an anywhere head without the marker.
 const ANYWHERE_ONLY: &str = "anywhere{}()";
@@ -157,6 +163,9 @@ fn a_plain_value_production_head_is_recorded_on_the_load_and_its_contrast_is_not
         ["kk:t491-anywhere-production-value#is-value"]
     );
     assert!(go_is_discharged(&marked));
+    let emitted = definition(EMITTED_VALUE_PRODUCTION);
+    assert_eq!(emitted.load_readings(), [IS_VALUE]);
+    assert!(go_is_discharged(&emitted));
     let plain = definition(ANYWHERE_ONLY);
     assert_eq!(plain.load_readings(), []);
     assert!(!go_is_discharged(&plain));
@@ -238,8 +247,8 @@ fn every_run_over_the_definition_takes_its_load_readings() {
 /// Strict mode takes no reading of the definition's load and does not stop for it: the run
 /// reaches the same leaf as in default mode, through the rule whose definedness the load
 /// discharged under `is-value`, names no open point and records nothing; the proof records
-/// nothing either. So a strict answer may rest on the reading without naming it (the load's
-/// verdicts are made before any run, and no run withdraws them).
+/// nothing either and has the default proof's status. So a strict answer may rest on the reading
+/// without naming it (the load's verdicts are made before any run, and no run withdraws them).
 #[test]
 fn a_strict_run_over_the_definition_names_nothing_and_stops_nowhere() {
     let marked = definition(PLAIN_VALUE_PRODUCTION);
@@ -252,13 +261,35 @@ fn a_strict_run_over_the_definition_names_nothing_and_stops_nowhere() {
         std::mem::discriminant(&default.halt_reason),
         "{strict:#?}"
     );
+    // The run steps by `go` to the irreducible `vp(s(z))`, then cannot refute `go`'s match
+    // there without a solver (a plain head is not free, `kk:t490`): that undecided match is its
+    // halt, not an open point.
+    assert_eq!(
+        strict
+            .trace
+            .iter()
+            .map(|entry| entry.unique_id.as_str())
+            .collect::<Vec<_>>(),
+        ["go"],
+        "{strict:#?}"
+    );
     assert!(
-        !matches!(strict.halt_reason, HaltReason::Simplification(_)),
+        matches!(
+            &strict.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Smt { rule_id, .. }) if rule_id == "go"
+        ),
         "{strict:#?}"
     );
     let default_proof = prove(&marked, ReadingMode::Default);
     let strict_proof = prove(&marked, ReadingMode::Strict);
     assert_eq!(strict_proof.readings, [], "{strict_proof:#?}");
+    // Without a solver the claim's implication is left undecided in both modes; the strict
+    // proof names no open point for it.
+    assert_eq!(
+        strict_proof.status,
+        ProofStatus::Indeterminate,
+        "{strict_proof:#?}"
+    );
     assert_eq!(
         strict_proof.status, default_proof.status,
         "{strict_proof:#?}"
