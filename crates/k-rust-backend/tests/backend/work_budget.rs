@@ -171,8 +171,8 @@ fn graph(edges: &[(String, String)]) -> BackendDefinition {
         let edge = counts.entry(from).or_default();
         write!(
             axioms,
-            r#"axiom{{}} \rewrites{{SortS{{}}}}(
-                \and{{SortS{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortS{{}}}}()),
+            r#"axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortC{{}}}}()),
                 wrap{{}}(\dv{{SortS{{}}}}("{to}"))
             ) [label{{}}("{from}-{edge}")]
             "#
@@ -184,8 +184,9 @@ fn graph(edges: &[(String, String)]) -> BackendDefinition {
         r#"[]
             module MAIN
                 sort SortS{{}} [hasDomainValues{{}}()]
-                symbol wrap{{}}(SortS{{}}) : SortS{{}}
-                    [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
+                sort SortC{{}} []
+                symbol wrap{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
                 {axioms}
             endmodule []"#
     );
