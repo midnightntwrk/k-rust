@@ -130,7 +130,7 @@ The Lean command runs from `kcore/kcore-spec`.
 
 ```sh
 kompile evidence-float3-cases.k --backend llvm --main-module EVIDENCE-FLOAT3-CASES --syntax-module EVIDENCE-FLOAT3-CASES-SYNTAX -o llvm
-CARGO_TARGET_DIR=/artifacts/kcore-probe3-target with-z3-static-5.3.3 cargo build --release -p k-rust --no-default-features --features cli --locked
+CARGO_TARGET_DIR=<scratch-target> with-z3-static-5.3.3 cargo build --release -p k-rust --no-default-features --features cli --locked
 krust kcompile evidence-float3-cases.k --main-module EVIDENCE-FLOAT3-CASES --syntax-module EVIDENCE-FLOAT3-CASES-SYNTAX -o krust-dir
 lake env lean test/FloatProbe3.lean
 ```
