@@ -8,10 +8,10 @@
 #   go => c(rfnd("ab", "b", -1)). rfnd passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
 #   sorts K's text states STRING.rfind at, (String, String, Int) : Int (domains.md:1769).
 #   The value of rfnd("ab", "b", -1). -1 is below 0: kk:t494-rfind-out-of-range's point below zero.
-#   Under the decided direction at-or-before (KCore's staged row rfind-direction) no occurrence starts
-#   at or before a negative index, so -1; read as an index, -1 names no position of "ab" and the search
-#   none. The text fixes neither against the other, and the decision is rest (KCore's staged registry
-#   row rfind-below-zero): each interpretation gives the application its own value or none, and kore.k
+#   The text's reading, under the decided direction at-or-before (KCore's staged row rfind-direction),
+#   is -1: no occurrence starts at or before a negative index. The registry row departs from it to rest
+#   (KCore's staged registry row rfind-below-zero, kind depart): each interpretation gives the
+#   application its own value or none, rest asserting no value and so contradicting no reading, and kore.k
 #   computes nothing there, the application staying a residual of unknown definedness (kore.k section
 #   11, [t494-below-zero-rest], rfindDom; hookRestBy, as [t13-rest] at an uncovered function). go's
 #   rule has no requires, so it applies at go under t03's decided default applied-blocks; where

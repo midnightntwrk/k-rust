@@ -10,10 +10,10 @@ as in c267.
 The value of fch("ab", "b", -1). The search string is not empty, so 1892 does not apply, and
 findChar's equation (domains.md:1891) is findString("ab", "b", -1) and findChar("ab", "", -1)
 combined; the second is -1 at every index (1892), so the value is findString's at -1, which is
-kk:t184-find-negative-index's point. Read as a bound, the first occurrence at or after -1 is the
-first from 0, 1; read as an index, -1 names no position of "ab" and the search none. The text fixes
-neither against the other, and the decision is rest (KCore's staged registry row
-find-negative-index): each interpretation gives the application its own value or none, and kore.k
+kk:t184-find-negative-index's point. The text's reading is from-start: read as a bound, the first
+occurrence at or after -1 is the first from 0, 1. The registry row departs from it to rest (KCore's
+staged registry row find-negative-index, kind depart): each interpretation gives the application
+its own value or none, rest asserting no value and so contradicting no reading, and kore.k
 computes nothing there, the application staying a residual of unknown definedness (kore.k section
 11, [t184-find-negative-rest], through findCharDom; hookRestBy, as [t13-rest] at an uncovered
 function). go's rule has no requires, so it applies at go under t03's decided default

@@ -5055,11 +5055,11 @@ module KORE-NATIVE
   //     countAllOccurrences breaks the equations relating them (domains.md:1896, 1904, 1915) at
   //     ("", ""). Decided rest (KCore's staged row search-at-length, not yet a native/DEFAULTS.toml
   //     row): findString(S, "", n) is the interpretation's, for every S, ("", "", 0) included.
-  //   - I < 0: kk:t184-find-negative-index. Read as a bound, the first occurrence at or after a
-  //     negative index is the first from 0; read as an index, a negative one names no position and
-  //     the search none. The text does not fix one interpretation's value against the other's, and
-  //     the decision is rest (KCore's staged row find-negative-index, not yet a DEFAULTS row): each
-  //     interpretation gives its own value or none, and the application stays (h2Rest). The
+  //   - I < 0: kk:t184-find-negative-index. The text's reading is from-start: read as a bound, the
+  //     first occurrence at or after a negative index is the first from 0. The registry row departs
+  //     from it to rest (KCore's staged row find-negative-index, kind depart, not yet a DEFAULTS
+  //     row): each interpretation gives its own value or none. Rest asserts no value, so it
+  //     contradicts no reading, and the application stays (h2Rest). The
   //     alternatives, taken (MUTATIONS.toml): t184-from-start-taken (the answer at 0, h2From) and
   //     t184-no-value-taken (h2None). findChar takes the same answer through its equation (1891,
   //     findCharDom).
@@ -5162,10 +5162,11 @@ module KORE-NATIVE
   //   - The empty T in rfindString at 0 <= I < n is read by no entry here: ticketStrEmptyNeedle.
   //   - The empty T in rfindString at I >= n: the last index at most I where "" occurs, which is
   //     the length point's (searchAtLength, at findDom): rfindAtLength.
-  //   - I < 0, t494's point "below-zero" (rfindString at every T, rfindChar at a T not empty): under
-  //     at-or-before no occurrence starts at or before a negative index, so -1; read as an index, a
-  //     negative one names no position, and the search none. The decision is rest (KCore's staged
-  //     row rfind-below-zero, not yet a DEFAULTS row): one rule for both hooks
+  //   - I < 0, t494's point "below-zero" (rfindString at every T, rfindChar at a T not empty): the
+  //     text's reading, under at-or-before, is -1, no occurrence starting at or before a negative
+  //     index. The registry row departs from it to rest (KCore's staged row rfind-below-zero, kind
+  //     depart, not yet a DEFAULTS row), which asserts no value and so contradicts no reading: one
+  //     rule for both hooks
   //     ([t494-below-zero-rest], rfindBelowZero), the application stays a residual. Its
   //     alternatives, taken: t494-below-zero-below-zero-not-found-taken (-1) and
   //     t494-below-zero-below-zero-no-value-taken (no value).
