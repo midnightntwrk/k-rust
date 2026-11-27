@@ -470,7 +470,7 @@ id = "eq-undefined-premise-holds"
 misunderstanding = "an equality of an undefined side with a value holds, so an equation whose premise is undefined applies (against kk:c14-fn-undef-requires and introduction-to-matching-logic.tex:880-885: the sides denote different sets). native/controls/c18-undefined-premise kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule sameSets(Fa, vals(.List), vals(ListItem(V:KorePattern))) => noneOf(valuesIn(Fa, V))"
+  find = "rule sameSets(Fa, vals(.List), vals(ListItem(V:KorePattern))) => noneOf(someIn(Fa, V))"
   replace = "rule sameSets(_, vals(.List), vals(ListItem(_:KorePattern))) => jHolds"
 
 [[mutation]]
