@@ -1,0 +1,540 @@
+# fmt(401,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 696252 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.NnU5Zup3qy -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(401,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 697599 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.mddGXkqjLL -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(401,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 699545 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.GRTez3uK4p -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(401,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 699620 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.N8Ag8takQD -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(402,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 703164 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.Zek7jR0E4o -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(402,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 703535 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.XKYvZa4v7b -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(402,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 704575 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.xEKPRPIc7p -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(402,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 704511 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.bwtctW01da -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(403,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 707681 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.sWYDVrEAIE -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(403,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 707993 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.mIeMpT4aOv -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(403,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 709275 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.lfRZUqu6xJ -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(403,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 709231 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.XtbwaTZOPi -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(404,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 710438 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.1jYcLad17f -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(404,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 710598 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.xQRTIcAUJB -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(404,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 711890 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.TNBJhvHYrt -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(404,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 712163 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.osB1NjG1RJ -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(405,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 713054 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.XUkfxDfctX -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(405,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 713412 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.mwqYtCQcC0 -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(405,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 714459 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.SL1F9A3hCd -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(405,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 714570 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.uf251hjBrU -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(406,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 715513 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.KNynWK0nzq -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(406,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 715764 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.zAwV04SIKb -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(406,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 716509 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.7IlBQf3uvS -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(406,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 716610 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.HJasxjRf3z -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(407,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 717534 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.ye816vY2Z9 -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(407,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 717612 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.O84NnVuj53 -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(407,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 718665 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.FPR2mzrSOm -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(407,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 718912 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.WYqoQ7RMXc -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(408,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 719674 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.SPkJLbnx8v -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(408,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 719997 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.GWKiiYFsCB -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(408,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 720800 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.3BFhcClnDb -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(408,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 721160 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.mrytXmVHt7 -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(409,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 722075 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.1tSyKGys8l -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(409,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 722218 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.PzqpD5XRmh -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(409,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 723348 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.vUb33lOvGW -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(409,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 723223 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.fOnrkmzLQh -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(410,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 724705 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.xkk9Qp9QqS -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(410,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 724474 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.PtwVPINAUs -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(410,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 725554 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.25yQOFEPEw -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(410,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 725831 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.p5Juveqb5N -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(411,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 726575 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.Gcur9rSlAZ -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(411,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 726812 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.GorfO6w3g7 -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(411,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 727690 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.QOKzNU3jmV -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(411,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 727950 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.MGMtdLunxE -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(412,24,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 728638 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.hZb0zgBdIY -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(412,24,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 728908 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.25yQZPt6D8 -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(412,53,"%.0RNe") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 729577 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.y8BIOgObhX -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# fmt(412,53,"%.1Rf") (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_floatFormat]: not implemented: STRING.floatFormat
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 729775 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.rpQANSMU17 -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# sample(511,24) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: Infinityf
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 735283 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.G5L66DxzuG -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# sample(511,53) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: Infinity
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 735750 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.jC6aJ12XLh -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# sample(512,24) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: -Infinityf
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 735966 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.ZWvYsXyjtT -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# sample(512,53) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: -Infinity
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 736129 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.yTlvZF0LJE -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# sample(513,24) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: NaNf
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 736278 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.4MaRya8FK9 -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off
+# sample(513,53) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: NaN
+<scratch>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 736807 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch>/tmp.in.Sd7YyKbzZ8 -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch>/result.kore --color off

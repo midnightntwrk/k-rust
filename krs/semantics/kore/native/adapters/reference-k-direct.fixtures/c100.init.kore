@@ -1,0 +1,12 @@
+LblinitGeneratedTopCell{}(
+    /* InternalMap: */ /* concrete element: */ Lbl'UndsPipe'-'-GT-Unds'{}(
+        /* Inj: */ inj{SortKConfigVar{}, SortKItem{}}(
+            \dv{SortKConfigVar{}}("$PGM")
+        ),
+        /* Inj: */ inj{SortS{}, SortKItem{}}(
+            Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(
+                \dv{SortInt{}}("1")
+            )
+        )
+    )
+)
