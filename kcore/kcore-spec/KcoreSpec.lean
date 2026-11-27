@@ -369,6 +369,7 @@ import KcoreSpec.TieRuleCut
 import KcoreSpec.TieRuleCutGen
 import KcoreSpec.TieRuleConnText
 import KcoreSpec.TieRuleUnheld
+import KcoreSpec.DeclaredRuleBinder
 import KcoreSpec.TieRuleRhs
 import KcoreSpec.LibEvSetVar
 import KcoreSpec.LibEvCeil
