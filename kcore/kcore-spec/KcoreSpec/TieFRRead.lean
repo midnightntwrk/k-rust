@@ -83,7 +83,7 @@ variable {M : Type} {I : Interpretation KoreAML.Sym M}
 def boolP : KoreAML.P := sym (.sort "SortBool")
 
 /-- The registry Bool sort in the translation of this semantics. -/
-def regBoolP (c : Semantics) : KoreAML.P := Faithful.sortP (c.sortName Srt.bool)
+def regBoolP (c : Semantics) : KoreAML.P := KCore.sortP (c.sortName Srt.bool)
 
 /-- `\dv{SortBool{}}("true")`. -/
 def trueP : KoreAML.P := sym (.dv "true") ⬝ boolP
@@ -803,7 +803,7 @@ theorem tr_isTrue_iff {bs s' bs' : Kore.KSort} {b : Kore.Pattern} (h1 : KoreAML.
     rw [tr, trSort_bool h2]; rfl
   rw [hT, interp_sEquals hD hc (hβd e) hτd hβ hτ, interp_inhOf_of hτd]
   unfold EqTrue
-  simp only [interp_inhOf_of (hβd e)]
+  simp only [interp_inhOf_of (hβd e), trueP]
 
 end
 
@@ -1367,12 +1367,10 @@ theorem preN_isTop (s : Srt) {xs : List (Term × List Term)} (h : xs ≠ []) : (
 
 theorem tr_boolT (c : Semantics) (tbl : VarTable) (vs : List KoreAML.Var) (b : Bool) :
     tr ⟨tbl, []⟩ (Term.kore c vs (Parse.boolT b)) = sym (.dv (boolRepr b)) ⬝ regBoolP c := by
-  simp only [Parse.boolT, Term.kore, tr, srtOf, Faithful.trSort_srt, Lit.text, regBoolP, Faithful.sortP]
-  rfl
+  simp only [Parse.boolT, Term.kore, tr, srtOf, Faithful.trSort_srt, Lit.text, regBoolP, KCore.sortP]
 
 theorem den_bool (c : Semantics) (b : Bool) : den c (bool b) = sym (.dv (boolRepr b)) ⬝ regBoolP c := by
-  simp only [den, KoreAML.den, bool, GroundTerm.kore, tr, Faithful.trSort_srt, Lit.text, regBoolP, Faithful.sortP]
-  rfl
+  simp only [den, KoreAML.den, bool, GroundTerm.kore, tr, Faithful.trSort_srt, Lit.text, regBoolP, KCore.sortP]
 
 theorem trSort_R (tbl : VarTable) : trSort tbl R = .evar (tbl.ev (sortVarKey Rv)) := by
   rw [R, trSort]
@@ -1681,7 +1679,7 @@ theorem all2_of_altsTrOK {c : Semantics} (hn : c.sortName Srt.bool = "Bool") {tb
     obtain ⟨⟨h1, h2⟩, h3⟩ := h
     refine .cons ⟨fun e m _ a => by rw [h1], fun e m _ => ?_⟩ (all2_of_altsTrOK hn h3)
     have key : altG I c tbl vs x e ↔ ∀ y ∈ x.2.map (fun b => tr ⟨tbl, []⟩ (Term.kore c vs b)), EqTrue I e y := by
-      simp [altG, regBoolP, Faithful.sortP, hn, boolP]
+      simp [altG, regBoolP, KCore.sortP, hn, boolP]
     rw [key, h2, ← holdsSC_append]
     unfold HoldsSC
     simp only [List.mem_map, List.mem_append, forall_exists_index, and_imp]
