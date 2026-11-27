@@ -1016,7 +1016,7 @@ module KORE-NATIVE
     requires N in_keys(At) andBool hookIs(At, N, "SET.Set")
   rule instanceSort(Sy, At, Cs, `kore'Sort'App`(N:KoreId, .KoreSorts))
     => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "MAP.Map", elemOf({At[N]}:>List, noElem))
-    requires N in_keys(At) andBool hookIs(At, N, "MAP.Map")
+    requires N in_keys(At) andBool hookIs(At, N, "MAP.Map") andBool notBool hookIs(At, N, "SET.Set")   // exclusive of the rule above as written, so the pair joins
   rule instanceSort(_, _, _, _) => noSort [owise]
   rule instanceBy(Sy, Cs, S:KoreSort, H, elemIs(E:KoreSymbolId)) => instanceAt(Cs, S, H, {Sy[E]}:>SymDecl) requires E in_keys(Sy)
   rule instanceBy(_, _, _, _, _) => noSort [owise]
