@@ -1074,7 +1074,8 @@ impl<'a> Execution<'a> {
         // side are on this state's path whatever the step's answer: they include the attempts
         // that did not apply, the alternatives refuted to bottom and the groups not followed,
         // on which every successor's existence rests. A candidate's own facts travel with its
-        // diagnostics (`apply.rs`).
+        // diagnostics (`apply.rs`), except its parameter readings, which are among the shared
+        // ones too: which successors the step has rests on them (`path_facts::State::close`).
         let ((rewritten, step_diagnostics), step_facts) = crate::path_facts::collect(|| {
             diagnostic::collect(|| match &state.kind {
                 ExecutionStateKind::Rewritable => self.step(&state),

@@ -455,6 +455,15 @@ pub const INCOMPLETE: &str = "incomplete";
 /// or a blank one, `crate::declared_ends::blank`).
 pub const UNTICKETED_END: &str = "unticketed-end";
 
+/// The detail of an [`UNTICKETED_END`] finding at end `index`, where the refusal at `item` holds.
+fn unticketed(index: usize, item: &str) -> String {
+    format!(
+        "end {index}: the run ends at `{item}`, an end the flow declares incomplete, and its \
+         reason gives no ticket (no value, or a blank one): an incomplete end names the work that \
+         would give the program a value, so make its reason function give the ticket here"
+    )
+}
+
 /// `row`, a program row whose `ends` are the summaries of `baseline`'s ends, with each end at
 /// which no rule applies given its declared class (`crate::evidence`, "Declared ends"), and with
 /// `declared_end`, `{finding, detail}`, where those classes are a finding: an end of class
@@ -464,9 +473,16 @@ pub const UNTICKETED_END: &str = "unticketed-end";
 /// [`END_UNDECIDED`]; one of a refused end the flow declares incomplete (`incomplete` says which)
 /// that states no ticket is [`UNTICKETED_END`]: such an end says that the definition gives the
 /// program no value yet, and only its ticket says which work would, so an end with none is the
-/// definition's error, never a silence to accept. Where several ends are findings the row names
-/// the first of the most severe (overlap and an unticketed end, then a gap, then an undecided
-/// class), by exit status. A row of a definition that declares no end, and one with no
+/// definition's error, never a silence to accept. An end where several refusals hold
+/// (`several-ends`) is of one class, `refused`, so it is no finding of its own: the definition
+/// contradicts nothing there, it gives several answers of one class, which compare and checks
+/// read as several ends, as they read a run with several ends. Each of its refusals is its end's
+/// own, so one at an incomplete end that states no ticket is [`UNTICKETED_END`] as where it holds
+/// alone, and the end is of an incomplete end (`incomplete`) where every refusal there is: only
+/// then does the definition give the program no value on that path. Where several ends are
+/// findings the row names the first of the most severe (overlap and an unticketed end, then a
+/// gap, then an undecided class), by exit status. A row of a definition that declares no end, and
+/// one with no
 /// ends, is left as it is. `stop` is whether the corpus has a `[stop]`: an end then has a class
 /// only where its `halt` is `own`. `classes` gives the declared classes of ends
 /// (`AdmittedSpec::declared_ends`), `renderer` reads a case's expected class, and `own` is the
@@ -529,8 +545,18 @@ pub(crate) fn with_declared(
         class.annotate(&mut row["ends"][index]);
         // The first end of the run that is of an incomplete end: on that path the definition
         // gives the program no value yet, so the program covers nothing (`crate::results::covers`).
-        if let DeclaredEnd::Refused { item, text, .. } = class
-            && incomplete(item)
+        // An end of several refusals is one only where every refusal there is of an incomplete
+        // end: where one is not, the definition refuses the program there (`crate::declared_ends`),
+        // and the end is judged by its refusals. It names the first, in the order written.
+        let silent = match class {
+            DeclaredEnd::Refused { item, text, .. } => incomplete(item).then_some((item, text)),
+            DeclaredEnd::Several { ends } => ends
+                .first()
+                .filter(|_| ends.iter().all(|(item, _)| incomplete(item)))
+                .map(|(item, text)| (item, text)),
+            _ => None,
+        };
+        if let Some((item, text)) = silent
             && row.get(INCOMPLETE).is_none_or(Value::is_null)
         {
             row[INCOMPLETE] = json!({"end": item, "ticket": text});
@@ -562,16 +588,13 @@ pub(crate) fn with_declared(
                 item,
                 reason: None,
                 text: None,
-            } if incomplete(item) => Some((
-                0,
-                UNTICKETED_END,
-                format!(
-                    "end {index}: the run ends at `{item}`, an end the flow declares incomplete, \
-                     and its reason gives no ticket (no value, or a blank one): an incomplete end \
-                     names the work that would give the program a value, so make its reason \
-                     function give the ticket here"
-                ),
-            )),
+            } if incomplete(item) => Some((0, UNTICKETED_END, unticketed(index, item))),
+            // One class, `refused`, of several refusals: no finding of its own (above), but each
+            // refusal at an incomplete end states its ticket as one alone does.
+            DeclaredEnd::Several { ends } => ends
+                .iter()
+                .find(|(item, text)| text.is_none() && incomplete(item))
+                .map(|(item, _)| (0, UNTICKETED_END, unticketed(index, item))),
             _ => None,
         };
         if let Some(found) = found

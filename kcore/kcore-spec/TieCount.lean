@@ -350,9 +350,9 @@ private def coverageJson (xs : List (Reverse.Source × Bool)) : Json := Id.run d
 finite occurrences. Counts of parameterized generators use all-instance certificates. -/
 private def reverseJson (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId) (k : Kore.Definition) (c : Semantics) : Json := Id.run do
-  let check := Reverse.checkPattern (index (kgroups [("signature", Faithful.sigItems c)]))
-    (Reverse.constructorImages k c)
   let finite := Reverse.finiteIndex Rs Cs k
+  let (idx, images) := Reverse.prepareOccurrences k c finite
+  let check := Reverse.checkPattern idx images
   let schemas := Reverse.schemaIndex Rs Cs Hs k
   let fixed := schemas.filterMap fun
     | .fixed s φ => some (s, check φ)
