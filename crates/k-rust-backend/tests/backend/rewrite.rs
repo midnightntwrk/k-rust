@@ -68,8 +68,28 @@ use crate::support::{
 /// A rule's numbers (`RuleAttributes::numbers`, one line) were added after that and are left
 /// out: they restate the marks its rank was read from.
 fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
-    let rendered = format!("{value:#?}")
+    let rendered = format!("{value:#?}");
+    // The facts written sentences state of a symbol (`SymbolAttributes::stated_facts`) were
+    // added later still and are left out, the whole block: these pins' definitions write no
+    // such sentence, so the block holds only what the declarations give (one way at a symbol
+    // of no argument).
+    let mut stated_block: Option<usize> = None;
+    let rendered = rendered
         .lines()
+        .filter(|line| {
+            let indent = line.len() - line.trim_start().len();
+            if let Some(opened) = stated_block {
+                if indent == opened && line.trim() == "}," {
+                    stated_block = None;
+                }
+                return false;
+            }
+            if line.trim() == "stated: StatedSymbolFacts {" {
+                stated_block = Some(indent);
+                return false;
+            }
+            true
+        })
         .filter(|line| {
             !line.trim().starts_with("polls: ")
                 && !line.trim().starts_with("numbers: RuleNumbers {")
@@ -452,10 +472,12 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
 }
 
 /// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
-/// assignment: it stops at hook-at-declared-sort whatever is assigned, since krust computes no
-/// reading of the concatenation there; with nothing assigned the run needs the point, and with
-/// a reading assigned it records a gap. Outside Explore (the strict contrast) neither is
-/// recorded.
+/// assignment. With nothing assigned it stops at hook-at-declared-sort and the run needs the
+/// point. With `dedup` or `rest` assigned it stops too and records a gap: krust computes no
+/// value of the repeated cell under `dedup` (only `hook-carries`, under which the set has none),
+/// and `rest` names none. With `hook-carries` assigned the step takes that reading and applies
+/// with an undefined result. Outside Explore
+/// (the strict contrast) the step stops and records neither.
 #[test]
 fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
     use k_rust_backend::open_point::{
@@ -507,6 +529,49 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
                 point,
                 reading: "dedup",
                 cause: GapCause::NotComputed,
+            }]
+        )
+    );
+    let rest = Assignment::empty()
+        .with(point.parameter, "rest")
+        .expect("a reading of kk:t207-hook-result-sort");
+    assert_eq!(
+        stopped(ReadingMode::explore(rest)),
+        (
+            None,
+            vec![ExploreGap {
+                point,
+                reading: "rest",
+                cause: GapCause::NamesNoValue,
+            }]
+        )
+    );
+    let carries = Assignment::empty()
+        .with(point.parameter, "hook-carries")
+        .expect("a reading of kk:t207-hook-result-sort");
+    let scope = ReadingScope::enter(ReadingMode::explore(carries));
+    let result =
+        rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
+    // Under `hook-carries` the set holding the cell twice has no value, so the rule applies
+    // with an undefined result: a trivial step of `spawn-duplicate` over the subject.
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Trivial(pattern, applications)
+                if pattern == &subject
+                    && applications.len() == 1
+                    && applications[0].rule_id == "spawn-duplicate"
+        ),
+        "hook-carries: {result:#?}"
+    );
+    assert_eq!(
+        (scope.needed(), scope.gaps(), scope.readings()),
+        (
+            None,
+            vec![],
+            vec![k_rust_backend::open_point::ParameterReading {
+                parameter: point.parameter,
+                reading: "hook-carries",
             }]
         )
     );
@@ -1673,12 +1738,14 @@ fn initial_bottom_metadata_requires_completed_bottom_simplification_for_every_in
 /// `pair(X, X /Int 0)` denotes `⌈X /Int 0⌉ ∧ pair(X, X /Int 0)`, and the ceil axiom makes
 /// `⌈X /Int 0⌉` the false `0 =/=Int 0`: the initial configuration has no instance, so it is
 /// vacuous before any step, as the same configuration with `⌈X /Int 0⌉` written as a constraint
-/// is. `pair(X, 10 /Int X)` is defined where `X =/=Int 0`, an undecided fact, and stays a
-/// depth-bounded state.
+/// is. `pair(X, 10 /Int X)` is defined where `X =/=Int 0`: with a solver that shows an instance
+/// there, it stays a depth-bounded state whose leaf carries that definedness as its condition.
+/// Without one, whether it has a defined instance is not decided, so it is not read as vacuous:
+/// it stays the same depth-bounded state under the same condition.
 #[test]
 fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
     let definition = ceil_div_definition();
-    let execute = |term: &str| {
+    let execute_with = |term: &str, solver: &dyn SmtSolver| {
         execute_disjunction_with_solver_and_observer_with_initial_status(
             &definition,
             vec![Pattern {
@@ -1689,10 +1756,11 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
                 max_depth: 0,
                 ..ExecutionOptions::default()
             },
-            &NoSolver,
+            solver,
             |_| {},
         )
     };
+    let execute = |term: &str| execute_with(term, &NoSolver);
 
     let (empty, empty_status) =
         execute(r#"pair{}(X:SortInt{}, divInt{}(X:SortInt{}, \dv{SortInt{}}("0")))"#);
@@ -1709,8 +1777,14 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
     );
     assert!(empty_status.simplified_to_bottom());
 
-    let (defined, defined_status) =
-        execute(r#"pair{}(X:SortInt{}, divInt{}(\dv{SortInt{}}("10"), X:SortInt{}))"#);
+    let defined_term = r#"pair{}(X:SortInt{}, divInt{}(\dv{SortInt{}}("10"), X:SortInt{}))"#;
+    let (defined, defined_status) = execute_with(
+        defined_term,
+        &FixedSolver {
+            satisfiability: Ok(Satisfiability::Sat),
+            validity: Ok(Validity::Contingent),
+        },
+    );
     assert!(
         matches!(
             defined.leaves.as_slice(),
@@ -1723,6 +1797,41 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         defined.leaves
     );
     assert!(!defined_status.simplified_to_bottom());
+
+    let carried = |leaves: &[ExecutionLeaf]| -> Vec<Vec<Predicate>> {
+        leaves
+            .iter()
+            .flat_map(|leaf| &leaf.diagnostics)
+            .filter_map(|diagnostic| match diagnostic {
+                BackendDiagnostic::UndefinedInitialInstances { definedness } => {
+                    Some(definedness.clone())
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let shown_condition = carried(&defined.leaves);
+    assert!(
+        matches!(shown_condition.as_slice(), [definedness] if !definedness.is_empty()),
+        "{:#?}",
+        defined.leaves
+    );
+
+    let (undecided, undecided_status) = execute(defined_term);
+    assert!(
+        matches!(
+            undecided.leaves.as_slice(),
+            [ExecutionLeaf {
+                halt_reason: HaltReason::DepthBound,
+                depth: 0,
+                ..
+            }]
+        ),
+        "{:#?}",
+        undecided.leaves
+    );
+    assert_eq!(carried(&undecided.leaves), shown_condition);
+    assert!(!undecided_status.simplified_to_bottom());
 }
 
 #[test]
@@ -7227,16 +7336,24 @@ fn run_equation_requires_budget(
 }
 
 /// `dispatch` rewrites to the unevaluated partial `prepare(S)`: its successor carries
-/// `\ceil(prepare(S))`, and the instances where that fails are an undefined step reported first.
+/// `\ceil(prepare(S))`, and the instances where that fails are reported first. The run has no
+/// solver, so nothing shows that those instances exist: their leaf ends `Indeterminate` for the
+/// missing solver, naming `dispatch`, never a `Trivial` undefined step.
 fn assert_indeterminate_on_unevaluated_prepare(result: &ExecutionResult) {
     let [undefined, leaf] = result.leaves.as_slice() else {
         panic!(
-            "expected an undefined step and one execution leaf, found {:?}",
+            "expected an undecided undefined part and one execution leaf, found {:?}",
             result.leaves
         );
     };
     assert!(
-        matches!(&undefined.halt_reason, HaltReason::Trivial { depth: 1, rule_id: Some(rule), .. } if rule == "dispatch"),
+        matches!(
+            &undefined.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            }) if rule_id == "dispatch"
+        ),
         "{undefined:?}"
     );
     assert!(
@@ -7424,16 +7541,23 @@ fn terminal_rule_keeps_a_partial_result_after_budget_exhaustion() {
         },
     );
 
-    // `expand` is partial, so the instances where `expand(X)` is undefined are an undefined
-    // step, and the terminal rule still stops the one successor.
+    // `expand` is partial, so the instances where `expand(X)` is undefined would be an undefined
+    // step, but the run has no solver to show they exist: their leaf ends `Indeterminate` for
+    // the missing solver, naming `stop`. The terminal rule still stops the one successor.
     let [undefined, leaf] = result.leaves.as_slice() else {
         panic!(
-            "expected an undefined step and one failed terminal result, found {:?}",
+            "expected an undecided undefined part and one failed terminal result, found {:?}",
             result.leaves
         );
     };
     assert!(
-        matches!(&undefined.halt_reason, HaltReason::Trivial { rule_id: Some(rule), .. } if rule == "stop"),
+        matches!(
+            &undefined.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            }) if rule_id == "stop"
+        ),
         "{undefined:?}"
     );
     assert_not_iteration_limit(&leaf.halt_reason);
@@ -13915,7 +14039,22 @@ fn branches_for_set_elements_while_preserving_an_open_subject_frame() {
     let mut fresh = FreshCounter::default();
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
 
+    // `SortSet`'s element is declared at `SortElement`, not `KItem`, so it is no library Set:
+    // the frame branch's disequalities and absences, which state its set's elements pairwise
+    // different, are the reading `hook-carries` of hook-at-declared-sort, which a default-mode
+    // scope takes, recording it.
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            reading: "hook-carries",
+        }]
+    );
+    drop(scope);
     let RewriteResult::Branch {
         branches,
         remainder,
@@ -15290,6 +15429,9 @@ fn an_untaken_partial_branch_splits_execution_into_a_guarded_leaf_and_a_trivial_
     // `go() => done(#if true #then "1" #else undef() #fi)` with a partial `undef` that has no
     // equation: the conditional is strict, so the step's result is `done("1")` where `undef()`
     // is defined and no state where it is not. Execution reports both parts and nothing else.
+    // Without a solver nothing shows that instances where `undef()` is undefined exist, so that
+    // part's leaf ends `Indeterminate` for the missing solver, never `Trivial`
+    // (`undecided_feasibility` has the contrast with a solver that decides the part).
     let definition = definition(
         r#"
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -15315,20 +15457,26 @@ fn an_untaken_partial_branch_splits_execution_into_a_guarded_leaf_and_a_trivial_
     let [first, second] = result.leaves.as_slice() else {
         panic!("expected two leaves, found {:#?}", result.leaves);
     };
-    let (trivial, guarded) = if matches!(first.halt_reason, HaltReason::Trivial { .. }) {
+    let (undecided, guarded) = if matches!(first.halt_reason, HaltReason::Indeterminate(_)) {
         (first, second)
     } else {
         (second, first)
     };
     assert!(
-        matches!(&trivial.halt_reason, HaltReason::Trivial { depth: 1, rule_id: Some(rule), .. } if rule == "go"),
-        "{trivial:#?}"
+        matches!(
+            &undecided.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            }) if rule_id == "go"
+        ),
+        "{undecided:#?}"
     );
-    assert_eq!(trivial.pattern.term, initial.term);
+    assert_eq!(undecided.pattern.term, initial.term);
     assert_eq!(
-        trivial.pattern.constraints,
+        undecided.pattern.constraints,
         vec![Predicate::Not(Arc::new(obligation.clone()))],
-        "{trivial:#?}"
+        "{undecided:#?}"
     );
     assert!(
         matches!(guarded.halt_reason, HaltReason::Stuck),
@@ -15393,14 +15541,33 @@ fn a_discarded_operand_keeps_its_definedness_obligation_at_every_leaf() {
 
         let explored = execute(&definition, initial.clone(), ExecutionOptions::default());
         assert!(!explored.leaves.is_empty());
-        // Where the obligation fails, the step is undefined: one leaf on the initial state for
-        // the step, whether one rule or both are undefined there.
-        let (undefined, explored_leaves): (Vec<_>, Vec<_>) = explored
+        // Where the obligation fails, the step is undefined, but without a solver nothing shows
+        // that such instances exist: one leaf on the initial state, whether one rule or both are
+        // undefined there, ends `Indeterminate` for the missing solver, naming the first rule,
+        // never `Trivial`.
+        let (undecided, explored_leaves): (Vec<_>, Vec<_>) = explored
             .leaves
             .iter()
-            .partition(|leaf| matches!(leaf.halt_reason, HaltReason::Trivial { .. }));
-        assert_eq!(undefined.len(), 1, "{explored:#?}");
-        for leaf in undefined {
+            .partition(|leaf| matches!(leaf.halt_reason, HaltReason::Indeterminate(_)));
+        let rules = undecided
+            .iter()
+            .map(|leaf| match &leaf.halt_reason {
+                HaltReason::Indeterminate(IndeterminateReason::Smt {
+                    rule_id,
+                    error: SmtError::Unavailable,
+                }) => rule_id.as_str(),
+                other => panic!("{other:#?}"),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(rules, ["left"], "{explored:#?}");
+        assert!(
+            !explored
+                .leaves
+                .iter()
+                .any(|leaf| matches!(leaf.halt_reason, HaltReason::Trivial { .. })),
+            "{explored:#?}"
+        );
+        for leaf in undecided {
             assert_eq!(leaf.pattern.term, initial.term);
             assert_eq!(
                 leaf.pattern.constraints,

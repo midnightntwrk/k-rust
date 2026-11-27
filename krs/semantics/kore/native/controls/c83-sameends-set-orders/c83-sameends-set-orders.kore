@@ -1,0 +1,38 @@
+[]
+module C83-SAMEENDS-SET-ORDERS
+  sort SortS{} []
+  sort SortKItem{} []
+  // C is a Set sort by its sort hook, its element el at KItem
+  hooked-sort SortC{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblm{}() : SortS{} []
+  symbol Lblr{}(SortC{}) : SortS{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  symbol Lblf{}(SortKItem{}) : SortS{} [function{}()]
+  // the collection symbols by their hooks; their names say nothing
+  hooked-symbol Lblcat{}(SortC{}, SortC{}) : SortC{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortC{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortC{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  // go, m, every r-term, every el-term, a and b denote exactly one element; cat has no written
+  // one-value sentence (SET.concat has none where its operands share an item)
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblel{}(K0:SortKItem{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblm{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortC{}))) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  // go, m and the r-terms are pairwise apart; a and b are apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblm{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblr{}(X0:SortC{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblm{}(), Lblr{}(X0:SortC{}))) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lbla{}(), Lblb{}())) []
+  // go steps to m and to r of the set {a, b}, written a first
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblm{}()) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblel{}(Lblb{}())))) []
+  // e: f(a) = \bottom, the one equation of f
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortKItem{}, R} (X0:SortKItem{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortKItem{}), \bottom{SortS{}} ())) []
+  // at m: the rule of number 10 has no value (f(a) is empty), the rule of number 20 gives r of {a, b}, written b first
+  axiom{} \rewrites{SortS{}} (Lblm{}(), Lblf{}(Lbla{}())) [priority{}("10")]
+  axiom{} \rewrites{SortS{}} (Lblm{}(), Lblr{}(Lblcat{}(Lblel{}(Lblb{}()), Lblel{}(Lbla{}())))) [priority{}("20")]
+endmodule []

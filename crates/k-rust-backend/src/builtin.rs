@@ -53,7 +53,7 @@ use crate::{
     matching::{InjectionEquality, SortGraph, match_injection_equality},
     stop::{Layered, Stoppable, Unwind},
     term::{
-        DomainKind, FunctionType, Sort, SymbolType, Term, TermKind, Variable,
+        DomainKind, Sort, Term, TermKind, Variable,
         domain::BuiltDomainValues,
         head::{Fixed, FixedRoot, Head, NoEvidence, RootComparison, classify_value, compare_roots},
         names::{HookName, HookNamespace},
@@ -124,7 +124,8 @@ pub enum BuiltinError {
     /// The application stopped at a step depending on a parameter of KCore's registry, taking
     /// no reading of it (`crate::open_point`): a `SET` hook given or giving `term`, a set of a
     /// sort at which the concatenation of sets with an element in common depends on
-    /// hook-at-declared-sort, holding an element twice. It is no claim about the hook's
+    /// hook-at-declared-sort, holding an element twice, in a strict run (or another point the
+    /// evaluator answers so, `at_open_point`). It is no claim about the hook's
     /// meaning: the evaluation stops there, naming the point, as the simplifier does for such a
     /// set wherever it is built (`SimplificationError::OpenPoint`, which this becomes).
     OpenPoint {
@@ -831,7 +832,7 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
         hook,
         arguments,
         HookOutcome::Unknown,
-        symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total),
+        symbol.attributes.is_total_function(),
     )
     .filter(|chosen| chosen.withheld_in_proof)
 }
@@ -885,7 +886,7 @@ pub fn withheld_in_proof(
         hook,
         arguments,
         outcome,
-        symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total),
+        symbol.attributes.is_total_function(),
     )
     .filter(|chosen| chosen.withheld_in_proof))
 }
@@ -1216,7 +1217,7 @@ fn evaluate_with_context(
         hook,
         arguments,
         &term.sort(),
-        symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total),
+        symbol.attributes.is_total_function(),
         definition.map(|definition| definition as &dyn DeclarationFacts<Sort = Sort>),
         Loaded {
             sort_graph,
@@ -3570,7 +3571,7 @@ mod tests {
                 attributes: {
                     let mut attributes =
                         SymbolAttributes::constructor().with_declared_function(true);
-                    attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+                    attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
                     attributes.hook = Some(hook.into());
                     attributes
                 },
@@ -3687,7 +3688,8 @@ mod tests {
             AlgebraicAxioms::unit(),
         ] {
             let mut g = Symbol::constructor("g", vec![sort; 2], sort);
-            g.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            g.attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
             g.attributes = g.attributes.with_algebraic_axioms(axioms);
             let g = Arc::new(g);
             let apply = |x, y| Term::application(g.clone(), Vec::new(), vec![x, y]);
@@ -3723,7 +3725,8 @@ mod tests {
             (AlgebraicAxioms::idem(), false),
         ] {
             let mut g = Symbol::constructor("g", vec![sort, sort], sort);
-            g.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            g.attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
             g.attributes = g.attributes.with_algebraic_axioms(axioms);
             let g = Arc::new(g);
             let apply = |left, right| Term::application(g.clone(), Vec::new(), vec![left, right]);
@@ -5944,7 +5947,7 @@ mod tests {
         let d = symbol("d", 1, &|_| {});
         let k = symbol("k", 1, &|_| {});
         let assoc = symbol("g", 2, &|attributes| {
-            attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
             *attributes = attributes
                 .clone()
                 .with_algebraic_axioms(AlgebraicAxioms::assoc());
@@ -5953,7 +5956,7 @@ mod tests {
             *attributes = attributes.clone().with_anywhere(true);
         });
         let function = symbol("f", 1, &|attributes| {
-            attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
         });
         let residual = symbol("m", 1, &|attributes| attributes.macro_or_alias = true);
         let one = Term::raw_domain_value(sort, "1");

@@ -76,28 +76,6 @@ theorem setUnitSplitAx_eq (c : Semantics) (k : CollSig) :
 theorem mapUnitSplitAx_eq (c : Semantics) (k : CollSig) :
     mapUnitSplitAx c k = unitSplitPat (c.sortName k.sort) (c.symName k.unit) (c.symName k.concat) := rfl
 
-/-! ## Shape tests: each premise is the image of the ruled sentence, at each domain -/
-
-section Tests
-
-private def ks (n : String) : Kore.KSort := .ctor ⟨⟨"Sort" ++ n⟩⟩ []
-private def img (ax : Kore.Axiom) : KoreAML.P := (KoreAML.trAxiom [] [] ⟨0, "t", ax⟩).pat
-
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"LIST.List", ks "List", "u", "e", "c"⟩).getD 0 default))
-    (unitLeftPrem "List" "u" "c") = true := by decide
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"SET.Set", ks "Set", "u", "e", "c"⟩).getD 0 default))
-    (unitLeftPrem "Set" "u" "c") = true := by decide
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩).getD 0 default))
-    (unitLeftPrem "Map" "u" "c") = true := by decide
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"LIST.List", ks "List", "u", "e", "c"⟩).getD 2 default))
-    (assocPrem "List" "c") = true := by decide
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"SET.Set", ks "Set", "u", "e", "c"⟩).getD 2 default))
-    (assocPrem "Set" "c") = true := by decide
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩).getD 2 default))
-    (assocPrem "Map" "c") = true := by decide
-
-end Tests
-
 section Sem
 variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 

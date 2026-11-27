@@ -9,7 +9,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use k_rust_kore::kore::ast as kore;
+use k_rust_kore::kore::{
+    ast as kore,
+    validity::{Violation, first_violation},
+};
 use sha2::{Digest, Sha256};
 
 use crate::definition::{BackendDefinition, DefinitionError};
@@ -41,6 +44,15 @@ impl std::panic::RefUnwindSafe for BackendSession {}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SessionError {
     Definition(DefinitionError),
+    /// The load of a definition that [`BackendSession::add_module`] extended failed with `error`,
+    /// and the extended text is invalid: `violation` is the first condition of validity it breaks
+    /// (`k_rust_kore::kore::validity::first_violation`). A load that adds no module is refused as
+    /// its violation alone; an added module keeps the load's error, the answer of the protocol
+    /// that adds it, which is also what this error displays, and reports the violation beside it.
+    InvalidText {
+        error: Box<DefinitionError>,
+        violation: Box<Violation>,
+    },
     IntroducesSorts(Vec<String>),
     IntroducesSymbols(Vec<String>),
     DuplicateModuleName(String),
@@ -50,6 +62,7 @@ impl fmt::Display for SessionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Definition(error) => write!(formatter, "{error}"),
+            Self::InvalidText { error, .. } => write!(formatter, "{error}"),
             Self::IntroducesSorts(sorts) => write!(
                 formatter,
                 "an added module may not declare sorts, and this one declares {}",
@@ -263,12 +276,30 @@ impl BackendSession {
         // (`BackendDefinition::internalize_with_added`).
         let mut added = self.added_modules();
         added.insert(&module_id);
-        let definition = Arc::new(BackendDefinition::internalize_with_added(
-            &syntax,
-            &module_id,
-            &added,
-            self.hooks.clone(),
-        )?);
+        // Where the load fails, the extended text's validity is read beside its error: the whole
+        // text, the definition the module extends included, whichever module breaks a condition.
+        let definition = Arc::new(
+            BackendDefinition::internalize_with_added(
+                &syntax,
+                &module_id,
+                &added,
+                self.hooks.clone(),
+            )
+            .map_err(|error| {
+                let violation = if let DefinitionError::Invalid(violation) = &error {
+                    Some(violation.clone())
+                } else {
+                    first_violation(&syntax).map(Box::new)
+                };
+                match violation {
+                    Some(violation) => SessionError::InvalidText {
+                        error: Box::new(error),
+                        violation,
+                    },
+                    None => SessionError::Definition(error),
+                }
+            })?,
+        );
 
         self.syntax = syntax;
         self.definitions

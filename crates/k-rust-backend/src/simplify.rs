@@ -175,7 +175,7 @@ use crate::{
     stop::{self, Layered, Stoppable, Unwind},
     substitution::{Substitution, compose, substitute, substitution_binding},
     term::{
-        FunctionType, Symbol, SymbolType, Term, TermKind, Variable, VariableKind,
+        Symbol, Term, TermKind, Variable, VariableKind,
         head::{
             CertifiedOnly, Head, NormalFormCertificate, RootComparison, classify_value,
             compare_roots,
@@ -342,7 +342,7 @@ fn is_total_application(term: &Term) -> bool {
     matches!(
         term.kind(),
         TermKind::Application { symbol, .. }
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+            if symbol.attributes.is_total_function()
     )
 }
 
@@ -434,7 +434,8 @@ pub enum SimplificationError {
     /// The evaluation stopped at a step depending on `point`'s parameter, taking no reading of
     /// it ([`crate::open_point`]), at `term`: a set of a sort at which the concatenation of sets
     /// with an element in common depends on hook-at-declared-sort
-    /// ([`crate::term::SetSortKind::repeat_open_point`]) holding an element twice, or an
+    /// ([`crate::term::SetSortKind::repeat_open_point`]) holding an element twice, where the
+    /// work takes no reading of it (a strict run, or work that must hold in every reading), or an
     /// application an equation holding an out-of-range machine-integer literal may rewrite
     /// (mint-literal-out-of-range), or an application an `owise` equation applies to where a
     /// non-executable equation of its function may match (equation-nonexecutable-beside-owise,
@@ -824,10 +825,7 @@ fn occurs_under_total_context(term: &Term, subject: &Term) -> bool {
     match term.kind() {
         TermKind::Application {
             symbol, arguments, ..
-        } => {
-            symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
-                && arguments.iter().any(occurs)
-        }
+        } => !symbol.attributes.owes_definedness() && arguments.iter().any(occurs),
         TermKind::Injection { term, .. } => occurs(term),
         TermKind::And(left, right) => occurs(left) || occurs(right),
         TermKind::Map { entries, rest, .. } => {
@@ -5021,7 +5019,7 @@ fn defers_uncomputed(
 ) -> bool {
     !definition.is_impure(&symbol.name)
         && !hook.starts_with("IO.")
-        && (symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+        && (symbol.attributes.is_total_function()
             || matches!(reason, UnsupportedHookReason::NotImplemented))
 }
 
@@ -5101,7 +5099,7 @@ fn uncomputed_refusal(
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
     matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
         || matches!(term.kind(), TermKind::Application { symbol, .. }
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total))
+            if symbol.attributes.is_total_function())
 }
 
 /// What a run reads of a term that a condition or a state carries: its value, or only its
@@ -5212,7 +5210,7 @@ fn push_predicate_terms(
     match predicate {
         Predicate::Ceil(term) => {
             let total = matches!(term.kind(), TermKind::Application { symbol, .. }
-                if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total));
+                if symbol.attributes.is_total_function());
             if !total
                 && crate::builtin::evaluated_definedness(definition, term)?
                     .map_err(SimplificationError::of_builtin)?
@@ -6523,7 +6521,11 @@ fn match_predicate(
         }
         MatchResult::Failed(_) => PredicateMatch::Failed,
         MatchResult::Undecided(UndecidedReason::SharedVariables(_)) => PredicateMatch::SharedNames,
-        MatchResult::Undecided(UndecidedReason::Subsorting(_) | UndecidedReason::OpenSorts(..))
+        MatchResult::Undecided(
+            UndecidedReason::Subsorting(_)
+            | UndecidedReason::OpenSorts(..)
+            | UndecidedReason::UnstatedFact(_),
+        )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,
     }
 }
@@ -9650,17 +9652,33 @@ fn root_builtin(
     // `ceil_term` states for the node. A `ceil_free` collection has pairwise distinct
     // elements and keys, so only other collections are scanned.
     if !term.attributes().ceil_free() && term.repeated_collection_key().is_some() {
-        // At a `SET.Set` sort other than the library's, whether the repeat has no value is open
-        // (`SetSortKind`): the evaluation stops there, naming the point.
+        // At a `SET.Set` sort other than the library's, whether the repeat has no value is the
+        // open point hook-at-declared-sort (`SetSortKind`), answered as every point is
+        // (`open_point::answer_readings`). A default-mode run takes the parameter's reading;
+        // under `hook-carries` the hook is the library's operation at this sort too, so the
+        // set is `\bottom` as below, and the reading is recorded. Elsewhere the evaluation
+        // stops there, naming the point: a strict run's halt (an Explore run's where the point
+        // is unassigned, which records it as needed), or work that takes no reading, which
+        // reads the stop as an undecided outcome. An Explore assignment of another reading
+        // (`dedup`, `rest`) is one krust computes nothing of here: a gap
+        // (`open_point::note_unanswered`).
         if let TermKind::Set { definition, .. } = term.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
-            crate::open_point::stops_unread(point);
-            return Err(SimplificationError::OpenPoint {
-                point,
-                term: term.clone(),
+            let reading = crate::open_point::chosen_reading(point, false);
+            let read = crate::open_point::answer_readings(point, &[reading])
+                == crate::open_point::Answer::Read;
+            let carries = reading == Some(crate::open_point::HOOK_CARRIES);
+            if read && !carries {
+                crate::open_point::note_unanswered(point);
             }
-            .into());
+            if !(read && carries) {
+                return Err(SimplificationError::OpenPoint {
+                    point,
+                    term: term.clone(),
+                }
+                .into());
+            }
         }
         return Ok(ControlFlow::Break((
             Simplification::repeated_collection(term),
@@ -14377,6 +14395,11 @@ mod tests {
     /// left as the membership.
     #[test]
     fn membership_in_a_set_of_written_elements_is_equality_with_one_of_them() {
+        // `SortSet` declares its element at `SortInt`, not `KItem`, so it is no library Set
+        // (`SetSortKind::Other`): the definedness of `S` (its elements pairwise different) is
+        // the reading `hook-carries` of hook-at-declared-sort, which a default-mode scope takes,
+        // recording it (`definedness::repeat_reading_stated`).
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let source = r#"[]
             module MAIN
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -14455,6 +14478,13 @@ mod tests {
         assert_eq!(
             membership(k, &open, true),
             vec![Predicate::Term(open_membership)]
+        );
+        assert_eq!(
+            scope.readings(),
+            vec![crate::open_point::ParameterReading::of(
+                crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+                crate::open_point::HOOK_CARRIES,
+            )]
         );
     }
 

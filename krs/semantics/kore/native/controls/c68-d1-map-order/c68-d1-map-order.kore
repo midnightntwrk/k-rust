@@ -1,0 +1,31 @@
+[]
+module C68-D1-MAP-ORDER
+  sort SortS{} []
+  sort SortKItem{} []
+  // M is a Map sort by its sort hook, its element bind at (KItem, KItem)
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblr{}(SortM{}) : SortS{} []
+  symbol Lblp{}() : SortKItem{} []
+  symbol Lblq{}() : SortKItem{} []
+  symbol Lblv{}() : SortKItem{} []
+  symbol Lblw{}() : SortKItem{} []
+  // merge, bind and empty are MAP.concat, MAP.element and MAP.unit by their hooks; their names say nothing
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  // every bind-term, go, every r-term, p, q, v and w denote exactly one element; merge has no
+  // written one-value sentence (MAP.concat has none where its operands share a key)
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblbind{}(K0:SortKItem{}, K1:SortKItem{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortM{}))) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblp{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblq{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblw{}())) []
+  // no element is both go and an r-term; the keys p and q are apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblr{}(X0:SortM{}))) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lblp{}(), Lblq{}())) []
+  // go steps to r of the map q |-> v, p |-> w, written with q first
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblmerge{}(Lblbind{}(Lblq{}(), Lblv{}()), Lblbind{}(Lblp{}(), Lblw{}())))) []
+endmodule []

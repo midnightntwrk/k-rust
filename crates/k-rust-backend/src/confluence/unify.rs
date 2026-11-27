@@ -1152,7 +1152,10 @@ fn contains_conjunction(term: &Term) -> bool {
 pub(crate) fn computed(symbol: &Symbol) -> bool {
     match symbol.attributes.head_role() {
         HeadRole::FreeConstructor | HeadRole::EquationHead => false,
-        HeadRole::Function { .. } | HeadRole::Residual | HeadRole::Uninterpreted => true,
+        HeadRole::Function { .. }
+        | HeadRole::Residual
+        | HeadRole::Uninterpreted
+        | HeadRole::Plain => true,
     }
 }
 

@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c58-h3-keq-ctors-apart (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C58-H3-KEQ-CTORS-APART"
+argument = '''
+The text: sorts K and KItem, named SortK{} and SortKItem{}; a sort B declared with
+hook{}("BOOL.Bool"); constants go and dotk, c at (B), kseq at (KItem, K) : K, constants a and b at
+KItem; a symbol eqk declared with hook{}("KEQUAL.eq") at (K, K) : B; the one-value axioms of go, dotk,
+a, b and every c- and kseq-term; the apart axioms \not(\and(go, c(X0))) and \not(\and(a, b)); kseq's
+one-way axiom; and the rewrite axiom go => c(eqk(kseq(a, dotk), kseq(b, dotk))). No name is read but
+the argument sorts' SortK{} (kk:t405-hook-attribute [ruling.kore] (2)).
+The signature passes t405 [ruling.kore] (2)'s test as c56-h3-keq-true's does (SortK{} arguments, a
+result declared with BOOL.Bool's sort hook), with kk:t32-keq-ite's value.
+The arguments. kseq(a, dotk) and kseq(b, dotk) each denote one element (the one-value axioms). The
+text writes that a and b are apart, a written constructor fact, and kseq is one way, so the two
+sequences meet only in kseq(a and b, dotk), which is empty: they denote different elements.
+The value. eqk of them is false (t32: false where they denote different ones), the element
+\dv{B}("false") denotes (t405 [ruling] (D)).
+The step. go steps to c(false), one element by c's one-value axiom, and to no other
+(kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element, so it is final
+(kk:t06-final-configuration).
+The end: the finals pattern c(\dv{B}("false")). No unsettled entry bears: the end is the same in
+every model.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortB{}}("false"))''']

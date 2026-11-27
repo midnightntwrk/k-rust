@@ -740,6 +740,7 @@ Heavy entries (the WASM, MIR and KEVM compiles, parses and runs, the WASM execut
 `scripts/reference-differential.toml` is the source of truth for pins, checkout paths, compiler options, compared artifacts, parser cases, execution/search programs, proof claims, RPC cases, and the six documented oracle exclusions.
 A recorded divergence, a compile case with `expect = "port-accepts"` or a kast entry under `port-accepts` or `port-rejects`, states its reason, which links the `docs/compatibility.md` section that names it; its gate runs both sides and fails when either moves.
 The scripts enforce clean checkouts at the manifest revisions and require the matching K release.
+Gates compare decided answers: every krust run a gate compares runs in the default reading mode (the gates export `KRUST_READING_MODE=default`) and records the readings of KCore's decided parameters it took; an execution case's decided-readings table (`decided-reading`) states the readings at the programs it lists, where a strict run must also halt, and its open-point table lists the programs that stop at an undecided parameter ([Backend scope](docs/compatibility.md#backend-scope), N53).
 Set `K_CHECKOUT`, `IMP_SEMANTICS_CHECKOUT`, `WASM_SEMANTICS_CHECKOUT`, `EVM_SEMANTICS_CHECKOUT`, `EVM_EQUIVALENCE_CHECKOUT`, or `MIR_SEMANTICS_CHECKOUT` when a checkout is not at its ignored workspace-default path.
 Each of the six Java-backed differential scripts re-executes its complete job in one transient user systemd scope before loading the manifest, validating pins, or starting reference and Rust phases.
 The single scope contains the aggregate process tree, including reference JVMs, k-rust, backend servers, Cargo children, and cleanup; the Java and Rust phases are sequential rather than concurrent.
@@ -775,7 +776,7 @@ collection-cell fixture and links a native interpreter when `K_BACKEND_BIN` poin
 backend installation. `K_KOMPILE` may be supplied instead; its sibling LLVM executables will be
 used. Set `K_CHECKOUT` when the ignored reference checkout is not at `k/`.
 
-The WASM execution gate runs the pinned WASM semantics with the in-process backend: it compiles `test.md` with krust, runs `krust krun` on the 28 programs of upstream's `tests/simple` and `krust kprove` on the 6 specs of `tests/proofs`, and compares every exit status, standard error, final configuration (or its digest), proof verdict and failed proof output (by its digest) with `scripts/wasm-execution-gate.toml`:
+The WASM execution gate runs the pinned WASM semantics with the in-process backend: it compiles `test.md` with krust, runs `krust krun` on the 28 programs of upstream's `tests/simple` and `krust kprove` on the 6 specs of `tests/proofs`, and compares every exit status, standard error, final configuration (or its digest), proof verdict and failed proof output (by its digest) with `scripts/wasm-execution-gate.toml`; krust runs in the default reading mode, and its warnings naming the readings it took are printed per case and taken out of the compared standard error:
 
 ```console
 scripts/wasm-execution-gate.sh

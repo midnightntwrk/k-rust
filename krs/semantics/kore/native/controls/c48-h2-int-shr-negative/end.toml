@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c48-h2-int-shr-negative (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C48-H2-INT-SHR-NEGATIVE"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); a symbol shr declared with hook{}("INT.shr") at
+(N, N) : N, function{}() and no total{}(); a constant c of one argument at N with the one-value axiom
+of every c-term; no rewrite axiom. The run starts at c(shr(\dv{N}("1"), \dv{N}("-1"))) (start.kore).
+No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signature. K's text states INT.shr at (Int, Int) : Int (domains.md:1269), and every sort of shr is
+declared with INT.Int's sort hook, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s test.
+The start's value. kk:t200-int-shift-log2, settled: for N < 0, X >>Int N has no value
+(domains.md:1239-1240, shifting by a negative quantity is #False, read as no value as in
+kk:t31-int-division reason (3)); its point 1 >>Int -1 has no value. So shr(1, -1) denotes nothing, and
+c(shr(1, -1)) denotes nothing, an application to an argument that has no value having none
+(kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
+The end. The start denotes no element, so no configuration is reached from it, and none is final:
+kk:t07-undefined-initial-term rules that a start with no value has no final configuration. No
+unsettled entry bears. The end is the empty set of finals, done(.Set).
+'''
+
+[[end]]
+finals = []

@@ -104,6 +104,23 @@ pub const RUN_REPORT_SCHEMA_READINGS: &str = "krs-exec/10";
 /// misreads its `readings` and `open_point` as a `krs-exec/7` reader does.
 pub const RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS: &str = "krs-exec/11";
 
+/// The schema name of a run document of a definition that declares ends, at whose end two or
+/// more declared `refused` ends hold ([`RunReport::refusals`]).
+///
+/// Each such end is a refusal of its own, so the run's `end` states the class `refused` alone and
+/// `refusals` lists every refusal, in the definition's order. A `krs-exec/8` reader knows `end` as
+/// the one declared end that holds and does not know `refusals`: it would read a refused end
+/// that names no item, or, had `end` kept one of them, take that one for the definition's only
+/// answer. So such a document is a format of its own version, the number after the highest any
+/// kind uses (`krs-exec/13`, [`PROVE_REPORT_SCHEMA_READINGS`]); a run at which at most one refused
+/// end holds keeps [`RUN_REPORT_SCHEMA_DECLARED_ENDS`], and its bytes.
+pub const RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS: &str = "krs-exec/14";
+
+/// [`RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS`] for a run that also has a reading mode
+/// ([`RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS`]): a reader of either misreads the other's
+/// members.
+pub const RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS_REFUSALS: &str = "krs-exec/15";
+
 /// The schema name of a search document whose search took a reading of a parameter of `KCore`'s
 /// registry or stopped at one ([`SearchReport::reading_mode`]).
 ///
@@ -972,8 +989,17 @@ pub struct RunReport {
     /// definition declares ends and the run ended where no rule applies ([`Halt::Stuck`]).
     /// A run a step bound or a stop ended has none, since its last state is not known to be one
     /// no rule applies to; omitted then, and always for a definition that declares no end.
+    /// Where several declared `refused` ends hold at it, the class `refused` alone, naming no
+    /// one end, since none of the refusals is the end's alone; [`Self::refusals`] lists each.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end: Option<crate::RunEnd>,
+    /// Every declared `refused` end that holds at the run's end, in the order of declaring
+    /// package, module and item name, each with its reason, where two or more hold; empty
+    /// (omitted) otherwise. Each is a refusal of its own, its end and its reason, so the
+    /// definition gives several refusals there and none of them is the end's alone: a report
+    /// states them all ([`RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub refusals: Vec<crate::RunEnd>,
     /// Which declared end was left undecided, and why, when one was ([`Halt::EndUndecided`]);
     /// omitted otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -988,9 +1014,18 @@ impl RunReport {
     /// The schema name of this run's document, for a definition that declares ends
     /// (`declares_ends`) or none: [`run_report_schema`]'s, or, where the run has a
     /// [`Self::reading_mode`], [`RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS`] or
-    /// [`RUN_REPORT_SCHEMA_READINGS`].
+    /// [`RUN_REPORT_SCHEMA_READINGS`]; where several refusals hold at its end
+    /// ([`Self::refusals`]), [`RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS`] or
+    /// [`RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS_REFUSALS`].
     #[must_use]
     pub const fn schema(&self, declares_ends: bool) -> &'static str {
+        if !self.refusals.is_empty() {
+            return if self.reading_mode.is_some() {
+                RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS_REFUSALS
+            } else {
+                RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS
+            };
+        }
         match (self.reading_mode.is_some(), declares_ends) {
             (false, _) => run_report_schema(declares_ends),
             (true, true) => RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS,

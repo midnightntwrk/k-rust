@@ -1,0 +1,102 @@
+id = "t468-rand-uuid-results"
+kind = "text"
+subject = '''randInt, srandInt and newUUID (INT.rand, INT.srand, STRING.uuid), each declared function, impure and not total: which results a text that applies them admits, here randInt(5), randInt(5) ==Int randInt(5), srandInt(1) and newUUID. The prose speaks of a pseudorandom integer and a seeded generator on some implementations and of uninterpreted functions on others; newUUID has no describing sentence.'''
+rests_on = ["kk:t13-fn-no-equation", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1352 (K 7.1.337)", quote = "syntax Int ::= randInt(Int) [function, hook(INT.rand), impure]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The declarations. randInt(Int) of sort Int, srandInt(Int) of sort K and newUUID, a constant of sort String, are each declared function and not total (1352-1353, 1885). function bounds each application to at most one value (manual:540-544), and nothing bounds it from below. So in each model randInt(5) denotes at most one integer, and every occurrence of randInt(5) in a text denotes that same set: one integer, or nothing at all. The same holds of srandInt(N) at each N, and of newUUID, which takes no argument: every occurrence of newUUID denotes one string, or every one denotes nothing. So randInt(5) ==Int randInt(5) is true or has no value, never false, and so is newUUID ==String newUUID.
+(2) impure. No sentence read for this entry describes the attribute. The manual's one use of the word is the memo warning, where "such an impure function" is a function named impure whose rules do not cover its inputs, declared with function alone (manual:1547-1559): an adjective of that example, not this attribute. substitution.md, read whole, writes it on the declarations of substOne and substMany (95-96) and says nothing of it. unification.k, read whole, writes it on its seven declarations and holds no prose. In domains.md it stands on .StringBuffer's hooked declaration (1973), on #configuration, #fresh and #getenv (2380, 2382, 2385) and on the I/O operations (2524-2690). The prose around them names no meaning of the attribute. Its one use of the word is an adjective: #trace "returns `.K`, but prints as an impure side effect" (2681-2683), which points to #logToFile's paragraph, where the operator "Semantically" returns .K and "has a side effect that is not reasoned about" (2662-2665). So the word is said of an effect outside what is reasoned about, beside a stated value, not of the function's values. It is a use of the word in prose that states no meaning for the attribute: at most a candidate meaning (impure as the mark of an effect not reasoned about), not a reading, and no reading below is added for it; read so, the attribute still states no value. And the I/O chapter says that I/O "is not supported during symbolic execution" (2402-2404), naming no value it has there. So the attribute adds no sentence: it neither states a value nor lifts (1)'s bound, and no reading below gives two occurrences of one application at one argument two values. A description of a run in which two calls of randInt or srandInt at one argument, or two calls of newUUID (which takes none), compute two results (two pseudorandom integers from randInt(5), two strings from newUUID) says what such runs do, an effect the sentences above set outside what is reasoned about; it is no sentence of the theory that lifts (1)'s bound.
+(3) randInt and srandInt. The paragraph of 1347-1349 (quoted in the basis) has two sentences: that one can, on concrete implementations, "compute a pseudorandom integer, or seed the pseudorandom number generator", and that "These operations are represented as uninterpreted functions" on symbolic ones. The first sentence says what some runs compute: an integer, related to the argument by no sentence (no range, no use of the argument is stated), and for srandInt an effect on a generator, with no K value named. The second says that elsewhere they are function symbols that no axiom constrains, which is (1). Neither names a value. A seed's effect on the integers a later run computes is no fact of the theory: by (1) randInt(5) is one element, or none, at every occurrence, before or after srandInt(1), so no model of the text has srandInt change randInt's value, and no reading takes it.
+(4) newUUID. No sentence describes it. Its declaration (1885) stands in the code block after the paragraph of 1877-1879 (quoted in the basis), which says that "a few String hooks" follow that "are deprecated" and supported only by some outdated implementations of K, "as well as an implementation of several of the above operations in K", beside categoryChar and directionalityChar. Whether that paragraph's "deprecated" covers newUUID is not said, and either way it names no value. A name is no sentence. So K's text states nothing of newUUID's value: kk:t405-hook-attribute B's third kind.
+What the text does not determine.
+(5) So at every argument each of the three is an application of a function, not total, whose value no sentence fixes: kk:t13-fn-no-equation's point, at hooked symbols whose hooks state no value (kk:t405-hook-attribute A gives a hook only what K's text states of it). Its readings are taken over: closure-none, no value at any argument; any-member, one value of the sort at each argument, the same at every occurrence, unnamed, the reading the first sentence of (3) is a candidate for where it says that an integer is computed; rest, either per interpretation. Under none of them is the value named, and under none do two occurrences of one application part (1).
+Coverage: read domains.md 1336-1356 (dividesInt, random integers), 1874-1886 (the deprecated hooks and newUUID), 1938-1981 (StringBuffer), 2330-2704 (K-EQUAL's end, meta operations, I/O); user_manual.md 1530-1577 (memo) and 3024-3123 (the attribute index and the internal attribute index, neither of which lists impure); substitution.md and unification.k whole. Located by file name only: randInt and newUUID occur among the builtin files, docs/ and the tutorial in domains.md alone; impure in user_manual.md, domains.md, substitution.md and unification.k. domains.md outside the ranges above was not read for further passages holding impure; a sentence there giving the attribute a meaning would reopen (2).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1345-1349 (K 7.1.337)"
+quote = '''### Random integers
+
+You can, on concrete backends, compute a pseudorandom integer, or seed the
+pseudorandom number generator. These operations are represented as
+uninterpreted functions on symbolic backends.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1352-1353 (K 7.1.337)"
+quote = '''  syntax Int ::= randInt(Int) [function, hook(INT.rand), impure]
+  syntax K ::= srandInt(Int) [function, hook(INT.srand), impure]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1877-1879 (K 7.1.337)"
+quote = '''What follows is a few String hooks which are deprecated and only are supported
+on certain outdated backends of K, as well as an implementation of several
+of the above operations in K.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1885 (K 7.1.337)"
+quote = '''  syntax String ::= "newUUID" [function, hook(STRING.uuid), impure]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2402-2404 (K 7.1.337)"
+quote = '''Concrete execution in K supports I/O operations. This functionality is not
+supported during symbolic execution, because symbolic execution must exist
+completely free of side-effects, and I/O is an irreducible type of side effect.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2662-2665 (K 7.1.337)"
+quote = '''You can log information to disk using the `#logToFile` operator. Semantically,
+this operator returns `.K`. However, it has a side effect that is not reasoned
+about which is that `value` will be written to a uniquely-identified file
+containing `name` in its name.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2681-2683 (K 7.1.337)"
+quote = '''Terms can also be logged to standard error in _surface syntax_, rather than as
+KORE using `#trace`. This operator has similar semantics to `#logToFile` (i.e.
+it returns `.K`, but prints as an impure side effect).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1547-1552 (K 7.1.337)"
+quote = '''**Warning:** A function declared with the `memo` attribute must not use
+uninterpreted functions in the side-condition of any rule. Memoizing such an
+impure function is unsound. To see why, consider the following rules:
+
+```k
+syntax Bool ::= impure( Int ) [function]'''
+
+[[reading]]
+name = "closure-none"
+statement = "randInt, srandInt and newUUID have no value at any argument, as kk:t13-fn-no-equation's closure-none takes of an application no sentence values."
+answer = "randInt(5), srandInt(1), newUUID and randInt(5) ==Int randInt(5) denote nothing."
+consequence = "A rule whose right side applies one of the three gives no successor there."
+
+[[reading]]
+name = "any-member"
+statement = "Each application has one value of its sort, the same at every occurrence at one argument, which the text does not name: randInt(N) an integer, srandInt(N) a K, newUUID one string."
+answer = "randInt(5) is some integer n, the same at every occurrence; randInt(5) ==Int randInt(5) is true; srandInt(1) is some K; newUUID is some string s, the same at every occurrence."
+consequence = "A rule whose right side applies one of them has a successor holding a value the text does not determine; a consumer that computes one integer per call, different at two occurrences of randInt(5), computes no reading."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation each application has no value or one value of its sort, the same at every occurrence at one argument, as that interpretation gives."
+answer = "randInt(5) is, per interpretation, nothing or one integer; randInt(5) ==Int randInt(5) is nothing or true; srandInt(1) nothing or one K; newUUID nothing or one string."
+consequence = "Only what holds under closure-none and every choice of any-member is a consequence of the text: randInt(5) ==Int randInt(5) is never false, and no value of the three is ever named."

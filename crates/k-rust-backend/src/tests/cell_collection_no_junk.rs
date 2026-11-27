@@ -176,10 +176,9 @@ fn a_text_without_the_sentence_leaves_nothing_out() {
 /// A text that declares the sort injection `inj` twice is no valid KORE definition
 /// (kk:t414-duplicate-declaration: the second, identical declaration is an `IdenticalDuplicate`),
 /// wherever the second declaration is: in `MAIN`, in a module `MAIN` imports, or in a module it
-/// does not reach. The load refuses it in every case, so no definition comes back to record the
-/// t446 erratum from: as a symbol `MAIN` declares twice where it reads both declarations, and as
-/// a name two modules of the text declare where the second is in a module `MAIN` does not reach. The contrast is the same text with `inj` declared once, which loads and
-/// records the sentence as `T446`.
+/// does not reach. The load refuses it in every case as invalid, naming that violation, so no
+/// definition comes back to record the t446 erratum from. The contrast is the same text with
+/// `inj` declared once, which loads and records the sentence as `T446`.
 #[test]
 fn a_doubly_declared_sort_injection_is_refused_and_no_erratum_survives() {
     let second = "symbol inj{From, To}(From) : To [sortInjection{}()]";
@@ -238,17 +237,15 @@ fn a_doubly_declared_sort_injection_is_refused_and_no_erratum_survives() {
             "{text}"
         );
     }
-    let refusals = cases
-        .iter()
-        .map(|(_, _, text)| BackendDefinition::internalize(&parsed(text), "MAIN").err())
-        .collect::<Vec<_>>();
-    assert!(matches!(&refusals[0], Some(DefinitionError::DuplicateSymbol(name)) if name == "inj"));
-    assert!(matches!(&refusals[1], Some(DefinitionError::DuplicateSymbol(name)) if name == "inj"));
-    assert!(
-        matches!(&refusals[2],
-            Some(DefinitionError::DuplicateName { name, first_module, second_module })
-                if name == "inj" && first_module == "MAIN" && second_module == "OTHER"),
-        "{:?}",
-        refusals[2]
-    );
+    // The load consults validity first on any error, so each refusal is that violation, whichever
+    // of the load's own checks (a symbol declared twice, a name two modules declare) met it first.
+    for (module, _, text) in &cases {
+        let definition = parsed(text);
+        match BackendDefinition::internalize(&definition, "MAIN") {
+            Err(DefinitionError::Invalid(violation)) => {
+                assert_eq!(Some(*violation), first_violation(&definition), "{module}");
+            }
+            other => panic!("{module}: refused as invalid: {:?}", other.err()),
+        }
+    }
 }

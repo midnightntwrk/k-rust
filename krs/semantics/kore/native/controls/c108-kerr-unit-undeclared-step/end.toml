@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c108-kerr-unit-undeclared-step (README.md,
+# "Controls"; KERR-4): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C108-KERR-UNIT-UNDECLARED-STEP"
+argument = '''
+The text: c104-kerr-unit-undeclared's (plus declared with unit{}(Lbly{}()), Lbly declared nowhere),
+without the three sentences of kk:t100-ctor-unit [ruling.kore] (4)(a)'s and (b)'s form (kore.txt:18,
+26, 28). The start is plus(x, .E), which applies plus.
+Valid, as c104's: kore-syntax.md's validity conditions (:299-331) name no attribute
+(kk:t396-ctor-attribute-alone (1)).
+The theory read. No sentence has t100 (4)'s form, so no erratum condition is read and nothing is left
+out: the theory is the written sentences.
+The unit attribute names nothing. Lbly has no declaration, so plus(K, Lbly()) is no pattern of the
+text, and t100 [ruling.kore] (2)'s law is not read at plus (a8's ruling on KERR Q3, 2026-11-27).
+Whether plus(x, .E) is x or a term of its own rests on that unread point: the step answers the
+ticket where the start applies plus, unsupported("KK-UNIT-UNDECLARED") (TICKETS.toml).
+What this control tells. c104 reaches the ticket by the theory read; this control reaches it by the
+step, at the start's application of plus. Reading the attribute as a unit of an undeclared e gives
+{plus(x, .E)} (no element is e()); ignoring it gives the same.
+'''
+
+[[end]]
+unsupported = "KK-UNIT-UNDECLARED"

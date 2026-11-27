@@ -56,7 +56,7 @@ use crate::{
     diagnostic::{self, Occurrences, Sequenced},
     fresh::{FreshCounter, fresh_variable},
     ite::SplitSide,
-    matching::{MatchResult, match_rule_in_definition},
+    matching::{MatchResult, UndecidedReason, match_rule_in_definition},
     rule::{Predicate, RewriteRule, RuleRhs, rename_apart},
     simplify::{
         BudgetPolicy, ConditionIndeterminacy, ContradictedTotal, RuleCondition,
@@ -78,6 +78,7 @@ use super::{
     AppliedRule, GeneralUnificationRecovery, IndeterminateReason, NormalizedSuccessor, Pattern,
     RecoveredMatch, StateNames, TrivialApplication, Truth, collection_unification_definedness,
     conjunctively_contains_alpha_equivalent, extend_unique, freshen_unbound_rule_variables,
+    predicates::{Refutation, solver_refutation},
     predicates_truth, recover_boolean_matches, recover_equality_matches,
     recover_function_equality_match, recover_functional_symbolic_match,
     recover_general_unification, recover_indeterminate_match, recover_ite_matches,
@@ -1036,12 +1037,20 @@ fn dispatch_match(
     inherited_conditions: &mut Vec<Predicate>,
     inherited_knowledge: &mut Vec<Predicate>,
 ) -> Phase<(Substitution, Vec<Predicate>)> {
-    let undecided = || -> Phase<(Substitution, Vec<Predicate>)> {
+    let undecided = |reason: UndecidedReason| -> Phase<(Substitution, Vec<Predicate>)> {
+        let rule_id = context.rule.attributes.unique_id.clone();
         Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
-            IndeterminateReason::Match {
-                rule_id: context.rule.attributes.unique_id.clone(),
-                substitution: Substitution::new(),
-                remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
+            match reason {
+                UndecidedReason::UnstatedFact(fact) => {
+                    IndeterminateReason::UnstatedFact { rule_id, fact }
+                }
+                UndecidedReason::SharedVariables(_)
+                | UndecidedReason::Subsorting(_)
+                | UndecidedReason::OpenSorts(..) => IndeterminateReason::Match {
+                    rule_id,
+                    substitution: Substitution::new(),
+                    remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
+                },
             },
         )))
     };
@@ -1051,7 +1060,7 @@ fn dispatch_match(
             context.reached(RefutationSite::Match);
             Err(PhaseExit::Attempt(RuleAttempt::NotApplicable))
         }
-        MatchResult::Undecided(_) => undecided(),
+        MatchResult::Undecided(reason) => undecided(reason),
         MatchResult::Indeterminate {
             substitution,
             remainder,
@@ -1068,7 +1077,7 @@ fn dispatch_match(
                     measure::bump(Counter::RewriteMatchFailures);
                     Err(PhaseExit::Attempt(RuleAttempt::NotApplicable))
                 }
-                MatchResult::Undecided(_) => undecided(),
+                MatchResult::Undecided(reason) => undecided(reason),
                 MatchResult::Success(substitution) => Ok((substitution, Vec::new())),
                 MatchResult::Indeterminate {
                     substitution,
@@ -1220,7 +1229,11 @@ fn recover_by_split(
         ));
     }
     // A branch whose condition the path refutes, by its known predicates or then by the
-    // solver, is dropped before its operand is matched (`recover_ite_matches`).
+    // solver, is dropped before its operand is matched (`recover_ite_matches`). A query the
+    // solver did not decide (`Refutation::Undecided`) leaves the branch undecided: keeping it
+    // would give a successor whose instances may not exist, and dropping it would lose one they
+    // may have, so the attempt ends undecided with the solver's answer instead.
+    let mut undecided: Option<SmtError> = None;
     let mut refuted = |condition: &Predicate| -> Stoppable<bool> {
         let mut known = pattern.constraints.clone();
         extend_unique(&mut known, inherited_conditions.iter().cloned());
@@ -1238,10 +1251,14 @@ fn recover_by_split(
             return Ok(true);
         }
         known.extend(simplified);
-        Ok(matches!(
-            context.solver.is_sat(&known, &Substitution::new())?,
-            Ok(Satisfiability::Unsat)
-        ))
+        Ok(match solver_refutation(context.solver, &known)? {
+            Refutation::Refuted => true,
+            Refutation::NotRefuted => false,
+            Refutation::Undecided(error) => {
+                undecided.get_or_insert(error);
+                false
+            }
+        })
     };
     if let Some(matches) =
         recover_ite_matches(definition, substitution.clone(), remainder, &mut refuted)
@@ -1250,6 +1267,12 @@ fn recover_by_split(
             Ok(matches) => matches,
             Err(stop) => return Some(Err(stop)),
         };
+        if let Some(error) = undecided {
+            return Some(Ok(RuleAttempt::Indeterminate(IndeterminateReason::Smt {
+                rule_id: rule.attributes.unique_id.clone(),
+                error,
+            })));
+        }
         return Some(combine_rule_attempts(
             matches
                 .into_iter()

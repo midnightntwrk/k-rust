@@ -668,7 +668,7 @@ theorem range_off_undetermined (c : Semantics) (hok : c.coreOK = true) (hr : ∀
     (range_off h) rfl hv hfn₀ hfnv
 
 /-- A semantics with `coreOK`, Int below KItem, the configuration `<k> K </k>` with the generated
-counter, and no function (the cells as in ModelSetIdemWitness.lean). -/
+counter, and no function (the cells as in test/KcoreTests/ModelSetIdemWitness.lean). -/
 def cU : Semantics :=
   { lib := { sortsBelowKItem := [Srt.int] }
     sortNames := ["KCell", "KCellOpt"]

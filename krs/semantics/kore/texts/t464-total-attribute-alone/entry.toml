@@ -1,0 +1,108 @@
+id = "t464-total-attribute-alone"
+kind = "text"
+subject = "The attribute total{}() on a KORE symbol declaration with no sentence of the text behind it: a symbol that carries total{}() alone (no function{}(), no functional{}(), no axiom). Whether the attribute states that the symbol has a value at every argument."
+rests_on = ["kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute", "kk:t465-total-with-function", "kk:t190-eq-ens-total"]
+
+[text]
+files = ["t464-total-attribute-alone.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The text. One module, a sort SortA, a constant a, and a symbol f of SortA to SortA that carries total{}() alone (t464-total-attribute-alone.kore:6). It carries no function{}() and no functional{}(), and the text holds no axiom: no sentence of the text states a value of f, and no sentence bounds what it denotes. A symbol under no axiom is interpreted as a relation, any subset of its result sort's carrier at each argument (introduction-to-matching-logic.tex:704-713, 955-959). So whatever f is beyond that, the attribute states it or nothing does.
+(2) The neighbours, and why none rules this. kk:t14-total-no-equation, kk:t190-eq-ens-total, kk:t296-total-silent-hook and kk:t350-eq-rhs-or-total rule K's attribute total on a production, through the manual's sentence, and at the KORE level they read the written functional sentence, which their texts hold; this text holds none. kk:t397-functional-attribute-alone is the question for functional{}(), whose point (3) finds that K's text documents no attribute functional; total is documented. kk:t220-rule-total-rejected is total on a rule. kk:t465-total-with-function rules total{}() beside function{}(), exactly one value at every argument; this text carries no function{}() ((4)). kk:t405-hook-attribute (2) and kk:t244-eq-many-valued-no-functional [ruling.kore] (1) give the step, for hook and for function{}(); t244 says in so many words that total is not ruled there, and kk:t465-total-with-function reason (3) carries it to total{}() ((3)).
+(3) The step from K's sentence to the KORE attribute. KORE's text says that the semantic information of attributes should correspond to axioms declared explicitly, and that the meaning of particular attributes is implementation-defined (kore-syntax.md:223-228). As kk:t244-eq-many-valued-no-functional [ruling.kore] (1) reads it for function{}(), and kk:t405-hook-attribute (2) for hook: the implementation that writes and reads the KORE is K, and where K's text gives an attribute a meaning, that is its meaning. kk:t465-total-with-function reason (3) carries that ground to total{}(): K's text gives total a meaning in the same section of the manual as function (user_manual.md:546-551), and the attribute index lists it, of type prod, for all tools, with that section as its reference (user_manual.md:3093). kk:t465-total-with-function takes that step for one use only, total beside function, which :548-551 names and :551-552 does not set apart; it leaves open whether the step carries to a symbol without function{}(). This entry takes the ground from there, and does not derive it again. Whether the step carries to f is the point (5) leaves open, and the two readings part at the step itself: at-least-one carries it to f, reading :546-548 as the meaning of total and :551-552 as a sentence about the tools; states-nothing does not, since for the use on multi-valued symbols K's text says the use is not yet implemented, so the implementation-defined meaning the step looks for is not there (5).
+(4) total{}() with function{}(). This text carries no such symbol. That case is kk:t465-total-with-function, settled: exactly one value at every argument, by the sentence that names the use (user_manual.md:548-551) and the convention keyed on function{}(). It was a sub-case of this entry until 2026-11-27, and stands as an entry of its own so that each entry asks one question; it does not turn on the point (5) leaves open.
+(5) total{}() alone, symbol f. The sentence goes on: "Other uses of the total attribute (i.e., on multi-valued symbols to indicate they always have at least one value) are not yet implemented" (user_manual.md:551-552). f, with no function{}(), is such a symbol: nothing bounds it to one value.
+  - Read as a sentence about tools, it states the meaning (such a use indicates that the symbol always has at least one value) and says that the tools do not yet act on it, as kk:t405-hook-attribute (3) reads "No reference yet" as a sentence about documentation and not about meaning. Then f(x) is at least one element at every x, and may be several. This is at-least-one.
+  - Read with kore-syntax.md:228, it admits the other reading. The step of (3) gives an attribute the meaning the implementation gives it, and finds that meaning in K's text; for this use K's text says that the implementation does not implement it. A meaning that is implementation-defined, of a use the implementation does not implement, is no meaning the implementation gives: the attribute states nothing on f, as kk:t397-functional-attribute-alone's stated-laws-only reads functional{}() alone, and the semantic information of an attribute that should correspond to an axiom declared explicitly (kore-syntax.md:226) has none here. This is states-nothing.
+  - Neither sentence excludes the other reading: :551-552 states what the use indicates and that it is not implemented in one sentence, and kore-syntax.md:226-228 says neither that an attribute without its axiom states the axiom nor that it states nothing (kk:t397-functional-attribute-alone (4)). No other sentence of K's text read here speaks of total on a symbol that is not a function. So this point is open, and the entry is unsettled on it alone.
+  - The step most open to reversal is the second reading's: if :551-552 is held to speak of the tools only, as a sentence on what is implemented and not on what the attribute states, states-nothing falls and the entry settles at at-least-one. kk:t465-total-with-function does not depend on it.
+(6) A reading that is not one: exactly one value for f. No sentence of K's text gives total on a symbol without function exactly one value. The manual's sentence gives total alone at least one, and exactly one only with function (user_manual.md:546-551; kk:t465-total-with-function); the arb sentence (:2656-2666) speaks of a function. Matching logic's text calls the exactly-one pattern a total function (introduction-to-matching-logic.tex:960-964) and names total relations apart from partial functions (:984-985), so its word total of a relation is the lower bound, not the upper. Reading total{}() alone as exactly one adds the bound of function{}(), at most one value (user_manual.md:540-544), to a symbol that does not carry it.
+(7) A disagreement is never a refusal: the validity conditions name no attribute (kore-syntax.md:299-321). Under at-least-one, a sentence that gives f no value at some argument makes the text have no model (as kk:t190-eq-ens-total for a total function); under states-nothing it holds as written.
+(8) What was read. kore-syntax.md:215-331, located for "total" and "functional" in the rest with grep -l (neither occurs in the file); user_manual.md:520-569 and 2985-3130, and 2656-2666 as kk:t14-total-no-equation quotes it; introduction-to-matching-logic.tex:930-1019, and :704-713 as kk:t190-eq-ens-total quotes it. Not read: the rest of the manual, ktools.md (it holds the word total, located with grep -l, and not the attribute name written as the manual writes it, in backticks), domains.md, the tutorial, and the rest of introduction-to-matching-logic.tex, in which "Total" was located and not read.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:551-552 (K 7.1.337)"
+quote = "Other uses of the `total` attribute (i.e., on multi-valued symbols to indicate they always have at least one value) are not yet implemented."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "The `function` attribute tells K that a given symbol should be simplified immediately when it appears anywhere in the configuration. Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3093 (K 7.1.337)"
+quote = "| `total` | prod | all | [`function` and `total` attributes](#function-and-total-attributes)"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2656-2666 (K 7.1.337)"
+quote = "The intended semantics of `arb()` is that it is an unspecified nullary function. The exact return value of `arb()` is unspecified in the semantics but up to the implementations. However, being a mathematical function, `arb()` must return the same value in any one implementation. We do not need special frontend syntax to define `arb()`. We only need to define it in the usual way as a function (instead of a language construct), and provide no axioms for it. The `total` attribute ensures that the function is total, i.e., that it evaluates to precisely one value for each input."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:955-959 (K 7.1.337)"
+quote = '''Note that, by default, symbols are interpreted as relations in matching logic. It is often the case, though, that we want symbols to be interpreted as (partial or total) \emph{functions}. This can be easily done by axiomatically constraining those symbols to evaluate to singletons.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''For example, if $f$ is a unary symbol, then the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$; i.e. $f$ is a total function.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:984-985 (K 7.1.337)"
+quote = '''Partial functions and total relations can also be axiomatized; we refer the interested reader to \cite{rosu-2017-lmcs}.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[ruling.kore]
+statement = '''The written text is the text of [ruling] (1): f declared with total{}() alone, no function{}(), no functional{}() and no axiom. f(a) is at least one element of SortA under at-least-one, the sentence axiom{R} \ceil{SortA{}, R}(Lblf{}(X:SortA{})) at every element, and may be several; under states-nothing it is any subset of SortA's carrier, the empty set included. The open set of the written text's meaning is this entry alone: kk:t464-total-attribute-alone. kk:t397-functional-attribute-alone does not bear, the text carrying no functional{}(); nor does kk:t465-total-with-function's ruling of total{}() beside function{}() decide anything here, the text carrying no function{}().'''
+open = ["kk:t464-total-attribute-alone"]
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[[reading]]
+name = "at-least-one"
+statement = "The attribute total{}() on a symbol that carries no function{}() states that every application of it has at least one value: axiom{R} \\ceil{S, R}(f(X1:S1, ..., Xn:Sn)) at the symbol's signature, as though written. The manual's sentence on total (user_manual.md:546-552) gives the meaning, and 'not yet implemented' speaks of the tools."
+answer = "f(a) is at least one element of SortA and may be several. A sentence that gives f no value somewhere makes the text have no model."
+consequence = "A reader may take f(x) to be defined at every x (a \\ceil of it is true), but not to be one value: matching f(x) as one element, or equating two applications of f at one argument, adds a statement the text does not make."
+
+[[reading]]
+name = "states-nothing"
+statement = "The attribute total{}() on a symbol that carries no function{}() states nothing: the use on multi-valued symbols is not implemented (user_manual.md:551-552), and the meaning of an attribute is the implementation's (kore-syntax.md:228)."
+answer = "f(a) is any subset of SortA's carrier, the empty set included. A sentence that gives f no value somewhere holds as written."
+consequence = "A reader may not take f(x) to be defined: a step that needs f(x) to have a value has no ground in the text."
+
+[[note]]
+implementation = "krust"
+text = "Ticket TOTALATTR (2026-11-27): krust reads total{}() as exactly one value at every argument, on any symbol. At a symbol with total{}() and no function{}(), this entry's text, it is no reading ([ruling] reason (6)): it adds the upper bound of function{}(). At a symbol that also carries function{}() it agrees with kk:t465-total-with-function."
+
+[[note]]
+implementation = "kore.k"
+text = "Ticket TOTALATTR (2026-11-27): the native kore.k reads nothing from total{}() (KK-EQ-TOTAL-ATTR). At a symbol without function{}(), this entry's text, reading nothing is the reading states-nothing. At a symbol that also carries function{}() it reads less than kk:t465-total-with-function rules (it drops the lower bound)."

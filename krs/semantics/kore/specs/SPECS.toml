@@ -1,0 +1,89 @@
+# Pinned specification documents that catalogue entries quote by reference (SCHEMA.md 2.2,
+# "A value stated by reference", the pin). No copy is committed. Each [[spec]] names a local copy
+# at `path` (relative to krs/semantics/kore, gitignored), the upstream file it holds, and the
+# SHA-256 of the copy as it was read. Entries quote the passages they rely on in
+# [[ruling.external_quote]] tables (inside the ruling hash, but for `verified`) whose `pin` is a row's `name`, and cite
+# them from `reason` or a reading (SCHEMA.md 2.2, "External quotes"). A table's `locator` is the
+# line numbers of the copy's text, or, for a PDF, the printed page and paragraph (SCHEMA.md 2.2,
+# "PDF locators"; such quotes are transcribed, `verified = false`), never with the pin's name. A row
+# whose copy could not be read says so (`read`), and no entry quotes it.
+
+[[spec]]
+name = "mpfr-manual-4.2.2"
+path = "specs/local/mpfr-4.2.2/mpfr.info"
+upstream = "GNU MPFR 4.2.2: its info manual, mpfr.info, made by makeinfo from doc/mpfr.texi of the release"
+names_version = "lines 3-4: This manual documents how to install and use the Multiple Precision Floating-Point Reliable Library, version 4.2.2."
+sha256 = "d47105f9f218cba8f643d2ba8bc5f6039c3a0a3a57b6e09d44195aa581218cf0"
+taken_from = "the Arch Linux package mpfr 4.2.2-1, its share/info/mpfr.info.gz (SHA-256 0eb03490eff36c488075e36eb22302bc6d9686541cfab9acb1b43ff86b374f91), decompressed with gzip -dc"
+upstream_equality = "unverified: the copy has not been compared with the info manual of the upstream mpfr-4.2.2 release (no upstream file read; its line 1 names makeinfo 7.1.1)"
+regenerate = [
+  "From the package: with mpfr 4.2.2-1 installed, gzip -dc its share/info/mpfr.info.gz into specs/local/mpfr-4.2.2/mpfr.info, then check sha256 against this row.",
+  "From the upstream release: take mpfr-4.2.2.tar.xz from the MPFR project's release page, check its signature, extract doc/mpfr.info into specs/local/mpfr-4.2.2/mpfr.info, and compare its sha256 with this row; a different hash means the line numbers the entries quote must be read again.",
+]
+quoted_by = ["kk:t472-floatformat-mpfr-precision"]
+
+[[spec]]
+name = "n1570"
+path = "specs/local/n1570/n1570.pdf"
+upstream = "WG14 N1570, Committee Draft of ISO/IEC 9899:201x, April 12, 2011 (the C11 draft), as open-std.org publishes it"
+sha256 = "208969fec021e4f4ce87a1873765298c73e7bbb5209b1c5868967c7adfc8492e"
+taken_from = "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf, fetched 2026-11-27 with the user's approval"
+edition = "a draft, not the published standard; MPFR's manual names no edition of printf, so a later draft or edition that differs at a point relied on makes that point a version point"
+regenerate = [
+  "curl -L -o specs/local/n1570/n1570.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
+]
+cited_as = "page:paragraph, the printed page number (the PDF page is 18 more), section 7.21.6.1"
+quoted_by = ["kk:t472-floatformat-mpfr-precision"]
+
+[[spec]]
+name = "n2176"
+path = "specs/local/n2176/n2176.pdf"
+upstream = "WG14 N2176, the C17 draft of ISO/IEC 9899:2018, as open-std.org publishes it"
+sha256 = "da52749b2db9c0248793ad7029fea82b9a4079b75e460e9e0474681a97d70dd9"
+taken_from = "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf, fetched 2026-11-27 with the user's approval (HTTP 200, 3829417 bytes)"
+read = "no: the file is password-protected (the PDF reader asks a password and opens no page), so no page was read and no entry quotes it. Its title and identity as C17's draft are as the WG14 document number gives them, not read from the file. Not decrypted, and no other copy (a mirror, another draft) was taken in its place."
+edition = "C17, the edition between N1570's (C11) and N3220's (C23); unread, and listed so by the entries that read the other two: two editions read that state a point alike settle it without this one (SCHEMA.md 2.2, the reference chain; a8, 2026-11-27)"
+regenerate = [
+  "curl -L -o specs/local/n2176/n2176.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf, then check sha256 against this row.",
+]
+quoted_by = []
+
+[[spec]]
+name = "n3220"
+path = "specs/local/n3220/n3220.pdf"
+upstream = "WG14 N3220, working draft of ISO/IEC 9899:2024 (the C23 edition), February 2024 (its cover: \"ISO/IEC 9899:2024 (en) — N3220 working draft\"), as open-std.org publishes it"
+sha256 = "bccd974cd9d0227c282c9557e12e29c90df115b403ea4269f58d69661acfc113"
+taken_from = "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf, fetched 2026-11-27 with the user's approval (HTTP 200, 4045695 bytes, 759 PDF pages)"
+edition = "a working draft, not the published standard: its abstract says work on the next edition began after the C23 cycle, and lists one change made on or after the January 2024 meeting, an editorial one to a footnote of Annex K; read as C23's text for the passages of 7.23.6.1 compared with N1570"
+regenerate = [
+  "curl -L -o specs/local/n3220/n3220.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
+]
+cited_as = "page:paragraph, the printed page number (the PDF page is 13 more), section 7.23.6.1"
+quoted_by = ["kk:t472-floatformat-mpfr-precision"]
+
+[[spec]]
+name = "rfc8259"
+path = "specs/local/rfc8259/rfc8259.txt"
+upstream = "IETF RFC 8259, The JavaScript Object Notation (JSON) Data Interchange Format, T. Bray, Ed., December 2017 (Standards Track; obsoletes RFC 7159), the plain-text RFC as the RFC Editor publishes it"
+names_version = "lines 8-9 and 14: Request for Comments: 8259, Obsoletes: 7159, December 2017, The JavaScript Object Notation (JSON) Data Interchange Format"
+sha256 = "61a5378f4255c720beb2a4b4a63b29540147c140f36988bf086291989b4cd2d7"
+taken_from = "https://www.rfc-editor.org/rfc/rfc8259.txt, fetched 2026-11-27 with curl (HTTP 200, 28360 bytes, text/plain, no redirect), on a8's ruling of 2026-11-27 that json.md's \"the actual syntax of JSON\" is a reference and that public standards are fetched and read for it"
+edition = "RFC 8259 obsoletes RFC 7159 (its line 9), which obsoleted RFC 4627 (its lines 194-196); RFC 4627, RFC 7158 and RFC 7159 are unread (its lines 251-253 say earlier specifications constrained a JSON text to an object or an array; Appendix A, lines 847-870, lists its changes from RFC 7159)"
+regenerate = [
+  "curl -L -o specs/local/rfc8259/rfc8259.txt https://www.rfc-editor.org/rfc/rfc8259.txt, then check sha256 against this row; a different hash means the lines the entries quote must be read again.",
+]
+cited_as = "lines of the .txt copy"
+quoted_by = ["kk:t475-json-string-conversions"]
+
+[[spec]]
+name = "ecma-404-2nd"
+path = "specs/local/ecma-404-2nd/ECMA-404_2nd_edition_december_2017.pdf"
+upstream = "Ecma International, Standard ECMA-404, The JSON Data Interchange Syntax, 2nd Edition, December 2017 (its cover), as ecma-international.org publishes it"
+sha256 = "760a6f77c38172f4de333412292eaed092f33852592ca0cce9b7535a6e415fcf"
+taken_from = "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf, fetched 2026-11-27 with curl (HTTP 200, 639695 bytes, application/pdf, 16 PDF pages, no redirect), on a8's ruling of 2026-11-27 that json.md's \"the actual syntax of JSON\" is a reference and that public standards are fetched and read for it"
+edition = "the 2nd Edition, December 2017 (its cover); the 1st edition (the cover's \"2nd Edition\" implies one; not named in the copy) is unread, as are the earlier definitions its Introduction (printed iii) names: JSON.org's, RFC 4627's and ECMA-262 5th edition's JSON grammar. Part of its grammar is given only in railroad figures (Figures 1-5); a quote is of its prose, and a point read from a figure says so"
+regenerate = [
+  "curl -L -o specs/local/ecma-404-2nd/ECMA-404_2nd_edition_december_2017.pdf https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
+]
+cited_as = "page, clause: the printed page number (the PDF page is 8 more; the front matter, cover to Introduction, is PDF pages 1-8) and the clause number, the clauses having no numbered paragraphs (\"3 clause 4\"); a paragraph within a clause is counted from 1 where needed (\"1 clause 1 par 2\")"
+quoted_by = ["kk:t475-json-string-conversions"]

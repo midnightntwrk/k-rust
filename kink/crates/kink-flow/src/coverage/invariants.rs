@@ -91,7 +91,6 @@ use k_rust::backend::{Backend, BackendError};
 use k_rust::definition::configuration::CellMultiplicity;
 use k_rust::k_rust_backend::definition::BackendDefinition;
 use k_rust::k_rust_backend::smt::SmtSolver;
-use k_rust::k_rust_backend::term::SymbolType;
 use k_rust::kast::Label;
 use k_rust::kompile::encode_kore_label;
 use k_rust::names::BuiltinSort;
@@ -310,7 +309,12 @@ impl InvariantResolver for KInvariants {
                 "the definition declares no symbol of the K label `{label}`"
             ))
         })?;
-        if !matches!(declared.attributes.symbol_type, SymbolType::Function(_)) {
+        // A declared function; a plain symbol is refused, even an `anywhere` one, which
+        // `is_computed` (the disjunction alone) would admit.
+        let attributes = &declared.attributes;
+        if attributes.is_plain()
+            || !(attributes.is_total_function() || attributes.is_partial_function())
+        {
             return Err(unresolved(format!(
                 "`{label}` is not a function; an invariant is a function of the cells it reads"
             )));

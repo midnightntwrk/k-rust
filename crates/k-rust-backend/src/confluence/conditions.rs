@@ -747,7 +747,6 @@ fn membership_defined(
     items: &rustc_hash::FxHashSet<Term>,
     term: &Term,
 ) -> bool {
-    use crate::term::{FunctionType, SymbolType};
     if let Some((item, _)) = membership_atom(memberships, term) {
         return items.contains(&item) || facts.defined(&item);
     }
@@ -758,10 +757,8 @@ fn membership_defined(
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            matches!(
-                symbol.attributes.symbol_type,
-                SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-            ) && symbol.attributes.collection.is_none()
+            !symbol.attributes.owes_definedness()
+                && symbol.attributes.collection.is_none()
                 && arguments
                     .iter()
                     .all(|argument| membership_defined(memberships, facts, items, argument))
@@ -935,7 +932,6 @@ impl Definedness {
     /// rest (a map is defined exactly where its keys are pairwise distinct and absent from its
     /// rest).
     fn defined(&self, term: &Term) -> bool {
-        use crate::term::{FunctionType, SymbolType};
         if term.attributes().ceil_free() {
             return true;
         }
@@ -949,10 +945,8 @@ impl Definedness {
                         self.nonzero.contains(divisor) && arguments_defined()
                     }
                     _ => {
-                        matches!(
-                            symbol.attributes.symbol_type,
-                            SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                        ) && symbol.attributes.collection.is_none()
+                        !symbol.attributes.owes_definedness()
+                            && symbol.attributes.collection.is_none()
                             && arguments_defined()
                     }
                 }

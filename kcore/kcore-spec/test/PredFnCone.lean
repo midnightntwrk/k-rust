@@ -1,6 +1,6 @@
 /-
   A sort predicate held as a function of `c.fns` (`Semantics.sortPreds`, `Semantics.ownSyms`,
-  `Semantics.idsOK`). Run from the package root: `lake env lean -j1 test/PredFnCone.lean`.
+  `Semantics.idsOK`). Run from the package root after `lake build KcoreSpec KcoreTests`: `lake env lean -j1 test/PredFnCone.lean`.
 
   Kernel-checked here:
   - `idsOK_of_before`: every semantics that `idsOK` accepted while `ownSyms` listed every function
@@ -19,6 +19,7 @@
     the functions' labels, which no proof read).
 -/
 import KcoreSpec
+import KcoreTests.ModelPrioTextWitness
 
 set_option autoImplicit false
 set_option maxRecDepth 100000

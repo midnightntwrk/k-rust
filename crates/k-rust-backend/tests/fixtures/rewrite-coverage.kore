@@ -6,8 +6,10 @@ module REWRITE-COVERAGE
   symbol value{}() : SortS{} [constructor{}(), total{}()]
   symbol heated{}(SortS{}) : SortS{} [constructor{}(), total{}()]
   symbol done{}() : SortS{} [constructor{}(), total{}()]
-  symbol box{}(SortS{}) : SortS{} [anywhere{}(), total{}(), injective{}()]
-  symbol overloadedList{}(SortS{}) : SortS{} [anywhere{}(), total{}(), injective{}()]
+  symbol box{}(SortS{}) : SortS{} [anywhere{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(box{}(X0:SortS{}), Val:SortS{})) []
+  symbol overloadedList{}(SortS{}) : SortS{} [anywhere{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(overloadedList{}(X0:SortS{}), Val:SortS{})) []
   symbol ordinaryFunction{}(SortS{}) : SortS{} [function{}(), total{}(), injective{}()]
   axiom{R} \implies{R}(
     \and{R}(\top{R}(), \and{R}(\in{SortS{},R}(X:SortS{}, value{}()), \top{R}())),

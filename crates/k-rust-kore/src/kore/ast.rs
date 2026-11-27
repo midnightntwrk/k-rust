@@ -9,24 +9,80 @@ use smallvec::SmallVec;
 /// for every other literal. Each value has exactly one payload, so equal payloads are equal
 /// values. Every reader (text, JSON and binary KORE) stores a literal so; console input becomes a
 /// string through `string::text_from_bytes`.
-#[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct KoreString(Arc<[u8]>);
+///
+/// A value read from a literal of KORE text also keeps how that literal was spelled where the
+/// spelling is no KORE: the first character outside printable ASCII it wrote as itself, not as an
+/// escape ([`KoreString::raw_character`]). That is a fact of the text, not of the value, so it
+/// takes no part in equality, order or hashing: `"\xe9"` and a raw U+00E9 are one value, and the
+/// text holding the second is invalid (`validity`).
+#[derive(Clone)]
+pub struct KoreString {
+    bytes: Arc<[u8]>,
+    raw_character: Option<char>,
+}
 
 impl KoreString {
     pub fn from_bytes(value: impl Into<Arc<[u8]>>) -> Self {
-        Self(value.into())
+        Self {
+            bytes: value.into(),
+            raw_character: None,
+        }
+    }
+
+    /// This value, read from a literal that wrote `character`, outside printable ASCII, as
+    /// itself.
+    pub(crate) fn written_with_raw(self, character: char) -> Self {
+        Self {
+            raw_character: Some(character),
+            ..self
+        }
     }
 
     pub fn as_bytes(&self) -> &[u8] {
-        &self.0
+        &self.bytes
     }
 
     pub fn as_utf8(&self) -> Result<&str, std::str::Utf8Error> {
-        std::str::from_utf8(&self.0)
+        std::str::from_utf8(&self.bytes)
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.bytes.is_empty()
+    }
+
+    /// The first character outside printable ASCII (U+0020 to U+007E) that the literal this value
+    /// was read from wrote as itself rather than as an escape, which `kore-syntax.md`'s string
+    /// literal grammar does not admit; `None` for a literal that wrote none, and for a value not
+    /// read from KORE text (JSON, binary KORE, or built).
+    #[must_use]
+    pub fn raw_character(&self) -> Option<char> {
+        self.raw_character
+    }
+}
+
+impl PartialEq for KoreString {
+    fn eq(&self, other: &Self) -> bool {
+        self.bytes == other.bytes
+    }
+}
+
+impl Eq for KoreString {}
+
+impl PartialOrd for KoreString {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for KoreString {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.bytes.cmp(&other.bytes)
+    }
+}
+
+impl std::hash::Hash for KoreString {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.bytes.hash(state);
     }
 }
 
@@ -36,7 +92,7 @@ impl fmt::Debug for KoreString {
             Ok(value) => fmt::Debug::fmt(value, formatter),
             Err(_) => formatter
                 .debug_tuple("KoreString")
-                .field(&self.0.as_ref())
+                .field(&self.bytes.as_ref())
                 .finish(),
         }
     }

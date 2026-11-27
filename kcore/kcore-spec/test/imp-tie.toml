@@ -26,7 +26,7 @@ sig_file = "test/TieKimpSig.lean"
 sig_theorems = ["sig_origin", "sig_sizes"]
 totals_file = "test/TotalsAgreeGen01.lean"
 totals_theorems = ["totals_agree", "test/TieKimpReach.lean::fns_count"]
-totals_note = "AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test/TotalsAgreeGen01.lean's totals_agree in namespace t_examples_ref_kimp_RefKimp_definition (the file states one per text; the name is checked here by text only). On this text it is a statement about an empty list: c.fns = [] (fns_count), so no function's total flag is read; the 20 functions of allFns are the sort predicates, whose functional sentences are tied directly (class function functional)"
+totals_note = "C9 release cells are L, not checked on land; last green at c93a7f5ad4 (INTEG2). The C14 per-text proof sweep is also L (see DONE-0, 2026-11-27). AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test/TotalsAgreeGen01.lean's totals_agree in namespace t_examples_ref_kimp_RefKimp_definition (the file states one per text; the name is checked here by text only). On this text it is a statement about an empty list: c.fns = [] (fns_count), so no function's total flag is read; the 20 functions of allFns are the sort predicates, whose functional sentences are tied directly (class function functional)"
 
 # Row 19: the declarations, which are not sentences of the account.
 [declarations]

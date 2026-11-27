@@ -42,9 +42,9 @@ use crate::backend::{
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::session::BackendSession;
-use k_rust_kore::kore::ast::{Definition, Pattern};
-use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
-use k_rust_kore::kore::validity::first_violation;
+use k_rust_kore::kore::ast::Pattern;
+use k_rust_kore::kore::parser::parse_definition;
+use k_rust_kore::kore::validity::{PatternTextError, pattern_from_text};
 
 /// The tickets of krust's `unsupported` answers: whole names, compared by whole-value equality
 /// only, in the spelling of kore.k's tickets (`native/TICKETS.toml`; `native/tools/expect.ts`'s
@@ -67,9 +67,9 @@ pub mod tickets {
     /// krust's KORE parser refuses the text or the start, which kore.k's grammar parsed (kink
     /// parses every input before it asks an implementation).
     pub const UNPARSED: &str = "KK-KRUST-L3-UNPARSED";
-    /// A symbol declared with none of the attributes that give the backend its kind (constructor,
-    /// function, total, functional, sortInjection): valid KORE, which the backend does not
-    /// execute (k-rust's ticket `backend-plain-symbol`).
+    /// A plain symbol (no constructor, function or anywhere role) that carries `hook{}(..)`: a
+    /// hook evaluates a computed symbol, so the backend does not run this one. Valid KORE, which
+    /// the backend does not execute (k-rust's ticket `hooked-symbol-without-function-role`).
     pub const PLAIN_SYMBOL: &str = "KK-KRUST-L3-PLAIN-SYMBOL";
     /// A check of the load that is also a condition of validity refused a text that
     /// `kore::validity` finds valid: the two disagree, a defect of krust.
@@ -195,24 +195,18 @@ impl std::fmt::Display for DirectFailure {
 
 impl std::error::Error for DirectFailure {}
 
-/// The reason of a load that refused `definition`, the parsed text, with `error`.
+/// The reason of a load that refused a text with `error`.
 ///
 /// Validity is a property of the text alone, decided before anything else: whichever of the
 /// load's checks fired, a text that breaks a condition of validity is refused naming the first
 /// entry in the family's order (`kk:t414-duplicate-declaration` [ruling] reason (5), entry.toml:29:
 /// "An implementation refuses a text naming the first entry in that order whose condition the
-/// text fails"; [`first_violation`] keeps that order). So a load check that fires first on an
-/// invalid text (a duplicate module, a duplicate sort, an import of no module) still answers the
-/// entry the text's first violation names. Only on a valid text does the error itself decide.
-pub fn load_reason(definition: &Definition, error: &DefinitionError) -> Reason {
-    match first_violation(definition) {
-        Some(violation) => Reason::Refused(violation.condition.entry()),
-        None => valid_text_load_reason(error),
-    }
-}
-
-/// The reason of a load that refused a valid text with `error`.
-pub fn valid_text_load_reason(error: &DefinitionError) -> Reason {
+/// text fails"; `first_violation` keeps that order). The load decides it first: on any error it
+/// consults validity and, for an invalid text, reports the violation as its error
+/// ([`DefinitionError::Invalid`]), so a load check that fires first on an invalid text (a
+/// duplicate module, a duplicate sort, an import of no module) still answers, and names in its
+/// cause, the entry the text's first violation names. Every other error is a valid text's.
+pub fn load_reason(error: &DefinitionError) -> Reason {
     match error {
         // The entry the violation's condition names: `Condition::entry`, kk:t412 and kk:t414 to
         // kk:t419, each the entry whose ruling refuses the condition.
@@ -238,7 +232,9 @@ pub fn valid_text_load_reason(error: &DefinitionError) -> Reason {
         | DefinitionError::WrongAliasArity { .. }
         | DefinitionError::IncorrectArgumentSort { .. }
         | DefinitionError::MalformedAlias(_) => Reason::Unsupported(tickets::LOAD_CHECK),
-        DefinitionError::InvalidSymbolType(_) => Reason::Unsupported(tickets::PLAIN_SYMBOL),
+        DefinitionError::HookedSymbolWithoutFunctionRole(_) => {
+            Reason::Unsupported(tickets::PLAIN_SYMBOL)
+        }
         DefinitionError::NotSubsort { .. } | DefinitionError::UnlicensedInjection { .. } => {
             Reason::Unsupported(tickets::INJECTION)
         }
@@ -938,18 +934,28 @@ pub fn direct_record(
         Ok(loaded) => loaded,
         Err(error) => {
             return before_search(reason_answer(
-                load_reason(&definition, &error),
+                load_reason(&error),
                 format!("the load refuses the text: {error}"),
             ));
         }
     };
-    let start = match parse_pattern(start_kore) {
+    // The start is KORE text, read as such: a literal that writes a character outside printable
+    // ASCII as itself makes it no KORE text, refused naming the entry that rules it.
+    let start = match pattern_from_text(start_kore) {
         Ok(start) => start,
-        Err(error) => {
+        Err(PatternTextError::Parse(error)) => {
             return before_search(Ok(DirectAnswer::Unsupported {
                 ticket: tickets::UNPARSED,
                 cause: format!("krust's KORE parser refuses the start: {error}"),
             }));
+        }
+        Err(PatternTextError::Invalid(violation)) => {
+            let entry = violation.condition.entry();
+            let error = PatternTextError::Invalid(violation);
+            return before_search(reason_answer(
+                Reason::Refused(entry),
+                format!("the start is no KORE text: {error}"),
+            ));
         }
     };
     let mut backend = match Backend::from_session(

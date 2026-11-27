@@ -26,7 +26,7 @@ use crate::{
     smt::{Satisfiability, SmtError, SmtSolver, Validity},
     stop::Stoppable,
     substitution::{Substitution, substitute},
-    term::{FunctionType, HeadRole, Sort, SymbolType, Term, TermKind, Variable, VariableKind},
+    term::{HeadRole, Sort, Term, TermKind, Variable, VariableKind},
 };
 
 /// Maps from `SortKey` to `SortValue`, a function `opaqueMap` into them and `opaqueKey` into the
@@ -271,13 +271,11 @@ impl Closure {
                     TermKind::Application {
                         symbol, arguments, ..
                     } => {
-                        matches!(
-                            symbol.attributes.symbol_type,
-                            SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                        ) && arguments.iter().all(|argument| {
-                            let argument = self.add(argument);
-                            defined_classes.contains(&self.find(argument))
-                        })
+                        !symbol.attributes.owes_definedness()
+                            && arguments.iter().all(|argument| {
+                                let argument = self.add(argument);
+                                defined_classes.contains(&self.find(argument))
+                            })
                     }
                     TermKind::Injection { term, .. } => {
                         let inner = self.add(term);

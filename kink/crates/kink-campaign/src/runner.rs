@@ -105,7 +105,10 @@
 //! to one input with different values leave the mutant with no model, and k-rust's verdict would
 //! be its listing order. k-rust's critical-pair check decides it over every pair of equations of
 //! a symbol the edit can change ([`kink_native::consistency`]); a pair not shown to join refuses
-//! the mutant as `InconsistentMutant`, invalid and outside the score. What the edit changes is read
+//! the mutant as `InconsistentMutant`, invalid and outside the score. Before that check, a
+//! claim-free mutant that declares a plain symbol no written sentence states to have one value is
+//! `PlainOneValue`, invalid and outside the score alike ([`kink_native::plain`]); a baseline
+//! that declares one refuses the campaign (`BaselineInvalid`). What the edit changes is read
 //! from the compiled definitions (re-pin R0c-fix-4): the symbols whose compiled equations differ
 //! from the baseline's, and those whose equations reach one, with kink-patch's source reading;
 //! the source reading is a fail-closed cross-check, and a compiled equation of a touched sentence
@@ -400,6 +403,13 @@ pub struct TestEvidence {
     /// two paths can reach one end each way. Empty for a run without a stop. Read by no
     /// comparison, fold, status or score, and not encoded in the campaign report.
     pub stop_ends: BTreeSet<Pattern>,
+    /// For each end of [`Self::ends`] whose paths took readings of KCore's open parameters, their
+    /// ids (kink-native `AdaptedLeaf::readings`): the readings of every leaf whose path reached
+    /// the end, each once. An end no reading led to has no entry, so a run that took none, every
+    /// strict-mode run, has an empty map. Evidence for a reader of what an end rests on (kink-flow
+    /// `compare`, which states the definition's side's readings beside a difference); read by no
+    /// comparison, fold, status or score, and not encoded in the campaign report.
+    pub end_readings: BTreeMap<Pattern, BTreeSet<String>>,
     /// For each pattern slot (by its index in the test's oracles), the terms its relation
     /// decisions read ([`ReadTerms`]): the payloads, bound values and assumptions of every
     /// relation the side's own decider decided other than by syntactic identity, and of every
@@ -1877,6 +1887,7 @@ impl<'v> BaselineSession<'v> {
                         undefined_steps: false,
                         one_sided_ends: BTreeSet::new(),
                         stop_ends: BTreeSet::new(),
+                        end_readings: BTreeMap::new(),
                         payloads: BTreeMap::new(),
                     },
                     (**cache).clone(),
@@ -2217,6 +2228,7 @@ pub fn run_mutant_alone(
                 undefined_steps: false,
                 one_sided_ends: BTreeSet::new(),
                 stop_ends: BTreeSet::new(),
+                end_readings: BTreeMap::new(),
                 payloads: BTreeMap::new(),
             };
             if validate_test_initial_state(&mut mutant_runtime.backend, &test.initial_state)
@@ -2372,6 +2384,22 @@ fn prepare_call(
         options.run.stop.when().is_some() || !options.run.observe.is_none(),
     )
     .map_err(|_| admission_failure(BaselineAdmission::Error))?;
+    // The plain-symbol withhold ([`kink_native::plain`]): no verdict is drawn from a baseline
+    // that declares a plain symbol no written sentence states to have one value. A definition
+    // that does not select here is left to the steps below, which refuse it as they did.
+    if let Ok(definition) = runtime.backend.select_definition(None) {
+        let plain = kink_native::plain::plain_without_one_value(&definition);
+        if !plain.is_empty() {
+            return Err(CampaignFailure::new(
+                CampaignFailureKind::BaselineInvalid,
+                format!(
+                    "{}: {}",
+                    kink_native::plain::PLAIN_ONE_VALUE_REASON,
+                    kink_native::plain::plain_one_value_detail(&plain)
+                ),
+            ));
+        }
+    }
     runtime.coverage = Some(RuleAuthors::of(&baseline));
     if let Some(bindings) = &session.bindings {
         runtime.tables = DefinitionTables::new()
@@ -3995,6 +4023,12 @@ pub fn claim_free_mutant(
                 claims,
             ));
         }
+        Err(MutantFailure::PlainOneValue(_)) => {
+            return Err(MutantRefusal::new(
+                MutantScopeFailure::PlainOneValue,
+                claims,
+            ));
+        }
         Err(MutantFailure::Inconsistent(inconsistency)) => {
             return Err(Box::new(MutantRefusal {
                 failure: MutantScopeFailure::InconsistentMutant,
@@ -4192,6 +4226,7 @@ fn run_tests(
                     undefined_steps: false,
                     one_sided_ends: BTreeSet::new(),
                     stop_ends: BTreeSet::new(),
+                    end_readings: BTreeMap::new(),
                     payloads: BTreeMap::new(),
                 },
                 RunCache::default(),
@@ -5629,6 +5664,7 @@ impl Runtime {
         }
         let mut ends = BTreeSet::new();
         let mut stop_ends = BTreeSet::new();
+        let mut end_readings: BTreeMap<Pattern, BTreeSet<String>> = BTreeMap::new();
         let mut undefined_steps = false;
         // Whether a complete path of the run ended in a semantic crash ([`crate::observation`]:
         // a prefix program's admission reads it under its slots' crash policies).
@@ -5785,6 +5821,13 @@ impl Runtime {
                                     keys.iter().position(|other| other == key)
                                 })
                                 .collect();
+                            // Each leaf's readings by its key, which names its paths.
+                            let readings = execution
+                                .leaves()
+                                .iter()
+                                .zip(&keys)
+                                .map(|(leaf, key)| (key.clone(), &leaf.readings))
+                                .collect::<BTreeMap<_, _>>();
                             let stopped = execution
                                 .leaves()
                                 .iter()
@@ -5806,6 +5849,13 @@ impl Runtime {
                                 // reports that a path took one.
                                 undefined_steps |= path.stop == PathStop::UndefinedStep;
                                 crashed |= terminal.kind == ExecutionTerminalKind::SemanticCrash;
+                                let took = path_readings(&readings, path.path_key.as_ref());
+                                if !took.is_empty() {
+                                    end_readings
+                                        .entry(terminal.state.clone())
+                                        .or_default()
+                                        .extend(took.into_iter().cloned());
+                                }
                                 if path.path_key.is_some_and(|key| stopped.contains(&key)) {
                                     stop_ends.insert(terminal.state.clone());
                                 }
@@ -5840,6 +5890,7 @@ impl Runtime {
             undefined_steps,
             one_sided_ends: BTreeSet::new(),
             stop_ends,
+            end_readings,
             payloads: BTreeMap::new(),
         };
         let Some(extent) = extent else {
@@ -6495,6 +6546,19 @@ const fn collection_stop_side(stop: CollectionStop) -> Option<OracleSide> {
 /// a baseline whose start has no value computes no expected result,
 /// so its run stays a failed side, which admission refuses
 /// (kink-flow `admit`, `initial-undefined`).
+/// The readings a path of a run rests on ([`TestEvidence::end_readings`]): those of the leaf its
+/// key names (`leaves`, each leaf's readings by its key, kink-native `leaf_keys`); a path whose
+/// key names no leaf, or that has none, rests on at most what the run took, so on every leaf's.
+fn path_readings<'r>(
+    leaves: &BTreeMap<String, &'r Vec<String>>,
+    key: Option<&String>,
+) -> Vec<&'r String> {
+    match key.and_then(|key| leaves.get(key)) {
+        Some(readings) => readings.iter().collect(),
+        None => leaves.values().copied().flatten().collect(),
+    }
+}
+
 fn no_start(test: &TestCase, executed: &Executed, evidence: &mut TestEvidence) {
     let Ok(execution) = &executed.execution else {
         return;
@@ -6767,6 +6831,32 @@ mod input_test_support;
 mod tests {
     use super::*;
     use kink_native::execution::RecordedRun;
+
+    /// A path's readings are its leaf's, by the key that names the leaf; a path whose key names
+    /// no leaf gets every leaf's, at most what the run took.
+    #[test]
+    fn a_path_rests_on_the_readings_of_its_leaf() {
+        let (first, second, none) = (
+            vec!["kk:t1-a#x".to_owned()],
+            vec!["kk:t1-a#x".to_owned(), "kk:t2-b#y".to_owned()],
+            Vec::new(),
+        );
+        let leaves = BTreeMap::from([
+            ("leaf:0".to_owned(), &first),
+            ("leaf:1".to_owned(), &second),
+            ("leaf:2".to_owned(), &none),
+        ]);
+        let key = |key: &str| Some(key.to_owned());
+        assert_eq!(path_readings(&leaves, key("leaf:0").as_ref()), [&first[0]]);
+        assert_eq!(
+            path_readings(&leaves, key("leaf:1").as_ref()),
+            [&second[0], &second[1]]
+        );
+        assert!(path_readings(&leaves, key("leaf:2").as_ref()).is_empty());
+        let every = [&first[0], &second[0], &second[1]];
+        assert_eq!(path_readings(&leaves, key("mark:0").as_ref()), every);
+        assert_eq!(path_readings(&leaves, None), every);
+    }
 
     thread_local! {
         /// Whether the backend refuses every judgement kink makes of a run on this thread
@@ -7801,6 +7891,7 @@ mod tests {
                             undefined_steps: false,
                             one_sided_ends: BTreeSet::new(),
                             stop_ends: BTreeSet::new(),
+                            end_readings: BTreeMap::new(),
                             payloads: BTreeMap::new(),
                         },
                         Vec::new()
@@ -8269,6 +8360,7 @@ mod tests {
                 undefined_steps: false,
                 one_sided_ends: BTreeSet::new(),
                 stop_ends: BTreeSet::new(),
+                end_readings: BTreeMap::new(),
                 payloads: BTreeMap::new(),
             };
             // The undecided answers the judgement of the pattern slots took are kink's questions
@@ -8510,6 +8602,7 @@ mod tests {
                     undefined_steps: false,
                     one_sided_ends: BTreeSet::new(),
                     stop_ends: BTreeSet::new(),
+                    end_readings: BTreeMap::new(),
                     payloads: BTreeMap::new(),
                 };
                 let sides = |evidence: &TestEvidence| match &evidence.run {

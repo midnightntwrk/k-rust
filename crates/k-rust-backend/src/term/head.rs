@@ -588,7 +588,7 @@ fn classify(term: &Term, equation_head: impl FnOnce() -> Option<NormalEvidence>)
                 refutable_arguments,
             }),
             HeadRole::Residual => Head::Residual,
-            HeadRole::Uninterpreted => Head::Open(Open::Uninterpreted),
+            HeadRole::Uninterpreted | HeadRole::Plain => Head::Open(Open::Uninterpreted),
         },
     }
 }
@@ -1002,6 +1002,7 @@ pub(crate) fn rigid_occurrence(variable: &Variable, term: &Term) -> Option<Rigid
             HeadRole::EquationHead
             | HeadRole::Function { .. }
             | HeadRole::Uninterpreted
+            | HeadRole::Plain
             | HeadRole::Residual,
         )
         | Shape::Variable
@@ -1034,6 +1035,7 @@ fn occurs_rigidly(variable: &Variable, term: &Term) -> bool {
             HeadRole::EquationHead
             | HeadRole::Function { .. }
             | HeadRole::Uninterpreted
+            | HeadRole::Plain
             | HeadRole::Residual => false,
         },
         TermKind::And(..)
@@ -1120,7 +1122,9 @@ mod tests {
 
     fn function(name: &str, arity: usize) -> Arc<Symbol> {
         symbol(name, arity, |symbol| {
-            symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            symbol
+                .attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
         })
     }
 
@@ -1256,7 +1260,9 @@ mod tests {
     fn the_shape_decides_every_root_but_an_equation_head() {
         let constructor = symbol("c", 1, |_| {});
         let injective = symbol("inj", 1, |symbol| {
-            symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            symbol
+                .attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
             symbol.attributes = symbol.attributes.clone().with_injective(true);
         });
         let residual = symbol("m", 1, |symbol| symbol.attributes.macro_or_alias = true);
@@ -1306,7 +1312,7 @@ mod tests {
         let minus = Arc::new(Symbol {
             attributes: {
                 let mut attributes = crate::term::SymbolAttributes::constructor();
-                attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+                attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
                 attributes.hook = Some("INT.sub".into());
                 attributes
             },
@@ -1315,7 +1321,7 @@ mod tests {
         let inc_pos = Arc::new(Symbol {
             attributes: {
                 let mut attributes = crate::term::SymbolAttributes::constructor();
-                attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+                attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
                 attributes
             },
             ..Symbol::constructor("LblincPos", vec![int], int)
@@ -1363,14 +1369,18 @@ mod tests {
     #[test]
     fn an_algebraic_application_has_no_fixed_root() {
         let assoc = symbol("f", 2, |symbol| {
-            symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            symbol
+                .attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
             symbol.attributes = symbol
                 .attributes
                 .clone()
                 .with_algebraic_axioms(AlgebraicAxioms::assoc());
         });
         let idem = symbol("g", 2, |symbol| {
-            symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            symbol
+                .attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
             symbol.attributes = symbol
                 .attributes
                 .clone()
@@ -1810,14 +1820,18 @@ mod tests {
         let b = apply(&symbol("b", 0, |_| {}), Vec::new());
         let c = apply(&symbol("c", 0, |_| {}), Vec::new());
         let assoc = symbol("f", 2, |symbol| {
-            symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            symbol
+                .attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
             symbol.attributes = symbol
                 .attributes
                 .clone()
                 .with_algebraic_axioms(AlgebraicAxioms::assoc());
         });
         let idem = symbol("g", 2, |symbol| {
-            symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            symbol
+                .attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
             symbol.attributes = symbol
                 .attributes
                 .clone()

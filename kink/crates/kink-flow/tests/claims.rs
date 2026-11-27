@@ -82,9 +82,9 @@ struct Answers<'a> {
 
 /// The answers of an implementation that agrees with the definition everywhere.
 const RIGHT: Answers<'static> = Answers {
-    print: r#"{"end": "final", "cells": {"out": "3", "seen": ".Set"}}"#,
-    seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(1) SetItem(2)"}}"#,
-    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
+    print: r#"{"end": "final", "readings": [], "cells": {"out": "3", "seen": ".Set"}}"#,
+    seen: r#"{"end": "final", "readings": [], "cells": {"out": "5", "seen": "SetItem(1) SetItem(2)"}}"#,
+    fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
 };
 
 /// An implementation `name`, the script `<name>.sh` beside the flow
@@ -154,7 +154,7 @@ fn a_view_waiver_is_a_claim_about_one_verdict() {
     const OFF: &str = "[[waiver]]\ncheck = \"view\"\nimplementation = \"off\"\nprogram = \
                        \"print\"\nview = \"out\"\ncites = \"KC3-C\"\nreason = \"it prints one more\"\n";
     let wrong = Answers {
-        print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "4", "seen": ".Set"}}"#,
         ..RIGHT
     };
     // Without the waiver, the difference is a finding.
@@ -234,7 +234,7 @@ fn a_view_waiver_is_a_claim_about_one_verdict() {
 
     // A comparison of nothing is `not-compared` (status 2), which the waiver leaves as it is.
     let empty = Answers {
-        print: r#"{"end": "final", "cells": {}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {}}"#,
         ..RIGHT
     };
     let inline = implementation(&dir, "off", empty, OFF).replace(
@@ -366,17 +366,17 @@ fn full_row<'d>(document: &'d Value, name: &str, program: &str) -> &'d Value {
 /// its unit twice (`.Set .Set`), a set in another order. Each is the definition's value, so
 /// k-rust's canonical form makes it one term with the definition's end.
 const RESPELLED: Answers<'static> = Answers {
-    print: r#"{"end": "final", "cells": {"out": "3", "seen": ".Set .Set"}}"#,
-    seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
-    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
+    print: r#"{"end": "final", "readings": [], "cells": {"out": "3", "seen": ".Set .Set"}}"#,
+    seen: r#"{"end": "final", "readings": [], "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
+    fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
 };
 
 /// Answers that differ from the definition on every program, at `<out>`, `<seen>` and the
 /// reason.
 const OTHER: Answers<'static> = Answers {
-    print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
-    seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(1)"}}"#,
-    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 5\""}}"#,
+    print: r#"{"end": "final", "readings": [], "cells": {"out": "4", "seen": ".Set"}}"#,
+    seen: r#"{"end": "final", "readings": [], "cells": {"out": "5", "seen": "SetItem(1)"}}"#,
+    fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail 5\""}}"#,
 };
 
 /// A `[[check]]` compares its subjects' values of its projection on each program: the subjects
@@ -468,8 +468,8 @@ fn a_check_partitions_its_subjects_by_the_value_they_give() {
 fn a_function_left_in_an_answer_makes_it_different() {
     let dir = scratch("unevaluated");
     let unevaluated = Answers {
-        print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
-        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
+        fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
         ..RIGHT
     };
     let flow = format!(
@@ -540,7 +540,7 @@ fn a_function_left_in_an_answer_makes_it_different() {
 fn a_check_flags_the_specification_apart_and_reads_its_waivers() {
     let dir = scratch("check-waivers");
     let seven = Answers {
-        print: r#"{"end": "final", "cells": {"out": "7", "seen": ".Set"}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "7", "seen": ".Set"}}"#,
         ..RIGHT
     };
     let waiver = |name: &str, program: &str| {
@@ -675,7 +675,7 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
         ..RIGHT
     };
     let reasonless = Answers {
-        fail: r#"{"end": "rejected", "refused": {"end": "failed"}}"#,
+        fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed"}}"#,
         ..RIGHT
     };
     let flow = format!(
@@ -723,11 +723,11 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
 fn a_check_compares_its_implementations_where_the_definition_has_no_end() {
     let dir = scratch("check-no-end");
     let other = Answers {
-        seen: r#"{"end": "final", "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
+        seen: r#"{"end": "final", "readings": [], "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
         ..RIGHT
     };
     let exhausted = Answers {
-        seen: r#"{"end": "exhausted", "reason": "out of fuel"}"#,
+        seen: r#"{"end": "exhausted", "readings": [], "reason": "out of fuel"}"#,
         ..RIGHT
     };
     let flow = format!(
@@ -1365,6 +1365,63 @@ mod kink_tier {
         assert!(!section.contains("compare.pair"), "{section}");
     }
 
+    /// An answer's `readings` decide no verdict, so the lock records none: a `[[compare.verdict]]`
+    /// row's `difference` is the difference without them and a `[[compare.check]]` row records
+    /// no difference. Two runs whose answers differ only in their readings write the same
+    /// section, byte for byte, and `--locked` finds the second unchanged, while its document
+    /// carries both sides' readings in each difference (`definition`/`implementation` in a view's,
+    /// `first`/`second` in a check's `kink-answers/1`).
+    #[test]
+    #[ignore = "kink"]
+    fn readings_alone_never_move_the_lock() {
+        const READING: &str = "kk:t440-hookless-token-dv#distinct-elements";
+        let dir = scratch("readings-lock");
+        let lock = dir.join("kink.lock");
+        let lock_arg = lock.to_str().unwrap().to_owned();
+        let read = [OTHER.print, OTHER.seen, OTHER.fail].map(|answer| {
+            answer.replace(
+                "\"readings\": []",
+                &format!("\"readings\": [\"{READING}\"]"),
+            )
+        });
+        let read = Answers {
+            print: &read[0],
+            seen: &read[1],
+            fail: &read[2],
+        };
+        let flow = |b: Answers<'_>| {
+            format!(
+                "{}{}{}",
+                subject(&dir, "a", RIGHT, ""),
+                subject(&dir, "b", b, ""),
+                check("legs", "out", "[\"a\", \"b\"]", ""),
+            )
+        };
+        let (written, status) = checked(&dir, &flow(OTHER), &["--lock", &lock_arg]);
+        assert_eq!(written["lock"]["status"], "created", "{written:#}");
+        let recorded = fs::read_to_string(&lock).unwrap();
+        assert!(recorded.contains("\ndifference = "), "{recorded}");
+        assert!(!recorded.contains("readings"), "{recorded}");
+
+        // The same answers but for `b`'s readings: each difference now carries both lists.
+        let (locked, again) = checked(&dir, &flow(read), &["--lock", &lock_arg, "--locked"]);
+        assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
+        assert_eq!(again, status, "{locked:#}");
+        assert_eq!(
+            entry(&locked, "b", "print", "out")["difference"]["readings"],
+            json!({"definition": [], "implementation": [READING]}),
+            "{locked:#}"
+        );
+        assert_eq!(
+            full_row(&locked, "legs", "print")["detail"]["difference"]["readings"],
+            json!({"first": [], "second": [READING]}),
+            "{locked:#}"
+        );
+        let (rewritten, _) = checked(&dir, &flow(read), &["--lock", &lock_arg]);
+        assert_eq!(rewritten["lock"]["status"], "unchanged", "{rewritten:#}");
+        assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
+    }
+
     /// `dir`'s definition with two more programs the definition gives no end: `pow -1 ;`, a power
     /// at a negative exponent, at which a strict run stops (the open point `int-pow-negative`),
     /// and `spin ;`, which never ends, so the clock (500 ms, the work budget too large to bind
@@ -1461,7 +1518,7 @@ mod kink_tier {
         // `b` now ends where `a` rejects: on `spin`, whose definition run the clock stopped, the
         // split contradicts the record and replaces it.
         let ends = Answers {
-            fail: r#"{"end": "final", "cells": {"out": "0", "seen": ".Set"}}"#,
+            fail: r#"{"end": "final", "readings": [], "cells": {"out": "0", "seen": ".Set"}}"#,
             ..RIGHT
         };
         let (moved, status) =

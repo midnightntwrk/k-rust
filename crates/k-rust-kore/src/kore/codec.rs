@@ -3,7 +3,7 @@
 
 use std::{error::Error, fmt, str::Utf8Error};
 
-use super::{ast::Pattern, binary, json, parser};
+use super::{ast::Pattern, binary, json, validity};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Encoding {
@@ -52,6 +52,13 @@ pub fn sniff(input: &[u8]) -> Result<Encoding, Utf8Error> {
     })
 }
 
+/// The pattern `input` encodes, in the encoding [`sniff`] finds. A text pattern that breaks a
+/// condition of KORE text (a string literal that writes a character outside printable ASCII as
+/// itself) is refused as invalid ([`validity::PatternTextError::Invalid`]).
+///
+/// # Errors
+///
+/// Where `input` is no pattern in its encoding, or a text pattern that is no KORE text.
 pub fn decode_bytes(input: &[u8]) -> Result<Pattern, DecodeError> {
     let encoding = sniff(input).map_err(|error| DecodeError {
         encoding: Encoding::Text,
@@ -67,13 +74,15 @@ pub fn decode_bytes(input: &[u8]) -> Result<Pattern, DecodeError> {
                 encoding,
                 cause: Box::new(error),
             }),
-        Encoding::Text => parser::parse_pattern(
-            std::str::from_utf8(input).expect("sniff checked UTF-8"),
-        )
-        .map_err(|error| DecodeError {
-            encoding,
-            cause: Box::new(error),
-        }),
+        // KORE text, unlike JSON and binary KORE, spells its literals, so its pattern is read
+        // with the conditions of KORE text (`validity::pattern_from_text`).
+        Encoding::Text => {
+            validity::pattern_from_text(std::str::from_utf8(input).expect("sniff checked UTF-8"))
+                .map_err(|error| DecodeError {
+                    encoding,
+                    cause: Box::new(error),
+                })
+        }
     }
 }
 

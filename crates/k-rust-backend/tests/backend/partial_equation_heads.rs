@@ -5,7 +5,7 @@ use k_rust_backend::{
     rule::Predicate,
     simplify::SimplificationOptions,
     smt::NoSolver,
-    term::{FunctionType, HeadRole, SymbolType},
+    term::HeadRole,
 };
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
@@ -50,13 +50,16 @@ fn internalize(source: &str) -> Result<BackendDefinition, DefinitionError> {
 }
 
 #[test]
-fn an_unclaimed_anywhere_head_is_a_partial_equation_head() {
+fn an_unclaimed_anywhere_head_is_a_plain_equation_head() {
     let definition = internalize(SOURCE).expect("unclaimed equation heads should internalize");
     let attributes = &definition.symbols()["wrap"].attributes;
-    assert_eq!(
-        attributes.symbol_type,
-        SymbolType::Function(FunctionType::Partial)
+    // `anywhere{}()` states no fact of a symbol: it is plain, owes definedness, has no stated
+    // value bound, and is computed by its anywhere rules. Contrast: `half`, a macro, is partial.
+    assert!(
+        attributes.is_plain() && attributes.owes_definedness() && !attributes.at_most_one_value()
     );
+    assert!(attributes.is_computed() && attributes.is_partial_function());
+    assert!(!definition.symbols()["half"].attributes.is_plain());
     assert_eq!(attributes.head_role(), HeadRole::EquationHead);
 }
 
@@ -64,10 +67,7 @@ fn an_unclaimed_anywhere_head_is_a_partial_equation_head() {
 fn an_unclaimed_macro_symbol_is_a_partial_residual() {
     let definition = internalize(SOURCE).expect("unclaimed equation heads should internalize");
     let attributes = &definition.symbols()["half"].attributes;
-    assert_eq!(
-        attributes.symbol_type,
-        SymbolType::Function(FunctionType::Partial)
-    );
+    assert!(attributes.is_partial_function() && !attributes.is_plain());
     assert_eq!(attributes.head_role(), HeadRole::Residual);
 }
 
@@ -90,10 +90,7 @@ fn marked_value_productions_keep_the_unclaimed_roles_and_definedness() {
         ("half", HeadRole::Residual),
     ] {
         let attributes = &definition.symbols()[name].attributes;
-        assert_eq!(
-            attributes.symbol_type,
-            SymbolType::Function(FunctionType::Partial)
-        );
+        assert!(attributes.is_partial_function() && !attributes.is_plain());
         assert_eq!(attributes.head_role(), role);
     }
     for name in ["divInt", "eqInt"] {
@@ -125,15 +122,62 @@ fn marked_value_productions_keep_the_unclaimed_roles_and_definedness() {
 }
 
 #[test]
-fn a_symbol_without_claim_or_equation_marker_is_still_rejected() {
-    let source = SOURCE.replace(
-        "sort SortS{} []",
-        "sort SortS{} []\n        symbol plain{}(SortInt{}) : SortS{} []",
+fn a_symbol_without_claim_or_equation_marker_is_plain() {
+    let with = |declaration: &str| {
+        SOURCE.replace(
+            "sort SortS{} []",
+            &format!("sort SortS{{}} []\n        {declaration}"),
+        )
+    };
+    let definition = internalize(&with("symbol plain{}(SortInt{}) : SortS{} []"))
+        .expect("a plain symbol is valid KORE the backend loads");
+    let attributes = &definition.symbols()["plain"].attributes;
+    assert!(attributes.is_plain() && !attributes.is_computed() && attributes.owes_definedness());
+    assert_eq!(attributes.head_role(), HeadRole::Plain);
+    // The one refusal left differs only in a hook: a hook evaluates a computed symbol.
+    let refused = internalize(&with(
+        r#"hooked-symbol plain{}(SortInt{}) : SortS{} [hook{}("INT.abs")]"#,
+    ))
+    .err();
+    assert!(
+        matches!(&refused, Some(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)) if symbol == "plain"),
+        "{refused:?}"
     );
-    assert!(matches!(
-        internalize(&source),
-        Err(DefinitionError::InvalidSymbolType(_))
-    ));
+}
+
+/// `total{}()` alone gives a symbol no one-value fact: exactly one value at every argument holds
+/// under none of its readings (at least one element, or nothing). With no other role attribute
+/// the symbol is plain. `anywhere{}()` states no fact of a symbol, so beside it `total{}()`
+/// means what it means alone: plain, no one value, and the same stated facts (none of `t`). The
+/// contrast differs only in `function{}()`: with `function{}()` and `total{}()` both, the
+/// symbol is a total function.
+#[test]
+fn total_alone_gives_no_one_value_fact() {
+    let with = |attributes: &str| {
+        SOURCE.replace(
+            "sort SortS{} []",
+            &format!(
+                "sort SortS{{}} []\n        symbol t{{}}(SortInt{{}}) : SortS{{}} [{attributes}]"
+            ),
+        )
+    };
+    for attributes in ["total{}()", "anywhere{}(), total{}()"] {
+        let loaded = internalize(&with(attributes)).expect("a plain symbol loads");
+        let t = &loaded.symbols()["t"].attributes;
+        assert!(t.is_plain() && !t.exactly_one_value(), "{attributes}");
+    }
+    let facts = |attributes: &str| {
+        k_rust_kore::kore::stated_facts::stated_facts(
+            &parse_definition(&with(attributes)).expect("definition should parse"),
+            "MAIN",
+        )
+    };
+    let alone = facts("total{}()");
+    assert_eq!(alone, facts("anywhere{}(), total{}()"));
+    assert!(!alone.one_value("t") && !alone.one_way("t"));
+    let both = internalize(&with("function{}(), total{}()")).expect("function is a role");
+    let t = &both.symbols()["t"].attributes;
+    assert!(t.is_total_function() && !t.is_plain());
 }
 
 fn simplified_predicate(definition: &BackendDefinition, source: &str) -> Predicate {
@@ -1277,7 +1321,8 @@ fn total_head_definition(second: &str, conditional: bool) -> BackendDefinition {
         symbol k{}(SortA{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
         symbol s{}(SortA{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
         symbol m{}(SortInt{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
-        symbol e{}(SortA{}) : SortA{} [anywhere{}(), total{}()]
+        symbol e{}(SortA{}) : SortA{} [anywhere{}()]
+        axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(e{}(X0:SortA{}), Val:SortA{})) []
         symbol g{}(SortA{}) : SortA{} [anywhere{}(), function{}(), value-production{}()]
         {sz}
         axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortA{}, R}(X0:SortA{}, d{}()), \top{R}())), \equals{SortA{}, R}(g{}(X0:SortA{}), \and{SortA{}}(m{}(divInt{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("0"))), \top{SortA{}}()))) [anywhere{}()]
@@ -1367,7 +1412,8 @@ fn held_value_production(context: &str) -> BackendDefinition {
         symbol d{{}}() : SortA{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
         symbol k{{}}(SortA{{}}) : SortA{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
         symbol m{{}}(SortInt{{}}) : SortA{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
-        symbol e{{}}(SortA{{}}) : SortA{{}} [anywhere{{}}(), total{{}}()]
+        symbol e{{}}(SortA{{}}) : SortA{{}} [anywhere{{}}()]
+        axiom{{R}} \exists{{R}}(Val:SortA{{}}, \equals{{SortA{{}}, R}}(e{{}}(X0:SortA{{}}), Val:SortA{{}})) []
         symbol t{{}}(SortA{{}}) : SortA{{}} [function{{}}(), total{{}}()]
         symbol sz{{}}(SortA{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
         symbol f{{}}(SortA{{}}) : SortA{{}} [anywhere{{}}(), function{{}}(), value-production{{}}()]

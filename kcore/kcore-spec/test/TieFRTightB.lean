@@ -11,6 +11,7 @@
   with any hook parameters.
 -/
 import KcoreSpec.TieFRTightB
+import KcoreSpec.WitnessCells
 
 set_option autoImplicit false
 set_option maxRecDepth 100000

@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c62-c1-map-concat-shared (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C62-C1-MAP-CONCAT-SHARED"
+argument = '''
+HOOK-PLAN.md section 5 (e)'s third control of slice C1: a concatenation over a shared key gives no
+value.
+The text: c61-c1-map-lookup-missing's (KItem declared with hook{}("INT.Int"); M with
+hook{}("MAP.Map"), its element symbol elem declared at (KItem, KItem); unit, elem, concat and lookup
+by their MAP hooks at the library's signature; a constant c of one argument at KItem; no axiom). The
+start is c(lookup(concat(elem(1, 2), elem(1, 3)), 1)).
+The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c60-c1-map-lookup-present;
+\dv{KItem}("1"), ("2") and ("3") are the integers 1, 2 and 3, one element each
+(kk:t405-hook-attribute [ruling.kore] (3)).
+The value. elem(1, 2) and elem(1, 3) are the maps of the pairs 1 |-> 2 and 1 |-> 3
+(kk:t34-collection-values). They have the key 1 in common, so concat has no value there, whether or
+not the two values at the key are equal (kk:t36-map-concat: "The result is #False if the maps have
+keys in common", domains.md:227-229; its point (1 |-> 2) (1 |-> 3) is no value; [ruling.kore] (2) at
+K = 1, A = B = .Map). lookup at an argument with no value has none, and c at such an argument none
+(kk:t10-fn-innermost (2)): the start denotes nothing.
+The end: done of the empty set (kk:t07-undefined-initial-term). The lookup makes the point observable
+with no collection in the end: a concatenation that kept either binding would give c(2) or c(3). It
+holds no Map. No unsettled entry bears.
+'''
+
+[[end]]
+finals = []

@@ -3,6 +3,7 @@ set -euo pipefail
 
 workspace=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$workspace/scripts/reference-memory-guard.sh"
+reference_use_gate_reading_mode
 reference_enter_whole_job "$@"
 source "$workspace/scripts/reference-pins.sh"
 source "$workspace/scripts/reference-cache.sh"
@@ -299,6 +300,47 @@ for name in "${selected[@]}"; do
       --warnings none
   )
 
+  # run_krust_program PROGRAM STEM [ARGUMENT...]
+  #   Runs krust krun on PROGRAM as the gate does, in the gate's reading mode with ARGUMENT...
+  #   added (the strict run passes krust_gate_strict_reading_args), writing $work/STEM.kore and
+  #   $work/STEM.stderr, and sets krust_status to its exit status.
+  run_krust_program() {
+    local program=$1
+    local stem=$2
+    shift 2
+    set +e
+    (
+      ulimit -v "$rust_memory_kib"
+      "$krust_gate_binary" \
+        krun "$source" \
+        --main-module "$main_module" \
+        --sort "$program_sort" \
+        "$program" \
+        "${configuration_args[@]}" \
+        --depth "$execution_depth" \
+        --strategy all \
+        --io off \
+        "${krust_gate_reading_args[@]}" \
+        "$@" \
+        --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin" \
+        </dev/null >"$work/$stem.kore" 2>"$work/$stem.stderr"
+    )
+    krust_status=$?
+    set -e
+  }
+
+  # report_krust_readings LABEL STEM
+  #   Records the readings the default-mode krust run whose standard error is $work/STEM.stderr
+  #   took (reference_krust_readings) in $work/STEM.readings and prints them under LABEL.
+  report_krust_readings() {
+    reference_krust_readings "$work/$2.stderr" >"$work/$2.readings"
+    if [[ -s "$work/$2.readings" ]]; then
+      echo "[$1] readings taken: $(paste -sd, "$work/$2.readings" | sed 's/ /=/g')"
+    else
+      echo "[$1] readings taken: none"
+    fi
+  }
+
   # The oracle is the Haskell backend's krun (kore-exec in its default --strategy all:
   # every applicable rule is explored), so krust runs with --strategy all as well; plain
   # krust krun follows one successor per step; see docs/compatibility.md#search-results.
@@ -328,30 +370,17 @@ for name in "${selected[@]}"; do
       --output kore </dev/null
 
     echo "[$name:$program_name] executing with krust krun"
-    set +e
-    (
-      ulimit -v "$rust_memory_kib"
-      "$krust_gate_binary" \
-        krun "$source" \
-        --main-module "$main_module" \
-        --sort "$program_sort" \
-        "$program" \
-        "${configuration_args[@]}" \
-        --depth "$execution_depth" \
-        --strategy all \
-        --io off \
-        "${krust_gate_reading_args[@]}" \
-        --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin" \
-        </dev/null >"$work/$name-$program_name.rust.kore" 2>"$work/$name-$program_name.rust.stderr"
-    )
-    rust_status=$?
-    set -e
+    run_krust_program "$program" "$name-$program_name.rust"
+    rust_status=$krust_status
     cat "$work/$name-$program_name.rust.stderr" >&2
+    # Gates compare decided answers: the run is in default mode, and the readings it took are
+    # recorded from krust's warnings.
+    report_krust_readings "$name:$program_name" "$name-$program_name.rust"
 
-    # A program at which krust, run with --strict-readings, stops at a step depending on a
-    # parameter, taking no reading of it: krust must halt naming the parameter, and the reference's result is kept as
-    # one reading's answer, checked against its committed file and not compared with krust's
-    # (scripts/reference-manifest.py validates the entry).
+    # A program at which krust stops at a step depending on an undecided parameter of KCore's
+    # registry, in either reading mode: krust must halt naming the parameter, and the reference's
+    # result is kept as one reading's answer, checked against its committed file and not compared
+    # with krust's (scripts/reference-manifest.py validates the entry, N53).
     open_point=$(jq -c --arg program "$program" \
       '(."open-point" // [])[] | select(.program == $program)' <<<"$suite")
     if [[ -n "$open_point" ]]; then
@@ -371,6 +400,40 @@ for name in "${selected[@]}"; do
         "$main_module"
       echo "[$name:$program_name] reference: the reading $reading of $parameter ($recorded_reference)"
       continue
+    fi
+
+    # A program the case's decided-readings table lists (N53): the readings the default-mode run
+    # took must be exactly the table's rows for it, and a strict run of it must halt naming one of
+    # those parameters, taking no reading (that checks the strict utility; it is no comparison).
+    # The answer is then compared with the reference's below as at every other program; where the
+    # reference's answer is another reading's (reference-reading), the program's oracle-exception
+    # holds the two answers and the registry row explains the difference.
+    decided_readings=$(jq -r --arg program "$program" \
+      '(."decided-reading" // [])[] | select(.program == $program) | "\(.parameter) \(.reading)"' \
+      <<<"$suite" | LC_ALL=C sort -u)
+    if [[ -n "$decided_readings" ]]; then
+      if ! diff -u <(printf '%s\n' "$decided_readings") \
+        "$work/$name-$program_name.rust.readings" >&2; then
+        echo "error: krust krun took other readings than the decided-readings table lists for $name:$program_name" >&2
+        exit 1
+      fi
+      echo "[$name:$program_name] decided-reading: $(jq -r --arg program "$program" \
+        '[(."decided-reading" // [])[] | select(.program == $program) | "\(.parameter)=\(.reading): \(.reason)"] | join("; ")' \
+        <<<"$suite")"
+      run_krust_program "$program" "$name-$program_name.rust.strict" \
+        "${krust_gate_strict_reading_args[@]}"
+      strict_named=
+      while read -r parameter _; do
+        if grep -qF "open($parameter)" "$work/$name-$program_name.rust.strict.stderr"; then
+          strict_named=$parameter
+        fi
+      done <<<"$decided_readings"
+      if ((krust_status != 1)) || [[ -z "$strict_named" ]]; then
+        cat "$work/$name-$program_name.rust.strict.stderr" >&2
+        echo "error: krust krun --strict-readings exited $krust_status without naming open(<parameter>) of a decided-readings row of $name:$program_name" >&2
+        exit 1
+      fi
+      echo "[$name:$program_name] strict run halts at open($strict_named)"
     fi
 
     if ((rust_status != expected_exit_code)); then
@@ -471,7 +534,7 @@ for name in "${selected[@]}"; do
       --output kore </dev/null
 
     echo "[$name:$search_name] searching with krust krun"
-    (
+    if ! (
       ulimit -v "$rust_memory_kib"
       "$krust_gate_binary" \
         krun "$source" \
@@ -486,8 +549,14 @@ for name in "${selected[@]}"; do
         --io off \
         "${krust_gate_reading_args[@]}" \
         --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin" \
-        </dev/null >"$work/$name-$search_name.rust.kore"
-    )
+        </dev/null >"$work/$name-$search_name.rust.kore" 2>"$work/$name-$search_name.rust.stderr"
+    ); then
+      cat "$work/$name-$search_name.rust.stderr" >&2
+      echo "error: krust krun failed for $name:$search_name" >&2
+      exit 1
+    fi
+    cat "$work/$name-$search_name.rust.stderr" >&2
+    report_krust_readings "$name:$search_name" "$name-$search_name.rust"
 
     compare_execution \
       "$work/$name-$search_name.reference.kore" \
@@ -521,7 +590,7 @@ for name in "${selected[@]}"; do
       --output kore </dev/null
 
     echo "[$name:$any_name] executing with krust krun (any strategy)"
-    (
+    if ! (
       ulimit -v "$rust_memory_kib"
       "$krust_gate_binary" \
         krun "$source" \
@@ -533,8 +602,14 @@ for name in "${selected[@]}"; do
         --io off \
         "${krust_gate_reading_args[@]}" \
         --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin" \
-        </dev/null >"$work/$name-$any_name.rust.kore"
-    )
+        </dev/null >"$work/$name-$any_name.rust.kore" 2>"$work/$name-$any_name.rust.stderr"
+    ); then
+      cat "$work/$name-$any_name.rust.stderr" >&2
+      echo "error: krust krun failed for $name:$any_name" >&2
+      exit 1
+    fi
+    cat "$work/$name-$any_name.rust.stderr" >&2
+    report_krust_readings "$name:$any_name" "$name-$any_name.rust"
 
     compare_execution_any \
       "$work/$name-$any_name.reference.kore" \

@@ -436,6 +436,7 @@ impl HookHost {
             HeadRole::EquationHead
             | HeadRole::Function { .. }
             | HeadRole::Uninterpreted
+            | HeadRole::Plain
             | HeadRole::Residual => return Reading::Opaque,
         }
         match self.resolution(requirement) {
@@ -1094,7 +1095,9 @@ mod tests {
 
     fn function_symbol() -> Arc<Symbol> {
         let mut symbol = Symbol::constructor("Lblf", Vec::new(), Sort::simple("SortG1Point"));
-        symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+        symbol
+            .attributes
+            .set_symbol_type(SymbolType::Function(FunctionType::Partial));
         Arc::new(symbol)
     }
 
@@ -1808,7 +1811,9 @@ mod tests {
         symbol.attributes = SymbolAttributes::constructor()
             .with_declared_function(true)
             .with_injective(injective);
-        symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+        symbol
+            .attributes
+            .set_symbol_type(SymbolType::Function(FunctionType::Partial));
         symbol.attributes.hook = Some(Name::from(hook));
         Arc::new(symbol)
     }

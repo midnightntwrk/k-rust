@@ -636,8 +636,16 @@ const CONFLUENCE_RS: &str = "05c6145fe95a1cce575863e7565cd211fc9ca1c60f1c1561723
 /// `SortReach` edges, and the documentation reads the claims' model with `R ∪ W`; `taintable` is
 /// unchanged. fz26 phase-8 FZ-EMPTYJOIN-CLAIMS: 13672570 -> f436f6fa, documentation only: the
 /// claims' model starts from a model with nonempty carriers, so a pair over a sort with no normal
-/// form seeds like any other.
-const CLOSURE_RS: &str = "f436f6fa0939bbd9153888df29cc03849ed9659d842d97351e58946d3c3d2fb1";
+/// form seeds like any other. KPLAIN (plain symbols): f436f6fa -> ef570c1c: `taintable` gains a
+/// `HeadRole::Plain` arm that answers as `Uninterpreted` does, taintable when the symbol has no
+/// hook; a plain symbol with a hook is refused at load unless it is `anywhere`, which makes it an
+/// equation head, so every Plain head has no hook and is taintable. The symbols that are Plain
+/// now (`total` alone, before Total) had the roles `Function { declared: false, .. }` or
+/// `Uninterpreted`, which answered the same, so taint is the same or greater and kink can only
+/// refuse more. The test-only revision-two reader (`revision_two_reading`, under the switch
+/// `collapse_every_total`) reads `is_total_function()`, reached only under `HeadRole::Function`,
+/// where it equals the old comparison, so its answer is unchanged. Beside them an import.
+const CLOSURE_RS: &str = "ef570c1c7abf84a7bfeda41aec0eed386856737b9afde73d6a021d711742ee3b";
 
 /// A re-pin that changes the premise text or the check's driver needs the consistency check
 /// (and its probe head) read again against it.
@@ -1060,5 +1068,86 @@ fn an_inserted_constructor_is_admitted_on_its_source_reading() {
             .checked
             .expect("the heads read by the source reading");
         assert_eq!(dropped, checked);
+    });
+}
+
+/// The compiled definition of the K text `source`, main module `module`.
+fn compiled_text(name: &str, source: &str, module: &str) -> ValidatedDefinition {
+    use k_rust::{builtin, outer::ResolvedSource};
+    let baseline = kink_patch::Baseline::load(
+        ResolvedSource::new(name, source),
+        module,
+        None,
+        &mut |_: &str, required: &str| {
+            builtin::embedded(required).ok_or_else(|| format!("not embedded: {required}"))
+        },
+        &support::options(),
+    )
+    .unwrap();
+    NativeValidator::bind(baseline, CompileOptions::default())
+        .compile_baseline()
+        .unwrap()
+}
+
+/// The plain-symbol withhold (`kink_native::plain`) refuses a mutant whose loaded definition
+/// declares a plain symbol no written sentence states to have one value, before anything else is
+/// read: a KORE mutant that drops `function{}()` and keeps `total{}()` makes `Lblf` such a
+/// symbol, and it is `PlainOneValue`, naming `Lblf` alone. With `function{}()` kept, or with a
+/// written one-value sentence (form F1) of `Lblf`, the withhold refuses nothing. (kompile gives
+/// every equation head `function{}()`, so the class comes from hand-written KORE; the check reads
+/// only the loaded definition, here internalized from such a text.)
+#[test]
+fn a_mutant_with_a_plain_symbol_without_a_one_value_sentence_is_refused() {
+    use k_rust_backend::definition::BackendDefinition;
+    on_a_big_stack(|| {
+        let free = compiled_text(
+            "free.k",
+            r"
+            module FREE
+              imports INT
+              syntax S ::= mk(Int) [symbol(mk)]
+            endmodule
+            ",
+            "FREE",
+        );
+        let equations = CompiledEquations::of(&free).unwrap();
+        let baseline_facts = facts(&free);
+        let admit = |declaration: &str, axioms: &str| {
+            let text = format!(
+                "[]\nmodule MAIN\n  sort SortNat{{}} []\n  \
+                 symbol Lblz{{}}() : SortNat{{}} [constructor{{}}()]\n  \
+                 symbol Lblf{{}}(SortNat{{}}) : SortNat{{}} [{declaration}]\n  \
+                 {axioms}\nendmodule []\n"
+            );
+            let definition = BackendDefinition::internalize(
+                &k_rust::kore::parser::parse_definition(&text).unwrap(),
+                "MAIN",
+            )
+            .unwrap();
+            let facts = DataFacts::of(&definition, &[]);
+            kink_native::consistency::admit_mutant_with(
+                &equations,
+                &baseline_facts,
+                &free,
+                &SourceEffect::default(),
+                &definition,
+                &facts,
+            )
+        };
+        assert_eq!(
+            admit("total{}()", ""),
+            Err(MutantFailure::PlainOneValue(vec!["Lblf".to_owned()]))
+        );
+        let one_value = r"axiom{R} \exists{R}(V:SortNat{}, \equals{SortNat{}, R}(V:SortNat{},
+            Lblf{}(X:SortNat{}))) []";
+        for (declaration, axioms) in [("function{}(), total{}()", ""), ("total{}()", one_value)] {
+            assert!(
+                !matches!(
+                    admit(declaration, axioms),
+                    Err(MutantFailure::PlainOneValue(_))
+                ),
+                "{declaration} {axioms}"
+            );
+        }
     });
 }

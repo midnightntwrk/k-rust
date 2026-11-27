@@ -2,6 +2,8 @@
   kcore-spec: the core of K's semantics (`KCore`, KCORE-SPEC.md) and the KORE-to-matching-logic
   translation it is stated against (`KcoreSpec/Kore`, namespace `KoreAML`).
 -/
+-- closure-exclude KcoreSpec.LibParamLaws      LIBPARAM2 lane (q-libparam2) brings it in
+-- closure-exclude KcoreSpec.LibParamLawsBytes LIBPARAM2 lane (q-libparam2) brings it in
 import KcoreSpec.Kore.Base
 import KcoreSpec.Kore.Build
 import KcoreSpec.Kore.Gamma
@@ -13,10 +15,20 @@ import KcoreSpec.Kore.Reorder
 import KcoreSpec.Kore.ReorderTheory
 import KcoreSpec.Kore.Signature
 import KcoreSpec.Kore.Translate
+import KcoreSpec.NoModel
+import KcoreSpec.FreeSequenceNoModel
+import KcoreSpec.FunctionBound
+import KcoreSpec.RefusalKind
+import KcoreSpec.RegistryIteExtension
+import KcoreSpec.SchemaObligations
 import KcoreSpec.Account
 import KcoreSpec.Builtins
 import KcoreSpec.BuiltinData
 import KcoreSpec.BuiltinNames
+import KcoreSpec.LibParamLaws
+import KcoreSpec.LibParamLawsBytes
+import KcoreSpec.CollectionParamGraph
+import KcoreSpec.CollectionParamSound
 import KcoreSpec.Band
 import KcoreSpec.Candidates
 import KcoreSpec.Cert
@@ -56,9 +68,7 @@ import KcoreSpec.FaithfulCollPat
 import KcoreSpec.FaithfulSound
 import KcoreSpec.FaithfulComplete
 import KcoreSpec.FaithfulFamilies
-import KcoreSpec.ModelUndefRhsWitness
 import KcoreSpec.ModelNamesWitness
-import KcoreSpec.ModelJunkWitness
 import KcoreSpec.ModelCarrier
 import KcoreSpec.ModelDen
 import KcoreSpec.ModelSig
@@ -76,14 +86,11 @@ import KcoreSpec.ModelFns
 import KcoreSpec.ModelDupCtorWitness
 import KcoreSpec.ModelFnCtorWitness
 import KcoreSpec.ModelKindsWitness
-import KcoreSpec.ModelItesWitness
 import KcoreSpec.ModelInstConstWitness
 import KcoreSpec.ModelInstArityWitness
 import KcoreSpec.ModelInstInjWitness
 import KcoreSpec.ModelOvlTwiceWitness
 import KcoreSpec.ModelSortsWitness
-import KcoreSpec.ModelPrioTextWitness
-import KcoreSpec.ModelSetIdemWitness
 import KcoreSpec.Features
 import KcoreSpec.FixedSignature
 import KcoreSpec.FnExclusive
@@ -139,7 +146,6 @@ import KcoreSpec.ClosureEntail
 import KcoreSpec.ClosureMatch
 import KcoreSpec.LegacyTie
 import KcoreSpec.CollEntail
-import KcoreSpec.CollDistinct
 import KcoreSpec.CollDistinctSem
 import KcoreSpec.CollDistinctImage
 import KcoreSpec.CollDistinctModel
@@ -174,7 +180,6 @@ import KcoreSpec.CollExecStepIff
 import KcoreSpec.CollExecFinal
 import KcoreSpec.ModelFunctional
 import KcoreSpec.ModelStrict
-import KcoreSpec.ModelJunkNonemptyWitness
 import KcoreSpec.ModelFnSolvesWitness
 import KcoreSpec.ModelFnDetWitness
 import KcoreSpec.ModelLibIntWitness

@@ -558,8 +558,11 @@ fn grouping_key() -> impl Strategy<Value = Term> {
         );
         symbol.attributes = crate::term::SymbolAttributes::constructor().with_anywhere(anywhere);
         if function {
-            symbol.attributes.symbol_type =
-                crate::term::SymbolType::Function(crate::term::FunctionType::Total);
+            symbol
+                .attributes
+                .set_symbol_type(crate::term::SymbolType::Function(
+                    crate::term::FunctionType::Total,
+                ));
         }
         Arc::new(symbol)
     };
@@ -711,7 +714,7 @@ impl KeyCoverage {
             key,
             &mut |term, _| {
                 matches!(term.kind(), TermKind::Application { symbol, .. }
-                    if matches!(symbol.attributes.symbol_type, crate::term::SymbolType::Function(_)))
+                    if symbol.attributes.is_computed())
             },
             false,
         ));
@@ -865,8 +868,11 @@ fn keys_of_one_skeleton_need_no_apartness_check() {
     let key =
         |value: usize| Term::injection(int, kitem, Term::raw_domain_value(int, value.to_string()));
     let mut partial = Symbol::constructor("partial", vec![s], kitem);
-    partial.attributes.symbol_type =
-        crate::term::SymbolType::Function(crate::term::FunctionType::Partial);
+    partial
+        .attributes
+        .set_symbol_type(crate::term::SymbolType::Function(
+            crate::term::FunctionType::Partial,
+        ));
     let undefined = Term::application(
         Arc::new(partial),
         vec![],
@@ -928,8 +934,11 @@ fn one_undefined_item_of_a_large_collection_is_reached_without_the_others() {
     let key =
         |value: usize| Term::injection(int, kitem, Term::raw_domain_value(int, value.to_string()));
     let mut partial = Symbol::constructor("partial", vec![s], kitem);
-    partial.attributes.symbol_type =
-        crate::term::SymbolType::Function(crate::term::FunctionType::Partial);
+    partial
+        .attributes
+        .set_symbol_type(crate::term::SymbolType::Function(
+            crate::term::FunctionType::Partial,
+        ));
     let undefined = Term::application(
         Arc::new(partial),
         vec![],
@@ -1002,8 +1011,11 @@ fn collection_key(index: usize) -> Term {
 fn undefined_item(name: &str) -> Term {
     let (kitem, s) = (Sort::simple("SortKItem"), Sort::simple("SortS"));
     let mut partial = Symbol::constructor("partial", vec![s], kitem);
-    partial.attributes.symbol_type =
-        crate::term::SymbolType::Function(crate::term::FunctionType::Partial);
+    partial
+        .attributes
+        .set_symbol_type(crate::term::SymbolType::Function(
+            crate::term::FunctionType::Partial,
+        ));
     Term::application(
         Arc::new(partial),
         vec![],

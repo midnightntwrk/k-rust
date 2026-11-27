@@ -1331,9 +1331,6 @@ pub enum ClassifiedAxiom {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AxiomError {
-    /// A rewrite axiom whose left side is neither an `\and` nor a term (a bare term `L` is read
-    /// as `\and(L, \top)`, [`classify_axiom`]).
-    MalformedRewrite,
     MalformedEquation,
     MalformedArgumentBinder,
     Unexpected,
@@ -1382,9 +1379,6 @@ impl From<MalformedAttribute> for AxiomError {
 impl std::fmt::Display for AxiomError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::MalformedRewrite => {
-                formatter.write_str("the left-hand side of the rewrite is not an \\and pattern")
-            }
             Self::MalformedEquation => {
                 formatter.write_str("the equation does not have a shape the backend reads")
             }
@@ -1507,27 +1501,27 @@ pub fn classify_axiom(
         kore::Pattern::Rewrites { sort, left, right } => {
             let lhs = match left.as_ref() {
                 kore::Pattern::And { .. } => (**left).clone(),
-                // A bare term left side `L` is the left side `\and{S}(L, \top{S}())`: the rule
-                // with the term `L` and no requires. The two are one pattern: `\and` denotes the
-                // intersection of what its operands denote (introduction-to-matching-logic.tex
-                // :732-736, kk:t234-lhs-and-pred reason (1)) and `\top{S}` denotes the whole
-                // carrier of `S` (:679, :737-741, kk:t124-rule-lhs-top reason (2)), so `L` and
-                // `\and{S}(L, \top{S}())` denote the same set at every valuation; K's `#And`
-                // declares `#Top` its unit (kast.md:148, quoted by t234). A rewrite axiom states
-                // that every element its left side denotes at a valuation has a successor in its
-                // right side (kk:t02-step-successors reason (4); introduction-to-matching-logic
-                // .tex:1965-1970), so it reads its left side only through what it denotes: the
-                // two spellings are one axiom. The wrapped pattern is built here, at the
-                // rewrite's own sort `S`, so every later step reads the rule exactly as it reads
-                // the spelling with the conjunct `\top` written ([`ConditionSlot`]). Aliases are
+                // A bare left side `L`, of any shape, is the left side `\and{S}(L, \top{S}())`.
+                // The two are one pattern: `\and` denotes the intersection of what its operands
+                // denote (introduction-to-matching-logic.tex:732-736, kk:t234-lhs-and-pred
+                // reason (1)) and `\top{S}` denotes the whole carrier of `S` (:679, :737-741,
+                // kk:t124-rule-lhs-top reason (2)), so `L` and `\and{S}(L, \top{S}())` denote
+                // the same set at every valuation, whatever `L` is; K's `#And` declares `#Top`
+                // its unit (kast.md:148, quoted by t234). A rewrite axiom states that every
+                // element its left side denotes at a valuation has a successor in its right side
+                // (kk:t02-step-successors reason (4); introduction-to-matching-logic.tex
+                // :1965-1970), so it reads its left side only through what it denotes: the two
+                // spellings are one axiom, and must share one outcome. The wrapped pattern is
+                // built here, at the rewrite's own sort `S`, so every later step reads the rule
+                // exactly as it reads the spelling with the conjunct `\top` written
+                // ([`ConditionSlot`]): a left side the backend reads (a term) runs as its
+                // wrapped spelling runs, and one it does not read (a predicate, `\top`, `\or`, a
+                // binder, ...) is refused where and as its wrapped spelling is. Aliases are
                 // unfolded before an axiom is classified, so an application here is of a symbol.
-                // A bare left side of another shape (a predicate, `\top`, `\or`, a binder, ...)
-                // is refused as before; this reading covers term left sides only.
-                bare if is_term_pattern(bare) => kore::Pattern::And {
+                bare => kore::Pattern::And {
                     sort: sort.clone(),
                     arguments: vec![bare.clone(), kore::Pattern::Top { sort: sort.clone() }],
                 },
-                _ => return Err(AxiomError::MalformedRewrite),
             };
             let (rhs, existentials) = extract_existentials((**right).clone());
             Ok(Some(ClassifiedAxiom::Rewrite {
@@ -3155,7 +3149,10 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
         }
         TermKind::Variable(_) => CellIndex::Anything,
         TermKind::Application { symbol, .. }
-            if symbol.attributes.head_role() == HeadRole::Uninterpreted =>
+            if matches!(
+                symbol.attributes.head_role(),
+                HeadRole::Uninterpreted | HeadRole::Plain
+            ) =>
         {
             CellIndex::Anything
         }
@@ -4663,9 +4660,7 @@ fn computed_attributes<'a>(terms: impl IntoIterator<Item = &'a Term>) -> Compute
     for term in terms {
         term.visit_symbols(&mut |symbol| {
             result.contains_ac_symbols |= !symbol.attributes.algebraic_axioms().is_empty();
-            if symbol.attributes.symbol_type
-                == crate::term::SymbolType::Function(crate::term::FunctionType::Partial)
-            {
+            if symbol.attributes.owes_definedness() {
                 result.undefined_symbols.insert(symbol.name.clone());
             }
         });
@@ -5469,7 +5464,11 @@ impl RuleAttributes {
     /// its name, as they share its attributes.
     pub fn diagnostic_name(&self, symbol: impl Fn(&str) -> String) -> String {
         self.written_name(symbol).unwrap_or_else(|| {
-            match self.origins.first().and_then(|origin| origin.sentence.as_ref()) {
+            match self
+                .origins
+                .first()
+                .and_then(|origin| origin.sentence.as_ref())
+            {
                 Some(sentence) => sentence_location(sentence),
                 None => "with no name, position or sentence index".to_owned(),
             }
@@ -6085,11 +6084,12 @@ mod tests {
         }
     }
 
-    /// A bare left side that is no term is refused as before, with the error and message of a
-    /// left side that is not an `\and`; the same axioms with a bare term left side classify, so
-    /// the refusal's cause is the left side's shape.
+    /// A rewrite reads its left side only through what it denotes, so a bare left side that is
+    /// no term and its conjunction with `\top` give one result: the same classified axiom, whose
+    /// left side is the conjunction. Whatever a later step does with the wrapped left side, it
+    /// does with the bare one.
     #[test]
-    fn bare_non_term_rewrite_left_sides_are_refused_as_before() {
+    fn bare_non_term_rewrite_left_sides_classify_as_their_conjunction_with_top() {
         for left in [
             r"\top{S{}}()",
             r"\bottom{S{}}()",
@@ -6098,15 +6098,17 @@ mod tests {
             r"\not{S{}}(c{}())",
             r"\exists{S{}}(X:S{}, lhs{}(X:S{}))",
         ] {
-            let error = classify(&format!(
+            let bare = classify(&format!(
                 r"axiom{{}} \rewrites{{S{{}}}}({left}, rhs{{}}()) []"
-            ))
-            .expect_err(left);
-            assert_eq!(error, AxiomError::MalformedRewrite, "{left}");
-            assert_eq!(
-                error.to_string(),
-                r"the left-hand side of the rewrite is not an \and pattern",
-                "{left}"
+            ));
+            let wrapped = classify(&format!(
+                r"axiom{{}} \rewrites{{S{{}}}}(\and{{S{{}}}}({left}, \top{{S{{}}}}()), rhs{{}}()) []"
+            ));
+            assert_eq!(bare, wrapped, "{left}");
+            assert!(
+                matches!(&bare, Ok(Some(ClassifiedAxiom::Rewrite { lhs: kore::Pattern::And { arguments, .. }, .. }))
+                    if matches!(arguments.as_slice(), [_, kore::Pattern::Top { .. }])),
+                "{left}: {bare:?}"
             );
         }
         assert!(matches!(

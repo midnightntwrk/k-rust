@@ -880,7 +880,7 @@ impl kink_flow::compare::Vocabulary for Equal {
 fn views_within(name: &str, domain: &str, named: &str) {
     let answer = |log: &str| {
         format!(
-            "[\"sh\", \"-c\", \"cat >> {log}; echo >> {log}; echo '{{\\\"end\\\": \\\"final\\\", \
+            "[\"sh\", \"-c\", \"cat >> {log}; echo >> {log}; echo '{{\\\"end\\\": \\\"final\\\", \\\"readings\\\": [], \
              \\\"cells\\\": {{}}}}'\"]"
         )
     };
@@ -1110,7 +1110,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
             "inputs",
             &answer(
                 "parser.log",
-                "echo '{\"end\": \"rejected\", \"message\": \"no\"}'",
+                "echo '{\"end\": \"rejected\", \"readings\": [], \"message\": \"no\"}'",
             ),
             &format!("{BOTH}, {{ projection = \"msg\", required = false }}"),
         )
@@ -1119,14 +1119,17 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
             "inputs",
             &answer(
                 "named.log",
-                "echo '{\"end\": \"rejected\", \"refused\": {\"end\": \"x\"}}'",
+                "echo '{\"end\": \"rejected\", \"readings\": [], \"refused\": {\"end\": \"x\"}}'",
             ),
             ACCEPTS,
         )
         + &implementation(
             "acceptor",
             "inputs",
-            &answer("acceptor.log", "echo '{\"end\": \"final\", \"cells\": {}}'"),
+            &answer(
+                "acceptor.log",
+                "echo '{\"end\": \"final\", \"readings\": [], \"cells\": {}}'",
+            ),
             BOTH,
         )
         + &implementation(
@@ -1138,7 +1141,10 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         + &implementation(
             "starter",
             "start",
-            &answer("starter.log", "echo '{\"end\": \"rejected\"}'"),
+            &answer(
+                "starter.log",
+                "echo '{\"end\": \"rejected\", \"readings\": []}'",
+            ),
             ACCEPTS,
         );
     let dir = fixture("rejected", &[("rejected", &manifest)]);
@@ -2097,8 +2103,10 @@ fn a_snapshot_view_judges_the_answer_against_the_accepted_file() {
              true }}]\n\n\
              [[implementation]]\nname = \"ends\"\ngiven = \"inputs\"\ncommand = {}\nviews = [\n  \
              {{ projection = \"end\" }},\n  {{ name = \"all\" }},\n  {{ projection = \"quiet\" }},\n]\n",
-            answer(r#"{\"end\": \"rejected\", \"message\": \"bad token\"}"#),
-            answer(r#"{\"end\": \"final\", \"cells\": {\"x\": 2, \"y\": [1, 2]}}"#),
+            answer(r#"{\"end\": \"rejected\", \"readings\": [], \"message\": \"bad token\"}"#),
+            answer(
+                r#"{\"end\": \"final\", \"readings\": [], \"cells\": {\"x\": 2, \"y\": [1, 2]}}"#
+            ),
         );
     let dir = fixture("snapshot", &[("snapshot", &manifest)]);
     let snapshots = dir.join("snapshots");
@@ -2324,7 +2332,7 @@ fn a_crash_is_a_snapshot_value_and_could_not_apply_is_its_own_verdict() {
            [[implementation]]\nname = \"boom\"\ngiven = \"inputs\"\ncommand = [\"sh\", \"-c\", \"cat > /dev/null; exit 1\"]\n\
            views = [{ projection = \"crashed\", required = true }, { projection = \"ended\" }]\n\n\
            [[implementation]]\nname = \"later\"\ngiven = \"inputs\"\ncommand = [\"sh\", \"-c\", \
-           \"cat > /dev/null; echo '{\\\"end\\\": \\\"could-not-apply\\\", \\\"reason\\\": \
+           \"cat > /dev/null; echo '{\\\"end\\\": \\\"could-not-apply\\\", \\\"readings\\\": [], \\\"reason\\\": \
            \\\"not yet\\\"}'\"]\nviews = [{ projection = \"declined\", required = true }]\n";
     let dir = fixture("snapshot-failures", &[("snapshot", &manifest)]);
     fs::create_dir_all(dir.join("snapshots/crashed")).unwrap();
@@ -2408,9 +2416,11 @@ fn accept_writes_the_compared_values_as_snapshots() {
              {{ projection = \"end\", required = true }},\n  {{ name = \"all\" }},\n]\n\n\
              [[implementation]]\nname = \"later\"\ngiven = \"inputs\"\ncommand = {}\nviews = \
              [{{ projection = \"declined\" }}]\n",
-            answer(r#"{\"end\": \"rejected\", \"message\": \"bad token\"}"#),
-            answer(r#"{\"end\": \"final\", \"cells\": {\"x\": 2, \"y\": [1, 2]}}"#),
-            answer(r#"{\"end\": \"could-not-apply\", \"reason\": \"not yet\"}"#),
+            answer(r#"{\"end\": \"rejected\", \"readings\": [], \"message\": \"bad token\"}"#),
+            answer(
+                r#"{\"end\": \"final\", \"readings\": [], \"cells\": {\"x\": 2, \"y\": [1, 2]}}"#
+            ),
+            answer(r#"{\"end\": \"could-not-apply\", \"readings\": [], \"reason\": \"not yet\"}"#),
         );
     let dir = fixture("accept", &[("accept", &manifest)]);
     let snapshots = dir.join("snapshots");
@@ -2620,8 +2630,8 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
                  *'\"PGM\":\"emit(2)\"'*) m='\"bytes\": 120' ;;\n  \
                  *'\"PGM\":\"emit(3)\"'*) m='\"bytes\": 90, \"steps\": 3' ;;\n  \
                  *) m='\"bytes\": 50' ;;\nesac\n\
-                 echo \"{\\\"end\\\": \\\"final\\\", \\\"metrics\\\": {$m, \\\"wall_ns\\\": $wall}}\"\n";
-    let plain = "cat > /dev/null\necho '{\"end\": \"final\", \"metrics\": {\"work\": 3}}'\n";
+                 echo \"{\\\"end\\\": \\\"final\\\", \\\"readings\\\": [], \\\"metrics\\\": {$m, \\\"wall_ns\\\": $wall}}\"\n";
+    let plain = "cat > /dev/null\necho '{\"end\": \"final\", \"readings\": [], \"metrics\": {\"work\": 3}}'\n";
     let manifest = fs::read_to_string(flow().join("FLOW.toml"))
         .unwrap()
         .replace(
@@ -3553,7 +3563,13 @@ fn an_undecided_difference_ends_no_request() {
     // `default` alone: its request is the one without a stop set, whose first difference is
     // undecided, so it is made again latching it and goes on to the run's end (depth 3; `mk`
     // splits on the open definedness of `pf(2)` into its successor and an undefined step); unit
-    // A's request ended at the difference.
+    // A's request ended at the difference. The undefined-step leaf is the instances where `pf(2)`
+    // is undefined: `trivial` with Z3, which shows that set nonempty (no equation decides
+    // `pf(2)`); without a solver its emptiness is undecided, and since k-rust 10db054222 an
+    // undecided feasibility query ends the step `indeterminate` rather than keeping it on no
+    // evidence. The successor still runs to the end at depth 3 and holds `pf(2)`, so the claim
+    // (the undecided difference ends no request, and nothing past it decides) is the same in both
+    // profiles.
     let alone = flow("default", "\"default\"");
     assert_eq!(
         statuses(&alone),
@@ -3569,8 +3585,15 @@ fn an_undecided_difference_ends_no_request() {
     let cause = entry["cause"]
         .as_str()
         .unwrap_or_else(|| panic!("{alone:#}"));
+    let census = if cfg!(feature = "z3") {
+        "stuck 1, trivial 1"
+    } else {
+        "stuck 1, indeterminate 1"
+    };
     assert!(
-        cause.ends_with("k-rust returned 2 leaves (stuck 1, trivial 1), the deepest at depth 3"),
+        cause.ends_with(&format!(
+            "k-rust returned 2 leaves ({census}), the deepest at depth 3"
+        )),
         "{cause}"
     );
     // Every projection is decided the same way whatever else the flow lists: `outem` reads the
@@ -3842,7 +3865,7 @@ fn accept_skips_a_case_compare_does_not_ask_as_rejected_before_run() {
         + "\n[[program]]\nid = \"bad\"\ntext = \"emit(\"\nexpect = { rejected = \"parse\" }\n\n\
            [[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
            [[implementation]]\nname = \"starter\"\n\
-           given = \"start\"\ncommand = [\"sh\", \"-c\", \"echo '{\\\"end\\\": \\\"rejected\\\"}'\"]\n\
+           given = \"start\"\ncommand = [\"sh\", \"-c\", \"echo '{\\\"end\\\": \\\"rejected\\\", \\\"readings\\\": []}'\"]\n\
            views = [{ projection = \"msg\" }]\n";
     let dir = fixture("accept-rejected", &[("rejected", &manifest)]);
     let (accepted, status) = kink_flow::accept::command(
@@ -4090,7 +4113,7 @@ fn compare_names_a_view_whose_domain_membership_is_undecided() {
         "behavioral-compare",
         &format!(
             "{BEHAVIORAL}[[implementation]]\nname = \"imp\"\ngiven = \"inputs\"\ncommand = \
-             [\"sh\", \"-c\", \"cat > /dev/null; echo '{{\\\"end\\\": \\\"final\\\", \
+             [\"sh\", \"-c\", \"cat > /dev/null; echo '{{\\\"end\\\": \\\"final\\\", \\\"readings\\\": [], \
              \\\"cells\\\": {{}}}}'\"]\nviews = [{{ projection = \"one\", required = true }}, \
              {{ projection = \"broken\" }}]\n\n"
         ),

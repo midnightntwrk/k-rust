@@ -13,7 +13,9 @@ def goD_final : GroundTerm := (.ctor KCore.topLabel [(.ctor Prio.Sym.«<k>» [(.
 def goD_steps : List (Nat × GroundTerm) := [
   (0, (.ctor KCore.topLabel [(.ctor Prio.Sym.«<k>» [(.ctor KCore.kseq [(.ctor Prio.Sym.«out» [(.inj Prio.Srt.«D» Prio.Srt.«C» (.ctor Prio.Sym.«d» []))]), (.ctor KCore.dotk [])])]), (.ctor KCore.counterLabel [(.dv KCore.Srt.int (.int (0)))])]))]
 
-theorem goD_run : checkRun c 100 goD_start goD_steps goD_final = true := by decide +kernel
+theorem goD_run : checkRun c 100 goD_start goD_steps goD_final = true := by
+  have : CExec.execReady c = true := by decide +kernel
+  decide +kernel
 
 /-- krust's run is a run of `Step`, for every interpretation of the parameters. -/
 theorem goD_reaches (H : HookParams) : ∃ (hs : (c.withHooks H).sortOf goD_start = some topCellSort)
@@ -21,7 +23,9 @@ theorem goD_reaches (H : HookParams) : ∃ (hs : (c.withHooks H).sortOf goD_star
     Reach (Step (c.withHooks H)) ⟨_, hs⟩ ⟨_, hf⟩ :=
   checkRun_sound ok srReady matchReady goD_run H
 
-theorem goD_stuck : stuckCheck c 100 goD_final = true := by decide +kernel
+theorem goD_stuck : stuckCheck c 100 goD_final = true := by
+  have : CExec.execReady c = true := by decide +kernel
+  decide +kernel
 
 /-- The run's last configuration has no successor, for every interpretation of the parameters. -/
 theorem goD_ends (H : HookParams) (hf : (c.withHooks H).sortOf goD_final = some topCellSort) :

@@ -66,7 +66,7 @@ fn function() -> Arc<Symbol> {
         result_sort: sort(),
         attributes: {
             let mut attributes = SymbolAttributes::constructor().with_declared_function(true);
-            attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
             attributes
         },
     })
@@ -113,7 +113,9 @@ fn list_update_pattern(index: Term, value: Term, hooked: bool) -> Term {
     let mut symbol = (*function()).clone();
     symbol.argument_sorts = vec![Sort::simple("ListSort"), index.sort(), sort()];
     symbol.result_sort = Sort::simple("ListSort");
-    symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+    symbol
+        .attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Partial));
     symbol.attributes.hook = hooked.then(|| "LIST.update".into());
     Term::application(
         Arc::new(symbol),
@@ -594,8 +596,8 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
             module MAIN
                 sort SortS{} []
                 symbol value{}() : SortS{} [constructor{}(), total{}()]
-                symbol anywhereHead{}(SortS{}) : SortS{}
-                    [anywhere{}(), total{}()]
+                symbol anywhereHead{}(SortS{}) : SortS{} [anywhere{}()]
+                axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(anywhereHead{}(X0:SortS{}), Val:SortS{})) []
                 symbol constructorHead{}(SortS{}) : SortS{}
                     [constructor{}(), total{}()]
                 symbol functionHead{}(SortS{}) : SortS{}
@@ -756,7 +758,8 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
                 symbol first{}() : SortExp{} [constructor{}(), total{}()]
                 symbol second{}() : SortExp{} [constructor{}(), total{}()]
                 symbol anywhereHead{}(SortExp{}, SortExp{}) : SortExp{}
-                    [anywhere{}(), total{}(), injective{}()]
+                    [anywhere{}(), injective{}()]
+                axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(anywhereHead{}(X0:SortExp{}, X1:SortExp{}), Val:SortExp{})) []
                 symbol declaredHead{}(SortExp{}, SortExp{}) : SortExp{}
                     [function{}(), total{}(), injective{}()]
                 axiom{R} \exists{R}(E:SortExp{}, \equals{SortExp{}, R}(
@@ -1075,7 +1078,9 @@ fn defers_sort_aligned_injection_pairs_for_a_supersort_pattern_function() {
     let sup = Sort::simple("SortSup");
     let top = Sort::simple("SortTop");
     let mut function = Symbol::constructor("f", vec![sub], sup);
-    function.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+    function
+        .attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Total));
     function.attributes.has_evaluators = true;
     let pattern_child = Term::application(Arc::new(function), Vec::new(), vec![var("X", sub)]);
     let subject_child = domain_value(sub, "a");
@@ -2040,6 +2045,77 @@ fn a_set_holding_an_element_twice_matches_nothing() {
     ));
 }
 
+/// At a `SET.Set` sort that is not the library's (`SetSortKind::Other`), a set holding an
+/// element twice matches nothing only under the reading `hook-carries` of hook-at-declared-sort;
+/// under `dedup` it is the set holding the element once. So the pattern `{X, a}` whose `X` the
+/// substitution makes `a` refutes the match where a default-mode scope takes that reading,
+/// recording it, and work that takes no reading leaves the match undecided. The library's Set
+/// ([`a_set_holding_an_element_twice_matches_nothing`]) refutes it in every mode, with no reading.
+#[test]
+fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
+    use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+    let other = Arc::new(k_rust_backend::term::SetDefinition {
+        set_kind: k_rust_backend::term::SetSortKind::Other,
+        ..(*set_definition()).clone()
+    });
+    let element = domain_value(Sort::simple("SetElement"), "a");
+    let pair = Arc::new(Symbol::constructor(
+        "pair",
+        vec![Sort::simple("SetElement"), Sort::simple("SetSort")],
+        sort(),
+    ));
+    let x = var("X", Sort::simple("SetElement"));
+    let pair_of = |definition: &Arc<k_rust_backend::term::SetDefinition>, first, elements| {
+        Term::application(
+            pair.clone(),
+            Vec::new(),
+            vec![first, Term::set(definition.clone(), elements, None)],
+        )
+    };
+    let pattern = |definition| pair_of(definition, x.clone(), vec![x.clone(), element.clone()]);
+    let subject = |definition| pair_of(definition, element.clone(), vec![element.clone()]);
+    let matched = |definition| {
+        match_terms(
+            MatchMode::Rewrite,
+            &sort_graph(),
+            &pattern(definition),
+            &subject(definition),
+        )
+    };
+
+    // Undecided: the pattern's set under the substitution, holding `a` twice, is left against
+    // the subject's set, which the collection solver claims no solution for.
+    let repeated = Term::set(other.clone(), vec![element.clone(), element.clone()], None);
+    let once = Term::set(other.clone(), vec![element.clone()], None);
+    assert!(matches!(
+        matched(&other),
+        MatchResult::Indeterminate { remainder, .. } if remainder == vec![(repeated, once)]
+    ));
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(matches!(
+        matched(&other),
+        MatchResult::Failed(FailReason::DuplicateKeys(found, _)) if found == element
+    ));
+    assert_eq!(
+        scope.readings(),
+        [ParameterReading {
+            parameter: OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            reading: "hook-carries",
+        }]
+    );
+    drop(scope);
+
+    // The contrast: at the library's Set the repeat refutes the match in strict mode too, and no
+    // reading is taken.
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(
+        matched(&set_definition()),
+        MatchResult::Failed(FailReason::DuplicateKeys(found, _)) if found == element
+    ));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), None);
+}
+
 #[test]
 fn reports_duplicate_map_keys() {
     let definition = map_definition();
@@ -2098,7 +2174,8 @@ fn a_variable_cycle_refutes_a_match_only_through_free_constructors() {
     ));
     let successor = Arc::new(Symbol::constructor("succ", vec![key_sort], key_sort));
     let mut g = Symbol::constructor("g", vec![key_sort], key_sort);
-    g.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+    g.attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Total));
     let g = Arc::new(g);
     let x = variable("X", key_sort);
     let one = domain_value(Sort::simple("MapValue"), "1");

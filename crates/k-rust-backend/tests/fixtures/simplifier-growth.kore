@@ -19,7 +19,8 @@ module MAIN
     [function{}(), total{}(), hook{}("MAP.element")]
   hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
-  symbol stuck{}(SortInt{}) : SortItem{} [anywhere{}(), total{}()]
+  symbol stuck{}(SortInt{}) : SortItem{} [anywhere{}()]
+  axiom{R} \exists{R}(Val:SortItem{}, \equals{SortItem{}, R}(stuck{}(X0:SortInt{}), Val:SortItem{})) []
   symbol state{}(SortInt{}, SortList{}, SortMap{}) : SortState{} [constructor{}()]
   axiom{} \rewrites{SortState{}}(
     \and{SortState{}}(

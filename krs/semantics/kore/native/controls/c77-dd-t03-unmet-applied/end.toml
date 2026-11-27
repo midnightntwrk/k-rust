@@ -1,0 +1,31 @@
+# The ends the native kore.k must give the control c77-dd-t03-unmet-applied (README.md, "Controls";
+# DD-S1; c78 folded in by INTEG-B): the module whose theory is read, one [[end]] block per
+# assignment of readings (the strict one, and each t03 reading), and the argument for them from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes one
+# document per block beside it from this file (kore-k.toml for the strict block).
+module = "C11-T210-TIE-AGREES"
+argument = '''
+The text is c11-t210-tie-agrees's, byte for byte, with its start d; its strict end is {b}, argued
+in c11's end.toml. Its two other blocks take it under each hypothesis of
+kk:t03-applied-rule-blocks (applied-blocks, undefined-rhs-does-not-block), a point the run never
+meets.
+f(a) is the element of b: e1 and e2 both have 200 and neither restricts the other
+(kk:t12-eq-priority-owise [ruling.kore]; kk:t426-eq-owise-beside-numbered-sibling (5)), and both
+state b at a (kk:t210-eq-several-owise, reason (3)). So d steps to b (kk:t02-step-successors
+[ruling.kore]), and b, which no rule's left side holds, is final.
+kk:t03-applied-rule-blocks's point is a rule that applies with a right side that has no value; the
+one rule's right side here has the value b, and at b no rule applies. So the point is never met,
+and its readings give one end: neither hypothesis changes anything. The end is {Lblb{}()}, c11's,
+in all three blocks.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]
+
+[[end]]
+readings = ["kk:t03-applied-rule-blocks#applied-blocks"]
+finals = ["Lblb{}()"]
+
+[[end]]
+readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
+finals = ["Lblb{}()"]

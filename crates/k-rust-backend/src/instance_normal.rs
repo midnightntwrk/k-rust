@@ -974,9 +974,10 @@ mod tests {
                                 .admit(&TermIndex::Symbol(symbol.name.clone()))
                                 .is_some()
                     }
-                    HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {
-                        false
-                    }
+                    HeadRole::Function { .. }
+                    | HeadRole::Uninterpreted
+                    | HeadRole::Plain
+                    | HeadRole::Residual => false,
                 },
                 TermKind::Injection { .. }
                 | TermKind::Variable(_)

@@ -1829,9 +1829,10 @@ impl Searcher {
         term
     }
 
-    /// The first symbol `term` applies, outermost first, that is a function of the definition:
-    /// one declared neither a constructor nor an injection (the backend's
-    /// `SymbolType::Function`, read from the declared attributes) and not one of the symbols a
+    /// The first symbol `term` applies, outermost first, that is a function or a plain symbol of
+    /// the definition: one declared neither a constructor nor an injection (the backend's
+    /// `SymbolAttributes::is_constructed` false: a plain symbol's application is a value only
+    /// where a written sentence says so, which no answer reads) and not one of the symbols a
     /// collection of the definition is written with (`CollectionLaws::constructs`, told from the
     /// hooks). Its application is not evaluated, so `term` is no value: such a term is not
     /// compared as one. `None` where `term` applies no function. No symbol is judged by its name.
@@ -1846,12 +1847,7 @@ impl Searcher {
                     .definition
                     .symbols()
                     .get(symbol.name.as_str())
-                    .is_some_and(|declared| {
-                        matches!(
-                            declared.attributes.symbol_type,
-                            k_rust::k_rust_backend::term::SymbolType::Function(_)
-                        )
-                    })
+                    .is_some_and(|declared| !declared.attributes.is_constructed())
             {
                 return Some(symbol.name.clone());
             }
@@ -4567,5 +4563,74 @@ mod tests {
             .unwrap()
             .join()
             .unwrap();
+    }
+
+    /// Two plain symbols, one with `anywhere{}()`, beside a constructor of the same signature;
+    /// no sentence states a value of either plain symbol.
+    const PLAIN: &str = r"[]
+        module MAIN
+            sort SortNat{} []
+            symbol Lblz{}() : SortNat{} [constructor{}()]
+            symbol Lblpair{}(SortNat{}, SortNat{}) : SortNat{} [constructor{}()]
+            symbol Lblplain{}(SortNat{}) : SortNat{} []
+            symbol Lblplainanywhere{}(SortNat{}) : SortNat{} [anywhere{}()]
+            symbol Lblcons{}(SortNat{}) : SortNat{} [constructor{}()]
+        endmodule []";
+
+    /// The searcher of [`PLAIN`], built from its KORE as [`Searcher::new`] builds one from a
+    /// compiled specification's.
+    fn plain_searcher() -> Searcher {
+        let kore = parse_definition(PLAIN).expect("KORE");
+        let budget = Budget::default();
+        let mut backend =
+            Backend::new(PLAIN, "MAIN", budget.backend_options()).expect("the backend loads");
+        let definition = backend
+            .select_definition(None)
+            .expect("the main module loads");
+        Searcher {
+            backend,
+            exclusions: DefinitionExclusions::of(&kore, &definition, &[]),
+            definition,
+            budget,
+            rule_names: BTreeMap::new(),
+            tables: DefinitionTables::new(),
+            laws: CollectionLaws::of(&kore),
+            cells: Cells::of(&kore),
+        }
+    }
+
+    /// A plain application left in an answer makes the answer unevaluated: a plain symbol's
+    /// application is a value only where a written sentence says so, which no answer reads, so
+    /// the answer is not compared by its spelling, even against itself. The contrast is a
+    /// constructor application in the same position: nothing is unevaluated, and the answer is
+    /// compared by its canonical form.
+    #[test]
+    fn a_plain_application_in_an_answer_is_unevaluated() {
+        let searcher = plain_searcher();
+        let symbols = searcher.definition().symbols();
+        let constructor = symbols.get("Lblcons").expect("Lblcons is declared");
+        assert!(constructor.attributes.is_constructed());
+        let answer = kore("Lblpair{}(Lblcons{}(Lblz{}()), Lblz{}())");
+        assert_eq!(searcher.unevaluated(&answer), None);
+        assert_eq!(
+            searcher.canonical(&answer),
+            searcher.canonical(&kore("Lblpair{}(Lblcons{}(Lblz{}()), Lblz{}())")),
+            "the constructor answer is one term with its own spelling"
+        );
+        for (name, answer) in [
+            ("Lblplain", "Lblpair{}(Lblplain{}(Lblz{}()), Lblz{}())"),
+            (
+                "Lblplainanywhere",
+                "Lblpair{}(Lblplainanywhere{}(Lblz{}()), Lblz{}())",
+            ),
+        ] {
+            let plain = symbols.get(name).expect("declared");
+            assert!(plain.attributes.is_plain(), "{name} is plain");
+            assert_eq!(
+                searcher.unevaluated(&kore(answer)),
+                Some(name.to_owned()),
+                "{answer}"
+            );
+        }
     }
 }

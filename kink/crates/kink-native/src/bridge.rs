@@ -104,7 +104,7 @@ use k_rust::kore::{
 };
 use k_rust::names::BuiltinSort;
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::term::{FunctionType, Sort as BackendSort, SymbolType};
+use k_rust_backend::term::Sort as BackendSort;
 use kink_pattern::{
     CollectionEvidence, CollectionStop, EmptySearchDecision, Event, EventPresence, ExecutionStop,
     ExecutionTerminal, ExecutionTerminalKind, PathInput, PathStop, PathTree, SymbolSorts,
@@ -304,12 +304,7 @@ pub fn validate_test_initial_state(
                 && !definition
                     .symbols()
                     .get(symbol.name.as_str())
-                    .is_some_and(|symbol| {
-                        matches!(
-                            symbol.attributes.symbol_type,
-                            SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                        )
-                    })
+                    .is_some_and(|symbol| symbol.attributes.exactly_one_value())
             {
                 return Err(ExecutionAdapterFailure::InvalidState(format!(
                     "test constraint contains {} in a negated position without declared totality",
@@ -343,12 +338,7 @@ fn input_has_non_total_application(definition: &BackendDefinition, term: &Patter
             && !definition
                 .symbols()
                 .get(symbol.name.as_str())
-                .is_some_and(|symbol| {
-                    matches!(
-                        symbol.attributes.symbol_type,
-                        SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                    )
-                })
+                .is_some_and(|symbol| symbol.attributes.exactly_one_value())
         {
             return true;
         }
@@ -2160,6 +2150,7 @@ mod tests {
             contradicted_total: None,
             proposal: None,
             probe: None,
+            readings: Vec::new(),
         }
     }
 
@@ -3022,6 +3013,7 @@ mod tests {
             contradicted_total: None,
             proposal: None,
             probe: None,
+            readings: Vec::new(),
         };
         let diagnostic = BackendDiagnosticOutput::UnsupportedHookUnevaluated {
             hook: "TEST.hook".into(),
@@ -3116,6 +3108,7 @@ mod tests {
                     contradicted_total: None,
                     proposal: None,
                     probe: None,
+                    readings: Vec::new(),
                 },
                 AdaptedLeaf {
                     halt: H::Stuck,
@@ -3129,6 +3122,7 @@ mod tests {
                     contradicted_total: None,
                     proposal: None,
                     probe: None,
+                    readings: Vec::new(),
                 },
             ],
             effects: Vec::new(),

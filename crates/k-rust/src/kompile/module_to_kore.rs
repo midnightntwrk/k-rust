@@ -67,6 +67,7 @@ use crate::kore::ast::{
     Attributes, Definition as KoreDefinition, Module, Pattern, Sentence as KoreSentence,
     Sort as KoreSort, Symbol, Variable, VariableKind,
 };
+use crate::kore::errata::{self, Erratum};
 use crate::names::{BuiltinSort, KoreAttribute, WellKnownSymbol};
 use crate::provenance::{
     GeneratingPass, ProvenanceLink, seed_generated_sentence_origin, sentence_origin_links,
@@ -209,12 +210,20 @@ impl DeclarationModules {
 /// Leave out of `axioms` every sentence that is a compiler erratum
 /// ([`k_rust_kore::kore::errata::matching`]) in the theory of `module`'s declarations: a written
 /// sentence the K text does not state, recognised by the exact form its ruling gives. The same
-/// function decides what a comparison of KORE texts accepts as an erratum, so the two agree.
+/// function decides what a comparison of KORE texts accepts as an erratum, what the backend's
+/// load leaves out of the theory of a text it loads (`BackendDefinition::left_out_errata`) and
+/// what `erratumSentences` reports, so all of them leave out the same sentences.
 ///
 /// The theory is the emitted one: the module beside the KORE prelude it is emitted with
 /// ([`standard_kore_prelude`]), which declares `inj` with `sortInjection{}()`, the symbol
 /// kk:t446-cell-collection-nojunk-erratum's form names by that declaration.
-fn leave_out_errata(module: &mut Module, axioms: &mut Vec<KoreSentence>) {
+///
+/// Returns the sentences left out, each with the erratum its form is, in the order `axioms` held
+/// them.
+pub fn leave_out_errata(
+    module: &mut Module,
+    axioms: &mut Vec<KoreSentence>,
+) -> Vec<(Erratum, KoreSentence)> {
     let placeholder = Module {
         name: String::new(),
         sentences: Vec::new(),
@@ -222,8 +231,17 @@ fn leave_out_errata(module: &mut Module, axioms: &mut Vec<KoreSentence>) {
     };
     let mut context = standard_kore_prelude();
     context.modules.push(std::mem::replace(module, placeholder));
-    axioms.retain(|axiom| k_rust_kore::kore::errata::matching(&context, axiom).is_none());
+    let declarations = errata::Declarations::indexed(&context);
+    let mut left_out = Vec::new();
+    axioms.retain(|axiom| match errata::matching_in(&declarations, axiom) {
+        Some(erratum) => {
+            left_out.push((erratum, axiom.clone()));
+            false
+        }
+        None => true,
+    });
     *module = context.modules.pop().expect("the context holds the module");
+    left_out
 }
 
 /// Parse the canonical textual KORE prelude embedded by `kompile`.

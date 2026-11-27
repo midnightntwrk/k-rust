@@ -7,7 +7,7 @@ use std::sync::Arc;
 fn symbol(hook: &str, sort: Sort) -> Symbol {
     let mut attributes = SymbolAttributes::constructor().with_declared_function(true);
     attributes.hook = Some(hook.into());
-    attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+    attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
     Symbol {
         name: "test-bit-operation".into(),
         sort_variables: Vec::new(),
