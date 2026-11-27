@@ -531,7 +531,9 @@ pub(crate) enum Open {
     /// `injective{}()` states only that each application has exactly one value (the decided
     /// unique-output reading of `injective-attribute-meaning`, kk:t493), so it never makes two
     /// applications comparable by their arguments.
-    Function { refutable_arguments: bool },
+    Function {
+        refutable_arguments: bool,
+    },
     /// An equation head read up to equations, or read as a value without evidence.
     EquationHead,
     /// No declaration or normal-form evidence individuates the application.

@@ -3058,7 +3058,10 @@ fn retains_conditions_from_configuration_function_simplification() {
     let [branch] = branches.as_slice() else {
         panic!("expected one constrained rewrite branch, found {branches:?}");
     };
-    assert_eq!(branch.pattern.term, internal_term(&definition, "finished{}()"));
+    assert_eq!(
+        branch.pattern.term,
+        internal_term(&definition, "finished{}()")
+    );
     assert!(matches!(
         branch.pattern.constraints.as_slice(),
         [Predicate::Term(..)]
@@ -3202,17 +3205,14 @@ fn retains_unresolved_function_equality_as_a_branch_condition() {
         ..
     } = result
     else {
-        panic!(
-            "functional equality should produce applied and complementary branches: {result:?}"
-        );
+        panic!("functional equality should produce applied and complementary branches: {result:?}");
     };
     let [branch] = branches.as_slice() else {
         panic!("expected one conditional function match, found {branches:?}");
     };
     // t493 unique-output: a declared function's injective licenses no decomposition, so the
     // equality through wrap is kept unsplit.
-    let [condition @ Predicate::Equals(left, right)] = branch.pattern.constraints.as_slice()
-    else {
+    let [condition @ Predicate::Equals(left, right)] = branch.pattern.constraints.as_slice() else {
         panic!(
             "expected one unsplit function equality, found {:?}; remainder {:?}",
             branch.pattern.constraints, remainder.pattern.constraints
@@ -11773,7 +11773,10 @@ fn normalizes_branch_payloads_before_reporting_branching() {
             .iter()
             .map(|branch| match written_value(&branch.pattern.term) {
                 Some(value) => value,
-                None => panic!("branch payload was not normalized: {:?}", branch.pattern.term),
+                None => panic!(
+                    "branch payload was not normalized: {:?}",
+                    branch.pattern.term
+                ),
             })
             .collect::<Vec<_>>(),
         vec!["left", "right"]
@@ -13355,7 +13358,10 @@ fn breadth_bound_keeps_leaves_finished_before_the_frontier_exceeds_the_bound() {
     ]) {
         assert_eq!(
             leaf.pattern.term,
-            internal_term(&definition, &format!(r#"done{{}}(\dv{{SortS{{}}}}("{value}"))"#))
+            internal_term(
+                &definition,
+                &format!(r#"done{{}}(\dv{{SortS{{}}}}("{value}"))"#)
+            )
         );
         assert_eq!(leaf.halt_reason, reason);
         assert_eq!(leaf.depth, depth);

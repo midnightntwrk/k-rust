@@ -6261,11 +6261,7 @@ mod tests {
                 },
             ),
             // `injective` adds nothing to `functional` (kk:t493 unique-output).
-            (
-                "functional{}(), injective{}()",
-                "",
-                HeadRole::Uninterpreted,
-            ),
+            ("functional{}(), injective{}()", "", HeadRole::Uninterpreted),
             ("functional{}()", "", HeadRole::Uninterpreted),
         ] {
             let definition = algebraic_symbol_definition(attributes, axiom)
@@ -7577,7 +7573,12 @@ mod tests {
         // unique-output): it is that of `item`, a declared function without the attribute.
         let injective = &definition.symbols["injectiveFunction"].attributes;
         assert!(injective.declaration().injective);
-        assert!(!definition.symbols["item"].attributes.declaration().injective);
+        assert!(
+            !definition.symbols["item"]
+                .attributes
+                .declaration()
+                .injective
+        );
         assert_eq!(
             injective.head_role(),
             HeadRole::Function {

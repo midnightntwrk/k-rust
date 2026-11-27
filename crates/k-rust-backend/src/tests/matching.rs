@@ -3080,10 +3080,7 @@ fn a_declared_injective_function_is_not_matched_by_its_arguments() {
                 ("f{}(X:SortS{})", "f{}(b{}())"),
                 ("g{}(X:SortS{})", "g{}(b{}())"),
             ),
-            (
-                ("f{}(a{}())", "f{}(b{}())"),
-                ("g{}(a{}())", "g{}(b{}())"),
-            ),
+            (("f{}(a{}())", "f{}(b{}())"), ("g{}(a{}())", "g{}(b{}())")),
         ] {
             let with = run(mode, pattern, subject);
             let without = run(mode, plain_pattern, plain_subject);
@@ -3106,11 +3103,7 @@ fn a_declared_injective_function_is_not_matched_by_its_arguments() {
                 internal_term(&definition, "b{}()")
             )]))
         );
-        assert!(
-            run(mode, "c{}(a{}())", "c{}(b{}())")
-                .refutation()
-                .is_some()
-        );
+        assert!(run(mode, "c{}(a{}())", "c{}(b{}())").refutation().is_some());
         let y = variable("Y", Sort::simple("SortSub"));
         assert_eq!(
             run(
