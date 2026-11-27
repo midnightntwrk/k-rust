@@ -11,7 +11,7 @@ use k_rust_kore::kore::ast::{Definition, Pattern, Sentence, Sort, Symbol, Variab
 use k_rust_kore::kore::errata::{Erratum, matching};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{
-    attribute_string, cell_collection_instance_sort, cell_collection_parts, cell_collection_sort,
+    CellCollectionHook, attribute_string, cell_collection_instance_sort, cell_collection_parts, cell_collection_sort,
     collections, library_set_sort, sentence_attributes,
 };
 
@@ -465,7 +465,8 @@ fn an_optional_cells_no_junk_is_not_the_erratum() {
 
 /// A `List` cell collection's no-junk is not the erratum (t446 (4)): t405 (5)'s test is stated at
 /// `SET.Set` and `MAP.Map` only, and leaves `LIST.List` to kk:t207-hook-result-sort. The sort is
-/// a collection that holds the `<item>` cells all the same.
+/// a collection that holds the `<item>` cells all the same: its parts, read as a `Set`'s, pass,
+/// with the instance sort `ItemCell`, while the t405 (5) test itself does not hold of it.
 #[test]
 fn a_list_cell_collections_no_junk_is_not_the_erratum() {
     let definition = cell_collection_definition();
@@ -473,7 +474,15 @@ fn a_list_cell_collections_no_junk_is_not_the_erratum() {
         matching(&definition, &labelled(&definition, "list-collection")),
         None
     );
-    assert!(cell_collection_parts(&definition, "SortItemCellList").is_none());
+    let parts = cell_collection_parts(&definition, "SortItemCellList").unwrap();
+    assert_eq!(parts.hook, CellCollectionHook::List);
+    assert!(parts.passes());
+    assert_eq!(parts.instance_sort(), Some(&sort("SortItemCell")));
+    assert!(!cell_collection_sort(&definition, "SortItemCellList"));
+    assert_eq!(
+        cell_collection_instance_sort(&definition, "SortItemCellList"),
+        None
+    );
     let list = collections(&definition)
         .into_iter()
         .find(|collection| collection.hook == "LIST.List")

@@ -134,8 +134,93 @@ mod cell_collection {
     use k_rust_kore::kore::ast::{Definition, Sentence, Sort};
     use k_rust_kore::kore::parser::parse_definition;
     use k_rust_kore::kore::query::{
-        cell_collection_parts, cell_collection_sort, collection_hooks_node, collections,
+        CellCollectionHook, cell_collection_key_equations, cell_collection_parts,
+        cell_collection_sort, collection_hooks_node, collections,
     };
+
+    /// The map fixture with the sentences of the module text `sentences` added to its module.
+    fn map_with(sentences: &str) -> Definition {
+        let mut definition = map();
+        let added = parse_definition(&format!("[]\nmodule ADDED\n{sentences}\nendmodule []\n"))
+            .unwrap();
+        definition.modules[0]
+            .sentences
+            .extend(added.modules.into_iter().flat_map(|module| module.sentences));
+        definition
+    }
+
+    /// The key function of t39 kore.txt:325-341, `AcctCellMapKey(<acct>(Key, _)) = Key`, in the
+    /// compiled form (the instance bound by a requirement `\in`), declared under `name`.
+    fn key_function(name: &str) -> String {
+        format!(
+            r#"
+  symbol {name}{{}}(SortAcctCell{{}}) : SortIdCell{{}} [function{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}} (
+    \and{{R}}(\top{{R}}(), \and{{R}} (
+        \in{{SortAcctCell{{}}, R}} (X0:SortAcctCell{{}},
+          Lbl'-LT-'acct'-GT-'{{}}(VarKey:SortIdCell{{}},Var'Unds'DotVar0:SortBalCell{{}})),
+        \top{{R}} ())),
+    \equals{{SortIdCell{{}},R}} ({name}{{}}(X0:SortAcctCell{{}}),
+     \and{{SortIdCell{{}}}} (VarKey:SortIdCell{{}}, \top{{SortIdCell{{}}}}())))
+  [UNIQUE'Unds'ID{{}}("{name}")]
+"#
+        )
+    }
+
+    /// The key of a Map cell collection's instance is read from the one function whose one
+    /// equation projects an argument out of an instance cell's application, found by that shape:
+    /// here a function of another name than the compiler's, whose equation's right side is the
+    /// instance's first argument, at position 0. The cause is the shape: the same function whose
+    /// equation's right side is a constant is no key equation, and a second equation of the
+    /// function makes it none either.
+    #[test]
+    fn the_key_equation_of_a_map_cell_collection_is_found_by_its_shape() {
+        let definition = map_with(&key_function("projectId"));
+        let parts = cell_collection_parts(&definition, "SortAcctCellMap").unwrap();
+        let found = cell_collection_key_equations(&definition, &parts);
+        assert_eq!(
+            found
+                .iter()
+                .map(|equation| (equation.function, equation.cell, equation.position))
+                .collect::<Vec<_>>(),
+            [("projectId", "Lbl'-LT-'acct'-GT-'", 0)]
+        );
+        let two = map_with(&format!(
+            "{}{}",
+            key_function("projectId"),
+            key_function("otherId")
+        ));
+        let parts = cell_collection_parts(&two, "SortAcctCellMap").unwrap();
+        assert_eq!(cell_collection_key_equations(&two, &parts).len(), 2);
+        // Contrast: no equation, a right side that projects nothing, a second equation.
+        let none = map();
+        let parts = cell_collection_parts(&none, "SortAcctCellMap").unwrap();
+        assert!(cell_collection_key_equations(&none, &parts).is_empty());
+        let constant = map_with(
+            r#"
+  symbol constId{}(SortAcctCell{}) : SortIdCell{} [function{}(), total{}()]
+  symbol someId{}() : SortIdCell{} [constructor{}(), functional{}()]
+  axiom{R} \equals{SortIdCell{},R} (
+      constId{}(Lbl'-LT-'acct'-GT-'{}(VarKey:SortIdCell{},VarB:SortBalCell{})),
+      \and{SortIdCell{}} (someId{}(), \top{SortIdCell{}}()))
+  [UNIQUE'Unds'ID{}("constId")]
+"#,
+        );
+        let parts = cell_collection_parts(&constant, "SortAcctCellMap").unwrap();
+        assert!(cell_collection_key_equations(&constant, &parts).is_empty());
+        let twice = map_with(&format!(
+            "{}{}",
+            key_function("projectId"),
+            r#"
+  axiom{R} \equals{SortIdCell{},R} (
+      projectId{}(Lbl'-LT-'acct'-GT-'{}(VarKey:SortIdCell{},VarB:SortBalCell{})),
+      \and{SortIdCell{}} (VarKey:SortIdCell{}, \top{SortIdCell{}}()))
+  [UNIQUE'Unds'ID{}("projectId-again")]
+"#
+        ));
+        let parts = cell_collection_parts(&twice, "SortAcctCellMap").unwrap();
+        assert!(cell_collection_key_equations(&twice, &parts).is_empty());
+    }
 
     fn map() -> Definition {
         parse_definition(include_str!("fixtures/cell-collection-map.kore")).unwrap()
@@ -183,7 +268,7 @@ mod cell_collection {
     fn the_t39_map_collection_passes_with_its_collection_instance_and_key_cells() {
         let definition = map();
         let parts = cell_collection_parts(&definition, "SortAcctCellMap").unwrap();
-        assert!(parts.map && parts.passes());
+        assert!(parts.hook == CellCollectionHook::Map && parts.passes());
         assert_eq!(
             names(
                 parts
@@ -218,7 +303,7 @@ mod cell_collection {
     fn the_t261_set_collection_passes_with_its_collection_and_instance_cells() {
         let definition = set();
         let parts = cell_collection_parts(&definition, "SortXCellSet").unwrap();
-        assert!(!parts.map && parts.passes());
+        assert!(parts.hook == CellCollectionHook::Set && parts.passes());
         assert_eq!(
             names(
                 parts
