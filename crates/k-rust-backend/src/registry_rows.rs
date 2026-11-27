@@ -364,7 +364,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "start-counter",
         "follows",
-        "a run from a program starts at LblinitGeneratedTopCell(..) (k-rust kompile::initial_configuration::top_cell_initializer, by the symbol's spelling, which the kompiled text marks topCellInitializer), which the backend evaluates by the written equations, initGeneratedCounterCell's value included (initializer-value)",
+        "krun starts a run from a program at its admitted start (k-rust kompile::initial_configuration, KompiledStart::admit): the constructor pattern the written initializer equations give, the <generatedCounter> content initGeneratedCounterCell's equation states (initializer-value), recorded on the AdmittedStart and read by no run yet; kink, krs-exec, krust fuzz and the napi binding run the assembled LblinitGeneratedTopCell(..) application, which the backend evaluates by the same equations",
     ),
     row(
         "int-pow-negative",
@@ -449,7 +449,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "hookless-token-literal",
         "follows",
-        "the matcher and rewrite::step's clash walk build distinct-elements in, recording nothing (the t443 sites are lane krust-hookless-token-check's)",
+        "a step whose outcome rests on a hookless domain value (crate::hookless: the matcher, the unifier, rewrite::step's clash walk, the Map and Set hooks, KEQUAL, definedness, the SMT translation) takes distinct-elements and records it in default mode, and a strict run stops (OpenPoint::HOOKLESS_TOKEN_LITERAL; the t443 sites are lane krust-hookless-token-check's)",
     ),
     row(
         "replaceat-end-bound",
