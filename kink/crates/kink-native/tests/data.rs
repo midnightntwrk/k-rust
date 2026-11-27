@@ -636,7 +636,9 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// route to `\top` is added, and where the atoms would have been decided true the set is now
 /// still owed. At the library's Set, and where `after` is empty, the walk is unchanged. So
 /// `ground_defined` stays one-sided; it answers yes at fewer sets of other `SET.Set` sorts.
-/// `ceil_term_node` is re-pinned; the rest is byte-identical.
+/// `ceil_term_node` is re-pinned, and `repeat_reading_stated` is pinned: kink's reading of the
+/// set arm rests on it answering false under `reading_free`, and a change there could restore
+/// the atoms without moving `ceil_term_node`. The rest is byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -835,6 +837,10 @@ fn the_data_judgement_kink_reads_is_pinned() {
             between(LISTS, "\nfn length_bound(", "\n}\n"),
             "length_bound",
         ),
+        (
+            between(DEFINEDNESS, "\nfn repeat_reading_stated(", "\n}\n"),
+            "repeat_reading_stated",
+        ),
     ]
     .map(|(text, name)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -1011,6 +1017,10 @@ fn the_data_judgement_kink_reads_is_pinned() {
             (
                 "length_bound",
                 "5b6536339e77a24ca227ad728a6cd97ec349ea69dd9c6d3628c932611c14a8a9"
+            ),
+            (
+                "repeat_reading_stated",
+                "28ebdd14cb93ca55946b6bee18da90132c2c04325e57f83507f96d81242f1313"
             ),
         ]
         .map(|(name, digest)| (name, digest.to_owned()))
