@@ -185,15 +185,51 @@ fn the_inconsistent_mutant_action_states_the_rank_condition() {
     assert_eq!(
         kink_flow::report::action("not-admitted", Some("inconsistent-mutant")),
         Some(
-            "fix the mutation: two equations of one function are not shown to agree where both \
-             apply, so the mutant may have no model (inconsistent_pairs). If the edit widened a \
-             guard, make the guards exclusive or the results equal; if it only narrowed one (the \
+            "fix the mutation: k-rust's check shows two equations of one function to differ \
+             where both apply (inconsistent_pairs, a pair with differs: true), so the mutant may \
+             have no model. If the edit widened a guard, make the guards exclusive or the \
+             results equal; if it only narrowed one (the \
              equation gives every input it still covers the value the baseline gives) and \
              no equation of that function ranks after it (priority, owise), no program can kill \
              it whatever the check says, since the specification is one of its models: change a \
              right-hand side or a rewrite rule instead; a narrowing ranked before another \
              equation of its function widens that one, and the mutant may have no model"
         )
+    );
+}
+
+/// A mutant whose pairs k-rust's check could not decide is `not-admitted` with reason
+/// `consistency-open` (the kebab case of its failure's name), and its action says that no pair
+/// is shown to differ, that this is a limit of the check and not shown to be a slip, and what to
+/// rewrite; the guard guidance carries over, since a widened guard whose overlap the check does
+/// not refute lands here, and it is not the action of `inconsistent-mutant` or of a compile
+/// failure.
+#[test]
+fn the_consistency_open_action_names_a_limit_of_the_check() {
+    let failure = kink_campaign::MutantScopeFailure::ConsistencyOpen;
+    assert_eq!(format!("{failure:?}"), "ConsistencyOpen");
+    assert_eq!(failure.status(), kink_campaign::MutantStatus::NotAdmitted);
+    let action = kink_flow::report::action("not-admitted", Some("consistency-open")).unwrap();
+    for part in [
+        "could not decide",
+        "each with differs: false",
+        "a limit of the check",
+        "not shown to be a slip",
+        "refute or join the pair",
+        "wait for k-rust",
+        "no verdict is drawn",
+        "make the guards exclusive or the results equal",
+        "no equation of that function ranks after it (priority, owise)",
+    ] {
+        assert!(action.contains(part), "{part}: {action}");
+    }
+    assert_ne!(
+        Some(action),
+        kink_flow::report::action("not-admitted", Some("inconsistent-mutant"))
+    );
+    assert_ne!(
+        Some(action),
+        kink_flow::report::action("not-admitted", None)
     );
 }
 

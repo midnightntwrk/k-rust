@@ -40,4 +40,5 @@ is not stated, and kore.k answers its ticket, KK-WAVE0-S2-POWMOD-NEG, which is n
 '''
 
 [[end]]
+defaults = {int-powmod-negative = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
 finals = []

@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c245-collslice-list-index-lit.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Node COLLSLICE, the LIST increment's gaps: LIST.get at an index that is a \dv of an Int sort whose
+#   string is no literal of Int.
+#   The text: c242's sorts and constructors, with cat, el, nil and get declared as there (t405
+#   [ruling.kore] (2): get is LIST.get at (L, N) : SortKItem{}, N declared with hook{}("INT.Int")); no
+#   axiom. The start is r(nil, get(cat(el(k(1)), el(k(2))), \dv{SortN{}}("one")), 0).
+#   The index. "one" is no literal of Int: a literal is an optional sign and then one or more decimal
+#   digits, and K's text gives a \dv of an Int sort whose string is no literal no denotation, and the
+#   convention states nothing of it (kk:t405-hook-attribute reason (11); [ruling.kore] (3): such a \dv
+#   has none of the literal sentences), as at c30-h0-int-not-literal. So no sentence names an element
+#   of the index, and get's value there, the item of the sequence k(1), k(2) at that index or none
+#   (domains.md:960-968), is not what any entry rules.
+#   The end: unsupported("KK-WAVE0-S2-HOOK-LIT"), the interim answer of the hook slices
+#   (native/HOOK-PLAN.md section 4 (a)): a \dv whose string is no literal of its hooked sort answers
+#   the hook's literal ticket (native/TICKETS.toml), and no index is read from it. No catalogue end is
+#   stated for this point, so the ticket stands until one is. The control fails where kore.k reads an
+#   index out of such a \dv (an item, or no value as off the list).
+
+[inputs]
+DEF = { "$file" = "c245-collslice-list-index-lit.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C245-COLLSLICE-LIST-INDEX-LIT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LIT\\\"\",\"String\"))" } }]

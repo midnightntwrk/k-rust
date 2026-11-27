@@ -39,11 +39,12 @@ run's end; before KDROWS3 it forked on the three readings, whose ends {b}, {c} a
 differ, and answered open("kk:t409-priority-not-numeral"), the strict end of the written text,
 which [ruling.kore] still states.)
 The reading the end rests on: kk:t409-priority-not-numeral#unstated, the registry's decided
-default (this branch's [[end]] has no key that records it; a single key states the end).
+default, which this branch's [[end]] records in its `defaults` key (a single other key states the end).
 The alternatives part from it: under unread-is-50 e has 50, the tie above, no model by no settled
 entry, the interim unsupported("KK-EQ-NO-MODEL") (mutation t409-unread-is-50-taken); under
 as-integer e has -1, below 50, and the end is {b} (mutation t409-as-integer-taken).
 '''
 
 [[end]]
+defaults = {priority-not-a-numeral = "unstated"}
 finals = ["Lblf{}(Lbla{}())"]

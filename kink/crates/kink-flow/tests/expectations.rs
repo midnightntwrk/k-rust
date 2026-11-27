@@ -225,6 +225,113 @@ fn a_mutation_waiver_accepts_a_survivor_and_lapses_where_nothing_survives() {
     }
 }
 
+/// A `pending` marker's account of its row, beside the rows it does not name: a consistency-open
+/// row is `pending` (expectation verdict `pending`, naming the ticket and reason), counted in the
+/// document's `pending` and in none of the expectation lists, with no stderr line; a killed row's
+/// marker has lapsed, its expectation as without the marker, with a stderr line saying to drop
+/// it; a timeout keeps its inconclusive expectation and its 3, the marker `not-pending`; a row
+/// with no verdict for another reason is inconclusive, `not-pending`, and keeps its 2. A run that
+/// no marker names has no `pending` member.
+#[test]
+fn a_pending_marker_accounts_for_a_consistency_open_row_and_lapses_on_a_verdict() {
+    use kink_flow::cli::CONSISTENCY_OPEN;
+    use kink_flow::report::check_pending;
+    let marker = |id: &str| kink_flow::PendingMarker {
+        mutation: id.to_owned(),
+        ticket: format!("T-{id}"),
+        reason: "the check does not refute C against notBool C".to_owned(),
+    };
+    let markers = ["open", "killed", "timeout", "inconsistent"].map(marker);
+    let refused = |id: &str, reason: &str| json!({"id": id, "status": "not-admitted", "expect": null, "reason": reason});
+    let mut rows = vec![
+        refused("open", CONSISTENCY_OPEN),
+        row("killed", "killed", None),
+        row("timeout", "timeout", None),
+        refused("inconsistent", "inconsistent-mutant"),
+        row("other", "survived", None),
+    ];
+    let expectations = check_expectations(&mut rows, &[], &[], &[]);
+    let pending = check_pending(&mut rows, &markers).unwrap();
+    assert_eq!(
+        pending,
+        json!({"count": 1, "rows": [{"id": "open", "ticket": "T-open"}],
+               "lapsed": [{"id": "killed", "ticket": "T-killed"}]})
+    );
+    let open = &rows[0]["expectation"];
+    assert_eq!(open["verdict"], "pending");
+    assert_eq!(
+        (
+            &open["pending"]["ticket"],
+            &open["pending"]["reason"],
+            &open["pending"]["outcome"]
+        ),
+        (
+            &json!("T-open"),
+            &json!("the check does not refute C against notBool C"),
+            &json!("pending")
+        )
+    );
+    assert!(
+        open["detail"].as_str().unwrap().contains("T-open"),
+        "{open}"
+    );
+    // The killed row keeps the expectation it has without the marker.
+    assert_eq!(rows[1]["expectation"]["verdict"], "holds");
+    assert_eq!(rows[1]["expectation"]["pending"]["outcome"], "lapsed");
+    assert_eq!(rows[2]["expectation"]["verdict"], "inconclusive");
+    assert_eq!(rows[2]["expectation"]["pending"]["outcome"], "not-pending");
+    assert_eq!(rows[3]["expectation"]["verdict"], "inconclusive");
+    assert_eq!(rows[3]["expectation"]["pending"]["outcome"], "not-pending");
+    assert_eq!(rows[4]["expectation"].get("pending"), None);
+    // A pending row is listed as no expectation's: not killed, waived or accounted for.
+    for key in ["holds", "does-not-hold", "inconclusive", "waived", "lapsed"] {
+        assert!(
+            !expectations[key]
+                .as_array()
+                .unwrap()
+                .contains(&json!("open")),
+            "{key}: {expectations}"
+        );
+    }
+    assert_eq!(expectations["unaccounted"], json!(["other"]));
+    let document = |rows: Vec<Value>| {
+        json!({"spec": {"outcome": "admitted"}, "programs": [], "mutations": rows,
+               "mismatches": []})
+    };
+    let lines = expectation_lines(&document(rows.clone()));
+    assert!(
+        !lines.iter().any(|line| line.starts_with("mutation open:")),
+        "{lines:?}"
+    );
+    let lapsed = lines
+        .iter()
+        .filter(|line| line.starts_with("mutation killed:"))
+        .collect::<Vec<_>>();
+    assert_eq!(lapsed.len(), 1, "{lines:?}");
+    assert!(lapsed[0].contains("drop `pending`"), "{lapsed:?}");
+    // Each row alone: pending 0, lapsed 1, timeout 3, inconsistent 2.
+    for (at, exit) in [
+        (0, EXIT_YES),
+        (1, EXIT_NO),
+        (2, EXIT_UNANSWERED),
+        (3, EXIT_UNASKED),
+    ] {
+        assert_eq!(
+            run_status(&document(vec![rows[at].clone()])),
+            exit,
+            "{}",
+            rows[at]["id"]
+        );
+    }
+    // No marker names a row: no `pending` member, and the rows are as they were.
+    let mut unmarked = vec![refused("open", CONSISTENCY_OPEN)];
+    check_expectations(&mut unmarked, &[], &[], &[]);
+    let before = unmarked.clone();
+    assert_eq!(check_pending(&mut unmarked, &[marker("absent")]), None);
+    assert_eq!(unmarked, before);
+    assert_eq!(run_status(&document(unmarked)), EXIT_UNANSWERED);
+}
+
 /// A mutation waiver's `while_waived`: it accepts a survivor only while every program it names has
 /// a `[[waiver]] check = "expectation"` in the flow, read from the decoded manifest as `run` reads
 /// it. While they stand the survivor is waived (status 0); once one is gone, or never existed (a

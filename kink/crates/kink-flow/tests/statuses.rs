@@ -5,8 +5,8 @@
 use kink_campaign::{MutantStatus, Tally, report_status_name, report_tally};
 use kink_corpus::summary::TALLY_KEYS;
 use kink_flow::cli::{
-    EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, coverage_status, exit_join, fuzz_status,
-    mutation_exit_status, query_status, run_status,
+    CONSISTENCY_OPEN, EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, coverage_status, exit_join,
+    fuzz_status, mutation_exit_status, query_status, run_status,
 };
 use kink_flow::results::RESULT_CACHE_NO_BUILD;
 use kink_flow::search::{INVALID_MUTATION, STATUSES, UNKILLABLE, status_name};
@@ -137,6 +137,117 @@ fn every_mutation_status_gives_one_exit_status() {
         mutation_exit_status("error", Some("no-comparable-program")),
         EXIT_UNASKED
     );
+}
+
+/// A mutant refused for consistency is `not-admitted` under either reason, but only a pair shown
+/// to differ (`inconsistent-mutant`) is the author's error, 2; a pair k-rust's check could not
+/// decide (`consistency-open`) is not shown to be the author's error, so
+/// the mutation has no answer, 3, as a `timeout` has none. A mutation waiver of either row is the author's error, 2: a mutant kink
+/// did not admit has no verdict to waive.
+#[test]
+fn the_two_consistency_reasons_give_their_exit_statuses() {
+    assert_eq!(
+        mutation_exit_status("not-admitted", Some("inconsistent-mutant")),
+        EXIT_UNASKED
+    );
+    assert_eq!(
+        mutation_exit_status("not-admitted", Some(CONSISTENCY_OPEN)),
+        EXIT_UNANSWERED
+    );
+    assert_eq!(CONSISTENCY_OPEN, "consistency-open");
+    // The reason moves only a `not-admitted` row.
+    assert_eq!(
+        mutation_exit_status("error", Some(CONSISTENCY_OPEN)),
+        EXIT_UNASKED
+    );
+    let admitted = json!({"outcome": "admitted"});
+    let run = |mutations: serde_json::Value| json!({"spec": admitted, "programs": [], "mutations": mutations, "mismatches": []});
+    let row = |reason: &str| json!({"status": "not-admitted", "reason": reason});
+    assert_eq!(
+        run_status(&run(json!([row("inconsistent-mutant")]))),
+        EXIT_UNASKED
+    );
+    assert_eq!(
+        run_status(&run(json!([row(CONSISTENCY_OPEN), {"status": "killed"}]))),
+        EXIT_UNANSWERED
+    );
+    assert_eq!(
+        run_status(&run(json!([
+            row(CONSISTENCY_OPEN),
+            row("inconsistent-mutant")
+        ]))),
+        EXIT_UNASKED
+    );
+    // A waiver names the row: its expectation is inconclusive, `not-waived`, and the run is 2.
+    for reason in [CONSISTENCY_OPEN, "inconsistent-mutant"] {
+        let mut waived = row(reason);
+        waived["expectation"] = json!({
+            "verdict": "inconclusive",
+            "detail": "it has no verdict",
+            "implied": true,
+            "waiver": {"cites": [], "reason": "r", "ticket": null, "outcome": "not-waived"},
+        });
+        assert_eq!(run_status(&run(json!([waived]))), EXIT_UNASKED, "{reason}");
+    }
+}
+
+/// A `pending` marker moves the run's status for two rows only: a `not-admitted` row with reason
+/// `consistency-open`, which it accounts for (0 in place of 3), and a row with a verdict, on which
+/// it has lapsed (a finding, 1, joined with what the row gives without it). Every other status
+/// and reason gives exactly what it gives without the marker: `inconsistent-mutant` and every
+/// other author's error stay 2, `timeout` and `unknown` stay 3, a `--verify` mismatch stays 1.
+#[test]
+fn a_pending_marker_moves_only_a_consistency_open_row_and_a_verdict() {
+    use kink_flow::report::{check_expectations, check_pending};
+    let marker = kink_flow::PendingMarker {
+        mutation: "m".to_owned(),
+        ticket: "T-1".to_owned(),
+        reason: "the check does not refute C against notBool C".to_owned(),
+    };
+    let run = |rows: Vec<serde_json::Value>| json!({"spec": {"outcome": "admitted"}, "programs": [], "mutations": rows, "mismatches": []});
+    let reasons = [
+        None,
+        Some(CONSISTENCY_OPEN),
+        Some("inconsistent-mutant"),
+        Some("plain-one-value"),
+        Some("outcome-mismatch:p"),
+        Some("no-comparable-program"),
+    ];
+    for status in STATUSES {
+        for reason in reasons {
+            let mut rows =
+                vec![json!({"id": "m", "status": status, "reason": reason, "expect": null})];
+            check_expectations(&mut rows, &[], &[], &[]);
+            let without = run_status(&run(rows.clone()));
+            let summary = check_pending(&mut rows, std::slice::from_ref(&marker))
+                .expect("the marker names the row");
+            let outcome = rows[0]["expectation"]["pending"]["outcome"].clone();
+            let with = run_status(&run(rows));
+            let open = status == "not-admitted" && reason == Some(CONSISTENCY_OPEN);
+            let verdict = matches!(status, "killed" | "survived" | "equivalent" | UNKILLABLE);
+            let (expected, word) = if open {
+                (EXIT_YES, "pending")
+            } else if verdict {
+                (exit_join(without, EXIT_NO), "lapsed")
+            } else {
+                (without, "not-pending")
+            };
+            assert_eq!(with, expected, "{status} {reason:?}");
+            assert_eq!(outcome, word, "{status} {reason:?}");
+            assert_eq!(summary["count"], u64::from(open), "{status} {reason:?}");
+            if open {
+                assert_eq!(without, EXIT_UNANSWERED);
+            }
+        }
+    }
+    // A row that only says it is pending, without the status and reason the marker accounts
+    // for, is excused nothing: the run reads the row again.
+    let forged = json!({
+        "id": "m", "status": "not-admitted", "reason": "inconsistent-mutant",
+        "expectation": {"verdict": "pending", "implied": true,
+                        "pending": {"ticket": "T", "reason": "r", "outcome": "pending"}},
+    });
+    assert_eq!(run_status(&run(vec![forged])), EXIT_UNASKED);
 }
 
 /// Parts join as 2 > 1 > 3 > 0, and a status that is none of the four counts as 2.

@@ -419,6 +419,8 @@ pub fn expanded_list(list: &MutationList, expansions: &[Expansion]) -> MutationL
             )
             .collect(),
         grammar_sets: Vec::new(),
+        // A set writes no marker, so the markers are the written mutations'.
+        pending: list.pending.clone(),
     }
 }
 

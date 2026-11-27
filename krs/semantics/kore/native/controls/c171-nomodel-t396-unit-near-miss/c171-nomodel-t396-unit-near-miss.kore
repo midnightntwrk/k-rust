@@ -1,0 +1,8 @@
+[]
+module C171-NOMODEL-T396-UNIT-NEAR-MISS
+  sort SortS{} []
+  // e carries no attribute; c carries constructor{}() and unit{}(e()): the two symbols of S
+  symbol Lble{}() : SortS{} []
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]
+  // no axiom: no rewrite axiom, the start is c(e, e)
+endmodule []
