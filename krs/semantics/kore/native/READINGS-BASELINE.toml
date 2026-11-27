@@ -156,17 +156,17 @@ strict = false
 "kk:t397-functional-attribute-alone#stated-laws-only" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t400-ctor-functional#at-least-one" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t400-ctor-functional#one-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
-"kk:t407-overload-uncovered#as-written" = { status = "uncovered", waits_on = "ROWS3KK" }
-"kk:t407-overload-uncovered#distinct" = { status = "uncovered", waits_on = "ROWS3KK" }
-"kk:t407-overload-uncovered#overload-equal" = { status = "uncovered", waits_on = "ROWS3KK" }
-"kk:t407-overload-uncovered#overload-equal-covered-only" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t407-overload-uncovered#as-written" = { status = "uncovered", waits_on = "OVLSLICE" }
+"kk:t407-overload-uncovered#distinct" = { status = "uncovered", waits_on = "OVLSLICE" }
+"kk:t407-overload-uncovered#overload-equal" = { status = "uncovered", waits_on = "OVLSLICE" }
+"kk:t407-overload-uncovered#overload-equal-covered-only" = { status = "uncovered", waits_on = "OVLSLICE" }
 "kk:t409-priority-not-numeral#as-integer" = { status = "uncovered", waits_on = "ROWS3KK" }
 "kk:t409-priority-not-numeral#unread-is-50" = { status = "uncovered", waits_on = "ROWS3KK" }
 "kk:t409-priority-not-numeral#unstated" = { status = "uncovered", waits_on = "ROWS3KK" }
 "kk:t410-two-priority-attributes#priority-larger" = { status = "covered-by-mutant" }
 "kk:t410-two-priority-attributes#priority-smaller" = { status = "uncovered", waits_on = "KDEFAULTS" }
-"kk:t411-rewrite-free-set-variable#model-condition" = { status = "uncovered", waits_on = "ROWS3KK" }
-"kk:t411-rewrite-free-set-variable#outside-step" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t411-rewrite-free-set-variable#model-condition" = { status = "uncovered", waits_on = "SETVARSLICE", behind_ticket = ["open(kk:t411-rewrite-free-set-variable)"], reason = "kore.k answers t411's open set before the step at the sort is formed, so neither reading's step is ever computed. Read in kore.k at 9341ee4d40: prepareAt (section 2, 1650-1664) tries, in order, an unread number (ticketAttr), t409's badBears (open of priorityNotNumeral()), and then anySetVar (1654-1656), which answers stopWith(open(SetItem(freeSetVariable()))) wherever a rewrite axiom at the start's sort has a free set variable in its left or right side (anySetVar and freeSetVar, 1502-1527, freeVars's walk asking at each variable whether it is a kore'SetVar no binder above binds); allFormed and rulesGate (1657-1664) are reached only under notBool anySetVar, so ruleList and the search never see such an axiom. The open answer is no TICKETS.toml ticket; it is the construct's answer, named here as behind_ticket. The registry's default, model-condition (entry [default], decided_by KCore), is not what kore.k's no-hypothesis run computes: computing it needs a step at some valuation of a set variable, not a label, a gap for SETVARSLICE. Not probed by krun. A mutant is possible once kore.k forms the step of such an axiom." }
+"kk:t411-rewrite-free-set-variable#outside-step" = { status = "uncovered", waits_on = "SETVARSLICE", behind_ticket = ["open(kk:t411-rewrite-free-set-variable)"], reason = "kore.k answers t411's open set before the step at the sort is formed, so neither reading's step is ever computed. Read in kore.k at 9341ee4d40: prepareAt (section 2, 1650-1664) tries, in order, an unread number (ticketAttr), t409's badBears (open of priorityNotNumeral()), and then anySetVar (1654-1656), which answers stopWith(open(SetItem(freeSetVariable()))) wherever a rewrite axiom at the start's sort has a free set variable in its left or right side (anySetVar and freeSetVar, 1502-1527, freeVars's walk asking at each variable whether it is a kore'SetVar no binder above binds); allFormed and rulesGate (1657-1664) are reached only under notBool anySetVar, so ruleList and the search never see such an axiom. The open answer is no TICKETS.toml ticket; it is the construct's answer, named here as behind_ticket. The registry's default, model-condition (entry [default], decided_by KCore), is not what kore.k's no-hypothesis run computes: computing it needs a step at some valuation of a set variable, not a label, a gap for SETVARSLICE. Not probed by krun. A mutant is possible once kore.k forms the step of such an axiom." }
 "kk:t424-rewrite-owise-beside-another-priority#priority-attribute" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t424-rewrite-owise-beside-another-priority#priority-owise" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t425-eq-owise-beside-another-priority#priority-attribute" = { status = "uncovered", waits_on = "KDEFAULTS" }
