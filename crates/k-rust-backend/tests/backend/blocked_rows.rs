@@ -20,38 +20,6 @@ fn load(sentences: &str) -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 
-/// Each leaf of the run of `definition` from `initial` in reading mode `mode`: its halt, its
-/// term, and how many diagnostics (parameter readings and marks included) its path carries.
-fn leaves(
-    definition: &BackendDefinition,
-    initial: &str,
-    mode: ReadingMode,
-) -> Vec<(bool, k_rust_backend::term::Term, usize)> {
-    let result = crate::support::execute_checking_explore(
-        definition,
-        Pattern {
-            term: internal_term(definition, initial),
-            constraints: Vec::new(),
-        },
-        ExecutionOptions {
-            reading_mode: mode,
-            ..ExecutionOptions::default()
-        },
-        &k_rust_backend::smt::NoSolver,
-    );
-    result
-        .leaves
-        .into_iter()
-        .map(|leaf| {
-            (
-                matches!(leaf.halt_reason, HaltReason::Stuck),
-                leaf.pattern.term,
-                leaf.diagnostics.len(),
-            )
-        })
-        .collect()
-}
-
 /// The symbols of the rewrite-free-set-variable texts, and `rules`, one rewrite axiom per line
 /// of `left => right` over the variable spelling `variable` (`@X` or `X`).
 fn set_variable_text(rules: &[(&str, &str)], variable: &str) -> BackendDefinition {
