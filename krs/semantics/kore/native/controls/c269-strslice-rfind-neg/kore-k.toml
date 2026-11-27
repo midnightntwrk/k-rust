@@ -7,14 +7,21 @@
 #   (T, T, N) : N, function{}() and no total{}(), in fch's place, and the rewrite axiom
 #   go => c(rfnd("ab", "b", -1)). rfnd passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
 #   sorts K's text states STRING.rfind at, (String, String, Int) : Int (domains.md:1769).
-#   The value of rfnd("ab", "b", -1). -1 is below 0, no position at which an occurrence of any needle
-#   starts: kk:t494-rfind-out-of-range's point. Its readings give different ends at go's step: read as a
-#   bound, at-or-before's gives -1, {c(-1)}, and at-or-after's the last occurrence, {c(1)}; no-value gives
-#   go no successor, {}; some-value and rest no one end in every interpretation. So the point is open,
-#   and no registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-RFIND-RANGE (kore.k
-#   section 11, STRSLICE, rfindDom).
-#   What this control tells. A host rfind applied at -1 would give a value ({c(-1)}), and a search
-#   from the end the last occurrence ({c(1)}); neither is the ticket.
+#   The value of rfnd("ab", "b", -1). -1 is below 0: kk:t494-rfind-out-of-range's point below zero.
+#   The text's reading, under the decided direction at-or-before (KCore's staged row rfind-direction),
+#   is -1: no occurrence starts at or before a negative index. The registry row departs from it to rest
+#   (KCore's staged registry row rfind-below-zero, kind depart): each interpretation gives the
+#   application its own value or none, rest asserting no value and so contradicting no reading, and kore.k
+#   computes nothing there, the application staying a residual of unknown definedness (kore.k section
+#   11, [t494-below-zero-rest], rfindDom; hookRestBy, as [t13-rest] at an uncovered function). go's
+#   rule has no requires, so it applies at go under t03's decided default applied-blocks; where
+#   rfnd("ab", "b", -1) is one element v, c(v) is go's one successor, final (kk:t06-final-configuration);
+#   where it is none, c of it is none (kk:t10-fn-innermost (2)) and go has no final. So in every model
+#   the pattern c(rfnd("ab", "b", -1)) denotes exactly the finals; its definedness condition is
+#   absorbed, the residual occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
+#   c182-t13-residual-in-successor. The end is that one final, unconditioned.
+#   What this control tells. t494-below-zero-below-zero-not-found-taken gives {c(-1)};
+#   t494-below-zero-below-zero-no-value-taken gives go no successor, {}. Neither is the residual.
 
 [inputs]
 DEF = { "$file" = "c269-strslice-rfind-neg.kore" }
@@ -23,4 +30,4 @@ MODULE = "C269-STRSLICE-RFIND-NEG"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RFIND-RANGE\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrfnd\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ab\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"b\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
