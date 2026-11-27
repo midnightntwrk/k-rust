@@ -3,12 +3,17 @@
 # this table, to write a document's $READINGS.
 #
 # A hypothesis is `kk:<entry>#<reading>`: the reading `reading`, one of the [[reading]] names of the
-# catalogue entry ../texts/<entry>/entry.toml, is assumed at that entry's open point. Its default,
-# where the registry decides one, is the entry's [default]; this table holds no default.
+# catalogue entry ../texts/<entry>/entry.toml, is assumed at that entry's open point. At an entry of
+# several points (../SCHEMA.md 2.4, "Reading ids") it is `kk:<entry>/<p>#<reading>`, the reading
+# assumed at its point p, one of the names the reading's `points` lists. Its default, where the
+# registry decides one, is the entry's [default] (or its [[default]] table of p); this table holds
+# no default.
 #
 # Each row:
 #   id       the hypothesis, whole; expect.ts checks that it is "kk:" + entry + "#" + reading,
-#            composed from the two fields below, never read apart;
+#            composed from the two fields below, never read apart; at an entry of several points,
+#            "kk:" + entry + "/" + p + "#" + reading, with point = entry + "/" + p for a p of the
+#            reading's points;
 #   entry    the entry's directory under ../texts/, whose entry.toml has that id;
 #   reading  one of that entry's [[reading]] names;
 #   point    the open point the reading is of, a whole name. Two hypotheses of one point are
@@ -23,8 +28,13 @@
 #            registry row give it, so each point of the entry is spelled apart and readings of two
 #            of its points are admissible together (kk:t143-float-special-operands: a reading of
 #            --Float at a zero, of point "t143-float-special-operands/<its point>", beside one of
-#            absFloat's). A reading of several points of one entry (t143's rest) is of no one of
-#            them, and an id has one row, so it has no row until the id spells a point.
+#            absFloat's). A reading of several points of one entry (t143's rest) has one id, and
+#            one row, per point (FLOATROWS, a8, 2026-11-27): kk:t143-float-special-operands/abs-zero#rest
+#            beside kk:t143-float-special-operands/neg-zero#rest, admissible together. A reading of
+#            no point of such an entry (t143's signed-limits) has no id and no row.
+#            t143 has no row yet: this table lists what kore.k reads, and kore.k has no FLOAT, so its
+#            readings are uncovered until the FLOAT slice (H24), whose rows take the ids
+#            `check.py --reading-ids t143-float-special-operands` prints (the entry's [[note]]).
 #
 # A hypothesis of no row is unknown, and refused as an inadmissible one is: a block of a control's
 # end.toml naming it states unsupported = "KK-READINGS-INADMISSIBLE" and has no document, and any
