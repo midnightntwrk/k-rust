@@ -754,9 +754,11 @@ struct SearchArgs {
 struct ReadingArgs {
     /// Take no default reading of a parameter of KCore's registry: the run stops at a step
     /// depending on one, taking no reading of it, instead. Without it, a step takes the parameter's
-    /// default (or its policy's pick) and the run warns which reading it took. Conformance gates
-    /// and reference differentials pass it. Without the flag, the environment variable
-    /// `KRUST_READING_MODE` (`strict` or `default`) chooses; the flag takes precedence.
+    /// default (or its policy's pick) and the run warns which reading it took. The conformance
+    /// gates and reference differentials run in default mode and compare its answers; they pass
+    /// it only to check that a program halts at a parameter its decided-readings table lists.
+    /// Without the flag, the environment variable `KRUST_READING_MODE` (`strict` or `default`)
+    /// chooses; the flag takes precedence.
     #[arg(long = "strict-readings")]
     strict_readings: bool,
 }

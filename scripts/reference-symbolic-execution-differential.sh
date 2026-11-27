@@ -3,6 +3,7 @@ set -euo pipefail
 
 workspace=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$workspace/scripts/reference-memory-guard.sh"
+reference_use_gate_reading_mode
 reference_enter_whole_job "$@"
 source "$workspace/scripts/reference-pins.sh"
 source "$workspace/scripts/reference-cache.sh"

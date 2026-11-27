@@ -6,6 +6,7 @@ set -euo pipefail
 
 workspace=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$workspace/scripts/reference-memory-guard.sh"
+reference_use_gate_reading_mode
 reference_enter_whole_job "$@"
 source "$workspace/scripts/reference-pins.sh"
 k_checkout=${K_CHECKOUT:-"$workspace/k"}
@@ -96,6 +97,16 @@ selected = set(selected or [case["name"] for _, case in cases])
 
 RESULT_KEYS = ("exit", "stderr", "stdout", "verdict")
 
+# Gates compare decided answers: krust runs in the default reading mode (the memory guard exports
+# KRUST_READING_MODE=default) and warns once per run, or per proof of a claim, which reading of a
+# decided parameter of KCore's registry it took. Those warnings record the readings; they are
+# printed per case and taken out of the compared standard error. This reads krust's own diagnostic
+# text, which names registry identifiers only; nothing of K or KORE is read.
+READING_WARNING = re.compile(
+    r"^warning: .*? took the reading ([a-z0-9-]+) of the open parameter ([a-z0-9-]+)[,;].*(?:\n|$)",
+    re.MULTILINE,
+)
+
 
 def succeeded(kind, result):
     """A program succeeds when it exits 0 with the configuration upstream's passing tests reach,
@@ -142,7 +153,10 @@ def measure(kind, name):
         return (work / (name.replace("/", "-") + suffix)).read_bytes()
 
     stdout = output(".stdout")
-    result = {"exit": int(output(".exit")), "stderr": output(".stderr").decode()}
+    stderr = output(".stderr").decode()
+    readings = sorted({f"{parameter}={reading}" for reading, parameter in READING_WARNING.findall(stderr)})
+    result = {"exit": int(output(".exit")), "stderr": READING_WARNING.sub("", stderr)}
+    print(f"{name}: readings taken: {', '.join(readings) or 'none'}")
     if kind == "program":
         result["stdout"] = "success" if stdout == success else digest(stdout)
     else:
