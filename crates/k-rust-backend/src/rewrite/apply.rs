@@ -56,7 +56,9 @@ use crate::{
     diagnostic::{self, Occurrences, Sequenced},
     fresh::{FreshCounter, fresh_variable},
     ite::SplitSide,
-    matching::{MatchResult, UndecidedReason, match_rule_in_definition},
+    matching::{
+        MatchResult, UndecidedReason, match_rule_in_definition, match_rule_reporting_instance,
+    },
     rule::{Predicate, RewriteRule, RuleRhs, rename_apart},
     simplify::{
         BudgetPolicy, ConditionIndeterminacy, ContradictedTotal, RuleCondition,
@@ -220,6 +222,7 @@ fn trivial_application(
         remainder_simplifications: Vec::new(),
         contradicted_total,
         binds_set_variable: crate::definedness::holds_set_variable(&rule.lhs),
+        instance_head: None,
     }
 }
 
@@ -252,6 +255,7 @@ pub(super) fn undefined_successor_application(
         remainder_simplifications: application.applied.remainder_simplifications,
         contradicted_total,
         binds_set_variable,
+        instance_head: application.applied.instance_head,
     }
 }
 
@@ -282,6 +286,7 @@ fn carried_trivial_application(
         remainder_simplifications: Vec::new(),
         contradicted_total: None,
         binds_set_variable: crate::definedness::holds_set_variable(&rule.lhs),
+        instance_head: None,
     }
 }
 
@@ -745,6 +750,9 @@ struct RuleContext<'a> {
     nested_units: &'a RefCell<Vec<Range<u64>>>,
     /// Where this attempt level records its [`RefutationSite`], when its caller asked for it.
     site: Option<&'a Cell<RefutationSite>>,
+    /// The head of the instance this level's initial match took (P1,
+    /// `matching::match_rule_reporting_instance`), `None` while its bindings are forced.
+    instance: &'a Cell<Option<crate::term::Name>>,
 }
 
 impl RuleContext<'_> {
@@ -770,6 +778,14 @@ impl RuleContext<'_> {
         if let Some(cell) = self.site {
             cell.set(site);
         }
+    }
+
+    /// Whether this level's initial match took one instance ([`RuleContext::instance`]).
+    fn instance_taken(&self) -> bool {
+        let head = self.instance.take();
+        let taken = head.is_some();
+        self.instance.set(head);
+        taken
     }
 
     /// Whether this attempt level recorded `site` last.
@@ -941,6 +957,7 @@ fn attempt_rule(
     site: Option<&Cell<RefutationSite>>,
 ) -> Stoppable<RuleAttempt> {
     let nested_units = RefCell::new(Vec::new());
+    let instance = Cell::new(None);
     let context = RuleContext {
         definition,
         rule,
@@ -952,6 +969,7 @@ fn attempt_rule(
         ground_halt,
         nested_units: &nested_units,
         site,
+        instance: &instance,
     };
     // The attempt is one retraction scope: a report raised while it was made (of a call left
     // unevaluated in its `requires`, say) is kept only if the attempt's outcome still holds the
@@ -960,7 +978,12 @@ fn attempt_rule(
     let ((attempt, retracted), level) = diagnostic::collect_unit(|| {
         diagnostic::retract_dropped_reporting(
             || match apply_rule_phases(context, fresh_counter, matched) {
-                Ok(attempt) | Err(PhaseExit::Attempt(attempt)) => Ok(attempt),
+                Ok(attempt) | Err(PhaseExit::Attempt(attempt)) => {
+                    Ok(match context.instance.take() {
+                        Some(head) => by_instance(context, head, attempt),
+                        None => attempt,
+                    })
+                }
                 Err(PhaseExit::Stop(stop)) => Err(stop),
             },
             |attempt| attempt.as_ref().ok().and_then(RuleAttempt::outcome),
@@ -1116,12 +1139,53 @@ fn initial_match(
         };
         (matching, matched.conditions)
     } else {
-        (
-            // `apply_rule_with_match` renamed the rule apart from the subject's variables
-            // before reaching this match, or found it apart.
-            match_rule_in_definition(context.definition, &context.rule.lhs, &context.pattern.term),
-            Vec::new(),
-        )
+        // `apply_rule_with_match` renamed the rule apart from the subject's variables before
+        // reaching this match, or found it apart.
+        let (matching, head) = match_rule_reporting_instance(
+            context.definition,
+            &context.rule.lhs,
+            &context.pattern.term,
+        );
+        context.instance.set(head);
+        (matching, Vec::new())
+    }
+}
+
+/// The outcome of an attempt whose initial match took one instance at the non-free head `head`
+/// (`matching::match_rule_reporting_instance`). The rule applies by that instance: an equation
+/// holds at every instance of its sides, and a rewrite axiom's step at an instance is a step,
+/// so its candidates stand, marked with `head` (as are its undefined sub-cases), and the step
+/// withholds the completeness of their successors (`step::with_instance_alternative`). But
+/// equal applications of `head` need not have equal arguments, so another instance of the
+/// left-hand side may match the same subject: a condition false at this instance (a `requires`,
+/// an `ensures`, a definedness obligation, a satisfiability check) refutes this instance alone,
+/// not the rule. Such an attempt ends undecided, naming the missing fact, and its site is reset,
+/// so the refutation memo (`rewrite::refutation_memo`) records nothing.
+fn by_instance(
+    context: RuleContext<'_>,
+    head: crate::term::Name,
+    attempt: RuleAttempt,
+) -> RuleAttempt {
+    match attempt {
+        RuleAttempt::NotApplicable => {
+            context.reached(RefutationSite::Other);
+            RuleAttempt::Indeterminate(IndeterminateReason::UnstatedFact {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                fact: crate::matching::MissingFact::Injectivity(head),
+            })
+        }
+        RuleAttempt::Unified { mut groups } => {
+            for group in &mut groups {
+                for application in &mut group.applied {
+                    application.applied.instance_head = Some(head.clone());
+                }
+                for entry in &mut group.trivial {
+                    entry.instance_head = Some(head.clone());
+                }
+            }
+            RuleAttempt::Unified { groups }
+        }
+        attempt @ (RuleAttempt::Indeterminate(_) | RuleAttempt::Simplification(_)) => attempt,
     }
 }
 
@@ -1227,7 +1291,11 @@ fn dispatch_match(
             }
         }
         MatchResult::Success(substitution) => {
-            context.reached(RefutationSite::Matched);
+            // A match by one instance decides nothing a later `requires` could refute
+            // ([`by_instance`]), so it is no site the refutation memo reads.
+            if !context.instance_taken() {
+                context.reached(RefutationSite::Matched);
+            }
             Ok((substitution, Vec::new()))
         }
     }
@@ -2858,6 +2926,9 @@ fn apply_rhs_alternative(
             bindings,
             diagnostics: Vec::new(),
             observations: Vec::new(),
+            // The attempt marks its candidates where its match took one instance
+            // (`mark_instance`).
+            instance_head: None,
         },
         remainder: applicability.remainder(),
         defined,

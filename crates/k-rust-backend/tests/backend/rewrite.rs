@@ -13,6 +13,7 @@ use k_rust_backend::{
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     fresh::FreshCounter,
+    matching::MissingFact,
     rewrite::*,
     rule::{Predicate, RuleOrigin, Theory},
     search::{
@@ -13716,25 +13717,40 @@ fn matching_injective_function_heads_is_indeterminate_in_rewriting() {
     };
     let mut fresh = FreshCounter::default();
 
-    // t493 unique-output: a declared function's injective licenses no decomposition.
-    // `injectiveFunction(X)` against `injectiveFunction("value")` is not reduced to
-    // `X = "value"`, so whether the rule applies is a question for the solver, which this step
-    // does not have.
+    // t493 unique-output: a declared function's injective licenses no decomposition, so
+    // `injectiveFunction(X)` against `injectiveFunction("value")` is not reduced to the only
+    // binding `X = "value"`. a8 option 3: that binding is an instance of the rule all the same,
+    // so the step takes it to `wrap("value")`; other arguments with the same value may match too,
+    // so beside it an `Incomplete` remainder withholds the completeness of the step, naming the
+    // head's injectivity as the missing fact.
     let result = rewrite_step(&definition, &subject, &mut fresh);
-    let RewriteResult::Indeterminate {
-        pattern,
-        reason:
-            IndeterminateReason::Smt {
-                rule_id,
-                error: SmtError::Unavailable,
-            },
+    let RewriteResult::Branch {
+        branches,
+        remainder: Some(remainder),
         ..
     } = &result
     else {
-        panic!("injective function heads should not decompose in rewrite matching: {result:?}");
+        panic!("the step applies by one instance beside an open alternative: {result:?}");
     };
-    assert_eq!(rule_id, "injective-match");
-    assert_eq!(pattern, &subject);
+    let [applied] = branches.as_slice() else {
+        panic!("one candidate: {result:?}");
+    };
+    assert_eq!(applied.unique_id, "injective-match");
+    assert_eq!(
+        applied.pattern.term,
+        internal_term(&definition, &format!("wrap{{}}({value})"))
+    );
+    assert_eq!(remainder.pattern, subject);
+    assert!(
+        matches!(
+            &remainder.indeterminate,
+            Some(UndecidedStep::Incomplete(IndeterminateReason::UnstatedFact {
+                rule_id,
+                fact: MissingFact::Injectivity(head),
+            })) if rule_id == "injective-match" && head.to_string() == "injectiveFunction"
+        ),
+        "{result:?}"
+    );
 }
 
 #[test]
@@ -16096,4 +16112,230 @@ fn a_successor_states_the_definedness_of_a_partial_subterm_its_step_consumed() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The text of the instance-step tests (kk:t493 + a8 option 3): `f` a declared function, `u` a
+/// symbol neither constructor nor function (an uninterpreted head, as a kompile overload
+/// production), `g` a constructor; `rules` one rewrite axiom per entry, `(left, requires,
+/// right, attributes)`, `requires` a predicate of sort `SortS` or `None`.
+fn instance_step_definition(rules: &[(&str, Option<&str>, &str, &str)]) -> BackendDefinition {
+    let mut sentences = String::from(
+        r#"
+            sort SortS{} []
+            symbol a{}() : SortS{} [constructor{}(), functional{}()]
+            symbol c{}() : SortS{} [constructor{}(), functional{}()]
+            symbol d{}() : SortS{} [constructor{}(), functional{}()]
+            symbol b{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol f{}(SortS{}) : SortS{} [function{}(), functional{}(), no-evaluators{}()]
+            symbol u{}(SortS{}) : SortS{} [functional{}(), injective{}()]
+"#,
+    );
+    for (left, requires, right, attributes) in rules {
+        let requires = requires.unwrap_or(r"\top{SortS{}}()");
+        sentences.push_str(&format!(
+            "            axiom{{}} \\rewrites{{SortS{{}}}}(\\and{{SortS{{}}}}({left}, {requires}), {right}) [{attributes}]\n"
+        ));
+    }
+    let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// The leaves of an execution of `definition` from `initial`, exploring every path or stopping
+/// at branches.
+fn instance_step_leaves(
+    definition: &BackendDefinition,
+    initial: &str,
+    branch_mode: ExecutionBranchMode,
+) -> Vec<ExecutionLeaf> {
+    crate::support::execute_checking_explore(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            branch_mode,
+            ..ExecutionOptions::default()
+        },
+        &NoSolver,
+    )
+    .leaves
+}
+
+/// Whether `leaf` ends undecided naming the missing injectivity of `head` for `rule_id`.
+fn names_missing_injectivity(leaf: &ExecutionLeaf, rule_id: &str, head: &str) -> bool {
+    matches!(
+        &leaf.halt_reason,
+        HaltReason::Indeterminate(IndeterminateReason::UnstatedFact {
+            rule_id: named,
+            fact: MissingFact::Injectivity(symbol),
+        }) if named == rule_id && symbol.to_string() == head
+    )
+}
+
+/// kk:t493 + a8 option 3: `f(X) => b(X)` from `f(a)`, `f` a declared function or an uninterpreted
+/// head, applies by the instance `X = a`, which is a step whatever `f` is, so the run reaches
+/// `b(a)`. Without `f`'s injectivity other arguments may give `f(a)` too, so `b(a)` is not shown
+/// to be every successor: beside it the run ends `f(a)` as an `Indeterminate` leaf naming the
+/// missing fact (`MissingFact::Injectivity(f)`). Contrast: through the constructor-rooted
+/// `g(X) => b(X)` from `g(a)`, `X = a` is the only binding, and `b(a)` is the one leaf, with
+/// nothing open.
+#[test]
+fn a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative() {
+    for head in ["f", "u"] {
+        let definition = instance_step_definition(&[(
+            &format!("{head}{{}}(X:SortS{{}})"),
+            None,
+            "b{}(X:SortS{})",
+            r#"UNIQUE'Unds'ID{}("instance-step")"#,
+        )]);
+        let initial = format!("{head}{{}}(a{{}}())");
+        let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+        assert_eq!(leaves.len(), 2, "{head}: {leaves:#?}");
+        let successor = leaves
+            .iter()
+            .find(|leaf| leaf.pattern.term == internal_term(&definition, "b{}(a{}())"))
+            .unwrap_or_else(|| panic!("{head}: the instance's successor is a leaf: {leaves:#?}"));
+        assert!(
+            matches!(successor.halt_reason, HaltReason::Stuck),
+            "{head}: {successor:#?}"
+        );
+        let open = leaves
+            .iter()
+            .find(|leaf| leaf.pattern.term == internal_term(&definition, &initial))
+            .unwrap_or_else(|| panic!("{head}: the open alternative is a leaf: {leaves:#?}"));
+        assert!(
+            names_missing_injectivity(open, "instance-step", head),
+            "{head}: {open:#?}"
+        );
+    }
+
+    let definition = instance_step_definition(&[(
+        "g{}(X:SortS{})",
+        None,
+        "b{}(X:SortS{})",
+        r#"UNIQUE'Unds'ID{}("constructor-step")"#,
+    )]);
+    let exact = instance_step_leaves(&definition, "g{}(a{}())", ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            exact.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "b{}(a{}())")
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+        ),
+        "{exact:#?}"
+    );
+}
+
+/// kk:t493 + a8 option 3: `f(X) => b(X) requires X = c` from `f(a)`: the instance `X = a` fails
+/// the `requires`, but that refutes this instance only; another argument with `f`'s value at `a`
+/// may satisfy it. So `f(a)` is not stuck: the run ends it undecided, naming `f`'s injectivity.
+/// Contrast: the constructor-rooted `g(X) => b(X) requires X = c` leaves `g(a)` stuck.
+#[test]
+fn a_requires_false_at_an_instance_refutes_nothing() {
+    let requires = r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())";
+    let definition = instance_step_definition(&[(
+        "f{}(X:SortS{})",
+        Some(requires),
+        "b{}(X:SortS{})",
+        r#"UNIQUE'Unds'ID{}("instance-requires")"#,
+    )]);
+    let leaves = instance_step_leaves(&definition, "f{}(a{}())", ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "f{}(a{}())")
+                && names_missing_injectivity(leaf, "instance-requires", "f")
+        ),
+        "{leaves:#?}"
+    );
+
+    let definition = instance_step_definition(&[(
+        "g{}(X:SortS{})",
+        Some(requires),
+        "b{}(X:SortS{})",
+        r#"UNIQUE'Unds'ID{}("constructor-requires")"#,
+    )]);
+    let stuck = instance_step_leaves(&definition, "g{}(a{}())", ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            stuck.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "g{}(a{}())")
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+        ),
+        "{stuck:#?}"
+    );
+}
+
+/// kk:t493 + a8 option 3, a priority decision: `f(X) => b(X) requires X = c` above
+/// `f(Y) => d()`. The higher rule's instance `X = a` fails its `requires`, which does not show
+/// that no instance of it applies at `f(a)`, so the lower rule is not reached as decided: `d()`
+/// is no successor, and the run ends `f(a)` undecided.
+#[test]
+fn a_requires_false_at_an_instance_decides_no_priority() {
+    let definition = instance_step_definition(&[
+        (
+            "f{}(X:SortS{})",
+            Some(r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())"),
+            "b{}(X:SortS{})",
+            r#"UNIQUE'Unds'ID{}("instance-high"), priority{}("40")"#,
+        ),
+        (
+            "f{}(Y:SortS{})",
+            None,
+            "d{}()",
+            r#"UNIQUE'Unds'ID{}("instance-low"), priority{}("60")"#,
+        ),
+    ]);
+    let leaves = instance_step_leaves(&definition, "f{}(a{}())", ExecutionBranchMode::ExploreAll);
+    assert!(
+        leaves
+            .iter()
+            .all(|leaf| leaf.pattern.term != internal_term(&definition, "d{}()")),
+        "{leaves:#?}"
+    );
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "f{}(a{}())")
+                && names_missing_injectivity(leaf, "instance-high", "f")
+        ),
+        "{leaves:#?}"
+    );
+}
+
+/// Stopping at branches, the step from `f(a)` through `f(X) => b(X)` is no branch point: its
+/// open alternative stands for further successors of the same subject, so the run goes on to
+/// `b(a)` and ends the alternative as the `Indeterminate` leaf an exploring run ends it with,
+/// as a step through a left-side set variable does (rewrite-free-set-variable).
+#[test]
+fn stopping_at_branches_an_instance_step_goes_on_beside_its_open_alternative() {
+    let definition = instance_step_definition(&[(
+        "f{}(X:SortS{})",
+        None,
+        "b{}(X:SortS{})",
+        r#"UNIQUE'Unds'ID{}("instance-step")"#,
+    )]);
+    let stopping =
+        instance_step_leaves(&definition, "f{}(a{}())", ExecutionBranchMode::StopAtBranch);
+    let [open, path] = stopping.as_slice() else {
+        panic!("an open leaf and the path's leaf: {stopping:#?}");
+    };
+    assert_eq!(
+        open.pattern.term,
+        internal_term(&definition, "f{}(a{}())"),
+        "{stopping:#?}"
+    );
+    assert!(
+        names_missing_injectivity(open, "instance-step", "f"),
+        "{open:#?}"
+    );
+    assert_eq!(
+        path.pattern.term,
+        internal_term(&definition, "b{}(a{}())"),
+        "{stopping:#?}"
+    );
+    assert!(matches!(path.halt_reason, HaltReason::Stuck), "{path:#?}");
 }

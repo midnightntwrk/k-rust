@@ -218,6 +218,11 @@ pub struct AppliedRule {
     /// evaluations of its higher-priority remainder, its transition, and the evaluations of its
     /// normalization, anchored as on the branch it would extend. Empty otherwise.
     pub observations: Vec<ObservationEvent>,
+    /// The head of the instance the rule's left-hand side matched the subject by, where the match
+    /// took one instance at a non-free head (`matching::match_rule_reporting_instance`): other
+    /// instances may match the same subject, so the step's successors through it are not shown
+    /// complete (`step::with_instance_alternative`). `None` for a match whose bindings are forced.
+    pub(crate) instance_head: Option<crate::term::Name>,
 }
 
 impl AppliedRule {
@@ -440,6 +445,8 @@ pub struct TrivialApplication {
     /// Whether the rule's left side holds a set variable, so that the step through it has, in
     /// other models, successors it does not name (`path_facts::RuleIdentity::binds_set_variable`).
     pub(crate) binds_set_variable: bool,
+    /// The head of the instance the rule matched by ([`AppliedRule::instance_head`]).
+    pub(crate) instance_head: Option<crate::term::Name>,
 }
 
 impl TrivialApplication {
@@ -534,6 +541,7 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
             || self.right_side_may_be_undefined != other.right_side_may_be_undefined
             || self.effects != other.effects
             || self.binds_set_variable != other.binds_set_variable
+            || self.instance_head != other.instance_head
         {
             return Err("non-predicate trivial-application fields differ".into());
         }
@@ -559,6 +567,7 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
             remainder_simplifications: self.remainder_simplifications.rename_alpha(context)?,
             contradicted_total: self.contradicted_total.clone(),
             binds_set_variable: self.binds_set_variable,
+            instance_head: self.instance_head.clone(),
         })
     }
 }

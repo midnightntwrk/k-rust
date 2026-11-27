@@ -302,6 +302,14 @@ impl Display for AtSort<'_, IndeterminateReason> {
                 formatter,
                 "rule {rule_id} stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})), so the step gives no successors"
             ),
+            IndeterminateReason::UnstatedFact {
+                rule_id,
+                fact: fact @ MissingFact::Injectivity(_),
+            } => write!(
+                formatter,
+                "rule {rule_id} applies by one instance, but deciding where it does not, or that its successors are all of them, needs {fact}, which no sentence states (the named silence {})",
+                fact.silence()
+            ),
             IndeterminateReason::UnstatedFact { rule_id, fact } => write!(
                 formatter,
                 "whether rule {rule_id} applies is unsupported: its match needs {fact}, which no sentence states (the named silence {}), so the step gives no successors",
@@ -595,6 +603,10 @@ impl Display for MissingFact {
             Self::OneValue(symbol) => write!(
                 formatter,
                 "that {symbol} has at most one value, as a variable written twice binds one element"
+            ),
+            Self::Injectivity(symbol) => write!(
+                formatter,
+                "that {symbol} is injective, as its match binds the arguments of one instance of the left-hand side"
             ),
         }
     }

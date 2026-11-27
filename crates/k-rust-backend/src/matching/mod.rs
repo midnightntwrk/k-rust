@@ -292,6 +292,13 @@ pub enum MissingFact {
     /// denotes at most one, since `f(t, t)` is the union of `f(a, b)` over every `a` and `b` of
     /// `t`, `a` and `b` chosen independently.
     OneValue(Name),
+    /// The symbol is injective: equal applications of it have equal arguments, so a match of
+    /// `f(X)` against `f(t)` by the instance `X = t` is the only one. No sentence states it of
+    /// a non-free symbol: `injective{}()` states one value per application (kk:t493
+    /// unique-output), and a function's equations do not state it. A step by such an instance
+    /// exists, but a refutation by its conditions and the completeness of its successors need
+    /// the fact (`rewrite::step::with_instance_alternative`).
+    Injectivity(Name),
 }
 
 impl MissingFact {
@@ -299,7 +306,7 @@ impl MissingFact {
     #[must_use]
     pub fn silence(&self) -> Silence {
         match self {
-            Self::OneValue(_) => Silence::UNSTATED_SYMBOL_FACT,
+            Self::OneValue(_) | Self::Injectivity(_) => Silence::UNSTATED_SYMBOL_FACT,
         }
     }
 }
@@ -1073,8 +1080,10 @@ fn match_terms_with_context_reporting_bindings(
         equation_root,
         &NO_FRAMES,
         Scopes::Unknown,
-        // A rule step does not yet carry a match by one instance to its successors, whose
-        // exactness it would withhold, so only an equation's collection pairs take one.
+        // A rule attempt carries a match by one instance from its initial match
+        // (`match_rule_reporting_instance`), but its collection solutions (`rewrite::apply`,
+        // `rewrite::recover`, `proof::apply_claim`) read a solution's bindings as forced and do
+        // not carry the instance's head, so only an equation's collection pairs take one.
         if mode == MatchMode::Evaluate {
             Instances::Taken
         } else {
@@ -1157,10 +1166,68 @@ fn match_terms_reporting_bindings(
     scopes: Scopes,
     instances: Instances,
 ) -> (MatchResult, Bindings) {
+    let (result, bindings, _) = match_terms_reporting_instance(
+        mode,
+        sorts,
+        definition,
+        pattern,
+        subject,
+        equation_root,
+        unread_frames,
+        scopes,
+        instances,
+    );
+    (result, bindings)
+}
+
+/// [`match_rule_in_definition`], taking a match by one instance at a non-free head
+/// ([`Matcher::instance_application`]), and returning that head, the symbol whose injectivity
+/// would make the instance's bindings the only ones (`None` for a match whose bindings are
+/// forced). A rule step by such a match exists, but another instance of the left-hand side may
+/// match the same subject, so the attempt withholds every claim that rests on the bindings being
+/// forced: a refutation by its conditions (`rewrite::apply`) and the completeness of its
+/// successors (`rewrite::step::with_instance_alternative`).
+pub(crate) fn match_rule_reporting_instance(
+    definition: &BackendDefinition,
+    pattern: &Term,
+    subject: &Term,
+) -> (MatchResult, Option<Name>) {
+    let (result, _, head) = match_terms_reporting_instance(
+        MatchMode::Rewrite,
+        definition.sort_graph(),
+        Some(definition),
+        pattern,
+        subject,
+        false,
+        &NO_FRAMES,
+        Scopes::Apart,
+        Instances::Taken,
+    );
+    (result, head)
+}
+
+/// [`match_terms_reporting_bindings`], and the head of the instance a `Sufficient` match was
+/// found by ([`Matcher::instance_head`]).
+#[allow(clippy::too_many_arguments)]
+fn match_terms_reporting_instance(
+    mode: MatchMode,
+    sorts: &SortGraph,
+    definition: Option<&BackendDefinition>,
+    pattern: &Term,
+    subject: &Term,
+    equation_root: bool,
+    unread_frames: &BTreeSet<Variable>,
+    scopes: Scopes,
+    instances: Instances,
+) -> (MatchResult, Bindings, Option<Name>) {
     let _span = measure::algorithm_span(Algorithm::BackendMatchingSyntactic);
     measure::bump(Counter::MatchingProblems);
     if pattern == subject {
-        return (MatchResult::Success(Substitution::new()), Bindings::Forced);
+        return (
+            MatchResult::Success(Substitution::new()),
+            Bindings::Forced,
+            None,
+        );
     }
     debug_assert!(
         scopes == Scopes::Unknown
@@ -1197,7 +1264,7 @@ fn match_terms_reporting_bindings(
             )),
             MatchMode::Implies => unreachable!(),
         };
-        return (result, Bindings::Forced);
+        return (result, Bindings::Forced, None);
     }
 
     let matcher = |instance_arm: bool| {
@@ -1227,13 +1294,15 @@ fn match_terms_reporting_bindings(
         || !candidate
         || matches!(first.0, MatchResult::Success(_) | MatchResult::Failed(_))
     {
-        return first;
+        return (first.0, first.1, None);
     }
-    match matcher(true).finish_reporting_bindings(original) {
-        (MatchResult::Success(substitution), _) => {
-            (MatchResult::Success(substitution), Bindings::Sufficient)
-        }
-        _ => first,
+    match matcher(true).finish_noting_instance_head(original) {
+        ((MatchResult::Success(substitution), _), head) => (
+            MatchResult::Success(substitution),
+            Bindings::Sufficient,
+            head,
+        ),
+        _ => (first.0, first.1, None),
     }
 }
 
@@ -1311,6 +1380,9 @@ struct Matcher<'a> {
     /// Whether such a pair was left open while `instance_arm` was off, so that a second run
     /// with it on may find an instance.
     instance_candidate: bool,
+    /// The symbol of the first pair `instance_arm` compared as an instance: the head whose
+    /// injectivity a caller of a match by it withholds the consequences of.
+    instance_head: Option<Name>,
     /// The oracle that classifies subject terms as the values they denote.
     normal_forms: SubjectNormalForms<'a>,
     /// Map frames of the pattern whose binding nothing reads ([`match_equation_in_definition`]).
@@ -1446,6 +1518,7 @@ impl<'a> Matcher<'a> {
             tentative_arguments: false,
             instance_arm: false,
             instance_candidate: false,
+            instance_head: None,
             normal_forms: SubjectNormalForms {
                 definition,
                 given: GivenHeads::default(),
@@ -1485,6 +1558,17 @@ impl<'a> Matcher<'a> {
         let result = self.run();
         let candidate = self.instance_candidate;
         (self.conclude(result, original), candidate)
+    }
+
+    /// [`Matcher::finish_reporting_bindings`], and the head of the first pair compared as an
+    /// instance ([`Matcher::instance_head`]).
+    fn finish_noting_instance_head(
+        mut self,
+        original: impl FnOnce() -> Vec<(Term, Term)>,
+    ) -> ((MatchResult, Bindings), Option<Name>) {
+        let result = self.run();
+        let head = self.instance_head.take();
+        (self.conclude(result, original), head)
     }
 
     fn conclude(
@@ -1862,6 +1946,11 @@ impl<'a> Matcher<'a> {
         else {
             unreachable!("an instance pair is a pair of applications")
         };
+        if self.instance_head.is_none()
+            && let TermKind::Application { symbol, .. } = subject.kind()
+        {
+            self.instance_head = Some(symbol.name.clone());
+        }
         if pattern_arguments.len() != subject_arguments.len()
             || sort_list_relation(pattern_sorts, subject_sorts) != SortRelation::Equal
         {

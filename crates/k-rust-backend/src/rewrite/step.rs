@@ -1208,6 +1208,102 @@ fn with_set_variable_alternative(
     })
 }
 
+/// `result`, a step from `pattern`, with the withheld completeness of a step through a rule whose
+/// left-hand side matched by one instance at a non-free head (kk:t493, `apply::by_instance`).
+///
+/// A rule written `f(X) => r` matched against `f(t)`, `f` a function or another symbol no
+/// sentence states injective, binds `X = t`: an instance of the rule, so its step is a step.
+/// But equal applications of `f` need not have equal arguments, so other bindings may match the
+/// same subject and give other successors, which the step does not name: its successor set is
+/// not shown complete. As in [`with_set_variable_alternative`], the step keeps its candidates
+/// and gains a remainder of the kind `UndecidedStep::Incomplete` standing for those unnamed
+/// successors, its pattern the step's subject, naming the missing fact (the head's injectivity,
+/// `MissingFact::Injectivity`, the named silence unstated-symbol-fact). A remainder the step
+/// already has holds instances no candidate covers (where a candidate's `requires` fails at the
+/// instance): it is left undecided with the fact as `UndecidedStep::Indeterminate`, unless it is
+/// undecided already.
+fn with_instance_alternative(
+    pattern: &Pattern,
+    result: Stoppable<RewriteResult>,
+) -> Stoppable<RewriteResult> {
+    let (original, branches, remainder, trivial) = match result? {
+        RewriteResult::Finished(applied) if applied.instance_head.is_some() => {
+            (pattern.clone(), vec![applied], None, Vec::new())
+        }
+        RewriteResult::Branch {
+            original,
+            branches,
+            remainder,
+            trivial,
+        } if branches
+            .iter()
+            .any(|applied| applied.instance_head.is_some())
+            || trivial.iter().any(|entry| entry.instance_head.is_some()) =>
+        {
+            (original, branches, remainder, trivial)
+        }
+        RewriteResult::Trivial(original, trivial)
+            if trivial.iter().any(|entry| entry.instance_head.is_some()) =>
+        {
+            (original, Vec::new(), None, trivial)
+        }
+        other => return Ok(other),
+    };
+    let mut rule_ids = Vec::<String>::new();
+    let mut first_head = None;
+    for (rule_id, head) in branches
+        .iter()
+        .map(|applied| (&applied.unique_id, &applied.instance_head))
+        .chain(
+            trivial
+                .iter()
+                .map(|entry| (&entry.rule_id, &entry.instance_head)),
+        )
+    {
+        if let Some(head) = head {
+            if !rule_ids.contains(rule_id) {
+                rule_ids.push(rule_id.clone());
+            }
+            first_head.get_or_insert_with(|| head.clone());
+        }
+    }
+    let open = IndeterminateReason::UnstatedFact {
+        rule_id: rule_ids
+            .first()
+            .cloned()
+            .expect("a rule matched by one instance applied"),
+        fact: crate::matching::MissingFact::Injectivity(
+            first_head.expect("a rule matched by one instance applied"),
+        ),
+    };
+    let remainder = match remainder {
+        // Instances no candidate covers, left undecided: the step branches over them.
+        Some(mut remainder) => {
+            if remainder.indeterminate.is_none() {
+                remainder.indeterminate = Some(UndecidedStep::Indeterminate(open));
+            }
+            remainder
+        }
+        // Every instance is covered: the remainder withholds only the completeness of the
+        // candidates' successors.
+        None => RemainderBranch {
+            pattern: original.clone(),
+            rule_ids,
+            effects: Vec::new(),
+            simplifications: Vec::new(),
+            indeterminate: Some(UndecidedStep::Incomplete(open)),
+            diagnostics: Vec::new(),
+            observations: Vec::new(),
+        },
+    };
+    Ok(RewriteResult::Branch {
+        original,
+        branches,
+        remainder: Some(remainder),
+        trivial,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn rewrite_step_all(
     definition: &BackendDefinition,
@@ -1233,6 +1329,7 @@ pub(super) fn rewrite_step_all(
     );
     let result = with_blocking_reading(result, took_blocking);
     let result = with_set_variable_alternative(pattern, result);
+    let result = with_instance_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
 }
 
@@ -1963,6 +2060,7 @@ pub(super) fn rewrite_step_any(
     );
     let result = with_blocking_reading(result, took_blocking);
     let result = with_set_variable_alternative(pattern, result);
+    let result = with_instance_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
 }
 

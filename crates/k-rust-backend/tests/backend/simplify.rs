@@ -509,9 +509,20 @@ fn closed_overloaded_application_caches_an_inapplicable_equation_scan() {
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("the normalized overloaded head should reach a fixed point");
 
+    // t493 + a8 option 3: no refutation under a non-free head; BLOCKED5 row 1's overload policy
+    // (meet-closed-family) may restore it. `greater(inj(X))` against `greater(topValue())` would
+    // be refuted only by `inj(X)` against `topValue()` under `greater`, which no sentence states
+    // injective, so the equation is undecided there: the term is left as it is, and the scan is
+    // not cached as a normal form, so a second simplification scans again and is still undecided.
     assert_eq!(result.term, input);
-    assert!(result.term.attributes().evaluated);
+    assert!(!result.term.attributes().evaluated);
     assert!(result.applied_rules.is_empty());
+
+    let second = simplify(&definition, &result.term, SimplificationOptions::default())
+        .expect("the uncached application should simplify again");
+    assert_eq!(second.term, input);
+    assert!(!second.term.attributes().evaluated);
+    assert!(second.applied_rules.is_empty());
 }
 
 fn instance_equation_definition() -> BackendDefinition {
