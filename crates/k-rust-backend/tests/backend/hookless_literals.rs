@@ -865,11 +865,7 @@ endmodule []
 fn a_failing_condition_at_an_unhooked_sort_bool_reads_the_point() {
     let syntax = parse_definition(UNHOOKED_BOOL_CONDITION).expect("the definition parses");
     let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
-    assert_decided(
-        &definition,
-        r#"chk{}(\dv{SortBool{}}("true"))"#,
-        "ok{}()",
-    );
+    assert_decided(&definition, r#"chk{}(\dv{SortBool{}}("true"))"#, "ok{}()");
     let failing = r#"chk{}(\dv{SortBool{}}("false"))"#;
     assert_eq!(
         leaves(&run(&definition, failing, ReadingMode::Strict)),

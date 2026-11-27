@@ -1047,4 +1047,77 @@ mod symbolic {
             )
         );
     }
+
+    /// `e`, a constructor of `Cmd` over a `Key`.
+    const KEYED: &str = r#"symbol e{}(SortKey{}) : SortCmd{} [constructor{}(), functional{}()]"#;
+
+    /// `q(a(X), e("u")) => c(X)`, at the unstated 50: it meets the subject `q(a(Y), e("v"))`
+    /// at two constructor applications of one symbol, and differs from it only at the two
+    /// `Key` literals `"u"` and `"v"`.
+    const PAIR_KEY_U: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), q{}(a{}(X:SortInt{}), e{}(\dv{SortKey{}}("u")))), \and{SortCmd{}}(\top{SortCmd{}}(), c{}(X:SortInt{})))  [label{}("pair-key-u")]"#;
+
+    /// The step from the symbolic `q(a(Y), e("v"))` beside `pair-divides` and `pair-key-u`, with
+    /// `SortKey` declared by `key_sort`, in a `mode` scope, as [`pair_step`] reads it.
+    fn keyed_step(
+        key_sort: &str,
+        mode: ReadingMode,
+    ) -> (Result<usize, OpenPoint>, Vec<ParameterReading>) {
+        let definition = load(&[key_sort, KEYED, PAIR, PAIR_DIVIDES, PAIR_KEY_U]);
+        let symbolic = subject(
+            &definition,
+            r#"q{}(a{}(Y:SortInt{}), e{}(\dv{SortKey{}}("v")))"#,
+        );
+        let solver = Z3Solver::new(&definition).expect("Z3 starts");
+        let scope = ReadingScope::enter(mode);
+        let step = match rewrite_step_with_solver(
+            &definition,
+            &symbolic,
+            &mut FreshCounter::default(),
+            &solver,
+        )
+        .expect("not stopped")
+        {
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::OpenPoint { point, .. },
+                ..
+            } => Err(point),
+            RewriteResult::Branch { branches, .. } => Ok(branches.len()),
+            RewriteResult::Finished(_) => Ok(1),
+            other => panic!("unexpected step: {other:#?}"),
+        };
+        (step, scope.readings().to_vec())
+    }
+
+    /// On the symbolic `q(a(Y), e("v"))` the first rule leaves an undefined sub-case at `Y = 0`,
+    /// and `q(a(X), e("u"))` meets the subject only at the literals `"u"` and `"v"`. At a `Key`
+    /// declared with `hasDomainValues` and no hook, that the two are apart is sentence (a) of
+    /// `hookless-token-literal`: a default-mode step takes `distinct-elements`, records it, and
+    /// finds that the rule applies at no instance, so both readings of
+    /// `rule-blocks-with-undefined-result` give the sub-case no successor and it takes none. A
+    /// strict step takes no reading of the literals, so the rule may apply there, and the step
+    /// answers the open point of `rule-blocks-with-undefined-result` rather than decide the
+    /// literals apart. The contrast differs only in the sort's hook: at a `Key` hooked
+    /// `STRING.String` the two texts are distinct strings, the rule clashes in both modes, and the
+    /// step takes no reading.
+    #[test]
+    fn a_symbolic_sibling_clashing_at_hookless_literals_clashes_only_where_the_point_is_read() {
+        const HOOKLESS_KEY: &str = r#"sort SortKey{} [hasDomainValues{}()]"#;
+        const HOOKED_KEY: &str =
+            r#"hooked-sort SortKey{} [hook{}("STRING.String"), hasDomainValues{}()]"#;
+        let distinct = ParameterReading {
+            parameter: "hookless-token-literal",
+            reading: "distinct-elements",
+        };
+        assert_eq!(
+            keyed_step(HOOKLESS_KEY, ReadingMode::Default),
+            (Ok(1), vec![distinct])
+        );
+        assert_eq!(
+            keyed_step(HOOKLESS_KEY, ReadingMode::Strict),
+            (Err(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT), vec![])
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(keyed_step(HOOKED_KEY, mode), (Ok(1), vec![]), "{mode:?}");
+        }
+    }
 }
