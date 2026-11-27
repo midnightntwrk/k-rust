@@ -15,10 +15,13 @@
 # [[control]]: `reading`, its full reading id (check.py --reading-ids), with `member` where the
 # hypothesis is a member of the reading's family, and `test`, as
 # `<path from the checkout's root>.rs::<test name>`, a test that shows an input whose outcome under
-# the hypothesis is no other hypothesis's, and asserts krs's outcomes there and that KCore's registry
-# has no row for the entry. Its status is distinguishing-control: it covers nothing. A reading is
-# covered only where the registry decides it and a test asserts that krs computes its outcome on
-# the control; no row form records that yet, since no point here is decided.
+# the hypothesis is no other hypothesis's, and asserts krs's outcomes there, the readings krs
+# records, and KCore's registry's rows for the entry (none, or the decided row the test states).
+# Its status is distinguishing-control: it covers nothing. A reading is covered only where the
+# registry decides it and a test asserts that krs computes its outcome on the control. One point is
+# decided, kk:t434-literal-equal-prec-regex at literal-first (the member prec-order[kw]), and
+# t434_prec_order_kw asserts that krs computes it and records the reading; no row form records
+# that coverage yet, so its row stands here as a control.
 #
 # [[not_distinguishable]]: a relation, no status of its own: `reading` is the `member` of the
 # `family` (a family's reading id of the same entry), their behaviours the same, so the two are one
@@ -32,8 +35,8 @@
 # `kompile_exit`, the exit evidence.json records for the entry's text, `test` and `argument`. Its
 # test asserts what krs does on the input that tells the mutant from the ruling. kore.k's mutants
 # are native/MUTATIONS.toml's, kink's edits of kore.k, which has no KORE of the text to edit, so a
-# frontend evidence mutant stands here. It is uncovered until a test asserts that krs computes the
-# ruling's outcome there (no row form records that yet).
+# frontend evidence mutant stands here. It is killed where its test asserts that krs computes the
+# ruling's outcome there, as t112's does; no row form records that yet.
 #
 # The test `the_index_names_exactly_the_tests_here` of krs/crates/krs-exec/tests/frontend_readings.rs
 # checks that these rows are exactly the tests there, with their members.
@@ -118,7 +121,7 @@ test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_rest"
 mutant = "t112-not-a-definition-evidence"
 kompile_exit = 113
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t112_not_a_definition_evidence"
-argument = '''kk:t112-prio-owise-written-rejected is settled: the K text is a definition, its two rules as written. kompile 7.1.337 writes a definition and then refuses it (exit 113, kompile.txt), and no sentence of K's text supports reading that refusal as the text having no meaning (k-rust-a8, 2026-11-28), so not-a-definition is no reading of the text: it is this evidence mutant, a consumer that refuses the text as kompile does. The text, compiled, is the one input: the ruling compiles it, the mutant refuses it. krs's frontend refuses it now, as the mutant does, so the mutant is uncovered until krs compiles the text.'''
+argument = '''kk:t112-prio-owise-written-rejected is settled: the K text is a definition, its two rules as written. kompile 7.1.337 writes a definition and then refuses it (exit 113, kompile.txt), and no sentence of K's text supports reading that refusal as the text having no meaning (k-rust-a8, 2026-11-28), so not-a-definition is no reading of the text: it is this evidence mutant, a consumer that refuses the text as kompile does. The text, compiled, is the one input: the ruling compiles it, the mutant refuses it. krs's frontend compiles it, the ruling's outcome, so its test kills the mutant; check.py has no row form that records the kill yet, and reports it uncovered.'''
 
 [[not_distinguishable]]
 reading = "kk:t431-literal-keyword-and-token#per-production-keyword"

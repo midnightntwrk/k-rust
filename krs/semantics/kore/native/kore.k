@@ -5016,15 +5016,24 @@ module KORE-NATIVE
   rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrPast())
     requires B <Int E andBool B >=Int 0 andBool E >Int lengthString(S)
   rule substrDom(_) => h2In [owise]
-  // findString(S, T, I): described at an index of S, 0 <= I < the length (domains.md:1763-1765). At
-  // I at or past the length, kk:t172-find-out-of-range's point (not-found, rest; undecided):
-  // ticketFindPast. At I < 0 neither reading has a sentence: ticketFindNeg. The empty needle at an
-  // index of S is read by no entry here: ticketStrEmptyNeedle. No registry row decides t172: its
-  // reading not-found, taken, is t172-not-found-taken (h2Val(-1)); rest (some value or none) runs to
-  // no one end and answers ticketFindPast, the rule as written (native/UNMUTATED.toml).
+  // findString(S, T, I): the first occurrence of T in S starting at I, -1 where T is not found
+  // (domains.md:1763-1765). The sentence speaks at every index, the index bounding the search, and T
+  // occurs in S only at indices from 0 to n, n the length (kk:t185-find-empty-needle (2)). So at
+  // I > n no occurrence is at or after I: -1 at every needle, the empty one included
+  // (kk:t172-find-out-of-range, settled). At I = n the length is no point of its own
+  // (kk:t245-rfind-direction (4)): the empty T occurs at n, so n, and any other T at no index at or
+  // after n, so -1 (at the empty S, findString("", "", 0) = 0, t245 (5)). These are values, not the
+  // host's findString, whose behaviour past the end is no sentence's. At I < 0,
+  // kk:t184-find-negative-index (settled from-start: the first occurrence, as at 0) is not yet
+  // computed here: ticketFindNeg. The empty needle at an index of S, 0 <= I < n, is
+  // kk:t185-find-empty-needle's, settled at I, and not yet computed here: ticketStrEmptyNeedle.
   rule findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Open(ticketFindNeg()) requires I <Int 0
-  rule findDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Open(ticketFindPast())
-    requires I >=Int 0 andBool I >=Int lengthString(S)
+  rule findDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Val(-1)
+    requires I >Int lengthString(S)
+  rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(I)
+    requires I ==Int lengthString(S) andBool T ==String ""
+  rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(-1)
+    requires I ==Int lengthString(S) andBool T =/=String ""
   rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Open(ticketStrEmptyNeedle())
     requires I >=Int 0 andBool I <Int lengthString(S) andBool T ==String ""
   rule findDom(_) => h2In [owise]
@@ -5056,10 +5065,9 @@ module KORE-NATIVE
   // findChar(S, T, I): by its equations (domains.md:1891-1892), -1 at the empty T at every S and I
   // (1892); else findString of T's characters at I, the least found (1891; findCharEq). So its
   // domain is findString's at I: an index of S, 0 <= I < the length, the needle being one character
-  // and never empty. Off it the points are findString's, and kk:t172-find-out-of-range's reason
-  // names findChar's as its own ("findChar and rfindChar ... take the same readings"): findDom
-  // answers them (ticketFindPast, ticketFindNeg), and t172-not-found-taken gives findChar there -1,
-  // every findString of the equation being -1.
+  // and never empty. Off it the values are findString's, and findDom gives them: at I >= n, -1, every
+  // findString of the equation being -1 at a needle not empty (kk:t172-find-out-of-range (4)); at
+  // I < 0, ticketFindNeg.
   rule findCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(_))) => h2Val(-1) requires T ==String ""
   rule findCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
     requires T =/=String ""
@@ -5280,8 +5288,7 @@ module KORE-NATIVE
                   | ticketSubstrEmpty()    [function, total, symbol(ticketSubstrEmpty)]     // t171
                   | ticketSubstrPast()     [function, total, symbol(ticketSubstrPast)]      // t170 (5), silent
                   | ticketSubstrNeg()      [function, total, symbol(ticketSubstrNeg)]       // unruled
-                  | ticketFindPast()       [function, total, symbol(ticketFindPast)]        // t172
-                  | ticketFindNeg()        [function, total, symbol(ticketFindNeg)]         // unruled
+                  | ticketFindNeg()        [function, total, symbol(ticketFindNeg)]         // t184, settled, not yet computed
                   | ticketStrEmptyNeedle() [function, total, symbol(ticketStrEmptyNeedle)]  // unruled here
                   | ticketCountEmpty()     [function, total, symbol(ticketCountEmpty)]      // t176
                   | ticketRfindDir()       [function, total, symbol(ticketRfindDir)]        // t245, the direction
@@ -5303,7 +5310,6 @@ module KORE-NATIVE
   rule ticketSubstrEmpty()    => "KK-WAVE0-S2-SUBSTR-EMPTY"
   rule ticketSubstrPast()     => "KK-WAVE0-S2-SUBSTR-PAST"
   rule ticketSubstrNeg()      => "KK-WAVE0-S2-SUBSTR-NEG"
-  rule ticketFindPast()       => "KK-WAVE0-S2-FIND-PAST"
   rule ticketFindNeg()        => "KK-WAVE0-S2-FIND-NEG"
   rule ticketStrEmptyNeedle() => "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
   rule ticketCountEmpty()     => "KK-WAVE0-S2-COUNT-EMPTY"

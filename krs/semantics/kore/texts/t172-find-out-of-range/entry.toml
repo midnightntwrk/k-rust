@@ -1,18 +1,28 @@
 id = "t172-find-out-of-range"
 kind = "text"
 family = "strings"
-subject = 'findString with a start index past the end of the haystack, here findString("abc", "c", 5), and with a negative one.'
+subject = 'findString with a start index past the length of the haystack, I > n for a haystack of length n, here findString("abc", "c", 5). The length itself is an index like any other, its value given at kk:t245-rfind-direction (4), and a negative index is kk:t184-find-negative-index.'
 retro = ["ST3"]
+rests_on = ["kk:t185-find-empty-needle"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1768 (K 7.1.337)", quote = "syntax Int ::= findString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.find)]" }
 kompile = "not-run"
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "hook-value"
+hook = ["STRING.find"]
+statement = 'For a string S of length n, a string T and an index I > n, findString(S, T, I) = -1: the first occurrence of T starting at I is the least index at or after I at which T occurs, T occurs in S only at indices from 0 to n, so none is at or after I, and the substring is not found.'
+points = [
+  { at = 'findString("abc", "c", 5)', value = "-1" },
+  { at = 'findString("abc", "", 5)', value = "-1" },
+]
 reason = '''
-What is stated. findString finds the first occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765). At an index within the string that is stated: findString("abc", "c", 0) = 2. findString is not total (1768).
-Where the readings part. At index 5, past the string, the search from that index finds no occurrence, and the sentence says -1 where the substring is not found; but the sentence speaks of a search starting at an index of the string, and 5 names no position. At a negative index neither reading has a sentence: it is not stated. findChar and rfindChar are their equations over findString and rfindString (1891-1894), and take the same readings; with an empty search string they give -1 (1892, 1894).'''
+(1) What is stated. findString finds the first occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765). findString is not declared total (1768), so no sentence gives it a value at every argument; the sentence 1763-1765 gives it one wherever it speaks. The pairs of this entry are every haystack and needle at an index I > n, n the length of the haystack.
+(2) The sentence speaks at every index. Its words, "starting at a certain `index`", name no domain of the index: they do not restrict it to the positions of the haystack, and where K's text restricts the indices of a string operation it says so, as substrString is "only defined on valid indices" (1753-1755), which the search section does not. The first occurrence starting at I is the least index at or after I at which the substring occurs (kk:t185-find-empty-needle (3)), a phrase that reads at any I. The premise, occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i), so the occurrences of T in S are at indices from 0 to n and at no other (kk:t185-find-empty-needle (2)). At I > n no occurrence is at or after I, at any needle, the empty needle included, and the sentence says -1 where the substring is not found: findString("abc", "c", 5) = -1 and findString("abc", "", 5) = -1.
+(3) What is not a reading. A search from a position of the haystack only, with no value past n, or with some integer value there that no sentence names, rests on no sentence: the sentence names no domain of the index ((2)), and the prelude's note on the functions that are not total (domains.md:14-16) names no input of findString. The text column holds one value, and the entry is settled on it. At the index n itself the sentence speaks as at every index, and kk:t245-rfind-direction (4) gives findString's value there: n at the empty needle, -1 at any other.
+(4) A negative index is the point of kk:t184-find-negative-index, and the empty needle at an index of the string is ruled at kk:t185-find-empty-needle. findChar is its equations over findString (1891-1892) and applies it at its own index, through findString(S1, substrString(S2, 0, 1), I) (1891), so findChar past n is -1 at every search string: each findString it applies is -1 there, and with an empty search string it gives -1 (1892). rfindChar is its equations over rfindString (1893-1894), and past n is the point of kk:t494-rfind-out-of-range, not of this entry.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -26,17 +36,23 @@ quote = "syntax Int ::= findString ( haystack: String , needle: String , index: 
 
 [[ruling.basis]]
 source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1753-1755 (K 7.1.337)"
+quote = "2.  this function is only defined on valid indices (i.e., it is defined when `startIndex < endIndex` and `endIndex` is less than or equal to the string length)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
+
+[[ruling.basis]]
+source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1891-1894 (K 7.1.337)"
 quote = 'rule findChar(S1:String, S2:String, I:Int) => #if findString(S1, substrString(S2, 0, 1), I) ==Int -1 #then findChar(S1, substrString(S2, 1, lengthString(S2)), I) #else #if findChar(S1, substrString(S2, 1, lengthString(S2)), I) ==Int -1 #then findString(S1, substrString(S2, 0, 1), I) #else minInt(findString(S1, substrString(S2, 0, 1), I), findChar(S1, substrString(S2, 1, lengthString(S2)), I)) #fi #fi requires S2 =/=String "" rule findChar(_, "", _) => -1 rule rfindChar(S1:String, S2:String, I:Int) => maxInt(rfindString(S1, substrString(S2, 0, 1), I), rfindChar(S1, substrString(S2, 1, lengthString(S2)), I)) requires S2 =/=String "" rule rfindChar(_, "", _) => -1'
 
-[[reading]]
-name = "not-found"
-statement = "A search from an index past the end finds nothing, and the sentence gives -1."
-answer = 'findString("abc", "c", 5) = -1'
-consequence = "Every index past the end gives -1."
+[[note]]
+implementation = "llvm"
+text = "LLVM's hook_STRING_find (llvm-backend runtime/strings/strings.cpp:105-111 at v0.1.140, the backend K 7.1.337 pins) gives -1 wherever the index is at or past the haystack's length, before any search: so -1 at every I > n and every needle, the empty needle included (measured on K 7.1.337: findString(\"abc\", \"c\", 5) = -1, HOOKPROBE case 01, raw outputs in crates/k-rust/tests/fixtures/reference/hooks/evidence-*). It agrees with the ruling past n. At a negative index, kk:t184-find-negative-index's point, it gives no value: it throws std::invalid_argument (\"Arg too large for int64_t\"; measured, case 33), where the text gives the first occurrence."
 
-[[reading]]
-name = "rest"
-statement = "The sentence describes a search from an index of the string only: past the end nothing is stated, and in each interpretation findString takes some value there or none."
-answer = 'findString("abc", "c", 5) is what each interpretation gives: -1, another integer, or none'
-consequence = "A consumer may compute findString only at an index within the string."
+[[note]]
+implementation = "haskell"
+text = "Haskell's evalFind (kore/src/Kore/Builtin/String.hs:285-302, read in source, not run here) gives -1 at a nonempty needle past the length. At the empty needle it gives 0, the offset of the match in the dropped suffix, not rebased to the haystack: a recorded divergence, docs/compatibility.md:2110 (the STRING.find bullet), against the ruling's -1."
