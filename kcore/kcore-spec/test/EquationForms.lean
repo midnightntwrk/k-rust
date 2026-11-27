@@ -64,4 +64,33 @@ private def binderText (written : Kore.Pattern) : Kore.Definition :=
   if rhsEntailed k (item (eqn args (witness (ex right)) (.top S))) then
     throw (IO.userError "lost free alternative")
 
+private def predPrem (p : Kore.Pattern) := KoreAML.premise ["S"] [p]
+private def inject (p : Kore.Pattern) := ap "wrap" [p]
+private def predClause (pre : Kore.Pattern) (result : Bool) (attrs : List Kore.AppPattern) :=
+  equationAx "pred" ["S"] "Bool" pre (dv "Bool" (toString result)) (.top (srt "Bool")) attrs
+
+private def predExample (innerSort : String) : Kore.Definition × Item := Id.run do
+  let x := ev "x" S
+  let y := ev "y" S
+  let pair := ap "pair" [x, y]
+  let bind := fun n => Kore.Pattern.exist R (evar n S)
+  let base := predPrem (ev "u" S)
+  let inSort := predPrem (inject x)
+  let instanceOfSort := predPrem (inject pair)
+  let guarded := fun branches => Kore.Pattern.and R [.not R (anyOf branches), base]
+  let ex := bind "x" inSort
+  let other := bind "x" (bind "y" instanceOfSort)
+  let decls := [Kore.Sentence.sort ⟨⟨⟨"SortS"⟩⟩, [], []⟩, .sort ⟨⟨⟨"SortBool"⟩⟩, [], []⟩,
+    symbolDecl "pair" ["S","S"] innerSort [], symbolDecl "wrap" ["S"] "S" [],
+    symbolDecl "pred" ["S"] "Bool" [attr "function"]]
+  return (⟨[], [⟨⟨⟨"M"⟩⟩, decls ++ [predClause (guarded [ex,other]) false [attr "owise"],
+    predClause inSort true [], predClause instanceOfSort true []], []⟩]⟩,
+    item (predClause (guarded [ex]) false []))
+
+#eval show IO Unit from do
+  let (k, goal) := predExample "S"
+  unless OwiseEntail.owiseEntailed k goal do throw (IO.userError "missing constructor instance")
+  let (k, goal) := predExample "Bool"
+  if OwiseEntail.owiseEntailed k goal then throw (IO.userError "instance has wrong result sort")
+
 end EquationFormsTest
