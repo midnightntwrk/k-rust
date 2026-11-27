@@ -27,6 +27,8 @@
   disjunct and write no pair. tiecount prints both lists (`kitem_omitted`, `kitem_nojunk_omitted`).
 -/
 import KcoreSpec.TieTokKItem
+import KcoreSpec.TieCheck
+import KcoreSpec.TieHeads
 
 set_option autoImplicit false
 
@@ -166,3 +168,107 @@ theorem kitemOmitted_nil_iff : c.kitemOmitted = [] ↔ ∀ s ∈ c.sortsBelowKIt
 end KItemWritten
 
 end KCore
+
+namespace KCore.TieCheck
+
+open ML
+
+/-- Both names use KCore's spelling, as in `KoreAML.subsortAx`. -/
+abbrev SubsortPair := String × String
+
+/-- Concrete injections that occur in the item and whose pair has no path of written subsort
+axioms (kk:t241). Inspect the application in the pattern, independently of its printed label. -/
+def missingInjections (rel : List (Kore.KSort × Kore.KSort)) (p : KoreAML.P) : List SubsortPair :=
+  let rec visit : KoreAML.P → List SubsortPair → List SubsortPair
+    | .application (.application (.application (.symbol (.symbol "inj")) (.symbol (.sort a)))
+        (.symbol (.sort b))) x, acc =>
+      let acc := visit x acc
+      let pair := ((a.drop 4).toString, (b.drop 4).toString)
+      if a.startsWith "Sort" && b.startsWith "Sort" && a != b &&
+          !rel.contains (Spec.namedSort a, Spec.namedSort b) && !acc.contains pair then pair :: acc
+      else acc
+    | .application a b, acc | .implication a b, acc => visit a (visit b acc)
+    | .existential _ a, acc | .mu _ a, acc => visit a acc
+    | _, acc => acc
+  visit p []
+
+/-- The explicit model condition: the hypothesized subsort sentences and the t399/t401
+injection laws those pairs select. Existing conventions use the written relation including its
+transitive closure. Only this list is hypothetical; the text theory and its index stay fixed. -/
+def subsortConditions (k : Kore.Definition) (ps : List SubsortPair) : List KoreAML.Item :=
+  let ss := ps.map fun (a, b) => KoreAML.subsortAx a b
+  let hypothetical := { k with
+    modules := k.modules.modify (k.modules.length - 1) fun m => { m with sentences := m.sentences ++ ss } }
+  let axioms := ss.filterMap (fun | .axiom ax => some ax | _ => none)
+  let syms := k.symbolDecls
+  let aliases := k.aliasNames
+  let pairs := ps.map fun (a, b) => (KoreAML.srt a, KoreAML.srt b)
+  let usesPair (ax : Kore.Axiom) := (appHeadsOf ax.pattern).any fun
+    | ("inj", [a, b]) => pairs.contains (a, b)
+    | _ => false
+  let laws := (Spec.injAxioms hypothetical ++ Spec.ctorApartAxioms hypothetical).filter usesPair
+  (axioms ++ laws).map fun ax =>
+    KoreAML.trAxiom syms aliases ⟨0, "conditioned", ax⟩
+
+/-- Reuse the text's buckets and check the extra assumptions only in the conditional search. -/
+def conditionedIndex (I : TieIndex) (laws : List KoreAML.Item) : TieIndex :=
+  let extra := index (kgroups [("conditioned", laws)])
+  ⟨I.groups ++ extra.groups, I.sources ++ extra.sources⟩
+
+/-- The constructor entailment from the text and the listed model condition (kk:t423).
+A missing declaration or any other premise outside those sources still prevents a witness. -/
+theorem conditionedCons_sound {Rs Cs Hs k} {X : ConsIndex} {ps : List SubsortPair}
+    {it : KoreAML.Item} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (h : (consWitnessIdx (conditionedIndex (index (kgroups (groups Rs Cs k)))
+      (subsortConditions k ps)) X it).isSome = true)
+    (hI : I ⊧ᴵP theory Rs Cs Hs k)
+    (hcond : ∀ s ∈ subsortConditions k ps, I ⊧ᴵ s.pat) : I ⊧ᴵ it.pat := by
+  let G := groups Rs Cs k ++ [("conditioned", subsortConditions k ps)]
+  have he : conditionedIndex (index (kgroups (groups Rs Cs k))) (subsortConditions k ps) =
+      index (kgroups G) := by simp [G, conditionedIndex, kgroups, index, List.map_append]
+  rw [he, consWitnessIdx_eq] at h
+  apply consEntailed_sound h (KoreAML.defOK_of (sat_definedness hI))
+  intro φ hφ
+  rw [certifyG_kgroups] at hφ
+  apply certify1_sound hφ
+  intro s hs
+  change s ∈ (groups Rs Cs k ++ _).flatMap _ at hs
+  simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+    List.mem_append] at hs
+  exact hs.elim (sat_textSentences hI s) (hcond s)
+
+/-- Classify the cons items left without a text witness. Check each distinct set of missing
+pairs once as a source index, and return the results in the original item order. -/
+def classifyMissingCons (k : Kore.Definition) (I : TieIndex) (X : ConsIndex)
+    (items : List KoreAML.Item) : List (KoreAML.Item × List SubsortPair) :=
+  let rel := Spec.subsortRel k
+  let rows := items.map fun it =>
+    (it, (missingInjections rel it.pat).mergeSort (fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)))
+  let keys := (rows.map Prod.snd).eraseDups.filter (!·.isEmpty)
+  let indices := keys.map fun ps => (ps, conditionedIndex I (subsortConditions k ps))
+  rows.map fun (it, ps) =>
+    let proved := indices.any fun (key, idx) => key == ps && (consWitnessIdx idx X it).isSome
+    (it, if proved then ps else [])
+
+/-- Every conditioned row reported by the classifier holds in each model of the text that
+satisfies the injection laws for exactly the subsort pairs printed on that row. -/
+theorem classifyMissingCons_sound {Rs Cs Hs k} {X : ConsIndex} {items : List KoreAML.Item}
+    {it : KoreAML.Item} {ps : List SubsortPair} (hne : ps ≠ [])
+    (h : (it, ps) ∈ classifyMissingCons k (index (kgroups (groups Rs Cs k))) X items)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k)
+    (hcond : ∀ s ∈ subsortConditions k ps, I ⊧ᴵ s.pat) : I ⊧ᴵ it.pat := by
+  obtain ⟨⟨j, qs⟩, _, hr⟩ := List.mem_map.mp h
+  simp only [Prod.mk.injEq] at hr
+  obtain ⟨rfl, hr⟩ := hr
+  split at hr
+  · rename_i hw
+    obtain rfl := hr
+    obtain ⟨_, hm, hw⟩ := List.any_eq_true.mp hw
+    obtain ⟨key, _, rfl⟩ := List.mem_map.mp hm
+    obtain ⟨he, hw⟩ := Bool.and_eq_true_iff.mp hw
+    obtain rfl := beq_iff_eq.mp he
+    apply conditionedCons_sound (X := X) _ hI hcond
+    simpa using hw
+  · exact (hne hr.symm).elim
+
+end KCore.TieCheck
