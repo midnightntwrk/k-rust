@@ -11,6 +11,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["FLOAT.int2float", "FLOAT.round"]
 reason = '''
 What is stated, under every reading. Int2Float converts an integer to a floating-point number with the specified precision and exponent range (domains.md:1653-1654); roundFloat rounds a float to a specified precision and exponent range (1579-1582). Neither sentence names a direction of rounding, and neither declaration says more (1609, 1661). Where the integer is a nonzero datum of the format, the sentence gives that datum (a zero is kk:t143-float-special-operands's question); the readings below are about the other integers. 5 is no datum of p2x3: with two bits of precision the data near it are 4 and 6, and it lies halfway.
 The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references, settled), so the standard's rounding is not brought in. The literal sentence's 'nearest possible value' (1481-1483) is about literals and names no tie rule either.
