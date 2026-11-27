@@ -554,7 +554,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         LITERAL_EQUAL_PREC_REGEX,
         "weaker",
-        "k-rust inner::parser::scanner Scanner::halt_at (and halt_at_layout at prec(0); the Bison exporter's halting rule alike) stops lexing at the token in every mode and every view, citing kk:t434-literal-equal-prec-regex, where literal-first lexes the literal: the frontend has no channel to record a reading, so it takes none (tests/frontend_registry_rows.rs)",
+        "a program parse lexes the token as the literal by literal-first and records the reading on its answer, success or failure (k-rust inner::ProgramParser: ParsedProgram::readings, ProgramParseError::readings); the rule and configuration views, a literal at prec(0) beside the layout (Scanner::halt_at_layout) and the Bison exporter's halting rule still stop lexing at the token, citing kk:t434-literal-equal-prec-regex, and the CLI prints no record (tests/frontend_registry_rows.rs)",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(

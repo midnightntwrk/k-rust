@@ -25630,11 +25630,12 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_at_two_precedences_and_krun
 
 /// The catalogue's texts of a literal token production that writes its own precedence beside a
 /// regex matching it at its whole length, `kk:t433-literal-own-prec-before-regex` (the literal
-/// at `prec(1)`, the regex at `prec(2)`) and `kk:t434-literal-equal-prec-regex` (both at
-/// `prec(2)`), both unsettled, are valid under each reading, so `kcompile` compiles them: the
-/// point is open only at the step that depends on it. A program parse that meets the token
-/// `abc`, in `kw(abc)` or `name(abc)`, stops there, citing the entry, takes no reading and does
-/// not call the text invalid; `name(cab)`, which holds no such token, is a `Name`.
+/// at `prec(1)`, the regex at `prec(2)`, unsettled) and `kk:t434-literal-equal-prec-regex`
+/// (both at `prec(2)`), are valid under each reading, so `kcompile` compiles them. At t433's
+/// text a program parse that meets the token `abc`, in `kw(abc)` or `name(abc)`, stops there,
+/// citing the entry, takes no reading and does not call the text invalid. At t434's the
+/// registry row decides literal-first: `kw(abc)` runs, `abc` a `Kw`, and `name(abc)` fails to
+/// parse, naming no entry. At both `name(cab)`, which holds no such token, is a `Name`.
 #[test]
 fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and_krun_stops_at_it()
 {
@@ -25645,15 +25646,14 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and
             "T433-LITERAL-OWN-PREC-BEFORE-REGEX",
             1,
             "a higher precedence",
-            "kk:t433-literal-own-prec-before-regex (unsettled)",
+            Some("kk:t433-literal-own-prec-before-regex (unsettled)"),
         ),
         (
             "t434-literal-equal-prec-regex",
             "T434-LITERAL-EQUAL-PREC-REGEX",
             2,
             "the same precedence",
-            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
-             kk:t433-literal-own-prec-before-regex)",
+            None,
         ),
     ] {
         let (root, _) = fixture();
@@ -25672,7 +25672,24 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and
                 .output()
                 .unwrap()
         };
+        if entry.is_none() {
+            let output = krun("kw(abc)");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{directory}: {stderr}");
+            assert!(
+                String::from_utf8_lossy(&output.stdout).contains(r#"\dv{SortKw{}}("abc")"#),
+                "{directory}"
+            );
+            let output = krun("name(abc)");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(!output.status.success(), "{directory}: {stderr}");
+            assert!(
+                stderr.contains("could not parse") && !stderr.contains("kk:"),
+                "{directory}: {stderr}"
+            );
+        }
         for (program, column) in [("kw(abc)", 4), ("name(abc)", 6)] {
+            let Some(entry) = entry else { break };
             let output = krun(program);
             let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(!output.status.success(), "{directory} {program}: {stderr}");
@@ -25758,7 +25775,8 @@ fn the_catalogue_texts_program_view_of_a_module_reaching_id_syntax_holds_k_ident
 /// halt rests on `Id`, `#LowerId` and `#UpperId` (`kk:t438-id-syntax-program-view`): with
 /// `Kw ::= "abc" [token, prec(1)]` the module compiles, a program that writes `abc` stops there
 /// citing `kk:t433-literal-own-prec-before-regex` beside `#LowerId` at 2 with t438 as the view's
-/// basis, and at `prec(2)` `kk:t434-literal-equal-prec-regex`; a program that does not write it
+/// basis, while at `prec(2)` literal-first, `literal-equal-prec-regex`'s default
+/// (`kk:t434-literal-equal-prec-regex`), reads `kw(abc)`'s `abc` as a `Kw`; a program that does not write it
 /// parses, and so does the keyword `true`, whose production writes no prec
 /// (`kk:t432-literal-before-regex`). Reached only through a private import, the view is not
 /// ruled: krust keeps its order, `#LowerId` ahead of the literal, and `kw(abc)` fails to parse
@@ -25790,21 +25808,12 @@ fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syn
             String::from_utf8_lossy(&output.stderr).into_owned(),
         )
     };
-    for (prec, entry, relation) in [
-        (
-            "1",
-            "kk:t433-literal-own-prec-before-regex (unsettled, with \
+    for (prec, entry, relation) in [(
+        "1",
+        "kk:t433-literal-own-prec-before-regex (unsettled, with \
              kk:t438-id-syntax-program-view as the view's basis)",
-            "a higher precedence",
-        ),
-        (
-            "2",
-            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
-             kk:t433-literal-own-prec-before-regex, with kk:t438-id-syntax-program-view as the \
-             view's basis)",
-            "the same precedence",
-        ),
-    ] {
+        "a higher precedence",
+    )] {
         let source = source("", prec);
         let compiled = kcompile_source(&source);
         assert!(
@@ -25829,6 +25838,15 @@ fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syn
             assert!(stdout.contains(token), "{source}{program}: {stdout}");
         }
     }
+    // Level with `#LowerId` at `prec(2)`, literal-first, the registry row's default, gives the
+    // literal: `kw(abc)` is a `Kw`.
+    let source_level = source("", "2");
+    let (success, stdout, stderr) = krun(&source_level, "kw(abc)");
+    assert!(success, "{source_level}{stderr}");
+    assert!(
+        stdout.contains(r#"\dv{SortKw{}}("abc")"#),
+        "{source_level}{stdout}"
+    );
     let source = source("private ", "1");
     let (success, _, stderr) = krun(&source, "kw(abc)");
     assert!(!success, "{source}{stderr}");

@@ -5,10 +5,11 @@
 //!
 //! - `literal-equal-prec-regex` (`kk:t434-literal-equal-prec-regex`, default literal-first): a
 //!   literal token production and a regex matching it at its whole length, both at `prec(2)`.
-//!   The program parser stops lexing at `abc`, citing the entry, in `kw(abc)` and `name(abc)`
-//!   alike: no reading's outcome, so krust takes neither the default nor another reading there,
-//!   and answers fewer programs than literal-first does (`weaker`). The frontend has no channel
-//!   that records a reading, and taking literal-first unrecorded would be a silent decision.
+//!   The program parser lexes `abc` as the literal by the default, parsing `kw(abc)` and
+//!   failing to parse `name(abc)` as an ordinary failure, and records the reading on both
+//!   answers (`ParsedProgram::readings`, `ProgramParseError::readings`); views that carry no
+//!   record still stop at the tie, so krust answers fewer texts than literal-first does
+//!   (`weaker`).
 //! - `kk:t112-prio-owise-written-rejected`, settled at sentences-as-written, so no registry row:
 //!   krust loads and compiles the text kompile rejects (the control that kills the evidence
 //!   mutant `t112-not-a-definition-evidence`), and its run reads the rule's two marks as
@@ -19,9 +20,9 @@ use k_rust::{
     backend::{Backend, BackendOptions, ExecuteRequest, KoreExecutionResult, ReadingModeArg},
     builtin::embedded,
     definition::ResolvedDefinition,
-    inner::{ParseError, ProgramParser},
+    inner::{LITERAL_FIRST, ParseError, ProgramParser},
     k_rust_backend::{
-        open_point::Parameter,
+        open_point::{Parameter, ParameterReading},
         registry_rows::{Disposition, FRONTEND_ROWS, LITERAL_EQUAL_PREC_REGEX, disposition},
     },
     kast::Sort,
@@ -29,7 +30,7 @@ use k_rust::{
         CompilationBackend, CompileOptions, ConfigurationAssembler, ProgramGrammar,
         compile_loaded_definition,
     },
-    kore::printer::Printer,
+    kore::{ast::Pattern, parser::parse_pattern, printer::Printer},
     outer::{LoadOptions, LoadedDefinition, ResolvedSource, load_with_options},
 };
 
@@ -70,74 +71,123 @@ fn frontend_disposition(row: &str) -> Disposition {
     Disposition::parse(stated.krust).expect("a disposition token")
 }
 
-/// What the program parser does at a program of a lexer point's inputs.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// What the program parser does at a program of a lexer point's inputs, with the readings of
+/// registry rows the answer records.
+#[derive(Clone, Debug, Eq, PartialEq)]
 enum Outcome {
-    Parses,
-    NoParse,
-    /// Lexing stops at `abc`, citing `kk:t434-literal-equal-prec-regex`.
-    Halt,
+    /// The program parses; `$PGM`'s KORE pattern, read back by krust's KORE reader, is the
+    /// one given.
+    Parses(Pattern, Vec<ParameterReading>),
+    /// An ordinary failure to parse, naming no catalogue entry.
+    NoParse(Vec<ParameterReading>),
+    /// Lexing stops at `abc`, citing the catalogue entry given.
+    Halt(&'static str),
 }
 
 /// The outcomes of `programs` at `Pgm` under the main module's program parser of `source`.
-fn outcomes(source: &str, module: &str, programs: &[&str]) -> Vec<Outcome> {
-    let definition = load("t434.k", source, module).into_definition();
+/// A halt cites `halt_entry`.
+fn outcomes(
+    source: &str,
+    module: &str,
+    programs: &[&str],
+    halt_entry: &'static str,
+) -> Vec<Outcome> {
+    let loaded = load("t434.k", source, module);
+    let artifacts = compile_loaded_definition(&loaded, CompileOptions::default())
+        .unwrap_or_else(|error| panic!("krust compiles the text: {error:?}"));
+    let definition = loaded.into_definition();
     let resolved = ResolvedDefinition::resolve(&definition).expect("the definition resolves");
     let parser = ProgramParser::from_resolved(&resolved, module).expect("the program grammar");
+    let grammar = ProgramGrammar::new(&definition).expect("the program grammar");
     let pgm = Sort::new("Pgm");
     programs
         .iter()
         .map(|program| match parser.parse(&pgm, program) {
-            Ok(_) => Outcome::Parses,
+            Ok(parsed) => {
+                let mut assembler = ConfigurationAssembler::new(
+                    &grammar,
+                    module,
+                    module,
+                    &artifacts.configuration_variables,
+                );
+                let kore = assembler
+                    .program_kore(&pgm, program, "-")
+                    .unwrap_or_else(|error| panic!("{program}: {error:?}"));
+                let printed = Printer::compact().print_pattern(&kore);
+                let read = parse_pattern(&printed).expect("krust's KORE reader reads its KORE");
+                Outcome::Parses(read, parsed.readings().to_vec())
+            }
             Err(error) => match &*error.error {
                 ParseError::LexingHalt(halt) => {
                     assert_eq!(halt.token, "abc", "{program}: {error}");
-                    assert!(error.to_string().contains(T434_ENTRY), "{program}: {error}");
-                    Outcome::Halt
+                    assert!(error.to_string().contains(halt_entry), "{program}: {error}");
+                    Outcome::Halt(halt_entry)
                 }
-                _ => Outcome::NoParse,
+                ParseError::NoParse { .. } => {
+                    assert!(!error.to_string().contains("kk:"), "{program}: {error}");
+                    Outcome::NoParse(error.readings.clone())
+                }
+                other => panic!("{program}: an unexpected failure {other:?}"),
             },
         })
         .collect()
+}
+
+/// `$PGM`'s KORE pattern for `label(_)` of t434's `Pgm` at the `sort` token `text`, read by
+/// krust's KORE reader.
+fn applied_to_token(label: &str, sort: &str, text: &str) -> Pattern {
+    parse_pattern(&format!(
+        r#"Lbl{label}'LParUndsRParUnds'T434-LITERAL-EQUAL-PREC-REGEX'Unds'Pgm'Unds'{sort}{{}}(\dv{{Sort{sort}{{}}}}("{text}"))"#
+    ))
+    .expect("a KORE pattern")
 }
 
 /// The inputs KRS's frontend test of the point reads (`frontend_readings.rs`, `T434`): the two
 /// programs where the readings part, and the control `name(cab)`, a `Name` under both.
 const T434_PROGRAMS: [&str; 3] = ["kw(abc)", "name(abc)", "name(cab)"];
 
-/// At `kk:t434-literal-equal-prec-regex`'s text krust's program parser stops at `abc` in both
-/// programs that write it, citing the entry, and parses the control: the outcome of no reading
-/// (literal-first parses `kw(abc)`; prec-order parses exactly one of the two), so it takes no
-/// reading, the default literal-first included, and its disposition is `weaker`. The contrast,
-/// the same grammar with the literal's `prec(2)` not written, is `kk:t432-literal-before-regex`'s
-/// settled case: `kw(abc)` parses and `name(abc)` does not, with no halt, so the halt's cause is
-/// the precedence the literal token production writes, level with the regex's.
+/// At `kk:t434-literal-equal-prec-regex`'s text the registry row decides literal-first, under
+/// which `abc` lexes as `Kw`'s literal: krust's program parser parses `kw(abc)`, to `$PGM`'s
+/// `kw` of the `Kw` token, and fails to parse `name(abc)` as an ordinary failure that names no
+/// entry, recording the reading at both, whose answers rest on it (under prec-order the lexer
+/// may give `Name`'s token, and the answers swap); the control `name(cab)`, a `Name` under every
+/// reading, parses with no reading recorded. The disposition stays `weaker`: the record reaches
+/// a caller of the program parser only, the rule and configuration views and the Bison exporter
+/// still stop at the tie, and so does a literal at `prec(0)` level with the layout. The contrast
+/// at the cause: the regex at `prec(3)`, one above the literal's, where lexing still stops at
+/// `abc`, citing `kk:t433-literal-own-prec-before-regex`, in both programs that write it.
 #[test]
-fn a_literal_level_with_a_regex_halts_and_takes_no_reading_of_literal_equal_prec_regex() {
-    use Outcome::{Halt, NoParse, Parses};
+fn a_literal_level_with_a_regex_lexes_by_literal_first_and_records_it() {
     let row = Parameter::named(LITERAL_EQUAL_PREC_REGEX);
     assert!(row.is_none(), "a frontend row is no backend parameter");
+    let literal_first = vec![ParameterReading {
+        parameter: LITERAL_EQUAL_PREC_REGEX,
+        reading: LITERAL_FIRST,
+    }];
     assert_eq!(
-        outcomes(T434_TEXT, T434_MODULE, &T434_PROGRAMS),
-        [Halt, Halt, Parses]
+        outcomes(T434_TEXT, T434_MODULE, &T434_PROGRAMS, T434_ENTRY),
+        [
+            Outcome::Parses(applied_to_token("kw", "Kw", "abc"), literal_first.clone()),
+            Outcome::NoParse(literal_first),
+            Outcome::Parses(applied_to_token("name", "Name", "cab"), Vec::new()),
+        ]
     );
-    // The readings' outcomes at kw(abc) and name(abc) (the entry's [[reading]] answers).
-    let literal_first = [Parses, NoParse];
-    let prec_order = [[Parses, NoParse], [NoParse, Parses]];
-    let krust = [Halt, Halt];
-    assert_ne!(krust, literal_first);
-    assert!(!prec_order.contains(&krust));
     assert_eq!(
         frontend_disposition(LITERAL_EQUAL_PREC_REGEX),
         Disposition::Weaker
     );
 
-    let unwritten = "module T434-LITERAL-EQUAL-PREC-REGEX\n  syntax Name ::= r\"[a-c]+\" \
-                     [token, prec(2)]\n  syntax Kw ::= \"abc\" [token]\n  syntax Pgm ::= kw(Kw) \
-                     | name(Name)\n  configuration <k> $PGM:Pgm </k>\nendmodule\n";
+    let higher = "module T434-LITERAL-EQUAL-PREC-REGEX\n  syntax Name ::= r\"[a-c]+\" \
+                  [token, prec(3)]\n  syntax Kw ::= \"abc\" [token, prec(2)]\n  syntax Pgm ::= \
+                  kw(Kw) | name(Name)\n  configuration <k> $PGM:Pgm </k>\nendmodule\n";
+    let t433 = "kk:t433-literal-own-prec-before-regex";
     assert_eq!(
-        outcomes(unwritten, T434_MODULE, &T434_PROGRAMS),
-        [Parses, NoParse, Parses]
+        outcomes(higher, T434_MODULE, &T434_PROGRAMS, t433),
+        [
+            Outcome::Halt(t433),
+            Outcome::Halt(t433),
+            Outcome::Parses(applied_to_token("name", "Name", "cab"), Vec::new()),
+        ]
     );
 }
 

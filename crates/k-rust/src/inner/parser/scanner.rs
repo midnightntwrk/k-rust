@@ -202,6 +202,18 @@ struct Lexeme {
     sorts: BTreeSet<Sort>,
 }
 
+/// How a token whose lexing [`Scanner::halt_at`] judges stands.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) enum TokenLexing {
+    /// Lexing stops at the token.
+    Halt(HaltReason),
+    /// A literal token production that writes `prec(p)` spells the token, a regex at `p`
+    /// matches it at its whole length and none at a higher precedence does, and the literal is
+    /// the scanner's winner: the token is the literal by literal-first, the reading
+    /// `literal-equal-prec-regex` decides, which the parse records.
+    LiteralFirstTie,
+}
+
 impl Lexeme {
     /// Whether lexing may halt at a token this literal spells ([`Scanner::halt_at`]): a token
     /// production writes its own precedence for it, or two productions give it two.
@@ -406,6 +418,15 @@ impl Scanner {
     /// The regex reported is the competing one at the highest precedence, then of the smallest
     /// canonical form, so a regex at a higher precedence is reported before one at the same.
     ///
+    /// Where every competing regex is at `p` itself (`kk:t434-literal-equal-prec-regex`), the
+    /// registry row `literal-equal-prec-regex` decides the default literal-first: the literal is
+    /// taken ahead. In a program view, where the literal is `winner`, the scanner's winner there
+    /// (the key order puts a literal ahead of a regex at equal length and precedence, and only a
+    /// lexeme of K's own rule syntax goes before it), the token is the literal and the parse
+    /// records the reading ([`TokenLexing::LiteralFirstTie`]). In the rule and configuration
+    /// view, whose parses carry no record of a reading to their caller, and where a regex of K's
+    /// own syntax would win the tie, lexing stops there as before.
+    ///
     /// A literal two productions give two precedences stops lexing at every token it spells,
     /// whatever else matches there (`kk:t430-literal-two-prec`, two token productions, and
     /// `kk:t431-literal-keyword-and-token`, a keyword beside one, both unsettled): which of its
@@ -415,15 +436,16 @@ impl Scanner {
         input: &str,
         position: usize,
         end: usize,
+        winner: usize,
         view: LexingView,
         unruled: &BTreeSet<Sort>,
-    ) -> Option<HaltReason> {
-        let literal = self.literal_at(input, position, end)?;
+    ) -> Option<TokenLexing> {
+        let (literal_index, literal) = self.literal_at(input, position, end)?;
         if let Some(declarations) = &literal.precedence_conflict {
-            return Some(HaltReason::TwoPrecedences {
+            return Some(TokenLexing::Halt(HaltReason::TwoPrecedences {
                 literal: literal.item.description(),
                 declarations: declarations.clone(),
-            });
+            }));
         }
         let literal_site = literal.token_precedence_site.as_ref()?;
         let regex = self
@@ -441,26 +463,33 @@ impl Scanner {
                     .cmp(&right.precedence)
                     .then_with(|| right.key.cmp(&left.key))
             })?;
-        Some(HaltReason::BesideRegex {
+        if regex.precedence == literal.precedence
+            && view != LexingView::RuleOrConfiguration
+            && winner == literal_index
+        {
+            return Some(TokenLexing::LiteralFirstTie);
+        }
+        Some(TokenLexing::Halt(HaltReason::BesideRegex {
             view,
             literal_declaration: literal_site.declaration(Some(literal.precedence)),
             regex: regex.item.description(),
             regex_declaration: regex
                 .declaration
                 .declaration(regex.declared.then_some(regex.precedence)),
-        })
+        }))
     }
 
-    /// The literal lexeme that spells `input[position..end]`, when lexing may halt at it.
-    fn literal_at(&self, input: &str, position: usize, end: usize) -> Option<&Lexeme> {
+    /// The literal lexeme that spells `input[position..end]`, with its id, when lexing may halt
+    /// at it.
+    fn literal_at(&self, input: &str, position: usize, end: usize) -> Option<(usize, &Lexeme)> {
         input
             .as_bytes()
             .get(position)
             .and_then(|byte| self.terminals_by_first_byte.get(byte))
             .into_iter()
             .flatten()
-            .map(|index| &self.lexemes[*index])
-            .find(|lexeme| {
+            .map(|index| (*index, &self.lexemes[*index]))
+            .find(|(_, lexeme)| {
                 lexeme.may_halt() && match_lexeme(&lexeme.item, input, position) == Some(end)
             })
     }
@@ -471,7 +500,10 @@ impl Scanner {
     /// whole length (`kk:t433-literal-own-prec-before-regex` where `p` is below zero,
     /// `kk:t434-literal-equal-prec-regex` where it is zero). The scanner gives layout every text a
     /// token does not outmatch; for such a literal that is a reading of the open point, so it
-    /// takes none and stops. A literal two productions give two precedences stops there too.
+    /// takes none and stops. At `p` zero the registry row `literal-equal-prec-regex` decides
+    /// literal-first, which would give the literal; the scanner gives layout the text, so
+    /// lexing stops there rather than read it against the default (`weaker`). A literal two
+    /// productions give two precedences stops there too.
     pub(super) fn halt_at_layout(
         &self,
         layout: &Layout,
@@ -480,7 +512,7 @@ impl Scanner {
         end: usize,
         view: LexingView,
     ) -> Option<HaltReason> {
-        let literal = self.literal_at(input, position, end)?;
+        let (_, literal) = self.literal_at(input, position, end)?;
         if let Some(declarations) = &literal.precedence_conflict {
             return Some(HaltReason::TwoPrecedences {
                 literal: literal.item.description(),
