@@ -19,7 +19,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 | Value item (Faithful.lean:366–367) | C | At every Int, String and Bool spelling for which t405 states singleton denotation. Bytes alone need not have any literal singleton. |
 | Distinctness (Faithful.lean:368–371) | C | At every pair distinguished by the Int, Bool or String sentences (Spec.lean:621,655,771). Bytes alone need not distinguish even two different byte strings. |
 | Silent hook (Faithful.lean:758–762) | C | A detached head has no own graph. A retained head total on well-sorted inputs has no silent fallback instance. At a retained silent point the literal hook convention emits nothing (Spec.lean:924–934). The hook reading at foreign and cell sorts supplies only the specified nilpotence (Spec.lean:569,919). |
-| Fallback equation (Faithful.lean:763–765) | C | Generated sort predicates have a clause which cannot fail (E, ModelEmptyInhabited.lean:854). For user functions, check a catch-all clause or coverage by typed pattern rows, integer comparison regions, or both Boolean arguments. Otherwise the priority equations (SpecConv.lean:1522,1642) leave uncovered calls open. |
+| Fallback equation (Faithful.lean:763–765) | C | Generated sort predicates have a clause which cannot fail (E, ModelEmptyInhabited.lean:854). For user functions, check a catch-all clause or coverage by typed pattern rows, normalized injections, integer comparison regions, or both Boolean arguments. Otherwise the priority equations (SpecConv.lean:1522,1642) leave uncovered calls open. |
 
 ## Discharged obligations
 
@@ -35,6 +35,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   `exists_not_fails_of_functionsCovered` eliminates the equation disjunct under `functionsCovered`, using `EmptyInh.sortPreds_noFail` for generated predicates.
   `schemaFallback_of_coverage` also admits a retained head where `hook_total` rules out a missing result.
   The checks run beside the tie and inspect declarations and clause syntax.
+  The in-reach FLOAT.abs countermodel in `test/SchemaFallback.lean` refutes a general discharge at silent points.
 
 ## Not entailed, and why (the claim lists these; owner, 2026-11-25)
 
@@ -44,10 +45,10 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   sentence (t405 (3) gives Float's only at literals whose values K's text states, Bytes' none).
 * The parameter graph of a symbol whose hook no registry interprets (`impl = none`): no catalogue
   entry rules it yet.
-* `SchemaFallback` is named per source in the claim, not by the checks above: the readings the
-  executor takes at silent points (kk:t13-fn-no-equation#closure-none, the registry rows at t202,
-  t208, t175, t179, t450, t355, t356) and the gaps at total points (t14, t296, t170), as KCore's
-  per-source classification of 2026-11-25 (L29c) lists them. Non-literal strings at Int or Bool and non-canonical spellings are
+* At an uncovered function call Γ writes a fallback equation (t13). A total function must have
+  a value even where no clause fixes one (t14). At a silent hook call the parsed parameter selects bottom,
+  even at unit bases where t202/t208 select an integer and at points without a decided row.
+  See `designs/schema-fallback-silent-points.md` for every silent head and each ruling's scope. Non-literal strings at Int or Bool and non-canonical spellings are
   never named by Γ (`den` writes each value's own literal), so nothing here concerns them.
 
 ## Consistency under the census readings (L32)
@@ -251,6 +252,30 @@ def silentHooksCovered (k : Kore.Definition) (c : Semantics) : Bool :=
   hookSigs.all fun sig =>
     !silentKey sig.name || ds.contains sig.name || (shapes && !partialHooks.contains sig.name)
 
+/-- Detect an own bottom graph of the silent disjunct at these exact arguments.
+A missing hook answer alone does not suffice: the parameter can give a sorted value. -/
+def silentBottomAt (k : Kore.Definition) (c : Semantics) (f : KCore.Sym) (vs : List GroundTerm) : Bool :=
+  (lookupSig hookSigs f).any (fun sig => c.sortsOf vs == some sig.args) &&
+    hook f vs == some none && silent f vs && (c.fallback f vs).isNone &&
+    own k c (KoreAML.den (symApp c f (GroundTerm.koreList c vs)) ≡ ⊥)
+
+/-- A single model of the text giving the application an element refutes the schema
+when the parsed semantics claims an own bottom graph at the same point. -/
+theorem not_schemaFallback_of_silentValue {f : KCore.Sym} {vs : List GroundTerm}
+    (h : silentBottomAt k c f vs = true) {M : Type} [Inhabited M]
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k)
+    {e : Valuation M} {a : M} (hv : (KoreAML.den (symApp c f (GroundTerm.koreList c vs))).interpret I e a) :
+    ¬ SchemaFallback Rs Cs Hs k c := by
+  obtain ⟨⟨⟨⟨hs, hn⟩, hp⟩, hfb⟩, ho⟩ := (by simpa only [silentBottomAt, Bool.and_eq_true,
+    Option.any_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] using h)
+  obtain ⟨sig, hk, hvs⟩ := hs
+  obtain ⟨hmem, rfl⟩ := lookupSig_spec hk
+  intro hschema
+  have hitem : ΓFallback c (KoreAML.den (symApp c sig.name (GroundTerm.koreList c vs)) ≡ ⊥) :=
+    .inl ⟨sig, vs, hmem, hvs, hn, hp, by rw [hfb]⟩
+  have empty := hschema M inferInstance I hI _ hitem (fun s hs hd => DetachedB.clean_spec ho ⟨s, hs, hd⟩)
+  exact ((interp_equal (defOK_of (sat_definedness hI))).mp (empty e a) a).mp hv
+
 /-- A nullary unconditional clause, or an unconditional clause with the sole argument X of its sort. -/
 def coversFnArgs (fn : Fn) (cl : Clause) : Bool :=
   cl.req.isNone && cl.pre.isTop &&
@@ -277,10 +302,89 @@ private theorem mem_fallbackRows {fn : Fn} {r : List Term} (h : r ∈ fallbackRo
   obtain ⟨⟨⟨hr, hp⟩, ht⟩, hn⟩ := hrow
   exact ⟨cl, hm, hr, Cond.eq_top_of_isTop hp, ht, nodup_of_eq_true hn, rfl⟩
 
+private theorem exists_not_fails_of_row {fn : Fn} {r : List Term} {vs : List GroundTerm}
+    (hr : r ∈ fallbackRows c fn) (hm : RowMatches c r vs) (hvs : c.sortsOf vs = some fn.args) :
+    ∃ cl ∈ fn.clauses, ¬ Fails c vs cl := by
+  obtain ⟨cl, hc, hreq, hpre, hp, hn, rfl⟩ := mem_fallbackRows hr
+  obtain ⟨σ, hkeys, hm, hs⟩ := rowMatches_subst hm hp hvs hn
+  refine ⟨cl, hc, EmptyInh.not_fails_of hreq hpre (σ := σ) ?_ hm⟩
+  intro i hi s hiSort
+  have hiKey : i ∈ σ.map (·.1) := by
+    simpa [hkeys, Clause.leftVars, Clause.condVars, hreq, hpre, varOccsCond] using hi
+  obtain ⟨v, hv, hmem⟩ := lookup_of_mem_keys σ hiKey
+  obtain ⟨_, hsort, hvSort⟩ := hs _ hmem
+  exact ⟨v, hv, Option.some.inj (hsort.symm.trans hiSort) ▸ hvSort⟩
+
+/-- An injected variable at an intermediate sort also matches injections from below it. -/
+private def injectedVar (c : Semantics) (a b : Srt) (cl : Clause) : Bool :=
+  cl.req.isNone && cl.pre.isTop && cl.vars.any fun d =>
+    cl.vars == [d] && c.subsorts.contains (d, b) && (a == d || c.subsorts.contains (a, d)) &&
+      Term.beqList cl.pats [.inj d b (.var 0)]
+
+private theorem injectedVar_sound {a b : Srt} {cl : Clause} {w : GroundTerm}
+    (hr : injectedVar c a b cl = true) (hw : c.sortOf w = some a) (hi : w.isInj = false) :
+    ¬ Fails c [.inj a b w] cl := by
+  simp only [injectedVar, Bool.and_eq_true, List.any_eq_true, Bool.or_eq_true, beq_iff_eq,
+    Option.isNone_iff_eq_none, List.contains_iff_mem] at hr
+  obtain ⟨⟨hreq, hpre⟩, d, _, ⟨⟨hd, _⟩, hsub⟩, hp⟩ := hr
+  have bind (v : GroundTerm) (hv : c.sortOf v = some d)
+      (he : injNormal d b v = .inj a b w) : ¬ Fails c [.inj a b w] cl := by
+    refine EmptyInh.not_fails_of hreq (Cond.eq_top_of_isTop hpre) (σ := [(0, v)]) ?_ ?_
+    · intro i _ t ht
+      rw [hd] at ht
+      cases i with
+      | zero => cases ht; exact ⟨v, rfl, hv⟩
+      | succ => simp at ht
+    · rw [Det.Term.beqList_sound hp, ← he]
+      exact .cons (.inj (.var rfl)) .nil
+  rcases hsub with rfl | hsub
+  · exact bind w hw (injNormal_of_not_inj hi)
+  · exact bind (.inj a d w) (sortOf_inj.mpr ⟨hsub, hi, hw, rfl⟩) rfl
+
+private def injectedCtor (a b : Srt) (k : CtorSig) : List Term :=
+  [.inj a b (.app k.name ((List.range k.args.length).map Term.var))]
+
+private theorem varsMatch (is : List Nat) (ws : List GroundTerm) (h : is.length = ws.length) :
+    RowMatches c (is.map Term.var) ws := by
+  induction is generalizing ws with
+  | nil => cases ws <;> simp_all; exact .nil
+  | cons i is ih =>
+    cases ws with
+    | nil => simp at h
+    | cons w ws => exact .cons .var (ih _ (by simpa using h))
+
+/-- At a sort generated only by injections the injected core is never another injection.
+Cover it with a variable at an intermediate sort or with rows for all its constructors. -/
+def injectionsCovered (c : Semantics) (fn : Fn) : Bool :=
+  fn.args.any fun b => fn.args == [b] && c.enumerable b && c.ctorSigs.all (·.result != b) &&
+    c.subsorts.all fun (a, t) => t != b || fn.clauses.any (injectedVar c a b) ||
+      (c.enumerable a && c.ctorSigs.all fun k => k.result != a ||
+        (fallbackRows c fn).any (Term.beqList (injectedCtor a b k)))
+
+theorem injectionsCovered_sound {fn : Fn} {vs : List GroundTerm} (h : injectionsCovered c fn = true)
+    (hvs : c.sortsOf vs = some fn.args) : ∃ cl ∈ fn.clauses, ¬ Fails c vs cl := by
+  simp only [injectionsCovered, List.any_eq_true, List.all_eq_true, Bool.and_eq_true,
+    Bool.or_eq_true, beq_iff_eq, bne_iff_ne] at h
+  obtain ⟨b, _, ⟨⟨ha, he⟩, hct⟩, hall⟩ := h
+  obtain ⟨v, rfl, hv⟩ := EmptyInh.sortsOf_single (ha ▸ hvs)
+  rcases enumerable_value he hv with ⟨f, ws, k, _, hk, hr, _⟩ | ⟨a, w, rfl, hab, hw, hi⟩
+  · exact (hct k (lookupSig_spec hk).1 hr).elim
+  rcases hall (a,b) hab with (hne | ⟨cl, hc, hrow⟩) | ⟨hea, hctors⟩
+  · exact (hne rfl).elim
+  · exact ⟨cl, hc, injectedVar_sound hrow hw hi⟩
+  rcases enumerable_value hea hw with ⟨f, ws, k, rfl, hk, hr, hws⟩ | ⟨_, _, rfl, _⟩
+  · obtain ⟨km, rfl⟩ := lookupSig_spec hk
+    obtain ⟨r, hr', hpat⟩ := (hctors k km).resolve_left (not_not_intro hr)
+    rw [← Det.Term.beqList_sound hpat] at hr'
+    apply exists_not_fails_of_row hr' _ hvs
+    exact .cons (.inj (.ctor (by simp [Semantics.isCtor, hk])
+      (varsMatch _ _ (by simpa using (sortsOf_length hws).symm)))) .nil
+  · cases hi
+
 /-- A single catch-all clause, exhaustive constructor/injection rows, or exhaustive unary scalar guards. -/
 def functionArgsCovered (c : Semantics) (fn : Fn) : Bool :=
   fn.clauses.any (coversFnArgs fn) || c.covers (Semantics.coverFuel fn) fn.args (fallbackRows c fn) ||
-    (FallbackScalar.intCovered c fn || FallbackScalar.boolCovered c fn)
+    (injectionsCovered c fn || FallbackScalar.intCovered c fn || FallbackScalar.boolCovered c fn)
 
 /-- User functions have covering clauses. Generated predicates are covered by construction. -/
 def functionsCovered (c : Semantics) : Bool :=
@@ -312,8 +416,10 @@ theorem exists_not_fails_of_functionsCovered (h : functionsCovered c = true)
   rcases List.mem_append.mp hf with hu | hg
   · rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp h fn hu) with hpat | hscalar
     case inr =>
-      rcases Bool.or_eq_true_iff.mp hscalar with hi | hb
-      · exact FallbackScalar.intCovered_sound hi hvs
+      rcases Bool.or_eq_true_iff.mp hscalar with hj | hb
+      · rcases Bool.or_eq_true_iff.mp hj with hj | hi
+        · exact injectionsCovered_sound hj hvs
+        · exact FallbackScalar.intCovered_sound hi hvs
       · exact FallbackScalar.boolCovered_sound hb hvs
     rcases Bool.or_eq_true_iff.mp hpat with hcl | hrows
     · exact exists_not_fails_of_catchAll hvs hcl
@@ -322,15 +428,7 @@ theorem exists_not_fails_of_functionsCovered (h : functionsCovered c = true)
         obtain ⟨cl, _, _, _, hp, _, rfl⟩ := mem_fallbackRows hr
         exact ⟨_, rowTyped_of_sorts hp⟩
       obtain ⟨r, hr, hm⟩ := covers_sound _ _ _ hrows ht vs hvs
-      obtain ⟨cl, hc, hreq, hpre, hp, hn, rfl⟩ := mem_fallbackRows hr
-      obtain ⟨σ, hkeys, hm, hs⟩ := rowMatches_subst hm hp hvs hn
-      refine ⟨cl, hc, EmptyInh.not_fails_of hreq hpre (σ := σ) ?_ hm⟩
-      intro i hi s hiSort
-      have hiKey : i ∈ σ.map (·.1) := by
-        simpa [hkeys, Clause.leftVars, Clause.condVars, hreq, hpre, varOccsCond] using hi
-      obtain ⟨v, hv, hmem⟩ := lookup_of_mem_keys σ hiKey
-      obtain ⟨_, hsort, hvSort⟩ := hs _ hmem
-      exact ⟨v, hv, Option.some.inj (hsort.symm.trans hiSort) ▸ hvSort⟩
+      exact exists_not_fails_of_row hr hm hvs
   · exact EmptyInh.sortPreds_noFail fn hg vs hvs
 
 /-- Both checks beside the tie discharge its fallback hypothesis at this pair. -/
