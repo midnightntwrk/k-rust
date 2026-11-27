@@ -665,3 +665,73 @@ fn a_cached_query_answer_is_not_shared_between_reading_modes() {
         );
     }
 }
+
+/// A conditional subject `chkI(ite(gtI(F, 0), 1, 2))` on a path where `gtI(F, 5)`, and a rule
+/// that matches only the second operand. Only the solver refutes the second branch's condition
+/// `¬(F > 0) ∧ F > 5`, and only by reading `F` as one value.
+#[cfg(feature = "z3")]
+const CONDITIONAL: &str = r#"
+  hooked-symbol iteI{}(SortBool{}, SortInt{}, SortInt{}) : SortInt{}
+    [function{}(), total{}(), hook{}("KEQUAL.ite")]
+  symbol pick{}(SortInt{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(pick{}(\dv{SortInt{}}("2")), \top{SortC{}}()),
+      atI{}(\dv{SortInt{}}("2"))) [label{}("second")]
+"#;
+
+#[cfg(feature = "z3")]
+fn conditional_step(
+    definition: &BackendDefinition,
+    solver: &k_rust_backend::smt::Z3Solver,
+    value: &str,
+) -> k_rust_backend::rewrite::RewriteResult {
+    let compare = |bound: &str| {
+        internal_term(
+            definition,
+            &format!(r#"gtI{{}}({value}, \dv{{SortInt{{}}}}("{bound}"))"#),
+        )
+    };
+    let start = format!(
+        r#"pick{{}}(iteI{{}}(gtI{{}}({value}, \dv{{SortInt{{}}}}("0")), \dv{{SortInt{{}}}}("1"), \dv{{SortInt{{}}}}("2")))"#
+    );
+    let truth = internal_term(definition, r#"\dv{SortBool{}}("true")"#);
+    let pattern = Pattern {
+        term: internal_term(definition, &start),
+        constraints: vec![k_rust_backend::rule::Predicate::Equals(truth, compare("5"))],
+    };
+    k_rust_backend::rewrite::rewrite_step_with_solver(
+        definition,
+        &pattern,
+        &mut k_rust_backend::fresh::FreshCounter::default(),
+        solver,
+    )
+    .expect("the step does not stop")
+}
+
+/// A step with no reading scope withholds the point, so the solver does not pose the query that
+/// refutes the conditional's second branch. Keeping that branch would give the step a successor
+/// `atI(2)` that the readings with sentence (b) do not have, so the step ends undecided at the
+/// point, naming the rule, rather than with that extra final. The contrast is the same subject
+/// over a `SortOdd` value (an unknown hook, outside the point): the solver refutes the branch, the
+/// rule does not apply, and the subject is stuck.
+#[cfg(feature = "z3")]
+#[test]
+fn a_query_withheld_at_a_hookless_literal_leaves_the_branch_undecided() {
+    use k_rust_backend::rewrite::RewriteResult;
+    let source = format!("{SPLIT}{CONDITIONAL}");
+    let definition = definition(&source);
+    let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
+    let hookless = conditional_step(&definition, &solver, r#"fK{}(\dv{SortKey{}}("a"))"#);
+    assert!(
+        matches!(
+            &hookless,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::OpenPoint { rule_id, point },
+                ..
+            } if rule_id == "second" && *point == POINT
+        ),
+        "{hookless:#?}"
+    );
+    let opaque = conditional_step(&definition, &solver, r#"fO{}(\dv{SortOdd{}}("a"))"#);
+    assert!(matches!(opaque, RewriteResult::Stuck(_)), "{opaque:#?}");
+}

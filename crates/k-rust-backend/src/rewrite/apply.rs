@@ -78,6 +78,7 @@ use super::{
     AppliedRule, GeneralUnificationRecovery, IndeterminateReason, NormalizedSuccessor, Pattern,
     RecoveredMatch, StateNames, TrivialApplication, Truth, collection_unification_definedness,
     conjunctively_contains_alpha_equivalent, extend_unique, freshen_unbound_rule_variables,
+    predicates::{Refutation, solver_refutation},
     predicates_truth, recover_boolean_matches, recover_equality_matches,
     recover_function_equality_match, recover_functional_symbolic_match,
     recover_general_unification, recover_indeterminate_match, recover_ite_matches,
@@ -1231,7 +1232,11 @@ fn recover_by_split(
         ));
     }
     // A branch whose condition the path refutes, by its known predicates or then by the
-    // solver, is dropped before its operand is matched (`recover_ite_matches`).
+    // solver, is dropped before its operand is matched (`recover_ite_matches`). A query that
+    // took no reading of a hookless literal it needed leaves the branch undecided
+    // (`Refutation::Undecided`): keeping it would give a successor the readings that refute it
+    // do not have, so the attempt ends at the point instead.
+    let undecided = Cell::new(false);
     let mut refuted = |condition: &Predicate| -> Stoppable<bool> {
         let mut known = pattern.constraints.clone();
         extend_unique(&mut known, inherited_conditions.iter().cloned());
@@ -1249,10 +1254,14 @@ fn recover_by_split(
             return Ok(true);
         }
         known.extend(simplified);
-        Ok(matches!(
-            context.solver.is_sat(&known, &Substitution::new())?,
-            Ok(Satisfiability::Unsat)
-        ))
+        Ok(match solver_refutation(context.solver, &known)? {
+            Refutation::Refuted => true,
+            Refutation::NotRefuted => false,
+            Refutation::Undecided => {
+                undecided.set(true);
+                false
+            }
+        })
     };
     if let Some(matches) =
         recover_ite_matches(definition, substitution.clone(), remainder, &mut refuted)
@@ -1261,6 +1270,14 @@ fn recover_by_split(
             Ok(matches) => matches,
             Err(stop) => return Some(Err(stop)),
         };
+        if undecided.get() {
+            return Some(Ok(RuleAttempt::Indeterminate(
+                IndeterminateReason::OpenPoint {
+                    rule_id: rule.attributes.unique_id.clone(),
+                    point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                },
+            )));
+        }
         return Some(combine_rule_attempts(
             matches
                 .into_iter()

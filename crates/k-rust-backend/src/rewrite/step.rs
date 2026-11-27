@@ -86,7 +86,9 @@ use super::{
     apply::{exclude_defined, restrict_to_undefined, undefined_successor_application},
     apply_rule,
     execute::{SuccessorCheck, UndefinedSuccessor, normalize_successor},
-    extend_unique, predicates_truth,
+    extend_unique,
+    predicates::{Refutation, solver_refutation},
+    predicates_truth,
     refutation_memo::RefutationMemo,
     restricted_to,
     roles::{DefinedSubcase, SequentialSubject},
@@ -883,7 +885,11 @@ fn blocking_entry<'t>(
         let Some(may_apply) = may_apply else {
             continue;
         };
-        if may_have_instance(definition, &instances.constraints, solver)? {
+        // A query undecided at a hookless literal counts as one that may have an instance, the
+        // weaker verdict here: it is undecided only in work that takes no reading (no scope, a
+        // withholding or a strict scope), which stops at the entry's own point,
+        // `rule-blocks-with-undefined-result` (`blocking_answer`), so no step is decided by it.
+        if !may_have_instance(definition, &instances.constraints, solver)?.refuted() {
             // Where it may apply, its place in the order decides the step: listed, as a
             // candidate whose left-hand side may match the subject (`coverage::Selection`).
             crate::coverage::note_offered(&may_apply.attributes.unique_id);
@@ -1525,7 +1531,10 @@ pub(super) struct SequentialDeterminism {
 
 impl SequentialDeterminism {
     /// Whether the two sub-cases are not shown disjoint. A stop is no answer, so it is returned
-    /// rather than read as a possible overlap.
+    /// rather than read as a possible overlap. A query not posed (undecided, or one that took no
+    /// reading of a hookless literal, [`Refutation::Undecided`]) is a possible overlap, the
+    /// weaker verdict: it marks the trace as one that may have dropped a successor, which only
+    /// keeps a proof from certifying it.
     fn may_overlap(
         left: &[Predicate],
         right: &[Predicate],
@@ -1667,25 +1676,31 @@ fn rule_has_one_successor(rule: &RewriteRule) -> bool {
         })
 }
 
-/// Whether `constraints` may have an instance: `false` only when they are refuted, by their
-/// constants, a finite constructor domain or an `Unsat` answer. A stop is no answer, so it is
-/// returned.
+/// Whether `constraints` may have an instance: refuted by their constants, a finite constructor
+/// domain or an `Unsat` answer; undecided where the query took no reading of a hookless literal
+/// it needed ([`Refutation::Undecided`]). A stop is no answer, so it is returned.
 fn may_have_instance(
     definition: &BackendDefinition,
     constraints: &[Predicate],
     solver: &dyn SmtSolver,
-) -> Stoppable<bool> {
+) -> Stoppable<Refutation> {
     Ok(match predicates_truth(constraints) {
-        Truth::False => false,
-        Truth::True => true,
-        Truth::Unknown => {
-            !violates_finite_constructor_domain(definition, constraints)
-                && !matches!(
-                    solver.is_sat(constraints, &Substitution::new())?,
-                    Ok(Satisfiability::Unsat)
-                )
+        Truth::False => Refutation::Refuted,
+        Truth::True => Refutation::NotRefuted,
+        Truth::Unknown if violates_finite_constructor_domain(definition, constraints) => {
+            Refutation::Refuted
         }
+        Truth::Unknown => solver_refutation(solver, constraints)?,
     })
+}
+
+/// The step that ends undecided at a hookless literal a feasibility query of `rule_id`'s
+/// candidate needed ([`Refutation::Undecided`]).
+fn undecided_feasibility(rule_id: &str) -> IndeterminateReason {
+    IndeterminateReason::OpenPoint {
+        rule_id: rule_id.to_owned(),
+        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+    }
 }
 
 /// Simplify the constraints of `remaining` under those of `pattern`, recording the work.
@@ -1762,24 +1777,30 @@ pub(super) enum SuccessorSatisfiability {
 
 /// `checked`, a candidate's successor check, with a successor its normalization counted defined
 /// shown undefined when `satisfiability` asks and its normalized constraints have no instance.
-/// The obligation named is those refuted constraints.
+/// The obligation named is those refuted constraints. `None` where the query was undecided at a
+/// hookless literal ([`Refutation::Undecided`]): the successor is neither kept nor rejected.
 fn check_successor_satisfiability(
     definition: &BackendDefinition,
     mut checked: SuccessorCheck,
     satisfiability: SuccessorSatisfiability,
     solver: &dyn SmtSolver,
-) -> Stoppable<SuccessorCheck> {
+) -> Stoppable<Option<SuccessorCheck>> {
     if satisfiability == SuccessorSatisfiability::Asked
         && checked.undefined.is_none()
         && let Some(constraints) = &checked.constraints
-        && !may_have_instance(definition, constraints, solver)?
     {
-        checked.undefined = Some(UndefinedSuccessor {
-            obligation: super::refuted_constraint(constraints),
-            contradicted_total: None,
-        });
+        match may_have_instance(definition, constraints, solver)? {
+            Refutation::Refuted => {
+                checked.undefined = Some(UndefinedSuccessor {
+                    obligation: super::refuted_constraint(constraints),
+                    contradicted_total: None,
+                });
+            }
+            Refutation::NotRefuted => {}
+            Refutation::Undecided => return Ok(None),
+        }
     }
-    Ok(checked)
+    Ok(Some(checked))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2090,12 +2111,21 @@ fn rewrite_step_any_ranked(
                                 )
                             },
                         )?;
-                        let checked = check_successor_satisfiability(
+                        let Some(checked) = check_successor_satisfiability(
                             definition,
                             checked,
                             satisfiability,
                             solver,
-                        )?;
+                        )?
+                        else {
+                            if let Some(guards) = group_guards.take() {
+                                guards.enter(definition, simplification_options);
+                            }
+                            return Ok(RewriteResult::Indeterminate {
+                                pattern: remaining.into_pattern(),
+                                reason: undecided_feasibility(&application.applied.unique_id),
+                            });
+                        };
                         match checked.undefined {
                             Some(undefined) => {
                                 // Rejected: its instances go to the groups and rules after it,
@@ -2141,19 +2171,35 @@ fn rewrite_step_any_ranked(
                             }
                             // The normalization is of the unrestricted successor.
                             application.applied.normalized = NormalizedSuccessor::default();
-                            if !may_have_instance(
+                            match may_have_instance(
                                 definition,
                                 &application.applied.pattern.constraints,
                                 solver,
                             )? {
-                                // Every instance it has a defined result on is an earlier
-                                // group's; where it applies, it still blocks.
-                                extend_unique(
-                                    &mut remainder_conditions,
-                                    std::iter::once(application.remainder.as_predicate().clone()),
-                                );
-                                remaining.block(application.remainder);
-                                continue;
+                                Refutation::Refuted => {
+                                    // Every instance it has a defined result on is an earlier
+                                    // group's; where it applies, it still blocks.
+                                    extend_unique(
+                                        &mut remainder_conditions,
+                                        std::iter::once(
+                                            application.remainder.as_predicate().clone(),
+                                        ),
+                                    );
+                                    remaining.block(application.remainder);
+                                    continue;
+                                }
+                                Refutation::NotRefuted => {}
+                                Refutation::Undecided => {
+                                    if let Some(guards) = group_guards.take() {
+                                        guards.enter(definition, simplification_options);
+                                    }
+                                    return Ok(RewriteResult::Indeterminate {
+                                        pattern: remaining.into_pattern(),
+                                        reason: undecided_feasibility(
+                                            &application.applied.unique_id,
+                                        ),
+                                    });
+                                }
                             }
                         }
                         offered.push(application);

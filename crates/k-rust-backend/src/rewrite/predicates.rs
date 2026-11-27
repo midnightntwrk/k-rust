@@ -567,6 +567,49 @@ pub(crate) fn predicates_truth(predicates: &[Predicate]) -> Truth {
     })
 }
 
+/// What a solver query says of whether constraints have an instance, where a step keeps a branch
+/// unless they are refuted ([`solver_refutation`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Refutation {
+    /// The solver answered `Unsat`: the constraints have no instance.
+    Refuted,
+    /// The query was posed and not refuted: satisfiable, or undecided within the solver's own
+    /// bounds (`Satisfiability::Unknown`, an untranslatable predicate), which rests on no reading
+    /// of an open point; the branch keeps its constraints.
+    NotRefuted,
+    /// The query was not posed because its translation took no reading of a hookless literal
+    /// (kk:t440-hookless-token-dv, sentence (b): a literal is one SMT value only where it denotes
+    /// at most one element), in work that withholds the point or in a strict run that stops at
+    /// it. The readings with (b) may refute the constraints, so keeping the branch would give a
+    /// final they do not have: the branch ends undecided at the point instead.
+    Undecided,
+}
+
+impl Refutation {
+    /// Whether the constraints are refuted.
+    pub(crate) fn refuted(self) -> bool {
+        self == Self::Refuted
+    }
+}
+
+/// Ask `solver` whether `constraints` have an instance ([`Refutation`]). A stop of the query is
+/// returned.
+pub(crate) fn solver_refutation(
+    solver: &dyn crate::smt::SmtSolver,
+    constraints: &[Predicate],
+) -> crate::stop::Stoppable<Refutation> {
+    use crate::smt::Satisfiability;
+    let unread = crate::hookless::unread_mark();
+    Ok(match solver.is_sat(constraints, &Substitution::new())? {
+        Ok(Satisfiability::Unsat) => Refutation::Refuted,
+        Ok(Satisfiability::Sat) => Refutation::NotRefuted,
+        Ok(Satisfiability::Unknown(_)) | Err(_) if crate::hookless::unread_since(unread) => {
+            Refutation::Undecided
+        }
+        Ok(Satisfiability::Unknown(_)) | Err(_) => Refutation::NotRefuted,
+    })
+}
+
 /// Detect a constructor exclusion that contradicts an internalized finite no-junk axiom.
 ///
 /// Precondition: every term an exclusion `\not(s = c)` is about is defined wherever

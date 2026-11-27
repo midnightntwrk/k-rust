@@ -87,9 +87,8 @@ use crate::{
         simplify_pattern_details_with_solver, simplify_predicates_with_solver,
         simplify_with_solver,
     },
-    smt::{Satisfiability, SmtSolver},
+    smt::SmtSolver,
     stop::{self, Stop, StopCause, Stoppable},
-    substitution::Substitution,
     timeout::{StepTimeoutController, StepTimeoutOptions, StepTimer},
     transition::{
         EffectJournal, ExecutionIoState, ObservationHead, ObservationLog, ObservationOptions,
@@ -116,8 +115,9 @@ use super::{
     exploration_merge::{Arrival, ExplorationMerge},
     initial_definedness, normalize_pattern_substitution,
     path_trace::PathTrace,
-    predicate_truth, predicates_truth, retain_substitution_predicates,
-    rewrite_step_with_optional_execution,
+    predicate_truth,
+    predicates::{Refutation, solver_refutation},
+    predicates_truth, retain_substitution_predicates, rewrite_step_with_optional_execution,
     state_match::{ChainMatcher, MatchMark, Progress, StateMatcher, StateMatches},
     stuck, trivial_halt, vacuous_halt,
 };
@@ -5661,10 +5661,14 @@ pub(crate) fn decide_undefined_step(
             Err(stop) => stop.forgo_refinement(),
         }
         let empty = predicates_truth(&part.pattern.constraints) == Truth::False
-            || matches!(
-                solver.is_sat(&part.pattern.constraints, &Substitution::new())?,
-                Ok(Satisfiability::Unsat)
-            );
+            || match solver_refutation(solver, &part.pattern.constraints)? {
+                Refutation::Refuted => true,
+                Refutation::NotRefuted => false,
+                Refutation::Undecided => {
+                    part.halt = undecided_part_halt(&part.halt);
+                    false
+                }
+            };
         if !empty {
             found.push(part);
         }
@@ -5684,13 +5688,14 @@ pub(crate) fn decide_undefined_step(
             .map(|part| part.pattern.constraints.clone())
             .collect(),
     );
-    // One leaf per pre-step term, in the order of their first parts.
+    // One leaf per pre-step term, in the order of their first parts. A part left undecided at a
+    // hookless literal is a leaf of its own, so that no `Trivial` leaf stands for its instances.
     let mut groups: Vec<Vec<UndefinedPart>> = Vec::new();
     for part in found {
-        match groups
-            .iter_mut()
-            .find(|group| group[0].pattern.term == part.pattern.term)
-        {
+        let decided = |part: &UndefinedPart| !matches!(part.halt, HaltReason::Indeterminate(_));
+        match groups.iter_mut().find(|group| {
+            group[0].pattern.term == part.pattern.term && decided(&group[0]) && decided(&part)
+        }) {
             Some(group) => group.push(part),
             None => groups.push(vec![part]),
         }
@@ -5709,6 +5714,24 @@ pub(crate) fn decide_undefined_step(
         });
     }
     Ok(UndefinedDecision::Groups(leaves, excluded))
+}
+
+/// The halt of an undefined part whose emptiness query took no reading of a hookless literal it
+/// needed (`Refutation::Undecided`), in place of its `Trivial` halt `trivial`: the readings that
+/// refute the part leave its instances no undefined step, so its leaf ends undecided at the
+/// point, naming the rule.
+fn undecided_part_halt(trivial: &HaltReason) -> HaltReason {
+    let rule_id = match trivial {
+        HaltReason::Trivial {
+            rule_id: Some(rule_id),
+            ..
+        } => rule_id.clone(),
+        _ => String::from("trivial"),
+    };
+    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+        rule_id,
+        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+    })
 }
 
 /// The constraints of one leaf for the non-empty `group` of parts over one term: the part's
@@ -5773,7 +5796,9 @@ fn joined_conditions(
 /// The part of `entry`, a bottom-result sub-case of a step the step itself found (at the
 /// successor's `depth`): the pattern it was applied to, restricted to `entry.undefined`, on the
 /// path through the higher-priority remainder simplifications it went through. `None` when that
-/// set is shown empty ([`TrivialApplication::decided_undefined_instances`]).
+/// set is shown empty ([`TrivialApplication::decided_undefined_instances`]). A set whose
+/// emptiness was left undecided at a hookless literal is a part whose leaf ends there
+/// ([`undecided_part_halt`]).
 pub(crate) fn entry_undefined_part(
     definition: &BackendDefinition,
     max_iterations: usize,
@@ -5785,18 +5810,22 @@ pub(crate) fn entry_undefined_part(
     let (pattern, work) = crate::path_facts::collect_with_diagnostics(|| {
         entry.decided_undefined_instances(definition, max_iterations, solver)
     });
-    let Some(pattern) = pattern? else {
+    let Some((pattern, emptiness)) = pattern? else {
         return Ok(None);
     };
     let mut diagnostics = entry.diagnostics.clone();
     extend_distinct(&mut diagnostics, &work);
+    let halt = applied_trivial_halt(depth, entry);
     Ok(Some(UndefinedPart {
         index,
         base: entry.before.constraints.clone(),
         bound: pattern_variables(&entry.before),
         pattern,
         decided: true,
-        halt: applied_trivial_halt(depth, entry),
+        halt: match emptiness {
+            Refutation::Undecided => undecided_part_halt(&halt),
+            Refutation::Refuted | Refutation::NotRefuted => halt,
+        },
         rule: None,
         diagnostics,
         remainder_simplifications: entry.remainder_simplifications.clone(),

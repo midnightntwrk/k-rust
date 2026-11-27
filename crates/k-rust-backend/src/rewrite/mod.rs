@@ -455,15 +455,18 @@ impl TrivialApplication {
     /// the defined sub-cases, and it is empty whenever they cover the rule's applicability, for
     /// example when an `ensures ?X >Int 0` always has a witness. An empty set holds no instance,
     /// so a caller reports nothing for it; a set not shown empty (satisfiable or undecided) is
-    /// kept. A failed or stopped simplification only loses precision, so the unsimplified
-    /// constraints are kept then; a stop of the emptiness query itself is returned, since
-    /// keeping the set would then report an undefined step from a missing answer.
+    /// kept, with the emptiness query's answer ([`predicates::Refutation`]: a query that took no
+    /// reading of a hookless literal it needed is `Undecided`, and the caller's leaf ends at
+    /// that point, never a `Trivial` final). A failed or stopped simplification only loses
+    /// precision, so the unsimplified constraints are kept then; a stop of the emptiness query
+    /// itself is returned, since keeping the set would then report an undefined step from a
+    /// missing answer.
     pub(crate) fn decided_undefined_instances(
         &self,
         definition: &BackendDefinition,
         max_simplification_iterations: usize,
         solver: &dyn SmtSolver,
-    ) -> Stoppable<Option<Pattern>> {
+    ) -> Stoppable<Option<(Pattern, predicates::Refutation)>> {
         let Some(mut pattern) = self.undefined_instances() else {
             return Ok(None);
         };
@@ -482,12 +485,11 @@ impl TrivialApplication {
             // own.
             Err(stop) => stop.forgo_refinement(),
         }
-        let empty = predicates_truth(&pattern.constraints) == Truth::False
-            || matches!(
-                solver.is_sat(&pattern.constraints, &Substitution::new())?,
-                Ok(Satisfiability::Unsat)
-            );
-        Ok((!empty).then_some(pattern))
+        if predicates_truth(&pattern.constraints) == Truth::False {
+            return Ok(None);
+        }
+        let emptiness = predicates::solver_refutation(solver, &pattern.constraints)?;
+        Ok((!emptiness.refuted()).then_some((pattern, emptiness)))
     }
 }
 
