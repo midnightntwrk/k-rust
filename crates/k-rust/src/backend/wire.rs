@@ -1916,8 +1916,8 @@ fn diagnostic_output<K: WireKore>(
         },
         BackendDiagnostic::UnsupportedHookUnevaluated { hook, reason } => {
             BackendDiagnosticOutput::UnsupportedHookUnevaluated {
+                reason: k_rust_backend::registry_rows::refusal_text(&hook, &reason),
                 hook,
-                reason: reason.to_string(),
             }
         }
         BackendDiagnostic::UndefinedInitialInstances { definedness } => {
@@ -2158,8 +2158,8 @@ fn simplification_failure_output<K: WireKore>(
         }
         SimplificationError::UnsupportedHook { hook, reason, term } => {
             SearchFailureOutput::UnsupportedHook {
+                reason: k_rust_backend::registry_rows::refusal_text(&hook, &reason),
                 hook,
-                reason: reason.to_string(),
                 term: encode_term(&term)?,
             }
         }

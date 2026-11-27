@@ -394,7 +394,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "rangemap-off-domain",
         "refuses",
-        "RANGEMAP has no evaluator: on values lookup, find_range and concat are the unsupported-hook refusal, naming this row",
+        "RANGEMAP has no evaluator: on values lookup, find_range and concat (or the RangeMap value's own hook, refused first) are the unsupported-hook refusal, and every RANGEMAP refusal names this row",
     ),
     row(
         "list-off-range",
@@ -513,11 +513,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "withheld on every route: left unevaluated, Unspecified (float.rs, float2int)",
     ),
     row(
-        FLOAT_ABS_ZERO,
-        "follows",
-        "float.rs computes absFloat(+0.0) = +0.0 as determined by the smt-hook fp.abs; at a format with a field of 1 it is the ArgumentOutOfRange refusal (capability); the entry is to quote the text",
-    ),
-    row(
         FLOAT_REM_OFF_DOMAIN,
         "refuses",
         "FLOAT.rem has no evaluator: on values the step is the unsupported-hook refusal, naming this row",
@@ -535,7 +530,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         RANGEMAP_IMPROPER_RANGE,
         "refuses",
-        "RANGEMAP has no evaluator: on values elementRng, updateRng, removeRng and removeAll are the unsupported-hook refusal, naming this row",
+        "RANGEMAP has no evaluator: on values elementRng, updateRng, removeRng and removeAll are the unsupported-hook refusal, and every RANGEMAP refusal names this row",
     ),
     row(
         ECDSA_OFF_DOMAIN,
@@ -570,7 +565,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(FLOAT_ROUNDING, "weaker", MARKED),
 ];
 
-/// A registry row where krust takes, silently, a reading other than the row's decided one, or
+/// A row where krust takes, silently, a reading other than the row's decided one, or
 /// some reading of an undecided row: no disposition fits (`differs` is rejected), so the row
 /// waits here, with the code behind the verdict, until krust's behaviour is changed to conform
 /// to a ruling. This list may only shrink.
@@ -598,6 +593,10 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "cell-below-its-collection",
         problem: "inj{XCell, XCellSet}(c) is kept as a plain injection and term/head.rs compare_roots reads it apart from a collection, so in Rewrite mode a collection pattern is refuted against it (apart, not one-cell-collection)",
+    },
+    BlockedRow {
+        row: FLOAT_ABS_ZERO,
+        problem: "float.rs computes absFloat(+0.0) = +0.0 unmarked at binary32 and binary64, reading the smt-hook fp.abs as determining it, where the pending row has no decided reading; at a format with a field of 1 it is the ArgumentOutOfRange refusal",
     },
 ];
 
@@ -721,9 +720,12 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 }
 
 /// The hooks without an evaluator whose refusal on values names rows, and the rows: each row's
-/// point is an application of the hook off its described arguments. The refusal itself is no
-/// reading of the rows, and krust refuses the hook's in-domain applications too (for want of an
-/// evaluator, which names no row).
+/// point is an application of the hook (or, for a namespace `NS.`, of a hook of the namespace)
+/// off its described arguments. The refusal itself is no reading of the rows, and krust refuses
+/// the in-domain applications too, for want of an evaluator. A `RangeMap` value is itself an
+/// application of a `RANGEMAP` hook, and which one a step refuses first depends on the value's
+/// shape (`rangeLookup(.RangeMap, K)` is refused at `RANGEMAP.unit`), so every `RANGEMAP`
+/// refusal names both of the namespace's rows.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     ("STRING.replace", &["replace-negative-count"]),
@@ -737,13 +739,10 @@ const REFUSALS: &[(&str, &[&str])] = &[
     ),
     ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
     ("FLOAT.minValue", &[FLOAT_MIN_VALUE_OFF_DOMAIN]),
-    ("RANGEMAP.elementRng", &[RANGEMAP_IMPROPER_RANGE]),
-    ("RANGEMAP.updateRng", &[RANGEMAP_IMPROPER_RANGE]),
-    ("RANGEMAP.removeRng", &[RANGEMAP_IMPROPER_RANGE]),
-    ("RANGEMAP.removeAll", &[RANGEMAP_IMPROPER_RANGE]),
-    ("RANGEMAP.lookup", &["rangemap-off-domain"]),
-    ("RANGEMAP.find_range", &["rangemap-off-domain"]),
-    ("RANGEMAP.concat", &["rangemap-off-domain"]),
+    (
+        "RANGEMAP.",
+        &["rangemap-off-domain", RANGEMAP_IMPROPER_RANGE],
+    ),
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -759,7 +758,9 @@ const LOAD_REFUSALS: &[&str] = &[EQUATION_OWISE_BESIDE_PRIORITY];
 pub fn refusal_rows(hook: &str) -> &'static [&'static str] {
     REFUSALS
         .iter()
-        .find(|(refused, _)| *refused == hook)
+        .find(|(refused, _)| {
+            *refused == hook || (refused.ends_with('.') && hook.starts_with(refused))
+        })
         .map_or(&[], |(_, rows)| rows)
 }
 
@@ -770,7 +771,7 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
     let rows = refusal_rows(hook);
     match reason {
         UnsupportedHookReason::NotImplemented if !rows.is_empty() => format!(
-            "{reason}; off its described arguments the application is the registry row {}, which krust refuses rather than reads",
+            "{reason}; krust refuses rather than reads the registry row {}, whose points are such applications off their described arguments",
             rows.join(", ")
         ),
         _ => reason.to_string(),
@@ -910,6 +911,11 @@ mod tests {
         ] {
             let named = chosen_row("ANY.hook", class).expect("a class names its row");
             assert!(is_known_row(named), "{class:?}: {named}");
+            // A class of its own row is spelled as the row, so a warning naming the class
+            // names the row.
+            if !matches!(class, ChosenClass::Order | ChosenClass::Item) {
+                assert_eq!(named, class.name(), "{class:?}");
+            }
         }
         assert_eq!(
             chosen_row("MAP.keys_list", ChosenClass::Order),
@@ -991,6 +997,22 @@ mod tests {
             detail: "a detail".to_owned(),
         };
         assert_eq!(refusal_text("LIST.fill", &other), "a detail");
+        assert_eq!(refusal_rows("FLOAT.rem"), &[FLOAT_REM_OFF_DOMAIN]);
+        assert_eq!(
+            refusal_rows("FLOAT.minValue"),
+            &[FLOAT_MIN_VALUE_OFF_DOMAIN]
+        );
+        // Every RANGEMAP hook, the unit a value's shape may make refused first included.
+        for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.lookup"] {
+            assert_eq!(
+                refusal_rows(hook),
+                &["rangemap-off-domain", RANGEMAP_IMPROPER_RANGE],
+                "{hook}"
+            );
+        }
+        // A namespace key matches no other namespace's hook.
+        assert!(refusal_rows("RANGEMAPX.unit").is_empty());
+        assert!(refusal_rows("FLOAT.add").is_empty());
         for (hook, named) in REFUSALS {
             for name in *named {
                 assert!(is_known_row(name), "{hook}: {name}");
