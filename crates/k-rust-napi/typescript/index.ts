@@ -3077,12 +3077,23 @@ export class KoreDefinition {
   /**
    * The start of a run of this kompiled text (a `definition.kore` a kompile writes for the haskell
    * or llvm backend), loaded at the module `module`, at the program `pgmKore`, a KORE pattern text
-   * `P` of the sort `S` of `$PGM`'s cast (kk:t439-kompiled-start). It is the constructor pattern
-   * the initializers' equations give at the map binding `$PGM` to `inj{S,KItem}(P)`, admitted in
-   * strict mode (never the initializer application in its place), with each projection those
-   * equations leave applied (`project:S`) reduced by its own one equation: `<k>` holds
-   * `kseq(inj{S,KItem}(P), dotk)`, and `<generatedCounter>` the content the text's
-   * `initGeneratedCounterCell` equation states. `start` is its KORE text as `printKore` prints it
+   * `P` of the sort `S` of `$PGM`'s cast (kk:t439-kompiled-start). The text is read as written:
+   * where a module holds an import after another of its sentences, it throws with cause
+   * `import-order` (kk:t415-import-order, which `validity()` reports on the same text), naming the
+   * module, before anything is built; the imports are never moved first. The start is the
+   * constructor pattern the initializers' equations give at the map binding `$PGM` to
+   * `inj{S,KItem}(P)`, admitted in strict mode (never the initializer application in its place).
+   * One equation more is applied, only on the path from the root of the right side of the
+   * initializer equation that looks `$PGM` up (the `<k>` cell's) down to `P`, and only for a
+   * symbol the definition states as a projection: kompiled texts carry no `projection` attribute,
+   * so that is a function symbol with no hook, no sort parameter and one argument whose one
+   * equation is `f(X0) = V` under `\in(X0, L)`, `V` a variable of `L` (as `project:S`'s is). Such
+   * an application is replaced by what `V` matches in its argument, so `<k>` holds
+   * `kseq(inj{S,KItem}(P), dotk)`; an application of the same form inside `P` or in a cell
+   * written without `$PGM` stays as written, and one on that path whose argument is no instance
+   * of `L` throws with cause `unreduced`, naming the symbol. `<generatedCounter>` holds the
+   * content the text's `initGeneratedCounterCell` equation states. `start` is its KORE text as
+   * `printKore` prints it
    * at its default width; `readings` are the registry readings the start takes, each named exactly
    * as the registry names it (`{ parameter: 'start-counter', reading: 'initializer-value' }`).
    * Throws a `KompiledStartError` naming the cause where no start is built.
@@ -3114,14 +3125,17 @@ export interface KompiledStartReading {
 
 /**
  * Why `KoreDefinition.kompiledStart` built no start, by `cause`: the program text is no pattern
- * (`program-text`); the definition does not load at the module (`definition`); the program is no
- * pattern of its signature (`program`) or is of sort `K` (`program-sort`); an initializer looks up
- * variables the program alone does not bind (`missing`, each name with its `$`); a projection
- * stays applied at an argument outside its equation's form (`unreduced`); or the constructor start
- * cannot be built from the initializers, one cause per refusal.
+ * (`program-text`); a module of the text imports `import` after another of its sentences
+ * (`import-order`, `entry` the registry entry `kk:t415-import-order`); the definition does not
+ * load at the module (`definition`); the program is no pattern of its signature (`program`) or is
+ * of sort `K` (`program-sort`); an initializer looks up variables the program alone does not bind
+ * (`missing`, each name with its `$`); a projection the `$PGM` initializer's equation applies
+ * above the program stays applied at an argument outside its equation's form (`unreduced`); or
+ * the constructor start cannot be built from the initializers, one cause per refusal.
  */
 export type KompiledStartRefusal = { message: string } & (
   | { cause: 'program-text' | 'definition' | 'program' }
+  | { cause: 'import-order'; entry: string; module: string; import: string }
   | { cause: 'program-sort'; sort: string }
   | { cause: 'missing'; names: string[] }
   | { cause: 'unreduced'; symbol: string }

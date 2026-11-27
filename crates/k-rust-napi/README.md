@@ -230,16 +230,27 @@ definition and taken apart, each as KORE JSON v1:
 `definition.kompiledStart(module, pgmKore)` gives the start of a run of a kompiled text (a
 `definition.kore` a kompile writes for the haskell or llvm backend, with `$PGM` its one
 configuration variable) at a `pgm.kore` text `P` of the sort `S` of `$PGM`'s cast
-(kk:t439-kompiled-start), as `{start, readings}`. `start` is the constructor pattern's KORE text,
-printed as `printKore` prints: the initializers' equations unfolded at the map binding `$PGM` to
-`inj{S,KItem}(P)` in strict mode, so the initializer application is never returned in its place,
-and each projection left applied (`project:S`) reduced by its one equation, so `<k>` holds
-`kseq(inj{S,KItem}(P), dotk)` and `<generatedCounter>` what the text's `initGeneratedCounterCell`
-equation states. `readings` lists the registry readings the start takes, each
-`{parameter, reading}` named exactly as the registry names it (`start-counter`,
-`initializer-value`), for a caller to record as they are. Where no start is built it throws a
-`KompiledStartError` whose `refusal.cause` names the cause: `program-text`, `definition`,
-`program`, `program-sort`, `missing` (with `names`), `unreduced`, or one per refusal of the
+(kk:t439-kompiled-start), as `{start, readings}`. The text is read as written: a module holding
+an import after another of its sentences breaks kk:t415-import-order, which `validity()` reports
+on the same text, and the call throws `import-order` (with `entry`, `module`, `import`) before
+anything is built; it never moves the imports first. `start` is the constructor pattern's KORE
+text, printed as `printKore` prints: the initializers' equations unfolded at the map binding
+`$PGM` to `inj{S,KItem}(P)` in strict mode, so the initializer application is never returned in
+its place. One equation more is applied, and only where that construction puts it: on the path
+from the root of the right side of the initializer equation that looks `$PGM` up (the `<k>`
+cell's) down to `P`, each application of a symbol the definition states as a projection is
+replaced by what its equation's result variable matches in its argument. Kompiled texts carry no
+`projection` attribute, so such a symbol is a function with no hook, no sort parameter and one
+argument whose one equation is `f(X0) = V` under `\in(X0, L)`, `V` a variable of `L`, as
+`project:S`'s is. So `<k>` holds `kseq(inj{S,KItem}(P), dotk)`; an application of the same form
+inside `P`, or in a cell written without `$PGM`, stays as written; and one on that path whose
+argument is no instance of `L` throws `unreduced`, naming the symbol. `<generatedCounter>` holds
+what the text's `initGeneratedCounterCell` equation states. `readings` lists the registry readings
+the start takes, each `{parameter, reading}` named exactly as the registry names it
+(`start-counter`, `initializer-value`), for a caller to record as they are. Where no start is
+built it throws a `KompiledStartError` whose `refusal.cause` names the cause: `program-text`,
+`import-order`, `definition`, `program`, `program-sort`, `missing` (with `names`), `unreduced`,
+or one per refusal of the
 initializers (`no-top-cell-initializer`, `other-top-cell-initializer`,
 `not-an-initializer-application`, `initializer-equations`, `initializer-condition`,
 `recursive-initializer`, `map-passed-whole`, `lookup-key`, `map-under-connective`,
