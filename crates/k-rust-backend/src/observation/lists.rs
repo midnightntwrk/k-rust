@@ -602,7 +602,8 @@ fn length_bound(definition: &BackendDefinition, term: &Term) -> Option<Predicate
 
 /// The open region of `L[i]` or `range(L, k, 0)` ([`domain`]): past the end of `L`, where the
 /// reading `no-value` (list-off-range's default) gives no value, so that the bound is the
-/// definedness it picks; under a reading that states nothing there, none is picked.
+/// definedness it picks; under a reading that states nothing there, none is picked. `rest`
+/// states nothing there, so the opaque `\ceil` is its answer.
 pub(crate) fn open_region(
     definition: &BackendDefinition,
     term: &Term,
@@ -616,6 +617,7 @@ pub(crate) fn open_region(
         open: Predicate::Not(std::sync::Arc::new(within.clone())),
         picked: (reading == Some(crate::open_point::NO_VALUE)).then(|| within.clone()),
         stated: within,
+        unstated: reading == Some(crate::open_point::REST),
     })
 }
 

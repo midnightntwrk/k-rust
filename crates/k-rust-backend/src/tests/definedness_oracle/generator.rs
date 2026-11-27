@@ -1571,13 +1571,31 @@ pub(super) fn templates() -> Vec<(String, Definition, Vec<Pat>)> {
 
 /// The claim-dependent refutation probe: `f(X) = c1 requires isH1(h(2))` beside `f(X) = c2`,
 /// where the total `isH1` is `true` on `h(1)` and `false` otherwise (`owise`). Refuting the pair
-/// needs `h(2)` to be a value other than `h(1)`: a claim about `h`, which the pair itself
-/// withdraws (T-sym, through the `requires`).
+/// needs `h(2)` to be a value other than `h(1)`. Here `h` is a value production, a plain
+/// `anywhere{}()` head, whose `anywhere{}()` adds no sentence
+/// (kk:t490-anywhere-symbol-attribute): `h(1)` and `h(2)` are not known apart, so no check
+/// refutes the pair, with claims or without. [`claim_dependent_at_a_rigid_head`] is the contrast.
 pub(super) fn claim_dependent() -> Definition {
-    Definition::new(&["A", "B"])
+    claim_dependent_with(false)
+}
+
+/// [`claim_dependent`] with `h` a rigid head ([`Definition::rigid_head`]): refuting the pair
+/// needs `h(2)` to be a value other than `h(1)`, a claim about `h`, which the pair itself
+/// withdraws (T-sym, through the `requires`). Not part of any corpus.
+pub(super) fn claim_dependent_at_a_rigid_head() -> Definition {
+    claim_dependent_with(true)
+}
+
+fn claim_dependent_with(rigid: bool) -> Definition {
+    let definition = Definition::new(&["A", "B"])
         .constructor("c1", &[], "B")
-        .constructor("c2", &[], "B")
-        .head("h", &["Int"], "A")
+        .constructor("c2", &[], "B");
+    let definition = if rigid {
+        definition.rigid_head("h", &["Int"], "A")
+    } else {
+        definition.head("h", &["Int"], "A")
+    };
+    definition
         .total_function("isH1", &["A"], "Bool")
         .equation(app("isH1", vec![app("h", vec![int(1)])]), boolean(true))
         .full(
@@ -1601,13 +1619,35 @@ pub(super) fn claim_dependent() -> Definition {
 /// (`owise`), and `g(1) = d` beside `g(1) = g(2)`. Refuting `f`'s pair needs `g(2)` to be a value
 /// other than `d`, a claim about `g` that `g`'s own pair withdraws: every model has
 /// `g(2) = g(1) = d`, so `isD(g(2))` holds, `f(X)` is both `hv(1)` and `hv(2)`, and `hv(1) =
-/// hv(2)`. So `hv` must keep no claim.
+/// hv(2)`. So `hv` must keep no claim. Here `g` and `hv` are value productions, plain
+/// `anywhere{}()` heads (kk:t490-anywhere-symbol-attribute): `g(2)` is not known apart from `d`,
+/// so no check refutes `f`'s pair, with claims or without.
+/// [`withdrawn_claim_refutation_at_rigid_heads`] is the contrast.
 pub(super) fn withdrawn_claim_refutation() -> Definition {
-    Definition::new(&["A", "B"])
+    withdrawn_claim_refutation_with(false)
+}
+
+/// [`withdrawn_claim_refutation`] with `g` and `hv` rigid heads ([`Definition::rigid_head`]):
+/// `g(2)` is a value other than `d` unless `g`'s own pair withdraws the claim. Not part of any
+/// corpus.
+pub(super) fn withdrawn_claim_refutation_at_rigid_heads() -> Definition {
+    withdrawn_claim_refutation_with(true)
+}
+
+fn withdrawn_claim_refutation_with(rigid: bool) -> Definition {
+    let definition = Definition::new(&["A", "B"])
         .constructor("d", &[], "A")
-        .constructor("cb", &[], "B")
-        .head("g", &["Int"], "A")
-        .head("hv", &["Int"], "S")
+        .constructor("cb", &[], "B");
+    let definition = if rigid {
+        definition
+            .rigid_head("g", &["Int"], "A")
+            .rigid_head("hv", &["Int"], "S")
+    } else {
+        definition
+            .head("g", &["Int"], "A")
+            .head("hv", &["Int"], "S")
+    };
+    definition
         .total_function("isD", &["A"], "Bool")
         .equation(app("isD", vec![cons("d")]), boolean(true))
         .full(
@@ -1870,17 +1910,40 @@ pub(super) fn chain_across_priorities(definition: Definition) -> (Definition, Ve
 
 /// One self pair over a map with nothing else that fails to join: `pick(K |-> V M) = hv(K)`,
 /// with the value production `hv : Int -> S`. A map with two entries matches the left-hand side
-/// in two ways, with `hv` of each key, two values the backend keeps apart unless the self pair
+/// in two ways, with `hv` of each key, two values a rigid `hv` keeps apart unless the self pair
 /// withdraws them; with `ensures`, `pick(K |-> V M) = hv(1) ensures K <Int 3`, which is `hv(1)`
 /// on one matching of `1 |-> V 5 |-> V'` and `\bottom` on the other (a bound rather than one
 /// key, so that most maps of two entries the harness draws have the two matchings). Beside
 /// other pairs that do not join, the full check would still name one of those, so the self pair
 /// stands alone.
+///
+/// Here `hv` is a value production, a plain `anywhere{}()` head, whose `anywhere{}()` adds no
+/// sentence (kk:t490-anywhere-symbol-attribute), so its applications are not known apart: no
+/// claim keeps `hv(1)` and `hv(2)` apart, whatever the self pair does (with `ensures`, `hv(1)`
+/// beside `\bottom` still contradicts). [`isolated_self_pair_at_a_rigid_head`] is the contrast.
 pub(super) fn isolated_self_pair(definition: Definition, ensures: bool) -> Definition {
-    let definition = definition
-        .with_collections()
-        .head("hv", &["Int"], "S")
-        .head("pick", &["Map"], "S");
+    isolated_self_pair_with(
+        definition.with_collections().head("hv", &["Int"], "S"),
+        ensures,
+    )
+}
+
+/// [`isolated_self_pair`] with `hv` a rigid head ([`Definition::rigid_head`]), whose two values
+/// the backend keeps apart unless the self pair withdraws them. Not part of any corpus.
+pub(super) fn isolated_self_pair_at_a_rigid_head(
+    definition: Definition,
+    ensures: bool,
+) -> Definition {
+    isolated_self_pair_with(
+        definition
+            .with_collections()
+            .rigid_head("hv", &["Int"], "S"),
+        ensures,
+    )
+}
+
+fn isolated_self_pair_with(definition: Definition, ensures: bool) -> Definition {
+    let definition = definition.head("pick", &["Map"], "S");
     let lhs = app("pick", vec![map_entry(int_var("VarK"), var("VarV", "Mv"))]);
     if ensures {
         definition.full(
@@ -2211,6 +2274,20 @@ pub(super) fn written_hook_meaning(definition: Definition, agrees: bool) -> Defi
     )
 }
 
+/// An equation at `selA` (hooked to `KEQUAL.ite`) whose right-hand side differs from the hook's
+/// value by the head `f`: `selA(B, c, c) = f(c)`. The hook makes the left-hand side `c` whatever
+/// `B` is, so the equation equates `c` with `f(c)`, which a model may do while `f` is not a
+/// constructor (`f(X) = X` for every `X` is one). The two are distinct normal forms, so the pair
+/// against the hook's written meaning does not join and must withdraw `f`. The only variable is
+/// `B`: every right value is `f(c)`, so no instance rests on no claim, and the literals `true`
+/// and `false` are among the harness's Bool values whatever its draw.
+pub(super) fn written_hook_meaning_under_a_head(definition: Definition) -> Definition {
+    definition.with_table_hooks().equation(
+        app("selA", vec![var("VarB", "Bool"), cons("c"), cons("c")]),
+        app("f", vec![cons("c")]),
+    )
+}
+
 /// The definitions of the classes the oracle's engine cannot evaluate, or that the oracle's
 /// templates do not hold, for the axiom-instance harness (`axioms`): two maximal common
 /// subsorts with `requires` that differ per unifier, maps and sets with self pairs, hooked
@@ -2297,6 +2374,69 @@ pub(super) fn axiom_templates() -> Vec<(String, Definition)> {
         same_key_maps(Definition::new(&[]), &["sv", "em", "sd"]),
     ));
     templates
+}
+
+/// The contrasts at rigid heads ([`Definition::with_rigid_heads`]) of the templates on which the
+/// axiom-instance harness sees five defect switches, each keyed by its switch. Each switch keeps
+/// a claim, or a token, of one head that its template's pair must withdraw, and only a rigid
+/// head has one: a plain head's applications that no equation reduces are not known apart
+/// (kk:t490-anywhere-symbol-attribute), so at the plain heads of [`templates`] and
+/// [`axiom_templates`] the switches change nothing the harness judges. Each contrast has a model
+/// with its rigid heads (a `functional` head is not a constructor, so a model may identify its
+/// applications), and none is part of any corpus: the harness's run and its counts are those of
+/// the plain heads.
+///
+/// - `admit_certificates`: [`le_overlap`] with `hv` rigid. `fz(0)` is `hv(1)` and `hv(2)`, so
+///   the named pair withdraws `hv`, and admitting the certificate keeps the two apart;
+/// - `skip_hook_pairs`: [`written_hook_meaning_under_a_head`] with `f` rigid. The hook pair
+///   withdraws `f`; without it `f(c)`, the hook's value, stays claimed apart from `f(d)`, the
+///   equation's. The disagreeing [`written_hook_meaning`] itself would not do: it has no model
+///   (`selA(true, c, d)` is `c` by the hook and `d` by the equation), so whether the harness
+///   judges it at all turns on whether its draw reaches that instance free of claims;
+/// - `relevance_needs_both`: [`one_relevant_equation`] with `w` rigid. `w(c)` is `mk(1)`, and the
+///   load classifies the pair only because one of its equations is relevant;
+/// - `drop_collection_edges`: [`observed_through_a_map`] with `mv` rigid. Every model has
+///   `mv(I) = mv0`, and only the edge from `Map` to its value sort links the pair to `mv`;
+/// - `root_read_overloaded_patterns`: [`family`] (joining) with `len` and `nilE` rigid: only a
+///   rigid `len` has tokens, and the scan reads only a rigid `nilE` by its root. `len(nilE) =
+///   mk(0)` reaches `len(inj(nilN))` through the overload axiom only, so reading `nilE` by its
+///   root mints a token on a term the evaluator rewrites.
+pub(super) fn rigid_contrasts() -> Vec<(&'static str, String, Definition)> {
+    let base = || {
+        Definition::new(&["A"])
+            .constructor("c", &[], "A")
+            .constructor("d", &[], "A")
+            .constructor("k", &["A"], "A")
+            .constructor("m", &["Int"], "A")
+            .head("f", &["A"], "A")
+    };
+    vec![
+        (
+            "admit_certificates",
+            "rigid contrast le overlap".into(),
+            le_overlap(Definition::new(&[])).with_rigid_heads(&["hv"]),
+        ),
+        (
+            "skip_hook_pairs",
+            "rigid contrast written hook meaning".into(),
+            written_hook_meaning_under_a_head(base()).with_rigid_heads(&["f"]),
+        ),
+        (
+            "relevance_needs_both",
+            "rigid contrast one relevant equation".into(),
+            one_relevant_equation(base()).with_rigid_heads(&["w"]),
+        ),
+        (
+            "drop_collection_edges",
+            "rigid contrast observed through a map".into(),
+            observed_through_a_map(Definition::new(&[])).with_rigid_heads(&["mv"]),
+        ),
+        (
+            "root_read_overloaded_patterns",
+            "rigid contrast family".into(),
+            family(base(), true).0.with_rigid_heads(&["len", "nilE"]),
+        ),
+    ]
 }
 
 /// A random definition of [`random_definition`], with some of the classes of [`axiom_templates`]

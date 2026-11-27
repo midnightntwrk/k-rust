@@ -760,13 +760,13 @@ fn occurs_under_free_constructors(variable: &Variable, term: &Term) -> bool {
 }
 
 /// Whether every application in `term` that the unifier may decompose on a declared
-/// `injective` or `constructor` attribute is a free constructor.
+/// `constructor` attribute is a free constructor.
 ///
 /// Decomposing `f(a) = f(b)` into `a = b` is an equivalence only when equal applications of `f`
 /// have equal arguments. As documented by `unify_term_pairs`, k-rust decomposes an `anywhere`
 /// application only when both sides are normal on every instance under the definition's
-/// equations; it does not read `injective` for such a symbol. A non-`anywhere` `injective`
-/// symbol instead decomposes on the declared axiom, which k-rust does not check against those
+/// equations; it does not read `injective` for any symbol (kk:t493). A non-`anywhere`
+/// constructor instead decomposes on its declaration, which k-rust does not check against those
 /// equations. The declaration can come from kompile, hand-written KORE, or a mutant, so this
 /// decider refuses it unless the symbol satisfies T-FREE (see [`free_constructor`]).
 /// EquationHead (anywhere) decomposition is left to k-rust: both applications must be normal
@@ -783,16 +783,17 @@ fn decomposes_freely(term: &Term) -> bool {
             if symbol.attributes.is_plain() {
                 return false;
             }
-            // A non-anywhere injective head is decomposed on its declaration; it must be free.
-            // EquationHead is left to k-rust's normal-on-every-instance decomposition.
-            let decomposed = matches!(
-                symbol.attributes.head_role(),
-                HeadRole::FreeConstructor
-                    | HeadRole::Function {
-                        injective: true,
-                        ..
-                    }
-            ) || symbol.attributes.is_constructed();
+            // A constructor head is decomposed on its declaration; it must be free. No function
+            // head is decomposed on its declaration (t493: a declared function's injective
+            // licenses no decomposition). EquationHead is left to k-rust's
+            // normal-on-every-instance decomposition.
+            // `decomposed` must cover every head k-rust's unifier decomposes on its declaration.
+            // No function head is one (t493), so a function head passes here, and its equation
+            // stays a constraint, which the callers decide only on other grounds (syntactic
+            // equality, a free-constructor or value clash, a hooked head the solver interprets)
+            // or leave undecided.
+            let decomposed = matches!(symbol.attributes.head_role(), HeadRole::FreeConstructor)
+                || symbol.attributes.is_constructed();
             (!decomposed || free_constructor(symbol)) && arguments.iter().all(decomposes_freely)
         }
         TermKind::And(left, right) => decomposes_freely(left) && decomposes_freely(right),

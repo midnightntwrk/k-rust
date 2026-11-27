@@ -4562,10 +4562,17 @@ fn defined_arm(
                 {
                     picked
                 }
+                None if region.unstated => {
+                    // The reading taken states nothing in the open region (`rest`): the
+                    // condition left opaque is its answer, taken and recorded as default mode
+                    // records a `rest`, with no gap.
+                    crate::open_point::decides_by_reading(region.point, &region.readings);
+                    return Ok(predicate.clone());
+                }
                 picked => {
                     if picked.is_none() {
-                        // An Explore run whose assigned reading states nothing in the open
-                        // region.
+                        // An Explore run whose assigned reading states, in the open region,
+                        // what the decider does not state.
                         crate::open_point::note_unanswered(region.point);
                     }
                     // The split holds under every reading: the opaque atom carries the condition.
@@ -5169,7 +5176,16 @@ pub(crate) fn refuse_uncomputed_applications(
             if term.attributes().evaluated {
                 continue;
             }
-            if let Some(reason) = uncomputed_refusal(definition, &term)?
+            // A term read for its definedness alone is evaluated so (`path_facts::suspend`): what
+            // is refused there rests on its `\ceil` only, so the evaluation reads no value, takes
+            // no reading at a point where every reading gives the application one, and marks no
+            // chosen value (the rule of every discarded operand, `builtin::at_open_point`).
+            let refusal = if read == CarriedRead::Definedness {
+                crate::path_facts::suspend(|| uncomputed_refusal(definition, &term))?
+            } else {
+                uncomputed_refusal(definition, &term)?
+            };
+            if let Some(reason) = refusal
                 && (read == CarriedRead::Value || !uncomputed_ceil_holds(&term, &reason))
             {
                 let TermKind::Application { symbol, .. } = term.kind() else {
@@ -9669,15 +9685,22 @@ fn root_builtin(
         // set is `\bottom` as below, and the reading is recorded. Elsewhere the evaluation
         // stops there, naming the point: a strict run's halt (an Explore run's where the point
         // is unassigned, which records it as needed), or work that takes no reading, which
-        // reads the stop as an undecided outcome. An Explore assignment of another reading
-        // (`dedup`, `rest`) is one krust computes nothing of here: a gap
-        // (`open_point::note_unanswered`).
+        // reads the stop as an undecided outcome. Under `rest`, taken as `hook-carries` is and
+        // recorded, the set's value is "an element of the declared sort the interpretation
+        // chooses, or nothing" (kk:t207-hook-result-sort): the set left unevaluated, its
+        // definedness the opaque `\ceil` the definedness walk leaves under `rest`, states only
+        // what holds under every interpretation, which is `rest`'s answer, and no gap. An
+        // Explore assignment of `dedup`, under which the set is the union of its elements, is
+        // one krust computes nothing of here: a gap (`open_point::note_unanswered`).
         if let TermKind::Set { definition, .. } = term.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
             let reading = crate::open_point::chosen_reading(point, false);
             let read = crate::open_point::answer_readings(point, &[reading])
                 == crate::open_point::Answer::Read;
+            if read && reading == Some(crate::open_point::REST) {
+                return Ok(ControlFlow::Continue(None));
+            }
             let carries = reading == Some(crate::open_point::HOOK_CARRIES);
             if read && !carries {
                 crate::open_point::note_unanswered(point);
@@ -10000,10 +10023,18 @@ fn root_unrewritten(
             };
             let reason = match unsupported {
                 Some(UnsupportedHookReason::Unspecified { .. }) if placeholder => None,
-                // A value only an execution chooses is left unevaluated by design, which
+                // A value only an execution chooses, or one at an open point that every
+                // remaining reading defines, is left unevaluated by design, which
                 // docs/compatibility.md states; a warning at every occurrence would report
-                // nothing the user can act on.
-                Some(UnsupportedHookReason::Unspecified { defined: true, .. }) => None,
+                // nothing the user can act on. The outcome says so whatever the arguments
+                // (`defined_at_defined_arguments`): an argument that may denote nothing leaves
+                // the application's definedness unknown (`defined: false`), which is that
+                // argument's and no gap of the hook. An outcome whose definedness is unknown even
+                // at defined arguments is still warned.
+                Some(UnsupportedHookReason::Unspecified {
+                    defined_at_defined_arguments: true,
+                    ..
+                }) => None,
                 Some(reason @ UnsupportedHookReason::Unspecified { .. }) => unevaluated(reason),
                 outcome => match uncomputed_reason(outcome, has_equations) {
                     Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => {
@@ -10029,7 +10060,10 @@ fn root_unrewritten(
             && !placeholder
             && !matches!(
                 reason,
-                UnsupportedHookReason::Unspecified { defined: true, .. }
+                UnsupportedHookReason::Unspecified {
+                    defined_at_defined_arguments: true,
+                    ..
+                }
             )
         {
             diagnostic::emit(BackendDiagnostic::UnsupportedHookUnevaluated {
