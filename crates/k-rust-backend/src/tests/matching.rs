@@ -109,6 +109,36 @@ fn solve_with_test_frames(
     )
 }
 
+/// [`solve_with_test_frames`] in a default-mode scope, which takes the reading `hook-carries` of
+/// hook-at-declared-sort, asserting that it took that reading and no other. `collection_definition`'s
+/// Set sort declares its element at `SortElement`, not `KItem`, so it is no library Set: a
+/// solution that pairs set elements with a frame, cancels common parts, or claims to be every
+/// solution reads each side's elements as distinct, none of them in its rest, which is that
+/// reading (`matching::elements_read_distinct`); under `dedup` a frame may hold an element again.
+/// The contrast is asserted too: taking no reading, the solver claims no solution set.
+fn solve_taking_hook_carries(
+    definition: &BackendDefinition,
+    pairs: &[(Term, Term)],
+) -> Option<Vec<CollectionSolution>> {
+    assert_eq!(solve_with_test_frames(definition, pairs), None);
+    taking_hook_carries(|| solve_with_test_frames(definition, pairs))
+}
+
+/// `work` in a default-mode scope, asserting that it took the reading `hook-carries` of
+/// hook-at-declared-sort and no other ([`solve_taking_hook_carries`] says why).
+fn taking_hook_carries<T>(work: impl FnOnce() -> T) -> T {
+    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    let result = work();
+    assert_eq!(
+        scope.readings(),
+        [crate::open_point::ParameterReading::of(
+            crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+            crate::open_point::HOOK_CARRIES,
+        )]
+    );
+    result
+}
+
 #[test]
 fn a_collection_solution_states_an_element_equation_under_a_later_element_binding() {
     let syntax = parse_definition(
@@ -146,7 +176,7 @@ fn a_collection_solution_states_an_element_equation_under_a_later_element_bindin
         "the kept element equation must precede the binding of X",
     );
 
-    let solutions = solve_with_test_frames(&definition, &[(pattern, subject)])
+    let solutions = solve_taking_hook_carries(&definition, &[(pattern, subject)])
         .expect("both constructor elements should solve with narrowing");
     let [solution] = solutions.as_slice() else {
         panic!("distinct constructor heads should give exactly one solution");
@@ -239,7 +269,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
     expected.sort();
 
     assert_eq!(
-        solve_with_test_frames(&definition, &[(closed, open)]),
+        solve_taking_hook_carries(&definition, &[(closed, open)]),
         Some(expected)
     );
 }
@@ -332,6 +362,8 @@ fn a_nested_collection_under_a_declared_injective_function_is_kept_as_a_conditio
         &format!("mapItem{{}}({key}, nested{{}}(setItem{{}}({first})))"),
     );
 
+    // The nested Set pair is kept as a condition and not solved, so no reading of
+    // hook-at-declared-sort is taken: the solution holds with no scope.
     for subject in [two, one] {
         let solutions = solve_with_test_frames(&definition, &[(pattern.clone(), subject)])
             .expect("the map pair should be handled by the collection solver");
@@ -460,7 +492,7 @@ fn cancels_common_opaque_set_chunks_before_solving_the_residual_frame() {
     );
 
     assert_eq!(
-        solve_with_test_frames(&definition, &[(left, right)]),
+        solve_taking_hook_carries(&definition, &[(left, right)]),
         Some(vec![CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
                 (
@@ -650,7 +682,7 @@ fn solves_the_frame_branch_for_a_symbolic_set_element() {
     );
     let fresh = Variable::new("Ex#Frame!0", Sort::simple("SortSet"));
 
-    let solutions = solve_with_test_frames(&definition, &[(pattern, subject)])
+    let solutions = solve_taking_hook_carries(&definition, &[(pattern, subject)])
         .expect("the supported set shape should be decidable");
 
     assert_eq!(solutions.len(), 3);
@@ -1406,7 +1438,7 @@ fn carries_an_open_set_subject_frame_through_every_selection() {
         ),
     );
 
-    let solutions = solve_with_test_frames(&definition, &[(pattern, subject)])
+    let solutions = solve_taking_hook_carries(&definition, &[(pattern, subject)])
         .expect("the open Set selection should be decidable");
     assert_eq!(solutions.len(), 3);
     let subject_rest = Variable::new("SUBJECTREST", Sort::simple("SortSet"));
@@ -2151,8 +2183,12 @@ fn each_candidate_frame_of_a_symbolic_element_is_one_removal_from_the_subject() 
         "setConcat{}(setItem{}(ELEMENT:SortElement{}), REST:SortSet{})",
     );
     let mut solutions = None;
+    // At `collection_definition`'s Set sort the candidates are all the solutions only under
+    // `hook-carries` ([`solve_taking_hook_carries`]).
     let summarized = crate::term::items::element_summaries_during(|| {
-        solutions = solve_with_test_frames(&definition, &[(pattern, subject.clone())]);
+        solutions = taking_hook_carries(|| {
+            solve_with_test_frames(&definition, &[(pattern, subject.clone())])
+        });
     });
     let solutions = solutions.expect("a closed subject set is decided");
     assert_eq!(solutions.len(), ELEMENTS);
@@ -2264,14 +2300,19 @@ fn an_aliased_set_element_among_several_binds_its_alias_to_each_element_its_patt
             .all(|(pattern, _)| !holds_a_conjunction(pattern)),
         "{remainder:?}"
     );
-    let solutions = solve_collection_pairs_in_definition(
-        MatchMode::Rewrite,
-        &definition,
-        substitution,
-        &remainder,
-        None,
-    )
-    .expect("a closed subject set is decidable");
+    // `SortWrappedSet` declares its element at `SortWrapped`: no library Set, so the solutions
+    // are all of them only under `hook-carries` ([`solve_taking_hook_carries`]).
+    let solve = || {
+        solve_collection_pairs_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            substitution.clone(),
+            &remainder,
+            None,
+        )
+    };
+    assert_eq!(solve(), None);
+    let solutions = taking_hook_carries(solve).expect("a closed subject set is decidable");
     let alias = variable("A", Sort::simple("SortWrapped"));
     let key = variable("K", Sort::simple("SortKey"));
     let aliased = internal_term(&definition, "wrap{}(K:SortKey{})");
@@ -2295,7 +2336,12 @@ fn an_aliased_set_element_among_several_binds_its_alias_to_each_element_its_patt
 
 /// When the alias's variable is bound before its set is matched, the element is that value,
 /// which the aliased pattern must match: the set holding it is matched as one holding the
-/// value, without a deferred conjunction.
+/// value, without a deferred conjunction. Binding the frame to the subject's other elements
+/// reads them as distinct, none in the frame: at `SortWrappedSet`, no library Set, the reading
+/// `hook-carries` ([`solve_taking_hook_carries`]). A bound value no subject element is refutes
+/// the match only under that reading too, since the frame beside it may hold it again, an
+/// overlap whose value the reading `rest` leaves to the interpretation: a strict scope stops at
+/// the point (`matching::collections::element_held_by_no_subject_element`).
 #[test]
 fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
     let definition = wrapped_collections_definition();
@@ -2311,9 +2357,9 @@ fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
             ),
         )
     };
-    let MatchResult::Success(substitution) =
+    let MatchResult::Success(substitution) = taking_hook_carries(|| {
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("2"))
-    else {
+    }) else {
         panic!("the bound value is found among the subject's elements");
     };
     assert_eq!(
@@ -2327,10 +2373,26 @@ fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
             r#"wrappedSetConcat{}(wrappedSetItem{}(wrap{}(\dv{SortKey{}}("1"))), wrappedSetItem{}(wrap{}(\dv{SortKey{}}("3"))))"#
         ))
     );
-    assert!(matches!(
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("4")),
-        MatchResult::Failed(_)
-    ));
+    let missing = internal_term(&definition, r#"wrap{}(\dv{SortKey{}}("4"))"#);
+    let refuted = taking_hook_carries(|| {
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("4"))
+    });
+    assert!(
+        matches!(&refuted, MatchResult::Failed(FailReason::KeyNotFound(key)) if *key == missing),
+        "{refuted:?}"
+    );
+    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+    let withheld =
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("4"));
+    assert!(
+        matches!(&withheld, MatchResult::Indeterminate { .. }),
+        "{withheld:?}"
+    );
+    assert_eq!(scope.readings(), []);
+    assert_eq!(
+        scope.opened(),
+        Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+    );
 }
 
 /// The wrapped map `{wrap(1) |-> wrap-value(1), wrap(2) |-> ..., wrap(3) |-> ...}`, each value
@@ -2510,14 +2572,19 @@ fn an_alias_inside_an_aliased_set_element_is_read_as_its_pattern() {
             .all(|(pattern, _)| !holds_a_conjunction(pattern)),
         "{remainder:?}"
     );
-    let solutions = solve_collection_pairs_in_definition(
-        MatchMode::Rewrite,
-        &definition,
-        substitution,
-        &remainder,
-        None,
-    )
-    .expect("a closed subject set is decidable");
+    // `SortWrappedSet` declares its element at `SortWrapped`: no library Set, so the solutions
+    // are all of them only under `hook-carries` ([`solve_taking_hook_carries`]).
+    let solve = || {
+        solve_collection_pairs_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            substitution.clone(),
+            &remainder,
+            None,
+        )
+    };
+    assert_eq!(solve(), None);
+    let solutions = taking_hook_carries(solve).expect("a closed subject set is decidable");
     let wrapped_sort = Sort::simple("SortWrapped");
     let key_pattern = internal_term(&definition, "wrap{}(I:SortKey{})");
     let element_pattern = internal_term(

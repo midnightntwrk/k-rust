@@ -5444,6 +5444,7 @@ module P3-SYNTAX
                | Int
                | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
   syntax Pgm ::= h(Bag) [symbol(h)] | "a" [symbol(a)] | "b" [symbol(b)]
+               | r(Bag) [symbol(r)] | w(Int) [symbol(w)]
 endmodule
 
 module P3
@@ -5452,15 +5453,39 @@ module P3
   configuration <k> $PGM:Pgm </k>
   rule <k> h(_:Int & _:Bag) => a </k>
   rule <k> h(_) => b </k> [owise]
+  rule <k> r(I:Int & _:Bag) => w(I) </k>
 endmodule
 "#,
         "P3",
         "P3-SYNTAX",
     );
-    for program in ["h(1 & 2)", "h(3)"] {
-        let output = bounded_krun(&owise, "Pgm", program, &[]);
-        assert_halts_uninstantiated(&output, 0, None);
-    }
+    // `3` is no application of `&`, so the pattern `_:Int & _:Bag` meets it undecided and the
+    // rule could apply only by narrowing: the run halts.
+    let output = bounded_krun(&owise, "Pgm", "h(3)", &[]);
+    assert_halts_uninstantiated(&output, 0, None);
+    // `h(1 & 2)` is an instance of `h(_:Int & _:Bag)`, so the rule applies by it and `owise` does
+    // not. Another instance binds only the two anonymous variables otherwise, which the rule
+    // never reads, so every instance gives `a`: the step is exact and the run ends there.
+    let output = bounded_krun(&owise, "Pgm", "h(1 & 2)", &[]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .collect::<String>(),
+        unconstrained_final("inj{SortPgm{},SortKItem{}}(Lbla{}())"),
+        "{output:?}"
+    );
+    // Contrast: `r(I:Int & _:Bag) => w(I)` reads `I`, which another instance may bind otherwise,
+    // so `w(1)` is not shown to be every successor and the variable-free run halts there.
+    let output = bounded_krun(&owise, "Pgm", "r(1 & 2)", &[]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(
+        stderr.contains("error: in-process backend halted at depth 0: rule ")
+            && stderr.contains(" applies by one instance, ")
+            && stderr.contains("needs that LblbagCat is injective"),
+        "{stderr}"
+    );
 
     // A rule whose left-hand side is ground mints nothing: its match against the configuration
     // is a condition of the configuration alone, kept on each branch.
@@ -5579,13 +5604,24 @@ fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
 
 /// `minimize_term_construction` shares the constant `1`, which the rule's right-hand side
 /// writes too, as `\and(1, _Gen)`, so the rule's pattern `g(1 & 2)` holds a variable below the
-/// algebraic application: matched only by identity, it never binds it, and the variable-free
-/// run halts instead of applying the rule to the term it spells.
+/// algebraic application. `g(1 & 2)` is the instance `_Gen = 1` of it, and every instance binds
+/// `_Gen` to `1` (another value gives the conjunction none), so the rule applies by it as by a
+/// forced match: the variable-free run ends with `1` in `<out>`. Contrast: `g(2 & 1)` is no
+/// instance as written, the pair stays undecided, and the run halts instead of narrowing it.
 #[test]
-fn a_ground_algebraic_pattern_with_a_shared_constant_halts_a_variable_free_run() {
+fn a_ground_algebraic_pattern_with_a_shared_constant_applies_to_the_term_it_spells() {
     let (root, _) = fixture();
     let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
     let output = bounded_krun(&compiled, "Pgm", "g(1 & 2)", &[]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .collect::<String>(),
+        r#"Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(dotk{}()),Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("1")),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))"#,
+        "{output:?}"
+    );
+    let output = bounded_krun(&compiled, "Pgm", "g(2 & 1)", &[]);
     assert_halts_uninstantiated(&output, 0, None);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("leaves Rule-hVar'Unds'Gen"), "{stderr}");
@@ -5612,14 +5648,19 @@ module ALG-EQ
 endmodule
 "#;
 
-/// An equation whose argument pattern holds the algebraic symbol applies only where the
-/// argument is the same term as the compiled pattern: `f(1 & 2)` is `5`, but `g(1 & 2) => 1`
-/// shares `1` and the pattern `k(I:Int & _)` holds variables below the symbol, so neither
-/// applies even to the term it spells. No argument of the sort is shown apart from the pattern,
-/// so each `owise` equation's premise is undecided on every other argument, `nil` and `3`
+/// An equation whose argument pattern holds the algebraic symbol applies where the argument is
+/// an instance of the compiled pattern: an equation holds at every instance of its sides, and
+/// an argument that applies the symbol to the pattern's arguments is one, whatever the symbol's
+/// axioms are. So `f(1 & 2)` is `5`; `g(1 & 2) => 1`, whose pattern shares `1` as
+/// `\and(1, _Gen)`, gives `1` at `_Gen = 1`; and `k(I:Int & _)` gives `1` at `k(1 & 2)` and `2` at
+/// `k(2 & 1)`, each by its own instance. An argument the pattern spells otherwise (`2 & 1` for
+/// `f` and `g`) is no instance as written and is not shown apart from one, so the application
+/// stays unevaluated. No argument of the sort is shown apart from the pattern, so each `owise`
+/// equation's premise is undecided on every argument applying no function symbol, `nil` and `3`
 /// included, and a run stops there.
 #[test]
-fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_to_its_compiled_pattern() {
+fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_at_an_instance_of_its_pattern()
+ {
     let (root, _) = fixture();
     let compiled = compiled_for_execution(&root, "alg-eq", ALGEBRAIC_EQUATIONS, "ALG-EQ", "ALG-EQ");
     let run = |program: &str| {
@@ -5630,22 +5671,28 @@ fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_to_its_c
             .split_whitespace()
             .collect::<String>()
     };
-    assert_eq!(
-        run("f(1 & 2)"),
-        unconstrained_final(r#"inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("5"))"#)
-    );
+    for (program, value) in [
+        ("f(1 & 2)", "5"),
+        ("g(1 & 2)", "1"),
+        ("k(1 & 2)", "1"),
+        ("k(2 & 1)", "2"),
+    ] {
+        assert_eq!(
+            run(program),
+            unconstrained_final(&format!(
+                r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#
+            )),
+            "{program}"
+        );
+    }
     // The matching of each equation over the algebraic pattern is undecided at these
     // applications, so the premise of the `owise` equation beside it is undecided too. Where the
     // argument applies no function symbol (`3`, `nil`) no evaluation of it is to come: the run
     // stops there, taking no reading of the premise, instead of reporting the unevaluated
     // application as the function's value. An argument that applies the unhooked bag operation
-    // (`2 & 1`, `1 & 2`), which the backend reads as a function symbol, is not shown a value, and
-    // the application stays unevaluated as before.
-    for (program, head) in [
-        ("f(2 & 1)", "Lblf{}("),
-        ("g(1 & 2)", "Lblg{}("),
-        ("k(1 & 2)", "Lblk{}("),
-    ] {
+    // to arguments the pattern does not spell (`2 & 1` against `1 & 2`), which the backend reads
+    // as a function symbol, is not shown a value, and the application stays unevaluated.
+    for (program, head) in [("f(2 & 1)", "Lblf{}("), ("g(2 & 1)", "Lblg{}(")] {
         let stdout = run(program);
         assert!(
             stdout.starts_with("Lbl'-LT-'generatedTop'-GT-'{}(")
@@ -5766,7 +5813,9 @@ fn algebraic_verdicts(
 /// a claim that holds on every branch is proven, one that needs two terms identified or
 /// separated by the axioms is `failed`, and none valid in every model is disproved. A claim
 /// that writes every cell over a constructor-like configuration meets the instantiation halt
-/// and is `indeterminate`; one holding an application of the symbol narrows and is proven.
+/// and is `indeterminate`; one holding an application of the symbol is an instance of the rule's
+/// `h(_:Int & _:Bag)`, whose step reads no variable another instance binds otherwise, so the
+/// step is exact and the claim is proven.
 #[test]
 fn kprove_over_an_unhooked_algebraic_operation_never_disproves_a_claim_valid_in_every_model() {
     let framed = format!("{ALGEBRAIC_PROOF}{ALGEBRAIC_FRAMED_CLAIMS}");
@@ -17971,10 +18020,26 @@ fn unconstrained_final(item: &str) -> String {
     )
 }
 
+/// The one warning a default run over an `anywhere` production from source carries: the frontend
+/// writes no functional axiom for the production, so the definedness of its irreducible
+/// applications rests on the reading `is-value` of `anywhere-production-value`, which the run
+/// takes and names.
+const ANYWHERE_VALUE_READING: &str = "warning: the run took the reading is-value of the open parameter anywhere-production-value, its default; under another reading the results may differ (--strict-readings stops at a step depending on anywhere-production-value, taking no reading of it)";
+
+/// Whether every warning line of `stderr` is [`ANYWHERE_VALUE_READING`], and it is there.
+fn warns_only_the_anywhere_value_reading(stderr: &str) -> bool {
+    let warnings = stderr
+        .lines()
+        .filter(|line| line.starts_with("warning:"))
+        .collect::<Vec<_>>();
+    warnings == [ANYWHERE_VALUE_READING]
+}
+
 /// `(S1 ; a) ; S3 => S1 ; S3` nests `seq` on its own left-hand side, and every pair it makes
 /// joins, so `seq` keeps its claims. In the normal-form model a step matches the inner `S1 ; a`
 /// by its root, so `seq(b, a)` is a normal form there and `(b ; a) ; d` rewrites to `b ; d`,
-/// also under `wrap`, with no definedness condition left and nothing warned.
+/// also under `wrap`, with no definedness condition left. That `seq(b, d)` is defined rests on
+/// the reading `is-value` of `anywhere-production-value`, the one warning.
 #[test]
 fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
     for (expression, item) in [
@@ -17990,14 +18055,18 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
             unconstrained_final(&format!("inj{{SortStmt{{}},SortKItem{{}}}}({item})")),
             "{expression}: {stderr}"
         );
-        assert!(!stderr.contains("warning"), "{expression}: {stderr}");
+        assert!(
+            warns_only_the_anywhere_value_reading(&stderr),
+            "{expression}: {stderr}"
+        );
     }
 }
 
 /// `(A:Atom ; S2) ; S3 => A ; S2 ; S3` has no overlap with itself (an `Atom` is never a
 /// sequence) and joins with `a ; S => S`, so `seq` keeps its claims. Innermost evaluation
 /// right-nests an inner sequence before the outer one is tried, so every nesting of `Atom`
-/// leaves reaches the right-nested sequence, with no definedness condition left.
+/// leaves reaches the right-nested sequence, with no definedness condition left, resting on the
+/// reading `is-value` of `anywhere-production-value`, the one warning.
 #[test]
 fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_sequence() {
     let atom = |name: &str| format!("inj{{SortAtom{{}},SortStmt{{}}}}(Lbl{name}{{}}())");
@@ -18017,7 +18086,10 @@ fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_seq
             )),
             "{expression}: {stderr}"
         );
-        assert!(!stderr.contains("warning"), "{expression}: {stderr}");
+        assert!(
+            warns_only_the_anywhere_value_reading(&stderr),
+            "{expression}: {stderr}"
+        );
     }
 }
 
@@ -24281,18 +24353,28 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         r"\bottom{SortGeneratedTopCell{}}()",
         "{stderr}"
     );
-    assert!(
-        stderr.contains(
-            "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
-        ),
+    // The run takes the reading at many steps; the warning is printed once per run per point.
+    assert_eq!(
+        stderr
+            .matches(
+                "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
+            )
+            .count(),
+        1,
         "{stderr}"
     );
-    // The contrast: a strict run takes no reading there, so it halts at that step, naming the
-    // parameter, and gives no configuration.
+    // The contrast: a strict run takes no reading of the point, so it halts at the first step
+    // that depends on it, naming the parameter, and gives no configuration: strict's contract of
+    // withholding at every open point, here hook-at-declared-sort. That is the first step: the
+    // rule that applies there matches its `<task>` beside the collection's frame, which takes
+    // the collection's other tasks only under `hook-carries` (under `dedup` it may hold the
+    // matched task again). A rule whose `<task>` matches no task of the collection reads the
+    // point too, since its frame may hold that task again, an overlap whose value the reading
+    // `rest` leaves to the interpretation.
     let (success, stdout, stderr) = set_cell_run(&["--strict-readings"]);
     assert!(!success, "strict Set-cell variant: {stdout}");
     assert!(
-        stderr.contains("halted at depth 9")
+        stderr.contains("halted at depth 0")
             && stderr.contains(
                 "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
             )
@@ -24302,6 +24384,11 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     assert_eq!(stdout.trim(), "", "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
+
+/// The warning a default run prints once when it took the default reading of
+/// hook-at-declared-sort.
+const SET_CELL_READING: &str =
+    "the run took the reading hook-carries of the open parameter hook-at-declared-sort";
 
 #[test]
 fn krun_surface_pattern_projects_set_typed_star_cell() {
@@ -24345,10 +24432,16 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
                 ])
                 .output()
                 .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(
                 output.status.success(),
-                "{program}, {surface_pattern}: {}",
-                String::from_utf8_lossy(&output.stderr)
+                "{program}, {surface_pattern}: {stderr}"
+            );
+            // The run's readings, the match's among them, are printed once per point.
+            assert_eq!(
+                stderr.matches(SET_CELL_READING).count(),
+                1,
+                "{program}, {surface_pattern}: {stderr}"
             );
             let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
             if let Some(expected_binding) = expected_binding {
@@ -24366,28 +24459,50 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
         }
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args(["krun", "--definition"])
-        .arg(&compiled)
-        .arg(fixtures.join("two.pgm"))
-        .args([
-            "--sort",
-            "Stmt",
-            "--io",
-            "off",
-            "--depth",
-            "0",
-            "--pattern",
-            "<k> KK:K </k>",
-        ])
-        .output()
-        .unwrap();
+    // At depth zero the run takes no step, so the only work that reads hook-at-declared-sort is
+    // the `--pattern` match: its `<task>` stands beside the collection's frame, which takes the
+    // collection's other tasks only under `hook-carries` (under `dedup` it may hold the matched
+    // task again). The match is part of the run's answer and reads the point in the run's mode.
+    let depth_zero = |extra: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .arg(fixtures.join("two.pgm"))
+            .args([
+                "--sort",
+                "Stmt",
+                "--io",
+                "off",
+                "--depth",
+                "0",
+                "--pattern",
+                "<k> KK:K </k>",
+            ])
+            .args(extra)
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    // The contrast: a strict run's match withholds, taking no reading, so the match is
+    // undecided and the run fails naming the point, printing no match.
+    let (success, stdout, stderr) = depth_zero(&["--strict-readings"]);
+    assert!(!success, "strict --pattern match: {stdout}");
     assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+        stderr.contains(
+            "the --pattern match of the final states stopped at a match depending on hook-at-declared-sort, taking no reading of it"
+        ) && !stderr.contains("took the reading"),
+        "{stderr}"
     );
-    let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
+    assert_eq!(stdout.trim(), "", "{stdout}");
+    // A default run's match takes `hook-carries` and reports it with the run's readings.
+    let (success, stdout, stderr) = depth_zero(&[]);
+    assert!(success, "{stderr}");
+    assert_eq!(stderr.matches(SET_CELL_READING).count(), 1, "{stderr}");
+    let actual = parse_pattern(&stdout).unwrap();
     let binding = pattern_binding(&actual, "VarKK").expect("KK binding");
     let Pattern::Application { symbol, arguments } = binding else {
         panic!("expected K sequence, got {binding:?}");
@@ -24460,13 +24575,15 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
     // no successor, warning that it took the reading
     // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The undefined step is
     // reported at the depth it would reach. A strict run halts at the state of the first step
-    // that depends on the point: for `pos-two.pgm` and `pos2-two.pgm` that is the undefined
-    // step's, one depth earlier; for `two.pgm` an earlier step, at depth 7, already depends on
-    // it, which the default run also answers by `hook-carries`.
+    // that depends on the point, strict's contract of withholding at every open point, here
+    // hook-at-declared-sort: that is the first step, whose rule matches a `<task>` beside the
+    // collection's frame, which takes the collection's other tasks only under `hook-carries`
+    // (under `dedup` it may hold the matched task again). The default run answers that match
+    // by `hook-carries` too, recording it, and its results are as before.
     for (program, depth, strict_depth) in [
-        ("pos-two.pgm", 11, 10),
-        ("pos2-two.pgm", 11, 10),
-        ("two.pgm", 12, 7),
+        ("pos-two.pgm", 11, 0),
+        ("pos2-two.pgm", 11, 0),
+        ("two.pgm", 12, 0),
     ] {
         let output = run(program);
         let stderr = String::from_utf8_lossy(&output.stderr);

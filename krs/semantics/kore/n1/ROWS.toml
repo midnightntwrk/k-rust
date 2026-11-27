@@ -711,3 +711,7 @@ hooks = ["INT.not", "INT.and", "INT.xor", "INT.or"]
 [[hookValue]]
 entry = "t455-map-inclusion"
 hooks = ["MAP.inclusion"]
+
+[[hookValue]]
+entry = "t185-find-empty-needle"
+hooks = ["STRING.find"]

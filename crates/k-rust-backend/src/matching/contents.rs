@@ -6,7 +6,9 @@
 //! a pattern leaves over among them, and a function application may evaluate to any of them. So
 //! whether an opaque part could complete a match is a question about what the subject denotes,
 //! which the match mode does not change: [`ContentsClash::between`] answers it from the two
-//! terms alone, and a [`ContentsClash`] is built nowhere else.
+//! terms alone, and a [`ContentsClash`] is built nowhere else. At a Set sort other than the
+//! library's, whether a set's fixed elements count as distinct elements is an open point, which
+//! the matcher reads before it asks ([`ContentsClash`] says how).
 
 use crate::term::{Term, TermKind};
 
@@ -21,6 +23,14 @@ use crate::term::{Term, TermKind};
 /// therefore a side without an opaque part that fixes fewer items than the other side fixes.
 /// Where the counts admit a common size, some valuation of an opaque part (the unit, or the
 /// items the other side leaves over) may make the two equal, and the pair is no refutation.
+///
+/// That a set holding an element twice is `\bottom` is K's text at the library's Set sort
+/// (kk:t35-set-concat-overlap) and the reading `hook-carries` of hook-at-declared-sort at any
+/// other `SET.Set` sort, under which `dedup` gives `{A, B}` one element where `A = B`. The sets
+/// given here are the parts left after the elements both sides hold syntactically cancelled,
+/// which reads them the same way. So the matcher states a set clash only where the count is
+/// right in every reading of the point or a step takes `hook-carries` there (`match_sets`,
+/// `elements_read_distinct`); this type counts what it is given.
 ///
 /// A caller outside the matcher can read a clash but not state one:
 ///

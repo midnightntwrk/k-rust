@@ -11,7 +11,10 @@
 #   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. On a
 #            departure (kind = "depart") it may also be "rest", the decision's reserved outcome, with no
 #            [[reading]] of that name: where the text gives a value and the decision is rest (a8, 2026-11-28).
-#            Strict mode answers open there, and default mode rest.
+#            Strict mode answers open there, and default mode rest. A departure may also name an
+#            alternative that only an implementation shows, with no [[reading]] of that name, when a
+#            measured kompile, haskell or llvm column shows it and agrees (a8, 2026-11-28; kk:t142's
+#            nearest-even): such alternatives live here, and the catalogue holds them as a [[note]].
 #   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
 #            lists every reading it can pick. The run records the reading picked at each instance.
 #   reason   KCore's one-line reason for the default.
@@ -37,7 +40,8 @@
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
 # The check (with the full-id checker, L18a):
 #   - every entry exists;
-#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or rest on a departure;
+#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or, on a departure,
+#     rest or an alternative a measured kompile, haskell or llvm column shows and agrees with;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
 #   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
@@ -274,6 +278,15 @@ default = "no-value"
 reason = "chrChar and ordChar are declared function and not total, and at a number that is no code point and a string that is not one code point the text states neither a value nor that there is none; no-value chooses no string or integer no sentence names. A default names a hypothesis; it discharges nothing."
 status = "decided"
 lean = "Hooks.stringChr and stringOrd give a value only at a code point 0..0x10ffff and at a string of one code point; silentTable marks both silent (Hooks.lean:977), and under the parsed default (HookParams.none) ΓFallback states the application is ⊥ there (Faithful.lean:757-762)"
+
+[[parameter]]
+name = "base2string-letter-case"
+entry = "kk:t466-string-int-conversions-off-syntax"
+point = "base2string-letter-case"
+reason = "Evidence (owner's evidence ruling via a8, 2026-11-28: a reading needs a K sentence or an implementation's behaviour; an LLVM throw counts as no-value; krust is no evidence where it picks for itself; a measured result outranks source). Base2String(255, 16) is \"ff\" on both backends of K 7.1.337 [measured: HOOKPROBE case 05, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*], as their sources state (Haskell's showWithBase writes digit + 87; LLVM's mpz_get_str at a positive base). The owner: take the case the tools use, lowercase if they differ. The text's readings are lowercase and uppercase: domains.md:1829-1831 name both and leave the choice to the backend, so kore.k picks one (standing decisions, \"Readings need evidence\"), and uppercase, every letter uppercase and consistently, is the reading mutant. rest is no reading here: \"the backend will consistently choose one or the other\" means never neither (a8, 2026-11-28). The consistency clause holds under lowercase. A default names a hypothesis; it discharges nothing."
+default = "lowercase"
+status = "decided"
+lean = "KCore follows the default: Base2String is a library parameter (Hooks.lean:22). It states no case, and states the consistency clause nowhere, which is weaker than rest; no consumer computes a letter either way."
 
 [[parameter]]
 name = "collection-order-and-choice"

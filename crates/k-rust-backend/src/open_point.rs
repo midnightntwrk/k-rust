@@ -708,6 +708,13 @@ pub const PARAMETERS: &[Parameter] = &[
         choice: Choice::Default("no-value"),
     },
     Parameter {
+        name: "base2string-letter-case",
+        entry: "kk:t466-string-int-conversions-off-syntax",
+        point: Some("base2string-letter-case"),
+        readings: &["lowercase", "uppercase"],
+        choice: Choice::Default("lowercase"),
+    },
+    Parameter {
         name: "collection-order-and-choice",
         entry: "kk:t206-collection-order-choice",
         point: None,
@@ -1074,9 +1081,10 @@ impl ReadingScope {
     }
 
     /// The scope of work that must hold in every reading and is no run's answer (the load, a
-    /// judgement in `Proof` evaluation mode inside a run, a probe's, an observer's or a state
-    /// match's work): it takes no reading, and a point it meets is withheld undecided
-    /// ([`Answer::Withhold`]), as outside every scope.
+    /// judgement in `Proof` evaluation mode inside a run, a probe's, an observer's, a chain
+    /// match's, or a strict run's state match): it takes no reading, and a point it meets is
+    /// withheld undecided ([`Answer::Withhold`]), as outside every scope. A default or Explore
+    /// run's state match reads in the run's mode apart from the run ([`read_apart`]).
     pub fn withholding() -> Self {
         let run = SCOPE.with_borrow(|scope| scope.as_ref().and_then(|record| record.run));
         Self::open(Record {
@@ -1227,6 +1235,63 @@ pub(crate) fn request_literals_read() -> bool {
 pub(crate) fn reading_free<R>(action: impl FnOnce() -> R) -> R {
     let _withholding = ReadingScope::withholding();
     action()
+}
+
+/// Run `action`, work that answers in a run's reading mode `mode` but is no step of the run (a
+/// state match, `rewrite::state_match`), in a scope apart, and return the readings it took,
+/// sorted, each once. In default mode it takes a decided parameter's default or its policy's
+/// pick, in Explore mode its assignment's reading, and in strict mode none. A point it takes no
+/// reading of leaves its work undecided: the scope withholds where a run's scope would stop, and
+/// where an Explore assignment does not assign the point's parameter the work's stop is given
+/// back. Nothing reaches the enclosing scope: its readings, the points it stopped at or needed,
+/// its gaps, and the stops an enclosing attempt polls ([`stopped_since`]) are as they were
+/// before. The readings are the caller's to report with the work's answer; the path facts the
+/// work notes are the caller's to isolate (`coverage::isolated_on_the_clock`).
+pub(crate) fn read_apart<T>(
+    mode: ReadingMode,
+    action: impl FnOnce() -> T,
+) -> (T, Vec<ParameterReading>) {
+    /// Restores the enclosing scope and the stop count, even when `action` unwinds.
+    struct Apart {
+        previous: Option<Option<Record>>,
+        stopped: (u64, Option<OpenPoint>),
+    }
+    impl Drop for Apart {
+        fn drop(&mut self) {
+            if let Some(previous) = self.previous.take() {
+                SCOPE.with_borrow_mut(|scope| *scope = previous);
+            }
+            STOPPED.set(self.stopped);
+        }
+    }
+    let apart = Apart {
+        stopped: STOPPED.get(),
+        previous: Some(SCOPE.with_borrow_mut(|scope| {
+            scope.replace(Record {
+                mode,
+                answers_open: false,
+                // The work answers in the run's mode, inside the run: a point a reading of the
+                // definition's load decides is answered as a withholding scope inside the run
+                // answers it (`rests_on_load_reading`), and the run, which took that reading
+                // before its first step, lists it, not the work.
+                run: Some(mode),
+                used: BTreeSet::new(),
+                opened: None,
+                needed: None,
+                gaps: BTreeSet::new(),
+                request_literals_read: false,
+            })
+        })),
+    };
+    let value = action();
+    let readings = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| record.used.iter().copied().collect())
+            .unwrap_or_default()
+    });
+    drop(apart);
+    (value, readings)
 }
 
 /// Take, in the innermost scope, the readings `readings` that a definition's load rests on
@@ -1997,6 +2062,39 @@ mod tests {
         }
         assert_eq!(outer.readings(), [READING]);
         drop(outer);
+        assert_eq!(current(), None);
+    }
+
+    /// Work read apart from a run returns its readings and leaves the run's scope as it was: no
+    /// reading, no stop, no needed point reaches it, and an enclosing attempt polls no stop.
+    #[test]
+    fn work_read_apart_returns_its_readings_and_leaves_the_run_s_scope_alone() {
+        let run = ReadingScope::enter(ReadingMode::Default);
+        let mark = stops();
+        let (taken, readings) = read_apart(ReadingMode::Default, || {
+            takes_readings(OpenPoint::RULE_WITH_TWO_PRIORITIES, &[READING])
+        });
+        assert!(taken);
+        assert_eq!(readings, [READING]);
+        // Strict withholds: no reading, no stop.
+        let (taken, readings) = read_apart(ReadingMode::Strict, || {
+            answer(OpenPoint::RULE_WITH_TWO_PRIORITIES, &[READING])
+        });
+        assert_eq!((taken, readings), (Answer::Withhold, Vec::new()));
+        // An Explore assignment that does not assign the point stops the work, which is given
+        // back.
+        let (taken, readings) = read_apart(explore(&[]), || {
+            answer(OpenPoint::RULE_WITH_TWO_PRIORITIES, &[READING])
+        });
+        assert_eq!((taken, readings), (Answer::Open, Vec::new()));
+        assert_eq!(current(), Some(ReadingMode::Default));
+        assert_eq!(run.readings(), []);
+        assert_eq!(
+            (run.opened(), run.needed(), run.gaps()),
+            (None, None, Vec::new())
+        );
+        assert_eq!(stopped_since(&mark), None);
+        drop(run);
         assert_eq!(current(), None);
     }
 
