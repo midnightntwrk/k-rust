@@ -57,6 +57,9 @@ strict = false
 "kk:t143-float-special-operands/abs-zero#abs-positive-zero" = { status = "uncovered", waits_on = "H24" }
 "kk:t143-float-special-operands/abs-zero#keeps-zero" = { status = "uncovered", waits_on = "H24" }
 "kk:t143-float-special-operands/abs-zero#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/floor-infinity#nan-and-negative-zero" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/floor-infinity#rest" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/floor-infinity#signed-limits" = { status = "uncovered", waits_on = "MUTCOV-float" }
 "kk:t143-float-special-operands/neg-infinity#neg-infinity" = { status = "uncovered", waits_on = "H24" }
 "kk:t143-float-special-operands/neg-infinity#rest" = { status = "uncovered", waits_on = "H24" }
 "kk:t143-float-special-operands/neg-nan#neg-nan" = { status = "uncovered", waits_on = "H24" }
@@ -64,6 +67,12 @@ strict = false
 "kk:t143-float-special-operands/neg-zero#neg-flip-zero" = { status = "uncovered", waits_on = "H24" }
 "kk:t143-float-special-operands/neg-zero#neg-keeps-zero" = { status = "uncovered", waits_on = "H24" }
 "kk:t143-float-special-operands/neg-zero#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/zero-divisor#nan-and-negative-zero" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-divisor#rest" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-divisor#signed-limits" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-result-sign#nan-and-negative-zero" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-result-sign#rest" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-result-sign#signed-limits" = { status = "uncovered", waits_on = "MUTCOV-float" }
 "kk:t144-float-comparisons#ends" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t144-float-comparisons#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t145-float-arith-two-formats#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
