@@ -4138,9 +4138,19 @@ module KORE-NATIVE
   rule resultOf(sym(_, _, R:KoreSort, _)) => R
   rule resultOf(ali(_, _, R:KoreSort)) => R
   rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
-    => hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
-              hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)[F]}:>SymDecl), hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))
+    => hookRestBy(F, Vs, hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
+              hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)[F]}:>SymDecl), hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs)))
     requires F in_keys(cxSy(Cx))
+  // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
+  // interpretation gives, and the run carries the application itself, a residual of unknown
+  // definedness, as [t13-rest] does at an uncovered function (section 7). The marker evHookRest never
+  // leaves hookApp. The fork that residual asks for marks the application (pResid in Sg), and on the
+  // rerun hookAtBy (section 11) gives it as its own value before the hook is asked again, as apply
+  // does for a function (section 7).
+  syntax EvRes ::= "evHookRest" [symbol(evHookRest)]
+                 | hookRestBy(KoreSymbolId, KorePatterns, EvRes) [function, total, symbol(hookRestBy)]
+  rule hookRestBy(F:KoreSymbolId, Vs:KorePatterns, evHookRest) => residual(F, Vs, resUnknown)
+  rule hookRestBy(_, _, E) => E [owise]
   rule hookApp(_, _, argNone) => vals(.List)
   rule hookBy(true, H, R:KoreSort, hargs(L)) => encodeH(R, hookValue(H, L))
   rule hookBy(false, H, _, _) => evStop(unsupported(eqTicket(H)))
@@ -4599,6 +4609,8 @@ module KORE-NATIVE
                 | "h2None"       [symbol(h2None)]
                 | h2Open(String) [symbol(h2Open)]
                 | h2Val(Int)     [symbol(h2Val)]
+                | "h2Rest"       [symbol(h2Rest)]   // a point whose decided default is rest: the application stays, a residual
+                | h2From(Int, HDom) [symbol(h2From)]   // the answer D at the index J in place of the third argument's
   syntax HDom ::= divDom(List)      [function, total, symbol(divDom)]
                 | shiftDom(List)    [function, total, symbol(shiftDom)]
                 | log2Dom(List)     [function, total, symbol(log2Dom)]
@@ -4681,8 +4693,16 @@ module KORE-NATIVE
   // right shift and <<Int the left shift, log2Int the index of the highest bit set (t200);
   // bitRangeInt and signExtendBitRangeInt the bits read unsigned and signed (t201); ^Int the power.
   // h2None is no value, h2Open its ticket, h2Val the value a decided default states.
+  // h2Rest is a point the registry decides rest (KDSTRLAG): the text fixes no value and no absence
+  // there, each interpretation gives the application its own value or none, and what holds under
+  // every interpretation is the application itself, unevaluated: a residual of unknown definedness,
+  // as [t13-rest] leaves an application no equation covers (section 7). hRest carries that to
+  // hookApp, which alone holds the symbol and the values (hookRestBy, section 9). h2From(J, D) is
+  // the answer D read at the index J in place of the third argument's (a reading that moves the
+  // index, as t184-from-start-taken does); no rule of kore.k as written produces it.
   syntax HVal ::= "hNoValue"     [symbol(hNoValue)]
                 | hTicket(String) [symbol(hTicket)]
+                | "hRest"        [symbol(hRest)]
   syntax HVal ::= h2Value(HDom, String, List) [function, total, symbol(h2Value)]
   rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
   rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)   // t203's statement
@@ -4698,10 +4718,14 @@ module KORE-NATIVE
   rule h2Value(h2None, _, _) => hNoValue
   rule h2Value(h2Open(T), _, _) => hTicket(T)
   rule h2Value(h2Val(V), _, _) => hInt(V)
+  rule h2Value(h2Rest, _, _) => hRest
+  rule h2Value(h2From(J, D), H, ListItem(A) ListItem(B) ListItem(hInt(_))) => h2Value(D, H, ListItem(A) ListItem(B) ListItem(hInt(J)))
   rule h2Value(_, _, _) => hNone [owise]
-  // encodeH's other cases (section 11): no value is the empty value; a ticket stops the evaluation.
+  // encodeH's other cases (section 11): no value is the empty value; a ticket stops the evaluation;
+  // rest is hookApp's marker, which hookRestBy turns into the residual.
   rule encodeH(_, hNoValue) => vals(.List)
   rule encodeH(_, hTicket(T)) => evStop(unsupported(T))
+  rule encodeH(_, hRest) => evHookRest
 
   // The tickets of the two points while their readings could not all be run (native/TICKETS.toml).
   // Since KDEFAULTS no rule of kore.k as written produces either: they are what the "-taken"
@@ -5541,7 +5565,13 @@ module KORE-NATIVE
                  | collAt(String, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(collAt)]
                  | lookupAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(lookupAt)]
                  | standing(Dec, CollSort, Ctx, Map, List, Map, KorePattern)       [function, total, symbol(standing)]
-  rule hookAt(false, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookApp(Cx, F, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule hookAt(false, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookAtBy(Cx, Sg, F, evArgs(Cx, Sg, Stk, Th, Ps))
+  // An application the readings marked a residual (hookRestBy, section 9) is its own value: its
+  // value was decided once, at the fork that set the mark (as apply reads the mark, section 7).
+  syntax EvRes ::= hookAtBy(Ctx, Map, KoreSymbolId, EvArgs) [function, total, symbol(hookAtBy)]
+  rule hookAtBy(_, Sg, F:KoreSymbolId, argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
+    requires pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
+  rule hookAtBy(Cx, _, F:KoreSymbolId, A) => hookApp(Cx, F, A) [owise]
   rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires listOp(H)
