@@ -3209,7 +3209,9 @@ fn explore_under_the_default_assignment_answers_and_records_as_default_mode() {
         );
     }
     let pair = list(&[1, 2]);
-    let totals: [(&str, String, Vec<(&str, &str)>); 2] = [
+    // The wrapping constructor, the application, and the readings a run records.
+    type TotalCase = (&'static str, String, Vec<(&'static str, &'static str)>);
+    let totals: [TotalCase; 2] = [
         ("doneK", format!("totalGet{{}}({pair}, {})", int(2)), vec![]),
         (
             "doneB",
@@ -4444,7 +4446,7 @@ mod set_overlap_readings {
                 &leaf.halt_reason,
                 k_rust_backend::rewrite::HaltReason::Indeterminate(
                     k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
-                ) if rule_id.to_string() == "pick-i"
+                ) if rule_id == "pick-i"
             )),
             "rest leaves the match undecided: {:?}",
             result

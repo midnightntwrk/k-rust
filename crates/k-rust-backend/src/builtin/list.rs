@@ -1213,7 +1213,9 @@ mod tests {
             reading: from_back,
             cause: GapCause::NotComputed,
         }];
-        let cases: [(Box<dyn Fn() -> HookResult<BuiltinResult>>, Vec<ExploreGap>); 6] = [
+        // An evaluation and the gaps an Explore run notes at it.
+        type Case<'a> = (Box<dyn Fn() -> HookResult<BuiltinResult> + 'a>, Vec<ExploreGap>);
+        let cases: [Case<'_>; 6] = [
             (Box::new(|| get(&[pair.clone(), integer(-3)])), vec![]),
             (
                 Box::new(|| range(&[pair.clone(), integer(1), integer(2)], into(&items()))),
