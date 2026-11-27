@@ -104,13 +104,19 @@
 //     refused, and `--check` names a document left beside it as unwritten. Any other end with such
 //     readings, or that end with admissible readings, is refused (exit 2). A hypothesis is never
 //     passed and ignored.
+// At an entry of several points (../SCHEMA.md 2.4, "Several points": its default is [[default]], or
+// a [[reading]] of it has points), a row's point is entry + "/" + p, p one of the reading's points,
+// and its id "kk:" + entry + "/" + p + "#" + reading (SCHEMA.md 2.4, "Reading ids"); a reading of
+// no point there has no row. Its part of a document's name is entry.p.reading.
 // `--self-test` reads the read-table alone (no binding) and checks those rules, and END_BLOCKS's
 // shape, on fixed cases: an unknown id, a t411 id, an id listed twice, two readings of one point,
 // each reading alone, none; no block, a plain [end], two strict blocks, none strict, one set twice,
-// `readings` outside a block. It checks DEFAULT_MODE_DOCUMENT and DEFAULT_END_RESTATES on fixture
-// entries (tables as entry.toml parses to); the fixtures that compare finals need the binding, and
-// run only where `--binding` and `--definition` are given (their patterns are typed KORE JSON
-// printed by the binding, read against t410's text). Exit 0 when every case comes out as stated, 1
+// `readings` outside a block; and rows of an entry of several points (t143's shape, and t143
+// itself) in each id form, with classify over them. It checks DEFAULT_MODE_DOCUMENT and
+// DEFAULT_END_RESTATES on fixture entries (tables as entry.toml parses to); the fixtures that
+// compare finals need the binding, and run only where `--binding` and `--definition` are given
+// (their patterns are typed KORE JSON printed by the binding, read against t410's text). Exit 0
+// when every case comes out as stated, 1
 // otherwise.
 //
 // With --check it writes nothing: it builds every document again and compares it byte for byte
@@ -398,12 +404,47 @@ function sortedDirs(dir: string): string[] {
 // ---------------------------------------------------------------- the hypotheses
 
 // One row of the read-table: the hypothesis id, the open point it is of, and its entry and reading,
-// each a whole name.
+// each a whole name; at an entry of several points (../SCHEMA.md 2.4, "Several points"), also
+// `at`, the entry's name of the point, one of the reading's `points`, the point being entry/at.
 interface Hypothesis {
   id: string;
   point: string;
   entry: string;
   reading: string;
+  at?: string;
+}
+
+// Whether an entry (its entry.toml, parsed) is of several open points (../SCHEMA.md 2.4, "Several
+// points"): its default is [[default]], or a [[reading]] of it has points.
+function severalPoints(e: Record<string, unknown>): boolean {
+  const readings = Array.isArray(e.reading) ? (e.reading as Record<string, unknown>[]) : [];
+  return Array.isArray(e.default) || readings.some((r) => r !== null && typeof r === "object" && "points" in r);
+}
+
+// One row of the read-table checked against its entry `e` (its entry.toml, parsed). The reading is
+// one of the entry's [[reading]] names. At an entry of one point the id is "kk:" + entry + "#" +
+// reading. At an entry of several the point is entry + "/" + p for a p of the reading's points, and
+// the id is "kk:" + entry + "/" + p + "#" + reading (../SCHEMA.md 2.4, "Reading ids"): both composed
+// from the row's fields and the entry's points, never cut out of an id; a reading there with no
+// points is of no point yet, and has no row.
+function hypothesisOf(row: Record<string, string>, e: Record<string, unknown>, where: string): Hypothesis {
+  const { id, entry, reading, point } = row;
+  if (e.id !== entry) throw new Refusal(`${where}: texts/${entry}/entry.toml has another id`);
+  const readings = Array.isArray(e.reading) ? (e.reading as Record<string, unknown>[]) : [];
+  const r = readings.find((x) => x?.name === reading);
+  if (r === undefined) throw new Refusal(`${where}: ${reading} is no [[reading]] name of texts/${entry}`);
+  if (!severalPoints(e)) {
+    if (id !== `kk:${entry}#${reading}`) throw new Refusal(`${where}: id is not "kk:" + entry + "#" + reading`);
+    return { id, point, entry, reading };
+  }
+  const points = Array.isArray(r.points) ? (r.points as unknown[]).filter((p): p is string => typeof p === "string") : [];
+  if (points.length === 0) throw new Refusal(`${where}: ${reading} is a reading of no point of texts/${entry}, an entry of several points, so it has no row`);
+  const at = points.find((p) => point === `${entry}/${p}`);
+  if (at === undefined) {
+    throw new Refusal(`${where}: point is not entry + "/" + one of ${reading}'s points (${points.join(", ")}), texts/${entry} being an entry of several points`);
+  }
+  if (id !== `kk:${entry}/${at}#${reading}`) throw new Refusal(`${where}: id is not "kk:" + entry + "/" + ${at} + "#" + reading`);
+  return { id, point, entry, reading, at };
 }
 
 // The read-table, its rows checked against their catalogue entries.
@@ -425,16 +466,11 @@ function readingsTable(): Map<string, Hypothesis> {
     for (const k of ["id", "entry", "reading", "point"]) {
       if (typeof row[k] !== "string" || row[k] === "") throw new Refusal(`${where}.${k}: not a non-empty string`);
     }
-    const { id, entry, reading, point } = row as Record<string, string>;
-    if (id !== `kk:${entry}#${reading}`) throw new Refusal(`${where}: id is not "kk:" + entry + "#" + reading`);
+    const { id, entry } = row as Record<string, string>;
     if (out.has(id)) throw new Refusal(`${where}: ${id} listed twice`);
     const entryFile = path.join(corpusRoot, "texts", entry, "entry.toml");
     if (!fs.existsSync(entryFile)) throw new Refusal(`${where}: no catalogue entry texts/${entry}`);
-    const e = readToml(entryFile);
-    if (e.id !== entry) throw new Refusal(`${where}: texts/${entry}/entry.toml has another id`);
-    const names = Array.isArray(e.reading) ? (e.reading as Record<string, unknown>[]).map((r) => r?.name) : [];
-    if (!names.includes(reading)) throw new Refusal(`${where}: ${reading} is no [[reading]] name of texts/${entry}`);
-    out.set(id, { id, point, entry, reading });
+    out.set(id, hypothesisOf(row as Record<string, string>, readToml(entryFile), where));
   });
   return out;
 }
@@ -451,6 +487,13 @@ function readingIds(value: unknown, where: string): string[] {
   return ids;
 }
 
+// A hypothesis's part of a document's name (README.md (b), "Documents"), from the row's fields:
+// entry.reading at an entry of one point, entry.at.reading at an entry of several, where one reading
+// (rest) is of several points and its rows would otherwise give one name.
+function documentPart(r: Hypothesis): string {
+  return r.at === undefined ? `${r.entry}.${r.reading}` : `${r.entry}.${r.at}.${r.reading}`;
+}
+
 function classify(tableOf: Map<string, Hypothesis>, value: unknown, where: string): Readings {
   const ids = readingIds(value, where);
   const points = new Map<string, string>();
@@ -464,7 +507,7 @@ function classify(tableOf: Map<string, Hypothesis>, value: unknown, where: strin
   const sorted = [...ids].sort();
   const document = sorted.length === 0
     ? STRICT_DOCUMENT
-    : `kore-k.${sorted.map((id) => { const r = tableOf.get(id) as Hypothesis; return `${r.entry}.${r.reading}`; }).join("+")}.toml`;
+    : `kore-k.${sorted.map((id) => documentPart(tableOf.get(id) as Hypothesis)).join("+")}.toml`;
   return { readings: sorted, document };
 }
 
@@ -986,9 +1029,71 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
     if (!ok) failed++;
     process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}: ${JSON.stringify(got)}${ok ? "" : `, expected ${JSON.stringify(want)}`}\n`);
   }
+  // Reading ids at an entry of several points (../SCHEMA.md 2.4, "Reading ids"): rows checked
+  // against an entry of t143's shape, given here as its parsed entry.toml, and against the
+  // committed t143 itself; then classify over the rows admitted.
+  const E = "t143-float-special-operands";
+  const ALL = ["abs-zero", "abs-infinity", "abs-nan", "neg-zero", "neg-infinity", "neg-nan"];
+  const shaped: Record<string, unknown> = {
+    id: E,
+    default: [{ parameter: "float-abs-zero", point: "abs-zero", reading: "abs-positive-zero" }],
+    reading: [
+      { name: "signed-limits" },
+      { name: "rest", points: ALL },
+      { name: "abs-positive-zero", points: ["abs-zero"] },
+      { name: "keeps-zero", points: ["abs-zero"] },
+      { name: "neg-flip-zero", points: ["neg-zero"] },
+    ],
+  };
+  const oneShaped: Record<string, unknown> = { id: "t03-applied-rule-blocks", reading: [{ name: "applied-blocks" }] };
+  const row = (id: string, entry: string, reading: string, point: string) => ({ id, entry, reading, point });
+  const at = (p: string, r: string) => row(`kk:${E}/${p}#${r}`, E, r, `${E}/${p}`);
+  const committed = readToml(path.join(corpusRoot, "texts", E, "entry.toml"));
+  const rowCases: [string, Record<string, string>, Record<string, unknown>, boolean][] = [
+    ["a reading at its point", at("abs-zero", "abs-positive-zero"), shaped, true],
+    ["rest at abs-zero", at("abs-zero", "rest"), shaped, true],
+    ["rest at neg-nan", at("neg-nan", "rest"), shaped, true],
+    ["rest at abs-zero, the committed t143", at("abs-zero", "rest"), committed, true],
+    ["neg-flip-zero at neg-zero, the committed t143", at("neg-zero", "neg-flip-zero"), committed, true],
+    ["a reading at a point it is not of", at("neg-zero", "abs-positive-zero"), shaped, false],
+    ["a reading of no point", at("abs-zero", "signed-limits"), shaped, false],
+    ["the one-point id at an entry of several", row(`kk:${E}#rest`, E, "rest", `${E}/abs-zero`), shaped, false],
+    ["the one-point id and point at an entry of several", row(`kk:${E}#rest`, E, "rest", E), shaped, false],
+    ["id and point of two points", row(`kk:${E}/abs-zero#rest`, E, "rest", `${E}/neg-zero`), shaped, false],
+    ["the several-point id at an entry of one", row("kk:t03-applied-rule-blocks/p#applied-blocks", "t03-applied-rule-blocks", "applied-blocks", "t03-applied-rule-blocks/p"), oneShaped, false],
+    ["the one-point id at an entry of one", row("kk:t03-applied-rule-blocks#applied-blocks", "t03-applied-rule-blocks", "applied-blocks", "t03-applied-rule-blocks"), oneShaped, true],
+  ];
+  const several = new Map<string, Hypothesis>();
+  for (const [name, r, e, want] of rowCases) {
+    let got = true;
+    try {
+      const h = hypothesisOf(r, e, name);
+      if (e === shaped) several.set(h.id, h);
+    } catch (err) {
+      if (!(err instanceof Refusal)) throw err;
+      got = false;
+    }
+    if (got !== want) failed++;
+    process.stdout.write(`${got === want ? "ok" : "FAIL"}: ${name}: ${got ? "admitted" : "refused"}\n`);
+  }
+  const zero = `kk:${E}/abs-zero#abs-positive-zero`, restZero = `kk:${E}/abs-zero#rest`, restNan = `kk:${E}/neg-nan#rest`;
+  const severalCases: [string, string[], string | "inadmissible"][] = [
+    ["two readings of one point, abs-zero", [zero, restZero], "inadmissible"],
+    ["rest at two points", [restZero, restNan], `kore-k.${E}.abs-zero.rest+${E}.neg-nan.rest.toml`],
+    ["readings of two points", [restNan, zero], `kore-k.${E}.abs-zero.abs-positive-zero+${E}.neg-nan.rest.toml`],
+    ["rest at one point", [restNan], `kore-k.${E}.neg-nan.rest.toml`],
+  ];
+  for (const [name, ids, want] of severalCases) {
+    const r = classify(several, ids, name);
+    const got = "inadmissible" in r ? "inadmissible" : r.document;
+    const ok = got === want;
+    if (!ok) failed++;
+    process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}: ${got}${ok ? "" : `, expected ${want}`}\n`);
+  }
   const defaults = defaultEndSelfTest(run);
   failed += defaults.failed;
-  process.stdout.write(`${cases.length + shapes.length + keyCases.length + defaults.cases} cases, ${failed} failed\n`);
+  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + defaults.cases;
+  process.stdout.write(`${total} cases, ${failed} failed\n`);
   return failed === 0 ? 0 : 1;
 }
 
