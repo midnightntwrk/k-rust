@@ -686,11 +686,14 @@ host = "human-uid"
 name = "kcore-nodir-instances"
 run = "certification"
 host = "human-uid"
-command = """kcore/kcore-spec/test/lake-serial.sh KcoreSpec KcoreSpec.GenEqsNodirChecks && cd kcore/kcore-spec && \
+command = """kcore/kcore-spec/test/lake-serial.sh KcoreSpec.TieCmd KcoreSpec.GenEqsNodirFunLacked \
+  KcoreSpec.GenEqsNodirTbl KcoreSpec.GenEqsNodirChecks && cd kcore/kcore-spec && \
   for file in test/GenEqsNodirE2CellsStream.lean test/GenEqsNodirRdrConfigDeep.lean; do \
-  LEAN_NUM_THREADS=1 systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 timeout 3600 lake env lean -j1 "$file" || exit $?; done"""
+    LEAN_NUM_THREADS=1 systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 \
+      timeout 3600 lake env lean -j1 "$file" || exit $?; \
+  done"""
 paths = [
-  '^kcore/kcore-spec/KcoreSpec/(GenEqsNodir[^/]*|Parse|ParseCmd)\.lean$',
+  '^kcore/kcore-spec/KcoreSpec/(GenEqsNodir[^/]*|Parse|ParseCmd|TieCmd|FixedSignature|InstNameDecode|FaithOK|TieHeads|NameCodesReg)\.lean$',
   '^kcore/kcore-spec/test/GenEqsNodir(E2CellsStream|RdrConfigDeep)\.lean$',
   '^kcore/kcore-spec/f2-examples/(e2-cells-stream|rdr-config-deep)\.kompile\.kore$',
   '^kcore/kcore-spec/test/lake-serial\.sh$',
