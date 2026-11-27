@@ -157,11 +157,8 @@ inductive RefusalReason where
   | ruleShape
   /-- An `[owise]` equation's exclusion of the other equations not of kompile's form. -/
   | exclusionShape
-  /-- A function with an `[owise]` equation and another equation of priority 200 or more. The
-  text's `[owise]` premise excludes every other equation, so it orders the `[owise]` equation
-  after that one; the reading gives the `[owise]` equation priority 200, after the smaller
-  priorities only, and two equations of one priority are unordered. The two differ wherever
-  both equations apply. -/
+  /-- The reader cannot form the numbered equations with their written exclusions.
+  The detail identifies the unresolved number, non-executable sibling or argument pattern. -/
   | owisePriority
   /-- A rule's left side or a clause's argument pattern that applies a function symbol (a function
   or sort predicate of the definition, a parameter that is no open generator, a hooked symbol of the
@@ -889,7 +886,8 @@ inductive ReadingNote where
   (`equationsUnderPriority`). -/
   | equationPriority
   /-- An `[owise]` equation, whose premise in the text negates one disjunct `∃ȳᵢ. ⌈reqᵢ⌉ ∧ X̄ ∈ p̄ᵢ`
-  for each other executable equation of the function, read as a clause of priority 200 (`eqnPrio`),
+  for each plain executable equation of the function. In the ordinary case its priority is 200
+  and every excluded equation is below it. Then it is read as a clause of priority 200 (`eqnPrio`),
   whose premise in `Γ` negates the executable clauses of a smaller priority (`prioEquation`). The two
   premises are one by what the reader checks (`fnFrom`, `fnPairs`, `excludes`): each disjunct is
   matched to the equation it excludes up to the names of its variables, the disjuncts are as many as
@@ -897,7 +895,9 @@ inductive ReadingNote where
   where a disjunct excludes an equation read through `setVarInDropped` and holds one element
   variable at both of its first two arguments (`svinExcl?`): there the text's premise is the wider
   and `Γ`'s the narrower (`owiseDisjunctNarrower`). A second `[owise]`
-  equation is a clause of priority 200 beside the first, its exclusion matched the same way. No
+  equation of the same priority has its exclusion matched the same way.
+  Where rank does not encode the written exclusion, `withWrittenExclusion` retains that
+  exclusion in the clause's own premise, at the number selected by its marks. No
   sentence is classified so: the account prints the number of `[owise]` equations read
   (`owiseEquations`). -/
   | owiseAsPriority
@@ -2720,6 +2720,14 @@ def lhsArgsOK_lhs (ls : List Kore.Pattern) (args : Kore.Pattern) : Bool :=
   | some xs => decide xs.Nodup && decide (ls = xs.map fun x => .var (.evar x))
   | none => false
 
+/-- A written exclusion tests the same free argument variables as the equation's left side.
+The disjunct's existential binders may bind its matching variables only. -/
+def exclusionArgsOK (ls : List Kore.Pattern) (d : Kore.Pattern) : Bool :=
+  match binders eqnFuel d with
+  | (bs, .and _ [_, args]) =>
+    lhsArgsOK_lhs ls args && !bs.any (fun b => ls.contains (.var (.evar b)))
+  | _ => false
+
 def rawEqn? (a : Kore.Axiom) : Option RawEqn :=
   match a.pattern with
   | .implies _ prem (.equals _ _ (.app f ss ls) (.and _ [rhs, en])) => do
@@ -2730,7 +2738,9 @@ def rawEqn? (a : Kore.Axiom) : Option RawEqn :=
     match prem with
     | .and _ [.not _ ds, .and _ [r, args]] => do
       guard (lhsArgsOK_lhs ls args)
-      pure ⟨fn, ← argPats eqnFuel args, ← req? r, some (← disjuncts eqnFuel ds), rhs, a.attributes, ens, false⟩
+      let excluded ← disjuncts eqnFuel ds
+      guard (excluded.all (exclusionArgsOK ls))
+      pure ⟨fn, ← argPats eqnFuel args, ← req? r, some excluded, rhs, a.attributes, ens, false⟩
     | .and _ [r, args] => do
       guard (lhsArgsOK_lhs ls args)
       pure ⟨fn, ← argPats eqnFuel args, ← req? r, none, rhs, a.attributes, ens, false⟩
@@ -3194,16 +3204,17 @@ def srcOver (msrc : String) (attrs : List Kore.AppPattern) : Option String :=
   | some s => if s == msrc then none else some s
   | none => some ""
 
-/-- An equation's priority, with it where the text writes it `priority{}("n")`
-(`ClausePres.prioAttr`): `priority{}("n")`'s n; otherwise 0 for a symbol-overload axiom
-(`overloadEqn?`, `overloadSyms?`: the attribute is its one attribute, which `emit` writes back,
-`ClausePres.overload`), 200
-for an `[owise]` equation (one with competitors) and 50 for the others. -/
+/-- The explicit number for the presentation and the number used for restriction.
+Owise states 200, and beside an explicit number the registry selects the lesser number.
+A selector-domain clause has its synthetic priority 200 and a symbol-overload clause has 0. -/
 def eqnPrio (e : RawEqn) : Option Nat × Nat :=
   -- `digitsVal`, not `String.toNat?` (`ruleBody`)
   let explicit := (attrStr? e.attrs "priority").bind fun s => digitsVal s.toList 0
-  (explicit, explicit.getD (if (overloadSyms? e.attrs).isSome then 0
-    else if e.competitors.isSome || e.dom then 200 else 50))
+  let prio := if (overloadSyms? e.attrs).isSome then 0
+    else if e.dom then explicit.getD 200
+    else if hasAttr e.attrs "owise" then (Spec.numOf e.attrs).equationPolicy.least
+    else explicit.getD 50
+  (explicit, prio)
 
 /-- The names of the two variables read in the set variable `X`'s place (`svinShape`): `X`'s name
 with primes and 0, 1, the fewest primes for which neither is an element variable the equation
@@ -4913,6 +4924,45 @@ def fnClauses (N : Names) (msrc : String) (eqs : List RawEqn) (label : String) :
     Rd (List (List (Clause × ClausePres))) :=
   (fnPairs eqs label).mapM (clauseOf N msrc)
 
+/-- Read one written exclusion at the clause's argument variables. Its binders have a
+private numbering, so equal names in two disjuncts or in the clause cannot capture each other.
+When the argument patterns are distinct variables comprising exactly the binders,
+the memberships fix every witness to its argument and only the requires remains. -/
+def excludedAt (N : Names) (cl : Clause) (d : Kore.Pattern) : Rd Cond := do
+  let (bs, .and _ [req, args]) := binders eqnFuel d | fail .exclusionShape
+  let xs ← need (memberVars_lhs eqnFuel args) .exclusionShape
+  let ps ← need (argPats eqnFuel args) .exclusionShape
+  let actual ← cl.pats.mapM fun
+    | .var i | .as _ i => pure i
+    | _ => fail .owisePriority "written exclusion needs the matched argument variable"
+  unless xs.length == actual.length do fail .exclusionShape
+  let vars ← numberVarsCE [] bs
+  unless vars.length == bs.length do fail .exclusionShape
+  let (q, readVars) ← condOf N vars req
+  unless readVars.length == vars.length do fail .exclusionShape
+  let boundArgs := ps.mapM fun | .var (.evar x) => some x | _ => none
+  if let some ys := boundArgs then
+    if ys.isPerm bs && decide (ys.map (·.sort) = xs.map (·.sort)) then
+      let indices ← need (bs.mapM fun b => (ys.zip actual).lookup b) .exclusionShape
+      return Cond.reindex (fun i => indices.getD i i) q
+  let offset := cl.vars.length
+  let memberships ← (xs.zip (actual.zip ps)).mapM fun (x, i, pat) => do
+    let (t, used) ← termNoAnd N vars pat
+    unless used.length == vars.length do fail .exclusionShape
+    return Cond.mem (← N.sortE x.sort) (.var i) (Term.reindex (offset + ·) t)
+  return (← varSorts N vars).foldr Cond.ex (preConj (Cond.reindex (offset + ·) q) (conjC memberships))
+
+/-- Keep the entire written negative premise when numerical priority alone does not
+imply it. The usual priority restriction of the clause then also uses this premise
+when the clause itself competes with a higher-numbered sibling (t426, reason (6)). -/
+def withWrittenExclusion (N : Names) (ds : List Kore.Pattern) (x : Clause × ClausePres) :
+    Rd (Clause × ClausePres) := do
+  let (cl, cp) := x
+  let exclusion := Cond.not (disjC (← ds.mapM (excludedAt N cl)))
+  let pre := preConj cl.pre exclusion
+  canonBinderNameGuard cl.vars.length [pre] (cp.names ++ cp.exclNames)
+  return ({ cl with pre }, cp)
+
 /-- The function `label`, from its clauses `cl`, equation by equation (`fnClauses`, or a list
 proved equal to it). -/
 def fnFrom (N : Names) (msrc : String) (fsrc : Option String) (eqs : List RawEqn)
@@ -4928,26 +4978,42 @@ def fnFrom (N : Names) (msrc : String) (fsrc : Option String) (eqs : List RawEqn
   -- one it excludes, `fnPairs` for the first)
   let plain := own.filter (·.competitors.isNone)
   let exec := plain.filter (!nonExec ·)
+  let explicitGuards := match ows with
+    | [] => false
+    | e :: es =>
+      let n := (eqnPrio e).2
+      es.any (fun o => (eqnPrio o).2 != n) || exec.any (fun p => n ≤ (eqnPrio p).2)
+  -- The non-executable open point is independent. Preserve the reader's existing
+  -- treatment at ordinary ranks and require agreement where a marked rank changes.
+  let markedRank := own.any fun e =>
+    let (explicit, n) := eqnPrio e
+    if e.competitors.isSome then n != 200 || explicit.any (· != 200)
+    else hasAttr e.attrs "owise" && n != explicit.getD 50
+  for e in own do
+    if explicitGuards || hasAttr e.attrs "owise" then
+      if e.attrs.any (fun a => a.head.ident.name == "owise" && !(a.sorts.isEmpty && a.args.isEmpty)) then
+        Rd.within (.attrs e.attrs) (fail .owisePriority "malformed owise attribute")
+      unless ((Spec.numOf e.attrs).equationPolicy matches .is _) do
+        Rd.within (.attrs e.attrs) (fail .owisePriority "unresolved equation number")
+    if nonExec e && (markedRank || explicitGuards || (!ows.isEmpty && 200 ≤ (eqnPrio e).2)) &&
+        own.any (fun o => (eqnPrio o).2 != (eqnPrio e).2) then
+      Rd.within (.attrs e.attrs) (fail .owisePriority "non-executable sibling at another priority")
   for e in ows do
     unless (e.competitors.getD []).length == exec.length do
       Rd.within (.attrs e.attrs) (fail .exclusionShape)
-    -- the exclusion orders the `[owise]` equation after every other one; priority 200 orders it
-    -- after the smaller priorities only, so it must have priority 200 and no other 200 or more
-    unless (eqnPrio e).2 == 200 do
-      Rd.within (.attrs e.attrs) (fail .owisePriority)
-  if !ows.isEmpty then
-    if let some e' := plain.find? (fun e' => 200 ≤ (eqnPrio e').2) then
-      Rd.within (.attrs e'.attrs) (fail .owisePriority)
   -- the second and later `[owise]` equations' exclusions, matched by content as the first's is
-  -- (`fnPairs`, checked by `clauseBody`): an `[owise]` equation's premise negates the other
-  -- equations, not the other `[owise]` equations, so these are clauses of priority 200 beside the
-  -- first, unordered among themselves as any clauses of one priority are
+  -- (`fnPairs`, checked by `clauseBody`).
   for e in ows.drop 1 do
     let _ ← (pairExcl exec (e.competitors.getD [])).mapM (clauseOf N msrc)
   let clauses := (← cl).flatten
-  -- the `[owise]` equations: clauses of priority 200, after the others; one read by cases gives
-  -- its clauses, each under the equation's premise
-  let owise := (← ows.mapM fun e => clauses? N msrc e none).flatten
+  -- Each clause split from an equation retains the equation's negative premise.
+  let owise := (← ows.mapM fun e => do
+    let cls ← clauses? N msrc e none
+    -- A lower-numbered guarded sibling must carry its own exclusion when it blocks another
+    -- guarded equation. With mixed numbers, retain the written premises for the whole group.
+    if explicitGuards then
+      Rd.within (.attrs e.attrs) (cls.mapM (withWrittenExclusion N (e.competitors.getD [])))
+    else pure cls).flatten
   -- a selector-domain axiom: the projection's one equation is `project:X(kseq(inj{X,KItem}(V),
   -- dotk)) = V` without `requires`, and the axiom is one; then its clause, of priority 200, last
   if let some d := doms.head? then
