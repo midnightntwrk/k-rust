@@ -3098,6 +3098,81 @@ fn cases_flow(name: &str, programs: &str) -> PathBuf {
     dir
 }
 
+/// The value check of a start reads it in the session's reading mode (kink-native
+/// `READING_MODE`, `InputSession::with_reading_mode`). `2 ^Int -1` has a value only under a reading
+/// of `int-pow-negative` that states one at `|A| = 1`; its policy `stated-value-else-none` picks
+/// `no-value` at `A = 2`. In default mode the depth-0 run takes that decided reading and records
+/// it, the start has no value under it, and the case is refused (`initial-undefined`), as before
+/// strict runs. In strict mode the run stops at the open point before the vacuity, taking no
+/// reading: the case is admitted, and the run is unknown (one `Indeterminate` leaf) and names the
+/// point (its cause `open-point`, parameter `int-pow-negative`).
+#[test]
+fn a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only() {
+    use k_rust::backend::{ReadingModeArg, SearchFailureOutput};
+    use kink_native::execution::HaltClass;
+    let dir = cases_flow(
+        "decided-reading-start",
+        r#"
+[[program]]
+id = "negative-power"
+variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
+"#,
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    on_stack(move || {
+        let program = manifest.programs[0].clone();
+        let (record, admitted) = kink_flow::admit::admit_spec(&manifest);
+        assert!(record.refusal.is_none(), "{}", record.text());
+        let (spec, mut inputs) = admitted.unwrap();
+
+        let mut session = inputs.session(&spec);
+        let refused = session
+            .admit(&program)
+            .outcome
+            .expect_err("default mode refuses the start");
+        assert_eq!(
+            (refused.stage.as_str(), refused.reason.as_str()),
+            ("inputs", "initial-undefined"),
+            "{}",
+            refused.detail
+        );
+        let read = session.read(&program).unwrap();
+        let test = session.test_case(&program, &read).unwrap();
+        let run = session.initial_run(&test.initial_state).unwrap();
+        assert!(
+            !run.leaves().is_empty()
+                && run
+                    .leaves()
+                    .iter()
+                    .all(|leaf| leaf.halt == HaltClass::Vacuous
+                        && leaf.readings == ["kk:t202-int-pow-negative#no-value"]),
+            "{:?}",
+            run.leaves()
+        );
+
+        let mut strict = inputs
+            .session(&spec)
+            .with_reading_mode(ReadingModeArg::Strict);
+        let admitted = strict.admit(&program);
+        let test = admitted.outcome.expect("strict mode admits the start");
+        let run = strict.initial_run(&test.initial_state).unwrap();
+        let [leaf] = run.leaves() else {
+            panic!("one leaf: {:?}", run.leaves())
+        };
+        assert_eq!(leaf.halt, HaltClass::Indeterminate);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert!(
+            matches!(
+                &leaf.cause,
+                Some(SearchFailureOutput::OpenPoint { parameter, .. })
+                    if parameter == "int-pow-negative"
+            ),
+            "{:?}",
+            leaf.cause
+        );
+    });
+}
+
 #[track_caller]
 fn refusal_detail(admission: &FlowAdmission, id: &str) -> String {
     let program = admission.programs.iter().find(|p| p.id == id).unwrap();

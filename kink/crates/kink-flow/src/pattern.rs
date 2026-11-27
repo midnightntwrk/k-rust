@@ -364,8 +364,8 @@ use kink_native::{
     coverage::{Authorship, RuleAuthors},
     exclusion::{DefinitionExclusions, Exclusion, state_references_implementation_chosen},
     execution::{
-        DefinitionTables, ExecutionAdapter, HaltClass, MatchedState, ResultRun, RunFacts,
-        SolverProfile, StateMatchRequest, UndecidedMatchReasonOutput,
+        DefinitionTables, ExecutionAdapter, HaltClass, MatchedState, ReadingOutput, ResultRun,
+        RunFacts, SolverProfile, StateMatchRequest, UndecidedMatchReasonOutput, undecided_reading,
     },
 };
 use kink_patch::{Sha256Digest, canonical_json, payload_digest};
@@ -1907,9 +1907,11 @@ impl Searcher {
             max_breadth: None,
             max_results: Some(1),
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
-            // A verdict rests on every reading of K's text: a run stops at a step depending on a
-            // parameter, taking no reading of it.
-            reading_mode: k_rust::backend::ReadingModeArg::Strict,
+            // kink's one reading mode (kink-native `READING_MODE`, default): a step on a decided
+            // parameter takes its registry default or policy pick and records it, and an answer
+            // rests on a reading only where every one the search took is decided (`decided`,
+            // `outcome`).
+            reading_mode: kink_native::execution::READING_MODE,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
@@ -1963,9 +1965,11 @@ impl Searcher {
             max_breadth: None,
             max_results: None,
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
-            // A verdict rests on every reading of K's text: a run stops at a step depending on a
-            // parameter, taking no reading of it.
-            reading_mode: k_rust::backend::ReadingModeArg::Strict,
+            // kink's one reading mode (kink-native `READING_MODE`, default): a step on a decided
+            // parameter takes its registry default or policy pick and records it, and an answer
+            // rests on a reading only where every one the search took is decided (`decided`,
+            // `outcome`).
+            reading_mode: kink_native::execution::READING_MODE,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
@@ -2186,9 +2190,11 @@ impl Searcher {
             max_breadth: None,
             max_results: None,
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
-            // A verdict rests on every reading of K's text: a run stops at a step depending on a
-            // parameter, taking no reading of it.
-            reading_mode: k_rust::backend::ReadingModeArg::Strict,
+            // kink's one reading mode (kink-native `READING_MODE`, default): a step on a decided
+            // parameter takes its registry default or policy pick and records it, and an answer
+            // rests on a reading only where every one the search took is decided (`decided`,
+            // `outcome`).
+            reading_mode: kink_native::execution::READING_MODE,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let absent = |reason: String| json!({ "absent": reason });
@@ -2898,6 +2904,14 @@ fn outcome(
              reach the pattern"
         ));
     }
+    // A `no` holds under the readings the search took (its `readings`, every path's and the work
+    // that decided no further result exists), so only where each is decided.
+    if let Some(reading) = undecided_reading(&response.readings) {
+        return SearchOutcome::Incomplete(format!(
+            "the exploration found no match, but {}",
+            undecided_reading_note(reading)
+        ));
+    }
     SearchOutcome::Complete { smt_unknowns }
 }
 
@@ -3026,6 +3040,12 @@ fn end_outcome(
              may match"
         ));
     }
+    if let Some(reading) = undecided_reading(&response.readings) {
+        return SearchOutcome::Incomplete(format!(
+            "no match of the end, but {}",
+            undecided_reading_note(reading)
+        ));
+    }
     if !left_out.is_empty() && !refutable {
         return SearchOutcome::Incomplete(
             "no match of the end, but the end leaves out the content of cells the second slot \
@@ -3147,6 +3167,11 @@ fn decided(found: &SearchMatchOutput<Pattern>) -> Result<(), String> {
     if !found.constraints.is_empty() {
         return Err("it holds under a condition k-rust did not decide".to_owned());
     }
+    if let Some(reading) =
+        undecided_reading(&found.state.readings).or_else(|| undecided_reading(&found.readings))
+    {
+        return Err(undecided_reading_note(reading));
+    }
     if !found.diagnostics.is_empty() {
         return Err("matching it emitted a backend diagnostic".to_owned());
     }
@@ -3165,6 +3190,17 @@ fn decided(found: &SearchMatchOutput<Pattern>) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Why an answer does not rest on `reading`, a reading no choice of KCore's registry takes
+/// (kink-native `reading_decided`): what follows from it is an answer under a reading that is
+/// not decided, a kore.k mutant's, not the definition's, so it is open.
+fn undecided_reading_note(reading: &ReadingOutput) -> String {
+    format!(
+        "it rests on the reading `{}` of `{}`, which no choice of KCore's registry takes, so it \
+         is open",
+        reading.reading, reading.parameter
+    )
 }
 
 /// Whether the KORE variable `name` is one k-rust's pattern compiler minted, by the compiler's
@@ -4063,7 +4099,7 @@ mod tests {
                         max_breadth: None,
                         max_results: Some(1),
                         max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
-                        reading_mode: k_rust::backend::ReadingModeArg::Strict,
+                        reading_mode: kink_native::execution::READING_MODE,
                         schema_version: BACKEND_SCHEMA_VERSION,
                     })
                     .unwrap();

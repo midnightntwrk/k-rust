@@ -405,8 +405,9 @@ pub struct TestEvidence {
     pub stop_ends: BTreeSet<Pattern>,
     /// For each end of [`Self::ends`] whose paths took readings of KCore's open parameters, their
     /// ids (kink-native `AdaptedLeaf::readings`): the readings of every leaf whose path reached
-    /// the end, each once. An end no reading led to has no entry, so a run that took none, every
-    /// strict-mode run, has an empty map. Evidence for a reader of what an end rests on (kink-flow
+    /// the end, each once. An end no reading led to has no entry, so a run that took none has an
+    /// empty map; kink's runs read in default mode (kink-native `execution::READING_MODE`), so a
+    /// path that steps on a decided parameter lists the reading it took. Evidence for a reader of what an end rests on (kink-flow
     /// `compare`, which states the definition's side's readings beside a difference); read by no
     /// comparison, fold, status or score, and not encoded in the campaign report.
     pub end_readings: BTreeMap<Pattern, BTreeSet<String>>,
@@ -1431,10 +1432,11 @@ pub struct LeafCensus {
     /// undecided holds such an application.
     pub leaf_open: Vec<BTreeSet<String>>,
     /// The open points the run's paths stopped at, by registry parameter, each with the number
-    /// of leaves that stopped there: kink asks for strict readings (kink-native
-    /// `execution::request`), so a step whose successors depend on a parameter K's text leaves
-    /// open takes no reading of it and the leaf is `Indeterminate`, its cause
-    /// `SearchFailureOutput::OpenPoint`.
+    /// of leaves that stopped there: kink's runs read in default mode (kink-native
+    /// `execution::READING_MODE`), so a step whose successors depend on an undecided parameter
+    /// takes no reading of it and the leaf is `Indeterminate`, its cause
+    /// `SearchFailureOutput::OpenPoint` (and so is a leaf whose path took a reading that is not
+    /// decided, kink-native `AdaptedLeaf::of`).
     pub open_points: BTreeMap<String, usize>,
 }
 

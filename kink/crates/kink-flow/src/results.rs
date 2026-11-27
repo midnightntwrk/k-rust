@@ -1249,7 +1249,7 @@ impl<'a> BaselineRunner<'a> {
                                 .halted_summaries(ends, &evidence.stop_ends)
                         };
                         // What each end rests on, from the run's leaves (`compare`'s definition
-                        // side); a strict run's ends state none.
+                        // side); an end whose paths took no reading states none.
                         self.end_reader()
                             .with_readings(summaries, ends, &evidence.end_readings)
                     }),
@@ -1575,10 +1575,21 @@ impl<'a> BaselineRunner<'a> {
                 .map(|leaf| leaf.branch.state.to_string())
                 .collect::<Vec<_>>(),
         );
+        // Each open point a leaf stopped at, named as a mutant's executed cause names it
+        // (`crate::report::census_clause`): the leaf's `SearchFailureOutput::OpenPoint` cause.
+        let mut open_points = BTreeMap::new();
+        for leaf in leaves {
+            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) =
+                &leaf.cause
+            {
+                *open_points.entry(parameter.clone()).or_insert(0) += 1;
+            }
+        }
+        let open = crate::report::open_point_clause(&open_points);
         ProgramResult {
             class,
             cause: Some(format!(
-                "{refused}; {hint}; leaves: {}",
+                "{refused}; {hint}{open}; leaves: {}",
                 if halts.is_empty() {
                     "none".to_owned()
                 } else {
