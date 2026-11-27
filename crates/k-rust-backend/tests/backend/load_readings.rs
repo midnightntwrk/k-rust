@@ -790,3 +790,67 @@ fn a_strict_refutation_resting_on_the_reading_halts_and_owise_does_not_fire() {
         );
     }
 }
+
+/// `definition.ground_defined(subject)` in a request of `mode`: a judgement made in a withholding
+/// scope (`open_point::reading_free`) inside the request's scope.
+fn ground_defined_in(
+    definition: &BackendDefinition,
+    subject: &str,
+    mode: ReadingMode,
+) -> RequestAnswer<bool> {
+    let term = internal_term(definition, subject);
+    read_request(mode, definition, &[], || definition.ground_defined(&term))
+}
+
+/// The withholding scope of `ground_defined` answers as the request around it does. In a strict
+/// request, whether the irreducible `vp(s(z))` is defined rests on `is-value`, so the judgement
+/// does not take it and the request answers `open(anywhere-production-value)`; in a default
+/// request it answers `true` and records the reading. This is a strict request's scope, not an
+/// execution's; the state-match route of a strict search (`rewrite::state_match`) is not covered
+/// here. At `t(z)` and `j(z)` over [`weakest`], whose attributes are read alone, the strict
+/// judgement is `false`, naming nothing: no step halts at those rows (orchestrator ruling
+/// 2026-11-27); over [`stated`] it is `true`.
+#[test]
+fn a_withholding_judgement_inside_a_strict_request_answers_as_the_request() {
+    let marked = definition(PLAIN_VALUE_PRODUCTION);
+    assert_eq!(
+        ground_defined_in(&marked, "vp{}(s{}(z{}()))", ReadingMode::Strict),
+        RequestAnswer::Open(OpenPoint::ANYWHERE_PRODUCTION_VALUE)
+    );
+    assert_eq!(
+        ground_defined_in(&marked, "vp{}(s{}(z{}()))", ReadingMode::Default),
+        RequestAnswer::Answered {
+            value: true,
+            readings: vec![IS_VALUE],
+        }
+    );
+    // The contrast: the same request at a term that rests on no reading.
+    assert_eq!(
+        ground_defined_in(&marked, "m{}(z{}())", ReadingMode::Strict),
+        RequestAnswer::Answered {
+            value: true,
+            readings: vec![],
+        }
+    );
+
+    let weakest = weakest();
+    let stated = stated();
+    for subject in ["t{}(z{}())", "j{}(z{}())"] {
+        assert_eq!(
+            ground_defined_in(&weakest, subject, ReadingMode::Strict),
+            RequestAnswer::Answered {
+                value: false,
+                readings: vec![],
+            },
+            "{subject}"
+        );
+        assert_eq!(
+            ground_defined_in(&stated, subject, ReadingMode::Strict),
+            RequestAnswer::Answered {
+                value: true,
+                readings: vec![],
+            },
+            "{subject}"
+        );
+    }
+}

@@ -874,6 +874,20 @@ impl ReadingScope {
         })
     }
 
+    /// A [`Self::withholding`] scope for work whose answers are facts of a definition, kept
+    /// past whatever run it happens to be computed in (the load, its critical-pair check): it
+    /// answers as with no run around it, whatever scope it is opened in, so a load reading it
+    /// rests on is answered by, and marked, as at any other load ([`rests_on_load_reading`]).
+    pub(crate) fn withholding_outside_runs() -> Self {
+        let scope = Self::withholding();
+        SCOPE.with_borrow_mut(|scope| {
+            if let Some(record) = scope {
+                record.run = None;
+            }
+        });
+        scope
+    }
+
     fn open(record: Record) -> Self {
         Self {
             previous: SCOPE.with_borrow_mut(|scope| scope.replace(record)),

@@ -3392,10 +3392,10 @@ impl BackendDefinition {
         // consequences of the definition, whatever scope the caller loads it in
         // (`crate::evaluation`). The load reads no reading mode: it takes no reading of a
         // parameter of KCore's registry, whatever scope the caller loads it in
-        // (`crate::open_point`).
+        // (`crate::open_point`), and answers a load reading as with no run around it.
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
-        let _withholding = crate::open_point::ReadingScope::withholding();
+        let _withholding = crate::open_point::ReadingScope::withholding_outside_runs();
         let mut axioms = Vec::new();
         let mut claims = Vec::new();
         let mut subsorts = Vec::new();
@@ -3930,7 +3930,7 @@ impl BackendDefinition {
     ) -> crate::confluence::ValueClaims {
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
-        let _withholding = crate::open_point::ReadingScope::withholding();
+        let _withholding = crate::open_point::ReadingScope::withholding_outside_runs();
         let mut copy = self.clone();
         copy.value_claims = crate::confluence::ValueClaims::withheld();
         crate::confluence::check(&copy, scope, memo)
