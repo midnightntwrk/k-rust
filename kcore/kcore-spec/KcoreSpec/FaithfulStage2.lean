@@ -439,7 +439,7 @@ theorem varsOf_exclusion {fn : Fn} {cl : Clause} {i : Nat} (hpre : cl.pre = .top
     canonKey c cl.vars i ∈ KoreAML.varsOf (exclusion c fn cl (canonClausePres cl)) := by
   rw [exclusion_top _ hpre hbd]
   have hlt : i < (canonVars c cl.vars).length := by rw [canonVars_length]; exact hi
-  refine varsOf_existsAll_binder (S := KoreAML.R) (body := premise _ _ _) _ ?_
+  refine varsOf_existsAll_binder (S := KoreAML.R) (body := premise c _ _ _) _ ?_
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
   exact List.mem_map_of_mem (List.getElem_mem hlt)
 
