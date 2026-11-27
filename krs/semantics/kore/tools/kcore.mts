@@ -43,7 +43,9 @@ function readings(value: unknown): string[] {
 // oracle can run. Once an oracle starts, its executable supplies the mode for that run.
 class Unavailable extends Error {}
 
-async function runOracle(kcore: string, args: string[], timeoutMs: number) {
+async function runOracle(kcore: string, args: string[], deadline: number) {
+  const remaining = deadline - performance.now();
+  if (remaining <= 0) throw new Unavailable("kcore oracle exceeded the host timeout");
   let child;
   try {
     child = Bun.spawn([kcore, "oracle", ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
@@ -51,12 +53,12 @@ async function runOracle(kcore: string, args: string[], timeoutMs: number) {
     throw new Unavailable(`cannot start ${kcore}: ${e}`);
   }
   let expired = false;
-  const timer = setTimeout(() => { expired = true; child.kill("SIGKILL"); }, timeoutMs);
+  const timer = setTimeout(() => { expired = true; child.kill("SIGKILL"); }, remaining);
   try {
     const [status, stdout, stderr] = await Promise.all([
       child.exited, new Response(child.stdout).text(), new Response(child.stderr).text(),
     ]);
-    if (expired) throw new Unavailable(`kcore oracle timeout after ${timeoutMs} ms`);
+    if (expired) throw new Unavailable("kcore oracle exceeded the host timeout");
     try {
       return { status, record: JSON.parse(stdout) as unknown };
     } catch {
@@ -130,14 +132,15 @@ export async function respond(request: unknown, options = defaults) {
     }
     // Learn this executable's assumptions before starting its search: a host timeout
     // can discard the verdict even when the run has already met an open point.
+    const deadline = performance.now() + options.timeoutMs;
     try {
-      const { status, record } = await runOracle(options.kcore, ["--readings"], Math.min(5000, options.timeoutMs));
+      const { status, record } = await runOracle(options.kcore, ["--readings"], deadline);
       if (status !== 0 || !isObject(record)) throw new Error("missing oracle mode");
       mode = readings(record.readings);
     } catch (e) {
       throw new Unavailable(`cannot read oracle mode at ${options.kcore}: ${e}`);
     }
-    const { status, record } = await runOracle(options.kcore, [definition, "--pgm", pgm], options.timeoutMs);
+    const { status, record } = await runOracle(options.kcore, [definition, "--pgm", pgm], deadline);
     return verdict(record, definition, status);
   } catch (e) {
     return { end: e instanceof Unavailable ? "unavailable" : "could-not-apply", reason: String(e), readings: mode };
