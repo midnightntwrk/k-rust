@@ -1,0 +1,22 @@
+[]
+module C180-TIE-EMPTY-BESIDE-VALUE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) []
+  // e1: f(a) = \bottom, with no priority mark (50)
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (\bottom{SortS{}} (), \top{SortS{}} ()))) []
+  // e2: f(a) = b, with no priority mark (50): a tie with e1 at a
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  // d steps to f(a)
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []
+endmodule []

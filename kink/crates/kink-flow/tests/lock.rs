@@ -583,8 +583,11 @@ mod kink_tier {
         }
     }
 
-    /// A full run and a first-kill run write the same lock, and a full row's `killer` is the
-    /// recorded one even where it is not the first of `killed_by`.
+    /// A full run and a first-kill run write the same statuses and killers, and a full row's
+    /// `killer` is the recorded one even where it is not the first of `killed_by`. Their locks
+    /// differ in `killed_by` alone: `run --full --locked` over a first-kill lock is stale on the
+    /// set it attests, a full write adds it, sorted, and `run --locked` over that lock is
+    /// unchanged, its killer being one of the set.
     #[test]
     #[ignore = "kink"]
     fn full_and_first_kill_write_one_lock() {
@@ -606,17 +609,56 @@ mod kink_tier {
             },
             RunMode::Search,
         );
-        assert_eq!(status, EXIT_YES, "{full:#}");
-        assert_eq!(full["lock"]["status"], "unchanged");
+        assert_ne!(status, EXIT_YES, "{full:#}");
+        assert_eq!(full["lock"]["status"], "stale", "{full:#}");
+        assert!(
+            kink_flow::lock::stale_lines(&full).contains(&format!(
+                "{}: add-becomes-sub: killed_by none -> [add, inline, nested]",
+                lock.display()
+            )),
+            "{:?}",
+            kink_flow::lock::stale_lines(&full)
+        );
         let killed = row(&full, "add-becomes-sub");
         assert_eq!(
             (&killed["killer"], &killed["killed_by"]),
             (&json!("nested"), &json!(["add", "nested", "inline"]))
         );
-        assert_eq!(lock_text(&full).unwrap(), recorded);
         assert_eq!(statuses(&full), statuses(&first));
         // For a first-kill run the rendering is the lock.
         assert_eq!(verdicts(&first).unwrap(), recorded);
+        // A full write adds the set and changes nothing else; a first-kill `--locked` run over
+        // it is unchanged.
+        let (written, status) = run_mode(
+            &manifest,
+            &manifest.with_file_name("MUTATIONS.toml"),
+            &RunOptions {
+                schedule: ScheduleMode::Full,
+                ..options(Some(&lock))
+            },
+            RunMode::Search,
+        );
+        assert_eq!(status, EXIT_YES, "{written:#}");
+        assert_eq!(written["lock"]["status"], "written", "{written:#}");
+        let text = fs::read_to_string(&lock).unwrap();
+        assert_eq!(text, lock_text(&written).unwrap());
+        assert!(
+            text.contains(
+                "killer = \"nested\"\nkilled_by = [\n  \"add\",\n  \"inline\",\n  \"nested\",\n]\n"
+            ),
+            "{text}"
+        );
+        let (again, status) = run_mode(
+            &manifest,
+            &manifest.with_file_name("MUTATIONS.toml"),
+            &RunOptions {
+                locked: true,
+                ..options(Some(&lock))
+            },
+            RunMode::Search,
+        );
+        assert_eq!(status, EXIT_YES, "{again:#}");
+        assert_eq!(again["lock"]["status"], "unchanged", "{again:#}");
     }
 
     /// The lock is written only after a run that judged the whole list: under `--only` (which

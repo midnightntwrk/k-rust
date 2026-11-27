@@ -199,6 +199,12 @@ statement = '''abc, written in Foo's production and in Bar's, is one terminal of
 answer = '''In the program parser abc is lexed as the one terminal abc. The program foo(abc) parses, abc a token of sort Foo, and the program bar(abc) parses, abc a token of sort Bar. The text is valid.'''
 consequence = "A consumer accepts the text and both programs; a context that admits both a Foo and a Bar at abc would be an ambiguous parse, which no program of this text has."
 
+[[reading]]
+name = "rest"
+statement = '''No sentence chooses between per-production and one-terminal (point (4)). The text holds what both readings hold: it is valid under each, and a program has a parse where both readings give it the same one, and no stated parse where they differ.'''
+answer = '''The text is valid. The program bar(abc) parses, abc a token of sort Bar, under both readings. The program foo(abc) parses under one-terminal and not under per-production, and the text states no parse of it.'''
+consequence = "A consumer accepts the text and parses bar(abc); it refuses foo(abc), naming kk:t430-literal-two-prec, as a program whose parse the text does not state."
+
 [[observe]]
 file = "kompile.txt"
 contains = "Inconsistent token precedence detected"

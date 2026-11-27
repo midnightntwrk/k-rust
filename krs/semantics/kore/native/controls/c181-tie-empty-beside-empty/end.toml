@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c181-tie-empty-beside-empty (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C181-TIE-EMPTY-BESIDE-EMPTY"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = \and(\bottom, \top) where X0
+is a; e2, f(X0) = \and(b, a = b) where X0 is a; neither with a priority mark; the rewrite axiom
+d => f(a). Each constant denotes one element, and no two share one (so a = b is false). It is
+c180-tie-empty-beside-value's text with e2's ensures false.
+The numbers. Both have 50 (kk:t12-eq-priority-owise [ruling.kore]: neither mark, 50), and
+neither has a sibling of a smaller number, so both enter as written: a tie at a.
+At a. Both premises hold. e1 states that f(a) denotes nothing (kk:t128-eq-rhs-bottom). e2's
+ensures, a = b, is false, so its right side is the intersection of b's element with the empty
+set, and it too states that f(a) denotes nothing (kk:t15-eq-ensures, reason (2)). The two axioms
+are taken together (k-rust-a8's ruling, KDROWS3) and state one set, the empty one: they agree,
+and every interpretation in which f(a) denotes nothing satisfies both. f carries function{}(),
+which bounds f(a) to one element at most, and the empty set is within that bound. So the text
+has models, and in each f(a) denotes nothing.
+The step at d. The one rule d => f(a) has a left side that holds d, and its right side has no
+value: kk:t03-applied-rule-blocks's point. The registry decides it: parameter
+rule-blocks-with-undefined-result, default applied-blocks (t03's [default]; k-rust-a8's ruling
+(A): the no-hypothesis run is the decision). The rule applies and gives d no successor, so d is no
+final configuration (kk:t06-final-configuration), and nothing else is reached: the end is {},
+done of the empty set.
+What this control tells. Taking the members together gives no model only where their value sets
+differ; two empty members agree, and their tie has models.
+'''
+
+[[end]]
+finals = []

@@ -4974,7 +4974,12 @@ fn normalize_injection_equality(
         }
         // Separated injections are apart; the caller reads that through `terms_apart`
         // (R-eq), which states the definedness a refutation requires.
-        Some(InjectionEquality::Distinct | InjectionEquality::Unknown) | None => {
+        Some(
+            InjectionEquality::Distinct
+            | InjectionEquality::Unknown
+            | InjectionEquality::Withheld,
+        )
+        | None => {
             Predicate::Equals(left, right)
         }
     }
@@ -7192,7 +7197,12 @@ fn stated_comparison(
                 InjectionEquality::Direct(injected_left, injected_right)
                 | InjectionEquality::Split(injected_left, injected_right),
             ) => Predicate::Equals(injected_left, injected_right),
-            Some(InjectionEquality::Distinct | InjectionEquality::Unknown) | None => {
+            Some(
+                InjectionEquality::Distinct
+                | InjectionEquality::Unknown
+                | InjectionEquality::Withheld,
+            )
+            | None => {
                 Predicate::Equals(left, right)
             }
         };

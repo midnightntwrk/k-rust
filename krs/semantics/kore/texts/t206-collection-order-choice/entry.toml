@@ -70,18 +70,21 @@ name = "empty-no-value"
 statement = "choice of an empty collection has no value."
 answer = "choice(.Set) and choice(.Map) denote nothing."
 consequence = "A rule whose right side holds choice(.Set) has no successor there, and an equation whose requires holds it does not apply."
+value = "none"
 
 [[reading]]
 name = "empty-some-value"
 statement = "choice of an empty collection has a value, an element of KItem the text does not name."
 answer = "choice(.Set) and choice(.Map) are each some KItem; which is not stated."
 consequence = "A consumer that gives choice(.Set) a value must name the value it chose."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose at the empty collection: in each interpretation choice(.Set) and choice(.Map) each have a value or none, and the text holds of them only what holds under every choice."
 answer = "choice(.Set) and choice(.Map) are each some KItem or nothing. In each interpretation each is what that interpretation gives; the text names neither."
 consequence = "A consumer may rely on nothing of choice at an empty collection: a value it computes there is one interpretation's, not the text's."
+value = "some-or-none"
 
 [default]
 parameter = "collection-order-and-choice"

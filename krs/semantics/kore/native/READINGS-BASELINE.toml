@@ -40,8 +40,6 @@ strict = false
 "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t104-kseq-attributes#free-sequences" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t104-kseq-attributes#stated-laws-only" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t112-prio-owise-written-rejected#not-a-definition" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t112-prio-owise-written-rejected#sentences-as-written" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t125-req-or#can-evaluate-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t125-req-or#evaluates-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t13-fn-no-equation#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
@@ -170,6 +168,7 @@ strict = false
 "kk:t356-list-off-range#from-back-update" = { status = "uncovered", waits_on = "H24" }
 "kk:t356-list-off-range#no-value" = { status = "uncovered", waits_on = "H24" }
 "kk:t356-list-off-range#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t357-endianness-extended#closed-sort" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t357-endianness-extended#described" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t357-endianness-extended#other" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t357-endianness-extended#rest" = { status = "uncovered", waits_on = "MUTCOV" }
@@ -201,18 +200,22 @@ strict = false
 "kk:t427-mint-literal-width#no-value" = { status = "uncovered", waits_on = "S2" }
 "kk:t427-mint-literal-width#residue" = { status = "uncovered", waits_on = "S2" }
 "kk:t427-mint-literal-width#rest" = { status = "uncovered", waits_on = "S2" }
-"kk:t430-literal-two-prec#one-terminal" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t430-literal-two-prec#per-production" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t431-literal-keyword-and-token#one-terminal" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t431-literal-keyword-and-token#per-production-arbitrary" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t431-literal-keyword-and-token#per-production-keyword" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t431-literal-keyword-and-token#per-production-token" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t433-literal-own-prec-before-regex#literal-first" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t433-literal-own-prec-before-regex#prec-order" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t434-literal-equal-prec-regex#literal-first" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t434-literal-equal-prec-regex#prec-order" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t435-literal-rule-view#literal-first" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t435-literal-rule-view#prec-order" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t430-literal-two-prec#one-terminal" = { status = "distinguishing-control" }
+"kk:t430-literal-two-prec#per-production" = { status = "distinguishing-control" }
+"kk:t430-literal-two-prec#rest" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#one-terminal" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#per-production-arbitrary" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#per-production-keyword" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#per-production-token" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#rest" = { status = "distinguishing-control" }
+"kk:t433-literal-own-prec-before-regex#literal-first" = { status = "distinguishing-control" }
+"kk:t433-literal-own-prec-before-regex#prec-order" = { status = "distinguishing-control" }
+"kk:t433-literal-own-prec-before-regex#rest" = { status = "distinguishing-control" }
+"kk:t434-literal-equal-prec-regex#literal-first" = { status = "distinguishing-control" }
+"kk:t434-literal-equal-prec-regex#prec-order" = { status = "distinguishing-control" }
+"kk:t435-literal-rule-view#literal-first" = { status = "distinguishing-control" }
+"kk:t435-literal-rule-view#prec-order" = { status = "distinguishing-control" }
+"kk:t435-literal-rule-view#rest" = { status = "distinguishing-control" }
 "kk:t439-kompiled-start#counter-unstated" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t439-kompiled-start#initializer-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t440-hookless-token-dv#distinct-elements" = { status = "uncovered", waits_on = "S2" }
@@ -311,7 +314,11 @@ strict = false
 "kk:t494-rfind-out-of-range#no-value" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t494-rfind-out-of-range#rest" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t494-rfind-out-of-range#some-value" = { status = "uncovered", waits_on = "STRSLICE" }
+"kk:t495-bytes-foreign-enum-value#closed-sort" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t495-bytes-foreign-enum-value#described" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t495-bytes-foreign-enum-value#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t90-float-literal-forms#productions" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t90-float-literal-forms#prose-form" = { status = "uncovered", waits_on = "MUTCOV" }
 
 [evidence]
+"t112-not-a-definition-evidence" = { status = "uncovered" }

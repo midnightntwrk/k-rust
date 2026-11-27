@@ -105,12 +105,14 @@ name = "apart"
 statement = "A cell and a collection are apart: XCell is not read below XCellSet, and a cell's injection into KItem is the injection into KItem of no collection."
 answer = "The subsort sentence with the prelude's triangle at XCell, XCellSet, KItem states that inj{XCell, KItem}(<x>(0)) is a collection's injection into KItem, which the reading denies: the text has no model. Read without the subsort and no-junk sentences, isXCellSet of a cell's injection into KItem is false, and the no-junk sentence is not read."
 consequence = "Every text with a cell of multiplicity * has no model under this reading unless its subsort sentence of the cell into the collection sort is set aside as a sentence the reading denies; the reading refutes the triangle's instance at the chain XCell < XCellSet < KItem the text declares, which is in the text's theory by kk:t399-inj-coherence-convention."
+value = "not-a-value"
 
 [[reading]]
 name = "one-cell-collection"
 statement = "A cell is below its collection: inj{XCell, XCellSet}(c) is the collection of the one instance c, XCellSetItem(c) (for a Map collection, the binding of the instance's key to the instance), as the K text's cell written where the collection stands is."
 answer = "The subsort sentence and the triangle hold: inj{XCell, KItem}(<x>(0)) is inj{XCellSet, KItem}(XCellSetItem(<x>(0))), and isXCellSet of it is true. The no-junk sentence of XCellSet is false at .XCellSet and at a collection of two instances."
 consequence = "The kompiled text has no model with the no-junk sentence of XCellSet, the one sentence the reading makes false. That sentence is excluded as kk:t446-cell-collection-nojunk-erratum's erratum, and no written sentence contradicts the reading once the erratum is excluded."
+value = "not-a-value"
 
 [[note]]
 implementation = "kcore"

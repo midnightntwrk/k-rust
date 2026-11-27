@@ -44,12 +44,14 @@ name = "model-condition"
 statement = "A step is an instance of a rule at some valuation, set variables included; the closure holds as a condition on the models, which no sentence writes."
 answer = "a(n) steps to b(n), and possibly to b(m) for other m (a(n) is an element of a({n, m})); the rule of 60 gives no step."
 consequence = "The step relation at the sort is not least: the theory fixes b(n) as a successor and does not exclude the others."
+value = "not-a-value"
 
 [[reading]]
 name = "outside-step"
 statement = "A rewrite axiom with a free set variable is no rule of K's step: K writes set variables for simplifications."
 answer = "The axiom gives no step; the step at the sort is not fixed by the text, and no successor of a(n) is stated."
 consequence = "A reader refuses to fix the step at that sort, or names this reading."
+value = "not-a-value"
 
 [[note]]
 implementation = "kompile"

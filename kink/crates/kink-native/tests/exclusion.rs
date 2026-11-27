@@ -212,8 +212,11 @@ fn k_rust_backend() -> PathBuf {
 /// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` is exactly the set of hooks for which k-rust's
 /// classifier `chosen_value` (k-rust-backend `builtin.rs`) can return `Some`, read from the
 /// k-rust source the workspace builds against: its match arms, the hooks of the binary Float
-/// operations `float::mixed_destination` accepts (`BinaryOperation::of`), the one hook
-/// `float::nan_sign` reads, and the two `float::signed_zeros` reads. The arms' other helpers
+/// operations `float::mixed_destination` accepts (`BinaryOperation::of`), the hooks
+/// `float::nan_sign` reads (`FLOAT.sign`, and since floatrows `FLOAT.abs` and `FLOAT.neg`), the
+/// two `float::signed_zeros` reads, and since floatrows the four
+/// `float::special_operand_outside_domain` reads and the one `float::zero_difference` reads
+/// (with the K1, K2 and floatrows hooks the lists below name). The arms' other helpers
 /// (`lists_several_items`, `writes_a_letter_digit`, `substitutes_under_a_binder`, `read_string`)
 /// only narrow when an arm's hook fires, so they do not change the set. `IMPLEMENTATION_CHOSEN_HOOKS`
 /// is that list and the kink-side `DOMAINS_OPEN_HOOKS`, `BUILTIN_OPEN_HOOKS` and
@@ -358,13 +361,17 @@ fn k_rust_backend() -> PathBuf {
 /// `replaceAtBytes` at a negative index whose end is an index (`0 <= I + N <= L`), the one input
 /// that arm classified, is now, by compatibility.md's regions of `replaceAtBytes`, the open point
 /// `bytes-negative-start` where a nonempty replacement ends below the length (`N >= 1`,
-/// `0 <= I + N < L`; `kk:t447-replaceat-memset-negative-start`): since k-rust `84e555cebc` a run
-/// stops there in both modes with an `open(<parameter>)` halt and takes no reading, the
-/// application is no longer listed on `unsupportedHooks`, and outside a run it is left
-/// unevaluated with its definedness unknown (an empty replacement off the bytes, `N = 0` with
-/// `I < 0` or `I > L`, is the point `replaceat-empty-off-range`,
-/// `kk:t448-replaceat-empty-off-range`, read alike); and undefined, determined, where the end is
-/// the length (`#False`, no sentence naming a value: `\bottom` in
+/// `0 <= I + N < L`; `kk:t447-replaceat-memset-negative-start`): since k-rust `84e555cebc` a
+/// strict run stops there with an `open(<parameter>)` halt and takes no reading, the application
+/// is no longer listed on `unsupportedHooks`, and outside a run it is left unevaluated with its
+/// definedness unknown; until k-rust's DECIDE4 a default-mode run stopped there too, and since it
+/// takes the decided default `no-value` and records it, so a step that depends on the
+/// application has no successor (an empty replacement off the bytes, `N = 0` with `I < 0` or
+/// `I > L`, is the point `replaceat-empty-off-range`, `kk:t448-replaceat-empty-off-range`, read
+/// alike by a strict run and outside a run; a default-mode run, since DECIDE4, records its
+/// default `rest`, which names no value, and leaves the application unevaluated with its
+/// definedness unknown: compatibility.md, the point's bullet); and undefined, determined, where
+/// the end is the length (`#False`, no sentence naming a value: `\bottom` in
 /// every model, no mark needed). Its end bound from a nonnegative index,
 /// which GAP A1 read as determined (AM-7), is the open point `replaceat-end-bound`
 /// (`kk:t178-replaceat-end-bound`), decided `description`: a strict stop, read and recorded by a
@@ -377,6 +384,26 @@ fn k_rust_backend() -> PathBuf {
 /// `collection-member-order` before this classification and notes no mark
 /// (`builtin::member_order`), so the classifier's hook set keeps the five collection hooks and
 /// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` is unchanged.
+///
+/// Re-pin for floatrows (2026-11-28; k-rust `d5ed006fc3`, krust t143, merged by `7d80343976`):
+/// the registry rows of `kk:t143-float-special-operands` that default to `rest` are marked where
+/// the evaluator computes a value no sentence states, and `chosen_value` gains two fallthrough
+/// helpers, both pinned by digest now. `float::special_operand_outside_domain` (`outside-domain`)
+/// fires on `FLOAT.abs`, `FLOAT.neg` and `FLOAT.floor` of an infinity and on `FLOAT.div` at a zero
+/// divisor; `float::zero_difference` widens the `signed-zero` fallthrough to `FLOAT.sub` of two
+/// equal finite operands of one format, binary64's `0.0 -Float 0.0` excepted (`domains.md`:1553
+/// states it). `float::nan_sign` (f7e3a96f -> f446cc37) also fires on `FLOAT.abs` and `FLOAT.neg`
+/// of a NaN (`nan-sign`). So the classifier's hook set gains exactly `FLOAT.abs`, `FLOAT.neg`
+/// and `FLOAT.floor`, listed in [`K_RUST_FLOATROWS_HOOKS`]; `FLOAT.div` and `FLOAT.sub`, already
+/// among `BinaryOperation::of`'s six, only gain outcomes, and no hook loses one. The points
+/// `float-abs-zero` and `float-neg-zero` (`absFloat` of a zero, `--Float` of a zero but binary64's
+/// `0.0`) are no chosen value: `negation_or_absolute_value` answers them as open points of the
+/// registry, decided, a default-mode run (kink's since KDEFRUN) recording `abs-positive-zero` or
+/// `neg-flip-zero` and a strict one stopping, so they add nothing to this list. As at K1 and K2,
+/// the census is not widened: none of the three is a census hook (asserted below), so no
+/// definition-level status moves, and `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` is unchanged; a run
+/// that reads one of the new values carries its mark and is excluded by its list
+/// (`implementation-chosen-value`), where before it read k-rust's IEEE 754 value unmarked.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -392,22 +419,29 @@ fn implementation_chosen_hooks_are_k_rusts() {
     );
     let nan = function(&float, "nan_sign");
     let zeros = function(&float, "signed_zeros");
+    let special = function(&float, "special_operand_outside_domain");
+    let difference = function(&float, "zero_difference");
     // The exact texts at k-rust 8f8ad57c5, `chosen_value`'s at GAP A1 on A2 (e3a79aae ->
     // 111edafc at A2, the Float arms narrowed; -> c25b0d29 at A1, the arms A1 removed; -> 82d32941
     // at hook-modules HM-10d, the served hooks classified by their outcome; -> 3d555a30 at G9, the
     // three LIST hooks off their domain an open point; -> 804645ee at the silent points, `ordChar`
     // and `replaceAtBytes` out of the `\bottom` arm, the collection classes documented as
-    // outside an execution only; as the doc above says),
+    // outside an execution only; -> ca8c5b52 at floatrows, the `special_operand_outside_domain`
+    // arm and the `zero_difference` disjunct; as the doc above says),
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
-    // same arguments and the list derived from it is unchanged); a changed text needs the hook
-    // list re-derived from it.
+    // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
+    // adds `FLOAT.abs` and `FLOAT.neg` of a NaN), and `float::special_operand_outside_domain`'s
+    // and `float::zero_difference`'s as floatrows wrote them; a changed text needs the hook list
+    // re-derived from it.
     let digests = [
         ("chosen_value", chosen),
         ("float::mixed_destination", mixed),
         ("BinaryOperation::of", of),
         ("float::nan_sign", nan),
         ("float::signed_zeros", zeros),
+        ("float::special_operand_outside_domain", special),
+        ("float::zero_difference", difference),
     ]
     .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -415,7 +449,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "804645ee559de4255c7cb5280fbca6e04801135069047479679ce344ac180d38".to_owned()
+                "ca8c5b52d31502948eb2fb2919ea05f741b9a4ded34d252740364c2e9fdcc251".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -427,19 +461,30 @@ fn implementation_chosen_hooks_are_k_rusts() {
             ),
             (
                 "float::nan_sign",
-                "f7e3a96f5d8dc29cbfc5cc41ba43f23a173225448e6758d0604d21dd4ae3c25b".to_owned()
+                "f446cc377a8fde4800f66ad01ffb0203c13e706e53bf3b1d398d92028f574a8e".to_owned()
             ),
             (
                 "float::signed_zeros",
                 "4f3a6a28b4aa2a95fb9ef1d2c1b87a638bec25f8f459507ba5d48191a90566ff".to_owned()
             ),
+            (
+                "float::special_operand_outside_domain",
+                "1a3093b5b94d8986483c38337a1347a473a471255b69c2fcf870690942f7fb24".to_owned()
+            ),
+            (
+                "float::zero_difference",
+                "50b1bedd1df6f0247bc88781f56169e0ee5715a0007fdb9d27d99d0ecd8a61cc".to_owned()
+            ),
         ]
     );
-    // The fallthrough arms are exactly the three Float helpers.
+    // The fallthrough arms are exactly the five Float helpers (floatrows added the last two).
     assert!(
         chosen.contains("_ if float::mixed_destination(hook, arguments).is_some() =>")
             && chosen.contains("_ if float::nan_sign(hook, arguments).is_some() =>")
-            && chosen.contains("float::signed_zeros(hook, arguments),"),
+            && chosen.contains("_ if float::special_operand_outside_domain(hook, arguments) =>")
+            && chosen.contains(
+                "float::signed_zeros(hook, arguments) || float::zero_difference(hook, arguments),"
+            ),
         "{chosen}"
     );
     // HM-10d: a served outcome's class is the provider's, before any arm, and no arm names a
@@ -471,17 +516,43 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let operations = arm_hooks(of);
     assert_eq!(operations.len(), 6, "{operations:?}");
     hooks.extend(operations);
-    assert!(nan.contains(r#"if hook != "FLOAT.sign" {"#), "{nan}");
-    hooks.insert("FLOAT.sign".to_owned());
+    assert!(
+        nan.contains(r#"if matches!(hook, "FLOAT.abs" | "FLOAT.neg") {"#)
+            && nan.contains(r#"if hook != "FLOAT.sign" {"#),
+        "{nan}"
+    );
+    hooks.extend([
+        "FLOAT.abs".to_owned(),
+        "FLOAT.neg".to_owned(),
+        "FLOAT.sign".to_owned(),
+    ]);
     assert!(
         zeros.contains(r#"if !matches!(hook, "FLOAT.min" | "FLOAT.max") {"#),
         "{zeros}"
     );
     hooks.extend(["FLOAT.min".to_owned(), "FLOAT.max".to_owned()]);
+    // floatrows: the infinities of `absFloat`, `--Float` and `floorFloat` and the zero divisor of
+    // `/Float`, every other match `false`; and `-Float`'s zero difference.
+    let special_hooks = arm_hooks(special);
+    assert_eq!(
+        special_hooks,
+        ["FLOAT.abs", "FLOAT.div", "FLOAT.floor", "FLOAT.neg"]
+            .map(str::to_owned)
+            .into(),
+        "{special}"
+    );
+    assert!(special.contains("_ => false,"), "{special}");
+    hooks.extend(special_hooks);
+    assert!(
+        difference.contains(r#"if hook != "FLOAT.sub" {"#),
+        "{difference}"
+    );
+    hooks.insert("FLOAT.sub".to_owned());
     let k_rust = K_RUST_IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
         .chain(&K_RUST_GAP_K1_HOOKS)
         .chain(&K_RUST_GAP_K2_HOOKS)
+        .chain(&K_RUST_FLOATROWS_HOOKS)
         .filter(|hook| {
             !K_RUST_GAP_A1_HOOKS.contains(*hook)
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(*hook)
@@ -495,10 +566,21 @@ fn implementation_chosen_hooks_are_k_rusts() {
         K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.len()
             + K_RUST_GAP_K1_HOOKS.len()
             + K_RUST_GAP_K2_HOOKS.len()
+            + K_RUST_FLOATROWS_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
     );
+    // floatrows: its hooks were on no list before, and none is a census hook.
+    for hook in K_RUST_FLOATROWS_HOOKS {
+        assert!(
+            !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !K_RUST_GAP_K1_HOOKS.contains(&hook)
+                && !K_RUST_GAP_K2_HOOKS.contains(&hook)
+                && !census_hook(hook),
+            "{hook}: floatrows adds the hook and moves none into the census"
+        );
+    }
     // G9 and the silent points: each hook they removed was a K2 hook, and none an A1 or another's.
     for hook in K_RUST_SILENT_POINT_HOOKS {
         assert!(
@@ -630,6 +712,13 @@ const K_RUST_LIST_OFF_RANGE_HOOKS: [&str; 3] = ["LIST.update", "LIST.range", "LI
 /// `replaceAtBytes` at a negative index whose end is an index is refused as unsupported
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
+
+/// The hooks floatrows (k-rust `d5ed006fc3`, krust t143) added to k-rust's `chosen_value`: the
+/// marked `rest` rows of `kk:t143-float-special-operands`, `absFloat`, `--Float` and `floorFloat`
+/// of an infinity (`outside-domain`) and `absFloat` and `--Float` of a NaN (`nan-sign`); its
+/// `/Float` and `-Float` rows widen hooks already named. The census has not adopted them
+/// (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_FLOATROWS_HOOKS: [&str; 3] = ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor"];
 
 /// The hooks GAP K2 added to k-rust's `chosen_value` (its `outside-domain` `\bottom`s, and the
 /// `outside-domain` values of `replaceAtBytes`, `substrString`, `findString` and `rfindString`),
@@ -2051,6 +2140,17 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// still exactly class `outside-domain`, which an execution marks, and their other values a
 /// text's, and the census reads the same.
 ///
+/// Re-pin for floatrows (2026-11-28; k-rust `145fb4f50d`, merged by `7d80343976`; text only):
+/// the `outside-domain` row (b2fb1fba -> 9cd367fe) adds, after the `findString` clause, the
+/// `kk:t143-float-special-operands` rows `float-abs-infinity`, `float-neg-infinity`,
+/// `float-floor-infinity` and `float-zero-divisor` and their reason; the "Not open" line
+/// (b11e122b -> b7e6e172) excepts `-Float`'s zero difference and `/Float` at a zero divisor from
+/// the one-format arithmetic, and `floorFloat` of an infinity from roundToIntegral. Every added
+/// clause names a `FLOAT` hook, none of this list; the ECDSA and BN128 clauses of the row and the
+/// digest, hex-case, ECDSA and BN128 clauses of the line are byte-identical. So the crypto hooks'
+/// open values are still exactly class `outside-domain`, their other values a text's, and the
+/// census reads the same.
+///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
 /// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
@@ -2095,13 +2195,13 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "| `outside-domain` |",
                 1,
-                "b2fb1fba889b0c185ff8704bcd7c34029e39f806a1c4643e64fbd1fb667cf224",
+                "9cd367fe4f67b65fdff59452aaecc205267a841b8a3174d303e0eaf49a4c57c2",
             ),
             passage(
                 "## Implementation-chosen hook values",
                 "Not open, because a text fixes them",
                 1,
-                "b11e122bd0a7ddd100f5e54fed5c9e1ca3996861f695151c64add635fbf6dd53",
+                "b7e6e1721b36cd28a2fada2d1cc9cabc10660314a33861f1131623b03f4b71b5",
             ),
         ],
     );

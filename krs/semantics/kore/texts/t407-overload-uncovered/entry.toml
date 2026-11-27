@@ -63,24 +63,28 @@ name = "overload-equal"
 statement = "kk:t197-overload-ctor#overload-equal: the restriction holds at covered arguments, and the tutorial's distinctness and the projection hold of each production of the family at the arguments no more specific overload of it covers. For productions P and Q of one family of sort S, x covered by no overload more specific than P and y by none more specific than Q, P(x) and Q(y) share no element unless P is Q; P(x) shares none with a constructor d of S outside every family that kk:t228-ctor-distinct's scope holds, nor with inj{S',S}(v) for S' below S and S not below or equal to S'."
 answer = "sumEE(e, f), f no injected integer, shares no element with any sumEI(e', i), with inj{Int,Exp}(i), or with another constructor of Exp; sumEE(e, inj{Int,Exp}(i)) is sumEI(e, i)."
 consequence = "Distinctness items stated at uncovered arguments only are true; an item stated at covered arguments as well is false, at sumEE(e, inj{Int,Exp}(i)) and sumEI(e, i)."
+value = "not-a-value"
 
 [[reading]]
 name = "overload-equal-covered-only"
 statement = "The restriction holds at covered arguments, and the tutorial's distinctness and the projection do not reach overloaded productions at all, as kk:t228-ctor-distinct (4) and kk:t401-inj-ctor-distinct (1) leave them out: the K text states nothing of a family's terms at uncovered arguments beyond what holds of every element."
 answer = "Whether sumEE(e, f), f no injected integer, is some sumEI(e', i), some inj{Int,Exp}(i), or another constructor's term is not determined: there are models of the stated sentences with each."
 consequence = "A distinctness item at uncovered arguments states what the K text does not; a reader that applies one adds a hypothesis."
+value = "not-a-value"
 
 [[reading]]
 name = "distinct"
 statement = "kk:t197-overload-ctor#distinct: the restriction is dropped, and the productions of a family are constructors like any other, distinct from one another, from the constructors of their sort and from the injections into it (as kk:t401-inj-ctor-distinct (1) for a production without overloads) at all arguments."
 answer = "sumEE(e, x) shares no element with any sumEI(e', i) or inj{Int,Exp}(i), at every x, injected integers included."
 consequence = "Distinctness items hold at uncovered and covered arguments alike; the overload axiom is not a sentence of the theory."
+value = "not-a-value"
 
 [[reading]]
 name = "as-written"
 statement = "kk:t197-overload-ctor#as-written: both written sentences of [ruling.kore] (1) hold."
 answer = "No model: at every e and i, sumEE(e, inj{Int,Exp}(i)) is sumEI(e, i) and shares no element with it, and both have a value."
 consequence = "Nothing is concluded about a configuration of the text, uncovered arguments included."
+value = "not-a-value"
 
 [[note]]
 implementation = "kcore"
