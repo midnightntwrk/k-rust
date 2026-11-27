@@ -12,7 +12,8 @@
 //!   sentence moves;
 //! - `computed_attributes`: what the load derived from the rule and the rest of the definition
 //!   (variable sets, discharges, caches), not part of the sentence; the parts it is derived from
-//!   are hashed, and the rest of the definition is deliberately not covered.
+//!   are hashed. Of the rest of the definition, only the declarations of the applied symbols,
+//!   with the facts other sentences state of them (below), are covered.
 //!
 //! The patterns (left-hand side, right-hand side, conditions) are hashed as their KORE
 //! externalization, node by node in pre-order with each node's child count, so that the bytes
@@ -20,9 +21,17 @@
 //! whole sentence, so two sentences that differ by a renaming of variables have one digest.
 //!
 //! A symbol's declaration is its sort variables, argument sorts, result sort and every symbol
-//! attribute the backend keeps ([`SymbolAttributes`](crate::term::SymbolAttributes), hashed by
-//! its `Debug` text, which writes every field). The subsort and overload relations of the
-//! mentioned sorts are not covered, nor is any equation other than the finding's own: every new
+//! attribute the backend keeps ([`SymbolAttributes`], read back as its declaration and
+//! destructured without `..`, so a field added later does not compile until it is hashed; the
+//! algebraic axioms, SMT attribute and collections by their `Debug` text, which writes every
+//! field). The attributes include the facts the definition's written sentences state of the
+//! symbol ([`StatedSymbolFacts`](crate::term::StatedSymbolFacts)): whether it has one value,
+//! whether it is one way, and whether a sentence states it apart from each symbol the finding
+//! applies, its apartness from symbols the finding does not apply being left out, as a
+//! constructor added to a sort would otherwise change the name of every finding about its
+//! siblings. So an edit, a deletion or an erratum of such a sentence about the applied symbols
+//! changes the digest. The subsort and overload relations of the mentioned sorts are not
+//! covered, nor is any equation other than the finding's own and those stated facts: every new
 //! sort sits under `KItem`, so covering the relations would change every digest at an unrelated
 //! edit.
 
@@ -36,14 +45,16 @@ use crate::{
     externalize,
     rule::{Concreteness, RewriteRule, RuleAttributes, RuleRhs},
     term::{
-        Sort,
+        FunctionType, Sort, SymbolAttributes, SymbolDeclaration, SymbolType,
         names::{VariableProvenance, split_marker},
     },
 };
 
 /// The version of the digest's encoding: a change to what it reads, or how, changes every
-/// digest, so the names of the previous version are refused as `changed` once.
-pub const DIGEST_VERSION: &str = "k-rust-backend/finding-name/v1";
+/// digest, so the names of the previous version are refused as `changed` once. v2 hashes each
+/// symbol attribute under its own tag and the stated facts as named facts, where v1 hashed the
+/// attributes' `Debug` text.
+pub const DIGEST_VERSION: &str = "k-rust-backend/finding-name/v2";
 
 /// The bytes a digest is computed from, each field tagged and length-prefixed so that two
 /// different encodings never write the same bytes.
@@ -382,7 +393,7 @@ impl Writer {
                         self.text(b's', &externalize::sort(sort).to_string());
                     }
                     self.text(b's', &externalize::sort(result_sort).to_string());
-                    self.text(b'a', &format!("{attributes:?}"));
+                    self.attributes(attributes, &symbols);
                 }
                 None => self.text(b'u', "undeclared"),
             }
@@ -392,6 +403,64 @@ impl Writer {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect()
+    }
+
+    /// Every field of a symbol's attributes, each under its own tag (the module documentation).
+    /// The declaration is destructured without `..`, so a field added later does not compile
+    /// until it is hashed here. The facts the written sentences state are hashed as named facts:
+    /// one value, one way, and, for each symbol the finding applies (`symbols`, in order), whether
+    /// a sentence states this symbol apart from it.
+    fn attributes(&mut self, attributes: &SymbolAttributes, symbols: &BTreeSet<String>) {
+        let SymbolDeclaration {
+            symbol_type,
+            declared_constructor,
+            anywhere,
+            declared_function,
+            binder,
+            injective,
+            algebraic,
+            macro_or_alias,
+            has_evaluators,
+            smt,
+            hook,
+            collection,
+            result_collection,
+            stated,
+        } = attributes.declaration();
+        self.text(
+            b't',
+            match symbol_type {
+                SymbolType::Constructor => "constructor",
+                SymbolType::Function(FunctionType::Total) => "total",
+                SymbolType::Function(FunctionType::Partial) => "partial",
+                SymbolType::Plain => "plain",
+            },
+        );
+        for flag in [
+            declared_constructor,
+            anywhere,
+            declared_function,
+            binder,
+            injective,
+            macro_or_alias,
+            has_evaluators,
+        ] {
+            self.number(b'b', u64::from(flag));
+        }
+        self.text(b'g', &format!("{algebraic:?}"));
+        self.text(b'h', &format!("{smt:?}"));
+        match hook {
+            Some(hook) => self.text(b'h', &hook),
+            None => self.text(b'h', "none"),
+        }
+        self.text(b'l', &format!("{collection:?}"));
+        self.text(b'l', &format!("{result_collection:?}"));
+        self.number(b'f', u64::from(stated.one_value()));
+        self.number(b'f', u64::from(stated.one_way()));
+        self.number(b'f', symbols.len() as u64);
+        for other in symbols {
+            self.number(b'f', u64::from(stated.apart_from(other)));
+        }
     }
 }
 

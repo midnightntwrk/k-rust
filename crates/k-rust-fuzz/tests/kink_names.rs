@@ -47,11 +47,11 @@ const FLOWS: [Flow; 7] = [
         ("_ => .Ids </s>", "_ => .Vals </s>"),
         &[
             (
-                r##"root:overload:".List{\"_,__DIA-SYNTAX_Exps_Exp_Exps\"}_Exps":".List{\"_,__DIA-SYNTAX_Ids_Id2_Ids\"}_Ids",overload:".List{\"_,__DIA-SYNTAX_Exps_Exp_Exps\"}_Exps":".List{\"_,__DIA-SYNTAX_Vals_Val_Vals\"}_Vals"#f0713f365978b8f0325111d6529de2c1"##,
+                r##"root:overload:".List{\"_,__DIA-SYNTAX_Exps_Exp_Exps\"}_Exps":".List{\"_,__DIA-SYNTAX_Ids_Id2_Ids\"}_Ids",overload:".List{\"_,__DIA-SYNTAX_Exps_Exp_Exps\"}_Exps":".List{\"_,__DIA-SYNTAX_Vals_Val_Vals\"}_Vals"#87d41bf1ca8d4dd59e54240d1b089a78"##,
                 FindingVerdict::Genuine,
             ),
             (
-                r##"root:overload:"_,__DIA-SYNTAX_Exps_Exp_Exps":"_,__DIA-SYNTAX_Ids_Id2_Ids",overload:"_,__DIA-SYNTAX_Exps_Exp_Exps":"_,__DIA-SYNTAX_Vals_Val_Vals"#18682f3fecc6ab0fe766e46c12bb9d76"##,
+                r##"root:overload:"_,__DIA-SYNTAX_Exps_Exp_Exps":"_,__DIA-SYNTAX_Ids_Id2_Ids",overload:"_,__DIA-SYNTAX_Exps_Exp_Exps":"_,__DIA-SYNTAX_Vals_Val_Vals"#8918b0f67fdc6f4db8589c7bdb4e9de3"##,
                 FindingVerdict::Genuine,
             ),
         ],
@@ -62,11 +62,11 @@ const FLOWS: [Flow; 7] = [
         ("_ => a </s>", "_ => bb </s>"),
         &[
             (
-                r"root:id:23200bd5eccd9cd22c483cd03cf594becd61d0f12c7f0578afe3cd9e504ca3c6,id:28f258802bbbd847568a200c6e03b9d18edb5f3a79ffccbc02cc1043ca09a985#8eecc49eef3961245814e8360ef3d61d",
+                r"root:id:23200bd5eccd9cd22c483cd03cf594becd61d0f12c7f0578afe3cd9e504ca3c6,id:28f258802bbbd847568a200c6e03b9d18edb5f3a79ffccbc02cc1043ca09a985#34ce97d6175b37b7096aeeb25a2a39d3",
                 FindingVerdict::Undecided,
             ),
             (
-                r#"inner:id:28f258802bbbd847568a200c6e03b9d18edb5f3a79ffccbc02cc1043ca09a985,overload:"_,__MO-SYNTAX_Exps_Exp_Exps":"_,__MO-SYNTAX_Ids_Id_Ids"@0#3212f1b41e9f9bc0e70e85a5b654cf2d"#,
+                r#"inner:id:28f258802bbbd847568a200c6e03b9d18edb5f3a79ffccbc02cc1043ca09a985,overload:"_,__MO-SYNTAX_Exps_Exp_Exps":"_,__MO-SYNTAX_Ids_Id_Ids"@0#7136f5d8d76c43decc61d254c8ea6a9d"#,
                 FindingVerdict::Undecided,
             ),
         ],
@@ -76,7 +76,7 @@ const FLOWS: [Flow; 7] = [
         "PQ",
         ("_ => a </s>", "_ => bb </s>"),
         &[(
-            r"root:id:6285b82dbb479e5dc14dcefd8e60504a09e6e2a190026465403c16d2b6bc23e2,id:7c934d95ccea860a412974582dd2e4a4228f3cb2b3efeede5193d257222a2ca0#e7d18f5c1aeb100be51c4fa6e7a3aa9f",
+            r"root:id:6285b82dbb479e5dc14dcefd8e60504a09e6e2a190026465403c16d2b6bc23e2,id:7c934d95ccea860a412974582dd2e4a4228f3cb2b3efeede5193d257222a2ca0#f6a47a51af674a28cbcafc5198f5be3d",
             FindingVerdict::Genuine,
         )],
     ),
@@ -86,11 +86,11 @@ const FLOWS: [Flow; 7] = [
         ("_ => a </s>", "_ => bb </s>"),
         &[
             (
-                r##"root:overload:".List{\"_,__PR-SYNTAX_Exps_Exp_Exps\"}_Exps":".List{\"_,__PR-SYNTAX_Ids_Id2_Ids\"}_Ids",overload:".List{\"_,__PR-SYNTAX_Exps_Exp_Exps\"}_Exps":".List{\"_,__PR-SYNTAX_Vals_Val_Vals\"}_Vals"#1eda8dccb16025c8b39cf7d96557cc5d"##,
+                r##"root:overload:".List{\"_,__PR-SYNTAX_Exps_Exp_Exps\"}_Exps":".List{\"_,__PR-SYNTAX_Ids_Id2_Ids\"}_Ids",overload:".List{\"_,__PR-SYNTAX_Exps_Exp_Exps\"}_Exps":".List{\"_,__PR-SYNTAX_Vals_Val_Vals\"}_Vals"#ede5e799405ca21f03419e2d49a80d21"##,
                 FindingVerdict::Genuine,
             ),
             (
-                r##"root:overload:"_,__PR-SYNTAX_Exps_Exp_Exps":"_,__PR-SYNTAX_Ids_Id2_Ids",overload:"_,__PR-SYNTAX_Exps_Exp_Exps":"_,__PR-SYNTAX_Vals_Val_Vals"#18b7a02cc24283e5b61b59b4139edd6a"##,
+                r##"root:overload:"_,__PR-SYNTAX_Exps_Exp_Exps":"_,__PR-SYNTAX_Ids_Id2_Ids",overload:"_,__PR-SYNTAX_Exps_Exp_Exps":"_,__PR-SYNTAX_Vals_Val_Vals"#696ed7e49da2a0f55540dea4f463e2da"##,
                 FindingVerdict::Genuine,
             ),
         ],
@@ -100,7 +100,7 @@ const FLOWS: [Flow; 7] = [
         "R4",
         ("_ => a </s>", "_ => bb </s>"),
         &[(
-            r"root:id:29a09fc3eebc245937e7033fb61caacaddac13a5a6737e02b53341eec6034699,id:3e0249e570bb8f33a168bdf568d46fc3509c6c938da8acea24130992d34423f3#de0660e5005a1f0bce70b9be3852089f",
+            r"root:id:29a09fc3eebc245937e7033fb61caacaddac13a5a6737e02b53341eec6034699,id:3e0249e570bb8f33a168bdf568d46fc3509c6c938da8acea24130992d34423f3#c63769ca78e222dcec14b83ce7bd3ef7",
             FindingVerdict::Undecided,
         )],
     ),
@@ -109,7 +109,7 @@ const FLOWS: [Flow; 7] = [
         "R4",
         ("_ => a </s>", "_ => bb </s>"),
         &[(
-            r"hook:id:9a2851fd5b11489fb8c0788cdfc6810987bc0dd0f05c1a432492c859bbb9dcf5#bf49450df8f22ea4186bf244add30498",
+            r"hook:id:9a2851fd5b11489fb8c0788cdfc6810987bc0dd0f05c1a432492c859bbb9dcf5#0b807fe5a6e01c689dc36e5aeec2d05a",
             FindingVerdict::Undecided,
         )],
     ),
@@ -118,7 +118,7 @@ const FLOWS: [Flow; 7] = [
         "R4",
         ("_ => a </s>", "_ => bb </s>"),
         &[(
-            r"root:id:29a09fc3eebc245937e7033fb61caacaddac13a5a6737e02b53341eec6034699,id:3e0249e570bb8f33a168bdf568d46fc3509c6c938da8acea24130992d34423f3#de0660e5005a1f0bce70b9be3852089f",
+            r"root:id:29a09fc3eebc245937e7033fb61caacaddac13a5a6737e02b53341eec6034699,id:3e0249e570bb8f33a168bdf568d46fc3509c6c938da8acea24130992d34423f3#c63769ca78e222dcec14b83ce7bd3ef7",
             FindingVerdict::Undecided,
         )],
     ),
@@ -126,7 +126,7 @@ const FLOWS: [Flow; 7] = [
 
 /// The name of `kink/testdata/k/kbf/listrow.k`'s precondition row (kink-native `tests/data.rs`
 /// pins it too): an unlabelled rule, so `id:` and its `UNIQUE_ID`.
-const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#65ce51470d5cc619971b3c995cffa2ca";
+const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#26e349786e3a4031b13808cdb16b4e58";
 
 fn source(flow: &str) -> String {
     read(&format!("flow/findings/{flow}/spec.k"))

@@ -421,8 +421,9 @@ pub struct SymbolAttributes {
 
 /// Every field of [`SymbolAttributes`], all visible inside the crate: the one way to build
 /// attributes from a declaration with each field named (the internalizer,
-/// `definition::symbol_attributes`), and, in tests, the declaration read back as written
-/// (`SymbolAttributes::declaration`).
+/// `definition::symbol_attributes`), and the declaration read back as written
+/// (`SymbolAttributes::declaration`, for tests and for a finding name's digest, which names
+/// every field without `..` too).
 ///
 /// The conversion into [`SymbolAttributes`] and `SymbolAttributes::declaration` name every field
 /// of both structs without `..`, so a new field of [`SymbolAttributes`] does not compile until it
@@ -717,9 +718,10 @@ impl SymbolAttributes {
         }
     }
 
-    /// The declaration as written, every field including the flags [`Self::head_role`] folds,
-    /// for tests only. No algorithm reads the flags, so this is test-only.
-    #[cfg(test)]
+    /// The declaration as written, every field including the flags [`Self::head_role`] folds:
+    /// for tests, and for a finding name's digest (`data_term::names::digest`), which hashes
+    /// every field as the identity of the declaration and decides nothing from it. No algorithm
+    /// reads the flags.
     pub(crate) fn declaration(&self) -> SymbolDeclaration {
         let Self {
             symbol_type,
