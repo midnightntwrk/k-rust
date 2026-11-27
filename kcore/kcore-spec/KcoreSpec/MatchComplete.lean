@@ -93,6 +93,21 @@ theorem MatchCtxO.ovlCase {c : Semantics} (h : MatchCtxO c) : c.OvlCase := .inr 
 
 variable {c : Semantics}
 
+/-- On a sorted ordinary edge, projection recovers the injected child, including
+a child already flattened from a lower source. -/
+theorem projectPattern_nil_injNormal {a b w} (hir : ∀ s, (s,s) ∉ c.subsorts)
+    (hab : (a,b) ∈ c.subsorts) (hw : c.sortOf w = some a) :
+    projectPattern c [] a b (injNormal a b w) = some w := by
+  have hne : a ≠ b := by rintro rfl; exact hir _ hab
+  cases w with
+  | inj d a' u =>
+    obtain ⟨hd, _, _, rfl⟩ := sortOf_inj.mp hw
+    have hda : d ≠ a := by rintro rfl; exact hir _ hd
+    simp [projectPattern, hne, injNormal, CellCollection.projectSorted, Semantics.lies,
+      OvlLaws.le_of_mem hd, strip, hda]
+  | _ => simp [projectPattern, hne, injNormal, CellCollection.projectSorted, Semantics.lies,
+      Semantics.le, strip]
+
 /-! ## Binding a variable below τ -/
 
 theorem bindVar_complete {σ τ : Subst} {i : Nat} {v : GroundTerm} (hx : Ext σ τ)
@@ -265,29 +280,9 @@ mutual
       | inj hw =>
         rename_i w
         have hsw := patVal_sorted hc hτ hw ht'
-        cases w with
-        | inj a' y u =>
-          obtain ⟨h1, h2, h3, rfl⟩ := sortOf_inj.mp hsw
-          have hne : (a' == a) = false := by
-            rw [beq_eq_false_iff_ne]; rintro rfl; exact hc.irrefl _ h1
-          obtain ⟨σ', hm, hx', hx'', hb⟩ := matchP_complete_mf hc hτ n hn' hmf hw ht' hx
-          refine ⟨σ', ?_, hx', hx'', by simpa [varOccs] using hb⟩
-          simp [matchP, injNormal, hne, hm]
-        | ctor f ts =>
-          obtain ⟨σ', hm, hx', hx'', hb⟩ := matchP_complete_mf hc hτ n hn' hmf hw ht' hx
-          exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
-        | dv s l =>
-          obtain ⟨σ', hm, hx', hx'', hb⟩ := matchP_complete_mf hc hτ n hn' hmf hw ht' hx
-          exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
-        | map _ es =>
-          obtain ⟨σ', hm, hx', hx'', hb⟩ := matchP_complete_mf hc hτ n hn' hmf hw ht' hx
-          exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
-        | set _ es =>
-          obtain ⟨σ', hm, hx', hx'', hb⟩ := matchP_complete_mf hc hτ n hn' hmf hw ht' hx
-          exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
-        | list _ es =>
-          obtain ⟨σ', hm, hx', hx'', hb⟩ := matchP_complete_mf hc hτ n hn' hmf hw ht' hx
-          exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
+        obtain ⟨σ', hm, hx', hx'', hb⟩ := matchP_complete_mf hc hτ n hn' hmf hw ht' hx
+        exact ⟨σ', by simpa [matchP, CellCollection.inject, projectPattern_nil_injNormal hc.irrefl hab hsw] using hm,
+          hx', hx'', by simpa [varOccs] using hb⟩
     | n + 1, σ, .as p i, v, s, hn, hmf, hp, ht, hx => by
       simp only [mapFree] at hmf
       obtain ⟨hp', hi⟩ := PatVal.as_inv hp
@@ -355,18 +350,10 @@ mutual
       · simp at h1
     | n + 1, σ, .inj a b p, v, σ1, σ2, hmf, h1, h2 => by
       simp only [mapFree] at hmf
-      cases v with
-      | inj x b' u =>
-        simp only [matchP] at h1 h2
-        split at h1
-        · simp only [*, ↓reduceIte] at h2
-          split at h1
-          · simp only [*, ↓reduceIte] at h2
-            exact matchP_sub_mf n hmf h1 h2
-          · simp only [*, ↓reduceIte] at h2
-            exact matchP_sub_mf n hmf h1 h2
-        · simp at h1
-      | _ => simp [matchP] at h1
+      cases hp : projectPattern c [] a b v with
+      | none => simp [matchP, hp] at h1
+      | some w =>
+        exact matchP_sub_mf n hmf (by simpa [matchP, hp] using h1) (by simpa [matchP, hp] using h2)
     | n + 1, σ, .as p i, v, σ1, σ2, hmf, h1, h2 => by
       simp only [mapFree] at hmf
       simp only [matchP, List.mem_filterMap] at h1 h2

@@ -163,6 +163,29 @@ theorem pick_spec {es : Entries} {j : Nat} {e : GroundTerm × GroundTerm} {rest 
 /-! ## Soundness -/
 
 set_option maxHeartbeats 800000 in
+private theorem projectPattern_nil_sound {a b v w} (hv : canonV v = true)
+    (hp : projectPattern c [] a b v = some w) :
+    canonV w = true ∧ injNormal a b w = v := by
+  by_cases hab : a = b
+  · simp [projectPattern, hab] at hp
+  cases v with
+  | inj x t u =>
+    by_cases ht : t = b
+    · subst t
+      obtain ⟨hni, hu⟩ : u.isInj = false ∧ canonV u = true := by simpa [canonV] using hv
+      by_cases hx : x = a
+      · subst x
+        simp [projectPattern, hab, CellCollection.projectSorted, Semantics.lies, Semantics.le,
+          strip] at hp
+        subst w
+        exact ⟨hu, by cases u <;> simp_all [injNormal, GroundTerm.isInj]⟩
+      · simp [projectPattern, hab, CellCollection.projectSorted, Semantics.lies, strip, hx] at hp
+        obtain ⟨_, rfl⟩ := hp
+        exact ⟨by simp [canonV, hni, hu], rfl⟩
+    · simp [projectPattern, hab, ht] at hp
+  | _ => simp [projectPattern, hab] at hp
+
+set_option maxHeartbeats 800000 in
 mutual
   theorem matchP_sound : ∀ (n : Nat) {σ σ' : Subst} {p : Term} {v : GroundTerm},
       canonV v = true → σ' ∈ matchP c n σ p v → Ext σ σ' ∧ PatVal c σ' p v
@@ -185,28 +208,12 @@ mutual
         · simp at h
       | _ => simp [matchP] at h
     | n + 1, σ, σ', .inj a b p, v, hv, h => by
-      cases v with
-      | inj x b' u =>
-        simp only [canonV, Bool.and_eq_true, Bool.not_eq_true'] at hv
-        obtain ⟨hni, hu⟩ := hv
-        simp only [matchP] at h
-        split at h
-        · rename_i hb
-          rw [beq_iff_eq] at hb
-          subst hb
-          split at h
-          · rename_i hx
-            rw [beq_iff_eq] at hx
-            subst hx
-            obtain ⟨he, hp⟩ := matchP_sound n hu h
-            have : injNormal x b u = .inj x b u := by
-              cases u <;> simp_all [injNormal, GroundTerm.isInj]
-            exact ⟨he, this ▸ .inj hp⟩
-          · have hu' : canonV (.inj x a u) = true := by simp [canonV, hni, hu]
-            obtain ⟨he, hp⟩ := matchP_sound n hu' h
-            exact ⟨he, .inj (w := .inj x a u) hp⟩
-        · simp at h
-      | _ => simp [matchP] at h
+      cases hp : projectPattern c [] a b v with
+      | none => simp [matchP, hp] at h
+      | some w =>
+        obtain ⟨hw, he⟩ := projectPattern_nil_sound hv hp
+        obtain ⟨hx, hm⟩ := matchP_sound n hw (by simpa [matchP, hp] using h)
+        exact ⟨hx, he ▸ .inj hm⟩
     | n + 1, σ, σ', .as p i, v, hv, h => by
       simp only [matchP, List.mem_filterMap] at h
       obtain ⟨σ1, h1, hb⟩ := h

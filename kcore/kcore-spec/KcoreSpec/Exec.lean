@@ -67,48 +67,58 @@ def mapParts : Nat → Term → Option (List (Term × Term) × List Nat)
 def pick (es : List (GroundTerm × GroundTerm)) (j : Nat) : Option ((GroundTerm × GroundTerm) × List (GroundTerm × GroundTerm)) :=
   (es[j]?).map fun e => (e, es.eraseIdx j)
 
+/-- The preimage at a strict pattern injection. A tagged subject exposes its target
+without a signature lookup. A singleton collection can also have a preimage. -/
+def projectPattern (c : Semantics) (rows : List CellCollection.Row) (a b : Srt)
+    (v : GroundTerm) : Option GroundTerm :=
+  if a == b then none else
+  match v with
+  | .inj _ target _ => if target == b then CellCollection.projectSorted c rows a b v else none
+  | _ => if rows.isEmpty then none else CellCollection.projectSorted c rows a b v
+
 mutual
   /-- Every extension of σ under which the pattern denotes the value (fuel bounds the depth). -/
-  def matchP (c : Semantics) : Nat → Subst → Term → GroundTerm → List Subst
+  def matchP (c : Semantics) (fuel : Nat) (subst : Subst) (pat : Term) (subject : GroundTerm)
+      (rows : List CellCollection.Row := []) : List Subst := match fuel, subst, pat, subject with
     | 0, _, _, _ => []
     | _ + 1, σ, .var i, v => (bindVar σ i v).toList
     | _ + 1, σ, .dv s l, v => match v with
       | .dv s' l' => if s == s' && l == l' then [σ] else []
       | _ => []
-    | n + 1, σ, .inj a b p, v => match v with
-      | .inj x b' u => if b == b' then
-          (if x == a then matchP c n σ p u else matchP c n σ p (.inj x a u))
-        else []
-      | _ => []
-    | n + 1, σ, .as p i, v => (matchP c n σ p v).filterMap (bindVar · i v)
+    | n + 1, σ, .inj a b p, v => match projectPattern c rows a b v with
+      | some u => matchP c n σ p u rows
+      | none => []
+    | n + 1, σ, .as p i, v => (matchP c n σ p v rows).filterMap (bindVar · i v)
     | n + 1, σ, .app f ps, v =>
       if c.isCtor f then match v with
-        | .ctor g vs => if f == g then matchL c n σ ps vs else []
+        | .ctor g vs => if f == g then matchL c n σ ps vs rows else []
         | _ => []
       else if patternHooks.contains f then match v, mapParts (n + 1) (.app f ps) with
         | .map s es, some (elems, frames) => if s == Srt.map then
-          (pickAll c n σ elems es).flatMap fun (σ', rest) => match frames with
+          (pickAll c n σ elems es rows).flatMap fun (σ', rest) => match frames with
             | [] => if rest.isEmpty then [σ'] else []
             | [i] => (bindVar σ' i (.map Srt.map rest)).toList
             | _ => []
           else []
         | _, _ => []
       else []
-  def matchL (c : Semantics) : Nat → Subst → List Term → List GroundTerm → List Subst
+  def matchL (c : Semantics) (fuel : Nat) (subst : Subst) (pats : List Term) (subjects : List GroundTerm)
+      (rows : List CellCollection.Row := []) : List Subst := match fuel, subst, pats, subjects with
     | 0, _, _, _ => []
     | _ + 1, σ, [], [] => [σ]
-    | n + 1, σ, p :: ps, v :: vs => (matchP c n σ p v).flatMap fun σ' => matchL c n σ' ps vs
+    | n + 1, σ, p :: ps, v :: vs => (matchP c n σ p v rows).flatMap fun σ' => matchL c n σ' ps vs rows
     | _ + 1, _, _, _ => []
   /-- Choose an entry for each element, in order; each chosen entry is removed. -/
-  def pickAll (c : Semantics) : Nat → Subst → List (Term × Term) → List (GroundTerm × GroundTerm) →
-      List (Subst × List (GroundTerm × GroundTerm))
+  def pickAll (c : Semantics) (fuel : Nat) (subst : Subst) (pats : List (Term × Term))
+      (entries : List (GroundTerm × GroundTerm)) (rows : List CellCollection.Row := []) :
+      List (Subst × List (GroundTerm × GroundTerm)) := match fuel, subst, pats, entries with
     | 0, _, _, _ => []
     | _ + 1, σ, [], es => [(σ, es)]
     | n + 1, σ, (kp, vp) :: elems, es =>
       (List.range es.length).flatMap fun j => match pick es j with
         | some ((k, v), rest) =>
-          (matchP c n σ kp k).flatMap fun σ1 => (matchP c n σ1 vp v).flatMap fun σ2 =>
-            pickAll c n σ2 elems rest
+          (matchP c n σ kp k rows).flatMap fun σ1 => (matchP c n σ1 vp v rows).flatMap fun σ2 =>
+            pickAll c n σ2 elems rest rows
         | none => []
 end
 
@@ -182,10 +192,12 @@ theorem byPrio_lt {cls pre post : List Clause} {cl cl' : Clause} (h : byPrio cls
     · have := this cl' hp; omega
 
 /-- σ gives every variable of the list a value of its sort. -/
-def wellSorted (c : Semantics) (vars : List Srt) (σ : Subst) : Bool :=
+def wellSortedWith (c : Semantics) (rows : List CellCollection.Row) (vars : List Srt) (σ : Subst) : Bool :=
   (List.range vars.length).all fun i => match σ.lookup i with
-    | some v => c.sortOf v == vars[i]?
+    | some v => CellCollection.valueSort c rows v == vars[i]?
     | none => false
+
+abbrev wellSorted (c : Semantics) := wellSortedWith c []
 
 mutual
   /-- `some r`: the result (as `EvalTerm`); `none`: out of fuel or no result. -/
