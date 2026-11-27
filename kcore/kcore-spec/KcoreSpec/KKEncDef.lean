@@ -12,15 +12,16 @@ constructor is `ap`; an interpreted symbol that is the unit, element or concaten
 library's `Map`, `Set` or `List`, or a parameter symbol whose `impl` is one, builds a collection
 (`cb`, with nested concatenations of the same collection flattened, units dropped, elements as
 `kv` and `el`, and for a `Map` or `Set` the elements before the other parts); another interpreted
-symbol is `hk` with `kore.k`'s operation code (`hookOp`), or for `=/=Bool` the composition of
+symbol, including a parameter implementing sorted `ite`, is `hk` with `kore.k`'s operation code
+(`hookOp`), or for `=/=Bool` the composition of
 two (`derivedHook`); a function of `allFns` is `ap`, which `kore.k` calls since its label is among
 `E.fns`. Anything else has no `kore.k` form.
 
 The conditions (`none` where one fails):
 - C1 `ovlsOK`: no overloading symbol; `kore.k` has no normal forms of overloads.
-- C2 `paramsOK`: every parameter symbol is a collection symbol: its `impl` is the unit, element or
-  concatenation symbol of the library's `Map`, `Set` or `List`, and its result sort a collection
-  sort of that kind (a cell collection). A parameter without `impl` has no value at the member
+- C2 `paramsOK`: every parameter implements `KEQUAL.ite` at `Bool, S, S → S`, or its `impl`
+  is the unit, element or concatenation symbol of the library's `Map`, `Set` or `List`, with a
+  collection result sort of that kind (a cell collection). A parameter without `impl` has no value at the member
   `kore.k` is; its applications are refused rather than written as an undefined operation.
 - C3 `appsOK`: every application in a left side, `requires` or right side has a `kore.k` form, a
   collection symbol with its arity.
@@ -131,6 +132,15 @@ def orderParts (k : Kind) (ps : List T) : List T :=
 
 /-! ## Terms -/
 
+/-- The sorted conditional at the parameter's own result sort. -/
+def iteParam (p : ParamSig) : Bool := p.impl == some kIte && Semantics.iteSig p.sig
+
+/-- The operation whose code or derived form an application uses. Each sorted conditional
+instance uses the same `hookOp` as its implementation. -/
+def appHook (d : Semantics) (f : Sym) : Option Sym :=
+  if isHook f then some f
+  else if (d.lookupParam f).any iteParam then some kIte else none
+
 /-- An application of `f`, read as `EvalTerm` and `PatVal` read it, from the forms of its
 arguments (`args`) and, for a collection symbol, the parts they build (`parts`). -/
 def readApp (d : Semantics) (f : Sym) (args : Option (List T)) (parts : Option (List T)) : Option T :=
@@ -138,12 +148,21 @@ def readApp (d : Semantics) (f : Sym) (args : Option (List T)) (parts : Option (
   else match collSymOf d f with
     | some (k, s, _) => parts.map fun ps => .cb k s (orderParts k ps)
     | none =>
-      if isHook f then match opOf f with
+      if let some g := appHook d f then match opOf g with
         | some o => args.map (.hk o)
-        | none => args.bind (derivedHook f)
+        | none => args.bind (derivedHook g)
       else if d.isParam f then none
       else if (d.lookupFn f).isSome then args.map (.ap f)
       else none
+
+/-- Every sorted conditional uses opcode 30 with the encoded arguments in their original order. -/
+theorem readApp_ite {d : Semantics} {f : Sym} {p : ParamSig}
+    (hc : d.isCtor f = false) (hh : isHook f = false) (hp : d.lookupParam f = some p)
+    (hi : p.impl = some kIte) (hs : Semantics.iteSig p.sig = true) (args parts : Option (List T)) :
+    readApp d f args parts = args.map (.hk 30) := by
+  have hcoll : libCollOf kIte = none := rfl
+  have hop : opOf kIte = some 30 := rfl
+  simp [readApp, hc, collSymOf, hh, hp, hi, hcoll, appHook, iteParam, hs, hop]
 
 section
 variable (d : Semantics) (lit : Srt → Lit → Option T)
@@ -268,11 +287,14 @@ def fnLabels (d : Semantics) : List Sym := d.allFns.map (·.label)
 /-- C1. -/
 def ovlsOK (d : Semantics) : Bool := d.ovls.isEmpty
 
-/-- C2. -/
-def paramsOK (d : Semantics) : Bool :=
-  d.params.all fun p => match p.impl.bind libCollOf, d.collOf p.sig.result with
+/-- A parameter with a native conditional or collection form. -/
+def paramOK (d : Semantics) (p : ParamSig) : Bool :=
+  iteParam p || match p.impl.bind libCollOf, d.collOf p.sig.result with
     | some (kd, _, _), some k => kindOf k.kind == some kd
     | _, _ => false
+
+/-- C2. -/
+def paramsOK (d : Semantics) : Bool := d.params.all (paramOK d)
 
 /-- C3: literals are read as any form here, so that only the applications decide. -/
 def appsOK (d : Semantics) : Bool :=
