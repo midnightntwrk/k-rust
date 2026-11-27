@@ -83,3 +83,9 @@ statement = "In each interpretation the application at such a point takes some v
 answer = 'replaceAtBytes(b"abcde", -1, b"XY"), memsetBytes(b"abcde", -1, 2, 0) and memsetBytes(b"abcde", -1, 2, 200) are what each interpretation gives: a Bytes, or none'
 consequence = "Any Bytes, or none, is consistent with the text there."
 value = "some-or-none"
+
+[default]
+parameter = "bytes-negative-start"
+reading = "no-value"
+decided_by = "KCore"
+reason = '''Common-value: no-value gives no result and rest allows any Bytes or none, so no value is the one outcome both allow. A nonempty run starting below zero names a byte that does not exist (kk:t447-replaceat-memset-negative-start (1)-(3)); clipping or wrapping would write another run, which no sentence states. The row covers replaceAtBytes and memsetBytes, at every memset value, as the entry does.'''

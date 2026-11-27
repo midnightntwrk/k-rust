@@ -58,13 +58,12 @@
 #     that is exactly the application fixes no value (kk:t13-fn-no-equation (6))
 #   ends: an open point is open only where its readings give different ends (../SCHEMA.md 2.3,
 #     `open`), each reading named by its entry: kk:t409-priority-not-numeral's on an equation
-#     (unstated's classes, unread-is-50's number and as-integer's integer),
-#     kk:t214-eq-nonexec-owise's in-order and outside-order, kk:t13-fn-no-equation's readings at an
-#     uncovered application; where the registry decides the point, the strict run takes the decided
-#     default and forks on none: kk:t03-applied-rule-blocks (rule-blocks-with-undefined-result,
-#     applied-blocks; a hypothesis of either reading still fixes it) and
-#     kk:t425-eq-owise-beside-another-priority (equation-owise-beside-priority, least-candidate: the
-#     least stated number) (KDEFAULTS, k-rust-a8's ruling (A)); readings that all end in no
+#     (unstated's classes, unread-is-50's number and as-integer's integer); where the registry
+#     decides the point, the strict run takes the decided default and forks on none:
+#     kk:t03-applied-rule-blocks (rule-blocks-with-undefined-result, applied-blocks; a hypothesis of
+#     either reading still fixes it) and kk:t425-eq-owise-beside-another-priority
+#     (equation-owise-beside-priority, least-candidate: the least stated number) (KDEFAULTS,
+#     k-rust-a8's ruling (A)); readings that all end in no
 #     model end in no model, nomodel(Id) where every reading reaches it under the one settled Id
 #     and the interim KK-EQ-NO-MODEL otherwise, whatever order the readings run in (k-rust-a8's
 #     ruling (a), 2026-11-25)
@@ -138,7 +137,12 @@
 #     constructor{}() states that its symbol is injective and builds no element in common with
 #     another symbol of its sort that carries it, whatever sentences stand
 #     (kk:t396-ctor-attribute-alone, constructor-attribute-meaning, constructors-for-sort) (kore.k
-#     section 3, "the decided defaults"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27)
+#     section 3, "the decided defaults"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27); a
+#     non-executable equation is numbered as any (kk:t214-eq-nonexec-owise,
+#     equation-nonexecutable-beside-owise, in-order), and an application no equation gives a value
+#     is, per interpretation, none or one element, its end conditioned
+#     (kk:t13-fn-no-equation, function-application-without-equation, rest) (kore.k section 7,
+#     rules t214-in-order and t13-rest; KD-DECIDE4)
 #
 # A reading no in-place edit of kore.k expresses has no mutation here: it is recorded in
 # native/UNMUTATED.toml with its argument (kk:t396-ctor-attribute-alone's no-confusion).
@@ -456,7 +460,7 @@ rule numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePa
 
 [[mutation]]
 id = "open-wherever-a-parameter-forks"
-misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end. Restated for KD-FORKCTL: c7-t425-disjoint and c8-t425-ends-agree, its killers before, no longer fork, since the registry decides t425's point (least-candidate), so the strict run reaches constEnds through t409's and t214's equation forks (numNeedBy, execNeedBy); under the mutant c7 and c8 end as strict (KD-FORKCTL's scratch run). native/controls/c128-t409-nomodel-one-id (every t409 reading ends nomodel(kk:t12-eq-priority-owise)) and c129-t409-nomodel-ids-differ (the readings' ids differ, the interim KK-EQ-NO-MODEL) kill it: under the mutant both answer open(kk:t409-priority-not-numeral)"
+misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end. Restated for KD-FORKCTL: c7-t425-disjoint and c8-t425-ends-agree, its killers before, no longer fork, since the registry decides t425's point (least-candidate), so the strict run reaches constEnds through t409's equation fork (numNeedBy; t214's, execNeedBy, was the other until KD-DECIDE4 decided t214); under the mutant c7 and c8 end as strict (KD-FORKCTL's scratch run). native/controls/c128-t409-nomodel-one-id (every t409 reading ends nomodel(kk:t12-eq-priority-owise)) and c129-t409-nomodel-ids-differ (the readings' ids differ, the interim KK-EQ-NO-MODEL) kill it: under the mutant both answer open(kk:t409-priority-not-numeral)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule constEnds(_, _, ListItem(E:RunEnd) L, cmpSame) => keptEnd(E, L)"
@@ -472,11 +476,11 @@ misunderstanding = "an equation whose ensures empties its value has not applied,
 
 [[mutation]]
 id = "t13-closure-none-taken"
-misunderstanding = "an application at arguments no equation applies to denotes nothing (kk:t13-fn-no-equation's reading closure-none taken as the ruling), where t13 leaves the point open. native/controls/c13-t13-uncovered kills it. Restated for KK-EQ-SILENT, the same misunderstanding: uncoveredBy carries the application and its arguments' values first"
+misunderstanding = "kk:t13-fn-no-equation's reading closure-none is taken: an application whose value no equation fixes denotes nothing (against the registry's decided default rest, parameter function-application-without-equation: per interpretation none or one element, so the end is conditioned on the application; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is uncoveredBy's rule [t13-rest]. Renamed from eq-closure-none-taken, whose find was the open point's named silence. native/controls/c13-t13-uncovered kills it (d => f(c), f(c) uncovered: the default gives the conditioned-end interim, unsupported KK-EQ-SILENT; taken, d's right side has no value, d applies under t03's applied-blocks and is no final, the end {}). As restated for KK-EQ-SILENT, uncoveredBy carries the application and its arguments' values first"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule uncoveredBy(_, _, false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))"
-  replace = "rule uncoveredBy(_, _, false, false, false, false) => vals(.List)"
+  find = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => evStop(silentAnswer())"
+  replace = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => vals(.List)"
 
 [[mutation]]
 id = "eq-simplification-read"
@@ -490,12 +494,12 @@ misunderstanding = "a simplification axiom of the equation form is an equation a
     requires symHasNamed(At, F, #token("function", "KoreId"))'''
 
 [[mutation]]
-id = "eq-nonexec-in-order"
-misunderstanding = "a non-executable equation is numbered as any (kk:t214-eq-nonexec-owise's reading in-order taken as the ruling), where t214 leaves the point open. native/controls/c16-t214-nonexec kills it"
+id = "t214-outside-order-taken"
+misunderstanding = "kk:t214-eq-nonexec-owise's reading outside-order is taken: a non-executable equation stands outside the priority order, neither restricting f's other equations nor restricted by them (against the registry's decided default in-order, parameter equation-nonexecutable-beside-owise: non-executable{}() gives the equation no other place in the theory, and kk:t12-eq-priority-owise's restriction reaches it by its number; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is valued's choice, rule [t214-in-order], which sends the walk to ordered's outside branch. It replaces eq-nonexec-in-order, whose edit took in-order where t214's point forked; in-order is now the default kore.k computes. native/controls/c16-t214-nonexec kills it (n (non-executable, 50) f(a) = b beside e (owise) f(X0) = c: the default gives f(a) = b and the end {b}; taken, n and e both state f(a), b and c are apart, and the text has no model there, unsupported KK-EQ-NO-MODEL)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule execNeedBy(true, false, _, _, _, _, _, _) => evNeeds(pNonExec, ListItem(true) ListItem(false))"
-  replace = "rule execNeedBy(true, false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => valued(Cx, Sg, Stk, F, Vs, Es)"
+  find = "rule [t214-in-order]: nonExecInOrder() => true"
+  replace = "rule [t214-in-order]: nonExecInOrder() => false"
 
 [[mutation]]
 id = "eq-undefined-premise-holds"
@@ -550,12 +554,12 @@ misunderstanding = "an unnamed value (an uncovered application whose one-value f
   replace = "rule unnamedApart(why(_)) => apart"
 
 [[mutation]]
-id = "unnamed-value-without-one-value-fact"
-misunderstanding = "an uncovered application is kept as an unnamed value whether or not a one-value fact is written for its function, so it stands for one element where the text states none (against NORTH-STAR's silent point and kk:t13-fn-no-equation: with no one-value fact the application may denote nothing, t13's point, not a silent point). native/controls/c13-t13-uncovered and c24-self-equation kill it"
+id = "t13-any-member-taken"
+misunderstanding = "kk:t13-fn-no-equation's reading any-member is taken: an application whose value no equation fixes is one element the text does not name, kept as the unnamed application, as where a one-value fact is written (against the registry's decided default rest, parameter function-application-without-equation: per interpretation none or one element; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is uncoveredBy's rule [t13-rest]. It replaces unnamed-value-without-one-value-fact, which took the same reading at uncovered's one-value test and so also passed over the total{}() ticket. native/controls/c136-kd4-t13-uninspected kills it (start f(c), no rewrite axiom: the default gives the conditioned-end interim, unsupported KK-EQ-SILENT; taken, the start is the unnamed application, final, the end {f(c)}); c13-t13-uncovered too (taken, d steps to f(c) and the next match, with no one-value fact written, answers KK-WAVE0-L3-UNSTATED)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,"
-  replace = "=> uncoveredBy(F, Vs, cxUnread(Cx, F), true,"
+  find = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => evStop(silentAnswer())"
+  replace = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => unnamedValue(F, Vs)"
 
 [[mutation]]
 id = "match-keeps-first-ticket"
