@@ -1070,3 +1070,84 @@ fn an_inserted_constructor_is_admitted_on_its_source_reading() {
         assert_eq!(dropped, checked);
     });
 }
+
+/// The compiled definition of the K text `source`, main module `module`.
+fn compiled_text(name: &str, source: &str, module: &str) -> ValidatedDefinition {
+    use k_rust::{builtin, outer::ResolvedSource};
+    let baseline = kink_patch::Baseline::load(
+        ResolvedSource::new(name, source),
+        module,
+        None,
+        &mut |_: &str, required: &str| {
+            builtin::embedded(required).ok_or_else(|| format!("not embedded: {required}"))
+        },
+        &support::options(),
+    )
+    .unwrap();
+    NativeValidator::bind(baseline, CompileOptions::default())
+        .compile_baseline()
+        .unwrap()
+}
+
+/// The plain-symbol withhold (`kink_native::plain`) refuses a mutant whose loaded definition
+/// declares a plain symbol no written sentence states to have one value, before anything else is
+/// read: a KORE mutant that drops `function{}()` and keeps `total{}()` makes `Lblf` such a
+/// symbol, and it is `PlainOneValue`, naming `Lblf` alone. With `function{}()` kept, or with a
+/// written one-value sentence (form F1) of `Lblf`, the withhold refuses nothing. (kompile gives
+/// every equation head `function{}()`, so the class comes from hand-written KORE; the check reads
+/// only the loaded definition, here internalized from such a text.)
+#[test]
+fn a_mutant_with_a_plain_symbol_without_a_one_value_sentence_is_refused() {
+    use k_rust_backend::definition::BackendDefinition;
+    on_a_big_stack(|| {
+        let free = compiled_text(
+            "free.k",
+            r"
+            module FREE
+              imports INT
+              syntax S ::= mk(Int) [symbol(mk)]
+            endmodule
+            ",
+            "FREE",
+        );
+        let equations = CompiledEquations::of(&free).unwrap();
+        let baseline_facts = facts(&free);
+        let admit = |declaration: &str, axioms: &str| {
+            let text = format!(
+                "[]\nmodule MAIN\n  sort SortNat{{}} []\n  \
+                 symbol Lblz{{}}() : SortNat{{}} [constructor{{}}()]\n  \
+                 symbol Lblf{{}}(SortNat{{}}) : SortNat{{}} [{declaration}]\n  \
+                 {axioms}\nendmodule []\n"
+            );
+            let definition = BackendDefinition::internalize(
+                &k_rust::kore::parser::parse_definition(&text).unwrap(),
+                "MAIN",
+            )
+            .unwrap();
+            let facts = DataFacts::of(&definition, &[]);
+            kink_native::consistency::admit_mutant_with(
+                &equations,
+                &baseline_facts,
+                &free,
+                &SourceEffect::default(),
+                &definition,
+                &facts,
+            )
+        };
+        assert_eq!(
+            admit("total{}()", ""),
+            Err(MutantFailure::PlainOneValue(vec!["Lblf".to_owned()]))
+        );
+        let one_value = r"axiom{R} \exists{R}(V:SortNat{}, \equals{SortNat{}, R}(V:SortNat{},
+            Lblf{}(X:SortNat{}))) []";
+        for (declaration, axioms) in [("function{}(), total{}()", ""), ("total{}()", one_value)] {
+            assert!(
+                !matches!(
+                    admit(declaration, axioms),
+                    Err(MutantFailure::PlainOneValue(_))
+                ),
+                "{declaration} {axioms}"
+            );
+        }
+    });
+}

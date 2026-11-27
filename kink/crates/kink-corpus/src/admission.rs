@@ -213,6 +213,7 @@ fn admit(
     let validator = NativeValidator::bind(loaded.baseline.clone(), CompileOptions::default());
     let compiled = compile_definition(&validator, record)?;
     let mut backend = input_backend(&compiled, &d.main_module)?;
+    plain_one_value_refusal(&mut backend)?;
     // One grammar and one assembler serve every program of the definition, built on the first
     // (`InputAssembler::assemble` gives what a fresh assembly gives).
     let grammar = std::cell::OnceCell::new();
@@ -561,6 +562,30 @@ pub fn input_backend(
             kink_native::BACKEND_OPTIONS,
         )
         .map_err(|e| AdmissionRefusal::new("inputs", "input-refused", e))
+}
+
+/// The plain-symbol withhold at the `inputs` stage, the first where admission holds the loaded
+/// definition (the input backend's, which every run executes on): a definition that declares a
+/// plain symbol no written sentence states to have one value is refused with reason
+/// `plain-one-value`, naming each such symbol (kink-native [`kink_native::plain`]). A backend
+/// whose definition does not select refuses nothing here: what it did before is unchanged.
+///
+/// # Errors
+///
+/// The `inputs`/`plain-one-value` refusal.
+pub fn plain_one_value_refusal(backend: &mut Backend) -> Result<(), AdmissionRefusal> {
+    let Ok(definition) = backend.select_definition(None) else {
+        return Ok(());
+    };
+    let plain = kink_native::plain::plain_without_one_value(&definition);
+    if plain.is_empty() {
+        return Ok(());
+    }
+    Err(AdmissionRefusal::new(
+        "inputs",
+        kink_native::plain::PLAIN_ONE_VALUE_REASON,
+        kink_native::plain::plain_one_value_detail(&plain),
+    ))
 }
 
 /// Input assembly of one program: a parse failure refuses with reason `parse`, a binding of `$IO`

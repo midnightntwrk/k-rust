@@ -160,6 +160,46 @@ fn anywhere_definition(w_attributes: &str, rule_left: &str) -> BackendDefinition
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should load")
 }
 
+/// `Cons < Val < Exp`, all below `KItem`; the constant `c` of `Cons`; and the overloaded pair of
+/// free constructors `listExp` of `Exp` and `listVal` of `Val`, related by the axiom
+/// `listExp() = inj{Val, Exp}(listVal())` that K generates for an overload.
+fn overload_definition() -> BackendDefinition {
+    let subsort = |sub: &str, sup: &str| {
+        format!(
+            r#"
+            axiom{{R}} \exists{{R}}(Val:Sort{sup}{{}},
+              \equals{{Sort{sup}{{}}, R}}(Val:Sort{sup}{{}},
+                inj{{Sort{sub}{{}}, Sort{sup}{{}}}}(From:Sort{sub}{{}})))
+              [subsort{{Sort{sub}{{}}, Sort{sup}{{}}}}()]"#
+        )
+    };
+    let source = [
+        r#"[]
+        module MAIN
+            sort SortKItem{} []
+            sort SortCons{} []
+            sort SortVal{} []
+            sort SortExp{} []
+            symbol inj{From, To}(From) : To [sortInjection{}()]
+            symbol c{}() : SortCons{} [constructor{}(), total{}()]
+            symbol listExp{}() : SortExp{} [constructor{}(), total{}()]
+            symbol listVal{}() : SortVal{} [constructor{}(), total{}()]
+            axiom{R} \equals{SortExp{}, R}(listExp{}(), inj{SortVal{}, SortExp{}}(listVal{}()))
+              [symbol-overload{}(listExp{}(), listVal{}())]"#
+            .to_owned(),
+        subsort("Cons", "Val"),
+        subsort("Cons", "Exp"),
+        subsort("Cons", "KItem"),
+        subsort("Val", "Exp"),
+        subsort("Val", "KItem"),
+        subsort("Exp", "KItem"),
+        "\nendmodule []".to_owned(),
+    ]
+    .concat();
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should load")
+}
+
 /// The rule `g(b) => done`.
 const RULE_G_OF_B: &str = "g{}(b{}())";
 
@@ -309,4 +349,89 @@ fn a_plain_anywhere_equation_is_not_decomposed_into_a_refutation() {
     }
     let free = unified(FREE);
     assert!(matches!(free, UnificationResult::Bottom(_)), "{free:?}");
+}
+
+/// An overloaded free constructor is the injection of a value of a lower sort only through a
+/// lesser overload whose sort is at or below that sort. `listVal` is only the lesser side of its
+/// overload, so it is no injection at all, and `listExp` is an injection from `Val` (through
+/// `listVal`) but from nothing below `Val`: in every mode and every subsort arm, each is refuted
+/// by its sorts against a `Cons` value. The contrast is `listExp` against a `Val` value, which
+/// its overload axiom may make equal, so no arm refutes the pair by its sorts.
+///
+/// This is FUN's `fun [] [] -> []`: matching the overload axiom of application, whose function
+/// position is `inj{Cons, Exp}(K)`, against the list value `inj{Val, Exp}([...])`, left the
+/// lesser list constructor open, so the `anywhere` rule desugaring the case never fired.
+#[test]
+fn an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sorts() {
+    let definition = overload_definition();
+    assert!(definition.overloads().is_overloaded(&"listVal".into()));
+    let term = |source: &str| internal_term(&definition, source);
+    let lifted = |sort: &str, head: &str| {
+        term(&format!(
+            "inj{{Sort{sort}{{}}, SortKItem{{}}}}({head}{{}}())"
+        ))
+    };
+    for mode in MODES {
+        let refuted = [
+            (
+                "subsort pattern, lesser only",
+                term("inj{SortCons{}, SortKItem{}}(K:SortCons{})"),
+                lifted("Val", "listVal"),
+            ),
+            (
+                "subsort pattern, lesser of another sort",
+                term("inj{SortCons{}, SortKItem{}}(K:SortCons{})"),
+                lifted("Exp", "listExp"),
+            ),
+            (
+                "subsort subject, lesser only",
+                lifted("Val", "listVal"),
+                lifted("Cons", "c"),
+            ),
+            (
+                "subsort subject, lesser of another sort",
+                lifted("Exp", "listExp"),
+                lifted("Cons", "c"),
+            ),
+            (
+                "bare variable, lesser only",
+                term("K:SortCons{}"),
+                term("listVal{}()"),
+            ),
+            (
+                "bare variable, lesser of another sort",
+                term("K:SortCons{}"),
+                term("listExp{}()"),
+            ),
+        ];
+        for (arm, pattern, subject) in refuted {
+            let result = match_terms_in_definition(mode, &definition, &pattern, &subject);
+            assert!(is_different_sorts(&result), "{mode:?} {arm}: {result:?}");
+        }
+        let kept = [
+            (
+                "subsort pattern",
+                term("inj{SortVal{}, SortKItem{}}(V:SortVal{})"),
+                lifted("Exp", "listExp"),
+            ),
+            (
+                "subsort subject",
+                lifted("Exp", "listExp"),
+                lifted("Val", "listVal"),
+            ),
+            ("bare variable", term("V:SortVal{}"), term("listExp{}()")),
+        ];
+        for (arm, pattern, subject) in kept {
+            let result = match_terms_in_definition(mode, &definition, &pattern, &subject);
+            assert!(!is_different_sorts(&result), "{mode:?} {arm}: {result:?}");
+            // Rewrite mode compares a rule's pattern as written with an operand whose root is
+            // fixed (`matcher_root_policy`), so there the enqueued pair may still clash by head.
+            if mode != MatchMode::Rewrite {
+                assert!(
+                    !matches!(result, MatchResult::Failed(_)),
+                    "{mode:?} {arm}: {result:?}"
+                );
+            }
+        }
+    }
 }

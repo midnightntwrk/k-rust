@@ -281,12 +281,10 @@ partial def appHeads : Term → List Sym
   | _ => []
 
 /-- The conditions of `encodable` that fail, each with the names it fails at where it is C2
-(parameters without a collection form) or C3 (applied symbols with no reading). -/
+(parameters without a native form) or C3 (applied symbols with no reading). -/
 def outsideWhy (d : Semantics) : List String :=
   let nm := fun (f : Sym) => d.symName f
-  let params := (d.params.filter fun p => match p.impl.bind libCollOf, d.collOf p.sig.result with
-    | some (kd, _, _), some k => kindOf k.kind != some kd
-    | _, _ => true).map (nm ·.sig.name)
+  let params := (d.params.filter fun p => !paramOK d p).map (nm ·.sig.name)
   let heads := ((lhsTerms d ++ rhsTerms d).flatMap appHeads).eraseDups.filter (fun f =>
     (readApp d f (some []) (some [])).isNone)
   let rows : List (String × Bool × List String) := [("ovls", ovlsOK d, ([] : List String)), ("params", paramsOK d, params), ("apps", appsOK d, heads.map nm),

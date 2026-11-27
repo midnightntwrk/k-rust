@@ -105,7 +105,7 @@ use kink_corpus::{
     admission::{
         AdmissionRecord, AdmissionRefusal, below_floor_cases, check_initial_state,
         check_loaded_refused_cases, check_loaded_semantic_input, check_refused_cases,
-        compile_definition_with, input_refusal, path_names_case,
+        compile_definition_with, input_refusal, path_names_case, plain_one_value_refusal,
     },
     load_source,
     manifest::RefusedCase,
@@ -1806,6 +1806,9 @@ fn admit_definition(
             manifest.budget.backend_options(),
         )
         .map_err(|e| input_gate_refusal(e.to_string()))?;
+    // The plain-symbol withhold, on the definition every run executes on (stage `inputs`, the
+    // first that holds it; kink-native `plain`).
+    plain_one_value_refusal(&mut backend)?;
     if let Some(stop) = &manifest.stop {
         stop_resolved(stop, &mut backend)?;
         stop_condition_bound(stop, &manifest.stop_when)?;

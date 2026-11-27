@@ -92,6 +92,12 @@ fn normal(_: &Pattern) -> ExecutionTerminalKind {
     ExecutionTerminalKind::Normal
 }
 
+/// Selects the expected value of a profile table: `(no_z3, z3)` columns (README R8), as in
+/// `tests/symbolic.rs`.
+fn by_profile<T>(no_z3: T, z3: T) -> T {
+    if cfg!(feature = "z3") { z3 } else { no_z3 }
+}
+
 /// N1, N2, N4, N5, N7 (executed repeats), N10, N11 and N12.
 fn execute_rows(
     fixture: &Fixture,
@@ -193,11 +199,22 @@ fn execute_rows(
                 }
                 if matches!(id, "fkey1" | "fval1") {
                     assert_eq!(execution.leaves().len(), 2, "N4 residue leaves");
+                    // The residue leaf is the step's instances where the open `f(1)` is
+                    // undefined. With Z3 that set is shown nonempty (f uninterpreted), so the
+                    // leaf is `Trivial`, an undefined step. Without a solver its emptiness is
+                    // undecided, and since k-rust 10db054222 an undecided feasibility query ends
+                    // the step `Indeterminate` rather than keeping the entry on no evidence.
+                    // Either way the residue is a leaf of its own and never a terminal value
+                    // (asserted above for every leaf).
+                    let residue = by_profile(HaltClass::Indeterminate, HaltClass::Trivial);
                     assert!(
+                        execution.leaves().iter().any(|leaf| leaf.halt == residue),
+                        "N4 {id}: residue leaf {residue:?}: {:?}",
                         execution
                             .leaves()
                             .iter()
-                            .any(|leaf| leaf.halt == HaltClass::Trivial)
+                            .map(|leaf| leaf.halt)
+                            .collect::<Vec<_>>()
                     );
                     assert!(
                         execution

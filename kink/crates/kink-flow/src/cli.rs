@@ -3435,7 +3435,8 @@ pub fn run_mode(
 
 /// The number of a run document's rows whose mutation its author must fix before it is judged:
 /// status `invalid-mutation` (it does not resolve, or a front end refused it) or `not-admitted` (its
-/// mutant does not compile, or may have no model: `inconsistent-mutant`). Every other status is a
+/// mutant does not compile, may have no model: `inconsistent-mutant`, or declares a plain symbol
+/// with no stated one value: `plain-one-value`). Every other status is a
 /// verdict about the corpus or a fault of the tool or the host, not of the mutation.
 pub fn invalid_mutations(document: &Value) -> u64 {
     [crate::search::INVALID_MUTATION, "not-admitted"]
