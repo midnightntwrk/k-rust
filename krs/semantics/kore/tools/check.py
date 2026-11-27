@@ -79,7 +79,11 @@ in its misunderstanding
 apart, covered iff killed. A READINGS.toml row covers nothing.
   premcheck  a DEFAULTS.toml row of the wrong form, disagreeing with the registry or the entry, or
              naming a control directory that does not exist, fails the run; a decided registry row
-             (of a default or a policy) that no row cites is reported.
+             (of a default or a policy) that no row cites is reported. A row whose parameter no
+             registry row has and krust's PENDING_ROWS lists (read from the registry cause's source
+             below) is reported as pending: not a fault, and no citation, so its default stays
+             uncovered; its form and its agreement with the entry are checked. A parameter that is
+             neither a registry row nor pending is a fault (a8, 2026-11-28).
   ratchet    native/READINGS-BASELINE.toml holds each reading id's status class (and each
              evidence mutant's), an uncovered one with the node of the goal graph it waits on. A
              covered id that is uncovered now, and an uncovered id the baseline does not hold or
@@ -1646,7 +1650,25 @@ def policy_row_faults(row, control_dirs):
     return faults
 
 
-def defaults_row_faults(row, entries, registry, control_dirs=frozenset()):
+def row_waits(row, registry, pending):
+    """Whether a DEFAULTS.toml row waits on a pending registry row (a8, 2026-11-28): there is a
+    registry, no row of it has the row's parameter, and `pending` (krust's PENDING_ROWS names, read
+    from the source the registry cause reads; None where not read) lists the name. A name the
+    registry has is compared with its row as usual, pending or not."""
+    parameter = row.get('parameter')
+    return (registry is not None and bool(pending) and is_text(parameter) and parameter in pending
+            and not any(r.get('name') == parameter for r in registry))
+
+
+def registry_rows_fault(own, parameter, pending):
+    """The fault of a DEFAULTS.toml row whose parameter is not exactly one registry row's name; a
+    name no row has is named as neither a registry row nor pending where the pending rows were read."""
+    if not own and pending is not None:
+        return f'parameter {parameter} is neither a registry row nor pending ({PENDING_SOURCE})'
+    return f'{len(own)} registry rows name parameter {parameter}'
+
+
+def defaults_row_faults(row, entries, registry, control_dirs=frozenset(), pending=None):
     """The faults of one DEFAULTS.toml row against the catalogue (`entries`, kk: id -> entry) and the
     registry's rows (None where there is no registry): its keys and their form; the entry; the point,
     present exactly at an entry of several points and one of its [[default]] points; the registry's
@@ -1654,7 +1676,12 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset()):
     composed from the entry, the point and the default (the registry's, and the entry's [default] at
     the point), equal to the row's `reading`. A policy row (`policy` in place of `reading`) has
     instead its policy and picks equal to the registry row's and the entry's [default] at the point
-    (picks compared as sets), and each directory its `controls` names one of `control_dirs`."""
+    (picks compared as sets), and each directory its `controls` names one of `control_dirs`. A row
+    that waits on a pending registry row (row_waits; `pending`, krust's PENDING_ROWS names, None
+    where not read) is not compared with the registry, which has no row of it; its form and its
+    agreement with the entry are checked as any row's."""
+    if row_waits(row, registry, pending):
+        registry = None
     faults = [f'unknown key {k}' for k in sorted(set(row) - DEFAULTS_ROW_KEYS)]
     policy = 'policy' in row
     if policy and 'reading' in row:
@@ -1681,11 +1708,11 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset()):
         return [f'{row["entry"]} is of one point and the row names point {point!r}']
     eid = entry['id']
     if policy:
-        return policy_agreement_faults(row, entry, point, registry)
+        return policy_agreement_faults(row, entry, point, registry, pending)
     if registry is not None:
         own = [r for r in registry if r.get('name') == row['parameter']]
         if len(own) != 1:
-            faults.append(f'{len(own)} registry rows name parameter {row["parameter"]}')
+            faults.append(registry_rows_fault(own, row['parameter'], pending))
         else:
             r = own[0]
             if r.get('entry') != row['entry'] or (r.get(POINT) if is_text(r.get(POINT)) else None) != point:
@@ -1703,7 +1730,7 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset()):
     return faults
 
 
-def policy_agreement_faults(row, entry, point, registry):
+def policy_agreement_faults(row, entry, point, registry, pending=None):
     """A policy row's agreement: the registry's one row of its parameter, of its entry and point,
     decided by a policy, and the entry's [default] at the point, each with the row's policy and
     picks (as sets)."""
@@ -1711,7 +1738,7 @@ def policy_agreement_faults(row, entry, point, registry):
     if registry is not None:
         own = [r for r in registry if r.get('name') == row['parameter']]
         if len(own) != 1:
-            faults.append(f'{len(own)} registry rows name parameter {row["parameter"]}')
+            faults.append(registry_rows_fault(own, row['parameter'], pending))
         else:
             r = own[0]
             if r.get('entry') != row['entry'] or (r.get(POINT) if is_text(r.get(POINT)) else None) != point:
@@ -1738,27 +1765,34 @@ def control_dirs_of(package):
     return frozenset(c for c in os.listdir(root) if os.path.isdir(os.path.join(root, c)))
 
 
-def premcheck(package, loaded, registry):
+def premcheck(package, loaded, registry, pending=None):
     """PREMCHECK over native/DEFAULTS.toml: {'faults': [...], 'cites': {reading id: labels} of the
     reading rows without a fault, 'policies': {point name: its row} of the policy rows without a
     fault (the point name as reading_ids gives it; the row's parameter, policy, picks, labels and
-    controls, pick -> control dirs, empty for a pick the row's table omits), 'decided_without_row':
+    controls, pick -> control dirs, empty for a pick the row's table omits), 'pending': {reading id
+    or point name: parameter} of the rows without a fault that wait on a pending registry row
+    (row_waits; `pending`, krust's PENDING_ROWS names, None where not read), 'decided_without_row':
     the registry's decided rows, of a default or of a policy, that no row cites}. A fault fails the
-    run; a decided row without a citation is reported (it leaves its default uncovered)."""
+    run; a decided row without a citation is reported (it leaves its default uncovered); a pending
+    row is reported, neither a fault nor a citation (its default stays uncovered)."""
     rows, fault = defaults_rows(package)
     faults = [fault] if fault else []
     entries = {f'kk:{e["id"]}': e for e in loaded}
     dirs = control_dirs_of(package)
-    cites, policies, keys, cited = {}, {}, {}, set()
+    cites, policies, waiting, keys, cited = {}, {}, {}, {}, set()
     for i, row in enumerate(rows):
         where = f'{DEFAULTS_FILE} [[default]] {i + 1}'
-        own = defaults_row_faults(row, entries, registry, dirs)
+        own = defaults_row_faults(row, entries, registry, dirs, pending)
         key = (row.get('entry'), row.get(POINT))
         if not own and key in keys:
             own = [f'another row ({keys[key]}) cites the same point']
         keys.setdefault(key, i + 1)
         if own:
             faults += [f'{where}: {f}' for f in own]
+        elif row_waits(row, registry, pending):
+            eid, point = entries[row['entry']]['id'], row.get(POINT)
+            at = row['reading'] if 'reading' in row else (eid if point is None else f'{eid}/{point}')
+            waiting[at] = row['parameter']
         elif 'policy' in row:
             eid, point = entries[row['entry']]['id'], row.get(POINT)
             controls = row.get(CONTROLS, {})
@@ -1772,7 +1806,8 @@ def premcheck(package, loaded, registry):
     without = sorted(r.get('name') for r in (registry or [])
                      if r.get('status') == 'decided' and (is_text(r.get('default')) or is_text(r.get('policy')))
                      and (r.get('entry'), r.get(POINT) if is_text(r.get(POINT)) else None) not in cited)
-    return {'faults': faults, 'cites': cites, 'policies': policies, 'decided_without_row': without}
+    return {'faults': faults, 'cites': cites, 'policies': policies, 'pending': waiting,
+            'decided_without_row': without}
 
 
 def loaded_entries(package):
@@ -1802,7 +1837,10 @@ def reading_coverage(package, registry=None):
     killed = {m: k for m, k in killers(package).items() if m not in waived}
     unmutated, unmutated_fault = unmutated_rows(package)
     loaded = loaded_entries(package)
-    prem = premcheck(package, loaded, registry)
+    # the pending rows from the registry cause's source (pending_rows_path); a file that does not
+    # decode is the registry cause's fault, and reads here as no pending state
+    pending, _ = load_pending_rows(pending_rows_path(package))
+    prem = premcheck(package, loaded, registry, set(pending) if pending is not None else None)
     numbers = {}
     for entry in loaded:
         numbers.setdefault(number_of(entry['id']), []).append(entry['id'])
@@ -1864,7 +1902,10 @@ def reading_coverage(package, registry=None):
             # the policy, a killed mutant of every reading it never picks, and a control per pick;
             # never by a mutant of a pick's own
             policy = prem['policies'].get(row['point'])
-            if policy is None:
+            if policy is None and row['point'] in prem['pending']:
+                why.append(f'its citing rule waits on pending registry row {prem["pending"][row["point"]]} '
+                           f'({PENDING_SOURCE})')
+            elif policy is None:
                 why.append('no citing rule (native/DEFAULTS.toml)')
             unpicked = [r for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
                         and not r['policy_pick']]
@@ -1883,6 +1924,9 @@ def reading_coverage(package, registry=None):
                             and r is not row]
             if row['id'] in prem['cites']:
                 row['labels'] = prem['cites'][row['id']]
+            elif row['id'] in prem['pending']:
+                why.append(f'its citing rule waits on pending registry row {prem["pending"][row["id"]]} '
+                           f'({PENDING_SOURCE})')
             else:
                 why.append('no citing rule (native/DEFAULTS.toml)')
             bare = [r['id'] for r in alternatives if not r['killed'] and r['id'] not in records]
@@ -2101,9 +2145,12 @@ def readings_lines(report, verdict):
                  + (', '.join(f'{f} {n}' for f, n in report['premise_families'].items()) or 'none')
                  + ' (native/PREMISES.toml, by the mutants at each point)')
     lines += [f'premcheck: FAIL {f}' for f in prem['faults']]
+    lines += [f'premcheck: pending: {at}: its row waits on pending registry row {parameter} ({PENDING_SOURCE}); '
+              'not a fault, not covered' for at, parameter in prem['pending'].items()]
     lines.append(f'premcheck: {len(prem["cites"])} defaults and {len(prem["policies"])} policies '
                  'cited by a kore.k choice rule '
-                 f'(native/{DEFAULTS_FILE}), {len(prem["decided_without_row"])} decided registry rows '
+                 f'(native/{DEFAULTS_FILE}), {len(prem["pending"])} rows pending a registry row, '
+                 f'{len(prem["decided_without_row"])} decided registry rows '
                  f'with no citation, {len(prem["faults"])} faults')
     unmutated = report['unmutated']
     lines += [f'unmutated: FAIL {f}' for f in unmutated['faults']]

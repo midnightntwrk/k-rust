@@ -139,23 +139,24 @@ parameter = "constructor-term-value-count"
 reading = "kk:t400-ctor-functional#one-value"
 labels = ["KORE-NATIVE.t400-constructor-term-value-count"]
 
-# Two labelled defaults wait on their registry rows, which krust's PENDING_ROWS names and
-# kcore/open-points.toml does not hold yet (PREMCHECK faults a row whose parameter no registry row
-# names). Each row below is written as it will stand, commented out until its row lands:
-#
+# Two labelled defaults wait on their registry rows, which krust's PENDING_ROWS names
+# (crates/k-rust-backend/registry-pending-rows.json) and kcore/open-points.toml does not hold yet.
+# PREMCHECK reports each as pending, neither a fault nor a citation, until its row lands; then the
+# row is compared with the registry's as any other (a8, 2026-11-28).
+
 # kore.k section 3, totalAtLeastOne. Alternative states-nothing: t464-states-nothing-taken
 # (c134-kd400-t464-total-unselected).
-# [[default]]
-# entry = "kk:t464-total-attribute-alone"
-# parameter = "total-attribute-meaning"
-# reading = "kk:t464-total-attribute-alone#at-least-one"
-# labels = ["KORE-NATIVE.t464-at-least-one"]
-#
+[[default]]
+entry = "kk:t464-total-attribute-alone"
+parameter = "total-attribute-meaning"
+reading = "kk:t464-total-attribute-alone#at-least-one"
+labels = ["KORE-NATIVE.t464-at-least-one"]
+
 # kore.k section 3, injectiveOneValue and injectiveOneWay. Alternatives: attribute-only,
 # t493-attribute-only-taken (c132-kd400-t493-injective-unselected); injectivity-axiom,
 # t493-injectivity-axiom-taken (c132, c116-kdefaults-t493-one-way-unstated).
-# [[default]]
-# entry = "kk:t493-injective-attribute-alone"
-# parameter = "injective-attribute-meaning"
-# reading = "kk:t493-injective-attribute-alone#unique-output"
-# labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]
+[[default]]
+entry = "kk:t493-injective-attribute-alone"
+parameter = "injective-attribute-meaning"
+reading = "kk:t493-injective-attribute-alone#unique-output"
+labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]

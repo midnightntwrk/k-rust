@@ -154,7 +154,7 @@ KILL_ALTERNATIVES = (mutation('t91-second-taken', 'x') + mutation('t91-third-tak
 
 class Package:
     def __init__(self, entries, readings='', controls=None, mutations='', lock='', defaults=None,
-                 registry=REGISTRY, baseline=None, premises=None, flow=None, unmutated=None):
+                 registry=REGISTRY, baseline=None, premises=None, flow=None, unmutated=None, pending=None):
         self.root = tempfile.mkdtemp()
         weakref.finalize(self, shutil.rmtree, self.root, True)
         for text in entries:
@@ -177,7 +177,12 @@ class Package:
             self.write('native/FLOW.toml', flow)
         if unmutated is not None:
             self.write('native/UNMUTATED.toml', unmutated)
-        self.env = mock.patch.dict(os.environ, {check.OPEN_POINTS_ENV: os.path.join(self.root, 'open-points.toml')})
+        env = {check.OPEN_POINTS_ENV: os.path.join(self.root, 'open-points.toml')}
+        if pending is not None:
+            # krust's pending rows, a JSON array of {"name", "point"} (check.load_pending_rows)
+            self.write('pending-rows.json', json.dumps([{'name': n, 'point': f'the point of {n}'} for n in pending]))
+            env[check.PENDING_ROWS_ENV] = os.path.join(self.root, 'pending-rows.json')
+        self.env = mock.patch.dict(os.environ, env)
 
     def write(self, rel, text):
         path = os.path.join(self.root, rel)
@@ -376,6 +381,73 @@ class Premcheck(unittest.TestCase):
         verdict = {'strict': False, 'faults': [], 'stale': []}
         self.assertTrue(check.readings_fail(report, verdict))
         self.assertTrue(any(line.startswith('premcheck: FAIL ') for line in check.readings_lines(report, verdict)))
+
+
+class PendingRow(unittest.TestCase):
+    """A DEFAULTS.toml row whose parameter no registry row has and krust's PENDING_ROWS lists is
+    pending (a8, 2026-11-28): not a fault, not covered. The pending rows come from the registry
+    cause's source ($KORE_IN_K_PENDING_ROWS in a test). A name neither in the registry nor pending is
+    a fault; a name in the registry is compared with its row, pending or not."""
+    ID = 'kk:t91-one-point#first'
+    CITE = cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first')
+    # the registry without one-meaning's row
+    WITHOUT = REGISTRY.replace(row('one-meaning', 'kk:t91-one-point', 'first'), '')
+
+    def report(self, defaults, pending, registry=None, **extra):
+        return Package([ONE, POLICY], defaults=defaults, pending=pending,
+                       registry=self.WITHOUT if registry is None else registry, **extra).report()
+
+    def test_pending_row_is_reported_neither_fault_nor_covered(self):
+        report = self.report(self.CITE, ['one-meaning'], mutations=KILL_ALTERNATIVES[0], lock=KILL_ALTERNATIVES[1])
+        prem = report['premcheck']
+        self.assertEqual(prem['faults'], [])
+        self.assertEqual(prem['cites'], {})
+        self.assertEqual(prem['pending'], {self.ID: 'one-meaning'})
+        status = {r['id']: r['status'] for r in report['ids']}[self.ID]
+        self.assertEqual(status, "uncovered(its citing rule waits on pending registry row one-meaning "
+                                 "(krust's PENDING_ROWS))")
+        lines = check.readings_lines(report, {'strict': False, 'faults': [], 'stale': []})
+        self.assertIn(f"premcheck: pending: {self.ID}: its row waits on pending registry row one-meaning "
+                      "(krust's PENDING_ROWS); not a fault, not covered", lines)
+        self.assertFalse(check.readings_fail(report, {'strict': True, 'faults': [], 'stale': []}))
+
+    def test_neither_registry_row_nor_pending_is_a_fault(self):
+        prem = self.report(self.CITE, ['another-meaning'])['premcheck']
+        self.assertEqual(prem['faults'], ["DEFAULTS.toml [[default]] 1: parameter one-meaning is neither a "
+                                          "registry row nor pending (krust's PENDING_ROWS)"])
+        self.assertEqual(prem['pending'], {})
+
+    def test_a_registry_row_is_compared_though_pending(self):
+        prem = self.report(self.CITE, ['one-meaning'], registry=REGISTRY)['premcheck']
+        self.assertEqual((prem['faults'], prem['pending']), ([], {}))
+        self.assertEqual(prem['cites'], {self.ID: ['KORE-NATIVE.choice']})
+        registry = REGISTRY.replace('default = "first"', 'default = "second"')
+        prem = self.report(self.CITE, ['one-meaning'], registry=registry)['premcheck']
+        self.assertEqual(prem['faults'], ['DEFAULTS.toml [[default]] 1: reading kk:t91-one-point#first is not '
+                                          'the registry default kk:t91-one-point#second'])
+
+    def test_a_pending_row_is_still_checked_against_its_entry(self):
+        prem = self.report(cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#second'),
+                           ['one-meaning'])['premcheck']
+        self.assertEqual(prem['faults'], ["DEFAULTS.toml [[default]] 1: reading kk:t91-one-point#second is not "
+                                          "the entry's default kk:t91-one-point#first"])
+        self.assertEqual(prem['pending'], {})
+
+    def test_a_policy_row_waits_too(self):
+        registry = self.WITHOUT.replace(row('pick-meaning', 'kk:t93-policy', policy='least-candidate',
+                                            picks=('low', 'high')), '')
+        report = self.report(cite_policy('kk:t93-policy', 'pick-meaning', 'least-candidate', ['low', 'high']),
+                             ['pick-meaning'], registry=registry)
+        self.assertEqual(report['premcheck']['faults'], [])
+        self.assertEqual(report['premcheck']['policies'], {})
+        self.assertEqual(report['premcheck']['pending'], {'t93-policy': 'pick-meaning'})
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}['kk:t93-policy#low'],
+                         "uncovered(its citing rule waits on pending registry row pick-meaning "
+                         "(krust's PENDING_ROWS))")
+
+    def test_without_pending_rows_a_missing_name_keeps_its_fault(self):
+        prem = self.report(self.CITE, None)['premcheck']
+        self.assertEqual(prem['faults'], ['DEFAULTS.toml [[default]] 1: 0 registry rows name parameter one-meaning'])
 
 
 class Policy(unittest.TestCase):
