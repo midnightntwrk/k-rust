@@ -1305,7 +1305,7 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
         (Some("INT.powmod"), [base, exponent, modulus]) => (base, exponent, Some(modulus)),
         _ => return None,
     };
-    let (point, readings) = crate::builtin::power_point(term)?;
+    let (point, readings) = crate::builtin::power_point(definition, term)?;
     if !only_builtin_power_ceil_equations(definition, term) {
         return None;
     }
@@ -1421,7 +1421,7 @@ fn value_production_ceil_equations(
         }
         // k-rust's own ceil equation of a power states an open point's reading
         // (`builtin::ceil_equation_may_state`): unread, it leaves the existence opaque.
-        if !crate::builtin::ceil_equation_may_state(rule, term) {
+        if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
             return None;
         }
         let (rule, instances) = equation_instances(definition, rule, term, &[]);
@@ -1540,7 +1540,7 @@ fn ceil_theory_instance(
             }
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
-            if !crate::builtin::ceil_equation_may_state(rule, term) {
+            if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
                 continue;
             }
             let written = rule;

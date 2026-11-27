@@ -285,6 +285,35 @@ fn a_hookless_sort_bool_is_not_read_as_two_valued_and_a_hooked_one_is() {
     }
 }
 
+/// `false` as a predicate (`Predicate::Term`, as a term-level conjunction's conjunct is read)
+/// states that it is the Boolean `true`. At a `SortBool` hooked `BOOL.Bool` it is the Boolean
+/// `false`, so its negation is valid in every mode, taking no reading. At a hookless `SortBool`
+/// the text `false` is no Boolean, and the solver never reads it as SMT `false`: the predicate
+/// holds a hookless literal, so a default-mode query takes `distinct-elements`, records it, and
+/// answers as the opaque proposition does (`Contingent`, not `Valid`); a strict query stops at
+/// the point, and with no scope the query is undecided at the literal.
+#[test]
+fn a_hookless_sort_bool_literal_as_a_predicate_is_never_the_smt_false() {
+    for hooked in [true, false] {
+        let definition = definition(hooked, "false");
+        let literal = internal_term(&definition, r#"\dv{SortBool{}}("false")"#);
+        let negation = Predicate::Not(Arc::new(Predicate::Term(literal)));
+        let checked = std::slice::from_ref(&negation);
+        if hooked {
+            let solver = Z3Solver::new(&definition).unwrap();
+            for mode in [Some(ReadingMode::Default), Some(ReadingMode::Strict), None] {
+                assert_eq!(
+                    check(&solver, mode, &[], checked),
+                    (Ok(Validity::Valid), vec![], None),
+                    "{mode:?}"
+                );
+            }
+        } else {
+            assert_query_reads_the_literal(&definition, &[], checked, "false", Validity::Contingent);
+        }
+    }
+}
+
 /// The contrast: `opaqueEq(X, 0) = opaqueEq(X, 1)` is a condition at the hookless `SortBool` that
 /// holds no hookless literal. It is abstracted as an opaque proposition that rests on no reading
 /// of the point: every mode answers `Contingent`, taking no reading and stopping nowhere.

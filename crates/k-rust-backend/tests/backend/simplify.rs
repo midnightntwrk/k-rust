@@ -9331,6 +9331,106 @@ fn a_builtin_named_sort_is_its_builtin_by_its_hook_only() {
     }
 }
 
+/// A definition with the sort `sort` declared with the hook `hook`, and `operation` of hook
+/// `operation_hook` from two values of it to one.
+fn one_hooked_sort_definition(sort: &str, hook: &str, operation_hook: &str) -> BackendDefinition {
+    let source = format!(
+        r#"[]
+            module MAIN
+                hooked-sort {sort}{{}} [hook{{}}("{hook}"), hasDomainValues{{}}()]
+                hooked-symbol operation{{}}({sort}{{}}, {sort}{{}}) : {sort}{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("{operation_hook}")]
+            endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// A sort hooked `INT.Int` under another name than `SortInt` is the integers by its hook: its
+/// literal `07` is `7`. The backend's readers, its SMT translation and the values its hooks build
+/// stand at the builtin's name, so none reads it (`BackendDefinition::reads_as` declines it),
+/// and `INT.add` over it is left as it is rather than computed at a sort it does not build. The
+/// contrast is the same text at `SortInt`, where `7 +Int 7` is `14`. (The application is left
+/// unevaluated because the integer reader finds no `SortInt` value among its arguments; how that
+/// refusal is reported may move with the reading of an unhooked sort's hook application.)
+#[test]
+fn a_sort_hooked_int_under_another_name_is_the_integers_and_is_read_by_no_hook() {
+    use k_rust_backend::term::DomainKind;
+    for name in ["SortInt", "SortNumber"] {
+        let at_builtin_name = name == "SortInt";
+        let definition = one_hooked_sort_definition(name, "INT.Int", "INT.add");
+        let sort = Sort::simple(name);
+        assert_eq!(definition.domain_kind(&sort), Some(DomainKind::Int), "{name}");
+        assert_eq!(
+            definition.reads_as(&sort, DomainKind::Int),
+            at_builtin_name,
+            "{name}"
+        );
+        assert_eq!(
+            term(&definition, &format!(r#"\dv{{{name}{{}}}}("07")"#)),
+            term(&definition, &format!(r#"\dv{{{name}{{}}}}("7")"#)),
+            "{name}: one integer"
+        );
+        let sum = term(
+            &definition,
+            &format!(r#"operation{{}}(\dv{{{name}{{}}}}("7"), \dv{{{name}{{}}}}("7"))"#),
+        );
+        let result = simplify(&definition, &sum, SimplificationOptions::default()).unwrap();
+        if at_builtin_name {
+            assert_eq!(result.term, term(&definition, r#"\dv{SortInt{}}("14")"#));
+        } else {
+            assert_eq!(result.term, sum, "{name}: no INT hook reads it");
+        }
+    }
+}
+
+/// A sort named `SortString` that carries another builtin's hook, `INT.Int`, is the integers by
+/// that hook, not the strings by its name: its literal `07` is `7`, and neither the integer readers (which stand at `SortInt`) nor the string
+/// readers (whose kind the sort does not have) read it, so `STRING.concat` over it is left as it
+/// is. The contrast is `SortString` hooked `STRING.String`, where `07` and `7` are two strings
+/// and the concatenation of `1` and `2` is `12`.
+#[test]
+fn a_sort_named_sort_string_with_the_int_hook_is_the_integers_and_no_string() {
+    use k_rust_backend::term::DomainKind;
+    for hook in ["STRING.String", "INT.Int"] {
+        let strings = hook == "STRING.String";
+        let definition = one_hooked_sort_definition("SortString", hook, "STRING.concat");
+        let sort = Sort::simple("SortString");
+        assert_eq!(
+            definition.domain_kind(&sort),
+            Some(if strings {
+                DomainKind::String
+            } else {
+                DomainKind::Int
+            }),
+            "{hook}"
+        );
+        assert_eq!(
+            definition.reads_as(&sort, DomainKind::String),
+            strings,
+            "{hook}"
+        );
+        assert!(!definition.reads_as(&sort, DomainKind::Int), "{hook}");
+        assert_eq!(
+            term(&definition, r#"\dv{SortString{}}("07")"#)
+                == term(&definition, r#"\dv{SortString{}}("7")"#),
+            !strings,
+            "{hook}"
+        );
+        let concatenation = term(
+            &definition,
+            r#"operation{}(\dv{SortString{}}("1"), \dv{SortString{}}("2"))"#,
+        );
+        let result =
+            simplify(&definition, &concatenation, SimplificationOptions::default()).unwrap();
+        if strings {
+            assert_eq!(result.term, term(&definition, r#"\dv{SortString{}}("12")"#));
+        } else {
+            assert_eq!(result.term, concatenation, "no STRING hook reads an integer");
+        }
+    }
+}
+
 /// A condition `\equals(t, true)` is decided as a Boolean only where `SortBool` is hooked
 /// `BOOL.Bool`. `true` against itself is one term and holds by identity whatever the hook. A
 /// condition the BOOL hooks would decide (`notBool(false) = true`) holds with the hook and stays

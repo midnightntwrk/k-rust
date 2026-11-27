@@ -5348,7 +5348,7 @@ fn apply_ceil_theory(
             }
             // k-rust's own ceil equation of a power beside a definition's own: read only where
             // the scope takes its reading (`builtin::ceil_equation_may_state`).
-            if !crate::builtin::ceil_equation_may_state(rule, term) {
+            if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
                 return Ok(EquationAttempt::Indeterminate(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));

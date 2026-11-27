@@ -825,26 +825,32 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
 
 /// The truth of [`Predicate::Term`] `term`, which states that `term` is the Boolean `true`.
 ///
-/// No definition is at hand here, so the literal is read by its sort's name. That is the hook's
-/// reading wherever such a predicate is built over a `SortBool` term: the loader builds one from
-/// a written term only where the definition hooks `BOOL.Bool` (`rule::internalize_predicate_reading`
-/// reads a term of a `SortBool` without the hook as its equality with that sort's `true`, and
-/// refuses a term of another sort, in the readings that check), and the simplifier builds one only
-/// there (`normalize_hooked_boolean_predicate`). The term-level conjunctions of a simplification's
-/// sides and unstated claims take a term of any sort; at a `SortBool` declared without the hook,
-/// `true` against itself is one term and holds by identity at any hook, while `false` against
-/// `true` is two texts of a sort with no hook, whose apartness is kk:t440-hookless-token-dv's.
+/// Only a domain value that is a Boolean decides it: `true` holds and `false` does not. A
+/// Boolean is a value of the sort hooked `BOOL.Bool` (kk:t405-hook-attribute D), and no
+/// definition is at hand here, so the value's own mark stands in for the hook: a domain value
+/// of a `SortBool` declared with domain values and no hook is a hookless literal
+/// ([`Term::holds_hookless_literal`]), a text of a sort like any other, not a Boolean. Such a
+/// term reaches here from the readings that take a term of any sort as a conjunct (the sides of
+/// a simplification of a term-level conjunction, an unstated claim's sides,
+/// `rule::internalize_predicate_reading`), where a term of `SortInt` is no Boolean either: the
+/// predicate is left undecided, as at any other sort, rather than decided by the literal's
+/// text, which would answer which of the sort's texts is the Boolean `false`, a reading of
+/// kk:t440-hookless-token-dv that nothing states.
+///
+/// The mark is set only for the kind `Token`; a `SortBool` declared with another builtin's hook
+/// or an unknown one gives values with no mark, which this still reads by the sort's name.
 fn bool_term_truth(term: &Term) -> Truth {
     match term.kind() {
         TermKind::DomainValue { sort, value }
-            if sort.is_builtin(BuiltinSort::Bool) && value == "true" =>
+            if sort.is_builtin(BuiltinSort::Bool) && !term.holds_hookless_literal() =>
         {
-            Truth::True
-        }
-        TermKind::DomainValue { sort, value }
-            if sort.is_builtin(BuiltinSort::Bool) && value == "false" =>
-        {
-            Truth::False
+            if value == "true" {
+                Truth::True
+            } else if value == "false" {
+                Truth::False
+            } else {
+                Truth::Unknown
+            }
         }
         _ => Truth::Unknown,
     }

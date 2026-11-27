@@ -4034,7 +4034,11 @@ pub(crate) fn internalize_predicate_reading(
         // the equality of the term and that value, an equality of hookless values, which holds
         // by identity and is otherwise left to the equality's own reading. A `SortBool` that
         // declares no domain values has no such value, so the term states nothing there, and a
-        // term of any other sort says nothing as a predicate.
+        // term of any other sort says nothing as a predicate. The readings that take a term of
+        // any sort as a conjunct (`Conjunct`, `Unchecked`) keep it as `Predicate::Term` at every
+        // sort, an unhooked `SortBool` included, whose truth only a Boolean decides
+        // (`rewrite::predicates::bool_term_truth`): no text of an unhooked `SortBool` is read
+        // there as the Boolean `false` or `true`.
         pattern if is_term_pattern(pattern) => {
             let term = term(pattern)?;
             let sort = term.sort();

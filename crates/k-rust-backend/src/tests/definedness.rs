@@ -1229,3 +1229,51 @@ fn grouping_keys_include_keys_that_hold_a_collection() {
     }
     assert!(with_collection > 0, "no generated key holds a collection");
 }
+
+/// `X ^Int -1` is at the point int-pow-negative only where `SortInt` is the integers, by its hook
+/// `INT.Int` (kk:t405-hook-attribute D): there the exponent `-1` is a negative integer, and the
+/// point and the policy's readings at a symbolic base are found. Without the hook the same text
+/// is a value of a sort with no hook, no negative integer, which `INT.pow` does not reach: the
+/// application is at no point and has no open region (`definedness::open_region`), whose
+/// predicates would be built over integers at a sort that holds none. The definitions differ
+/// only in the hook.
+#[test]
+fn a_power_over_an_unhooked_sort_int_is_at_no_open_point() {
+    for hooked in [true, false] {
+        let int = if hooked {
+            r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]"#
+        } else {
+            "sort SortInt{} [hasDomainValues{}()]"
+        };
+        let source = format!(
+            r#"[]
+            module MAIN
+                {int}
+                hooked-symbol powInt{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+                    [function{{}}(), hook{{}}("INT.pow")]
+            endmodule []"#
+        );
+        let definition = BackendDefinition::internalize(
+            &parse_definition(&source).expect("the definition parses"),
+            "MAIN",
+        )
+        .expect("the definition loads");
+        let pattern = k_rust_kore::kore::parser::parse_pattern(
+            r#"powInt{}(X:SortInt{}, \dv{SortInt{}}("-1"))"#,
+        )
+        .expect("the pattern parses");
+        let power = definition
+            .admit_unverified(&pattern, &[])
+            .internalize_term()
+            .expect("the term internalizes");
+        let point = crate::builtin::power_point(&definition, &power).map(|(point, _)| point);
+        assert_eq!(
+            point,
+            hooked.then_some(crate::open_point::OpenPoint::INT_POW_NEGATIVE),
+            "hooked: {hooked}"
+        );
+        if !hooked {
+            assert!(crate::definedness::open_region(&definition, &power).is_none());
+        }
+    }
+}

@@ -846,3 +846,70 @@ fn a_failing_equality_with_true_at_an_unhooked_sort_bool_rests_on_hookless_apart
         );
     }
 }
+
+/// A simplification of a term-level conjunction (`B1 #And B2 => false`) reads the terms of its
+/// sides as conjuncts of any sort (`Predicate::Term`). At a `SortBool` hooked `BOOL.Bool` the
+/// conjunct `false` is the Boolean `false`, which fails: the conjunct and any conjunction holding
+/// it are `\bottom`, in every mode and taking no reading. At a `SortBool` without the hook the
+/// same text is a value of a sort with no hook, no Boolean, as a term of `SortInt` would be
+/// (whose conjunct is also undecided): nothing decides it, in a strict or a default scope,
+/// no reading is taken and no point is opened. Reading the text as the Boolean `false` there
+/// would answer which hookless text is the Boolean, silently.
+#[test]
+fn a_hookless_sort_bool_literal_as_a_conjunct_is_no_boolean() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    use crate::rewrite::{Truth, predicate_truth};
+    let axiom = format!(
+        r#"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortBool{{}}, R}}(
+            \and{{SortBool{{}}}}({B1}, {B2}), \and{{SortBool{{}}}}({FALSE}, \top{{SortBool{{}}}}())))
+            [simplification{{}}(""), label{{}}("lem")]"#
+    );
+    for bool in [HOOKED_BOOL, UNHOOKED_BOOL] {
+        let hooked = bool == HOOKED_BOOL;
+        let definition = load_with(bool, &axiom).expect("the simplification loads");
+        let rules = definition
+            .predicate_simplification_theory()
+            .values()
+            .flatten()
+            .collect::<Vec<_>>();
+        assert_eq!(rules.len(), 1, "{bool}");
+        let conjunct = Predicate::Term(term_of(&definition, FALSE));
+        assert!(
+            rules[0].rhs.contains(&conjunct),
+            "{bool}: {:?}",
+            rules[0].rhs
+        );
+        let conjunction = Predicate::And(
+            vec![Predicate::Term(term_of(&definition, B1)), conjunct.clone()].into(),
+        );
+        let expected = if hooked {
+            Truth::False
+        } else {
+            Truth::Unknown
+        };
+        assert_eq!(predicate_truth(&conjunct), expected, "{bool}");
+        assert_eq!(predicate_truth(&conjunction), expected, "{bool}");
+        // The contrast at another sort: a term of SortInt as a conjunct is undecided too.
+        let integer = Predicate::Term(term_of(&definition, &int(0)));
+        assert_eq!(predicate_truth(&integer), Truth::Unknown, "{bool}");
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let scope = ReadingScope::enter(mode);
+            let decided = crate::simplify::simplify_predicate_with_solver(
+                &definition,
+                &conjunct,
+                &[],
+                crate::simplify::SimplificationOptions::default(),
+                &crate::smt::NoSolver,
+            )
+            .expect("no stop is armed");
+            let (opened, readings) = (scope.opened(), scope.readings());
+            drop(scope);
+            if hooked {
+                assert_eq!(decided, Ok(Predicate::False), "{mode:?}");
+            } else {
+                assert_eq!(decided, Ok(conjunct.clone()), "{mode:?}");
+            }
+            assert_eq!((opened, readings), (None, vec![]), "{bool} {mode:?}");
+        }
+    }
+}
