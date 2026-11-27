@@ -354,7 +354,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "start-counter",
         "follows",
-        "a run starts from the configuration the topCellInitializer's equations give, the counter's initializer value included (initializer-value)",
+        "a run from a program starts at LblinitGeneratedTopCell(..) (k-rust kompile::initial_configuration::top_cell_initializer, by the symbol's spelling, which the kompiled text marks topCellInitializer), which the backend evaluates by the written equations, initGeneratedCounterCell's value included (initializer-value)",
     ),
     row(
         "int-pow-negative",
@@ -580,7 +580,7 @@ pub struct BlockedRow {
 pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "overload-uncovered-arguments",
-        problem: "matching::refutes_roots and Clash::OverloadFamily refute an overloaded production's term against another family member at uncovered arguments (distinctness), with no open-point check (term/head.rs cites open question Q2)",
+        problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
     },
     BlockedRow {
         row: "priority-not-a-numeral",
@@ -588,15 +588,15 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     BlockedRow {
         row: "rewrite-free-set-variable",
-        problem: "a left-side set variable loads and the match binds it to one subterm (rule.rs), so a(@X) => b(@X) runs as an ordinary step rule: neither outside-step nor model-condition, recorded nowhere",
+        problem: "a rewrite rule's left-side set variable loads (rule.rs refuses only an unbound one, UnboundSetVariable) and Matcher::match_variable binds it to one subterm, so a(@X) => b(@X) gives a(c) the one successor b(c): model-condition's stated successor read as the only one, not outside-step; nothing recorded",
     },
     BlockedRow {
         row: "cell-below-its-collection",
-        problem: "inj{XCell, XCellSet}(c) is kept as a plain injection and term/head.rs compare_roots reads it apart from a collection, so in Rewrite mode a collection pattern is refuted against it (apart, not one-cell-collection)",
+        problem: "apart, not the default one-cell-collection, unrecorded: inj{XCell, XCellSet}(c) stays an injection; a rule's collection pattern is refuted against it by term::head::compare_roots (DifferentSymbols) and, under inj into KItem, by Matcher::may_be_injected_from (DifferentSorts)",
     },
     BlockedRow {
         row: FLOAT_ABS_ZERO,
-        problem: "float.rs computes absFloat(+0.0) = +0.0 unmarked at binary32 and binary64, reading the smt-hook fp.abs as determining it, where the pending row has no decided reading; at a format with a field of 1 it is the ArgumentOutOfRange refusal",
+        problem: "float.rs evaluates absFloat of +0.0 and -0.0 to +0.0 (KFloat::abs clears the sign bit) at binary32 and binary64, and builtin::chosen_value has no FLOAT.abs arm, so it is unmarked in every mode where the pending row has no reading; at any other format it is the ArgumentOutOfRange refusal",
     },
 ];
 
