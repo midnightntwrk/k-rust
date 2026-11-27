@@ -1048,7 +1048,9 @@ pub(crate) fn terms_apart(sorts: Option<&SortGraph>, left: &Term, right: &Term) 
             Some(
                 InjectionEquality::Direct(left, right) | InjectionEquality::Split(left, right),
             ) => InjectionComparison::Compare(left, right),
-            Some(InjectionEquality::Unknown) | None => InjectionComparison::Undecided,
+            Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
+                InjectionComparison::Undecided
+            }
         },
     )
 }

@@ -1726,10 +1726,6 @@ impl Semantics {
         from: Option<&str>,
         files: &mut dyn InputFiles,
     ) -> Result<Option<DeclaredEnd>, EndError> {
-        let refuse = |position: &str, message: String| EndError::Document {
-            position: position.to_owned(),
-            message,
-        };
         let stated = ["class", "end", "reason", "refusals"].map(|key| object.get(key));
         let [class, end, reason, several] = stated;
         if stated.iter().all(Option::is_none) {
@@ -1740,76 +1736,19 @@ impl Semantics {
                 .into_iter()
                 .find(|key| object.contains_key(*key))
                 .unwrap_or("class");
-            return Err(refuse(
-                key,
-                format!(
+            return Err(EndError::Document {
+                position: key.to_owned(),
+                message: format!(
                     "only a `stuck` end has a declared class: a `{}` end is not a state no rule applies to",
                     halt.as_str()
                 ),
-            ));
+            });
         }
-        let class = match class {
-            None => None,
-            Some(Json::String(word)) => Some(DeclaredClass::named(word).ok_or_else(|| {
-                refuse(
-                    "class",
-                    format!("`{word}` is no class of an end; an end is finished, refused, or none"),
-                )
-            })?),
-            Some(_) => {
-                return Err(refuse(
-                    "class",
-                    "the class is a string: finished, refused, or none".to_owned(),
-                ));
-            }
-        };
-        let end = match end {
-            None => None,
-            Some(Json::String(item)) => Some(self.ends.get(item).ok_or_else(|| {
-                refuse(
-                    "end",
-                    format!(
-                        "`{item}` is no declared end of the definition; its declared ends are {}",
-                        self.ends.listed()
-                    ),
-                )
-            })?),
-            Some(_) => {
-                return Err(refuse(
-                    "end",
-                    "the end is a declared end's item, a string".to_owned(),
-                ));
-            }
-        };
-        if let (Some(class), Some(end)) = (class, end)
-            && class != DeclaredClass::of(end.class)
-        {
-            return Err(refuse(
-                "end",
-                format!(
-                    "`{}` is a `{}` end, and the document states the class `{}`",
-                    end.item,
-                    end.class.word(),
-                    class.as_str()
-                ),
-            ));
-        }
+        let class = Self::read_declared_class(class)?;
+        let end = self.read_declared_item(end, class)?;
         let reason = match reason {
             None => None,
-            Some(document) => {
-                if class.is_some_and(|class| class != DeclaredClass::Refused) {
-                    return Err(refuse(
-                        "reason",
-                        "only a refused end has a reason".to_owned(),
-                    ));
-                }
-                let ty = self
-                    .reason_type(end)
-                    .map_err(|message| refuse("reason", message))?;
-                let value = decode_value_in(&self.values, files, from, document, &ty)
-                    .map_err(|error| refuse("reason", error.to_string()))?;
-                Some(self.end_reason(value, Some(&ty), None))
-            }
+            Some(document) => Some(self.read_declared_reason(document, class, end, from, files)?),
         };
         let refusals = match several {
             None => Vec::new(),
@@ -1827,6 +1766,87 @@ impl Semantics {
             reason,
             refusals,
         }))
+    }
+
+    /// An end document's `end`, where it states one: a declared end of the definition, by its
+    /// item, of the class `class` the document states, where it states one.
+    fn read_declared_item(
+        &self,
+        end: Option<&Json>,
+        class: Option<DeclaredClass>,
+    ) -> Result<Option<&crate::declared_ends::Declared>, EndError> {
+        let refuse = |message: String| EndError::Document {
+            position: "end".to_owned(),
+            message,
+        };
+        let end = match end {
+            None => None,
+            Some(Json::String(item)) => Some(self.ends.get(item).ok_or_else(|| {
+                refuse(format!(
+                    "`{item}` is no declared end of the definition; its declared ends are {}",
+                    self.ends.listed()
+                ))
+            })?),
+            Some(_) => {
+                return Err(refuse(
+                    "the end is a declared end's item, a string".to_owned(),
+                ));
+            }
+        };
+        if let (Some(class), Some(end)) = (class, end)
+            && class != DeclaredClass::of(end.class)
+        {
+            return Err(refuse(format!(
+                "`{}` is a `{}` end, and the document states the class `{}`",
+                end.item,
+                end.class.word(),
+                class.as_str()
+            )));
+        }
+        Ok(end)
+    }
+
+    /// An end document's `reason`, `document`: a value at the reason type of `end`, the end
+    /// the document states ([`Self::reason_type`]), stated only where the class `class` the
+    /// document states, if any, is `refused`.
+    fn read_declared_reason(
+        &self,
+        document: &Json,
+        class: Option<DeclaredClass>,
+        end: Option<&crate::declared_ends::Declared>,
+        from: Option<&str>,
+        files: &mut dyn InputFiles,
+    ) -> Result<EndReason, EndError> {
+        let refuse = |message: String| EndError::Document {
+            position: "reason".to_owned(),
+            message,
+        };
+        if class.is_some_and(|class| class != DeclaredClass::Refused) {
+            return Err(refuse("only a refused end has a reason".to_owned()));
+        }
+        let ty = self.reason_type(end).map_err(refuse)?;
+        let value = decode_value_in(&self.values, files, from, document, &ty)
+            .map_err(|error| refuse(error.to_string()))?;
+        Ok(self.end_reason(value, Some(&ty), None))
+    }
+
+    /// An end document's `class`, where it states one: `finished`, `refused` or `none`.
+    fn read_declared_class(class: Option<&Json>) -> Result<Option<DeclaredClass>, EndError> {
+        let refuse = |message: String| EndError::Document {
+            position: "class".to_owned(),
+            message,
+        };
+        match class {
+            None => Ok(None),
+            Some(Json::String(word)) => DeclaredClass::named(word).map(Some).ok_or_else(|| {
+                refuse(format!(
+                    "`{word}` is no class of an end; an end is finished, refused, or none"
+                ))
+            }),
+            Some(_) => Err(refuse(
+                "the class is a string: finished, refused, or none".to_owned(),
+            )),
+        }
     }
 
     /// An end document's `refusals`: two or more tables, each `end` naming a declared refused

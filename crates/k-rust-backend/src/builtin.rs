@@ -2593,14 +2593,19 @@ fn answered_at_open_point(
 ) -> HookResult<BuiltinResult> {
     let unknown = || {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-            detail: format!("the application is at the open point {point}, read by no reading"),
+            detail: format!(
+                "the application is at the open point {point}, whose value no reading taken \
+                 here gives"
+            ),
             defined: false,
             point: Some(point),
         })
     };
     match crate::open_point::answer_readings(point, readings) {
         crate::open_point::Answer::Read => Ok(outcome().unwrap_or_else(|| {
-            // Under an Explore assignment the reading it gives computes nothing here.
+            // The reading taken computes nothing here: a default `rest`, which names no value
+            // (replaceat-empty-off-range), or an Explore assignment's reading, which is a gap
+            // of the run.
             crate::open_point::note_unanswered(point);
             unknown()
         })),
@@ -3299,6 +3304,9 @@ fn kequal(
                     .map(|equal| bool_term(equal != negate)));
             }
             Some(InjectionEquality::Distinct) => return Ok(Some(bool_term(negate))),
+            // A cell and its collection (`cell-below-its-collection`): the two items may be one
+            // value though their roots differ, so they are not compared by root either.
+            Some(InjectionEquality::Withheld) => return Ok(None),
             Some(InjectionEquality::Unknown) | None => {
                 // Items of sorts that may share values: compare the injected operands, which
                 // separates two certified normal forms of different heads.
@@ -3423,7 +3431,9 @@ fn evaluate_equality_by_roots(
                         | InjectionEquality::Split(left, right),
                     ) => pending.push((left, right)),
                     Some(InjectionEquality::Distinct) => return Some(false),
-                    Some(InjectionEquality::Unknown) | None => undecided = true,
+                    Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
+                        undecided = true;
+                    }
                 }
             }
             (TermKind::DomainValue { .. }, TermKind::DomainValue { .. }) => {
@@ -6685,8 +6695,9 @@ mod tests {
         // index whose end is an index it is the open point bytes-negative-start
         // (kk:t447-replaceat-memset-negative-start), no longer an `outside-domain` `\bottom`
         // (`bytes::tests`). Moved again: that region was refused as unsupported while its entry
-        // had no registry row; its parameter is now named and undecided, so outside a run's
-        // scope, as here, the application is left unevaluated, its definedness unknown.
+        // had no registry row; its parameter is now named (default `no-value`, which a
+        // default-mode run takes), and outside a run's scope, as here, no reading is taken and
+        // the application is left unevaluated, its definedness unknown.
         let replace = |index: i64, source: &[u8]| {
             [
                 bytes::bytes_term(b"abc"),

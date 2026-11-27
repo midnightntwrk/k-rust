@@ -441,7 +441,6 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
         blocked,
         [
             "overload-uncovered-arguments",
-            "cell-below-its-collection",
             // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
             "constructor-term-value-count",
             // Recorded nowhere on main, found by the follows audit; the first two share ticket
