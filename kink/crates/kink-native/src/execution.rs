@@ -3811,16 +3811,29 @@ mod tests {
             "int-pow-negative",
             "integer-power"
         )));
-        // Another reading of a decided row, a reading of an undecided row, and a parameter the
-        // registry does not hold.
+        assert!(reading_decided(&reading(
+            "overload-uncovered-arguments",
+            "overload-equal"
+        )));
+        assert!(reading_decided(&reading(
+            "overload-uncovered-arguments",
+            "overload-equal-covered-only"
+        )));
+        // Another reading of a row decided by a policy, and of rows decided by a default, and a
+        // parameter the registry does not hold. No reading of an undecided row is pinned here:
+        // KCore is deciding every row, and `Choice::admits` takes no reading of one.
         assert!(!reading_decided(&reading("int-pow-negative", "rest")));
+        assert!(!reading_decided(&reading(
+            "overload-uncovered-arguments",
+            "distinct"
+        )));
         assert!(!reading_decided(&reading(
             "hookless-token-literal",
             "unconstrained"
         )));
         assert!(!reading_decided(&reading(
-            "overload-uncovered-arguments",
-            "overload-equal"
+            "rule-blocks-with-undefined-result",
+            "undefined-rhs-does-not-block"
         )));
         assert!(!reading_decided(&reading("no-such-parameter", "x")));
 

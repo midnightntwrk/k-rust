@@ -304,7 +304,9 @@ const CONTROLS: &[Program] = &[
     program("outside-domain", GAP, "rt(NaN, 2)"),
     program("outside-domain", GAP, "fl(1.5)"),
     program("outside-domain", GAP, "fl(0.5)"),
-    program("outside-domain", GAP, "flinf(1.0)"),
+    // flinf(1.0), floorFloat(1.0 /Float 0.0), is no control since the t143 rows: the quotient is
+    // float-zero-divisor's point and the floor of an infinity float-floor-infinity's (both
+    // default rest), each a marked implementation-chosen value, not a determined one.
     program("literal", EXEMPT, "inf(0)"),
     program("outside-domain", GAP, "sub(0)"),
     program("outside-domain", GAP, "fnd(0)"),

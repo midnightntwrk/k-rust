@@ -2046,6 +2046,230 @@ fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositi
     }
 }
 
+/// The `FLOAT` hooks of kk:t143-float-special-operands' points (`SCALARS` has `doneF`).
+const SPECIAL_OPERANDS: &str = r#"
+  hooked-symbol absFloat{}(SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.abs")]
+  hooked-symbol negFloat{}(SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.neg")]
+  hooked-symbol floorFloat{}(SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.floor")]
+  hooked-symbol divFloat{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.div")]
+  hooked-symbol subFloat{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.sub")]
+"#;
+
+fn float(text: &str) -> String {
+    format!(r#"\dv{{SortFloat{{}}}}("{text}")"#)
+}
+
+/// The definition whose one step from `go()` writes `doneF(application)`.
+fn special_operand(application: &str) -> BackendDefinition {
+    definition(&format!(
+        "{SCALARS}\n{SPECIAL_OPERANDS}\n{}",
+        go("go{}()", "doneF", application)
+    ))
+}
+
+/// The points abs-zero and neg-zero of kk:t143-float-special-operands: `absFloat` of either
+/// zero, and `--Float` of every zero but binary64's `0.0`, whose negation `domains.md`:1554
+/// states. A default-mode run takes the parameter's default (`abs-positive-zero`,
+/// `neg-flip-zero`), recording it by the reading id the entry's multi-point form gives; a strict
+/// run stops at the point, the application left as written, taking no reading. A finite nonzero
+/// operand, and `--Float 0.0`, read nothing.
+#[test]
+fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
+    let id = |parameter: &str, reading: &str| {
+        k_rust_backend::open_point::PARAMETERS
+            .iter()
+            .find(|entry| entry.name == parameter)
+            .expect("a registry parameter")
+            .reading_id(reading)
+    };
+    assert_eq!(
+        id("float-abs-zero", "abs-positive-zero"),
+        "kk:t143-float-special-operands/abs-zero#abs-positive-zero"
+    );
+    assert_eq!(
+        id("float-neg-zero", "neg-flip-zero"),
+        "kk:t143-float-special-operands/neg-zero#neg-flip-zero"
+    );
+    for (hook, point, reading, operand, value) in [
+        (
+            "absFloat",
+            OpenPoint::FLOAT_ABS_ZERO,
+            "abs-positive-zero",
+            "-0.0",
+            "0.0",
+        ),
+        (
+            "absFloat",
+            OpenPoint::FLOAT_ABS_ZERO,
+            "abs-positive-zero",
+            "0.0",
+            "0.0",
+        ),
+        (
+            "absFloat",
+            OpenPoint::FLOAT_ABS_ZERO,
+            "abs-positive-zero",
+            "-0.0f",
+            "0.0f",
+        ),
+        (
+            "absFloat",
+            OpenPoint::FLOAT_ABS_ZERO,
+            "abs-positive-zero",
+            "0.0f",
+            "0.0f",
+        ),
+        (
+            "negFloat",
+            OpenPoint::FLOAT_NEG_ZERO,
+            "neg-flip-zero",
+            "-0.0",
+            "0.0",
+        ),
+        (
+            "negFloat",
+            OpenPoint::FLOAT_NEG_ZERO,
+            "neg-flip-zero",
+            "0.0f",
+            "-0.0f",
+        ),
+        (
+            "negFloat",
+            OpenPoint::FLOAT_NEG_ZERO,
+            "neg-flip-zero",
+            "-0.0f",
+            "0.0f",
+        ),
+    ] {
+        let application = format!("{hook}{{}}({})", float(operand));
+        let definition = special_operand(&application);
+        let result = run(&definition, "go{}()", ReadingMode::Strict);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{application}: strict: {:#?}", result.leaves);
+        };
+        assert_eq!(
+            leaf.pattern.term,
+            internal_term(&definition, &format!("doneF{{}}({application})")),
+            "{application}: strict"
+        );
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::OpenPoint { point: stopped, .. })
+                    if *stopped == point
+            ),
+            "{application}: strict: {:#?}",
+            leaf.halt_reason
+        );
+        assert!(leaf.readings().is_empty(), "{application}: strict");
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("doneF{{}}({})", float(value)))
+                ),
+                vec![(point.parameter, reading)],
+                None
+            )],
+            "{application}: default"
+        );
+    }
+    for (hook, operand, value) in [
+        ("absFloat", "-1.5", "1.5"),
+        ("absFloat", "1.5f", "1.5f"),
+        ("negFloat", "1.5", "-1.5"),
+        ("negFloat", "0.0", "-0.0"),
+    ] {
+        let application = format!("{hook}{{}}({})", float(operand));
+        let definition = special_operand(&application);
+        let done = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneF{{}}({})", float(value)))
+        );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(done.clone(), vec![], None)],
+                "{application}: {mode:?}"
+            );
+        }
+    }
+}
+
+/// The points of kk:t143-float-special-operands whose registry default is `rest`, where krust's
+/// evaluator computes IEEE 754's value: an execution takes it and its leaf carries the
+/// `ImplementationChosenValue` whose row (`registry_rows::chosen_row`) is the point's; every
+/// other route leaves the application as written. A finite
+/// nonzero operand, a nonzero divisor, a nonzero difference and binary64's `0.0 -Float 0.0`,
+/// which `domains.md`:1553 states, carry no mark.
+#[test]
+fn float_special_operands_with_a_rest_default_are_marked_naming_their_rows() {
+    use k_rust_backend::diagnostic::BackendDiagnostic;
+    let marks = |application: &str| {
+        let definition = special_operand(application);
+        let result = execution(&definition, "go{}()", ReadingMode::Default);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{application}: {:#?}", result.leaves);
+        };
+        assert!(leaf.readings().is_empty(), "{application}");
+        leaf.diagnostics
+            .iter()
+            .filter_map(|diagnostic| match diagnostic {
+                BackendDiagnostic::ImplementationChosenValue { hook, class } => {
+                    k_rust_backend::registry_rows::chosen_row(hook, *class)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let unary = |hook: &str, operand: &str| format!("{hook}{{}}({})", float(operand));
+    let binary = |hook: &str, left: &str, right: &str| {
+        format!("{hook}{{}}({}, {})", float(left), float(right))
+    };
+    for (application, row) in [
+        (unary("absFloat", "-Infinity"), "float-abs-infinity"),
+        (unary("absFloat", "Infinityf"), "float-abs-infinity"),
+        (unary("absFloat", "NaN"), "float-abs-nan"),
+        (unary("negFloat", "Infinity"), "float-neg-infinity"),
+        (unary("negFloat", "NaNf"), "float-neg-nan"),
+        (unary("floorFloat", "-Infinity"), "float-floor-infinity"),
+        (binary("divFloat", "1.0", "0.0"), "float-zero-divisor"),
+        (binary("divFloat", "0.0f", "-0.0f"), "float-zero-divisor"),
+        (binary("subFloat", "1.0", "1.0"), "float-zero-result-sign"),
+        (binary("subFloat", "-0.0", "-0.0"), "float-zero-result-sign"),
+        (binary("subFloat", "0.0f", "0.0f"), "float-zero-result-sign"),
+    ] {
+        assert_eq!(marks(&application), [row], "{application}");
+        // Outside an execution the application is left as written, reading nothing (at the
+        // partial `/Float` its definedness is open too, so the step's leaf is beside `go()`).
+        let definition = special_operand(&application);
+        let outside = leaves(&run(&definition, "go{}()", ReadingMode::Default));
+        let written = (
+            format!(
+                "{:?}",
+                internal_term(&definition, &format!("doneF{{}}({application})"))
+            ),
+            vec![],
+            None,
+        );
+        assert!(
+            outside.contains(&written) && outside.iter().all(|leaf| leaf.1.is_empty()),
+            "{application}: outside an execution: {outside:#?}"
+        );
+    }
+    for application in [
+        unary("absFloat", "-1.5"),
+        unary("negFloat", "1.5f"),
+        unary("floorFloat", "2.5"),
+        binary("divFloat", "1.0", "2.0"),
+        binary("subFloat", "2.0", "1.0"),
+        binary("subFloat", "0.0", "0.0"),
+    ] {
+        assert_eq!(marks(&application), Vec::<&str>::new(), "{application}");
+    }
+}
+
 /// kk:t445-bytes2int-empty's instances: `Bytes2Int(.Bytes, BE, Unsigned)` and
 /// `Bytes2Int(.Bytes, LE, Signed)`, each the open point bytes-to-int-empty, whose default `zero`
 /// a default-mode run takes, recording it, giving 0. `Bytes2Int` is `total`, so the step's
