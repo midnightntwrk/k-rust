@@ -1319,8 +1319,11 @@ pub(crate) fn decides_symbolically(point: OpenPoint, readings: &[Option<&'static
 }
 
 /// Note that work met a point whose answer there holds in every reading of its parameter, so it
-/// neither takes a reading nor stops (an evaluation that reads only an application's
-/// definedness, where every reading gives it a value: `builtin`'s `member_order`). It still
+/// neither takes a reading nor stops: an evaluation that reads only an application's
+/// definedness where every reading the instance admits gives it a value
+/// (`builtin`'s `definedness_holds_in_every_reading`: [`some_reading_gives_no_value`] is false,
+/// or the symbol is declared `total`), or a symbolic decider's weaker statement that holds in
+/// every reading (`definedness`'s `repeat_reading_stated` under `dedup`). It still
 /// counts as an answered point ([`answered`]), so that no cache keeps the work's result and
 /// serves it to work that reads the value, which must take a reading or stop there.
 pub(crate) fn holds_in_every_reading() {

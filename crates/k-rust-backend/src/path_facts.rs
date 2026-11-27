@@ -1511,10 +1511,15 @@ pub(crate) fn suspend<T>(action: impl FnOnce() -> T) -> T {
     action()
 }
 
-/// Whether this thread is inside a [`suspend`]ed evaluation, where a chosen value defined in
-/// every model is not noted (`crate::choice_sampling::taken` follows the same rule), and where
-/// the open point collection-member-order, whose every reading defines the application, is
-/// neither read nor stopped at (`crate::builtin`'s `member_order`).
+/// Whether this thread is inside a [`suspend`]ed evaluation, one that reads only the
+/// definedness of what it evaluates: a chosen value defined in every model is not noted
+/// (`crate::choice_sampling::taken` follows the same rule), and a hook's open point is neither
+/// read nor stopped at exactly where every reading the instance admits gives the application a
+/// value (`crate::builtin`'s `definedness_holds_in_every_reading`): the parameter's entry says
+/// so of every reading (`crate::open_point::some_reading_gives_no_value` is false), or the
+/// symbol is declared `total`, which removes the readings that give none. Where some reading
+/// gives no value, the definedness read differs between the readings, and the point is
+/// answered as at a step that reads the value.
 pub(crate) fn suspended() -> bool {
     STATE.with_borrow(|state| state.suspended)
 }
