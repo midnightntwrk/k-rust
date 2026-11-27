@@ -452,7 +452,7 @@ ticket = "KK-WAVE0-S2-STR-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketStrUnnamed"
-prose = "a STRING hook's value that no sentence names, which kore.k does not carry; no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171 and t176, whose operations are total so that rest states one unnamed value (t176's at replaceAll's empty needle too) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171 and t176, whose operations are total so that rest states one unnamed value (t176's at replaceAll's empty needle too) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-SURROGATE"
@@ -685,12 +685,79 @@ construct = "memsetBytes at a negative count"
 function = "ticketMemsetNegCount (msDom)"
 prose = "kk:t460-memset-negative-count's point (unsettled, no registry row; readings no-value and rest), at every index and v."
 
+# The BYTES host tickets (a8's ruling, 2026-11-28): one per hook that krust, kore.k's host, does not
+# evaluate, their names sharing the prefix KK-WAVE0-S2-BYTES-HOST-UNEVALUATED- so that a reader sees
+# them as one group. No tool reads the prefix (this file's header): what groups tickets still reads
+# `family`, KK-WAVE0-S2 as for every BYTES ticket. Each is an implementation limit,
+# stated by its condition, never a property of K's text; each is open, and closes on its own when
+# krust evaluates that hook. Where kore.k reads the hook's signature the ticket is answered at the
+# hook (memset, bytes2hex); where it does not yet (the MInt variants, whose signatures need MINT's
+# sort-parametric sorts), no kore.k rule produces the name, and the gate's ticket stands in front of
+# it (KK-WAVE0-S2-PARAM, by a probe of BYTES.lengthMInt at SortMInt{SortW64{}} on 2026-11-28; the
+# other six by the same declaration shape, not run).
+
 [[ticket]]
-ticket = "KK-WAVE0-S2-MEMSET-HOST"
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
 family = "KK-WAVE0-S2"
 construct = "memsetBytes inside its domain: count >= 1, a run inside dest (its end at the length included, kk:t449-memset-end-bound), v within -128..127"
 function = "ticketMemsetHost (h2Value BYTES.memset at h2In)"
-prose = "K's text states the value there, dest with the run's bytes replaced by Int2Bytes(1, v, _) (domains.md:2158-2164), and kore.k, which imports BYTES (HOOK-PLAN.md 6.2 (c), increment 2), takes it from the host's BYTES.memset. krust, kore.k's host, does not evaluate BYTES.memset (e1's E4 inventory; its run halts at the application with no answer), so kore.k does not apply the hook and answers this ticket. A gap on the host's side, never a reason to compute the value in K. Every other point of memset is a rule of kore.k's own, decided before this one (t179, t447, t450, t459, t460, t478). Answered when krust evaluates BYTES.memset: the rule then applies memsetBytes, and control c307-bytesslice-memset-host's expectation waiver (FLOW.toml) goes."
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.memset (e1's E4 inventory; its run halts at the application with no answer), so at an application inside the hook's domain kore.k does not apply the host's hook and answers this ticket. There K's text states the value, dest with the run's bytes replaced by Int2Bytes(1, v, _) (domains.md:2158-2164), and kore.k, which imports BYTES (HOOK-PLAN.md 6.2 (c), increment 2), takes it from the host's hook: a limit of the host, never a reason to compute the value in K. Every other point of memset is a rule of kore.k's own, decided before this one (t179, t447, t450, t459, t460, t478). Closes when krust evaluates BYTES.memset: the rule then applies memsetBytes, and control c307-bytesslice-memset-host's expectation waiver (FLOW.toml) goes. Named KK-WAVE0-S2-MEMSET-HOST before the shared prefix."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
+family = "KK-WAVE0-S2"
+construct = "Bytes2Hex at a Bytes both of whose hexadecimal digits at every byte are 0 to 9 (.Bytes included)"
+function = "ticketBytes2HexHost (hookValue BYTES.bytes2hex, notBool hexLetter)"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.bytes2hex (e1's E4 inventory), so at such an argument kore.k does not apply the host's hook and answers this ticket. There kk:t477-bytes2hex-letter-case (settled) states the value, each byte in order as two hexadecimal digits, the more significant first, and kore.k takes it from the host's hook: a limit of the host, never a reason to compute the value in K. At a Bytes holding a digit a to f the value is one String no sentence names (t477 (4)), KK-WAVE0-S2-STR-UNNAMED, decided before any host call. Closes when krust evaluates BYTES.bytes2hex: the rule then applies Bytes2Hex, and control c308-bytesslice-t477-bytes2hex-host's expectation waiver (FLOW.toml) goes."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-GETMINT"
+family = "KK-WAVE0-S2"
+construct = "Bytes lookup at an MInt index (hook BYTES.getMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.getMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature, {Width} MInt{Width} ::= Bytes \"[\" MInt{Width} \"]\" (domains.md:2119), is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. How an MInt index is read (G15, HOOK-PLAN.md 6.2 (b)) is a point of its own. Closes when krust evaluates BYTES.getMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-LENGTHMINT"
+family = "KK-WAVE0-S2"
+construct = "lengthBytes as an MInt (hook BYTES.lengthMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.lengthMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature, {Width} MInt{Width} ::= lengthBytes(Bytes) (domains.md:2206), is sort-parametric; an application at SortMInt{SortW64{}} answered the gate's KK-WAVE0-S2-PARAM on a probe of 2026-11-28, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.lengthMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADLEFTMINT"
+family = "KK-WAVE0-S2"
+construct = "padLeftBytes at an MInt length and value (hook BYTES.padLeftMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.padLeftMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2186) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.padLeftMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADRIGHTMINT"
+family = "KK-WAVE0-S2"
+construct = "padRightBytes at an MInt length and value (hook BYTES.padRightMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.padRightMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2185) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.padRightMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-REPLACEATMINT"
+family = "KK-WAVE0-S2"
+construct = "replaceAtBytes at an MInt index (hook BYTES.replaceAtMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.replaceAtMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2153) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.replaceAtMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-SUBSTRMINT"
+family = "KK-WAVE0-S2"
+construct = "substrBytes at MInt indices (hook BYTES.substrMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.substrMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2133) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.substrMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-UPDATEMINT"
+family = "KK-WAVE0-S2"
+construct = "Bytes update at an MInt index and value (hook BYTES.updateMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.updateMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2109) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.updateMInt."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-REPLACEAT-END"

@@ -5511,9 +5511,15 @@ module KORE-NATIVE
   // (2059-2063: two's complement or unsigned, in the order given; .Bytes is t445's point, kore.k's
   // own). Where no host value is applied: memset, whose points (t449 settled, t179, t447, t450,
   // t459, t460, t478) are kore.k's own and whose value inside them is the host's BYTES.memset,
-  // which krust, kore.k's host, does not evaluate (KK-WAVE0-S2-MEMSET-HOST); padLeft and padRight
-  // (no value at a negative length or a value off 0..255, t181's settled part; elsewhere t181's
-  // open point); bytes2string and string2bytes (t461's open point at every argument).
+  // which krust, kore.k's host, does not evaluate (KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET);
+  // bytes2hex (kk:t477-bytes2hex-letter-case, settled), whose value at a Bytes with no
+  // hexadecimal letter digit is the host's BYTES.bytes2hex, which krust does not evaluate either
+  // (KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX), and at one holding a letter digit is one String
+  // no sentence names (KK-WAVE0-S2-STR-UNNAMED); padLeft and padRight (no value at a negative
+  // length or a value off 0..255, t181's settled part; elsewhere t181's open point); bytes2string
+  // and string2bytes (t461's open point at every argument). The MInt variants (getMInt, lengthMInt,
+  // padLeftMInt, padRightMInt, replaceAtMInt, substrMInt, updateMInt) are not read: their
+  // signatures need MINT's sorts, sort-parametric (MInt{Width}), which kore.k does not read.
   syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
                 | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its symbol attribute
   syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
@@ -5537,9 +5543,13 @@ module KORE-NATIVE
   rule bytesText(_, I) => "" requires I <Int 0
 
   // The carrier read back (litOf): the decoded string, each character a byte. dvRead is not
-  // widened, so no \dv a text writes at a Bytes sort reaches this rule.
+  // widened, so no \dv a text writes at a Bytes sort reaches this rule. A sort is one domain's by its
+  // one sort hook, and a token sort carries none (tokenSort), so a Bytes sort is neither STRING.String's
+  // nor a token sort; the last two conjuncts state that, making this equation, STRSLICE's litOf and
+  // t440-distinct-elements apart by complementary literals.
   rule litOf(At, S:KoreSort, L:KoreString) => bytesLit(decodeLit(unquote(kstring(L))))
-    requires domainSort(At, S, "BYTES.Bytes") [priority(40)]
+    requires domainSort(At, S, "BYTES.Bytes") andBool notBool domainSort(At, S, "STRING.String")
+             andBool notBool tokenSort(At, S) [priority(40)]
   syntax DvLit ::= bytesLit(DecLit) [function, total, symbol(bytesLit)]
   rule bytesLit(decOk(T)) => dvLitBytes(T) requires allBytes(T, 0)
   rule bytesLit(_) => dvLitNone [owise]
@@ -5593,6 +5603,7 @@ module KORE-NATIVE
   rule hookSig("BYTES.padRight") => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
   rule hookSig("BYTES.bytes2string") => hsig(ListItem("BYTES.Bytes"), "STRING.String")
   rule hookSig("BYTES.string2bytes") => hsig(ListItem("STRING.String"), "BYTES.Bytes")
+  rule hookSig("BYTES.bytes2hex") => hsig(ListItem("BYTES.Bytes"), "STRING.String")
   rule hookSig("BYTES.int2bytes") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("BYTES.Endianness"), "BYTES.Bytes")
   rule hookSig("BYTES.bytes2int") => hsig(ListItem("BYTES.Bytes") ListItem("BYTES.Endianness") ListItem("BYTES.Signedness"), "INT.Int")
   rule hookValue("BYTES.empty", .List) => hBytes(.Bytes)
@@ -5610,6 +5621,22 @@ module KORE-NATIVE
   // Bytes is every reading's at any argument.
   rule hookValue("BYTES.bytes2string", _) => hTicket(ticketBytesStringMap())
   rule hookValue("BYTES.string2bytes", _) => hTicket(ticketBytesStringMap())
+  // Bytes2Hex (kk:t477-bytes2hex-letter-case, settled; domains.md:2091, 2095), total: each byte in
+  // order as two hexadecimal digits, the more significant first. At a Bytes none of whose bytes
+  // writes a digit a to f (both digits of every byte 0 to 9, .Bytes included) that is the value,
+  // the host's BYTES.bytes2hex, which krust, kore.k's host, does not evaluate: the hook's host
+  // ticket, never the value computed in K. At a Bytes holding such a digit the value is one String
+  // no sentence names (t477 (4): no sentence names the letter case), which kore.k does not carry.
+  rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketStrUnnamed())
+    requires hexLetter(B, 0)
+  rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketBytes2HexHost())
+    requires notBool hexLetter(B, 0)
+  // Some byte at index I or after writes a hexadecimal digit of 10 or more, a letter.
+  syntax Bool ::= hexLetter(Bytes, Int) [function, total, symbol(hexLetter)]   // the Bytes, the index
+  rule hexLetter(B, I) => false requires I >=Int lengthBytes(B)
+  rule hexLetter(B:Bytes, I) => (B[I] /Int 16 >=Int 10 orBool B[I] %Int 16 >=Int 10) orBool hexLetter(B, I +Int 1)
+    requires 0 <=Int I andBool I <Int lengthBytes(B)
+  rule hexLetter(_, I) => false requires I <Int 0
   // Int2Bytes (kk:t180-int2bytes-length, settled): at a length N >= 0 the N low-order bytes of I in
   // two's complement, least significant first under LE, most significant first under BE, the
   // host's int2bytes; at N < 0 one Bytes no sentence names (the function is total), tested before
@@ -5631,6 +5658,10 @@ module KORE-NATIVE
     requires lengthBytes(B) >Int 0 andBool isEndian(E) andBool isSign(G)
   // K's constructors of the two sorts (domains.md:2044, 2054), by the attribute kore.k read; each
   // applied only behind isEndian or isSign.
+  // TODO(kk:t495-bytes-foreign-enum-value): the identification of LE, BE, Signed and Unsigned by
+  // their symbol attribute becomes a point of t495 (and of kk:t357-endianness-extended, its alias;
+  // a8's ruling on G16, 2026-11-28), added by a catalogue lane after e1's registry co-land. Once that
+  // point exists, cite it here and at kwOf; until then KK-WAVE0-S2-BYTES-ENUM stands as it is.
   syntax Endianness ::= endOf(String) [function, symbol(endOf)]
   syntax Signedness ::= signOf(String) [function, symbol(signOf)]
   rule endOf(E) => LE requires E ==String "littleEndianBytes"
@@ -5667,7 +5698,10 @@ module KORE-NATIVE
   // 0 <= 0 <= I <= L and its concat, never the host's replaceAt there.
   rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)
     requires 0 <=Int I andBool I +Int N ==Int L
-  rule replAtDom(L, I, N, _, _) => h2None requires 0 <=Int I andBool I +Int N >Int L andBool N >Int 0
+  // Past the end, I + N > L, written as neither below L nor at it: the run inside dest's guard and
+  // t178's then meet this one at a complementary literal each.
+  rule replAtDom(L, I, N, _, _) => h2None
+    requires 0 <=Int I andBool notBool I +Int N <Int L andBool notBool I +Int N ==Int L andBool N >Int 0
   // kk:t448-replaceat-empty-off-range: an empty src at I < 0 or I > L; its decided default is rest,
   // one value or none, which kore.k does not carry: the point's ticket.
   rule replAtDom(L, I, N, _, _) => h2Open(ticketReplaceAtEmpty()) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
@@ -5680,7 +5714,8 @@ module KORE-NATIVE
   rule memsetDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hInt(C)) ListItem(hInt(V))) => msDom(lengthBytes(D), I, C, V)
   // memset(dest, I, count, v) (2158-2164): count bytes of Int2Bytes(1, v, _) from I. A run inside
   // dest at v in -128..127 is the description's value, its end at L included (kk:t449-memset-end-bound,
-  // settled): the host's memset's, which kore.k does not apply (h2Value, KK-WAVE0-S2-MEMSET-HOST).
+  // settled): the host's memset's, which kore.k does not apply (h2Value,
+  // KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET).
   rule msDom(L, I, C, V) => h2In requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool msByte(V)
   // kk:t450-memset-value-range, decided default letter (memset-value-range): v outside -128..127 at
   // a run the description names has no value.
@@ -5730,8 +5765,13 @@ module KORE-NATIVE
                   | ticketMemsetEmptyValue() [function, total, symbol(ticketMemsetEmptyValue)]
                   | ticketMemsetEmptyOff()   [function, total, symbol(ticketMemsetEmptyOff)]
                   | ticketMemsetNegCount()   [function, total, symbol(ticketMemsetNegCount)]
+  // The host tickets (a8's ruling, 2026-11-28): one per BYTES hook whose value K's text states but
+  // krust, kore.k's host, does not evaluate, each an implementation limit stated by its condition,
+  // open until krust evaluates that hook (native/TICKETS.toml).
                   | ticketMemsetHost()       [function, total, symbol(ticketMemsetHost)]
-  rule ticketMemsetHost()       => "KK-WAVE0-S2-MEMSET-HOST"
+                  | ticketBytes2HexHost()    [function, total, symbol(ticketBytes2HexHost)]
+  rule ticketMemsetHost()       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
+  rule ticketBytes2HexHost()    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
   rule ticketBytesEnd()         => "KK-WAVE0-S2-BYTES-END"
   rule ticketBytesEnum()        => "KK-WAVE0-S2-BYTES-ENUM"
   rule ticketBytesUnnamed()     => "KK-WAVE0-S2-BYTES-UNNAMED"

@@ -19,7 +19,7 @@ t450-memset-value-letter). So mset(..) has no value, nor has b2i of it or c of t
 go has no successor (t03's decided default applied-blocks): the end is {}.
 What this control tells. Under t450's description the byte is 0xc8 and the end is {c(51200)}, the
 host's BYTES.memset inside its domain, which kore.k does not apply on its host krust, so
-t450-description-taken answers KK-WAVE0-S2-MEMSET-HOST there; under rest the run is not run to one
+t450-description-taken answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET there; under rest the run is not run to one
 end (t450-rest-taken answers KK-WAVE0-S2-MEMSET-VALUE). Either differs from {}.
 '''
 

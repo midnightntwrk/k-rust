@@ -18,7 +18,7 @@ Int2Bytes(1, -1, _), the byte 0xff, -1 being within -128..127 (domains.md:2158-2
 rule rewrites (kk:t06-final-configuration): the end is {c(65535)}.
 What kore.k reaches. That value is the host's BYTES.memset inside its domain (HOOK-PLAN.md section
 1, rule 5). krust, kore.k's host, does not evaluate BYTES.memset (its run halts at the application),
-so kore.k does not apply it and answers KK-WAVE0-S2-MEMSET-HOST; the expectation is waived in
+so kore.k does not apply it and answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET; the expectation is waived in
 FLOW.toml until krust evaluates it.
 What this control tells. Once the waiver goes, a memset that took the run's end at the length as
 off the range (t449's no-value) ends {}, and a byte other than Int2Bytes(1, -1, _) moves the 65535.
