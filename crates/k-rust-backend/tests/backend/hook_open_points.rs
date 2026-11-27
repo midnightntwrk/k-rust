@@ -343,6 +343,84 @@ fn the_unevaluated_hooks_are_refused_on_values_off_their_described_arguments() {
     );
 }
 
+/// The message of the leaf of `go() => wrap(application)` in default mode, the refusal's or
+/// none.
+fn halt_message(wrap: &str, application: &str) -> (u64, Option<String>) {
+    let definition = definition(&go("go{}()", wrap, application));
+    let result = run(&definition, "go{}()", ReadingMode::Default);
+    let [leaf] = result.leaves.as_slice() else {
+        panic!(
+            "{application}: expected one leaf, found {:#?}",
+            result.leaves
+        );
+    };
+    let message = match &leaf.halt_reason {
+        HaltReason::Simplification(error) => Some(error.to_string()),
+        _ => None,
+    };
+    (leaf.depth, message)
+}
+
+/// The refusal of a hook without an evaluator names the registry rows whose points are its
+/// applications off their described arguments (`registry_rows::refusal_rows`): `fillList` at a
+/// negative length alone (list-fill-negative-length, beside list-off-range), `replace` at a
+/// negative count, `memsetBytes` (memset-bounds, memset-value-range, bytes-negative-start), and
+/// any `RANGEMAP` hook (rangemap-off-domain, rangemap-improper-range), whichever a value's shape
+/// makes refused first. Contrast: `L[i <- v]` in its range has an evaluator, steps, and names no
+/// row (a hook without an evaluator and without rows is `registry_rows`' unit test's).
+#[test]
+fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
+    let pair = list(&[1, 2]);
+    let rangemap_rows = "registry row rangemap-off-domain, rangemap-improper-range";
+    for (wrap, application, rows) in [
+        (
+            "doneL",
+            fill(&pair, 0, -1),
+            "registry row list-off-range, list-fill-negative-length",
+        ),
+        (
+            "doneS",
+            replace(r#"\dv{SortString{}}("aa")"#),
+            "registry row replace-negative-count",
+        ),
+        (
+            "doneB",
+            memset(r#"\dv{SortBytes{}}("ab")"#),
+            "registry row memset-bounds, memset-value-range, bytes-negative-start",
+        ),
+        // A lookup off the empty map, refused at the map's own hook.
+        (
+            "doneK",
+            range_lookup("Lbl'Stop'RangeMap{}()"),
+            rangemap_rows,
+        ),
+        // An element whose range is improper, [5, 3).
+        (
+            "doneK",
+            range_lookup(&format!(
+                "Lbl'Unds'r'PipeDash-GT-Unds'{{}}({}, {})",
+                item(5),
+                item(3)
+            )),
+            rangemap_rows,
+        ),
+    ] {
+        let (depth, message) = halt_message(wrap, &application);
+        let message = message.unwrap_or_else(|| panic!("{application}: expected the refusal"));
+        assert_eq!(depth, 0, "{application}: {message}");
+        assert!(message.contains("unsupported hook"), "{message}");
+        assert!(message.contains(rows), "{application}: {message}");
+    }
+    // In range, with an evaluator: the step is taken, no refusal, no row.
+    assert_eq!(
+        halt_message(
+            "doneL",
+            &format!("set{{}}({pair}, {}, {})", int(1), item(9))
+        ),
+        (1, None)
+    );
+}
+
 /// On a symbolic operand each of these hooks is a partial function with no equation: the step
 /// takes its successor under `⌈f(a)⌉` and keeps a trivial leaf under `¬⌈f(a)⌉`, in both modes,
 /// taking no reading.

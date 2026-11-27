@@ -4,14 +4,18 @@
 //! `[ruling.kore.end]` has no expected end, which is told apart from every stated end, the empty
 //! one (`finals = []`) included.
 //!
-//! The same reader reads the end a native control states in its `end.toml`
-//! (`krs/semantics/kore/native/README.md`, "Controls"): its `[end]`, of the same forms, under the
-//! hypotheses its optional `readings` key names, the strict run where it names none.
+//! The same reader reads the ends a native control states in its `end.toml`
+//! (`krs/semantics/kore/native/README.md`, "Controls"): its `[[end]]` blocks, each an end of the
+//! same forms under the hypotheses its optional `readings` key names, one block strict; a caller
+//! names a set of hypotheses and gets the block under that set.
 //!
 //! The module uses no Node-API item, so `tests/expected_ends.rs` compiles it on its own: this
 //! crate's library has no test harness (its code links against Node's symbols).
 
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use k_rust::kore::{
     ast::Pattern, json as kore_json, printer::Printer as KorePrinter, validity::pattern_from_text,
@@ -176,37 +180,54 @@ pub fn to_json(ends: Option<&[ExpectedEnd]>) -> Result<String, String> {
     serde_json::to_string(&records).map_err(|error| error.to_string())
 }
 
-/// The end a native control states in its `end.toml`, under the hypotheses it names.
+/// One `[[end]]` block of a native control's `end.toml`: an end under the hypotheses it names.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ControlEnd {
-    /// The hypotheses of the optional key `readings`, each a whole id (`kk:<entry>#<reading>`),
-    /// in written order: `None` where the key is absent. `Some([])` is the empty set of
-    /// hypotheses as written; the native README reads it, as it reads the absent key, as the
-    /// strict run, and this reader keeps the two apart as written.
+    /// The hypotheses of the block's optional key `readings`, in written order: `None` where the
+    /// key is absent. Each is a whole id (`kk:<entry>#<reading>`, or another form a later
+    /// read-table gives), compared whole and never taken apart here. `Some([])` is kept apart
+    /// from the absent key as written; both name the empty set, the strict run.
     pub hypotheses: Option<Vec<String>>,
-    /// The end, `[end]`; its `assignment` is `None`.
+    /// The block's end, of the forms of `[ruling.kore.end]`; its `assignment` is `None`.
     pub end: ExpectedEnd,
 }
 
-/// The keys an `end.toml` may hold: the module whose theory is read, the argument for the end,
-/// the end, and the hypotheses it is under.
-const CONTROL_KEYS: [&str; 4] = ["argument", "end", "module", "readings"];
-const CONTROL_END: &str = "[end]";
+impl ControlEnd {
+    /// The set of hypotheses the block is under; empty for the strict block.
+    fn readings(&self) -> BTreeSet<&str> {
+        self.hypotheses
+            .iter()
+            .flatten()
+            .map(String::as_str)
+            .collect()
+    }
+}
 
-/// The end of the control in `control_dir`, read from its `end.toml`, as the JSON
+/// The keys an `end.toml` may hold: the argument for the ends, the ends, the module whose theory
+/// is read, and the marker that the module is absent from the text.
+const CONTROL_KEYS: [&str; 4] = ["argument", "end", "module", "module_absent"];
+
+/// The end the control in `control_dir` states under the set of hypotheses `readings`, read from
+/// its `end.toml` by [`control_ends`] and chosen by [`control_end_under`], as the JSON
 /// [`control_end_json`] gives.
-pub fn read_control_dir(control_dir: &Path) -> Result<String, String> {
+pub fn read_control_dir(control_dir: &Path, readings: &[String]) -> Result<String, String> {
     let control = control_dir.display().to_string();
     let text = std::fs::read_to_string(control_dir.join("end.toml"))
         .map_err(|error| format!("{control}: cannot read end.toml: {error}"))?;
-    Ok(control_end_json(&control_end(&control, &text)?))
+    let ends = control_ends(&control, &text)?;
+    Ok(control_end_json(control_end_under(
+        &control, &ends, readings,
+    )?))
 }
 
-/// The end that the `end.toml` text `text` states: its `[end]`, which it must state, of the forms
-/// of `[ruling.kore.end]`, and the hypotheses of its `readings`. A key other than `module`,
-/// `argument`, `end` and `readings` is an error, so no end is left unread. `control` names the
-/// control in errors.
-pub fn control_end(control: &str, text: &str) -> Result<ControlEnd, String> {
+/// The `[[end]]` blocks that the `end.toml` text `text` states, in written order. `end` is an
+/// array of tables, one or more; each block holds one end of the forms of `[ruling.kore.end]`
+/// and optionally `readings`, a list of distinct strings. Exactly one block is strict (it names
+/// no hypothesis), and no two blocks name one set of hypotheses, compared as sets: so each set
+/// chooses at most one block. A plain `[end]` table, an empty array, a key other than `module`,
+/// `argument`, `end` and `module_absent`, and a `module_absent` other than `true` are errors, so
+/// no end is left unread. `control` names the control in errors.
+pub fn control_ends(control: &str, text: &str) -> Result<Vec<ControlEnd>, String> {
     let root: toml::Table = text
         .parse()
         .map_err(|error| format!("{control}: end.toml is not valid TOML: {error}"))?;
@@ -215,17 +236,99 @@ pub fn control_end(control: &str, text: &str) -> Result<ControlEnd, String> {
         .find(|key| !CONTROL_KEYS.contains(&key.as_str()))
     {
         return Err(format!(
-            "{control}: end.toml has the unknown key {key:?}; its keys are module, argument, end and readings"
+            "{control}: end.toml has the unknown key {key:?}; its keys are module, argument, end and module_absent"
         ));
     }
-    let end = subtable(control, &root, "end", CONTROL_END)?
-        .ok_or_else(|| format!("{control}: end.toml states no {CONTROL_END}"))?;
-    let end = read_end(control, CONTROL_END, end, None)?;
-    let hypotheses = root
-        .get("readings")
-        .map(|value| read_hypotheses(control, value))
-        .transpose()?;
-    Ok(ControlEnd { hypotheses, end })
+    match root.get("module_absent") {
+        None | Some(toml::Value::Boolean(true)) => {}
+        Some(other) => {
+            return Err(format!(
+                "{control}: end.toml module_absent is written only as true, not {other}"
+            ));
+        }
+    }
+    let blocks = match root.get("end") {
+        None => return Err(format!("{control}: end.toml states no [[end]] block")),
+        Some(toml::Value::Array(blocks)) => blocks,
+        Some(toml::Value::Table(_)) => {
+            return Err(format!(
+                "{control}: end.toml end is a plain [end] table; a control states its ends as [[end]] blocks"
+            ));
+        }
+        Some(other) => {
+            return Err(format!(
+                "{control}: end.toml end is a {}, not an array of [[end]] blocks",
+                other.type_str()
+            ));
+        }
+    };
+    if blocks.is_empty() {
+        return Err(format!("{control}: end.toml states no [[end]] block"));
+    }
+    let mut ends: Vec<ControlEnd> = Vec::with_capacity(blocks.len());
+    for (index, block) in blocks.iter().enumerate() {
+        let name = format!("end.toml end[{index}]");
+        let toml::Value::Table(block) = block else {
+            return Err(format!(
+                "{control}: {name} is a {}, not a table",
+                block.type_str()
+            ));
+        };
+        let mut block = block.clone();
+        let hypotheses = block
+            .remove("readings")
+            .map(|value| read_hypotheses(control, &name, &value))
+            .transpose()?;
+        let end = ControlEnd {
+            hypotheses,
+            end: read_end(control, &name, &block, None)?,
+        };
+        if let Some(other) = ends
+            .iter()
+            .position(|other| other.readings() == end.readings())
+        {
+            return Err(if end.readings().is_empty() {
+                format!(
+                    "{control}: end.toml end[{other}] and end[{index}] are both strict; exactly one block names no readings"
+                )
+            } else {
+                format!(
+                    "{control}: end.toml end[{other}] and end[{index}] name one set of readings, {:?}",
+                    end.readings()
+                )
+            });
+        }
+        ends.push(end);
+    }
+    if !ends.iter().any(|end| end.readings().is_empty()) {
+        return Err(format!(
+            "{control}: end.toml has no strict [[end]] block; exactly one block names no readings"
+        ));
+    }
+    Ok(ends)
+}
+
+/// The block of `ends` whose hypotheses are the set `readings`, compared as sets; the empty set
+/// chooses the strict block. An id named twice in `readings`, and a set no block names, are
+/// errors naming the control and the set.
+pub fn control_end_under<'a>(
+    control: &str,
+    ends: &'a [ControlEnd],
+    readings: &[String],
+) -> Result<&'a ControlEnd, String> {
+    let mut set = BTreeSet::new();
+    for reading in readings {
+        if !set.insert(reading.as_str()) {
+            return Err(format!(
+                "{control}: the readings {readings:?} name {reading:?} twice; readings are a set"
+            ));
+        }
+    }
+    ends.iter()
+        .find(|end| end.readings() == set)
+        .ok_or_else(|| {
+            format!("{control}: end.toml has no [[end]] block under the readings {readings:?}")
+        })
 }
 
 /// The JSON record of a control's end: `hypotheses` (`null` or a list of strings), `kind`, `ids`
@@ -240,15 +343,15 @@ pub fn control_end_json(control: &ControlEnd) -> String {
     .to_string()
 }
 
-/// The hypotheses of an `end.toml`'s `readings`: a list of distinct strings, each kept whole.
-fn read_hypotheses(control: &str, value: &toml::Value) -> Result<Vec<String>, String> {
-    let values = array(control, "end.toml", "readings", value)?;
+/// The hypotheses of an `[[end]]` block's `readings`: a list of distinct strings, each kept whole.
+fn read_hypotheses(control: &str, name: &str, value: &toml::Value) -> Result<Vec<String>, String> {
+    let values = array(control, name, "readings", value)?;
     let mut hypotheses: Vec<String> = Vec::with_capacity(values.len());
     for (index, value) in values.iter().enumerate() {
-        let hypothesis = string(control, "end.toml", &format!("readings[{index}]"), value)?;
+        let hypothesis = string(control, name, &format!("readings[{index}]"), value)?;
         if hypotheses.contains(&hypothesis) {
             return Err(format!(
-                "{control}: end.toml readings names {hypothesis:?} twice"
+                "{control}: {name} readings names {hypothesis:?} twice"
             ));
         }
         hypotheses.push(hypothesis);

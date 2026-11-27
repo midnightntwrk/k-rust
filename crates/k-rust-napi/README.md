@@ -248,14 +248,19 @@ case's `entry.toml` (`krs/semantics/kore/SCHEMA.md`; its values there are `settl
 `status`. A missing or invalid `entry.toml`, a `[ruling]` that is no table and a `status` that is
 no string (`<entry>: [ruling] status is a <type>, not a string`) throw, naming the entry.
 
-`controlExpectedEnd(controlDir)` reads, with the same reader, the end a native control states in
-its `end.toml` (`krs/semantics/kore/native/README.md`, "Controls"): one record of its `[end]`
-(the same forms, the same check of each final), with `hypotheses`, the ids of its optional
-`readings` key (`kk:<entry>#<reading>`, each whole, in written order), `null` where the key is
-absent; the end is the one under those hypotheses. An absent key and `readings = []` are kept apart
-as written (the native README reads both as the strict run). A missing `end.toml`, one with no
-`[end]`, a key other than `module`, `argument`, `end` and `readings`, or a malformed end or
-readings throws, naming the control.
+`controlExpectedEnd(controlDir, readings = [])` reads, with the same reader, the end a native
+control states in its `end.toml` (`krs/semantics/kore/native/README.md`, "Controls") under the set
+of hypotheses `readings`. The file holds one or more `[[end]]` blocks, each an end of the same
+forms (the same check of each final) and optionally `readings`, a list of distinct hypothesis ids
+(`kk:<entry>#<reading>` or a later form, each compared whole); exactly one block is strict (no
+`readings`, or `[]`), and no two blocks name one set. The record is the block whose `readings` are
+the set asked for, compared as sets (the strict block for none), with `hypotheses`, its `readings`
+in written order, `null` where the key is absent. A block whose readings are inadmissible states
+`unsupported = "KK-…"`, given as `kind` `unsupported` with the ticket its one id. A missing
+`end.toml`; an `end` that is a plain `[end]` table or no block; no strict block or two; two blocks
+of one set; a key other than `module`, `argument`, `end` and `module_absent`; a malformed end or
+readings; an id asked for twice; and a set no block names
+(`<control>: end.toml has no [[end]] block under the readings [...]`) throw, naming the control.
 
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's

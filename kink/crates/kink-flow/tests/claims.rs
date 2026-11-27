@@ -1065,6 +1065,176 @@ fn class<'d>(document: &'d Value, program: &str) -> &'d Value {
         .unwrap_or_else(|| panic!("{program}: {document:#}"))["class"]
 }
 
+/// A definition with a set cell (`<seen>`, which `add N ;` grows), a map cell (`<env>`, which
+/// `put K V ;` binds) and a refused end whose reason is a set, so that an answer can state a set
+/// or map concatenation that has no value.
+const BAGS_K: &str = r#"
+module BAGS-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "add" Int ";" Stmt [symbol(add)]
+                | "put" Int Int ";" Stmt [symbol(put)]
+                | "end" [symbol(end)]
+                | "fail" [symbol(fail)]
+endmodule
+
+module BAGS
+  imports BAGS-SYNTAX
+  imports BASIC-K
+  imports SET
+  imports MAP
+  imports INT
+  imports BOOL
+  configuration <T> <k> $PGM:Stmt </k> <seen> .Set </seen> <env> .Map </env> </T>
+
+  rule [add]: <k> add I ; S => S ... </k> <seen> X => X SetItem(I) </seen>
+  rule [put]: <k> put A B ; S => S ... </k> <env> M => M [ A <- B ] </env>
+  rule [end]: <k> end => .K ... </k>
+
+  syntax Bool ::= done(TCell) [function, total, symbol(done)]
+  rule done(<T> <k> .K </k> _:SeenCell _:EnvCell </T>) => true
+  rule done(_) => false [owise]
+
+  syntax Bool ::= failed(TCell) [function, total, symbol(failed)]
+  rule failed(<T> <k> fail </k> _:SeenCell _:EnvCell </T>) => true
+  rule failed(_) => false [owise]
+
+  syntax Set ::= why(TCell) [function, symbol(why)]
+  rule why(<T> <k> fail </k> _:SeenCell _:EnvCell </T>) => SetItem(7)
+endmodule
+"#;
+
+/// A SET or MAP concatenation two of whose operands certainly share an element or a key has no
+/// value (kk:t35-set-concat-overlap), so an answer that states one is no value of the cell: the
+/// comparison is `different`, its difference's `no_value` naming the concatenation, what its
+/// operands share and the answer, whether the duplicate is a set's element or a map's key, in a
+/// cell or in a refusal's reason. Two answers that state the same such term are different too,
+/// never one canonical form. The same answers without the duplicate (a set written in another
+/// order) agree.
+#[test]
+fn an_answer_whose_set_or_map_shares_an_element_has_no_value() {
+    let dir = scratch("no-value");
+    fs::write(dir.join("bags.k"), BAGS_K).unwrap();
+    let head = "[spec]\nentry = \"bags.k\"\nmain_module = \"BAGS\"\nsyntax_module = \
+                \"BAGS-SYNTAX\"\n\n[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
+                [[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"why\"\n\n\
+                [[program]]\nid = \"bags\"\ntext = \"add 1 ; add 2 ; put 1 2 ; end\"\n\n\
+                [[program]]\nid = \"fail\"\ntext = \"fail\"\n\n[[projection]]\nname = \
+                \"cells\"\ncompare = [\"seen\", \"env\"]\n\n[[projection]]\nname = \
+                \"accepts\"\nkind = \"accepts\"\n\n";
+    let subject = |name: &str, seen: &str, env: &str, reason: &str| {
+        let script = format!("{name}.sh");
+        fs::write(
+            dir.join(&script),
+            format!(
+                "req=$(cat)\ncase \"$req\" in\n  *'\"$text\":\"fail\"'*) printf '%s\\n' \
+                 '{{\"end\": \"rejected\", \"readings\": [], \"refused\": {{\"end\": \
+                 \"failed\", \"reason\": \"{reason}\"}}}}' ;;\n  *) printf '%s\\n' '{{\"end\": \
+                 \"final\", \"readings\": [], \"cells\": {{\"seen\": \"{seen}\", \"env\": \
+                 \"{env}\"}}}}' ;;\nesac\n"
+            ),
+        )
+        .unwrap();
+        format!(
+            "[[implementation]]\nname = \"{name}\"\ngiven = \"inputs\"\ncommand = [\"sh\", \
+             \"{script}\"]\nviews = [{{ projection = \"accepts\" }}, {{ projection = \
+             \"cells\" }}]\n\n"
+        )
+    };
+    let flow = format!(
+        "{}{}{}{}{}{}",
+        subject("right", "SetItem(2) SetItem(1)", "1 |-> 2", "SetItem(7)"),
+        subject(
+            "twice",
+            "SetItem(1) SetItem(1) SetItem(2)",
+            "1 |-> 2",
+            "SetItem(7) SetItem(7)"
+        ),
+        subject(
+            "again",
+            "SetItem(1) SetItem(1) SetItem(2)",
+            "1 |-> 2",
+            "SetItem(7) SetItem(7)"
+        ),
+        subject(
+            "rebound",
+            "SetItem(1) SetItem(2)",
+            "1 |-> 2 1 |-> 3",
+            "SetItem(7)"
+        ),
+        check("pair", "cells", "[\"twice\", \"again\"]", ""),
+        check("all", "cells", "\"all\"", ""),
+    );
+    let (document, status) = compare_flow(&dir, head, &flow, &[]);
+    assert_eq!(status, EXIT_NO, "{document:#}");
+    assert_eq!(
+        entry(&document, "right", "bags", "cells")["verdict"],
+        "equal",
+        "{document:#}"
+    );
+    let twice = entry(&document, "twice", "bags", "cells");
+    assert_eq!(twice["verdict"], "different", "{document:#}");
+    assert_eq!(
+        twice["difference"]["no_value"],
+        "no value: `_Set_` shares `SetItem ( 1 )` in the implementation's answer",
+        "{document:#}"
+    );
+    assert!(
+        twice["difference"].get("unevaluated").is_none(),
+        "{document:#}"
+    );
+    let rebound = entry(&document, "rebound", "bags", "cells");
+    assert_eq!(
+        json!([
+            rebound["verdict"],
+            rebound["difference"]["cell"],
+            rebound["distance"]
+        ]),
+        json!(["different", "env", {"differing_cells": 1, "compared_cells": 2}]),
+        "{document:#}"
+    );
+    assert_eq!(
+        rebound["difference"]["no_value"],
+        "no value: `_Map_` shares `1` in the implementation's answer",
+        "{document:#}"
+    );
+    // Two answers stating one term with no value are two classes, not one.
+    let pair = check_row(&document, "pair", "bags");
+    assert_eq!(
+        json!([pair[0], pair[1]]),
+        json!(["does-not-hold", [["twice"], ["again"]]]),
+        "{document:#}"
+    );
+    assert_eq!(
+        full_row(&document, "pair", "bags")["detail"]["difference"]["no_value"],
+        "no value: `_Set_` shares `SetItem ( 1 )` in the first answer",
+        "{document:#}"
+    );
+    let refused = &full_row(&document, "pair", "fail")["detail"]["difference"];
+    assert_eq!(
+        json!([refused["at"], refused["no_value"]]),
+        json!([
+            "refused",
+            "no value: `_Set_` shares `SetItem ( 7 )` in the first answer"
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        check_row(&document, "all", "bags")[1],
+        json!([
+            ["specification", "right"],
+            ["twice"],
+            ["again"],
+            ["rebound"]
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        check_row(&document, "all", "fail")[1],
+        json!([["specification", "right", "rebound"], ["twice"], ["again"]]),
+        "{document:#}"
+    );
+}
+
 /// The row of `implementation` on `program`.
 #[track_caller]
 fn row<'d>(document: &'d Value, implementation: &str, program: &str) -> &'d Value {

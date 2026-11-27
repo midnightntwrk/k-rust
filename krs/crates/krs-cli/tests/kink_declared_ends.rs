@@ -453,12 +453,14 @@ const THREE_REJECTIONS: &str = "[[implementation]]\nname = \"rejecting\"\n\
 /// Where two refused ends hold at one end (`crate::caught` and `crate::trapped`, each reason
 /// 1), the declared class an expectation and an answer's refusal are compared with is every
 /// refusal:
-/// - an expectation is checked as `krs run --case` checks it: naming a refusal among them with
-///   its reason holds, naming one with another reason does not, and stating the class alone
+/// - an expectation is checked as `krs run --case` checks it: listing every refusal holds,
+///   each entry's reason compared where it states one; naming a single refusal does not, even
+///   one of them with its reason, since the end's answer is both; stating the class alone
 ///   holds;
 /// - a rejection that agrees with one of them is not compared (one answer against several
-///   refusals is inclusion); one naming one of them with another reason, or naming a refused
-///   end that does not hold there, is different.
+///   refusals is inclusion), and the compare summary counts it (`krs.several_ends`); one naming
+///   one of them with another reason, or naming a refused end that does not hold there, is
+///   different.
 #[test]
 fn several_refused_ends_are_compared_as_every_refusal() {
     let expect = |stated: &str| {
@@ -468,7 +470,19 @@ fn several_refused_ends_are_compared_as_every_refusal() {
     };
     let package = Package::with_implementations(
         &[
-            ("trap", &expect("end = \"crate::trapped\"\nreason = 1\n")),
+            (
+                "trap",
+                &expect(
+                    "refusals = [{ end = \"crate::trapped\", reason = 1 }, { end = \"crate::caught\", reason = 1 }]\n",
+                ),
+            ),
+            (
+                "partial",
+                &expect(
+                    "refusals = [{ end = \"crate::trapped\", reason = 1 }, { end = \"crate::caught\" }]\n",
+                ),
+            ),
+            ("one", &expect("end = \"crate::trapped\"\nreason = 1\n")),
             ("other", &expect("end = \"crate::trapped\"\nreason = 2\n")),
             ("class", &expect("class = \"refused\"\n")),
         ],
@@ -484,6 +498,8 @@ fn several_refused_ends_are_compared_as_every_refusal() {
     let document = json_of(&package.kink("coverage", &[]));
     for (case, verdict) in [
         ("trap", "holds"),
+        ("partial", "holds"),
+        ("one", "does-not-hold"),
         ("other", "does-not-hold"),
         ("class", "holds"),
     ] {
@@ -515,6 +531,24 @@ fn several_refused_ends_are_compared_as_every_refusal() {
             .is_some_and(|detail| detail
                 .contains("`crate::trapped` agrees with one of the several refusals")),
         "{among:#}"
+    );
+    // The summary counts the views not compared at several ends: `rejecting`'s on each case,
+    // every one at the trap, its view required.
+    let cases = document["programs"].as_array().map_or(0, Vec::len);
+    assert_eq!(cases, 5, "{document:#}");
+    assert_eq!(
+        document["summary"]["krs"]["several_ends"],
+        json!({"not_compared": cases, "required": cases}),
+        "{:#}",
+        document["summary"]
+    );
+    let text = String::from_utf8(package.kink("compare", &["--output", "text"]).stdout).unwrap();
+    assert!(
+        text.contains(&format!(
+            "not compared at several ends (one answer against several of the definition's, \
+             which compare does not decide): {cases} ({cases} required)"
+        )),
+        "{text}"
     );
     let wrong = accepts("wrong-reason");
     assert_eq!(wrong["verdict"], "different", "{wrong:#}");

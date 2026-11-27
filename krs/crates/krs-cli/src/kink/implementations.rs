@@ -1016,6 +1016,80 @@ impl Vocabulary for KrsImplementations {
     }
 }
 
+/// The reason of a view not compared because the definition gives several ends, or several
+/// refusals, where the answer gives one (kink-flow's `NotCompared::SeveralEnds`).
+const SEVERAL_ENDS: &str = "several-ends";
+
+/// Add to each compare summary in `document` the count of its views not compared at several
+/// ends: `summary.krs.several_ends = {not_compared, required}`, over the views of `rows` beside
+/// it whose verdict is `not-compared` for the reason `several-ends`, and those of them that are
+/// required.
+///
+/// kink-flow's summary counts every `not-compared` verdict as one, whatever its reason. A view
+/// not compared at several ends is one whose answer may be one of the definition's answers there
+/// (an answer agreeing with one of several refusals, or with some of several ends): compare
+/// does not decide it, so it is never a difference, and a corpus whose answers all fall there
+/// would show no finding while comparing nothing there. The count shows that in the summary.
+/// A compare summary is an object `summary` whose `verdicts` counts `not-compared`, beside an
+/// array `rows` (the compare document's own, and each program's part a coverage or admit
+/// document embeds); the count is a function of the rows, so annotating twice gives what
+/// annotating once does.
+pub(crate) fn count_several_ends(document: &mut Value) {
+    match document {
+        Value::Object(object) => {
+            let counts = match (object.get("summary"), object.get("rows")) {
+                (Some(summary), Some(Value::Array(rows)))
+                    if summary["verdicts"].get("not-compared").is_some() =>
+                {
+                    let several = rows
+                        .iter()
+                        .flat_map(|row| row["views"].as_array().into_iter().flatten())
+                        .filter(|view| {
+                            view["verdict"] == "not-compared" && view["reason"] == SEVERAL_ENDS
+                        });
+                    let (mut all, mut required) = (0_usize, 0_usize);
+                    for view in several {
+                        all += 1;
+                        required += usize::from(view["required"] == true);
+                    }
+                    Some(json!({"not_compared": all, "required": required}))
+                }
+                _ => None,
+            };
+            if let Some(counts) = counts
+                && let Some(summary) = object.get_mut("summary").and_then(Value::as_object_mut)
+            {
+                let krs = summary
+                    .entry("krs")
+                    .or_insert_with(|| Value::Object(serde_json::Map::new()));
+                if let Some(krs) = krs.as_object_mut() {
+                    krs.insert("several_ends".into(), counts);
+                }
+            }
+            for (key, value) in object.iter_mut() {
+                if key != "summary" {
+                    count_several_ends(value);
+                }
+            }
+        }
+        Value::Array(values) => values.iter_mut().for_each(count_several_ends),
+        _ => {}
+    }
+}
+
+/// The line `--output text` adds after a compare document's own text where some view was not
+/// compared at several ends ([`count_several_ends`]): kink-flow's verdict line counts them among
+/// every `not-compared`. `None` where none was, or the document has no compare summary.
+pub(crate) fn several_ends_line(document: &Value) -> Option<String> {
+    let counts = &document["summary"]["krs"]["several_ends"];
+    let all = counts["not_compared"].as_u64().filter(|all| *all > 0)?;
+    Some(format!(
+        "not compared at several ends (one answer against several of the definition's, which \
+         compare does not decide): {all} ({} required)\n",
+        counts["required"].as_u64().unwrap_or(0)
+    ))
+}
+
 /// The two sides of a comparison, named as a difference shows them.
 fn sides<'e>(definition: &'e Ends, answered: &'e Ends) -> [Side<'e>; 2] {
     [
