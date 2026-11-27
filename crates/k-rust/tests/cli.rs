@@ -23950,17 +23950,23 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         r"\bottom{SortGeneratedTopCell{}}()",
         "{stderr}"
     );
-    assert!(
-        stderr.contains(
-            "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
-        ),
+    // The run takes the reading at many steps; the warning is printed once per run per point.
+    assert_eq!(
+        stderr
+            .matches(
+                "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
+            )
+            .count(),
+        1,
         "{stderr}"
     );
     // The contrast: a strict run takes no reading of the point, so it halts at the first step
-    // that depends on it, naming the parameter, and gives no configuration. That is the first
-    // step: each rule's `<task>` pattern sits beside the collection's frame, which takes the
-    // collection's other tasks only under `hook-carries` (under `dedup` it may hold the matched
-    // task again).
+    // that depends on it, naming the parameter, and gives no configuration: strict's contract of
+    // withholding at every open point, here hook-at-declared-sort. That is the first step: the
+    // rule that applies there matches its `<task>` beside the collection's frame, which takes
+    // the collection's other tasks only under `hook-carries` (under `dedup` it may hold the
+    // matched task again). A rule whose `<task>` matches no task of the collection is refuted
+    // in every reading and reads nothing.
     let (success, stdout, stderr) = set_cell_run(&["--strict-readings"]);
     assert!(!success, "strict Set-cell variant: {stdout}");
     assert!(
@@ -24132,13 +24138,15 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
     // no successor, warning that it took the reading
     // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The undefined step is
     // reported at the depth it would reach. A strict run halts at the state of the first step
-    // that depends on the point: for `pos-two.pgm` and `pos2-two.pgm` that is the undefined
-    // step's, one depth earlier; for `two.pgm` an earlier step, at depth 7, already depends on
-    // it, which the default run also answers by `hook-carries`.
+    // that depends on the point, strict's contract of withholding at every open point, here
+    // hook-at-declared-sort: that is the first step, whose rule matches a `<task>` beside the
+    // collection's frame, which takes the collection's other tasks only under `hook-carries`
+    // (under `dedup` it may hold the matched task again). The default run answers that match
+    // by `hook-carries` too, and its answers are unchanged.
     for (program, depth, strict_depth) in [
-        ("pos-two.pgm", 11, 10),
-        ("pos2-two.pgm", 11, 10),
-        ("two.pgm", 12, 7),
+        ("pos-two.pgm", 11, 0),
+        ("pos2-two.pgm", 11, 0),
+        ("two.pgm", 12, 0),
     ] {
         let output = run(program);
         let stderr = String::from_utf8_lossy(&output.stderr);
