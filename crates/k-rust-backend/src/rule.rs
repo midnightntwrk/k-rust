@@ -477,7 +477,7 @@ pub struct ComputedRuleAttributes {
     /// does not hold (`crate::hookless::written_literals`): a step of it reads
     /// kk:t440-hookless-token-dv there unless a term its match binds holds each of them
     /// (`crate::hookless::written_unheld`). Set when the definition is loaded.
-    pub written_hookless_literals: Arc<[Term]>,
+    pub written_hookless_literals: Arc<Vec<Term>>,
     /// For a function or simplification equation, what the arguments of its left-hand side
     /// state about the roots of a matching subject's arguments
     /// (`matching::LeftSideKey`): the term scan does not attempt the equation on a subject the
@@ -2695,7 +2695,7 @@ pub fn internalize_axiom(
                 rule.computed_attributes.hookless_repeated =
                     Arc::new(crate::hookless::repeated_variables(rule));
                 rule.computed_attributes.written_hookless_literals =
-                    crate::hookless::written_literals(rule).into();
+                    Arc::new(crate::hookless::written_literals(rule));
             }
             InternalizedRule::Predicate(rule) => rule.open_literals = Arc::clone(&open_literals),
         }
