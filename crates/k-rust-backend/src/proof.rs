@@ -2335,6 +2335,12 @@ fn apply_claim_noting_instance(
 ) -> Stoppable<ClaimApplication> {
     let claim = freshen_claim(claim, subject, fresh_counter);
     let claim_variables = variables_of_claim(&claim);
+    // The claim's initial match withholds a match by one instance at a non-free head: a pair the
+    // matcher leaves open is recovered and unified below, which keeps it as a condition
+    // equivalent to the pair, the exact answer. Taking an instance where no exact answer exists
+    // is open work (krust-proof-initial-instance): the initial match takes an instance only once
+    // the proof can hold the non-instance cases as a withheld remainder, which a
+    // `ClaimApplication::Applied` remainder is not (it is a state to prove like any other).
     let matched = match_terms_in_definition(
         MatchMode::Rewrite,
         definition,
@@ -3694,6 +3700,150 @@ mod tests {
         };
         assert_eq!(patterns.len(), 1, "{patterns:#?}");
         assert!(remainder.is_none(), "{remainder:#?}");
+    }
+
+    /// A map of `SortKey` keys to `SortS` values in `mapState`, `w` and `v` constructors around
+    /// the values, `f` a declared function and `g` a constructor.
+    fn instance_claim_definition() -> BackendDefinition {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortKey{} [hasDomainValues{}()]
+                sort SortS{} []
+                hooked-sort SortMap{}
+                    [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+                sort SortState{} []
+                hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+                hooked-symbol mapItem{}(SortKey{}, SortS{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                symbol a{}() : SortS{} [constructor{}(), functional{}()]
+                symbol c{}() : SortS{} [constructor{}(), functional{}()]
+                symbol d{}() : SortS{} [constructor{}(), functional{}()]
+                symbol w{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                symbol v{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                symbol f{}(SortS{}) : SortS{} [function{}(), functional{}(), no-evaluators{}()]
+                symbol mapState{}(SortMap{}) : SortState{} [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortS{}) : SortState{} [constructor{}(), functional{}(), injective{}()]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+    }
+
+    /// The one-path claim `mapState(K |-> w(head(X)) REST) => done(X)`, `requires X = d` where
+    /// `refuted`.
+    fn instance_claim(
+        definition: &BackendDefinition,
+        head: &str,
+        refuted: bool,
+    ) -> ReachabilityClaim {
+        let constraints = if refuted {
+            vec![crate::rule::Predicate::Equals(
+                term(definition, "X:SortS{}"),
+                term(definition, "d{}()"),
+            )]
+        } else {
+            Vec::new()
+        };
+        ReachabilityClaim {
+            lhs: Pattern {
+                term: term(
+                    definition,
+                    &format!(
+                        "mapState{{}}(mapConcat{{}}(mapItem{{}}(K:SortKey{{}}, w{{}}({head}{{}}(X:SortS{{}}))), REST:SortMap{{}}))"
+                    ),
+                ),
+                constraints,
+            },
+            rhs: vec![Pattern {
+                term: term(definition, "done{}(X:SortS{})"),
+                constraints: Vec::new(),
+            }],
+            existentials: BTreeSet::new(),
+            mode: crate::claim::ReachabilityMode::OnePath,
+            attributes: crate::claim::ClaimAttributes {
+                label: Some("instance".into()),
+                unique_id: "instance".into(),
+                trusted: false,
+                source: None,
+                location: None,
+                sentence: 0,
+            },
+            unstated: None,
+            open_literals: Vec::new(),
+        }
+    }
+
+    /// A claim whose left-hand side meets the state only by one instance at a non-free head:
+    /// `mapState(K |-> w(f(X)) REST)` against `mapState(k1 |-> w(f(a)) k2 |-> v(c))`. The claim's
+    /// match solves the map pair without narrowing, so the open `f(X) = f(a)` has no exact answer
+    /// and is matched by the instance `X = a` (the `k2` entry clashes at `w` against `v`, so the
+    /// instance is the one solution). The state is that instance of the left-hand side, so the
+    /// claim applies and reaches `done(a)`, covering the state. Where the claim's `requires X = d`
+    /// is false at that instance, it refutes only the instance: another `X` with `f(X) = f(a)` may
+    /// satisfy it, so the verdict is the withheld `UnstatedFact(Injectivity(f))`, not
+    /// `NotApplicable`. Contrast: through the constructor `g`, `X = a` is forced, the claim
+    /// applies alike, and the false `requires` is `NotApplicable`.
+    #[test]
+    fn a_claim_matched_by_one_instance_withholds_its_not_applicable_verdict() {
+        let definition = instance_claim_definition();
+        for head in ["f", "g"] {
+            let subject = Pattern {
+                term: term(
+                    &definition,
+                    &format!(
+                        r#"mapState{{}}(mapConcat{{}}(mapItem{{}}(\dv{{SortKey{{}}}}("k1"), w{{}}({head}{{}}(a{{}}()))), mapItem{{}}(\dv{{SortKey{{}}}}("k2"), v{{}}(c{{}}()))))"#
+                    ),
+                ),
+                constraints: Vec::new(),
+            };
+            let apply = |refuted: bool| {
+                let mut fresh = crate::fresh::FreshCounter::default();
+                apply_claim(
+                    &definition,
+                    &instance_claim(&definition, head, refuted),
+                    &subject,
+                    ProofOptions::default(),
+                    &NoSolver,
+                    &mut fresh,
+                )
+                .expect("no stop is armed")
+            };
+            let ClaimApplication::Applied {
+                patterns,
+                remainder,
+            } = apply(false)
+            else {
+                panic!("{head}: the claim applies at its instance");
+            };
+            assert_eq!(
+                patterns
+                    .iter()
+                    .map(|pattern| &pattern.term)
+                    .collect::<Vec<_>>(),
+                vec![&term(&definition, "done{}(a{}())")],
+                "{head}: {patterns:#?}"
+            );
+            assert!(remainder.is_none(), "{head}: {remainder:#?}");
+
+            let verdict = match apply(true) {
+                ClaimApplication::Applied { .. } => "applied".to_owned(),
+                ClaimApplication::NotApplicable => "not applicable".to_owned(),
+                ClaimApplication::Indeterminate(reason) => format!("{reason:?}"),
+            };
+            let expected = if head == "f" {
+                format!(
+                    "{:?}",
+                    ClaimIndeterminateReason::UnstatedFact(
+                        crate::matching::MissingFact::Injectivity("f".into())
+                    )
+                )
+            } else {
+                "not applicable".to_owned()
+            };
+            assert_eq!(verdict, expected, "{head}");
+        }
     }
 
     fn claim_requires_definition() -> BackendDefinition {
