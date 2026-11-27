@@ -124,14 +124,14 @@ def e268 : FnEqn :=
   ⟨[("VarI", Srt.int)], 322, [(Srt.int, .var 0, none)], Srt.ident, none,
     .app 321 [.app stringConcat [.dv Srt.string (.tok "_"), .app int2String [.var 0]]]⟩
 
-theorem e268_text : U.ax268.ax.pattern = e268.patR ∧ U.ax268.ax.sortVars = [KoreAML.Rv] ∧ e268.regular = true ∧
+theorem e268_text : U.ax268.ax.pattern = e268.patR c.registryNames ∧ U.ax268.ax.sortVars = [KoreAML.Rv] ∧ e268.regular c.registryNames = true ∧
     e268.typedLk c.sortOf lacked = true ∧ (trS U.ax268).pat = (trAxiom [] [] U.ax268).pat := by
   decide +kernel
 
-theorem fun_text : U.ax110.ax.pattern = funPatR freshIdSig ∧ U.ax110.ax.sortVars = [KoreAML.Rv] ∧
-    funReg freshIdSig = true ∧ (trS U.ax110).pat = (trAxiom [] [] U.ax110).pat ∧
-    U.ax48.ax.pattern = funPatR string2IdSig ∧ U.ax48.ax.sortVars = [KoreAML.Rv] ∧
-    funReg string2IdSig = true ∧ (trS U.ax48).pat = (trAxiom [] [] U.ax48).pat ∧
+theorem fun_text : U.ax110.ax.pattern = funPatR c.registryNames freshIdSig ∧ U.ax110.ax.sortVars = [KoreAML.Rv] ∧
+    funReg c.registryNames freshIdSig = true ∧ (trS U.ax110).pat = (trAxiom [] [] U.ax110).pat ∧
+    U.ax48.ax.pattern = funPatR c.registryNames string2IdSig ∧ U.ax48.ax.sortVars = [KoreAML.Rv] ∧
+    funReg c.registryNames string2IdSig = true ∧ (trS U.ax48).pat = (trAxiom [] [] U.ax48).pat ∧
     sigLk lacked freshIdSig.name = some freshIdSig ∧ sigLk lacked string2IdSig.name = some string2IdSig := by
   decide +kernel
 

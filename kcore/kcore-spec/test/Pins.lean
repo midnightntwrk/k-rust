@@ -415,14 +415,16 @@ example (c : Semantics) (h : String × List Kore.KSort) :
 example (s : Srt) : regSrtK s = KoreAML.srt (regSortNames.getD s "") := rfl
 
 example (k : Kore.Definition) (it : KoreAML.Item) : surplusItem k it =
-    ((List.range nRegSorts).any (fun s =>
-      let n := "Sort" ++ regSortNames.getD s ""
+    (let N := Parse.namesOf k
+     (List.range nRegSorts).any (fun s =>
+      let n := "Sort" ++ N.sortNameOf s
       !(k.sortDecls.any fun sd => sd.name == n && sd.params.isEmpty) &&
         it.pat == (KoreAML.sortConstantItem ⟨n, [], false⟩).pat) ||
     hookSigs.any (fun h =>
-      let n := regSymNames.getD h.name ""
+      let n := registrySpelling N.syms (regSymNames.getD h.name "")
       !(k.symbolDecls.any fun sd => sd.name == n && sd.params.isEmpty) &&
-        it.pat == (KoreAML.arityItem ⟨n, [], h.args.map regSrtK, regSrtK h.result, false, []⟩).pat)) := rfl
+        it.pat == (KoreAML.arityItem ⟨n, [], h.args.map (fun s => KoreAML.srt (N.sortNameOf s)),
+          KoreAML.srt (N.sortNameOf h.result), false, []⟩).pat)) := rfl
 
 section AttrsAgreePins
 open AttrsAgree
@@ -460,7 +462,7 @@ example (s : String) : digitsNat s =
      else some (cs.foldl (fun a ch => a * 10 + (ch.toNat - 48)) 0)) := rfl
 
 example (as : List Kore.AppPattern) : prioOf as =
-    (if has as "owise" then 200 else match (strArg as "priority").bind digitsNat with
+    (if has as "owise" then (Spec.numOf as).equationPolicy.least else match (strArg as "priority").bind digitsNat with
       | some n => n
       | none => 50) := rfl
 

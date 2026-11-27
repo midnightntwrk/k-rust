@@ -295,9 +295,9 @@ text's sentences of them are read and none is listed unread (`noSortPredicate`);
 example : predOf Srt.range = some 375 ∧ predOf Srt.rangeMap = some 377 ∧
     regSymNames[375]? = some "LblisRange" ∧ regSymNames[377]? = some "LblisRangeMap" := by
   decide +kernel
-example : KCore.Parse.isNoPredName "LblisRange" = false ∧ KCore.Parse.isNoPredName "LblisRangeMap" = false ∧
-    KCore.Parse.isNoPredName "LblisK" = false ∧ KCore.Parse.isNoPredName "LblisKItem" = false ∧
-    KCore.Parse.isNoPredName "LblisInt" = false ∧ KCore.Parse.isNoPredName "LblisExp" = false := by
+example : KCore.Parse.isNoPredName .empty "LblisRange" = false ∧ KCore.Parse.isNoPredName .empty "LblisRangeMap" = false ∧
+    KCore.Parse.isNoPredName .empty "LblisK" = false ∧ KCore.Parse.isNoPredName .empty "LblisKItem" = false ∧
+    KCore.Parse.isNoPredName .empty "LblisInt" = false ∧ KCore.Parse.isNoPredName .empty "LblisExp" = false := by
   decide +kernel
 
 /-! `keys` interpreted, at `KeysSorted.cK` (the Range constructor, Range below KItem): `hook_sorted`

@@ -51,16 +51,16 @@ theorem shapesOKH (H : HookParams) : (cH H).shapesOK = true := (by decide +kerne
 
 theorem law53 (H : HookParams) : EntailsAtValues (cH H) U.ax53 (trS U.ax53).pat := by
   rw [(by decide +kernel : (trS U.ax53).pat = (trAxiom [] [] U.ax53).pat)]
-  exact InertEv.listLaw_ev (coreOKH H) (shapesOKH H) (Or.inl rfl) U.ax53 (by decide +kernel) (by decide +kernel)
+  exact InertEv.listLaw_ev (coreOKH H) (shapesOKH H) (Or.inl rfl) U.ax53 (by decide_text_names) (by decide +kernel)
 
 theorem law54 (H : HookParams) : EntailsAtValues (cH H) U.ax54 (trS U.ax54).pat := by
   rw [(by decide +kernel : (trS U.ax54).pat = (trAxiom [] [] U.ax54).pat)]
-  exact InertEv.listLaw_ev (coreOKH H) (shapesOKH H) (Or.inr (Or.inl rfl)) U.ax54 (by decide +kernel)
+  exact InertEv.listLaw_ev (coreOKH H) (shapesOKH H) (Or.inr (Or.inl rfl)) U.ax54 (by decide_text_names)
     (by decide +kernel)
 
 theorem law55 (H : HookParams) : EntailsAtValues (cH H) U.ax55 (trS U.ax55).pat := by
   rw [(by decide +kernel : (trS U.ax55).pat = (trAxiom [] [] U.ax55).pat)]
-  exact InertEv.listLaw_ev (coreOKH H) (shapesOKH H) (Or.inr (Or.inr rfl)) U.ax55 (by decide +kernel)
+  exact InertEv.listLaw_ev (coreOKH H) (shapesOKH H) (Or.inr (Or.inr rfl)) U.ax55 (by decide_text_names)
     (by decide +kernel)
 
 /-- The reader's class of the three sentences. -/

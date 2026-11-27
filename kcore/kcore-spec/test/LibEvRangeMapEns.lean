@@ -45,7 +45,7 @@ theorem shapesOKH (H : HookParams) : (cH H).shapesOK = true := (by decide +kerne
 theorem law67 (H : HookParams) (hA : (cH H).rangeMapAssocEq) :
     EntailsAtValues (cH H) U.ax67 (trS U.ax67).pat := by
   rw [(by decide +kernel : (trS U.ax67).pat = (trAxiom [] [] U.ax67).pat)]
-  exact LibEv.rmAssoc_ev (coreOKH H) U.ax67 (by decide +kernel) hA (by decide +kernel)
+  exact LibEv.rmAssoc_ev (coreOKH H) U.ax67 (by decide +kernel) hA (by decide_text_names)
 
 /-- 67 under `HookParams.none`, which gives `_RangeMap_` no value. -/
 theorem law67_none : EntailsAtValues (cH HookParams.none) U.ax67 (trS U.ax67).pat :=
@@ -58,12 +58,12 @@ theorem law67_lib : EntailsAtValues (cH HookParams.lib) U.ax67 (trS U.ax67).pat 
 /-- **The right unit (68)**, entailed at values for every H. -/
 theorem law68 (H : HookParams) : EntailsAtValues (cH H) U.ax68 (trS U.ax68).pat := by
   rw [(by decide +kernel : (trS U.ax68).pat = (trAxiom [] [] U.ax68).pat)]
-  exact LibEv.rmUnitR_ev (coreOKH H) U.ax68 (by decide +kernel) (shapesOKH H) (by decide +kernel)
+  exact LibEv.rmUnitR_ev (coreOKH H) U.ax68 (by decide +kernel) (shapesOKH H) (by decide_text_names)
 
 /-- **The left unit (69)**, entailed at values for every H. -/
 theorem law69 (H : HookParams) : EntailsAtValues (cH H) U.ax69 (trS U.ax69).pat := by
   rw [(by decide +kernel : (trS U.ax69).pat = (trAxiom [] [] U.ax69).pat)]
-  exact LibEv.rmUnitL_ev (coreOKH H) U.ax69 (by decide +kernel) (shapesOKH H) (by decide +kernel)
+  exact LibEv.rmUnitL_ev (coreOKH H) U.ax69 (by decide +kernel) (shapesOKH H) (by decide_text_names)
 
 /-! ## Range's no-junk sentence (152) -/
 

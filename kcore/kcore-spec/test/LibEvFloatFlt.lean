@@ -64,14 +64,14 @@ theorem floatShapeOKH (H : HookParams) : (cH H).floatShapeOK = true := floatShap
 
 theorem ev254 (H : HookParams) : EntailsAtValues (cH H) U.ax254 (trS U.ax254).pat := by
   rw [(by decide +kernel : (trS U.ax254).pat = (trAxiom [] [] U.ax254).pat)]
-  exact LibEv.fnNeFloat_ev (coreOKH H) U.ax254 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnNeFloat_ev (coreOKH H) U.ax254 (by decide_text_names) (by decide +kernel)
 
 theorem ev254_lib : EntailsAtValues (cH HookParams.lib) U.ax254 (trS U.ax254).pat :=
   ev254 HookParams.lib
 
 theorem ev321 (H : HookParams) (hc : (cH H).isInfiniteEq) : EntailsAtValues (cH H) U.ax321 (trS U.ax321).pat := by
   rw [(by decide +kernel : (trS U.ax321).pat = (trAxiom [] [] U.ax321).pat)]
-  exact LibEv.fnIsInfinite_ev (coreOKH H) hc U.ax321 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnIsInfinite_ev (coreOKH H) hc U.ax321 (by decide_text_names) (by decide +kernel)
 
 theorem ev321_lib : EntailsAtValues (cH HookParams.lib) U.ax321 (trS U.ax321).pat :=
   ev321 HookParams.lib (isInfiniteEq_lib c (floatShapeOK_of_coreOK coreOK))
@@ -79,47 +79,47 @@ theorem ev321_lib : EntailsAtValues (cH HookParams.lib) U.ax321 (trS U.ax321).pa
 theorem fun25 (H : HookParams) (hst : (cH H).silentTotal) : EntailsAtValues (cH H) U.ax25 (trS U.ax25).pat := by
   rw [(by decide +kernel : (trS U.ax25).pat = (trAxiom [] [] U.ax25).pat)]
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatNeg, [Srt.float], Srt.float⟩) (by decide +kernel) (Or.inr (Or.inl ⟨by decide, hst⟩))
-    (by decide +kernel) U.ax25 (by decide +kernel) (by decide +kernel)
+    (by decide_text_names) U.ax25 (by decide_text_names) (by decide +kernel)
 
 theorem fun103 (H : HookParams) (hst : (cH H).silentTotal) : EntailsAtValues (cH H) U.ax103 (trS U.ax103).pat := by
   rw [(by decide +kernel : (trS U.ax103).pat = (trAxiom [] [] U.ax103).pat)]
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatAbs, [Srt.float], Srt.float⟩) (by decide +kernel) (Or.inr (Or.inl ⟨by decide, hst⟩))
-    (by decide +kernel) U.ax103 (by decide +kernel) (by decide +kernel)
+    (by decide_text_names) U.ax103 (by decide_text_names) (by decide +kernel)
 
 theorem fun108 (H : HookParams) (hst : (cH H).silentTotal) : EntailsAtValues (cH H) U.ax108 (trS U.ax108).pat := by
   rw [(by decide +kernel : (trS U.ax108).pat = (trAxiom [] [] U.ax108).pat)]
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatCeil, [Srt.float], Srt.float⟩) (by decide +kernel) (Or.inr (Or.inl ⟨by decide, hst⟩))
-    (by decide +kernel) U.ax108 (by decide +kernel) (by decide +kernel)
+    (by decide_text_names) U.ax108 (by decide_text_names) (by decide +kernel)
 
 theorem fun117 (H : HookParams) : EntailsAtValues (cH H) U.ax117 (trS U.ax117).pat := by
   rw [(by decide +kernel : (trS U.ax117).pat = (trAxiom [] [] U.ax117).pat)]
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatExponentBits, [Srt.float], Srt.int⟩) (by decide +kernel) (Or.inr (Or.inr ⟨by decide, floatShapeOKH H⟩))
-    (by decide +kernel) U.ax117 (by decide +kernel) (by decide +kernel)
+    (by decide_text_names) U.ax117 (by decide_text_names) (by decide +kernel)
 
 theorem fun119 (H : HookParams) (hst : (cH H).silentTotal) : EntailsAtValues (cH H) U.ax119 (trS U.ax119).pat := by
   rw [(by decide +kernel : (trS U.ax119).pat = (trAxiom [] [] U.ax119).pat)]
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatFloor, [Srt.float], Srt.float⟩) (by decide +kernel) (Or.inr (Or.inl ⟨by decide, hst⟩))
-    (by decide +kernel) U.ax119 (by decide +kernel) (by decide +kernel)
+    (by decide_text_names) U.ax119 (by decide_text_names) (by decide +kernel)
 
 theorem fun134 (H : HookParams) (hst : (cH H).silentTotal) : EntailsAtValues (cH H) U.ax134 (trS U.ax134).pat := by
   rw [(by decide +kernel : (trS U.ax134).pat = (trAxiom [] [] U.ax134).pat)]
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatIsInfinite, [Srt.float], Srt.bool⟩) (by decide +kernel) (Or.inr (Or.inl ⟨by decide, hst⟩))
-    (by decide +kernel) U.ax134 (by decide +kernel) (by decide +kernel)
+    (by decide_text_names) U.ax134 (by decide_text_names) (by decide +kernel)
 
 theorem fun143 (H : HookParams) : EntailsAtValues (cH H) U.ax143 (trS U.ax143).pat := by
   rw [(by decide +kernel : (trS U.ax143).pat = (trAxiom [] [] U.ax143).pat)]
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatIsNaN, [Srt.float], Srt.bool⟩) (by decide +kernel) (Or.inr (Or.inr ⟨by decide, floatShapeOKH H⟩))
-    (by decide +kernel) U.ax143 (by decide +kernel) (by decide +kernel)
+    (by decide_text_names) U.ax143 (by decide_text_names) (by decide +kernel)
 
 theorem fun159 (H : HookParams) : EntailsAtValues (cH H) U.ax159 (trS U.ax159).pat := by
   rw [(by decide +kernel : (trS U.ax159).pat = (trAxiom [] [] U.ax159).pat)]
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatPrecision, [Srt.float], Srt.int⟩) (by decide +kernel) (Or.inr (Or.inr ⟨by decide, floatShapeOKH H⟩))
-    (by decide +kernel) U.ax159 (by decide +kernel) (by decide +kernel)
+    (by decide_text_names) U.ax159 (by decide_text_names) (by decide +kernel)
 
 theorem fun173 (H : HookParams) (hst : (cH H).silentTotal) : EntailsAtValues (cH H) U.ax173 (trS U.ax173).pat := by
   rw [(by decide +kernel : (trS U.ax173).pat = (trAxiom [] [] U.ax173).pat)]
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatTrunc, [Srt.float], Srt.float⟩) (by decide +kernel) (Or.inr (Or.inl ⟨by decide, hst⟩))
-    (by decide +kernel) U.ax173 (by decide +kernel) (by decide +kernel)
+    (by decide_text_names) U.ax173 (by decide_text_names) (by decide +kernel)
 
 end KCore.LibEvFloatFlt
 

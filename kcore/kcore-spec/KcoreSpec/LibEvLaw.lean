@@ -101,16 +101,16 @@ theorem Law.entailed {c : Semantics} (h : c.coreOK = true) (E : Law) (ht : E.typ
 namespace Law
 
 /-- `pattern` with the registry's names. -/
-def patR (E : Law) : Kore.Pattern :=
-  .equals (regSrtK E.s) KoreAML.R (koreR E.vars E.lhs) (koreR E.vars E.rhs)
+def patR (E : Law) (names : RegistryNames) : Kore.Pattern :=
+  .equals (names.srt E.s) KoreAML.R (koreR names E.vars E.lhs) (koreR names E.vars E.rhs)
 
 /-- The law is over the registry's symbols and sorts, and each of its variables is free in its
 pattern. -/
-def regular (E : Law) : Bool :=
+def regular (E : Law) (names : RegistryNames) : Bool :=
   decide (E.s < nRegSorts) && E.vars.all (fun p => decide (p.2 < nRegSorts)) && reg E.lhs && reg E.rhs &&
-  E.vars.all (fun p => (KoreAML.freeOf [] E.patR).contains (.evar p.1 (regSrtK p.2)))
+  E.vars.all (fun p => (KoreAML.freeOf [] (E.patR names)).contains (.evar p.1 (names.srt p.2)))
 
-theorem pattern_reg (c : Semantics) {E : Law} (hr : E.regular = true) : E.pattern c = E.patR := by
+theorem pattern_reg (c : Semantics) {E : Law} (hr : E.regular c.registryNames = true) : E.pattern c = E.patR c.registryNames := by
   simp only [regular, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hr
   obtain ⟨⟨⟨⟨hs, hv⟩, hl⟩, hrr⟩, -⟩ := hr
   unfold pattern patR
@@ -119,9 +119,9 @@ theorem pattern_reg (c : Semantics) {E : Law} (hr : E.regular = true) : E.patter
 end Law
 
 /-- `Law.entailed` for a law over the registry's names: the axiom's pattern is compared with a
-pattern that does not depend on the semantics. -/
-theorem Law.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : Law) (hr : E.regular = true)
-    (ht : E.typed c = true) (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR)
+pattern rendered with the target names of its registry slots. -/
+theorem Law.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : Law) (hr : E.regular c.registryNames = true)
+    (ht : E.typed c = true) (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   refine Law.entailed h E ht hE ad (hp.trans (Law.pattern_reg c hr).symm) hsv (fun i hi => ?_)
   have hr' := hr
@@ -359,33 +359,33 @@ variable {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : Ko
   (hsv : ad.ax.sortVars = [KoreAML.Rv])
 include h hs hsv
 
-theorem listAssoc_ev (hp : ad.ax.pattern = (lawAssoc listConcat Srt.list).patR) :
+theorem listAssoc_ev (hp : ad.ax.pattern = (lawAssoc listConcat Srt.list).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (listAssoc_holds hs) ad hp hsv
-theorem listUnitR_ev (hp : ad.ax.pattern = (lawUnitR listConcat listUnit Srt.list).patR) :
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (listAssoc_holds hs) ad hp hsv
+theorem listUnitR_ev (hp : ad.ax.pattern = (lawUnitR listConcat listUnit Srt.list).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (listUnitR_holds hs) ad hp hsv
-theorem listUnitL_ev (hp : ad.ax.pattern = (lawUnitL listConcat listUnit Srt.list).patR) :
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (listUnitR_holds hs) ad hp hsv
+theorem listUnitL_ev (hp : ad.ax.pattern = (lawUnitL listConcat listUnit Srt.list).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (listUnitL_holds hs) ad hp hsv
-theorem setAssoc_ev (hp : ad.ax.pattern = (lawAssoc setConcat Srt.set).patR) :
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (listUnitL_holds hs) ad hp hsv
+theorem setAssoc_ev (hp : ad.ax.pattern = (lawAssoc setConcat Srt.set).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (setAssoc_holds hs) ad hp hsv
-theorem setUnitR_ev (hp : ad.ax.pattern = (lawUnitR setConcat setUnit Srt.set).patR) :
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (setAssoc_holds hs) ad hp hsv
+theorem setUnitR_ev (hp : ad.ax.pattern = (lawUnitR setConcat setUnit Srt.set).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (setUnitR_holds hs) ad hp hsv
-theorem setUnitL_ev (hp : ad.ax.pattern = (lawUnitL setConcat setUnit Srt.set).patR) :
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (setUnitR_holds hs) ad hp hsv
+theorem setUnitL_ev (hp : ad.ax.pattern = (lawUnitL setConcat setUnit Srt.set).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (setUnitL_holds hs) ad hp hsv
-theorem mapAssoc_ev (hp : ad.ax.pattern = (lawAssoc mapConcat Srt.map).patR) :
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (setUnitL_holds hs) ad hp hsv
+theorem mapAssoc_ev (hp : ad.ax.pattern = (lawAssoc mapConcat Srt.map).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (mapAssoc_holds hs) ad hp hsv
-theorem mapUnitR_ev (hp : ad.ax.pattern = (lawUnitR mapConcat mapUnit Srt.map).patR) :
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (mapAssoc_holds hs) ad hp hsv
+theorem mapUnitR_ev (hp : ad.ax.pattern = (lawUnitR mapConcat mapUnit Srt.map).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (mapUnitR_holds hs) ad hp hsv
-theorem mapUnitL_ev (hp : ad.ax.pattern = (lawUnitL mapConcat mapUnit Srt.map).patR) :
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (mapUnitR_holds hs) ad hp hsv
+theorem mapUnitL_ev (hp : ad.ax.pattern = (lawUnitL mapConcat mapUnit Srt.map).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (mapUnitL_holds hs) ad hp hsv
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (mapUnitL_holds hs) ad hp hsv
 
 end
 

@@ -45,6 +45,20 @@ def Gen.toK (c : Semantics) : Gen → KoreAML.Gen
   | .ctor k => .ctor (KCore.toK c k)
   | .inj a => .inj (c.sortName a)
 
+/-- Displacing a plain registry name preserves its nullary symbol head.
+A private name ends in Z, and every encoded instance ends in a closing brace. -/
+theorem registrySpelling_noInst {own : List String} {n : String} (hn : instDecode? n = none) :
+    instDecode? (registrySpelling own n) = none := by
+  unfold registrySpelling
+  split
+  · cases hd : instDecode? _ with
+    | none => rfl
+    | some p =>
+      obtain ⟨head, xs⟩ := p
+      have he := congrArg (fun s : String => s.toList.reverse.head?) (instDecode?_eq_some hd).2
+      simp [String.toList_append] at he
+  · exact hn
+
 /-- The definition holds `#KConfigValue` (its library is `kconfigModule`'s, `libOf`). -/
 def hasKconfig (c : Semantics) : Bool := c.lib.ctors.any (·.name == kconfigValue)
 
@@ -508,7 +522,7 @@ def initDecl (c : Semantics) (p : Presentation) (x : Cell) (total : Bool) : Kore
   match initFn? c p x with
   | some (f, _) => symbolDecl (x.initLabel c) (f.args.map c.sortName) (c.sortName x.sort) (if f.total then tot else [attr "function"])
   | none =>
-    if x.readsInit p then symbolDecl (x.initLabel c) ["Map"] (c.sortName x.sort) [attr "function"]
+    if x.readsInit p then symbolDecl (x.initLabel c) [c.sortName Srt.map] (c.sortName x.sort) [attr "function"]
     else if total then symbolDecl (x.initLabel c) [] (c.sortName x.sort) tot
     else symbolDecl (x.initLabel c) [] (c.sortName x.sort) [attr "function"]
 
@@ -558,15 +572,15 @@ def initBody (c : Semantics) (p : Presentation) (x : Cell) : Kore.Pattern :=
   | .leaf n s _ =>
     if p.pgmCell == some n then
       let S := c.pgmSort
-      let pgm := ap "LblMap'Coln'lookup" [ev "VarInit" (srt "Map"),
-        injP "KConfigVar" "KItem" (.dv (srt "KConfigVar") "$PGM")]
+      let pgm := ap (c.symName mapLookup) [ev "VarInit" (srtOf c Srt.map),
+        injP (c.sortName Srt.kconfigVar) (c.sortName Srt.kitem) (.dv (srtOf c Srt.kconfigVar) "$PGM")]
       -- the value of `$PGM` as a K term: krust's text unboxes `#KConfigValue`, K 7.1.337's (which
       -- has none) wraps it in `kseq`
       let v := ap (projLabel (c.sortName S)) [if hasKconfig c then ap "Lbl'Hash'unboxKConfigValue" [pgm] else kseq1 pgm]
       ap (c.symName x.label) [if s == S || S == Srt.k then v else if S == Srt.kitem then kseq1 v else asK (c.sortName S) v]
-    else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srt "Int") "0"]
+    else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srtOf c Srt.int) "0"]
     else ap (c.symName x.label)
-      [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", "Map"⟩])).getD (.top (srt "K"))]
+      [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", c.sortName Srt.map⟩])).getD (.top (srt "K"))]
   | .node _ cs _ => ap (c.symName x.label) (cs.map (Cell.initCall c p))
   | .coll _ => .top (srt "K")
 
@@ -575,7 +589,8 @@ def initAx (c : Semantics) (p : Presentation) (x : Cell) : Kore.Sentence :=
   let uid := uidAttr ((p.cellInits.lookup x.name).getD "")
   let body := initBody c p x
   if x.readsInit p then
-    equationAx (x.initLabel c) ["Map"] (c.sortName x.sort) (KoreAML.premise ["Map"] [ev "VarInit" (srt "Map")]) body
+    equationAx (x.initLabel c) [c.sortName Srt.map] (c.sortName x.sort)
+      (KoreAML.premise [c.sortName Srt.map] [ev "VarInit" (srtOf c Srt.map)]) body
       (.top (srt (c.sortName x.sort))) [uid]
   else equationAx (x.initLabel c) [] (c.sortName x.sort) (KoreAML.premise [] []) body (.top (srt (c.sortName x.sort))) [uid]
 

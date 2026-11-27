@@ -37,42 +37,42 @@ namespace LibEv
 open ML Faithful
 
 /-- The key of the i-th variable of `vars` as a set variable, under the registry's sort names. -/
-def svKey (vars : Vars) (i : Nat) : KoreAML.VarKey :=
-  .svar (vars.getD i ("", 0)).1 (regSrtK (vars.getD i ("", 0)).2)
+def svKey (names : RegistryNames) (vars : Vars) (i : Nat) : KoreAML.VarKey :=
+  .svar (vars.getD i ("", 0)).1 (names.srt (vars.getD i ("", 0)).2)
 
 /-- The key of the i-th variable of `vars` as an element variable, under the registry's sort names. -/
-def evKey (vars : Vars) (i : Nat) : KoreAML.VarKey :=
-  .evar (vars.getD i ("", 0)).1 (regSrtK (vars.getD i ("", 0)).2)
+def evKey (names : RegistryNames) (vars : Vars) (i : Nat) : KoreAML.VarKey :=
+  .evar (vars.getD i ("", 0)).1 (names.srt (vars.getD i ("", 0)).2)
 
 /-- The key of the i-th variable: an element variable where `i` is among `evs`, a set variable
 otherwise. -/
-def anyKey (vars : Vars) (evs : List Nat) (i : Nat) : KoreAML.VarKey :=
-  if evs.contains i then evKey vars i else svKey vars i
+def anyKey (names : RegistryNames) (vars : Vars) (evs : List Nat) (i : Nat) : KoreAML.VarKey :=
+  if evs.contains i then evKey names vars i else svKey names vars i
 
 mutual
   /-- A term over set and element variables, domain values and interpreted hooked symbols as a KORE
   pattern over the registry's names, the i-th variable the element variable named in `vars` where
   `i` is among `evs`, the set variable named in `vars` otherwise. -/
-  def svKore (vars : Vars) (evs : List Nat) : Term → Kore.Pattern
-    | .var i => if evs.contains i then .var (.evar (KoreAML.evar (vars.getD i ("", 0)).1 (regSrtK (vars.getD i ("", 0)).2)))
-        else .var (.svar ⟨⟨⟨(vars.getD i ("", 0)).1⟩⟩, regSrtK (vars.getD i ("", 0)).2⟩)
-    | .app f ts => .app ⟨⟨regSymNames.getD f ""⟩⟩ [] (svKoreList vars evs ts)
-    | .dv s lit => .dv (regSrtK s) lit.text
-    | .inj _ _ t => svKore vars evs t
-    | .as t _ => svKore vars evs t
+  def svKore (names : RegistryNames) (vars : Vars) (evs : List Nat) : Term → Kore.Pattern
+    | .var i => if evs.contains i then .var (.evar (KoreAML.evar (vars.getD i ("", 0)).1 (names.srt (vars.getD i ("", 0)).2)))
+        else .var (.svar ⟨⟨⟨(vars.getD i ("", 0)).1⟩⟩, names.srt (vars.getD i ("", 0)).2⟩)
+    | .app f ts => .app ⟨⟨names.symName f⟩⟩ [] (svKoreList names vars evs ts)
+    | .dv s lit => .dv (names.srt s) lit.text
+    | .inj _ _ t => svKore names vars evs t
+    | .as t _ => svKore names vars evs t
     termination_by structural t => t
-  def svKoreList (vars : Vars) (evs : List Nat) : List Term → List Kore.Pattern
+  def svKoreList (names : RegistryNames) (vars : Vars) (evs : List Nat) : List Term → List Kore.Pattern
     | [] => []
-    | t :: ts => svKore vars evs t :: svKoreList vars evs ts
+    | t :: ts => svKore names vars evs t :: svKoreList names vars evs ts
     termination_by structural ts => ts
 end
 
 /-- The translated i-th variable: the valuation's element of the element variable, or the
 valuation's set of the set variable. -/
-theorem tr_svKore_var {M : Type} {I : Interpretation KoreAML.Sym M} {e : Valuation M} (tbl : KoreAML.VarTable)
+theorem tr_svKore_var {names : RegistryNames} {M : Type} {I : Interpretation KoreAML.Sym M} {e : Valuation M} (tbl : KoreAML.VarTable)
     (vars : Vars) (evs : List Nat) (i : Nat) (m : M) :
-    (KoreAML.tr ⟨tbl, []⟩ (svKore vars evs (.var i))).interpret I e m ↔
-      if evs.contains i then m = e.evalEvar (tbl.ev (evKey vars i)) else e.evalSvar (tbl.sv (svKey vars i)) m := by
+    (KoreAML.tr ⟨tbl, []⟩ (svKore names vars evs (.var i))).interpret I e m ↔
+      if evs.contains i then m = e.evalEvar (tbl.ev (evKey names vars i)) else e.evalSvar (tbl.sv (svKey names vars i)) m := by
   rw [svKore]
   split <;> rfl
 
@@ -113,7 +113,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
   {tbl : KoreAML.VarTable} {e : Valuation M}
   (hρ : ∀ i p, vars[i]? = some p → ∀ v, ρ i v → c.sortOf v = some p.2)
   (hag : ∀ i, i < vars.length → ∀ m,
-    (KoreAML.tr ⟨tbl, []⟩ (svKore vars evs (.var i))).interpret I e m ↔ ∃ v, ρ i v ∧ (den c v).interpret I e m)
+    (KoreAML.tr ⟨tbl, []⟩ (svKore c.registryNames vars evs (.var i))).interpret I e m ↔ ∃ v, ρ i v ∧ (den c v).interpret I e m)
 include h hI hρ hag
 
 set_option linter.unusedSectionVars false in
@@ -123,7 +123,7 @@ mutual
   term of the sort `s` denotes the elements of the values `svVals c ρ t`, and these are of the
   sort `s`. -/
   theorem svDen : ∀ (t : Term) {s : Srt}, reg t = true → srt? c vars t = some s →
-      (∀ m, (KoreAML.tr ⟨tbl, []⟩ (svKore vars evs t)).interpret I e m ↔
+      (∀ m, (KoreAML.tr ⟨tbl, []⟩ (svKore c.registryNames vars evs t)).interpret I e m ↔
         ∃ v, svVals c ρ t v ∧ (den c v).interpret I e m) ∧
       (∀ v, svVals c ρ t v → c.sortOf v = some s)
     | .var i, s, _, ht => by
@@ -139,7 +139,7 @@ mutual
       by_cases hd : c.sortOf (.dv s' lit) = some s'
       · simp only [hd, beq_self_eq_true, ite_true, Option.some.injEq] at ht
         subst ht
-        have hdv : KoreAML.tr ⟨tbl, []⟩ (.dv (regSrtK s') lit.text) = den c (.dv s' lit) := by
+        have hdv : KoreAML.tr ⟨tbl, []⟩ (.dv (c.registryNames.srt s') lit.text) = den c (.dv s' lit) := by
           unfold den KoreAML.den
           rw [GroundTerm.kore, ← srtOf_reg c hr]
           unfold srtOf
@@ -165,8 +165,8 @@ mutual
           cases hh : isHook f with
           | true => rfl
           | false => rw [lookupSig_hookSigs_of_not_isHook hh] at hk; cases hk
-        have hhead : KoreAML.sym (.symbol (regSymNames.getD f "")) = symHead c f := by
-          rw [symHead_noInst (by rw [symName_reg c hf]; exact Faithful.regSym_noInst_irs hf), symName_reg c hf]
+        have hhead : KoreAML.sym (.symbol (c.registryNames.symName f)) = symHead c f := by
+          rw [symHead_noInst (registry_noInst c hf), symName_reg c hf]
         refine ⟨fun m => ?_, fun w hw => ?_⟩
         · rw [svKore, KoreAML.tr_app0, hhead, hih.2 _ m, svVals]
           constructor
@@ -207,7 +207,7 @@ mutual
   its applications to the values' patterns. -/
   theorem svDens : ∀ (ts : List Term) {ss : List Srt}, regList ts = true → srts? c vars ts = some ss →
       (∀ ws, svValsList c ρ ts ws → c.sortsOf ws = some ss) ∧
-      (∀ (acc : KoreAML.P) m, (KoreAML.trArgs ⟨tbl, []⟩ acc (svKoreList vars evs ts)).interpret I e m ↔
+      (∀ (acc : KoreAML.P) m, (KoreAML.trArgs ⟨tbl, []⟩ acc (svKoreList c.registryNames vars evs ts)).interpret I e m ↔
         ∃ ws, svValsList c ρ ts ws ∧ (KoreAML.trArgs ⟨[], []⟩ acc (GroundTerm.koreList c ws)).interpret I e m)
     | [], ss, _, ht => by
       simp only [srts?, Option.some.injEq] at ht
@@ -261,12 +261,12 @@ inductive SvPred where
 namespace SvPred
 
 /-- The predicate as a KORE pattern of the sort `Q0`, over the registry's names. -/
-def kore (vars : Vars) (evs : List Nat) : SvPred → Kore.Pattern
-  | .eq s t u => .equals (regSrtK s) Q0 (svKore vars evs t) (svKore vars evs u)
-  | .ceil s t => .ceil (regSrtK s) Q0 (svKore vars evs t)
-  | .and p q => .and Q0 [p.kore vars evs, q.kore vars evs]
+def kore (names : RegistryNames) (vars : Vars) (evs : List Nat) : SvPred → Kore.Pattern
+  | .eq s t u => .equals (names.srt s) Q0 (svKore names vars evs t) (svKore names vars evs u)
+  | .ceil s t => .ceil (names.srt s) Q0 (svKore names vars evs t)
+  | .and p q => .and Q0 [p.kore names vars evs, q.kore names vars evs]
   | .top => .top Q0
-  | .not p => .not Q0 (p.kore vars evs)
+  | .not p => .not Q0 (p.kore names vars evs)
 
 /-- Each term is over the registry's symbols and sorts and of its sort, a registry sort. -/
 def typed (c : Semantics) (vars : Vars) : SvPred → Bool
@@ -299,7 +299,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
   {tbl : KoreAML.VarTable} {e : Valuation M}
   (hρ : ∀ i p, vars[i]? = some p → ∀ v, ρ i v → c.sortOf v = some p.2)
   (hag : ∀ i, i < vars.length → ∀ m,
-    (KoreAML.tr ⟨tbl, []⟩ (svKore vars evs (.var i))).interpret I e m ↔ ∃ v, ρ i v ∧ (KCore.den c v).interpret I e m)
+    (KoreAML.tr ⟨tbl, []⟩ (svKore c.registryNames vars evs (.var i))).interpret I e m ↔ ∃ v, ρ i v ∧ (KCore.den c v).interpret I e m)
   (hQ : KoreAML.IsSort I (e.evalEvar (tbl.ev (.sortVar "Q0"))))
 include h hI hρ hag hQ
 
@@ -308,7 +308,7 @@ include h hI hρ hag hQ
 gives `Q0` a sort, the translated predicate holds the elements of `Q0` where `Holds`, and none
 otherwise. -/
 theorem den : ∀ (p : SvPred), p.typed c vars = true → p.Apart c → ∀ a,
-    (KoreAML.tr ⟨tbl, []⟩ (p.kore vars evs)).interpret I e a ↔
+    (KoreAML.tr ⟨tbl, []⟩ (p.kore c.registryNames vars evs)).interpret I e a ↔
       KoreAML.Inh I (e.evalEvar (tbl.ev (.sortVar "Q0"))) a ∧ p.Holds c ρ
   | .eq s t u, ht, hap, a => by
     haveI : OvlOK c := ovlOK_of_core h
@@ -368,7 +368,7 @@ theorem den : ∀ (p : SvPred), p.typed c vars = true → p.Apart c → ∀ a,
       refine (KoreAML.interp_inhOf_of (fun a' => ?_)).mp (elemOf_spec hI hv e).2
       have := hτ tbl e a'
       rwa [trSort_srtOf_twoT] at this
-    have hφ : ∀ b, (KoreAML.tr ⟨tbl, []⟩ (svKore vars evs t)).interpret I e b → KoreAML.Inh I τ b := by
+    have hφ : ∀ b, (KoreAML.tr ⟨tbl, []⟩ (svKore c.registryNames vars evs t)).interpret I e b → KoreAML.Inh I τ b := by
       intro b hb
       obtain ⟨v, hv, hbv⟩ := (d1.1 b).mp hb
       have hs1 := d1.2 v hv
@@ -428,34 +428,34 @@ namespace SvEqn
 
 /-- The pattern of the sentence's axiom, as kompile writes it over the sort variables `R`, `Q0`,
 over the registry's names. -/
-def patR (E : SvEqn) : Kore.Pattern :=
+def patR (E : SvEqn) (names : RegistryNames) : Kore.Pattern :=
   .implies KoreAML.R (.top KoreAML.R)
-    (.equals Q0 KoreAML.R (E.lhs.kore E.vars E.evs) (.and Q0 [E.rhs.kore E.vars E.evs, .top Q0]))
+    (.equals Q0 KoreAML.R (E.lhs.kore names E.vars E.evs) (.and Q0 [E.rhs.kore names E.vars E.evs, .top Q0]))
 
 /-- The keys of the variables. -/
-def keys (E : SvEqn) : List KoreAML.VarKey := (List.range E.vars.length).map (anyKey E.vars E.evs)
+def keys (names : RegistryNames) (E : SvEqn) : List KoreAML.VarKey := (List.range E.vars.length).map (anyKey names E.vars E.evs)
 
 /-- The variables are of registry sorts and the two sides are typed. -/
 def typed (c : Semantics) (E : SvEqn) : Bool :=
   E.vars.all (fun p => decide (p.2 < nRegSorts)) && E.lhs.typed c E.vars && E.rhs.typed c E.vars
 
 /-- The table of the sentence's axiom over `R`, `Q0`. -/
-def table (E : SvEqn) : KoreAML.VarTable := KoreAML.tableOf [KoreAML.Rv, Q0v] E.patR
+def table (names : RegistryNames) (E : SvEqn) : KoreAML.VarTable := KoreAML.tableOf [KoreAML.Rv, Q0v] (E.patR names)
 
 /-- The free variables of the pattern are exactly the variables `vars`, which have distinct places
 in the table of the sentence's axiom over `R`, `Q0`; an element variable's place is no sort
 variable's. -/
-def regular (E : SvEqn) : Bool :=
-  E.keys.all (fun k => (KoreAML.freeOf [] E.patR).contains k) &&
-  (KoreAML.freeOf [] E.patR).all (fun k => match k with
-    | .svar _ _ => E.keys.contains k
-    | .evar _ _ => E.keys.contains k
+def regular (E : SvEqn) (names : RegistryNames) : Bool :=
+  (E.keys names).all (fun k => (KoreAML.freeOf [] (E.patR names)).contains k) &&
+  (KoreAML.freeOf [] (E.patR names)).all (fun k => match k with
+    | .svar _ _ => (E.keys names).contains k
+    | .evar _ _ => (E.keys names).contains k
     | .sortVar _ => true) &&
   (List.range E.vars.length).all (fun i => (List.range E.vars.length).all (fun j =>
-    i == j || E.table.idxOf (anyKey E.vars E.evs i) != E.table.idxOf (anyKey E.vars E.evs j))) &&
+    i == j || (E.table names).idxOf (anyKey names E.vars E.evs i) != (E.table names).idxOf (anyKey names E.vars E.evs j))) &&
   (List.range E.vars.length).all (fun i => !E.evs.contains i ||
-    ([KoreAML.Rv, Q0v].map KoreAML.sortVarKey ++ KoreAML.freeOf [] E.patR).all (fun k => match k with
-      | .sortVar _ => E.table.idxOf (anyKey E.vars E.evs i) != E.table.idxOf k
+    ([KoreAML.Rv, Q0v].map KoreAML.sortVarKey ++ KoreAML.freeOf [] (E.patR names)).all (fun k => match k with
+      | .sortVar _ => (E.table names).idxOf (anyKey names E.vars E.evs i) != (E.table names).idxOf k
       | _ => true))
 
 /-- `ρ` gives each variable values of its sort. -/
@@ -476,8 +476,8 @@ variable, the elements of a set variable's set. -/
 noncomputable def svRho (c : Semantics) {M : Type} [Inhabited M] (I : Interpretation KoreAML.Sym M)
     (e : Valuation M) (t : KoreAML.VarTable) (vars : Vars) (evs : List Nat) : Nat → GroundTerm → Prop :=
   fun i v => i < vars.length ∧ c.sortOf v = some (vars.getD i ("", 0)).2 ∧
-    (if evs.contains i then e.evalEvar (t.ev (evKey vars i)) = elemOf c I v
-      else e.evalSvar (t.sv (svKey vars i)) (elemOf c I v))
+    (if evs.contains i then e.evalEvar (t.ev (evKey c.registryNames vars i)) = elemOf c I v
+      else e.evalSvar (t.sv (svKey c.registryNames vars i)) (elemOf c I v))
 
 /-- **The companion of a sentence over set variables**: `φ` holds in every model of `Γ c` at every
 valuation that sends the free element variables of the axiom to values, its free set variables to
@@ -487,21 +487,21 @@ def SvAtMostOne (c : Semantics) (ad : KoreAML.AxiomDecl) (φ : KoreAML.P) : Prop
     ∀ e, AtValues c I e ad.ax → SetVarsAtValues c I e ad.ax → SetVarsAtMostOne e ad.ax → ∀ m, φ.interpret I e m
 
 /-- The key of the i-th variable is an element variable's exactly where `i` is among `evs`. -/
-theorem anyKey_ev {vars : Vars} {evs : List Nat} {i : Nat} (h : evs.contains i = true) :
-    anyKey vars evs i = evKey vars i := by
+theorem anyKey_ev {names : RegistryNames} {vars : Vars} {evs : List Nat} {i : Nat} (h : evs.contains i = true) :
+    anyKey names vars evs i = evKey names vars i := by
   unfold anyKey; rw [if_pos h]
 
-theorem anyKey_sv {vars : Vars} {evs : List Nat} {i : Nat} (h : ¬ evs.contains i = true) :
-    anyKey vars evs i = svKey vars i := by
+theorem anyKey_sv {names : RegistryNames} {vars : Vars} {evs : List Nat} {i : Nat} (h : ¬ evs.contains i = true) :
+    anyKey names vars evs i = svKey names vars i := by
   unfold anyKey; rw [if_neg h]
 
 /-- A free set or element variable of the sentence's axiom is the i-th of `vars`. -/
-theorem sv_key_of_free (E : SvEqn) (hr : E.regular = true) {k : KoreAML.VarKey}
-    (hk : k ∈ KoreAML.freeOf [] E.patR) (hns : ∀ n, k ≠ .sortVar n) :
-    ∃ i, i < E.vars.length ∧ k = anyKey E.vars E.evs i := by
+theorem sv_key_of_free {names : RegistryNames} (E : SvEqn) (hr : E.regular names = true) {k : KoreAML.VarKey}
+    (hk : k ∈ KoreAML.freeOf [] (E.patR names)) (hns : ∀ n, k ≠ .sortVar n) :
+    ∃ i, i < E.vars.length ∧ k = anyKey names E.vars E.evs i := by
   simp only [SvEqn.regular, Bool.and_eq_true, List.all_eq_true] at hr
   have := hr.1.1.2 _ hk
-  have hc : E.keys.contains k = true := by
+  have hc : (E.keys names).contains k = true := by
     cases k with
     | svar n s => exact this
     | evar n s => exact this
@@ -510,8 +510,8 @@ theorem sv_key_of_free (E : SvEqn) (hr : E.regular = true) {k : KoreAML.VarKey}
   exact ⟨i, List.mem_range.mp hi, he.symm⟩
 
 /-- Two variables of `vars` with one place in the table are one. -/
-theorem sv_key_inj (E : SvEqn) (hr : E.regular = true) {i j : Nat} (hi : i < E.vars.length)
-    (hj : j < E.vars.length) (he : E.table.idxOf (anyKey E.vars E.evs i) = E.table.idxOf (anyKey E.vars E.evs j)) :
+theorem sv_key_inj {names : RegistryNames} (E : SvEqn) (hr : E.regular names = true) {i j : Nat} (hi : i < E.vars.length)
+    (hj : j < E.vars.length) (he : (E.table names).idxOf (anyKey names E.vars E.evs i) = (E.table names).idxOf (anyKey names E.vars E.evs j)) :
     i = j := by
   simp only [SvEqn.regular, Bool.and_eq_true, List.all_eq_true] at hr
   have hnd := hr.1.2 i (List.mem_range.mpr hi) j (List.mem_range.mpr hj)
@@ -519,10 +519,10 @@ theorem sv_key_inj (E : SvEqn) (hr : E.regular = true) {i j : Nat} (hi : i < E.v
   simpa using hnd
 
 /-- An element variable's place in the table is no sort variable's. -/
-theorem sv_sortVar_apart (E : SvEqn) (hr : E.regular = true) {i : Nat} (hi : i < E.vars.length)
+theorem sv_sortVar_apart {names : RegistryNames} (E : SvEqn) (hr : E.regular names = true) {i : Nat} (hi : i < E.vars.length)
     (hc : E.evs.contains i = true) {n : String}
-    (hn : KoreAML.VarKey.sortVar n ∈ [KoreAML.Rv, Q0v].map KoreAML.sortVarKey ++ KoreAML.freeOf [] E.patR) :
-    E.table.idxOf (anyKey E.vars E.evs i) ≠ E.table.idxOf (.sortVar n) := by
+    (hn : KoreAML.VarKey.sortVar n ∈ [KoreAML.Rv, Q0v].map KoreAML.sortVarKey ++ KoreAML.freeOf [] (E.patR names)) :
+    (E.table names).idxOf (anyKey names E.vars E.evs i) ≠ (E.table names).idxOf (.sortVar n) := by
   unfold SvEqn.regular at hr
   simp only [Bool.and_eq_true] at hr
   have h4 := List.all_eq_true.mp hr.2 i (List.mem_range.mpr hi)
@@ -540,10 +540,10 @@ theorem SvEqn.body (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEqn) (ht :
     (hap : E.lhs.Apart c ∧ E.rhs.Apart c) {ρ : Nat → GroundTerm → Prop} {t : KoreAML.VarTable}
     {e : Valuation M} (hρ : SvEqn.Sorted c E.vars ρ)
     (hag : ∀ i, i < E.vars.length → ∀ m,
-      (KoreAML.tr ⟨t, []⟩ (svKore E.vars E.evs (.var i))).interpret I e m ↔ ∃ v, ρ i v ∧ (den c v).interpret I e m)
+      (KoreAML.tr ⟨t, []⟩ (svKore c.registryNames E.vars E.evs (.var i))).interpret I e m ↔ ∃ v, ρ i v ∧ (den c v).interpret I e m)
     (hR : KoreAML.IsSort I (e.evalEvar (t.ev (.sortVar "R"))))
     (hQ : KoreAML.IsSort I (e.evalEvar (t.ev (.sortVar "Q0")))) (a : M) :
-    (KoreAML.tr ⟨t, []⟩ E.patR).interpret I e a ↔
+    (KoreAML.tr ⟨t, []⟩ (E.patR c.registryNames)).interpret I e a ↔
       KoreAML.Inh I (e.evalEvar (t.ev (.sortVar "R"))) a ∧
         ∀ b, KoreAML.Inh I (e.evalEvar (t.ev (.sortVar "Q0"))) b → (E.lhs.Holds c ρ ↔ E.rhs.Holds c ρ) := by
   have hD := defOK hI
@@ -560,7 +560,7 @@ theorem SvEqn.body (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEqn) (ht :
     KoreAML.interp_inhOf_of hRv, KoreAML.tr, KoreAML.interp_sEquals hD hc hQv hRv hQ hR]
   have hden := fun (p : SvPred) (hp : p.typed c E.vars = true) (hpa : p.Apart c) =>
     SvPred.den h hI hρ hag hQ p hp hpa
-  have hrhs : ∀ b, (KoreAML.tr ⟨t, []⟩ (.and Q0 [E.rhs.kore E.vars E.evs, .top Q0])).interpret I e b ↔
+  have hrhs : ∀ b, (KoreAML.tr ⟨t, []⟩ (.and Q0 [E.rhs.kore c.registryNames E.vars E.evs, .top Q0])).interpret I e b ↔
       KoreAML.Inh I (e.evalEvar (t.ev (.sortVar "Q0"))) b ∧ E.rhs.Holds c ρ := by
     intro b
     rw [KoreAML.tr]
@@ -581,12 +581,12 @@ theorem SvEqn.body (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEqn) (ht :
 
 /-- At a valuation meeting `AtValues` and `SetVarsAtValues`, the i-th variable denotes the elements
 of the values `svRho`, which are of its sort. -/
-theorem svRho_spec (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEqn) (hr : E.regular = true)
-    (ht : E.typed c = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR) (e : Valuation M)
+theorem svRho_spec (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEqn) (hr : E.regular c.registryNames = true)
+    (ht : E.typed c = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames) (e : Valuation M)
     (hat : AtValues c I e ad.ax) (hsv : SetVarsAtValues c I e ad.ax) :
     SvEqn.Sorted c E.vars (svRho c I e (KoreAML.tableOf ad.ax.sortVars ad.ax.pattern) E.vars E.evs) ∧
     ∀ i, i < E.vars.length → ∀ m,
-      (KoreAML.tr ⟨KoreAML.tableOf ad.ax.sortVars ad.ax.pattern, []⟩ (svKore E.vars E.evs (.var i))).interpret I e m ↔
+      (KoreAML.tr ⟨KoreAML.tableOf ad.ax.sortVars ad.ax.pattern, []⟩ (svKore c.registryNames E.vars E.evs (.var i))).interpret I e m ↔
         ∃ v, svRho c I e (KoreAML.tableOf ad.ax.sortVars ad.ax.pattern) E.vars E.evs i v ∧
           (den c v).interpret I e m := by
   haveI : OvlOK c := ovlOK_of_core h
@@ -602,7 +602,7 @@ theorem svRho_spec (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEqn) (hr :
   · have hpi : E.vars.getD i ("", 0) ∈ E.vars := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; exact List.getElem_mem hi
     have hs : (E.vars.getD i ("", 0)).2 < nRegSorts := hvR _ hpi
-    have hk : anyKey E.vars E.evs i ∈ (KoreAML.freeOf [] ad.ax.pattern).eraseDups := by
+    have hk : anyKey c.registryNames E.vars E.evs i ∈ (KoreAML.freeOf [] ad.ax.pattern).eraseDups := by
       rw [hp]
       exact List.mem_eraseDups.mpr (List.mem_of_elem_eq_true
         (hfree _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)))
@@ -617,7 +617,7 @@ theorem svRho_spec (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEqn) (hr :
         sort_eq_of_name hn (sortOf_numbered_ofCl hg hsn (Semantics.coreOK_ovls h) hvS)
           (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)) (srt_inj hS)
       subst hSe
-      have hev : e.evalEvar ((KoreAML.tableOf ad.ax.sortVars ad.ax.pattern).ev (evKey E.vars i)) = elemOf c I v :=
+      have hev : e.evalEvar ((KoreAML.tableOf ad.ax.sortVars ad.ax.pattern).ev (evKey c.registryNames E.vars i)) = elemOf c I v :=
         ((elemOf_spec hI hvS e).1 _).mp hden
       constructor
       · rintro rfl
@@ -660,9 +660,9 @@ theorem sv_sortGuards {e : Valuation M} {m : M} (hI : I ⊧ᴵP Γ c) (ad : Kore
 /-- **A sentence over set variables whose sides hold at the same sets of values meeting `Adm`
 holds** in every model of `Γ c`, at every valuation meeting `AtValues` and `SetVarsAtValues` whose
 sets meet `Adm`. -/
-theorem SvEqn.entailed_gen (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEqn) (hr : E.regular = true)
+theorem SvEqn.entailed_gen (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEqn) (hr : E.regular c.registryNames = true)
     (ht : E.typed c = true) (hap : E.lhs.Apart c ∧ E.rhs.Apart c) (Adm : (Nat → GroundTerm → Prop) → Prop)
-    (hE : E.Holds c Adm) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR)
+    (hE : E.Holds c Adm) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) (e : Valuation M) (hat : AtValues c I e ad.ax)
     (hsvv : SetVarsAtValues c I e ad.ax)
     (hadm : Adm (svRho c I e (KoreAML.tableOf ad.ax.sortVars ad.ax.pattern) E.vars E.evs)) (m : M) :
@@ -689,18 +689,18 @@ theorem SvEqn.entailed_gen (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (E : SvEq
 
 /-- **`EntailsAtSetValues`, for a sentence over set variables whose sides hold at the same sets of
 values.** -/
-theorem SvEqn.entailed (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = true) (ht : E.typed c = true)
+theorem SvEqn.entailed (h : c.coreOK = true) (E : SvEqn) (hr : E.regular c.registryNames = true) (ht : E.typed c = true)
     (hap : E.lhs.Apart c ∧ E.rhs.Apart c) (hE : E.Holds c (fun _ => True)) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = E.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
+    (hp : ad.ax.pattern = E.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
     EntailsAtSetValues c ad (KoreAML.trAxiom [] [] ad).pat :=
   fun _ _ _ hI e hat hsvv m => SvEqn.entailed_gen h hI E hr ht hap _ hE ad hp hsv e hat hsvv trivial m
 
 /-- **The companion, for a sentence over set variables whose sides hold at the same sets of at most
 one value** of sorts whose distinct values are distinct elements. -/
-theorem SvEqn.entailed_one (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = true) (ht : E.typed c = true)
+theorem SvEqn.entailed_one (h : c.coreOK = true) (E : SvEqn) (hr : E.regular c.registryNames = true) (ht : E.typed c = true)
     (hap : E.lhs.Apart c ∧ E.rhs.Apart c) (hvap : ∀ p ∈ E.vars, apartSort c p.2 = true)
     (hE : E.Holds c SvEqn.AtMostOne) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = E.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
+    (hp : ad.ax.pattern = E.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
     SvAtMostOne c ad (KoreAML.trAxiom [] [] ad).pat := by
   intro M _ I hI e hat hsvv hone m
   haveI : OvlOK c := ovlOK_of_core h
@@ -717,7 +717,7 @@ theorem SvEqn.entailed_one (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = t
     · rw [if_pos hc] at hv3 hw3
       exact hv3.symm.trans hw3
     · rw [if_neg hc] at hv3 hw3
-      have hk : svKey E.vars i ∈ (KoreAML.freeOf [] ad.ax.pattern).eraseDups := by
+      have hk : svKey c.registryNames E.vars i ∈ (KoreAML.freeOf [] ad.ax.pattern).eraseDups := by
         simp only [SvEqn.regular, Bool.and_eq_true, List.all_eq_true] at hr
         rw [hp, ← anyKey_sv hc]
         exact List.mem_eraseDups.mpr (List.mem_of_elem_eq_true
@@ -729,10 +729,10 @@ theorem SvEqn.entailed_one (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = t
 refuted at values**, where `ρ` gives each element variable one value: in every model of `Γ c`, it
 fails at the valuation whose variables denote the elements of the values `ρ i` (and whose sort
 variables are Bool's sort), which meets `AtValues` and `SetVarsAtValues`. -/
-theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = true) (ht : E.typed c = true)
+theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular c.registryNames = true) (ht : E.typed c = true)
     (hap : E.lhs.Apart c ∧ E.rhs.Apart c) (ρ : Nat → GroundTerm → Prop) (hρ : SvEqn.Sorted c E.vars ρ)
     (hev : ∀ i ∈ E.evs, ∃ v, ∀ w, ρ i w ↔ w = v)
-    (hn : ¬ (E.lhs.Holds c ρ ↔ E.rhs.Holds c ρ)) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR)
+    (hn : ¬ (E.lhs.Holds c ρ ↔ E.rhs.Holds c ρ)) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) (hI : I ⊧ᴵP Γ c) :
     ∃ e : Valuation M, AtValues c I e ad.ax ∧ SetVarsAtValues c I e ad.ax ∧
       ¬ (KoreAML.trAxiom [] [] ad).pat.interpret I e default := by
@@ -746,17 +746,17 @@ theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = tru
   simp only [SvEqn.typed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at htyp
   have hvR := htyp.1.1
   obtain ⟨σB, hB1, hB2⟩ := sortSing hI (s := Srt.bool) (Nat.lt_of_lt_of_le (by decide) (Nat.le_add_right _ _))
-  let T := KoreAML.tableOf [KoreAML.Rv, Q0v] E.patR
-  have hT : T = E.table := rfl
+  let T := KoreAML.tableOf [KoreAML.Rv, Q0v] (E.patR c.registryNames)
+  have hT : T = E.table c.registryNames := rfl
   -- the one value of each element variable
   let pv : Nat → GroundTerm := fun i => if hi : i ∈ E.evs then Classical.choose (hev i hi) else KCore.bool true
   have hpv : ∀ i (hi : i ∈ E.evs) w, ρ i w ↔ w = pv i := fun i hi w => by
     simp only [pv, dif_pos hi]; exact Classical.choose_spec (hev i hi) w
   let ee : EVar → M := fun x =>
-    if hx : ∃ i, i < E.vars.length ∧ E.evs.contains i = true ∧ x = T.ev (evKey E.vars i)
+    if hx : ∃ i, i < E.vars.length ∧ E.evs.contains i = true ∧ x = T.ev (evKey c.registryNames E.vars i)
     then elemOf c I (pv (Classical.choose hx)) else σB
   let e : Valuation M := ⟨ee, fun X m => ∃ i, i < E.vars.length ∧ ¬ E.evs.contains i = true ∧
-    X = T.sv (svKey E.vars i) ∧ ∃ v, ρ i v ∧ m = elemOf c I v⟩
+    X = T.sv (svKey c.registryNames E.vars i) ∧ ∃ v, ρ i v ∧ m = elemOf c I v⟩
   have hgetD : ∀ i, i < E.vars.length → E.vars[i]? = some (E.vars.getD i ("", 0)) := fun i hi => by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
   have hsort : ∀ i v, i < E.vars.length → ρ i v → c.sortOf v = some (E.vars.getD i ("", 0)).2 :=
@@ -765,16 +765,16 @@ theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = tru
     refine hvR _ ?_
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; exact List.getElem_mem hi
   have hidx : ∀ i j, i < E.vars.length → j < E.vars.length →
-      T.index (anyKey E.vars E.evs i) = T.index (anyKey E.vars E.evs j) → i = j := fun i j hi hj he => by
+      T.index (anyKey c.registryNames E.vars E.evs i) = T.index (anyKey c.registryNames E.vars E.evs j) → i = j := fun i j hi hj he => by
     unfold KoreAML.VarTable.index at he
     exact sv_key_inj E hr hi hj (by rw [← hT]; omega)
   -- an element variable's element is its value's
   have hee : ∀ i, i < E.vars.length → E.evs.contains i = true →
-      e.evalEvar (T.ev (evKey E.vars i)) = elemOf c I (pv i) := by
+      e.evalEvar (T.ev (evKey c.registryNames E.vars i)) = elemOf c I (pv i) := by
     intro i hi hc
-    have hx : ∃ j, j < E.vars.length ∧ E.evs.contains j = true ∧ T.ev (evKey E.vars i) = T.ev (evKey E.vars j) :=
+    have hx : ∃ j, j < E.vars.length ∧ E.evs.contains j = true ∧ T.ev (evKey c.registryNames E.vars i) = T.ev (evKey c.registryNames E.vars j) :=
       ⟨i, hi, hc, rfl⟩
-    have h1 : e.evalEvar (T.ev (evKey E.vars i)) = elemOf c I (pv (Classical.choose hx)) := dif_pos hx
+    have h1 : e.evalEvar (T.ev (evKey c.registryNames E.vars i)) = elemOf c I (pv (Classical.choose hx)) := dif_pos hx
     rw [h1]
     obtain ⟨hj, hcj, hxj⟩ := Classical.choose_spec hx
     have hij : i = Classical.choose hx := hidx _ _ hi hj (by
@@ -783,7 +783,7 @@ theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = tru
       exact congrArg EVar.val hxj)
     rw [← hij]
   -- a sort variable's element is Bool's sort
-  have hsort_var : ∀ n, KoreAML.VarKey.sortVar n ∈ [KoreAML.Rv, Q0v].map KoreAML.sortVarKey ++ KoreAML.freeOf [] E.patR →
+  have hsort_var : ∀ n, KoreAML.VarKey.sortVar n ∈ [KoreAML.Rv, Q0v].map KoreAML.sortVarKey ++ KoreAML.freeOf [] (E.patR c.registryNames) →
       e.evalEvar (T.ev (.sortVar n)) = σB := by
     intro n hn'
     refine dif_neg ?_
@@ -796,7 +796,7 @@ theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = tru
     rw [← hT]
     omega
   have hag : ∀ i, i < E.vars.length → ∀ m,
-      (KoreAML.tr ⟨T, []⟩ (svKore E.vars E.evs (.var i))).interpret I e m ↔ ∃ v, ρ i v ∧ (den c v).interpret I e m := by
+      (KoreAML.tr ⟨T, []⟩ (svKore c.registryNames E.vars E.evs (.var i))).interpret I e m ↔ ∃ v, ρ i v ∧ (den c v).interpret I e m := by
     intro i hi m
     rw [tr_svKore_var]
     by_cases hc : E.evs.contains i = true
@@ -821,8 +821,8 @@ theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = tru
       · rintro ⟨v, hv, hm⟩
         exact ⟨i, hi, hc, rfl, v, hv, ((elemOf_spec hI (hsort i v hi hv) e).1 m).mp hm⟩
   -- a free variable of the pattern is the i-th of `vars`
-  have hfreeS : ∀ n s, KoreAML.VarKey.svar n s ∈ KoreAML.freeOf [] E.patR → ∀ m, e.evalSvar (T.sv (.svar n s)) m →
-      ∃ j v, j < E.vars.length ∧ s = regSrtK (E.vars.getD j ("", 0)).2 ∧ ρ j v ∧ m = elemOf c I v := by
+  have hfreeS : ∀ n s, KoreAML.VarKey.svar n s ∈ KoreAML.freeOf [] (E.patR c.registryNames) → ∀ m, e.evalSvar (T.sv (.svar n s)) m →
+      ∃ j v, j < E.vars.length ∧ s = c.registryNames.srt (E.vars.getD j ("", 0)).2 ∧ ρ j v ∧ m = elemOf c I v := by
     intro n s hk m hm
     obtain ⟨i, hi, hki⟩ := sv_key_of_free E hr hk (fun _ h' => by cases h')
     obtain ⟨j, hj, hcj, hX, v, hv, rfl⟩ := hm
@@ -838,8 +838,8 @@ theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = tru
     unfold svKey at hki
     injection hki with _ hs
     exact ⟨j, v, hj, hs, hv, rfl⟩
-  have hfreeE : ∀ n s, KoreAML.VarKey.evar n s ∈ KoreAML.freeOf [] E.patR →
-      ∃ i, i < E.vars.length ∧ E.evs.contains i = true ∧ KoreAML.VarKey.evar n s = evKey E.vars i := by
+  have hfreeE : ∀ n s, KoreAML.VarKey.evar n s ∈ KoreAML.freeOf [] (E.patR c.registryNames) →
+      ∃ i, i < E.vars.length ∧ E.evs.contains i = true ∧ KoreAML.VarKey.evar n s = evKey c.registryNames E.vars i := by
     intro n s hk
     obtain ⟨i, hi, hki⟩ := sv_key_of_free E hr hk (fun _ h' => by cases h')
     have hci : E.evs.contains i = true := by
@@ -873,7 +873,7 @@ theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = tru
       cases k with
       | sortVar n => exact (KoreAML.interp_guard_sortVar hD).mpr (by rw [hsort_var n hk']; exact hB2)
       | evar n s =>
-        have hf : KoreAML.VarKey.evar n s ∈ KoreAML.freeOf [] E.patR := by
+        have hf : KoreAML.VarKey.evar n s ∈ KoreAML.freeOf [] (E.patR c.registryNames) := by
           rcases List.mem_append.mp hk' with hs | hf
           · obtain ⟨_, -, hx⟩ := List.mem_map.mp hs; cases hx
           · exact hf
@@ -881,14 +881,14 @@ theorem SvEqn.refuted_at (h : c.coreOK = true) (E : SvEqn) (hr : E.regular = tru
         have hm : i ∈ E.evs := List.mem_of_elem_eq_true hci
         have hpvs : c.sortOf (pv i) = some (E.vars.getD i ("", 0)).2 := hsort i _ hi ((hpv i hm _).mpr rfl)
         refine (KoreAML.interp_guard_evar hD).mpr ?_
-        have hs : s = regSrtK (E.vars.getD i ("", 0)).2 := by
+        have hs : s = c.registryNames.srt (E.vars.getD i ("", 0)).2 := by
           unfold evKey at hki
           injection hki with _ hs
         rw [hki, hee i hi hci]
         rw [hs, ← srtOf_reg c (hreg i hi), trSort_srtOf_twoT]
         exact (elemOf_spec hI hpvs e).2
       | svar n s =>
-        have hf : KoreAML.VarKey.svar n s ∈ KoreAML.freeOf [] E.patR := by
+        have hf : KoreAML.VarKey.svar n s ∈ KoreAML.freeOf [] (E.patR c.registryNames) := by
           rcases List.mem_append.mp hk' with hs | hf
           · obtain ⟨_, -, hx⟩ := List.mem_map.mp hs; cases hx
           · exact hf

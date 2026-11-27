@@ -50,14 +50,13 @@ theorem collOf_map (c : Semantics) : c.collOf Srt.map = some mapColl := by
 
 theorem noInst_reg_irs {c : Semantics} {f : Sym} (hf : f < nRegSyms) (h : instDecode? (regSymNames.getD f "") = none) :
     instDecode? (c.symName f) = none := by
-  unfold Semantics.symName; rw [if_pos hf]; exact h
+  unfold Semantics.symName; rw [if_pos hf]; exact registrySpelling_noInst h
 
-/-- The interpreted hooks have registry names, none of which the decoder reads as an instance. -/
-theorem hookSigs_noInst_irs : ∀ k ∈ hookSigs, k.name < nRegSyms ∧ instDecode? (regSymNames.getD k.name "") = none := by
-  decide +kernel
+theorem hookSigs_noInst_irs : ∀ k ∈ hookSigs, k.name < nRegSyms ∧ instDecode? (regSymNames.getD k.name "") = none :=
+  hookSig_registry
 
 theorem hook_noInst_irs {c : Semantics} {k : CtorSig} (hk : k ∈ hookSigs) : instDecode? (c.symName k.name) = none :=
-  noInst_reg_irs (hookSigs_noInst_irs k hk).1 (hookSigs_noInst_irs k hk).2
+  hookName_plain hk
 
 theorem noInst_mapUnit_irs (c : Semantics) : instDecode? (c.symName mapUnit) = none :=
   noInst_reg_irs (by decide) (by decide)

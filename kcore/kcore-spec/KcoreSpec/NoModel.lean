@@ -359,12 +359,61 @@ theorem check_noModel {k : Kore.Definition} {M : Type} [Inhabited M] {I : Interp
 
 end KCore.IdempotentHookConflict
 
+namespace KCore.TopFunctionConflict
+open ML KoreAML Faithful TieCheck HookEquationConflict
+
+/-- At argument 0 the top equation gives the application both integer literals 0 and 1.
+The declaration's bound equates them, contradicting integer literal distinctness. -/
+theorem check_noModel {k : Kore.Definition} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (h : check k = true) (hI : I ⊧ᴵP Spec.specFull k) : False := by
+  simp only [check, List.any_eq_true, Option.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨_, row, hi, f, _, ⟨⟨⟨he, ⟨d, hd, ⟨_, hf⟩, hb⟩⟩, hs⟩, ⟨_, ht, rfl⟩⟩⟩ := h
+  have eqLaw : I ⊧ᴵ equation f := by
+    rw [← he]
+    exact ConstructorEquationConflict.eqPat_sound hI hi
+  have boundLaw : I ⊧ᴵ bound f := by
+    rw [← hb]
+    exact hI _ (Spec.specFull_functionBound hd hf)
+  have hD := defOK_of (sat_definedness (sat_empty hI))
+  have hc := ceilLaw hI
+  obtain ⟨σ, hS, hσ⟩ := carrier hI (show literalSortDeclared k "Int" = true from hs)
+  obtain ⟨zero, hz, h0⟩ := intPoint hI ht 0 hS
+  obtain ⟨one, ho, h1⟩ := intPoint hI ht 1 hS
+  let e : Valuation M := ⟨fun i => if i = ⟨1⟩ then σ else if i = ⟨4⟩ then one else zero, val0.evalSvar⟩
+  have hR : ∀ a, R.interpret I e a ↔ a = σ := fun _ => Iff.rfl
+  have gR : (sortGuard ⟨1⟩).interpret I e zero := (interp_member hD).mpr (interp_sortsDomain.mpr hσ)
+  have gx {i : EVar} (hi : Inh I σ (e.evalEvar i)) : (i ∈∈ inhOf S : P).interpret I e zero :=
+    (interp_member hD).mpr ((interp_inhOf_of hS).mpr hi)
+  have mem {i : EVar} {p : P} (hi : Inh I σ (e.evalEvar i)) (hp : p.interpret I e (e.evalEvar i)) :
+      (sIn S R (.evar i) p).interpret I e zero :=
+    (interp_sIn (S := S) hD hc hS hR hσ hσ (fun _ ha => (interp_evar.mp ha) ▸ hi) _).mpr ⟨⟨_, rfl, hp⟩, hz⟩
+  have atR := (interp_inhOf_of (e := e) hR).mpr hz
+  have topR := (interp_sTop hD (s := R) (by decide) _).mpr atR
+  have eq := ((interp_equal hD).mp (eqLaw e zero (interp_sAnd.mpr ⟨gR, interp_sAnd.mpr ⟨gx hz, gx hz⟩⟩)) zero).mpr atR
+  have both := ((interp_sEquals (S := S) hD hc hS hR hσ hσ zero).mp ((interp_sImp.mp eq).2
+    (interp_sAnd.mpr ⟨topR, interp_sAnd.mpr ⟨mem (i := ⟨2⟩) hz (p := X) rfl, topR⟩⟩))).2
+  have result (a : M) (ha : Inh I σ a) : (headP f ⬝ X).interpret I e a := by
+    have top : (sTop S).interpret I e a := (interp_sTop hD (by rfl) _).mpr ((interp_inhOf_of hS).mpr ha)
+    exact (interp_app_congr (φ := headP f) (ψ := X0) (ψ' := X) (e := e) (e' := e)
+      (fun _ => Iff.rfl) (fun _ => Iff.rfl) a).mp ((both a ha).mpr (interp_sAnd.mpr ⟨top, top⟩))
+  have lim := ((interp_equal hD).mp (boundLaw e zero (interp_sAnd.mpr ⟨gR,
+    interp_sAnd.mpr ⟨gx hz, interp_sAnd.mpr ⟨gx hz, gx ho⟩⟩⟩)) zero).mpr atR
+  have same := (interp_sImp.mp lim).2 (interp_sAnd.mpr
+    ⟨mem (i := ⟨2⟩) hz (result zero hz), mem (i := ⟨4⟩) ho (result one ho)⟩)
+  have zo : zero = one := (((interp_sEquals (S := S) hD hc hS hR hσ hσ zero).mp same).2 zero hz).mp rfl
+  have apart := distinct_of_domainLiterals (c := fixedSem) (s := Srt.int) (l := .int 0) (r := .int 1)
+    (.inl ⟨ht, 0, 1, by decide, by decide, by decide⟩) (sat_empty hI)
+  exact (interpret_neg.mp (apart e zero)) (interpret_conj.mpr ⟨(h0 e zero).mpr rfl, (h1 e zero).mpr zo⟩)
+
+end KCore.TopFunctionConflict
+
 /-- A text stopped by the contradiction check has no model on an inhabited AML carrier. -/
 theorem KCore.NoModelCheck.contradiction_noModel {k : Kore.Definition} {M : Type} [Inhabited M]
     {I : ML.Interpretation KoreAML.Sym M} (h : contradiction k = true) : ¬ (I ⊧ᴵP Spec.specFull k) := by
   simp only [contradiction, Bool.or_eq_true] at h
-  rcases h with ((h | h) | h) | h
+  rcases h with (((h | h) | h) | h) | h
   · exact TotalEnsuresConflict.check_noModel h
   · exact ConstructorEquationConflict.check_noModel h
   · exact HookEquationConflict.check_noModel h
   · exact IdempotentHookConflict.check_noModel h
+  · exact TopFunctionConflict.check_noModel h

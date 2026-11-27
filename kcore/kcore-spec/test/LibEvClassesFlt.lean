@@ -369,9 +369,9 @@ def sigOf (ad : AxiomDecl) : Option KCore.CtorSig :=
 
 /-- The sentence is the `functional` sentence of a symbol of `hookSigs` meeting `p`, over the one
 sort variable `R`. -/
-def funOKBy (p : CtorSig → Bool) (ad : AxiomDecl) : Bool :=
+noncomputable def funOKBy (p : CtorSig → Bool) (ad : AxiomDecl) : Bool :=
   match sigOf ad with
-  | some k => decide (ad.ax.pattern = LibEv.funPatR k) && decide (ad.ax.sortVars = [Rv]) && LibEv.funReg k && p k
+  | some k => decide (ad.ax.pattern = LibEv.funPatR c.registryNames k) && decide (ad.ax.sortVars = [Rv]) && LibEv.funReg c.registryNames k && p k
   | none => false
 
 noncomputable def funText : List AxiomDecl := U.all.filter fun ad => funIdx.contains ad.index
@@ -394,7 +394,7 @@ theorem fun_trS : (funText ++ funIntText ++ funSilentText).all
 
 /-- From `funOKBy p`: the signature, the pattern, the sort variables, `funReg` and `p`. -/
 theorem funOKBy_sig {p : CtorSig → Bool} {ad : AxiomDecl} (h : funOKBy p ad = true) :
-    ∃ k ∈ hookSigs, ad.ax.pattern = LibEv.funPatR k ∧ ad.ax.sortVars = [Rv] ∧ LibEv.funReg k = true ∧
+    ∃ k ∈ hookSigs, ad.ax.pattern = LibEv.funPatR c.registryNames k ∧ ad.ax.sortVars = [Rv] ∧ LibEv.funReg c.registryNames k = true ∧
       p k = true := by
   unfold funOKBy at h
   cases hsig : sigOf ad with
@@ -439,31 +439,31 @@ theorem funSilent_entailed (H : HookParams) (hst : (cH H).silentTotal) :
 
 theorem law79 (H : HookParams) : EntailsAtValues (cH H) U.ax79 (trS U.ax79).pat := by
   rw [(by decide +kernel : (trS U.ax79).pat = (trAxiom [] [] U.ax79).pat)]
-  exact LibEv.listAssoc_ev (coreOKH H) (shapesOKH H) U.ax79 (by decide +kernel) (by decide +kernel)
+  exact LibEv.listAssoc_ev (coreOKH H) (shapesOKH H) U.ax79 (by decide +kernel) (by decide_text_names)
 theorem law80 (H : HookParams) : EntailsAtValues (cH H) U.ax80 (trS U.ax80).pat := by
   rw [(by decide +kernel : (trS U.ax80).pat = (trAxiom [] [] U.ax80).pat)]
-  exact LibEv.listUnitR_ev (coreOKH H) (shapesOKH H) U.ax80 (by decide +kernel) (by decide +kernel)
+  exact LibEv.listUnitR_ev (coreOKH H) (shapesOKH H) U.ax80 (by decide +kernel) (by decide_text_names)
 theorem law81 (H : HookParams) : EntailsAtValues (cH H) U.ax81 (trS U.ax81).pat := by
   rw [(by decide +kernel : (trS U.ax81).pat = (trAxiom [] [] U.ax81).pat)]
-  exact LibEv.listUnitL_ev (coreOKH H) (shapesOKH H) U.ax81 (by decide +kernel) (by decide +kernel)
+  exact LibEv.listUnitL_ev (coreOKH H) (shapesOKH H) U.ax81 (by decide +kernel) (by decide_text_names)
 theorem law83 (H : HookParams) : EntailsAtValues (cH H) U.ax83 (trS U.ax83).pat := by
   rw [(by decide +kernel : (trS U.ax83).pat = (trAxiom [] [] U.ax83).pat)]
-  exact LibEv.mapAssoc_ev (coreOKH H) (shapesOKH H) U.ax83 (by decide +kernel) (by decide +kernel)
+  exact LibEv.mapAssoc_ev (coreOKH H) (shapesOKH H) U.ax83 (by decide +kernel) (by decide_text_names)
 theorem law84 (H : HookParams) : EntailsAtValues (cH H) U.ax84 (trS U.ax84).pat := by
   rw [(by decide +kernel : (trS U.ax84).pat = (trAxiom [] [] U.ax84).pat)]
-  exact LibEv.mapUnitR_ev (coreOKH H) (shapesOKH H) U.ax84 (by decide +kernel) (by decide +kernel)
+  exact LibEv.mapUnitR_ev (coreOKH H) (shapesOKH H) U.ax84 (by decide +kernel) (by decide_text_names)
 theorem law85 (H : HookParams) : EntailsAtValues (cH H) U.ax85 (trS U.ax85).pat := by
   rw [(by decide +kernel : (trS U.ax85).pat = (trAxiom [] [] U.ax85).pat)]
-  exact LibEv.mapUnitL_ev (coreOKH H) (shapesOKH H) U.ax85 (by decide +kernel) (by decide +kernel)
+  exact LibEv.mapUnitL_ev (coreOKH H) (shapesOKH H) U.ax85 (by decide +kernel) (by decide_text_names)
 theorem law86 (H : HookParams) : EntailsAtValues (cH H) U.ax86 (trS U.ax86).pat := by
   rw [(by decide +kernel : (trS U.ax86).pat = (trAxiom [] [] U.ax86).pat)]
-  exact LibEv.setAssoc_ev (coreOKH H) (shapesOKH H) U.ax86 (by decide +kernel) (by decide +kernel)
+  exact LibEv.setAssoc_ev (coreOKH H) (shapesOKH H) U.ax86 (by decide +kernel) (by decide_text_names)
 theorem law88 (H : HookParams) : EntailsAtValues (cH H) U.ax88 (trS U.ax88).pat := by
   rw [(by decide +kernel : (trS U.ax88).pat = (trAxiom [] [] U.ax88).pat)]
-  exact LibEv.setUnitR_ev (coreOKH H) (shapesOKH H) U.ax88 (by decide +kernel) (by decide +kernel)
+  exact LibEv.setUnitR_ev (coreOKH H) (shapesOKH H) U.ax88 (by decide +kernel) (by decide_text_names)
 theorem law89 (H : HookParams) : EntailsAtValues (cH H) U.ax89 (trS U.ax89).pat := by
   rw [(by decide +kernel : (trS U.ax89).pat = (trAxiom [] [] U.ax89).pat)]
-  exact LibEv.setUnitL_ev (coreOKH H) (shapesOKH H) U.ax89 (by decide +kernel) (by decide +kernel)
+  exact LibEv.setUnitL_ev (coreOKH H) (shapesOKH H) U.ax89 (by decide +kernel) (by decide_text_names)
 
 /-- The nine collection laws of the text. -/
 noncomputable def lawText : List AxiomDecl :=

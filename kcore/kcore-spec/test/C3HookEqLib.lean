@@ -35,8 +35,8 @@ user_axioms U from "f2-examples/c3-hook-eq-lib.kompile.kore" module "C3-HOOK-EQ-
 
 /-! ### `Parse.regLemmaEqn` decided over the declarations it reads
 
-`Parse.regLemmaEqn (Parse.scan l)` reads two parts of the scan, the symbol declarations and the
-text's own hooked symbols (`Scan.syms`, `Scan.userHooked`), each the sentences of `l` that `isReadIn`
+`Parse.regLemmaEqn (Parse.scan l)` reads the symbol declarations and their classification
+(`Scan.syms`, `Scan.genSyms`, `Scan.userSyms`, `Scan.userHooked`), each the sentences of `l` that `isReadIn`
 classifies read; of those it looks only at a declaration of the equation's symbol (`genEqnFn`) or a
 hooked symbol of that name (`eqnHookedHead?`). Decided as written, the kernel classifies every
 sentence of `l`, each compared by content with the library's text (`kBuiltinModule?`): on these
@@ -82,9 +82,13 @@ theorem find?_filter_filterMap_filter {α β : Type} (p : α → Bool) (g : α �
 theorem regLemmaEqn_scan (l : List Kore.Sentence) :
     Parse.regLemmaEqn (Parse.scan l) = fun e =>
       !e.dom && !Parse.hasAttr e.attrs "symbol-overload" &&
-      !l.any (fun s => (Parse.scanSym s).any (fun x => x.symbol.ident.ident.name == e.fn &&
-          (Parse.genDeclShape x || Parse.isKernelSentence (.symbol x))) && Parse.isReadIn (Parse.scanCtx l) s) &&
-      (Parse.regHas e.fn ||
+      !(l.any (fun s => (Parse.scanGenSym (Parse.scanCtx l).generated.contains s).any
+          (·.symbol.ident.ident.name == e.fn) && Parse.isReadIn (Parse.scanCtx l) s) ||
+        l.any (fun s => (Parse.scanSym s).any (fun x => x.symbol.ident.ident.name == e.fn &&
+          (Parse.isKernelSentence (.symbol x) || (Parse.isLibrarySentence (.symbol x) && Parse.genDeclShape x))) &&
+          Parse.isReadIn (Parse.scanCtx l) s)) &&
+      ((Parse.regHas e.fn && !l.any (fun s => (Parse.scanUserSym (Parse.scanCtx l).generated.contains s).any
+          (·.symbol.ident.ident.name == e.fn) && Parse.isReadIn (Parse.scanCtx l) s)) ||
         (l.findSome? fun s => (Parse.scanUserHooked s).filter fun h =>
           (h.symbol.ident.ident.name == e.fn ||
             (!h.symbol.sortVars.isEmpty && Parse.instNameOf h.symbol.ident.ident.name e.fn)) &&
@@ -95,7 +99,11 @@ theorem regLemmaEqn_scan (l : List Kore.Sentence) :
   rw [show (Parse.scan l).syms = (l.filter (Parse.isReadIn (Parse.scanCtx l))).filterMap Parse.scanSym from rfl,
     show (Parse.scan l).userHooked =
       (l.filter (Parse.isReadIn (Parse.scanCtx l))).filterMap Parse.scanUserHooked from rfl,
-    any_filterMap_filter, find?_filter_filterMap_filter]
+    show (Parse.scan l).genSyms = (l.filter (Parse.isReadIn (Parse.scanCtx l))).filterMap
+      (Parse.scanGenSym (Parse.scanCtx l).generated.contains) from rfl,
+    show (Parse.scan l).userSyms = (l.filter (Parse.isReadIn (Parse.scanCtx l))).filterMap
+      (Parse.scanUserSym (Parse.scanCtx l).generated.contains) from rfl]
+  simp only [any_filterMap_filter, find?_filter_filterMap_filter]
 
 noncomputable abbrev c : Semantics := defn.sem
 noncomputable abbrev cH (H : HookParams) : Semantics := c.withHooks H
@@ -128,8 +136,8 @@ theorem fnPlusZero_holds {c : Semantics} (hs : c.shapesOK = true) : fnPlusZero.H
 
 /-- **The sentence is `fnPlusZero`'s pattern**, over the one sort variable `R`, and translated
 without the text's declarations. -/
-theorem lem_text : lemAx.ax.pattern = fnPlusZero.patR ∧ lemAx.ax.sortVars = [Rv] ∧
-    fnPlusZero.regular = true ∧ fnPlusZero.typed c = true ∧
+theorem lem_text : lemAx.ax.pattern = fnPlusZero.patR c.registryNames ∧ lemAx.ax.sortVars = [Rv] ∧
+    fnPlusZero.regular c.registryNames = true ∧ fnPlusZero.typed c = true ∧
     (trAxiom kore.symbolDecls kore.aliasNames lemAx).pat = (trAxiom [] [] lemAx).pat := by
   decide +kernel
 

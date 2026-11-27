@@ -34,11 +34,11 @@ theorem shapesOKH (H : HookParams) : (cH H).shapesOK = true := (by decide +kerne
 
 theorem fn207 (H : HookParams) : EntailsAtValues (cH H) U.ax207 (trS U.ax207).pat := by
   rw [(by decide +kernel : (trS U.ax207).pat = (trAxiom [] [] U.ax207).pat)]
-  exact LibEv.fnSetUnion_ev (coreOKH H) (shapesOKH H) U.ax207 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnSetUnion_ev (coreOKH H) (shapesOKH H) U.ax207 (by decide_text_names) (by decide +kernel)
 
 theorem fn264 (H : HookParams) : EntailsAtValues (cH H) U.ax264 (trS U.ax264).pat := by
   rw [(by decide +kernel : (trS U.ax264).pat = (trAxiom [] [] U.ax264).pat)]
-  exact LibEv.fnPushList_ev (coreOKH H) (shapesOKH H) U.ax264 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnPushList_ev (coreOKH H) (shapesOKH H) U.ax264 (by decide_text_names) (by decide +kernel)
 
 end KCore.LibEvFnCollEns
 

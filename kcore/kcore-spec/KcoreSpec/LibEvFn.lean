@@ -347,26 +347,26 @@ theorem FnEqn.entailed {c : Semantics} (h : c.coreOK = true) (E : FnEqn) (ht : E
 namespace FnEqn
 
 /-- `patK` with the registry's names. -/
-def patKR (vs : Vars) (s : Srt) (t : Term) : Option Nat → Kore.Pattern
-  | none => koreR vs t
-  | some j => .and (regSrtK s) [koreR vs t, koreR vs (.var j)]
+def patKR (names : RegistryNames) (vs : Vars) (s : Srt) (t : Term) : Option Nat → Kore.Pattern
+  | none => koreR names vs t
+  | some j => .and (names.srt s) [koreR names vs t, koreR names vs (.var j)]
 
 /-- `ins` with the registry's names. -/
-def insR (vs : Vars) : Nat → List FnPat → Kore.Pattern
+def insR (names : RegistryNames) (vs : Vars) : Nat → List FnPat → Kore.Pattern
   | _, [] => .top KoreAML.R
   | k, p :: ps => .and KoreAML.R
-      [.in (regSrtK p.1) KoreAML.R (koreR vs (.var k)) (patKR vs p.1 p.2.1 p.2.2), insR vs (k + 1) ps]
+      [.in (names.srt p.1) KoreAML.R (koreR names vs (.var k)) (patKR names vs p.1 p.2.1 p.2.2), insR names vs (k + 1) ps]
 
 /-- `pattern` with the registry's names. -/
-def patR (E : FnEqn) : Kore.Pattern :=
+def patR (E : FnEqn) (names : RegistryNames) : Kore.Pattern :=
   .implies KoreAML.R
     (.and KoreAML.R
       [match E.req with
         | none => .top KoreAML.R
-        | some q => .equals (regSrtK Srt.bool) KoreAML.R (koreR E.av q) (.dv (regSrtK Srt.bool) "true"),
-       insR E.av E.vars.length E.pats])
-    (.equals (regSrtK E.s) KoreAML.R (koreR E.av E.lhs)
-      (.and (regSrtK E.s) [koreR E.av E.rhs, .top (regSrtK E.s)]))
+        | some q => .equals (names.srt Srt.bool) KoreAML.R (koreR names E.av q) (.dv (names.srt Srt.bool) "true"),
+       insR names E.av E.vars.length E.pats])
+    (.equals (names.srt E.s) KoreAML.R (koreR names E.av E.lhs)
+      (.and (names.srt E.s) [koreR names E.av E.rhs, .top (names.srt E.s)]))
 
 /-- The patterns are over the registry's symbols and sorts. -/
 def patsReg : List FnPat → Bool
@@ -375,19 +375,19 @@ def patsReg : List FnPat → Bool
 
 /-- The equation is over the registry's symbols and sorts, and each of its variables is free in
 its pattern. -/
-def regular (E : FnEqn) : Bool :=
+def regular (E : FnEqn) (names : RegistryNames) : Bool :=
   decide (E.s < nRegSorts) && E.av.all (fun p => decide (p.2 < nRegSorts)) &&
   reg E.lhs && reg E.rhs && patsReg E.pats && (match E.req with | none => true | some q => reg q) &&
-  E.av.all (fun p => (KoreAML.freeOf [] E.patR).contains (.evar p.1 (regSrtK p.2)))
+  E.av.all (fun p => (KoreAML.freeOf [] (E.patR names)).contains (.evar p.1 (names.srt p.2)))
 
 theorem ins_reg (c : Semantics) {vs : Vars} (hv : ∀ p ∈ vs, p.2 < nRegSorts) :
-    ∀ (ps : List FnPat) (k : Nat), patsReg ps = true → ins c vs k ps = insR vs k ps
+    ∀ (ps : List FnPat) (k : Nat), patsReg ps = true → ins c vs k ps = insR c.registryNames vs k ps
   | [], _, _ => by rw [ins, insR]
   | (s, t, as) :: ps, k, hr => by
     simp only [patsReg, Bool.and_eq_true, decide_eq_true_eq] at hr
     obtain ⟨⟨hs, ht⟩, hps⟩ := hr
-    have hk : kore c vs (.var k) = koreR vs (.var k) := kore_reg c hv _ (by rw [reg])
-    have hpk : patK c vs s t as = patKR vs s t as := by
+    have hk : kore c vs (.var k) = koreR c.registryNames vs (.var k) := kore_reg c hv _ (by rw [reg])
+    have hpk : patK c vs s t as = patKR c.registryNames vs s t as := by
       cases as with
       | none => simp only [patK, patKR]; exact kore_reg c hv _ ht
       | some j =>
@@ -396,7 +396,7 @@ theorem ins_reg (c : Semantics) {vs : Vars} (hv : ∀ p ∈ vs, p.2 < nRegSorts)
     simp only [ins, insR]
     rw [hk, hpk, srtOf_reg c hs, ins_reg c hv ps (k + 1) hps]
 
-theorem pattern_reg (c : Semantics) {E : FnEqn} (hr : E.regular = true) : E.pattern c = E.patR := by
+theorem pattern_reg (c : Semantics) {E : FnEqn} (hr : E.regular c.registryNames = true) : E.pattern c = E.patR c.registryNames := by
   simp only [regular, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hr
   obtain ⟨⟨⟨⟨⟨⟨hs, hv⟩, hl⟩, hrr⟩, hps⟩, hq⟩, -⟩ := hr
   unfold pattern patR reqP
@@ -411,9 +411,9 @@ theorem pattern_reg (c : Semantics) {E : FnEqn} (hr : E.regular = true) : E.patt
 end FnEqn
 
 /-- `FnEqn.entailed` for an equation over the registry's names: the axiom's pattern is compared
-with a pattern that does not depend on the semantics. -/
-theorem FnEqn.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : FnEqn) (hr : E.regular = true)
-    (ht : E.typed c = true) (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR)
+with a pattern rendered with the target names of its registry slots. -/
+theorem FnEqn.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : FnEqn) (hr : E.regular c.registryNames = true)
+    (ht : E.typed c = true) (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   refine FnEqn.entailed h E ht hE ad (hp.trans (FnEqn.pattern_reg c hr).symm) hsv (fun i hi => ?_)
   have hr' := hr

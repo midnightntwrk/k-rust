@@ -31,7 +31,7 @@ theorem coreOKH (H : HookParams) : (cH H).coreOK = true := (Semantics.coreOK_wit
 
 theorem fn175 (H : HookParams) : EntailsAtValues (cH H) U.ax175 (trS U.ax175).pat := by
   rw [(by decide +kernel : (trS U.ax175).pat = (trAxiom [] [] U.ax175).pat)]
-  exact LibEv.fnNeK_ev (coreOKH H) U.ax175 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnNeK_ev (coreOKH H) U.ax175 (by decide_text_names) (by decide +kernel)
 
 end KCore.LibEvFnKNeEns
 

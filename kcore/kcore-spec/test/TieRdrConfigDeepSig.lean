@@ -164,13 +164,15 @@ with the surplus item of the registry sort or the hooked symbol (a disjunct of `
 noncomputable def sigFromAt (it : Item) : TieSigAt → Bool
   | .text j => ((Theory.ofDefinition kore).signature[j]?).any (·.pat == it.pat)
   | .regSort s => decide (s < nRegSorts) &&
-      (let n := "Sort" ++ regSortNames.getD s ""
+      (let n := "Sort" ++ (Parse.namesOf kore).sortNameOf s
        !(kore.sortDecls.any fun sd => sd.name == n && sd.params.isEmpty) &&
          it.pat == (KoreAML.sortConstantItem ⟨n, [], false⟩).pat)
   | .hook j => (hookSigs[j]?).any fun h =>
-      let n := regSymNames.getD h.name ""
+      let N := Parse.namesOf kore
+      let n := registrySpelling N.syms (regSymNames.getD h.name "")
       !(kore.symbolDecls.any fun sd => sd.name == n && sd.params.isEmpty) &&
-        it.pat == (KoreAML.arityItem ⟨n, [], h.args.map regSrtK, regSrtK h.result, false, []⟩).pat
+        it.pat == (KoreAML.arityItem ⟨n, [], h.args.map (fun s => KoreAML.srt (N.sortNameOf s)),
+          KoreAML.srt (N.sortNameOf h.result), false, []⟩).pat
   | .next => it.pat == nextItem.pat
 
 /-- An item with its origin. -/

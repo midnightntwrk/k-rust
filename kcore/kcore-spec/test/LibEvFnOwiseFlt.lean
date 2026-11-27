@@ -36,7 +36,7 @@ theorem shapesOKH (H : HookParams) : (cH H).shapesOK = true := (by decide +kerne
 
 theorem ev373 (H : HookParams) : EntailsAtValues (cH H) U.ax373 (trS U.ax373).pat := by
   rw [(by decide +kernel : (trS U.ax373).pat = (trAxiom [] [] U.ax373).pat)]
-  exact LibEv.fnReplaceOw_ev (coreOKH H) (shapesOKH H) U.ax373 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnReplaceOw_ev (coreOKH H) (shapesOKH H) U.ax373 (by decide_text_names) (by decide +kernel)
 
 /-- The substitution `Source = "a"`, `_Gen0 = "a"`, `_Gen1 = "b"`, `Count = 1`, the argument
 variables at the same values. -/

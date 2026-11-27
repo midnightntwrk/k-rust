@@ -7,8 +7,7 @@
   - with one FLOAT sentence dropped (`maxFloat`'s declaration): read, and the account names the
     module's missing sentence (`builtinIncomplete`, FLOAT); with `isNaN`'s `total` and
     `functional` dropped: no sentence of the library's (by content; its place decides nothing), so
-    a declaration under a registry symbol's name that is not the library's, refused
-    (`registrySymbolName`).
+    the text gets its own parameter implemented by FLOAT.isNaN and the library declaration is missing.
   - `f2-examples/flt-lit.kompile.kore` (`flt-lit.k`): a Float literal `0.0`, read as binary64's +0.
   - Float literals read (`Parse.floatLit?`): the decimal value rounded to the nearest datum of the
     format, the sign after, where K's text states which that is (refused at a tie, above the
@@ -58,13 +57,19 @@ def verdict (path : String) (edit : Kore.Definition → Kore.Definition := id) :
   | .ok k =>
     let k := edit k
     return match Parse.parse k with
-      | .ok d => s!"read; unaccounted {(Parse.unconsumed k d).map (·.detail)}; missing {(Parse.missingBuiltin k d).map (·.head)}"
+      | .ok d =>
+        let missing := (Parse.missingBuiltin k d).map (·.head)
+        let name := "LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float"
+        if let some i := d.sem.symNames.idxOf? name then
+          let own := d.sem.params.any fun p => p.sig.name == nRegSyms + i && p.impl == some floatIsNaN
+          s!"own FLOAT.isNaN parameter: {own}; missing {missing}"
+        else s!"read; unaccounted {(Parse.unconsumed k d).map (·.detail)}; missing {missing}"
       | .error r => s!"{r.reason.name}{if r.detail.isEmpty then "" else " " ++ r.detail}"
 
 /--
 info: read; unaccounted []; missing []
 read; unaccounted []; missing [FLOAT]
-registrySymbolName LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float
+own FLOAT.isNaN parameter: true; missing [FLOAT]
 read; unaccounted []; missing []
 read; unaccounted []; missing []
 -/

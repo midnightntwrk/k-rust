@@ -5,7 +5,7 @@
   silent point.
 
   Each is stated once, over the registry's names: `X_ev` takes any axiom declaration of a text
-  whose pattern is `X.patR`. A rule written with `_` has the variable `_Gen0` in the text.
+  whose pattern is `X.patR c.registryNames`. A rule written with `_` has the variable `_Gen0` in the text.
   - `bAndTrue` (1142): `B andBool true => B`.
   - `bAndFalse` (1144): `_ andBool false => false`.
   - `bAndThenTrue` (1147): `K andThenBool true => K`.
@@ -72,9 +72,9 @@ theorem bAndTrue_holds {c : Semantics} (hs : c.shapesOK = true) : bAndTrue.Holds
   bool1_holds hs bAndTrue "VarB"
 
 theorem bAndTrue_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bAndTrue.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bAndTrue.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bAndTrue (by decide) (by rfl) (bAndTrue_holds hs) ad hp hsv
+  Eqn.entailed_reg h bAndTrue (by decide_registry c) (by rfl) (bAndTrue_holds hs) ad hp hsv
 
 /-! ## 1144: `_ andBool false => false` -/
 
@@ -85,9 +85,9 @@ theorem bAndFalse_holds {c : Semantics} (hs : c.shapesOK = true) : bAndFalse.Hol
   bool1_holds hs bAndFalse "Var'Unds'Gen0"
 
 theorem bAndFalse_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bAndFalse.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bAndFalse.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bAndFalse (by decide) (by rfl) (bAndFalse_holds hs) ad hp hsv
+  Eqn.entailed_reg h bAndFalse (by decide_registry c) (by rfl) (bAndFalse_holds hs) ad hp hsv
 
 /-! ## 1147: `K andThenBool true => K` -/
 
@@ -98,9 +98,9 @@ theorem bAndThenTrue_holds {c : Semantics} (hs : c.shapesOK = true) : bAndThenTr
   bool1_holds hs bAndThenTrue "VarK"
 
 theorem bAndThenTrue_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bAndThenTrue.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bAndThenTrue.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bAndThenTrue (by decide) (by rfl) (bAndThenTrue_holds hs) ad hp hsv
+  Eqn.entailed_reg h bAndThenTrue (by decide_registry c) (by rfl) (bAndThenTrue_holds hs) ad hp hsv
 
 /-! ## 1149: `_ andThenBool false => false` -/
 
@@ -111,9 +111,9 @@ theorem bAndThenFalse_holds {c : Semantics} (hs : c.shapesOK = true) : bAndThenF
   bool1_holds hs bAndThenFalse "Var'Unds'Gen0"
 
 theorem bAndThenFalse_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bAndThenFalse.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bAndThenFalse.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bAndThenFalse (by decide) (by rfl) (bAndThenFalse_holds hs) ad hp hsv
+  Eqn.entailed_reg h bAndThenFalse (by decide_registry c) (by rfl) (bAndThenFalse_holds hs) ad hp hsv
 
 /-! ## 1152: `B xorBool false => B` -/
 
@@ -124,9 +124,9 @@ theorem bXorFalse_holds {c : Semantics} (hs : c.shapesOK = true) : bXorFalse.Hol
   bool1_holds hs bXorFalse "VarB"
 
 theorem bXorFalse_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bXorFalse.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bXorFalse.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bXorFalse (by decide) (by rfl) (bXorFalse_holds hs) ad hp hsv
+  Eqn.entailed_reg h bXorFalse (by decide_registry c) (by rfl) (bXorFalse_holds hs) ad hp hsv
 
 /-! ## 1156: `_ orBool true => true` -/
 
@@ -137,9 +137,9 @@ theorem bOrTrue_holds {c : Semantics} (hs : c.shapesOK = true) : bOrTrue.Holds c
   bool1_holds hs bOrTrue "Var'Unds'Gen0"
 
 theorem bOrTrue_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bOrTrue.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bOrTrue.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bOrTrue (by decide) (by rfl) (bOrTrue_holds hs) ad hp hsv
+  Eqn.entailed_reg h bOrTrue (by decide_registry c) (by rfl) (bOrTrue_holds hs) ad hp hsv
 
 /-! ## 1158: `B orBool false => B` -/
 
@@ -150,9 +150,9 @@ theorem bOrFalse_holds {c : Semantics} (hs : c.shapesOK = true) : bOrFalse.Holds
   bool1_holds hs bOrFalse "VarB"
 
 theorem bOrFalse_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bOrFalse.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bOrFalse.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bOrFalse (by decide) (by rfl) (bOrFalse_holds hs) ad hp hsv
+  Eqn.entailed_reg h bOrFalse (by decide_registry c) (by rfl) (bOrFalse_holds hs) ad hp hsv
 
 /-! ## 1161: `_ orElseBool true => true` -/
 
@@ -163,9 +163,9 @@ theorem bOrElseTrue_holds {c : Semantics} (hs : c.shapesOK = true) : bOrElseTrue
   bool1_holds hs bOrElseTrue "Var'Unds'Gen0"
 
 theorem bOrElseTrue_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bOrElseTrue.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bOrElseTrue.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bOrElseTrue (by decide) (by rfl) (bOrElseTrue_holds hs) ad hp hsv
+  Eqn.entailed_reg h bOrElseTrue (by decide_registry c) (by rfl) (bOrElseTrue_holds hs) ad hp hsv
 
 /-! ## 1163: `K orElseBool false => K` -/
 
@@ -176,9 +176,9 @@ theorem bOrElseFalse_holds {c : Semantics} (hs : c.shapesOK = true) : bOrElseFal
   bool1_holds hs bOrElseFalse "VarK"
 
 theorem bOrElseFalse_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bOrElseFalse.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bOrElseFalse.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bOrElseFalse (by decide) (by rfl) (bOrElseFalse_holds hs) ad hp hsv
+  Eqn.entailed_reg h bOrElseFalse (by decide_registry c) (by rfl) (bOrElseFalse_holds hs) ad hp hsv
 
 /-! ## 1167: `_ impliesBool true => true` -/
 
@@ -189,9 +189,9 @@ theorem bImpliesTrue_holds {c : Semantics} (hs : c.shapesOK = true) : bImpliesTr
   bool1_holds hs bImpliesTrue "Var'Unds'Gen0"
 
 theorem bImpliesTrue_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bImpliesTrue.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bImpliesTrue.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bImpliesTrue (by decide) (by rfl) (bImpliesTrue_holds hs) ad hp hsv
+  Eqn.entailed_reg h bImpliesTrue (by decide_registry c) (by rfl) (bImpliesTrue_holds hs) ad hp hsv
 
 /-! ## 1168: `B impliesBool false => notBool B` -/
 
@@ -202,9 +202,9 @@ theorem bImpliesFalse_holds {c : Semantics} (hs : c.shapesOK = true) : bImpliesF
   bool1_holds hs bImpliesFalse "VarB"
 
 theorem bImpliesFalse_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = bImpliesFalse.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = bImpliesFalse.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h bImpliesFalse (by decide) (by rfl) (bImpliesFalse_holds hs) ad hp hsv
+  Eqn.entailed_reg h bImpliesFalse (by decide_registry c) (by rfl) (bImpliesFalse_holds hs) ad hp hsv
 
 end LibEv
 

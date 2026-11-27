@@ -36,8 +36,8 @@ theorem shapesOKH (H : HookParams) : (cH H).shapesOK = true := (by decide +kerne
 
 /-- The three sentences are the laws of `_List_`, over the sort variable `R`. -/
 theorem laws_text :
-    U.ax38.ax.pattern = InertEv.listAssoc.patR ∧ U.ax39.ax.pattern = InertEv.listUnitRight.patR ∧
-    U.ax40.ax.pattern = InertEv.listUnitLeft.patR ∧
+    U.ax38.ax.pattern = InertEv.listAssoc.patR c.registryNames ∧ U.ax39.ax.pattern = InertEv.listUnitRight.patR c.registryNames ∧
+    U.ax40.ax.pattern = InertEv.listUnitLeft.patR c.registryNames ∧
     [U.ax38, U.ax39, U.ax40].all (fun ad => ad.ax.sortVars == [Rv]) = true := by
   decide +kernel
 

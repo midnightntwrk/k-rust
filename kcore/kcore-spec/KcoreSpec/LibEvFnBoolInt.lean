@@ -6,7 +6,7 @@
   and 1438 to 1457 (K 7.1.337) whose symbols are interpreted.
 
   Each is stated once, over the registry's names: `X_ev` takes any axiom declaration of a text
-  whose pattern is `X.patR`.
+  whose pattern is `X.patR c.registryNames`.
   - `fnBLit f name b r`: `f(b, V) => V` (`r = none`) or `f(b, V) => r'` (`r = some r'`), for a
     Bool symbol `f` and a Bool literal `b`; its instances
     `fnAndTrue` (1141), `fnAndThenTrue` (1146), `fnXorFalse` (1151), `fnOrTrue` (1155),
@@ -82,9 +82,9 @@ theorem fnBLit_holds {c : Semantics} (hs : c.shapesOK = true) {f : Sym} {op : Bo
 
 theorem fnBLit_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) {f : Sym}
     {op : Bool → Bool → Bool} (hf : ∀ a b, c.hv f [bool a, bool b] = some (bool (op a b))) (name : String)
-    (b : Bool) (r : Option Bool) (hop : ∀ x, op b x = r.getD x) (hr : (fnBLit f name b r).regular = true)
+    (b : Bool) (r : Option Bool) (hop : ∀ x, op b x = r.getD x) (hr : (fnBLit f name b r).regular c.registryNames = true)
     (ht : (fnBLit f name b r).typed c = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (fnBLit f name b r).patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = (fnBLit f name b r).patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
   FnEqn.entailed_reg h _ hr ht (fnBLit_holds hs hf name b r hop) ad hp hsv
 
@@ -112,29 +112,29 @@ variable {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : Ko
   (hsv : ad.ax.sortVars = [KoreAML.Rv])
 include h hs hsv
 
-theorem fnAndTrue_ev (hp : ad.ax.pattern = fnAndTrue.patR) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  fnBLit_ev h hs fhv_boolAnd _ _ _ (fun _ => rfl) (by decide) (by rfl) ad hp hsv
-theorem fnAndThenTrue_ev (hp : ad.ax.pattern = fnAndThenTrue.patR) :
+theorem fnAndTrue_ev (hp : ad.ax.pattern = fnAndTrue.patR c.registryNames) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
+  fnBLit_ev h hs fhv_boolAnd _ _ _ (fun _ => rfl) (by decide_registry c) (by rfl) ad hp hsv
+theorem fnAndThenTrue_ev (hp : ad.ax.pattern = fnAndThenTrue.patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  fnBLit_ev h hs fhv_boolAndThen _ _ _ (fun _ => rfl) (by decide) (by rfl) ad hp hsv
-theorem fnXorFalse_ev (hp : ad.ax.pattern = fnXorFalse.patR) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  fnBLit_ev h hs fhv_boolXor _ _ _ (by decide) (by decide) (by rfl) ad hp hsv
-theorem fnOrTrue_ev (hp : ad.ax.pattern = fnOrTrue.patR) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  fnBLit_ev h hs fhv_boolOr _ _ _ (fun _ => rfl) (by decide) (by rfl) ad hp hsv
-theorem fnOrFalse_ev (hp : ad.ax.pattern = fnOrFalse.patR) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  fnBLit_ev h hs fhv_boolOr _ _ _ (fun _ => rfl) (by decide) (by rfl) ad hp hsv
-theorem fnOrElseTrue_ev (hp : ad.ax.pattern = fnOrElseTrue.patR) :
+  fnBLit_ev h hs fhv_boolAndThen _ _ _ (fun _ => rfl) (by decide_registry c) (by rfl) ad hp hsv
+theorem fnXorFalse_ev (hp : ad.ax.pattern = fnXorFalse.patR c.registryNames) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
+  fnBLit_ev h hs fhv_boolXor _ _ _ (by decide) (by decide_registry c) (by rfl) ad hp hsv
+theorem fnOrTrue_ev (hp : ad.ax.pattern = fnOrTrue.patR c.registryNames) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
+  fnBLit_ev h hs fhv_boolOr _ _ _ (fun _ => rfl) (by decide_registry c) (by rfl) ad hp hsv
+theorem fnOrFalse_ev (hp : ad.ax.pattern = fnOrFalse.patR c.registryNames) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
+  fnBLit_ev h hs fhv_boolOr _ _ _ (fun _ => rfl) (by decide_registry c) (by rfl) ad hp hsv
+theorem fnOrElseTrue_ev (hp : ad.ax.pattern = fnOrElseTrue.patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  fnBLit_ev h hs fhv_boolOrElse _ _ _ (fun _ => rfl) (by decide) (by rfl) ad hp hsv
-theorem fnOrElseFalse_ev (hp : ad.ax.pattern = fnOrElseFalse.patR) :
+  fnBLit_ev h hs fhv_boolOrElse _ _ _ (fun _ => rfl) (by decide_registry c) (by rfl) ad hp hsv
+theorem fnOrElseFalse_ev (hp : ad.ax.pattern = fnOrElseFalse.patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  fnBLit_ev h hs fhv_boolOrElse _ _ _ (fun _ => rfl) (by decide) (by rfl) ad hp hsv
-theorem fnImpliesTrue_ev (hp : ad.ax.pattern = fnImpliesTrue.patR) :
+  fnBLit_ev h hs fhv_boolOrElse _ _ _ (fun _ => rfl) (by decide_registry c) (by rfl) ad hp hsv
+theorem fnImpliesTrue_ev (hp : ad.ax.pattern = fnImpliesTrue.patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  fnBLit_ev h hs fhv_boolImplies _ _ _ (fun _ => rfl) (by decide) (by rfl) ad hp hsv
-theorem fnImpliesFalse_ev (hp : ad.ax.pattern = fnImpliesFalse.patR) :
+  fnBLit_ev h hs fhv_boolImplies _ _ _ (fun _ => rfl) (by decide_registry c) (by rfl) ad hp hsv
+theorem fnImpliesFalse_ev (hp : ad.ax.pattern = fnImpliesFalse.patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  fnBLit_ev h hs fhv_boolImplies _ _ _ (fun _ => rfl) (by decide) (by rfl) ad hp hsv
+  fnBLit_ev h hs fhv_boolImplies _ _ _ (fun _ => rfl) (by decide_registry c) (by rfl) ad hp hsv
 
 end
 
@@ -143,9 +143,9 @@ end
 def fnAndThenFalse : FnEqn := fnBAs boolAndThen
 
 theorem fnAndThenFalse_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnAndThenFalse.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnAndThenFalse.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnAndThenFalse (by decide) (by rfl) (fnBAs_holds hs fhv_boolAndThen (fun _ => rfl)) ad hp hsv
+  FnEqn.entailed_reg h fnAndThenFalse (by decide_registry c) (by rfl) (fnBAs_holds hs fhv_boolAndThen (fun _ => rfl)) ad hp hsv
 
 /-! ## 1138, 1139: `notBool true => false`, `notBool false => true` -/
 
@@ -162,14 +162,14 @@ theorem fnNot_holds {c : Semantics} (b : Bool) : (fnNot b).Holds c := by
   fq_eval [fnNot, h0', fhv_boolNot]
 
 theorem fnNotTrue_ev {c : Semantics} (h : c.coreOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnNotTrue.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnNotTrue.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnNotTrue (by decide) (by rfl) (fnNot_holds true) ad hp hsv
+  FnEqn.entailed_reg h fnNotTrue (by decide_registry c) (by rfl) (fnNot_holds true) ad hp hsv
 
 theorem fnNotFalse_ev {c : Semantics} (h : c.coreOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnNotFalse.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnNotFalse.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnNotFalse (by decide) (by rfl) (fnNot_holds false) ad hp hsv
+  FnEqn.entailed_reg h fnNotFalse (by decide_registry c) (by rfl) (fnNot_holds false) ad hp hsv
 
 /-! ## 1153: `B xorBool B => false` -/
 
@@ -187,9 +187,9 @@ theorem fnXorSame_holds {c : Semantics} (hs : c.shapesOK = true) : fnXorSame.Hol
   simp
 
 theorem fnXorSame_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnXorSame.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnXorSame.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnXorSame (by decide) (by rfl) (fnXorSame_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnXorSame (by decide_registry c) (by rfl) (fnXorSame_holds hs) ad hp hsv
 
 /-! ## 1170: `B1 =/=Bool B2 => notBool (B1 ==Bool B2)` -/
 
@@ -209,9 +209,9 @@ theorem fnNeBool_holds {c : Semantics} (hs : c.shapesOK = true) : fnNeBool.Holds
   cases x <;> cases y <;> rfl
 
 theorem fnNeBool_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnNeBool.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnNeBool.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnNeBool (by decide) (by rfl) (fnNeBool_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnNeBool (by decide_registry c) (by rfl) (fnNeBool_holds hs) ad hp hsv
 
 /-! ## 1442: `I1 divInt I2 => (I1 -Int (I1 modInt I2)) /Int I2 requires I2 =/=Int 0` -/
 
@@ -245,9 +245,9 @@ theorem fnDivInt_holds {c : Semantics} (hs : c.shapesOK = true) : fnDivInt.Holds
   rw [fq_ediv_as_tdiv x hb]
 
 theorem fnDivInt_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnDivInt.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnDivInt.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnDivInt (by decide) (by rfl) (fnDivInt_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnDivInt (by decide_registry c) (by rfl) (fnDivInt_holds hs) ad hp hsv
 
 /-! ## 1457: `freshInt(I) => I` -/
 
@@ -262,9 +262,9 @@ theorem fnFreshInt_holds {c : Semantics} (hs : c.shapesOK = true) : fnFreshInt.H
   fq_eval [fnFreshInt, h1', hx, fhv_freshInt]
 
 theorem fnFreshInt_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnFreshInt.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnFreshInt.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnFreshInt (by decide) (by rfl) (fnFreshInt_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnFreshInt (by decide_registry c) (by rfl) (fnFreshInt_holds hs) ad hp hsv
 
 end LibEv
 

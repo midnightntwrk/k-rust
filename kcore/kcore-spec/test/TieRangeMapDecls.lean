@@ -189,9 +189,9 @@ def sigOf (ad : AxiomDecl) : Option KCore.CtorSig :=
 
 /-- The sentence is the `functional` sentence of a symbol of `hookSigs` that is not partial, over
 the one sort variable `R`. -/
-def funOK (ad : AxiomDecl) : Bool :=
+noncomputable def funOK (ad : AxiomDecl) : Bool :=
   match sigOf ad with
-  | some k => decide (ad.ax.pattern = LibEv.funPatR k) && decide (ad.ax.sortVars = [Rv]) && LibEv.funReg k &&
+  | some k => decide (ad.ax.pattern = LibEv.funPatR c.registryNames k) && decide (ad.ax.sortVars = [Rv]) && LibEv.funReg c.registryNames k &&
       !partialHooks.contains k.name
   | none => false
 

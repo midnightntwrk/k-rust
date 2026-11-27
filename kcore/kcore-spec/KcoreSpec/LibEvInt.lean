@@ -4,7 +4,7 @@
   interpretation: none of them reaches a silent point.
 
   Each is stated once, over the registry's names: `X_ev` takes any axiom declaration of a text
-  whose pattern is `X.patR`. The line numbers are those of domains.md in K 7.1.337.
+  whose pattern is `X.patR c.registryNames`. The line numbers are those of domains.md in K 7.1.337.
   - `addZero` (1373): `I +Int 0 => I`.
   - `subZero` (1374): `I -Int 0 => I`.
   - `addComm` (1415): `I +Int B => B +Int I`.
@@ -66,9 +66,9 @@ theorem addZero_holds {c : Semantics} (hs : c.shapesOK = true) : addZero.Holds c
     hv_intAdd, Int.add_zero]
 
 theorem addZero_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = addZero.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = addZero.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h addZero (by decide) (by rfl) (addZero_holds hs) ad hp hsv
+  Eqn.entailed_reg h addZero (by decide_registry c) (by rfl) (addZero_holds hs) ad hp hsv
 
 /-! ## 1374: `I -Int 0 => I` -/
 
@@ -82,9 +82,9 @@ theorem subZero_holds {c : Semantics} (hs : c.shapesOK = true) : subZero.Holds c
     hv_intSub, Int.sub_zero]
 
 theorem subZero_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = subZero.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = subZero.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h subZero (by decide) (by rfl) (subZero_holds hs) ad hp hsv
+  Eqn.entailed_reg h subZero (by decide_registry c) (by rfl) (subZero_holds hs) ad hp hsv
 
 /-! ## 1415: `I +Int B => B +Int I` -/
 
@@ -99,9 +99,9 @@ theorem addComm_holds {c : Semantics} (hs : c.shapesOK = true) : addComm.Holds c
     Int.add_comm]
 
 theorem addComm_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = addComm.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = addComm.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h addComm (by decide) (by rfl) (addComm_holds hs) ad hp hsv
+  Eqn.entailed_reg h addComm (by decide_registry c) (by rfl) (addComm_holds hs) ad hp hsv
 
 /-! ## 1416: `A -Int I => A +Int (0 -Int I)` -/
 
@@ -119,9 +119,9 @@ theorem subAsAdd_holds {c : Semantics} (hs : c.shapesOK = true) : subAsAdd.Holds
   omega
 
 theorem subAsAdd_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = subAsAdd.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = subAsAdd.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h subAsAdd (by decide) (by rfl) (subAsAdd_holds hs) ad hp hsv
+  Eqn.entailed_reg h subAsAdd (by decide_registry c) (by rfl) (subAsAdd_holds hs) ad hp hsv
 
 /-! ## 1377: `X %Int N => X requires 0 <=Int X andBool X <Int N` -/
 
@@ -146,9 +146,9 @@ theorem tmodSmall_holds {c : Semantics} (hs : c.shapesOK = true) : tmodSmall.Hol
   rw [hv_intTMod (by omega), Int.tmod_eq_of_lt hb.1 hb.2]
 
 theorem tmodSmall_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = tmodSmall.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = tmodSmall.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h tmodSmall (by decide) (by rfl) (tmodSmall_holds hs) ad hp hsv
+  Eqn.entailed_reg h tmodSmall (by decide_registry c) (by rfl) (tmodSmall_holds hs) ad hp hsv
 
 /-! ## 1418 to 1426: sums and differences of three terms regrouped -/
 
@@ -172,9 +172,9 @@ theorem addAssoc_holds {c : Semantics} (hs : c.shapesOK = true) : addAssoc.Holds
   int3_holds hs addAssoc "VarA" "VarI2" "VarI3"
 
 theorem addAssoc_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = addAssoc.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = addAssoc.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h addAssoc (by decide) (by rfl) (addAssoc_holds hs) ad hp hsv
+  Eqn.entailed_reg h addAssoc (by decide_registry c) (by rfl) (addAssoc_holds hs) ad hp hsv
 
 /-- 1419: `I1 +Int (B +Int I3) => B +Int (I1 +Int I3)`. -/
 def addLeftComm : Eqn :=
@@ -185,9 +185,9 @@ theorem addLeftComm_holds {c : Semantics} (hs : c.shapesOK = true) : addLeftComm
   int3_holds hs addLeftComm "VarI1" "VarB" "VarI3"
 
 theorem addLeftComm_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = addLeftComm.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = addLeftComm.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h addLeftComm (by decide) (by rfl) (addLeftComm_holds hs) ad hp hsv
+  Eqn.entailed_reg h addLeftComm (by decide_registry c) (by rfl) (addLeftComm_holds hs) ad hp hsv
 
 /-- 1420: `I1 -Int (B +Int I3) => (I1 -Int I3) -Int B`. -/
 def subAddSwap : Eqn :=
@@ -198,9 +198,9 @@ theorem subAddSwap_holds {c : Semantics} (hs : c.shapesOK = true) : subAddSwap.H
   int3_holds hs subAddSwap "VarI1" "VarB" "VarI3"
 
 theorem subAddSwap_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = subAddSwap.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = subAddSwap.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h subAddSwap (by decide) (by rfl) (subAddSwap_holds hs) ad hp hsv
+  Eqn.entailed_reg h subAddSwap (by decide_registry c) (by rfl) (subAddSwap_holds hs) ad hp hsv
 
 /-- 1421: `I1 +Int (I2 +Int C) => (I1 +Int I2) +Int C`. -/
 def addAssocRev : Eqn :=
@@ -211,9 +211,9 @@ theorem addAssocRev_holds {c : Semantics} (hs : c.shapesOK = true) : addAssocRev
   int3_holds hs addAssocRev "VarI1" "VarI2" "VarC"
 
 theorem addAssocRev_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = addAssocRev.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = addAssocRev.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h addAssocRev (by decide) (by rfl) (addAssocRev_holds hs) ad hp hsv
+  Eqn.entailed_reg h addAssocRev (by decide_registry c) (by rfl) (addAssocRev_holds hs) ad hp hsv
 
 /-- 1422: `I1 +Int (I2 -Int C) => (I1 +Int I2) -Int C`. -/
 def addSubAssoc : Eqn :=
@@ -224,9 +224,9 @@ theorem addSubAssoc_holds {c : Semantics} (hs : c.shapesOK = true) : addSubAssoc
   int3_holds hs addSubAssoc "VarI1" "VarI2" "VarC"
 
 theorem addSubAssoc_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = addSubAssoc.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = addSubAssoc.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h addSubAssoc (by decide) (by rfl) (addSubAssoc_holds hs) ad hp hsv
+  Eqn.entailed_reg h addSubAssoc (by decide_registry c) (by rfl) (addSubAssoc_holds hs) ad hp hsv
 
 /-- 1423: `(I1 -Int B) +Int I3 => (I1 +Int I3) -Int B`. -/
 def subAddComm : Eqn :=
@@ -237,9 +237,9 @@ theorem subAddComm_holds {c : Semantics} (hs : c.shapesOK = true) : subAddComm.H
   int3_holds hs subAddComm "VarI1" "VarB" "VarI3"
 
 theorem subAddComm_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = subAddComm.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = subAddComm.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h subAddComm (by decide) (by rfl) (subAddComm_holds hs) ad hp hsv
+  Eqn.entailed_reg h subAddComm (by decide_registry c) (by rfl) (subAddComm_holds hs) ad hp hsv
 
 /-- 1424: `I1 -Int (I2 +Int C) => (I1 -Int I2) -Int C`. -/
 def subAddAssoc : Eqn :=
@@ -250,9 +250,9 @@ theorem subAddAssoc_holds {c : Semantics} (hs : c.shapesOK = true) : subAddAssoc
   int3_holds hs subAddAssoc "VarI1" "VarI2" "VarC"
 
 theorem subAddAssoc_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = subAddAssoc.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = subAddAssoc.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h subAddAssoc (by decide) (by rfl) (subAddAssoc_holds hs) ad hp hsv
+  Eqn.entailed_reg h subAddAssoc (by decide_registry c) (by rfl) (subAddAssoc_holds hs) ad hp hsv
 
 /-- 1425: `I1 -Int (I2 -Int C) => (I1 -Int I2) +Int C`. -/
 def subSubAssoc : Eqn :=
@@ -263,9 +263,9 @@ theorem subSubAssoc_holds {c : Semantics} (hs : c.shapesOK = true) : subSubAssoc
   int3_holds hs subSubAssoc "VarI1" "VarI2" "VarC"
 
 theorem subSubAssoc_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = subSubAssoc.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = subSubAssoc.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h subSubAssoc (by decide) (by rfl) (subSubAssoc_holds hs) ad hp hsv
+  Eqn.entailed_reg h subSubAssoc (by decide_registry c) (by rfl) (subSubAssoc_holds hs) ad hp hsv
 
 /-- 1426: `(C -Int I2) -Int I3 => C -Int (I2 +Int I3)`. -/
 def subSubAdd : Eqn :=
@@ -276,9 +276,9 @@ theorem subSubAdd_holds {c : Semantics} (hs : c.shapesOK = true) : subSubAdd.Hol
   int3_holds hs subSubAdd "VarC" "VarI2" "VarI3"
 
 theorem subSubAdd_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = subSubAdd.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = subSubAdd.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h subSubAdd (by decide) (by rfl) (subSubAdd_holds hs) ad hp hsv
+  Eqn.entailed_reg h subSubAdd (by decide_registry c) (by rfl) (subSubAdd_holds hs) ad hp hsv
 
 /-! ## 1376: `X modInt N => X requires 0 <=Int X andBool X <Int N` -/
 
@@ -316,9 +316,9 @@ theorem emodSmall_holds {c : Semantics} (hs : c.shapesOK = true) : emodSmall.Hol
   rw [Int.emod_eq_of_lt hb.1 hb.2]
 
 theorem emodSmall_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = emodSmall.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = emodSmall.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h emodSmall (by decide) (by rfl) (emodSmall_holds hs) ad hp hsv
+  Eqn.entailed_reg h emodSmall (by decide_registry c) (by rfl) (emodSmall_holds hs) ad hp hsv
 
 /-! ## 1445: `I1 modInt I2 => ((I1 %Int absInt(I2)) +Int absInt(I2)) %Int absInt(I2) requires I2 =/=Int 0` -/
 
@@ -361,9 +361,9 @@ theorem emodAsTmod_holds {c : Semantics} (hs : c.shapesOK = true) : emodAsTmod.H
   rw [emod_as_tmod x hy0]
 
 theorem emodAsTmod_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = emodAsTmod.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = emodAsTmod.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h emodAsTmod (by decide) (by rfl) (emodAsTmod_holds hs) ad hp hsv
+  Eqn.entailed_reg h emodAsTmod (by decide_registry c) (by rfl) (emodAsTmod_holds hs) ad hp hsv
 
 /-! ## 1380 to 1383: the shifts at a zero operand -/
 
@@ -439,24 +439,24 @@ theorem zeroShr_holds {c : Semantics} (hs : c.shapesOK = true) : zeroShr.Holds c
   simp
 
 theorem shlZero_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = shlZero.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = shlZero.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h shlZero (by decide) (by rfl) (shlZero_holds hs) ad hp hsv
+  Eqn.entailed_reg h shlZero (by decide_registry c) (by rfl) (shlZero_holds hs) ad hp hsv
 
 theorem shrZero_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = shrZero.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = shrZero.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h shrZero (by decide) (by rfl) (shrZero_holds hs) ad hp hsv
+  Eqn.entailed_reg h shrZero (by decide_registry c) (by rfl) (shrZero_holds hs) ad hp hsv
 
 theorem zeroShl_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = zeroShl.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = zeroShl.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h zeroShl (by decide) (by rfl) (zeroShl_holds hs) ad hp hsv
+  Eqn.entailed_reg h zeroShl (by decide_registry c) (by rfl) (zeroShl_holds hs) ad hp hsv
 
 theorem zeroShr_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = zeroShr.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = zeroShr.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h zeroShr (by decide) (by rfl) (zeroShr_holds hs) ad hp hsv
+  Eqn.entailed_reg h zeroShr (by decide_registry c) (by rfl) (zeroShr_holds hs) ad hp hsv
 
 end LibEv
 

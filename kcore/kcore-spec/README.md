@@ -32,6 +32,19 @@ The table is of 2026-11-09 with later additions: its labels frozen, reviewed, un
 | `test/ReviewCone.lean`, `test/OpaqueAudit.lean`, `test/PrintNames.lean` | the review cones, the opaque-constant audit, the numbering printer |
 | `../findings/work/p14/tie/` (not in this tree; history) | F1's tie of 34 definitions over KCore (`run.sh`) |
 
+## Reading an accepted census row
+
+`tiecount` writes one JSON row per text. For a successfully read text, `accepted: true` means the finite `tieCheck` passed under the row's readings.
+The `guarantee` field states what follows for every model of that theory. At main `197a758884` all 110 accepted texts still require both `SchemaDomains` and `SchemaFallback` for the model to satisfy Γown.
+The detached registry enters by conservative extension under `coreOK`, `FnDet` and the checked `detachedB` guard.
+
+Read `hypotheses.<name>.discharged` with its `check`. Each false side condition appears in `undischarged`.
+An accepted row is unconditional exactly when that list is empty.
+The `_all` entries range over every accepted text and semantics pair, as required by the step theorem.
+The `quantified` field describes the scope of the claims. The model guarantee holds for every inhabited model of the selected theory, and the step guarantee holds for every step by the given rule and substitution.
+The last line on stderr counts accepted rows as `N unconditional / M conditional`. Stdout contains the JSON rows.
+The C14 amendment specifies the scope of each claim. [DONE-0, 2026-11-27](../designs/DONE-0-definition-of-done.md#amendment-2026-11-27--what-an-accepted-census-row-establishes)
+
 ## Running
 
 ```sh
