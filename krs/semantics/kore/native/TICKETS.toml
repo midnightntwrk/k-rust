@@ -216,14 +216,14 @@ ticket = "KK-WAVE0-S2-POW-NEG"
 family = "KK-WAVE0-S2"
 construct = "INT.pow at a negative exponent"
 function = "ticketPowNeg"
-prose = "INT.pow at a passing signature, at a literal exponent B < 0: kk:t202-int-pow-negative's point, unsettled (readings rest, integer-power, no-value; rest leaves an unnamed choice), so the open set is known only from below (HOOK-PLAN 4 (e), slice H4, which reads the readings and widens powDom alone) (powDom, h2Value, encodeH)."
+prose = "RETIRED by KD-POW (KDEFAULTS, k-rust-a8's ruling (A) of 2026-11-27): no run of kore.k as written answers it. It was answered by INT.pow at a passing signature, at a literal exponent B < 0: kk:t202-int-pow-negative's point, unsettled in the text (readings rest, integer-power, no-value; rest leaves an unnamed choice), so the open set was known only from below (HOOK-PLAN 4 (e), slice H4). The registry decides the point (parameter int-pow-negative, policy stated-value-else-none), and kore.k computes that default in every run: at |A| = 1 integer-power's value, A ^Int (0 -Int B); elsewhere no-value, the application denoting nothing (powDom, powNeg, h2Value). The function stays, total: it is what the mutations t202-rest-taken (every B < 0) and t202-integer-power-taken (|A| not 1) answer, and what powmodNeg carries under them."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-POWMOD-NEG"
 family = "KK-WAVE0-S2"
 construct = "INT.powmod at a negative exponent"
 function = "ticketPowmodNeg"
-prose = "INT.powmod at a passing signature, at a literal exponent B < 0 and a modulus C not 0: kk:t208-int-powmod-negative's point, unsettled (its value is that of (A ^Int B) %Int C, and A ^Int B at B < 0 is kk:t202-int-pow-negative's open point), so the open set is known only from below (HOOK-PLAN 4 (e), slice H4, which widens powmodDom alone). At C = 0 there is no value at every B (kk:t203-int-powmod (4)), no ticket (powmodDom, h2Value, encodeH)."
+prose = "RETIRED by KD-POW (KDEFAULTS, k-rust-a8's ruling (A) of 2026-11-27): no run of kore.k as written answers it. It was answered by INT.powmod at a passing signature, at a literal exponent B < 0 and a modulus C not 0: kk:t208-int-powmod-negative's point, unsettled in the text (its value is that of (A ^Int B) %Int C, and A ^Int B at B < 0 is kk:t202-int-pow-negative's open point). The registry decides it (parameter int-powmod-negative, by int-pow-negative's pick at the same A and B), and kore.k computes that default in every run: the power's t-division remainder by C at |A| = 1, no value elsewhere (powmodDom, powmodNeg, h2Value). At C = 0 there is no value at every B (kk:t203-int-powmod (4)), no ticket. The function stays, total: it is what the mutations t208-rest-taken and t208-integer-power-taken answer."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-COLL-ARG"
@@ -309,6 +309,16 @@ family = "KK-UNIT"
 construct = "t100's erratum form with sort parameters"
 function = "ticketErratumParametric"
 prose = "An axiom of kk:t100-ctor-unit [ruling.kore] (4)(a)'s or (b)'s form at a symbol carrying a unit attribute, but for the axiom's sort parameters (axiom{R}, ..). (4) puts such a parametric variant outside the form, never extended to it by analogy, and makes it a point on which t100 is silent; so it is neither left out by t100's id nor read as a fact, and the theory read answers this ticket, a named silence (erratumOf, errataCheck at judge; a8's ruling of 2026-11-27). Not covered: the variant whose symbols are applied with sort arguments, which (4) also names parametric; kore.k reads it as written."
+
+# A work ticket (KD-POW, a8's ruling (A) of 2026-11-27): written before it is built. No run answers
+# its name: the divergence it names is latent behind the gate's KK-WAVE0-S2-HOOK.
+
+[[ticket]]
+ticket = "KK-T207-CELL-SET-IDEM-KEPT"
+family = "KK-WAVE0-S2"
+construct = "a cell Set collection's idempotency axiom kept in the theory"
+function = "erratumOf"
+prose = "NOT BUILT; no run answers this name. erratumOf leaves kk:t35-set-concat-overlap [ruling.kore] (4)'s idempotency axiom axiom{R} \\equals{S, R}(f(K:S, K:S), K:S) out of the theory only where S is no cell collection's sort (instanceSort(..) ==K noSort); at a cell Set collection's sort the same sentence stays in the theory as written. That sentence is kk:t207-hook-result-sort's held-open dedup sentence, which t207 [ruling.kore] (3) holds out of the theory under its name, and so under the registry's decided default hook-carries (parameter hook-at-declared-sort): kore.k keeps the sentence the default holds out, which is dedup's. Latent: a cell collection's SET.concat fails c1Sym's signature test, so the gate answers KK-WAVE0-S2-HOOK before any step reads the theory (KDEFAULTS2-INVENTORY.toml, t207's row). Fixed in the slice that opens t207's gate, by holding the sentence out under t207's id there; erratumOf is not changed before then."
 
 [[ticket]]
 ticket = "KK-NOMODEL-UNIT-FACT"

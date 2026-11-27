@@ -3850,7 +3850,9 @@ module KORE-NATIVE
   //              side (kk:t02-step-successors (3), kk:t03-applied-rule-blocks's fork), an empty start
   //              (kk:t07-undefined-initial-term), an empty argument (kk:t10-fn-innermost);
   //   h2Open(T)  at a point an unsettled entry leaves open, its construct ticket T (slice H4's,
-  //              which widens that hook's one predicate and nothing else).
+  //              which widens that hook's one predicate and nothing else);
+  //   h2Val(V)   at a point where the registry's decided default states the value V (KDEFAULTS:
+  //              INT.pow and INT.powmod at B < 0, below), which is never the host's answer there.
   // INT.powmod is read by kk:t203-int-powmod's own statement, (A ^Int B) %Int C, the power and the
   // t-division remainder composed (the rows INT.pow and INT.tmod read), never by a host powmod: the
   // value t203 states at (-2) ^%Int 3 5 is -3, the remainder's sign the power's.
@@ -3861,9 +3863,11 @@ module KORE-NATIVE
   //     equations at domains.md:1438 and 1440, a shift by a negative amount having no value
   //     (kk:t201-int-bitrange; bitRangeDom, sextDom);
   //   INT.pow: B >= 0, the integer power (domains.md:1228; what every reading of
-  //     kk:t202-int-pow-negative shares, its (1)); B < 0 is t202's, unsettled (powDom);
+  //     kk:t202-int-pow-negative shares, its (1)); B < 0 is t202's, unsettled in the text and
+  //     decided by the registry's int-pow-negative (powDom, powNeg);
   //   INT.powmod: C not 0 and B >= 0 (t203); at C = 0 no value whatever A and B (t203 (4)), and
-  //     B < 0 at C not 0 is kk:t208-int-powmod-negative's, unsettled (powmodDom).
+  //     B < 0 at C not 0 is kk:t208-int-powmod-negative's, unsettled in the text and decided by the
+  //     registry's int-powmod-negative (powmodDom, powmodNeg).
   // Every other point of a passing signature is in its domain (each predicate's owise rule); a list
   // of another shape is no passing signature's, and h2Value's owise answers it (hNone).
 
@@ -3898,6 +3902,7 @@ module KORE-NATIVE
   syntax HDom ::= "h2In"         [symbol(h2In)]
                 | "h2None"       [symbol(h2None)]
                 | h2Open(String) [symbol(h2Open)]
+                | h2Val(Int)     [symbol(h2Val)]
   syntax HDom ::= divDom(List)      [function, total, symbol(divDom)]
                 | shiftDom(List)    [function, total, symbol(shiftDom)]
                 | log2Dom(List)     [function, total, symbol(log2Dom)]
@@ -3920,20 +3925,66 @@ module KORE-NATIVE
   // t201: the equation at 1440 applies 1 <<Int (LEN -Int 1) too, so none at LEN <= 0.
   rule sextDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2None requires IDX <Int 0 orBool LEN <=Int 0
   rule sextDom(_) => h2In [owise]
-  // t202, unsettled: B < 0 answers its ticket until H4 reads its readings.
-  rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2Open(ticketPowNeg()) requires B <Int 0
+  // t202 at B < 0: the registry's decided default (powNeg, below).
+  rule powDom(ListItem(hInt(A)) ListItem(hInt(B))) => powNeg(A, B) requires B <Int 0
   rule powDom(_) => h2In [owise]
-  // t203: at C = 0 no value, at every B (tested first); t208, unsettled: B < 0 at C not 0 answers
-  // its ticket until H4 reads its readings.
+  // t203: at C = 0 no value, at every B (tested first); t208 at B < 0 and C not 0: the registry's
+  // decided default (powmodNeg, below), read from int-pow-negative's answer at the same A and B.
   rule powmodDom(ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hInt(C))) => h2None requires C ==Int 0
-  rule powmodDom(ListItem(hInt(_)) ListItem(hInt(B)) ListItem(hInt(C))) => h2Open(ticketPowmodNeg()) requires C =/=Int 0 andBool B <Int 0
+  rule powmodDom(ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => powmodNeg(powNeg(A, B), C) requires C =/=Int 0 andBool B <Int 0
   rule powmodDom(_) => h2In [owise]
+
+  // ---- the decided defaults at INT.pow and INT.powmod (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27)
+  //
+  // K's text leaves A ^Int B at B < 0 open (kk:t202-int-pow-negative, unsettled) and with it
+  // A ^%Int B C at B < 0 and C not 0 (kk:t208-int-powmod-negative). The registry decides both, and
+  // kore.k computes the decided default in every run, the strict run included. Each pick is one
+  // rule, whose comment names the registry row (parameter) and the reading id it implements, so that
+  // taking another reading is an edit of that rule in place (MUTATIONS.toml, the "-taken"
+  // mutations). No hypothesis of either entry is read (section 14).
+  //
+  // kk:t202-int-pow-negative, parameter int-pow-negative, policy stated-value-else-none, picks
+  // integer-power at |A| = 1 and no-value elsewhere. At B < 0:
+  // - |A| = 1: integer-power's statement, "the power where it is an integer, at |A| = 1". The power
+  //   of A at B is the inverse of A's power at -B > 0; that power is 1 or -1, its own inverse, so
+  //   the value is A ^Int (0 -Int B), the integer power at a positive exponent (h2Val), and the
+  //   host's operation is not asked at B < 0;
+  // - |A| > 1 and A = 0: no integer is the power, and the pick no-value gives no value (h2None:
+  //   the application denotes nothing).
+  // The alternatives, each taken at the whole point: rest (t202-rest-taken: every B < 0 answers
+  // ticketPowNeg, the answer of a point whose readings cannot all be run to an end, rest leaving
+  // an unnamed choice); integer-power (t202-integer-power-taken: at |A| not 1 it states nothing,
+  // as rest, so that rule answers ticketPowNeg); no-value (t202-no-value-taken: no value at
+  // |A| = 1 too).
+  syntax HDom ::= powNeg(Int, Int) [function, total, symbol(powNeg)]
+  // int-pow-negative's pick at |A| = 1: kk:t202-int-pow-negative#integer-power.
+  rule powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1
+  // int-pow-negative's pick at |A| > 1 and at A = 0: kk:t202-int-pow-negative#no-value.
+  rule powNeg(A, _) => h2None requires absInt(A) =/=Int 1
+  //
+  // kk:t208-int-powmod-negative, parameter int-powmod-negative, policy stated-value-else-none,
+  // picks integer-power and no-value, by int-pow-negative's pick at the same A and B. Every
+  // reading keeps A ^%Int B C equal in value to (A ^Int B) %Int C (t208 (1)), and at C not 0 that
+  // is the t-division remainder where the power has a value and nothing where it has none (t208
+  // (2)): so powmodNeg reads powNeg's answer at A and B. The alternatives: rest (t208-rest-taken:
+  // both rules answer ticketPowmodNeg); integer-power (t208-integer-power-taken: where the power
+  // states no value, integer-power states nothing, so that rule answers ticketPowmodNeg);
+  // no-value (t208-no-value-taken: no value where the power is stated too).
+  syntax HDom ::= powmodNeg(HDom, Int) [function, total, symbol(powmodNeg)]
+  // int-powmod-negative's pick where the power V is stated (|A| = 1):
+  // kk:t208-int-powmod-negative#integer-power, its remainder by C.
+  rule powmodNeg(h2Val(V), C) => h2Val(V %Int C)
+  // int-powmod-negative's pick where the power has no value (|A| > 1, A = 0):
+  // kk:t208-int-powmod-negative#no-value.
+  rule powmodNeg(h2None, _) => h2None
+  // Another answer of powNeg, a ticket under a t202 mutation, is carried as it is.
+  rule powmodNeg(D, _) => D [owise]
 
   // The value: the host operation at h2In alone (domains.md's prose and the entries' statements):
   // /Int and %Int by t-division, divInt and modInt by Euclidean division (t31); >>Int the arithmetic
   // right shift and <<Int the left shift, log2Int the index of the highest bit set (t200);
   // bitRangeInt and signExtendBitRangeInt the bits read unsigned and signed (t201); ^Int the power.
-  // h2None is no value, h2Open its ticket.
+  // h2None is no value, h2Open its ticket, h2Val the value a decided default states.
   syntax HVal ::= "hNoValue"     [symbol(hNoValue)]
                 | hTicket(String) [symbol(hTicket)]
   syntax HVal ::= h2Value(HDom, String, List) [function, total, symbol(h2Value)]
@@ -3950,12 +4001,15 @@ module KORE-NATIVE
   rule h2Value(h2In, "INT.signExtendBitRange", ListItem(hInt(I)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => hInt(signExtendBitRangeInt(I, IDX, LEN))
   rule h2Value(h2None, _, _) => hNoValue
   rule h2Value(h2Open(T), _, _) => hTicket(T)
+  rule h2Value(h2Val(V), _, _) => hInt(V)
   rule h2Value(_, _, _) => hNone [owise]
   // encodeH's other cases (section 11): no value is the empty value; a ticket stops the evaluation.
   rule encodeH(_, hNoValue) => vals(.List)
   rule encodeH(_, hTicket(T)) => evStop(unsupported(T))
 
-  // The tickets of the unsettled points (native/TICKETS.toml), H4's to lift.
+  // The tickets of the two points while their readings could not all be run (native/TICKETS.toml).
+  // Since KDEFAULTS no rule of kore.k as written produces either: they are what the "-taken"
+  // mutations of rest (and of integer-power where it states nothing) answer (powNeg, powmodNeg).
   syntax String ::= ticketPowNeg()    [function, total, symbol(ticketPowNeg)]      // INT.pow at B < 0 (kk:t202-int-pow-negative)
                   | ticketPowmodNeg() [function, total, symbol(ticketPowmodNeg)]   // INT.powmod at B < 0, C not 0 (kk:t208-int-powmod-negative)
   rule ticketPowNeg()    => "KK-WAVE0-S2-POW-NEG"
@@ -4727,7 +4781,10 @@ module KORE-NATIVE
   // parameter never forks, and a parameter no hypothesis fixes forks as before. With no hypothesis
   // the readings start empty, as before $READINGS, and every answer is the one the strict run gives.
   // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
-  // gives under the readings it is handed.
+  // gives under the readings it is handed. The exception is KDEFAULTS (k-rust-a8's ruling (A),
+  // 2026-11-27): at kk:t202-int-pow-negative and kk:t208-int-powmod-negative kore.k computes the
+  // registry's decided default in every run (H2, "the decided defaults at INT.pow and
+  // INT.powmod"), and reads no hypothesis of either entry.
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
   // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
   // with these by whole-value String equality; nothing reads inside it.

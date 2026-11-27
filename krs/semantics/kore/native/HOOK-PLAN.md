@@ -208,7 +208,7 @@ Syntactic difference alone gives no verdict. Where no fact decides, the answer i
   - Until H1, the hooks of the sorts H1 reads keep their construct tickets of family `KK-WAVE0-S2` (`native/TICKETS.toml`; H0's INT.add aside).
 - **H2.** The partial INT hooks, each guarded by its entry's domain: t31, t200, t201 and t203 (C = 0). Off the domain an application has no value, and the existing machinery takes over: an empty right side, t03's fork, and `done(.Set)` at an empty start (kk:t07-undefined-initial-term). The control: `go => c(/Int(\dv("1"), \dv("0")))`.
 - **H3.** `\dv` in left sides, matching through the literal facts. Then KEQUAL.eq and KEQUAL.ne by t32, with apart facts. KEQUAL.ite waits for sort parameters.
-- **H4.** The unsettled points, t202 (B < 0) and t208. Each is a named silence. Its readings rest, integer-power and no-value can be forked only where every reading runs to its end, and rest leaves an unnamed choice. Until then the answer is a lower bound, `KK-EQ-OPEN-SET-PARTIAL`'s kind, never `open`.
+- **H4.** The unsettled points, t202 (B < 0) and t208. Each is a named silence. Its readings rest, integer-power and no-value can be forked only where every reading runs to its end, and rest leaves an unnamed choice. Until then the answer is a lower bound, `KK-EQ-OPEN-SET-PARTIAL`'s kind, never `open`. Superseded by KD-POW (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): the registry decides both points (int-pow-negative, int-powmod-negative: integer-power at |A| = 1, no-value elsewhere), and kore.k computes those defaults in every run (kore.k H2, "the decided defaults at INT.pow and INT.powmod"); the two tickets are now what the `-taken` mutations of rest and integer-power answer.
 
 ## 5. Family 3: MAP, SET and LIST
 

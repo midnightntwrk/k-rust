@@ -5,7 +5,7 @@
 # of a mutation's `misunderstanding` is commentary only, and no tool reads it.
 
 # The declared premises, in MUTATIONS.toml's header order.
-premises = ["validity", "t413", "numbers", "final", "t409", "t410", "t424", "equations", "ends", "silent", "commute", "hooks", "kequal", "collections", "order", "readings", "request", "errata"]
+premises = ["validity", "t413", "numbers", "final", "t409", "t410", "t424", "equations", "ends", "silent", "commute", "hooks", "kequal", "collections", "order", "readings", "request", "errata", "defaults"]
 
 # A premise no mutation breaks, with the reason it is exempt. None: every premise is broken.
 [exempt]
@@ -68,7 +68,6 @@ h2-tdiv-read-as-floor = ["hooks"]
 h2-zero-divisor-guard-dropped = ["hooks"]
 h2-emod-read-as-tmod = ["hooks"]
 h2-shift-guard-dropped = ["hooks"]
-h2-pow-negative-guard-dropped = ["hooks"]
 h2-powmod-euclidean = ["hooks"]
 h3-left-literal-by-spelling = ["hooks"]
 h3-keq-false-without-apart-fact = ["kequal"]
@@ -95,3 +94,9 @@ kerr-errata-read = ["errata"]
 kerr-unit-law-unread = ["errata"]
 kerr-parametric-read-as-fact = ["errata"]
 judge-expand-before-errata = ["errata"]
+t202-rest-taken = ["defaults"]
+t202-integer-power-taken = ["defaults"]
+t202-no-value-taken = ["defaults"]
+t208-rest-taken = ["defaults"]
+t208-integer-power-taken = ["defaults"]
+t208-no-value-taken = ["defaults"]
