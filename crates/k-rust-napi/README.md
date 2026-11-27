@@ -233,13 +233,49 @@ states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
 beside an open end, a second record whose `assignment` is its `readings`. Each record gives the
 end's `kind` (`finals`, `nomodel`, `open`, `refused` or `unsupported`), its `ids` (an open end's
 ids in written order, the one id of `nomodel` or `refused`, the ticket of `unsupported`, none for
-`finals`) and `finals`, the number of patterns, each of which must parse as a KORE pattern. An
-entry with no `[ruling.kore.end]` gives `[]`; a malformed end throws, naming the entry.
+`finals`), `finals`, the number of patterns, and `patterns`, each final in written order as
+k-rust's KORE parser reads it, in `parseKore`'s form `{text, kore}` (its canonical text and its
+KORE JSON v1 document; empty for an end of another kind), so a caller compares finals as patterns
+and never reads their text itself. A final the parser does not read throws
+`<entry>: [ruling.kore.end] finals[i] is not a KORE pattern: ...` (or `[ruling.kore.default_end]`).
+An entry that states no `[ruling.kore.end]` gives `null`, never a list, so no end stated is told
+apart from every stated end: the empty end (`finals = []`) is one record with `finals` 0 and no
+pattern. A missing `entry.toml` or a malformed end throws, naming the entry.
+
+`entryRulingStatus(entryDir)` reads the `status` of the `[ruling]` table of a catalogue entry's or
+case's `entry.toml` (`krs/semantics/kore/SCHEMA.md`; its values there are `settled` and
+`unsettled`) and gives it as written, or `null` where there is no `[ruling]` table or it has no
+`status`. A missing or invalid `entry.toml`, a `[ruling]` that is no table and a `status` that is
+no string (`<entry>: [ruling] status is a <type>, not a string`) throw, naming the entry.
+
+`controlExpectedEnd(controlDir)` reads, with the same reader, the end a native control states in
+its `end.toml` (`krs/semantics/kore/native/README.md`, "Controls"): one record of its `[end]`
+(the same forms, the same check of each final), with `hypotheses`, the ids of its optional
+`readings` key (`kk:<entry>#<reading>`, each whole, in written order), `null` where the key is
+absent; the end is the one under those hypotheses. An absent key and `readings = []` are kept apart
+as written (the native README reads both as the strict run). A missing `end.toml`, one with no
+`[end]`, a key other than `module`, `argument`, `end` and `readings`, or a malformed end or
+readings throws, naming the control.
 
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's
 string literals, zeros included, and its `//` and `/* */` comments. A text the lexer refuses, or a
 literal that does not unquote, throws.
+
+`erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
+and of every module it imports, transitively, that k-rust-kore's errata matcher
+(`kore::errata::matching`, each sentence read in the whole text) names: one
+`{entry, module, sentenceIndex, text}` per sentence, with the id of the catalogue entry that rules
+it, the module that writes it, its position among that module's sentences (from 0, every kind
+counted, as `KoreDefinition.sentences` counts), and its print by `printKore`'s printer. Modules
+come in the text's order and sentences in their module's; a text with no such sentence gives
+`[]`. A text that does not parse, a module name the text does not declare, and an import of a
+module the text does not declare throw. The matcher is the one krust's emission calls, on the
+axioms it generates in the theory it emits, to leave a sentence out, so in a text krust writes
+the list is expected to be empty (a text recorded before the matcher named a form may still hold
+it), and an erratum the matcher learns to name is reported without a change here. The backend, loading a text, leaves out
+through the same matcher only the cell collection no-junk sentences; it keeps the idempotent set
+concatenation axiom, which it drops by its `idem` tag instead.
 
 `hookParts(hook)` splits a hook attribute's value (`INT.add`) where krust's dispatch splits it,
 at the first `.`, into `namespace` and `name`, with `dispatched`, whether krust's dispatch
@@ -273,7 +309,24 @@ the term is read into the KORE pattern it denotes, its collections are put in th
 of `KoreDefinition.orderCollections` under the laws the definition's `definition.kore` declares by
 hook attribute (a Set's or Map's operands ordered, a List's kept, units dropped, nothing merged),
 and the pattern is read back as KAST. Two terms are equal by those laws exactly where their
-canonical `text`s are equal; `kore` is the canonical pattern, printed.
+canonical `text`s are equal; `kore` is the canonical pattern, printed. For an answer of the native
+`kore.k` (`krs/semantics/kore/native/kore.k`, `syntax Answer`), `kore` is the Answer-sorted term:
+the content of `<answer>` as an answer's text is read there (kink's `read_cell`, which compiles
+`<answer> TEXT </answer>` as `patternKore` does) less the computation around it, the injection
+into `KItem` and the `.K` that follows (`crates/k-rust/tests/canonical_answer_cell.rs`). That is
+`cell_kore`, the canonical bytes of an answer cell.
+
+`korePatternOf(kast, sort)` is the route back from a term of a grammar that spells KORE, such as
+the native kore.k's (`krs/semantics/kore/native/kore-syntax.k`), to the KORE pattern it spells:
+an element of a kore.k `done(S)` answer at `KorePattern` becomes the KORE pattern a direct leg
+compares with. The term is written back as text through the syntax module's own productions,
+with no label named by the route: each production's terminals and children in order, separated
+by one space, an injection as nothing, a user list as its elements and separators and the empty
+list as no text, a token as its text. The text must read back, with the program parser at `sort`,
+as the same term, and is then parsed as KORE (`k_rust::unparse::kore_pattern_of`). A term the
+grammar cannot write throws with its cause: a variable, a label no syntax-module production builds
+(a main-module function such as kore.k's `side`), a term whose sort is not `sort` or below it, or
+a text that reads back otherwise.
 
 The KAST functions need no definition. A path is one child step per level, as the term's
 children are stepped (annotations are not nodes):
@@ -286,6 +339,13 @@ children are stepped (annotations are not nodes):
   of a K label and a token of a K sort, so a script builds K terms by binding calls and never as
   text. `printKast` prints one; its text reads back as the same term, and as the cell content of a
   pattern it reads as the term written by hand in the definition's syntax.
+- `kastStringValue(token)`: the value of a K `String` token, its quotes removed and each escape
+  decoded by k-rust's decoder of K's `String` literals (the one by which a token of a sort hooked
+  `STRING.String` denotes its value), so a script never unquotes a token itself. The token must be
+  of K's prelude sort `String`: a term that is no token, a token of another sort (a user sort
+  hooked `STRING.String` included, since no definition is given), and a literal with an escape K
+  does not define throw, naming the cause (`not a String token: ...`, `the String token does not
+  decode: ...`).
 
 ## Fuzzing example
 

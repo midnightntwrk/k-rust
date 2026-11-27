@@ -2205,6 +2205,12 @@ fn simplify_rule_predicates_or_keep(
         // attempt stops there too, never deciding on the unsimplified form as if the condition
         // were merely undecided.
         // So does an application whose `owise` premise is undecided (`scan`).
+        //
+        // over-stop: an equation's condition that is false in every reading of the point (`B
+        // andBool false`, `B` reading it) stops the simplification all the same. A rewrite
+        // rule's `requires` is refuted there (`rewrite::apply`'s
+        // `requires_refuted_in_every_reading`); an equation's is not, as this frame of the
+        // simplifier's recursion keeps no record of the stops to withdraw.
         Err(Unwind::Fail(failure))
             if matches!(
                 *failure,
