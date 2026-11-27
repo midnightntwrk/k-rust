@@ -318,3 +318,12 @@ lean = "KCore's frozen BYTES layer computes replaceAtBytes wherever 0 <= index a
 # - silent-hook, a name under kk:t35-set-concat-overlap: a retired placeholder (that entry is settled, with no readings).
 # - kk:t405-hook-attribute's int/float-no-other-hypothesis names: kk:t405-hook-attribute is settled. L18a's checker decides whether
 #   these names are live.
+
+[[parameter]]
+name = "set-concat-overlap"
+entry = "kk:t35-set-concat-overlap"
+default = "nilpotent"
+reason = '''Every sentence of K's text holds under nilpotence: domains.md:705-709 makes two sets with an element in common have no concatenation, and both the declaration's idem (user_manual.md:958-963) and the tutorial's "an idempotent unordered collection where elements are deduplicated" (k-tutorial/1_basic/16_collections/README.md:278-279) hold with idempotent read as S S = S wherever S S has a value. "Deduplicated" describes what a set is, a collection with each item once (domains.md:705); it says nothing of what concatenation does at a shared item. library-dedup reads idempotent as S S = S at every set, which makes domains.md's #False at a shared item false, so under it the text's sentences do not all hold. It is the library twin of kk:t207-hook-result-sort#dedup, and like that reading it adds back the idempotency sentence that kk:t35-set-concat-overlap [ruling.kore] (3)-(4) holds is a compiler erratum.'''
+status = "decided"
+lean = "KCore follows the default. Γ holds _Set_(S1, S2) = ⊥ at sets with a member in common under every interpretation (setIdem_gamma, test/Guards.lean:1032; at {1} {1}, setIdem_everyH), and the kompiled idempotency sentence is left unread (Parse.lean:658, setIdempotence). A named ReadingId for library-dedup would add that sentence back, as ReadingId.cellSetDedup does at a cell collection. Expected +0 by id."
+differs = "An implementation that merges overlapping sets in concrete execution (domains.md:705-709 says this \"may be silently allowed\") differs at a shared item. kore.k's cases c28-set-overlap and c131-set-overlap-library-and-cell are this point."
