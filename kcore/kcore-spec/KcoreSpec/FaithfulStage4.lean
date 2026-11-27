@@ -237,7 +237,7 @@ mutual
       have hnfo := (patCtxNF_lookup.mp hk').2
       replace hk' := (patCtxNF_lookup.mp hk').1
       have ih := patVals_den4 hs hargs
-      unfold Semantics.collVal at hv
+      simp only [Semantics.collVal, CellCollection.valueSort_nil] at hv
       cases hh : isHook f with
       | true =>
         rw [if_pos hh] at hv
@@ -275,7 +275,7 @@ mutual
       rw [hsb]
       have ih := patVal_den4 h ht'
       refine ⟨sortOf_injNormal htr hab ih.1, fun m => ?_⟩
-      rw [Term.kore, KoreAML.tr_injP]
+      simp only [Term.kore, KoreAML.tr_injP, CellCollection.inject_nil]
       rcases injNormal_cases a b w with ⟨a', a'', w', rfl, hn⟩ | hn
       · rw [hn]
         obtain ⟨h1, -, h3, rfl⟩ := sortOf_inj.mp ih.1
@@ -745,7 +745,7 @@ mutual
         exact injApp_empty (fun m h => ((ih m).mp h)) m
       | some w =>
         have hw := EvalTerm.sorted hsc h' hL hσ ht' rfl
-        simp only [Option.map_some, Res]
+        simp only [Option.map_some, Res, CellCollection.inject_nil]
         rcases injNormal_cases a b w with ⟨a', a'', w', rfl, hn⟩ | hn
         · rw [hn]
           obtain ⟨h1, -, h3, rfl⟩ := sortOf_inj.mp hw
@@ -809,7 +809,7 @@ mutual
         unfold KoreAML.den at hgr
         rw [tr_symApp] at hgr
         rw [ih.1 ws hall _ _ (fun _ => Iff.rfl) m, hgr, hr, hall]
-        simp only [Option.bind_some]
+        simp only [Option.bind_some, CellCollection.valueSort_nil]
         cases c.paramVal f ws with
         | none => simp [Res, Pattern.interpret]
         | some v => rfl
