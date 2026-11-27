@@ -310,6 +310,13 @@ construct = "t100's erratum form with sort parameters"
 function = "ticketErratumParametric"
 prose = "An axiom of kk:t100-ctor-unit [ruling.kore] (4)(a)'s or (b)'s form at a symbol carrying a unit attribute, but for the axiom's sort parameters (axiom{R}, ..). (4) puts such a parametric variant outside the form, never extended to it by analogy, and makes it a point on which t100 is silent; so it is neither left out by t100's id nor read as a fact, and the theory read answers this ticket, a named silence (erratumOf, errataCheck at judge; a8's ruling of 2026-11-27). Not covered: the variant whose symbols are applied with sort arguments, which (4) also names parametric; kore.k reads it as written."
 
+[[ticket]]
+ticket = "KK-SETVAR"
+family = "KK-SETVAR"
+construct = "rewrite axiom with a free set variable"
+function = "ticketSetVar"
+prose = "A rewrite axiom at the start's sort whose left or right side has a free set variable (anySetVar, freeSetVar; prepareAt, kore.k section 2, before t409's classes and the forms gate). KCore's registry decides kk:t411-rewrite-free-set-variable's point (parameter rewrite-free-set-variable, default model-condition): the axiom is a rule of the step at some valuation of its set variable, so the point is no open end, and kore.k's earlier answer open(kk:t411-rewrite-free-set-variable) was false. kore.k's sides read element variables only (allFormed, ctorTerm; match binds element variables), so the step that model-condition gives is not formed: the construct is refused, whatever the numbers at the sort (k-rust-a8's ruling, KDRULESITE). Reached by native/controls/c187-setvar-rule. Answered until SETVARSLICE reads set variables in a rule's sides."
+
 # A work ticket (KD-POW, a8's ruling (A) of 2026-11-27): written before it is built. No run answers
 # its name: the divergence it names is latent behind the gate's KK-WAVE0-S2-HOOK.
 

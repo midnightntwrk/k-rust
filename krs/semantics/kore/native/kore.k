@@ -1252,13 +1252,14 @@ module KORE-NATIVE
                   | priorityNotNumeral()  [function, total, symbol(priorityNotNumeral)]
                   | twoPriorities()       [function, total, symbol(twoPriorities)]
                   | owiseBeside()         [function, total, symbol(owiseBeside)]
-                  | freeSetVariable()     [function, total, symbol(freeSetVariable)]
+                  | ticketSetVar()        [function, total, symbol(ticketSetVar)]
                   | ctorAlone()           [function, total, symbol(ctorAlone)]
   rule ticketUnstated()     => "KK-WAVE0-L3-UNSTATED"
   rule priorityNotNumeral() => "kk:t409-priority-not-numeral"
   rule twoPriorities()      => "kk:t410-two-priority-attributes"
   rule owiseBeside()        => "kk:t424-rewrite-owise-beside-another-priority"
-  rule freeSetVariable()    => "kk:t411-rewrite-free-set-variable"
+  // KK-SETVAR: a rewrite axiom at the start's sort with a free set variable (prepareAt, anySetVar).
+  rule ticketSetVar()       => "KK-SETVAR"
   rule ctorAlone()          => "kk:t396-ctor-attribute-alone"
 
   // ---------------------------------------------------------------- attributes by name
@@ -1499,7 +1500,7 @@ module KORE-NATIVE
   rule anyNum(.List, _) => false
   rule anyNum(ListItem(nrule(N, _, _)) L, M) => N ==K M orBool anyNum(L, M)
   rule anyNum(ListItem(_) L, M) => anyNum(L, M) [owise]
-  // A free set variable of a rewrite axiom (kk:t411-rewrite-free-set-variable).
+  // A free set variable of a rewrite axiom (kk:t411-rewrite-free-set-variable; KK-SETVAR, prepareAt).
   rule anySetVar(.List) => false
   rule anySetVar(ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
     => freeSetVar(L, .Set) orBool freeSetVar(R, .Set) orBool anySetVar(Rs)
@@ -1635,9 +1636,13 @@ module KORE-NATIVE
   //     the ticket KK-WAVE0-S2-PRIO-PAIR, ticketPrioPair, now retired). Their forms presuppose
   //     that every priority argument is digits only (t410 and t424 [ruling.kore]), so t409 comes
   //     first;
-  //   kk:t411-rewrite-free-set-variable, a rule with a free set variable; its open guard is that
-  //     of each rule of a larger number than this one, which reads the numbers, so it comes after
-  //     every rule has one (ruleNum's).
+  // A rule with a free set variable (kk:t411-rewrite-free-set-variable) is checked before these
+  // points, and answers the construct ticket KK-SETVAR (ticketSetVar). The registry decides t411
+  // (parameter rewrite-free-set-variable, default model-condition): such an axiom is a rule of the
+  // step at some valuation of its set variable, so its point is no open end. kore.k matches and
+  // instantiates element variables only (allFormed, ctorTerm, match), so it cannot form that step;
+  // it answers the construct, whatever the numbers at S, until SETVARSLICE reads set variables.
+  // Before KDROWS3's rule-site ruling it answered open(kk:t411-rewrite-free-set-variable) here.
   // Then the forms slice 1 reads (unsupported otherwise).
   syntax Bool ::= badBears(List) [function, total, symbol(badBears)]   // a List of nrule
   rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2
@@ -1649,11 +1654,10 @@ module KORE-NATIVE
   rule prepare(Sy, At, Hs, S:KoreSort) => prepareAt(Sy, At, rulesAt(Hs, S)) requires notBool anyParametric(Hs)
   rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketAttr()))
     requires anyNum(Rs, unreadNum)
+  rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketSetVar()))
+    requires notBool anyNum(Rs, unreadNum) andBool anySetVar(Rs)
   rule prepareAt(_, _, Rs) => stopWith(open(SetItem(priorityNotNumeral())))
-    requires notBool anyNum(Rs, unreadNum) andBool badBears(Rs)
-  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(freeSetVariable())))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool anySetVar(Rs)
+    requires notBool anyNum(Rs, unreadNum) andBool notBool anySetVar(Rs) andBool badBears(Rs)
   rule prepareAt(Sy, At, Rs) => stopWith(unsupported(gateTicket(rulesGate(Sy, At, Rs))))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool notBool anySetVar(Rs)
