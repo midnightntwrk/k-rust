@@ -3150,7 +3150,10 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
         }
         TermKind::Variable(_) => CellIndex::Anything,
         TermKind::Application { symbol, .. }
-            if matches!(symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain) =>
+            if matches!(
+                symbol.attributes.head_role(),
+                HeadRole::Uninterpreted | HeadRole::Plain
+            ) =>
         {
             CellIndex::Anything
         }

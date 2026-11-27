@@ -12,7 +12,7 @@ use crate::{
     },
     definition::BackendDefinition,
     evaluation::{EvaluationMode, with_evaluation},
-    term::{FunctionType, Sort, SymbolType, Term, TermKind},
+    term::{Sort, Term, TermKind},
 };
 
 /// String-to-token functions at a sort hooked `INT.Int` under its own name, at machine-integer

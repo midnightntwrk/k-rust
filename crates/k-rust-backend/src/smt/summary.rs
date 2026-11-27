@@ -43,10 +43,7 @@ use crate::{
     },
     stop::{self, Stoppable},
     substitution::substitute,
-    term::{
-        DomainKind, FunctionType, HeadRole, Name, Sort, SymbolType, Term, TermKind, Variable,
-        VariableKind,
-    },
+    term::{DomainKind, HeadRole, Name, Sort, Term, TermKind, Variable, VariableKind},
 };
 
 mod emission;

@@ -68,8 +68,28 @@ use crate::support::{
 /// A rule's numbers (`RuleAttributes::numbers`, one line) were added after that and are left
 /// out: they restate the marks its rank was read from.
 fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
-    let rendered = format!("{value:#?}")
+    let rendered = format!("{value:#?}");
+    // The facts written sentences state of a symbol (`SymbolAttributes::stated_facts`) were
+    // added later still and are left out, the whole block: these pins' definitions write no
+    // such sentence, so the block holds only what the declarations give (one way at a symbol
+    // of no argument).
+    let mut stated_block: Option<usize> = None;
+    let rendered = rendered
         .lines()
+        .filter(|line| {
+            let indent = line.len() - line.trim_start().len();
+            if let Some(opened) = stated_block {
+                if indent == opened && line.trim() == "}," {
+                    stated_block = None;
+                }
+                return false;
+            }
+            if line.trim() == "stated: StatedSymbolFacts {" {
+                stated_block = Some(indent);
+                return false;
+            }
+            true
+        })
         .filter(|line| {
             !line.trim().starts_with("polls: ")
                 && !line.trim().starts_with("numbers: RuleNumbers {")

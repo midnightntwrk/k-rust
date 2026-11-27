@@ -5606,6 +5606,9 @@ mod tests {
                 symbol algebraic{}(SortNat{}) : SortNat{} [functional{}(), assoc{}()]
                 symbol algebraicFunction{}(SortNat{}) : SortNat{}
                     [function{}(), total{}(), injective{}(), comm{}()]
+                symbol injectiveOnly{}(SortNat{}) : SortNat{} [injective{}()]
+                symbol anywhereOnly{}(SortNat{}) : SortNat{} [anywhere{}()]
+                symbol noAttribute{}(SortNat{}) : SortNat{} []
             endmodule []"#,
         )
         .expect("role definition should parse");
@@ -5656,5 +5659,21 @@ mod tests {
                 refutable_arguments: true
             }
         );
+        // `injective{}()` alone states nothing: the symbol is plain, like one with no attribute,
+        // and one way would be a written sentence.
+        let plain = |name: &str| definition.symbols()[name].attributes.is_plain();
+        assert_eq!(role("noAttribute"), HeadRole::Plain);
+        assert!(plain("noAttribute"));
+        assert_eq!(role("injectiveOnly"), HeadRole::Plain);
+        assert!(plain("injectiveOnly"));
+        // `anywhere{}()` alone keeps the equation-head role (its anywhere rules are equations of
+        // it) and states no value: the symbol is plain, computed only as a shape.
+        assert_eq!(role("anywhereOnly"), HeadRole::EquationHead);
+        assert!(plain("anywhereOnly"));
+        let attributes = &definition.symbols()["anywhereOnly"].attributes;
+        assert!(attributes.is_computed());
+        assert!(!attributes.exactly_one_value());
+        // Contrast: `functional{}()` beside `injective{}()` is not plain.
+        assert!(!plain("injectiveFunctional"));
     }
 }

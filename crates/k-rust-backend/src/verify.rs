@@ -14,7 +14,7 @@ use k_rust_kore::names::{BuiltinSort, KoreAttribute};
 use crate::{
     alias::AliasDefinition,
     definition::{DefinitionError, SortInfo, internalize_sort, substitute_sort},
-    term::{Name, Sort, SortNode, Symbol, SymbolType},
+    term::{Name, Sort, SortNode, Symbol},
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

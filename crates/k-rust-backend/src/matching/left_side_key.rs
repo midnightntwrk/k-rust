@@ -59,7 +59,7 @@ use std::sync::Arc;
 use super::{MatchFailed, SortGraph, SortOrder};
 use crate::{
     definition::{BackendDefinition, OverloadGraph},
-    term::{HeadRole, Name, Sort, Sorts, SymbolType, Term, TermKind, head::Shape},
+    term::{HeadRole, Name, Sort, Sorts, Term, TermKind, head::Shape},
 };
 
 /// What the arguments of an equation's left-hand side state about the roots of a matching

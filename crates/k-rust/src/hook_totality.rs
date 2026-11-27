@@ -75,7 +75,7 @@ use k_rust_backend::{
     hook_laws::{self, LawCheckOptions},
     hook_table::Resolution,
     stop::{self, Stop, Stoppable},
-    term::{DomainKind, FunctionType, Sort, Symbol, SymbolType, Term},
+    term::{DomainKind, Sort, Symbol, Term},
 };
 use k_rust_hooks::num_bigint::BigInt;
 use k_rust_hooks::{

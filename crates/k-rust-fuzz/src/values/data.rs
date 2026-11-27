@@ -52,9 +52,7 @@ use std::collections::BTreeMap;
 use k_rust::{
     k_rust_backend::{
         definition::BackendDefinition,
-        term::{
-            DomainKind, HeadRole, MIntWidth, Sort as BackendSort, SortNode, Symbol, SymbolType,
-        },
+        term::{DomainKind, HeadRole, MIntWidth, Sort as BackendSort, SortNode, Symbol},
     },
     names::{BuiltinSort, MINT_SORT, WellKnownSymbol},
 };

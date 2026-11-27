@@ -56,7 +56,7 @@ use crate::{
     simplify::{EquationInstances, Instance, SimplificationError, equation_instances},
     stop::{self, Stoppable},
     substitution::{Substitution, substitute},
-    term::{FunctionType, NodeIdentity, Sorts, Symbol, SymbolType, Term, TermKind, VariableKind},
+    term::{NodeIdentity, Sorts, Symbol, Term, TermKind, VariableKind},
 };
 
 /// The three hooked symbols whose deciding operand selects the operand that is evaluated.

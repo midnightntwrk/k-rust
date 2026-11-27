@@ -1,5 +1,5 @@
 //! The load refuses a KORE text that names no theory, whichever module holds the violation
-//! (`k_rust_kore::kore::validity`), and refuses a valid text's plain symbol as unsupported.
+//! (`k_rust_kore::kore::validity`), and refuses a valid text's hooked plain symbol as unsupported.
 
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_kore::kore::parser::parse_definition;
@@ -9,22 +9,36 @@ fn load(text: &str, module: &str) -> Result<BackendDefinition, DefinitionError> 
     BackendDefinition::internalize(&parse_definition(text).unwrap(), module)
 }
 
-/// kk:t412-ill-sorted-application's own text: its symbols are plain, which the backend would
-/// refuse as unsupported, but the text is invalid first, and is refused as such.
+/// kk:t412-ill-sorted-application's own text: its symbols are plain, which the backend loads, so
+/// the load's own sort check reads the selected module and refuses the ill-sorted application,
+/// naming the condition and its entry. The text-wide check gives the same condition at the same
+/// sentence.
 #[test]
 fn t412s_text_is_refused_as_invalid_naming_its_entry() {
     let text = include_str!(
         "../../../../krs/semantics/kore/texts/t412-ill-sorted-application/t412-ill-sorted-application.kore"
     );
-    let Err(DefinitionError::Invalid(violation)) = load(text, "T412-ILL-SORTED-APPLICATION") else {
-        panic!("t412's text is refused as invalid");
+    let loaded = load(text, "T412-ILL-SORTED-APPLICATION");
+    let Err(DefinitionError::Verification(error)) = loaded else {
+        panic!(
+            "t412's text is refused by the load's sort check: {:?}",
+            loaded.err()
+        );
     };
-    assert_eq!(violation.condition, Condition::ArgumentSort);
-    let error = DefinitionError::Invalid(violation).to_string();
+    assert_eq!(error.condition, Some(Condition::ArgumentSort));
+    let message = error.to_string();
     assert!(
-        error.contains("kk:t412-ill-sorted-application")
-            && error.contains("module 'T412-ILL-SORTED-APPLICATION', sentence 6"),
-        "{error}"
+        message.contains("kk:t412-ill-sorted-application")
+            && message.contains("Expecting sort SortA{} but got SortC{}"),
+        "{message}"
+    );
+    let violation = k_rust_kore::kore::validity::first_violation(&parse_definition(text).unwrap())
+        .expect("the text breaks a condition of validity");
+    assert_eq!(violation.condition, Condition::ArgumentSort);
+    let invalid = DefinitionError::Invalid(Box::new(violation)).to_string();
+    assert!(
+        invalid.contains("module 'T412-ILL-SORTED-APPLICATION', sentence 6"),
+        "{invalid}"
     );
 }
 

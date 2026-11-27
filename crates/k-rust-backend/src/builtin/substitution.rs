@@ -50,7 +50,7 @@ use super::{BuiltinResult, HookResult, UnsupportedHookReason, expect_arity};
 use crate::{
     definition::BackendDefinition,
     matching::SortGraph,
-    term::{DomainKind, HeadRole, Name, Sort, SortNode, SymbolType, Term, TermKind},
+    term::{DomainKind, HeadRole, Name, Sort, SortNode, Term, TermKind},
 };
 
 /// The sorts hooked `KVAR.KVar`, each with the kind the definition gives it (none for a sort
@@ -1388,7 +1388,9 @@ mod tests {
         let mut symbol = Symbol::constructor(name, vec![argument], result);
         symbol
             .attributes
-            .set_symbol_type(SymbolType::Function(crate::term::FunctionType::Total));
+            .set_symbol_type(crate::term::SymbolType::Function(
+                crate::term::FunctionType::Total,
+            ));
         Arc::new(symbol)
     }
 

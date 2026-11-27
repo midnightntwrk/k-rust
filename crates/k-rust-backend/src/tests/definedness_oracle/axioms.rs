@@ -76,7 +76,7 @@ use crate::{
     simplify::{Simplification, SimplificationOptions, simplify, simplify_predicate_with_solver},
     smt::NoSolver,
     substitution::{Substitution, substitute},
-    term::{FunctionType, HeadRole, Sort, SymbolType, Term, TermKind, Variable},
+    term::{HeadRole, Sort, Term, TermKind, Variable},
 };
 
 /// Values kept per sort.

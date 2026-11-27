@@ -14,8 +14,7 @@ use crate::{
     rule::{ClassifiedAxiom, Predicate, TermIndex},
     smt::{SExpr, SmtType},
     term::{
-        CollectionMetadata, DomainKind, FunctionType, HeadRole, ListDefinition, Sort, Symbol,
-        SymbolType, Term, TermKind,
+        CollectionMetadata, DomainKind, HeadRole, ListDefinition, Sort, Symbol, Term, TermKind,
     },
 };
 

@@ -1287,7 +1287,7 @@ mod tests {
                     && definition.instance_normal(right).is_some()
             }
             HeadRole::Function { injective, .. } => injective,
-            HeadRole::Uninterpreted | HeadRole::Residual => false,
+            HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => false,
         };
         let rigid = |kind: &TermKind| match kind {
             TermKind::DomainValue { .. } | TermKind::Injection { .. } => true,

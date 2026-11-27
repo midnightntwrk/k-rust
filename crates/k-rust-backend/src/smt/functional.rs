@@ -12,7 +12,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::{SExpr, TranslationError, TranslationState};
 use crate::{
     rule::Predicate,
-    term::{FunctionType, SymbolType, Term, TermKind},
+    term::{Term, TermKind},
 };
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

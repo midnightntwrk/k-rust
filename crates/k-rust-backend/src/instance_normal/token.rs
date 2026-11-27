@@ -97,7 +97,10 @@ impl InstanceNormal {
                 }
                 // A function application is rewritten by evaluation; an uninterpreted
                 // application or a macro/alias has no structural normal-form guarantee.
-                HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => None,
+                HeadRole::Function { .. }
+                | HeadRole::Uninterpreted
+                | HeadRole::Plain
+                | HeadRole::Residual => None,
             },
             Shape::Collection(_) => {
                 let untainted = definition.value_claims().admit_at(
@@ -151,7 +154,8 @@ impl InstanceNormal {
                     .map(|_| Self(())),
                 HeadRole::EquationHead
                 | HeadRole::Function { .. }
-                | HeadRole::Uninterpreted | HeadRole::Plain
+                | HeadRole::Uninterpreted
+                | HeadRole::Plain
                 | HeadRole::Residual => None,
             },
             Shape::Variable
@@ -178,7 +182,8 @@ impl InstanceNormal {
                 }
                 HeadRole::FreeConstructor
                 | HeadRole::Function { .. }
-                | HeadRole::Uninterpreted | HeadRole::Plain
+                | HeadRole::Uninterpreted
+                | HeadRole::Plain
                 | HeadRole::Residual => None,
             },
             Shape::Variable

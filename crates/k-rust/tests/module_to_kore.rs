@@ -2093,9 +2093,11 @@ fn partial_emitted_heads_load_with_the_roles_of_unclaimed_equation_heads() {
         let attributes = &unclaimed.symbols()[name].attributes;
         (declared_type(attributes), attributes.head_role())
     };
+    // A plain anywhere head is computed (its anywhere rules are equations of it), and with no
+    // one-value sentence it owes definedness: a partial computed head, which is still plain.
     assert_eq!(
         unclaimed_role("anywhereHead"),
-        ((true, false, true), HeadRole::EquationHead)
+        ((true, true, true), HeadRole::EquationHead)
     );
     assert_eq!(
         unclaimed_role("macroHead"),
@@ -2107,10 +2109,15 @@ fn partial_emitted_heads_load_with_the_roles_of_unclaimed_equation_heads() {
         ("LblfE", "anywhereHead"),
         ("Lblhalf", "macroHead"),
     ] {
+        // The emitted head declares `function{}()`, so it is a computed partial head with at
+        // most one value by that attribute's convention, and not plain; the hand-written
+        // anywhere head carries no such attribute and is plain. Both owe definedness and have
+        // the same role.
         let attributes = &definition.symbols()[name].attributes;
+        let ((_, partial, owes), role) = unclaimed_role(unclaimed_head);
         assert_eq!(
             (declared_type(attributes), attributes.head_role()),
-            unclaimed_role(unclaimed_head),
+            ((false, partial, owes), role),
             "{name} backend type and head role"
         );
     }

@@ -94,8 +94,8 @@ use crate::{
     instance_normal::InstanceNormal,
     substitution::{Substitution, substitute},
     term::{
-        HeadRole, Items, ListDefinition, MapDefinition, Name, Sort, SortNode, Sorts, SymbolType,
-        Term, TermKind, Variable,
+        HeadRole, Items, ListDefinition, MapDefinition, Name, Sort, SortNode, Sorts, Term,
+        TermKind, Variable,
         head::{
             Fixed, FixedRoot, Head, HeadClash, NormalEvidence, NormalForms, Open, PatternReading,
             RecordedPatterns, ReleasedRoots, RigidCycle, RootComparison, Shape, classify_pattern,
@@ -1302,7 +1302,10 @@ impl SubjectNormalForms<'_> {
                         self.instance_normal.insert(argument.clone(), subterm);
                     }
                 }
-                HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => {}
+                HeadRole::Function { .. }
+                | HeadRole::Uninterpreted
+                | HeadRole::Plain
+                | HeadRole::Residual => {}
             },
             TermKind::Injection { term, .. } => {
                 self.instance_normal.insert(term.clone(), subterm);
@@ -1861,7 +1864,10 @@ impl<'a> Matcher<'a> {
 
         // A lower production would replace this root with one whose arguments can
         // be compared. An uninterpreted application supplies no such decomposition.
-        if matches!(symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain) {
+        if matches!(
+            symbol.attributes.head_role(),
+            HeadRole::Uninterpreted | HeadRole::Plain
+        ) {
             return OverloadLowering::Indeterminate;
         }
 
@@ -1990,9 +1996,13 @@ impl<'a> Matcher<'a> {
         }
         // Lifting to a common free head must not give an uninterpreted application
         // argument bindings that its own role forbids.
-        if matches!(pattern_symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain)
-            || matches!(subject_symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain)
-        {
+        if matches!(
+            pattern_symbol.attributes.head_role(),
+            HeadRole::Uninterpreted | HeadRole::Plain
+        ) || matches!(
+            subject_symbol.attributes.head_role(),
+            HeadRole::Uninterpreted | HeadRole::Plain
+        ) {
             return None;
         }
         let pattern_view = OverloadView::new(pattern)?;
@@ -3864,13 +3874,17 @@ mod tests {
     fn changed_role(term: &Term) -> bool {
         symbol(term).is_some_and(|symbol| {
             let declared = symbol.attributes.declaration();
-            matches!(symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain)
-                || declared.macro_or_alias
-                || (declared.anywhere && !declared.declared_function && declared.symbol_type == SymbolType::Constructor)
+            matches!(
+                symbol.attributes.head_role(),
+                HeadRole::Uninterpreted | HeadRole::Plain
+            ) || declared.macro_or_alias
+                || (declared.anywhere
+                    && !declared.declared_function
+                    && declared.symbol_type == crate::term::SymbolType::Constructor)
                 || (declared.anywhere
                     && declared.declared_function
                     && declared.injective
-                    && declared.is_computed())
+                    && symbol.attributes.is_computed())
         })
     }
 
@@ -3942,7 +3956,10 @@ mod tests {
                     let arm = policy_arm(mode, &pattern, &subject, fixed, &overloaded);
                     let uninterpreted = |term: &Term| {
                         symbol(term).is_some_and(|symbol| {
-                            matches!(symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain)
+                            matches!(
+                                symbol.attributes.head_role(),
+                                HeadRole::Uninterpreted | HeadRole::Plain
+                            )
                         })
                     };
                     let reading = if uninterpreted(&pattern) || uninterpreted(&subject) {

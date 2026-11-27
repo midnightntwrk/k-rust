@@ -55,7 +55,7 @@ use crate::{
     smt::{NoSolver, SmtSolver},
     stop::Stoppable,
     term::{
-        FunctionType, InjectionComparison, SymbolType, Term, TermKind, Variable, VariableKind,
+        InjectionComparison, Term, TermKind, Variable, VariableKind,
         head::{Apart, certified_ground_normal_form},
         rigid_apart_skeleton_hash, same_apart_skeleton,
     },

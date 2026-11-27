@@ -16,7 +16,7 @@ use crate::{
     smt::{Exactness, SExpr, TranslationError, TranslationState, prelude_smt_sort, word},
     stop::{self, Stoppable},
     substitution::Substitution,
-    term::{SymbolType, Term, TermKind},
+    term::{Term, TermKind},
 };
 
 const WORK: usize = 16_384;

@@ -1001,7 +1001,8 @@ pub(crate) fn rigid_occurrence(variable: &Variable, term: &Term) -> Option<Rigid
         Shape::Application(
             HeadRole::EquationHead
             | HeadRole::Function { .. }
-            | HeadRole::Uninterpreted | HeadRole::Plain
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
             | HeadRole::Residual,
         )
         | Shape::Variable
@@ -1033,7 +1034,8 @@ fn occurs_rigidly(variable: &Variable, term: &Term) -> bool {
                 .any(|argument| occurs_rigidly(variable, argument)),
             HeadRole::EquationHead
             | HeadRole::Function { .. }
-            | HeadRole::Uninterpreted | HeadRole::Plain
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
             | HeadRole::Residual => false,
         },
         TermKind::And(..)

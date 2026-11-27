@@ -60,7 +60,6 @@ use k_rust_kore::kore::walk;
 use k_rust_kore::names::KoreAttribute;
 
 use crate::definition::BackendDefinition;
-use crate::term::{FunctionType, SymbolType};
 
 /// An operator whose operands a backend may or may not skip ([`SHORT_CIRCUIT_HOOKS`]).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

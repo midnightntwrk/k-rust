@@ -49,8 +49,7 @@ use crate::{
     stop::{Layered, Stoppable, Unwind},
     substitution::{Substitution, compose, substitute},
     term::{
-        HeadRole, Sort, Sorts, Symbol, SymbolType, Term, TermKind, Variable, VariableKind,
-        Variables,
+        HeadRole, Sort, Sorts, Symbol, Term, TermKind, Variable, VariableKind, Variables,
         names::{VariableProvenance, split_marker},
     },
     unification::{

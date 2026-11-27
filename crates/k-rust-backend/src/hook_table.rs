@@ -435,7 +435,8 @@ impl HookHost {
             HeadRole::FreeConstructor => {}
             HeadRole::EquationHead
             | HeadRole::Function { .. }
-            | HeadRole::Uninterpreted | HeadRole::Plain
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
             | HeadRole::Residual => return Reading::Opaque,
         }
         match self.resolution(requirement) {

@@ -20,7 +20,7 @@ use k_rust::{
         simplify::SimplificationOptions,
         smt::{SmtError, SmtSolver},
         stop::Stoppable,
-        term::{FunctionType, HeadRole, SymbolType, Term, TermKind},
+        term::{HeadRole, Term, TermKind},
     },
     kompile::{CompiledSearchPattern, ProgramGrammar, compile_search_pattern},
     kore::ast::Pattern as KorePattern,

@@ -747,7 +747,6 @@ fn membership_defined(
     items: &rustc_hash::FxHashSet<Term>,
     term: &Term,
 ) -> bool {
-    use crate::term::{FunctionType, SymbolType};
     if let Some((item, _)) = membership_atom(memberships, term) {
         return items.contains(&item) || facts.defined(&item);
     }
@@ -933,7 +932,6 @@ impl Definedness {
     /// rest (a map is defined exactly where its keys are pairwise distinct and absent from its
     /// rest).
     fn defined(&self, term: &Term) -> bool {
-        use crate::term::{FunctionType, SymbolType};
         if term.attributes().ceil_free() {
             return true;
         }

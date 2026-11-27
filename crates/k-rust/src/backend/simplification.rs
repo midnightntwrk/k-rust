@@ -15,7 +15,7 @@ use k_rust_backend::{
     smt::SmtSolver,
     stop::{Stop, Stoppable},
     substitution::Substitution,
-    term::{Sort, Symbol, SymbolType},
+    term::{Sort, Symbol},
 };
 #[cfg(feature = "z3-inference")]
 use k_rust_backend::{model::model_of, smt::ModelResult};

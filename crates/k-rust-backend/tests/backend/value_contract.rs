@@ -1415,7 +1415,7 @@ fn is_claimed_value(term: &k_rust_backend::term::Term) -> bool {
 
 /// Whether `term` holds an application of a symbol other than a constructor.
 fn holds_a_claimed_head(term: &k_rust_backend::term::Term) -> bool {
-    use k_rust_backend::term::{SymbolType, TermKind};
+    use k_rust_backend::term::TermKind;
     match term.kind() {
         TermKind::Application {
             symbol, arguments, ..

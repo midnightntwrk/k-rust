@@ -26,7 +26,7 @@ use crate::{
     smt::{Satisfiability, SmtError, SmtSolver, Validity},
     stop::Stoppable,
     substitution::{Substitution, substitute},
-    term::{FunctionType, HeadRole, Sort, SymbolType, Term, TermKind, Variable, VariableKind},
+    term::{HeadRole, Sort, Term, TermKind, Variable, VariableKind},
 };
 
 /// Maps from `SortKey` to `SortValue`, a function `opaqueMap` into them and `opaqueKey` into the

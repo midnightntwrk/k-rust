@@ -28,7 +28,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{
     definition::BackendDefinition,
     matching::ClosedSort,
-    term::{FunctionType, HeadRole, Name, Sort, SortNode, Symbol, SymbolType},
+    term::{HeadRole, Name, Sort, SortNode, Symbol},
 };
 
 /// The class of a symbol other than the sort injection (R1.2).
@@ -65,7 +65,10 @@ impl Class {
         match role {
             HeadRole::FreeConstructor => return Self::Constructor,
             HeadRole::EquationHead => return Self::EquationHead,
-            HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => {}
+            HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
+            | HeadRole::Residual => {}
         }
         if attributes.hook.is_some() {
             return Self::Hooked { total };
@@ -80,9 +83,10 @@ impl Class {
                 collapsible: attributes.algebraic_axioms().is_empty(),
             },
             HeadRole::Residual if total => Self::Total { collapsible: false },
-            HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => {
-                Self::OtherPartial
-            }
+            HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
+            | HeadRole::Residual => Self::OtherPartial,
         }
     }
 

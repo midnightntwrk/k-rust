@@ -58,9 +58,7 @@ use super::{
 use crate::{
     definition::BackendDefinition,
     rule::{RewriteRule, RuleRhs},
-    term::{
-        CollectionMetadata, FunctionType, HeadRole, Name, Sort, SortNode, Symbol, SymbolType, Term,
-    },
+    term::{CollectionMetadata, HeadRole, Name, Sort, SortNode, Symbol, Term},
 };
 
 /// ```toml algorithm-site
@@ -268,9 +266,10 @@ pub(super) fn taintable(symbol: &Symbol) -> bool {
     match symbol.attributes.head_role() {
         HeadRole::FreeConstructor => false,
         HeadRole::EquationHead => true,
-        HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => {
-            symbol.attributes.hook.is_none()
-        }
+        HeadRole::Function { .. }
+        | HeadRole::Uninterpreted
+        | HeadRole::Plain
+        | HeadRole::Residual => symbol.attributes.hook.is_none(),
     }
 }
 

@@ -65,8 +65,8 @@ use crate::{
     definition::BackendDefinition,
     substitution::{Substitution, substitute},
     term::{
-        CollectionMetadata, FunctionType, Items, ListDefinition, MapDefinition, Name, Sort, Sorts,
-        SymbolType, Term, TermKind, Variable, chunked::Item,
+        CollectionMetadata, Items, ListDefinition, MapDefinition, Name, Sort, Sorts, Term,
+        TermKind, Variable, chunked::Item,
     },
     unification::{MatchUnification, unify_from},
 };
