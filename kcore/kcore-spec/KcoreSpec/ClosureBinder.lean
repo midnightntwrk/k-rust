@@ -25,7 +25,7 @@ def contextFresh (x : EVar) : CutCtx → Bool
 section
 variable {M : Type} {I : Interpretation KoreAML.Sym M}
 
-private theorem noRead {p : P} {x : EVar} (h : p.isFreeEvar x = false) : NoReadCut I x p := by
+theorem noRead {p : P} {x : EVar} (h : p.isFreeEvar x = false) : NoReadCut I x p := by
   intro e w m
   apply only_free_var_relevant
   · intro y hy
