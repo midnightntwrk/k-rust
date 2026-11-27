@@ -3820,7 +3820,7 @@ mod set_overlap_readings {
                     &result.leaves[0].halt_reason,
                     k_rust_backend::rewrite::HaltReason::Indeterminate(
                         k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
-                    ) if rule_id.to_string() == "drop-i"
+                    ) if rule_id == "drop-i"
                 ),
                 "{reading}: {:?}",
                 result.leaves[0].halt_reason

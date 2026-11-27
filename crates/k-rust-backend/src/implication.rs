@@ -3851,6 +3851,12 @@ mod tests {
     /// and the equation left binds the sole remaining opaque variable ?G to the leftover
     /// `SetItem(I) G2`; the existential frame is a witness found by collection solving, not by
     /// an equality conjunct.
+    ///
+    /// `SortSet` declares its element at `SortInt`, not `KItem`, so it is no library Set: that
+    /// the parts of the subject's concatenation hold no element in common is the reading
+    /// `hook-carries` of hook-at-declared-sort (under `dedup`, `G2` and `F` may share elements
+    /// and `?G` is not determined), which a default-mode scope takes, recording it. Taking no
+    /// reading, the implication is undecided.
     #[test]
     fn solves_an_existential_set_frame_against_the_shared_subject_frame() {
         let definition = set_frame_definition();
@@ -3863,16 +3869,29 @@ mod tests {
             &definition,
             "cfg{}(end{}(), setConcat{}(setItem{}(I:SortInt{}), setConcat{}(G2:SortSet{}, F:SortSet{})))",
         );
+        let check = || {
+            check_implication_with_existentials(
+                &definition,
+                &antecedent,
+                &BTreeSet::new(),
+                &consequent,
+                &BTreeSet::from([g.clone()]),
+                &NoSolver,
+            )
+            .expect("implication should be checked")
+        };
+        assert_eq!(check(), Coverage::Undecided);
 
-        let result = check_implication_with_existentials(
-            &definition,
-            &antecedent,
-            &BTreeSet::new(),
-            &consequent,
-            &BTreeSet::from([g.clone()]),
-            &NoSolver,
-        )
-        .expect("implication should be checked");
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        let result = check();
+        assert_eq!(
+            scope.readings(),
+            [crate::open_point::ParameterReading::of(
+                crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+                crate::open_point::HOOK_CARRIES,
+            )]
+        );
+        drop(scope);
 
         let Coverage::Covered(condition) = result else {
             panic!("a valid implication carries its bindings: {result:#?}");
@@ -5796,6 +5815,11 @@ mod tests {
     /// The same for `cfg(end, S Set SetItem(1)) ∧ ¬⌈S Set SetItem(1)⌉`, whose emptiness only the
     /// simplifier shows (the solver reads the `\ceil` as an opaque atom), against `cfg(end,
     /// .Set)`, with or without a solver.
+    ///
+    /// At `SortSet`, no library Set, the term's definedness `¬(1 in S)` and the clash of the
+    /// closed `.Set` against a set holding `1` are the reading `hook-carries` of
+    /// hook-at-declared-sort, which a default-mode scope takes, recording it. Taking no reading,
+    /// the implication still holds, but is not shown vacuous.
     #[test]
     fn an_antecedent_that_states_its_term_undefined_implies_a_mismatched_consequent() {
         let definition = set_frame_definition();
@@ -5814,9 +5838,22 @@ mod tests {
                 Ok(ImplicationVerdict::VacuouslyValid)
             );
         };
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         check(&NoSolver);
         #[cfg(feature = "z3")]
         check(&Z3Solver::new(&definition).expect("Z3 should initialize"));
+        assert_eq!(
+            scope.readings(),
+            [crate::open_point::ParameterReading::of(
+                crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+                crate::open_point::HOOK_CARRIES,
+            )]
+        );
+        drop(scope);
+        assert_eq!(
+            check_complete(&definition, &antecedent, &mismatched, &NoSolver),
+            Ok(ImplicationVerdict::Valid(Bindings::default()))
+        );
     }
 
     /// `A -> \not C` holds when `A /\ C` is empty, which an empty `A` makes it. The conjunction of
