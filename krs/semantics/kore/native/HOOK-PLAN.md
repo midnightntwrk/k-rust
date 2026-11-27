@@ -402,6 +402,30 @@ The plan takes the ticket first, then the import, family by family, once E4 is a
   - memset at count 0 with 0 <= index < the length is ruled by kk:t478-memset-empty-in-range (unsettled): with v within -128..127 the value is dest under every reading; with v outside it, t450's question at count 0 (letter: no value; description: dest; rest).
   - Gaps (G10): encodeBytes and decodeBytes at an unknown encoding or invalid input (2012-2016); memset at count 0 off the range with v outside -128..127 (t459's and t450's questions together), which no entry rules.
   - Gap (G15, a8 2026-11-27): the MInt variants (updateMInt, getMInt, substrMInt, replaceAtMInt, padRightMInt, padLeftMInt, lengthMInt) at widths other than 64 and 256 ("Currently, only 64-bit and 256-bit `MInt` types are supported", a remark of t454 (3)'s kind) and how an MInt index, length or value is read (no BYTES sentence says signed or unsigned), which no entry rules: not G8's (t473 rules MINT's two conversions only). The *MInt variants need MINT.
+- **(c) Slice BYTESSLICE, increment 1** (kore.k, "BYTESSLICE: BYTES values and hooks", after STRSLICE in section 11).
+  - **The value.** No BYTES module is imported and no host BYTES hook is applied: a Bytes value is a host String of one character per byte, the code point b for the byte b (`hBytes`), and every operation is kore.k's own over host strings. So E4 does not arise for this slice.
+  - **Literals stay unread.** A `\dv` a text writes at a BYTES.Bytes sort still answers `KK-WAVE0-S2-DV` at the gate: t405 D and reason (12) state no value of a Bytes literal, and `dvRead` is not widened. Values come from `.Bytes` and `Int2Bytes` and the operations over them. Between steps a value stands in the term as a `\dv` of its sort spelled by `strDv`, an internal carrier only kore.k's writer builds, read back by `litOf` (`bytesLit`).
+  - **No Bytes value in an end (G10).** `canonP` stops at a Bytes `\dv` with `KK-WAVE0-S2-BYTES-END` (c301), so no end writes a value no ruling gives a written form to.
+  - **Endianness and Signedness, an interim reading for a ruling.** LE, BE, Signed and Unsigned carry no sort hook. kore.k reads such an argument by the symbol attribute K's text gives each, `symbol'Kywd'{}("littleEndianBytes")` and the like (`kwOf`), never by name, and admits any unparameterized sort at those two places of the signature (`domainSort`'s BYTES.Endianness and BYTES.Signedness rows). t405 (2)'s test speaks of hooked sorts only, so this reading of an unhooked argument by its attribute is a gap for the catalogue (G16, raised here). Any other argument there, t357's and t495's foreign value among them, answers `KK-WAVE0-S2-BYTES-ENUM`.
+  - **Hooks computed:** empty () : B; length (B) : N; concat (B, B) : B; reverse (B) : B; substr (B, N, N) : B, with no value off 0 <= start <= end <= length; get (B, N) : N and update (B, N, N) : B, with no value off a valid index (t177) or, for update, off 0..255; replaceAt (B, N, B) : B; memset (B, N, N, N) : B; padLeft and padRight (B, N, N) : B, with no value at a negative length or a value off 0..255; int2bytes (N, N, E) : B (t180); bytes2int (B, E, G) : N.
+  - **Decided defaults, as labelled rules with `native/DEFAULTS.toml` rows:**
+    - t178 description, `t178-replaceat-end-bound`;
+    - t179 no-value, `t179-memset-bounds`;
+    - t447 no-value, `t447-replaceat-negative-start` and `t447-memset-negative-start`;
+    - t450 letter, `t450-memset-value-letter`;
+    - t445 zero, `t445-bytes2int-zero`.
+
+    Their mutants are `t178-letter-taken`, `t178-rest-taken` (c303), `t179-rest-taken` (c304), `t447-rest-taken` (c305), `t450-description-taken`, `t450-rest-taken` (c306) and `t445-rest-taken` (c302). Each rest mutant answers its point's own ticket (`-REPLACEAT-END`, `-MEMSET-BOUNDS`, `-BYTES-NEG-START`, `-MEMSET-VALUE`, `-BYTES2INT-EMPTY`).
+  - **Points with no labelled rule answer tickets:**
+    - t448, whose default rest runs to no one end: `-REPLACEAT-EMPTY`;
+    - t181: `-PAD-AT-LEAST`;
+    - t459, together with the gap at v off the range: `-MEMSET-EMPTY-OFF`;
+    - t460: `-MEMSET-NEG-COUNT`;
+    - t478 at v off the range: `-MEMSET-EMPTY-VALUE`;
+    - t461 at every argument of bytes2string and string2bytes: `-BYTES-STRING-MAP`;
+    - t180 at a negative length, one unnamed Bytes: `-BYTES-UNNAMED`.
+  - **Controls c300-c306.** c300 holds the stated values, with the carrier read back across a step: {c(2, 65534, -257, 254, 65279, 65031, 510, 16776704, 65535)}. The rest are c301 (G10), c302 (t445, {c(0, 0)}), c303 (t178, {c(258, 2)}) and c304-c306 (t179, t447, t450, each {}).
+  - **Not yet read:** the catalogue's Bytes texts. Each writes Bytes literals (`b"abcd"`), so each still answers `-DV` before its point is met, and READINGS-BASELINE's BYTESSLICE rows keep their tickets. The *MInt variants, bytes2hex, encodeBytes and decodeBytes, and Int2BytesNoLen (no hook) are not read either.
 - **FLOAT (39 + rat2float).** t140-t147, t90, t247, t290, t296, t442 and t141. The per-hook map to those entries is left to the FLOAT slice. Float2Int(NaN) is t296's unnamed value.
 - **MINT (40).**
   - Entries: t427 (values and literals), t441 (division by zero), t454 (settled: the hooks' sort parameter passes t405 (2)'s test per instance, at a `SortMInt{X}` whose X writes a width; which sorts write a width, and which width, is not ruled there).

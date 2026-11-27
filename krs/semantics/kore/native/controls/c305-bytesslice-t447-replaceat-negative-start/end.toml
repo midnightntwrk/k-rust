@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c305-bytesslice-t447-replaceat-negative-start (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C305-BYTESSLICE-T447-REPLACEAT-NEGATIVE-START"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
+with BE declared with the symbol attribute of K's BE; i2b, len and rat declared with the hooks
+BYTES.int2bytes, length and replaceAt at the sorts K's text states them at, rat function{}() and no
+total{}(); the one-value axioms of go, every c-term and BE; go and c apart; and the one rewrite axiom
+go => c(len(rat(i2b(5, 0, BE), -1, i2b(2, 0, BE)))). The run starts at go.
+The value. dest is five zero bytes and src two (kk:t180-int2bytes-length (2)). replaceAt at index -1
+with N = 2: the end index + N = 1 is a valid index (kk:t177-bytes-valid-index), so the #False sentence
+does not exclude the point, and the description, "the N elements starting at index", names no
+element at -1. That is kk:t447-replaceat-memset-negative-start's point. The registry decides it,
+parameter bytes-negative-start, default no-value (kcore/open-points.toml), which kore.k computes in
+every run (rule t447-replaceat-negative-start, and t447-memset-negative-start at memset). So rat(..)
+has no value, nor has len of it or c of that, and the step at go has no successor (t03's decided
+default applied-blocks): the end is {}, as at c201-strslice-t174-chr-no-value.
+What this control tells. Under t447's rest the run is not run to one end (t447-rest-taken answers
+KK-WAVE0-S2-BYTES-NEG-START), not {}.
+'''
+
+[[end]]
+finals = []

@@ -5590,6 +5590,18 @@ module KORE-NATIVE
   rule ticketMemsetEmptyValue() => "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
   rule ticketMemsetEmptyOff()   => "KK-WAVE0-S2-MEMSET-EMPTY-OFF"
   rule ticketMemsetNegCount()   => "KK-WAVE0-S2-MEMSET-NEG-COUNT"
+  // The rest readings of the decided points, which no unmutated rule answers: each is what its
+  // point's -taken mutation of rest answers (native/MUTATIONS.toml), the run not being run to one end.
+  syntax String ::= ticketReplaceAtEnd()     [function, total, symbol(ticketReplaceAtEnd)]
+                  | ticketMemsetBounds()     [function, total, symbol(ticketMemsetBounds)]
+                  | ticketBytesNegStart()    [function, total, symbol(ticketBytesNegStart)]
+                  | ticketMemsetValue()      [function, total, symbol(ticketMemsetValue)]
+                  | ticketBytes2IntEmpty()   [function, total, symbol(ticketBytes2IntEmpty)]
+  rule ticketReplaceAtEnd()     => "KK-WAVE0-S2-REPLACEAT-END"
+  rule ticketMemsetBounds()     => "KK-WAVE0-S2-MEMSET-BOUNDS"
+  rule ticketBytesNegStart()    => "KK-WAVE0-S2-BYTES-NEG-START"
+  rule ticketMemsetValue()      => "KK-WAVE0-S2-MEMSET-VALUE"
+  rule ticketBytes2IntEmpty()   => "KK-WAVE0-S2-BYTES2INT-EMPTY"
 
   // ================================================================ 12. collections (C1)
   //
