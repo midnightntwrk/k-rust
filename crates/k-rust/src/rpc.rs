@@ -913,7 +913,9 @@ impl RpcService {
                         };
                         Some(
                             execute_state(definition, &side.pattern, &configuration_variables).map(
-                                |state| with_undecided_answer(state, &undecided, &side.readings()),
+                                |state| {
+                                    with_undecided_answer(state, &undecided, &side.readings(), true)
+                                },
                             ),
                         )
                     })
@@ -960,6 +962,7 @@ impl RpcService {
                                     &k_rust_backend::diagnostic::parameter_readings(
                                         &remainder.diagnostics,
                                     ),
+                                    false,
                                 ),
                                 None => state,
                             });
@@ -2556,12 +2559,15 @@ fn readings_value(readings: &[k_rust_backend::open_point::ParameterReading]) -> 
 
 /// `state`, an `execute` state object, with the answer of a state whose successors a step left
 /// undecided (`undecided`), as an `aborted` leaf of `execute` gives it (k-rust extensions):
-/// `reason` `aborted`; at an open point, its parameter (`open-point`) and the rule whose attempt
-/// met it (`rule-id`); and the readings its path took (`readings`), absent when none.
+/// `reason` `aborted`; at an open point, its parameter (`open-point`) and, when `with_rule`, the
+/// rule whose attempt met it (`rule-id`); and the readings its path took (`readings`), absent
+/// when none. A next state's `rule-id` names the rule that produced it, so a remainder among
+/// next states, which no rule produced, is given no rule.
 fn with_undecided_answer(
     mut state: RpcValue,
     undecided: &UndecidedStep,
     readings: &[k_rust_backend::open_point::ParameterReading],
+    with_rule: bool,
 ) -> RpcValue {
     let RpcValue::Object(object) = &mut state else {
         unreachable!("execute_state always returns an object")
@@ -2582,7 +2588,7 @@ fn with_undecided_answer(
             Value::String(parameter.to_owned()).into(),
         );
     }
-    if let Some(rule) = rule {
+    if let Some(rule) = rule.filter(|_| with_rule) {
         object.insert("rule-id".into(), Value::String(rule.clone()).into());
     }
     if let Some(readings) = readings_value(readings) {
