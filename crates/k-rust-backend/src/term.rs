@@ -2374,7 +2374,8 @@ impl Term {
     /// records the reading or names the point). A collection that differs is read as one
     /// position, the row's where either holds such an application.
     pub(crate) fn constructor_like_terms_separate(&self, other: &Self) -> bool {
-        constructor_like_difference(self, other).is_none_or(crate::open_point::separates_overload_family)
+        constructor_like_difference(self, other)
+            .is_none_or(crate::open_point::separates_overload_family)
     }
 
     /// R-ground: restrict symbolic apartness to two concrete terms before minting [`head::Distinct`].
@@ -2942,14 +2943,11 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
             }
             (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }, _)
             | (_, TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
-                match [left, right]
+                let meet_closed = [left, right]
                     .into_iter()
                     .filter_map(holds_ruled_overload)
-                    .reduce(|left, right| left && right)
-                {
-                    Some(meet_closed) => gated = Some(gated.unwrap_or(true) && meet_closed),
-                    None => return None,
-                }
+                    .reduce(|left, right| left && right)?;
+                gated = Some(gated.unwrap_or(true) && meet_closed);
             }
             _ => return None,
         }

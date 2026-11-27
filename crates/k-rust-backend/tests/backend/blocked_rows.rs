@@ -618,7 +618,10 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     let subject = internal_term(&open, UNCOVERED);
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         let leaves = run(&open, UNCOVERED, mode);
-        assert!(open_at_overload_row(&leaves, &subject), "{mode:?}: {leaves:#?}");
+        assert!(
+            open_at_overload_row(&leaves, &subject),
+            "{mode:?}: {leaves:#?}"
+        );
     }
 }
 

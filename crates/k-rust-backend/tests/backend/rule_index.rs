@@ -535,8 +535,7 @@ fn rigid_heads_of_a_ruled_overload_family_key_nothing() {
 /// resolution needs both heads in one relation, and the matcher fails two distinct roots
 /// otherwise.
 #[test]
-fn rigid_heads_of_an_unruled_overload_family_are_keyed_apart_from_heads_outside_every_overload()
-{
+fn rigid_heads_of_an_unruled_overload_family_are_keyed_apart_from_heads_outside_every_overload() {
     let definition = overload_definition_with("function{}(), functional{}(), no-evaluators{}()");
     let appv = indexed(&definition, OVERLOAD_SUBJECT_HEADS[4]);
     assert_eq!(
