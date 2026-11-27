@@ -809,7 +809,9 @@ pub struct AdaptedLeaf {
 
 /// The id of a reading of a parameter of KCore's registry as a reader cites one,
 /// `<entry>#<reading>`: the catalogue entry that rules on the parameter (its registry `entry`,
-/// `kk:t440-hookless-token-dv`) and the entry's reading the step took (`distinct-elements`).
+/// `kk:t440-hookless-token-dv`) and the entry's reading the step took (`distinct-elements`);
+/// for a parameter that decides one point of an entry of several, `<entry>/<point>#<reading>`
+/// (`open_point::Parameter::reading_id`).
 ///
 /// # Errors
 ///
@@ -817,7 +819,7 @@ pub struct AdaptedLeaf {
 /// result is not of this build's backend.
 pub fn reading_id(reading: &k_rust::backend::ReadingOutput) -> Result<String, String> {
     k_rust_backend::open_point::Parameter::named(&reading.parameter)
-        .map(|parameter| format!("{}#{}", parameter.entry, reading.reading))
+        .map(|parameter| parameter.reading_id(&reading.reading))
         .ok_or_else(|| {
             format!(
                 "a leaf took the reading `{}` of the parameter `{}`, which KCore's registry does \
