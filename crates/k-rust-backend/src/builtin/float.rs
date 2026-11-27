@@ -853,6 +853,7 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             defined: false,
             detail: "Float2Int of NaN or an infinity, which has no nearest integer".into(),
+            point: None,
         })
     };
     let value = match value {

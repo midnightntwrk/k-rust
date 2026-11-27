@@ -240,6 +240,16 @@ pub enum UnsupportedHookReason {
         /// partial symbol, and `true` there without one of the two facts would assume a
         /// definedness the definition does not entail.
         defined: bool,
+        /// The parameter of KCore's registry the application is at, where the outcome is that
+        /// of work taking no reading of it (`at_open_point`, `member_order`): a withholding
+        /// scope, a reading that states nothing there, or a value no registered reading gives.
+        /// `None` for every other outcome. The value is left open by the definition at a named
+        /// parameter, and krust lacks no evaluator there, so the application is no unsupported
+        /// hook: the run record lists none for it (`path_facts::note_unevaluated_hook`), and a
+        /// run that depends on the point records it as the point, its stop or its reading
+        /// (`crate::open_point`). Leaving the application unevaluated picks no reading, so the
+        /// work that does so depends on none.
+        point: Option<crate::open_point::OpenPoint>,
     },
 }
 
@@ -1353,6 +1363,7 @@ fn evaluate_composed(
                      value the definition does not determine"
                 ),
                 defined: true,
+                point: None,
             },
         )));
     }
@@ -1422,6 +1433,7 @@ fn evaluate_composed(
                 UnsupportedHookReason::Unspecified {
                     detail: chosen_detail(&chosen, arguments),
                     defined: chosen.defined,
+                    point: None,
                 },
             )));
         }
@@ -2550,6 +2562,7 @@ fn at_open_point(
                          is one the definition does not determine"
                     ),
                     defined: true,
+                    point: Some(point),
                 },
             ));
         }
@@ -2569,6 +2582,7 @@ fn answered_at_open_point(
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             detail: format!("the application is at the open point {point}, read by no reading"),
             defined: false,
+            point: Some(point),
         })
     };
     match crate::open_point::answer_readings(point, readings) {
@@ -2727,6 +2741,7 @@ fn member_order(
                  KItem members"
             ),
             defined: true,
+            point: Some(point),
         })
     };
     match answer(point, reading.as_slice()) {

@@ -160,6 +160,7 @@ fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
                     "substrString from {start} to {end} on a string of length {}, outside 0 <= start <= end <= length",
                     value.chars().count()
                 ),
+                point: None,
             },
         ));
     };
@@ -283,6 +284,7 @@ fn empty_needle(operation: &str, needle: &Term) -> Option<BuiltinResult> {
             detail: format!(
                 "{operation} with an empty needle: the domains.md equations give count = 1 + count"
             ),
+            point: None,
         })
     })
 }
@@ -533,6 +535,7 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
                     "chrChar({value}): a surrogate code point, which K's string syntax writes \
                      and KORE's string literals cannot"
                 ),
+                point: None,
             })
         },
         |value| BuiltinResult::Value(string_term(value.to_string())),
@@ -613,6 +616,7 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
                 // every model of the definition, which only leaves open which one, so its
                 // `\ceil` holds.
                 defined: true,
+                point: None,
             })
         } else {
             // Scoped (GAP K2): the text describes the conversion only at `Id` ("Convert a
