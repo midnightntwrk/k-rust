@@ -1476,6 +1476,116 @@ fn a_pair_whose_requires_bound_an_integer_to_nothing_is_refuted() {
     assert_eq!(pairs(&all).len(), 1, "{:?}", all.unjoined());
 }
 
+/// The integers with `+Int`, `<Int` and `<=Int`, the Booleans with `andBool` and `orBool`, a
+/// list, a map and a set of integers with their hooked sizes, and `g : Int x C -> Int` for each
+/// collection sort `C` (`gList`, `gMap`, `gSet`), with `extra`: nothing to withdraw.
+fn sized(extra: &str) -> BackendDefinition {
+    let source = format!(
+        r#"[] module MAIN
+            hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+            hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+            hooked-symbol addInt{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.add"), smt-hook{{}}("+")]
+            hooked-symbol ltInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.lt"), smt-hook{{}}("<")]
+            hooked-symbol leInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.le"), smt-hook{{}}("<=")]
+            hooked-symbol andBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+                [function{{}}(), total{{}}(), hook{{}}("BOOL.and"), smt-hook{{}}("and")]
+            hooked-symbol orBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+                [function{{}}(), total{{}}(), hook{{}}("BOOL.or"), smt-hook{{}}("or")]
+            hooked-sort SortList{{}}
+                [hook{{}}("LIST.List"), unit{{}}(listUnit{{}}()), element{{}}(listItem{{}}()), concat{{}}(listConcat{{}}())]
+            hooked-symbol listUnit{{}}() : SortList{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.unit")]
+            hooked-symbol listItem{{}}(SortInt{{}}) : SortList{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.element")]
+            hooked-symbol listConcat{{}}(SortList{{}}, SortList{{}}) : SortList{{}}
+                [function{{}}(), total{{}}(), hook{{}}("LIST.concat"), assoc{{}}(), unit{{}}(listUnit{{}}())]
+            hooked-symbol sizeList{{}}(SortList{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.size")]
+            hooked-sort SortMap{{}}
+                [hook{{}}("MAP.Map"), unit{{}}(mapUnit{{}}()), element{{}}(mapItem{{}}()), concat{{}}(mapConcat{{}}())]
+            hooked-symbol mapUnit{{}}() : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.unit")]
+            hooked-symbol mapItem{{}}(SortInt{{}}, SortInt{{}}) : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.element")]
+            hooked-symbol mapConcat{{}}(SortMap{{}}, SortMap{{}}) : SortMap{{}}
+                [function{{}}(), hook{{}}("MAP.concat"), assoc{{}}(), comm{{}}(), unit{{}}(mapUnit{{}}())]
+            hooked-symbol sizeMap{{}}(SortMap{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.size")]
+            hooked-sort SortSet{{}}
+                [hook{{}}("SET.Set"), unit{{}}(setUnit{{}}()), element{{}}(setItem{{}}()), concat{{}}(setConcat{{}}())]
+            hooked-symbol setUnit{{}}() : SortSet{{}} [function{{}}(), total{{}}(), hook{{}}("SET.unit")]
+            hooked-symbol setItem{{}}(SortInt{{}}) : SortSet{{}} [function{{}}(), total{{}}(), hook{{}}("SET.element")]
+            hooked-symbol setConcat{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
+                [function{{}}(), hook{{}}("SET.concat"), assoc{{}}(), comm{{}}(), idem{{}}(), unit{{}}(setUnit{{}}())]
+            hooked-symbol sizeSet{{}}(SortSet{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("SET.size")]
+            symbol gList{{}}(SortInt{{}}, SortList{{}}) : SortInt{{}} [function{{}}()]
+            symbol gMap{{}}(SortInt{{}}, SortMap{{}}) : SortInt{{}} [function{{}}()]
+            symbol gSet{{}}(SortInt{{}}, SortSet{{}}) : SortInt{{}} [function{{}}()]
+            {extra}
+        endmodule []"#
+    );
+    internalized(&parse_definition(&source).expect("the definition parses"))
+}
+
+/// `g<C>(I, Es) = right requires condition` over the collection sort `SortC`, labelled `id`.
+fn sized_equation(collection: &str, condition: &str, right: i64, id: &str) -> String {
+    format!(
+        r#"axiom{{R}} \implies{{R}}(
+            \and{{R}}(
+                \equals{{SortBool{{}}, R}}({condition}, \dv{{SortBool{{}}}}("true")),
+                \and{{R}}(\in{{SortInt{{}}, R}}(X0:SortInt{{}}, I:SortInt{{}}),
+                    \and{{R}}(\in{{Sort{collection}{{}}, R}}(X1:Sort{collection}{{}}, Es:Sort{collection}{{}}), \top{{R}}()))),
+            \equals{{SortInt{{}}, R}}(g{collection}{{}}(X0:SortInt{{}}, X1:Sort{collection}{{}}), \and{{SortInt{{}}}}({}, \top{{SortInt{{}}}}()))
+        ) [UNIQUE'Unds'ID{{}}("{id}")]"#,
+        int(right),
+    )
+}
+
+/// The counts and non-joined pairs of the two `g<C>` equations guarded by `first` and `second`,
+/// in scope `All`.
+fn sized_pair(collection: &str, first: &str, second: &str) -> (usize, usize, usize) {
+    let definition = sized(&format!(
+        "{} {}",
+        sized_equation(collection, first, 1, "one"),
+        sized_equation(collection, second, 2, "two"),
+    ));
+    let all = definition.value_claims_in_scope(super::CheckScope::All);
+    let counts = all.counts();
+    (counts.pairs, counts.refuted, pairs(&all).len())
+}
+
+/// A hooked collection size is a count, at least 0: `I <Int 0 andBool 0 <=Int size(Es) +Int I`
+/// beside `size(Es) <=Int I orBool size(Es) +Int I <Int 0` holds on no instance (the first
+/// disjunct puts the size at most `I`, below 0; the second contradicts the first guard), for a
+/// list, a map and a set, so the pair is refuted. `size(Es) <=Int I` beside `I <Int 1` overlaps
+/// where `Es` is empty and `I` is 0, with different results: refuting it would need the size at
+/// least 1, and the pair stays unjoined.
+#[test]
+fn a_pair_refuted_by_a_hooked_size_being_a_count_is_refuted() {
+    for collection in ["List", "Map", "Set"] {
+        let size = format!("size{collection}{{}}(Es:Sort{collection}{{}})");
+        let (i, zero, one) = ("I:SortInt{}", int(0), int(1));
+        let sum = format!("addInt{{}}({size}, {i})");
+        let first = format!("andBool{{}}(ltInt{{}}({i}, {zero}), leInt{{}}({zero}, {sum}))");
+        let second = format!("orBool{{}}(leInt{{}}({size}, {i}), ltInt{{}}({sum}, {zero}))");
+        assert_eq!(
+            sized_pair(collection, &first, &second),
+            (1, 1, 0),
+            "{collection}"
+        );
+        let at_most = format!("leInt{{}}({size}, {i})");
+        let below_zero = format!("ltInt{{}}({i}, {zero})");
+        assert_eq!(
+            sized_pair(collection, &at_most, &below_zero),
+            (1, 1, 0),
+            "{collection}"
+        );
+        let below_one = format!("ltInt{{}}({i}, {one})");
+        assert_eq!(
+            sized_pair(collection, &at_most, &below_one),
+            (1, 0, 1),
+            "{collection}"
+        );
+    }
+}
+
 /// An equation head `wi` whose two equations are separated only by integer bounds keeps its
 /// claims at the load (`CheckScope::Gate`).
 #[test]

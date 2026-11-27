@@ -74,6 +74,16 @@
 //!   refuted when, for every choice of one disjunct per such conjunct, the choices with the other
 //!   conjuncts are refuted by the rules above; at most three such conjuncts and 16 choices are
 //!   split, beyond that the disjunctions are not read;
+//! - **nested conjunctions**: a conjunct requiring `a andBool b` or `a andThenBool b` true, or
+//!   `a orBool b` or `a orElseBool b` false (through `notBool`, not under `\not`), holds only
+//!   where both operands are defined and have that value (the strict connectives are total on
+//!   defined operands; the short-circuit ones reach that value only through both operands), so
+//!   it states `a` and `b` with that value, and each of those states its own operands in turn:
+//!   a conjunction implies each of its operands at every depth. The conjuncts are read as they
+//!   are and, when this adds conjuncts, with them too ([`with_conjunction_operands`]); an added
+//!   disjunction may push the cases past 16, and the conjuncts as they are keep every refutation
+//!   they have. `(notBool C andBool D) andBool E` required true thus states `C` false beside a
+//!   conjunct requiring `C` true, however the connectives nest;
 //! - **equality classes**: the terms the conjuncts require equal form classes: the operands of an
 //!   equality atom (`INT.eq`, `KEQUAL.eq`, `BOOL.eq`, `STRING.eq`, or a negated `ne`) required
 //!   true, and the two sides of an ML `\equals(t, u)` neither of which is a Boolean literal. Such
@@ -163,7 +173,8 @@
 //! `requires` instantiated by the pair's unifier, with its definedness stated, before the
 //! simplifier rewrites their conjunction ([`complementary_as_written`]). Only the literal rules
 //! above are applied to them (complementary literals, and atoms true or false on every instance
-//! where they are defined), with the same reading of `notBool` and the same caveat for `\not`;
+//! where they are defined), to the guards with the operands of their nested conjunctions (the
+//! rule above), with the same reading of `notBool` and the same caveat for `\not`;
 //! stating definedness keeps a guard `\equals(C, true)` as written (its side `true` is defined)
 //! and adds conjuncts beside it. The two guards of a function split on a condition `C` and its
 //! negation (`requires C` beside `requires notBool C`) are then one written term `C` required
@@ -237,11 +248,18 @@ pub(super) fn contradictory_in(
         contradictory_without_cases(definition, memberships, conjuncts)
             || cases_contradictory(definition, memberships, conjuncts)
     };
-    match collection_memberships(definition, conjuncts) {
-        Expansion::Refuted => true,
-        Expansion::Unchanged => contradictory(conjuncts),
-        Expansion::Added(expanded) => contradictory(conjuncts) || contradictory(&expanded),
-    }
+    let memberships_read =
+        |conjuncts: &[Predicate]| match collection_memberships(definition, conjuncts) {
+            Expansion::Refuted => true,
+            Expansion::Unchanged => contradictory(conjuncts),
+            Expansion::Added(expanded) => contradictory(conjuncts) || contradictory(&expanded),
+        };
+    // The conjuncts as they are first, then with the operands their conjunctions state (module
+    // documentation, "nested conjunctions"): an added disjunction may push the cases past
+    // [`DISJUNCT_CASES`], so the conjuncts as they are keep every refutation they have.
+    memberships_read(conjuncts)
+        || with_conjunction_operands(definition, conjuncts)
+            .is_some_and(|expanded| memberships_read(&expanded))
 }
 
 /// What the collection memberships among the conjuncts add (module documentation, "collection
@@ -458,6 +476,66 @@ fn disjuncts(definition: &BackendDefinition, conjunct: &Predicate) -> Option<Vec
     Some(vec![side(left)?, side(right)?])
 }
 
+/// The operands a conjunct states by itself: for `a andBool b` or `a andThenBool b` required true,
+/// or `a orBool b` or `a orElseBool b` required false (read through `notBool`, not under `\not`),
+/// each operand required that value, and the operands each of those states in turn (module
+/// documentation, "nested conjunctions"). Nothing for any other conjunct.
+fn conjunction_operands(
+    definition: &BackendDefinition,
+    conjunct: &Predicate,
+    into: &mut Vec<Predicate>,
+) {
+    if matches!(conjunct, Predicate::Not(_)) {
+        return;
+    }
+    let Some((mut term, mut polarity)) = literal(definition, conjunct) else {
+        return;
+    };
+    while let Some(("BOOL.not", [inner])) = hooked(&term) {
+        let inner = inner.clone();
+        term = inner;
+        polarity = !polarity;
+    }
+    let operands = match hooked(&term) {
+        Some(("BOOL.and" | "BOOL.andThen", operands)) if polarity => operands,
+        Some(("BOOL.or" | "BOOL.orElse", operands)) if !polarity => operands,
+        _ => return,
+    };
+    let [left, right] = operands else {
+        return;
+    };
+    let value = if polarity { "true" } else { "false" };
+    for operand in [left, right] {
+        let Ok(literal) = definition.domain_value(operand.sort(), value) else {
+            continue;
+        };
+        let stated = Predicate::Equals(operand.clone(), literal);
+        conjunction_operands(definition, &stated, into);
+        into.push(stated);
+    }
+}
+
+/// The conjuncts, then the operands their conjunctions state at every depth
+/// ([`conjunction_operands`]) that are not among them already; `None` when there is none. Each
+/// added conjunct holds wherever the conjunct it is read from does, so the conjunction with them
+/// holds exactly where the conjuncts do.
+fn with_conjunction_operands(
+    definition: &BackendDefinition,
+    conjuncts: &[Predicate],
+) -> Option<Vec<Predicate>> {
+    let mut operands = Vec::new();
+    for conjunct in conjuncts {
+        conjunction_operands(definition, conjunct, &mut operands);
+    }
+    let mut expanded = conjuncts.to_vec();
+    for operand in operands {
+        if !expanded.contains(&operand) {
+            expanded.push(operand);
+        }
+    }
+    (expanded.len() > conjuncts.len()).then_some(expanded)
+}
+
 /// Whether the conjuncts are contradictory by cases: for at most [`DISJUNCTIONS`] disjunctive
 /// conjuncts and [`DISJUNCT_CASES`] combinations of their disjuncts, every combination with the
 /// other conjuncts is contradictory ([`contradictory_without_cases`]). A disjunctive conjunct
@@ -532,6 +610,10 @@ pub(super) fn complementary_as_written(
     if super::switches::active().drop_guards_as_written {
         return false;
     }
+    // A written guard is read with the operands its conjunctions state at every depth: more
+    // conjuncts only give more literals to contradict, so nothing refuted without them is lost.
+    let expanded = with_conjunction_operands(definition, conjuncts);
+    let conjuncts = expanded.as_deref().unwrap_or(conjuncts);
     let facts = Definedness::of(definition, conjuncts);
     literals_contradictory(definition, &facts, conjuncts)
 }
