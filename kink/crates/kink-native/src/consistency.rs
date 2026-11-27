@@ -135,7 +135,7 @@ use k_rust_backend::{
     data_term::Finding,
     definition::BackendDefinition,
     rule::{PredicateRewriteRule, RewriteRule, RuleRhs, TermIndex, term_index},
-    term::{FunctionType, SymbolType, Term},
+    term::Term,
 };
 use kink_patch::{SentenceOrigin, SentenceRef, SourceEffect};
 
@@ -361,9 +361,7 @@ impl CompiledEquations {
         let total = definition
             .symbols()
             .iter()
-            .filter(|(_, symbol)| {
-                symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
-            })
+            .filter(|(_, symbol)| symbol.attributes.is_total_function())
             .map(|(name, _)| name.to_string())
             .collect();
         Self {

@@ -101,9 +101,7 @@ use k_rust_backend::nesting::SegmentRefused;
 use k_rust_backend::rule::Predicate;
 use k_rust_backend::smt::{Exactness, Satisfiability, SmtSolver, translation_exactness};
 use k_rust_backend::substitution::{Substitution, substitute};
-use k_rust_backend::term::{
-    HeadRole, Sort, Symbol, SymbolType, Term, TermKind, Variable, VariableKind,
-};
+use k_rust_backend::term::{HeadRole, Sort, Symbol, Term, TermKind, Variable, VariableKind};
 use k_rust_backend::unification::{
     Unification, UnificationFailure, UnificationResult, unify_term_pairs,
 };
@@ -282,7 +280,9 @@ impl InitialVariables {
 /// constructor+function declaration is free under that contract, as decided by D-A.
 pub(crate) fn free_constructor(symbol: &Symbol) -> bool {
     let attributes = &symbol.attributes;
-    attributes.symbol_type == SymbolType::Constructor
+    // `head_role` is FreeConstructor only for a constructed symbol, so `is_constructed` is
+    // implied by it; a plain symbol's role is never FreeConstructor.
+    attributes.is_constructed()
         && attributes.head_role() == HeadRole::FreeConstructor
         && symbol.sort_variables.is_empty()
         && attributes.hook.is_none()
@@ -779,6 +779,10 @@ fn decomposes_freely(term: &Term) -> bool {
         TermKind::Application {
             symbol, arguments, ..
         } => {
+            // A plain head, `anywhere` or not, has no freeness this decider can stand on.
+            if symbol.attributes.is_plain() {
+                return false;
+            }
             // A non-anywhere injective head is decomposed on its declaration; it must be free.
             // EquationHead is left to k-rust's normal-on-every-instance decomposition.
             let decomposed = matches!(
@@ -788,7 +792,7 @@ fn decomposes_freely(term: &Term) -> bool {
                         injective: true,
                         ..
                     }
-            ) || symbol.attributes.symbol_type == SymbolType::Constructor;
+            ) || symbol.attributes.is_constructed();
             (!decomposed || free_constructor(symbol)) && arguments.iter().all(decomposes_freely)
         }
         TermKind::And(left, right) => decomposes_freely(left) && decomposes_freely(right),

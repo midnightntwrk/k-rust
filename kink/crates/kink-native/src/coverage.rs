@@ -1206,8 +1206,9 @@ pub struct SentenceSymbols {
 /// What a definition says of its syntax, without a run ([`syntax_facts`]).
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SyntaxFacts {
-    /// The constructors of the definition, by KORE name: the symbols k-rust reads as free
-    /// constructors, without a hook, that are neither injections nor a collection's symbols.
+    /// The constructors of the definition, by KORE name: the constructed and the plain symbols
+    /// (no function), without a hook, that are neither injections nor a collection's symbols.
+    /// The syntax items to cover; no freeness is read from this set.
     pub constructors: BTreeSet<String>,
     /// Per baseline sentence behind a rewrite rule or a function equation of the definition (an
     /// `anywhere` or overload equation included, a simplification not), the symbols its axioms
@@ -1239,12 +1240,12 @@ pub fn syntax_facts(
     authors: &RuleAuthors,
 ) -> SyntaxFacts {
     use k_rust_backend::rule::{RewriteRule, RuleRhs};
-    use k_rust_backend::term::{SymbolType, Term};
+    use k_rust_backend::term::Term;
     let constructors = definition
         .symbols()
         .values()
         .filter(|symbol| {
-            matches!(symbol.attributes.symbol_type, SymbolType::Constructor)
+            (symbol.attributes.is_constructed() || symbol.attributes.is_plain())
                 && symbol.attributes.hook.is_none()
                 && symbol.attributes.collection.is_none()
                 && symbol.name.as_ref() != "inj"

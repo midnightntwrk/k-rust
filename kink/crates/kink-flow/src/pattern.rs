@@ -1829,9 +1829,10 @@ impl Searcher {
         term
     }
 
-    /// The first symbol `term` applies, outermost first, that is a function of the definition:
-    /// one declared neither a constructor nor an injection (the backend's
-    /// `SymbolType::Function`, read from the declared attributes) and not one of the symbols a
+    /// The first symbol `term` applies, outermost first, that is a function or a plain symbol of
+    /// the definition: one declared neither a constructor nor an injection (the backend's
+    /// `SymbolAttributes::is_constructed` false: a plain symbol's application is a value only
+    /// where a written sentence says so, which no answer reads) and not one of the symbols a
     /// collection of the definition is written with (`CollectionLaws::constructs`, told from the
     /// hooks). Its application is not evaluated, so `term` is no value: such a term is not
     /// compared as one. `None` where `term` applies no function. No symbol is judged by its name.
@@ -1846,12 +1847,7 @@ impl Searcher {
                     .definition
                     .symbols()
                     .get(symbol.name.as_str())
-                    .is_some_and(|declared| {
-                        matches!(
-                            declared.attributes.symbol_type,
-                            k_rust::k_rust_backend::term::SymbolType::Function(_)
-                        )
-                    })
+                    .is_some_and(|declared| !declared.attributes.is_constructed())
             {
                 return Some(symbol.name.clone());
             }

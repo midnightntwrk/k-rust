@@ -59,7 +59,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use k_rust::k_rust_backend::definition::BackendDefinition;
-use k_rust::k_rust_backend::term::{Sort, SymbolType};
+use k_rust::k_rust_backend::term::Sort;
 use k_rust::kore::ast::{Pattern, Variable, VariableKind};
 use k_rust::names::BuiltinSort;
 use kink_corpus::admission::AdmissionRefusal;
@@ -311,7 +311,12 @@ fn function(
             format!("{at}: the definition declares no symbol of this K label"),
         )
     })?;
-    if !matches!(declared.attributes.symbol_type, SymbolType::Function(_)) {
+    // A declared function; a plain symbol is refused, even an `anywhere` one, which
+    // `is_computed` (the disjunction alone) would admit.
+    let attributes = &declared.attributes;
+    if attributes.is_plain()
+        || !(attributes.is_total_function() || attributes.is_partial_function())
+    {
         return Err(refusal(
             NOT_A_FUNCTION,
             format!(
