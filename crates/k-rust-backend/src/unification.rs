@@ -341,7 +341,7 @@ impl Unifier<'_> {
                     Some(InjectionEquality::Distinct) | None => {
                         Err(UnificationFailure::DifferentSorts(left, right))
                     }
-                    Some(InjectionEquality::Unknown) => {
+                    Some(InjectionEquality::Unknown | InjectionEquality::Withheld) => {
                         self.equations.push((left, right));
                         Ok(())
                     }

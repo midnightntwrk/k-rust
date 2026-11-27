@@ -470,6 +470,10 @@ pub struct SortGraph {
     heads_below: BTreeMap<Name, BTreeSet<Name>>,
     /// `below` as bit rows over dense indices, rebuilt whenever `below` changes.
     dense: DenseBelow,
+    /// The pairs `(C, Y)` of a cell collection's instance sort and its sort, at which the
+    /// registry row `cell-below-its-collection` (decided `one-cell-collection`) makes `inj{C, Y}(c)`
+    /// the collection of the one instance `c` ([`SortGraph::meets_cell_collection`]).
+    cell_collections: BTreeSet<(Sort, Sort)>,
 }
 
 /// The closure `below` of a [`SortGraph`] as one bit row per node over dense indices of the
@@ -590,7 +594,35 @@ impl SortGraph {
             constructors,
             heads_below,
             dense,
+            cell_collections: BTreeSet::new(),
         }
+    }
+
+    /// Records that `collection` is the sort of a cell collection whose instance sort is
+    /// `instance` ([`SortGraph::meets_cell_collection`]).
+    pub(crate) fn mark_cell_collection(&mut self, instance: Sort, collection: Sort) {
+        self.cell_collections.insert((instance, collection));
+    }
+
+    /// Whether two injections into one sort, from `left` and from `right`, are compared where
+    /// the registry row `cell-below-its-collection` equates what the sort order alone would
+    /// split or separate: one source is a cell collection's instance sort `C`, and the other is
+    /// the collection's sort `Y` or a sort that shares a value with it. There `inj{C, T}(c)` is
+    /// `inj{Y, T}` of the one-instance collection of `c`, which only the definition builds
+    /// (`BackendDefinition::canonical_injection`); an injection that keeps its source `C` is one
+    /// whose collection the definition does not build, and the order cannot tell whether it is
+    /// the other operand.
+    pub(crate) fn meets_cell_collection(&self, left: &Sort, right: &Sort) -> bool {
+        let meets = |instance: &Sort, other: &Sort| {
+            self.cell_collections
+                .iter()
+                .any(|(cell, collection)| {
+                    cell == instance
+                        && (collection == other
+                            || self.known_overlap(collection, other) != Some(false))
+                })
+        };
+        !self.cell_collections.is_empty() && (meets(left, right) || meets(right, left))
     }
 
     pub fn insert(&mut self, supersort: impl Into<Name>, subsorts: impl IntoIterator<Item = Name>) {
@@ -754,6 +786,12 @@ pub(crate) enum InjectionEquality {
     Split(Term, Term),
     Distinct,
     Unknown,
+    /// The two injections meet at a cell collection ([`SortGraph::meets_cell_collection`]):
+    /// neither split nor separated by the order, and not to be compared through their operands
+    /// either, since an operand of the instance sort and one of the collection's sort may be one
+    /// value under the registry row `cell-below-its-collection`. Every caller leaves the pair
+    /// undecided.
+    Withheld,
 }
 
 pub(crate) fn match_injection_equality(
@@ -790,6 +828,9 @@ pub(crate) fn match_injection_equality(
     let Some(sorts) = sorts else {
         return Some(InjectionEquality::Unknown);
     };
+    if sorts.meets_cell_collection(left_source, right_source) {
+        return Some(InjectionEquality::Withheld);
+    }
     match sorts.order(left_source, right_source) {
         // `inj{A,C}(a) = inj{B,C}(inj{A,B}(a))` for `A < B`, and `inj{B,C}` is injective.
         SortOrder::Below => Some(InjectionEquality::Split(
@@ -1474,6 +1515,63 @@ impl<'a> Matcher<'a> {
         Ok(())
     }
 
+    /// A cell's injection `inj{C, Y}(c)` at its collection's sort `Y` against a collection
+    /// (registry row `cell-below-its-collection`, decided `one-cell-collection`): the injection
+    /// is the collection of the one instance `c`, so it is compared as that collection where the
+    /// definition builds it, a kept pattern instance (its collection not built: a Map instance
+    /// whose key the definition's key equation does not compute) matches a subject that is the
+    /// one-instance collection of some instance at that instance, and every other such pair is
+    /// left open. The roots alone, an injection's and a collection's, would refute it in every
+    /// mode but `Evaluate`. `None` for every other pair.
+    fn match_cell_injection_with_collection(
+        &mut self,
+        pattern: &Term,
+        subject: &Term,
+    ) -> Option<Result<(), FailReason>> {
+        let definition = self.definition?;
+        match (pattern.kind(), subject.kind()) {
+            (
+                TermKind::Injection {
+                    source,
+                    target,
+                    term,
+                },
+                collection,
+            ) if is_collection(collection) && definition.is_cell_collection_of(target, source) => {
+                Some(match definition.one_instance_collection(target, term) {
+                    Some(lifted) => {
+                        self.enqueue(lifted, subject.clone());
+                        Ok(())
+                    }
+                    None => match definition.sole_instance(target, subject) {
+                        Some(instance) => {
+                            self.enqueue(term.clone(), instance);
+                            Ok(())
+                        }
+                        None => self.defer(pattern.clone(), subject.clone()),
+                    },
+                })
+            }
+            (
+                collection,
+                TermKind::Injection {
+                    source,
+                    target,
+                    term,
+                },
+            ) if is_collection(collection) && definition.is_cell_collection_of(target, source) => {
+                Some(match definition.one_instance_collection(target, term) {
+                    Some(lifted) => {
+                        self.enqueue(pattern.clone(), lifted);
+                        Ok(())
+                    }
+                    None => self.defer(pattern.clone(), subject.clone()),
+                })
+            }
+            _ => None,
+        }
+    }
+
     fn match_one(&mut self, pattern: Term, subject: Term) -> Result<(), FailReason> {
         measure::bump(Counter::MatchingPairs);
         if self.mode == MatchMode::Implies && pattern == subject {
@@ -1507,6 +1605,9 @@ impl<'a> Matcher<'a> {
         }
         if matches!(subject.kind(), TermKind::Variable(_)) {
             return self.defer(pattern, subject);
+        }
+        if let Some(result) = self.match_cell_injection_with_collection(&pattern, &subject) {
+            return result;
         }
         // Every arm below either compares the subject's root and arguments or refutes the pair
         // by the subject's root, so the subject is classified here as the value it denotes, and

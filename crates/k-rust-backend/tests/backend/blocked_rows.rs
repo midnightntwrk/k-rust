@@ -329,19 +329,128 @@ const MAP_CELLS: &str = r#"
 "#;
 
 /// cell-below-its-collection at a `Map` collection: `inj{AcctCell, AcctCellMap}(acct(ida(), bal()))`
-/// is the binding of the instance's key, its first subcell `ida()`, to the instance, so it is
-/// the term `acctMapItem(ida(), acct(ida(), bal()))`, and under `KItem` the injection of that
-/// map. The pattern `acctMapItem(K, A)` matches it at `K = ida()`; unification binds a variable
-/// at the map's sort under `KItem` to that binding; the rule `keyof` steps from it to
-/// `key(ida())`, in both modes, recording nothing. Contrast: the binding of another key,
-/// `idb() |-> acct(ida(), bal())`, is not the instance's injection (its key is not the instance's
-/// first subcell), and `keyof` of the map of two instances is stuck, its left side refuted
-/// because the one-binding pattern has no rest to take the second binding. An instance whose key
-/// no constructor shows (a variable `A:AcctCell`) keeps its injection: its one-instance map is
-/// not built.
+/// is the binding of the instance's key, `ida()` by the key equation `acctKey(acct(Key, _)) =
+/// Key`, to the instance, so it is the term `acctMapItem(ida(), acct(ida(), bal()))`, and under
+/// `KItem` the injection of that map. The pattern `acctMapItem(K, A)` matches it at `K = ida()`;
+/// unification binds a variable at the map's sort under `KItem` to that binding; the rule `keyof`
+/// steps from it to `key(ida())`, in both modes, recording nothing. Contrast: the binding of
+/// another key, `idb() |-> acct(ida(), bal())`, is not the instance's injection (its key is not
+/// what the key equation states of the instance), and `keyof` of the map of two instances is
+/// stuck, its left side refuted because the one-binding pattern has no rest to take the second
+/// binding. An instance whose key the equation does not compute here (a variable `A:AcctCell`)
+/// keeps its injection: its one-instance map is not built.
+/// A function `name` at `(AcctCell) : IdCell` whose one equation is the key equation of the
+/// collection, in the compiled form of t39 kore.txt:325-341: `name(X0)` is `Key` where
+/// `X0 ∈ acct(Key, Rest)`.
+fn key_equation(name: &str) -> String {
+    format!(
+        r#"
+  symbol {name}{{}}(SortAcctCell{{}}) : SortIdCell{{}} [function{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(
+          \in{{SortAcctCell{{}}, R}}(X0:SortAcctCell{{}}, acct{{}}(Key:SortIdCell{{}}, Rest:SortBalCell{{}})),
+          \top{{R}}())),
+      \equals{{SortIdCell{{}}, R}}({name}{{}}(X0:SortAcctCell{{}}),
+          \and{{SortIdCell{{}}}}(Key:SortIdCell{{}}, \top{{SortIdCell{{}}}}())))
+  [label{{}}("{name}")]
+"#
+    )
+}
+
+/// [`MAP_CELLS`] with its one key equation, `acctKey(acct(Key, _)) = Key`.
+fn map_cells() -> BackendDefinition {
+    load(&format!("{MAP_CELLS}{}", key_equation("acctKey")))
+}
+
+/// The Map cell collection's sort.
+fn acct_map() -> k_rust_backend::term::Sort {
+    k_rust_backend::term::Sort::simple("SortAcctCellMap")
+}
+
+/// cell-below-its-collection at a `Map` collection reads the instance's key from the
+/// definition's key equation, found by its shape: with the one equation `acctKey(acct(Key, _)) =
+/// Key` the instance `acct(ida(), bal())` injected into the map's sort is `ida() |-> acct(ida(),
+/// bal())`, the key at the position the equation projects (0). With two functions of that shape
+/// (`acctKey` and `otherKey`) the text states no one key: the load names both, and the injection
+/// is kept. With none (the bare [`MAP_CELLS`]) there is nothing to read the key from: the load
+/// names no equation, and the injection is kept.
+#[test]
+fn a_map_cell_collections_key_is_read_from_its_one_key_equation() {
+    let instance = "acct{}(ida{}(), bal{}())";
+    let injected = format!("inj{{SortAcctCell{{}}, SortAcctCellMap{{}}}}({instance})");
+    let one = map_cells();
+    assert_eq!(
+        one.cell_collection_key_equations(&acct_map()),
+        Some(vec![("acctKey", "acct", 0)])
+    );
+    assert_eq!(
+        internal_term(&one, &injected),
+        internal_term(&one, &format!("acctMapItem{{}}(ida{{}}(), {instance})"))
+    );
+    let kept = |definition: &BackendDefinition| {
+        matches!(
+            internal_term(definition, &injected).kind(),
+            k_rust_backend::term::TermKind::Injection { .. }
+        )
+    };
+    assert!(!kept(&one));
+    let two = load(&format!(
+        "{MAP_CELLS}{}{}",
+        key_equation("acctKey"),
+        key_equation("otherKey")
+    ));
+    assert_eq!(
+        two.cell_collection_key_equations(&acct_map()),
+        Some(vec![("acctKey", "acct", 0), ("otherKey", "acct", 0)])
+    );
+    assert!(kept(&two), "two key equations: no one key, the injection is kept");
+    let none = load(MAP_CELLS);
+    assert_eq!(
+        none.cell_collection_key_equations(&acct_map()),
+        Some(Vec::new())
+    );
+    assert!(kept(&none), "no key equation: the injection is kept");
+}
+
+/// A kept injection at the collection's own sort, `inj{AcctCell, AcctCellMap}(A)` (its key not
+/// computed: `A` is a variable), against a collection is not refuted by the roots in rewrite
+/// matching, where an injection's root and a collection's would otherwise clash: against the
+/// one-instance map of `acct(ida(), bal())` it matches at `A = acct(ida(), bal())`, and against a
+/// map of two instances, of which it may be neither, it is left open. Contrast: the canonical
+/// one-instance map of `acct(ida(), bal())` is refuted by the one-binding pattern at another key,
+/// `idb() |-> A`.
+#[test]
+fn a_kept_cell_injection_against_its_collection_is_not_refuted_in_rewrite_matching() {
+    let definition = map_cells();
+    let instance = "acct{}(ida{}(), bal{}())";
+    let binding = format!("acctMapItem{{}}(ida{{}}(), {instance})");
+    let kept = "inj{SortAcctCell{}, SortAcctCellMap{}}(A:SortAcctCell{})";
+    assert_eq!(
+        bindings(&rewrite_match(&definition, kept, &binding)),
+        vec![("A".to_owned(), internal_term(&definition, instance))]
+    );
+    let two = format!(
+        "acctMapConcat{{}}({binding}, acctMapItem{{}}(idb{{}}(), acct{{}}(idb{{}}(), bal{{}}())))"
+    );
+    let open = rewrite_match(&definition, kept, &two);
+    assert!(
+        !matches!(open, MatchResult::Failed(_)),
+        "a kept injection against two instances is open: {open:?}"
+    );
+    let other_key = rewrite_match(
+        &definition,
+        "acctMapItem{}(idb{}(), A:SortAcctCell{})",
+        &format!("inj{{SortAcctCell{{}}, SortAcctCellMap{{}}}}({instance})"),
+    );
+    assert!(
+        matches!(other_key, MatchResult::Failed(_)),
+        "{other_key:?}"
+    );
+}
+
 #[test]
 fn a_cell_injected_into_its_map_collection_is_the_binding_of_its_key() {
-    let definition = load(MAP_CELLS);
+    let definition = map_cells();
     let instance = "acct{}(ida{}(), bal{}())";
     let injected = format!("inj{{SortAcctCell{{}}, SortAcctCellMap{{}}}}({instance})");
     let binding = format!("acctMapItem{{}}(ida{{}}(), {instance})");
@@ -444,6 +553,133 @@ fn a_cell_injected_into_its_map_collection_is_the_binding_of_its_key() {
         ),
         "{opaque:?}"
     );
+}
+
+/// A `List` cell collection `<items>` of `<item>` instances (`a()` and `b()`), with the subsort
+/// sentences `ItemCell < ItemCellList`, `ItemCell < KItem` and `ItemCellList < KItem`, and rules
+/// that write a cell where its collection stands (`put`) and read a one-instance list (`take`).
+const LIST_CELLS: &str = r#"
+  sort SortKItem{} []
+  sort SortItemCell{} []
+  sort SortItemsCell{} []
+  sort SortTop{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol a{}() : SortItemCell{} [constructor{}(), functional{}(), cell{}()]
+  symbol b{}() : SortItemCell{} [constructor{}(), functional{}(), cell{}()]
+  symbol items{}(SortItemCellList{}) : SortItemsCell{} [constructor{}(), functional{}(), cell{}()]
+  hooked-sort SortItemCellList{}
+    [hook{}("LIST.List"), unit{}(itemListUnit{}()), element{}(itemListItem{}()),
+     concat{}(itemListConcat{}())]
+  hooked-symbol itemListUnit{}() : SortItemCellList{} [function{}(), total{}(), hook{}("LIST.unit")]
+  hooked-symbol itemListItem{}(SortItemCell{}) : SortItemCellList{}
+    [function{}(), total{}(), hook{}("LIST.element")]
+  hooked-symbol itemListConcat{}(SortItemCellList{}, SortItemCellList{}) : SortItemCellList{}
+    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
+  symbol put{}(SortItemCell{}) : SortTop{} [constructor{}(), functional{}(), injective{}()]
+  symbol take{}(SortItemCellList{}) : SortTop{} [constructor{}(), functional{}(), injective{}()]
+  symbol done{}(SortItemCellList{}) : SortTop{} [constructor{}(), functional{}(), injective{}()]
+  symbol got{}(SortItemCell{}) : SortTop{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Value:SortItemCellList{},
+      \equals{SortItemCellList{}, R}(Value:SortItemCellList{}, inj{SortItemCell{}, SortItemCellList{}}(From:SortItemCell{})))
+      [subsort{SortItemCell{}, SortItemCellList{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortItemCell{}, SortKItem{}}(From:SortItemCell{})))
+      [subsort{SortItemCell{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortItemCellList{}, SortKItem{}}(From:SortItemCellList{})))
+      [subsort{SortItemCellList{}, SortKItem{}}()]
+  axiom{} \rewrites{SortTop{}}(
+      \and{SortTop{}}(put{}(C:SortItemCell{}), \top{SortTop{}}()),
+      \and{SortTop{}}(done{}(inj{SortItemCell{}, SortItemCellList{}}(C:SortItemCell{})), \top{SortTop{}}())
+  ) [label{}("put")]
+  axiom{} \rewrites{SortTop{}}(
+      \and{SortTop{}}(take{}(itemListItem{}(C:SortItemCell{})), \top{SortTop{}}()),
+      \and{SortTop{}}(got{}(C:SortItemCell{}), \top{SortTop{}}())
+  ) [label{}("take")]
+"#;
+
+/// cell-below-its-collection at a `List` collection (a list of cells read by the cell-collection
+/// reader's parts, `query::cell_collection_parts`): `inj{ItemCell, ItemCellList}(a())` is the
+/// list of the one instance, the term `itemListItem(a())`, and along the written chain
+/// `ItemCell < ItemCellList < KItem` `inj{ItemCell, KItem}(a())` is that list's injection. The
+/// pattern `itemListItem(C)` matches it at `C = a()`; unification binds a variable at the list's
+/// sort under `KItem` to that list; `put(a())` steps to `done(itemListItem(a()))` and
+/// `take(inj{ItemCell, ItemCellList}(a()))` to `got(a())`, in both modes, recording nothing.
+/// Contrast: the list of two instances `a(), b()` is not the injection of `a()`, and `take` of it
+/// is stuck, the one-element pattern refuted.
+#[test]
+fn a_cell_injected_into_its_list_collection_is_the_one_instance_list() {
+    let definition = load(LIST_CELLS);
+    let injected = "inj{SortItemCell{}, SortItemCellList{}}(a{}())";
+    let one = "itemListItem{}(a{}())";
+    assert_eq!(
+        internal_term(&definition, injected),
+        internal_term(&definition, one)
+    );
+    assert_eq!(
+        internal_term(&definition, "inj{SortItemCell{}, SortKItem{}}(a{}())"),
+        internal_term(
+            &definition,
+            &format!("inj{{SortItemCellList{{}}, SortKItem{{}}}}({one})")
+        ),
+    );
+    let matched = rewrite_match(&definition, "itemListItem{}(C:SortItemCell{})", injected);
+    assert_eq!(
+        bindings(&matched),
+        vec![("C".to_owned(), internal_term(&definition, "a{}()"))]
+    );
+    let unified = unify_term_pairs(
+        &definition,
+        Substitution::new(),
+        [(
+            internal_term(
+                &definition,
+                "inj{SortItemCellList{}, SortKItem{}}(L:SortItemCellList{})",
+            ),
+            internal_term(&definition, "inj{SortItemCell{}, SortKItem{}}(a{}())"),
+        )],
+    );
+    let UnificationResult::Unified(unification) = unified else {
+        panic!("expected a unifier: {unified:?}");
+    };
+    assert_eq!(
+        unification
+            .substitution
+            .iter()
+            .map(|(variable, term)| (variable.name.to_string(), term.clone()))
+            .collect::<Vec<_>>(),
+        vec![("L".to_owned(), internal_term(&definition, one))]
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            leaves(&definition, "put{}(a{}())", mode),
+            vec![(
+                true,
+                internal_term(&definition, &format!("done{{}}({one})")),
+                0
+            )],
+            "{mode:?}"
+        );
+        assert_eq!(
+            leaves(&definition, &format!("take{{}}({injected})"), mode),
+            vec![(true, internal_term(&definition, "got{}(a{}())"), 0)],
+            "{mode:?}"
+        );
+    }
+    // Contrast: two instances.
+    let two = "itemListConcat{}(itemListItem{}(a{}()), itemListItem{}(b{}()))";
+    assert_ne!(
+        internal_term(&definition, injected),
+        internal_term(&definition, two)
+    );
+    let stuck = format!("take{{}}({two})");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            leaves(&definition, &stuck, mode),
+            vec![(true, internal_term(&definition, &stuck), 0)],
+            "{mode:?}"
+        );
+    }
 }
 
 /// float-abs-zero (pending): `absFloat` of either zero is `+0.0` (its sign bit is clear) at
