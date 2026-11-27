@@ -2754,24 +2754,40 @@ impl BackendDefinition {
     /// arguments are.
     ///
     /// `value-production` states that an application no equation reduces is a value of its
-    /// sort. Evidence that no equation reduces the application is either the simplifier's
-    /// certificate on a ground normal form (`term::head::certified_ground_normal_form`) or
-    /// instance normality (`instance_normal`): every equation equation selection could offer the
-    /// application or one of its instances fails to unify with it or to match it. Both are
-    /// minted only at an index the load-time critical-pair check leaves untainted
-    /// (`confluence::ValueClaims::admit`), where the definition's normal-form model is a model of
-    /// it, so the application is an element there. Either holds for every valuation, so the
-    /// answer does not depend on a path condition. Without the marker an equation head claims
-    /// nothing about its irreducible applications, and a conditional equation whose left-hand
-    /// side reaches the application withholds both kinds of evidence, so the answer is `false`
-    /// there (`docs/compatibility.md`, "Anywhere rules").
+    /// sort: it is defined. The authority for that reading is `kk:t491`'s row, which keeps the
+    /// marker's *defined* claim and not a *free* one: the application need not be a value apart
+    /// from the others, so the discharge reads no rigidity, and it holds at a plain
+    /// `value-production` head (`anywhere` without `function` or `functional`, whose normal
+    /// forms are never rigid, `kk:t490`) as at a rigid one. If that row lands with a default
+    /// weaker than existence, this discharge changes to follow it.
+    ///
+    /// Evidence that no equation reduces the application is either the simplifier's certificate
+    /// on a ground normal form (`term::head::certified_ground_normal_form`, at a rigid head) or
+    /// the instance-normality scan: every equation equation selection could offer the
+    /// application or one of its instances fails to unify with it or to match it. At an
+    /// equation head, rigid or not, the scan is read as `irreducible_on_every_instance`, which
+    /// states only that no equation applies and mints no instance-normal token; at any other
+    /// head as `instance_normal`. Each is given only at an index the load-time critical-pair
+    /// check leaves untainted (`confluence::ValueClaims::admit`), where the definition's
+    /// normal-form model is a model of it, so the application is an element there. Either holds
+    /// for every valuation, so the answer does not depend on a path condition. Without the
+    /// marker an equation head claims nothing about its irreducible applications, and a
+    /// conditional equation whose left-hand side reaches the application withholds both kinds
+    /// of evidence, so the answer is `false` there (`docs/compatibility.md`, "Anywhere rules").
     pub(crate) fn irreducible_application_is_defined(&self, term: &Term) -> bool {
         let TermKind::Application { symbol, .. } = term.kind() else {
             return false;
         };
+        // kk:t491: an irreducible `value-production` application with defined arguments, at an
+        // untainted index, is defined; no freeness and no rigidity is read. A weaker default on
+        // that row changes this discharge to follow it.
         self.is_value_production(&symbol.name)
             && (crate::term::head::certified_ground_normal_form(term)
-                || self.instance_normal(term).is_some())
+                || if symbol.attributes.head_role() == HeadRole::EquationHead {
+                    self.irreducible_on_every_instance(term)
+                } else {
+                    self.instance_normal(term).is_some()
+                })
     }
 
     /// Whether the definition declares `symbol` a `value-production`: an application of it that
