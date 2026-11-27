@@ -93,7 +93,7 @@ theorem srcs_eval {σ : Subst} {vars : List Srt} (hσ : c.WellSorted vars σ) :
           | none => rw [hund hrs] at hr; cases hr
           | some vs =>
             have hv := hh vs hrs
-            rw [Semantics.hookRes_of_notKey (silentKey_of_patternHook hph)] at hv
+            rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey (silentKey_of_patternHook hph)] at hv
             obtain ⟨es, he⟩ := patternHook_map hph (hr ▸ hv)
             rw [he]; rfl
         | param hk hhk _ _ _ =>
@@ -167,7 +167,7 @@ mutual
       have := EvalTerm.ovl (σ := σ) hc ho (PatVals.eval_strip hmc hs)
         (fun vs _ => OvlLaws.fnCover_none_of_nil hmc.noOvl _ vs)
       change c.norm _ _ = _ at hv
-      rwa [allSome_map_some, Option.map_some, hv] at this
+      rwa [allSome_map_some, Option.map_some, CellCollection.norm_nil, hv] at this
   theorem PatVals.eval_strip (hmc : MatchCtx c) {σ : Subst} : ∀ {ps : List Term} {ws : List GroundTerm},
       PatVals c σ ps ws → EvalTerms c σ (stripList ps) (ws.map some)
     | _, _, .nil => by rw [stripList]; exact .nil
@@ -544,7 +544,7 @@ theorem and_inv {σ : Subst} {t₁ t₂ : Term} (h : EvalTerm c σ (.app boolAnd
       | none => rw [hund (by simp [allSome])] at hr; cases hr
       | some w₂ =>
         have hv := hh [w₁, w₂] (by simp [allSome])
-        rw [Semantics.hookRes_of_notKey silentKey_boolAnd, hook_and, Option.some.injEq] at hv
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey silentKey_boolAnd, hook_and, Option.some.injEq] at hv
         subst hv
         have hr' := hr.symm
         unfold bool2 at hr'
@@ -583,7 +583,7 @@ theorem not_inv {σ : Subst} {t : Term} (h : EvalTerm c σ (.app boolNot [t]) (s
     | none => rw [hund (by simp [allSome])] at hr; cases hr
     | some w =>
       have hv := hh [w] (by simp [allSome])
-      rw [Semantics.hookRes_of_notKey silentKey_boolNot, hook_not, Option.some.injEq] at hv
+      rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey silentKey_boolNot, hook_not, Option.some.injEq] at hv
       subst hv
       obtain ⟨x, hx, he⟩ := Option.map_eq_some_iff.mp hr.symm
       have := bool_inj he
@@ -924,7 +924,7 @@ theorem evalT_pure (c : Semantics) (H : HookParams) : ∀ (n : Nat) (σ : Subst)
   | n + 1, σ, .as _ _, h => by simp [pureT] at h
   | n + 1, σ, .inj a b t, h => by
     simp only [pureT] at h
-    simp only [evalT, evalT_pure c H n σ t h]
+    simp only [evalT, evalT_pure c H n σ t h, CellCollection.inject_nil]
   | n + 1, σ, .app f ts, h => by
     simp only [pureT, Bool.and_eq_true] at h
     obtain ⟨hf, hts⟩ := h
@@ -1158,7 +1158,7 @@ mutual
         cases ht
         rw [PatVals.strip_det hmc hs hts] at hh'
         have := hh' _ (allSome_map_some _)
-        rw [Semantics.hookRes_of_value hv] at this
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_value hv] at this
         exact (Option.some.inj this).symm
       | param _ h _ _ _ => cases ht; rw [hh] at h; cases h
       | call _ h _ _ _ _ => cases ht; rw [hh] at h; cases h
@@ -1177,7 +1177,7 @@ mutual
         rw [if_pos hhk] at hv
         rw [PatVals.strip_det hmc hs hts] at hh'
         have := hh' _ (allSome_map_some _)
-        rw [Semantics.hookRes_of_value (Option.join_eq_some_iff.mp hv)] at this
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_value (Option.join_eq_some_iff.mp hv)] at this
         exact (Option.some.inj this).symm
       | param _ hhk _ hts hr =>
         cases ht
