@@ -73,8 +73,9 @@ pub enum SpliceError {
     AmbiguousSentence { target: String, indices: Vec<usize> },
     /// Two replacements name the same list; `target` describes the second.
     RepeatedTarget { target: String },
-    /// The text written does not read back as the definition with the lists replaced. This is a
-    /// defect of the splice, never of the input.
+    /// The text written does not read back as the definition with the lists replaced: a defect
+    /// of the splice, or new attributes whose print does not read back as them (a name or
+    /// string that is no KORE token, which a parsed or JSON-read attribute never holds).
     Unfaithful { message: String },
 }
 
@@ -99,7 +100,7 @@ impl fmt::Display for SpliceError {
                     "the attributes of the {target} are replaced twice"
                 )
             }
-            Self::Unfaithful { message } => write!(formatter, "attribute splice defect: {message}"),
+            Self::Unfaithful { message } => write!(formatter, "attribute splice: {message}"),
         }
     }
 }

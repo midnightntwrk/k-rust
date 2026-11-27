@@ -81,8 +81,11 @@ fn each_attribute_span_is_exactly_its_list() {
     let (definition, spans) = parse_definition_with_attribute_spans(TEXT).unwrap();
     assert_eq!(definition, parse_definition(TEXT).unwrap());
     // A list read after an import of a module is that list alone: the span holds no other token.
+    // And it starts at its `[` and ends at its `]`, so no whitespace or comment around it.
     let read = |range: &Range<usize>| {
-        let sentence = parse_sentence(&format!("import M {}", &TEXT[range.clone()])).unwrap();
+        let list = &TEXT[range.clone()];
+        assert!(list.starts_with('[') && list.ends_with(']'), "{list:?}");
+        let sentence = parse_sentence(&format!("import M {list}")).unwrap();
         sentence_attributes(&sentence).clone()
     };
     assert_eq!(read(&spans.definition), definition.attributes);
@@ -94,6 +97,26 @@ fn each_attribute_span_is_exactly_its_list() {
             assert_eq!(&read(range), sentence_attributes(sentence));
         }
     }
+}
+
+/// Independent of the parser's spans: the list as written in `TEXT`, a `]` in a comment inside
+/// it, is the only bytes that change.
+#[test]
+fn the_written_list_is_the_replaced_bytes() {
+    let written = "[ hook{}(\"A.A\") /* ] */ ]";
+    let start = TEXT.find(written).unwrap();
+    assert_eq!(TEXT.matches(written).count(), 1);
+    let result = replace_attributes(
+        TEXT,
+        AttributeTarget::Sentence {
+            module: "FIRST",
+            sentence: SentenceSelector::Index(0),
+        },
+        &Attributes::default(),
+    )
+    .unwrap();
+    let expected = [&TEXT[..start], "[]", &TEXT[start + written.len()..]].concat();
+    assert_eq!(result, expected);
 }
 
 #[test]
