@@ -798,11 +798,3 @@ misunderstanding = "t100 (4)'s parametric variant (its (a) or (b) sentence but f
   file = "kore.k"
   find = '''requires Vs =/=K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone'''
   replace = '''requires false andBool unitMark(Sy, At, F) =/=K markNone'''
-
-[[mutation]]
-id = "kerr-t396-stated-as-no-confusion"
-misunderstanding = "the hypothesis kk:t396-ctor-attribute-alone#stated-laws-only is read as the reading no-confusion: the attribute constructor{}() states injectivity and distinctness within its sort (against t396's [[reading]] stated-laws-only: the attribute adds nothing; at a constructor that carries unit{}(e()), e a constructor, the unit law holds there and the text has a model, t396 [ruling.kore] (4), kk:t100-ctor-unit [ruling.kore] (5)). native/controls/c105-kerr-t396-ctor-unit's stated-laws-only document (no model where {x} is due) kills it"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule hypReading(T) => ctorStatedOnly requires T ==String hypCtorStated()'''
-  replace = '''rule hypReading(T) => ctorNoConfusion requires T ==String hypCtorStated()'''

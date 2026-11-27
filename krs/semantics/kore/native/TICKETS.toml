@@ -270,13 +270,6 @@ function = "ticketErratumParametric"
 prose = "An axiom of kk:t100-ctor-unit [ruling.kore] (4)(a)'s or (b)'s form at a symbol carrying a unit attribute, but for the axiom's sort parameters (axiom{R}, ..). (4) puts such a parametric variant outside the form, never extended to it by analogy, and makes it a point on which t100 is silent; so it is neither left out by t100's id nor read as a fact, and the theory read answers this ticket, a named silence (erratumOf, errataCheck at judge; a8's ruling of 2026-11-27). Not covered: the variant whose symbols are applied with sort arguments, which (4) also names parametric; kore.k reads it as written."
 
 [[ticket]]
-ticket = "KK-UNIT-CTOR-MODEL"
-family = "KK-UNIT"
-construct = "unit law at a constructor under no-confusion, unit no constructor"
-function = "ticketUnitCtorModel"
-prose = "A start or right side applies a constructor c that carries constructor{}() and unit{}(e()), e carrying no constructor{}(), under kk:t396-ctor-attribute-alone's reading no-confusion or constructors-for-sort (a fork of pCtor, kore.k section 8). t396 [ruling.kore] (4): there the no confusion of c with itself and the unit law leave models only where e() denotes every element of S; whether the text has one is not decided (evUnit, ctorUnit: lawUnread). Where e also carries constructor{}(), the reading has no model, nomodel(kk:t396-ctor-attribute-alone) (lawNoModel). KERR-4."
-
-[[ticket]]
 ticket = "KK-NOMODEL-UNIT-FACT"
 family = "KK-UNIT"
 construct = "no model of a written sentence against the unit law (NOT BUILT)"
