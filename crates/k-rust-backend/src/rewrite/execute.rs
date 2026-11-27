@@ -6070,8 +6070,9 @@ mod tests {
             r#"[]
             module MAIN
                 sort SortS{{}} [hasDomainValues{{}}()]
-                symbol wrap{{}}(SortS{{}}) : SortS{{}}
-                    [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
+                sort SortC{{}} []
+                symbol wrap{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}()]
                 {axioms}
@@ -6558,8 +6559,8 @@ mod tests {
     fn a_rules_steps_share_one_identity() {
         use crate::path_facts::ObservingRule;
         let definition = definition(
-            r#"axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
+            r#"axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
                 wrap{}(X:SortS{})
             ) [label{}("loop")]"#,
         );
@@ -6961,8 +6962,8 @@ mod tests {
     fn diamond_chain_axioms(diamonds: usize) -> String {
         let rule = |label: String, from: String, to: String| {
             format!(
-                r#"axiom{{}} \rewrites{{SortS{{}}}}(
-                    \and{{SortS{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortS{{}}}}()),
+                r#"axiom{{}} \rewrites{{SortC{{}}}}(
+                    \and{{SortC{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortC{{}}}}()),
                     wrap{{}}(\dv{{SortS{{}}}}("{to}"))
                 ) [label{{}}("{label}")]
                 "#
