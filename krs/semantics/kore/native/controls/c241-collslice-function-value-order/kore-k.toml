@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c241-collslice-function-value-order.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   HOOK-PLAN.md section 5 (e), slice C3 (node COLLSLICE): a Set cell collection's value that a function
+#   returns is written in a done end in ../SCHEMA.md 2.3's normal form, as one written in place is (c231).
+#   The text: c240's, f the identity at XS by its one equation axiom e (f(X0) = Y under X0 \in Y, X0 and
+#   Y element variables). The start is xs(f(xconcat(xitem(x(2)), xitem(x(1))))).
+#   The items, as at c231: x(2) and x(1) are two instances, apart (\dv{I}("2") and \dv{I}("1") are
+#   literals of two integers, kk:t405-hook-attribute [ruling.kore] (3) and D; x a constructor, one way
+#   by kk:t396-ctor-attribute-alone's registry default constructors-for-sort and every reading of t396
+#   here; one element each by functional{}(), kk:t397-functional-attribute-alone's decided default).
+#   The value. With no instance in common, (5) states xconcat(xitem(x(2)), xitem(x(1))) as the collection
+#   {x(1), x(2)}, at every reading of kk:t207-hook-result-sort. By e, f of it is that same collection.
+#   xs, a constructor, applied to it is one value, and no axiom applies to it: the one state reachable
+#   is final (kk:t06-final-configuration), and the end is one final.
+#   The written form. Two terms of the same instances denote one set, whatever their order
+#   (kk:t34-collection-values [ruling.kore] (2)(b)), so the final is written in ../SCHEMA.md 2.3's normal
+#   form, which applies at XS by (5)'s reader's test: the two operands of xconcat compare by their
+#   children, x, then a \dv of one sort, I, so by the string's code points, and "1" is before "2". The
+#   final is xs(xconcat(xitem(x(1)), xitem(x(2)))), its items in the other order than the start writes
+#   them: the control fails where the writer leaves unordered a collection value that reached the final
+#   through a function's equation.
+
+[inputs]
+DEF = { "$file" = "c241-collslice-function-value-order.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C241-COLLSLICE-FUNCTION-VALUE-ORDER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblxs\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblxconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblxitem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblxitem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

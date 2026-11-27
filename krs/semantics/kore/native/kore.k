@@ -4583,7 +4583,7 @@ module KORE-NATIVE
   rule decHead(K, roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => concatDec(cxFa(Cx), concatKind(K, Cx, G), dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B))
   rule decHead(_, _, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
-  // A value that is no collection term: no collection term stands as a value (standing).
+  // ev's value at a head no unit, element or concatenation: any value answers ticketCollArg, a collection term too (standing's, passed on by an equation: c240), its items not read here.
   rule decVal(vals(.List)) => decNone
   rule decVal(vals(ListItem(_) _)) => decStop(evStop(unsupported(ticketCollArg())))
   rule decVal(E) => decStop(E) [owise]

@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c240-collslice-function-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   HOOK-PLAN.md section 5 (e), slice C3 (node COLLSLICE): a Set cell collection's value that a function
+#   returns stands in a done end as the value itself, in ../SCHEMA.md 2.3's normal form (the COLL-ARG
+#   probe of 2026-11-28, its start s2).
+#   The text: c231's signature, with f, a function symbol at (XS) : XS with no hook, and e, f's one
+#   equation axiom, f(X0) = Y under the premise X0 \in Y. X0 and Y are element variables, so X0 \in Y
+#   holds exactly where X0 and Y are one element: e states f(v) = v at every element v of XS, f the
+#   identity at XS (kk:t12-eq-priority-owise [ruling.kore]: e is an equation axiom, its premise and its
+#   right side read as written). No other axiom. The start is xs(f(xitem(x(1)))).
+#   The signatures, as at c231: XS is a cell collection's sort by kk:t405-hook-attribute [ruling.kore]
+#   (5)'s reader's test, and xunit, xitem and xconcat are its unit, element and concatenation; the values
+#   of XS are the finite sets of instances (kk:t34-collection-values at XS).
+#   The value. x(1) is one element by functional{}() (kk:t397-functional-attribute-alone's decided default
+#   functional-axiom, as at c230), and xitem(x(1)) is the collection of that one instance ((5)). By e,
+#   f(xitem(x(1))) is that same collection. xs, a constructor, applied to it is one value, and no axiom
+#   applies to it: the one state reachable is final (kk:t06-final-configuration), and the end is one
+#   final, the start's value with f's application replaced by the collection it denotes.
+#   The written form. One operand of xconcat is left, so ../SCHEMA.md 2.3's normal form of a collection
+#   (which applies at XS by (5)'s reader's test) writes that operand alone, with no unit: the final is
+#   xs(xitem(x(1))). The control fails where a collection value reached through a function is not
+#   written as its value, or where the run refuses it.
+
+[inputs]
+DEF = { "$file" = "c240-collslice-function-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C240-COLLSLICE-FUNCTION-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblxs\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblxitem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

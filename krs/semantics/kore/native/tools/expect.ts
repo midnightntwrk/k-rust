@@ -115,7 +115,8 @@
 // itself) in each id form, with classify over them. It checks DEFAULT_MODE_DOCUMENT and
 // DEFAULT_END_RESTATES on fixture entries (tables as entry.toml parses to); the fixtures that
 // compare finals need the binding, and run only where `--binding` and `--definition` are given
-// (their patterns are typed KORE JSON printed by the binding, read against t410's text). Exit 0
+// (their patterns are typed KORE JSON printed by the binding, read against t410's text), and so do
+// EXCERPT_TEXT's (a case's kore.txt read as an excerpt; a file that is no KORE refused). Exit 0
 // when every case comes out as stated, 1
 // otherwise.
 //
@@ -145,7 +146,11 @@ import { fileURLToPath } from "node:url";
 
 type Kast = unknown;
 interface Binding {
-  KoreDefinition: { parse(source: string): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string } };
+  KoreDefinition: {
+    parse(source: string): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string };
+    fromJson(document: { format: "KORE-DEFINITION"; version: 1; definition: { attributes: unknown[]; modules: { name: string; attributes: unknown[]; sentences: unknown[] }[] } }): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string };
+  };
+  parseKoreSentences(source: string): { sentences: { sentence: unknown }[] };
   RunnableDefinition: {
     open(directory: string): {
       mainModule: string;
@@ -216,6 +221,11 @@ const ENDS_AGREE =
 const READING_END = "end";
 // The text DEFAULT_END_RESTATES's finals fixtures are read against, relative to the corpus root.
 const FIXTURE_TEXT = "texts/t410-two-priority-attributes/t410-two-priority-attributes.kore";
+// EXCERPT_TEXT (canonicalReader): the name of the one module an excerpt's sentences are held in.
+const EXCERPT_MODULE = "EXCERPT";
+// EXCERPT_TEXT's self-test: a case with a kore.txt and no .kore text, and a file that is no KORE.
+const FIXTURE_EXCERPT_CASE = "cases/c01-fn-prio";
+const FIXTURE_NOT_KORE = "native/README.md";
 
 // A term: an application of symbols to terms, a variable, or a domain value. Any other node is a
 // connective, and a finals pattern holding one carries a condition.
@@ -336,13 +346,14 @@ function restatement(entry: Record<string, unknown>, where: string, agree: (a: E
     : { kind: "mismatch", parameter, reading, defaultEnd: stated.end, readingEnd };
 }
 
-// The text an entry's finals are read against for canonical forms: its one .kore file, else a
-// case's kore.txt; undefined where it has neither.
-function entryText(entry: Record<string, unknown>, dir: string): string | undefined {
+// The text an entry's finals are read against for canonical forms: its one .kore file, a
+// definition; else a case's kore.txt, an excerpt (EXCERPT_TEXT); undefined where it has neither.
+type TextRef = { file: string; excerpt: boolean };
+function entryText(entry: Record<string, unknown>, dir: string): TextRef | undefined {
   const files = (typeof entry.text === "object" && entry.text !== null ? (entry.text as Record<string, unknown>).files : undefined);
   const kore = Array.isArray(files) ? files.filter((f) => typeof f === "string" && f.endsWith(".kore")) : [];
-  if (kore.length === 1) return path.join(dir, kore[0] as string);
-  return fs.existsSync(path.join(corpusRoot, dir, "kore.txt")) ? path.join(dir, "kore.txt") : undefined;
+  if (kore.length === 1) return { file: path.join(dir, kore[0] as string), excerpt: false };
+  return fs.existsSync(path.join(corpusRoot, dir, "kore.txt")) ? { file: path.join(dir, "kore.txt"), excerpt: true } : undefined;
 }
 
 class Refusal extends Error {}
@@ -830,13 +841,30 @@ function canonicalCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefi
 
 // ---------------------------------------------------------------- DEFAULT_END_RESTATES
 
-// The reader of ENDS_AGREE's finals: a pattern's canonical form under the text `textFile`, read at
-// KorePattern by kore.k's grammar.
-function canonicalReader(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, textFile: string | undefined): (pattern: string, where: string) => Kast {
+// The reader of ENDS_AGREE's finals: a pattern's canonical form under the text `text`, read at
+// KorePattern by kore.k's grammar. EXCERPT_TEXT: a case's kore.txt is a bare sequence of
+// sentences, no definition; it is read by the binding's sentence reader (parseKoreSentences) and
+// held as one module of exactly those sentences (KoreDefinition.fromJson, typed KORE JSON), whose
+// hook attributes key the collection laws. An excerpt that leaves out a collection's declarations
+// orders fewer collections, so two spellings of one end may differ there but no two ends agree that
+// the text tells apart. A text that does not read is refused, never thrown as a binding error.
+function canonicalReader(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, text: TextRef | undefined): (pattern: string, where: string) => Kast {
   let def: ReturnType<Binding["KoreDefinition"]["parse"]> | undefined;
   return (pattern, where) => {
-    if (textFile === undefined) throw new Refusal(`${where}: no text to read a finals pattern against`);
-    def ??= binding.KoreDefinition.parse(read(textFile));
+    if (text === undefined) throw new Refusal(`${where}: no text to read a finals pattern against`);
+    if (def === undefined) {
+      try {
+        def = text.excerpt
+          ? binding.KoreDefinition.fromJson({
+              format: "KORE-DEFINITION",
+              version: 1,
+              definition: { attributes: [], modules: [{ name: EXCERPT_MODULE, attributes: [], sentences: binding.parseKoreSentences(read(text.file)).sentences.map((s) => s.sentence) }] },
+            })
+          : binding.KoreDefinition.parse(read(text.file));
+      } catch (e) {
+        throw new Refusal(`${where}: ${text.file} does not read as ${text.excerpt ? "a sentence excerpt (parseKoreSentences)" : "a KORE definition"}: ${e}`);
+      }
+    }
     try {
       return kore.parseProgram(def.orderCollections(pattern), { sort: "KorePattern" }).kast;
     } catch (e) {
@@ -957,7 +985,7 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   }
   const constant = (name: string): string => run.binding.printKore({ format: "KORE", version: 1, term: { tag: "App", name, sorts: [], args: [] } });
   const [b, c] = ["Lblb", "Lblc"].map(constant);
-  const reader = canonicalReader(run.binding, run.kore, FIXTURE_TEXT);
+  const reader = canonicalReader(run.binding, run.kore, { file: FIXTURE_TEXT, excerpt: false });
   const agree = (x: End, y: End, w: string): boolean => endsAgree(x, y, reader, run.binding.kastFirstDifference, w);
   const finals: [string, End, End, boolean][] = [
     ["one final, the same", { finals: [b] }, { finals: [b] }, true],
@@ -980,6 +1008,27 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   ] as [string, Record<string, unknown>, string][]) {
     const got = kindOf(restatement(entry, name, agree));
     report(got === want, `restates: ${name}`, got, want);
+  }
+  // EXCERPT_TEXT: a case's kore.txt is named as an excerpt and read as one; a file that reads as
+  // neither a definition nor an excerpt is refused (a Refusal, not the binding's error).
+  const excerpt = entryText({}, FIXTURE_EXCERPT_CASE);
+  report(excerpt !== undefined && excerpt.excerpt && excerpt.file === path.join(FIXTURE_EXCERPT_CASE, "kore.txt"), `excerpt: ${FIXTURE_EXCERPT_CASE} names its kore.txt as an excerpt`, JSON.stringify(excerpt), "its kore.txt, excerpt");
+  const readsAs = (text: TextRef): string => {
+    try {
+      canonicalReader(run.binding, run.kore, text)(b, `excerpt fixture ${text.file}`);
+      return "read";
+    } catch (e) {
+      if (e instanceof Refusal) return "refused";
+      return `thrown: ${e}`;
+    }
+  };
+  for (const [name, text, want] of [
+    [`${FIXTURE_EXCERPT_CASE}'s kore.txt reads as an excerpt`, excerpt ?? { file: "", excerpt: true }, "read"],
+    [`${FIXTURE_NOT_KORE} as a definition is refused`, { file: FIXTURE_NOT_KORE, excerpt: false }, "refused"],
+    [`${FIXTURE_NOT_KORE} as an excerpt is refused`, { file: FIXTURE_NOT_KORE, excerpt: true }, "refused"],
+  ] as [string, TextRef, string][]) {
+    const got = readsAs(text);
+    report(got === want, `excerpt: ${name}`, got, want);
   }
   return { failed, cases };
 }
