@@ -1081,6 +1081,15 @@ fn an_incomplete_end_is_silence_under_a_view_and_a_check() {
     let recorded = fs::read_to_string(&lock).unwrap();
     assert!(recorded.contains("agree-incomplete"), "{recorded}");
     assert!(!recorded.contains("KK-"), "{recorded}");
+    // The lock reads back: a second run finds the verdicts it records.
+    let (locked, status) = command(
+        &dir,
+        "compare",
+        CommandFiles::default(),
+        &["--lock", lock.to_str().unwrap(), "--locked"],
+    );
+    assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
+    assert_eq!(status, EXIT_NO, "{locked:#}");
 
     // Two implementations that reject `todo 7` at the incomplete end with no ticket, added after
     // the lock run so that their failures move no lock.

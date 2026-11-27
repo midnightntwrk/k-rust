@@ -1,6 +1,6 @@
 //! Views on which a side ends at an end the flow declares incomplete (`[[end]] incomplete =
 //! true`): the definition gives the program no value yet, or the implementation says so of
-//! itself, each naming the ticket of the work that would give one (README, "Views").
+//! itself, each naming the ticket of the work that would give one (README, "Verdicts").
 //!
 //! A view claims that the implementation's value of a program relates to the definition's under
 //! the view's relation. An incomplete end gives no value: it says that the definition (or the
