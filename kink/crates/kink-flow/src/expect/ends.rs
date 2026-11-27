@@ -798,7 +798,10 @@ pub enum Matched {
     /// A compared cell of `side` holds a SET or MAP concatenation whose operands certainly share
     /// an element or a key ([`NoValue`]): that cell has no value, so the two sides are different,
     /// whatever the other states.
-    NoValue { no_value: NoValue, side: Side },
+    NoValue {
+        no_value: NoValue,
+        side: Side,
+    },
     Undecided(String),
 }
 
@@ -824,9 +827,11 @@ impl Matched {
     ) -> Option<Cause> {
         match self {
             Self::Unevaluated { function, side } => Some(Cause::unevaluated(function, leg(*side))),
-            Self::NoValue { no_value, side } => {
-                Some(Cause::no_value(no_value, &print(&no_value.shared), leg(*side)))
-            }
+            Self::NoValue { no_value, side } => Some(Cause::no_value(
+                no_value,
+                &print(&no_value.shared),
+                leg(*side),
+            )),
             _ => None,
         }
     }

@@ -559,6 +559,7 @@ endmodule
 
 module BAGS
   imports BAGS-SYNTAX
+  imports K-EQUAL
   imports SET
   imports MAP
   imports INT
@@ -613,19 +614,23 @@ fn an_expectation_whose_set_or_map_shares_an_element_is_refused() {
         write(&dir.join("cases").join(file), &text);
     }
     let (document, _) = coverage(&dir);
+    // As `refusal`, but a row that is not refused reads as empty rather than panicking.
     let cause = |id: &str| -> String {
         let row = row(&document, id);
         let text = row["cause"]
             .as_str()
             .or_else(|| row["detail"].as_str())
             .unwrap_or_default();
-        format!("inputs/{}: {text}", row["reason"].as_str().unwrap_or_default())
+        row["reason"].as_str().map_or_else(
+            || text.to_owned(),
+            |reason| format!("inputs/{reason}: {text}"),
+        )
     };
     for (id, refusal) in [
         (
             "cases/set.toml",
             "inputs/expectation-value: expect.ends[1]: the pattern's `_Set_` has two operands \
-             that share `SetItem(1)`, so it has no value",
+             that share `SetItem ( 1 )`, so it has no value",
         ),
         (
             "cases/map.toml",
@@ -637,11 +642,17 @@ fn an_expectation_whose_set_or_map_shares_an_element_is_refused() {
         assert!(refused.starts_with(refusal), "{id}: {refused}");
         assert_eq!(verdict(&document, id), "inconclusive", "{id}: {document:#}");
     }
-    assert!(
-        !cause("cases/requires.toml").starts_with("inputs/expectation-value"),
+    assert_eq!(cause("cases/requires.toml"), "", "{document:#}");
+    assert_ne!(
+        row(&document, "cases/requires.toml")["class"],
+        "refused",
         "{document:#}"
     );
-    assert_eq!(verdict(&document, "cases/met.toml"), "holds", "{document:#}");
+    assert_eq!(
+        verdict(&document, "cases/met.toml"),
+        "holds",
+        "{document:#}"
+    );
 }
 
 /// A definition with a sort of capitalised tokens, `Name`: `say N` puts the name `N` in `<out>`,

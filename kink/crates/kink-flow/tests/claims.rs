@@ -1154,24 +1154,40 @@ fn an_answer_whose_set_or_map_shares_an_element_has_no_value() {
             "1 |-> 2",
             "SetItem(7) SetItem(7)"
         ),
-        subject("rebound", "SetItem(1) SetItem(2)", "1 |-> 2 1 |-> 3", "SetItem(7)"),
+        subject(
+            "rebound",
+            "SetItem(1) SetItem(2)",
+            "1 |-> 2 1 |-> 3",
+            "SetItem(7)"
+        ),
         check("pair", "cells", "[\"twice\", \"again\"]", ""),
         check("all", "cells", "\"all\"", ""),
     );
     let (document, status) = compare_flow(&dir, head, &flow, &[]);
     assert_eq!(status, EXIT_NO, "{document:#}");
-    assert_eq!(entry(&document, "right", "bags", "cells")["verdict"], "equal", "{document:#}");
+    assert_eq!(
+        entry(&document, "right", "bags", "cells")["verdict"],
+        "equal",
+        "{document:#}"
+    );
     let twice = entry(&document, "twice", "bags", "cells");
     assert_eq!(twice["verdict"], "different", "{document:#}");
     assert_eq!(
         twice["difference"]["no_value"],
-        "no value: `_Set_` shares `SetItem(1)` in the implementation's answer",
+        "no value: `_Set_` shares `SetItem ( 1 )` in the implementation's answer",
         "{document:#}"
     );
-    assert!(twice["difference"].get("unevaluated").is_none(), "{document:#}");
+    assert!(
+        twice["difference"].get("unevaluated").is_none(),
+        "{document:#}"
+    );
     let rebound = entry(&document, "rebound", "bags", "cells");
     assert_eq!(
-        json!([rebound["verdict"], rebound["difference"]["cell"], rebound["distance"]]),
+        json!([
+            rebound["verdict"],
+            rebound["difference"]["cell"],
+            rebound["distance"]
+        ]),
         json!(["different", "env", {"differing_cells": 1, "compared_cells": 2}]),
         "{document:#}"
     );
@@ -1189,18 +1205,26 @@ fn an_answer_whose_set_or_map_shares_an_element_has_no_value() {
     );
     assert_eq!(
         full_row(&document, "pair", "bags")["detail"]["difference"]["no_value"],
-        "no value: `_Set_` shares `SetItem(1)` in the first answer",
+        "no value: `_Set_` shares `SetItem ( 1 )` in the first answer",
         "{document:#}"
     );
     let refused = &full_row(&document, "pair", "fail")["detail"]["difference"];
     assert_eq!(
         json!([refused["at"], refused["no_value"]]),
-        json!(["refused", "no value: `_Set_` shares `SetItem(7)` in the first answer"]),
+        json!([
+            "refused",
+            "no value: `_Set_` shares `SetItem ( 7 )` in the first answer"
+        ]),
         "{document:#}"
     );
     assert_eq!(
         check_row(&document, "all", "bags")[1],
-        json!([["specification", "right"], ["twice"], ["again"], ["rebound"]]),
+        json!([
+            ["specification", "right"],
+            ["twice"],
+            ["again"],
+            ["rebound"]
+        ]),
         "{document:#}"
     );
     assert_eq!(
