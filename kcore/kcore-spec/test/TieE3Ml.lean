@@ -2,7 +2,7 @@
   The tie (C14) on `f2-examples/e3-ml.kompile.kore`, the kompiled text of construct fixture e3-ml
   (`test/constructs/fixtures/e3-ml`), sentence by sentence, against the translation of the text as
   written (`trS ad := trAxiom k.symbolDecls k.aliasNames ad`), on the literals `kore` and `defn`, for
-  every interpretation H. Nothing here reads `Parse.parse` or `emit`. Written by
+  every interpretation H. The proofs use the literals. The lemma inventory check runs the reader. Written by
   `test/constructs/tiegen.py e3-ml`; run from the package root: `lake env lean -j1 test/TieE3Ml.lean`.
 
   Layer 1.
@@ -63,6 +63,7 @@
   the sentences of a class with a theorem that no theorem here holds of are `uncovered` (0).
 -/
 import KcoreSpec
+import KcoreSpec.LegacyTie
 
 set_option autoImplicit false
 set_option maxRecDepth 1000000
@@ -462,11 +463,15 @@ theorem fns_account : (classOf "function equation").isPerm (fnText.map (·.index
 
 /-- **E for the equations**: Γ entails each, for every H. -/
 theorem fns_entailed (H : HookParams) : ∀ ad ∈ fnText, Γ (cH H) ⊧ (trS ad).pat := by
-  intro ad had M _ I hI
+  intro ad had
+  apply LegacyTie.entailed_of_identical (sentence := trS ad)
   have hmem : (trS ad).pat ∈ (fnItems c).map (·.pat) := by
     rw [fn_shape]; exact List.mem_map.mpr ⟨ad, had, rfl⟩
   obtain ⟨it, hit, he⟩ := List.mem_map.mp hmem
-  exact hI _ (mem_Γ_fns (Or.inl ⟨it, by rw [fnItems_withHooks]; exact hit, he⟩))
+  apply List.find?_isSome.mpr
+  refine ⟨it, ?_, decide_eq_true he.symm⟩
+  simp only [LegacyTie.sentenceItems, List.mem_append, cH, fnItems_withHooks]
+  exact .inl (.inl (.inl hit))
 
 /-- **The converse for `fnItems`**: the j-th item is a consequence of `fnText[j]`. -/
 theorem fns_from_text (H : HookParams) :
@@ -806,8 +811,7 @@ free element variables to values (`EntailsAtValues`), so that the text with its 
 model. Γ states a parameter's graph at values only (`ΓDomains`), so the lemma is owed there. Proved
 by hand: `e3ml_witness`. -/
 def ParamLemmaWitnessAtValues : Prop :=
-  ∃ H : HookParams, FnHyp (cH H) ∧
-    ∀ ad ∈ paramLemmaText, EntailsAtValues (cH H) ad (trS ad).pat
+  LegacyTie.LemmaKind.parameter.Obligation kore c paramLemmaText
 
 /-- Every sentence of the user module that carries `simplification`, is an equation
 (`AttrsAgree.eqnHead`) and has at the head of its left side a parameter symbol no registry hook
@@ -838,13 +842,33 @@ theorem userlemma_account : userLemmaText.map (·.index) = classOf "user lemma" 
 /-- **What the tie owes of the user lemmas of the class `user lemma`**: Γ entails each, for
 every interpretation `H`. Proved by hand: `userlemma_entailed`. -/
 def UserLemmaEntailed : Prop :=
-  ∀ (H : HookParams), ∀ ad ∈ userLemmaText, Γ (cH H) ⊧ (trS ad).pat
+  LegacyTie.LemmaKind.user.Obligation kore c userLemmaText
 
 /-- **What the tie owes of the user lemmas of the class `user lemma at values`**: each holds in
 every model of Γ at the valuations sending its free element variables to values, for every
 interpretation `H`. None on this text. -/
 def UserLemmaAtValues : Prop :=
-  ∀ (H : HookParams), ∀ ad ∈ userLemmaValuesText, EntailsAtValues (cH H) ad (trS ad).pat
+  LegacyTie.LemmaKind.atValues.Obligation kore c userLemmaValuesText
+
+-- The generic inventory selects the declarations for the three lemma claims of this row.
+#eval do
+  let path := "f2-examples/e3-ml.kompile.kore"
+  let .ok k := Kore.parseDefinition (← IO.FS.readFile path) | throw (IO.userError "KORE read error")
+  let .ok d := Parse.parse k | throw (IO.userError "E3-ML refused")
+  let goals := LegacyTie.lemmaGoals k d.sem
+  let ids := fun (kind : LegacyTie.LemmaKind) => (LegacyTie.lemmaDeclarations goals kind).map AxiomDecl.index
+  unless ids .user == [123, 124, 125, 152] && (ids .atValues).isEmpty &&
+      ids .parameter == [126, 127, 210, 211] do
+    throw (IO.userError s!"E3-ML lemma obligations: {ids .user}, {ids .atValues}, {ids .parameter}")
+  unless TieCheck.schemaGoals k d.sem == [TieCheck.SchemaGoal.domains, TieCheck.SchemaGoal.fallback] do
+    throw (IO.userError "E3-ML forward schema obligations changed")
+  -- Bottom at Int is false. Carrying it as a simplification must leave it in the user obligations.
+  let bottom : Kore.Axiom := ⟨[], .bottom (srt "Int"), [⟨⟨⟨"simplification"⟩⟩, [], []⟩]⟩
+  let bad : Kore.Definition := { k with modules := k.modules.modify (k.modules.length - 1) fun m =>
+    { m with sentences := m.sentences ++ [Kore.Sentence.axiom bottom] } }
+  let owed := LegacyTie.lemmaDeclarations (LegacyTie.lemmaGoals bad d.sem) .user
+  unless owed.any (fun ad => ad.index == bad.axiomDecls.length && decide (ad.ax = bottom)) do
+    throw (IO.userError "missing false user lemma")
 
 /-! ## The user lemmas and the parameter lemmas, by hand
 

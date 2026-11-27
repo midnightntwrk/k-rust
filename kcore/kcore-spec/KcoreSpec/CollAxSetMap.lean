@@ -667,17 +667,18 @@ theorem setDisjoint_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (h
 /-- **`UnionLaws` at a set**, `clash` the same item, in a model of the premises: (b)'s
 commutativity, right unit and associativity, the element's one-value sentence, and
 kk:t405-hook-attribute `[ruling.kore]` (4)'s two sentences. -/
-theorem unionLaws_set_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+theorem unionLaws_set_of_bound (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
     {K u e : String} (L : Laws I S [K] u e cc) (hcomm : I ⊧ᴵ commPrem S cc)
     (hur : I ⊧ᴵ atR [mem 2 S] (KoreAML.sEquals (sortP S) (.evar ⟨1⟩) (cat cc (.evar ⟨2⟩) (symC u)) (.evar ⟨2⟩)))
-    (has : I ⊧ᴵ assocPrem S cc) (hf : I ⊧ᴵ funPrem S (.ctor ⟨e, [K], S⟩))
+    (has : I ⊧ᴵ assocPrem S cc) (bound : ∀ {xs i j}, All2 (fun T a => InS I T a) [K] xs →
+      SymE I e xs i → SymE I e xs j → i = j)
     (hn : I ⊧ᴵ nilpotentPrem S K e cc) (hd : I ⊧ᴵ setDisjointPrem S K e cc) :
     UnionLaws I S [K] u e cc (fun zi zj => zi = zj) where
   clashRefl := fun _ => rfl
   comm := comm_of hD hc hS L.catS hcomm
   unitR := unitR_of hD hc hS hur
   assocR := assocR_of hD hc hS L.catS has
-  elemOne := elemOne_of hD hc hS L.elemS hf
+  elemOne := bound
   noValue := by
     intro zi zj i j A B p q x hzi _ hcl hi hj hA hB hp hq hx
     subst hcl
@@ -693,6 +694,14 @@ theorem unionLaws_set_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) 
       exact setDisjoint_of hD hc hS L.elemS L.catS hd hk hi hA
         (fun ⟨j, B, hj, hB, hjB⟩ => hno ⟨_, j, B, .cons hk .nil, rfl, hj, hB, hjB⟩) hx hx'
 
+
+theorem unionLaws_set_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    {K u e : String} (L : Laws I S [K] u e cc) (hcomm : I ⊧ᴵ commPrem S cc)
+    (hur : I ⊧ᴵ atR [mem 2 S] (KoreAML.sEquals (sortP S) (.evar ⟨1⟩) (cat cc (.evar ⟨2⟩) (symC u)) (.evar ⟨2⟩)))
+    (has : I ⊧ᴵ assocPrem S cc) (hf : I ⊧ᴵ funPrem S (.ctor ⟨e, [K], S⟩))
+    (hn : I ⊧ᴵ nilpotentPrem S K e cc) (hd : I ⊧ᴵ setDisjointPrem S K e cc) :
+    UnionLaws I S [K] u e cc (fun zi zj => zi = zj) :=
+  unionLaws_set_of_bound hD hc hS L hcomm hur has (elemOne_of hD hc hS L.elemS hf) hn hd
 /-- **`UnionLaws.disjOne` at a map**, from kk:t36-map-concat `[ruling.kore]` (3): where `A` is no
 concatenation of an entry at the key with an element of the sort, the entry in front of `A` has
 at most one value. -/

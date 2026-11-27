@@ -18,7 +18,12 @@
 
 use k_rust_hooks::HookTable;
 
-use crate::{definition::BackendDefinition, hook_table::HOST_NAMESPACES, term::names::HookName};
+use crate::{
+    builtin::{BuiltinResult, UnsupportedHookReason},
+    definition::BackendDefinition,
+    hook_table::HOST_NAMESPACES,
+    term::{Sort, Term, Variable, names::HookName},
+};
 
 /// The hooks of the backend's own namespaces that the dispatch answers `NotImplemented` by name: no
 /// builtin step exists at them. Each is checked against the dispatch
@@ -122,13 +127,58 @@ pub(crate) fn evaluates_with(table: &HookTable, hook: &str) -> bool {
     }
 }
 
-/// [`evaluates_with`] the default table (`crate::hook_table::default_table`), for tests: every
-/// other reader has a definition at hand and asks the table it is loaded with
-/// ([`BackendDefinition::evaluates_hook`]).
+/// [`evaluates_with`] the default table (`crate::hook_table::default_table`), for a reader with
+/// no definition at hand ([`dispatches_by_default`]). Every reader that has a definition asks the
+/// table it is loaded with ([`BackendDefinition::evaluates_hook`]), since a definition's own
+/// table may serve more.
+#[must_use]
+fn evaluates_by_default(hook: &str) -> bool {
+    evaluates_with(crate::hook_table::context_free().table(), hook)
+}
+
+/// [`evaluates_by_default`], under the name the tests use.
 #[cfg(test)]
 #[must_use]
 pub(crate) fn evaluates(hook: &str) -> bool {
-    evaluates_with(crate::hook_table::context_free().table(), hook)
+    evaluates_by_default(hook)
+}
+
+/// The console hooks evaluated only inside an execution, which has the console: outside one
+/// the dispatch declines them as `NotImplemented` (`execution_context`).
+const IN_EXECUTION: [&str; 4] = ["IO.getc", "IO.read", "IO.putc", "IO.write"];
+
+/// Whether the dispatch, outside an execution, answers anything but `NotImplemented` for an
+/// application of `hook` to fresh variables of some arity up to five: an implemented hook reads
+/// its arguments (answering `NotApplicable` or an arity error), an unimplemented one is refused
+/// by name whatever its arguments. A panic there is no refusal by name: the dispatch has a
+/// builtin at the name, which reached its arguments.
+fn dispatched(hook: &str) -> bool {
+    (0..=5).any(|arity| {
+        let arguments = (0..arity)
+            .map(|index| {
+                Term::variable(Variable::new(format!("X{index}"), Sort::simple("SortInt")))
+            })
+            .collect::<Vec<_>>();
+        let answer = std::panic::catch_unwind(|| super::evaluate_hook(hook, &arguments));
+        !matches!(
+            answer,
+            Ok(Ok(Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::NotImplemented
+            ))))
+        )
+    })
+}
+
+/// Whether the backend's dispatch evaluates `hook` under the default hook table: it takes a
+/// step at some application of a symbol hooked so ([`evaluates_by_default`]), and the dispatch
+/// itself has a builtin at the name, inside an execution for a console hook and outside one for
+/// every other. The second condition is the dispatch's own answer, asked at fresh arguments, so
+/// a string the evaluator would assume a step at but the dispatch refuses by name, such as a
+/// sort's hook (`INT.Int`), is not dispatched. For a reader with no definition at hand, as a hook
+/// census is (the napi binding's `hookParts`).
+#[must_use]
+pub fn dispatches_by_default(hook: &str) -> bool {
+    evaluates_by_default(hook) && (IN_EXECUTION.contains(&hook) || dispatched(hook))
 }
 
 impl BackendDefinition {
@@ -150,13 +200,8 @@ mod tests {
     };
     use k_rust_kore::kore::parser::parse_definition;
 
-    use super::{NOT_EVALUATED, evaluates, evaluates_with};
-    use crate::{
-        builtin::{BuiltinResult, UnsupportedHookReason, evaluate_hook},
-        definition::BackendDefinition,
-        hook_table::new_table,
-        term::{Sort, Term, Variable},
-    };
+    use super::{IN_EXECUTION, NOT_EVALUATED, dispatched, evaluates, evaluates_with};
+    use crate::{definition::BackendDefinition, hook_table::new_table};
 
     /// The hooks the builtin modules shipped with k-rust declare (`hook(NAMESPACE.name)`).
     fn declared_hooks() -> BTreeSet<String> {
@@ -194,31 +239,6 @@ mod tests {
         }
         hooks
     }
-
-    /// Whether the dispatch, outside an execution, answers anything but `NotImplemented` for an
-    /// application of `hook` to fresh variables of some arity up to five: an implemented hook
-    /// reads its arguments (answering `NotApplicable` or an arity error), an unimplemented one is
-    /// refused by name whatever its arguments.
-    fn dispatched(hook: &str) -> bool {
-        (0..=5).any(|arity| {
-            let arguments = (0..arity)
-                .map(|index| {
-                    Term::variable(Variable::new(format!("X{index}"), Sort::simple("SortInt")))
-                })
-                .collect::<Vec<_>>();
-            let answer = std::panic::catch_unwind(|| evaluate_hook(hook, &arguments));
-            !matches!(
-                answer,
-                Ok(Ok(Ok(BuiltinResult::Unsupported(
-                    UnsupportedHookReason::NotImplemented
-                ))))
-            )
-        })
-    }
-
-    /// The console hooks evaluated only inside an execution, which has the console: outside one
-    /// the dispatch declines them as `NotImplemented` (`execution_context`).
-    const IN_EXECUTION: [&str; 4] = ["IO.getc", "IO.read", "IO.putc", "IO.write"];
 
     #[test]
     fn every_hook_of_the_builtin_modules_agrees_with_the_dispatch() {

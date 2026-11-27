@@ -9,9 +9,7 @@
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
-use k_rust_backend::rewrite::{
-    ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
-};
+use k_rust_backend::rewrite::{ExecutionOptions, HaltReason, IndeterminateReason, Pattern};
 use k_rust_backend::rule::{ClassifiedAxiom, Predicate, PremiseReading};
 use k_rust_backend::simplify::{SimplificationError, SimplificationOptions};
 use k_rust_backend::smt::NoSolver;
@@ -156,7 +154,7 @@ fn run_from(
         term: internal_term(definition, source),
         constraints: Vec::new(),
     };
-    execute(
+    crate::support::execute_checking_explore(
         definition,
         subject,
         ExecutionOptions {
@@ -164,6 +162,7 @@ fn run_from(
             reading_mode: mode,
             ..ExecutionOptions::default()
         },
+        &k_rust_backend::smt::NoSolver,
     )
     .leaves
     .iter()

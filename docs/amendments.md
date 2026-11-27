@@ -14,9 +14,8 @@ It lives only in this document, never in an upstream file: a sentence inserted i
 A meaning statement rests on one of two grounds, which its entry names:
 
 - evident intent: the text fixes the value, and what it leaves out its own model or words supply, an omission of the wording rather than a freedom it grants; no sentence leaves the value to the implementation, as `domains.md` does of `Base2String`'s letter case.
-  The text also fixes a value it states twice: where the operation is defined, a value that the prose and the production's own formal statement of the operation, its `smt-hook`, give differently is the formal statement's.
-  The backend states every term of the symbol to the solver through that `smt-hook`, so an evaluated value other than the `smt-hook`'s would give one term two values, and a term has one.
-  The case decides a value, never a domain: an `smt-hook` constrains its symbol's value only where the symbol is defined ([compatibility.md, Solver decisions over partial operations](compatibility.md#solver-decisions-over-partial-operations)), so a value SMT-LIB gives where the text leaves the operation undefined, as `bvudiv` gives `/uMInt` at a zero divisor, defines nothing;
+  Where the prose states a value, the production's `smt-hook` is no second statement of it: the attribute gives the term a query uses to encode the production for the solver, so the prose decides the value and k-rust's encoding is to be made to agree with it; an `smt-hook` stands in for the prose only where the prose is silent, as the arithmetic `Float` hooks' rounding mode does (AM-4) (`kk:t203-int-powmod` (5); AM-13, the one entry that read an `smt-hook` as deciding a value the prose states otherwise, is retracted).
+  Nor does an `smt-hook` decide a domain: it constrains its symbol's value only where the symbol is defined ([compatibility.md, Solver decisions over partial operations](compatibility.md#solver-decisions-over-partial-operations)), so a value SMT-LIB gives where the text leaves the operation undefined, as `bvudiv` gives `/uMInt` at a zero divisor, defines nothing;
 - convention: the text fixes the value up to a spelling or representation convention it does not name, every implementation the entry's evidence covers follows that convention, and the entry states the convention as k-rust's choice, which its upstream proposal would make the text's.
 
 A value neither ground gives stays open ([compatibility.md, Implementation-chosen hook values](compatibility.md#implementation-chosen-hook-values)).
@@ -52,7 +51,7 @@ Each entry has these fields:
 - Reason: why the reading rests on that ground, argued from K's data model and the text itself; for a convention, also which implementations follow it.
 - Evidence: the tests and the differential or reference gates that check it.
 - Upstream proposal: the replacement wording, as a diff of the passage, that would make the amendment unnecessary.
-- Status: `local` while the proposal has not been sent upstream; `proposed` once it has; `upstream` once the pinned release holds it, when the entry is removed with the next pin; `retired` once a catalogue entry rules the passage open, so that the reading is no longer k-rust's (its `k-rust reads` names that entry, and the entry is kept on record, numbered as it was).
+- Status: `local` while the proposal has not been sent upstream; `proposed` once it has; `upstream` once the pinned release holds it, when the entry is removed with the next pin; `retired` once a catalogue entry rules the passage open, so that the reading is no longer k-rust's (its `k-rust reads` names that entry, and the entry is kept on record, numbered as it was); `retracted` once a catalogue entry settles the passage against the reading, so that k-rust gives the value the entry rules instead (its `k-rust reads` names that entry, and the entry is kept on record, numbered as it was).
 - Replaces: what the amendment determines (a class of [implementation-chosen hook values](compatibility.md#implementation-chosen-hook-values) and its construct), or, for K text, `K text` with the marked lines of the embedded file and the upstream lines they replace.
 
 ### AM-1: `String2Bytes` and `Bytes2String` write one byte per code point
@@ -516,14 +515,14 @@ Each entry has these fields:
 - Reason: a ceil equation is an equality of the definition, so it holds only if it states the application's actual domain.
   `^Int` is the exponentiation of two integers, of sort `Int`, and is not declared `total`: its value is the power `A^B`, which is an integer for every nonnegative `B` (`A ^Int 0` is the empty product 1, `0 ^Int 0` included); for a negative `B = -n` the power is `1 / A^n`, an integer exactly when `|A| = 1` (1 for the base 1, and 1 or -1 by the parity of `n` for the base -1), and no number at all for the base 0, so no element of `Int` is the power there and the application is undefined.
   The application is defined exactly where its operands are and `B` is not negative or `A` is 1 or -1.
-  `^%Int` is "equal in value to `(A ^Int B) %Int C`": it is defined exactly where that remainder is, where `A ^Int B` is defined and the divisor `C` is not zero ("Division by zero is `#False`"); read as the Euclidean remainder (AM-13), whose division by zero is `#False` as well, the domain is the same.
+  `^%Int` is "equal in value to `(A ^Int B) %Int C`": it is defined exactly where that remainder is, where `A ^Int B` is defined and the divisor `C` is not zero ("Division by zero is `#False`"; `kk:t203-int-powmod` (4)).
   `log2Int` of zero or a negative number is `#False`, and of a positive integer is the index of its highest set bit, an integer: the application is defined exactly where its operand is and is positive.
   A power the backend does not compute for its size (a result above its bound, [compatibility.md, Resource bounds](compatibility.md#resource-bounds)) is defined: the bound is the evaluator's, and the equation, like the text, gives every such application a value.
   The module states the domains of `/Int`, `%Int`, `modInt`, `>>Int` and `<<Int` (:1392-1396) and, with AM-10, of `divInt` and `bitRangeInt`, and not these, so a claim whose right-hand side holds `V ^Int 3` cannot show that it is defined, and one holding `V ^Int -1` with `V` above 1 that it is not, though the text says both.
   The domains are stated as equations rather than derived from the hooks' text in the backend for the reason AM-10 gives: the ceil theory is the one source of an application's definedness.
 - Evidence: `power_modular_power_and_log2_domains_compose_in_claims` in [proof_semantics.rs](../crates/k-rust/tests/proof_semantics.rs): on symbolic operands `safe-pow`, `safe-symbolic-pow`, `safe-one-pow`, `safe-minus-one-pow`, `safe-unit-pow`, `safe-powmod`, `safe-symbolic-powmod`, `safe-unit-powmod` and `safe-log2` are proven, and `undefined-pow`, `undefined-negative-base-pow`, `undefined-zero-pow`, `undefined-modulus-powmod`, `undefined-exponent-powmod`, `undefined-negative-base-powmod` and `undefined-log2` disproved with a certified leaf; the claims on literal operands, which the evaluators decide, are the controls and agree, a negative modulus (`-1 ^%Int -1 -5`) and a base below -1 at a negative exponent (`-2 ^Int -1`, `-2 ^%Int -1 -5`) among them.
-  The ground evaluators apply the same domain case by case (`int_pow_within`, `int_powmod` and `int_log2` in `k-rust-backend`'s `builtin.rs`): the bases 1 and -1 have a power at every exponent, any other base at a negative exponent is `\bottom`; a zero modulus is `\bottom`, and otherwise `^%Int` at a negative exponent is as `^Int`; and an argument of `log2Int` that is not positive is `\bottom` (`undefined_integer_operations_are_bottom` and `powmod_is_the_euclidean_remainder_of_the_power` there).
-  `power_log2_ediv_and_bit_range_domains_agree_with_the_evaluators_on_a_grid` in [proof_semantics.rs](../crates/k-rust/tests/proof_semantics.rs) checks the three equations at every point of a grid (every operand in [-3, 3]) by a route that does not run those evaluators: the simplified `\ceil` of the application on symbolic operands, which the equation decides, instantiated at the point, is `\top` exactly where the evaluator gives a value and `\bottom` exactly where it gives `\bottom`; where `^Int` or `^%Int` has a value, the solver finds the term's `smt-hook` encoding equal to it, at the base 0 and the exponent 0 written as a variable too (GAP K16, K32: the encoding reads that power by its value's cases, not as Z3's `(^ 0 0)`, which Z3 leaves uninterpreted).
+  The ground evaluators apply the same domain case by case (`int_pow_within`, `int_powmod` and `int_log2` in `k-rust-backend`'s `builtin.rs`): the bases 1 and -1 have a power at every exponent, any other base at a negative exponent is `\bottom`; a zero modulus is `\bottom`, and otherwise `^%Int` at a negative exponent is as `^Int`; and an argument of `log2Int` that is not positive is `\bottom` (`undefined_integer_operations_are_bottom` and `powmod_is_the_t_division_remainder_of_the_power` there).
+  `power_log2_ediv_and_bit_range_domains_agree_with_the_evaluators_on_a_grid` in [proof_semantics.rs](../crates/k-rust/tests/proof_semantics.rs) checks the three equations at every point of a grid (every operand in [-3, 3]) by a route that does not run those evaluators: the simplified `\ceil` of the application on symbolic operands, which the equation decides, instantiated at the point, is `\top` exactly where the evaluator gives a value and `\bottom` exactly where it gives `\bottom`; where `^Int` or `^%Int` has a value, the solver finds the term's encoding equal to it (the `smt-hook`'s for `^Int`, k-rust's own t-division remainder of the power for `^%Int`, compatibility.md), at the base 0 and the exponent 0 written as a variable too (GAP K16, K32: the encoding reads that power by its value's cases, not as Z3's `(^ 0 0)`, which Z3 leaves uninterpreted).
 - Upstream proposal:
 
   ```diff
@@ -538,7 +537,7 @@ Each entry has these fields:
 - Status: local
 - Replaces: K text, marked lines `domains.md`:3082-3084, added (they replace no upstream line; they stand in module `INT-SYMBOLIC-KORE-AMENDMENTS`, which `INT-SYMBOLIC-KORE` imports).
 
-### AM-13: `^%Int` is the Euclidean remainder of the power
+### AM-13: `^%Int` is the Euclidean remainder of the power (retracted)
 
 - Upstream: `domains.md` at K v7.1.337, :1229-1231, :1233-1237, :1251
 - Passage:
@@ -557,7 +556,11 @@ Each entry has these fields:
                  | Int "^%Int" Int Int            [function, symbol(_^%Int__), left, smt-hook((mod (^ #1 #2) #3)), hook(INT.powmod)]
   ```
 
-- k-rust reads: `A ^%Int B C` is the Euclidean remainder (`modInt`) of `A ^Int B` by `C`, in `[0, |C|)`; where `A ^Int B` is negative and `C` does not divide it this is not the t-division remainder `(A ^Int B) %Int C`, which takes the sign of the dividend.
+- k-rust reads: nothing since `kk:t203-int-powmod`, which settles `^%Int` at `B >= 0` and `C` not 0 on the prose: `A ^%Int B C` is `(A ^Int B) %Int C`, the remainder of the t-division of the power by `C`, whose sign is that of the power (`(-2) ^%Int 3 5` is -3, `(-2) ^%Int 3 -5` is -3), and none at `C = 0`.
+  Its reason (5) rejects this entry's argument: the `smt-hook` is no second statement of the value, it gives the term a query uses to encode the production, which says nothing of the production's value, and an encoding is to be made to agree with the stated value, not taken as its source.
+  So k-rust's evaluator gives the t-division remainder, and its solver reads `^%Int` by that value, not by the `smt-hook` (`smt::power_remainder_encoding` in `k-rust-backend`), which removes the two values for one term the reason below feared; at a negative exponent the remainder is that of the power `kk:t208-int-powmod-negative`'s reading takes (`(-1) ^%Int -1 5` is -1) ([compatibility.md, Implementation-chosen hook values](compatibility.md#implementation-chosen-hook-values)).
+  This entry is no reading of k-rust's, and is kept on record as it was, below.
+  The retracted reading: `A ^%Int B C` is the Euclidean remainder (`modInt`) of `A ^Int B` by `C`, in `[0, |C|)`; where `A ^Int B` is negative and `C` does not divide it this is not the t-division remainder `(A ^Int B) %Int C`, which takes the sign of the dividend.
 - Ground: evident intent
 - Reason: the text states `^%Int`'s value twice. The production's `smt-hook` is `(mod (^ #1 #2) #3)`, SMT-LIB's `mod` of the power, the Euclidean remainder, in `[0, |C|)` whatever the signs of the power and of `C`; the prose says "equal in value to `(A ^Int B) %Int C`", the t-division remainder, which takes the sign of the dividend.
   The two agree wherever the power is not negative, where the two remainders are one number, and wherever the remainder is zero; they differ only for a negative power (a negative base at an odd exponent) that `C` does not divide, where `%Int`'s remainder is negative.
@@ -566,7 +569,8 @@ Each entry has these fields:
   The prose's sentence is about cost ("but has a better asymptotic complexity") and names the power reduced by `C` to say what is computed faster; reading its `%Int` as `modInt` keeps that and removes the contradiction.
   The reading changes no domain: both remainders are defined exactly where the power is and `C` is not zero (AM-12).
   So the ground is evident intent in the rule's case of a value the text states twice: `^%Int` is defined at every such point, where `C` is not zero and the power is an integer (AM-12), and there the prose and the production's `smt-hook` give the value differently, so the value is the `smt-hook`'s; no sentence leaves the value to the implementation.
-- Evidence: `powmod_is_the_euclidean_remainder_of_the_power` in `k-rust-backend`'s [builtin.rs](../crates/k-rust-backend/src/builtin.rs) (`-2 ^%Int 3 5` is 2 and `-1 ^%Int -1 5` is 4, where `%Int` would give -3 and -1; the modulus' sign changes nothing); `kprove_proves_nothing_from_a_power_where_no_integer_is_its_value` in [cli.rs](../crates/k-rust/tests/cli.rs) states such terms to the solver; no reference differential of k-rust's runs `^%Int` at a negative power on the Java or Haskell backend.
+- Evidence: of the retraction, `powmod_is_the_t_division_remainder_of_the_power` in `k-rust-backend`'s [builtin.rs](../crates/k-rust-backend/src/builtin.rs) (`kk:t203-int-powmod`'s points, `-2 ^%Int 3 5` is -3, and `-1 ^%Int -1 7` is -1) and `reads_a_power_remainder_as_the_evaluator_does` in [smt/z3.rs](../crates/k-rust-backend/src/smt/z3.rs) (the solver agrees with the evaluator at negative bases and either sign of `C`, and refutes the Euclidean 2 at `-2 ^%Int 3 5`).
+  Of the retracted reading, as it was: a test of `builtin.rs` that pinned `-2 ^%Int 3 5` at 2 and `-1 ^%Int -1 5` at 4, where `%Int` gives -3 and -1; `kprove_proves_nothing_from_a_power_where_no_integer_is_its_value` in [cli.rs](../crates/k-rust/tests/cli.rs) states such terms to the solver; no reference differential of k-rust's runs `^%Int` at a negative power on the Java or Haskell backend.
 - Upstream proposal:
 
   ```diff
@@ -576,5 +580,5 @@ Each entry has these fields:
      asymptotic complexity.
   ```
 
-- Status: local
-- Replaces: no class: k-rust's value is unchanged, and `^%Int`'s value was already determined by the production's `smt-hook` in compatibility.md; the amendment records the reading of the prose's `%Int` as the Euclidean remainder.
+- Status: retracted
+- Replaces: nothing since `kk:t203-int-powmod`, whose ruled value k-rust gives. It replaced no class: it recorded the reading of the prose's `%Int` as the Euclidean remainder, the value the production's `smt-hook` was then taken to determine.

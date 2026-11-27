@@ -1,0 +1,19 @@
+{
+  "format": "kink-k9-cut/1",
+  "identity_sha256": "1cc629f1f81e398627b1ccf1a00e809096da0e9049f17ef18e8da2993059d7c0",
+  "kore_k_key": "53a8db6e382770f4f878c6c0192104ad1fd81ec2f973a80163b57eacec3f2e45",
+  "records": {
+    "done-dv": "53c49270d73edcd69cb29e9c37d5b7f930b76dbf7db7a3216f3768c7f1dc5b70.json",
+    "done-empty": "ab19999b0c8a4dbae9b7e28fffb1c4dd5b74a1b297a8c6245b83fa2a5a6a016d.json",
+    "done-int-negative": "09aa991aa9bdf5a46df471b1c7d8580341c32b85afe9e6a342cea99dd83c3a35.json",
+    "done-nested": "22428e64b91b85aea6ad22f725f7c8a5426aca9a2c7bcd6d614271296c47671e.json",
+    "done-one": "9fad05ad01a6f7c0dc9bbbb59608da655730d6bfe09b79b071867bb0111db990.json",
+    "nomodel": "1f0275e21f0d99076718630d3431db6d54c8f6435882d67283676ecf826b5c5d.json",
+    "open-one": "8074e7513790797d5ac39e77fa51b2e7ed689369d10d78b40f5bfa7fd4e46caf.json",
+    "open-two": "9359161a77a044b41dfa0611a217f199899e67c5c87ea2d91f55688d01913a4b.json",
+    "refused": "a4766b800c0d0bb2dd41e77af1795891c204f2bf9255097b4a3866f1d3c21394.json",
+    "refused-dup-symbol": "e9a4710b25642ef2bbe16704b61b606ab328dd7c7897f6c2d88ce86edfb0d0b6.json",
+    "unsupported": "9f5db25d0712216c241fb177d9c3db1802153ec1623a57affd591d0092582e3b.json"
+  },
+  "recut": "KINK_K9_RECUT=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo test -p kink-flow --test answers_k9 -- --ignored"
+}
