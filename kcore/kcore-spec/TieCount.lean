@@ -24,7 +24,7 @@
     top cell's sort matched to Γ's, `TieCheck.closureMatched`, the closure family) and by the source that certifies them (`by_source`: the first source,
     in the order of `sources`, with a sentence that certifies the item, so a reading is counted only
     where neither `spec` nor `conv` certifies it: the readings the item needs; for `consEntailed`
-    the sources its premises read, joined by `+`), the own items not certified, their count by rule
+    the sources its premises read, joined by `+`), the own items still uncertified after classification, their count by rule
     (`uncertified_by_rule`), and up to 3 labels of those.
   - `bool_closed_conv`: where Bool is a literal sort of the semantics, whether the tie's checker
     certifies `boolClosed` from the conventions alone (`itemOK`'s family 1 or `consEntailed` over the
@@ -35,14 +35,17 @@
     `Spec.closureFree`), the match (`matched`, `TieCheck.closureMatched`), the numbers of rules of
     the text (`spec_rules`) and of the semantics (`rules`), and of distinct priorities among the
     latter (`priorities`).
-  - `first_uncertified`: the first own item family 1 does not certify, its part, rule and label.
+  - `conditioned`: every constructor item proved only under the listed missing subsort sentences
+    and their applicable injection conventions (kk:t241, kk:t423). A written path suffices for
+    the pair. The part counts these items separately from certified and uncertified items.
+    `accepted_if_conditioned` reports whether the remaining finite checks pass.
+  - `first_uncertified`: the first remaining uncertified item with its part, rule and label.
   - `sound`, `complete`: the two verdicts of the tie per part (lane L3c). `sound` is
     `TieCheck.tieCheckSound` (the parts but the closure, `partsSound`), computed from the witnesses
     (`tieCheckSound_eq_witness`); `complete` is `tieCheckComplete`, the sound part and the closure's
-    item (`closurePass_eq_witness`: family 1's witness, else the closure family's). Each has `accepted`, `uncertified` (the own items of its parts
-    family 1 does not certify) and `reject`: `null` where it accepts, else the first cause: a proved contradiction (kind `unsupported`),
-    `{"part": "detachedB", "check": …}` (the first conjunct of `detachedB` that fails) or the first
-    uncertified own item's `part`, `rule` and `label`. A complete reject whose sound part accepts
+    item (`closurePass_eq_witness`). Each verdict counts the remaining uncertified items in its
+    parts. A rejection identifies the failed gate, the first uncertified item, or the first
+    conditioned item when only conditions remain. A complete reject whose sound part accepts
     is the closure's.
   - `accepted`: `tieCheck`, which is `complete` (`TieCheck.tieCheckComplete_eq`).
     For each successfully read text, `hypotheses` records the discharge status and check
@@ -244,24 +247,40 @@ private def cellSetOverlapItems (k : Kore.Definition) (c : Semantics) : List (Ko
         c.symName s.elem, c.symName s.concat⟩, some (key, key)⟩
       if sig ∈ sigs then [(Faithful.setElemAtomAx c s, "setElemAtomAx"), (Faithful.setDecompAx c s, "setDecompAx")] else []
 
-/-- A part's row, its number of uncertified own items, and its first uncertified own item, under
-the witness `w` of an item. Each own item's witness is computed once. -/
+structure PartReport where
+  row : Json
+  allWitnessed : Bool
+  uncertified : Nat
+  first : Option (String × KoreAML.Item)
+  conditioned : List Json
+
+/-- Search for a text witness once per own item. Only unsuccessful cons items enter the
+conditional search. Every other missing witness remains an uncertified item. -/
 private def partJsonWithOwn (isOwn : KoreAML.P → Bool) (w : KoreAML.Item → Option (String × Checker))
-    (p : String × List KoreAML.Item) (labels : Array String := #[]) (overlapItems : List (KoreAML.P × String) := []) :
-    Json × Nat × Option (String × KoreAML.Item) :=
+    (p : String × List KoreAML.Item) (labels : Array String := #[]) (overlapItems : List (KoreAML.P × String) := [])
+    (classify : List KoreAML.Item → List (KoreAML.Item × List SubsortPair) := List.map (·, [])) :
+    PartReport :=
   let ownIts := p.2.zipIdx.filter fun (it, _) => isOwn it.pat
   let ws := ownIts.map fun (it, i) =>
     let result := w it
     let display := if let some label := labels[i]? then { it with label } else it
     (display, result)
   let ok := ws.filterMap (·.2)
-  let bad := (ws.filter (·.2.isNone)).map (·.1)
+  let missing := (ws.filter (·.2.isNone)).map (·.1)
+  let classified := if missing.isEmpty then [] else classify missing
+  let bad := classified.filterMap fun (it, ps) => if ps.isEmpty then some it else none
+  let conditioned := classified.filterMap fun (it, ps) => if ps.isEmpty then none else some <|
+    Json.mkObj [("kind", toJson "conditioned"), ("part", toJson p.1), ("label", toJson it.label),
+      ("rule", toJson it.rule), ("subsorts", toJson (ps.map fun (a, b) =>
+        Json.mkObj [("from", toJson ("Sort" ++ a)), ("to", toJson ("Sort" ++ b))])),
+      ("condition", toJson "subsort sentences with the kk:t399 injection laws and kk:t401 apartness at these pairs"),
+      ("citations", toJson ["kk:t241-kitem-nojunk-sort-left-out", "kk:t423-unstated-fact-conditional-end"])]
   let reasons := bad.filterMap fun it =>
     (overlapItems.lookup it.pat).map fun name => Json.mkObj [("label", toJson it.label),
       ("item", toJson name), ("cause", toJson
         ("needs hook reading " ++ Spec.HookReadingId.cellCollHookCarries.key ++ " (cellCollHookCarries ∈ Hs)"))]
-  (Json.mkObj ([("items", toJson p.2.length), ("detached", toJson (p.2.length - ownIts.length)),
-    ("certified", toJson ok.length),
+  ⟨Json.mkObj ([("items", toJson p.2.length), ("detached", toJson (p.2.length - ownIts.length)),
+    ("certified", toJson ok.length), ("conditioned", toJson conditioned.length),
     ("renEq", toJson (ok.filter (·.2 == .renEq)).length),
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
     ("owiseEntailed", toJson (ok.filter (·.2 == .owiseEntailed)).length),
@@ -274,12 +293,15 @@ private def partJsonWithOwn (isOwn : KoreAML.P → Bool) (w : KoreAML.Item → O
     ("uncertified_by_rule", countsJson (bad.map (·.rule))),
     ("labels", toJson ((bad.take 3).map fun it => (it.label.take 200).toString))] ++
     (if reasons.isEmpty then [] else [("uncertified_causes", toJson reasons)])),
-   bad.length, bad.head?.map (p.1, ·))
+   missing.isEmpty, bad.length, bad.head?.map (p.1, ·), conditioned⟩
 
-/-- Report one part with the ownership predicate of the given text. -/
+/-- Report one part under a supplied witness search and optional classification of its misses. -/
 def partJson (k : Kore.Definition) (c : Semantics) (w : KoreAML.Item → Option (String × Checker))
-    (p : String × List KoreAML.Item) (labels : Array String := #[]) : Json × Nat × Option (String × KoreAML.Item) :=
-  partJsonWithOwn (own k c) w p labels
+    (p : String × List KoreAML.Item) (labels : Array String := #[])
+    (classify : List KoreAML.Item → List (KoreAML.Item × List SubsortPair) := List.map (·, [])) :
+    Json × Nat × Option (String × KoreAML.Item) :=
+  let report := partJsonWithOwn (own k c) w p labels (classify := classify)
+  (report.row, report.uncertified, report.first)
 
 /-- The first conjunct of `detachedB` that fails, in its order. -/
 def detachedWhy (c : Semantics) (ss : List Srt) (ks : List Sym) : Option String :=
@@ -519,15 +541,17 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let psS := (partsSound c).map fun p =>
       let labels := if p.1 == "fns" then fns else if p.1 == "rules" then rules else #[]
       (p.1, partJsonWithOwn isOwn (witnessItemIdx I X k c) p labels
-        (if p.1 == "colls" then cellSetOverlapItems k c else []))
+        (if p.1 == "colls" then cellSetOverlapItems k c else [])
+        (if p.1 == "cons" then classifyMissingCons k I X else List.map (·, [])))
     -- the closure's one item, by `closureWitness`
     let psC := [closurePart c].map fun p => (p.1, partJsonWithOwn isOwn (fun _ => closureWitnessIdx I X Cs k c) p)
     let ps := psS ++ psC
-    let first := ps.findSome? (·.2.2.2)
-    let firstS := psS.findSome? (·.2.2.2)
+    let first := ps.findSome? (·.2.first)
+    let firstS := psS.findSome? (·.2.first)
+    let conditioned := psS.flatMap (·.2.conditioned)
     let why := detachedWhy c ss ks
-    let unc : List (String × Json × Nat × Option (String × KoreAML.Item)) → Nat := fun qs =>
-      qs.foldl (fun n q => n + q.2.2.1) 0
+    let unc : List (String × PartReport) → Nat := fun qs =>
+      qs.foldl (fun n q => n + q.2.uncertified) 0
     -- `tieCheckSound`, by `tieCheckSound_eq_witness`: every own item of `partsSound` has a witness
     let scope := NoModelCheck.conflictScope? Rs Cs k
     let conflict := scope.isSome
@@ -538,10 +562,13 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let domainReadings := (if tokens.isEmpty then [] else [needed]) ++ fixedGraphReadings c isOwn
     let reject (bad : Option (String × KoreAML.Item)) :=
       if !tokenOK then Json.mkObj [("part", toJson "SchemaDomains"), ("what", toJson ("needs reading " ++ needed))]
-      else if conflict then conflictJ else rejectJson why bad
-    let accS := tokenOK && !conflict && det && firstS.isNone
+      else if conflict then conflictJ
+      else if why.isSome || bad.isSome then rejectJson why bad
+      else conditioned.headD Json.null
+    let gatesOK := tokenOK && !conflict && det
+    let accS := gatesOK && psS.all (·.2.allWitnessed)
     -- `tieCheckComplete`, by `closurePass_eq_witness`: and the closure's item, if own, has one
-    let accC := accS && (psC.findSome? (·.2.2.2)).isNone
+    let accC := accS && psC.all (·.2.allWitnessed)
     -- `tieCheck Rs Cs k c`, by `tieCheck_eq_witness`: every own item has a witness
     let acc := accC
     let fbEmpty := c.allFns.isEmpty && hookSigs.all fun h => ks.contains h.name
@@ -562,8 +589,9 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let rest : List (String × Json) := hypothesisReport k c acc ++ [("read", toJson "ok"), ("detachedB", toJson det),
       ("detached", Json.mkObj [("sorts", toJson ss.length), ("syms", toJson ks.length)]),
       ("sources", Json.mkObj (gs.map fun g => (g.1, toJson g.2.length))),
-      ("parts", Json.mkObj (ps.map fun p => (p.1, p.2.1))),
-      ("first_uncertified", firstJ),
+      ("parts", Json.mkObj (ps.map fun p => (p.1, p.2.row))),
+      ("first_uncertified", firstJ), ("conditioned", toJson conditioned),
+      ("accepted_if_conditioned", toJson (gatesOK && first.isNone)),
       ("closure_family", Json.mkObj [("gates", toJson (ClosureEntail.gates Cs k c)),
         ("closure_free", toJson (Spec.closureFree (Spec.rules k) runSort)),
         ("matched", toJson (closureMatched Cs k c)),
