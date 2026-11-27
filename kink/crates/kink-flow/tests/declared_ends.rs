@@ -636,6 +636,360 @@ fn compare_row<'d>(document: &'d Value, implementation: &str, program: &str) -> 
         .unwrap_or_else(|| panic!("{implementation} {program}: {document:#}"))
 }
 
+/// A definition whose `todo N` the definition does not read yet: `defer` moves it to `later(N)`,
+/// at which no rule applies and the end `unsupported`, declared incomplete, holds, its reason
+/// `ticket` the work that would give the program a value (`KK-N`), blank for `todo 0`.
+const SILENT_K: &str = r#"
+module SILENT-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "print" Int ";" [symbol(print)]
+                | "fail" Int [symbol(fail)]
+                | "todo" Int [symbol(todo)]
+endmodule
+
+module SILENT
+  imports SILENT-SYNTAX
+  imports BASIC-K
+  imports INT
+  imports BOOL
+  imports STRING
+  configuration <T> <k> $PGM:Stmt </k> <out> 0 </out> </T>
+
+  syntax KItem ::= later(Int) [symbol(later)]
+
+  rule [run]: <k> print I ; => .K ... </k> <out> _ => I </out>
+  rule [defer]: <k> todo I => later(I) ... </k>
+
+  syntax Bool ::= done(TCell) [function, total, symbol(done)]
+  rule done(<T> <k> .K </k> _:OutCell </T>) => true
+  rule done(_) => false [owise]
+
+  syntax Bool ::= failed(TCell) [function, total, symbol(failed)]
+  rule failed(<T> <k> fail _ </k> _:OutCell </T>) => true
+  rule failed(_) => false [owise]
+
+  syntax String ::= why(TCell) [function, symbol(why)]
+  rule why(<T> <k> fail I </k> _:OutCell </T>) => "fail " +String Int2String(I)
+
+  syntax Bool ::= unsupported(TCell) [function, total, symbol(unsupported)]
+  rule unsupported(<T> <k> later(_) </k> _:OutCell </T>) => true
+  rule unsupported(_) => false [owise]
+
+  syntax String ::= ticket(TCell) [function, symbol(ticket)]
+  rule ticket(<T> <k> later(I) </k> _:OutCell </T>) => "KK-" +String Int2String(I)
+    requires I >Int 0
+  rule ticket(<T> <k> later(I) </k> _:OutCell </T>) => "" requires I <=Int 0
+endmodule
+"#;
+
+/// An implementation of `SILENT_K`, the script `<name>.sh` beside the flow: its request appended
+/// to `requests.log`, then, for the program whose text is the first of a pair of `answers`, the
+/// answer the pair gives (a request names no program); `{"end": "final"}` for any other.
+fn answering(dir: &Path, name: &str, views: &str, answers: &[(&str, &str)]) -> String {
+    let script = format!("{name}.sh");
+    let cases = answers
+        .iter()
+        .map(|(text, answer)| format!("  *'\"$text\":\"{text}\"'*) printf '%s\\n' '{answer}' ;;\n"))
+        .collect::<String>();
+    write(
+        &dir.join(&script),
+        &format!(
+            "req=$(cat); printf '%s\\n' \"$req\" >> requests.log\ncase \"$req\" in\n{cases}  \
+             *) printf '%s\\n' '{{\"end\": \"final\"}}' ;;\nesac\n"
+        ),
+    );
+    format!(
+        "[[implementation]]\nname = \"{name}\"\n\
+         given = \"inputs\"\ncommand = [\"sh\", \"{script}\"]\nviews = [{views}]\n\n"
+    )
+}
+
+/// A rejection at the declared refused end `end`, with the K text `reason` where given.
+fn rejection(end: &str, reason: Option<&str>) -> String {
+    match reason {
+        Some(reason) => format!(
+            r#"{{"end": "rejected", "refused": {{"end": "{end}", "reason": {}}}}}"#,
+            Value::String(reason.to_owned())
+        ),
+        None => format!(r#"{{"end": "rejected", "refused": {{"end": "{end}"}}}}"#),
+    }
+}
+
+const SILENT_ENDS: &str = "[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
+                           [[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"why\"\n\n\
+                           [[end]]\nclass = \"refused\"\nfunction = \"unsupported\"\n\
+                           reason = \"ticket\"\nincomplete = true\n";
+
+/// The flow of `SILENT_K`: its ends, the programs `print` (`print 3 ;`, finished), `fail`
+/// (`fail 4`, refused) and `todo` (`todo 7`, at the incomplete end, ticket `KK-7`), the
+/// acceptance projection, `implementations`, and a check of the specification with each name of
+/// `checked`.
+fn silent_flow(name: &str, implementations: impl Fn(&Path) -> String, checked: &[&str]) -> PathBuf {
+    let dir = scratch(name);
+    write(&dir.join("silent.k"), SILENT_K);
+    let programs = [
+        program("print", "print 3 ;"),
+        program("fail", "fail 4"),
+        program("todo", "todo 7"),
+    ]
+    .concat();
+    let checks = checked
+        .iter()
+        .map(|leg| {
+            format!(
+                "[[check]]\nname = \"with-{leg}\"\nprojection = \"accepts\"\n\
+                 subjects = [\"specification\", \"{leg}\"]\n\n"
+            )
+        })
+        .collect::<String>();
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "[spec]\nentry = \"silent.k\"\nmain_module = \"SILENT\"\n\
+             syntax_module = \"SILENT-SYNTAX\"\n\n{SILENT_ENDS}\n{programs}\
+             [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n\n{}{checks}",
+            implementations(&dir)
+        ),
+    );
+    dir
+}
+
+/// A view on which a side ends at an end the flow declares incomplete compares nothing
+/// (`compare/silence.rs`): the definition and `silent` both end at `unsupported` on `todo`
+/// (`agree-incomplete`, whatever their tickets, each reported and neither compared), the
+/// definition alone on `todo` against `answers`' final, and `answers` alone on `print` against the
+/// definition's finished end (`incomplete`, naming the silent side): status 0, never `different`,
+/// and no lock row records a ticket. The checks of the specification with each leg read the same
+/// facts and agree with the views: a silent subject stands beside the classes, so those rows are
+/// `inconclusive` (`too-few-answers`, status 0), never `does-not-hold`, and a real disagreement
+/// (`answers` accepts `fail`) still is one. A rejection at the incomplete end with no reason, or a
+/// blank one, is `malformed`.
+#[test]
+fn an_incomplete_end_is_silence_under_a_view_and_a_check() {
+    const VIEW: &str = "{ projection = \"accepts\", required = true }";
+    let dir = silent_flow(
+        "silent-compare",
+        |dir| {
+            [
+                answering(
+                    dir,
+                    "silent",
+                    VIEW,
+                    &[
+                        ("fail 4", &rejection("failed", Some("\"fail 4\""))),
+                        ("todo 7", &rejection("unsupported", Some("\"KK-other\""))),
+                    ],
+                ),
+                answering(
+                    dir,
+                    "answers",
+                    VIEW,
+                    &[("print 3 ;", &rejection("unsupported", Some("\"KK-1\"")))],
+                ),
+            ]
+            .concat()
+        },
+        &["silent", "answers"],
+    );
+    // A run of every implementation writes the lock (`--only` leaves it unwritten).
+    let lock = dir.join("kink.lock");
+    let (document, status) = command(
+        &dir,
+        "compare",
+        CommandFiles::default(),
+        &["--lock", lock.to_str().unwrap()],
+    );
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let view = |implementation: &str, program: &str| {
+        let entry = &compare_row(&document, implementation, program)["views"][0];
+        json!([entry["verdict"], entry["incomplete"], entry["status"]])
+    };
+    let (ticket, other) = ("\"KK-7\"", "\"KK-other\"");
+    assert_eq!(
+        view("silent", "todo"),
+        json!(["agree-incomplete", {"definition": ticket, "implementation": other}, 0]),
+        "{document:#}"
+    );
+    assert_eq!(
+        view("answers", "todo"),
+        json!(["incomplete", {"definition": ticket}, 0]),
+        "{document:#}"
+    );
+    assert_eq!(
+        view("answers", "print"),
+        json!(["incomplete", {"implementation": "\"KK-1\""}, 0]),
+        "{document:#}"
+    );
+    assert_eq!(view("silent", "print")[0], "equal", "{document:#}");
+    assert_eq!(view("silent", "fail")[0], "equal", "{document:#}");
+    assert_eq!(view("answers", "fail")[0], "different", "{document:#}");
+    let check = |name: &str, program: &str| {
+        let row = document["checks"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{document:#}"))
+            .iter()
+            .find(|row| row["check"] == name && row["program"] == program)
+            .unwrap_or_else(|| panic!("{name} {program}: {document:#}"));
+        let beside = row["beside"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|beside| json!([beside["subject"], beside["reason"]]))
+            .collect::<Vec<_>>();
+        json!([row["verdict"], row["reason"], beside, row["status"]])
+    };
+    let incomplete = |subject: &str| json!([subject, "incomplete"]);
+    assert_eq!(
+        check("with-silent", "todo"),
+        json!([
+            "inconclusive",
+            "too-few-answers",
+            [incomplete("specification"), incomplete("silent")],
+            0
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        check("with-answers", "todo"),
+        json!([
+            "inconclusive",
+            "too-few-answers",
+            [incomplete("specification")],
+            0
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        check("with-answers", "print"),
+        json!([
+            "inconclusive",
+            "too-few-answers",
+            [incomplete("answers")],
+            0
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(check("with-silent", "print")[0], "holds", "{document:#}");
+    assert_eq!(
+        check("with-answers", "fail")[0],
+        "does-not-hold",
+        "{document:#}"
+    );
+    // The one finding is `answers`' acceptance of `fail`, a real difference.
+    assert_eq!(status, EXIT_NO, "{document:#}");
+    assert_eq!(document["summary"]["verdicts"]["agree-incomplete"], 1);
+    assert_eq!(document["summary"]["verdicts"]["incomplete"], 2);
+    // A ticket is reported, never recorded: no lock row holds one.
+    let recorded = fs::read_to_string(&lock).unwrap();
+    assert!(recorded.contains("agree-incomplete"), "{recorded}");
+    assert!(!recorded.contains("KK-"), "{recorded}");
+    // The lock reads back: a second run finds the verdicts it records.
+    let (locked, status) = command(
+        &dir,
+        "compare",
+        CommandFiles::default(),
+        &["--lock", lock.to_str().unwrap(), "--locked"],
+    );
+    assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
+    assert_eq!(status, EXIT_NO, "{locked:#}");
+
+    // Two implementations that reject `todo 7` at the incomplete end with no ticket, added after
+    // the lock run so that their failures move no lock.
+    let flow = fs::read_to_string(dir.join("FLOW.toml")).unwrap();
+    let unticketed = [
+        answering(
+            &dir,
+            "unticketed",
+            VIEW,
+            &[("todo 7", &rejection("unsupported", None))],
+        ),
+        answering(
+            &dir,
+            "blank",
+            VIEW,
+            &[("todo 7", &rejection("unsupported", Some("\"\"")))],
+        ),
+    ]
+    .concat();
+    write(&dir.join("FLOW.toml"), &format!("{flow}\n{unticketed}"));
+    for name in ["unticketed", "blank"] {
+        let (document, status) =
+            command(&dir, "compare", CommandFiles::default(), &["--only", name]);
+        let row = compare_row(&document, name, "todo");
+        assert_eq!(row["failure"]["kind"], "malformed", "{name}: {row:#}");
+        assert!(
+            row["failure"]["detail"]
+                .as_str()
+                .unwrap()
+                .contains("`unsupported` is an end the flow declares incomplete"),
+            "{name}: {row:#}"
+        );
+        assert_eq!(status, EXIT_UNASKED, "{name}: {document:#}");
+    }
+}
+
+/// A program whose run ends at an end the flow declares incomplete covers nothing: its row names
+/// the end and its ticket (`incomplete`), the rule only it fires (`defer`) stays open with the
+/// program among those that touch it, and the summary counts it apart. A run whose incomplete end
+/// gives a blank ticket is the finding `unticketed-end` (status 2), never a silence accepted.
+#[test]
+fn an_incomplete_end_covers_nothing() {
+    let dir = silent_flow("silent-coverage", |_| String::new(), &[]);
+    let (document, status) = coverage(&dir);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    assert_eq!(
+        program_row(&document, "todo")["incomplete"],
+        json!({"end": "unsupported", "ticket": "\"KK-7\""}),
+        "{document:#}"
+    );
+    assert!(program_row(&document, "print").get("incomplete").is_none());
+    let rule = |name: &str| {
+        document["families"]["rules"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == format!("rule:SILENT.{name}"))
+            .unwrap_or_else(|| panic!("{name}: {document:#}"))
+            .clone()
+    };
+    assert_eq!(rule("run")["covered"], true, "{document:#}");
+    assert_eq!(
+        json!([rule("defer")["covered"], rule("defer")["touched_only_by"]]),
+        json!([false, ["todo"]]),
+        "{document:#}"
+    );
+    let target = document["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|target| target["item"] == "rule:SILENT.defer")
+        .unwrap_or_else(|| panic!("{document:#}"));
+    assert!(
+        target["text"]
+            .as_str()
+            .unwrap()
+            .contains("todo touches it but ends at an end the flow declares incomplete"),
+        "{target:#}"
+    );
+    assert_eq!(document["summary"]["incomplete"], 1, "{document:#}");
+    assert_eq!(status, EXIT_YES, "{document:#}");
+
+    // `todo 0`'s ticket is blank.
+    let flow = fs::read_to_string(dir.join("FLOW.toml")).unwrap();
+    write(
+        &dir.join("FLOW.toml"),
+        &format!("{flow}\n{}", program("blank", "todo 0")),
+    );
+    let (document, status) = coverage(&dir);
+    let row = program_row(&document, "blank");
+    assert_eq!(
+        json!([row["incomplete"], row["declared_end"]["finding"]]),
+        json!([{"end": "unsupported", "ticket": null}, "unticketed-end"]),
+        "{document:#}"
+    );
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+}
+
 /// R14 (kc3): an end view of a K flow names K cells, and the
 /// answer states each as K text, read as `[expect] ends` reads a pattern and compared with the
 /// definition's end as the expectation matcher compares: `3` is `<out>`'s content (equal), `4` is
@@ -1057,10 +1411,10 @@ endmodule
 
 /// R19 (kc3): a `rejected` answer's `refused.reason` on a K flow is
 /// K text, read as a ground term at the sort of the declared end's reason function (`why`, a
-/// `String`) and compared with its value at the end, both in their normal form: `"fail 4"` and
-/// `"fail " +String "4"` agree, and the entry holds the one normal form for both, so no spelling
-/// changes the record;
-/// `"fail 5"` differs, naming both reasons; a text of another sort is `malformed`.
+/// `String`) and compared by its canonical form with the definition's value at the end: `"fail 4"`
+/// agrees, and the entry holds its canonical form; `"fail " +String "4"` differs, since an answer
+/// states its reason's value and the comparison evaluates nothing (`unevaluated`, naming the
+/// function); `"fail 5"` differs, naming both reasons; a text of another sort is `malformed`.
 #[test]
 fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
     const ACCEPTS: &str = "{ name = \"accepts\", kind = \"accepts\", required = true }";
@@ -1086,13 +1440,19 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
     assert!(document["refusal"].is_null(), "{document:#}");
     let entry = |name: &str| compare_row(&document, name, "fail")["views"][0].clone();
     let agreed = json!({"end": "failed", "reason": "\"fail 4\""});
-    for name in ["same", "respelled"] {
-        assert_eq!(
-            json!([entry(name)["verdict"], entry(name)["refused"]]),
-            json!(["equal", agreed]),
-            "{name}: {document:#}"
-        );
-    }
+    assert_eq!(
+        json!([entry("same")["verdict"], entry("same")["refused"]]),
+        json!(["equal", agreed]),
+        "{document:#}"
+    );
+    assert_eq!(entry("respelled")["verdict"], "different", "{document:#}");
+    assert!(
+        entry("respelled")["difference"]["unevaluated"]
+            .as_str()
+            .is_some_and(|reason| reason.starts_with("unevaluated `_+String_")
+                && reason.ends_with("` in the implementation's answer")),
+        "{document:#}"
+    );
     assert_eq!(entry("other")["verdict"], "different", "{document:#}");
     assert_eq!(
         entry("other")["difference"],
@@ -1320,8 +1680,8 @@ fn an_end_view_naming_an_undeclared_cell_is_refused() {
 }
 
 /// R19 (kc3): an `accepts` snapshot of an answer stores its refusal as kink read it, the
-/// reason's normal form as kink prints it, so an answer that respells the same reason is `equal`
-/// to the snapshot `accept` wrote.
+/// reason's canonical form as kink prints it, so an answer that respells the same reason (here
+/// only its spacing) is `equal` to the snapshot `accept` wrote.
 #[test]
 fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
@@ -1347,7 +1707,7 @@ fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
             ),
         );
     };
-    manifest(declaration(r#""\"fail \" +String \"4\"""#));
+    manifest(declaration(r#""  \"fail 4\"  ""#));
     let (accepted, status) = command(
         &dir,
         "accept",
@@ -1579,6 +1939,177 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
         vec![json!(["specification", "several-ends"])],
         "{row:#}"
     );
+}
+
+/// A definition where several declared refused ends hold, some declared incomplete: `todo N` is
+/// refused by `unsupported` (ticket `ticket`, `KK-N`, blank for `todo 0`) and by `pending`
+/// (ticket `pending_ticket`, `PP-N`), both incomplete; `mixed N` by `failed` (reason `why`) and
+/// by `unsupported`.
+const PARTS_K: &str = r#"
+module PARTS-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "print" Int ";" [symbol(print)]
+                | "todo" Int [symbol(todo)]
+                | "mixed" Int [symbol(mixed)]
+endmodule
+
+module PARTS
+  imports PARTS-SYNTAX
+  imports BASIC-K
+  imports INT
+  imports BOOL
+  imports STRING
+  configuration <T> <k> $PGM:Stmt </k> </T>
+
+  rule [run]: <k> print _ ; => .K ... </k>
+
+  syntax Bool ::= done(TCell) [function, total, symbol(done)]
+  rule done(<T> <k> .K </k> </T>) => true
+  rule done(_) => false [owise]
+
+  syntax Bool ::= failed(TCell) [function, total, symbol(failed)]
+  rule failed(<T> <k> mixed _ </k> </T>) => true
+  rule failed(_) => false [owise]
+
+  syntax String ::= why(TCell) [function, symbol(why)]
+  rule why(<T> <k> mixed I </k> </T>) => "mixed " +String Int2String(I)
+
+  syntax Bool ::= unsupported(TCell) [function, total, symbol(unsupported)]
+  rule unsupported(<T> <k> todo _ </k> </T>) => true
+  rule unsupported(<T> <k> mixed _ </k> </T>) => true
+  rule unsupported(_) => false [owise]
+
+  syntax String ::= ticket(TCell) [function, symbol(ticket)]
+  rule ticket(<T> <k> todo I </k> </T>) => "KK-" +String Int2String(I) requires I >Int 0
+  rule ticket(<T> <k> todo I </k> </T>) => "" requires I <=Int 0
+  rule ticket(<T> <k> mixed I </k> </T>) => "KK-" +String Int2String(I)
+
+  syntax Bool ::= pending(TCell) [function, total, symbol(pending)]
+  rule pending(<T> <k> todo _ </k> </T>) => true
+  rule pending(_) => false [owise]
+
+  syntax String ::= pendingTicket(TCell) [function, symbol(pending_ticket)]
+  rule pendingTicket(<T> <k> todo I </k> </T>) => "PP-" +String Int2String(I)
+endmodule
+"#;
+
+/// Several refusals at one end, each its end's own, under the rules of incomplete ends: `todo 7`,
+/// whose refusals are all at incomplete ends, is an incomplete end (the row's `incomplete` names
+/// the first, and a view compares nothing: the definition's tickets are both refusals'), while
+/// `mixed 3`, one of whose refusals is at a complete end, is not; `todo 0`, whose `unsupported`
+/// refusal gives a blank ticket, is the finding `unticketed-end`, as where it holds alone.
+#[test]
+fn several_refusals_at_incomplete_ends_follow_the_rules_of_incomplete_ends() {
+    let dir = scratch("several-incomplete");
+    write(&dir.join("parts.k"), PARTS_K);
+    let ends = "[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
+                [[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"why\"\n\n\
+                [[end]]\nclass = \"refused\"\nfunction = \"unsupported\"\nreason = \"ticket\"\n\
+                incomplete = true\n\n\
+                [[end]]\nclass = \"refused\"\nfunction = \"pending\"\n\
+                reason = \"pending_ticket\"\nincomplete = true\n\n\
+                [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n\n";
+    let programs = [
+        program("print", "print 3 ;"),
+        program("todo", "todo 7"),
+        program("mixed", "mixed 3"),
+    ]
+    .concat();
+    let head = format!(
+        "[spec]\nentry = \"parts.k\"\nmain_module = \"PARTS\"\nsyntax_module = \
+         \"PARTS-SYNTAX\"\n\n{ends}{programs}"
+    );
+    write(&dir.join("FLOW.toml"), &head);
+    let (document, status) = coverage(&dir);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let todo = program_row(&document, "todo");
+    assert_eq!(
+        json!([
+            todo["ends"][0]["declared"],
+            todo["incomplete"],
+            todo["declared_end"]
+        ]),
+        json!(["several-ends", {"end": "unsupported", "ticket": "\"KK-7\""}, null]),
+        "{document:#}"
+    );
+    let mixed = program_row(&document, "mixed");
+    assert_eq!(
+        json!([
+            mixed["ends"][0]["declared"],
+            mixed.get("incomplete"),
+            mixed["declared_end"]
+        ]),
+        json!(["several-ends", null, null]),
+        "{document:#}"
+    );
+    assert_eq!(status, EXIT_YES, "{document:#}");
+
+    const VIEW: &str = "{ projection = \"accepts\", required = true }";
+    let answers = answering(&dir, "answers", VIEW, &[]);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "{head}{answers}[[check]]\nname = \"acc\"\nprojection = \"accepts\"\nsubjects = \
+             [\"specification\", \"answers\"]\n"
+        ),
+    );
+    let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let entry = &compare_row(&document, "answers", "todo")["views"][0];
+    assert_eq!(
+        json!([entry["verdict"], entry["incomplete"], entry["status"]]),
+        json!(["incomplete", {"definition": ["\"KK-7\"", "\"PP-7\""]}, 0]),
+        "{document:#}"
+    );
+    let entry = &compare_row(&document, "answers", "mixed")["views"][0];
+    assert_eq!(entry["verdict"], "different", "{document:#}");
+    let beside = |program: &str| {
+        let row = document["checks"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{document:#}"))
+            .iter()
+            .find(|row| row["check"] == "acc" && row["program"] == program)
+            .unwrap_or_else(|| panic!("{document:#}"));
+        row["beside"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|beside| json!([beside["subject"], beside["reason"]]))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        beside("todo"),
+        vec![json!(["specification", "incomplete"])],
+        "{document:#}"
+    );
+    assert_eq!(
+        beside("mixed"),
+        vec![json!(["specification", "several-ends"])],
+        "{document:#}"
+    );
+
+    // `todo 0`'s `unsupported` ticket is blank.
+    write(
+        &dir.join("FLOW.toml"),
+        &format!("{head}{}", program("blank", "todo 0")),
+    );
+    let (document, status) = coverage(&dir);
+    let row = program_row(&document, "blank");
+    assert_eq!(
+        json!([
+            row["ends"][0]["declared_ends"],
+            row["incomplete"],
+            row["declared_end"]["finding"]
+        ]),
+        json!([
+            [{"declared_by": "unsupported", "reason": null, "reason_text": null},
+             {"declared_by": "pending", "reason": null, "reason_text": "\"PP-0\""}],
+            {"end": "unsupported", "ticket": null},
+            "unticketed-end"
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
 }
 
 mod kink_tier {

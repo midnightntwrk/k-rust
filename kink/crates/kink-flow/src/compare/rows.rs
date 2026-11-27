@@ -495,6 +495,10 @@ pub(super) fn answered_rows(
                     return Err(format!("the trace view `{}` was not compared", view.name));
                 }
             }
+        } else if let Some(silence) = acceptance.and_then(|side| side.silence) {
+            // A side ends at an incomplete end: it gives no value, so the view compares nothing
+            // and states the gap, or the two silences, instead (`silence`).
+            silence.row(view, &implementation.name)
         } else if view.accepts {
             match acceptance {
                 Some(side) => acceptance_row(view, side.definition, stated, side.refusal),
@@ -804,11 +808,14 @@ pub(super) fn with_snapshot_rows(snapshots: Vec<Option<Value>>, judged: Vec<Valu
 /// What the views judged by acceptance read of one (implementation, program) with an answer:
 /// the definition's acceptance, whether it refuses the program at every end (so its end views
 /// are judged by acceptance too), and, where the answer is `rejected` with a `refused` and the
-/// definition rejects the program, its canonical document and the front end's comparison.
+/// definition rejects the program, its canonical document and the front end's comparison; and
+/// the sides that end at an end the flow declares incomplete, whose verdict every acceptance and
+/// end view takes (`silence`).
 pub struct AcceptanceSide<'a> {
     pub definition: &'a Acceptance,
     pub refused_everywhere: bool,
     pub refusal: Option<&'a (Value, RefusalJudged)>,
+    pub silence: Option<&'a Silence>,
 }
 
 /// `count` elements, as a line says it.
@@ -1131,6 +1138,8 @@ fn row_statuses(row: &Value, pending: u8) -> Vec<u8> {
             // A `different` the flow waives (`[[waiver]] check = "view"`).
             Some("different") if claims::waiver_status(view) == Some(EXIT_YES) => EXIT_YES,
             Some("equal") => EXIT_YES,
+            // A side gives no value yet (`silence`): open, neither a finding nor a run to retry.
+            Some(AGREE_INCOMPLETE | INCOMPLETE_VERDICT) => EXIT_YES,
             Some("different" | "could-not-apply") => EXIT_NO,
             Some("pending") => pending,
             // A metric's verdict states its own status: 1 for a regression beyond its

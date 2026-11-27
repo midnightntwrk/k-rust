@@ -97,15 +97,20 @@ fn the_set_and_map_cell_collection_no_junk_sentences_are_reported_at_their_index
 }
 
 /// The kompiled text of a definition with a cell Set collection has one sentence of each form,
-/// both in the main module: the modules it imports hold neither.
+/// both in the main module: the modules it imports hold neither. The places are not pinned by
+/// number, since the recorded text's sentence order is the catalogue's to change; [`checked`]
+/// checks that each reported index holds the sentence its text reads back as.
 #[test]
 fn a_kompiled_text_reports_both_forms_in_its_main_module_and_none_in_its_imports() {
     let found = found(KOMPILED, "CASE");
     assert_eq!(
-        places(&found),
+        found
+            .iter()
+            .map(|found| (found.entry, found.module.as_str()))
+            .collect::<Vec<_>>(),
         [
-            (SET_CONCAT_OVERLAP, "CASE", 261),
-            (CELL_COLLECTION_NO_JUNK, "CASE", 372)
+            (SET_CONCAT_OVERLAP, "CASE"),
+            (CELL_COLLECTION_NO_JUNK, "CASE")
         ]
     );
     checked(&parse_definition(KOMPILED).unwrap(), &found);

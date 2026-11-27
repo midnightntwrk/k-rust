@@ -1225,6 +1225,7 @@ fn a_view_judged_by_acceptance_compares_accept_and_reject() {
     let ends = BTreeSet::new();
     let words = BTreeSet::from(["final"]);
     let side = AcceptanceSide {
+        silence: None,
         definition: &Acceptance::Rejected,
         refused_everywhere: true,
         refusal: None,
@@ -1302,6 +1303,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
     ));
     let no_trace = NotCompared::RejectedBeforeRun("no run".to_owned());
     let side = AcceptanceSide {
+        silence: None,
         definition: &Acceptance::Rejected,
         refused_everywhere: true,
         refusal: None,
@@ -1452,6 +1454,7 @@ fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_ste
         "{END}, {{ name = \"accepts\", kind = \"accepts\", required = true }}, {TICKS}"
     ));
     let side = AcceptanceSide {
+        silence: None,
         definition: &accepted,
         refused_everywhere: false,
         refusal: None,
@@ -2099,7 +2102,7 @@ fn an_entry_reports_its_distance_and_each_view_its_agreement() {
         {"implementation": "fake", "view": "end", "required": true, "compared": 3, "agreeing": 1},
         {"implementation": "fake", "view": "ticks", "required": true, "compared": 3, "agreeing": 2},
     ]);
-    let summary = summary(&rows, &[], &[]);
+    let summary = summary(&rows, &[], &[], false);
     assert_eq!(summary["views"], counts);
     let document = json!({"schema": COMPARE_SCHEMA, "rows": rows, "summary": summary,
                               "implementations": [{"name": "fake"}]});
@@ -2227,7 +2230,7 @@ fn an_end_view_row_summary_and_text_hold_no_trace() {
         json!({"implementation": "cpu", "program": "p", "required": true,
                                "failure": null, "views": rows}),
     ];
-    let summary = summary(&rows, &[], &[]);
+    let summary = summary(&rows, &[], &[], false);
     assert_eq!(
         summary.to_string(),
         r#"{"failures":0,"required":{"agree-up-to":0,"could-not-apply":0,"different":1,"equal":0,"not-compared":0},"verdicts":{"agree-up-to":0,"could-not-apply":0,"different":2,"equal":0,"not-compared":0},"views":[{"agreeing":0,"compared":1,"implementation":"cpu","required":true,"view":"writes"},{"agreeing":0,"compared":1,"implementation":"cpu","required":false,"view":"all"}]}"#
@@ -2294,7 +2297,7 @@ fn a_trace_document_is_labelled_as_testing() {
                        "views": [view]})
         })
         .collect::<Vec<_>>();
-    let summary = summary(&rows, &[], &[]);
+    let summary = summary(&rows, &[], &[], false);
     assert_eq!(
         summary["required"],
         json!({"equal": 0, "agree-up-to": 1, "different": 2, "could-not-apply": 0,

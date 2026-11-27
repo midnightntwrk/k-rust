@@ -114,6 +114,9 @@ struct Resolved {
     item: String,
     holds: Function,
     reason: Option<Function>,
+    /// Whether the flow declares the end `incomplete` (its reason the ticket of the work that
+    /// would give the program a value).
+    incomplete: bool,
 }
 
 /// A K flow's declared ends, resolved against its compiled definition ([`resolve`]), which give
@@ -286,6 +289,7 @@ fn resolved(
         item: end.function.clone(),
         holds,
         reason,
+        incomplete: end.incomplete,
     })
 }
 
@@ -544,10 +548,16 @@ impl KEnds {
                 refusals.push((item, None));
                 continue;
             };
-            let answer = self.reason(&end, reason);
+            let answer = self.reason_term(&end, reason);
             kept &= answer.kept;
             match answer.value {
-                Ok(text) => refusals.push((item, Some(text))),
+                // An incomplete end's reason is its ticket, the name of the work that would give
+                // the program a value. A domain value with no character in it names nothing, so
+                // the end states no ticket, as one without a reason function would; the program
+                // row's finding says so (`crate::expect::UNTICKETED_END`). Each end that holds
+                // gives its own refusal, so this holds of each, however many hold.
+                Ok(value) if declared.incomplete && blank(&value) => refusals.push((item, None)),
+                Ok(value) => refusals.push((item, Some(self.printed(&value)))),
                 Err(why) => {
                     return (
                         DeclaredEnd::Undecided(format!(
@@ -619,22 +629,24 @@ impl KEnds {
         Some((cells, paths))
     }
 
-    /// The reason `function` gives at `end`, as K text.
-    fn reason(&self, end: &Pattern, function: &Function) -> Answer<String> {
-        let answer = self.reason_term(end, function);
-        Answer {
-            value: answer.value.map(|value| {
-                self.printer.as_ref().map_or_else(
-                    || value.to_string(),
-                    |printer| {
-                        printer.print(&value, VALUE_CAP)["text"]
-                            .as_str()
-                            .map_or_else(|| value.to_string(), str::to_owned)
-                    },
-                )
-            }),
-            kept: answer.kept,
-        }
+    /// A reason's value as K text.
+    fn printed(&self, value: &Pattern) -> String {
+        self.printer.as_ref().map_or_else(
+            || value.to_string(),
+            |printer| {
+                printer.print(value, VALUE_CAP)["text"]
+                    .as_str()
+                    .map_or_else(|| value.to_string(), str::to_owned)
+            },
+        )
+    }
+
+    /// Whether the end `item` is one the flow declares `incomplete`.
+    #[must_use]
+    pub fn incomplete(&self, item: &str) -> bool {
+        self.ends
+            .iter()
+            .any(|end| end.incomplete && end.item == item)
     }
 
     /// The reason `function` gives at `end`, as a term: its value, where the evaluation ends at a
@@ -675,6 +687,16 @@ impl KEnds {
             kept: answer.kept,
         }
     }
+}
+
+/// Whether `value`, the value of an incomplete end's reason, names no ticket: a domain value
+/// (a `String`'s, say) with no character but white space. Any other term, a constructor's
+/// application above all, states something, and so does a domain value with a character.
+pub(crate) fn blank(value: &Pattern) -> bool {
+    matches!(
+        value,
+        Pattern::DomainValue { value, .. } if value.as_bytes().iter().all(u8::is_ascii_whitespace)
+    )
 }
 
 impl<T> Answer<T> {

@@ -47,12 +47,20 @@ test('a kompiled text reports one sentence of each form in its main module, none
   const text = fixture(`${caseDir}/definition.kompile-7.1.337-haskell.kore`)
   const found = erratumSentences(text, 'CASE')
   assert.deepEqual(
-    found.map(({ entry, module, sentenceIndex }) => ({ entry, module, sentenceIndex })),
+    found.map(({ entry, module }) => ({ entry, module })),
     [
-      { entry: setConcatOverlap, module: 'CASE', sentenceIndex: 261 },
-      { entry: cellCollectionNoJunk, module: 'CASE', sentenceIndex: 372 },
+      { entry: setConcatOverlap, module: 'CASE' },
+      { entry: cellCollectionNoJunk, module: 'CASE' },
     ],
   )
+  // The places are not pinned by number (the recorded text's order is the catalogue's to change):
+  // each is the place of one of CASE's axioms, as `KoreDefinition.sentences` finds them.
+  const axioms = new Set(
+    KoreDefinition.parse(text)
+      .sentences({ kind: 'Axiom' })
+      .map(({ module, index }) => `${module}#${index}`),
+  )
+  assert.ok(places(found).every((place) => axioms.has(place)), places(found).join(', '))
   assert.deepEqual(erratumSentences(text, 'K'), [])
 })
 
