@@ -3408,13 +3408,19 @@ impl Semantics {
         // The declared ends are asked only where no rule applies: a state a bound or a stop
         // ended the run at is not known to be one, so it has no class.
         let taken_steps = leaf.depth.saturating_add(u64::from(taken.is_some()));
-        let (halt, end, end_undecided) = if halt == Halt::Stuck && !self.ends.is_empty() {
-            match self.declared_end(&reached, taken_steps, options.condition_budget)? {
-                Ok(end) => (halt, Some(end), None),
-                Err(undecided) => (Halt::EndUndecided, None, Some(undecided)),
+        // Each refused end that holds is a refusal of its own (its end and its reason), so every
+        // one is read: where two or more hold, the report lists each (`refusals`).
+        let (halt, end, refusals, end_undecided) = if halt == Halt::Stuck && !self.ends.is_empty() {
+            match self.declared_ends_held(&reached, taken_steps, options.condition_budget, true)? {
+                Ok(ends) => {
+                    let end = ends.first().cloned();
+                    let refusals = if ends.len() > 1 { ends } else { Vec::new() };
+                    (halt, end, refusals, None)
+                }
+                Err(undecided) => (Halt::EndUndecided, None, Vec::new(), Some(undecided)),
             }
         } else {
-            (halt, None, None)
+            (halt, None, Vec::new(), None)
         };
         // The one path ends at the arrival the condition was last left undecided at.
         let undecided = oracle
@@ -3474,6 +3480,7 @@ impl Semantics {
             passed_stops,
             observations,
             end,
+            refusals,
             end_undecided,
             resume,
         })

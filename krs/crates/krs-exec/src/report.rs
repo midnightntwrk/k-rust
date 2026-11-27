@@ -972,8 +972,17 @@ pub struct RunReport {
     /// definition declares ends and the run ended where no rule applies ([`Halt::Stuck`]).
     /// A run a step bound or a stop ended has none, since its last state is not known to be one
     /// no rule applies to; omitted then, and always for a definition that declares no end.
+    /// Where several declared `refused` ends hold at it, the first of them in the order of
+    /// declaring package, module and item name; [`Self::refusals`] lists each.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end: Option<crate::RunEnd>,
+    /// Every declared `refused` end that holds at the run's end, in the order of declaring
+    /// package, module and item name, each with its reason, where two or more hold; empty
+    /// (omitted) otherwise. Each is a refusal of its own, its end and its reason, so the
+    /// definition gives several refusals there and none of them is the end's alone: a report
+    /// states them all, never only [`Self::end`]'s.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub refusals: Vec<crate::RunEnd>,
     /// Which declared end was left undecided, and why, when one was ([`Halt::EndUndecided`]);
     /// omitted otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -233,6 +233,9 @@ struct Record {
     /// In a definition that declares ends, the declared class of the run's end where it ended
     /// where no rule applies ([`krs_exec::RunReport::end`]).
     end: Option<krs_exec::RunEnd>,
+    /// Every refused end that holds at that end, in the definition's order, where two or more
+    /// do ([`krs_exec::RunReport::refusals`]); empty otherwise.
+    refusals: Vec<krs_exec::RunEnd>,
     /// In a definition that declares ends, the declared end left undecided where the run halted
     /// `end-undecided` ([`krs_exec::RunReport::end_undecided`]).
     end_undecided: Option<krs_exec::EndUndecided>,
@@ -254,6 +257,7 @@ impl Record {
             written: (BTreeMap::new(), None),
             stops: None,
             end: None,
+            refusals: Vec::new(),
             end_undecided: None,
             undeclared: false,
         }
@@ -320,6 +324,9 @@ impl Record {
         if let Some(end) = &self.end {
             document["end"] = json!(end);
         }
+        if !self.refusals.is_empty() {
+            document["refusals"] = json!(self.refusals);
+        }
         if let Some(undecided) = &self.end_undecided {
             document["end_undecided"] = json!(undecided);
         }
@@ -369,8 +376,12 @@ impl Record {
             }
             (None, Some((halt, steps)), None) => {
                 // The words of `krs run`'s status line, the declared end's included.
-                let (word, class) =
-                    exec::declared_end_clause(halt, self.end.as_ref(), self.end_undecided.as_ref());
+                let (word, class) = exec::declared_end_clause(
+                    halt,
+                    self.end.as_ref(),
+                    &self.refusals,
+                    self.end_undecided.as_ref(),
+                );
                 let _ = writeln!(
                     text,
                     "{}: ran, {word} after {steps} step{}{}{class}",
@@ -1032,6 +1043,7 @@ fn run_case(
             run,
             stops,
             end: report.end,
+            refusals: report.refusals,
             end_undecided: report.end_undecided,
             undeclared,
             ..Record::of(job.id.clone(), Verdict::Ran)
@@ -1060,6 +1072,7 @@ fn run_case(
         checked: Some(checked),
         stops,
         end: report.end,
+        refusals: report.refusals,
         end_undecided: report.end_undecided,
         undeclared,
         ..Record::of(job.id.clone(), verdict)
@@ -1199,6 +1212,7 @@ mod tests {
             written: (BTreeMap::new(), None),
             stops: None,
             end: None,
+            refusals: Vec::new(),
             end_undecided: None,
             undeclared: false,
         };
@@ -1244,6 +1258,7 @@ mod tests {
             written: (BTreeMap::new(), None),
             stops: None,
             end: None,
+            refusals: Vec::new(),
             end_undecided: None,
             undeclared,
         };

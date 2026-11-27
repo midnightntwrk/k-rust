@@ -261,6 +261,62 @@ pub fn finished(
 }
 "#;
 
+/// A definition at whose `trap CODE` two refused ends hold, `trapped` (reason `CODE`) and then
+/// `caught` (reason `CODE + 1`) in the source, and in the reverse order of item names, the
+/// order krs declares ends in.
+const TWO_REFUSALS: &str = r#"
+use k::builtin::{Int, KSequence};
+use k::{KItem, Term};
+
+k::sorts! {
+    Exp: KItem;
+}
+
+#[k::constructors(sort = Exp, result = k::KResult)]
+pub enum ExpSyntax {
+    #[k::syntax("trap {code}")]
+    Trap { code: Int },
+}
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell]
+    pub k: KSequence,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init(pgm: Exp) -> Self {
+        Self { k: k::k![pgm] }
+    }
+}
+
+/// A trap is refused, with its code.
+#[k::end(refused)]
+pub fn trapped(
+    code: Term<Int>,
+    k::cells! {
+        k: k::configuration::KCell(ExpSyntax::Trap { code }, ..),
+        ..
+    }: Machine,
+) -> Term<Int> {
+    code
+}
+
+/// A trap is refused here too, with its code plus one.
+#[k::end(refused)]
+pub fn caught(
+    code: Term<Int>,
+    k::cells! {
+        k: k::configuration::KCell(ExpSyntax::Trap { code }, ..),
+        ..
+    }: Machine,
+) -> Term<Int> {
+    code + 1
+}
+"#;
+
+const TWO_REFUSALS_PACKAGE: &str = "krs-cli-declared-ends-two-refusals";
 const ONE_ROOT_PACKAGE: &str = "krs-cli-declared-ends-one-root";
 const ONE_GROUP_ROOT_PACKAGE: &str = "krs-cli-declared-ends-one-group-root";
 
@@ -308,6 +364,12 @@ fn project() -> &'static Project {
                 ONE_GROUP_ROOT_PACKAGE,
                 "ORG-KRS-CLI-DECLARED-ENDS-ONE-GROUP-ROOT",
                 ONE_GROUP_ROOT.to_owned(),
+            ),
+            (
+                "two-refusals",
+                TWO_REFUSALS_PACKAGE,
+                "ORG-KRS-CLI-DECLARED-ENDS-TWO-REFUSALS",
+                TWO_REFUSALS.to_owned(),
             ),
         ] {
             let root = directory.path().join(member);
@@ -595,6 +657,50 @@ fn the_json_report_states_the_class_of_the_end() {
     assert_eq!(undecided.get("end"), None);
     assert_eq!(undecided["end_undecided"]["item"], "crate::waited");
     assert_eq!(undecided["end_undecided"]["budget_spent"], true);
+}
+
+/// Where two refused ends hold at a run's end, each is a refusal of its own (its end and its
+/// reason): the status line names every one with its reason, and the JSON report lists each
+/// (`refusals`), in the order krs declares ends in (`caught` before `trapped`, the reverse of
+/// the source's), with `end` the first of them.
+#[test]
+fn a_run_reports_every_refusal_where_several_hold() {
+    let output = run_in(
+        "two-refusals",
+        TWO_REFUSALS_PACKAGE,
+        "two-refusals",
+        "trap 4",
+        &[],
+    );
+    assert_eq!(
+        status_line(&output),
+        "krs run: refused after 0 steps, at several refused ends, each its own refusal: \
+         `crate::caught`: `5`, `crate::trapped`: `4`; <k> starts with `trap 4`",
+        "{}",
+        text(&output.stderr)
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+
+    let output = run_in(
+        "two-refusals",
+        TWO_REFUSALS_PACKAGE,
+        "two-refusals-json",
+        "trap 4",
+        &["--output", "json"],
+    );
+    let document: Json = serde_json::from_slice(&output.stdout)
+        .unwrap_or_else(|error| panic!("{error}: {}", text(&output.stderr)));
+    let run = &document["run"];
+    assert_eq!(run["halt"], "stuck", "{run:#}");
+    assert_eq!(
+        run["refusals"],
+        json!([
+            {"class": "refused", "item": "crate::caught", "reason": 5, "reason_text": "5"},
+            {"class": "refused", "item": "crate::trapped", "reason": 4, "reason_text": "4"},
+        ]),
+        "{run:#}"
+    );
+    assert_eq!(run["end"], run["refusals"][0], "{run:#}");
 }
 
 /// The end document states the class, the end and the reason, and reads back as an expectation

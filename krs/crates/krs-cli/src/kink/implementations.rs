@@ -63,7 +63,9 @@ use serde_json::{Value, json};
 use super::inputs::{KrsInputs, ManifestFiles};
 use super::observe::KrsObservations;
 use super::projections::{KrsProjections, Observation, leaves, within};
-use super::render::{Observer, Observers, read_ends, unstated, with_declared_classes};
+use super::render::{
+    ClassesNotRead, Observer, Observers, read_ends, unstated, with_declared_classes,
+};
 use crate::DEFAULT_VIEW_BUDGET;
 
 /// The vocabulary of one emission, over the decoder's native compile and the corpus's
@@ -345,6 +347,18 @@ fn answer_end(semantics: &Semantics, cells: &Value) -> Result<End, String> {
     semantics
         .read_end(&json!({"halt": Halt::Stuck.as_str(), "cells": cells}))
         .map_err(|error| error.to_string())
+}
+
+/// The judgment of an answer's refusal against ends to which [`with_declared_classes`] gives no
+/// class. Where two or more refused ends hold at an end, each is a refusal of its own (its end
+/// and its reason), so the definition gives several answers there: the answer's one refusal
+/// against them is a question of inclusion, `SeveralEnds`, whose detail lists every refusal in
+/// the definition's order. Else the comparison is undecided.
+fn refusal_not_judged(not_read: &ClassesNotRead) -> RefusalJudged {
+    match not_read {
+        ClassesNotRead::Several(_) => RefusalJudged::SeveralEnds(not_read.detail()),
+        ClassesNotRead::Undecided(reason) => RefusalJudged::Undecided(reason.clone()),
+    }
 }
 
 /// A `rejected` answer's `refused` (`{end, reason}`) read as an end document's declared class
@@ -863,7 +877,8 @@ impl Vocabulary for KrsImplementations {
     /// Each definition end gets its declared class as an expectation's comparison gives it
     /// ([`with_declared_classes`]), and is compared with the answer's refusal under a comparison
     /// of no cell, so only the parts of the declared class both state decide
-    /// ([`krs_exec::Semantics::compare_ends`]).
+    /// ([`krs_exec::Semantics::compare_ends`]). An end at which several refused ends hold is
+    /// several refusals, every one reported in the definition's order ([`refusal_not_judged`]).
     fn judge_refusal(&self, question: &RefusalQuestion<'_>) -> Result<RefusalJudged, String> {
         self.inputs
             .with_semantics_mut("comparing an implementation's refusal", |semantics| {
@@ -876,7 +891,7 @@ impl Vocabulary for KrsImplementations {
                 let ends =
                     match with_declared_classes(semantics, question.ends, ends, &class, left_out) {
                         Ok(ends) => ends,
-                        Err(reason) => return Ok(RefusalJudged::Undecided(reason)),
+                        Err(not_read) => return Ok(refusal_not_judged(&not_read)),
                     };
                 let comparison = Comparison {
                     compare: Some(Vec::new()),

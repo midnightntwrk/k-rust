@@ -419,6 +419,73 @@ fn several_refused_ends_that_hold_list_every_refusal() {
     assert_eq!(trap.get("declared_end"), None, "{trap:#}");
 }
 
+/// Only `rejecting` ([`FAKE`]), on acceptance: it rejects `n = 1` naming `crate::trapped`,
+/// reason 1.
+const REJECTING: &str = "[[implementation]]\nname = \"rejecting\"\n\
+     command = [\"sh\", \"fake.sh\", \"rejects\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
+     views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n";
+
+/// Where two refused ends hold at one end, the declared class an expectation and an answer's
+/// refusal are compared with is several refusals, every one reported in the definition's order
+/// (`crate::caught` before `crate::trapped`, the reverse of the source's order): an
+/// expectation naming one of them is inconclusive, its detail naming each; one stating the
+/// class alone holds, since each is `refused`; and a rejection naming one of them is not
+/// compared, as one refusal against several, its detail naming each.
+#[test]
+fn several_refused_ends_are_reported_where_a_class_is_compared() {
+    let package = Package::with_implementations(
+        &[
+            (
+                "trap",
+                "[inputs]\nn = 1\n\n[expect]\nhalt = \"stuck\"\nclass = \"refused\"\nend = \"crate::trapped\"\nreason = 1\ncompare = [\"n\"]\ncells = { n = 1 }\n",
+            ),
+            (
+                "class",
+                "[inputs]\nn = 1\n\n[expect]\nhalt = \"stuck\"\nclass = \"refused\"\ncompare = [\"n\"]\ncells = { n = 1 }\n",
+            ),
+        ],
+        REJECTING,
+        None,
+    );
+    package.write("src/lib.rs", &LIBRARY.replace("/*ASSUMED*/", CAUGHT));
+    // Each refusal, in the definition's order, as a detail names it.
+    let in_order = |detail: &str| {
+        let caught = detail.find("`crate::caught` (reason `1`)");
+        let trapped = detail.find("`crate::trapped` (reason `1`)");
+        caught
+            .zip(trapped)
+            .is_some_and(|(caught, trapped)| caught < trapped)
+    };
+
+    let document = json_of(&package.kink("coverage", &[]));
+    let trap = program(&document, "cases/trap.toml");
+    assert_eq!(trap["ends"][0]["declared"], "several-ends", "{trap:#}");
+    let expectation = &trap["expectation"];
+    assert_eq!(expectation["verdict"], "inconclusive", "{trap:#}");
+    assert!(
+        expectation["detail"].as_str().is_some_and(in_order),
+        "{trap:#}"
+    );
+    let class = program(&document, "cases/class.toml");
+    assert_eq!(class["expectation"]["verdict"], "holds", "{class:#}");
+
+    let document = json_of(&package.kink("compare", &[]));
+    let accepts = document["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .find(|row| row["program"] == "cases/trap.toml")
+        .and_then(|row| row["views"].as_array())
+        .and_then(|views| views.iter().find(|view| view["view"] == "accepts"))
+        .unwrap_or_else(|| panic!("no accepts view of trap: {document:#}"));
+    assert_eq!(accepts["verdict"], "not-compared", "{accepts:#}");
+    assert_eq!(accepts["reason"], "several-ends", "{accepts:#}");
+    assert!(
+        accepts["detail"].as_str().is_some_and(in_order),
+        "{accepts:#}"
+    );
+}
+
 /// A gap is no finding where an expectation the flow checks states `class = "none"`, the
 /// expectation scoped to the flow's facet (`expect_for.main`) as well as `expect`; one scoped to
 /// another facet is not read, so the gap it expects stays a finding.
