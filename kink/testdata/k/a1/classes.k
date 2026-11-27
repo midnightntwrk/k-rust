@@ -10,6 +10,10 @@
 // domains.md 1570) and 2.0 at N = 2, where they converted `Int2Float(0, 53, 11)`, which K1 marked
 // `float-rounding` and k-rust's AM-5 determines as +0.0 since GAP A2: the probe reads the zero
 // through no open value but its own class, the control a nonzero value as before.
+// k-rust floatrows (`d5ed006fc3`, kk:t143-float-special-operands): that zero difference is now
+// itself marked (`FLOAT.sub`, `signed-zero`, row float-zero-result-sign), and `nan`'s quotient at
+// that zero divisor too (`FLOAT.div`, `outside-domain`, row float-zero-divisor), so each probe
+// lists those marks before its own class; the controls read no zero and list nothing.
 // `i2f` converts to binary32 and `rt` takes a square root; since GAP A2 both are determined where
 // K1 marked them `float-rounding` (AM-4 and AM-5: an integer the format does not hold, 0, an
 // inexact root), and `rt` of a negative radicand keeps its `outside-domain` mark. The hooks of K1's other classes have no rule here: `hex-case`, `byte-encoding` and
