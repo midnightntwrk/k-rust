@@ -439,6 +439,15 @@ pub struct SymbolAttributes {
     /// ([`SymbolDeclaration`]): it is read from another sort's collection once every sort is
     /// known, so it is false until then.
     pub(crate) cell_collection_instance: bool,
+    /// The closure of the overload family the symbol is a production of
+    /// (`definition::OverloadGraph::family`), `None` where it overloads no symbol and none
+    /// overloads it. Under kk:t407-overload-uncovered, separating an application of a production
+    /// of a family of constructor productions from a term of another root, or decomposing two
+    /// applications of it into their arguments, is `overload-equal`'s distinctness at uncovered
+    /// arguments, which work makes only where the family's reading separates them
+    /// (`open_point::separates_overloaded`). Not part of the declaration: it is read from the
+    /// definition's overload axioms once every symbol and sort is known.
+    pub(crate) overload_family: Option<crate::definition::FamilyClosure>,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -504,6 +513,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             result_collection,
             stated,
             cell_collection_instance: false,
+            overload_family: None,
         }
     }
 }
@@ -532,6 +542,7 @@ impl SymbolAttributes {
             result_collection: None,
             stated: StatedSymbolFacts::default(),
             cell_collection_instance: false,
+            overload_family: None,
         }
     }
 
@@ -784,6 +795,8 @@ impl SymbolAttributes {
             stated,
             // Read from another sort's cell collection, not declared by this symbol.
             cell_collection_instance: _,
+            // Read from the definition's overload axioms, not declared by this symbol.
+            overload_family: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -2351,6 +2364,19 @@ impl Term {
             .is_some()
     }
 
+    /// Whether two different constructor-like terms ([`TermAttributes::constructor_like`]) may
+    /// be read as different values. Their difference is read through the positions where they
+    /// differ: an ordinary root clash or a different literal separates them in every reading
+    /// of kk:t407-overload-uncovered, while a difference only at or below an application of a
+    /// production of a ruled overload family separates them by `overload-equal`'s
+    /// distinctness, or its injectivity, at uncovered arguments, which is made only where the
+    /// family's reading separates ([`crate::open_point::separates_overload_family`], which
+    /// records the reading or names the point). A collection that differs is read as one
+    /// position, the row's where either holds such an application.
+    pub(crate) fn constructor_like_terms_separate(&self, other: &Self) -> bool {
+        constructor_like_difference(self, other).is_none_or(crate::open_point::separates_overload_family)
+    }
+
     /// R-ground: restrict symbolic apartness to two concrete terms before minting [`head::Distinct`].
     /// Every subterm of a concrete term is concrete, so this preserves the ground decider's answers.
     #[must_use]
@@ -2861,6 +2887,91 @@ fn k_cells(kind: &TermKind) -> u8 {
 /// applications, or an application and an injection, whose values have different roots. A
 /// domain value against another root, and every collection, stay undecided there.
 #[deny(clippy::wildcard_enum_match_arm)]
+/// Where two different constructor-like terms differ only through the row
+/// kk:t407-overload-uncovered ([`Term::constructor_like_terms_separate`]), whether every family
+/// their difference passes through is closed under meets; `None` where some position separates
+/// them in every reading of it. Walks the differing argument and operand pairs from the roots:
+/// two applications of one symbol outside every ruled family, or two injections of one source
+/// and target, differ where some pair below does; a root of a ruled family on either side
+/// (directly or under one injection) is the row's position; any other differing pair (two
+/// symbols outside every family, two literals, two injections of different sorts, a
+/// collection) is separated in every reading, unless it is a collection holding an application
+/// of a ruled family.
+fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
+    let mut gated: Option<bool> = None;
+    let mut pending = vec![(left, right)];
+    while let Some((left, right)) = pending.pop() {
+        if left == right {
+            continue;
+        }
+        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[left, right]) {
+            gated = Some(gated.unwrap_or(true) && meet_closed);
+            continue;
+        }
+        match (left.kind(), right.kind()) {
+            (
+                TermKind::Application {
+                    symbol: left_symbol,
+                    sort_arguments: left_sorts,
+                    arguments: left_arguments,
+                },
+                TermKind::Application {
+                    symbol: right_symbol,
+                    sort_arguments: right_sorts,
+                    arguments: right_arguments,
+                },
+            ) if left_symbol.name == right_symbol.name
+                && left_sorts == right_sorts
+                && left_arguments.len() == right_arguments.len() =>
+            {
+                pending.extend(left_arguments.iter().zip(right_arguments.iter()));
+            }
+            (
+                TermKind::Injection {
+                    source: left_source,
+                    target: left_target,
+                    term: left_operand,
+                },
+                TermKind::Injection {
+                    source: right_source,
+                    target: right_target,
+                    term: right_operand,
+                },
+            ) if left_source == right_source && left_target == right_target => {
+                pending.push((left_operand, right_operand));
+            }
+            (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }, _)
+            | (_, TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
+                match [left, right]
+                    .into_iter()
+                    .filter_map(holds_ruled_overload)
+                    .reduce(|left, right| left && right)
+                {
+                    Some(meet_closed) => gated = Some(gated.unwrap_or(true) && meet_closed),
+                    None => return None,
+                }
+            }
+            _ => return None,
+        }
+    }
+    gated
+}
+
+/// Whether `term` holds an application of a production of a ruled overload family
+/// (`open_point::ruled_overload_family`) at any depth, and if so whether every such family is
+/// closed under meets.
+fn holds_ruled_overload(term: &Term) -> Option<bool> {
+    let mut held: Option<bool> = None;
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[term]) {
+            held = Some(held.unwrap_or(true) && meet_closed);
+        }
+        pending.extend(immediate_children(term.kind()));
+    }
+    held
+}
+
 fn distinct_roots_decide(left: head::FixedRoot, right: head::FixedRoot) -> bool {
     /// `Some(true)` for an application, `Some(false)` for an injection, `None` otherwise.
     #[deny(clippy::wildcard_enum_match_arm)]
@@ -3059,9 +3170,13 @@ fn apart_by_recursion(
     match apart_step(left, right, injections) {
         ApartStep::Apart(witness) => Some(witness),
         ApartStep::Undecided => None,
+        // Two applications of one overloaded production are apart through an argument pair only
+        // by the production's injectivity at uncovered arguments (kk:t407-overload-uncovered),
+        // which is asked once a pair is found apart, so nothing is read where none is.
         ApartStep::Arguments(same) if levels > 0 => same
             .pairs()
             .find_map(|(left, right)| apart_by_recursion(left, right, injections, levels - 1))
+            .filter(|_| crate::open_point::separates_overloaded(left, right))
             .map(|argument| head::Apart::through_argument(same, argument)),
         ApartStep::Operands(left, right) if levels > 0 => {
             apart_by_recursion(left, right, injections, levels - 1)
@@ -3087,12 +3202,24 @@ fn apart_on_work_list(
     right: Term,
     injections: &dyn Fn(&Term, &Term) -> InjectionComparison,
 ) -> Option<head::Apart> {
-    let mut frames = Vec::new();
+    let mut frames = Vec::<ApartFrame>::new();
     let mut next = Some((left, right));
     loop {
         if let Some((left, right)) = next.take() {
             let operands = match apart_step(&left, &right, injections) {
-                ApartStep::Apart(witness) => return Some(lift_apart(&frames, witness)),
+                // Lifted through an application pair of an overloaded production only by its
+                // injectivity at uncovered arguments (kk:t407-overload-uncovered): where the
+                // family's reading does not separate, that pair and every pair inside it is
+                // undecided, and its parent tries its next argument pair.
+                ApartStep::Apart(witness) => {
+                    match frames.iter().position(|frame| {
+                        !crate::open_point::separates_overloaded(&frame.left, &frame.right)
+                    }) {
+                        None => return Some(lift_apart(&frames, witness)),
+                        Some(refused) => frames.truncate(refused),
+                    }
+                    None
+                }
                 ApartStep::Undecided => None,
                 ApartStep::Arguments(_) => {
                     frames.push(ApartFrame {
@@ -3220,7 +3347,11 @@ fn apart_step<'t>(
     };
     match head::compare_roots(left_root, right_root) {
         head::RootComparison::Distinct(witness) => {
-            if distinct_roots_decide(left_root.root(), right_root.root()) {
+            // Distinct roots one of which is an overloaded production are apart only by
+            // `overload-equal`'s distinctness at uncovered arguments (kk:t407-overload-uncovered).
+            if distinct_roots_decide(left_root.root(), right_root.root())
+                && crate::open_point::separates_overloaded(left, right)
+            {
                 ApartStep::Apart(head::Apart::of_roots(witness))
             } else {
                 ApartStep::Undecided

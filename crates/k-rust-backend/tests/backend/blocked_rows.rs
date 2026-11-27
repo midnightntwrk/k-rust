@@ -608,13 +608,10 @@ fn an_overload_separation_under_an_instance_of_a_non_free_head_takes_no_reading(
 /// reading. Contrast: with `m` the family is closed, and the default run refutes the rule and
 /// records overload-equal ([`a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`]).
 ///
-/// Not yet so: the run ends `Stuck` naming nothing. The rule's initial match is Indeterminate
-/// (the matcher's gate defers the lifted pair), recovery by simplification does not refute it,
-/// and the unifier leaves one solution with the constraint `l(X, E) = r(c(), one())` (its gate
-/// keeps the clash as an equation); a later phase of the attempt refutes that constraint
-/// without a reading, reading `l` and `r` as free constructors.
+/// The unifier keeps the clash as the constraint `l(X, E) = r(c(), one())`, and the apartness
+/// search that simplifies it (`Term::apart_with`) asks the same gate at the two roots, so the
+/// constraint stays undecided and names the point.
 #[test]
-#[ignore = "overload-uncovered-arguments: a later phase of the rewrite attempt refutes l(X, E) = r(c(), one()) as two free-constructor roots"]
 fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     const UNCOVERED: &str = "go{}(r{}(c{}(), one{}()))";
     let open = overload_family_text(false);

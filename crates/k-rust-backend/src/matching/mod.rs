@@ -91,7 +91,7 @@ use k_rust_kore::kore::silence::Silence;
 use k_rust_kore::measure::{self, Algorithm, Counter};
 
 use crate::{
-    definition::{BackendDefinition, FamilyClosure},
+    definition::BackendDefinition,
     instance_normal::InstanceNormal,
     substitution::{Substitution, substitute},
     term::{
@@ -1768,7 +1768,7 @@ impl<'a> Matcher<'a> {
             // them, and the pair is left undecided elsewhere. Past a tentative decomposition a
             // refutation refutes nothing ([`Matcher::tentative_arguments`]), so no answer rests
             // on the separation and the reading is not consulted.
-            if let Some(meet_closed) = ruled_overload_family(self.definition, &[&pattern, &subject])
+            if let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
                 && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
             {
                 return if !self.tentative_arguments
@@ -2520,12 +2520,12 @@ impl<'a> Matcher<'a> {
         Some((pattern, subject))
     }
 
-    /// [`separates_overloaded_roots`] for a pair this matcher meets: past a tentative
-    /// decomposition a refutation refutes nothing ([`Matcher::tentative_arguments`]), so no
-    /// answer rests on separating an overloaded production there, and the reading is not
+    /// [`crate::open_point::separates_overloaded`] for a pair this matcher meets: past a
+    /// tentative decomposition a refutation refutes nothing ([`Matcher::tentative_arguments`]),
+    /// so no answer rests on separating an overloaded production there, and the reading is not
     /// consulted: the pair is left undecided, and nothing is recorded or stopped at.
     fn separates_overloaded_roots(&self, left: &Term, right: &Term) -> bool {
-        match ruled_overload_family(self.definition, &[left, right]) {
+        match ruled_overload_family(&[left, right]) {
             None => true,
             Some(_) if self.tentative_arguments => false,
             Some(meet_closed) => crate::open_point::separates_overload_family(meet_closed),
@@ -4078,37 +4078,9 @@ fn is_collection(kind: &TermKind) -> bool {
     )
 }
 
-/// Where some of `terms` is an application, directly or under one injection, of a production
-/// of an overload family that kk:t407-overload-uncovered rules (constructor productions only,
-/// [`FamilyClosure`]), whether every such family is closed under meets; `None` where none is.
-fn ruled_overload_family(definition: Option<&BackendDefinition>, terms: &[&Term]) -> Option<bool> {
-    let definition = definition?;
-    let mut ruled = None;
-    for term in terms {
-        let Some(symbol) = overload_head(term) else {
-            continue;
-        };
-        match definition.overloads().family(&symbol.name) {
-            Some(FamilyClosure::MeetClosed) => ruled = Some(ruled.unwrap_or(true)),
-            Some(FamilyClosure::NotMeetClosed) => ruled = Some(false),
-            Some(FamilyClosure::Unruled) | None => {}
-        }
-    }
-    ruled
-}
-
-/// Whether a refutation of `left` against `right` by their roots may be made, as far as
-/// kk:t407-overload-uncovered goes: where either is an application of a production of a ruled
-/// overload family, separating it from the other root is `overload-equal`'s distinctness at
-/// the uncovered arguments it reduces to, made only where the family's reading separates them
-/// (`open_point::separates_overload_family`); elsewhere the row has no say.
-pub(crate) fn separates_overloaded_roots(
-    definition: Option<&BackendDefinition>,
-    left: &Term,
-    right: &Term,
-) -> bool {
-    ruled_overload_family(definition, &[left, right])
-        .is_none_or(crate::open_point::separates_overload_family)
+/// [`crate::open_point::ruled_overload_family`], the one structural test of the row's scope.
+fn ruled_overload_family(terms: &[&Term]) -> Option<bool> {
+    crate::open_point::ruled_overload_family(terms)
 }
 
 fn is_overload_head(definition: Option<&BackendDefinition>, kind: &TermKind) -> bool {

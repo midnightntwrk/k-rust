@@ -355,6 +355,15 @@ impl Unifier<'_> {
                 let same_symbol = one_symbol(&left, &right).is_some();
                 let (left_head, right_head) = self.classify(&left, &right, same_symbol);
                 match unification_root_policy(left_head, right_head) {
+                    // Two applications of one overloaded production have equal arguments only
+                    // by its injectivity at uncovered arguments (kk:t407-overload-uncovered):
+                    // where the family's reading does not separate, the pair stays an equation.
+                    UnifierStep::Decompose(Decomposition::SameApplication(_))
+                        if !crate::open_point::separates_overloaded(&left, &right) =>
+                    {
+                        self.equations.push((left, right));
+                        Ok(())
+                    }
                     UnifierStep::Decompose(decomposition) => {
                         self.decompose(decomposition);
                         Ok(())
@@ -367,11 +376,7 @@ impl Unifier<'_> {
                     // (kk:t407-overload-uncovered), and where the family's reading does not
                     // separate them the pair stays an equation.
                     UnifierStep::Refute(_)
-                        if !crate::matching::separates_overloaded_roots(
-                            Some(self.definition),
-                            &left,
-                            &right,
-                        ) =>
+                        if !crate::open_point::separates_overloaded(&left, &right) =>
                     {
                         self.equations.push((left, right));
                         Ok(())

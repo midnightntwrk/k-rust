@@ -1883,6 +1883,44 @@ pub(crate) fn separates_overload_family(meet_closed: bool) -> bool {
     false
 }
 
+/// Where some of `terms` is an application, directly or under one injection, of a production
+/// of an overload family that kk:t407-overload-uncovered rules (constructor productions only,
+/// [`crate::definition::FamilyClosure`], carried by the symbol as
+/// `SymbolAttributes::overload_family`), whether every such family is closed under meets;
+/// `None` where none is. Structural: it reads the two roots alone, so every site that separates
+/// or decomposes two terms by their roots asks the one question.
+pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<bool> {
+    use crate::definition::FamilyClosure;
+    use crate::term::TermKind;
+    let mut ruled = None;
+    for term in terms {
+        let application = match term.kind() {
+            TermKind::Injection { term, .. } => term,
+            _ => *term,
+        };
+        let TermKind::Application { symbol, .. } = application.kind() else {
+            continue;
+        };
+        match symbol.attributes.overload_family {
+            Some(FamilyClosure::MeetClosed) => ruled = Some(ruled.unwrap_or(true)),
+            Some(FamilyClosure::NotMeetClosed) => ruled = Some(false),
+            Some(FamilyClosure::Unruled) | None => {}
+        }
+    }
+    ruled
+}
+
+/// Whether work may take `left` and `right` apart by their roots, or decompose two applications
+/// of one symbol into their arguments, as far as kk:t407-overload-uncovered goes: where either
+/// is an application, directly or under one injection, of a production of a ruled overload
+/// family, doing so is `overload-equal`'s distinctness (or injectivity, the same sentence's
+/// "does not produce the same value at different arguments") at the arguments it reduces to,
+/// made only where the family's reading separates them ([`separates_overload_family`], which
+/// records the reading or names the point); elsewhere the row has no say and nothing is read.
+pub(crate) fn separates_overloaded(left: &crate::term::Term, right: &crate::term::Term) -> bool {
+    ruled_overload_family(&[left, right]).is_none_or(separates_overload_family)
+}
+
 /// Whether a step takes `readings` at `point` ([`answer`] is [`Answer::Read`]); a rewrite step
 /// that does not stops there (the `open(<parameter>)` halt) whether its scope withholds or stops, since a
 /// step has no undecided answer of its own.

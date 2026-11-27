@@ -1092,7 +1092,7 @@ pub struct OverloadGraph {
 
 /// How kk:t407-overload-uncovered reads an overload family, a connected component of the
 /// overload relation, computed once at load ([`OverloadGraph::family`]).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum FamilyClosure {
     /// The family has a production declared `function`: the entry rules families of constructor
     /// productions only, and no reading is taken.
@@ -3568,7 +3568,7 @@ impl BackendDefinition {
         added: &BTreeSet<&str>,
         ordered: &[&kore::Module],
         sorts: BTreeMap<Name, SortInfo>,
-        symbols: BTreeMap<Name, Arc<Symbol>>,
+        mut symbols: BTreeMap<Name, Arc<Symbol>>,
         aliases: BTreeMap<String, AliasDefinition>,
         stated_sentences: &BTreeSet<SentenceKey>,
         passed_silences: Vec<(SentenceKey, Silence)>,
@@ -3712,6 +3712,14 @@ impl BackendDefinition {
         }
         let mut overloads = OverloadGraph::from_relations(overloads)?;
         overloads.close_families(&symbols, &sort_graph);
+        // Before any term is built from these symbols: each production carries its family's
+        // closure, which work reads where it separates or decomposes an application of it
+        // (`SymbolAttributes::overload_family`, kk:t407-overload-uncovered).
+        for (name, symbol) in &mut symbols {
+            if let Some(closure) = overloads.family(name) {
+                Arc::make_mut(symbol).attributes.overload_family = Some(closure);
+            }
+        }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
             ordered
                 .iter()
