@@ -26,7 +26,10 @@ use k_rust_backend::{
     open_point::{
         GapCause, OpenPoint, Parameter, ParameterReading, ReadingMode, RequestAnswer, read_request,
     },
-    proof::{ProofOptions, ProofResult, ProofStatus, prove_claim},
+    proof::{
+        ProofIndeterminateReason, ProofLeafOutcome, ProofOptions, ProofResult, ProofStatus,
+        prove_claim,
+    },
     rewrite::{ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern},
     search::{IncompleteSearch, SearchOptions, search_graph},
     simplify::SimplificationOptions,
@@ -58,7 +61,9 @@ const IS_VALUE: ParameterReading = ParameterReading {
 /// critical-pair check leaves untainted; the rule `go` rewrites `start` to the irreducible
 /// `vp(s(z))`, and the claim `go-claim` states that `start` reaches it. The rule `other`
 /// rewrites `begin` to the constructor term `m(z)`: its definedness rests on no reading, and a
-/// run from `begin` never meets `vp`.
+/// run from `begin` never meets `vp`. The rule `late` rewrites `hold(X)` to `vp(X)`, which the
+/// equation reduces at `X = z`, so the load cannot discharge it and it keeps its obligation for
+/// run time, where its instance at `hold(s(z))` is the irreducible `vp(s(z))`.
 fn definition(attributes: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
@@ -70,6 +75,7 @@ module MAIN
   symbol m{{}}(SortNat{{}}) : SortS{{}} [constructor{{}}()]
   symbol start{{}}() : SortS{{}} [constructor{{}}()]
   symbol begin{{}}() : SortS{{}} [constructor{{}}()]
+  symbol hold{{}}(SortNat{{}}) : SortS{{}} [constructor{{}}()]
   symbol vp{{}}(SortNat{{}}) : SortS{{}} [{attributes}]
   alias weakAlwaysFinally{{S}}(S) : S where weakAlwaysFinally{{S}}(@X:S) := @X:S []
   axiom{{R}} \implies{{R}}(
@@ -84,6 +90,10 @@ module MAIN
     \and{{SortS{{}}}}(begin{{}}(), \top{{SortS{{}}}}()),
     \and{{SortS{{}}}}(m{{}}(z{{}}()), \top{{SortS{{}}}}())
   ) [label{{}}("other")]
+  axiom{{}} \rewrites{{SortS{{}}}}(
+    \and{{SortS{{}}}}(hold{{}}(X:SortNat{{}}), \top{{SortS{{}}}}()),
+    \and{{SortS{{}}}}(vp{{}}(X:SortNat{{}}), \top{{SortS{{}}}}())
+  ) [label{{}}("late")]
   claim{{}} \implies{{SortS{{}}}}(
     \and{{SortS{{}}}}(start{{}}(), \top{{SortS{{}}}}()),
     weakAlwaysFinally{{SortS{{}}}}(vp{{}}(s{{}}(z{{}}())))
@@ -345,13 +355,53 @@ fn a_strict_step_by_a_rule_discharged_through_the_reading_halts_naming_it() {
     assert_eq!(default.readings(), [IS_VALUE], "{default:#?}");
     assert_eq!(trace(&default), ["go"], "{default:#?}");
 
-    // The strict proof of `go-claim` steps by `go` from `start` and halts there the same way.
+    // The strict proof of `go-claim` never steps: without a solver, whether `start` implies the
+    // destination `vp(s(z))` is undecided (a plain head is not free, `kk:t490`), and that is its
+    // one leaf, before any step by `go`. It takes no reading.
     let strict_proof = prove(&marked, ReadingMode::Strict);
     assert_eq!(strict_proof.readings, [], "{strict_proof:#?}");
     assert_eq!(
         strict_proof.status,
         ProofStatus::Indeterminate,
         "{strict_proof:#?}"
+    );
+    assert!(
+        matches!(
+            strict_proof.leaves.as_slice(),
+            [leaf] if leaf.outcome
+                == ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Implication)
+                && leaf.trace.is_empty()
+        ),
+        "{strict_proof:#?}"
+    );
+}
+
+/// A run-time use of the discharge rests on the reading too: `late` keeps its obligation, and
+/// its instance at `hold(s(z))` builds the irreducible `vp(s(z))`, whose definedness the step
+/// decides through `irreducible_application_is_defined`. A strict run halts there naming `late`
+/// and the parameter; a default run steps by `late` to `vp(s(z))` and records the reading.
+#[test]
+fn a_strict_run_time_use_of_the_discharge_halts_naming_the_parameter() {
+    let marked = definition(PLAIN_VALUE_PRODUCTION);
+    assert_eq!(rested_rules(&marked), ["go"]);
+    let strict = run_from(&marked, "hold{}(s{}(z{}()))", ReadingMode::Strict);
+    assert_eq!(strict.readings(), [], "{strict:#?}");
+    assert_eq!(trace(&strict), Vec::<&str>::new(), "{strict:#?}");
+    assert!(
+        matches!(
+            &strict.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                if rule_id == "late" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
+        ),
+        "{strict:#?}"
+    );
+    let default = run_from(&marked, "hold{}(s{}(z{}()))", ReadingMode::Default);
+    assert_eq!(default.readings(), [IS_VALUE], "{default:#?}");
+    assert_eq!(trace(&default), ["late"], "{default:#?}");
+    assert_eq!(
+        default.pattern.term,
+        internal_term(&marked, "vp{}(s{}(z{}()))"),
+        "{default:#?}"
     );
 }
 

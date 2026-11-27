@@ -985,7 +985,8 @@ fn search_graph_using(
 /// with: every path reads them. `None` in strict mode, where every initial state answers
 /// `open(mint-literal-out-of-range)` instead ([`open_initial_state`]). The readings `definition`'s
 /// load rests on (`BackendDefinition::load_readings`) are noted with them, so every path carries
-/// those too; a strict search takes none of them and still explores.
+/// those too; a strict search takes none of them here and still explores, stopping only at a
+/// step that rests on one (`open_point::rests_on_load_reading`).
 fn request_literal_readings(
     definition: &BackendDefinition,
     literals: &[std::sync::Arc<str>],
