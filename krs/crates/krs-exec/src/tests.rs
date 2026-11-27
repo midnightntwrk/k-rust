@@ -1471,7 +1471,7 @@ fn a_result_resting_on_readings_labels_each_reading() {
 }
 
 /// A reading is decided where the registry krust is built with decides its parameter and gives
-/// it there (t440's default `hookless-token-literal = distinct-elements`); another reading of a
+/// it there (t410's default `rule-with-two-priorities = priority-smaller`); another reading of a
 /// decided parameter, a reading at a pending row, and an unknown name are not. A pick a policy row
 /// takes is decided too, since the policy fixes one answer per case. Only the undecided
 /// ones give a reason a result may end otherwise, and only the decided ones are listed as such.
@@ -1481,11 +1481,14 @@ fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
         parameter: parameter.to_owned(),
         reading: reading.to_owned(),
     };
-    let decided = reading(
-        "hookless-token-literal",
-        k_rust::k_rust_backend::open_point::DISTINCT_ELEMENTS,
-    );
-    let other = reading("hookless-token-literal", "unconstrained");
+    let two =
+        k_rust::k_rust_backend::open_point::Parameter::named("rule-with-two-priorities").unwrap();
+    assert!(matches!(
+        two.choice,
+        k_rust::k_rust_backend::open_point::Choice::Default("priority-smaller")
+    ));
+    let decided = reading(two.name, "priority-smaller");
+    let other = reading(two.name, "priority-larger");
     let pending = reading(
         k_rust::k_rust_backend::registry_rows::SUBSTR_OFF_RANGE,
         "some-reading",
@@ -1502,7 +1505,7 @@ fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
     );
     assert_eq!(
         super::decided_readings(std::slice::from_ref(&decided)),
-        ["hookless-token-literal = distinct-elements"]
+        ["rule-with-two-priorities = priority-smaller"]
     );
     // A policy fixes one answer per case: each pick it takes is decided, and listed as one.
     let policy =
@@ -1516,14 +1519,15 @@ fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
     let readings = [decided, pick, other, pending];
     let reason = super::undecided_readings(&readings).unwrap();
     assert!(
-        reason
-            .contains("(hookless-token-literal = unconstrained, substr-off-range = some-reading)"),
+        reason.contains(
+            "(rule-with-two-priorities = priority-larger, substr-off-range = some-reading)"
+        ),
         "{reason}"
     );
     assert_eq!(
         super::decided_readings(&readings),
         [
-            "hookless-token-literal = distinct-elements",
+            "rule-with-two-priorities = priority-smaller",
             "rule-owise-beside-priority = priority-owise"
         ]
     );
