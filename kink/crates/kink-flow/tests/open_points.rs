@@ -212,6 +212,14 @@ fn runs(
     (flow, specification, mutations): (String, String, String),
     modes: &[RunMode],
 ) -> Vec<(Vec<Value>, bool)> {
+    let dir = flow_dir(name, (flow, specification, mutations));
+    let runs = modes.iter().map(|mode| rows_in(&dir, *mode)).collect();
+    let _ = fs::remove_dir_all(&dir);
+    runs
+}
+
+/// A fresh directory named `name` holding the flow `(flow, specification, mutations)`.
+fn flow_dir(name: &str, (flow, specification, mutations): (String, String, String)) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("kink-flow-open-points-{}", std::process::id()))
         .join(name);
@@ -221,9 +229,50 @@ fn runs(
     fs::write(dir.join("MUTATIONS.toml"), mutations).unwrap();
     fs::write(dir.join("open.k"), specification).unwrap();
     fs::write(dir.join("programs/five.open"), "go(5)\n").unwrap();
-    let runs = modes.iter().map(|mode| rows_in(&dir, *mode)).collect();
+    dir
+}
+
+/// The leaves of the mutant `id`'s run of the program `five`, in the flow `fixture`, as kink's
+/// adapter gives them (kink-native `ExecutionAdapter::execute`, a state set in kink's reading
+/// mode) under the flow's budget: what a row's kill or verdict on that program rests on.
+fn mutant_leaves(
+    name: &str,
+    fixture: (String, String, String),
+    id: &str,
+) -> Vec<kink_native::execution::AdaptedLeaf> {
+    let dir = flow_dir(name, fixture);
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    let admission = kink_flow::admit::admit(&manifest);
+    let spec = admission.spec.as_ref().expect("admitted");
+    let five = admission
+        .programs
+        .iter()
+        .find(|program| program.id == "five")
+        .and_then(|program| program.outcome.as_ref().ok())
+        .expect("five admitted")
+        .initial_state
+        .clone();
+    let mutation = MutationList::read(&dir.join("MUTATIONS.toml"))
+        .unwrap()
+        .mutations
+        .into_iter()
+        .find(|mutation| mutation.id == id)
+        .unwrap();
+    let mutation = kink_flow::mutation::resolve(&manifest, &spec.loaded, &mutation).unwrap();
+    let mutant = spec.validator.validate(&mutation.patch).unwrap();
+    let mut backend =
+        kink_corpus::admission::input_backend(&mutant, &manifest.spec.main_module).unwrap();
+    let execution = kink_native::execution::ExecutionAdapter::with_profile(
+        kink_native::execution::SolverProfile::BUILD,
+    )
+    .execute(
+        &mut backend,
+        &five,
+        kink_flow::results::execution_budget(manifest.budget),
+    )
+    .unwrap();
     let _ = fs::remove_dir_all(&dir);
-    runs
+    execution.leaves().to_vec()
 }
 
 fn rows_in(dir: &Path, mode: RunMode) -> (Vec<Value>, bool) {
@@ -387,10 +436,22 @@ fn a_settled_end_beside_an_open_path_and_an_undefined_step_kills_one_sidedly() {
 /// `rewrite/step.rs` `with_blocking_reading`): the mutant's run is complete, its one end the
 /// `Trivial` leaf's pre-step configuration `zop(5)`, which the baseline's 5 does not match, so the
 /// mutation is killed under that decided reading (kink `trust.md`, "What every verdict holds
-/// under"). A strict run, kink's until KDEFRUN (v10), stopped there instead, taking no reading,
-/// and the row was `unknown` naming the point.
+/// under"). The mutant's one leaf records that reading, `applied-blocks` of
+/// `rule-blocks-with-undefined-result` (`kk:t03-applied-rule-blocks`). A strict run, kink's until
+/// KDEFRUN (v10), stopped there instead, taking no reading, and the row was `unknown` naming the
+/// point.
 #[test]
 fn an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks() {
+    let leaves = mutant_leaves(
+        "zop-leaves",
+        ends(&[("to-zop", "zop(I)")], Function::None),
+        "to-zop",
+    );
+    let [leaf] = leaves.as_slice() else {
+        panic!("{leaves:#?}")
+    };
+    assert_eq!(leaf.halt, kink_native::execution::HaltClass::Trivial);
+    assert_eq!(leaf.readings, ["kk:t03-applied-rule-blocks#applied-blocks"]);
     let rows = rows("zop", ends(&[("to-zop", "zop(I)")], Function::None));
     let zop = row(&rows, "to-zop");
     assert_eq!(zop["status"], "killed", "{zop:#}");
