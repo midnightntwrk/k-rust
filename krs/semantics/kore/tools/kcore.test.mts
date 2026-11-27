@@ -65,12 +65,20 @@ for (const [refusal, kind] of [
   });
 }
 
-for (const refusal of ["preludeDiffers", "cellShape"]) {
-  test(`incomplete reader names its ${refusal} ticket as a K String`, async () => {
-    oracle({ refusal, refusal_kind: "unsupported" });
-    expect(await respond(request, options)).toEqual({
-      end: "rejected", refused: { end: "answerUnsupported", reason: `"kcore:${refusal}"` },
-      message: "KCore: reader diagnostic", readings,
+test("an incomplete reader forwards the oracle's ticket verbatim", async () => {
+  const ticket = '  "ticket supplied by oracle"  ';
+  oracle({ refusal: "preludeDiffers", refusal_kind: "unsupported", ticket });
+  expect(await respond(request, options)).toEqual({
+    end: "rejected", refused: { end: "answerUnsupported", reason: ticket },
+    message: "KCore: reader diagnostic", readings,
+  });
+});
+
+for (const [label, ticket] of Object.entries({ missing: undefined, blank: " \t ", nonString: 42 })) {
+  test(`an incomplete reader with a ${label} ticket cannot reject`, async () => {
+    oracle({ refusal: "preludeDiffers", refusal_kind: "unsupported", ticket });
+    expect(await respond(request, options)).toMatchObject({
+      end: "could-not-apply", reason: expect.stringContaining("no ticket for an unsupported refusal"),
     });
   });
 }
@@ -145,6 +153,7 @@ if (!hasOracle) {
   console.warn(`Skipping live oracle tests: ${reason}`);
 }
 for (const [document, expected] of [
+  ["texts/t410-two-priority-attributes/kore-k.toml", { refusal: "preludeDiffers", refusal_kind: "unsupported", ticket: '"kcore:preludeDiffers"' }],
   ["texts/t412-ill-sorted-application/kore-k.toml", { refusal: "illSortedApplication", refusal_kind: "no-meaning" }],
   ["native/controls/c82-mainmod-t462-module-absent/kore-k.toml", { reason: expect.stringContaining("requested T462-NO-SUCH-MODULE") }],
   ["native/controls/c75-dd-t03-applied-blocks/kore-k.t03-applied-rule-blocks.applied-blocks.toml", { reason: expect.stringContaining("READINGS") }],
@@ -162,6 +171,7 @@ for (const [document, expected] of [
     const [status, record] = await Promise.all([proc.exited, new Response(proc.stdout).json()]);
     expect(status).toBe(0);
     expect(record).toMatchObject({ oracle: false, ...expected, readings: expect.arrayContaining(readerConvention) });
+    if (!("ticket" in expected)) expect(record).not.toHaveProperty("ticket");
   }, 60_000); // These cases run the real Lean oracle.
 }
 

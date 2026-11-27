@@ -66,9 +66,10 @@ function verdict(record: unknown, definition: string, status: number) {
       return { end: "rejected", refused: { end: "answerRefused" }, message, readings: ids };
     }
     if (record.refusal_kind === "unsupported") {
-      // An incomplete end takes its ticket as K String literal text, including the quotes.
-      const reason = JSON.stringify("kcore:" + record.refusal);
-      return { end: "rejected", refused: { end: "answerUnsupported", reason }, message, readings: ids };
+      if (typeof record.ticket !== "string" || !record.ticket.trim()) {
+        throw new Error("kcore oracle gave no ticket for an unsupported refusal");
+      }
+      return { end: "rejected", refused: { end: "answerUnsupported", reason: record.ticket }, message, readings: ids };
     }
   }
   return { end: "could-not-apply", reason: "KCore gave no answer: " + record.reason, readings: ids };

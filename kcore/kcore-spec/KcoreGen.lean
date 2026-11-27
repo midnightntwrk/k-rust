@@ -4335,8 +4335,13 @@ def oracleOne (path : String) (readInput : IO (Option String)) (expected : Optio
       | return ← fail "KCore requires the empty native READINGS assignment"
     unless h.ident.name == "readings" do return ← fail "expected the native readings pattern"
   match Parse.parse k with
-  | .error r => return [("oracle", .bool false), ("reason", .str s!"the text is refused by the reader ({r.toText})"),
-      ("refusal", .str r.reason.name), ("refusal_kind", .str r.reason.kind.name), ("detail", .str r.detail)]
+  | .error r =>
+    let kind := r.reason.kind
+    let ticket := match kind with
+      | .unsupported => [("ticket", Lean.Json.str (Kore.Printer.strLit ("kcore:" ++ r.reason.name)))]
+      | _ => []
+    return [("oracle", .bool false), ("reason", .str s!"the text is refused by the reader ({r.toText})"),
+      ("refusal", .str r.reason.name), ("refusal_kind", .str kind.name), ("detail", .str r.detail)] ++ ticket
   | .ok d =>
     let c := d.sem
     let .ok ready := CExec.ready? c | return [("oracle", Lean.Json.bool false), ("execReady", Lean.Json.bool false),
