@@ -1824,14 +1824,15 @@ private def injectiveAt? (ax : Kore.Axiom) : Option String :=
   | .implies _ (.and _ [.app h _ _, .app _ _ _]) _ => some h.ident.name
   | _ => none
 
-/-- No injectivity at `q`, which t401 admits only because `function{}()` is absent: the injectivity
-sentences of spec's conventions and of every reading are at `constructor{}()` symbols (t396) and at
-`inj` (t399); t400's sentences are no injectivity. -/
+/-- The `ctorNoConfusion` reading (t396) skips the constructor `g` carrying `unit{}(e{}())`
+(kk:t100-ctor-unit [ruling.kore] (4)). On this text it supplies injectivity at `e`, `o1`, `o2`
+and `dotk`, and t399 supplies it at the four injections. t401 admits `q` for apartness only,
+and t400's value sentences supply no injectivity. -/
 example : ((readingAxioms injText .ctorNoConfusion ++ injAxioms injText ++ ctorApartAxioms injText ++
       readingAxioms injText .ctorsForSort ++ ((ConvReading.ctorOneValue :: ConvReading.ctorDefined ::
         [.overloadEqual, .overloadEqualCoveredOnly, .overloadDistinct, .overloadAsWritten]).flatMap
           fun C => (convReadingAxioms injText C).map (·.2))).filterMap injectiveAt?) =
-    ["e", "g", "o1", "o2", "dotk", "inj", "inj", "inj", "inj"] := by decide
+    ["e", "o1", "o2", "dotk", "inj", "inj", "inj", "inj"] := by decide
 
 /-- The overload family `o1`, `o2`: out of t401's scope, and t407's readings state nothing (no form). -/
 example : overloadNamed injText "o1" ∧ overloadNamed injText "o2" ∧ !overloadNamed injText "e" ∧
