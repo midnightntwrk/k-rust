@@ -1,9 +1,9 @@
 id = "t176-count-empty-needle"
 kind = "text"
 family = "strings"
-subject = 'countAllOccurrences with an empty needle, here countAllOccurrences("ab", ""): the symbol is total and its equation, read at the empty needle, gives c = 1 + c.'
+subject = 'countAllOccurrences with an empty needle, here countAllOccurrences("ab", ""): the symbol is total, the prose counts the occurrences of the empty string, at 0, 1 and 2, and its equation, read at the empty needle, gives c = 1 + c.'
 retro = ["ST5"]
-rests_on = ["kk:t190-eq-ens-total", "kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
+rests_on = ["kk:t185-find-empty-needle", "kk:t190-eq-ens-total", "kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1855 (K 7.1.337)", quote = 'syntax Int ::= "countAllOccurrences" "(" haystack: String "," needle: String ")" [function, total, hook(STRING.countAllOccurrences)]' }
@@ -13,7 +13,7 @@ kompile = "not-run"
 status = "unsettled"
 reason = '''
 What is stated. countAllOccurrences is total (domains.md:1855; user_manual.md:546-548): c = countAllOccurrences("ab", "") is exactly one integer (kk:t296-total-silent-hook (1)). Where no sentence states a value, the reading under which it has none is rejected (t296 (4); kk:t405-hook-attribute B); where an equation gives it none, the text has no model (kk:t190-eq-ens-total (3); t296 (5)). Its second equation states countAllOccurrences(S, T) = 1 + countAllOccurrences(substrString(S, findString(S, T, 0) + lengthString(T), lengthString(S)), T) where findString(S, T, 0) >= 0 (1898-1899). findString finds the first occurrence of a substring from an index (1763-1765) and names no exception for the empty substring. The premise, occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i). By it the empty string occurs at every index from 0 to the length, so findString("ab", "", 0) is 0. No other sentence of K's text speaks of an empty needle. The substring from 0 to the length is "ab" itself (1751-1755; the pair is valid): the equation states c = 1 + c. No integer satisfies it: the equation holds only where c denotes nothing, and the declaration gives c one value. As at kk:t190-eq-ens-total (3), no model satisfies both sentences there, and every model applies the symbol to ("ab", ""), so the text has no model at all; it is not a count with no value.
-Where the readings part. Read as written, the equations leave every text that imports STRING without a model. The prose counts the number of times a string occurs within another (1848-1849). It does not say whether occurrences that overlap are counted. The premise here is the second equation at a non-empty needle, which both readings keep, and the occurrence premise above. The equation counts left to right without overlap: countAllOccurrences("aaa", "aa") is 1 + countAllOccurrences("a", "aa"), which is 1, though "aa" occurs at 0 and at 1. Counted so, an occurrence of the empty string takes no character, and the count finds it again at the same index without end. Counted by the indices at which it occurs it would be 3 at "ab", but that count is 2 at ("aaa", "aa"), against the equation at a non-empty needle, where both readings keep it. So the prose names no integer at the empty needle: read by the prose, a value exists and is not given. replaceAll(S, "", R) is replace at that count (1917) and shares the point.'''
+Where the readings part. Read as written, the equations leave every text that imports STRING without a model. The prose counts the number of times a string occurs within another (1848-1849). At a non-empty needle the equation counts left to right without overlap: countAllOccurrences("aaa", "aa") is 1 + countAllOccurrences("a", "aa"), which is 1, though "aa" occurs at 0 and at 1. At the empty needle the prose's count is n + 1 at a string of length n, 3 at "ab" (kk:t185-find-empty-needle (5)). The equation instead resumes where the occurrence at 0 ends, at 0, and meets that occurrence again without end. So two sentences of K's text on one operation part at the empty needle, as at kk:t186-replace-empty-needle (5): description takes the prose and gives 3; letter takes the equations as written, and the text has no model; rest holds of the value only what holds under every choice. replaceAll(S, "", R) is replace at that count (1917) and shares the point.'''
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -46,6 +46,12 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1848-1849 (K 7.1
 quote = "You can also count the number of times a string occurs within another string using `countAllOccurrences`."
 
 [[reading]]
+name = "description"
+statement = 'The prose holds at the empty needle: countAllOccurrences(S, "") is the number of occurrences of the empty string in S, one at each index from 0 to n (kk:t185-find-empty-needle (5)); the second equation is not read there.'
+answer = 'countAllOccurrences("ab", "") = 3'
+consequence = 'countAllOccurrences(S, "") = n + 1 at every string S of length n, and the text has models: the equation that states c = 1 + c is not read at the empty needle.'
+
+[[reading]]
 name = "letter"
 statement = "The equations of the module hold as written."
 answer = 'The text has no model: countAllOccurrences("ab", "") would be an integer c with c = 1 + c.'
@@ -53,6 +59,6 @@ consequence = "Every text that imports STRING has no model, since the equation i
 
 [[reading]]
 name = "rest"
-statement = "The prose counts occurrences and does not count those of the empty string; the equation is not read at the empty needle, and in each interpretation countAllOccurrences there is some integer (the symbol is total)."
+statement = 'The text does not choose between its prose and its equation at the empty needle: the equation is not read there, and in each interpretation countAllOccurrences("ab", "") is some integer (the symbol is total), 3 or another; the text holds of it only what holds under every choice.'
 answer = 'countAllOccurrences("ab", "") is the integer each interpretation gives, not named'
 consequence = "The point is unstated, as at kk:t170-substr-invalid-indices."
