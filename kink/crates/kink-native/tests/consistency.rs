@@ -1070,3 +1070,67 @@ fn an_inserted_constructor_is_admitted_on_its_source_reading() {
         assert_eq!(dropped, checked);
     });
 }
+
+/// The compiled definition of the K text `source`, main module `module`.
+fn compiled_text(name: &str, source: &str, module: &str) -> ValidatedDefinition {
+    use k_rust::{builtin, outer::ResolvedSource};
+    let baseline = kink_patch::Baseline::load(
+        ResolvedSource::new(name, source),
+        module,
+        None,
+        &mut |_: &str, required: &str| {
+            builtin::embedded(required).ok_or_else(|| format!("not embedded: {required}"))
+        },
+        &support::options(),
+    )
+    .unwrap();
+    NativeValidator::bind(baseline, CompileOptions::default())
+        .compile_baseline()
+        .unwrap()
+}
+
+/// The plain-symbol withhold (`kink_native::plain`) refuses a mutant that declares a plain symbol
+/// no written sentence states to have one value, before anything else is read: an `anywhere` rule
+/// whose right-hand side may be undefined makes `wrap` such a symbol, so the mutant that adds it
+/// is `PlainOneValue`, naming `wrap` alone. The baseline, where `wrap` is a constructor, is not.
+#[test]
+fn a_mutant_with_a_plain_symbol_without_a_one_value_sentence_is_refused() {
+    on_a_big_stack(|| {
+        let free = compiled_text(
+            "free.k",
+            r"
+            module PLAIN
+              imports INT
+              syntax S ::= mk(Int) [symbol(mk)] | wrap(Int) [symbol(wrap)]
+            endmodule
+            ",
+            "PLAIN",
+        );
+        let plain = compiled_text(
+            "plain.k",
+            r"
+            module PLAIN
+              imports INT
+              syntax S ::= mk(Int) [symbol(mk)] | wrap(Int) [symbol(wrap)]
+              rule wrap(X) => mk(X /Int 0) [anywhere]
+            endmodule
+            ",
+            "PLAIN",
+        );
+        let equations = CompiledEquations::of(&free).unwrap();
+        let baseline_facts = facts(&free);
+        assert_eq!(
+            admit_mutant(
+                &equations,
+                &baseline_facts,
+                &plain,
+                &SourceEffect::default()
+            ),
+            Err(MutantFailure::PlainOneValue(vec!["Lblwrap".to_owned()]))
+        );
+        assert!(!matches!(
+            admit_mutant(&equations, &baseline_facts, &free, &SourceEffect::default()),
+            Err(MutantFailure::PlainOneValue(_))
+        ));
+    });
+}

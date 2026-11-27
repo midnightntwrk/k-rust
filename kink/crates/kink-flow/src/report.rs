@@ -734,6 +734,15 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
              right-hand side or a rewrite rule instead; a narrowing ranked before another \
              equation of its function widens that one, and the mutant may have no model"
         }
+        "not-admitted" if reason == Some(kink_native::plain::PLAIN_ONE_VALUE_REASON) => {
+            "change the mutation, or wait for k-rust: the mutant declares a plain symbol (one with \
+             no constructor, function or macro attribute, such as `total` without `function`) \
+             that no written sentence states to have exactly one value, and k-rust still reads \
+             such an application as one value in places (ticket \
+             krust-plain-one-value-assumptions), so no verdict is drawn from the mutant; keep \
+             the attribute that gives the symbol its value, or state its one value as an axiom, \
+             until that ticket lands"
+        }
         "not-admitted" if reason == Some("stop-unresolved") => {
             "keep the stop's rule a labelled rewrite rule: the edit removes or renames the label a \
              rule of [stop] names, or turns that rule into an equation, so the observation the \

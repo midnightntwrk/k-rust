@@ -105,7 +105,10 @@
 //! to one input with different values leave the mutant with no model, and k-rust's verdict would
 //! be its listing order. k-rust's critical-pair check decides it over every pair of equations of
 //! a symbol the edit can change ([`kink_native::consistency`]); a pair not shown to join refuses
-//! the mutant as `InconsistentMutant`, invalid and outside the score. What the edit changes is read
+//! the mutant as `InconsistentMutant`, invalid and outside the score. Before that check, a
+//! claim-free mutant that declares a plain symbol no written sentence states to have one value is
+//! `PlainOneValue`, invalid and outside the score alike ([`kink_native::plain`]); a baseline
+//! that declares one refuses the campaign (`BaselineInvalid`). What the edit changes is read
 //! from the compiled definitions (re-pin R0c-fix-4): the symbols whose compiled equations differ
 //! from the baseline's, and those whose equations reach one, with kink-patch's source reading;
 //! the source reading is a fail-closed cross-check, and a compiled equation of a touched sentence
@@ -2372,6 +2375,22 @@ fn prepare_call(
         options.run.stop.when().is_some() || !options.run.observe.is_none(),
     )
     .map_err(|_| admission_failure(BaselineAdmission::Error))?;
+    // The plain-symbol withhold ([`kink_native::plain`]): no verdict is drawn from a baseline
+    // that declares a plain symbol no written sentence states to have one value. A definition
+    // that does not select here is left to the steps below, which refuse it as they did.
+    if let Ok(definition) = runtime.backend.select_definition(None) {
+        let plain = kink_native::plain::plain_without_one_value(&definition);
+        if !plain.is_empty() {
+            return Err(CampaignFailure::new(
+                CampaignFailureKind::BaselineInvalid,
+                format!(
+                    "{}: {}",
+                    kink_native::plain::PLAIN_ONE_VALUE_REASON,
+                    kink_native::plain::plain_one_value_detail(&plain)
+                ),
+            ));
+        }
+    }
     runtime.coverage = Some(RuleAuthors::of(&baseline));
     if let Some(bindings) = &session.bindings {
         runtime.tables = DefinitionTables::new()
@@ -3992,6 +4011,12 @@ pub fn claim_free_mutant(
         Err(MutantFailure::Uninternalizable(_)) => {
             return Err(MutantRefusal::new(
                 MutantScopeFailure::Infrastructure,
+                claims,
+            ));
+        }
+        Err(MutantFailure::PlainOneValue(_)) => {
+            return Err(MutantRefusal::new(
+                MutantScopeFailure::PlainOneValue,
                 claims,
             ));
         }

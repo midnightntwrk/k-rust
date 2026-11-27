@@ -11,8 +11,9 @@
 //!
 //! The check compiles no mutant, so `ok` means that the mutation resolves, not that `run` will
 //! judge it: a mutant that kink does not compile (an unbound variable in the replacement, say) or
-//! whose equations may have no model (`inconsistent-mutant`) is found only by `run`, as the status
-//! `not-admitted`.
+//! whose equations may have no model (`inconsistent-mutant`), or that declares a plain symbol no
+//! written sentence states to have one value (`plain-one-value`), is found only by `run`, as the
+//! status `not-admitted`.
 //!
 //! Warnings change no status:
 //! - `line-anchor`: an edit addressed by `line`, and `text-anchor`: one addressed by `find` alone.
