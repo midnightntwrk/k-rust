@@ -3017,7 +3017,9 @@ fn write_coverage(output: &mut String, coverage: &Coverage, keeps_label: &dyn Fn
 /// The registered code of an exec failure.
 pub(super) const fn diagnostic_code(error: &ExecError) -> Code {
     match error {
-        ExecError::Compile(_) | ExecError::Backend(_) => codes::exec::BACKEND,
+        ExecError::Compile(_) | ExecError::Backend(_) | ExecError::BuiltinSortHook { .. } => {
+            codes::exec::BACKEND
+        }
         ExecError::StrayProgram { .. }
         | ExecError::MissingProgram { .. }
         | ExecError::ProgramNotText { .. } => codes::exec::PROGRAM,

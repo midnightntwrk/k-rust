@@ -68,10 +68,10 @@
 // DEFAULT_END_RESTATES (a8's ruling (D), 1): default_end is a checked restatement, not a second
 // decision. At an entry with a default, where default_end is stated under exactly one reading, of
 // the entry's own default (its `reading`, or the pick of its `policy` that `readings` names), it must
-// equal that reading's end. The comparand is the reading's structured end, `[reading.end]` (a
-// `[[reading]]`'s `end`, in the form of `[ruling.kore].end`): a field PROPOSED with this check and
-// not yet in ../SCHEMA.md, so that no catalogue entry carries it yet. A reading without it, or a
-// default_end under several readings, is named on stdout as `unchecked` and fails nothing; a
+// equal that reading's end. The comparand is the reading's structured end, `[reading.kore.end]` (a
+// `[[reading]]`'s `kore.end`, in the form of `[ruling.kore].end`; ../SCHEMA.md 2.3, "The end under
+// a reading"). A reading without it, or a default_end under several readings, is named on stdout as
+// `unchecked` and fails nothing here (tools/check.py faults the first); a
 // disagreement is named as `mismatch` with the entry, the default and both ends, and fails `--check`
 // (and makes a write write nothing). Ends are compared by meaning through the binding (ENDS_AGREE).
 // ENDS_AGREE: two ends agree where they have one key and, for `open`, one set of ids; for `nomodel`,
@@ -215,8 +215,14 @@ const DEFAULT_END_RESTATES =
   "default_end restates the end of the reading its default names (a policy's: the pick its readings name), a checked restatement";
 const ENDS_AGREE =
   "two ends agree by key, by id set, or by finals matched one to one as canonical terms through the binding";
-// The comparand of DEFAULT_END_RESTATES: a [[reading]]'s structured end (PROPOSED, not in ../SCHEMA.md).
-const READING_END = "end";
+// The comparand of DEFAULT_END_RESTATES: a [[reading]]'s structured end, [reading.kore.end]
+// (../SCHEMA.md 2.3, "The end under a reading").
+const READING_END = "kore.end";
+// A reading's [reading.kore.end], undefined where it states none (no kore table, or no end in it).
+function readingEndOf(r: Record<string, unknown>): unknown {
+  const kore = r.kore;
+  return typeof kore === "object" && kore !== null && !Array.isArray(kore) ? (kore as Record<string, unknown>).end : undefined;
+}
 // The text DEFAULT_END_RESTATES's finals fixtures are read against, relative to the corpus root.
 const FIXTURE_TEXT = "texts/t410-two-priority-attributes/t410-two-priority-attributes.kore";
 
@@ -330,10 +336,11 @@ function restatement(entry: Record<string, unknown>, where: string, agree: (a: E
   const readings = Array.isArray(entry.reading) ? entry.reading as Record<string, unknown>[] : [];
   const r = readings.find((x) => x?.name === reading);
   if (r === undefined) throw new Refusal(`${where}: no [[reading]] named ${reading}`);
-  if (r[READING_END] === undefined) {
-    return { kind: "unchecked", why: `the reading ${reading} states no structured end (the proposed [reading.${READING_END}], in the form of [ruling.kore].end)` };
+  const written = readingEndOf(r);
+  if (written === undefined) {
+    return { kind: "unchecked", why: `the reading ${reading} states no structured end ([reading.${READING_END}], in the form of [ruling.kore].end)` };
   }
-  const readingEnd = endOf(r[READING_END], `${where} reading ${reading}.${READING_END}`);
+  const readingEnd = endOf(written, `${where} reading ${reading}.${READING_END}`);
   return agree(stated.end, readingEnd, `${where} default_end against ${reading}`)
     ? { kind: "agrees", reading }
     : { kind: "mismatch", parameter, reading, defaultEnd: stated.end, readingEnd };
@@ -936,7 +943,7 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   // DEFAULT_END_RESTATES without the binding: ends of keys other than finals, and the outcome's kind.
   const noFinals = (a: End, b: End, w: string): boolean => endsAgree(a, b, () => { throw new Refusal(`${w}: finals read without the binding`); }, () => null, w);
   const kindOf = (r: Restatement): string => r.kind === "agrees" ? `agrees:${r.reading}` : r.kind === "mismatch" ? `mismatch:${r.reading}` : r.kind;
-  const reading = (name: string, end?: unknown): Record<string, unknown> => end === undefined ? { name } : { name, [READING_END]: end };
+  const reading = (name: string, end?: unknown): Record<string, unknown> => end === undefined ? { name } : { name, kore: { end } };
   const restates: [string, Record<string, unknown>, string][] = [
     ["no default: none", entryOf(openOwn, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined, [reading("first", nomodelEnd)]), "none"],
     ["no default_end: none", entryOf(openOwn, undefined, single, [reading("first", nomodelEnd)]), "none"],
@@ -946,6 +953,7 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["a policy: the pick readings names", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, policy, [reading("first", { refused: "kk:t93-fixture" }), reading("second", nomodelEnd)]), "agrees:second"],
     ["a policy: the pick's end is another", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, policy, [reading("first", nomodelEnd), reading("second", { refused: "kk:t93-fixture" })]), "mismatch:second"],
     ["a reading with no structured end", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first")]), "unchecked"],
+    ["a reading's end outside kore is none", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [{ name: "first", end: nomodelEnd }]), "unchecked"],
     ["under two readings", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first", "other-point": "x" } }, single, [reading("first", nomodelEnd)]), "unchecked"],
     ["under another entry's default only", entryOf(openOwn, { ...nomodelEnd, readings: { "other-point": "x" } }, single, [reading("first", nomodelEnd)]), "unchecked"],
     ["a reading that is not the default's", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, single, [reading("second", nomodelEnd)]), "refused"],

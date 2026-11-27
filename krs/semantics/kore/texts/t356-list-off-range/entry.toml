@@ -171,18 +171,21 @@ name = "no-value"
 statement = "Each of these applications has no value, at every point named, a negative index of L[i <- v] included. No sentence states it; it is the candidate that reads each operation's description as holding of every value, so that none is left where no list or element fits."
 answer = "range(L, 1, 2), range(L, -1, 0), L[2], L[-3], L[-1 <- 9], L[2 <- 9], makeList(-1, 0), updateList(L, 1, ListItem(8) ListItem(9)), updateList(L, -1, ListItem(8)), updateList(L, -3, ListItem(8)), fillList(L, 1, 2, 0), fillList(L, -1, 1, 0) and fillList(L, -3, 1, 0) denote nothing."
 consequence = "A rule whose right side applies one of these symbols off range gives no successor there."
+value = "none"
 
 [[reading]]
 name = "from-back-update"
 statement = "L[i <- v], updateList and fillList read a negative index from the end, as L[i] does: at -size <= i <= -1 L[i <- v] sets the element L[i] gets, and at a negative index with -size <= index and index + N <= 0, N the size of src or the length, updateList and fillList replace the N elements starting at the one L[index] gets. Of the other points the text states nothing, each being what the interpretation gives."
 answer = "L[-1 <- 9] = ListItem(1) ListItem(9), updateList(L, -1, ListItem(8)) = ListItem(1) ListItem(8) and fillList(L, -1, 1, 0) = ListItem(1) ListItem(0); range(L, 1, 2), range(L, -1, 0), L[2], L[-3], L[2 <- 9], makeList(-1, 0), updateList(L, 1, ListItem(8) ListItem(9)), updateList(L, -3, ListItem(8)), fillList(L, 1, 2, 0) and fillList(L, -3, 1, 0) are what each interpretation gives: a value of the result sort, or none."
 consequence = "A consumer may compute L[i <- v] at negative indices in the list, and updateList and fillList at negative indices whose replaced elements lie in the list, as from the end."
+value = "some-or-none"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: in each interpretation each of these applications takes some value of its result sort or none, as the interpretation gives, and the text holds of it only what holds under every choice."
 answer = "range(L, 1, 2), range(L, -1, 0), L[2], L[-3], L[-1 <- 9], L[2 <- 9], makeList(-1, 0), updateList(L, 1, ListItem(8) ListItem(9)), updateList(L, -1, ListItem(8)), updateList(L, -3, ListItem(8)), fillList(L, 1, 2, 0), fillList(L, -1, 1, 0) and fillList(L, -3, 1, 0) are what each interpretation gives: a list (L[2] and L[-3]: a KItem), or none; for L[-1 <- 9], ListItem(1) ListItem(9) is one of the candidates, for updateList(L, -1, ListItem(8)) ListItem(1) ListItem(8), and for fillList(L, -1, 1, 0) ListItem(1) ListItem(0)."
 consequence = "A consumer may compute the six operations only at the indices their prose describes, and L[i <- v] only at 0 <= i < size, updateList and fillList only at 0 <= index; elsewhere a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
 
 [[note]]
 implementation = "kcore"

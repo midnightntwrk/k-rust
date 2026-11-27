@@ -110,12 +110,14 @@ name = "stated-laws-only"
 statement = "The attribute functional adds nothing to the text's theory: a symbol that carries it with no functional sentence behind it is under no such axiom, interpreted as any relation its other sentences allow. This reading is about functional only; it says nothing of hook or constructor."
 answer = "kseq(k, ks) and dotk each denote at least one element, by what K's text states through constructor{}() (kk:t396-ctor-attribute-alone (5)), and may denote several. One exception follows from append's equations: wherever x0 is in kseq(k, ks), kseq(k, append(ks, x1)) is append(x0, x1) and so at most one element (reason (6)). Other function{}() symbols whose equations apply kseq may add more. append has at most one value at every argument, because it carries function{}() (kk:t244-eq-many-valued-no-functional's convention). At dotk and at a kseq it is what its equations give; elsewhere it has no value or one, which no sentence names. A sentence that gives such a symbol no value at a point holds as written."
 consequence = "A reading that treats a K sequence as one value (a configuration's <k> cell as one element) adds a statement the text does not make, beyond the at-least-one value of kk:t396-ctor-attribute-alone (5); a text whose sentence states #Ceil(kseq(4, dotk)) = #Bottom as an axiom stands against that value, and has the models of its sentences only under kk:t396-ctor-attribute-alone's stated-laws-only (its (7))."
+value = "some-or-none"
 
 [[reading]]
 name = "functional-axiom"
 statement = "The attribute functional states the pattern for all x there is y with f(x) = y: the symbol has exactly one value at every argument, as though that sentence were written."
 answer = "kseq(k, ks), dotk and append(k1, k2) each denote exactly one element at every argument. append at an element of SortK that is neither dotk nor a kseq, if a model has one, has a value no sentence names. A sentence that gives such a symbol no value, or two, makes the text have no model."
 consequence = "Every K sequence is one value; a text whose axiom states #Ceil(kseq(4, dotk)) = #Bottom has no model."
+value = "some"
 
 [[observe]]
 file = "kore.txt"

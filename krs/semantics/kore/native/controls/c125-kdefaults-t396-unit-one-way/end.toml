@@ -50,8 +50,8 @@ c(1, 1) = {1} instead, c(x, x) is c(r, x)'s element and steps. The ends differ b
 answers unsupported("KK-WAVE0-L3-UNSTATED") (no case of the no-model check holds without c's one-way
 fact), which is not nomodel("kk:t100-ctor-unit"). This control kills the mutation, whose one edit is
 at rule t396-one-way (stated-laws-only at the apart fact, rule t396-apart, is the mutation
-t396-stated-laws-only-apart, which native/controls/c170-nomodel-t396-unit-ctor kills; c's apart fact
-against another symbol is never asked here, c being the one symbol of S that carries
+t396-stated-laws-only-taken-apart, which native/controls/c170-nomodel-t396-unit-ctor kills; c's apart
+fact against another symbol is never asked here, c being the one symbol of S that carries
 constructor{}()).
 '''
 

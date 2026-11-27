@@ -25,7 +25,7 @@
   `simplification(51)`), and as `simplification{}()` otherwise (`Presentation.simpArg`); the
   attribute has no meaning in Γ_D (KCORE-SPEC.md §9, decision D2).
 
-  The data are generated from krust's KORE of probe definitions (prelude/extract_builtin.py,
+  The data are generated from krust's KORE of probe definitions (prelude/extract_builtin.mts,
   BuiltinData.lean). That they are right does not matter for soundness: a KORE is tied only if
   `emit` prints it back, and `wf` checks the core's library is the union of its modules'. Their
   axioms enter Γ_D, so each hand-written one has a verdict (KCORE-AUDIT.md).

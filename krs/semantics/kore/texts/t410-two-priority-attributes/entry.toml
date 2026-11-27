@@ -65,12 +65,20 @@ name = "priority-smaller"
 statement = "The smaller of the stated numbers holds, whatever the order of the attributes, on a rewrite or an equation axiom: the axiom has 40."
 answer = "a steps to b alone: the axiom of 40 blocks the axiom of 50."
 consequence = "Beside a rewrite axiom of 50 of its sort that matches, the axiom blocks it; beside an equation axiom of 50 of its function whose premise holds with its own, it restricts that axiom."
+value = "not-a-value"
+
+[reading.kore.end]
+finals = ["Lblb{}()"]
 
 [[reading]]
 name = "priority-larger"
 statement = "The larger of the stated numbers holds, whatever the order of the attributes, on a rewrite or an equation axiom: the axiom has 60."
 answer = "a steps to c alone: the axiom of 50 blocks it."
 consequence = "Beside a rewrite axiom of 50 of its sort that matches, that axiom blocks this one; beside an equation axiom of 50 of its function whose premise holds with its own, that axiom restricts this one."
+value = "not-a-value"
+
+[reading.kore.end]
+finals = ["Lblc{}()"]
 
 [[note]]
 implementation = "kompile"
@@ -88,4 +96,11 @@ reason = "KCore's choice: a rewrite or equation axiom whose marks state two numb
 
 [[note]]
 implementation = "kore.k"
-text = "KD-PRIO (KDEFAULTS, k-rust-a8's ruling, 2026-11-27): the native kore.k computes this entry's default priority-smaller (parameter rule-with-two-priorities) in every run, the strict run included (kore.k section 2, ruleNum, the rule citing kk:t410-two-priority-attributes#priority-smaller): an axiom whose priority attributes state two or more numbers runs at the least of them, the span's least, whatever the order of the attributes, owise{}() beside them adding its 200 to the candidates (kk:t424-rewrite-owise-beside-another-priority (6)). Where the order at the start's sort differs between the stated numbers, kore.k answered open(\"kk:t410-two-priority-attributes\") before (prepareAt); it now runs there (ruleNum), so this entry's text, 40 and 60 beside 50, ends in {Lblb{}()}, the end of priority-smaller, where [ruling.kore.end] states the strict open end. Elsewhere every candidate gives one order and the run is the same as before. No hypothesis of this entry is read (KK-READINGS-UNREAD). priority-larger is the mutation t410-priority-larger-taken (ruleNum gives the span's largest), killed by native/controls/c6-t424-6-inside and native/controls/c121-kdprio-owise-above-two. KD-T400 (the form extended to equation axioms by KCore, approved by k-rust-a8, 2026-11-27): an equation axiom whose priority attributes state two or more numbers, owise{}() beside them or not, has the least of them in every run, by eqDecidedNum's rule [t410-priority-default-equation] (kore.k section 6), where kk:t425-eq-owise-beside-another-priority's rule computed it before; native/controls/c9-t425-two-priorities (40 and 60 beside 50) ends in {Lblb{}()} as before, now under this entry's default. priority-larger on equations is the mutation t410-equation-priority-larger (the span's largest; no -taken suffix, since the reading's one -taken name is t410-priority-larger-taken's), killed by c9 (the end {Lblc{}()})."
+text = "KD-PRIO (KDEFAULTS, k-rust-a8's ruling, 2026-11-27): the native kore.k computes this entry's default priority-smaller (parameter rule-with-two-priorities) in every run, the strict run included (kore.k section 2, ruleNum, the rule citing kk:t410-two-priority-attributes#priority-smaller): an axiom whose priority attributes state two or more numbers runs at the least of them, the span's least, whatever the order of the attributes, owise{}() beside them adding its 200 to the candidates (kk:t424-rewrite-owise-beside-another-priority (6)). Where the order at the start's sort differs between the stated numbers, kore.k answered open(\"kk:t410-two-priority-attributes\") before (prepareAt); it now runs there (ruleNum), so this entry's text, 40 and 60 beside 50, ends in {Lblb{}()}, the end of priority-smaller, where [ruling.kore.end] states the strict open end. Elsewhere every candidate gives one order and the run is the same as before. No hypothesis of this entry is read (KK-READINGS-UNREAD). priority-larger is the mutation t410-priority-larger-taken (ruleNum gives the span's largest), killed by native/controls/c6-t424-6-inside and native/controls/c121-kdprio-owise-above-two. KD-T400 (the form extended to equation axioms by KCore, approved by k-rust-a8, 2026-11-27): an equation axiom whose priority attributes state two or more numbers, owise{}() beside them or not, has the least of them in every run, by eqDecidedNum's rule [t410-priority-default-equation] (kore.k section 6), where kk:t425-eq-owise-beside-another-priority's rule computed it before; native/controls/c9-t425-two-priorities (40 and 60 beside 50) ends in {Lblb{}()} as before, now under this entry's default. priority-larger on equations is the mutation t410-priority-larger-taken-equation (the span's largest; the reading's -taken name with the site equation, k-rust-a8's ruling, KDINTEG Q1, so the reading is covered only once it and t410-priority-larger-taken are both killed), killed by c9 (the end {Lblc{}()})."
+
+# The end in default mode (SCHEMA.md 2.3): under the default's reading priority-smaller, r has 40,
+# below r''s 50, so a steps to b alone ([ruling.kore] statement, its priority-smaller bullet), the
+# end [reading.kore.end] of priority-smaller states.
+[ruling.kore.default_end]
+finals = ["Lblb{}()"]
+readings = { rule-with-two-priorities = "priority-smaller" }

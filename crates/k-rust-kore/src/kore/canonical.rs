@@ -32,7 +32,9 @@
 //! These laws are stated for valid KORE texts. The multiset leaves out where an import stands
 //! among its module's sentences, which validity fixes (every import comes before the module's
 //! other sentences); a text that breaks that is invalid (kk:t415-import-order), and this form
-//! does not tell it from the valid one.
+//! does not tell it from the valid one. A canonical sentence order written back as a text
+//! ([`order_module_sentences`]) keeps every import first, so that the text it writes is valid
+//! when the input is.
 //!
 //! Which attributes or sentences a comparison leaves out, and which symbol names it pairs, are a
 //! comparison's policy, not part of this form.
@@ -1484,6 +1486,32 @@ fn alpha_normalize_variable_with(variable: &mut Variable, names: &mut Names, ren
     };
     variable.name.clone_from(&name);
     names.given.insert(key, name);
+}
+
+/// A module's sentences in canonical order: its imports first, then its other sentences, each
+/// part ordered by its key (a stable sort, so sentences with equal keys keep their order).
+///
+/// Within a module, the order of non-import sentences is not significant (kore-syntax.md:321),
+/// so an order of them by a key that does not read where a sentence stands says what the
+/// module says. Where an import stands is fixed by validity: no import follows a non-import
+/// sentence of its module (definition 6b, kk:t415-import-order). Putting the imports first,
+/// whatever their keys, keeps a valid module valid, which an order by key alone does not: an
+/// `axiom` sentence can order before an `import` one. The imports among themselves are ordered
+/// by their keys; the scope they give the module is the union of the modules they name, which
+/// no order of them changes.
+///
+/// The key is the caller's: what it reads of a sentence (its printed form, or the form some
+/// normalization leaves) is the caller's choice of canonical form. This is the one sentence
+/// order a canonical KORE text is written in.
+pub fn order_module_sentences<K: Ord>(mut keyed: Vec<(K, Sentence)>) -> Vec<Sentence> {
+    keyed.sort_by(|(left_key, left), (right_key, right)| {
+        let left_import = matches!(left, Sentence::Import { .. });
+        let right_import = matches!(right, Sentence::Import { .. });
+        right_import
+            .cmp(&left_import)
+            .then_with(|| left_key.cmp(right_key))
+    });
+    keyed.into_iter().map(|(_, sentence)| sentence).collect()
 }
 
 /// A module's sentences as a multiset, each counted by its `Debug` form. It canonicalizes

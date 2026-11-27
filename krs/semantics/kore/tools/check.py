@@ -17,7 +17,10 @@
   check.py --readings-report             print, as JSON, the coverage of every reading id: its status
                                          covered-by-default, covered-with-recorded (its recorded
                                          alternatives listed), covered-by-mutant(<names>),
-                                         recorded-no-mutation or uncovered(<why>), an uncovered
+                                         recorded-no-mutation, covered-by-krs-case(<test>),
+                                         distinguishing-control(<tests>) (a frontend id;
+                                         a family's names its members' tests) or
+                                         uncovered(<why>), an uncovered
                                          id's family (its entry's
                                          `family`, else unclassified) and its premise families (of
                                          native/PREMISES.toml, of the mutants at its point, else
@@ -64,22 +67,56 @@ the pick's condition holds; a pick with none leaves it uncovered(pick-without-co
 default nor a pick is covered by a mutant of its own. Any other reading id is covered-by-mutant
 where such a killed mutant takes it; else it is uncovered, with why. A mutant that a FLOW.toml
 `[[waiver]] check = "mutation"` carries kills nothing, whatever kink.lock records: the reading it
-takes stays uncovered, its why `waived (ticket <the waiver's ticket>)` (a8). A reading that no
-in-place edit of kore.k can express is recorded-no-mutation, neither covered nor uncovered, where a
-row of native/UNMUTATED.toml records it (`reading`, its full reading id; `argument`, why no edit
-expresses it; `reopens_if`, what would make one): a record whose reading is no reading id of the
-catalogue, is recorded twice, is its point's default or a policy pick, or is taken by a mutant is a
-fault, and fails the run. A default (or a policy's picks) whose conditions hold with every
+takes stays uncovered, its why `waived (ticket <the waiver's ticket>)` (a8). A reading of a point
+kore.k speaks to, which no in-place edit of kore.k can express, is recorded-no-mutation, neither
+covered nor uncovered, where a row of native/UNMUTATED.toml records it (`reading`, its full reading
+id; `argument`, why no edit expresses it; `reopens_if`, what would make one): a record whose
+reading is no reading id of the catalogue, is recorded twice, is its point's default or a policy
+pick, is taken by a mutant, or is a frontend id (below) is a fault, and fails the run. A point
+kore.k cannot speak to at all is no such reading: a point whose text kompile rejects has no KORE,
+so there is nothing for an edit of kore.k to express or fail to express (a8, FRONTCOV, graph v104;
+corrected 2026-11-28). Its readings are frontend ids, outside kore.k's coverage and outside
+UNMUTATED.toml. Membership is by FRONTEND-TESTS.toml at the package's root: every reading id of an
+entry a row names is a frontend id, and such an entry is frontend-only, every text of it rejected
+by kompile, which its evidence.json records (`kompile.exit` nonzero; an entry with no such record,
+or with exit 0, is a fault). A [[control]] row (`reading`, its full reading id; `test`,
+`<path from the checkout's root>.rs::<test name>`) names a krs test that shows an input whose
+outcome under the reading is no other reading's and asserts what krs does there:
+distinguishing-control(<test>), which covers nothing. A [[family]] row (`reading`, `members`,
+`argument`, `test`; a8, FRONTCOV-4, 2026-11-28) records a reading whose open choice is one of its
+members', its behaviours exactly theirs: its hypotheses are its members,
+kk:<entry>#<reading>[<member>], and a [[control]] row names one with `member`; one naming the family
+alone is a fault. A [[not_distinguishable]] row (`reading`, `family`, `member`, `test`,
+`argument`) is a relation, no status: the reading's behaviours are exactly the member's, so the
+two are one hypothesis, the member: a control names the member, never the reading, and the
+reading has the member's status. A family's status is its members':
+distinguishing-control(<their tests>) where each has a control, else uncovered naming those with
+none. not-distinguishable is no status any row is given. A frontend id is covered-by-krs-case only where KCore's registry decides
+its point and a test asserts that krs computes the decided reading's outcome on its control; no
+row form records that yet, since no frontend point is decided, and the Rust test beside the named
+tests fails once a registry row lands for its entry. A frontend id no row names is uncovered (no krs
+control). An [[evidence]] row (`mutant`, `kompile_exit`, `test`, `argument`; a8, 2026-11-28) records
+an evidence mutant of a frontend entry, kompile's rejection where the entry rules the text a
+definition: named <tNNN>-<what>-evidence of one entry, no mutant of native/MUTATIONS.toml (kink
+edits kore.k, which has no KORE of the text), its `kompile_exit` the exit evidence.json records. It
+is listed with the evidence mutants, uncovered until a test asserts that krs compiles the text (no
+row form records that yet). A row of the wrong form, naming no reading id of the catalogue, naming one twice, or
+naming one a mutant takes, is a fault, and fails the run. A default (or a policy's picks) whose conditions hold with every
 alternative killed or recorded-no-mutation, at least one recorded, is covered-with-recorded (a8), a
 status of its own that lists the recorded alternatives. A mutant takes a reading
-where its id is the reading's mutant name (--mutant-name) or where the prose route reads a claim
-in its misunderstanding
-(`<kk:entry or tNNN>'s reading <name> taken as the ruling` or `... is taken`); an evidence mutant
-(its misunderstanding leads `An evidence mutant of kk:<entry>`) takes no reading and is listed
+where its id is the reading's mutant name (--mutant-name), or that name and `-<site>`, one
+hyphen-free word (a8, KDINTEG Q1); a reading so taken is killed, for every rule above, only where
+every mutant that takes it is killed. One mutant alone takes its reading by its misunderstanding
+(eq-nonexec-in-order, kk:t214-eq-nonexec-owise#in-order: the restricted prose route, which the
+DECIDE4 slice deletes). An evidence mutant, `<tNNN>-<what>-evidence`, takes no reading and is listed
 apart, covered iff killed. A READINGS.toml row covers nothing.
   premcheck  a DEFAULTS.toml row of the wrong form, disagreeing with the registry or the entry, or
              naming a control directory that does not exist, fails the run; a decided registry row
-             (of a default or a policy) that no row cites is reported.
+             (of a default or a policy) that no row cites is reported. A row whose parameter no
+             registry row has and krust's PENDING_ROWS lists (read from the registry cause's source
+             below) is reported as pending: not a fault, and no citation, so its default stays
+             uncovered; its form and its agreement with the entry are checked. A parameter that is
+             neither a registry row nor pending is a fault (a8, 2026-11-28).
   ratchet    native/READINGS-BASELINE.toml holds each reading id's status class (and each
              evidence mutant's), an uncovered one with the node of the goal graph it waits on. A
              covered id that is uncovered now, and an uncovered id the baseline does not hold or
@@ -88,10 +125,19 @@ apart, covered iff killed. A READINGS.toml row covers nothing.
              a change to it (or a recorded id the baseline does not hold) is a fault, and so is a
              change from it to anything but covered-by-mutant: its record dropped with its reading
              not killed, or a mutant that takes it surviving. covered-with-recorded is a covered
-             class like covered-by-default.
+             class like covered-by-default, and so is covered-by-krs-case; distinguishing-control
+             is not: a covered id that is a distinguishing control now is a fault. A baseline's
+             not-distinguishable (a class no row is given since FRONTCOV-4) is held like any
+             other: uncovered now is a fault, another class a stale row.
              --readings-baseline rewrites the file, keeping `strict` and every node.
   unmutated  a row of native/UNMUTATED.toml of the wrong form, or naming no reading it may record,
              fails the run.
+  frontend   a row of FRONTEND-TESTS.toml of the wrong form, naming no reading it may name, or of
+             an entry whose text kompile accepted, fails the run; the frontend ids are counted on a
+             line of their own, `N frontend ids: C covered, D with a distinguishing control, U
+             with no control; F families of M members, R of them a reading; V evidence mutants`,
+             and out of the readings line's counts; an [[evidence]] row's exit that is not
+             evidence.json's fails the run.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -105,6 +151,11 @@ rows are $KORE_IN_K_PENDING_ROWS, else crates/k-rust-backend/registry-pending-ro
 of the checkout (a JSON array of {"name", "point"}, in PENDING_ROWS' order). Where that file is
 absent there is no pending state, and one line says so; a file that does not decode, or is not of
 that form, fails the run.
+
+Every [[reading]] of an entry a registry row names carries `value` (some, none, some-or-none or
+not-a-value: SCHEMA.md 2.4, "A reading's value"). A reading of such an entry without it fails the
+registry rule, whether or not another of its readings has one (k-rust-a8, 2026-11-28: no entry is
+pending any more), and a value outside the four is a schema fault.
 
 An implementation that differs from the ruling under a disposition is not a failure, whichever
 implementation it is. The implementations are the rows of evidence.json and, for a case, kore.k
@@ -203,7 +254,18 @@ RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical'
 # answer carries refuses = true, and only then may its refused end name the entry itself (SCHEMA.md
 # 2.1, 2.3 and 3). The field is read as written, never inferred from the statement or the reason.
 REFUSES = 'refuses'
-READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence', 'points'}
+READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence', 'points',
+                'kore', 'value'}
+# a [[reading]]'s value (SCHEMA.md 2.4, "A reading's value"; k-rust-a8, READVALUE): the reading's own
+# claim on whether the application its point is about has a value, judged by hand and read as
+# written, one of this closed set; at an entry of several points a table keyed by exactly the
+# reading's points, each value one of the set (value_form_faults; k-rust-a8, Q1). Every reading of an
+# entry a registry row names carries it, a fault at each that does not (reading_value_faults)
+VALUE = 'value'
+READING_VALUES = ('some', 'none', 'some-or-none', 'not-a-value')
+# a [[reading]]'s kore holds end alone, [reading.kore.end]: the end of the written KORE under the
+# reading, of the forms of [ruling.kore].end (SCHEMA.md, section 2.3, "The end under a reading")
+READING_KORE_KEYS = {'end'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
 END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
@@ -471,6 +533,7 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
                         out.append(f'ruling.kore.rests_on: {r!r} names no entry by its full id')
                     elif r not in rests:
                         out.append(f'ruling.kore.rests_on: {r} is not one of rests_on')
+    out += reading_end_faults(entry, directory, index)
     out += external_quote_faults(entry, os.path.dirname(os.path.dirname(directory)))
     if kind == 'text' and os.path.exists(os.path.join(directory, START)) and not hand_written_kore(entry):
         out.append(f'{START} stands beside a hand-written KORE text only')
@@ -527,6 +590,7 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
                 out.append(f'reading[{i}] needs one answer: finals, or answer in prose')
             if not is_text(r.get('consequence')):
                 out.append(f'reading[{i}] needs a consequence')
+            out += value_form_faults(entry, i, r)
         if kind == 'case':
             interp = ruling.get('interpreter')
             if interp not in ('outside', REFUSED, UNSUPPORTED) and interp not in names:
@@ -689,7 +753,8 @@ def reading_ids(entry):
 
 def points_faults(entry):
     """The faults of the entry's [[reading]] points against the entry alone (SCHEMA.md, section 2.4,
-    "Several points"): each points a non-empty list of descriptive names, each once; none beside a
+    "Several points"): at an entry of several points every reading has points (k-rust-a8,
+    2026-11-28), and each points a non-empty list of descriptive names, each once; none beside a
     [default], the form of an entry of one point; and each [[default]] table's reading, or each of
     its picks, a reading of the table's point, one whose points name it. That each name of points
     is a point a [[default]] table or a registry row of the entry declares is open_point_faults'."""
@@ -698,8 +763,14 @@ def points_faults(entry):
         return []
     out = []
     pointed = False
+    several = several_points(entry)
     for i, r in enumerate(readings):
-        if not isinstance(r, dict) or POINTS not in r:
+        if not isinstance(r, dict):
+            continue
+        if POINTS not in r:
+            if several:
+                out.append(f'reading[{i}] has no {POINTS} at an entry of several points, where every '
+                           'reading names the non-empty list of the points it is of')
             continue
         pointed = True
         points = r[POINTS]
@@ -1047,6 +1118,68 @@ def default_end_registry_faults(entry, rows, pending=None):
     return out
 
 
+def registry_paired(entry, rows):
+    """Whether a registry row names the entry: its `entry` is kk:<id>, decided or not (the pairing
+    of [default])."""
+    own = f'kk:{entry.get("id")}'
+    return any(r.get('entry') == own for r in rows)
+
+
+def readings_without_value(entry):
+    """The indices of the entry's [[reading]]s that carry no value."""
+    readings = entry.get('reading')
+    return [i for i, r in enumerate(readings if isinstance(readings, list) else [])
+            if not isinstance(r, dict) or VALUE not in r]
+
+
+def value_form_faults(entry, i, r):
+    """The faults of the form of reading i's value (SCHEMA.md 2.4, "A reading's value"): at an entry
+    of one point one of the four; at an entry of several points a table whose keys are exactly the
+    reading's points, each value one of the four. A reading there whose points is absent or not a
+    non-empty list is points_faults' fault, found before its value is read, so its value is not
+    judged here. Which value a reading claims is judged by hand, and no rule here judges it."""
+    if VALUE not in r:
+        return []
+    value = r[VALUE]
+    where = f'reading[{i}].{VALUE}'
+    if not several_points(entry):
+        if isinstance(value, dict):
+            return [f'{where} is a table at an entry of one point, whose value is one of '
+                    f'{", ".join(READING_VALUES)}']
+        if value not in READING_VALUES:
+            return [f'{where} {value!r} is not one of {", ".join(READING_VALUES)}']
+        return []
+    points = r.get(POINTS)
+    if not is_texts(points) or not points:
+        return []
+    if not isinstance(value, dict):
+        return [f'{where} {value!r} is no table at an entry of several points, whose value is a table '
+                f'keyed by the reading\'s {POINTS}']
+    points = set(points)
+    out = []
+    missing = sorted(points - set(value))
+    extra = sorted(set(value) - points)
+    if missing:
+        out.append(f'{where} has no key for {", ".join(missing)}, a point of the reading\'s {POINTS}')
+    if extra:
+        out.append(f'{where} has a key {", ".join(extra)}, which the reading\'s {POINTS} does not name')
+    for p in sorted(set(value) & points):
+        if value[p] not in READING_VALUES:
+            out.append(f'{where}.{p} {value[p]!r} is not one of {", ".join(READING_VALUES)}')
+    return out
+
+
+def reading_value_faults(entry, rows):
+    """The readings of an entry a registry row names that carry no value (SCHEMA.md 2.4, "A
+    reading's value"); since every such entry carries them (k-rust-a8, 2026-11-28) an entry none of
+    whose readings has one is no longer pending but a fault at each. Whether the value is the
+    reading's claim is the entry's, judged by hand; its form is schema_faults'."""
+    if rows is None or not registry_paired(entry, rows):
+        return []
+    return [f'reading[{i}] has no {VALUE}, which every reading of an entry the registry names carries '
+            f'({", ".join(READING_VALUES)})' for i in readings_without_value(entry)]
+
+
 def as_set(picks):
     """A list of picks in an order of its own, the order of picks meaning nothing; else as given."""
     return sorted(picks) if is_texts(picks) else picks
@@ -1150,7 +1283,8 @@ def end_faults(entry, directory, index):
     return end_form_faults(entry, directory, index, entry['ruling']['kore']['end'], 'ruling.kore.end')
 
 
-def end_form_faults(entry, directory, index, end, where, open_at=None):
+def end_form_faults(entry, directory, index, end, where, open_at=None,
+                    open_rule='an id of ruling.kore.end whose entry decides no default'):
     """The faults of one end table at `where`, of the forms of [ruling.kore].end. `open_at` is None for
     the strict end. For the default-mode end it is the set of ids an open default end may name: the
     strict end's ids whose entry decides no default; and there finals and nomodel are answers under
@@ -1192,7 +1326,7 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
             elif index[one[3:]] != 'unsettled':
                 out.append(f'{where}.open: {one} is settled and has no open point')
             elif open_at is not None and one not in open_at:
-                out.append(f'{where}.open: {one} is not an id of ruling.kore.end whose entry decides no default')
+                out.append(f'{where}.open: {one} is not {open_rule}')
             elif one != own and one not in rests:
                 out.append(f'{where}.open: {one} is neither this entry nor one of rests_on')
     elif key == 'nomodel':
@@ -1284,6 +1418,59 @@ def default_end_faults(entry, directory, index):
     return out + end_form_faults(entry, directory, index, end, where, open_at=strict - with_default)
 
 
+def restated_readings(entry):
+    """The names of the readings [ruling.kore.default_end] restates, as native/tools/expect.ts's
+    DEFAULT_END_RESTATES reads it: where the entry has its own [default] (or [[default]]) and
+    default_end is under exactly one parameter, one of that default's, the reading readings names
+    there; else none (no default, no default_end, or a restatement under several readings, which
+    no one reading's end restates)."""
+    kore = entry.get('ruling', {}).get('kore') if isinstance(entry.get('ruling'), dict) else None
+    value = kore.get('default_end') if isinstance(kore, dict) else None
+    readings = value.get(READINGS) if isinstance(value, dict) else None
+    own = {d.get('parameter') for d in defaults_of(entry) if is_text(d.get('parameter'))}
+    if not isinstance(readings, dict) or len(readings) != 1:
+        return []
+    (parameter, reading), = readings.items()
+    return [reading] if parameter in own and is_text(reading) else []
+
+
+def reading_end_faults(entry, directory, index):
+    """The faults of each [[reading]]'s kore, [reading.kore.end] (SCHEMA.md, section 2.3, "The end
+    under a reading"): a table holding end alone, beside an open [ruling.kore].end that names the
+    entry, its one end key of the forms of ruling.kore.end, answered under the reading (so finals
+    and nomodel stand at an unsettled entry), an open naming only the strict end's other ids. And
+    the reading default_end restates (restated_readings) carries one: without it expect.ts's
+    DEFAULT_END_RESTATES leaves the restatement unchecked. Which end it is, is the entry's claim,
+    compared with default_end by meaning in expect.ts, never here."""
+    readings = entry.get('reading', [])
+    readings = [r for r in readings if isinstance(r, dict)] if isinstance(readings, list) else []
+    ruling = entry.get('ruling') if isinstance(entry.get('ruling'), dict) else {}
+    kore = ruling.get('kore') if isinstance(ruling.get('kore'), dict) else {}
+    strict = open_ids_of(kore)
+    own = f'kk:{entry.get("id")}'
+    out = []
+    for i, r in enumerate(readings):
+        if 'kore' not in r:
+            continue
+        where = f'reading[{i}].kore'
+        value = r['kore']
+        if not isinstance(value, dict) or set(value) != READING_KORE_KEYS:
+            out.append(f'{where} is a table holding end alone')
+            continue
+        if own not in strict:
+            out.append(f'{where}.end stands beside an open ruling.kore.end that names the entry only')
+            continue
+        out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
+                               open_at=strict - {own},
+                               open_rule='an id of ruling.kore.end other than the entry, whose point the reading fixes')
+    by_name = {r.get('name'): r for r in readings}
+    for name in restated_readings(entry):
+        if name in by_name and 'kore' not in by_name[name]:
+            out.append(f'reading {name}, which ruling.kore.default_end restates, has no [reading.kore.end]: '
+                       'the restatement would go unchecked (SCHEMA.md 2.3, "The end under a reading")')
+    return out
+
+
 def default_end_absent(entry):
     """Whether the entry is decided and lacks [ruling.kore.default_end] where it could stand: it has a
     [default] (or [[default]]) and an open [ruling.kore].end, and no default_end (a8's ruling (D), 1:
@@ -1319,14 +1506,15 @@ def mutation_ids(package):
 # The rule (k-rust-a8, graph v75). A default reading (its point's [default] reading) is
 # covered-by-default iff (i) a row of native/DEFAULTS.toml cites it (PREMCHECK: the row names its
 # entry, parameter, point and reading id, and agrees with the registry's decided row and the entry's
-# [default]) and (ii) every other reading of its point has a mutant that takes it and that kink.lock
-# records killed. A default is never covered by a mutant of its own. Any other reading id is
-# covered-by-mutant where a mutant that takes it is killed. A policy default (a8, graph v79) covers
-# its picks iff a policy row cites it, every reading it never picks has a killed mutant, and each
-# pick has a control in the row (pick-without-control otherwise); a pick's own mutant covers nothing.
-# A mutant takes a reading where its id is the reading's mutant name (mutant_name), or where the
-# prose route says so (prose_route). A READINGS row covers nothing: it is reported for the ids a
-# control's hypothesis block names.
+# [default]) and (ii) every other reading of its point has mutants that take it, each of which
+# kink.lock records killed. A default is never covered by a mutant of its own. Any other reading id
+# is covered-by-mutant where it has mutants and every one is killed (a8, KDINTEG Q1: "any killed"
+# before). A policy default (a8, graph v79) covers its picks iff a policy row cites it, every
+# reading it never picks has its mutants all killed, and each pick has a control in the row
+# (pick-without-control otherwise); a pick's own mutant covers nothing. A mutant takes a reading
+# where its id is the reading's mutant name (mutant_name) or that name and one site (takes), or, for
+# the one id PROSE_ROUTE keeps, where the restricted prose route says so (prose_route). A READINGS
+# row covers nothing: it is reported for the ids a control's hypothesis block names.
 # That the labels of a DEFAULTS.toml row are rules of kore.k is checked through the napi binding by
 # native/tools/defaults.ts, never here: the coverage is a function of the TOML alone.
 NATIVE = 'native'
@@ -1337,13 +1525,58 @@ TAKEN = '-taken'
 COVERED_BY_DEFAULT = 'covered-by-default'
 COVERED_BY_MUTANT = 'covered-by-mutant'
 UNCOVERED = 'uncovered'
-# a reading no in-place edit of kore.k can express, recorded with its argument in native/UNMUTATED.toml
-# (a8): neither covered nor uncovered
+# a reading of a point kore.k speaks to that no in-place edit of kore.k can express, recorded with its
+# argument in native/UNMUTATED.toml (a8): neither covered nor uncovered. A point kore.k cannot speak
+# to, a lexer point whose text has no KORE, is no such reading: its ids are frontend ids
+# (FRONTEND_FILE), never recorded
 RECORDED_NO_MUTATION = 'recorded-no-mutation'
+# the frontend ids (a8, FRONTCOV; corrected 2026-11-28), outside kore.k's counts. A frontend id is
+# covered-by-krs-case(<test>) only where KCore's registry decides its point and a test asserts that
+# krs computes the decided reading's outcome on its control; no index form records that yet, since
+# no frontend point is decided, so the class is counted and never given. A test that shows an input
+# whose outcome under the reading is no other reading's, and asserts what krs does there, is
+# distinguishing-control(<test>): it shows a distinguishing input exists and covers nothing. A
+# reading that is a family (a8, FRONTCOV-4, 2026-11-28), its open choice one of its members', has
+# its members as hypotheses: kk:<entry>#<reading>[<member>] (`[`, since `/` names a point). A
+# reading whose behaviours are exactly a member's is that member, one hypothesis, a relation
+# ([[not_distinguishable]]) that gives no status of its own: the reading is left out of the
+# hypotheses and has the member's control and status. It was not-distinguishable(<test>) before, a
+# class no row is given now. A family's status is its members': distinguishing-control where each
+# has a control, else uncovered
+COVERED_BY_KRS_CASE = 'covered-by-krs-case'
+DISTINGUISHING_CONTROL = 'distinguishing-control'
+# the index of the krs tests of the frontend ids, at the package's root: [[family]] rows (`reading`,
+# `members`, `argument`, `test`), [[control]] rows (`reading`, `test` the test's `<path from the
+# checkout's root>.rs::<name>`, and `member` where the hypothesis is a family's member), and
+# [[not_distinguishable]] rows (`reading`, `family`, `member`, `test`, `argument`: the reading is the
+# family's member); a Rust test beside the named tests checks the rows against the tests that
+# exist, and that KCore's registry has no row for their entries
+FRONTEND_FILE = 'FRONTEND-TESTS.toml'
+# [[evidence]] rows (a8, 2026-11-28): an evidence mutant of a frontend point, kompile's rejection of a
+# text a settled entry reads as a definition (`mutant` <tNNN>-<what>-evidence, `kompile_exit` the
+# exit evidence.json records, `test`, `argument`). native/MUTATIONS.toml holds kore.k's mutants only,
+# and kink mutates kore.k, which has no KORE of such a text to edit, so the mutant is recorded here;
+# it is killed only where a test asserts that krs's frontend compiles the text, a form no row
+# records yet, so it is uncovered
+# in the order the rows are read: a family before the rows that name its members
+FRONTEND_FORMS = {'family': ('reading', 'members', 'argument', 'test'),
+                  'not_distinguishable': ('reading', 'family', 'member', 'test', 'argument'),
+                  'control': ('reading', 'test'),
+                  'evidence': ('mutant', 'kompile_exit', 'test', 'argument')}
+# the keys a form's row may leave out
+FRONTEND_OPTIONAL = {'control': ('member',)}
+# the why of a frontend evidence mutant: no form records a kill
+NO_KRS_KILL = 'no krs test compiles the text'
+# the why of a frontend id no row names
+NO_KRS_CASE = f'no krs control ({FRONTEND_FILE})'
 # a default (or a policy's picks) whose alternatives are each killed or recorded-no-mutation, at least
 # one recorded (a8): a status of its own, never plain covered-by-default
 COVERED_WITH_RECORDED = 'covered-with-recorded'
 STATUS_CLASSES = (COVERED_BY_DEFAULT, COVERED_WITH_RECORDED, COVERED_BY_MUTANT, RECORDED_NO_MUTATION, UNCOVERED)
+# the classes of a frontend id, counted on the frontend line
+FRONTEND_CLASSES = (COVERED_BY_KRS_CASE, DISTINGUISHING_CONTROL, UNCOVERED)
+# the covered classes of the ratchet: a distinguishing control is none
+COVERED_CLASSES = (COVERED_BY_DEFAULT, COVERED_WITH_RECORDED, COVERED_BY_MUTANT, COVERED_BY_KRS_CASE)
 # native/UNMUTATED.toml, a file of its own: kink-flow refuses any top-level key of MUTATIONS.toml
 # but `mutation` (kink-flow's mutation.rs, MutationList::decode), so the records cannot stand there
 UNMUTATED_FILE = 'UNMUTATED.toml'
@@ -1460,12 +1693,230 @@ def unmutated_rows(package):
     return rows, None
 
 
-def unmutated_check(rows, ids):
+def frontend_rows(package):
+    """(rows, fault): FRONTEND-TESTS.toml's rows as (form, row), form a key of FRONTEND_FORMS, []
+    where there is no file; a file that does not parse, holds another top-level key, or whose form
+    is no array of tables, is the fault."""
+    try:
+        data = load_toml_or_none(os.path.join(package, FRONTEND_FILE))
+    except tomllib.TOMLDecodeError as err:
+        return [], f'{FRONTEND_FILE} does not parse: {err}'
+    data = data or {}
+    other = sorted(set(data) - set(FRONTEND_FORMS))
+    if other:
+        return [], f'{FRONTEND_FILE}: unknown key {", ".join(other)}'
+    rows = []
+    for form in FRONTEND_FORMS:
+        these = data.get(form, [])
+        if not isinstance(these, list) or not all(isinstance(r, dict) for r in these):
+            return [], f'{FRONTEND_FILE}: {form} is not an array of tables'
+        rows += [(form, r) for r in these]
+    return rows, None
+
+
+def is_test_path(text):
+    """Whether `text` is `<path>.rs::<name>`: a relative path to a Rust file and a Rust identifier.
+    Which test it names is checked by the Rust test beside it, never here."""
+    path, sep, name = text.partition('::')
+    return (bool(sep) and path.endswith('.rs') and not path.startswith('/') and '..' not in path.split('/')
+            and name.isidentifier() and name.isascii())
+
+
+def member_id(reading, member):
+    """The hypothesis id of a family's member (a8, FRONTCOV-4): kk:<entry>#<reading>[<member>]."""
+    return f'{reading}[{member}]'
+
+
+def is_member_list(names):
+    """Whether `names` is a family's `members`: two or more distinct names of the parameter form,
+    lowercase words joined by hyphens, so no `/`, `#`, `[` or `]`."""
+    return (isinstance(names, list) and len(names) >= 2 and len(set(map(str, names))) == len(names)
+            and all(is_text(m) and PARAMETER_FORM.match(m) for m in names))
+
+
+def frontend_relation_faults(form, row, r, by_id, check):
+    """The faults of a [[family]], [[not_distinguishable]] or [[control]] row whose reading `r` (its
+    report row) is a reading id taken by no mutant, against the families and relations `check` holds
+    so far (FRONTEND_FORMS reads a family before the rows that name its members)."""
+    hid, families, relations = row['reading'], check['families'], check['relations']
+    if form == 'family':
+        return []
+    if form == 'control' and 'member' in row:
+        family = families.get(hid)
+        if family is None:
+            return [f'{hid} has no [[family]] row, so no member {row["member"]}']
+        if row['member'] not in family['members']:
+            return [f'{row["member"]} is no member of the family {hid} ({", ".join(family["members"])})']
+        return []
+    if hid in families:
+        return [f'{hid} is a family ([[family]]): its hypotheses are its members '
+                f'({", ".join(member_id(hid, m) for m in families[hid]["members"])})']
+    if form == 'control':
+        return ([f'{hid} is {relations[hid][0]} ([[not_distinguishable]]): a control names the member']
+                if hid in relations else [])
+    family = families.get(row['family'])
+    if family is None or by_id[row['family']]['entry'] != r['entry']:
+        return [f'{row["family"]} is no family ([[family]]) of kk:{r["entry"]}']
+    if row['member'] not in family['members']:
+        return [f'{row["member"]} is no member of the family {row["family"]} ({", ".join(family["members"])})']
+    mid = member_id(row['family'], row['member'])
+    if hid in relations:
+        return [f'another row makes {hid} a member ({relations[hid][0]})']
+    other = [x for x, (m, _) in relations.items() if m == mid]
+    return [f'{mid} is {other[0]} already'] if other else []
+
+
+def frontend_check(rows, ids, numbers=None, mutations=()):
+    """The index's rows without a fault, and its faults: FRONTEND-TESTS.toml's (form, row)s
+    against the report's `ids` (each with its `mutants`), as a dict of `cases`, hypothesis id ->
+    (its status class, its test), a hypothesis a reading id or a family's member id; `families`,
+    family reading id -> its row; `relations`, reading id -> (the member id it is, its test);
+    `named`, the reading ids the rows name; `evidence`, mutant id -> its row; `faults`. A row's keys
+    are its form's (and its optional keys, FRONTEND_OPTIONAL), each a non-empty string but
+    `kompile_exit`, a nonzero integer, and `members` (is_member_list); `test` is of the form
+    `<path>.rs::<name>`. A reading is a reading id of the catalogue taken by no mutant (one that
+    takes it is a kore.k edit that speaks to it, so its entry is not out of kore.k's reach). A
+    family and a control name their hypothesis once in the file; a control's `member` is one of its
+    reading's family's members, and a control naming a family alone is a fault, its hypotheses
+    being its members. A relation's `family` is a family of the reading's entry and `member` one of
+    its members; the reading is no family, and each reading and each member is in one relation. A
+    reading that is a member is left out of the hypotheses: a control names the member, and one
+    naming the reading is a fault. An evidence mutant is named
+    <tNNN>-<what>-evidence of one entry (`numbers`, number -> entry ids), once, and is no mutant of
+    native/MUTATIONS.toml (`mutations`, its ids)."""
+    by_id = {r['id']: r for r in ids}
+    check = {'cases': {}, 'families': {}, 'relations': {}, 'named': set(), 'evidence': {}, 'faults': []}
+    cases, evidence, faults, seen = check['cases'], check['evidence'], check['faults'], {}
+    index = dict.fromkeys(FRONTEND_FORMS, 0)
+    # frontend_rows gives the rows in FRONTEND_FORMS' order: the families first
+    for form, row in rows:
+        index[form] += 1
+        where = f'{FRONTEND_FILE} [[{form}]] {index[form]}'
+        optional = FRONTEND_OPTIONAL.get(form, ())
+        keys = FRONTEND_FORMS[form] + tuple(k for k in optional if k in row)
+        own = [f'unknown key {k}' for k in sorted(set(row) - set(keys))]
+        own += [f'{k} is no non-empty string' for k in keys
+                if k not in ('kompile_exit', 'members') and not is_text(row.get(k))]
+        if 'kompile_exit' in keys:
+            code = row.get('kompile_exit')
+            if not isinstance(code, int) or isinstance(code, bool) or code == 0:
+                own.append('kompile_exit is no nonzero integer')
+        if 'members' in keys and not is_member_list(row.get('members')):
+            own.append('members is no list of two or more distinct names (lowercase words joined by hyphens)')
+        if not own and not is_test_path(row['test']):
+            own.append(f'test {row["test"]!r} is not <path>.rs::<test name>')
+        if not own and form == 'evidence':
+            mid = row['mutant']
+            entry = evidence_entry(mid, numbers or {})
+            if entry is None:
+                own.append(f'{mid} is no evidence mutant of one entry (<tNNN>-<what>{EVIDENCE})')
+            elif mid in evidence:
+                own.append(f'another row names {mid}')
+            elif mid in mutations:
+                own.append(f'{mid} is a mutant of native/MUTATIONS.toml, an edit of kore.k')
+            if own:
+                faults += [f'{where}: {f}' for f in own]
+            else:
+                evidence[mid] = dict(row, entry=entry)
+            continue
+        if not own:
+            hid = row['reading']
+            r = by_id.get(hid)
+            # the hypothesis the row names, where it names one once in the file: a relation's is
+            # the member, which the relations hold once
+            key = member_id(hid, row['member']) if form == 'control' and 'member' in row else hid
+            if r is None:
+                own.append(f'{hid} is no reading id of the catalogue (check.py --reading-ids)')
+            elif r['mutants']:
+                own.append(f'{hid} is taken by a mutant: {", ".join(r["mutants"])}')
+            else:
+                own += frontend_relation_faults(form, row, r, by_id, check)
+            if not own and form != 'not_distinguishable' and key in seen:
+                own.append(f'another row ({seen[key]}) names {key}')
+            if r is not None and form != 'not_distinguishable':
+                seen.setdefault(key, f'[[{form}]] {index[form]}')
+        if own:
+            faults += [f'{where}: {f}' for f in own]
+            continue
+        check['named'].add(hid)
+        if form == 'family':
+            check['families'][hid] = {'members': list(row['members']), 'test': row['test']}
+        elif form == 'not_distinguishable':
+            check['relations'][hid] = (member_id(row['family'], row['member']), row['test'])
+        else:
+            cases[key] = (DISTINGUISHING_CONTROL, row['test'])
+    return check
+
+
+def hypothesis_case(hid, front):
+    """The (status class, test) of a reading id that is no family, or a member id: its control's (a
+    reading that is a member has the member's), else None."""
+    return front['cases'].get(front['relations'][hid][0] if hid in front['relations'] else hid)
+
+
+def hypothesis_status(hid, front):
+    """The status of a reading id that is no family, or a member id: its control's
+    (hypothesis_case), else uncovered."""
+    case = hypothesis_case(hid, front)
+    return f'{case[0]}({case[1]})' if case else f'{UNCOVERED}({NO_KRS_CASE})'
+
+
+def member_statuses(hid, front):
+    """member id -> its status, for each member of the family `hid`, in its row's order."""
+    return {member_id(hid, m): hypothesis_status(member_id(hid, m), front)
+            for m in front['families'][hid]['members']}
+
+
+def frontend_status(hid, front):
+    """The status of a frontend reading id: a family's is distinguishing-control(<its members'
+    tests>) where every member has a control, else uncovered, naming the members with none; any
+    other reading's is its own (hypothesis_status), a relation giving it none."""
+    if hid not in front['families']:
+        return hypothesis_status(hid, front)
+    members = {m: hypothesis_case(m, front) for m in member_statuses(hid, front)}
+    bare = [m for m, case in members.items() if case is None]
+    if bare:
+        return f'{UNCOVERED}(no krs control of the member {", ".join(bare)}; {FRONTEND_FILE})'
+    return f'{DISTINGUISHING_CONTROL}({", ".join(case[1] for case in members.values())})'
+
+
+def frontend_only_faults(package, entries, exits=None):
+    """The faults of the frontend-only property at the entries `entries` (their ids): every text of
+    such an entry is rejected by kompile, as its evidence.json records (`kompile.exit`, nonzero).
+    An entry whose evidence records no kompile run, or an accepted text (exit 0), is a fault: kore.k
+    can speak to a text kompile accepts, so its readings are no frontend ids. `exits`, entry id -> the
+    exits that [[evidence]] rows state for it: each must be the recorded one. JSON plumbing only."""
+    dirs = {}
+    for d in entries_of(package):
+        entry, _ = load(d)
+        if entry is not None and is_text(entry.get('id')):
+            dirs[entry['id']] = d
+    faults = []
+    for eid in sorted(entries):
+        ev = evidence_of(dirs[eid]) if eid in dirs else None
+        kompile = ev.get('kompile') if isinstance(ev, dict) else None
+        exit_code = kompile.get('exit') if isinstance(kompile, dict) else None
+        if not isinstance(exit_code, int) or isinstance(exit_code, bool):
+            faults.append(f'{FRONTEND_FILE}: kk:{eid}: evidence.json records no kompile exit; '
+                          'a frontend entry needs kompile\'s rejection of its text')
+        elif exit_code == 0:
+            faults.append(f'{FRONTEND_FILE}: kk:{eid}: kompile accepted its text (evidence.json, exit 0); '
+                          'it is no frontend entry')
+        else:
+            faults += [f'{FRONTEND_FILE}: kk:{eid}: an [[evidence]] row states kompile exit {code}, '
+                       f'evidence.json records {exit_code}'
+                       for code in sorted((exits or {}).get(eid, ())) if code != exit_code]
+    return faults
+
+
+def unmutated_check(rows, ids, frontend=()):
     """(records, faults) of UNMUTATED.toml's rows against the report's `ids`: records, reading id ->
     its row, of the rows without a fault. A row's keys are UNMUTATED_KEYS, each a non-empty string;
     its reading is a reading id of the catalogue, recorded once, neither its point's default nor a
-    policy pick (a choice rule covers those, never a mutant, so no record applies), and taken by no
-    mutant (one that takes it is an in-place edit that expresses it, the record's claim refuted)."""
+    policy pick (a choice rule covers those, never a mutant, so no record applies), taken by no
+    mutant (one that takes it is an in-place edit that expresses it, the record's claim refuted),
+    and no frontend id of `frontend` (kore.k does not speak to its point at all, so no claim about
+    kore.k's edits applies to it: FRONTEND-TESTS.toml names it)."""
     by_id = {r['id']: r for r in ids}
     records, faults, seen = {}, [], {}
     for i, row in enumerate(rows):
@@ -1484,6 +1935,9 @@ def unmutated_check(rows, ids):
                            + ', covered by a choice rule, never by a mutant')
             elif r['mutants']:
                 own.append(f'{hid} is taken by a mutant: {", ".join(r["mutants"])}')
+            elif hid in frontend:
+                own.append(f'{hid} is a frontend id ({FRONTEND_FILE}): kore.k does not speak to its point, '
+                           f'{FRONTEND_FILE} names it')
             seen.setdefault(hid, i + 1)
         if own:
             faults += [f'{where}: {f}' for f in own]
@@ -1540,55 +1994,80 @@ def default_policy(entry, point):
     return None
 
 
-# --- the prose route (to be deleted when the KD slices finish renaming) ---------------------------
-# Today a mutant may take a reading by its misunderstanding text, not its name, and an evidence
-# mutant is told by its misunderstanding's leading phrase: MUTATIONS.toml has no field for either,
-# and kink-flow admits no other key. Everything that reads a misunderstanding is prose_route; with
-# it deleted, a mutant takes a reading by its mutant name alone and no mutant is an evidence mutant.
-#
-# A claim: `<ref>'s reading <name>` then one of CLAIM_ENDS, <ref> the entry's kk: id (kk:<entry>/
-# <point> at an entry of several points) or its number, with no id character before <ref> (t10's is
-# not inside t410's).
+# --- mutant names (a8, KDINTEG Q1, 2026-11-28) ---------------------------------------------------
+# A mutant takes a reading by its name alone: <tNNN>[-<point>]-<reading>-taken (mutant_name), or
+# that name and one site, `-<site>` with <site> one hyphen-free word (SITE_FORM), where several edits
+# of kore.k each take the one reading (t410-priority-larger-taken and
+# t410-priority-larger-taken-equation). A reading is covered by its mutants only where every mutant
+# that takes it is killed: a site left alive is a place kore.k still answers the reading.
+SITE_FORM = re.compile(r'[a-z0-9]+\Z')
+# An evidence mutant (a8, MUTCHECK-2; named by its suffix since KDINTEG Q1): an alternative some
+# evidence supports (a tool's behaviour, a document's plain wording) that is no reading of the
+# catalogue text, so it has no reading id. Its id is <tNNN>-<what>-evidence, <tNNN> its entry's
+# number; it must be killed and counts toward no reading's coverage.
+EVIDENCE = '-evidence'
+
+
+def takes(mid, name):
+    """Whether the mutant mid takes the reading whose mutant name is `name`: mid is the name, or the
+    name and one hyphen-free site word."""
+    return mid == name or (mid.startswith(name + '-') and bool(SITE_FORM.match(mid[len(name) + 1:])))
+
+
+def taken_base(mid):
+    """The reading's mutant name a -taken mutant id carries (its id less a site), or None where the
+    id is of neither form."""
+    if mid.endswith(TAKEN):
+        return mid
+    base, _, site = mid.rpartition('-')
+    return base if base.endswith(TAKEN) and SITE_FORM.match(site) else None
+
+
+def evidence_entry(mid, numbers):
+    """The kk: id of the entry an evidence mutant <tNNN>-<what>-evidence is of: the one entry of
+    number tNNN; None where no entry, or several, have it, or <what> is empty."""
+    num, _, rest = mid.partition('-')
+    if not rest[:-len(EVIDENCE)] or not rest.endswith(EVIDENCE):
+        return None
+    ids = numbers.get(num, [])
+    return f'kk:{ids[0]}' if len(ids) == 1 else None
+
+
+# --- the prose route, restricted (to be deleted by the DECIDE4 slice) -----------------------------
+# a8, KDINTEG Q1 (a): one mutant still takes its reading by its misunderstanding text, not its name:
+# eq-nonexec-in-order takes kk:t214-eq-nonexec-owise#in-order. The DECIDE4 slice makes that reading
+# t214's decided default and deletes this route when it lands; until then the route reads that one
+# mutant's text for that one id, and no other mutant claims anything but by its name. A claim:
+# `<ref>'s reading <name>` then one of CLAIM_ENDS, <ref> the entry's kk: id or its number, with no id
+# character before <ref> (t10's is not inside t410's).
+PROSE_ROUTE = {'eq-nonexec-in-order': 'kk:t214-eq-nonexec-owise#in-order'}
 CLAIM_ENDS = (' taken as the ruling', ' is taken')
-# An evidence mutant (a8, MUTCHECK-2): an alternative some evidence supports (a tool's behaviour, a
-# document's plain wording) that is no reading of the catalogue text, so it has no reading id. Its
-# misunderstanding starts `An evidence mutant of kk:<entry>`, the entry's id followed by no id
-# character.
-EVIDENCE_LEAD = 'An evidence mutant of kk:'
 ID_CHARACTERS = '-:/'
 
 
-def prose_route(mutations, catalogue_ids, reading_refs):
-    """(claims, evidence) from the misunderstandings: claims, mutant id -> the reading ids its text
-    claims; evidence, mutant id -> the kk: id of the entry an evidence mutant cites (None where its
-    lead names no entry of the catalogue). `reading_refs` lists (reading id, refs, reading name).
-    An evidence mutant claims nothing."""
-    claims, evidence = {}, {}
+def prose_route(mutations, reading_refs):
+    """mutant id -> the reading ids its text claims, for PROSE_ROUTE's mutant and id alone.
+    `reading_refs` lists (reading id, refs, reading name)."""
+    claims = {}
 
-    def at_boundary(text, at, length):
-        before = at == 0 or not (text[at - 1].isalnum() or text[at - 1] in ID_CHARACTERS)
-        end = at + length
-        after = end == len(text) or not (text[end].isalnum() or text[end] in ID_CHARACTERS)
-        return before, after
+    def after_boundary(text, at):
+        return at == 0 or not (text[at - 1].isalnum() or text[at - 1] in ID_CHARACTERS)
 
     for mid, text in mutations:
-        if text.startswith(EVIDENCE_LEAD):
-            evidence[mid] = None
-            for eid in catalogue_ids:
-                lead = f'{EVIDENCE_LEAD}{eid}'
-                if text.startswith(lead) and at_boundary(text, 0, len(lead))[1]:
-                    evidence[mid] = f'kk:{eid}'
+        if mid not in PROSE_ROUTE:
             continue
         for hypothesis, refs, reading in reading_refs:
+            if hypothesis != PROSE_ROUTE[mid]:
+                continue
             for ref in refs:
                 for end in CLAIM_ENDS:
                     phrase = f"{ref}'s reading {reading}{end}"
                     at = text.find(phrase)
-                    while at >= 0 and not at_boundary(text, at, len(phrase))[0]:
+                    while at >= 0 and not after_boundary(text, at):
                         at = text.find(phrase, at + 1)
                     if at >= 0:
                         claims.setdefault(mid, set()).add(hypothesis)
-    return claims, evidence
+    return claims
 
 
 # --- PREMCHECK: native/DEFAULTS.toml --------------------------------------------------------------
@@ -1646,7 +2125,25 @@ def policy_row_faults(row, control_dirs):
     return faults
 
 
-def defaults_row_faults(row, entries, registry, control_dirs=frozenset()):
+def row_waits(row, registry, pending):
+    """Whether a DEFAULTS.toml row waits on a pending registry row (a8, 2026-11-28): there is a
+    registry, no row of it has the row's parameter, and `pending` (krust's PENDING_ROWS names, read
+    from the source the registry cause reads; None where not read) lists the name. A name the
+    registry has is compared with its row as usual, pending or not."""
+    parameter = row.get('parameter')
+    return (registry is not None and bool(pending) and is_text(parameter) and parameter in pending
+            and not any(r.get('name') == parameter for r in registry))
+
+
+def registry_rows_fault(own, parameter, pending):
+    """The fault of a DEFAULTS.toml row whose parameter is not exactly one registry row's name; a
+    name no row has is named as neither a registry row nor pending where the pending rows were read."""
+    if not own and pending is not None:
+        return f'parameter {parameter} is neither a registry row nor pending ({PENDING_SOURCE})'
+    return f'{len(own)} registry rows name parameter {parameter}'
+
+
+def defaults_row_faults(row, entries, registry, control_dirs=frozenset(), pending=None):
     """The faults of one DEFAULTS.toml row against the catalogue (`entries`, kk: id -> entry) and the
     registry's rows (None where there is no registry): its keys and their form; the entry; the point,
     present exactly at an entry of several points and one of its [[default]] points; the registry's
@@ -1654,7 +2151,12 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset()):
     composed from the entry, the point and the default (the registry's, and the entry's [default] at
     the point), equal to the row's `reading`. A policy row (`policy` in place of `reading`) has
     instead its policy and picks equal to the registry row's and the entry's [default] at the point
-    (picks compared as sets), and each directory its `controls` names one of `control_dirs`."""
+    (picks compared as sets), and each directory its `controls` names one of `control_dirs`. A row
+    that waits on a pending registry row (row_waits; `pending`, krust's PENDING_ROWS names, None
+    where not read) is not compared with the registry, which has no row of it; its form and its
+    agreement with the entry are checked as any row's."""
+    if row_waits(row, registry, pending):
+        registry = None
     faults = [f'unknown key {k}' for k in sorted(set(row) - DEFAULTS_ROW_KEYS)]
     policy = 'policy' in row
     if policy and 'reading' in row:
@@ -1681,11 +2183,11 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset()):
         return [f'{row["entry"]} is of one point and the row names point {point!r}']
     eid = entry['id']
     if policy:
-        return policy_agreement_faults(row, entry, point, registry)
+        return policy_agreement_faults(row, entry, point, registry, pending)
     if registry is not None:
         own = [r for r in registry if r.get('name') == row['parameter']]
         if len(own) != 1:
-            faults.append(f'{len(own)} registry rows name parameter {row["parameter"]}')
+            faults.append(registry_rows_fault(own, row['parameter'], pending))
         else:
             r = own[0]
             if r.get('entry') != row['entry'] or (r.get(POINT) if is_text(r.get(POINT)) else None) != point:
@@ -1703,7 +2205,7 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset()):
     return faults
 
 
-def policy_agreement_faults(row, entry, point, registry):
+def policy_agreement_faults(row, entry, point, registry, pending=None):
     """A policy row's agreement: the registry's one row of its parameter, of its entry and point,
     decided by a policy, and the entry's [default] at the point, each with the row's policy and
     picks (as sets)."""
@@ -1711,7 +2213,7 @@ def policy_agreement_faults(row, entry, point, registry):
     if registry is not None:
         own = [r for r in registry if r.get('name') == row['parameter']]
         if len(own) != 1:
-            faults.append(f'{len(own)} registry rows name parameter {row["parameter"]}')
+            faults.append(registry_rows_fault(own, row['parameter'], pending))
         else:
             r = own[0]
             if r.get('entry') != row['entry'] or (r.get(POINT) if is_text(r.get(POINT)) else None) != point:
@@ -1738,27 +2240,34 @@ def control_dirs_of(package):
     return frozenset(c for c in os.listdir(root) if os.path.isdir(os.path.join(root, c)))
 
 
-def premcheck(package, loaded, registry):
+def premcheck(package, loaded, registry, pending=None):
     """PREMCHECK over native/DEFAULTS.toml: {'faults': [...], 'cites': {reading id: labels} of the
     reading rows without a fault, 'policies': {point name: its row} of the policy rows without a
     fault (the point name as reading_ids gives it; the row's parameter, policy, picks, labels and
-    controls, pick -> control dirs, empty for a pick the row's table omits), 'decided_without_row':
+    controls, pick -> control dirs, empty for a pick the row's table omits), 'pending': {reading id
+    or point name: parameter} of the rows without a fault that wait on a pending registry row
+    (row_waits; `pending`, krust's PENDING_ROWS names, None where not read), 'decided_without_row':
     the registry's decided rows, of a default or of a policy, that no row cites}. A fault fails the
-    run; a decided row without a citation is reported (it leaves its default uncovered)."""
+    run; a decided row without a citation is reported (it leaves its default uncovered); a pending
+    row is reported, neither a fault nor a citation (its default stays uncovered)."""
     rows, fault = defaults_rows(package)
     faults = [fault] if fault else []
     entries = {f'kk:{e["id"]}': e for e in loaded}
     dirs = control_dirs_of(package)
-    cites, policies, keys, cited = {}, {}, {}, set()
+    cites, policies, waiting, keys, cited = {}, {}, {}, {}, set()
     for i, row in enumerate(rows):
         where = f'{DEFAULTS_FILE} [[default]] {i + 1}'
-        own = defaults_row_faults(row, entries, registry, dirs)
+        own = defaults_row_faults(row, entries, registry, dirs, pending)
         key = (row.get('entry'), row.get(POINT))
         if not own and key in keys:
             own = [f'another row ({keys[key]}) cites the same point']
         keys.setdefault(key, i + 1)
         if own:
             faults += [f'{where}: {f}' for f in own]
+        elif row_waits(row, registry, pending):
+            eid, point = entries[row['entry']]['id'], row.get(POINT)
+            at = row['reading'] if 'reading' in row else (eid if point is None else f'{eid}/{point}')
+            waiting[at] = row['parameter']
         elif 'policy' in row:
             eid, point = entries[row['entry']]['id'], row.get(POINT)
             controls = row.get(CONTROLS, {})
@@ -1772,7 +2281,8 @@ def premcheck(package, loaded, registry):
     without = sorted(r.get('name') for r in (registry or [])
                      if r.get('status') == 'decided' and (is_text(r.get('default')) or is_text(r.get('policy')))
                      and (r.get('entry'), r.get(POINT) if is_text(r.get(POINT)) else None) not in cited)
-    return {'faults': faults, 'cites': cites, 'policies': policies, 'decided_without_row': without}
+    return {'faults': faults, 'cites': cites, 'policies': policies, 'pending': waiting,
+            'decided_without_row': without}
 
 
 def loaded_entries(package):
@@ -1786,10 +2296,14 @@ def loaded_entries(package):
 
 def reading_coverage(package, registry=None):
     """The readings report: per reading id of every entry, its status (covered-by-default,
-    covered-by-mutant(<names>), recorded-no-mutation or uncovered(<why>)); the evidence mutants;
-    PREMCHECK's result; UNMUTATED.toml's records and faults; and the names that break the mechanical
-    rule. `registry` is the registry's rows (None: read open_points_path, or none where it is
-    absent). Nothing here fails a run but PREMCHECK's and UNMUTATED.toml's faults."""
+    covered-by-mutant(<names>), recorded-no-mutation, covered-by-krs-case(<test>),
+    distinguishing-control(<tests>) or uncovered(<why>)); the evidence mutants; PREMCHECK's result; UNMUTATED.toml's records and
+    faults; FRONTEND-TESTS.toml's frontend ids, the ones its rows cover, its families (each member's
+    status) and relations, and its faults; and the names
+    that break the mechanical rule. `counts` and `families` are kore.k's coverage, without the
+    frontend ids. `registry` is the registry's rows (None: read open_points_path, or none where it
+    is absent). Nothing here fails a run but PREMCHECK's, UNMUTATED.toml's and FRONTEND-TESTS.toml's
+    faults."""
     if registry is None:
         registry, _ = load_open_points(open_points_path(package))
     rows = readings_rows(package)
@@ -1802,7 +2316,10 @@ def reading_coverage(package, registry=None):
     killed = {m: k for m, k in killers(package).items() if m not in waived}
     unmutated, unmutated_fault = unmutated_rows(package)
     loaded = loaded_entries(package)
-    prem = premcheck(package, loaded, registry)
+    # the pending rows from the registry cause's source (pending_rows_path); a file that does not
+    # decode is the registry cause's fault, and reads here as no pending state
+    pending, _ = load_pending_rows(pending_rows_path(package))
+    prem = premcheck(package, loaded, registry, set(pending) if pending is not None else None)
     numbers = {}
     for entry in loaded:
         numbers.setdefault(number_of(entry['id']), []).append(entry['id'])
@@ -1823,28 +2340,47 @@ def reading_coverage(package, registry=None):
                         'policy_pick': reading in policy_picks(entry, point),
                         'mutant_name': name, 'readings_row': hypothesis in rows,
                         'controls': sorted(blocks.get(hypothesis, ()))})
-    claims, evidence = prose_route(mutations, [e['id'] for e in loaded], refs_of)
+    evidence = {mid: evidence_entry(mid, numbers) for mid, _ in mutations if mid.endswith(EVIDENCE)}
+    claims = prose_route(mutations, refs_of)
     takers = {}
     for mid, _ in mutations:
-        if mid in evidence:
-            continue
         for h in claims.get(mid, ()):
             takers.setdefault(h, []).append(mid)
     for row in ids:
         for mid, _ in mutations:
-            if mid == row['mutant_name'] and mid not in evidence and mid not in takers.get(row['id'], []):
+            if takes(mid, row['mutant_name']) and mid not in evidence and mid not in takers.get(row['id'], []):
                 takers.setdefault(row['id'], []).append(mid)
     for row in ids:
         row['mutants'] = [m for m, _ in mutations if m in takers.get(row['id'], [])]
         row['killed'] = [m for m in row['mutants'] if m in killed]
-    records, record_faults = unmutated_check(unmutated, ids)
+        # a8 (KDINTEG Q1): a reading is covered by its mutants only where every one is killed
+        row['all_killed'] = bool(row['mutants']) and len(row['killed']) == len(row['mutants'])
+    # the frontend ids (a8, FRONTCOV): every reading id of an entry a FRONTEND-TESTS.toml row names
+    # a reading of, outside kore.k's coverage; each such entry is frontend-only, kompile rejecting
+    # its text
+    frontend_raw, frontend_fault = frontend_rows(package)
+    front = frontend_check(frontend_raw, ids, numbers, {mid for mid, _ in mutations})
+    cases, frontend_evidence, frontend_faults = front['cases'], front['evidence'], front['faults']
+    if frontend_fault:
+        frontend_faults.insert(0, frontend_fault)
+    # an entry is a frontend entry where a row without a fault names a reading of it, whatever its
+    # form: an entry whose rows are a family, member controls and relations is one
+    frontend_entries = {r['entry'] for r in ids if r['id'] in front['named']}
+    exits = {}
+    for row in frontend_evidence.values():
+        exits.setdefault(row['entry'][3:], set()).add(row['kompile_exit'])
+    frontend_faults += frontend_only_faults(package, frontend_entries | set(exits), exits)
+    for row in ids:
+        row['frontend'] = row['entry'] in frontend_entries
+    frontend_ids = [r['id'] for r in ids if r['frontend']]
+    records, record_faults = unmutated_check(unmutated, ids, set(frontend_ids))
     if unmutated_fault:
         record_faults.insert(0, unmutated_fault)
 
     def covered(row, alternatives, labels, **extra):
         """A default or policy pick whose conditions hold: covered-by-default where every alternative
         is killed, covered-with-recorded where some are recorded-no-mutation instead (a8), listed."""
-        recorded = [r['id'] for r in alternatives if not r['killed'] and r['id'] in records]
+        recorded = [r['id'] for r in alternatives if not r['all_killed'] and r['id'] in records]
         row['status'] = COVERED_WITH_RECORDED if recorded else COVERED_BY_DEFAULT
         if recorded:
             row['recorded_alternatives'] = recorded
@@ -1854,6 +2390,16 @@ def reading_coverage(package, registry=None):
 
     for row in ids:
         why = []
+        if row['frontend']:
+            # a frontend id: a krs parser test covers it, or nothing does; never a kore.k choice
+            # rule, mutant or record. A family's status is its members' (frontend_status); a
+            # relation gives none, and names the member the reading is
+            row['status'] = frontend_status(row['id'], front)
+            if row['id'] in front['families']:
+                row['members'] = member_statuses(row['id'], front)
+            if row['id'] in front['relations']:
+                row['member_of'] = front['relations'][row['id']][0]
+            continue
         if row['id'] in records:
             row['status'] = RECORDED_NO_MUTATION
             row['argument'] = records[row['id']]['argument']
@@ -1864,13 +2410,16 @@ def reading_coverage(package, registry=None):
             # the policy, a killed mutant of every reading it never picks, and a control per pick;
             # never by a mutant of a pick's own
             policy = prem['policies'].get(row['point'])
-            if policy is None:
+            if policy is None and row['point'] in prem['pending']:
+                why.append(f'its citing rule waits on pending registry row {prem["pending"][row["point"]]} '
+                           f'({PENDING_SOURCE})')
+            elif policy is None:
                 why.append('no citing rule (native/DEFAULTS.toml)')
             unpicked = [r for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
                         and not r['policy_pick']]
-            never = [r['id'] for r in unpicked if not r['killed'] and r['id'] not in records]
+            never = [r['id'] for r in unpicked if not r['all_killed'] and r['id'] not in records]
             if never:
-                why.append(f'readings the policy never picks without a killed mutant: {", ".join(never)}')
+                why.append(f'readings the policy never picks without every mutant killed: {", ".join(never)}')
             if policy is not None:
                 bare = [p for p in policy['picks'] if not policy[CONTROLS][p]]
                 if bare:
@@ -1883,15 +2432,18 @@ def reading_coverage(package, registry=None):
                             and r is not row]
             if row['id'] in prem['cites']:
                 row['labels'] = prem['cites'][row['id']]
+            elif row['id'] in prem['pending']:
+                why.append(f'its citing rule waits on pending registry row {prem["pending"][row["id"]]} '
+                           f'({PENDING_SOURCE})')
             else:
                 why.append('no citing rule (native/DEFAULTS.toml)')
-            bare = [r['id'] for r in alternatives if not r['killed'] and r['id'] not in records]
+            bare = [r['id'] for r in alternatives if not r['all_killed'] and r['id'] not in records]
             if bare:
-                why.append(f'alternatives without a killed mutant: {", ".join(bare)}')
+                why.append(f'alternatives without every mutant killed: {", ".join(bare)}')
             if not why:
                 covered(row, alternatives, None)
                 continue
-        elif row['killed']:
+        elif row['all_killed']:
             row['status'] = f'{COVERED_BY_MUTANT}({", ".join(row["killed"])})'
             row['killers'] = {m: killed[m] for m in row['killed']}
             continue
@@ -1901,14 +2453,14 @@ def reading_coverage(package, registry=None):
                 row['waived'] = held
             for ticket in dict.fromkeys(held.values()):
                 why.append(f'{waived_why(ticket)}: {", ".join(m for m, t in held.items() if t == ticket)}')
-            rest = [m for m in row['mutants'] if m not in held]
+            rest = [m for m in row['mutants'] if m not in held and m not in killed]
             if rest:
                 why.append(f'mutant without killer: {", ".join(rest)}')
         else:
             why.append('no-mutant')
         row['status'] = f'{UNCOVERED}({"; ".join(why)})'
     expected = {r['id']: r['mutant_name'] for r in ids}
-    # each mutant's taken ids (by name or by prose), in the ids' order
+    # each mutant's taken ids (by name, or by the restricted prose route), in the ids' order
     taken_by = {}
     for row in ids:
         for mid in row['mutants']:
@@ -1918,23 +2470,26 @@ def reading_coverage(package, registry=None):
         if mid in evidence:
             continue
         claimed = taken_by.get(mid, [])
-        if mid.endswith(TAKEN):
+        base = taken_base(mid)
+        if base is not None:
             names = sorted({expected[h] for h in claimed})
-            if names != [mid]:
+            if names != [base]:
                 mismatched.append({'mutant': mid, 'claims': claimed, 'rule_names': names})
         elif claimed:
             other_claimers.append({'mutant': mid, 'claims': claimed,
                                    'rule_names': sorted({expected[h] for h in claimed})})
+    # the counts and families are kore.k's coverage: a frontend id is counted apart (`frontend`)
     counts = dict.fromkeys(STATUS_CLASSES, 0)
     for row in ids:
-        counts[status_class(row['status'])] += 1
+        if not row['frontend']:
+            counts[status_class(row['status'])] += 1
     # the family of an uncovered id is its entry's `family` (UNCLASSIFIED where it has none); its
     # premise families, by the mutants at its point, are a secondary detail
     premise_of = premise_families_of(ids, package)
     families, premise_families = {}, {}
     for row in ids:
         family = row.pop(FAMILY)
-        if status_class(row['status']) == UNCOVERED:
+        if status_class(row['status']) == UNCOVERED and not row['frontend']:
             row[FAMILY] = family
             row['premise_families'] = premise_of[row['point']]
             families[family] = families.get(family, 0) + 1
@@ -1943,6 +2498,11 @@ def reading_coverage(package, registry=None):
                            'status': 'covered' if mid in killed else UNCOVERED,
                            **({'waived': waived_why(waived[mid])} if mid in waived else {})}
                      for mid, _ in mutations if mid in evidence}
+    # a frontend evidence mutant (FRONTEND-TESTS.toml [[evidence]]): kompile's rejection, killed only
+    # where a test asserts that krs compiles the text, which no row form records yet
+    for mid, row in sorted(frontend_evidence.items()):
+        evidence_rows[mid] = {'entry': row['entry'], 'killed': False, 'status': UNCOVERED, 'frontend': True,
+                              'kompile_exit': row['kompile_exit'], 'test': row['test'], 'why': NO_KRS_KILL}
     hypothesis_ids = sorted(blocks)
     return {'counts': counts, 'ids': ids,
             'families': dict(sorted(families.items(), key=lambda kv: (-kv[1], kv[0]))),
@@ -1950,6 +2510,15 @@ def reading_coverage(package, registry=None):
             'evidence_mutants': evidence_rows,
             'premcheck': prem,
             'unmutated': {'records': sorted(records), 'faults': record_faults},
+            'frontend': {'ids': frontend_ids,
+                         'counts': {cls: sum(1 for r in ids if r['frontend'] and status_class(r['status']) == cls)
+                                    for cls in FRONTEND_CLASSES},
+                         'tests': {h: cases[h][1] for h in frontend_ids if h in cases},
+                         'families': {h: {'members': member_statuses(h, front), 'test': f['test']}
+                                      for h, f in front['families'].items()},
+                         'relations': {h: {'member': m, 'test': t} for h, (m, t) in front['relations'].items()},
+                         'evidence': sorted(frontend_evidence),
+                         'faults': frontend_faults},
             'hypotheses_without_readings_row': [h for h in hypothesis_ids if h not in rows],
             'mismatched_taken_names': mismatched,
             'claimers_without_taken_suffix': other_claimers,
@@ -2134,8 +2703,9 @@ def end_defaults_report(package, report):
 
 
 def status_class(status):
-    """covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation or
-    uncovered: a status without its parenthesis."""
+    """covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation,
+    covered-by-krs-case, distinguishing-control or uncovered: a status without
+    its parenthesis."""
     return status.split('(', 1)[0]
 
 
@@ -2149,7 +2719,11 @@ def status_class(status):
 # change to it, and a recorded id the baseline does not hold, is a fault, since a record takes an id
 # out of the uncovered count by hand; so is a change from it to anything but covered-by-mutant (its
 # record dropped and its reading not killed, or a mutant that takes it surviving). covered-with-
-# recorded is a covered class like the others. The faults fail the run only where the baseline's
+# recorded is a covered class like the others, and so is covered-by-krs-case (a frontend id, a8
+# FRONTCOV); distinguishing-control is not (2026-11-28): a covered id that is now a distinguishing
+# control is a fault. not-distinguishable is no status since FRONTCOV-4 (a8, 2026-11-28: a reading
+# no input tells from a family's member is that member, a relation); a baseline that holds it is
+# compared as for any class. The faults fail the run only where the baseline's
 # `strict` is true (a8 sets it once the KD slices finish); otherwise each is printed and the run
 # goes on.
 
@@ -2171,7 +2745,8 @@ def baseline_text(report, old, waits_on=None):
         '# `python3 -I tools/check.py --readings-baseline [--waits-on NODE]` and compared by every run',
         '# of check.py (tools/check.py, "the ratchet"). [reading] maps each reading id to its status',
         '# class (covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation,',
-        '# uncovered) and, for an uncovered id, the node of the goal graph it waits on; [evidence] maps',
+        '# covered-by-krs-case, distinguishing-control, uncovered) and, for an',
+        '# uncovered id, the node of the goal graph it waits on; [evidence] maps',
         '# each evidence mutant to covered (killed) or uncovered. A covered id that becomes uncovered',
         '# fails, a change to recorded-no-mutation (native/UNMUTATED.toml), or from it to anything but',
         '# covered-by-mutant, fails, and so does an uncovered id this',
@@ -2234,6 +2809,9 @@ def ratchet(report, baseline):
                                                               and cls not in (was, COVERED_BY_MUTANT)):
             faults.append(f'{i}: {cls} and not in the baseline' if was is None
                           else f'{i}: {was} in the baseline, {cls} now')
+        elif was in COVERED_CLASSES and cls == DISTINGUISHING_CONTROL:
+            faults.append(f'{i}: {cls} and not in the baseline' if was is None
+                          else f'{i}: {was} in the baseline, {cls} now')
         elif was != cls:
             stale.append(f'{i}: {was or "not in the baseline"}, {cls} now')
     stale += [f'{i}: in the baseline, no reading id of the catalogue' for i in sorted(set(held) - set(now))]
@@ -2252,10 +2830,10 @@ def ratchet(report, baseline):
 
 
 def readings_fail(report, verdict):
-    """Whether the readings fail the run: a PREMCHECK fault, an UNMUTATED.toml fault, or a ratchet
-    fault under `strict`."""
+    """Whether the readings fail the run: a PREMCHECK fault, an UNMUTATED.toml fault, a
+    FRONTEND-TESTS.toml fault, or a ratchet fault under `strict`."""
     return (bool(report['premcheck']['faults']) or bool(report['unmutated']['faults'])
-            or (verdict['strict'] and bool(verdict['faults'])))
+            or bool(report['frontend']['faults']) or (verdict['strict'] and bool(verdict['faults'])))
 
 
 def readings_lines(report, verdict):
@@ -2263,7 +2841,9 @@ def readings_lines(report, verdict):
     c = report['counts']
     mode = 'strict' if verdict['strict'] else 'report only'
     prem = report['premcheck']
-    lines = [f'readings: {len(report["ids"])} reading ids, {c[COVERED_BY_DEFAULT]} covered-by-default, '
+    frontend = report['frontend']
+    # the readings line is kore.k's coverage: the frontend ids are counted on their own line
+    lines = [f'readings: {len(report["ids"]) - len(frontend["ids"])} reading ids, {c[COVERED_BY_DEFAULT]} covered-by-default, '
              f'{c[COVERED_WITH_RECORDED]} covered-with-recorded, '
              f'{c[COVERED_BY_MUTANT]} covered-by-mutant, {c[RECORDED_NO_MUTATION]} recorded-no-mutation, '
              f'{c[UNCOVERED]} uncovered; '
@@ -2277,15 +2857,27 @@ def readings_lines(report, verdict):
                  + (', '.join(f'{f} {n}' for f, n in report['premise_families'].items()) or 'none')
                  + ' (native/PREMISES.toml, by the mutants at each point)')
     lines += [f'premcheck: FAIL {f}' for f in prem['faults']]
+    lines += [f'premcheck: pending: {at}: its row waits on pending registry row {parameter} ({PENDING_SOURCE}); '
+              'not a fault, not covered' for at, parameter in prem['pending'].items()]
     lines.append(f'premcheck: {len(prem["cites"])} defaults and {len(prem["policies"])} policies '
                  'cited by a kore.k choice rule '
-                 f'(native/{DEFAULTS_FILE}), {len(prem["decided_without_row"])} decided registry rows '
+                 f'(native/{DEFAULTS_FILE}), {len(prem["pending"])} rows pending a registry row, '
+                 f'{len(prem["decided_without_row"])} decided registry rows '
                  f'with no citation, {len(prem["faults"])} faults')
     unmutated = report['unmutated']
     lines += [f'unmutated: FAIL {f}' for f in unmutated['faults']]
     lines.append(f'unmutated: {len(unmutated["records"])} readings recorded with no mutation '
                  f'(native/{UNMUTATED_FILE}), {len(unmutated["faults"])} faults')
-    word = 'FAIL' if verdict['strict'] else 'would fail'
+    lines += [f'frontend: FAIL {f}' for f in frontend['faults']]
+    fc = frontend['counts']
+    members = sum(len(f['members']) for f in frontend['families'].values())
+    lines.append(f'frontend: {len(frontend["ids"])} frontend ids: {fc[COVERED_BY_KRS_CASE]} covered, '
+                 f'{fc[DISTINGUISHING_CONTROL]} with a distinguishing control, {fc[UNCOVERED]} with no control '
+                 f'({FRONTEND_FILE}); {len(frontend["families"])} families of {members} members, '
+                 f'{len(frontend["relations"])} of them a reading; '
+                 f'{len(frontend["evidence"])} evidence mutants, uncovered ({NO_KRS_KILL}); '
+                 f'{len(frontend["faults"])} faults')
+    word ='FAIL' if verdict['strict'] else 'would fail'
     # report only, an uncovered id with no node is counted, not listed (--readings-report lists it)
     nodeless = [f for f in verdict['faults'] if f.endswith(NO_NODE)]
     shown = verdict['faults'] if verdict['strict'] else [f for f in verdict['faults'] if f not in nodeless]
@@ -2499,7 +3091,8 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None, 
     status = entry['ruling']['status']
     if open_points is not None:
         disagreements = (open_point_faults(entry, open_points, pending)
-                         + default_end_registry_faults(entry, open_points, pending))
+                         + default_end_registry_faults(entry, open_points, pending)
+                         + reading_value_faults(entry, open_points))
         if disagreements:
             return False, f'{cid}: FAIL registry: ' + '; '.join(disagreements), status, []
     ev = evidence_of(directory)

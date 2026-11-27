@@ -826,6 +826,16 @@ fn float_and_mint_spellings_are_admitted_where_g_f_refused() {
 /// strict, and such a path stopped at an open point and gave no end; before the re-pin a marked
 /// run was excluded.) A refused literal gives no element at all. The in-range element is
 /// unchanged, so admission reads the same.
+///
+/// floatrows re-pin (2026-11-28, k-rust `7d80343976`; text only): the fold paragraph
+/// (d45d4f62 -> e22d9ce7) adds one clause: the fold also leaves as written the marked points of
+/// `kk:t143-float-special-operands` (`absFloat`, `--Float` and `floorFloat` of an infinity,
+/// `absFloat` and `--Float` of a NaN, `/Float` at a zero divisor, `-Float`'s zero difference) and
+/// its recorded ones (`absFloat` of a zero, `--Float` of a zero but binary64's `0.0`). That only
+/// narrows what the fold writes: no folded value admission reads is new or different, and the
+/// applications left as written are evaluated by the run, which marks the former (excluded as
+/// `implementation-chosen-value`, kink-native `tests/exclusion.rs`) and records the reading of
+/// the latter. So admission reads the same.
 #[test]
 fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
     let passage = |anchor, opening, digest| passage::Passage {
@@ -898,7 +908,7 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
             passage(
                 "## Constant folding",
                 "The `FLOAT` hooks are folded exactly where the backend computes them",
-                "d45d4f62ef38ba5a34158008b1f0c1c8e8e533fabc2d1d8656336268cfb5d8cf",
+                "e22d9ce71dcfd73f04d932350a235e84ca1693e295abed516f9f90b9bbb17c7a",
             ),
             passage(
                 "## Hook values at the edges of their domains",

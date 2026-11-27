@@ -26,7 +26,7 @@
 #   What kore.k reads. unitOf gives c unitLaw(e); apartWhy gives c and e apart under the default (rule
 #   t396-apart); kore.k section 3, "no model under the unit law", case (a), answers no model before any
 #   step.
-#   What this control kills. t396-stated-laws-only-apart (MUTATIONS.toml): the apart fact is withheld
+#   What this control kills. t396-stated-laws-only-taken-apart (MUTATIONS.toml): the apart fact is withheld
 #   where either symbol's declaration gives the unit law, so c and e are not apart. c keeps its one-way
 #   fact (rule t396-one-way) and e and c one value each (kk:t400-ctor-functional's default one-value),
 #   but no symbol of S is apart from e or from another, so neither case (b) nor case (c) holds, and the

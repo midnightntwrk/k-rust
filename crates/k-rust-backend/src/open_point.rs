@@ -86,9 +86,9 @@ impl OpenPoint {
     /// kk:t214-eq-nonexec-owise: whether a non-executable function equation takes part in the
     /// order of its function's equations beside an `owise` one. Where an `owise` equation
     /// applies to an application that a non-executable sibling its premise does not exclude
-    /// may match, whether the `owise` equation states its value there rests on this point, and
-    /// the evaluation stops there, taking no reading of it (`rule::NonexecutableSiblings`,
-    /// `simplify::scan`).
+    /// may match, whether the `owise` equation states its value there rests on this point: a
+    /// default-mode run takes `in-order` and records it, so the `owise` equation states nothing
+    /// there, and a strict run stops (`rule::NonexecutableSiblings`, `simplify::scan`).
     pub const EQUATION_NONEXECUTABLE_BESIDE_OWISE: Self = Self {
         parameter: "equation-nonexecutable-beside-owise",
     };
@@ -161,13 +161,17 @@ impl OpenPoint {
 
     /// kk:t447-replaceat-memset-negative-start: `replaceAtBytes(DEST, INDEX, SRC)` at `N >= 1`
     /// with `INDEX < 0` and `0 <= INDEX + N < L` (`N` the length of `SRC`, `L` that of `DEST`)
-    /// (`builtin::bytes`). The entry's `memsetBytes` half has no evaluator and meets no point.
+    /// (`builtin::bytes`), where a default-mode run takes `no-value` and records it. The entry's
+    /// `memsetBytes` half has no evaluator and meets no point.
     pub const BYTES_NEGATIVE_START: Self = Self {
         parameter: "bytes-negative-start",
     };
 
     /// kk:t448-replaceat-empty-off-range: `replaceAtBytes(DEST, INDEX, SRC)` at an empty `SRC`
-    /// with `INDEX < 0` or `INDEX > L` (`L` the length of `DEST`) (`builtin::bytes`).
+    /// with `INDEX < 0` or `INDEX > L` (`L` the length of `DEST`) (`builtin::bytes`). Its default
+    /// `rest` names no value, so no run computes one there: a default-mode run takes `rest`,
+    /// records it, and leaves the application unevaluated, its definedness unknown, which holds
+    /// under every interpretation; a strict run stops.
     pub const REPLACEAT_EMPTY_OFF_RANGE: Self = Self {
         parameter: "replaceat-empty-off-range",
     };
@@ -301,9 +305,18 @@ pub(crate) const MODEL_CONDITION: &str = "model-condition";
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
-/// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range and
-/// kk:t442-float-nonpositive-format-field: the application has no value at the point.
+/// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range,
+/// kk:t442-float-nonpositive-format-field and kk:t447-replaceat-memset-negative-start: the
+/// application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
+/// kk:t214-eq-nonexec-owise's reading `in-order`: a non-executable equation counts among the
+/// equations an `owise` one waits on, so where it may apply the `owise` equation states nothing.
+pub(crate) const IN_ORDER: &str = "in-order";
+/// The reading `rest` of an entry (kk:t13-fn-no-equation, kk:t448-replaceat-empty-off-range,
+/// among others): the text does not choose, each interpretation gives its own value or none, and
+/// only what holds under every choice is a consequence. It names no value, so it is no
+/// hypothesis a step can compute an answer from (`UNNAMED_VALUE_READINGS`).
+pub(crate) const REST: &str = "rest";
 /// kk:t356-list-off-range's reading `from-back-update`: one from-end count holds for every
 /// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
 /// replaced length) replaces from the end; of the other points the reading states nothing.
@@ -487,15 +500,15 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "equation-nonexecutable-beside-owise",
         entry: "kk:t214-eq-nonexec-owise",
         point: None,
-        readings: &["in-order", "outside-order"],
-        choice: Choice::Undecided,
+        readings: &[IN_ORDER, "outside-order"],
+        choice: Choice::Default(IN_ORDER),
     },
     Parameter {
         name: "function-application-without-equation",
         entry: "kk:t13-fn-no-equation",
         point: None,
-        readings: &["closure-none", "any-member", "rest"],
-        choice: Choice::Undecided,
+        readings: &["closure-none", "any-member", REST],
+        choice: Choice::Default(REST),
     },
     Parameter {
         name: "start-counter",
@@ -549,15 +562,15 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "bytes-negative-start",
         entry: "kk:t447-replaceat-memset-negative-start",
         point: None,
-        readings: &["no-value", "rest"],
-        choice: Choice::Undecided,
+        readings: &[NO_VALUE, REST],
+        choice: Choice::Default(NO_VALUE),
     },
     Parameter {
         name: "replaceat-empty-off-range",
         entry: "kk:t448-replaceat-empty-off-range",
         point: None,
-        readings: &["letter", "description", "rest"],
-        choice: Choice::Undecided,
+        readings: &["letter", "description", REST],
+        choice: Choice::Default(REST),
     },
     Parameter {
         name: "rangemap-off-domain",
@@ -1094,7 +1107,7 @@ pub(crate) fn note_gap(point: OpenPoint, cause: GapCause) {
 /// The readings of the registry's entries whose statement names no value where they speak, but
 /// each interpretation's own one: work cannot go on with one unnamed value as if it were the
 /// answer ([`GapCause::NamesNoValue`]).
-const UNNAMED_VALUE_READINGS: &[&str] = &["rest", "some-value", "empty-some-value"];
+const UNNAMED_VALUE_READINGS: &[&str] = &[REST, "some-value", "empty-some-value"];
 
 /// Note that work at `point` that takes the reading the innermost scope's Explore assignment
 /// gives it computes no answer there ([`note_gap`]): [`GapCause::NamesNoValue`] where that
@@ -1434,13 +1447,22 @@ mod tests {
         assert_eq!(current(), None);
     }
 
+    /// A point where the step names no reading (`None`, a reading no choice gives) is open in
+    /// both modes and records nothing: the stop that strict mode and hypothesis runs rely on.
+    /// The contrast is the parameter's default read as a reading, as `builtin::bytes` gives it at
+    /// replaceat-empty-off-range, where a default-mode run records `rest` (moved: `builtin::bytes`
+    /// gave `None` there, so a default-mode run stopped; rest: recorded).
     #[test]
-    fn an_undecided_parameter_is_open_in_both_modes() {
-        let _scope = ReadingScope::enter(ReadingMode::Default);
-        let point = OpenPoint {
-            parameter: "function-application-without-equation",
-        };
-        assert!(!takes_readings(point, &[]));
+    fn a_point_read_by_no_reading_is_open_in_both_modes() {
+        let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            assert_eq!(answer_readings(point, &[None]), Answer::Open, "{mode:?}");
+            assert_eq!(scope.readings(), [], "{mode:?}");
+        }
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(answer_readings(point, &[Some(REST)]), Answer::Read);
+        assert_eq!(scope.readings(), [ParameterReading::of(point, REST)]);
     }
 
     fn explore(assignment: &[(&str, &str)]) -> ReadingMode {
@@ -1600,14 +1622,15 @@ mod tests {
         assert_eq!((scope.needed(), scope.readings()), (None, vec![]));
     }
 
-    /// An undecided parameter is read under an assignment where the step computes its reading,
-    /// and a step that computes none (no readings) is a gap there.
+    /// A parameter is read under an assignment where the step computes its reading, and a step
+    /// that computes none (no readings) is a gap there; unassigned, it is needed, whatever its
+    /// registry choice gives.
     #[test]
-    fn an_undecided_parameter_is_read_or_a_gap_under_an_assignment() {
+    fn a_parameter_is_read_or_a_gap_under_an_assignment() {
         let point = OpenPoint::BYTES_NEGATIVE_START;
         let empty = ReadingScope::enter(explore(&[]));
-        assert_eq!(chosen_reading(point, false), None);
-        assert_eq!(answer_readings(point, &[None]), Answer::Open);
+        assert_eq!(chosen_reading(point, false), Some(NO_VALUE));
+        assert_eq!(answer_readings(point, &[Some(NO_VALUE)]), Answer::Open);
         assert_eq!(empty.needed(), Some(point));
         drop(empty);
         let scope = ReadingScope::enter(explore(&[("bytes-negative-start", NO_VALUE)]));
