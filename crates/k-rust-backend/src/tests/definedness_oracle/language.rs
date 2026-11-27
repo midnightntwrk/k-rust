@@ -394,6 +394,28 @@ impl Definition {
         )
     }
 
+    /// The equation heads `names`, already declared, redeclared as [`Self::rigid_head`] declares
+    /// them: for a contrast of a template whose verdict rests on one head's rigidity, built by
+    /// the template's own builder.
+    pub(super) fn with_rigid_heads(mut self, names: &[&str]) -> Self {
+        for name in names {
+            let symbol = self
+                .symbols
+                .iter_mut()
+                .find(|symbol| symbol.name == *name)
+                .unwrap_or_else(|| panic!("{name} is declared"));
+            assert!(symbol.is_head(), "{name} is an equation head");
+            symbol.kind = Kind::Head {
+                value_production: false,
+                total: true,
+            };
+            if !self.rigid_heads.iter().any(|rigid| rigid == name) {
+                self.rigid_heads.push((*name).into());
+            }
+        }
+        self
+    }
+
     pub(super) fn function(self, name: &str, arguments: &[&str], result: &str) -> Self {
         self.symbol(name, arguments, result, Kind::Function { total: false })
     }
