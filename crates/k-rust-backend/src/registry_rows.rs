@@ -367,6 +367,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "literal.rs reads residue and records it (OpenPoint::MINT_LITERAL_OUT_OF_RANGE)",
     ),
     row(
+        "cell-below-its-collection",
+        "weaker",
+        "krust answers the row wherever it builds the one-instance form and withholds elsewhere, contradicting nothing: definition::BackendDefinition::canonical_injection makes inj{C, Y}(c) YItem(c) at a Set or List cell collection and, at a Map one, the binding of the key the definition's one key equation (f(cell(X1, ..., Xn)) = Xi, found by shape) states, and inj{C, T}(c) above Y inj{Y, T} of that collection, wherever the internalizer, the matcher or the unifier builds or meets it; an instance whose key is not computed (a variable, a function application, no key equation or several) keeps its injection, which the matcher, the unifier and match_injection_equality (Withheld: simplify, KEQUAL, definedness) leave open against its collection, and which is not constructor-like (SymbolAttributes::cell_collection_instance), so the context-free truth of an equation (rewrite::predicates::predicate_truth, predicate_root_truth) leaves a ground one open against its collection too, at any depth (every term holding a ground kept injection, a configuration included, is then not constructor-like, so it is not taken as defined, as unequal to another constructor-like term, or as concrete for a rule's concrete/symbolic side condition by the syntactic readings); recording nothing",
+    ),
+    row(
         PRIORITY_NOT_A_NUMERAL,
         "refuses",
         "rule::RuleAttributes::parse refuses at load every axiom whose priority attribute states no decimal numeral of digits only (empty, another string, sort parameters, no argument or several, no string literal), naming this row (AxiomError::PriorityNotANumeral; following unstated is ticket krust-priority-unstated-follows)",
@@ -652,10 +657,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "overload-uncovered-arguments",
         problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
-    },
-    BlockedRow {
-        row: "cell-below-its-collection",
-        problem: "apart, not the default one-cell-collection, unrecorded: inj{XCell, XCellSet}(c) stays an injection; a rule's collection pattern is refuted against it by term::head::compare_roots (DifferentSymbols) and, under inj into KItem, by Matcher::may_be_injected_from (DifferentSorts)",
     },
     // The next three are removed by krust-plain-t491-recorded's land commit, together with their
     // PENDING_ROWS lines.

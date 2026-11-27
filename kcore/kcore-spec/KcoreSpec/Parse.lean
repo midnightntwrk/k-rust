@@ -9412,13 +9412,14 @@ def carriedIn (macros : List String) (arg : Bool) (doms : List Kore.Sentence) : 
 def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
     (core : Semantics) (cp : CellParts) : Rd Presentation := do
   let eqs := S.eqs
-  -- the configuration's place: its `<k>` cell's, or, without one, the first cell's of the configuration
-  -- whose declaration has a place
+  -- Prefer the configuration's `<k>` declaration, then the first cell with a place.
+  -- If every cell is placeless, any matching declaration gives `noLoc` and the empty source.
   let cells := Cell.all (Cell.top E.config)
   let decl := fun (x : Cell) => S.syms.find? fun s => hasKey s.attributes .cell &&
     s.symbol.ident.ident.name == core.symName x.label && sortName? s.sort == some (core.sortName x.sort)
   let kSym ← need (((cells.find? (·.name == "k")).bind decl).orElse fun _ =>
-    cells.findSome? fun x => (decl x).filter fun s => s.attributes.any isPlaceAttr) .configuration "KCell"
+    (cells.findSome? fun x => (decl x).filter fun s => s.attributes.any isPlaceAttr).orElse fun _ =>
+      cells.findSome? decl) .configuration "KCell"
   -- the getter's and the tree's initializers' sentences are those the account takes
   match initFaults E.N E.src m.sentences eqs (functionalSyms S.events) core (Cell.top E.config) with
   | f :: _ => .error f
