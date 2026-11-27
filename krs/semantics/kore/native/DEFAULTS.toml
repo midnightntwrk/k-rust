@@ -40,49 +40,27 @@
 # native/tools/defaults.ts checks, through the napi binding, that every label is the label of a
 # sentence of kore.k as compiled; labels are compared whole, never read apart.
 #
-# Each KDEFAULTS slice that writes a decided default into kore.k labels its choice rule(s)
-# (`rule [<label>]: ...`) and adds its row here. The rows below cite choice rules labelled in an
-# earlier commit (KD-POW); a decided registry row that no row here cites is reported by the
-# premcheck line as uncited.
+# One row per labelled decided default of kore.k (KDINTEG). Each KDEFAULTS slice that writes a
+# decided default into kore.k labels its choice rule(s) (`rule [<label>]: ...`) and adds its row
+# here in the same commit. The comment above each row names the -taken mutants of the default's
+# alternatives (MUTATIONS.toml) and their killers as the mutants' arguments state them; whether
+# kink.lock records each killed is check.py's readings report's, not this file's.
 
-# KD-POW: kore.k H2, "the decided defaults at INT.pow and INT.powmod" (powNeg, powmodNeg). Each
-# pick is one labelled rule. At t202 integer-power is the pick at |A| = 1 and no-value at |A| > 1
-# and A = 0; at t208 the pick is int-pow-negative's at the same A and B, read by powmodNeg.
-# Controls, by what each text applies (read in its .kore):
-#   c118: pow(1, -3), pow(-1, -3), pow(-1, -2), pm(-1, -3, 5) and pm(1, -2, 1), all at |A| = 1;
-#   c52:  pow(2, -1), at |A| > 1;
-#   c119: pm(2, -1, 5) and pm(0, -1, 5), at |A| > 1 and A = 0, C not 0.
-[[default]]
-entry = "kk:t202-int-pow-negative"
-parameter = "int-pow-negative"
-policy = "stated-value-else-none"
-picks = ["integer-power", "no-value"]
-labels = ["KORE-NATIVE.t202-pow-negative-integer-power", "KORE-NATIVE.t202-pow-negative-no-value"]
-[default.controls]
-integer-power = ["c118-kdefaults-t202-unit-base"]
-no-value = ["c52-h2-int-pow-negative"]
-
-[[default]]
-entry = "kk:t208-int-powmod-negative"
-parameter = "int-powmod-negative"
-policy = "stated-value-else-none"
-picks = ["integer-power", "no-value"]
-labels = ["KORE-NATIVE.t208-powmod-negative-integer-power", "KORE-NATIVE.t208-powmod-negative-no-value"]
-[default.controls]
-integer-power = ["c118-kdefaults-t202-unit-base"]
-no-value = ["c119-kdefaults-t208-no-value"]
-
-# KD-PRIO: kore.k section 2, "the decided defaults of a rule's number" (ruleNum), and eqDecidedNum
-# for equation axioms. t410's default is one reading at two sites: ruleNum's rule for rewrite axioms
-# and eqDecidedNum's for equations, each the least of the stated numbers' span.
+# kore.k section 2, ruleNum; section 6, eqDecidedNum. t410's default is one reading at two sites:
+# ruleNum's rule for rewrite axioms and eqDecidedNum's for equations, each the least of the stated
+# numbers' span. Alternative priority-larger: t410-priority-larger-taken (c6-t424-6-inside,
+# c121-kdprio-owise-above-two) and, at equation axioms, t410-priority-larger-taken-equation
+# (c9-t425-two-priorities).
 [[default]]
 entry = "kk:t410-two-priority-attributes"
 parameter = "rule-with-two-priorities"
 reading = "kk:t410-two-priority-attributes#priority-smaller"
 labels = ["KORE-NATIVE.t410-priority-default", "KORE-NATIVE.t410-priority-default-equation"]
 
-# t424, least-candidate over a rewrite axiom's owise{}() beside one number n: one ruleNum rule per
-# pick, priority-attribute where n < 200, priority-owise where n > 200. Controls, by the number each
+# kore.k section 2, ruleNum. Each pick taken where it is not the policy's: t424-priority-attribute-taken
+# (c120-kdprio-t424-above-200), t424-priority-owise-taken (c38-t424-ends-differ).
+# least-candidate over a rewrite axiom's owise{}() beside one number n: one ruleNum rule per pick,
+# priority-attribute where n < 200, priority-owise where n > 200. Controls, by the number each
 # text's axiom r states beside owise{}() (read in each control's end argument):
 #   c38:  owise and 40 beside a rule of 100, n < 200;
 #   c120: owise and 300 beside a rule of 250, n > 200.
@@ -96,8 +74,11 @@ labels = ["KORE-NATIVE.t424-priority-default-attribute", "KORE-NATIVE.t424-prior
 priority-attribute = ["c38-t424-ends-differ"]
 priority-owise = ["c120-kdprio-t424-above-200"]
 
-# t425, least-candidate over an equation's owise{}() beside one number N: one eqDecidedNum rule
-# gives both picks, the least of N and 200. Controls, by the number each text's equation e1 states
+# kore.k section 6, eqDecidedNum. Each pick taken where it is not the policy's:
+# t425-priority-attribute-taken (c122-kdefaults-t425-above-200), t425-priority-owise-taken
+# (texts/t425-eq-owise-beside-another-priority, c37-t425-ends-differ).
+# least-candidate over an equation's owise{}() beside one number N: one eqDecidedNum rule gives
+# both picks, the least of N and 200. Controls, by the number each text's equation e1 states
 # beside owise{}() (read in each control's end argument):
 #   c37:  owise and 40 beside a sibling of 50, N < 200;
 #   c122: owise and 300 beside a sibling of 250, N > 200.
@@ -110,3 +91,119 @@ labels = ["KORE-NATIVE.t425-least-candidate-owise-pair"]
 [default.controls]
 priority-attribute = ["c37-t425-ends-differ"]
 priority-owise = ["c122-kdefaults-t425-above-200"]
+
+# kore.k section 7. Alternative undefined-rhs-does-not-block: t03-undefined-rhs-does-not-block-taken
+# (c12-t03-false-ensures, c75-dd-t03-applied-blocks).
+[[default]]
+entry = "kk:t03-applied-rule-blocks"
+parameter = "rule-blocks-with-undefined-result"
+reading = "kk:t03-applied-rule-blocks#applied-blocks"
+labels = ["KORE-NATIVE.t03-applied-blocks-default"]
+
+# kore.k section 11, powNeg. The reading no pick takes, rest: t202-rest-taken (c118, c52); each pick
+# taken at the whole point: t202-integer-power-taken (c52-h2-int-pow-negative), t202-no-value-taken
+# (c118-kdefaults-t202-unit-base). Each pick is one labelled rule: integer-power at |A| = 1,
+# no-value at |A| > 1 and A = 0. Controls, by what each text applies (read in its .kore):
+#   c118: pow(1, -3), pow(-1, -3), pow(-1, -2), pm(-1, -3, 5) and pm(1, -2, 1), all at |A| = 1;
+#   c52:  pow(2, -1), at |A| > 1.
+[[default]]
+entry = "kk:t202-int-pow-negative"
+parameter = "int-pow-negative"
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+labels = ["KORE-NATIVE.t202-pow-negative-integer-power", "KORE-NATIVE.t202-pow-negative-no-value"]
+[default.controls]
+integer-power = ["c118-kdefaults-t202-unit-base"]
+no-value = ["c52-h2-int-pow-negative"]
+
+# kore.k section 11, powmodNeg. rest: t208-rest-taken (c118, c119); each pick taken at the whole
+# point: t208-integer-power-taken (c119-kdefaults-t208-no-value), t208-no-value-taken
+# (c118-kdefaults-t202-unit-base). The pick is int-pow-negative's at the same A and B, read by
+# powmodNeg. Controls: c118 (|A| = 1, above); c119: pm(2, -1, 5) and pm(0, -1, 5), at |A| > 1 and
+# A = 0, C not 0.
+[[default]]
+entry = "kk:t208-int-powmod-negative"
+parameter = "int-powmod-negative"
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+labels = ["KORE-NATIVE.t208-powmod-negative-integer-power", "KORE-NATIVE.t208-powmod-negative-no-value"]
+[default.controls]
+integer-power = ["c118-kdefaults-t202-unit-base"]
+no-value = ["c119-kdefaults-t208-no-value"]
+
+# kore.k section 3. Alternatives: stated-laws-only, t396-stated-laws-only-taken (c125) and, at the
+# apart fact, t396-stated-laws-only-taken-apart (waived, ticket NOMODEL); no-confusion is recorded in
+# UNMUTATED.toml.
+[[default]]
+entry = "kk:t396-ctor-attribute-alone"
+parameter = "constructor-attribute-meaning"
+reading = "kk:t396-ctor-attribute-alone#constructors-for-sort"
+labels = ["KORE-NATIVE.t396-one-way", "KORE-NATIVE.t396-apart"]
+
+# kore.k section 3 (oneValueWhy) and section 7 (uncoveredBy). Alternative stated-laws-only:
+# t397-stated-laws-only-taken (c131-kd400-t397-functional-unselected).
+[[default]]
+entry = "kk:t397-functional-attribute-alone"
+parameter = "functional-attribute-meaning"
+reading = "kk:t397-functional-attribute-alone#functional-axiom"
+labels = ["KORE-NATIVE.t397-functional-attribute-meaning", "KORE-NATIVE.t397-functional-uncovered"]
+
+# kore.k section 3, oneValueStated. Alternative at-least-one: t400-at-least-one-taken
+# (c84-kplain-one-value-unstated).
+[[default]]
+entry = "kk:t400-ctor-functional"
+parameter = "constructor-term-value-count"
+reading = "kk:t400-ctor-functional#one-value"
+labels = ["KORE-NATIVE.t400-constructor-term-value-count"]
+
+# Two labelled defaults wait on their registry rows, which krust's PENDING_ROWS names
+# (crates/k-rust-backend/registry-pending-rows.json) and kcore/open-points.toml does not hold yet.
+# PREMCHECK reports each as pending, neither a fault nor a citation, until its row lands; then the
+# row is compared with the registry's as any other (a8, 2026-11-28).
+
+# kore.k section 3, totalAtLeastOne. Alternative states-nothing: t464-states-nothing-taken
+# (c134-kd400-t464-total-unselected).
+[[default]]
+entry = "kk:t464-total-attribute-alone"
+parameter = "total-attribute-meaning"
+reading = "kk:t464-total-attribute-alone#at-least-one"
+labels = ["KORE-NATIVE.t464-at-least-one"]
+
+# kore.k section 3, injectiveOneValue and injectiveOneWay. Alternatives: attribute-only,
+# t493-attribute-only-taken (c132-kd400-t493-injective-unselected); injectivity-axiom,
+# t493-injectivity-axiom-taken (c132, c116-kdefaults-t493-one-way-unstated).
+[[default]]
+entry = "kk:t493-injective-attribute-alone"
+parameter = "injective-attribute-meaning"
+reading = "kk:t493-injective-attribute-alone#unique-output"
+labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]
+
+# KD-DECIDE4's rows, t214's and t13's choice rules.
+# kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have no row: kore.k
+# reads no BYTES hook, so no rule of it computes their defaults (README.md, "The decided defaults").
+
+# kore.k, valued's choice nonExecInOrder. Alternative outside-order: t214-outside-order-taken
+# (c16-t214-nonexec).
+[[default]]
+entry = "kk:t214-eq-nonexec-owise"
+parameter = "equation-nonexecutable-beside-owise"
+reading = "kk:t214-eq-nonexec-owise#in-order"
+labels = ["KORE-NATIVE.t214-in-order"]
+
+# kore.k, uncoveredBy. Alternatives: closure-none, t13-closure-none-taken (c13-t13-uncovered,
+# c24-self-equation, c136-kd4-t13-uninspected); any-member, t13-any-member-taken (c13, c136).
+[[default]]
+entry = "kk:t13-fn-no-equation"
+parameter = "function-application-without-equation"
+reading = "kk:t13-fn-no-equation#rest"
+labels = ["KORE-NATIVE.t13-rest"]
+
+# KDROWS3: t409's unstated, at an equation axiom's number (numReadings's classes and their ends'
+# combination). At a rewrite axiom kore.k still answers open(kk:t409-priority-not-numeral) where
+# another rule stands at the start's sort (prepareAt, badBears): no fork runs unstated's classes
+# of a rule's number there yet (README.md, "The decided defaults of KDROWS3").
+[[default]]
+entry = "kk:t409-priority-not-numeral"
+parameter = "priority-not-a-numeral"
+reading = "kk:t409-priority-not-numeral#unstated"
+labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends"]

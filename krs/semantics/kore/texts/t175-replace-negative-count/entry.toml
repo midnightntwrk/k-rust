@@ -34,18 +34,21 @@ name = "no-value"
 statement = "replace has no value at a negative count."
 answer = 'replace("aaa", "a", "b", -1) denotes nothing'
 consequence = "The #Bottom the comment names for one implementation."
+value = "none"
 
 [[reading]]
 name = "some-value"
 statement = "replace has some value at a negative count, not named."
 answer = 'replace("aaa", "a", "b", -1) is some string'
 consequence = "Any string is consistent with the text there."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: in each interpretation replace at a negative count takes some value or none (replace is not total), and the text holds of it only what holds under every choice."
 answer = 'replace("aaa", "a", "b", -1) is what each interpretation gives: a string, or none.'
 consequence = "A consumer may compute replace only at a count of at least 0; elsewhere a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
 
 [default]
 parameter = "replace-negative-count"

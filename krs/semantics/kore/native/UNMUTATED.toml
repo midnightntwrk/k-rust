@@ -10,9 +10,15 @@
 #   reopens_if  what would make such an edit possible, and so call for a mutant
 # A row whose reading is no reading id of the catalogue, is recorded twice, is its point's default
 # or a policy pick, is taken by a mutant (its -taken mutant, or one whose misunderstanding claims
-# it), or is behind a ticket is a fault, and fails check.py's run.
+# it), is behind a ticket, or is a frontend id (FRONTEND-TESTS.toml) is a fault, and fails
+# check.py's run.
 #
 # A record is for an alternative kore.k reaches and cannot tell apart (a8, 2026-11-28). A reading
 # kore.k never reaches, because a construct ticket answers before its point is met, is no record
 # here: it is behind-ticket, its READINGS-BASELINE.toml row carrying `behind_ticket` (the tickets)
 # and `reason` beside its node, and it counts as uncovered (tools/check.py, "behind-ticket").
+
+[[unmutated]]
+reading = "kk:t396-ctor-attribute-alone#no-confusion"
+argument = "no-confusion states what the decided default constructors-for-sort states but no junk (introduction-to-matching-logic.tex:1011-1027). kore.k computes the two facts both readings state, the one-way fact (rule t396-one-way) and the apart fact (rule t396-apart), and does not compute no junk anywhere: no rule, function or value of kore.k stands for it (kore.k section 3, \"No junk is read by no rule\"; an uncovered application stays kk:t13-fn-no-equation's point), so no text of kore.k can be edited to drop it. An edit that changes some answer is a reading other than no-confusion; an edit that changes none, a rewording of the two rules, is no edit of no junk and would survive every later kore.k, one that reads no junk included, so an expect = \"survive\" on it could never fail where the reading comes to matter. The equivalence holds of the reading itself: it differs from the default only on no junk, which no kore.k rule reads, so no kore.k answer tells the two apart (a8's ruling, graph v85, asked for an equivalent mutant; none can be written)."
+reopens_if = "kore.k reads no junk (proof obligations, an owise equation's or a definition by cases' completeness over a sort's constructors): no junk then has a rule, the default's choice of it is one rule as the other defaults' are, and no-confusion is an edit of that rule, killed or argued equivalent on its own."

@@ -154,7 +154,7 @@ KILL_ALTERNATIVES = (mutation('t91-second-taken', 'x') + mutation('t91-third-tak
 
 class Package:
     def __init__(self, entries, readings='', controls=None, mutations='', lock='', defaults=None,
-                 registry=REGISTRY, baseline=None, premises=None, flow=None, unmutated=None):
+                 registry=REGISTRY, baseline=None, premises=None, flow=None, unmutated=None, pending=None):
         self.root = tempfile.mkdtemp()
         weakref.finalize(self, shutil.rmtree, self.root, True)
         for text in entries:
@@ -177,7 +177,12 @@ class Package:
             self.write('native/FLOW.toml', flow)
         if unmutated is not None:
             self.write('native/UNMUTATED.toml', unmutated)
-        self.env = mock.patch.dict(os.environ, {check.OPEN_POINTS_ENV: os.path.join(self.root, 'open-points.toml')})
+        env = {check.OPEN_POINTS_ENV: os.path.join(self.root, 'open-points.toml')}
+        if pending is not None:
+            # krust's pending rows, a JSON array of {"name", "point"} (check.load_pending_rows)
+            self.write('pending-rows.json', json.dumps([{'name': n, 'point': f'the point of {n}'} for n in pending]))
+            env[check.PENDING_ROWS_ENV] = os.path.join(self.root, 'pending-rows.json')
+        self.env = mock.patch.dict(os.environ, env)
 
     def write(self, rel, text):
         path = os.path.join(self.root, rel)
@@ -245,7 +250,7 @@ class Default(unittest.TestCase):
                      verdict('t91-second-taken') + verdict('t91-third-taken', status='survived', killer=None)):
             p = Package([ONE], mutations=KILL_ALTERNATIVES[0], lock=lock, defaults=self.CITE)
             self.assertEqual(p.status(self.ID),
-                             'uncovered(alternatives without a killed mutant: kk:t91-one-point#third)')
+                             'uncovered(alternatives without every mutant killed: kk:t91-one-point#third)')
 
     def test_no_citing_rule(self):
         p = Package([ONE], mutations=KILL_ALTERNATIVES[0], lock=KILL_ALTERNATIVES[1])
@@ -280,7 +285,7 @@ class Default(unittest.TestCase):
         # right has one reading: nothing to kill
         self.assertEqual(p.status(right), 'covered-by-default')
         # at left rest is the alternative
-        self.assertEqual(p.status(left), 'uncovered(alternatives without a killed mutant: '
+        self.assertEqual(p.status(left), 'uncovered(alternatives without every mutant killed: '
                                          'kk:t92-several-points/left#rest)')
         p = Package([SEVERAL], mutations=mutation('t92-left-rest-taken', 'x'),
                     lock=verdict('t92-left-rest-taken'), defaults=cites)
@@ -378,6 +383,73 @@ class Premcheck(unittest.TestCase):
         self.assertTrue(any(line.startswith('premcheck: FAIL ') for line in check.readings_lines(report, verdict)))
 
 
+class PendingRow(unittest.TestCase):
+    """A DEFAULTS.toml row whose parameter no registry row has and krust's PENDING_ROWS lists is
+    pending (a8, 2026-11-28): not a fault, not covered. The pending rows come from the registry
+    cause's source ($KORE_IN_K_PENDING_ROWS in a test). A name neither in the registry nor pending is
+    a fault; a name in the registry is compared with its row, pending or not."""
+    ID = 'kk:t91-one-point#first'
+    CITE = cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first')
+    # the registry without one-meaning's row
+    WITHOUT = REGISTRY.replace(row('one-meaning', 'kk:t91-one-point', 'first'), '')
+
+    def report(self, defaults, pending, registry=None, **extra):
+        return Package([ONE, POLICY], defaults=defaults, pending=pending,
+                       registry=self.WITHOUT if registry is None else registry, **extra).report()
+
+    def test_pending_row_is_reported_neither_fault_nor_covered(self):
+        report = self.report(self.CITE, ['one-meaning'], mutations=KILL_ALTERNATIVES[0], lock=KILL_ALTERNATIVES[1])
+        prem = report['premcheck']
+        self.assertEqual(prem['faults'], [])
+        self.assertEqual(prem['cites'], {})
+        self.assertEqual(prem['pending'], {self.ID: 'one-meaning'})
+        status = {r['id']: r['status'] for r in report['ids']}[self.ID]
+        self.assertEqual(status, "uncovered(its citing rule waits on pending registry row one-meaning "
+                                 "(krust's PENDING_ROWS))")
+        lines = check.readings_lines(report, {'strict': False, 'faults': [], 'stale': []})
+        self.assertIn(f"premcheck: pending: {self.ID}: its row waits on pending registry row one-meaning "
+                      "(krust's PENDING_ROWS); not a fault, not covered", lines)
+        self.assertFalse(check.readings_fail(report, {'strict': True, 'faults': [], 'stale': []}))
+
+    def test_neither_registry_row_nor_pending_is_a_fault(self):
+        prem = self.report(self.CITE, ['another-meaning'])['premcheck']
+        self.assertEqual(prem['faults'], ["DEFAULTS.toml [[default]] 1: parameter one-meaning is neither a "
+                                          "registry row nor pending (krust's PENDING_ROWS)"])
+        self.assertEqual(prem['pending'], {})
+
+    def test_a_registry_row_is_compared_though_pending(self):
+        prem = self.report(self.CITE, ['one-meaning'], registry=REGISTRY)['premcheck']
+        self.assertEqual((prem['faults'], prem['pending']), ([], {}))
+        self.assertEqual(prem['cites'], {self.ID: ['KORE-NATIVE.choice']})
+        registry = REGISTRY.replace('default = "first"', 'default = "second"')
+        prem = self.report(self.CITE, ['one-meaning'], registry=registry)['premcheck']
+        self.assertEqual(prem['faults'], ['DEFAULTS.toml [[default]] 1: reading kk:t91-one-point#first is not '
+                                          'the registry default kk:t91-one-point#second'])
+
+    def test_a_pending_row_is_still_checked_against_its_entry(self):
+        prem = self.report(cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#second'),
+                           ['one-meaning'])['premcheck']
+        self.assertEqual(prem['faults'], ["DEFAULTS.toml [[default]] 1: reading kk:t91-one-point#second is not "
+                                          "the entry's default kk:t91-one-point#first"])
+        self.assertEqual(prem['pending'], {})
+
+    def test_a_policy_row_waits_too(self):
+        registry = self.WITHOUT.replace(row('pick-meaning', 'kk:t93-policy', policy='least-candidate',
+                                            picks=('low', 'high')), '')
+        report = self.report(cite_policy('kk:t93-policy', 'pick-meaning', 'least-candidate', ['low', 'high']),
+                             ['pick-meaning'], registry=registry)
+        self.assertEqual(report['premcheck']['faults'], [])
+        self.assertEqual(report['premcheck']['policies'], {})
+        self.assertEqual(report['premcheck']['pending'], {'t93-policy': 'pick-meaning'})
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}['kk:t93-policy#low'],
+                         "uncovered(its citing rule waits on pending registry row pick-meaning "
+                         "(krust's PENDING_ROWS))")
+
+    def test_without_pending_rows_a_missing_name_keeps_its_fault(self):
+        prem = self.report(self.CITE, None)['premcheck']
+        self.assertEqual(prem['faults'], ['DEFAULTS.toml [[default]] 1: 0 registry rows name parameter one-meaning'])
+
+
 class Policy(unittest.TestCase):
     """A policy default covers its picks iff a policy row cites it, every reading it never picks has
     a killed mutant, and each pick has a control in the row (a8, graph v79)."""
@@ -414,7 +486,7 @@ class Policy(unittest.TestCase):
                            {'low': ['c9-low'], 'high': ['c9-high']})
         p = Package([POLICY_REST], controls=self.CONTROLS, defaults=cite)
         self.assertEqual(p.status('kk:t94-policy-rest#low'), 'uncovered(readings the policy never picks without '
-                                                             'a killed mutant: kk:t94-policy-rest#rest)')
+                                                             'every mutant killed: kk:t94-policy-rest#rest)')
         p = Package([POLICY_REST], controls=self.CONTROLS, defaults=cite,
                     mutations=mutation('t94-rest-taken', 'x'), lock=verdict('t94-rest-taken'))
         self.assertEqual(p.status('kk:t94-policy-rest#high'), 'covered-by-default')
@@ -509,7 +581,7 @@ class Family(unittest.TestCase):
     """An uncovered id's family: its entry's `family` (a8, graph v81), else unclassified; and, as a
     secondary detail, the PREMISES.toml families of the mutants at its point."""
     PREMISES = ('premises = ["ends", "order", "collections"]\n[mutations]\n'
-                't91-second-taken = ["collections", "ends"]\nsecond-wins = ["order"]\n')
+                't91-second-taken = ["collections", "ends"]\nt91-second-taken-site = ["order"]\n')
 
     @staticmethod
     def of(text, family):
@@ -552,9 +624,8 @@ class Family(unittest.TestCase):
                       '(native/PREMISES.toml, by the mutants at each point)', lines)
 
     def test_covered_ids_have_none(self):
-        text = "kk:t91-one-point's reading second taken as the ruling"
-        p = Package([self.of(ONE, 'collections')], mutations=mutation('second-wins', text),
-                    lock=verdict('second-wins'), premises=self.PREMISES)
+        p = Package([self.of(ONE, 'collections')], mutations=mutation('t91-second-taken-site', 'x'),
+                    lock=verdict('t91-second-taken-site'), premises=self.PREMISES)
         rows = {r['id']: r for r in p.report()['ids']}
         self.assertNotIn('family', rows['kk:t91-one-point#second'])
         self.assertNotIn('premise_families', rows['kk:t91-one-point#second'])
@@ -573,35 +644,49 @@ class Mutant(unittest.TestCase):
         p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'))
         self.assertEqual(p.status(self.ID), 'covered-by-mutant(t91-second-taken)')
 
-    def test_by_claim(self):
-        text = "kk:t91-one-point's reading second taken as the ruling"
-        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
-        self.assertEqual(p.status(self.ID), 'covered-by-mutant(second-wins)')
+    def test_a_claim_in_prose_takes_nothing(self):
+        # a8 (KDINTEG Q1): a mutant claims by its name alone, outside PROSE_ROUTE's one mutant
+        for text in ("kk:t91-one-point's reading second taken as the ruling", "(t91's reading second is taken)"):
+            p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
+            self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)')
 
-    def test_by_short_claim(self):
-        text = "(t91's reading second is taken)"
-        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
-        self.assertEqual(p.status(self.ID), 'covered-by-mutant(second-wins)')
+    def test_by_name_and_site(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-second-taken-equation', 'x'),
+                    lock=verdict('t91-second-taken') + verdict('t91-second-taken-equation'))
+        self.assertEqual(p.status(self.ID), 'covered-by-mutant(t91-second-taken, t91-second-taken-equation)')
 
-    def test_bare_mention_is_no_claim(self):
-        text = "t91's reading second, which the ruling leaves open"
-        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
-        self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)')
+    def test_a_site_alone(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken-apart', 'x'), lock=verdict('t91-second-taken-apart'))
+        self.assertEqual(p.status(self.ID), 'covered-by-mutant(t91-second-taken-apart)')
 
-    def test_short_claim_needs_a_boundary(self):
-        # t91's is not inside t191's
-        text = "t191's reading second taken as the ruling"
-        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
-        self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)')
+    def test_every_site_must_be_killed(self):
+        # a site left alive is a place kore.k still answers the reading: not covered
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-second-taken-equation', 'x'),
+                    lock=verdict('t91-second-taken'))
+        self.assertEqual(p.status(self.ID), 'uncovered(mutant without killer: t91-second-taken-equation)')
 
-    def test_point_needs_the_point_in_the_claim(self):
+    def test_a_default_needs_every_site_of_an_alternative_killed(self):
+        cited = cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first')
+        p = Package([ONE], mutations=KILL_ALTERNATIVES[0] + mutation('t91-third-taken-apart', 'x'),
+                    lock=KILL_ALTERNATIVES[1], defaults=cited)
+        self.assertEqual(p.status('kk:t91-one-point#first'),
+                         'uncovered(alternatives without every mutant killed: kk:t91-one-point#third)')
+        p = Package([ONE], mutations=KILL_ALTERNATIVES[0] + mutation('t91-third-taken-apart', 'x'),
+                    lock=KILL_ALTERNATIVES[1] + verdict('t91-third-taken-apart'), defaults=cited)
+        self.assertEqual(p.status('kk:t91-one-point#first'), 'covered-by-default')
+
+    def test_a_site_is_one_hyphen_free_word(self):
+        for mid in ('t91-second-taken-two-words', 't91-second-taken-', 't91-second-takenx'):
+            p = Package([ONE], mutations=mutation(mid, 'x'), lock=verdict(mid))
+            self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)', mid)
+
+    def test_point_needs_the_point_in_the_name(self):
         hid = 'kk:t92-several-points/left#rest'
-        text = "kk:t92-several-points's reading rest taken as the ruling"
-        p = Package([SEVERAL], mutations=mutation('rest-wins', text), lock=verdict('rest-wins'))
+        p = Package([SEVERAL], mutations=mutation('t92-rest-taken', 'x'), lock=verdict('t92-rest-taken'))
         self.assertEqual(p.status(hid), 'uncovered(no-mutant)')
-        text = "kk:t92-several-points/left's reading rest taken as the ruling"
-        p = Package([SEVERAL], mutations=mutation('rest-wins', text), lock=verdict('rest-wins'))
-        self.assertEqual(p.status(hid), 'covered-by-mutant(rest-wins)')
+        p = Package([SEVERAL], mutations=mutation('t92-left-rest-taken-site', 'x'),
+                    lock=verdict('t92-left-rest-taken-site'))
+        self.assertEqual(p.status(hid), 'covered-by-mutant(t92-left-rest-taken-site)')
 
     def test_without_killer(self):
         for lock in ('', verdict('t91-second-taken', status='survived', killer=None),
@@ -621,38 +706,78 @@ class Mutant(unittest.TestCase):
                                             'recorded-no-mutation': 0, 'uncovered': 3})
 
 
-class ProseRoute(unittest.TestCase):
-    """Everything read from a misunderstanding is prose_route's."""
-    REFS = [('kk:t91-one-point#second', ['kk:t91-one-point', 't91'], 'second')]
+T214 = '''id = "t214-eq-nonexec-owise"
+kind = "text"
+[ruling]
+status = "unsettled"
+[[reading]]
+name = "in-order"
+[[reading]]
+name = "outside-order"
+'''
 
-    def test_claims_and_evidence(self):
-        claims, evidence = check.prose_route(
-            [('a', "kk:t91-one-point's reading second is taken"),
-             ('b', 'An evidence mutant of kk:t91-one-point, no reading of its text'),
-             ('c', "An evidence mutant of kk:t91-one-point-more; kk:t91-one-point's reading second is taken"),
-             ('d', 'nothing')],
-            ['t91-one-point'], self.REFS)
-        self.assertEqual(claims, {'a': {'kk:t91-one-point#second'}})
-        # an evidence mutant claims nothing, and its lead names an entry whole or none
-        self.assertEqual(evidence, {'b': 'kk:t91-one-point', 'c': None})
+
+class ProseRoute(unittest.TestCase):
+    """The prose route, restricted to eq-nonexec-in-order's claim of kk:t214-eq-nonexec-owise#in-order
+    (a8, KDINTEG Q1 (a); the DECIDE4 slice deletes it)."""
+    ID = 'kk:t214-eq-nonexec-owise#in-order'
+    REFS = [(ID, ['kk:t214-eq-nonexec-owise', 't214'], 'in-order'),
+            ('kk:t214-eq-nonexec-owise#outside-order', ['kk:t214-eq-nonexec-owise', 't214'], 'outside-order'),
+            ('kk:t91-one-point#second', ['kk:t91-one-point', 't91'], 'second')]
+    CLAIM = "kk:t214-eq-nonexec-owise's reading in-order taken as the ruling"
+
+    def test_the_one_mutant_and_id(self):
+        claims = check.prose_route(
+            [('eq-nonexec-in-order', self.CLAIM + "; kk:t214-eq-nonexec-owise's reading outside-order is taken"),
+             ('a', "kk:t91-one-point's reading second is taken"),
+             ('b', self.CLAIM)], self.REFS)
+        self.assertEqual(claims, {'eq-nonexec-in-order': {self.ID}})
+
+    def test_its_claim_still_needs_its_text(self):
+        self.assertEqual(check.prose_route([('eq-nonexec-in-order', 'nothing')], self.REFS), {})
+        # t214's is not inside t1214's
+        self.assertEqual(check.prose_route([('eq-nonexec-in-order', "t1214's reading in-order is taken")],
+                                           self.REFS), {})
+
+    def test_covered_by_its_kill(self):
+        p = Package([T214], mutations=mutation('eq-nonexec-in-order', self.CLAIM), lock=verdict('eq-nonexec-in-order'))
+        report = p.report()
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}[self.ID], 'covered-by-mutant(eq-nonexec-in-order)')
+        self.assertEqual([c['mutant'] for c in report['claimers_without_taken_suffix']], ['eq-nonexec-in-order'])
 
 
 class Evidence(unittest.TestCase):
-    TEXT = 'An evidence mutant of kk:t91-one-point, no reading of its text'
+    """An evidence mutant is named <tNNN>-<what>-evidence (a8, KDINTEG Q1 (b))."""
+    TEXT = 'no reading of its text'
 
     def test_listed_apart_and_covered_iff_killed(self):
-        p = Package([ONE], mutations=mutation('t91-library-taken', self.TEXT) + mutation('t91-other-taken', self.TEXT),
-                    lock=verdict('t91-library-taken') + verdict('t91-other-taken', status='survived', killer=None))
+        p = Package([ONE], mutations=mutation('t91-library-evidence', self.TEXT) + mutation('t91-other-evidence', self.TEXT),
+                    lock=verdict('t91-library-evidence') + verdict('t91-other-evidence', status='survived', killer=None))
         report = p.report()
         self.assertEqual(report['evidence_mutants'], {
-            't91-library-taken': {'entry': 'kk:t91-one-point', 'killed': True, 'status': 'covered'},
-            't91-other-taken': {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered'}})
+            't91-library-evidence': {'entry': 'kk:t91-one-point', 'killed': True, 'status': 'covered'},
+            't91-other-evidence': {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered'}})
         self.assertEqual(report['mismatched_taken_names'], [])
+        self.assertEqual(report['claimers_without_taken_suffix'], [])
 
     def test_never_takes_a_reading(self):
-        # its id is second's mutant name, and it still takes no reading
-        p = Package([ONE], mutations=mutation('t91-second-taken', self.TEXT), lock=verdict('t91-second-taken'))
-        self.assertEqual(p.status('kk:t91-one-point#second'), 'uncovered(no-mutant)')
+        # its name holds second's mutant name, and it still takes no reading
+        p = Package([ONE], mutations=mutation('t91-second-taken-evidence', self.TEXT),
+                    lock=verdict('t91-second-taken-evidence'))
+        report = p.report()
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}['kk:t91-one-point#second'],
+                         'uncovered(no-mutant)')
+        self.assertIn('t91-second-taken-evidence', report['evidence_mutants'])
+
+    def test_its_entry_is_by_number(self):
+        p = Package([ONE], mutations=mutation('t95-library-evidence', self.TEXT) + mutation('t91-evidence', self.TEXT))
+        report = p.report()
+        self.assertIsNone(report['evidence_mutants']['t95-library-evidence']['entry'])
+        self.assertIsNone(report['evidence_mutants']['t91-evidence']['entry'])
+
+    def test_the_old_lead_is_no_evidence_mutant(self):
+        p = Package([ONE], mutations=mutation('t91-library-taken', 'An evidence mutant of kk:t91-one-point'))
+        self.assertEqual(p.report()['evidence_mutants'], {})
 
 
 class Ratchet(unittest.TestCase):
@@ -665,7 +790,7 @@ class Ratchet(unittest.TestCase):
                                    'stale': ['no baseline: native/READINGS-BASELINE.toml']})
 
     def test_written_baseline_has_no_fault_once_nodes_are_given(self):
-        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-ev-taken', Evidence.TEXT),
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-ev-evidence', Evidence.TEXT),
                     lock=verdict('t91-second-taken'))
         code, out = p.main(['--readings-baseline'])
         self.assertEqual(code, 0)
@@ -680,7 +805,7 @@ class Ratchet(unittest.TestCase):
         data = check.load_baseline(p.root)
         self.assertEqual(data['reading']['kk:t91-one-point#first'], {'status': 'uncovered', 'waits_on': 'H24'})
         self.assertEqual(data['reading']['kk:t91-one-point#second'], {'status': 'covered-by-mutant'})
-        self.assertEqual(data['evidence'], {'t91-ev-taken': {'status': 'uncovered'}})
+        self.assertEqual(data['evidence'], {'t91-ev-evidence': {'status': 'uncovered'}})
 
     def test_writer_keeps_strict_and_nodes(self):
         p = Package([ONE], baseline=self.baseline(
@@ -692,17 +817,17 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(data['reading']['kk:t91-one-point#third']['waits_on'], 'S2')
 
     def test_faults_and_stale_rows(self):
-        p = Package([ONE], mutations=mutation('t91-third-taken', 'x') + mutation('t91-ev-taken', Evidence.TEXT),
+        p = Package([ONE], mutations=mutation('t91-third-taken', 'x') + mutation('t91-ev-evidence', Evidence.TEXT),
                     lock=verdict('t91-third-taken'), baseline=self.baseline(
                         '"kk:t91-one-point#first" = { status = "covered-by-default" }\n'
                         '"kk:t91-one-point#third" = { status = "uncovered", waits_on = "H24" }\n'
                         '"kk:t91-gone#x" = { status = "uncovered", waits_on = "H24" }\n',
-                        '"t91-ev-taken" = { status = "covered" }\n'))
+                        '"t91-ev-evidence" = { status = "covered" }\n'))
         report, seen = p.verdict()
         self.assertEqual(seen['faults'], [
             'kk:t91-one-point#first: covered-by-default in the baseline, uncovered now',
             'kk:t91-one-point#second: uncovered and not in the baseline (add it with the node it waits on)',
-            'evidence mutant t91-ev-taken: covered in the baseline, uncovered now'])
+            'evidence mutant t91-ev-evidence: covered in the baseline, uncovered now'])
         self.assertEqual(seen['stale'], ['kk:t91-one-point#third: uncovered, covered-by-mutant now',
                                             'kk:t91-gone#x: in the baseline, no reading id of the catalogue'])
         self.assertFalse(seen['strict'])
@@ -735,25 +860,24 @@ class Mismatch(unittest.TestCase):
         p = Package([ONE], mutations=mutation('t91-second-taken', 'x'))
         self.assertEqual(p.report()['mismatched_taken_names'], [])
 
-    def test_taken_name_off_the_rule(self):
-        text = "kk:t91-one-point's reading second taken as the ruling"
-        p = Package([ONE], mutations=mutation('second-wins-taken', text) + mutation('t91-third-taken', 'x'))
-        report = p.report()
-        self.assertEqual(report['mismatched_taken_names'],
-                         [{'mutant': 'second-wins-taken', 'claims': ['kk:t91-one-point#second'],
-                           'rule_names': ['t91-second-taken']}])
+    def test_a_site_name_on_the_rule(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-second-taken-equation', 'x'))
+        self.assertEqual(p.report()['mismatched_taken_names'], [])
 
     def test_taken_name_claiming_nothing(self):
-        p = Package([ONE], mutations=mutation('nothing-taken', 'x'))
+        # a -taken name, with a site or none, that is no reading's mutant name is off the rule
+        p = Package([ONE], mutations=mutation('nothing-taken', 'x') + mutation('t91-fourth-taken-apart', 'x')
+                    + mutation('t91-second-taken-two-words', 'x'))
         self.assertEqual(p.report()['mismatched_taken_names'],
-                         [{'mutant': 'nothing-taken', 'claims': [], 'rule_names': []}])
+                         [{'mutant': 'nothing-taken', 'claims': [], 'rule_names': []},
+                          {'mutant': 't91-fourth-taken-apart', 'claims': [], 'rule_names': []}])
 
-    def test_claimer_without_suffix_is_listed_apart(self):
+    def test_a_prose_claim_off_the_route_is_no_claimer(self):
         text = "kk:t91-one-point's reading second taken as the ruling"
         p = Package([ONE], mutations=mutation('second-wins', text))
         report = p.report()
         self.assertEqual(report['mismatched_taken_names'], [])
-        self.assertEqual([c['mutant'] for c in report['claimers_without_taken_suffix']], ['second-wins'])
+        self.assertEqual(report['claimers_without_taken_suffix'], [])
 
 
 class Report(unittest.TestCase):
@@ -819,7 +943,7 @@ class Waived(unittest.TestCase):
                     defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
                     flow=waiver('t91-third-taken'))
         self.assertEqual(p.status('kk:t91-one-point#first'),
-                         'uncovered(alternatives without a killed mutant: kk:t91-one-point#third)')
+                         'uncovered(alternatives without every mutant killed: kk:t91-one-point#third)')
 
     def test_a_policy_whose_unpicked_reading_is_waived(self):
         p = Package([POLICY_REST], mutations=mutation('t94-rest-taken', 'x'), lock=verdict('t94-rest-taken'),
@@ -828,14 +952,14 @@ class Waived(unittest.TestCase):
                                          ['low', 'high'], {'low': ['c1-low'], 'high': ['c2-high']}),
                     flow=waiver('t94-rest-taken'))
         self.assertEqual(p.status('kk:t94-policy-rest#low'),
-                         'uncovered(readings the policy never picks without a killed mutant: kk:t94-policy-rest#rest)')
+                         'uncovered(readings the policy never picks without every mutant killed: kk:t94-policy-rest#rest)')
         p.write('native/FLOW.toml', '')
         self.assertEqual(p.status('kk:t94-policy-rest#low'), 'covered-by-default')
 
     def test_waived_evidence_mutant_is_uncovered(self):
-        p = Package([ONE], mutations=mutation('t91-library-taken', Evidence.TEXT), lock=verdict('t91-library-taken'),
-                    flow=waiver('t91-library-taken'))
-        self.assertEqual(p.report()['evidence_mutants']['t91-library-taken'],
+        p = Package([ONE], mutations=mutation('t91-library-evidence', Evidence.TEXT), lock=verdict('t91-library-evidence'),
+                    flow=waiver('t91-library-evidence'))
+        self.assertEqual(p.report()['evidence_mutants']['t91-library-evidence'],
                          {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered',
                           'waived': 'waived (ticket NOMODEL)'})
 
@@ -897,7 +1021,7 @@ class Unmutated(unittest.TestCase):
         p = Package([ONE], defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
                     unmutated=record('kk:t91-one-point#third'))
         self.assertEqual(p.status('kk:t91-one-point#first'),
-                         'uncovered(alternatives without a killed mutant: kk:t91-one-point#second)')
+                         'uncovered(alternatives without every mutant killed: kk:t91-one-point#second)')
 
     def test_with_recorded_still_needs_its_citing_rule(self):
         p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
@@ -951,14 +1075,13 @@ class Unmutated(unittest.TestCase):
         self.assertEqual(report['counts']['recorded-no-mutation'], 1)
 
     def test_taken_by_a_mutant(self):
-        # its -taken mutant, killed, survived or waived, and a claimer by the prose route
-        claim = "kk:t91-one-point's reading second is taken"
+        # its -taken mutant, killed, survived or waived, and a mutant at a site of its name
         for mutations, lock, flow, mid in (
                 (mutation('t91-second-taken', 'x'), verdict('t91-second-taken'), None, 't91-second-taken'),
                 (mutation('t91-second-taken', 'x'), '', None, 't91-second-taken'),
                 (mutation('t91-second-taken', 'x'), verdict('t91-second-taken'), waiver('t91-second-taken'),
                  't91-second-taken'),
-                (mutation('second-wins', claim), '', None, 'second-wins')):
+                (mutation('t91-second-taken-site', 'x'), '', None, 't91-second-taken-site')):
             report, faults = self.faults(record(self.ID), mutations=mutations, lock=lock, flow=flow)
             self.assertEqual(faults, [f'UNMUTATED.toml [[unmutated]] 1: {self.ID} is taken by a mutant: {mid}'])
             self.assertNotEqual({r['id']: r['status'] for r in report['ids']}[self.ID], 'recorded-no-mutation')
@@ -1116,7 +1239,7 @@ class BehindTicket(unittest.TestCase):
                     defaults=cite('kk:t91-one-point', 'one-meaning', first),
                     unmutated=record('kk:t91-one-point#third'),
                     baseline=self.baseline(behind('kk:t91-one-point#third')))
-        self.assertEqual(p.status(first), 'uncovered(alternatives without a killed mutant: kk:t91-one-point#third)')
+        self.assertEqual(p.status(first), 'uncovered(alternatives without every mutant killed: kk:t91-one-point#third)')
         # a behind-ticket default is covered as any default is, by killed alternatives
         p = Package([ONE], mutations=KILL_ALTERNATIVES[0], lock=KILL_ALTERNATIVES[1],
                     defaults=cite('kk:t91-one-point', 'one-meaning', first),
@@ -1159,6 +1282,329 @@ class BehindTicket(unittest.TestCase):
                           'reason': 'why "so"'})
         # the id the old baseline did not hold is written with UNASSIGNED
         self.assertEqual(p.verdict()[1]['faults'], ['kk:t91-one-point#third: uncovered with no node in the baseline'])
+
+
+def frontend(*rows, form='control'):
+    """FRONTEND-TESTS.toml's rows of one form, each (reading, test), (reading, test, argument) or a
+    dict of its keys."""
+    out = ''
+    for r in rows:
+        if isinstance(r, dict):
+            keys = r
+        else:
+            keys = {'reading': r[0], 'test': r[1]}
+            if len(r) > 2:
+                keys['argument'] = r[2]
+        out += f'[[{form}]]\n' + ''.join(f'{k} = {json.dumps(v)}\n' for k, v in keys.items())
+    return out
+
+
+def kompile_exit(code):
+    """An entry's evidence.json recording kompile's exit code alone."""
+    return json.dumps({'kompile': {'exit': code}})
+
+
+class Frontend(unittest.TestCase):
+    """FRONTEND-TESTS.toml (a8, FRONTCOV; corrected 2026-11-28): the reading ids of an entry kompile
+    rejects every text of, kore.k unable to speak to it, counted apart from kore.k's coverage and
+    from UNMUTATED.toml: a distinguishing control covers nothing, a family's hypotheses are its
+    members (FRONTCOV-4), a reading that is a member is a relation with no status of its own, and
+    covered needs a decision no row form records yet."""
+    TEST = 'krs/crates/krs-exec/tests/frontend_readings.rs::t91_first'
+    FIRST, SECOND, THIRD = (f'kk:t91-one-point#{r}' for r in ('first', 'second', 'third'))
+    # third is a family of the members a and b; second is the member a
+    THIRD_A, THIRD_B = f'{THIRD}[a]', f'{THIRD}[b]'
+    SECOND_TEST, A_TEST, B_TEST, FAMILY_TEST, MEMBER_TEST = (
+        f'krs/crates/krs-exec/tests/frontend_readings.rs::t91_{t}'
+        for t in ('second', 'third_a', 'third_b', 'third_is_a_family', 'second_is_a'))
+    LINE_END = ('(FRONTEND-TESTS.toml); {} families of {} members, {} of them a reading; {} evidence mutants, '
+                'uncovered (no krs test compiles the text); {} faults')
+
+    def package(self, rows, exit_code=113, **kw):
+        p = Package([ONE, SEVERAL], **kw)
+        p.write(check.FRONTEND_FILE, rows)
+        if exit_code is not None:
+            p.write('texts/t91-one-point/evidence.json', kompile_exit(exit_code))
+        return p
+
+    def family(self, a=True, b=True, relation=True):
+        """third a family of a and b, second the member a (`relation`), with a control on each
+        member."""
+        rows = frontend({'reading': self.THIRD, 'members': ['a', 'b'], 'argument': 'its choice is a or b',
+                         'test': self.FAMILY_TEST}, form='family')
+        if relation:
+            rows += frontend({'reading': self.SECOND, 'family': self.THIRD, 'member': 'a', 'test': self.MEMBER_TEST,
+                              'argument': 'its one behaviour is a'}, form='not_distinguishable')
+        if a:
+            rows += frontend({'reading': self.THIRD, 'member': 'a', 'test': self.A_TEST})
+        if b:
+            rows += frontend({'reading': self.THIRD, 'member': 'b', 'test': self.B_TEST})
+        return rows
+
+    def test_statuses_are_counted_on_a_line_of_their_own(self):
+        p = self.package(frontend((self.FIRST, self.TEST), (self.SECOND, self.SECOND_TEST)))
+        report = p.report()
+        status = {r['id']: r['status'] for r in report['ids']}
+        self.assertEqual(status[self.FIRST], f'distinguishing-control({self.TEST})')
+        self.assertEqual(status[self.SECOND], f'distinguishing-control({self.SECOND_TEST})')
+        # every reading id of an entry a row names is a frontend id; one no row names is uncovered
+        self.assertEqual(status[self.THIRD], f'uncovered({check.NO_KRS_CASE})')
+        self.assertEqual(report['frontend']['ids'], [self.FIRST, self.SECOND, self.THIRD])
+        self.assertEqual(report['frontend']['tests'], {self.FIRST: self.TEST, self.SECOND: self.SECOND_TEST})
+        self.assertEqual(report['frontend']['counts'], {'covered-by-krs-case': 0, 'distinguishing-control': 2,
+                                                        'uncovered': 1})
+        self.assertEqual(report['frontend']['faults'], [])
+        # kore.k's counts and families hold SEVERAL's three ids alone
+        self.assertEqual(sum(report['counts'].values()), 3)
+        self.assertNotIn('family', {r['id']: r for r in report['ids']}[self.THIRD])
+        seen = check.ratchet(report, None)
+        lines = check.readings_lines(report, seen)
+        self.assertTrue(lines[0].startswith('readings: 3 reading ids, '), lines[0])
+        self.assertIn('frontend: 3 frontend ids: 0 covered, 2 with a distinguishing control, 1 with no control '
+                      + self.LINE_END.format(0, 0, 0, 0, 0), lines)
+        self.assertFalse(check.readings_fail(report, seen))
+
+    def test_a_family_has_its_members_as_hypotheses(self):
+        report = self.package(frontend((self.FIRST, self.TEST)) + self.family()).report()
+        self.assertEqual(report['frontend']['faults'], [])
+        rows = {r['id']: r for r in report['ids']}
+        # second is the member a: it has the member's control, and the relation gives it no status
+        self.assertEqual(rows[self.SECOND]['status'], f'distinguishing-control({self.A_TEST})')
+        self.assertEqual(rows[self.SECOND]['member_of'], self.THIRD_A)
+        # the family's status is its members'
+        self.assertEqual(rows[self.THIRD]['status'], f'distinguishing-control({self.A_TEST}, {self.B_TEST})')
+        self.assertEqual(rows[self.THIRD]['members'], {self.THIRD_A: f'distinguishing-control({self.A_TEST})',
+                                                       self.THIRD_B: f'distinguishing-control({self.B_TEST})'})
+        front = report['frontend']
+        self.assertEqual(front['families'], {self.THIRD: {'members': rows[self.THIRD]['members'],
+                                                          'test': self.FAMILY_TEST}})
+        self.assertEqual(front['relations'], {self.SECOND: {'member': self.THIRD_A, 'test': self.MEMBER_TEST}})
+        self.assertEqual(front['tests'], {self.FIRST: self.TEST})
+        self.assertEqual(front['counts'], {'covered-by-krs-case': 0, 'distinguishing-control': 3, 'uncovered': 0})
+        self.assertIn('frontend: 3 frontend ids: 0 covered, 3 with a distinguishing control, 0 with no control '
+                      + self.LINE_END.format(1, 2, 1, 0, 0), check.readings_lines(report, check.ratchet(report, None)))
+        # a member with no control leaves the family uncovered, naming it
+        rows = {r['id']: r for r in self.package(self.family(b=False)).report()['ids']}
+        self.assertEqual(rows[self.THIRD]['status'],
+                         f'uncovered(no krs control of the member {self.THIRD_B}; FRONTEND-TESTS.toml)')
+        self.assertEqual(rows[self.THIRD]['members'][self.THIRD_B], f'uncovered({check.NO_KRS_CASE})')
+        # with no control of the member, the reading that is it is uncovered: the relation is none
+        rows = {r['id']: r for r in self.package(self.family(a=False)).report()['ids']}
+        self.assertEqual(rows[self.SECOND]['status'], f'uncovered({check.NO_KRS_CASE})')
+        self.assertEqual(rows[self.THIRD]['status'],
+                         f'uncovered(no krs control of the member {self.THIRD_A}; FRONTEND-TESTS.toml)')
+
+    def test_an_entry_whose_rows_name_members_alone_is_a_frontend_entry(self):
+        # a family and a member's control, no row of a plain reading: t91 is a frontend entry still,
+        # out of kore.k's counts
+        report = self.package(self.family(a=False, relation=False)).report()
+        self.assertEqual(report['frontend']['faults'], [])
+        self.assertEqual(report['frontend']['ids'], [self.FIRST, self.SECOND, self.THIRD])
+        self.assertEqual(sum(report['counts'].values()), 3)
+        status = {r['id']: r['status'] for r in report['ids']}
+        self.assertEqual(status[self.FIRST], f'uncovered({check.NO_KRS_CASE})')
+        self.assertEqual(status[self.THIRD], f'uncovered(no krs control of the member {self.THIRD_A}; FRONTEND-TESTS.toml)')
+
+    def test_family_row_faults(self):
+        fam = {'reading': self.THIRD, 'members': ['a', 'b'], 'argument': 'x', 'test': self.TEST}
+        rel = {'reading': self.SECOND, 'family': self.THIRD, 'member': 'a', 'test': self.TEST, 'argument': 'x'}
+        p = self.package(frontend(
+            fam,
+            dict(fam, reading=self.FIRST, members=['a']),
+            dict(fam, reading=self.FIRST, members=['a', 'a']),
+            dict(fam, reading=self.FIRST, members=['a', 'x/y']),
+            dict(fam, reading=self.FIRST, members='a, b'),
+            dict(fam), form='family') + frontend(
+            rel,
+            dict(rel, reading=self.THIRD),
+            dict(rel, family=self.FIRST),
+            dict(rel, family='kk:t92-several-points#rest'),
+            dict(rel, member='c'),
+            dict(rel, member='b'),
+            dict(rel, reading=self.FIRST), form='not_distinguishable') + frontend(
+            (self.THIRD, self.TEST),
+            {'reading': self.FIRST, 'member': 'a', 'test': self.TEST},
+            {'reading': self.THIRD, 'member': 'c', 'test': self.TEST},
+            (self.SECOND, self.TEST),
+            {'reading': self.THIRD, 'member': 'b', 'test': self.TEST},
+            {'reading': self.THIRD, 'member': 'b', 'test': self.TEST},
+            {'reading': self.THIRD, 'member': '', 'test': self.TEST}))
+        f, n, c = ('FRONTEND-TESTS.toml [[family]]', 'FRONTEND-TESTS.toml [[not_distinguishable]]',
+                   'FRONTEND-TESTS.toml [[control]]')
+        members = 'members is no list of two or more distinct names (lowercase words joined by hyphens)'
+        self.assertEqual(p.report()['frontend']['faults'], [
+            f'{f} 2: {members}', f'{f} 3: {members}', f'{f} 4: {members}', f'{f} 5: {members}',
+            f'{f} 6: another row ([[family]] 1) names {self.THIRD}',
+            f'{n} 2: {self.THIRD} is a family ([[family]]): its hypotheses are its members '
+            f'({self.THIRD_A}, {self.THIRD_B})',
+            f'{n} 3: {self.FIRST} is no family ([[family]]) of kk:t91-one-point',
+            f'{n} 4: kk:t92-several-points#rest is no family ([[family]]) of kk:t91-one-point',
+            f'{n} 5: c is no member of the family {self.THIRD} (a, b)',
+            f'{n} 6: another row makes {self.SECOND} a member ({self.THIRD_A})',
+            f'{n} 7: {self.THIRD_A} is {self.SECOND} already',
+            f'{c} 1: {self.THIRD} is a family ([[family]]): its hypotheses are its members '
+            f'({self.THIRD_A}, {self.THIRD_B})',
+            f'{c} 2: {self.FIRST} has no [[family]] row, so no member a',
+            f'{c} 3: c is no member of the family {self.THIRD} (a, b)',
+            f'{c} 4: {self.SECOND} is {self.THIRD_A} ([[not_distinguishable]]): a control names the member',
+            f'{c} 6: another row ([[control]] 5) names {self.THIRD_B}',
+            f'{c} 7: member is no non-empty string'])
+
+    def test_no_file_and_header_only_file(self):
+        for rows in (None, '# a header and no rows\n'):
+            p = Package([ONE, SEVERAL]) if rows is None else self.package(rows)
+            report = p.report()
+            self.assertEqual(report['frontend']['ids'], [])
+            self.assertEqual(report['frontend']['faults'], [])
+            lines = check.readings_lines(report, check.ratchet(report, None))
+            self.assertIn('frontend: 0 frontend ids: 0 covered, 0 with a distinguishing control, 0 with no control '
+                          + self.LINE_END.format(0, 0, 0, 0, 0), lines)
+            self.assertTrue(lines[0].startswith('readings: 6 reading ids, '), lines[0])
+
+    def test_row_faults_fail_the_run(self):
+        p = self.package(frontend(
+            {'reading': self.FIRST, 'test': self.TEST, 'status': 'awaits'},
+            {'reading': self.FIRST},
+            (self.FIRST, 'frontend_readings.rs'),
+            (self.FIRST, '/abs/x.rs::t'),
+            (self.FIRST, 'krs/x.rs::not-an-ident'),
+            ('kk:t91-gone#x', self.TEST),
+            (self.SECOND, self.TEST),
+            (self.THIRD, self.TEST)) + frontend(
+            (self.SECOND, self.TEST, 'x'),
+            (self.FIRST, self.TEST), form='not_distinguishable'), mutations=mutation('t91-third-taken', 'x'))
+        report = p.report()
+        c, n = 'FRONTEND-TESTS.toml [[control]]', 'FRONTEND-TESTS.toml [[not_distinguishable]]'
+        # the relations are read before the controls (check.FRONTEND_FORMS)
+        self.assertEqual(report['frontend']['faults'], [
+            f'{n} 1: family is no non-empty string',
+            f'{n} 1: member is no non-empty string',
+            f'{n} 2: family is no non-empty string',
+            f'{n} 2: member is no non-empty string',
+            f'{n} 2: argument is no non-empty string',
+            f'{c} 1: unknown key status',
+            f'{c} 2: test is no non-empty string',
+            f"{c} 3: test 'frontend_readings.rs' is not <path>.rs::<test name>",
+            f"{c} 4: test '/abs/x.rs::t' is not <path>.rs::<test name>",
+            f"{c} 5: test 'krs/x.rs::not-an-ident' is not <path>.rs::<test name>",
+            f'{c} 6: kk:t91-gone#x is no reading id of the catalogue (check.py --reading-ids)',
+            f'{c} 8: {self.THIRD} is taken by a mutant: t91-third-taken'])
+        # the one row without a fault makes t91 a frontend entry
+        self.assertEqual(report['frontend']['tests'], {self.SECOND: self.TEST})
+        seen = check.ratchet(report, None)
+        self.assertTrue(check.readings_fail(report, seen))
+        lines = check.readings_lines(report, seen)
+        self.assertIn(f'frontend: FAIL {c} 1: unknown key status', lines)
+        self.assertIn('frontend: 3 frontend ids: 0 covered, 1 with a distinguishing control, 2 with no control '
+                      + self.LINE_END.format(0, 0, 0, 0, 12), lines)
+
+    def test_file_faults(self):
+        for text, fault in (('[[control]\n', 'FRONTEND-TESTS.toml does not parse: '),
+                            ('frontend = 1\n', 'FRONTEND-TESTS.toml: unknown key frontend'),
+                            ('control = 1\n', 'FRONTEND-TESTS.toml: control is not an array of tables'),
+                            ('not_distinguishable = 1\n',
+                             'FRONTEND-TESTS.toml: not_distinguishable is not an array of tables'),
+                            ('family = 1\n', 'FRONTEND-TESTS.toml: family is not an array of tables')):
+            faults = self.package(text).report()['frontend']['faults']
+            self.assertEqual(len(faults), 1, faults)
+            self.assertTrue(faults[0].startswith(fault), faults)
+
+    def test_the_entry_must_be_frontend_only(self):
+        # kompile's exit, from evidence.json, is the property: an accepted text, or none recorded, faults
+        for code, fault in ((0, 'FRONTEND-TESTS.toml: kk:t91-one-point: kompile accepted its text (evidence.json, '
+                                'exit 0); it is no frontend entry'),
+                            (None, "FRONTEND-TESTS.toml: kk:t91-one-point: evidence.json records no kompile exit; "
+                                   "a frontend entry needs kompile's rejection of its text")):
+            report = self.package(frontend((self.FIRST, self.TEST)), exit_code=code).report()
+            self.assertEqual(report['frontend']['faults'], [fault])
+            self.assertTrue(check.readings_fail(report, check.ratchet(report, None)))
+
+    def test_an_evidence_row_records_an_uncovered_evidence_mutant(self):
+        row = {'mutant': 't91-refused-evidence', 'kompile_exit': 113, 'test': self.TEST, 'argument': 'kompile refuses it'}
+        p = self.package(frontend(row, form='evidence'))
+        report = p.report()
+        self.assertEqual(report['frontend']['faults'], [])
+        self.assertEqual(report['frontend']['ids'], [])
+        self.assertEqual(report['frontend']['evidence'], ['t91-refused-evidence'])
+        self.assertEqual(report['evidence_mutants']['t91-refused-evidence'],
+                         {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered', 'frontend': True,
+                          'kompile_exit': 113, 'test': self.TEST, 'why': check.NO_KRS_KILL})
+        seen = check.ratchet(report, {'strict': False})
+        self.assertIn('evidence mutant t91-refused-evidence: uncovered and not in the baseline', seen['faults'])
+        self.assertIn('frontend: 0 frontend ids: 0 covered, 0 with a distinguishing control, 0 with no control '
+                      + self.LINE_END.format(0, 0, 0, 1, 0), check.readings_lines(report, seen))
+
+    def test_evidence_row_faults(self):
+        good = {'mutant': 't91-refused-evidence', 'kompile_exit': 113, 'test': self.TEST, 'argument': 'x'}
+        p = self.package(frontend(
+            dict(good, kompile_exit=0),
+            dict(good, mutant='t99-refused-evidence'),
+            dict(good, mutant='t91-refused'),
+            dict(good, mutant='t91-kore-evidence'),
+            dict(good, kompile_exit=1),
+            dict(good, kompile_exit=1), form='evidence'), mutations=mutation('t91-kore-evidence', 'x'))
+        e = 'FRONTEND-TESTS.toml [[evidence]]'
+        self.assertEqual(p.report()['frontend']['faults'], [
+            f'{e} 1: kompile_exit is no nonzero integer',
+            f'{e} 2: t99-refused-evidence is no evidence mutant of one entry (<tNNN>-<what>-evidence)',
+            f'{e} 3: t91-refused is no evidence mutant of one entry (<tNNN>-<what>-evidence)',
+            f'{e} 4: t91-kore-evidence is a mutant of native/MUTATIONS.toml, an edit of kore.k',
+            f'{e} 6: another row names t91-refused-evidence',
+            'FRONTEND-TESTS.toml: kk:t91-one-point: an [[evidence]] row states kompile exit 1, evidence.json records 113'])
+
+    def test_a_record_of_a_frontend_id_is_a_fault(self):
+        p = self.package(frontend((self.FIRST, self.TEST)), unmutated=record(self.SECOND))
+        report = p.report()
+        self.assertEqual(report['unmutated'], {'records': [], 'faults': [
+            f'UNMUTATED.toml [[unmutated]] 1: {self.SECOND} is a frontend id (FRONTEND-TESTS.toml): kore.k does '
+            'not speak to its point, FRONTEND-TESTS.toml names it']})
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}[self.SECOND], f'uncovered({check.NO_KRS_CASE})')
+        self.assertTrue(check.readings_fail(report, check.ratchet(report, None)))
+
+    def test_ratchet(self):
+        held = Ratchet.baseline(None, ''.join(
+            f'"{i}" = {{ status = "uncovered", waits_on = "FRONTCOV" }}\n' for i in (self.FIRST, self.SECOND, self.THIRD)))
+        p = self.package(frontend((self.FIRST, self.TEST)) + self.family(), baseline=held)
+        _, seen = p.verdict()
+        # uncovered to distinguishing-control is a stale row, never a fault, for a family and a
+        # reading that is a member as for any reading
+        for i in (self.FIRST, self.SECOND, self.THIRD):
+            self.assertIn(f'{i}: uncovered, distinguishing-control now', seen['stale'])
+        self.assertFalse([f for f in seen['faults'] if f.startswith('kk:t91')], seen['faults'])
+        p.main(['--readings-baseline'])
+        reading = check.load_baseline(p.root)['reading']
+        for i in (self.FIRST, self.SECOND, self.THIRD):
+            self.assertEqual(reading[i], {'status': 'distinguishing-control'})
+        # no member id is a reading id the baseline holds
+        self.assertNotIn(self.THIRD_A, reading)
+        self.assertEqual([f for f in p.verdict()[1]['faults'] if f.startswith('kk:t91')], [])
+        # a dropped control is uncovered now: a fault, for the family whose member it controlled too
+        p.write(check.FRONTEND_FILE, frontend((self.FIRST, self.TEST)) + self.family(b=False))
+        _, seen = p.verdict()
+        self.assertIn(f'{self.THIRD}: distinguishing-control in the baseline, uncovered now', seen['faults'])
+        p.write(check.FRONTEND_FILE, frontend((self.SECOND, self.TEST)))
+        _, seen = p.verdict()
+        self.assertIn(f'{self.FIRST}: distinguishing-control in the baseline, uncovered now', seen['faults'])
+
+    def test_a_baseline_not_distinguishable_is_held_like_any_class(self):
+        # not-distinguishable is no status since FRONTCOV-4: a baseline that holds it is stale where
+        # a control is found, and uncovered now is a fault
+        held = Ratchet.baseline(None, ''.join(
+            f'"{i}" = {{ status = "{s}" }}\n' for i, s in ((self.FIRST, 'not-distinguishable'),
+                                                          (self.SECOND, 'not-distinguishable'),
+                                                          (self.THIRD, 'uncovered'))))
+        _, seen = self.package(frontend((self.FIRST, self.TEST)), baseline=held).verdict()
+        self.assertIn(f'{self.FIRST}: not-distinguishable, distinguishing-control now', seen['stale'])
+        self.assertIn(f'{self.SECOND}: not-distinguishable in the baseline, uncovered now', seen['faults'])
+        self.assertFalse([f for f in seen['faults'] if f.startswith(self.FIRST)], seen['faults'])
+
+    def test_a_covered_id_that_becomes_a_control_is_a_fault(self):
+        held = Ratchet.baseline(None, ''.join(
+            f'"{i}" = {{ status = "covered-by-krs-case" }}\n' for i in (self.FIRST, self.SECOND, self.THIRD)))
+        p = self.package(frontend((self.FIRST, self.TEST)) + self.family(), baseline=held)
+        _, seen = p.verdict()
+        for i in (self.FIRST, self.SECOND, self.THIRD):
+            self.assertIn(f'{i}: covered-by-krs-case in the baseline, distinguishing-control now', seen['faults'])
 
 
 if __name__ == '__main__':

@@ -172,24 +172,28 @@ name = "unconstrained"
 statement = "The attribute hasDomainValues{}() adds no sentence to the text's theory: a \\dv of a sort declared with it and with no hook{}() is constrained only by the text's written sentences and by the conventions keyed on its other attributes and sentences."
 answer = "A \\dv{S}(L) may denote no element, one or several, and two of different decoded strings may share elements: \\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\") may be one element. In the text, atK2() is false, true or has no value, as the model has \\dv{SortKey{}}(\"k2\") apart from \\dv{SortKey{}}(\"k1\"), within it, or empty."
 consequence = "A reading of the text that tells k1 from k2 (a match of k1 that fails at k2) adds a statement the text does not make; a written sentence that equates two \\dv of S of different strings holds as written."
+value = "some-or-none"
 
 [[reading]]
 name = "distinct-texts"
 statement = "The attribute states (a) of [ruling] (4): at every two string literals L1 and L2 whose decoded strings differ, axiom{} \\not{S}(\\and{S}(\\dv{S}(L1), \\dv{S}(L2))), two domain values of S of different strings sharing no element. It states nothing of how many elements one \\dv denotes."
 answer = "\\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\") share no element; each may denote no element or several. In the text, atK2() is false where \\dv{SortKey{}}(\"k2\") denotes an element and has no value where it denotes none."
 consequence = "A written sentence that equates two \\dv of S of different strings, where they have elements, leaves the text no model there; a \\dv that no sentence gives an element may still denote none."
+value = "some-or-none"
 
 [[reading]]
 name = "every-string-one-element"
 statement = "The attribute states (b) of [ruling] (4): at every string literal L, axiom{R} \\exists{R}(X:S, \\equals{S, R}(X:S, \\dv{S}(L))), each domain value of S one element, whether or not the sort's productions parse its string. It states nothing of whether two of different strings are one element."
 answer = "\\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\") are one element each, and may be the same element; so is \\dv{SortKey{}}(L) at every string L, \"k 1\" and \"\" included. In the text, atK2() is true or false, as the model has the two \\dv one element or two."
 consequence = "Every \\dv of S has a value, so a sentence that applies a symbol at one applies it at an element; a written sentence that states some \\dv of S has no element leaves the text no model."
+value = "some"
 
 [[reading]]
 name = "distinct-elements"
 statement = "The attribute states (a) and (b) of [ruling] (4): each domain value of S is one element, at every string literal, and two of different decoded strings are different elements."
 answer = "\\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\") are two different elements, and \\dv{SortKey{}}(L) at every string L is one element, different from that of every other string. In the text, atK2() is false."
 consequence = "As every-string-one-element, and as distinct-texts with every \\dv an element: a match of a \\dv of S fails at every \\dv of another string, and a written sentence that equates two of different strings leaves the text no model."
+value = "some"
 
 [[observe]]
 file = "kore.txt"

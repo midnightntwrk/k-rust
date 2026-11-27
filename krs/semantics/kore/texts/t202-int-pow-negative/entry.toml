@@ -89,18 +89,21 @@ name = "rest"
 statement = "The text states no value at B < 0: each interpretation gives A ^Int B its own value there, an integer or none."
 answer = "2 ^Int -1 is whatever the interpretation gives: no integer is excluded."
 consequence = "A rule whose right side holds 2 ^Int -1 has a successor per integer value an interpretation may give, or none."
+value = "some-or-none"
 
 [[reading]]
 name = "integer-power"
 statement = "A ^Int B at B < 0 is the power where it is an integer, at |A| = 1, and is not stated elsewhere."
 answer = "1 ^Int -3 = 1 and (-1) ^Int -3 = -1; 2 ^Int -1 is not stated."
 consequence = "At |A| = 1 the value is fixed; elsewhere as under rest."
+value = "some-or-none"
 
 [[reading]]
 name = "no-value"
 statement = "A ^Int B has no value at any B < 0. No sentence states it, the list writing no #False at ^Int; it is the candidate that reads the exponentiation's sentence as holding of every value, so that none is left where no integer is the power, and takes no value at |A| = 1 as well."
 answer = "2 ^Int -1 and 1 ^Int -3 have no value."
 consequence = "A rule whose right side holds A ^Int B with B < 0 gives no successor."
+value = "none"
 
 [[note]]
 implementation = "kore.k"

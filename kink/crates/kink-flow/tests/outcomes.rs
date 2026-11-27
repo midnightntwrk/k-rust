@@ -2095,12 +2095,22 @@ misunderstanding = "a test mutation"
     /// `value-order`: `choice` of `1 |-> 2` and `2 |-> 1` is the least key, 1, recorded on the
     /// run's leaves, so `choice-of-two` stores 1 at 1 and is killed by `store` under that decided
     /// reading (kink `trust.md`, "What every verdict holds under"), and cached as any kill is. That
-    /// an open point's `unknown` is a judged one, cached and naming the point, moves to the new
+    /// an open point's `unknown` is a judged one, cached and naming the point, moved to the new
     /// `negative-start`, which adds `lengthBytes(replaceAtBytes(b"abc", -1, b"xy")) -Int 3` to the
     /// stored value: a nonempty replacement at a negative index whose end is below the length,
-    /// the point `bytes-negative-start`, undecided in the registry, at which a default-mode run
-    /// stops as a strict one does. The scratch copy imports `BYTES` for it; no other mutation
-    /// reads `BYTES`.
+    /// the point `bytes-negative-start`. The scratch copy imports `BYTES` for it; no other
+    /// mutation reads `BYTES`.
+    ///
+    /// DECIDE4: k-rust's registry decides `bytes-negative-start` (`no-value`), so the default-mode
+    /// run no longer stops there: the stored value has no value under that reading, `store`'s
+    /// rule has no successor, and the mutant's run ends in its start `store(1, 2)`, which the
+    /// baseline's `.K` does not match. `negative-start` is killed by `store` under that decided
+    /// reading and cached as any kill is. No registry point stops a default-mode run now, so no
+    /// flow run here gives an open point's `unknown`; what it pinned is pinned without one:
+    /// `outcomes::cacheable` reads the slots and the run's notes, never the cause of an
+    /// `unknown`, so an open point's `unknown` is cached exactly as every judged `unknown` is
+    /// (`an_unknown_is_cacheable_only_when_the_run_was_judged`), and its cause names the point
+    /// (kink-flow `report::tests::a_census_names_each_open_point_its_leaves_stopped_at`).
     #[test]
     #[ignore = "kink"]
     fn an_implementation_chosen_mutant_is_unknown_and_never_cached() {
@@ -2166,26 +2176,19 @@ misunderstanding = "a test mutation"
                 .is_some_and(|cause| cause.starts_with("implementation-chosen-value")),
             "{row:#}"
         );
-        // bytes-negative-start: an undecided point's stop, no reason, cached as a judged
-        // unknown (below).
+        // bytes-negative-start, decided `no-value`: the mutant ends where it began, killed and
+        // cached as any kill is (below).
         let row = mutation(&document, "negative-start");
         assert_eq!(
-            (row["status"].as_str(), row["reason"].as_str()),
-            (Some("unknown"), None),
+            (row["status"].as_str(), row["killer"].as_str()),
+            (Some("killed"), Some("store")),
             "{row:#}"
         );
         assert_eq!(
-            executed(&document, "negative-start"),
-            [("store".to_owned(), "unknown".to_owned(), false)],
+            row["executed"][0]["difference"]["mutant"]["end"]["head"]["text"], "store ( 1 , 2 )",
             "{row:#}"
         );
-        assert!(
-            row["executed"][0]["cause"]
-                .as_str()
-                .is_some_and(|cause| cause
-                    .contains("1 leaf stopped at a step depending on bytes-negative-start")),
-            "{row:#}"
-        );
+        assert_eq!(row["executed"][0]["cause"], Value::Null, "{row:#}");
         assert_eq!(
             statuses_of(
                 &document,

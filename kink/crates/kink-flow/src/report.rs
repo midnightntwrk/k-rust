@@ -1370,9 +1370,8 @@ pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> Strin
         }
         ExecutionFailureKind::ImplementationChosenValue => {
             "implementation-chosen-value: the mutant's run read a value the definition leaves \
-             open, which k-rust chose (k-rust's list of the run's open values: a map or set \
-             listing order, choice, mixed-format or NaN-sign Float, Base2String letter case, \
-             substOne names or a #read count)"
+             open, which k-rust chose (k-rust's list of the run's open values, each named by its \
+             class)"
                 .into()
         }
         ExecutionFailureKind::UnsupportedHook => {
@@ -2847,6 +2846,47 @@ mod tests {
                 .map(|symbols| symbols.iter().map(|s| (*s).to_owned()).collect())
                 .collect(),
         }
+    }
+
+    /// The clause that names the open points a run's leaves stopped at (`open_point_clause`),
+    /// which a mutant's executed cause and a refused baseline's cause carry: one clause per
+    /// parameter, in name order, with the number of leaves that stopped there, and nothing for a
+    /// run without one. `census_clause` appends it after the leaf counts. The census is
+    /// synthetic: no registry row is undecided since k-rust's DECIDE4, so no default-mode run
+    /// stops at an open point (kink `trust.md`, "What every verdict holds under"); the
+    /// `OpenPoint` leaf a strict run gives is pinned by kink-native `tests/run_facts.rs`
+    /// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`. That
+    /// `LeafCensus::of` counts those leaves, and how a refused baseline's cause composes the
+    /// clause (kink-flow `results.rs`), need a run that stops at one, and are not pinned here.
+    #[test]
+    fn a_census_names_each_open_point_its_leaves_stopped_at() {
+        use kink_native::execution::HaltClass;
+        assert_eq!(open_point_clause(&BTreeMap::new()), "");
+        let open_points = BTreeMap::from([
+            ("bytes-negative-start".to_owned(), 1),
+            ("an-open-parameter".to_owned(), 2),
+        ]);
+        assert_eq!(
+            open_point_clause(&open_points),
+            "; 2 leaves stopped at a step depending on an-open-parameter, taking no reading of \
+             it; 1 leaf stopped at a step depending on bytes-negative-start, taking no reading of \
+             it"
+        );
+        let mut stopped = census(&[]);
+        stopped.leaves = BTreeMap::from([(HaltClass::Stuck, 1), (HaltClass::Indeterminate, 3)]);
+        stopped.deepest = Some(7);
+        stopped.open_points = open_points;
+        assert_eq!(
+            census_clause(&stopped),
+            "k-rust returned 4 leaves (stuck 1, indeterminate 3), the deepest at depth 7; 2 \
+             leaves stopped at a step depending on an-open-parameter, taking no reading of it; 1 \
+             leaf stopped at a step depending on bytes-negative-start, taking no reading of it"
+        );
+        stopped.open_points = BTreeMap::new();
+        assert_eq!(
+            census_clause(&stopped),
+            "k-rust returned 4 leaves (stuck 1, indeterminate 3), the deepest at depth 7"
+        );
     }
 
     /// A program is undecided by an open application only when every leaf whose path is

@@ -7,7 +7,7 @@
 # under a FLOW.toml mutation waiver: one tied by `while_waived` to the expectation waivers that keep
 # its killer from counting (h1-domain-sort-by-name, while c80's KK-WAVE0-S2-DV waiver stands), or
 # one with no `while_waived` where no killer can be written yet, the waiver naming the work that
-# makes one possible (t396-stated-laws-only-apart-taken, ticket NOMODEL: every text it changes the
+# makes one possible (t396-stated-laws-only-taken-apart, ticket NOMODEL: every text it changes the
 # answer of has no model under the decided defaults, which kore.k does not detect). The
 # premises below are the rulings kore.k reads (README.md); which of them each mutation breaks is
 # carried by native/PREMISES.toml alone, keyed by mutation id and checked by native/tools/premises.ts
@@ -57,12 +57,12 @@
 #     equality that is no equation axiom is a sentence as written (t12, 3rd bullet); a right side
 #     that is exactly the application fixes no value (kk:t13-fn-no-equation (6))
 #   ends: an open point is open only where its readings give different ends (../SCHEMA.md 2.3,
-#     `open`), each reading named by its entry: kk:t214-eq-nonexec-owise's in-order and
-#     outside-order, kk:t13-fn-no-equation's readings at an uncovered application; where the registry decides
-#     the point, the strict run takes the decided default and forks on none: kk:t03-applied-rule-blocks
-#     (rule-blocks-with-undefined-result, applied-blocks; a hypothesis of either reading still
-#     fixes it) and kk:t425-eq-owise-beside-another-priority (equation-owise-beside-priority,
-#     least-candidate: the least stated number) (KDEFAULTS, k-rust-a8's ruling (A)); readings that all end in no
+#     `open`), each reading named by its entry (kk:t409-priority-not-numeral's on an equation is
+#     decided since KDROWS3, default unstated); where the registry decides the point, the strict run takes the decided default and forks on none:
+#     kk:t03-applied-rule-blocks (rule-blocks-with-undefined-result, applied-blocks; a hypothesis of
+#     either reading still fixes it) and kk:t425-eq-owise-beside-another-priority
+#     (equation-owise-beside-priority, least-candidate: the least stated number) (KDEFAULTS,
+#     k-rust-a8's ruling (A)); readings that all end in no
 #     model end in no model, nomodel(Id) where every reading reaches it under the one settled Id
 #     and the interim KK-EQ-NO-MODEL otherwise, whatever order the readings run in (k-rust-a8's
 #     ruling (a), 2026-11-25)
@@ -136,24 +136,15 @@
 #     constructor{}() states that its symbol is injective and builds no element in common with
 #     another symbol of its sort that carries it, whatever sentences stand
 #     (kk:t396-ctor-attribute-alone, constructor-attribute-meaning, constructors-for-sort) (kore.k
-#     section 3, "the decided defaults"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27)
+#     section 3, "the decided defaults"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27); a
+#     non-executable equation is numbered as any (kk:t214-eq-nonexec-owise,
+#     equation-nonexecutable-beside-owise, in-order), and an application no equation gives a value
+#     is, per interpretation, none or one element, its end conditioned
+#     (kk:t13-fn-no-equation, function-application-without-equation, rest) (kore.k section 7,
+#     rules t214-in-order and t13-rest; KD-DECIDE4)
 #
-# A reading with no mutation: kk:t396-ctor-attribute-alone's no-confusion. a8's ruling (graph v85)
-# asks for it as an equivalent mutant, an in-place edit that adds no sentence; no in-place edit of
-# kore.k expresses it, so it is recorded here instead. no-confusion states what the decided default
-# constructors-for-sort states but no junk. kore.k computes the two facts both readings state, the
-# one-way fact (rule t396-one-way) and the apart fact (rule t396-apart), and does not compute no
-# junk anywhere: no rule, function or value of kore.k stands for it (kore.k section 3, "No junk is read
-# by no rule"; an uncovered application stays kk:t13-fn-no-equation's point), so no text of kore.k
-# can be edited to drop it. An edit that changes some answer is a reading other than no-confusion;
-# an edit that changes none, a rewording of the two rules, is no edit of no junk, and it would
-# survive every later kore.k, one that reads no junk included, so its `expect = "survive"` could
-# never fail where the reading comes to matter. The equivalence argument such a mutant would carry
-# holds of the reading itself: it differs from the default only on no junk, and no kore.k rule reads
-# no junk, so no kore.k answer tells the two apart. It reopens if kore.k ever reads no junk (proof
-# obligations, an owise equation's or a definition by cases' completeness over a sort's
-# constructors): no junk then has a rule, the default's choice of it is one rule as the other
-# defaults' are, and no-confusion is an edit of that rule, killed or argued equivalent on its own.
+# A reading no in-place edit of kore.k expresses has no mutation here: it is recorded in
+# native/UNMUTATED.toml with its argument (kk:t396-ctor-attribute-alone's no-confusion).
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -341,8 +332,8 @@ misunderstanding = "kk:t410-two-priority-attributes's reading priority-larger is
   replace = "rule [t410-priority-default]: ruleNum(nums(N, _, Sp)) => mostOf(Sp) requires size(N) >=Int 2"
 
 [[mutation]]
-id = "t410-equation-priority-larger-taken"
-misunderstanding = "kk:t410-two-priority-attributes's reading priority-larger is taken at its equation axioms: of the numbers one equation axiom's priority attributes state, the larger is its number (against the registry's decided default priority-smaller, parameter rule-with-two-priorities, whose form KCore extended to rewrite and equation axioms, approved by k-rust-a8, 2026-11-27). The point names the site, as t396-stated-laws-only-apart-taken's does: t410-priority-larger-taken is the same reading at rewrite axioms, ruleNum, which equations never reach (their number is eqDecidedNum's), so neither edit covers the other. The edit is eqDecidedNum's rule [t410-priority-default-equation], which gives the span's largest; owise{}() beside two or more numbers is of that form, 200 among its candidates. native/controls/c9-t425-two-priorities kills it (e1 of 40 and 60 beside e2 of 50, premises overlapping at a: the default gives e1 40, f(a) = b and the end {b}; taken, e1 has 60, e2 restricts it, f(a) = c and the end is {c})"
+id = "t410-priority-larger-taken-equation"
+misunderstanding = "kk:t410-two-priority-attributes's reading priority-larger is taken at its equation axioms: of the numbers one equation axiom's priority attributes state, the larger is its number (against the registry's decided default priority-smaller, parameter rule-with-two-priorities, whose form KCore extended to rewrite and equation axioms, approved by k-rust-a8, 2026-11-27). Its name is the reading's -taken name with the site, equation (`<tNNN>[-<point>]-<reading>-taken[-<site>]`, k-rust-a8's ruling, KDINTEG Q1), as t396-stated-laws-only-taken-apart's is: t410-priority-larger-taken is the same reading at rewrite axioms, ruleNum, which equations never reach (their number is eqDecidedNum's), so neither edit covers the other. The edit is eqDecidedNum's rule [t410-priority-default-equation], which gives the span's largest; owise{}() beside two or more numbers is of that form, 200 among its candidates. native/controls/c9-t425-two-priorities kills it (e1 of 40 and 60 beside e2 of 50, premises overlapping at a: the default gives e1 40, f(a) = b and the end {b}; taken, e1 has 60, e2 restricts it, f(a) = c and the end is {c})"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t410-priority-default-equation]: eqDecidedNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2"
@@ -386,6 +377,30 @@ misunderstanding = "an axiom of kk:t409-priority-not-numeral's form leaves the c
   file = "kore.k"
   find = "rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2"
   replace = "rule badBears(Rs) => anyNum(Rs, badNum)"
+
+[[mutation]]
+id = "t409-unread-is-50-taken"
+misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at an equation axiom: a priority attribute that states no natural number indicates no priority, and the equation has 50, or 200 where owise{}() stands (against the registry's decided default unstated, parameter priority-not-a-numeral: the equation has a natural number no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated], whose classes of numbers become unread-is-50's one number. native/controls/c21-t409-equation kills it (e (priority{}(\"-1\")) f(a) = b beside e' (50) f(a) = c: the default's classes give f(a) the values b, no model and c, so f(a) stays the residual, apart from d under every live class, and the end is {f(a)} (KDROWS3c); taken, e and e' tie at a with two values, no model by no settled entry, unsupported KK-EQ-NO-MODEL). It is ROWS3KK's eq-t409-unread-is-50-taken (kdinteg), written here against the labelled rule"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List)'''
+  replace = '''
+rule [t409-unstated]: numReadings(eqn(_, _, _, _, _, As), _, _)
+    => ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi)'''
+
+[[mutation]]
+id = "t409-as-integer-taken"
+misunderstanding = "kk:t409-priority-not-numeral's reading as-integer is taken at an equation axiom: a priority attribute whose argument is a sign and digits gives the equation that integer, below 0 for a minus sign (against the registry's decided default unstated, parameter priority-not-a-numeral: a rank is a natural number, and the equation has one no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated]: as-integer's integer alone where the argument states one (asIntOf), unstated's classes elsewhere, a form that is no integer being open under as-integer too. native/controls/c21-t409-equation kills it (the default: the residual end {f(a)}, KDROWS3c; taken, e has -1, below e''s 50, f(a) = b and d steps to b, the end {b}). It is ROWS3KK's eq-t409-as-integer-taken (kdinteg), written here against the labelled rule"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List)'''
+  replace = '''
+rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => #if asIntOf(As) =/=K .List #then asIntOf(As) #else allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List) #fi'''
 
 # --- equations (KORE-K-EQUATIONS) ----------------------------------------------------------------
 
@@ -441,11 +456,11 @@ misunderstanding = "kk:t425-eq-owise-beside-another-priority's reading priority-
 
 [[mutation]]
 id = "open-wherever-a-parameter-forks"
-misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end. Restated for KD-FORKCTL: c7-t425-disjoint and c8-t425-ends-agree, its killers before, no longer fork, since the registry decides t425's point (least-candidate), so the strict run reaches constEnds through t409's and t214's equation forks (numNeedBy, execNeedBy); under the mutant c7 and c8 end as strict (KD-FORKCTL's scratch run). native/controls/c128-t409-nomodel-one-id (every t409 reading ends nomodel(kk:t12-eq-priority-owise)) and c129-t409-nomodel-ids-differ (the readings' ids differ, the interim KK-EQ-NO-MODEL) kill it: under the mutant both answer open(kk:t409-priority-not-numeral)"
+misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end. Restated for KD-FORKCTL: c7-t425-disjoint and c8-t425-ends-agree, its killers before, no longer fork, since the registry decides t425's point (least-candidate), so the strict run reaches constEnds through t409's equation fork (numNeedBy; t214's, execNeedBy, was the other until KD-DECIDE4 decided t214); under the mutant c7 and c8 end as strict (KD-FORKCTL's scratch run). Re-homed for KDROWS3c: no run forks on t409's classes any more (numNeedBy evaluates each class at the application, classesAt), so no run compared ends (constEnds and the rest of that comparison were deleted in KDRESID3), and the site where every class's value is computed and they agree, all no model, is classesAt's no-model rule: the edit answers t409's open point there, where the default gives no model with NOMODEL's id. native/controls/c128-t409-nomodel-one-id kills it (every class reaches no model at f(a) under kk:t12-eq-priority-owise, nomodel of it; under the mutant open(kk:t409-priority-not-numeral)). c129-t409-nomodel-ids-differ no longer does: its class above 50 has a model at f(a), so it is not every class there, and its no model is reached at g(a), where no class is evaluated"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule constEnds(_, _, ListItem(E:RunEnd) L, cmpSame) => keptEnd(E, L)"
-  replace = "rule constEnds(_, Pm, ListItem(_:RunEnd) _, cmpSame) => openEnd(SetItem(entryOf(Pm)))"
+  find = "rule classesAt(_, _, _, _, _, _, ListItem(cls(N, R1:EvRes)) Rs) => evOfEnd(keptEnd(endOfEv(R1), classEnds(Rs)))"
+  replace = "rule classesAt(_, _, _, E:EqAx, _, _, ListItem(cls(N, R1:EvRes)) Rs) => evStop(open(SetItem(entryOf(numParam(E)))))"
 
 [[mutation]]
 id = "eq-false-ensures-unblocks"
@@ -456,12 +471,12 @@ misunderstanding = "an equation whose ensures empties its value has not applied,
   replace = "rule levelValue(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, vals(.List)) => walk(Cx, Sg, Stk, F, Vs, Es, least(N))"
 
 [[mutation]]
-id = "eq-closure-none-taken"
-misunderstanding = "an application at arguments no equation applies to denotes nothing (kk:t13-fn-no-equation's reading closure-none taken as the ruling), where t13 leaves the point open. native/controls/c13-t13-uncovered kills it. Restated for KK-EQ-SILENT, the same misunderstanding: uncoveredBy carries the application and its arguments' values first"
+id = "t13-closure-none-taken"
+misunderstanding = "kk:t13-fn-no-equation's reading closure-none is taken: an application whose value no equation fixes denotes nothing (against the registry's decided default rest, parameter function-application-without-equation: per interpretation none or one element, so the end is conditioned on the application; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is uncoveredBy's rule [t13-rest]. Renamed from eq-closure-none-taken, whose find was the open point's named silence. Since KDROWS3 the default leaves the residual f(Vs) (k-rust-a8). native/controls/c136-kd4-t13-uninspected kills it (start f(c), no rewrite axiom: the default's end is the residual {f(c)}; taken, the start has no value, the end {}), and c182-t13-residual-in-successor (d => e(f(c)): the default's end {e(f(c))}; taken, d's right side has no value, d applies under t03's applied-blocks and is no final, the end {}). c13-t13-uncovered, its killer before, has a conditioned end whose document waits (CONDITIONED_END_WAITS). As restated for KK-EQ-SILENT, uncoveredBy carries the application and its arguments' values first"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule uncoveredBy(_, _, false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))"
-  replace = "rule uncoveredBy(_, _, false, false, false, false) => vals(.List)"
+  find = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnknown)"
+  replace = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => vals(.List)"
 
 [[mutation]]
 id = "eq-simplification-read"
@@ -475,12 +490,12 @@ misunderstanding = "a simplification axiom of the equation form is an equation a
     requires symHasNamed(At, F, #token("function", "KoreId"))'''
 
 [[mutation]]
-id = "eq-nonexec-in-order"
-misunderstanding = "a non-executable equation is numbered as any (kk:t214-eq-nonexec-owise's reading in-order taken as the ruling), where t214 leaves the point open. native/controls/c16-t214-nonexec kills it"
+id = "t214-outside-order-taken"
+misunderstanding = "kk:t214-eq-nonexec-owise's reading outside-order is taken: a non-executable equation stands outside the priority order, neither restricting f's other equations nor restricted by them (against the registry's decided default in-order, parameter equation-nonexecutable-beside-owise: non-executable{}() gives the equation no other place in the theory, and kk:t12-eq-priority-owise's restriction reaches it by its number; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is valued's choice, rule [t214-in-order], which sends the walk to ordered's outside branch. It replaces eq-nonexec-in-order, whose edit took in-order where t214's point forked; in-order is now the default kore.k computes. native/controls/c16-t214-nonexec kills it (n (non-executable, 50) f(a) = b beside e (owise) f(X0) = c: the default gives f(a) = b and the end {b}; taken, n and e both state f(a), b and c are apart, and the text has no model there, unsupported KK-EQ-NO-MODEL)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule execNeedBy(true, false, _, _, _, _, _, _) => evNeeds(pNonExec, ListItem(true) ListItem(false))"
-  replace = "rule execNeedBy(true, false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => valued(Cx, Sg, Stk, F, Vs, Es)"
+  find = "rule [t214-in-order]: nonExecInOrder() => true"
+  replace = "rule [t214-in-order]: nonExecInOrder() => false"
 
 [[mutation]]
 id = "eq-undefined-premise-holds"
@@ -535,12 +550,12 @@ misunderstanding = "an unnamed value (an uncovered application whose one-value f
   replace = "rule unnamedApart(why(_)) => apart"
 
 [[mutation]]
-id = "unnamed-value-without-one-value-fact"
-misunderstanding = "an uncovered application is kept as an unnamed value whether or not a one-value fact is written for its function, so it stands for one element where the text states none (against NORTH-STAR's silent point and kk:t13-fn-no-equation: with no one-value fact the application may denote nothing, t13's point, not a silent point). native/controls/c13-t13-uncovered and c24-self-equation kill it"
+id = "t13-any-member-taken"
+misunderstanding = "kk:t13-fn-no-equation's reading any-member is taken: an application whose value no equation fixes is one element the text does not name, kept as the unnamed application, as where a one-value fact is written (against the registry's decided default rest, parameter function-application-without-equation: per interpretation none or one element; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is uncoveredBy's rule [t13-rest]. It replaces unnamed-value-without-one-value-fact, which took the same reading at uncovered's one-value test and so also passed over the total{}() ticket. Since KDROWS3 the default leaves the residual f(Vs), marked of unknown definedness (k-rust-a8), which this edit's unnamed value is not. native/controls/c182-t13-residual-in-successor kills it (d => e(f(c)): the default's successor e(f(c)) holds a residual, which under applied-blocks denotes the successors in every model, the end {e(f(c))}; taken, the successor's f(c) rests on a one-value fact of f, which no sentence writes, KK-WAVE0-L3-UNSTATED). c136-kd4-t13-uninspected, its killer before, no longer tells it apart: any-member's {f(c)} is the residual's pattern"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,"
-  replace = "=> uncoveredBy(F, Vs, cxUnread(Cx, F), true,"
+  find = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnknown)"
+  replace = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => unnamedValue(F, Vs)"
 
 [[mutation]]
 id = "match-keeps-first-ticket"
@@ -737,7 +752,7 @@ misunderstanding = "SET.concat is idempotent where the two sets share an item, S
   replace = "rule crossed(collSet, kSame, L1, _) => decItems(L1)"
 
 [[mutation]]
-id = "t35-library-dedup-taken"
+id = "t35-library-dedup-evidence"
 misunderstanding = "An evidence mutant of kk:t35-set-concat-overlap, no reading of its text (k-rust-a8, 2026-11-27): the plain wording of the tutorial's 'an idempotent unordered collection where elements are deduplicated' (k-distribution/k-tutorial/1_basic/16_collections/README.md:278-281, K 7.1.337) read as S S = S at every set, so the concatenation of two library sets with an item in common is the merged set, the items of both, SetItem(1) SetItem(1) = SetItem(1). It is no reading of the text, because it makes domains.md:705-709's #False at sets with an item in common false, and kk:t35-set-concat-overlap (3)'s joint-truth rule keeps only meanings under which every sentence holds: the entry stays settled, the sets nilpotent, the concatenation of two sets with an item in common without a value, idem stating S S = S only where S S has a value (its reasons (3) and (8)). The edit is at crossed's rule for a Set whose operands share an item (dec in kore.k, the one place that refuses an overlap): it gives decItems(L1 L2) in place of decNone. A repeat in that list stands for one item, since every reader of a Set's items asks membership only (crossAll and crossOne cross the items pair by pair) and standing writes the concatenation's own term, so the list is the merged set's items. c1-set-concat-idempotent, the same rule's left operand's items only, coincides with it only where the right operand's items are all the left's. native/controls/c63-c1-set-concat-common kills it: the start c(sconcat(item(1), item(01))) has no value, done of the empty set; under the mutant sconcat's operands, which share the item 1, have a value, which stands as its object term, so the mutant ends with a final where none is due. native/controls/c110-guard-set-concat-overlap kills it too, at (SetItem(1) SetItem(2)) SetItem(1)"
   [[mutation.edit]]
   file = "kore.k"
@@ -756,7 +771,8 @@ misunderstanding = "a Set's or a Map's operands in an end are listed in the reve
 
 [[mutation]]
 id = "ends-compared-before-order"
-misunderstanding = "the ends of a fork's readings are compared as built, before their finals are written in the canonical form, so two readings that give one Set in two operand orders give two ends a match cannot tell the same (against kk:t34-collection-values [ruling.kore] (2)(b): the order of a collection's operands is no part of its value, so the two ends are one, and ../SCHEMA.md 2.3, `open`: a point is open only where its readings give different ends; INTEG-C, a defect a8 confirmed). Restated for KD-FORKCTL: no program kills it now. native/controls/c83-sameends-set-orders, its killer before (unwaived since GUARD built KK-GUARDED-FACT), forked on t03's point, which the registry now decides (applied-blocks): its strict run takes that reading alone and compares no ends, so the mutant also ends done({r(cat(el(a), el(b)))}) (KD-FORKCTL's scratch run). A t409 equation fork does not replace it: every such fork has a tie reading (e1 at its sibling's 50), where both equations hold, so ends that agree need right sides that denote one element, and with right sides r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one Set in two operand orders, kore.k answers KK-EQ-S1 (KD-FORKCTL's scratch run), no end; a tie of \\bottom beside a one-element value, the other way to part the readings, has no model (kk:t128-eq-rhs-bottom: the application denotes nothing there, and the sibling states one element), so the readings' ends differ and the point is open. Until a fork with no tie reading carries it, it survives. What c83 told under the fork: t03's readings end in r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one final; the mutant does not end with that one final. c83 writes a one-value sentence for el and none for cat (a8's final ruling: the cat-term's one value at disjoint operands is the hook's, t35, t405 (A), read as the guarded fact), and no one-way sentence for el: compared as built, el(a) against el(b) stays undecided, and the mutant does not end with the one final. Its t03 point is a rule of number 10 whose right side f(a) has no value (f(a) = \\bottom), not an overlap of cat's operands"
+expect = "survive"
+misunderstanding = "Equivalent (k-rust-a8's ruling, graph v86), so expect = \"survive\": the edit is reachable (a fork's end is written through endsInOrder) and no end kore.k gives tells it from kore.k, by the argument below. Before KDRESID3 that rested on the one fork that could tell it, a t409 equation fork whose readings' right sides are one Set in two operand orders, answering KK-EQ-S1 before any end was compared, and the mutant was to reopen when KK-EQ-S1 lifted; since KDRESID3 it rests on the one-reading argument and endInOrder's idempotence at the end of this text. The reading: the ends of a fork's readings are compared as built, before their finals are written in the canonical form, so two readings that give one Set in two operand orders give two ends a match cannot tell the same (against kk:t34-collection-values [ruling.kore] (2)(b): the order of a collection's operands is no part of its value, so the two ends are one, and ../SCHEMA.md 2.3, `open`: a point is open only where its readings give different ends; INTEG-C, a defect a8 confirmed). Restated for KD-FORKCTL: no program kills it now. native/controls/c83-sameends-set-orders, its killer before (unwaived since GUARD built KK-GUARDED-FACT), forked on t03's point, which the registry now decides (applied-blocks): its strict run takes that reading alone and compares no ends, so the mutant also ends done({r(cat(el(a), el(b)))}) (KD-FORKCTL's scratch run). A t409 equation fork does not replace it: every such fork has a tie reading (e1 at its sibling's 50), where both equations hold, so ends that agree need right sides that denote one element, and with right sides r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one Set in two operand orders, kore.k answers KK-EQ-S1 (KD-FORKCTL's scratch run), no end; a tie of \\bottom beside a one-element value, the other way to part the readings, has no model (kk:t128-eq-rhs-bottom: the application denotes nothing there, and the sibling states one element), so the readings' ends differ and the point is open. Until a fork with no tie reading carries it, it survives. What c83 told under the fork: t03's readings end in r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one final; the mutant does not end with that one final. c83 writes a one-value sentence for el and none for cat (a8's final ruling: the cat-term's one value at disjoint operands is the hook's, t35, t405 (A), read as the guarded fact), and no one-way sentence for el: compared as built, el(a) against el(b) stays undecided, and the mutant does not end with the one final. Its t03 point is a rule of number 10 whose right side f(a) has no value (f(a) = \\bottom), not an overlap of cat's operands. Since KDRESID3 every fork is of one reading (residual's pResid, classesLive's pNarrow), so endsOf compares no ends, and the answer's end is written by endInOrder at ended whatever endsOf received: the mutant (written once) differs from kore.k (written before endsOf and again at ended) only where endInOrder(endInOrder(x)) differs from endInOrder(x). That fact holds of the writer, by three steps of kore.k's code (section 13; k-rust-a8 asked it written out). (1) endInOrder writes each final of a finals end by canonP and rebuilds the finals Set from that List (listSet: K's Set merges a repeated final, the List keeps it); every other end, a stopEnd among them, it returns as it is. canonP writes every child of an application first (canonPs), then at a Set or Map concatenation flattens the nest of its own symbol (nfFlat), drops the units (nfKept), and sorts the rest by a stable insertion sort (opsSort, opsInsert: an operand goes before the first that is not less than it) under SCHEMA 2.3's order (patOrder); it never merges or drops a repeated element or key (kk:t35-set-concat-overlap), and a List keeps its order. On a final, a ground tree of applications and domain values, patOrder is a total order: ranks, names and texts compare by <Int and <String, sorts and children lexicographically, and ordEq holds only of one term (nothing is bound, so no renaming arises); it stops (ordStop) only at an unranked variant or at two different domain-value texts one of which holds a backslash, a test symmetric in its two arguments. (2) A list sorted under that order is left as it is by opsSort: by induction its tail is, and its head is not greater than the tail's first, so it goes before it (ordLt or ordEq). A second run compares only adjacent operands of the written list. Every adjacent pair of an insertion sort's output was compared in that run: an insertion (opsInsert) compares the new element with each element it moves past, the last of them its left neighbour, and with the first that is not less than it, its right neighbour; a pair adjacent in the output was adjacent when the later of the two was inserted, nothing being inserted between them after, so that insertion compared them. So the second run's comparisons are among the first run's, and none of them stops. The written operands are no units and no nest of the symbol, so flattening and dropping units again change nothing; a lone operand or the least unit, written in place of the nest, is itself in the form. (3) No step merges, so none merges again; listSet of the same List is the same Set. canonP recurses into every application's children, a collection's elements and a map's values among them, so (2) holds at each level, inside out, by induction on the term. So endInOrder(endInOrder(x)) = endInOrder(x) at every end, and the mutant, which writes the one reading's end once where kore.k writes it twice, is equivalent. Instances checked: native/controls/c69-d1-set-and-map runs the writer at a final built out of order, x, and states its output y; native/controls/c183-endinorder-fixed-point starts at y with no rule applying, and states y again (KDRESID4: both answers one term by kastFirstDifference); native/controls/c184-endinorder-nested-fixed-point starts at a final with a set inside a map's value, both in the form, and states it again (k-rust-a8). By that argument and the one-reading argument the mutant is equivalent"
   [[mutation.edit]]
   file = "kore.k"
   find = '''endsInOrder(Sy, At, Es ListItem(E))'''
@@ -949,40 +965,40 @@ id = "t464-states-nothing-taken"
 misunderstanding = "kk:t464-total-attribute-alone's reading states-nothing is taken: total{}() on a symbol without function{}() states nothing, so a \\ceil of its application rests on a one-value fact no sentence writes (against the registry's decided default at-least-one, parameter total-attribute-meaning: the attribute states \\ceil(f(X)) at every argument, as though written). native/controls/c134-kd400-t464-total-unselected kills it: c115's text with f also carrying anywhere{}(), so that kk:t400-ctor-functional's reader's test does not select f and its default one-value gives f no one value (at c115's f, a plain symbol the test selects, f(a) is one element under t400's default and so not empty, and c115 no longer tells the two readings apart); its premise \\ceil(f(a)) holds under the default and the end is {b}; taken, kore.k answers KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))'''
-  replace = '''rule totalAtLeastOne(_, _:KoreSymbolId) => false'''
+  find = '''rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))'''
+  replace = '''rule [t464-at-least-one]: totalAtLeastOne(_, _:KoreSymbolId) => false'''
 
 [[mutation]]
 id = "t493-attribute-only-taken"
 misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only is taken: injective{}() states no sentence, so a symbol carrying it alone has no one-value fact (against the registry's decided default unique-output, parameter injective-attribute-meaning: the attribute states the functional pattern for the symbol, introduction-to-matching-logic.tex:960-964, and no injectivity). native/controls/c132-kd400-t493-injective-unselected kills it: c114's text with k also carrying anywhere{}(), so that kk:t400-ctor-functional's reader's test does not select k (at c114's k, which the test selects, t400's default one-value gives k(b) its one value under every reading of t493, and c114 no longer tells them apart); under the default a steps to k(b), the end {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
-  replace = '''rule injectiveOneValue(_, _:KoreSymbolId) => false'''
+  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  replace = '''rule [t493-one-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
 
 [[mutation]]
 id = "t493-injectivity-axiom-taken"
 misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). native/controls/c132-kd400-t493-injective-unselected (c114's text with k also carrying anywhere{}(), which kk:t400-ctor-functional's reader's test does not select) kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. native/controls/c116-kdefaults-t493-one-way-unstated kills it by its one-way half: c86's text with k carrying injective{}() and k's one value written, so the step at k(b) against k(a) => a reads k's one-way fact alone; under the default it is unstated and the end is c86's, KK-WAVE0-L3-UNSTATED; taken, k(a) and k(b) are apart and the end is {k(b)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
-  replace = '''rule injectiveOneValue(_, _:KoreSymbolId) => false'''
+  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  replace = '''rule [t493-one-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule injectiveOneWay(_, _:KoreSymbolId) => false'''
-  replace = '''rule injectiveOneWay(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  find = '''rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false'''
+  replace = '''rule [t493-one-way]: injectiveOneWay(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
 
 [[mutation]]
 id = "t396-stated-laws-only-taken"
-misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is taken at the one-way fact: constructor{}() states the injectivity of its symbol only where no sentence equates the symbol's terms with others of its sort, so at a symbol whose declaration gives the unit law (unitOf's unitLaw(E), kk:t100-ctor-unit [ruling.kore] (2)) it states none (against the registry's decided default constructors-for-sort, parameter constructor-attribute-meaning: the no confusion of the symbol with itself at every symbol that carries the attribute, whatever sentences stand). The edit is at rule t396-one-way alone and keys on the unit law alone; a written sentence that is no claim and equates constructor terms, which under the reading also withholds the facts of the pairs it speaks of, is not modelled. The same reading at the apart fact, rule t396-apart, is the mutation t396-stated-laws-only-apart-taken (a8's ruling, graph v85, split the two edits, which this mutation held together until then, so that each is killed or accounted for on its own). native/controls/c125-kdefaults-t396-unit-one-way kills it: c carries constructor{}() and unit{}(e()), e no constructor, r and x apart, the rule c(r, x) => x and the start c(x, x); under the default c is one way and the end is {c(x, x)}, true in the default's one model, a one-element S with r empty; taken, c's injectivity is unstated and kore.k answers KK-WAVE0-L3-UNSTATED. native/controls/c124-kdefaults-t396-ctor-facts pins the default at symbols without unit{}(), where the readings agree"
+misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is taken at the one-way fact: constructor{}() states the injectivity of its symbol only where no sentence equates the symbol's terms with others of its sort, so at a symbol whose declaration gives the unit law (unitOf's unitLaw(E), kk:t100-ctor-unit [ruling.kore] (2)) it states none (against the registry's decided default constructors-for-sort, parameter constructor-attribute-meaning: the no confusion of the symbol with itself at every symbol that carries the attribute, whatever sentences stand). The edit is at rule t396-one-way alone and keys on the unit law alone; a written sentence that is no claim and equates constructor terms, which under the reading also withholds the facts of the pairs it speaks of, is not modelled. The same reading at the apart fact, rule t396-apart, is the mutation t396-stated-laws-only-taken-apart (a8's ruling, graph v85, split the two edits, which this mutation held together until then, so that each is killed or accounted for on its own). native/controls/c125-kdefaults-t396-unit-one-way kills it: c carries constructor{}() and unit{}(e()), e no constructor, r and x apart, the rule c(r, x) => x and the start c(x, x); under the default c is one way and the end is {c(x, x)}, true in the default's one model, a one-element S with r empty; taken, c's injectivity is unstated and kore.k answers KK-WAVE0-L3-UNSTATED. native/controls/c124-kdefaults-t396-ctor-facts pins the default at symbols without unit{}(), where the readings agree"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t396-one-way]: ctorOneWay(_, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId"))'''
   replace = '''rule [t396-one-way]: ctorOneWay(Sy, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId")) andBool (unitOf(Sy, At, F) ==K noUnit orBool unitOf(Sy, At, F) ==K unitOther orBool unitOf(Sy, At, F) ==K unitUndeclared)'''
 
 [[mutation]]
-id = "t396-stated-laws-only-apart-taken"
-misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is taken at the apart fact. The name is t396-stated-laws-only-taken's with the site it is taken at, apart: one reading, the edit at rule t396-apart where that mutation's is at t396-one-way (a8's ruling, graph v85, split the two edits). constructor{}() states that two symbols of a sort that carry it build no element in common only where no sentence equates the terms of either with others of its sort, so where either's declaration gives the unit law (unitOf's unitLaw(E), kk:t100-ctor-unit [ruling.kore] (2)) the two are not apart (against the registry's decided default constructors-for-sort, parameter constructor-attribute-meaning: the no confusion of two such symbols, whatever sentences stand). The edit keys on the unit law alone, as t396-stated-laws-only-taken's does. No program kills it, and none can yet: every text where it changes kore.k's answer holds two symbols of one sort that carry constructor{}(), one of them with the unit law, and such a text has no model under the default (t396 [ruling.kore] (4) where e carries the attribute; with e carrying none S has one element, and two such symbols each have a value there, reason (5)), while kore.k does not decide that a theory has no model at a fact. It waits on node NOMODEL: kore.k detecting texts whose theory has no model under the decided defaults, as c72 and c73 detect no model across t12's readings; a control whose stated end is that no model then kills it. Until then FLOW.toml waives it ([[waiver]] check = \"mutation\", ticket NOMODEL, with no while_waived: no waived expectation keeps a killer from counting, since no killer can be written yet). It is not equivalent: it differs from the default on those texts, where an answer that detects no model tells the two apart"
+id = "t396-stated-laws-only-taken-apart"
+misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is taken at the apart fact. One reading, the edit at rule t396-apart where t396-stated-laws-only-taken's is at t396-one-way (a8's ruling, graph v85, split the two edits); the name is the reading's -taken name with the site, apart (`<tNNN>[-<point>]-<reading>-taken[-<site>]`, k-rust-a8's ruling, KDINTEG Q1), so it takes the reading by its name, beside t396-stated-laws-only-taken; the reading is covered only once both are killed. constructor{}() states that two symbols of a sort that carry it build no element in common only where no sentence equates the terms of either with others of its sort, so where either's declaration gives the unit law (unitOf's unitLaw(E), kk:t100-ctor-unit [ruling.kore] (2)) the two are not apart (against the registry's decided default constructors-for-sort, parameter constructor-attribute-meaning: the no confusion of two such symbols, whatever sentences stand). The edit keys on the unit law alone, as t396-stated-laws-only-taken's does. No program kills it, and none can yet: every text where it changes kore.k's answer holds two symbols of one sort that carry constructor{}(), one of them with the unit law, and such a text has no model under the default (t396 [ruling.kore] (4) where e carries the attribute; with e carrying none S has one element, and two such symbols each have a value there, reason (5)), while kore.k does not decide that a theory has no model at a fact. It waits on node NOMODEL: kore.k detecting texts whose theory has no model under the decided defaults, as c72 and c73 detect no model across t12's readings; a control whose stated end is that no model then kills it. Until then FLOW.toml waives it ([[waiver]] check = \"mutation\", ticket NOMODEL, with no while_waived: no waived expectation keeps a killer from counting, since no killer can be written yet). It is not equivalent: it differs from the default on those texts, where an answer that detects no model tells the two apart"
   [[mutation.edit]]
   file = "kore.k"
   find = '''

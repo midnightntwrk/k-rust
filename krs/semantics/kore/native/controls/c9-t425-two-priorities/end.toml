@@ -26,7 +26,7 @@ rule-with-two-priorities, default priority-smaller ("The smaller of the stated n
 whatever the order of the attributes"), whose reason names equation axioms: an equation's number
 restricts its premise as a rule's does. So e1 has 40, the least stated number, restricts e2 at a,
 f(a) = b, and d steps to b: the end is {b}, {Lblb{}()}. Under priority-larger e1 would have 60 and
-the end would be {c} (mutation t410-equation-priority-larger-taken).
+the end would be {c} (mutation t410-priority-larger-taken-equation).
 '''
 
 [[end]]
