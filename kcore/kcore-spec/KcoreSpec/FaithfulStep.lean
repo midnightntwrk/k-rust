@@ -787,22 +787,43 @@ theorem koreList_length (vs : List KoreAML.Var) : ∀ ts : List Term, (Term.kore
   | [] => by rw [Term.koreList]; rfl
   | t :: ts => by rw [Term.koreList, List.length_cons, List.length_cons, koreList_length vs ts]
 
-theorem sortName_bool : c.sortName Srt.bool = "Bool" := by
-  unfold Semantics.sortName; simp only [show Srt.bool < nRegSorts from by decide, ↓reduceIte]; rfl
+theorem sortName_bool (h : "Bool" ∉ c.sortNames) : c.sortName Srt.bool = "Bool" := by
+  unfold Semantics.sortName; simp only [show Srt.bool < nRegSorts from by decide, ↓reduceIte]
+  change registrySpelling c.sortNames "Bool" = "Bool"
+  simp [registrySpelling, h]
 
 theorem bool_numbered : Srt.bool < nRegSorts + c.sortNames.length :=
   Nat.lt_of_lt_of_le (by decide) (Nat.le_add_right _ _)
 
+/-- The text spelling Bool always names a numbered sort. A declaration can own that spelling. -/
+theorem numbered_named_bool : ∃ s, s < nRegSorts + c.sortNames.length ∧ c.sortName s = "Bool" := by
+  by_cases h : "Bool" ∈ c.sortNames
+  · have hi := List.idxOf_lt_length_of_mem h
+    refine ⟨nRegSorts + c.sortNames.idxOf "Bool", Nat.add_lt_add_left hi _, ?_⟩
+    simp only [Semantics.sortName, Nat.not_lt.mpr (Nat.le_add_right _ _), ↓reduceIte,
+      Nat.add_sub_cancel_left, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+      Option.getD_some, List.getElem_idxOf hi]
+  · exact ⟨Srt.bool, bool_numbered, sortName_bool h⟩
+
+/-- A literal translated at the text spelling Bool witnesses the registry's spelling. -/
+theorem bool_name_of_den_false
+    (h : den c (bool false) = KoreAML.sym (.dv "false") ⬝ KoreAML.sym (.sort "SortBool")) :
+    c.sortName Srt.bool = "Bool" := by
+  change KoreAML.sym (.dv "false") ⬝ KoreAML.sym (.sort ("Sort" ++ c.sortName Srt.bool)) =
+    KoreAML.sym (.dv "false") ⬝ KoreAML.sym (.sort ("Sort" ++ "Bool")) at h
+  apply append_cancel (a := "Sort")
+  simpa [KoreAML.sym] using h
+
 /-- The premise of a clause's equation. -/
 def clausePrem (c : Semantics) (fn : Fn) (cl : Clause) : Kore.Pattern :=
-  premise (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
+  premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
     (Term.koreList c (canonVars c cl.vars) cl.pats)
 
 /-- The right side of a clause's equation: `rhs ∧ ens`, `ens` being `⌈E = true⌉` for an `ensures`
 E and `⊤` without one. -/
 def clauseRight (c : Semantics) (fn : Fn) (cl : Clause) : Kore.Pattern :=
   .and (srtOf c fn.result) [Term.kore c (canonVars c cl.vars) cl.rhs,
-    reqPat (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))]
+    reqPat c (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))]
 
 /-- The conclusion of a clause's equation: `f(X̄) = rhs ∧ ens`. -/
 def clauseConcl (c : Semantics) (fn : Fn) (cl : Clause) : Kore.Pattern :=
@@ -909,7 +930,6 @@ theorem clause_eq [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumb
   have hnum := hnn.2.2 fn hfnm
   obtain ⟨σr, hσr1, hσr2⟩ := sortSing hI (hnum fn.result (List.mem_cons_self ..))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   have hlen : ws.length = fn.args.length := sortsOf_length hws
   have hplen : (Term.koreList c (canonVars c cl.vars) cl.pats).length = (fn.args.map c.sortName).length := by
     rw [koreList_length, List.length_map]; exact sortsOfTerms_length hpats
@@ -1055,7 +1075,7 @@ theorem clause_eq [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumb
           refine ⟨hm0, fun a _ => ?_⟩
           rw [ihreq tbl e' hag t hq a, KoreAML.tr_dv]
           unfold den KoreAML.den bool
-          rw [GroundTerm.kore, sortName_bool, KoreAML.tr_dv]
+          rw [GroundTerm.kore, KoreAML.tr_dv]
           exact Iff.rfl
       · intro k s w hk hw m'
         rw [Nat.zero_add]
@@ -1127,7 +1147,6 @@ theorem right_iff {fn : Fn} (hfnm : fn ∈ c.allFns) {cl : Clause} {tbl : VarTab
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
   obtain ⟨σr, hσr1, hσr2⟩ := sortSing hI (hnn.2.2 fn hfnm fn.result (List.mem_cons_self ..))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   have hS : ∀ b, (KoreAML.trSort tbl (srtOf c fn.result)).interpret I e b ↔ b = σr := by
     unfold srtOf; rw [trSort_srt]; exact hσr1
   intro m
@@ -1153,7 +1172,7 @@ theorem right_iff {fn : Fn} (hfnm : fn ∈ c.allFns) {cl : Clause} {tbl : VarTab
     rw [ihens t hq b, KoreAML.tr_dv]
     show (den c (bool true)).interpret I e b ↔ _
     unfold den KoreAML.den bool
-    rw [GroundTerm.kore, sortName_bool, KoreAML.tr_dv]
+    rw [GroundTerm.kore, KoreAML.tr_dv]
     exact Iff.rfl
 
 end
@@ -1215,10 +1234,10 @@ theorem fallbackItems_eq (c : Semantics) (fn : Fn) (vs : List GroundTerm) :
         pattern := .implies KoreAML.R
           (.and KoreAML.R [.not KoreAML.R
               (KoreAML.anyOf (fn.clauses.map fun cl => exclusion c fn cl (canonClausePres cl))),
-            premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])
+            premise c (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])
           (.equals (KoreAML.srt (c.sortName fn.result)) KoreAML.R
             (symApp c fn.label (KoreAML.vars (KoreAML.numbered "X" 0 (fn.args.map c.sortName))))
-            (.and (KoreAML.srt (c.sortName fn.result)) [restRhs c fn vs, reqPat (srtOf c fn.result) none])),
+            (.and (KoreAML.srt (c.sortName fn.result)) [restRhs c fn vs, reqPat c (srtOf c fn.result) none])),
         attributes := [] }⟩] := rfl
 
 /-- **The exclusions of `fn` are scoped**, a syntactic fact of each clause's exclusion: its free
@@ -1367,10 +1386,10 @@ theorem fallback_den [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : 
   let comps := fn.clauses.map fun cl => exclusion c fn cl (canonClausePres cl)
   let l := (fn.args.map c.sortName).zip (GroundTerm.koreList c vs)
   let prem : Kore.Pattern := .and KoreAML.R [.not KoreAML.R (KoreAML.anyOf comps),
-    premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)]
+    premise c (fn.args.map c.sortName) none (GroundTerm.koreList c vs)]
   let lhs := symApp c fn.label (KoreAML.vars (KoreAML.numbered "X" 0 (fn.args.map c.sortName)))
   let rhs : Kore.Pattern :=
-    .and (KoreAML.srt (c.sortName fn.result)) [restRhs c fn vs, reqPat (srtOf c fn.result) none]
+    .and (KoreAML.srt (c.sortName fn.result)) [restRhs c fn vs, reqPat c (srtOf c fn.result) none]
   let ax : Kore.Axiom :=
     { sortVars := [KoreAML.Rv],
       pattern := .implies KoreAML.R prem (.equals (KoreAML.srt (c.sortName fn.result)) KoreAML.R lhs rhs),
@@ -1385,11 +1404,11 @@ theorem fallback_den [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : 
     rw [KoreAML.varsOf]
     exact List.mem_append_left _ (List.mem_append_right _ hk)
   have hN : ∀ k, k ∈ KoreAML.varsOf (anyOfC KoreAML.R comps) → k ∈ KoreAML.varsOf prem := fun k hk => by
-    show k ∈ KoreAML.varsOf (Kore.Pattern.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf comps), premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])
+    show k ∈ KoreAML.varsOf (Kore.Pattern.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf comps), premise c (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])
     rw [KoreAML.varsOf, KoreAML.varsOfList, KoreAML.varsOfList, KoreAML.varsOf, anyOf_eq]
     exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ hk))
   have hA : ∀ k, k ∈ KoreAML.varsOf (KoreAML.argsConj 0 l) → k ∈ KoreAML.varsOf prem := fun k hk => by
-    show k ∈ KoreAML.varsOf (Kore.Pattern.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf comps), premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])
+    show k ∈ KoreAML.varsOf (Kore.Pattern.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf comps), premise c (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])
     simp only [premise, KoreAML.varsOf, KoreAML.varsOfList, List.mem_append]
     exact Or.inr (Or.inr (Or.inl (Or.inr (Or.inr (Or.inl hk)))))
   have hRmem : VarKey.sortVar "R" ∈ tbl :=
@@ -1442,7 +1461,7 @@ theorem fallback_den [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : 
     change k ∈ KoreAML.freeOf [] (.implies KoreAML.R prem (.equals (KoreAML.srt (c.sortName fn.result)) KoreAML.R lhs rhs)) at hk
     rw [KoreAML.freeOf] at hk
     rcases List.mem_append.mp hk with hk | hk
-    · change k ∈ KoreAML.freeOf [] (Kore.Pattern.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf comps), premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)]) at hk
+    · change k ∈ KoreAML.freeOf [] (Kore.Pattern.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf comps), premise c (fn.args.map c.sortName) none (GroundTerm.koreList c vs)]) at hk
       unfold premise at hk
       rw [KoreAML.freeOf, KoreAML.freeOfList, KoreAML.freeOfList, KoreAML.freeOfList, KoreAML.freeOf,
         KoreAML.freeOf, KoreAML.freeOfList, KoreAML.freeOfList, KoreAML.freeOfList] at hk
@@ -1462,7 +1481,7 @@ theorem fallback_den [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : 
       · rw [freeOf_symApp] at hk
         obtain ⟨n, s, hn, rfl⟩ := freeOf_callX _ 0 hk
         exact ⟨n, s, hn, by rw [Nat.zero_add]⟩
-      · change k ∈ KoreAML.freeOf [] (.and _ [restRhs c fn vs, reqPat (srtOf c fn.result) none]) at hk
+      · change k ∈ KoreAML.freeOf [] (.and _ [restRhs c fn vs, reqPat c (srtOf c fn.result) none]) at hk
         rw [KoreAML.freeOf, KoreAML.freeOfList, KoreAML.freeOfList, KoreAML.freeOfList] at hk
         simp only [List.append_nil, List.mem_append] at hk
         rcases hk with hk | hk
@@ -1490,7 +1509,7 @@ theorem fallback_den [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : 
       exact (elemOf_spec hI hsw e').2
   -- the premise holds at e'
   have hprem : ∀ m0, Inh I σr m0 → (KoreAML.tr ⟨tbl, []⟩ prem).interpret I e' m0 := fun m0 hm0 => by
-    show (KoreAML.tr ⟨tbl, []⟩ (Kore.Pattern.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf comps), premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])).interpret I e' m0
+    show (KoreAML.tr ⟨tbl, []⟩ (Kore.Pattern.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf comps), premise c (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])).interpret I e' m0
     rw [tr_and2, KoreAML.interp_sAnd]
     refine ⟨?_, ?_⟩
     · rw [KoreAML.tr, KoreAML.interp_sNot]
@@ -1526,7 +1545,7 @@ theorem fallback_den [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : 
         rw [KoreAML.interp_sNot, KoreAML.interp_sTop hD (by unfold srtOf; rw [trSort_srt]; rfl)]
         exact fun h => h.1 h.2
     show (KoreAML.tr ⟨tbl, []⟩ (.and (KoreAML.srt (c.sortName fn.result))
-      [restRhs c fn vs, reqPat (srtOf c fn.result) none])).interpret I e' a ↔ _
+      [restRhs c fn vs, reqPat c (srtOf c fn.result) none])).interpret I e' a ↔ _
     rw [tr_and2, KoreAML.interp_sAnd, hres]
     refine ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
     have hin : Inh I σr a := by
@@ -1888,7 +1907,7 @@ mutual
         exact injApp_empty (fun m h => ((ih m).mp h)) m
       | some w =>
         have hw := EvalTerm.sorted hsc h' hL hσ ht' rfl
-        simp only [Option.map_some, Res]
+        simp only [Option.map_some, Res, CellCollection.inject_nil]
         rcases injNormal_cases a b w with ⟨a', a'', w', rfl, hn⟩ | hn
         · rw [hn]
           obtain ⟨h1, -, h3, rfl⟩ := sortOf_inj.mp hw
@@ -1955,7 +1974,7 @@ mutual
         unfold KoreAML.den at hgr
         rw [tr_symApp] at hgr
         rw [ih.1 ws hall _ _ (fun _ => Iff.rfl) m, hgr, hr, hall]
-        simp only [Option.bind_some]
+        simp only [Option.bind_some, CellCollection.valueSort_nil]
         cases c.paramVal f ws with
         | none => simp [Res, Pattern.interpret]
         | some v => rfl
@@ -2111,9 +2130,9 @@ theorem top_numbered : topCellSort < nRegSorts + c.sortNames.length :=
 def ruleAxiom (c : Semantics) (r : Rule) : Kore.Axiom :=
   let C := srtOf c topCellSort
   let vs := canonVars c r.vars
-  let right : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))]
+  let right : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))]
   { sortVars := [],
-    pattern := .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+    pattern := .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
       .ceil C C right]) right,
     attributes := [] }
 
@@ -2147,12 +2166,11 @@ theorem reqPat_holds [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : 
     (hq : ∀ t, q = some t → ∀ b, (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs t)).interpret I e b ↔
       (den c (bool true)).interpret I e b)
     {a : M} (ha : (KoreAML.inhOf (KoreAML.trSort tbl (srtOf c topCellSort))).interpret I e a) :
-    (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (q.map (Term.kore c vs)))).interpret I e a := by
+    (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (q.map (Term.kore c vs)))).interpret I e a := by
   have hD := defOK hI
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
   obtain ⟨σC, hσC1, hσC2⟩ := sortSing hI (top_numbered (c := c))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   have hSC : ∀ b, (KoreAML.trSort tbl (srtOf c topCellSort)).interpret I e b ↔ b = σC := by
     unfold srtOf; rw [trSort_srt]; exact hσC1
   have haC : Inh I σC a := (KoreAML.interp_inhOf_of hSC).mp ha
@@ -2168,7 +2186,7 @@ theorem reqPat_holds [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : 
     rw [hq t hqq b, KoreAML.tr_dv]
     show (den c (bool true)).interpret I e b ↔ _
     unfold den KoreAML.den bool
-    rw [GroundTerm.kore, sortName_bool, KoreAML.tr_dv]
+    rw [GroundTerm.kore, KoreAML.tr_dv]
     exact Iff.rfl
 
 /-- A rule's right side `rhs ∧ ens` denotes the configuration the right-hand side denotes, where
@@ -2191,9 +2209,9 @@ theorem right_den [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] {tbl : VarTable}
 its own. -/
 theorem freeOf_rule_parts (hok : c.sortedOK = true) {r : Rule} (hr : r ∈ c.rules) {k : VarKey}
     (hk : k ∈ KoreAML.freeOf [] (Term.kore c (canonVars c r.vars) r.lhs) ∨
-      k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))) ∨
+      k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))) ∨
       k ∈ KoreAML.freeOf [] (Term.kore c (canonVars c r.vars) r.rhs) ∨
-      k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))) :
+      k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))) :
     ∃ i < r.vars.length, k = canonKey c r.vars i := by
   obtain ⟨hlhs, hreqs, hrhss⟩ := rule_ctx hok hr
   have hens := rule_ctx_ens hok hr
@@ -2224,7 +2242,7 @@ theorem freeOf_rule_parts (hok : c.sortedOK = true) {r : Rule} (hr : r ∈ c.rul
 /-- The free variables of a rule's right side `rhs ∧ ens` are its own. -/
 theorem freeOf_right (hok : c.sortedOK = true) {r : Rule} (hr : r ∈ c.rules) {k : VarKey}
     (hk : k ∈ KoreAML.freeOf [] (.and (srtOf c topCellSort) [Term.kore c (canonVars c r.vars) r.rhs,
-      reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))])) :
+      reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))])) :
     ∃ i < r.vars.length, k = canonKey c r.vars i := by
   simp only [KoreAML.freeOf, KoreAML.freeOfList, List.append_nil, List.mem_append] at hk
   exact freeOf_rule_parts hok hr (Or.inr (Or.inr hk))

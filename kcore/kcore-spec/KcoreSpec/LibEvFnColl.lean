@@ -4,7 +4,7 @@
   List values are collections (`shapesOK`), for every interpretation: none reaches a silent point.
 
   Each is stated once, over the registry's names: `X_ev` takes any axiom declaration of a text
-  whose pattern is `X.patR`. The line numbers are those of domains.md in K 7.1.337.
+  whose pattern is `X.patR c.registryNames`. The line numbers are those of domains.md in K 7.1.337.
   - `fnSetUnion` (749): `S1 |Set S2 => S1 (S2 -Set S1)`. The right side has a value at every two
     sets: `S1` and `S2 -Set S1` share no member.
   - `fnPushList` (955): `pushList(K, L1) => ListItem(K) L1`.
@@ -109,9 +109,9 @@ theorem fnSetUnion_holds {c : Semantics} (hs : c.shapesOK = true) : fnSetUnion.H
   fq_eval [fnSetUnion, h2', h3', ha, hb, fhv_setUnion, fhv_setDifference, fhv_setConcat, fq_concat_diff a hcb]
 
 theorem fnSetUnion_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnSetUnion.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnSetUnion.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnSetUnion (by decide) (by rfl) (fnSetUnion_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnSetUnion (by decide_registry c) (by rfl) (fnSetUnion_holds hs) ad hp hsv
 
 /-! ## 955: `pushList(K, L1) => ListItem(K) L1` -/
 
@@ -130,9 +130,9 @@ theorem fnPushList_holds {c : Semantics} (hs : c.shapesOK = true) : fnPushList.H
   fq_eval [fnPushList, h2', h3', hk, hl, fhv_listPush, fhv_listElem, fhv_listConcat, List.singleton_append]
 
 theorem fnPushList_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnPushList.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnPushList.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnPushList (by decide) (by rfl) (fnPushList_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnPushList (by decide_registry c) (by rfl) (fnPushList_holds hs) ad hp hsv
 
 end LibEv
 

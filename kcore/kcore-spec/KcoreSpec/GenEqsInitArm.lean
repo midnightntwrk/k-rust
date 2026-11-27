@@ -740,7 +740,7 @@ def armBase (c : Semantics) (eqs : List Parse.RawEqn) : String → List GroundTe
 `Γ` applies such a symbol at its head), or a sort's projection with an equation the arm for sort
 projections accepts (`predProjAcc`). -/
 def armNameB (Nm : Parse.Names) (msrc : String) (eqs : List Parse.RawEqn) (c : Semantics) (n : String) : Bool :=
-  (!(regSymNames ++ c.symNames).contains n && n != "" && n != "inj" && n != "Lblite" && c.instHeadFree n) ||
+  (!(Faithful.allSymNames c).contains n && n != "" && n != "inj" && n != "Lblite" && c.instHeadFree n) ||
   ((KoreAML.Parse.dropPrefix? "Lblproject'Coln'" n).isSome &&
     eqs.any fun e => e.fn == n && Parse.predProjAcc Nm msrc eqs c e)
 
@@ -748,7 +748,7 @@ def armNameB (Nm : Parse.Names) (msrc : String) (eqs : List Parse.RawEqn) (c : S
 the registry symbol `i` bearing its name, and the decided freeness of `i`. -/
 theorem armNameB_of_proj {Nm : Parse.Names} {msrc : String} {eqs : List Parse.RawEqn} {c : Semantics}
     {e : Parse.RawEqn} (he : e ∈ eqs) (hX : (KoreAML.Parse.dropPrefix? "Lblproject'Coln'" e.fn).isSome = true)
-    (hp : Parse.predProjOK? Nm msrc eqs c e = some true) {i : Nat} (hi : regSymNames.idxOf? e.fn = some i)
+    (hp : Parse.predProjOK? Nm msrc eqs c e = some true) {i : Nat} (hi : Parse.registryIndex? regSymNames c.symNames e.fn = some i)
     (hf : freeB c [i] = true) : armNameB Nm msrc eqs c e.fn = true := by
   unfold armNameB
   refine Bool.or_eq_true_iff.mpr (.inr ?_)

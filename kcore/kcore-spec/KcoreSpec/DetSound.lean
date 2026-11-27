@@ -93,7 +93,7 @@ theorem srcs_eval {σ : Subst} {vars : List Srt} (hσ : c.WellSorted vars σ) :
           | none => rw [hund hrs] at hr; cases hr
           | some vs =>
             have hv := hh vs hrs
-            rw [Semantics.hookRes_of_notKey (silentKey_of_patternHook hph)] at hv
+            rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey (silentKey_of_patternHook hph)] at hv
             obtain ⟨es, he⟩ := patternHook_map hph (hr ▸ hv)
             rw [he]; rfl
         | param hk hhk _ _ _ =>
@@ -160,13 +160,14 @@ mutual
         exact EvalTerm.param hc hhk hpar (PatVals.eval_strip hmc hs) (by rw [allSome_map_some]; exact hv.symm)
     | _, _, .inj (a := a) (b := b) h => by
       rw [strip]
-      simpa using EvalTerm.inj (a := a) (b := b) (PatVal.eval_strip hmc h)
+      simpa [CellCollection.inject] using EvalTerm.inj (a := a) (b := b) (PatVal.eval_strip hmc h)
     | _, _, .as h _ => by rw [strip]; exact PatVal.eval_strip hmc h
     | _, _, .ovl hc ho hs hv => by
       rw [strip]
       have := EvalTerm.ovl (σ := σ) hc ho (PatVals.eval_strip hmc hs)
         (fun vs _ => OvlLaws.fnCover_none_of_nil hmc.noOvl _ vs)
-      rwa [allSome_map_some, Option.map_some, hv] at this
+      change c.norm _ _ = _ at hv
+      rwa [allSome_map_some, Option.map_some, CellCollection.norm_nil, hv] at this
   theorem PatVals.eval_strip (hmc : MatchCtx c) {σ : Subst} : ∀ {ps : List Term} {ws : List GroundTerm},
       PatVals c σ ps ws → EvalTerms c σ (stripList ps) (ws.map some)
     | _, _, .nil => by rw [stripList]; exact .nil
@@ -543,7 +544,7 @@ theorem and_inv {σ : Subst} {t₁ t₂ : Term} (h : EvalTerm c σ (.app boolAnd
       | none => rw [hund (by simp [allSome])] at hr; cases hr
       | some w₂ =>
         have hv := hh [w₁, w₂] (by simp [allSome])
-        rw [Semantics.hookRes_of_notKey silentKey_boolAnd, hook_and, Option.some.injEq] at hv
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey silentKey_boolAnd, hook_and, Option.some.injEq] at hv
         subst hv
         have hr' := hr.symm
         unfold bool2 at hr'
@@ -582,7 +583,7 @@ theorem not_inv {σ : Subst} {t : Term} (h : EvalTerm c σ (.app boolNot [t]) (s
     | none => rw [hund (by simp [allSome])] at hr; cases hr
     | some w =>
       have hv := hh [w] (by simp [allSome])
-      rw [Semantics.hookRes_of_notKey silentKey_boolNot, hook_not, Option.some.injEq] at hv
+      rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey silentKey_boolNot, hook_not, Option.some.injEq] at hv
       subst hv
       obtain ⟨x, hx, he⟩ := Option.map_eq_some_iff.mp hr.symm
       have := bool_inj he
@@ -923,7 +924,7 @@ theorem evalT_pure (c : Semantics) (H : HookParams) : ∀ (n : Nat) (σ : Subst)
   | n + 1, σ, .as _ _, h => by simp [pureT] at h
   | n + 1, σ, .inj a b t, h => by
     simp only [pureT] at h
-    simp only [evalT, evalT_pure c H n σ t h]
+    simp only [evalT, evalT_pure c H n σ t h, CellCollection.inject_nil]
   | n + 1, σ, .app f ts, h => by
     simp only [pureT, Bool.and_eq_true] at h
     obtain ⟨hf, hts⟩ := h
@@ -1039,6 +1040,79 @@ theorem apart_sound (hok : c.ok = true) (hsr : c.srReady = true) (hmr : c.matchR
 
 /-! ## Head keys: a value's key at a path is among those its pattern allows -/
 
+section
+variable {c : Semantics} {rows : List CellCollection.Row} {σ : Subst}
+
+private theorem inject_of_ordinaryChild {a b : Srt} {w : GroundTerm} (key : Option Key)
+    (hw : ∀ k, key = some k → vkey w [] = some k)
+    (ho : ordinaryChild rows a b key = true) :
+    CellCollection.inject c rows a b w = .inj a b w := by
+  simp only [ordinaryChild, Bool.and_eq_true, bne_iff_ne, Option.isNone_iff_eq_none] at ho
+  obtain ⟨⟨⟨hab, ha⟩, hb⟩, hk⟩ := ho
+  cases key with
+  | none => contradiction
+  | some k =>
+    specialize hw k rfl
+    cases k <;> try contradiction
+    all_goals
+      cases w <;> simp [vkey] at hw
+      all_goals
+        by_cases he : rows.isEmpty <;> by_cases hl : c.le a b <;>
+          simp [CellCollection.inject, CellCollection.embed, CellCollection.embed?, he, hl,
+            CellCollection.origin, CellCollection.image, ha, CellCollection.untag,
+            CellCollection.present, hb, hab, injNormal]
+
+private theorem witnessedCtor {f ps v} (hv : PatValAt c rows σ (.app f ps) v)
+    (hc : ((tables c).isCtor f && !patternHooks.contains f) = true) :
+    ∃ ws, v = .ctor f ws ∧ PatValsAt c rows σ ps ws := by
+  simp only [isCtor_tables, Bool.and_eq_true, Bool.not_eq_true'] at hc
+  cases hv with
+  | ctor _ hs => exact ⟨_,rfl,hs⟩
+  | hook h _ _ => rw [hc.2] at h; cases h
+  | coll h _ _ _ | ovl h _ _ _ => simp [hc.1] at h
+
+mutual
+  /-- Each key retained by the witnessed index occurs at the same path in every denotation. -/
+  theorem witnessedKey_sound : ∀ (p : Term) (P : List Nat) {v k},
+      PatValAt c rows σ p v → witnessedKey rows (tables c) p P = some k → vkey v P = some k
+    | .var _, _, _, _, _, h => by cases h
+    | .as p _, P, _, _, hv, h => by cases hv with | as hp _ => exact witnessedKey_sound p P hp h
+    | .dv _ _, [], _, _, hv, h => by cases hv; exact h
+    | .dv _ _, _ :: _, _, _, _, h => by cases h
+    | .app f ps, P, _, _, hv, h => by
+      rw [witnessedKey.eq_def] at h; dsimp only at h
+      split at h
+      · rename_i hc
+        obtain ⟨ws,rfl,hs⟩ := witnessedCtor hv hc
+        cases P with
+        | nil => exact h
+        | cons i tail => exact witnessedKeyL_sound ps i tail hs h
+      · cases h
+    | .inj a b p, P, _, _, hv, h => by
+      cases hv with
+      | inj hp =>
+        rw [witnessedKey.eq_def] at h; dsimp only at h
+        split at h
+        · rename_i ho
+          rw [inject_of_ordinaryChild _ (fun k hk => witnessedKey_sound p [] hp hk) ho]
+          cases P with
+          | nil => exact h
+          | cons i tail =>
+            cases i with
+            | zero => exact witnessedKey_sound p tail hp h
+            | succ => cases h
+        · cases h
+    termination_by structural p => p
+  theorem witnessedKeyL_sound : ∀ (ps : List Term) (i : Nat) (P : List Nat) {ws k},
+      PatValsAt c rows σ ps ws → witnessedKeyL rows (tables c) ps i P = some k → vkeyL ws i P = some k
+    | [], _, _, _, _, _, h => by cases h
+    | p :: ps, 0, P, _, _, hs, h => by cases hs with | cons hp _ => exact witnessedKey_sound p P hp h
+    | _ :: ps, i+1, P, _, _, hs, h => by cases hs with | cons _ ht => exact witnessedKeyL_sound ps i P ht h
+    termination_by structural ps => ps
+end
+
+end
+
 /-- The argument of an injection (a value that is not an injection is its own). -/
 def injChild : GroundTerm → GroundTerm
   | .inj _ _ u => u
@@ -1084,7 +1158,7 @@ mutual
         cases ht
         rw [PatVals.strip_det hmc hs hts] at hh'
         have := hh' _ (allSome_map_some _)
-        rw [Semantics.hookRes_of_value hv] at this
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_value hv] at this
         exact (Option.some.inj this).symm
       | param _ h _ _ _ => cases ht; rw [hh] at h; cases h
       | call _ h _ _ _ _ => cases ht; rw [hh] at h; cases h
@@ -1103,7 +1177,7 @@ mutual
         rw [if_pos hhk] at hv
         rw [PatVals.strip_det hmc hs hts] at hh'
         have := hh' _ (allSome_map_some _)
-        rw [Semantics.hookRes_of_value (Option.join_eq_some_iff.mp hv)] at this
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_value (Option.join_eq_some_iff.mp hv)] at this
         exact (Option.some.inj this).symm
       | param _ hhk _ hts hr =>
         cases ht
@@ -1131,6 +1205,7 @@ mutual
     | _, _, _, .ovl _ ho hs hv, he => by
       rw [strip] at he
       obtain ⟨rs, hts, rfl⟩ := EvalTerm.ovl_inv ho (OvlLaws.fnCover_none_of_nil hmc.noOvl _) he
+      change c.norm _ _ = _ at hv
       rw [PatVals.strip_det hmc hs hts, allSome_map_some, Option.map_some, hv]
   theorem PatVals.strip_det (hmc : MatchCtx c) {σ : Subst} : ∀ {ps : List Term} {ws : List GroundTerm}
       {rs : List (Option GroundTerm)}, PatVals c σ ps ws → EvalTerms c σ (stripList ps) rs → rs = ws.map some
@@ -1377,8 +1452,8 @@ theorem compat_map {x : GroundTerm} {f g : List Nat → Option (List Key)}
         exact ⟨k, hkK, hkK'⟩
 
 /-- What `idxOK` says of rule i. -/
-theorem idxOK_spec {ix : DetIndex} (h : idxOK c (tables c) ix = true) {i : Nat} (hi : i < c.rules.length) :
-    ∃ ks, ix.keys[i]? = some ks ∧ ks = ruleKeys c (tables c) ix.paths c.rules[i] ∧
+theorem idxOK_spec {ix : DetIndex} {rows : List CellCollection.Row} (h : idxOK c (tables c) ix rows = true) {i : Nat} (hi : i < c.rules.length) :
+    ∃ ks, ix.keys[i]? = some ks ∧ ks = ruleKeys c (tables c) ix.paths c.rules[i] rows ∧
       ∀ p < ix.paths.length, (∀ K, ks[p]? = some (some K) → ∀ k ∈ K, i ∈ ix.bucket p k) ∧
         (ks[p]? = some none → i ∈ ix.wildAt p) := by
   simp only [idxOK, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at h
@@ -1429,11 +1504,11 @@ theorem uniq_of {ix : DetIndex} {ovl : List (Nat × Nat)} (hd : detOKExcept c (t
   simp only [Bool.and_eq_true] at hrow
   exact hrow.1
 
-/-- Two rules that both apply at x: the second is among the first's candidates, and their keys are
-compatible (the index is the rules', `idxOK`). -/
-theorem cand_of_applies (hmc : MatchCtx c) {ix : DetIndex} (hidx : idxOK c (tables c) ix = true)
+private theorem cand_of_keys {ix : DetIndex} {rows : List CellCollection.Row}
+    (hidx : idxOK c (tables c) ix rows = true)
     {x : GroundTerm} {i j : Nat} (hi : i < c.rules.length) (hj : j < c.rules.length)
-    (hai : Applies c c.rules[i] x) (haj : Applies c c.rules[j] x) :
+    (hai : ∀ P K, ruleKey c (tables c) rows c.rules[i] P = some K → ∃ k, vkey x P = some k ∧ k ∈ K)
+    (haj : ∀ P K, ruleKey c (tables c) rows c.rules[j] P = some K → ∃ k, vkey x P = some k ∧ k ∈ K) :
     ∃ ks ks', ix.keys[i]? = some ks ∧ ix.keys[j]? = some ks' ∧ j ∈ ix.cands c.rules.length i ks ∧
       compat ks ks' = true := by
   obtain ⟨ks, hks, hkr, -⟩ := idxOK_spec hidx hi
@@ -1445,18 +1520,43 @@ theorem cand_of_applies (hmc : MatchCtx c) {ix : DetIndex} (hidx : idxOK c (tabl
     | some P =>
       rw [hpp] at hK
       simp only [Option.map_some, Option.some.injEq] at hK
-      obtain ⟨k, hk, hkK⟩ := ruleKeys_sound hmc hai P K hK
+      obtain ⟨k, hk, hkK⟩ := hai P K hK
       have hpl : p < ix.paths.length := (List.getElem?_eq_some_iff.mp hpp).1
-      have hkj : ks'[p]? = some (pkeys c (tables c) c.rules[j].vars (litsR c.rules[j]) c.rules[j].lhs P) := by
+      have hkj : ks'[p]? = some (ruleKey c (tables c) rows c.rules[j] P) := by
         rw [hkr', ruleKeys, List.getElem?_map, hpp]; rfl
-      cases hK' : pkeys c (tables c) c.rules[j].vars (litsR c.rules[j]) c.rules[j].lhs P with
+      cases hK' : ruleKey c (tables c) rows c.rules[j] P with
       | none => exact .inr ((hidxj p hpl).2 (by rw [hkj, hK']))
       | some K' =>
-        obtain ⟨k', hk', hkK'⟩ := ruleKeys_sound hmc haj P K' hK'
+        obtain ⟨k', hk', hkK'⟩ := haj P K' hK'
         rw [hk] at hk'; cases hk'
         exact .inl ⟨k, hkK, (hidxj p hpl).1 K' (by rw [hkj, hK']) k hkK'⟩
   · rw [hkr, hkr', ruleKeys, ruleKeys]
-    exact compat_map (ruleKeys_sound hmc hai) (ruleKeys_sound hmc haj) _
+    exact compat_map (hai) (haj) _
+
+/-- Two rules that both apply at x: the second is among the first's candidates, and their keys are
+compatible (the index is the rules', `idxOK`). -/
+theorem cand_of_applies (hmc : MatchCtx c) {ix : DetIndex} (hidx : idxOK c (tables c) ix = true)
+    {x : GroundTerm} {i j : Nat} (hi : i < c.rules.length) (hj : j < c.rules.length)
+    (hai : Applies c c.rules[i] x) (haj : Applies c c.rules[j] x) :
+    ∃ ks ks', ix.keys[i]? = some ks ∧ ix.keys[j]? = some ks' ∧ j ∈ ix.cands c.rules.length i ks ∧
+      compat ks ks' = true :=
+  cand_of_keys hidx hi hj (ruleKeys_sound hmc hai) (ruleKeys_sound hmc haj)
+
+/-- An admitted singleton can hide an injected child. Rules that match the same
+canonical value survive the checked index, including its compatibility filter. -/
+theorem cand_of_witnessed_matches {ix : DetIndex} {row : CellCollection.Row} {tail : List CellCollection.Row}
+    (hidx : idxOK c (tables c) ix (row :: tail) = true)
+    {x : GroundTerm} {i j : Nat} (hi : i < c.rules.length) (hj : j < c.rules.length)
+    {σ τ : Subst} (hai : PatValAt c (row :: tail) σ c.rules[i].lhs x)
+    (haj : PatValAt c (row :: tail) τ c.rules[j].lhs x) :
+    ∃ ks ks', ix.keys[i]? = some ks ∧ ix.keys[j]? = some ks' ∧ j ∈ ix.cands c.rules.length i ks ∧
+      compat ks ks' = true := by
+  apply cand_of_keys (x := x) hidx hi hj
+  all_goals
+    intro P K hk
+    simp only [ruleKey, List.isEmpty_cons, Bool.false_eq_true, ite_false, Option.map_eq_some_iff] at hk
+    obtain ⟨k, hk, rfl⟩ := hk
+    exact ⟨k, witnessedKey_sound _ P (by assumption) hk, List.mem_singleton_self k⟩
 
 /-- Two rules i < j that both apply at x: the pair passes `pairOK` (row i, its candidates). -/
 theorem pair_of_rows (hmc : MatchCtx c) {ix : DetIndex} {ovl : List (Nat × Nat)}

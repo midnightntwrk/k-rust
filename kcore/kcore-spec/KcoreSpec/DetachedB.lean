@@ -38,6 +38,22 @@ def isName : KoreAML.Sym → Bool
   | .symbol n => ks.any fun k => c.symName k == n
   | _ => false
 
+/-- Detaching registry slots leaves every allocated user symbol available to the text. -/
+theorem isName_ownSymbol {i : Nat} (hi : i < c.symNames.length) (hks : ∀ k ∈ ks, k < nRegSyms) :
+    isName c ss ks (.symbol (c.symName (nRegSyms + i))) = false := by
+  apply Bool.eq_false_iff.mpr
+  intro h
+  obtain ⟨k, hk, he⟩ := List.any_eq_true.mp h
+  exact c.symName_reg_ne_own (hks k hk) hi (beq_iff_eq.mp he)
+
+/-- Detaching registry slots leaves every allocated user sort available to the text. -/
+theorem isName_ownSort {i : Nat} (hi : i < c.sortNames.length) (hss : ∀ s ∈ ss, s < nRegSorts) :
+    isName c ss ks (.sort ("Sort" ++ c.sortName (nRegSorts + i))) = false := by
+  apply Bool.eq_false_iff.mpr
+  intro h
+  obtain ⟨s, hs, he⟩ := List.any_eq_true.mp h
+  exact c.sortName_reg_ne_own (hss s hs) hi (by simpa using beq_iff_eq.mp he)
+
 /-- No symbol of the pattern is one of the names. -/
 def clean (φ : KoreAML.P) : Bool := (psyms φ).all fun σ => !isName c ss ks σ
 

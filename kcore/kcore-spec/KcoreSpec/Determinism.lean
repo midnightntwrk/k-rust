@@ -370,9 +370,52 @@ mutual
     termination_by structural ps => ps
 end
 
+/-- A constructor or literal at the root survives as the child of a strict
+ordinary injection. At either row endpoint the value may instead be a singleton
+or its exposed cell, so the index leaves this path open. -/
+def ordinaryChild (rows : List CellCollection.Row) (a b : Srt) (key : Option Key) : Bool :=
+  a != b && (CellCollection.rowAt rows a).isNone && (CellCollection.rowAt rows b).isNone &&
+    match key with
+    | some (.sym _) | some (.lit ..) => true
+    | _ => false
+
+mutual
+  /-- Keys determined by the pattern itself with witnessed singleton embeddings. -/
+  def witnessedKey (rows : List CellCollection.Row) (T : Tables) : Term → List Nat → Option Key
+    | .as p _, P => witnessedKey rows T p P
+    | .dv s l, P => if P.isEmpty then some (.lit s l) else none
+    | .app f ps, P =>
+      if T.isCtor f && !patternHooks.contains f then
+        match P with
+        | [] => some (.sym f)
+        | i :: tail => witnessedKeyL rows T ps i tail
+      else none
+    | .inj a b p, P =>
+      if ordinaryChild rows a b (witnessedKey rows T p []) then
+        match P with
+        | [] => some (.src a)
+        | 0 :: tail => witnessedKey rows T p tail
+        | _ => none
+      else none
+    | .var _, _ => none
+    termination_by structural p => p
+  def witnessedKeyL (rows : List CellCollection.Row) (T : Tables) : List Term → Nat → List Nat → Option Key
+    | [], _, _ => none
+    | p :: _, 0, P => witnessedKey rows T p P
+    | _ :: ps, i+1, P => witnessedKeyL rows T ps i P
+    termination_by structural ps => ps
+end
+
+/-- Keys at one probe, specialized to the production analysis on an empty table. -/
+def ruleKey (c : Semantics) (T : Tables) (rows : List CellCollection.Row) (r : Rule)
+    (P : List Nat) : Option (List Key) :=
+  if rows.isEmpty then pkeys c T r.vars (litsR r) r.lhs P
+  else (witnessedKey rows T r.lhs P).map List.singleton
+
 /-- A rule's keys at each path. -/
-def ruleKeys (c : Semantics) (T : Tables) (paths : List (List Nat)) (r : Rule) : List (Option (List Key)) :=
-  paths.map (pkeys c T r.vars (litsR r) r.lhs)
+def ruleKeys (c : Semantics) (T : Tables) (paths : List (List Nat)) (r : Rule)
+    (rows : List CellCollection.Row := []) : List (Option (List Key)) :=
+  paths.map (ruleKey c T rows r)
 
 /-- Keys compatible at every path: where both are known, some key is common. -/
 def compat : List (Option (List Key)) → List (Option (List Key)) → Bool
@@ -411,10 +454,10 @@ end DetIndex
 
 /-- The index is the rules': each rule's keys are `ruleKeys`, and each rule is in the bucket of each
 of its keys, or in `wild`, at every path. -/
-def idxOK (c : Semantics) (T : Tables) (ix : DetIndex) : Bool :=
+def idxOK (c : Semantics) (T : Tables) (ix : DetIndex) (rows : List CellCollection.Row := []) : Bool :=
   ix.keys.length == c.rules.length &&
   (List.range c.rules.length).all fun i => match c.rules[i]?, ix.keys[i]? with
-    | some r, some ks => ks == ruleKeys c T ix.paths r &&
+    | some r, some ks => ks == ruleKeys c T ix.paths r rows &&
         (List.range ix.paths.length).all fun p => match ks[p]? with
           | some (some K) => K.all fun k => (ix.bucket p k).contains i
           | _ => (ix.wildAt p).contains i
@@ -457,8 +500,9 @@ def numbered {α : Type} : Nat → List α → List (Nat × α)
   | _, [] => []
   | i, a :: as => (i, a) :: numbered (i + 1) as
 
-def DetIndex.build (c : Semantics) (T : Tables) (paths : List (List Nat)) : DetIndex :=
-  let ks := c.rules.map (ruleKeys c T paths)
+def DetIndex.build (c : Semantics) (T : Tables) (paths : List (List Nat))
+    (entries : List CellCollection.Row := []) : DetIndex :=
+  let ks := c.rules.map fun r => ruleKeys c T paths r entries
   let rows := numbered 0 ks
   let buckets := (List.range paths.length).map fun p => rows.foldl (fun bs (i, rk) => match rk[p]? with
       | some (some K) => K.foldl (fun bs k => addKey k i bs) bs

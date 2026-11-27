@@ -681,4 +681,197 @@ mutual
     termination_by structural e => e
 end
 
+namespace CellCollection
+
+/-- A numbered instance/collection pair. The Map key sort is witnessed by the
+first argument of every numbered constructor of the instance sort. -/
+structure Row where
+  cell : Srt
+  coll : Srt
+  elem : Sym
+  mapKey : Option Srt
+  deriving DecidableEq, Repr
+
+def rowAt (rows : List Row) (s : Srt) := rows.find? (·.coll == s)
+
+/-- The instance itself supplies the Map key. Admission checks every possible
+head at its sort. A Set singleton accepts any instance of its entry sort. -/
+def one (e : Row) (x : GroundTerm) : Option GroundTerm :=
+  match e.mapKey with
+  | none => some (.set e.coll [x])
+  | some _ => match x with
+    | .ctor _ (k :: _) => some (.map e.coll [(k,x)])
+    | _ => none
+
+def entry? : GroundTerm → Option GroundTerm
+  | .set _ [x] | .map _ [(_,x)] => some x
+  | _ => none
+
+/-- Recognize exactly the image, comparing the stored key as well as the cell. -/
+def member? (e : Row) (v : GroundTerm) : Option GroundTerm := do
+  let x ← entry? v
+  if (one e x).any (fun w => GroundTerm.cmp w v == .eq) then some x else none
+
+/-- A collection image exposes its entry and that entry's sort. -/
+def image (es : List Row) (s : Srt) (v : GroundTerm) : Option (Srt × GroundTerm) := do
+  let e ← rowAt es s
+  let x ← member? e v
+  return (e.cell,x)
+
+def untag (s : Srt) : GroundTerm → Srt × GroundTerm
+  | .inj a _ w => (a,w)
+  | w => (s,w)
+
+/-- An instance sort has no collection row. Its value can itself be an ordinary
+injection, so unwrap that tag when recovering a singleton's origin. -/
+def origin (es : List Row) (s : Srt) (v : GroundTerm) : Srt × GroundTerm :=
+  match image es s v with
+  | some (a,x) => untag a x
+  | none => untag s v
+
+def ordinary (p : Srt × GroundTerm) (s : Srt) :=
+  if p.1 = s then p.2 else GroundTerm.inj p.1 s p.2
+
+/-- Present a least origin at a target. Every strict edge into a witnessed
+collection factors through its instance sort. -/
+def present (c : Semantics) (es : List Row) (p : Srt × GroundTerm) (s : Srt) : Option GroundTerm :=
+  if p.1 = s then some p.2 else if c.le p.1 s then
+    match rowAt es s with
+    | some e => if c.le p.1 e.cell then one e (ordinary p e.cell) else none
+    | none => some (.inj p.1 s p.2)
+  else none
+
+def embed? (c : Semantics) (es : List Row) (a b : Srt) (x : GroundTerm) :=
+  if c.le a b then
+    if es.isEmpty then some (lift a b x) else present c es (origin es a x) b
+  else none
+
+def embed (c : Semantics) (es : List Row) (a b : Srt) (x : GroundTerm) :=
+  (embed? c es a b x).getD (.inj a b x)
+
+/-- Project a subject already known to have sort `b`, using the pattern's source
+sort and the subject's origin. This path performs no recursive sort or signature check. -/
+def projectSorted (c : Semantics) (es : List Row) (a b : Srt) (v : GroundTerm) : Option GroundTerm :=
+  if es.isEmpty then
+    if c.lies a b v then some (strip a b v) else none
+  else present c es (origin es b v) a
+
+/-- Evaluate the strict injection written in a term. At current intake retain the
+total syntax operation even on unchecked terms. On a sorted strict edge it equals `embed`. -/
+def inject (c : Semantics) (rows : List Row) (a b : Srt) : GroundTerm → GroundTerm :=
+  if rows.isEmpty then injNormal a b else embed c rows a b
+
+/-- Recover an overload's argument tuple from already sorted arguments of the upper symbol. -/
+def projectArgsSorted (c : Semantics) (rows : List Row) :
+    List Srt → List Srt → List GroundTerm → Option (List GroundTerm)
+  | [], [], [] => some []
+  | a :: as, b :: bs, v :: vs => do
+    guard (c.le a b)
+    return (← projectSorted c rows a b v) :: (← projectArgsSorted c rows as bs vs)
+  | _, _, _ => none
+
+/-- The covering function overload, selected by the same preimages as
+constructor overload normalization. -/
+def fnCover (c : Semantics) (rows : List Row) (f : Sym) (vs : List GroundTerm) : Option CtorSig :=
+  if rows.isEmpty then c.fnCover f vs else
+    (c.lookupOvl f).bind fun o => (c.ovlOver o).find? fun g =>
+      c.ovlByFn g && (projectArgsSorted c rows g.args o.sig.args vs).isSome
+
+/-- Arguments of a covering function overload. Coverage has already established
+that every preimage exists. -/
+def coveredArgs (c : Semantics) (rows : List Row) (as bs : List Srt) (vs : List GroundTerm) :=
+  if rows.isEmpty then stripAll as bs vs else (projectArgsSorted c rows as bs vs).getD []
+
+/-- An overload's result can have the very sort at which it is presented. -/
+def liftResult (c : Semantics) (rows : List Row) (a b : Srt) : GroundTerm → GroundTerm :=
+  if rows.isEmpty then lift a b else embed c rows a b
+
+/-- Constructor overload normalization on witnessed values. A function overload
+is evaluated by the caller. -/
+def normN (c : Semantics) (rows : List Row) : Nat → Sym → List GroundTerm → GroundTerm
+  | 0, f, vs => .ctor f vs
+  | n + 1, f, vs =>
+    match c.lookupOvl f with
+    | none => .ctor f vs
+    | some o =>
+      match (c.ovlOver o).findSome? (fun g =>
+          (projectArgsSorted c rows g.args o.sig.args vs).map (g, ·)) with
+      | none => .ctor f vs
+      | some (g, us) => if c.ovlByFn g then .ctor f vs else
+          embed c rows g.result o.sig.result (normN c rows n g.name us)
+
+def norm (c : Semantics) (rows : List Row) (f : Sym) (vs : List GroundTerm) :=
+  if rows.isEmpty then c.norm f vs else normN c rows (c.ovls.length + 1) f vs
+
+/-- On already sorted overload arguments, membership is presentation of the
+origin at the overload's argument sort. -/
+def uncovered (c : Semantics) (es : List Row) (f : Sym) (vs : List GroundTerm) :=
+  if es.isEmpty then c.uncovered f vs else
+  match c.lookupOvl f with
+  | none => true
+  | some o => (c.ovlOver o).all fun g => !(g.args.length == o.sig.args.length &&
+      vs.length == g.args.length && ((g.args.zip o.sig.args).zip vs).all
+        (fun ((a,b),v) => c.le a b && (present c es (origin es b v) a).isSome))
+
+section
+variable (c : Semantics) (es : List Row)
+mutual
+  /-- Recursively check the existing collection, literal and constructor forms.
+  An ordinary tag can only carry an untagged value outside the singleton image,
+  and cannot itself target an admitted collection. -/
+  def sortOf : GroundTerm → Option Srt
+    | .ctor f ts => match lookupSig c.ctorSigs f with
+      | some k => if sortsOf ts == some k.args then some k.result else none
+      | none => match c.lookupOvl f with
+        | some o => if sortsOf ts == some o.sig.args && uncovered c es f ts then some o.sig.result
+                    else none
+        | none => match c.lookupOpen f with
+          | some k => if sortsOf ts == some k.sig.args && c.keepsRaw f ts then some k.sig.result
+                      else none
+          | none => none
+    | .inj a b t => if c.subsorts.contains (a, b) && !t.isInj && sortOf t == some a &&
+        (rowAt es b).isNone && (image es a t).isNone then some b
+                    else none
+    | .dv s lit => if dvOK c.lib s lit then some s else none
+    | .map s es => match c.collOf s with
+      | some k => match k.val with
+        | some vs => if (match k.kind with | .map => keysSorted es | .rangeMap => rangesOK es | _ => false)
+                        && entriesOK k.key vs es then some s
+                     else none
+        | none => none
+      | none => none
+    | .set s es => match c.collOf s, sortsOf es with
+      | some k, some ss => if k.kind == .set && elemsSorted es && ss.all (· == k.key) then some s
+                           else none
+      | _, _ => none
+    | .list s es => match c.collOf s, sortsOf es with
+      | some k, some ss => if k.kind == .list && ss.all (· == k.key) then some s else none
+      | _, _ => none
+    termination_by structural t => t
+  def sortsOf : List GroundTerm → Option (List Srt)
+    | [] => some []
+    | t :: ts => match sortOf t, sortsOf ts with
+      | some s, some ss => some (s :: ss)
+      | _, _ => none
+    termination_by structural ts => ts
+  def entriesOK (ks vs : Srt) : List (GroundTerm × GroundTerm) → Bool
+    | [] => true
+    | e :: es => entryOK ks vs e && entriesOK ks vs es
+    termination_by structural es => es
+  def entryOK (ks vs : Srt) : GroundTerm × GroundTerm → Bool
+    | (k, v) => sortOf k == some ks && sortOf v == some vs
+    termination_by structural e => e
+end
+end
+
+/-- Sort filter used by execution. Current intake takes the original empty-table path. -/
+def valueSort (c : Semantics) (rows : List Row) : GroundTerm → Option Srt :=
+  if rows.isEmpty then c.sortOf else sortOf c rows
+
+/-- Sort the arguments at a function's fallback using the same carrier as its result. -/
+def valueSorts (c : Semantics) (rows : List Row) : List GroundTerm → Option (List Srt) :=
+  if rows.isEmpty then c.sortsOf else sortsOf c rows
+
+end CellCollection
+
 end KCore

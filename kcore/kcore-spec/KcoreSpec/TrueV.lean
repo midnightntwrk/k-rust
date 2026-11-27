@@ -60,30 +60,30 @@ theorem holds_trueV {c : Semantics} (hd : FnDet c) {n : Nat} {σ : Subst} {p : C
     exact ⟨fun _ => rfl, fun _ => trivial⟩
   | _, _, _, _, .bot => by
     exact ⟨fun hf => (hf : False).elim, fun hf => by cases hf⟩
-  | _, _, _, _, @Holds.not _ n σ p b h => by
+  | _, _, _, _, @HoldsAt.not _ _ n σ p b h => by
     have ih := holds_trueV hd h
     show ¬ TrueV c n σ p ↔ _
     rw [ih]; cases b <;> simp
-  | _, _, _, _, @Holds.and _ n σ p q b b' h h' => by
+  | _, _, _, _, @HoldsAt.and _ _ n σ p q b b' h h' => by
     have ih := holds_trueV hd h
     have ih' := holds_trueV hd h'
     show TrueV c n σ p ∧ TrueV c n σ q ↔ _
     rw [ih, ih']; cases b <;> cases b' <;> simp
-  | _, _, _, _, @Holds.or _ n σ p q b b' h h' => by
+  | _, _, _, _, @HoldsAt.or _ _ n σ p q b b' h h' => by
     have ih := holds_trueV hd h
     have ih' := holds_trueV hd h'
     show TrueV c n σ p ∨ TrueV c n σ q ↔ _
     rw [ih, ih']; cases b <;> cases b' <;> simp
-  | _, _, _, _, @Holds.implies _ n σ p q b b' h h' => by
+  | _, _, _, _, @HoldsAt.implies _ _ n σ p q b b' h h' => by
     have ih := holds_trueV hd h
     have ih' := holds_trueV hd h'
     show (TrueV c n σ p → TrueV c n σ q) ↔ _
     rw [ih, ih']; cases b <;> cases b' <;> simp
-  | _, _, _, _, @Holds.ceil _ n σ s t r h => by
+  | _, _, _, _, @HoldsAt.ceil _ _ n σ s t r h => by
     show (∃ v, EvalTerm c σ t (some v)) ↔ _
     simp only [evalTerm_some_iff hd h]
     cases r <;> simp
-  | _, _, _, _, @Holds.equals _ n σ s t u r r' h h' => by
+  | _, _, _, _, @HoldsAt.equals _ _ n σ s t u r r' h h' => by
     show (∀ v, EvalTerm c σ t (some v) ↔ EvalTerm c σ u (some v)) ↔ _
     simp only [evalTerm_some_iff hd h, evalTerm_some_iff hd h']
     cases r with
@@ -103,7 +103,7 @@ theorem holds_trueV {c : Semantics} (hd : FnDet c) {n : Nat} {σ : Subst} {p : C
           exact (Option.some.inj ((hh v).mp rfl)).symm
         · rintro rfl
           exact fun _ => Iff.rfl
-  | _, _, _, _, @Holds.mem _ n σ s t u r r' h h' => by
+  | _, _, _, _, @HoldsAt.mem _ _ n σ s t u r r' h h' => by
     show (∃ v, EvalTerm c σ t (some v) ∧ EvalTerm c σ u (some v)) ↔ _
     simp only [evalTerm_some_iff hd h, evalTerm_some_iff hd h']
     cases r with
@@ -118,13 +118,13 @@ theorem holds_trueV {c : Semantics} (hd : FnDet c) {n : Nat} {σ : Subst} {p : C
           cases h1; cases h2; rfl
         · rintro rfl
           exact ⟨v, rfl, rfl⟩
-  | _, _, _, _, @Holds.exNone _ n σ ys s p t body h => by
+  | _, _, _, _, @HoldsAt.exNone _ _ n σ ys s p t body h => by
     show (∃ v σ', EvalTerm c σ t (some v) ∧ _) ↔ _
     constructor
     · rintro ⟨v, σ', hv, -⟩
       cases EvalTerm.functional_of_fnDet hd h hv
     · intro hf; cases hf
-  | _, _, _, _, @Holds.exSome _ n σ ys s p t body v b g h hb hr => by
+  | _, _, _, _, @HoldsAt.exSome _ _ n σ ys s p t body v b g h hb hr => by
     have ih := fun σ' hx hm => holds_trueV hd (hb σ' hx hm)
     show (∃ v' σ', EvalTerm c σ t (some v') ∧ Extends c n ys σ σ' ∧ PatVal c σ' p v' ∧
       TrueV c (n + ys.length) σ' body) ↔ _
@@ -135,12 +135,12 @@ theorem holds_trueV {c : Semantics} (hd : FnDet c) {n : Nat} {σ : Subst} {p : C
       exact ⟨σ', hext, hpv, (ih σ' hext hpv).mp ht⟩
     · rintro ⟨σ', hext, hpv, hg⟩
       exact ⟨v, σ', h, hext, hpv, (ih σ' hext hpv).mpr hg⟩
-  | _, _, _, _, @Holds.ex _ n σ s body b g hb hr => by
+  | _, _, _, _, @HoldsAt.ex _ _ n σ s body b g hb hr => by
     have ih := fun σ' hx => holds_trueV hd (hb σ' hx)
     show (∃ σ', Extends c n [s] σ σ' ∧ TrueV c (n + 1) σ' body) ↔ _
     rw [hr]
     exact ⟨fun ⟨σ', he, ht⟩ => ⟨σ', he, (ih σ' he).mp ht⟩, fun ⟨σ', he, hg⟩ => ⟨σ', he, (ih σ' he).mpr hg⟩⟩
-  | _, _, _, _, @Holds.all _ n σ s body b g hb hr => by
+  | _, _, _, _, @HoldsAt.all _ _ n σ s body b g hb hr => by
     have ih := fun σ' hx => holds_trueV hd (hb σ' hx)
     show (∀ σ', Extends c n [s] σ σ' → TrueV c (n + 1) σ' body) ↔ _
     rw [hr]
@@ -708,7 +708,7 @@ theorem trueD_exMatchB (F : AtomFacts c I) (G : BinderFacts c I) (D : TermDenAt 
         (by rw [List.getElem?_eq_getElem (by omega), List.getD_eq_getElem?_getD,
           List.getElem?_eq_getElem (by omega)]; rfl)
       rw [show vars.length + (i - vars.length) = i by omega] at hw
-      exact ⟨w, hw, by rw [hsw, Model.getD_appendR_stdI _ _ _ h1]⟩
+      exact ⟨w, hw, by rw [Model.getD_appendR_stdI _ _ _ h1]; exact hsw⟩
     have hel : ∀ i, ∃ a0 : M, vars.length ≤ i → i < vars.length + ys.length →
         (∀ m', (den c ((σ'.lookup i).getD (.ctor 0 []))).interpret I e m' ↔ m' = a0) ∧
           InS I (c.sortName ((vars ++ ys).getD i 0)) a0 := by

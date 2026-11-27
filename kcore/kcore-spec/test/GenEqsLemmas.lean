@@ -188,7 +188,7 @@ example (c : Semantics) : rootedListsB c = true := rootedListsB_holds c
 the semantics named as an instance. -/
 example (c : Semantics) (h : c.coreOK = true) :
     ∀ φ, (Faithful.Γc c ∪ Faithful.Γstep c) φ → ∀ n, KoreAML.Sym.symbol n ∈ psyms φ →
-      n ∈ regSymNames ++ c.symNames ∨ n = "" ∨ n = "inj" ∨ n = "Lblite" ∨ c.instHeadFree n = false :=
+      n ∈ Faithful.allSymNames c ∨ n = "" ∨ n = "inj" ∨ n = "Lblite" ∨ c.instHeadFree n = false :=
   premise_symbols c h
 
 /-- `HandArg`'s model, from the arm's conditions on the two names alone. -/

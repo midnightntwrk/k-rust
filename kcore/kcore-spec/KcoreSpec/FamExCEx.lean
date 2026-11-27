@@ -36,7 +36,7 @@ theorem cond_not_refuted_ppCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γc c) {r
     {e : Valuation M}
     (hin : ∀ i < r.vars.length, i ∈ r.condVars → InS I (c.sortName (r.vars.getD i 0))
       (e.evalEvar (tbl.ev (keyAt (canonVars c r.vars) i)))) {m : M}
-    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e m)
     (hprem : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e m) :
@@ -58,7 +58,7 @@ theorem cond_not_refuted_ppCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γc c) {r
   have hbs : l.filterMap (vs[·]?) = l.map (vs.getD · default) :=
     filterMap_getElem?_of_lt vs l (fun i hi => by rw [canonVars_length]; exact hl i hi)
   have hK : r.condK c = KoreAML.existsAll C ((l.map (vs.getD · default)).map KoreAML.Var.kore)
-      (.and C ([reqPat C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre)) := by
+      (.and C ([reqPat c C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre)) := by
     unfold Rule.condK
     rw [← hbs]
   unfold Rule.Refuted at href
@@ -298,7 +298,7 @@ theorem applies_of_values_ppCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γc c)
     | none =>
       rw [hq] at hreq4
       have hT : ∀ (tb : VarTable) (ev : Valuation M),
-          (KoreAML.tr ⟨tb, []⟩ (reqPat C none)).interpret I ev (elemOf c I x.val) ↔
+          (KoreAML.tr ⟨tb, []⟩ (reqPat c C none)).interpret I ev (elemOf c I x.val) ↔
           (KoreAML.inhOf (KoreAML.sym (.sort ("Sort" ++ c.sortName topCellSort)))).interpret I ev (elemOf c I x.val) :=
         fun tb ev => by
           simp only [reqPat]

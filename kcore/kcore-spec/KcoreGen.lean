@@ -243,7 +243,7 @@ partial def termAt : Term → List Nat → Option Term
 /-- Pairs of rules of one priority whose keys are compatible at the paths: those that reach
 `apart` in the determinism decision. -/
 def compatPairs (c : Semantics) (T : Tables) (paths : List (List Nat)) : List (Nat × Nat) :=
-  let ks := (c.rules.map (Det.ruleKeys c T paths)).toArray
+  let ks := (c.rules.map fun r => Det.ruleKeys c T paths r).toArray
   let ps := (c.rules.map (·.prio)).toArray
   (List.range ps.size).flatMap fun i => ((List.range ps.size).filter (i < ·)).filterMap fun j =>
     if ps[i]! == ps[j]! && Det.compat ks[i]! ks[j]! then some (i, j) else none
@@ -291,27 +291,9 @@ partial def termSize : Term → Nat
 
 /-! ## Run certificates from krust -/
 
-/-- A ground KORE pattern (a configuration krust prints) as a value, under the definition's
-numbers: constructors and their arguments, injections, domain values. -/
-partial def groundOf (c : Semantics) : Kore.Pattern → Option GroundTerm
-  | .and _ [p, .top _] => groundOf c p
-  | .app h [A, B] [p] => if h.ident.name == "inj" then do
-      pure (.inj (← srtId c A) (← srtId c B) (← groundOf c p)) else none
-  | .app h [] ps => do
-      let f ← symId c h.ident.name
-      pure (.ctor f (← ps.mapM (groundOf c)))
-  | .dv s l => do let s ← srtId c s; pure (.dv s (← Parse.lit? s l))
-  | _ => none
-where
-  symId (c : Semantics) (n : String) : Option Sym :=
-    match regSymNames.idxOf? n with
-    | some i => some i
-    | none => (c.symNames.idxOf? n).map (nRegSyms + ·)
-  srtId (c : Semantics) (s : Kore.KSort) : Option Srt := do
-    let n ← KoreAML.Parse.sortName? s
-    match regSortNames.idxOf? n with
-    | some i => some i
-    | none => (c.sortNames.idxOf? n).map (nRegSorts + ·)
+/-- Read a certificate configuration using the same names and canonical values as execution. -/
+def groundOf (c : Semantics) (p : Kore.Pattern) (rows : List CellCollection.Row := []) : Option GroundTerm :=
+  Cert.groundOf c rows (CExec.namesOf c) p
 
 /-- A value as Lean source, with the package's readable names. -/
 partial def Ctx.ground (g : Ctx) : GroundTerm → String
@@ -1945,7 +1927,7 @@ def {quoteId n}{binders} : {tm k.result} := ⟨.ctor {g.sym k.name} {vals}⟩
 theorem {quoteId n}.val_def{binders} : ({quoteId n}{app}).val = .ctor {g.sym k.name} {vals} := _root_.rfl"
   let subs := c.subsorts.filter fun (a, b) => a != b && b != Srt.k
   let coes := subs.map fun (a, b) =>
-    s!"scoped instance coe_{a}_{b} : _root_.Coe {tm a} {tm b} := ⟨KCore.Tm.inj⟩"
+    s!"scoped instance coe_{a}_{b} : _root_.Coe {tm a} {tm b} := ⟨coerceTm.val⟩"
   let top := match lookupSig c.ctorSigs topLabel with
     | some k => if k.args.isEmpty then "" else
       let xs := (List.range k.args.length).map (s!"x{·}")
@@ -1968,6 +1950,11 @@ namespace {ns}.Syntax
 open KCore
 
 /-! ## Subsorts: the injections, as coercions -/
+
+-- The compiled coercions specialize the canonical embedding at the intake table.
+-- The parsed semantics is needed only in the equality checked by the kernel.
+private def coerceTm \{a b : Srt} : \{ f : Tm a → Tm b // f = Tm.injAt c [] } :=
+  ⟨Tm.inj, rfl⟩
 
 {"\n".intercalate coes}
 
@@ -2984,7 +2971,9 @@ def account (koreFile : String) : IO UInt32 := do
         IO.println s!"        [{origin s}] {place}: {clip 400 (Kore.Printer.sentence s)}"
       | none => pure ()
   match Parse.finish m (Parse.scan m.sentences) with
-  | .error f => IO.println s!"finish: {(f.toRefusal off m).toText}"
+  | .error f =>
+    let refusal := (rs.find? (·.reason == .functionBoundConflict)).getD (f.toRefusal off m)
+    IO.println s!"finish: {refusal.toText}"
   | .ok d =>
     let un := Parse.unconsumed k d
     IO.println s!"read and not accounted for: {un.length}"
@@ -3826,11 +3815,9 @@ def agreeNote : String :=
   "CExec runs where CExec.execReady holds. Otherwise the verdict is unsupported with reason readiness. CExec.step_iff takes CoherentAll, not checked here. At the fixed fuel Exec.fuel: every successor listed is a Step successor (CExec.successorsN_sound); for CExec the listed successors are exactly the Step successors at every configuration a run expands, since a run stops (not-runnable) at one where CExec.outOfFuel holds (CExec.step_iff_at, given CoherentAll). search-final: the finals are the reached configurations at which no rule applies (N: every match the step lists of every rule has its requires false or undefined; CExec.noRule_of_ruleMatches gives NotApplies for every rule, at any fuel, from execReady alone; conversely CExec.noRule_iff, CExec.noRule_iff_at given CoherentAll), compared with the expected; those at which a rule applies (a listed match with requires true: CExec.applies_of_ruleMatches, CExec.not_notApplies_of_ruleMatches) with no Step successor (CExec.noStep_at, given CoherentAll) (U) are printed apart (undefined), not compared. Not checked here: CoherentAll; the input's evaluation and the expected's are sound at the fixed fuel (evalT_sound). A verdict whose run read the interpretation of the parameters (a parameter's value, a silent point, a function's rest; or a raw parameter's sort: the same run with the evaluation that has no result there, Executable.atNone, judges otherwise) is agree-at-none or differ-at-none, a verdict at HookParams.none only, counted apart from agree and differ"
 
 
-/-- The names `Parse.term` reads a definition's patterns with, from its semantics: its own sorts
-and symbols as numbered, and the registry's names that are also its own symbols (the library
-projections it defines) taken as its own. -/
+/-- The execution reader's names and literal carriers for a configuration of this semantics. -/
 def namesOf (c : Semantics) : Parse.Names :=
-  { sorts := c.sortNames, syms := c.symNames, own := c.symNames.filter (regSymNames.contains ·) }
+  CExec.namesOf c
 
 /-- A ground pattern as a value: read as a term with no variable (`Parse.term`, as the reader reads
 a rule's right-hand side), then evaluated (the executable's `evalT`), which applies the functions it

@@ -6,17 +6,6 @@ set_option autoImplicit false
 namespace KCore.CellCollection
 open Faithful
 
-/-- A numbered instance/collection pair. The Map key sort is witnessed by the
-first argument of every numbered constructor of the instance sort. -/
-structure Row where
-  cell : Srt
-  coll : Srt
-  elem : Sym
-  mapKey : Option Srt
-  deriving DecidableEq, Repr
-
-def rowAt (rows : List Row) (s : Srt) := rows.find? (·.coll == s)
-
 private def writtenHead (k : Kore.Definition) (c : Semantics) (f : CtorSig) : Bool :=
   (Spec.symDecls k).any fun d => d.name == c.symName f.name && d.params.isEmpty &&
     decide (d.args = f.args.map (srtOf c)) && decide (d.result = srtOf c f.result) &&
