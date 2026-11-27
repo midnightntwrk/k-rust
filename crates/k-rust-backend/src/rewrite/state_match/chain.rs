@@ -623,8 +623,14 @@ impl<'a> ChainMatcher<'a> {
         let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
         let empty = BTreeMap::new();
         let partials = parent.map_or(&empty, |parent| &parent.partials);
-        let (outcome, matching_stops) =
-            isolated(|| self.process(definition, partials, depth, &normalized));
+        // A chain's progress is carried from state to state and its completions name no
+        // readings, so its matching takes none: it withholds (`open_point::reading_free`), and a
+        // point it meets leaves the part undecided.
+        let (outcome, matching_stops) = isolated(|| {
+            crate::open_point::reading_free(|| {
+                self.process(definition, partials, depth, &normalized)
+            })
+        });
         self.found.stack_stops += normalizing_stops + matching_stops;
         self.found.states += 1;
         self.found.evaluations += outcome.evaluations;
@@ -720,8 +726,10 @@ impl<'a> ChainMatcher<'a> {
                 self.found.first_dirty_completion = Some(best.completion(diagnostics));
             }
         }
+        // The chain's matching withholds (`Self::observe`), so its verdicts take no reading.
         MatchMark::Reach {
             term_conjunction: best.term_conjunction,
+            readings: Vec::new(),
         }
     }
 
@@ -1182,7 +1190,8 @@ mod tests {
             assert_eq!(
                 seen[3].1,
                 MatchMark::Reach {
-                    term_conjunction: false
+                    term_conjunction: false,
+                    readings: Vec::new(),
                 }
             );
             assert_eq!(witness(&chain), Some(vec![0, 3]));
@@ -1746,7 +1755,8 @@ mod tests {
         assert_eq!(
             mark,
             MatchMark::Reach {
-                term_conjunction: false
+                term_conjunction: false,
+                readings: Vec::new(),
             }
         );
         assert!(chain.done());

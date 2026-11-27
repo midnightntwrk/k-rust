@@ -935,9 +935,10 @@ impl ReadingScope {
     }
 
     /// The scope of work that must hold in every reading and is no run's answer (the load, a
-    /// judgement in `Proof` evaluation mode inside a run, a probe's, an observer's or a state
-    /// match's work): it takes no reading, and a point it meets is withheld undecided
-    /// ([`Answer::Withhold`]), as outside every scope.
+    /// judgement in `Proof` evaluation mode inside a run, a probe's, an observer's, or a chain
+    /// match's work; a state match outside a run's scope): it takes no reading, and a point it
+    /// meets is withheld undecided ([`Answer::Withhold`]), as outside every scope. A state match
+    /// inside a run answers in the run's mode instead (`rewrite::state_match`, "Readings").
     pub fn withholding() -> Self {
         Self::open(Record {
             mode: ReadingMode::Strict,

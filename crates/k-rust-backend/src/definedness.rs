@@ -146,8 +146,7 @@ impl BackendDefinition {
     /// The walk runs in [`EvaluationMode::Proof`](crate::evaluation::EvaluationMode::Proof)
     /// whatever scope the caller has open, so a ceil equation's condition never reads a value the
     /// definition leaves to the implementation (`Set2List`'s order, say): the answer is a function
-    /// of the term and the definition, the same inside a run's state matching as on a leaf read
-    /// back. A stop of the caller's request inside a ceil condition's simplification leaves that
+    /// of the term and the definition, the same on a leaf read back as anywhere else. A stop of the caller's request inside a ceil condition's simplification leaves that
     /// condition owed, so the answer is then `false`, never a wrong `true`.
     ///
     /// An application of a hooked `value-production` symbol whose hook k-rust does not evaluate
@@ -163,8 +162,27 @@ impl BackendDefinition {
     /// field of a one-constructor sort as above (`f(h(3))` included, `h` a total function with no
     /// equation at `3`), or a map or set whose keys k-rust shows apart. Solver-free, with one memo
     /// of instance normality per call.
+    ///
+    /// It takes no reading of KCore's parameters, whatever scope the caller has open
+    /// (`open_point::reading_free`): a step of the walk resting on one is left owed, so the answer
+    /// holds in every reading. [`Self::ground_defined_in_scope`] is the same walk under the
+    /// readings of the caller's scope.
     #[must_use]
     pub fn ground_defined(&self, term: &Term) -> bool {
+        crate::open_point::reading_free(|| self.ground_defined_in_scope(term))
+    }
+
+    /// Whether the ground `term` is shown to exist under the readings of the innermost open
+    /// reading scope: the walk of [`Self::ground_defined`], whose steps answer KCore's parameters
+    /// as that scope's work does (`crate::open_point`). In a default-mode scope a step resting on
+    /// a decided parameter takes its reading, which the scope records (two literals of a
+    /// hookless sort as keys of one map are apart under `distinct-elements` of
+    /// `hookless-token-literal`); in a strict scope that step stops, the scope records the point,
+    /// and its obligation stays owed, so the term is not shown to exist; with no scope open, or
+    /// in a withholding one, the answer is [`Self::ground_defined`]'s. Work whose answer is about
+    /// a run (a state match inside it) asks this, inside the run's mode.
+    #[must_use]
+    pub fn ground_defined_in_scope(&self, term: &Term) -> bool {
         let attributes = term.attributes();
         if !attributes.variables.is_empty() {
             return false;
@@ -173,9 +191,7 @@ impl BackendDefinition {
             return true;
         }
         crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
-            crate::open_point::reading_free(|| {
-                crate::instance_normal::with_scan_memo(|| ceil_term(self, term))
-            })
+            crate::instance_normal::with_scan_memo(|| ceil_term(self, term))
         })
         .is_ok_and(|obligations| only_top(&obligations))
     }
