@@ -3,6 +3,7 @@ import KcoreSpec.CanonValue
 import KcoreSpec.CellCollectionTheory
 import KcoreSpec.CellCollectionCert
 import KcoreSpec.DecreasingL
+import KcoreSpec.CollExecSound
 
 namespace CanonValueTest
 open KCore KCore.CellCollection
@@ -189,6 +190,70 @@ private def modelInj (c : Semantics) (es : List Row) (a b : Srt) (v w : GroundTe
 
 example : modelInj m ms C Y x mx ∧ modelInj s ss C Y x sx ∧
     modelInj m ms Y I mx (.inj C I x) := ⟨rfl,rfl,rfl⟩
+
+-- The same Y variable occurs first under an injection and then at its own sort.
+-- Both enumerators must bind the whole singleton, and check the second occurrence.
+private def repeated := [Term.inj Y I (.var 0), .var 0]
+
+theorem repeated_singleton :
+    Exec.matchL s 40 [] repeated [.inj C I x, sx] ss = [[(0,sx)]] ∧
+    CExec.cmatch s [Y] repeated [.inj C I x, sx] ss = [[(0,sx)]] ∧
+    Exec.matchL m 40 [] repeated [.inj C I x, mx] ms = [[(0,mx)]] ∧
+    CExec.cmatch m [Y] repeated [.inj C I x, mx] ms = [[(0,mx)]] ∧
+    Exec.matchL s 40 [] repeated [.inj C I x, .set Y []] ss = [] ∧
+    CExec.cmatch m [Y] repeated [.inj C I x, .map Y [(k₁,x)]] ms = [] := by
+  decide +kernel
+
+-- The positive branch generated for isY reads the same singleton preimage.
+private def isYPatterns : Option (List Term) := do
+  let label ← predOf Y
+  let f ← s.sortPreds.find? (·.label == label)
+  return (← f.clauses.head?).pats
+
+theorem generated_sort_predicate_match :
+    isYPatterns.map (fun ps => CExec.cmatch s [Y] ps [.ctor kseq [.inj C I x, .ctor dotk []]] ss) =
+      some [[(0,sx)]] := by decide +kernel
+
+-- Compile the projection equation at the same numbered sorts as the witnessed
+-- fixture, then execute its pattern and its returned variable.
+private def projectionClause : Option Clause := do
+  let name := KoreAML.projLabel "Collection"
+  let v := KoreAML.ev "VarX" (KoreAML.srt "Collection")
+  let eqn : Parse.RawEqn := ⟨name, [Parse.selectorPat "Collection" v], none, none, v,
+    [KoreAML.uidAttr "projection"], none, false⟩
+  guard (Parse.projEqnShape "Collection" eqn)
+  let names : Parse.Names := {
+    sorts := s.sortNames, syms := s.symNames ++ [name],
+    cellPairs := [("Cell","Collection")] }
+  return (← (Parse.clause? names "" eqn none).toOption).1
+
+theorem compiled_projection_match :
+    (projectionClause.bind fun cl => do
+      let σ ← (CExec.cmatch s cl.vars cl.pats [.ctor kseq [.inj C I x, .ctor dotk []]] ss).head?
+      CExec.patEval s σ cl.rhs ss) = some sx := by decide +kernel
+
+-- At a Set concatenation, the written injection and the declared element
+-- symbol both contribute the singleton. The frame is the disjoint empty Set.
+private def entry := nRegSyms + 4
+private def concat := nRegSyms + 5
+private def setOps := { s with params := [
+  { sig := ⟨entry, [C], Y⟩, impl := some setElem },
+  { sig := ⟨concat, [Y,Y], Y⟩, impl := some setConcat }] }
+private def inConcat (first : Term) := Term.app concat [first, .var 1]
+private def injPart := inConcat (.inj C Y (.var 0))
+private def elemPart := inConcat (.app entry [.var 0])
+private def parts : Subst := [(1,.set Y []), (0,x)]
+
+theorem concat_injected_part :
+    admit (written false) setOps ss = true ∧
+    sortOfTerm setOps.patCtxNF [C,Y] injPart = some Y ∧
+    Exec.wellSortedWith setOps ss [C,Y] parts = true ∧ sortOf setOps ss sx = some Y ∧
+    PatValAt setOps ss parts injPart sx ∧
+    CExec.cmatch setOps [C,Y] [elemPart] [sx] ss = [parts] ∧
+    CExec.readyL setOps [C,Y] [injPart] = false ∧
+    CExec.cmatchP setOps [C,Y] 40 [] injPart sx ss = [] ∧
+    CExec.cmatch setOps [C,Y] [injPart] [sx] ss = [] := by
+  refine ⟨?_, ?_, ?_, ?_, CExec.patEval_sound ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 -- Typed certificates read the t244 function bounds on the unit and Map entry.
 -- With the unit's bound absent only element-not-unit still passes.
