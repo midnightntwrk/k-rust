@@ -668,6 +668,17 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// the term.rs accessors, `head_role` and `symbol_attributes` are pinned, so that the
 /// reclassification cannot drift unseen behind spans that only call them. The rest is
 /// byte-identical.
+///
+/// Plain `anywhere` heads are never rigid (branch `krust-plain-never-rigid`): a plain symbol
+/// with `anywhere` keeps `HeadRole::EquationHead`, but `anywhere{}()` adds no sentence
+/// (`kk:t490`), so no attribute states that two of its normal forms are different values.
+/// H1 of `data_head_names` asks the new `SymbolAttributes::has_rigid_normal_forms` (an equation
+/// head that is not plain) instead of the bare role, and the module doc says why: `doc`
+/// 38e7dbfd → 43c66c62, `data_head_names` 382cbcd0 → 14d95c66. The data heads lose exactly the
+/// plain `anywhere` heads, which were data only by reading their irreducible applications as
+/// values apart from the others, so the data heads stay one-sided (fewer, never more).
+/// `has_rigid_normal_forms` is pinned beside `head_role`, so that the predicate cannot drift
+/// unseen behind the span that calls it. The rest is byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -893,6 +904,10 @@ fn the_data_judgement_kink_reads_is_pinned() {
         (method(TERM, "pub ", "is_plain"), "is_plain"),
         (method(TERM, "pub ", "head_role"), "head_role"),
         (
+            method(TERM, "pub ", "has_rigid_normal_forms"),
+            "has_rigid_normal_forms",
+        ),
+        (
             between(DEFINITION, "\nfn symbol_attributes(", "\n}\n"),
             "symbol_attributes",
         ),
@@ -903,7 +918,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
         [
             (
                 "doc",
-                "38e7dbfd60ebd5260406923879366f8936df3799a7ef8ab387e8d51c6e15e3d0"
+                "43c66c62cd9cfaf429d733e60fdea46bd5654f1d419252cb2b6495be27ec14d7"
             ),
             (
                 "data_heads",
@@ -911,7 +926,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "data_head_names",
-                "382cbcd02a3cd93fb778272e71e6247ea327970f4064ab4df1c976007fbf3641"
+                "14d95c66b6e051bf6cffa55e7f971059c97971a221544d3d39133e4247138cf4"
             ),
             (
                 "canonical_overload_equation",
@@ -1112,6 +1127,10 @@ fn the_data_judgement_kink_reads_is_pinned() {
             (
                 "head_role",
                 "41af9f4cd5be39d6d57971d19f164b7948709bcdd0bb55b561d53da4ad7c96b6"
+            ),
+            (
+                "has_rigid_normal_forms",
+                "70f454fe3af36ee887b1a7f6c0085ecc4ec4f2fa0319a653871b14df76512af8"
             ),
             (
                 "symbol_attributes",
