@@ -770,6 +770,22 @@ def projectArgsSorted (c : Semantics) (rows : List Row) :
     return (← projectSorted c rows a b v) :: (← projectArgsSorted c rows as bs vs)
   | _, _, _ => none
 
+/-- The covering function overload, selected by the same preimages as
+constructor overload normalization. -/
+def fnCover (c : Semantics) (rows : List Row) (f : Sym) (vs : List GroundTerm) : Option CtorSig :=
+  if rows.isEmpty then c.fnCover f vs else
+    (c.lookupOvl f).bind fun o => (c.ovlOver o).find? fun g =>
+      c.ovlByFn g && (projectArgsSorted c rows g.args o.sig.args vs).isSome
+
+/-- Arguments of a covering function overload. Coverage has already established
+that every preimage exists. -/
+def coveredArgs (c : Semantics) (rows : List Row) (as bs : List Srt) (vs : List GroundTerm) :=
+  if rows.isEmpty then stripAll as bs vs else (projectArgsSorted c rows as bs vs).getD []
+
+/-- An overload's result can have the very sort at which it is presented. -/
+def liftResult (c : Semantics) (rows : List Row) (a b : Srt) : GroundTerm → GroundTerm :=
+  if rows.isEmpty then lift a b else embed c rows a b
+
 /-- Constructor overload normalization on witnessed values. A function overload
 is evaluated by the caller. -/
 def normN (c : Semantics) (rows : List Row) : Nat → Sym → List GroundTerm → GroundTerm
@@ -851,6 +867,10 @@ end
 /-- Sort filter used by execution. Current intake takes the original empty-table path. -/
 def valueSort (c : Semantics) (rows : List Row) : GroundTerm → Option Srt :=
   if rows.isEmpty then c.sortOf else sortOf c rows
+
+/-- Sort the arguments at a function's fallback using the same carrier as its result. -/
+def valueSorts (c : Semantics) (rows : List Row) : List GroundTerm → Option (List Srt) :=
+  if rows.isEmpty then c.sortsOf else sortsOf c rows
 
 end CellCollection
 
