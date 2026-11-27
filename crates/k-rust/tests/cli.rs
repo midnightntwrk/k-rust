@@ -15154,9 +15154,11 @@ endmodule
 /// neither uses the undefinedness nor assumes a value.
 ///
 /// GAP K2 fix round 2: values the description does not give. The `total` `substrString` of an
-/// empty range strictly inside its string (`ss-*`) is defined with no value the text gives, so
-/// neither branch on it is proven, while that some result is reached is (`ss-some`); the empty
-/// range at the length, which `domains.md`'s `replaceFirst` rule fixes, is `""` (`ss-end`).
+/// empty range strictly inside its string (`ss-*`) is the open point substr-empty-range-inside
+/// (kk:t171-substr-empty-range): a default-mode proof takes its `empty-range`, `""`, proves the
+/// `yes` claim (`ss-empty`) and disproves the `owise` one (`ss-other`); a strict one decides
+/// neither. That some result is reached is proven (`ss-some`); the empty range at the length,
+/// which `domains.md`'s `replaceFirst` rule fixes, is `""` (`ss-end`).
 /// `findString` and `rfindString` from a start below 0 or past the length, and `findChar`
 /// through `findString`, have a value of unknown definedness (`fnd-*`, `rfnd-*`,
 /// `fch-negative`); from a start in `0..=length` they are determined (`*-end`, `*-in-range`).
@@ -15223,9 +15225,11 @@ endmodule
     // `owise` claims on it and warns; a strict one takes no reading and proves none of them.
     // `ordChar("ab")` and `chrChar(-1)` are likewise the open point chr-ord-off-range
     // (kk:t174-chr-off-range), and `replaceAtBytes` at the end bound replaceat-end-bound
-    // (kk:t178-replaceat-end-bound). Moved: `ord-owise` was undecided (`outside-domain`),
+    // (kk:t178-replaceat-end-bound), and `substrString("abc", 1, 1)` substr-empty-range-inside
+    // (kk:t171-substr-empty-range). Moved: `ord-owise` was undecided (`outside-domain`),
     // `chr-owise` proven from a silent `\bottom` in both modes, `rpl-tail-*` decided by AM-7 in
-    // both modes.
+    // both modes; `ss-empty` and `ss-other` were undecided and are proven and disproved in the
+    // default mode (cause: KCore's row substr-empty-range-inside, default `empty-range`, `""`).
     let read_in_default_mode = [
         "upd-owise",
         "upd-negative",
@@ -15235,6 +15239,7 @@ endmodule
         "ord-owise",
         "chr-owise",
         "rpl-tail-yes",
+        "ss-empty",
     ];
     for claim in read_in_default_mode {
         assert_eq!(
@@ -15247,6 +15252,7 @@ endmodule
         ("list-off-range", "no-value"),
         ("chr-ord-off-range", "no-value"),
         ("replaceat-end-bound", "description"),
+        ("substr-empty-range-inside", "empty-range"),
     ] {
         assert!(
             output.contains(&format!(
@@ -15257,7 +15263,10 @@ endmodule
     }
     let (strict, strict_output) =
         claim_verdicts_with(&source, "OUTSIDE", "OUTSIDE-SPEC", &["--strict-readings"]);
-    for claim in read_in_default_mode.into_iter().chain(["rpl-tail-no"]) {
+    for claim in read_in_default_mode
+        .into_iter()
+        .chain(["rpl-tail-no", "ss-other"])
+    {
         assert_undecided(&strict, claim, &strict_output);
     }
     for claim in [
@@ -15268,8 +15277,6 @@ endmodule
         "dec-owise",
         "tok-owise",
         "rpl-negative",
-        "ss-empty",
-        "ss-other",
         "fnd-negative",
         "fnd-past",
         "rfnd-negative",
@@ -15300,11 +15307,13 @@ endmodule
             "{claim}: {output}"
         );
     }
-    assert_eq!(
-        claim_verdict(&verdicts, "rpl-tail-no", &output),
-        "disproved",
-        "{output}"
-    );
+    for claim in ["rpl-tail-no", "ss-other"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "disproved",
+            "{claim}: {output}"
+        );
+    }
     let vacuous = format!(
         r#"{}
 module VACUOUS-SPEC
@@ -15327,13 +15336,22 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&vacuous, "OUTSIDE", "VACUOUS-SPEC", &["--allow-vacuous"]);
-    for claim in ["vac-rpl", "vac-ss", "vac-fnd", "vac-rfnd"] {
+    for claim in ["vac-rpl", "vac-fnd", "vac-rfnd"] {
         assert_undecided(&verdicts, claim, &output);
     }
     // list-off-range's `no-value`, which a default-mode proof takes, makes these `requires`
     // false, as `L[5]`'s, and so does chr-ord-off-range's at `ordChar("ab")` (moved: `vac-ord`
-    // was undecided, `outside-domain`).
-    for claim in ["vac-upd", "vac-rng", "vac-get", "vac-fnd-end", "vac-ord"] {
+    // was undecided, `outside-domain`), and substr-empty-range-inside's `empty-range` at
+    // `substrString("abc", 1, 1)`, `""` (moved: `vac-ss` was undecided; cause: KCore's row
+    // substr-empty-range-inside). `vac-fnd-end` searches from the length, which takes no reading.
+    for claim in [
+        "vac-upd",
+        "vac-rng",
+        "vac-get",
+        "vac-fnd-end",
+        "vac-ord",
+        "vac-ss",
+    ] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",
