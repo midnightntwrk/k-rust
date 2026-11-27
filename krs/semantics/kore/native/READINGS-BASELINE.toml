@@ -115,6 +115,9 @@ strict = false
 "kk:t184-find-negative-index#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t184-find-negative-index#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t184-find-negative-index#some-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t186-replace-empty-needle#description" = { status = "uncovered", waits_on = "STRSLICE" }
+"kk:t186-replace-empty-needle#equation" = { status = "uncovered", waits_on = "STRSLICE" }
+"kk:t186-replace-empty-needle#rest" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t197-overload-ctor#as-written" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t197-overload-ctor#distinct" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t197-overload-ctor#overload-equal" = { status = "uncovered", waits_on = "MUTCOV" }
