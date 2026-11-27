@@ -1,4 +1,5 @@
 import KcoreSpec.FaithfulFamilies
+import KcoreSpec.EquationPremiseLaws
 
 set_option autoImplicit false
 
@@ -31,8 +32,6 @@ theorem and_eq_true_iff {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym
     have hqv := (h v hv).mpr rfl q hq
     exact ⟨hm, fun a _ => ⟨fun ha => hs q hq a v ha hqv, fun he => he ▸ hqv⟩⟩
   · intro h
-    have hp := h p (List.mem_cons_self ..)
-    exact ⟨hp.1, fun a ha => ⟨fun hall => (hp.2 a ha).mp (hall p (List.mem_cons_self ..)),
-      fun he q hq => ((h q hq).2 a ha).mpr he⟩⟩
+    exact ⟨(h p (.head _)).1, intersection_eq_of_each (fun q hq => (h q hq).2)⟩
 
 end KCore.EquationGuard
