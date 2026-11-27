@@ -754,4 +754,36 @@ mod tests {
         assert!(matcher.done());
         assert_eq!(kept(&matcher), Some(pattern("c")));
     }
+
+    /// A clean arrival merged into a recorded reaching state shares its verdict, so it is
+    /// reported with the readings the recorded state's match took.
+    #[test]
+    fn a_merged_clean_reach_carries_the_recorded_match_s_readings() {
+        let solver = crate::smt::NoSolver;
+        let mut matcher = StateMatcher::new(
+            StateMatchOptions {
+                target: pattern("T"),
+                proof_agreement: false,
+                chain: None,
+            },
+            &solver,
+            10,
+            ReadingMode::Default,
+        );
+        let readings = vec![ParameterReading {
+            parameter: "hook-at-declared-sort",
+            reading: "hook-carries",
+        }];
+        matcher.absorbed(
+            MatchMark::Reach {
+                term_conjunction: false,
+                readings: readings.clone(),
+            },
+            2,
+            &pattern("a"),
+            &PathDiagnostics::new_request(),
+        );
+        let reach = matcher.finish().first_clean_reach.expect("a clean reach");
+        assert_eq!((reach.depth, reach.readings), (2, readings));
+    }
 }

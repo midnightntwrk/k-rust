@@ -3910,12 +3910,12 @@ mod set_overlap_readings {
         );
         let start = pattern(&initial);
         let target = pattern("dropI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{}))");
-        let options = |matching: bool, mode: ReadingMode| ExecutionOptions {
+        let options = |matching: bool, mode: ReadingMode, proof_agreement: bool| ExecutionOptions {
             max_depth: 0,
             reading_mode: mode,
             match_states: matching.then(|| StateMatchOptions {
                 target: target.clone(),
-                proof_agreement: false,
+                proof_agreement,
                 chain: None,
             }),
             ..ExecutionOptions::default()
@@ -3924,12 +3924,12 @@ mod set_overlap_readings {
         let unread = vec![(printed(&definition, &initial), vec![], vec![], None)];
         // The matches of a run in `mode`, after checking that the rest of its result is the
         // result without `matchStates`.
-        let matched = |mode: ReadingMode| -> StateMatches {
+        let matched = |mode: ReadingMode, proof_agreement: bool| -> StateMatches {
             let run = |matching| {
                 crate::support::execute_checking_explore(
                     &definition,
                     start.clone(),
-                    options(matching, mode),
+                    options(matching, mode, proof_agreement),
                     &k_rust_backend::smt::NoSolver,
                 )
             };
@@ -3946,7 +3946,7 @@ mod set_overlap_readings {
                 crate::support::execute_explored(
                     &definition,
                     start.clone(),
-                    options(matching, ReadingMode::Default),
+                    options(matching, ReadingMode::Default, false),
                     assignment,
                 )
             };
@@ -3985,11 +3985,17 @@ mod set_overlap_readings {
             entry.reason
         };
 
-        assert_eq!(reach_readings(&matched(ReadingMode::Default)), [CARRIES]);
-        assert_eq!(
-            undecided(&matched(ReadingMode::Strict)),
-            UndecidedMatchReason::UndecidedMatch
-        );
+        // With proof agreement the proof-mode match reads the point in the run's mode too.
+        for proof_agreement in [false, true] {
+            assert_eq!(
+                reach_readings(&matched(ReadingMode::Default, proof_agreement)),
+                [CARRIES]
+            );
+            assert_eq!(
+                undecided(&matched(ReadingMode::Strict, proof_agreement)),
+                UndecidedMatchReason::UndecidedMatch
+            );
+        }
         assert_eq!(
             undecided(&explored(&[])),
             UndecidedMatchReason::UndecidedMatch
