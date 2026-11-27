@@ -15,7 +15,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 | --- | --- | --- |
 | Literal arity (Kore/Gamma.lean:176) | E | The encoding in `specFull` contains G-dv-arity at every spelling. |
 | Hook graph (Faithful.lean:353–359) | C on scalar literal tuples | See the per-head classification below. |
-| Parameter graph (Faithful.lean:360–365) | N | The arity of the declaration (Kore/Translate.lean:359) bounds the result. At an unimplemented non-raw parameter, `paramVal` reads the supplied interpretation (Evaluation.lean:237). No theory member assigns that interpretation to the parameter. |
+| Parameter graph (`Faithful.parameterGraphs`) | N in general | The arity of the declaration (Kore/Translate.lean:359) bounds the result. A free parameter reads its supplied interpretation through `paramVal` (Evaluation.lean:237). The model quantifier in `own_of_tieCheck` pairs the model with that interpretation on its own free graphs. Implemented graphs remain in `SchemaNonFreeDomains`. |
 | Value item (Faithful.lean:366–367) | C | At every Int, String and Bool spelling for which t405 states singleton denotation. Bytes alone need not have any literal singleton. |
 | Distinctness (Faithful.lean:368–371) | C | At every pair distinguished by the Int, Bool or String sentences (Spec.lean:621,655,771). Bytes alone need not distinguish even two different byte strings. |
 | Silent hook (Faithful.lean:758–762) | C | A detached head has no own graph. A retained head total on well-sorted inputs has no silent fallback instance. At a retained silent point the literal hook convention emits nothing (Spec.lean:924–934). The hook reading at foreign and cell sorts supplies only the specified nilpotence (Spec.lean:569,919). |
@@ -43,8 +43,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 
 * Value items and distinctness at Float and Bytes literals where the text writes no literal
   sentence (t405 (3) gives Float's only at literals whose values K's text states, Bytes' none).
-* The parameter graph of a symbol whose hook no registry interprets (`impl = none`): no catalogue
-  entry rules it yet.
+* The full `SchemaDomains` obligation includes free parameter graphs. The parameterized tie takes these from the model's interpretation.
 * At an uncovered function call Γ writes a fallback equation (t13). A total function must have
   a value even where no clause fixes one (t14). At a silent hook call the parsed parameter selects bottom,
   including at points without a decided row. At negative exponents of ±1, t202/t208 give fixed

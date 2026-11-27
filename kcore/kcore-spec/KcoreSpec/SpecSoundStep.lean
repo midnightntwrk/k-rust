@@ -28,7 +28,7 @@
   `StepBy` step is a step under both readings, and `specSound_t03` states the sentences over each
   reading's theory, from the tie at that theory. The tie the tree proves (`tieForwardOwn_of`, under
   its three schema hypotheses) is checked at the conventions' readings `Cs` it is run under, and
-  `specSound_tieCheck` gives the sentences over that theory. Soundness is monotone in the theory
+  `specSound_tieCheck` gives the sentences in each model with its supplied free parameter graphs. Soundness is monotone in the theory
   (`tieForwardOwn_mono`). Under undefined-rhs the text's
   rule sentences are stronger than `Γc`'s, but its closure is weaker than `Γown`'s: where a
   competitor matches with its `requires` true and its right side undefined, the text gives a
@@ -256,16 +256,48 @@ theorem tieForwardOwn_mono {T T' : Kore.Definition → Premises KoreAML.Sym}
   obtain ⟨ss, ks, hd, hown⟩ := hT k c ht
   exact ⟨ss, ks, hd, fun M hM I hI => hown M hM I fun φ hφ => hI φ (hsub k φ hφ)⟩
 
-/-- **Soundness per step and the closed form, from `TieCheck`'s tie** (`tieForwardOwn_of`, under its
-three schema hypotheses): at a text `tieCheck Rs Cs` accepts, the sentences hold over
-`TieCheck.theory Rs Cs Hs k`. The conventions' readings `Cs` (so the t03 reading) are those the tie was
-checked under. -/
-theorem specSound_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+section WithParameters
+variable (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
+    {k : Kore.Definition} {c : Semantics} (H : HookParams)
+
+local notation "cH" => c.withHooks H
+local notation "Tₕ" => (TieCheck.theory Rs Cs Hs k ∪ TieCheck.freeParameterGraphs k cH)
+
+/-- Under the three schema obligations at accepted pairs, each step evaluated with `H` gives
+the two rule-family sentences in every model whose own free parameter graphs agree with `H`.
+For a rule with no existential variables, the target itself is a successor. -/
+theorem specSound_tieCheck
+    (hdv : ∀ k c, TieCheck.tieCheck Rs Cs k c = true → TieCheck.SchemaDvArity Rs Cs Hs k c)
+    (hdom : ∀ k c, TieCheck.tieCheck Rs Cs k c = true → TieCheck.SchemaNonFreeDomains Rs Cs Hs k c)
+    (hfb : ∀ k c, TieCheck.tieCheck Rs Cs k c = true → TieCheck.SchemaFallback Rs Cs Hs k c)
+    (ht : TieCheck.tieCheck Rs Cs k cH = true) (h : (cH).coreOK = true)
+    (hdet : FnDet cH) {x y : Config cH} {r : Rule} {σ : Subst} (hs : StepBy cH r σ x y)
+    (hw : ∀ r' ∈ (cH).rules, r'.prio < r.prio → r'.needsWitness cH = true →
+      (∃ σ', PatVal cH σ' r'.lhs x.val) → r'.CondDecided cH)
+    (hc : ∀ fn ∈ (cH).fns, ∀ cl ∈ fn.clauses, cl.needsWitness cH = true → cl.CondDecided cH) :
+    (Tₕ ⊧ (den cH x.val ⇒ KoreAML.sNext (famEx cH r σ))) ∧
+    (Tₕ ⊧ (den cH y.val ⇒ famEx cH r σ)) ∧
+    (r.exs = [] → Tₕ ⊧ (den cH x.val ⇒ KoreAML.sNext (den cH y.val))) := by
+  have pass : TieCheck.tieCheckComplete Rs Cs k cH = true := ht
+  have hd := TieCheck.detachedB_of_tieCheckSound (Bool.and_eq_true_iff.mp pass).1
+  have transfer {φ : KoreAML.P} (hφ : Γown cH (TieCheck.detNames k cH) ⊧ φ) : Tₕ ⊧ φ := by
+    intro M _ I hI
+    exact hφ (TieCheck.own_of_tieCheck (c := c) H ht (hdv k cH ht) (hdom k cH ht) (hfb k cH ht)
+      M I (fun ψ hψ => hI ψ (.inl hψ)) (fun ψ hψ => hI ψ (.inr hψ)))
+  obtain ⟨hnext, htarget⟩ := Cons.sound_own_at h hdet hd hs hw hc
+  exact ⟨transfer hnext, transfer htarget, fun hex => transfer (Cons.closed_own_at h hdet hd hs hex hw hc)⟩
+
+end WithParameters
+
+/-- With no free declaration the three conclusions hold over the text theory alone, under
+the original all-pairs schema hypotheses. -/
+theorem specSound_tieCheck_noFreeParameters (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId)
     (hdv : ∀ k c, TieCheck.tieCheck Rs Cs k c = true → TieCheck.SchemaDvArity Rs Cs Hs k c)
     (hdom : ∀ k c, TieCheck.tieCheck Rs Cs k c = true → TieCheck.SchemaDomains Rs Cs Hs k c)
     (hfb : ∀ k c, TieCheck.tieCheck Rs Cs k c = true → TieCheck.SchemaFallback Rs Cs Hs k c)
-    {k : Kore.Definition} {c : Semantics} (ht : TieCheck.tieCheck Rs Cs k c = true)
+    {k : Kore.Definition} {c : Semantics} (hn : TieCheck.freeParameters c = [])
+    (ht : TieCheck.tieCheck Rs Cs k c = true)
     (h : c.coreOK = true)
     (hdet : FnDet c) {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y)
     (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
@@ -273,11 +305,14 @@ theorem specSound_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReadin
     (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
     (TieCheck.theory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
     (TieCheck.theory Rs Cs Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
-    (r.exs = [] → TieCheck.theory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val))) :=
-  have hT : TieForwardOwn (TieCheck.theory Rs Cs Hs) (TieCheck.tieCheck Rs Cs) :=
-    TieCheck.tieForwardOwn_of Rs Cs Hs hdv hdom hfb
-  ⟨(specSound_step _ hT ht h hdet hs hw hc).1, (specSound_step _ hT ht h hdet hs hw hc).2,
-    fun hex => specSound_closed _ hT ht h hdet hs hex hw hc⟩
+    (r.exs = [] → TieCheck.theory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val))) := by
+  obtain ⟨hnext, htarget, hclosed⟩ := specSound_tieCheck Rs Cs Hs (c := c) c.hooks hdv
+    (fun k c ht => (hdom k c ht).nonFree) hfb ht h hdet hs hw hc
+  have transfer {φ : KoreAML.P} (hφ : (TieCheck.theory Rs Cs Hs k ∪ TieCheck.freeParameterGraphs k c) ⊧ φ) :
+      TieCheck.theory Rs Cs Hs k ⊧ φ := by
+    intro M _ I hI
+    exact hφ fun ψ hψ => hψ.elim (hI ψ) (TieCheck.freeGraphs_of_noFreeParameters hn I ψ)
+  exact ⟨transfer hnext, transfer htarget, fun hex => transfer (hclosed hex)⟩
 
 
 /-! ## From the tie's sound part, without `SchemaFallback` -/
