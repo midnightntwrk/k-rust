@@ -16339,3 +16339,100 @@ fn stopping_at_branches_an_instance_step_goes_on_beside_its_open_alternative() {
     );
     assert!(matches!(path.halt_reason, HaltReason::Stuck), "{path:#?}");
 }
+
+/// kk:t493 + a8 option 3, a priority decision under a satisfiable `requires`: `h(X) => b(X)
+/// requires X = c` (priority 40) above `h(Y) => d()` (priority 60), from the symbolic `h(Z)`,
+/// by the all-successors step and the sequential one. At the constructor `g` the higher rule's
+/// match `X = Z` is the only one, so where `Z = c` fails no instance of it applies, and the
+/// lower rule takes exactly that remainder: `d()` is a successor, and nothing is left open. At
+/// the declared function `f` the match is one instance: where `Z = c` fails, another argument
+/// with `f`'s value at `Z` may satisfy the `requires`, and the higher rule then blocks the lower
+/// one there. So the remainder is not shown to be the lower rule's: `d()` is no successor, and
+/// the remainder `f(Z)` is undecided, naming `f`'s missing injectivity.
+#[test]
+fn an_instance_group_hands_no_remainder_to_a_lower_priority() {
+    let solver = FixedSolver {
+        satisfiability: Ok(Satisfiability::Sat),
+        validity: Ok(Validity::Contingent),
+    };
+    let requires = r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())";
+    for head in ["g", "f"] {
+        let definition = instance_step_definition(&[
+            (
+                &format!("{head}{{}}(X:SortS{{}})"),
+                Some(requires),
+                "b{}(X:SortS{})",
+                r#"UNIQUE'Unds'ID{}("instance-high"), priority{}("40")"#,
+            ),
+            (
+                &format!("{head}{{}}(Y:SortS{{}})"),
+                None,
+                "d{}()",
+                r#"UNIQUE'Unds'ID{}("instance-low"), priority{}("60")"#,
+            ),
+        ]);
+        let subject = Pattern {
+            term: internal_term(&definition, &format!("{head}{{}}(Z:SortS{{}})")),
+            constraints: Vec::new(),
+        };
+        let lower = internal_term(&definition, "d{}()");
+        for (mode, result) in [
+            (
+                "all",
+                rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver),
+            ),
+            (
+                "sequential",
+                rewrite_step_sequential_with_solver(
+                    &definition,
+                    &subject,
+                    &mut FreshCounter::default(),
+                    &solver,
+                ),
+            ),
+        ] {
+            let RewriteResult::Branch {
+                branches,
+                remainder,
+                ..
+            } = &result
+            else {
+                panic!("{head}, {mode}: the step branches: {result:#?}");
+            };
+            assert!(
+                branches
+                    .iter()
+                    .any(|applied| applied.unique_id == "instance-high"),
+                "{head}, {mode}: {result:#?}"
+            );
+            let reaches_lower = branches
+                .iter()
+                .any(|applied| applied.pattern.term == lower);
+            if head == "g" {
+                assert!(reaches_lower, "{head}, {mode}: {result:#?}");
+                assert!(
+                    remainder
+                        .as_ref()
+                        .is_none_or(|remainder| remainder.indeterminate.is_none()),
+                    "{head}, {mode}: {result:#?}"
+                );
+            } else {
+                assert!(!reaches_lower, "{head}, {mode}: {result:#?}");
+                let remainder = remainder
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("{head}, {mode}: a remainder: {result:#?}"));
+                assert_eq!(remainder.pattern.term, subject.term, "{head}, {mode}");
+                assert!(
+                    matches!(
+                        &remainder.indeterminate,
+                        Some(UndecidedStep::Indeterminate(IndeterminateReason::UnstatedFact {
+                            rule_id,
+                            fact: MissingFact::Injectivity(symbol),
+                        })) if rule_id == "instance-high" && symbol.to_string() == "f"
+                    ),
+                    "{head}, {mode}: {result:#?}"
+                );
+            }
+        }
+    }
+}
