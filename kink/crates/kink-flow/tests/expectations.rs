@@ -242,9 +242,7 @@ fn a_pending_marker_accounts_for_a_consistency_open_row_and_lapses_on_a_verdict(
         reason: "the check does not refute C against notBool C".to_owned(),
     };
     let markers = ["open", "killed", "timeout", "inconsistent"].map(marker);
-    let refused = |id: &str, reason: &str| {
-        json!({"id": id, "status": "not-admitted", "expect": null, "reason": reason})
-    };
+    let refused = |id: &str, reason: &str| json!({"id": id, "status": "not-admitted", "expect": null, "reason": reason});
     let mut rows = vec![
         refused("open", CONSISTENCY_OPEN),
         row("killed", "killed", None),
@@ -262,14 +260,21 @@ fn a_pending_marker_accounts_for_a_consistency_open_row_and_lapses_on_a_verdict(
     let open = &rows[0]["expectation"];
     assert_eq!(open["verdict"], "pending");
     assert_eq!(
-        (&open["pending"]["ticket"], &open["pending"]["reason"], &open["pending"]["outcome"]),
+        (
+            &open["pending"]["ticket"],
+            &open["pending"]["reason"],
+            &open["pending"]["outcome"]
+        ),
         (
             &json!("T-open"),
             &json!("the check does not refute C against notBool C"),
             &json!("pending")
         )
     );
-    assert!(open["detail"].as_str().unwrap().contains("T-open"), "{open}");
+    assert!(
+        open["detail"].as_str().unwrap().contains("T-open"),
+        "{open}"
+    );
     // The killed row keeps the expectation it has without the marker.
     assert_eq!(rows[1]["expectation"]["verdict"], "holds");
     assert_eq!(rows[1]["expectation"]["pending"]["outcome"], "lapsed");
@@ -281,7 +286,10 @@ fn a_pending_marker_accounts_for_a_consistency_open_row_and_lapses_on_a_verdict(
     // A pending row is listed as no expectation's: not killed, waived or accounted for.
     for key in ["holds", "does-not-hold", "inconclusive", "waived", "lapsed"] {
         assert!(
-            !expectations[key].as_array().unwrap().contains(&json!("open")),
+            !expectations[key]
+                .as_array()
+                .unwrap()
+                .contains(&json!("open")),
             "{key}: {expectations}"
         );
     }
@@ -291,7 +299,10 @@ fn a_pending_marker_accounts_for_a_consistency_open_row_and_lapses_on_a_verdict(
                "mismatches": []})
     };
     let lines = expectation_lines(&document(rows.clone()));
-    assert!(!lines.iter().any(|line| line.starts_with("mutation open:")), "{lines:?}");
+    assert!(
+        !lines.iter().any(|line| line.starts_with("mutation open:")),
+        "{lines:?}"
+    );
     let lapsed = lines
         .iter()
         .filter(|line| line.starts_with("mutation killed:"))
@@ -299,7 +310,12 @@ fn a_pending_marker_accounts_for_a_consistency_open_row_and_lapses_on_a_verdict(
     assert_eq!(lapsed.len(), 1, "{lines:?}");
     assert!(lapsed[0].contains("drop `pending`"), "{lapsed:?}");
     // Each row alone: pending 0, lapsed 1, timeout 3, inconsistent 2.
-    for (at, exit) in [(0, EXIT_YES), (1, EXIT_NO), (2, EXIT_UNANSWERED), (3, EXIT_UNASKED)] {
+    for (at, exit) in [
+        (0, EXIT_YES),
+        (1, EXIT_NO),
+        (2, EXIT_UNANSWERED),
+        (3, EXIT_UNASKED),
+    ] {
         assert_eq!(
             run_status(&document(vec![rows[at].clone()])),
             exit,

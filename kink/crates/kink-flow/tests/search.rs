@@ -1155,10 +1155,7 @@ note = "right-hand side"
 
         let (lapsed, lapsed_lock) = run_list("pending-lapsed", list("", marker));
         assert_eq!(verdicts(&lapsed), verdicts(&plain));
-        assert_eq!(
-            kink_flow::cli::run_status(&lapsed),
-            kink_flow::cli::EXIT_NO
-        );
+        assert_eq!(kink_flow::cli::run_status(&lapsed), kink_flow::cli::EXIT_NO);
         assert_eq!(
             mutation(&lapsed, "sgn-plus-one")["expectation"]["pending"]["outcome"],
             "lapsed"

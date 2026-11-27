@@ -204,9 +204,7 @@ fn a_pending_marker_moves_only_a_consistency_open_row_and_a_verdict() {
         ticket: "T-1".to_owned(),
         reason: "the check does not refute C against notBool C".to_owned(),
     };
-    let run = |rows: Vec<serde_json::Value>| {
-        json!({"spec": {"outcome": "admitted"}, "programs": [], "mutations": rows, "mismatches": []})
-    };
+    let run = |rows: Vec<serde_json::Value>| json!({"spec": {"outcome": "admitted"}, "programs": [], "mutations": rows, "mismatches": []});
     let reasons = [
         None,
         Some(CONSISTENCY_OPEN),

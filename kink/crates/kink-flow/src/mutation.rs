@@ -807,7 +807,14 @@ fn mutation(
     known_keys(
         entry,
         &key,
-        &["id", "misunderstanding", "note", "expect", "pending", "edit"],
+        &[
+            "id",
+            "misunderstanding",
+            "note",
+            "expect",
+            "pending",
+            "edit",
+        ],
     )?;
     let marker = entry
         .get("pending")

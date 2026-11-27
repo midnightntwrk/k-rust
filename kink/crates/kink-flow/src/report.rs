@@ -2136,15 +2136,14 @@ pub fn pending_lapsed(expectation: &Value) -> bool {
 /// each whose marker has lapsed, in row order, each as `{id, ticket}`, and `count` the number of
 /// `rows`; `None` where no marker names a row of the run, so a document without one is the
 /// document it was before markers.
-pub fn check_pending(
-    mutations: &mut [Value],
-    markers: &[crate::PendingMarker],
-) -> Option<Value> {
+pub fn check_pending(mutations: &mut [Value], markers: &[crate::PendingMarker]) -> Option<Value> {
     let mut held = Vec::new();
     let mut lapsed = Vec::new();
     let mut marked = false;
     for row in mutations.iter_mut() {
-        let Some(marker) = markers.iter().find(|marker| row["id"] == marker.mutation.as_str())
+        let Some(marker) = markers
+            .iter()
+            .find(|marker| row["id"] == marker.mutation.as_str())
         else {
             continue;
         };

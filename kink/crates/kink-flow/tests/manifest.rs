@@ -1877,10 +1877,16 @@ fn a_pending_marker_names_a_ticket_and_a_reason_and_nothing_else() {
     // The mutation itself is the mutation without the marker.
     assert_eq!(
         list.mutations,
-        kink_flow::MutationList::decode(&marked("")).unwrap().mutations
+        kink_flow::MutationList::decode(&marked(""))
+            .unwrap()
+            .mutations
     );
     for (pending, key, message) in [
-        ("pending = \"T-1\"", "mutation \"m\".pending", "expected a table"),
+        (
+            "pending = \"T-1\"",
+            "mutation \"m\".pending",
+            "expected a table",
+        ),
         (
             "pending = { ticket = \"T\", reason = \"r\", zz = 1 }",
             "mutation \"m\".pending.zz",
@@ -1945,15 +1951,15 @@ fn a_pending_marker_names_a_ticket_and_a_reason_and_nothing_else() {
     ))
     .unwrap();
     list.check_flow(&decode(&waiver("plain")).unwrap()).unwrap();
-    let error = list
-        .check_flow(&decode(&waiver("m")).unwrap())
-        .unwrap_err();
+    let error = list.check_flow(&decode(&waiver("m")).unwrap()).unwrap_err();
     assert_eq!(error.key, "mutation \"m\".pending", "{error:?}");
     assert!(error.message.contains("keep one of them"), "{error:?}");
 
     // A mutations directory qualifies the marker's id as it qualifies the mutation's.
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("kink-flow-pending-directory-{}", std::process::id()));
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "kink-flow-pending-directory-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
