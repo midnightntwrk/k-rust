@@ -1143,9 +1143,8 @@ pub struct DischargeCounts {
 /// that reading gives. A head that states its own definedness gets the same answer from the
 /// sentence, so it rests on nothing; a definition without such heads records nothing.
 ///
-/// The reading's source is the catalogue entry `kk:t491-anywhere-production-value`; its default
-/// is pending KCore's registry row, and until that row lands krust records it under the
-/// orchestrator's ruling (c) of 2026-11-27. Such heads arise from krust's own from-source
+/// The reading's source is the catalogue entry `kk:t491-anywhere-production-value`, whose
+/// registry row decides it as the default. Such heads arise from krust's own from-source
 /// translation, which emits `value-production` without a functional axiom where kompile writes
 /// `functional` and the axiom; that gap is a translation mutant (KK-ANYWHERE-VALUE in
 /// `native/TICKETS.toml`, krust's ticket krust-frontend-value-production-follows-t491), not the
@@ -1174,8 +1173,9 @@ pub struct DischargeCounts {
 ///   depends on the reading. Every other injective symbol records it: a plain symbol with no
 ///   such sentence, and a partial function, whose role gives at most one value but no
 ///   definedness, which the default would state and attribute-only does not. Beside a function
-///   role krust also reads `injective{}()` as injectivity, which is the row's
-///   `injectivity-axiom` reading (`term::SymbolAttributes::head_role`), not recorded here.
+///   role krust does not read `injective{}()` as injectivity either
+///   (`term::SymbolAttributes::head_role`), so the row's `injectivity-axiom` reading is taken
+///   nowhere.
 ///
 /// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
 /// and no run stops at it.
@@ -2862,8 +2862,7 @@ impl BackendDefinition {
     /// At a head whose definedness no written sentence states (no `functional` axiom, no
     /// constructor; `term::SymbolAttributes::owes_definedness`) the answer rests on the reading
     /// `kk:t491-anywhere-production-value#is-value` and nothing else; the entry's mutant
-    /// `#may-denote-nothing` withholds it. The default is pending KCore's registry row; until
-    /// that row lands, krust records it under the orchestrator's ruling (c) of 2026-11-27. The
+    /// `#may-denote-nothing` withholds it. `is-value` is the registry's decided default. The
     /// answer is reached at load (the discharge of rewrite-rule definedness) and at run time
     /// alike, so the reading is recorded once, on the definition ([`Self::load_readings`]), and
     /// every default-mode run over it takes it. Where it is reached is asked of
@@ -3867,8 +3866,7 @@ impl BackendDefinition {
     /// (kk:t491-anywhere-production-value#is-value), recorded where the signature has a
     /// `value-production` head whose definedness no written sentence states
     /// ([`Self::irreducible_application_is_defined`]). Its source is the catalogue entry
-    /// `kk:t491-anywhere-production-value`; its default is pending KCore's registry row, and
-    /// until that row lands krust records it under the orchestrator's ruling (c) of 2026-11-27.
+    /// `kk:t491-anywhere-production-value`, whose registry row decides it as the default.
     /// It covers how this backend reads what krust's frontend emits, `value-production` without
     /// a functional axiom, which is a translation mutant of kompile's (KK-ANYWHERE-VALUE), not
     /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text

@@ -15,9 +15,8 @@
 //! application of a `value-production` head whose definedness no written sentence states is
 //! defined (`BackendDefinition::irreducible_application_is_defined`), which the load's discharge
 //! of rewrite-rule definedness and every run's `\ceil` decisions read. Its source is the
-//! catalogue entry `kk:t491-anywhere-production-value`; its default is pending KCore's registry
-//! row, and until that row lands krust records it under the orchestrator's ruling (c) of
-//! 2026-11-27.
+//! catalogue entry `kk:t491-anywhere-production-value`, whose registry row decides it as the
+//! default.
 //!
 //! The fixture's `vp` is such a head: plain (`anywhere` alone, `kk:t490`), and, in one row, with
 //! the attributes krust's Rust target writes (`function` beside the marker). Both are what krust's

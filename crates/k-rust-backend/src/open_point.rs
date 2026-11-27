@@ -201,8 +201,7 @@ impl OpenPoint {
     /// and every default-mode run over it carries it ([`take_load_readings`]). A strict run stops
     /// at it, and an Explore run that does not assign it needs it, where a step rests on it: a
     /// run-time use of the discharge, or a step by a rule whose definedness the load discharged
-    /// through it ([`rests_on_load_reading`]). The default is pending KCore's registry row; until
-    /// that row lands, krust records it under the orchestrator's ruling (c) of 2026-11-27.
+    /// through it ([`rests_on_load_reading`]). `is-value` is the registry's decided default.
     pub const ANYWHERE_PRODUCTION_VALUE: Self = Self {
         parameter: "anywhere-production-value",
     };
@@ -351,10 +350,8 @@ pub(crate) const ZERO: &str = "zero";
 pub(crate) const DESCRIPTION: &str = "description";
 /// kk:t491-anywhere-production-value's reading `is-value`: an application of a
 /// `value-production` symbol that no equation reduces is a value of its sort, so it is defined
-/// wherever its arguments are; it need not be a value apart from the others (no freeness). Its
-/// source is the catalogue entry `kk:t491-anywhere-production-value`; as the default it is
-/// pending KCore's registry row, and krust records it under the orchestrator's ruling (c) of
-/// 2026-11-27 until that row lands.
+/// wherever its arguments are; it need not be a value apart from the others (no freeness). It is
+/// the registry's decided default of `anywhere-production-value`.
 pub(crate) const IS_VALUE: &str = "is-value";
 /// `is-value` of `anywhere-production-value` ([`IS_VALUE`]), the reading the definedness
 /// discharge of an irreducible `value-production` application rests on at a head whose
@@ -420,14 +417,10 @@ fn registry_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
     }
 }
 
-/// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order (as of KCore's
-/// `q-reg-open` at c4159639b), then KCore's draft rows `total-attribute-meaning`
-/// (kk:t464-total-attribute-alone) and `injective-attribute-meaning`
-/// (kk:t493-injective-attribute-alone), and, last, `anywhere-production-value`
-/// (kk:t491-anywhere-production-value), whose rows KCore lands with its post-integration batch.
-/// `anywhere-production-value`'s default `is-value` is pending that row, not decided by the
-/// registry: krust records it under the orchestrator's ruling (c) of 2026-11-27. Until the three
-/// rows land, the registry's equality tests fail on them alone.
+/// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order, the last three
+/// `total-attribute-meaning` (kk:t464-total-attribute-alone), `injective-attribute-meaning`
+/// (kk:t493-injective-attribute-alone) and `anywhere-production-value`
+/// (kk:t491-anywhere-production-value), all decided.
 pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
@@ -1095,10 +1088,8 @@ pub(crate) fn reading_free<R>(action: impl FnOnce() -> R) -> R {
 /// before its first step, on every path, as it takes its request's own out-of-range literals.
 /// It is coarse: a run that never meets an application the reading decides still records it.
 ///
-/// - Default mode takes each and records it in the scope: the mirror's default (for
-///   `anywhere-production-value` one pending KCore's registry row, recorded under the
-///   orchestrator's ruling (c) of 2026-11-27), or a reading weaker than the default that only
-///   withholds ([`load_reading_withholds_only`]).
+/// - Default mode takes each and records it in the scope: the registry's default, or a reading
+///   weaker than the default that only withholds ([`load_reading_withholds_only`]).
 /// - An Explore scope that assigns the reading takes it as default mode does; one that assigns
 ///   the parameter another reading records a gap ([`GapCause::NotComputed`]): the load computed
 ///   its verdicts under the default only, so the run's ends are not the assignment's.

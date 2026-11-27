@@ -443,11 +443,6 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "overload-uncovered-arguments",
             "cell-below-its-collection",
             "float-abs-zero",
-            // Removed by krust-plain-t491-recorded's land commit, together with their
-            // PENDING_ROWS lines.
-            "total-attribute-meaning",
-            "injective-attribute-meaning",
-            "anywhere-production-value",
             // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
             "constructor-term-value-count",
             // Recorded nowhere on main, found by the follows audit; the first two share ticket
