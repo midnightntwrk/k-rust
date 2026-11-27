@@ -3090,9 +3090,20 @@ impl BackendDefinition {
         }
         validate_alias_declarations(ordered, &sorts)?;
 
+        // The compiler errata are out of the theory before anything reads a sentence: no fact,
+        // algebraic or stated, comes from one, and none is classified.
+        let declarations = errata::Declarations::indexed(definition);
+        let left_out = left_out_errata(&declarations, preorder);
+        let left_out_positions = left_out
+            .iter()
+            .map(|left_out| (&*left_out.module, left_out.index))
+            .collect::<BTreeSet<_>>();
         let mut algebraic_facts = BTreeMap::<Name, AlgebraicAxioms>::new();
         for module in ordered {
-            for sentence in &module.sentences {
+            for (index, sentence) in module.sentences.iter().enumerate() {
+                if left_out_positions.contains(&(module.name.as_str(), index)) {
+                    continue;
+                }
                 let kore::Sentence::Axiom {
                     pattern,
                     attributes,
@@ -3116,7 +3127,7 @@ impl BackendDefinition {
         // A sentence at a named silence is passed the same way: read as no fact, left out of no
         // theory, classified as no rule, and kept on the definition by its position.
         let reading = k_rust_kore::kore::stated_facts::stated_facts_of(
-            &k_rust_kore::kore::errata::Declarations::indexed(definition),
+            &declarations,
             ordered.iter().copied(),
         );
         let stated_facts = reading.facts;
@@ -3206,7 +3217,6 @@ impl BackendDefinition {
             &crate::nesting::Aliases(alias_heights),
         )?;
         let deepest = declared.max(verified);
-        let left_out = left_out_errata(definition, preorder);
         crate::nesting::with_stack(deepest, || {
             Self::internalize_axioms(
                 preorder,
@@ -4799,29 +4809,26 @@ fn inhabited_sorts(definition: &BackendDefinition) -> BTreeSet<ClosedSort> {
     }
 }
 
-/// The axioms of `modules` that the load leaves out as compiler errata: each whose form, read in
-/// the whole text `definition` (`errata::matching`, the function the frontend's emission and the
-/// comparison of KORE texts also call), is an erratum the backend excludes.
+/// The sentences of `modules` that the load leaves out as compiler errata: each whose form, read
+/// in the whole text `declarations` indexes, is an erratum (`errata::matching_in`, the function
+/// the frontend's emission and `erratumSentences` also call), so the three leave out the same
+/// sentences.
 ///
-/// That is [`Erratum::T446`] (kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)): the
-/// one-step no-junk sentence at the sort of a `Set` or `Map` cell collection, which K's text does
-/// not state and which every implementation drops by that entry's id, scoped by
-/// kk:t405-hook-attribute [ruling.kore] (5), never silently. It is left out by its form, whoever
-/// wrote the text, before any theory reads it; [`BackendDefinition::left_out_errata`] names each.
+/// An erratum's ruling says the sentence is not in the theory of the K text, so it is in no
+/// theory the load builds: no fact, algebraic or stated, is read from it, and it is classified as
+/// nothing. That holds of [`Erratum::T35`] (kk:t35-set-concat-overlap), whose sentence states
+/// `K K = K` where the concatenation has no value; of [`Erratum::T100`] (kk:t100-ctor-unit),
+/// whose sentence the unit law of its symbol makes false; and of [`Erratum::T446`]
+/// (kk:t446-cell-collection-nojunk-erratum), whose sentence K's text does not state. Each is
+/// left out by its form, whoever wrote the text, and never silently:
+/// [`BackendDefinition::left_out_errata`] names each by the entry that rules it.
 ///
-/// [`Erratum::T35`]'s sentence is not left out here: what the backend does with it is unchanged
-/// (an equation tagged `idem` is dropped by its tag, `rule::algebraic_axiom_roots`). Nor is
-/// [`Erratum::T100`]'s: the load reads no fact from it (`stated_facts`), so no theory the load
-/// builds states it, and its classification is unchanged (`rule::classify_axiom`).
-///
-/// The declarations are indexed once (`errata::matching_in`): T100's shape is every no-confusion
-/// axiom's, so a scan per axiom would read the declarations once for each of them.
+/// The declarations are indexed once: T100's shape is every no-confusion axiom's, so a scan per
+/// axiom would read the declarations once for each of them.
 fn left_out_errata(
-    definition: &kore::Definition,
+    declarations: &errata::Declarations<'_>,
     modules: &[&kore::Module],
 ) -> Vec<LeftOutErratum> {
-    let declarations = errata::Declarations::indexed(definition);
-    let declarations = &declarations;
     modules
         .iter()
         .flat_map(|module| {
@@ -4829,14 +4836,8 @@ fn left_out_errata(
                 .sentences
                 .iter()
                 .enumerate()
-                .filter(|(_, sentence)| matches!(sentence, kore::Sentence::Axiom { .. }))
                 .filter_map(move |(index, sentence)| {
-                    let erratum = errata::matching_in(declarations, sentence)?;
-                    let excluded = match erratum {
-                        Erratum::T446 => true,
-                        Erratum::T35 | Erratum::T100 => false,
-                    };
-                    excluded.then(|| LeftOutErratum {
+                    errata::matching_in(declarations, sentence).map(|erratum| LeftOutErratum {
                         module: Name::from(module.name.as_str()),
                         index,
                         erratum,

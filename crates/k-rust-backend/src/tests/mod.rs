@@ -3,6 +3,7 @@
 mod associate;
 mod bindings;
 mod cell_collection_no_junk;
+mod left_out_errata;
 mod constructor_schemas;
 mod coverage;
 mod definedness;
