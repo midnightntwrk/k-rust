@@ -1811,6 +1811,35 @@ impl<'a> Matcher<'a> {
                 None => self.undecided(UndecidedReason::OpenSorts(pattern, subject)),
             };
         }
+        // A cell below its collection (registry row `cell-below-its-collection`, decided
+        // `one-cell-collection`, kk:t260-cell-collection-subsort): `inj{C, Y}(c)` is the collection
+        // of the one instance `c`, so the operand at the instance sort is compared, as that
+        // collection, with the other at the collection's sort. Where the collection is not built
+        // (a Map instance whose key no constructor shows) the pair is left open, not refuted.
+        if let Some(definition) = self.definition {
+            if pattern_is_subsort
+                && definition.is_cell_collection_of(subject_source, pattern_source)
+            {
+                return match definition.one_instance_collection(subject_source, pattern_term) {
+                    Some(lifted) => {
+                        self.enqueue(lifted, subject_term.clone());
+                        Ok(())
+                    }
+                    None => self.defer(pattern, subject),
+                };
+            }
+            if subject_is_subsort
+                && definition.is_cell_collection_of(pattern_source, subject_source)
+            {
+                return match definition.one_instance_collection(pattern_source, subject_term) {
+                    Some(lifted) => {
+                        self.enqueue(pattern_term.clone(), lifted);
+                        Ok(())
+                    }
+                    None => self.defer(pattern, subject),
+                };
+            }
+        }
         if pattern_is_subsort && self.may_be_injected_from(subject_term, pattern_source) {
             let pattern_term =
                 Term::injection(*pattern_source, *subject_source, pattern_term.clone());
@@ -2730,6 +2759,10 @@ impl<'a> Matcher<'a> {
             Ok(true) => {
                 let subject = if subject_sort == variable.sort {
                     subject
+                } else if let Some(definition) = self.definition {
+                    // A cell bound at its collection's sort is the one-instance collection
+                    // (`cell-below-its-collection`, `BackendDefinition::canonical_injection`).
+                    definition.canonical_injection(subject_sort, variable.sort, subject)
                 } else {
                     Term::injection(subject_sort, variable.sort, subject)
                 };

@@ -342,6 +342,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "literal.rs reads residue and records it (OpenPoint::MINT_LITERAL_OUT_OF_RANGE)",
     ),
     row(
+        "cell-below-its-collection",
+        "follows",
+        "definition::BackendDefinition::canonical_injection builds one-cell-collection in, recording nothing: inj{XCell, XCellSet}(c) is XCellSetItem(c), at a Map collection the binding of c's first subcell to c, and inj{XCell, T}(c) above the collection is inj{XCellSet, T} of that collection, wherever the internalizer, the matcher or the unifier builds or meets it; a Map instance whose key no constructor shows keeps its injection and the matcher and unifier leave it open, and a LIST.List collection, which the cell-collection reader test does not cover, is not read",
+    ),
+    row(
         "equation-nonexecutable-beside-owise",
         "follows",
         "undecided: simplify::scan stops at open(equation-nonexecutable-beside-owise) in every mode (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)",
@@ -589,10 +594,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "rewrite-free-set-variable",
         problem: "a rewrite rule's left-side set variable loads (rule.rs refuses only an unbound one, UnboundSetVariable) and Matcher::match_variable binds it to one subterm, so a(@X) => b(@X) gives a(c) the one successor b(c): model-condition's stated successor read as the only one, not outside-step; nothing recorded",
-    },
-    BlockedRow {
-        row: "cell-below-its-collection",
-        problem: "apart, not the default one-cell-collection, unrecorded: inj{XCell, XCellSet}(c) stays an injection; a rule's collection pattern is refuted against it by term::head::compare_roots (DifferentSymbols) and, under inj into KItem, by Matcher::may_be_injected_from (DifferentSorts)",
     },
     BlockedRow {
         row: FLOAT_ABS_ZERO,

@@ -296,7 +296,7 @@ fn every_row_of_the_registry_and_the_pending_set_has_one_krust_disposition() {
 /// shrink, as krust's behaviour is changed to conform to a ruling, so a new entry needs this
 /// test changed too.
 #[test]
-fn the_blocked_rows_are_exactly_the_known_five() {
+fn the_blocked_rows_are_exactly_the_known_ones() {
     let blocked: Vec<&str> = BLOCKED.iter().map(|entry| entry.row).collect();
     assert_eq!(
         blocked,
@@ -304,7 +304,6 @@ fn the_blocked_rows_are_exactly_the_known_five() {
             "overload-uncovered-arguments",
             "priority-not-a-numeral",
             "rewrite-free-set-variable",
-            "cell-below-its-collection",
             "float-abs-zero",
         ]
     );
