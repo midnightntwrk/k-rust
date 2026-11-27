@@ -826,7 +826,9 @@ inductive ReadingNote where
   An equation reads the conjunction as the strict conjunction of the Bᵢ (`conjTerms`), the K
   sequence of the Bᵢ `_==K_` that of as many `true`, which is `⌈B₁ = true⌉ ∧ … ∧ ⌈Bₙ = true⌉` under
   `_==K_`'s `functional` axiom and its sentence `((K1 ==K K2) = true) = (K1 = K2)`, which a text
-  declaring `_==K_` must hold (`hookEqualityUnstated`). An equation's `ensures`, and its `requires`
+  declaring `_==K_` must hold to use that encoding. Where the declaration lacks those sentences,
+  `eqnReqCut` reads an equation's `requires` conjunct by conjunct, omitting `true = true`.
+  An equation's `ensures`, and its `requires`
   under the negation of an `[owise]` or larger-priority equation, ask the converse of the
   entailment too, so an equation reads the conjunction only where every Bᵢ is `singleValued`
   (`eqnCondTerm`). -/
@@ -2601,15 +2603,31 @@ def condCuts (N : Names) (vs : List Var) (b : Kore.Pattern) :
     let (cs, vs) ← condCutMems N vs ms
     pure (ts, cs, ps, vs)
 
-/-- An equation's `requires` B: where `condCutTaken` holds, the strict conjunction of the terms
-`condCuts` gives (none for none) and its conditions, which are `Clause.pre`'s, refused
-`patternConnective` (`\and`) where two or more terms are read and a conjunct as cut is not
-`singleValued` (as `eqnCondOK`); otherwise `eqnCondTerm` and no condition. -/
+/-- The Bool literal `b`. -/
+def boolT (b : Bool) : Term := .dv Srt.bool (.bool b)
+
+/-- `\equals{Bool,_}(b, true)`: the Bool term b is true. -/
+def isTrueC (b : Term) : Cond := .equals Srt.bool b (boolT true)
+
+/-- A Boolean intersection whose strict conjunction would need an unstated K equality law. -/
+def needsDirectGuard (N : Names) (b : Kore.Pattern) : Bool :=
+  (boolConj b).length > 1 && !isPred b && (N.eqUnstated.lookup kEq).isSome
+
+/-- An equation's `requires` B. A cut contributes its memberships to `Clause.pre`.
+For a conjunction of single-valued Bool terms, their intersection is exactly the singleton
+`true` iff each term is exactly that singleton. When the text lacks the equality law needed
+by `conjTerms`, omit reflexive `true = true` tests, keep the first remaining term as the guard
+and the remaining equalities in `Clause.pre`.
+Both forms use the same single-valuedness check, also under a priority exclusion. -/
 def eqnReqCut (N : Names) (vs : List Var) (b : Kore.Pattern) :
     Rd (Option Term × List Cond × List Var) :=
-  if condCutTaken b then do
+  let direct := needsDirectGuard N b
+  if condCutTaken b || direct then do
     let (ts, cs, ps, vs) ← condCuts N vs b
     unless ps.length ≤ 1 || singleValuedList N ps do fail .patternConnective "\\and"
+    if direct then
+      let guards := ts.filter (!Term.beq · (boolT true))
+      return (guards.head?, guards.tail.map isTrueC ++ cs, vs)
     if ts.length > 1 then N.hookEqE kEq
     pure (conjTerms ts, cs, vs)
   else do
@@ -3290,12 +3308,6 @@ def disjC : List Cond → Cond
   | p :: ps => .or p (disjC ps)
 
 /-! ## Shared -/
-
-/-- The Bool literal `b`. -/
-def boolT (b : Bool) : Term := .dv Srt.bool (.bool b)
-
-/-- `\equals{Bool,_}(b, true)`: the Bool term b is true. -/
-def isTrueC (b : Term) : Cond := .equals Srt.bool b (boolT true)
 
 /-- The text holds the `functional` sentence of the equation's function: the function has exactly
 one element at every argument list. -/
@@ -4755,7 +4767,9 @@ def clauseExclRead (N : Names) (msrc : String) (e : RawEqn) (excl : Option Kore.
         match ← need (req? r) .requiresShape with
         | none => pure (ps, evs)
         | some rq =>
-          if condCutTaken rq then do let (_, _, _, evs) ← condCuts N evs rq; pure (ps, evs)
+          if condCutTaken rq || needsDirectGuard N rq then do
+            let (_, _, _, evs) ← condCuts N evs rq
+            pure (ps, evs)
           else do let (_, evs) ← condTerm N evs rq; pure (ps, evs)
       | _ => fail .exclusionShape
     let π ← need (bs.mapM fun b => do
@@ -6645,13 +6659,12 @@ lambda terms, by its name and signature: a sort's predicate `isX : K → Bool`, 
 `project:…` of one argument, a cell's initializer `init…Cell`, a cell's absent value `no…Cell` and
 unit `.…Cell` (no argument), a cell fragment `<x>-fragment`, a cell collection's key
 `…CellMapKey` (`…CellSetKey`, `…CellListKey`), the counter's getter `getGeneratedCounterCell`,
-`getExitCode`, a lambda `#lambda…`. Name and signature are the declaration's content: `envOf`
-reads such a declaration as the generated symbol (`Env.genSyms`, its `known` names) whoever wrote
-it. A user's production of another signature under such a name (`isPrecompiledAccount(Int,
-Schedule)`) is none. -/
-def genDeclShape (s : Kore.SentenceSymbol) : Bool :=
+`getExitCode`, a lambda `#lambda…`. For a predicate the scan also checks that the module declares
+the sort X. Without X the declaration and its equations describe the text's own symbol.
+Omitting `declaresSort` tests the shape alone. -/
+def genDeclShape (s : Kore.SentenceSymbol) (declaresSort : String → Bool := fun _ => true) : Bool :=
   let n := s.symbol.ident.ident.name
-  ((dropPrefix? "Lblis" n).isSome && sortName? s.sort == some "Bool" &&
+  ((dropPrefix? "Lblis" n).any declaresSort && sortName? s.sort == some "Bool" &&
     (match s.sorts with | [a] => sortName? a == some "K" | _ => false)) ||
   ((dropPrefix? "Lblproject'Coln" n).isSome && s.sorts.length == 1) ||
   ((dropPrefix? "Lblinit" n).isSome && nameEndsWith n "Cell") ||
@@ -6687,9 +6700,9 @@ is no sentence of the library's (`kBuiltinModule?`, `isKernelSentence`): a decla
 K-REFLECTION symbol (`isReflectionSentence`), a freezer (`isFreezer`), or any declaration that is
 no cell's and not of a generated symbol's form (`genDeclShape`, `scanGenSym`). Its place decides
 none of this. -/
-def scanUserSym : Kore.Sentence → Option Kore.SentenceSymbol
+def scanUserSym (declaresSort : String → Bool) : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol s => if (isReflectionSentence (.symbol s) || isFreezer s ||
-      (!hasAttr s.attributes "cell" && !genDeclShape s)) && !isKernelSentence (.symbol s) &&
+      (!hasAttr s.attributes "cell" && !genDeclShape s declaresSort)) && !isKernelSentence (.symbol s) &&
       !isLibrarySentence (.symbol s) && !regIteSymbol s then some s else none
   | _ => none
 
@@ -7432,6 +7445,8 @@ structure ScanCtx where
   pairs : List (String × String)
   macros : List String
   cellText : Option Kore.Definition := none
+  /-- The sorts of the fixed prelude and the whole module, including when scanning one segment. -/
+  declaredSorts : List String := []
 
 /-- A sentence's class with no names but the module's cell-collection pairs and macro symbols `P`
 (`scanCtx`): what the scan reads to tell the read sentences from the others. It differs from
@@ -7510,10 +7525,10 @@ def scanMacro : Kore.Sentence → Option String
 /-- A constructor or function declaration of a generated symbol's form (`genDeclShape`) or of the
 library's `KERNEL` text (`isKernelSentence`), neither a cell nor a freezer: read as the generated
 symbol it is (`Env.genSyms`), whatever its place. -/
-def scanGenSym : Kore.Sentence → Option Kore.SentenceSymbol
+def scanGenSym (declaresSort : String → Bool) : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol x => if !hasAttr x.attributes "cell" && !isFreezer x &&
       (hasAttr x.attributes "constructor" || hasAttr x.attributes "function") &&
-      (genDeclShape x || isKernelSentence (.symbol x)) && !isLibrarySentence (.symbol x) then some x else none
+      (genDeclShape x declaresSort || isKernelSentence (.symbol x)) && !isLibrarySentence (.symbol x) then some x else none
   | _ => none
 
 def scanRefused (P : ScanCtx) (s : Kore.Sentence) : Option (RefusalReason × String) :=
@@ -7540,11 +7555,13 @@ def scanCarried (P : ScanCtx) (s : Kore.Sentence) : Option Kore.Sentence :=
 classified read, and the refused ones. -/
 def scanWith (P : ScanCtx) (l : List Kore.Sentence) : Scan :=
   let r := l.filter (isReadIn P)
-  ⟨r.filterMap scanSym, r.filterMap scanEqn, r.filterMap scanPlainSort, r.filterMap scanUserSym,
+  ⟨r.filterMap scanSym, r.filterMap scanEqn, r.filterMap scanPlainSort,
+   r.filterMap (scanUserSym P.declaredSorts.contains),
    r.filterMap scanUserHooked, r.filterMap scanKBuiltin, r.filterMap scanSimpArg,
    r.flatMap scanRewrites,
    r.filterMap scanEvent, r.filterMap scanOr, r.filterMap scanColl, r.filterMap scanHeads,
-   r.filterMap scanLocSort, l.filterMap (scanRefused P), l.filterMap scanMacro, r.filterMap scanGenSym,
+   r.filterMap scanLocSort, l.filterMap (scanRefused P), l.filterMap scanMacro,
+   r.filterMap (scanGenSym P.declaredSorts.contains),
    r.filterMap scanTokenSort, l.filterMap scanParamDecl, r.filterMap scanCarrier, l.filterMap functionalSym?,
    l.filterMap hookEqFact?, l.filterMap (scanCarried P)⟩
 
@@ -7563,7 +7580,8 @@ def scanText (l : List Kore.Sentence) : Kore.Definition :=
   ⟨[], preludeModules ++ [⟨⟨⟨""⟩⟩, l, []⟩]⟩
 
 def scanCtx (l : List Kore.Sentence) : ScanCtx :=
-  ⟨cellCollPairs l, l.filterMap scanMacro, some (scanText l)⟩
+  let k := scanText l
+  ⟨cellCollPairs l, l.filterMap scanMacro, some k, k.sortDecls.filterMap (dropPrefix? "Sort" ·.name)⟩
 
 /-- The scan of a module's sentences: at the module's context (`scanCtx`). -/
 def scan (l : List Kore.Sentence) : Scan := scanWith (scanCtx l) l
