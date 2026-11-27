@@ -401,10 +401,17 @@ def seqCtorAxioms (k : Kore.Definition) : List Kore.Axiom := Id.run do
   let other := cs.any fun d => d != ks && d != dk && (d.result = K || d.result matches .var _)
   return [noConfusionPair ks dk, noConfusionSelf ks] ++ (if other then [] else [seqNoJunkAx])
 
-/-- The sentences each finite reading states, as KORE axioms. -/
+/-- A declaration carrying `unit{}(e{}())`, the symbol shape of kk:t100-ctor-unit [ruling.kore] (4). -/
+private def hasUnitSymbol (d : SymDecl) : Bool :=
+  d.attrs.any fun a =>
+    a.head.ident.name == "unit" && a.sorts.isEmpty && (a.args matches [.app _ [] []])
+
+/-- The sentences each finite reading states, as KORE axioms.
+KCore's default takes constructor to add only the stated laws at a declaration carrying
+`unit{}(e{}())`: kk:t100-ctor-unit [ruling.kore] (4) identifies both no-confusion forms there as errata. -/
 def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
   | .ctorNoConfusion =>
-    let cs := (symDecls k).filter (hasAttr ·.attrs "constructor")
+    let cs := (symDecls k).filter fun d => hasAttr d.attrs "constructor" && !hasUnitSymbol d
     cs.map noConfusionSelf ++
       ((pairs cs).filter fun (c, d) => c.name ≠ d.name && c.result = d.result).map
         fun (c, d) => noConfusionPair c d
