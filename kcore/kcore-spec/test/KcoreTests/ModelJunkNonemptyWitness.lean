@@ -1,5 +1,5 @@
 /-
-  KCore. The junk witness (ModelJunkWitness.lean) with every sort said to be inhabited has no model:
+  KCore. The junk witness (test/KcoreTests/ModelJunkWitness.lean) with every sort said to be inhabited has no model:
   the negative half of that module's claim that `ΓSig` must not say every sort is inhabited.
 
   `ΓNonempty c` is G-nonempty, `⊤_s ≠ ⊥`, for every numbered sort `s` (`nonemptyItem`), the item
@@ -10,10 +10,10 @@
   first clause (`∃F. f(inj(F)) = true ∧ X ∈ inj(F)`, which at `x₀` is `f(x₀) = true`, since an `F`
   with `x₀ ∈ inj(F)` builds `x₀` and only it), says `f(x₀) ≠ true → f(x₀) = true`. Either way `true`
   and `false` are one element of Bool, which `Γ` refutes (`values_apart`). So `no_model`: the theory
-  of a core that `HypModel` accepts (`JunkWitness.hypModel`, ModelHas.lean) becomes inconsistent
+  of a core that `HypModel` accepts (`JunkWitness.hypModel`, test/KcoreTests/ModelJunkWitness.lean) becomes inconsistent
   once every sort is said to be inhabited.
 -/
-import KcoreSpec.ModelHas
+import KcoreTests.ModelJunkWitness
 
 set_option autoImplicit false
 set_option maxRecDepth 100000

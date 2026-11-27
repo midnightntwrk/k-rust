@@ -9,7 +9,8 @@
   reads that premise and says nothing there. It satisfies `Hyp` and `HypSound`; the decidable
   facts are kernel decisions.
 -/
-import KcoreSpec.FaithfulSound
+import KcoreSpec.WitnessCells
+import KcoreSpec.ModelHas
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -21,19 +22,6 @@ namespace Faithful
 namespace UndefRhsWitness
 
 open ML
-
-/-- The `k` cell: its sorts `KCell`, `KCellOpt` and symbols `<k>`, `noKCell`, numbered as the
-definition's first own sorts and symbols after the predicates of its two own sorts. -/
-def kIds : CellIds := { sort := nRegSorts, opt := some (nRegSorts + 1), label := nRegSyms + 2, no := some (nRegSyms + 3) }
-
-/-- The configuration `<k> K </k>` with the generated counter, as ordinary sorts, constructors
-and subsorts: the top cell's, its fragment's, the `k` cell's and the counter's. -/
-def cellSorts : List Srt := [Srt.top, Srt.topFrag, nRegSorts, nRegSorts + 1, Srt.counter, Srt.counterOpt]
-def cellCtors : List CtorSig :=
-  [⟨topLabel, [nRegSorts, Srt.counter], Srt.top⟩, ⟨topFragLabel, [nRegSorts + 1, Srt.counterOpt], Srt.topFrag⟩,
-   ⟨nRegSyms + 2, [Srt.k], nRegSorts⟩, ⟨nRegSyms + 3, [], nRegSorts + 1⟩,
-   ⟨counterLabel, [Srt.int], Srt.counter⟩, ⟨noCounter, [], Srt.counterOpt⟩]
-def cellSubsorts : List (Srt × Srt) := [(nRegSorts, nRegSorts + 1), (Srt.counter, Srt.counterOpt)]
 
 /-- `<k> X </k> <generatedCounter> N </generatedCounter> => <k> X </k> <generatedCounter> N /Int 0 </generatedCounter>`. -/
 def rule : Rule :=
@@ -115,7 +103,7 @@ theorem heval : EvalTerm c σ rule.rhs none := by
 The rule's axiom of kompile's text has no conjunct `⌈rhs⌉`: `\rewrites(lhs ∧ ⌈req = true⌉, rhs)`.
 `ΓText` is `Γ` with that axiom in place of `prioRuleK`'s. For `c` it has no model (`not_model_text`):
 the configuration `x` matches the left-hand side, so it is in `•rhs`, and `rhs` denotes nothing.
-`Γ c` itself has a model (`has_model`, ModelHas.lean). -/
+`Γ c` itself has a model (`has_model` below). -/
 
 /-- A rule's axiom without the premise `⌈rhs ∧ ens⌉`: `\rewrites(lhs ∧ ⌈req = true⌉ ∧ ¬ ⋁ competitors,
 rhs ∧ ens)`, `prioRuleK` without its conjunct `rightDef`. -/
@@ -329,6 +317,19 @@ theorem not_model_text (hpreTop : c.clausesPreTop = true) : ∀ (M : Type) (_ : 
     (restGuards_of_fns fun _ h => absurd h List.not_mem_nil)
     (exclScopeds_of_fns fun _ h => absurd h List.not_mem_nil) heval fns_headsOK hσ
     (canonVars_length c rule.vars) hag hrhss (fun g hg => hcalls g (List.mem_append_left _ hg)) b).mp hb.1
+
+section
+
+set_option maxHeartbeats 1000000
+
+theorem hypModel : Model.HypModel c :=
+  ⟨hyp, hypSound, by decide +kernel, by decide +kernel, idsOK, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+
+theorem has_model : ∃ (M : Type) (_ : Inhabited M) (I : ML.Interpretation KoreAML.Sym M), I ⊧ᴵP (Γ c ∪ Γstep c) :=
+  Model.has_model hypModel (Semantics.rulesTop_of_isTop (by decide +kernel)) (openLaws_of_plain (by decide +kernel))
+
+end
 
 end UndefRhsWitness
 

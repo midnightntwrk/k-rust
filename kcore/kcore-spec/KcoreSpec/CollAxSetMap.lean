@@ -101,26 +101,6 @@ def mapDisjointPrem (S K V e cc : String) : KoreAML.P :=
         (KoreAML.sEquals (sortP S) r (.evar ⟨2⟩) (cat cc (el 5) (.evar ⟨6⟩))))))
       (KoreAML.sExists ⟨7⟩ (sortP S) (KoreAML.sEquals (sortP S) r (.evar ⟨7⟩) (cat cc (el 4) (.evar ⟨2⟩)))))
 
-/-! ## Shape tests: each premise is the image of the ruled sentence -/
-
-section Tests
-
-private def ks (n : String) : Kore.KSort := .ctor ⟨⟨"Sort" ++ n⟩⟩ []
-private def img (ax : Kore.Axiom) : KoreAML.P := (KoreAML.trAxiom [] [] ⟨0, "t", ax⟩).pat
-
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"SET.Set", ks "Set", "u", "e", "c"⟩).getD 3 default))
-    (commPrem "Set" "c") = true := by decide
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩).getD 3 default))
-    (commPrem "Map" "c") = true := by decide
-example : Rename.renEqB (img (Spec.setDisjointAx ⟨"SET.Set", ks "Set", "u", "e", "c"⟩))
-    (setDisjointPrem "Set" "KItem" "e" "c") = true := by decide
-example : Rename.renEqB (img (Spec.mapSharedKeyAx ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩))
-    (mapSharedKeyPrem "Map" "KItem" "KItem" "e" "c") = true := by decide
-example : Rename.renEqB (img (Spec.mapDisjointAx ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩))
-    (mapDisjointPrem "Map" "KItem" "KItem" "e" "c") = true := by decide
-
-end Tests
-
 section Sem
 variable {M : Type} [Inhabited M]
 
