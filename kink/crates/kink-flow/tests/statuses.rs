@@ -5,8 +5,8 @@
 use kink_campaign::{MutantStatus, Tally, report_status_name, report_tally};
 use kink_corpus::summary::TALLY_KEYS;
 use kink_flow::cli::{
-    EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, coverage_status, exit_join, fuzz_status,
-    mutation_exit_status, query_status, run_status,
+    CONSISTENCY_OPEN, EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, coverage_status, exit_join,
+    fuzz_status, mutation_exit_status, query_status, run_status,
 };
 use kink_flow::results::RESULT_CACHE_NO_BUILD;
 use kink_flow::search::{INVALID_MUTATION, STATUSES, UNKILLABLE, status_name};
@@ -137,6 +137,58 @@ fn every_mutation_status_gives_one_exit_status() {
         mutation_exit_status("error", Some("no-comparable-program")),
         EXIT_UNASKED
     );
+}
+
+/// A mutant refused for consistency is `not-admitted` under either reason, but only a pair shown
+/// to differ (`inconsistent-mutant`) is the author's error, 2; a pair k-rust's check could not
+/// decide (`consistency-open`) is a limit of the check, so the mutation has no answer, 3, as a
+/// `timeout` has none. A mutation waiver of either row is the author's error, 2: a mutant kink
+/// did not admit has no verdict to waive.
+#[test]
+fn the_two_consistency_reasons_give_their_exit_statuses() {
+    assert_eq!(
+        mutation_exit_status("not-admitted", Some("inconsistent-mutant")),
+        EXIT_UNASKED
+    );
+    assert_eq!(
+        mutation_exit_status("not-admitted", Some(CONSISTENCY_OPEN)),
+        EXIT_UNANSWERED
+    );
+    assert_eq!(CONSISTENCY_OPEN, "consistency-open");
+    // The reason moves only a `not-admitted` row.
+    assert_eq!(
+        mutation_exit_status("error", Some(CONSISTENCY_OPEN)),
+        EXIT_UNASKED
+    );
+    let admitted = json!({"outcome": "admitted"});
+    let run = |mutations: serde_json::Value| json!({"spec": admitted, "programs": [], "mutations": mutations, "mismatches": []});
+    let row = |reason: &str| json!({"status": "not-admitted", "reason": reason});
+    assert_eq!(
+        run_status(&run(json!([row("inconsistent-mutant")]))),
+        EXIT_UNASKED
+    );
+    assert_eq!(
+        run_status(&run(json!([row(CONSISTENCY_OPEN), {"status": "killed"}]))),
+        EXIT_UNANSWERED
+    );
+    assert_eq!(
+        run_status(&run(json!([
+            row(CONSISTENCY_OPEN),
+            row("inconsistent-mutant")
+        ]))),
+        EXIT_UNASKED
+    );
+    // A waiver names the row: its expectation is inconclusive, `not-waived`, and the run is 2.
+    for reason in [CONSISTENCY_OPEN, "inconsistent-mutant"] {
+        let mut waived = row(reason);
+        waived["expectation"] = json!({
+            "verdict": "inconclusive",
+            "detail": "it has no verdict",
+            "implied": true,
+            "waiver": {"cites": [], "reason": "r", "ticket": null, "outcome": "not-waived"},
+        });
+        assert_eq!(run_status(&run(json!([waived]))), EXIT_UNASKED, "{reason}");
+    }
 }
 
 /// Parts join as 2 > 1 > 3 > 0, and a status that is none of the four counts as 2.
