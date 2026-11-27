@@ -1,6 +1,7 @@
 //! What krust's K frontend does at the registry rows it answers
 //! (`k_rust_backend::registry_rows::FRONTEND_ROWS`), on the catalogue's committed texts, each
-//! beside a contrast that shows the cause, and the disposition krust states there.
+//! beside a contrast that shows the cause, and the disposition krust states there; and at a
+//! settled frontend text that has no row.
 //!
 //! - `literal-equal-prec-regex` (`kk:t434-literal-equal-prec-regex`, default literal-first): a
 //!   literal token production and a regex matching it at its whole length, both at `prec(2)`.
@@ -8,21 +9,20 @@
 //!   alike: no reading's outcome, so krust takes neither the default nor another reading there,
 //!   and answers fewer programs than literal-first does (`weaker`). The frontend has no channel
 //!   that records a reading, and taking literal-first unrecorded would be a silent decision.
-//! - `kompile-rejected-written-definition` (`kk:t112-prio-owise-written-rejected`, default
-//!   sentences-as-written): krust loads and compiles the text kompile rejects, and its run reads
-//!   the rule's two marks as rule-owise-beside-priority's pick, which it records (`follows`).
+//! - `kk:t112-prio-owise-written-rejected`, settled at sentences-as-written, so no registry row:
+//!   krust loads and compiles the text kompile rejects (the control that kills the evidence
+//!   mutant `t112-not-a-definition-evidence`), and its run reads the rule's two marks as
+//!   rule-owise-beside-priority's pick, which it records, or, strict, stops at
+//!   `open(rule-owise-beside-priority)`.
 
 use k_rust::{
-    backend::{Backend, BackendOptions, ExecuteRequest, KoreExecutionResult},
+    backend::{Backend, BackendOptions, ExecuteRequest, KoreExecutionResult, ReadingModeArg},
     builtin::embedded,
     definition::ResolvedDefinition,
     inner::{ParseError, ProgramParser},
     k_rust_backend::{
         open_point::Parameter,
-        registry_rows::{
-            Disposition, FRONTEND_ROWS, KOMPILE_REJECTED_WRITTEN_DEFINITION,
-            LITERAL_EQUAL_PREC_REGEX, disposition,
-        },
+        registry_rows::{Disposition, FRONTEND_ROWS, LITERAL_EQUAL_PREC_REGEX, disposition},
     },
     kast::Sort,
     kompile::{
@@ -144,6 +144,11 @@ fn a_literal_level_with_a_regex_halts_and_takes_no_reading_of_literal_equal_prec
 /// `source` compiled for the Rust backend and run from the program `a(1)` at `Cmd`, in the
 /// default reading mode.
 fn run_a_of_one(source: &str) -> KoreExecutionResult {
+    run_a_of_one_in(source, ReadingModeArg::Default)
+}
+
+/// `source` compiled for the Rust backend and run from the program `a(1)` at `Cmd`, in `mode`.
+fn run_a_of_one_in(source: &str, mode: ReadingModeArg) -> KoreExecutionResult {
     let loaded = load("t112.k", source, T112_MODULE);
     let artifacts = compile_loaded_definition(&loaded, CompileOptions::default())
         .unwrap_or_else(|error| panic!("krust compiles the text: {error:?}"));
@@ -166,7 +171,10 @@ fn run_a_of_one(source: &str) -> KoreExecutionResult {
     )
     .expect("the backend loads krust's KORE");
     backend
-        .execute_kore(ExecuteRequest::new(initial))
+        .execute_kore(ExecuteRequest {
+            reading_mode: mode,
+            ..ExecuteRequest::new(initial)
+        })
         .expect("the run")
 }
 
@@ -189,14 +197,24 @@ fn leaf(result: &KoreExecutionResult) -> (String, Vec<String>) {
 /// its sentences state: `a(1)` steps by the rule marked `[owise, priority(40)]` ahead of the
 /// unmarked one (priority 50), the reading rule-owise-beside-priority's policy picks at 40
 /// (priority-attribute), which the leaf records. That is sentences-as-written's consequence (a
-/// consumer reads the text and names the reading of the two marks it takes), and the
-/// disposition is `follows`. The contrast is the first rule alone, which kompile accepts: krust
-/// reaches `b(1)` there too, recording no reading, as no other rule's order depends on the
-/// marks, so the recorded reading is the competition's and krust's acceptance of the text does
-/// not depend on the second rule, where kompile's refusal does.
+/// consumer reads the text and names the reading of the two marks it takes); the entry is settled
+/// there, so it has no registry row and krust states no disposition at it, and no frontend row
+/// or backend parameter names it. Compiling the text is the control that kills the evidence mutant
+/// `t112-not-a-definition-evidence` (a consumer that refuses the text, as kompile does). A
+/// strict run takes no reading of the two marks and stops at the step, the open-point halt
+/// naming rule-owise-beside-priority, since the unmarked rule's 50 lies between 40 and 200. The
+/// contrasts: the first rule alone, which kompile accepts, where krust reaches `b(1)` too,
+/// recording no reading, as no other rule's order depends on the marks, so the recorded reading
+/// is the competition's and krust's acceptance of the text does not depend on the second rule,
+/// where kompile's refusal does; and the text with `owise` alone on the first rule, one mark,
+/// where the unmarked rule (50) steps first to `c()`, recording no reading.
 #[test]
 fn a_definition_kompile_rejects_is_read_as_written() {
-    assert!(Parameter::named(KOMPILE_REJECTED_WRITTEN_DEFINITION).is_none());
+    assert!(
+        FRONTEND_ROWS
+            .iter()
+            .all(|row| row.entry != "kk:t112-prio-owise-written-rejected")
+    );
     let b_of_one = r#"Lblb{}(\dv{SortInt{}}("1"))"#;
     let (state, readings) = leaf(&run_a_of_one(T112_TEXT));
     assert!(state.contains(b_of_one), "{state}");
@@ -205,10 +223,23 @@ fn a_definition_kompile_rejects_is_read_as_written() {
         ["rule-owise-beside-priority#priority-attribute"],
         "{state}"
     );
-    assert_eq!(
-        frontend_disposition(KOMPILE_REJECTED_WRITTEN_DEFINITION),
-        Disposition::Follows
+    let strict = run_a_of_one_in(T112_TEXT, ReadingModeArg::Strict);
+    let (state, readings) = leaf(&strict);
+    assert!(!state.contains(b_of_one), "{state}");
+    assert_eq!(readings, Vec::<String>::new(), "{state}");
+    let strict = serde_json::to_string(&strict).expect("the result serializes");
+    assert!(
+        strict.contains("open-point") && strict.contains("rule-owise-beside-priority"),
+        "{strict}"
     );
+
+    let owise_alone = "module T112-PRIO-OWISE-WRITTEN-REJECTED\n  imports INT\n  imports \
+                       BOOL\n  syntax Cmd ::= a(Int) [symbol(a)] | b(Int) [symbol(b)] | c() \
+                       [symbol(c)]\n  configuration <k> $PGM:Cmd </k>\n  rule <k> a(X) => b(X) \
+                       </k> [owise]\n  rule <k> a(_) => c() </k>\nendmodule\n";
+    let (state, readings) = leaf(&run_a_of_one(owise_alone));
+    assert!(state.contains("Lblc{}()"), "{state}");
+    assert_eq!(readings, Vec::<String>::new(), "{state}");
 
     let first_rule_alone = "module T112-PRIO-OWISE-WRITTEN-REJECTED\n  imports INT\n  imports \
                             BOOL\n  syntax Cmd ::= a(Int) [symbol(a)] | b(Int) [symbol(b)] | c() \

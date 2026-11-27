@@ -420,19 +420,3 @@ default = "literal-first"
 reason = "Common-value: literal-first lexes abc as Kw, and prec-order leaves the lexer an arbitrary choice between Kw and Name at equal precedence, Kw among them. So Kw is the one lexing both allow, and kw(abc) parses under the default. Both readings accept the text, and every other string of a, b and c is Name under both. It holds whatever kk:t433-literal-own-prec-before-regex decides, since at equal precedence both of that entry's readings allow Kw."
 status = "decided"
 lean = "No Lean: KCore reads KORE, and lexing is a frontend matter that leaves the text's KORE unchanged. krs (the frontend) is the implementation the row binds."
-
-[[parameter]]
-name = "kompile-rejected-written-definition"
-entry = "kk:t112-prio-owise-written-rejected"
-default = "sentences-as-written"
-reason = "The one admissible reading. not-a-definition has no basis in K's text: the entry's ruling (1) finds no sentence of the manual saying that a definition kompile rejects has no meaning, and its only ground is kompile's rejection. It makes a text's meaning kompile's acceptance of it, and the standing decision on evidence columns (owner, 2026-11-27) holds that no implementation is the truth: kompile's output is evidence about a text, not its meaning. So not-a-definition is no hypothesis about what the text states, and sentences-as-written remains. The two rules are the text; the rule's two priority marks are row rule-with-two-priorities's point (kk:t410-two-priority-attributes), decided there."
-status = "decided"
-lean = "KCore reads KORE and follows the default where the KORE is read: the rule's two marks reach the reader as two priority attributes, read by rule-with-two-priorities (Parse.priorityGuard, Spec.numOf). That kompile validates the KORE it wrote and rejects it is a kompile column, not KCore's."
-kind = "depart"
-columns = [
-  { source = "text", relation = "unsettled", outcome = "unsettled", evidence = "krs/semantics/kore/texts/t112-prio-owise-written-rejected/entry.toml" },
-  { source = "kompile", relation = "departs", outcome = "rejects the written definition (exit 113)", mutant = "t112-not-a-definition-evidence", evidence = "krs/semantics/kore/texts/t112-prio-owise-written-rejected/entry.toml" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "llvm", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]

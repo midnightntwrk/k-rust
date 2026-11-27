@@ -278,14 +278,25 @@ fn check_rule(
             }
         }
     }
-    // `owise` is itself a priority (the rule applies only where no rule of its group with a
-    // higher priority does), so with `priority` the rule states its rank twice: two different
-    // ranks contradict each other, and equal ones say nothing the single attribute does not.
-    // Every consumer reads one rank per rule, so the pair is rejected whatever the value. On a
-    // simplification rule both are already rejected above.
+    // `owise` is itself a priority (200), so with `priority` the rule states its rank twice, and
+    // no sentence of K's text says which mark holds. A rewrite rule's axiom carries both marks
+    // as written, and the backend reads them as the registry row rule-owise-beside-priority
+    // (`kk:t424-rewrite-owise-beside-another-priority`), recording the reading it takes, so a
+    // rewrite rule with both is a definition, read as its sentences state
+    // (`kk:t112-prio-owise-written-rejected`, settled at sentences-as-written). A macro or
+    // alias rule's rank is read here in the frontend by one mark (`expand_macros`'s
+    // `macro_priority`), and a function or anywhere rule's equation is the other point,
+    // equation-owise-beside-priority, so the pair is still refused on those. On a simplification
+    // rule both are already rejected above.
+    let equation_or_macro = attributes.has(AttributeKey::Anywhere)
+        || is_macro_rule(rule, productions)
+        || productions
+            .attributes_for(&LabelHead::from(&match_rule_label(rule)))
+            .is_some_and(|attributes| attributes.has(AttributeKey::Function));
     if attributes.has(AttributeKey::Owise)
         && attributes.has(AttributeKey::Priority)
         && !attributes.has(AttributeKey::Simplification)
+        && equation_or_macro
     {
         diagnostics.push(invalid_attribute(
             "owise attribute cannot be combined with a priority attribute: owise already gives the rule its priority.",

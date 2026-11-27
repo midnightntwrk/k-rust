@@ -263,9 +263,6 @@ pub struct FrontendRow {
 /// The registry row of `kk:t434-literal-equal-prec-regex`: a literal token production and a
 /// regex matching it at its whole length, both at one written precedence.
 pub const LITERAL_EQUAL_PREC_REGEX: &str = "literal-equal-prec-regex";
-/// The registry row of `kk:t112-prio-owise-written-rejected`: a definition kompile writes and
-/// then rejects in validating it.
-pub const KOMPILE_REJECTED_WRITTEN_DEFINITION: &str = "kompile-rejected-written-definition";
 
 /// The registry rows krust's frontend answers ([`FrontendRow`]), in the registry's order: an
 /// explicit list, never a name pattern. Its source is KRS's frontend index,
@@ -275,19 +272,11 @@ pub const KOMPILE_REJECTED_WRITTEN_DEFINITION: &str = "kompile-rejected-written-
 /// `tests/backend/open_points.rs` checks each row here against the registry file and the
 /// catalogue: a registry row with this entry, whose text kompile rejects (`[text] kompile =
 /// "rejects"`, so no KORE of kompile's reaches a backend at the point), and no parameter of
-/// [`PARAMETERS`] shares its entry. `kk:t112-prio-owise-written-rejected` is no lexer point and
-/// the index lists no reading of it: its point, whether a text kompile writes and then rejects
-/// is a definition, is the frontend's acceptance of the text.
-pub const FRONTEND_ROWS: &[FrontendRow] = &[
-    FrontendRow {
-        name: LITERAL_EQUAL_PREC_REGEX,
-        entry: "kk:t434-literal-equal-prec-regex",
-    },
-    FrontendRow {
-        name: KOMPILE_REJECTED_WRITTEN_DEFINITION,
-        entry: "kk:t112-prio-owise-written-rejected",
-    },
-];
+/// [`PARAMETERS`] shares its entry.
+pub const FRONTEND_ROWS: &[FrontendRow] = &[FrontendRow {
+    name: LITERAL_EQUAL_PREC_REGEX,
+    entry: "kk:t434-literal-equal-prec-regex",
+}];
 
 /// Whether `name` is a frontend row ([`FRONTEND_ROWS`]).
 pub fn is_frontend_row(name: &str) -> bool {
@@ -566,11 +555,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         LITERAL_EQUAL_PREC_REGEX,
         "weaker",
         "k-rust inner::parser::scanner Scanner::halt_at (and halt_at_layout at prec(0); the Bison exporter's halting rule alike) stops lexing at the token in every mode and every view, citing kk:t434-literal-equal-prec-regex, where literal-first lexes the literal: the frontend has no channel to record a reading, so it takes none (tests/frontend_registry_rows.rs)",
-    ),
-    row(
-        KOMPILE_REJECTED_WRITTEN_DEFINITION,
-        "follows",
-        "k-rust's loader and kompile accept the text and write both rules with their marks, consulting no validation of kompile's, so no site picks between readings; the backend then reads the marks as rule-owise-beside-priority and records it (tests/frontend_registry_rows.rs)",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(
