@@ -363,13 +363,15 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// passage changed. The matcher's refutation of a list-update pattern `_ [ I <- V ]` no longer
 /// notes an `outside-domain` mark: it rests on the reading `no-value` of `list-off-range`, which
 /// a default-mode run takes and records, and at which a strict run stops the step
-/// (`open(list-off-range)`, compatibility.md's `list-off-range` line). kink's runs are strict, so
-/// a run that met that refutation, which carried the mark and which A-1 excluded, now stops at
-/// that step with an open-point leaf and goes on past no reading of it: no leaf it gives rests on
-/// the refutation. The marks that go are those of a refutation strict mode no longer makes; the
-/// guarantee sentence for a run whose list is empty is unchanged and covers every leaf such a run
-/// still decides. What A-1 now admits beyond what it did is a run whose read of the point became
-/// an open-point leaf, which kink reads only as one-sided v8 says (kink `trust.md`).
+/// (`open(list-off-range)`, compatibility.md's `list-off-range` line). Until KDEFRUN kink's runs
+/// were strict, so a run that met that refutation, which carried the mark and which A-1 excluded,
+/// stopped at that step with an open-point leaf and went on past no reading of it. Since KDEFRUN
+/// kink's runs read in default mode (kink-native `execution::READING_MODE`), and `list-off-range`
+/// is decided (default `no-value`), so such a run takes the reading, records it on its leaves and
+/// goes on: no mark is noted, and a leaf that rests on the refutation lists the reading (kink
+/// `trust.md`, "What every verdict holds under"). The guarantee sentence for a run whose list is
+/// empty is unchanged and covers every leaf such a run decides. What A-1 now admits beyond what
+/// it did is a run that took that decided reading, whose leaves record it.
 ///
 /// Re-pin at k-rust `25941e911`: "Marks in executions" moved its examples off `keys_list`, whose
 /// order an execution no longer marks (the open point `collection-member-order`), to `Base2String`'s
@@ -381,15 +383,18 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// because AM-7 determined it. That no longer holds at the end bound: `replaceAtBytes` from a
 /// nonnegative index whose range ends at the length is the open point `replaceat-end-bound`
 /// (`kk:t178-replaceat-end-bound`; compatibility.md, its registry bullet and `BYTES.replaceAt`'s
-/// regions), at which a strict run, as kink's are, stops, taking no reading. So still no mark is
-/// noted there, and no leaf of a kink run rests on that value: the run gives an open-point leaf
-/// instead, read only as one-sided v8 says. Short of the end the replaced `Bytes` is the value
-/// the description states (determined, no mark, as GAP A1 said). A-1's exclusions read the same.
+/// regions), at which a strict run stops, taking no reading, and a default-mode run, as kink's
+/// are since KDEFRUN, takes the decided default `description` and records it. So still no mark
+/// is noted there, and a leaf of a kink run that rests on that value lists the reading. Short of
+/// the end the replaced `Bytes` is the value the description states (determined, no mark, as GAP
+/// A1 said). A-1's exclusions read the same.
 /// collection-member-order (`58cf0652cf`): `order` and `item` marks are no longer noted in an
-/// execution either: a strict run stops at `collection-member-order`. The mark passage is
-/// byte-identical, and its example of a `keys_list` read under an enclosing application that
-/// marks is now stale in an execution (it is that open point there); a stop marks nothing and
-/// gives no leaf past it, so the list's guarantee, which A-1 reads, is unaffected.
+/// execution either: a strict run stops at `collection-member-order`, and a default-mode run,
+/// kink's since KDEFRUN, takes the decided default `value-order` and records it on the leaf. The
+/// mark passage is byte-identical, and its example of a `keys_list` read under an enclosing
+/// application that marks is now stale in an execution (it is that open point there); neither a
+/// stop nor a recorded reading marks anything, so the list's guarantee, which A-1 reads, is
+/// unaffected.
 const A1_PASSAGES: [passage::Passage; 7] = [
     passage::Passage {
         file: "docs/compatibility.md",
