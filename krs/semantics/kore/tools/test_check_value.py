@@ -6,8 +6,9 @@ k-rust-a8, READVALUE): python3 tools/test_check_value.py.
 several points it is a table keyed by exactly the reading's points, each value one of the four
 (value_form_faults; k-rust-a8, Q1). Every reading of an
 entry a registry row names carries it, the row paired by its `entry` as a [default] is, decided or
-not: an entry none of whose readings has it is pending (value_pending), reported and not a fault;
-one some of whose readings have it and others not is a registry fault (reading_value_faults). Which
+not: a reading without it is a registry fault (reading_value_faults), at an entry none of whose
+readings has one too (k-rust-a8, 2026-11-28: the requirement is hard). At an entry of several
+points every reading names a non-empty points, a fault before its value is read (points_faults). Which
 value a reading claims is judged by hand from its text, and no test here judges one. The entries
 are built as dicts, the tables an entry.toml parses to; no file is read, and no test holds KORE or
 K text."""
@@ -148,12 +149,27 @@ class Table(unittest.TestCase):
         self.assertIn('reading[0].value is a table at an entry of one point', faults[0])
 
     def test_a_reading_of_no_point_at_an_entry_of_several(self):
-        # Q1 read literally: a reading with no points has no key, so only the empty table is of its
-        # form; a key is extra and a plain string is no table (an edge no entry meets yet)
+        # every reading at an entry of several points names a non-empty points (k-rust-a8,
+        # 2026-11-28), so a reading without points there is a points fault, found before its value
+        # is read: no value, the empty table included, is of its form, and none is judged
         base = reading('first', {'zero': 'some'}, ['zero'])
-        self.assertEqual(value_faults(entry(base, reading('second', {}))), [])
-        self.assertEqual(len(value_faults(entry(base, reading('second', {'zero': 'some'})))), 1)
-        self.assertEqual(len(value_faults(entry(base, reading('second', 'some')))), 1)
+        for v in ({}, {'zero': 'some'}, 'some', None):
+            with self.subTest(value=v):
+                faults = check.schema_faults(entry(base, reading('second', v)), DIRECTORY, INDEX)
+                self.assertTrue(any('reading[1] has no points at an entry of several points' in f
+                                    for f in faults), faults)
+                self.assertFalse(any('.value' in f for f in faults), faults)
+
+    def test_an_empty_points_at_an_entry_of_several(self):
+        base = reading('first', {'zero': 'some'}, ['zero'])
+        faults = check.schema_faults(entry(base, reading('second', {}, [])), DIRECTORY, INDEX)
+        self.assertTrue(any('reading[1].points is a non-empty list' in f for f in faults), faults)
+        self.assertFalse(any('.value' in f for f in faults), faults)
+
+    def test_no_points_fault_at_an_entry_of_one_point(self):
+        faults = check.schema_faults(entry(reading('first', 'some'), reading('second', 'none')),
+                                     DIRECTORY, INDEX)
+        self.assertFalse(any('points' in f for f in faults), faults)
 
     def test_a_table_moves_the_ruling_hash_and_leaves_the_answer_hash(self):
         a = entry(reading('first', {'zero': 'some'}, ['zero']), reading('second', {'zero': 'none'}, ['zero']))
@@ -166,44 +182,47 @@ class Table(unittest.TestCase):
 
 
 class Required(unittest.TestCase):
-    """Every reading of an entry a registry row names (reading_value_faults, value_pending)."""
+    """Every reading of an entry a registry row names (reading_value_faults); the requirement is
+    hard (k-rust-a8, 2026-11-28): no entry is pending."""
 
     def test_all_readings_valued(self):
         e = entry(reading('first', 'some'), reading('second', 'none'))
         self.assertEqual(check.reading_value_faults(e, [row()]), [])
-        self.assertFalse(check.value_pending(e, [row()]))
 
     def test_one_reading_without_a_value(self):
         e = entry(reading('first', 'some'), reading('second'), reading('rest', 'some-or-none'))
         faults = check.reading_value_faults(e, [row()])
         self.assertEqual(len(faults), 1, faults)
         self.assertIn('reading[1] has no value', faults[0])
-        self.assertFalse(check.value_pending(e, [row()]))
 
-    def test_no_reading_valued_is_pending(self):
+    def test_no_reading_valued_is_a_fault_at_each(self):
         e = entry(reading('first'), reading('second'))
-        self.assertEqual(check.reading_value_faults(e, [row()]), [])
-        self.assertTrue(check.value_pending(e, [row()]))
+        faults = check.reading_value_faults(e, [row()])
+        self.assertEqual(len(faults), 2, faults)
+        self.assertIn('reading[0] has no value', faults[0])
+        self.assertIn('reading[1] has no value', faults[1])
+        self.assertFalse(hasattr(check, 'value_pending'))
 
     def test_an_undecided_row_requires_it(self):
         e = entry(reading('first', 'none'), reading('second'))
         self.assertEqual(len(check.reading_value_faults(e, [row('undecided')])), 1)
-        self.assertTrue(check.value_pending(entry(reading('first'), reading('second')), [row('undecided')]))
+        self.assertEqual(len(check.reading_value_faults(entry(reading('first'), reading('second')),
+                                                        [row('undecided')])), 2)
 
     def test_no_row_requires_none(self):
         e = entry(reading('first', 'some'), reading('second'))
         rows = [row(of='t96-other')]
         self.assertEqual(check.reading_value_faults(e, rows), [])
-        self.assertFalse(check.value_pending(entry(reading('first'), reading('second')), rows))
+        self.assertEqual(check.reading_value_faults(entry(reading('first'), reading('second')), rows), [])
 
     def test_no_registry_requires_none(self):
-        self.assertFalse(check.value_pending(entry(reading('first'), reading('second')), None))
+        self.assertEqual(check.reading_value_faults(entry(reading('first'), reading('second')), None), [])
 
     def test_several_points_require_every_reading(self):
-        # an entry of several points: a reading of no point a row names is a reading of the entry too
+        # an entry of several points: every reading, of whichever point, carries its value
         rows = [row(point='zero', name='at-zero'), row(point='nan', name='at-nan')]
         e = entry(reading('keeps', 'some', ['zero']), reading('flips', 'some', ['zero']),
-                  reading('quiet', 'some', ['nan']), reading('signed-limits'))
+                  reading('quiet', 'some', ['nan']), reading('signed-limits', None, ['nan']))
         faults = check.reading_value_faults(e, rows)
         self.assertEqual(len(faults), 1, faults)
         self.assertIn('reading[3] has no value', faults[0])

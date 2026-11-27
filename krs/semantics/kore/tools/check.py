@@ -112,9 +112,9 @@ absent there is no pending state, and one line says so; a file that does not dec
 that form, fails the run.
 
 Every [[reading]] of an entry a registry row names carries `value` (some, none, some-or-none or
-not-a-value: SCHEMA.md 2.4, "A reading's value"). An entry none of whose readings has it is reported
-on a line `<id>: pending value` and counted in the summary; one some of whose readings have it and
-others not fails the registry rule, and a value outside the four is a schema fault.
+not-a-value: SCHEMA.md 2.4, "A reading's value"). A reading of such an entry without it fails the
+registry rule, whether or not another of its readings has one (k-rust-a8, 2026-11-28: no entry is
+pending any more), and a value outside the four is a schema fault.
 
 An implementation that differs from the ruling under a disposition is not a failure, whichever
 implementation it is. The implementations are the rows of evidence.json and, for a case, kore.k
@@ -219,9 +219,7 @@ READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'co
 # claim on whether the application its point is about has a value, judged by hand and read as
 # written, one of this closed set; at an entry of several points a table keyed by exactly the
 # reading's points, each value one of the set (value_form_faults; k-rust-a8, Q1). Every reading of an
-# entry a registry row names carries it
-# (reading_value_faults); an entry none of whose readings carries it is reported pending
-# (value_pending) until every such entry does
+# entry a registry row names carries it, a fault at each that does not (reading_value_faults)
 VALUE = 'value'
 READING_VALUES = ('some', 'none', 'some-or-none', 'not-a-value')
 # a [[reading]]'s kore holds end alone, [reading.kore.end]: the end of the written KORE under the
@@ -714,7 +712,8 @@ def reading_ids(entry):
 
 def points_faults(entry):
     """The faults of the entry's [[reading]] points against the entry alone (SCHEMA.md, section 2.4,
-    "Several points"): each points a non-empty list of descriptive names, each once; none beside a
+    "Several points"): at an entry of several points every reading has points (k-rust-a8,
+    2026-11-28), and each points a non-empty list of descriptive names, each once; none beside a
     [default], the form of an entry of one point; and each [[default]] table's reading, or each of
     its picks, a reading of the table's point, one whose points name it. That each name of points
     is a point a [[default]] table or a registry row of the entry declares is open_point_faults'."""
@@ -723,8 +722,14 @@ def points_faults(entry):
         return []
     out = []
     pointed = False
+    several = several_points(entry)
     for i, r in enumerate(readings):
-        if not isinstance(r, dict) or POINTS not in r:
+        if not isinstance(r, dict):
+            continue
+        if POINTS not in r:
+            if several:
+                out.append(f'reading[{i}] has no {POINTS} at an entry of several points, where every '
+                           'reading names the non-empty list of the points it is of')
             continue
         pointed = True
         points = r[POINTS]
@@ -1089,8 +1094,9 @@ def readings_without_value(entry):
 def value_form_faults(entry, i, r):
     """The faults of the form of reading i's value (SCHEMA.md 2.4, "A reading's value"): at an entry
     of one point one of the four; at an entry of several points a table whose keys are exactly the
-    reading's points (none where it has none), each value one of the four. Which value a reading
-    claims is judged by hand, and no rule here judges it."""
+    reading's points, each value one of the four. A reading there whose points is absent or not a
+    non-empty list is points_faults' fault, found before its value is read, so its value is not
+    judged here. Which value a reading claims is judged by hand, and no rule here judges it."""
     if VALUE not in r:
         return []
     value = r[VALUE]
@@ -1102,11 +1108,13 @@ def value_form_faults(entry, i, r):
         if value not in READING_VALUES:
             return [f'{where} {value!r} is not one of {", ".join(READING_VALUES)}']
         return []
+    points = r.get(POINTS)
+    if not is_texts(points) or not points:
+        return []
     if not isinstance(value, dict):
         return [f'{where} {value!r} is no table at an entry of several points, whose value is a table '
                 f'keyed by the reading\'s {POINTS}']
-    points = r.get(POINTS, [])
-    points = set(points) if is_texts(points) else set()
+    points = set(points)
     out = []
     missing = sorted(points - set(value))
     extra = sorted(set(value) - points)
@@ -1120,21 +1128,12 @@ def value_form_faults(entry, i, r):
     return out
 
 
-def value_pending(entry, rows):
-    """Whether the entry waits on its readings' values (SCHEMA.md 2.4, "A reading's value"): a
-    registry row names it, it has readings, and none of them carries value. Reported, not a fault,
-    until every such entry carries them."""
-    readings = entry.get('reading')
-    if rows is None or not registry_paired(entry, rows) or not isinstance(readings, list) or not readings:
-        return False
-    return len(readings_without_value(entry)) == len(readings)
-
-
 def reading_value_faults(entry, rows):
-    """The readings of an entry a registry row names that carry no value, where another of its
-    readings carries one (SCHEMA.md 2.4, "A reading's value"). Whether the value is the reading's
-    claim is the entry's, judged by hand; its form is schema_faults'."""
-    if not registry_paired(entry, rows) or value_pending(entry, rows):
+    """The readings of an entry a registry row names that carry no value (SCHEMA.md 2.4, "A
+    reading's value"); since every such entry carries them (k-rust-a8, 2026-11-28) an entry none of
+    whose readings has one is no longer pending but a fault at each. Whether the value is the
+    reading's claim is the entry's, judged by hand; its form is schema_faults'."""
+    if rows is None or not registry_paired(entry, rows):
         return []
     return [f'reading[{i}] has no {VALUE}, which every reading of an entry the registry names carries '
             f'({", ".join(READING_VALUES)})' for i in readings_without_value(entry)]
@@ -2761,10 +2760,6 @@ def main(args, package=PACKAGE):
     for cid in absent:
         print(f'{cid}: pending default_end: a [default] beside an open ruling.kore.end, and no '
               '[ruling.kore.default_end] (reported, not a fault)')
-    unvalued = [os.path.basename(e) for e in entries if value_pending(load(e)[0] or {}, open_points)]
-    for cid in unvalued:
-        print(f'{cid}: pending value: a registry row names the entry, and none of its readings has '
-              f'{VALUE} (reported, not a fault)')
     waiting = 0
     if open_points is not None:
         for e in entries:
@@ -2790,7 +2785,6 @@ def main(args, package=PACKAGE):
           f'at {own}; {ran}; ' + (f'open points: {len(open_points)} parameters of {registry}'
                                    if open_points is not None else 'open points: not checked')
           + f'; default_end pending at {len(absent)}'
-          + f'; value pending at {len(unvalued)}'
           + f'; pending registry row at {waiting} '
           + (f'({len(pending)} names pending at {pending_path})' if pending is not None
              else '(no pending rows read)'))
