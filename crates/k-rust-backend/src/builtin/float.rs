@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     choice_sampling,
+    open_point::OpenPoint,
     term::{DomainKind, Sort, Term, TermKind},
 };
 
@@ -293,30 +294,10 @@ pub(crate) fn evident_format(
 /// the application a Bool value in every model, whatever its declaration says, but which one the
 /// definition does not determine (class `nan-sign`): the evaluator's `false` is k-rust's pick,
 /// applied only in an execution, which marks it (`super::implementation_chosen`). The argument
-/// is read exactly as the evaluator reads it.
-///
-/// The class also holds `absFloat` and `--Float` of a NaN of binary32 or binary64, the points
-/// abs-nan and neg-nan of kk:t143-float-special-operands, whose registry default is `rest`: a NaN
-/// is no number whose absolute value or negation a sentence states, so no value is stated there,
-/// and the evaluator's value, the format's NaN, is k-rust's pick, taken only in an execution,
-/// which marks it.
+/// is read exactly as the evaluator reads it. (`absFloat` and `--Float` of a NaN are the points
+/// abs-nan and neg-nan of kk:t143-float-special-operands, registry readings, not this class:
+/// [`negation_or_absolute_value`].)
 pub(crate) fn nan_sign(hook: &str, arguments: &[Term]) -> Option<String> {
-    if matches!(hook, "FLOAT.abs" | "FLOAT.neg") {
-        let [argument] = arguments else {
-            return None;
-        };
-        let nan = matches!(
-            read_float(hook, argument),
-            Ok(Some(Operand::Computed(value))) if value.is_nan()
-        );
-        return nan.then(|| {
-            format!(
-                "{hook} of a NaN has a value no sentence of domains.md states \
-                 (kk:t143-float-special-operands); k-rust's pick, the format's NaN, applies only \
-                 in an execution"
-            )
-        });
-    }
     if hook != "FLOAT.sign" {
         return None;
     }
@@ -656,6 +637,21 @@ impl KFloat {
         }
     }
 
+    /// The zero of this value's format whose sign is negative exactly where `negative`.
+    fn signed_zero(self, negative: bool) -> Self {
+        let zero = self.positive_zero();
+        if negative { zero.neg() } else { zero }
+    }
+
+    /// The infinity of this value's format whose sign is negative exactly where `negative`.
+    fn signed_infinity(self, negative: bool) -> Self {
+        let infinity = match self {
+            Self::Binary32(_) => Self::Binary32(f32::INFINITY),
+            Self::Binary64(_) => Self::Binary64(f64::INFINITY),
+        };
+        if negative { infinity.neg() } else { infinity }
+    }
+
     fn round_to_integer(self) -> Option<BigInt> {
         let rounded = match self {
             Self::Binary32(value) => f64::from(value.round_ties_even()),
@@ -723,7 +719,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
         // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): a NaN
         // to a NaN, an infinity to itself, a zero result with the argument's sign.
-        "FLOAT.floor" => inspect(hook, arguments, |value| float_term(value.floor())),
+        "FLOAT.floor" => floor(hook, arguments),
         "FLOAT.ceil" => inspect(hook, arguments, |value| float_term(value.ceil())),
         "FLOAT.trunc" => inspect(hook, arguments, |value| float_term(value.trunc())),
         // IEEE 754's `rootn` (`docs/amendments.md`, AM-4 and AM-11 in a positive degree).
@@ -752,12 +748,14 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
 /// abs-zero and neg-zero of kk:t143-float-special-operands (every zero for `absFloat`, every
 /// zero but binary64's `0.0` for `--Float`, whose negation :1554 states) the value is the reading
 /// the parameter's choice takes, read as `super::at_open_point` says: a default-mode run takes
-/// `abs-positive-zero` (`neg-flip-zero`) and records it; a strict run stops there. At an infinity
-/// and a NaN the evaluator's value is k-rust's pick, which `super::chosen_value` marks
-/// ([`special_operand_outside_domain`], [`nan_sign`]).
+/// `abs-positive-zero` (`neg-flip-zero`) and records it; a strict run stops there. An infinity
+/// and a NaN are the points abs-infinity and abs-nan (neg-infinity and neg-nan), read alike:
+/// `abs-infinity` gives the positive infinity of the operand's format, `neg-infinity` the
+/// infinity of the other sign, and `abs-nan` and `neg-nan` the format's NaN.
 fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{
-        ABS_POSITIVE_ZERO, KEEPS_ZERO, NEG_FLIP_ZERO, NEG_KEEPS_ZERO, OpenPoint,
+        ABS_INFINITY, ABS_NAN, ABS_POSITIVE_ZERO, KEEPS_ZERO, NEG_FLIP_ZERO, NEG_INFINITY,
+        NEG_KEEPS_ZERO, NEG_NAN,
     };
     let absolute = hook == "FLOAT.abs";
     let operation = |value: KFloat| if absolute { value.abs() } else { value.neg() };
@@ -765,13 +763,8 @@ fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<Buil
     let Some(Operand::Computed(value)) = read_float(hook, &arguments[0])? else {
         return inspect(hook, arguments, |value| float_term(operation(value)));
     };
-    if !at_a_signed_zero_point(hook, value) {
+    let Some(point) = special_operand_point(hook, value) else {
         return Ok(BuiltinResult::Value(float_term(operation(value))));
-    }
-    let point = if absolute {
-        OpenPoint::FLOAT_ABS_ZERO
-    } else {
-        OpenPoint::FLOAT_NEG_ZERO
     };
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], &arguments[0], || {
@@ -779,6 +772,9 @@ fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<Buil
             ABS_POSITIVE_ZERO => value.positive_zero(),
             NEG_FLIP_ZERO => value.neg(),
             KEEPS_ZERO | NEG_KEEPS_ZERO => value,
+            ABS_INFINITY => value.signed_infinity(false),
+            NEG_INFINITY => value.signed_infinity(!value.is_sign_negative()),
+            ABS_NAN | NEG_NAN => value.nan(),
             _ => return None,
         };
         Some(super::Stated::Answer(BuiltinResult::Value(float_term(
@@ -787,64 +783,145 @@ fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<Buil
     })
 }
 
-/// Whether `value`, the operand of `absFloat` or `--Float` (`hook`), is at the point abs-zero or
-/// neg-zero of kk:t143-float-special-operands: a zero, but for `--Float` not binary64's `0.0`.
-fn at_a_signed_zero_point(hook: &str, value: KFloat) -> bool {
-    let zero = value.as_f64() == 0.0;
-    match hook {
-        "FLOAT.abs" => zero,
-        "FLOAT.neg" => zero && !matches!(value, KFloat::Binary64(_) if !value.is_sign_negative()),
-        _ => false,
-    }
+/// The point of kk:t143-float-special-operands that `value`, the operand of `absFloat`,
+/// `--Float` or `floorFloat` (`hook`), is at, if any: a zero (abs-zero; neg-zero, but at
+/// binary64's `0.0`, whose negation `domains.md`:1554 states), an infinity (abs-infinity,
+/// neg-infinity, floor-infinity) or a NaN (abs-nan, neg-nan). The text states the absolute value
+/// and the negation of a number (:1552, :1578) and the next lowest integer of one; a NaN is no
+/// number and an infinity has no next lowest integer, and both zeros have the value 0 (:1638),
+/// so these are where the value is the reading the parameter's choice takes. `floorFloat` of a
+/// NaN or a zero is IEEE 754's roundToIntegral (`docs/amendments.md`, AM-6).
+fn special_operand_point(hook: &str, value: KFloat) -> Option<OpenPoint> {
+    let magnitude = value.as_f64();
+    let stated_negation = matches!(value, KFloat::Binary64(_)) && !value.is_sign_negative();
+    Some(match hook {
+        "FLOAT.abs" if magnitude == 0.0 => OpenPoint::FLOAT_ABS_ZERO,
+        "FLOAT.abs" if magnitude.is_infinite() => OpenPoint::FLOAT_ABS_INFINITY,
+        "FLOAT.abs" if magnitude.is_nan() => OpenPoint::FLOAT_ABS_NAN,
+        "FLOAT.neg" if magnitude == 0.0 && !stated_negation => OpenPoint::FLOAT_NEG_ZERO,
+        "FLOAT.neg" if magnitude.is_infinite() => OpenPoint::FLOAT_NEG_INFINITY,
+        "FLOAT.neg" if magnitude.is_nan() => OpenPoint::FLOAT_NEG_NAN,
+        "FLOAT.floor" if magnitude.is_infinite() => OpenPoint::FLOAT_FLOOR_INFINITY,
+        _ => return None,
+    })
 }
 
-/// Whether `hook` applied to `arguments`, read as the evaluator reads them, is at a point of
-/// kk:t143-float-special-operands whose registry default is `rest` and where the description
-/// gives no value but the evaluator computes one (class `outside-domain`, `super::chosen_value`):
-/// `absFloat` and `--Float` of an infinity (points abs-infinity, neg-infinity; the operations are
-/// stated of values, and no sentence states the negation or absolute value of an end of the
-/// order), `floorFloat` of an infinity (floor-infinity: there is no next lowest integer of an
-/// infinity), and `/Float` at a zero divisor (zero-divisor: the quotient sentence supplies none,
-/// and `/Float` is partial, so `\bottom` is a model too). The evaluator's IEEE 754 values are
-/// k-rust's pick, taken only in an execution, which marks it.
-pub(crate) fn special_operand_outside_domain(hook: &str, arguments: &[Term]) -> bool {
-    match (hook, arguments) {
-        ("FLOAT.abs" | "FLOAT.neg" | "FLOAT.floor", [operand]) => matches!(
-            read_float(hook, operand),
-            Ok(Some(Operand::Computed(value))) if value.as_f64().is_infinite()
-        ),
-        ("FLOAT.div", [_, _]) => matches!(
-            read_operands(hook, arguments),
-            Ok(Some((Operand::Computed(_), Operand::Computed(divisor))))
-                if divisor.as_f64() == 0.0
-        ),
-        _ => false,
-    }
-}
-
-/// Whether `-Float` (`hook`) applied to `arguments`, read as the evaluator reads them, is at the
-/// point zero-result-sign of kk:t143-float-special-operands: two equal finite operands of one
-/// format, but binary64's `0.0 -Float 0.0`, which `domains.md`:1553 states positive zero. The
-/// difference has value 0, which both zeros have (:1638), so its sign is open (class
-/// `signed-zero`, `super::chosen_value`); the evaluator's IEEE 754 zero is k-rust's pick.
-pub(crate) fn zero_difference(hook: &str, arguments: &[Term]) -> bool {
-    if hook != "FLOAT.sub" {
-        return false;
-    }
-    let Ok(Some((Operand::Computed(left), Operand::Computed(right)))) =
-        read_operands(hook, arguments)
-    else {
-        return false;
+/// `floorFloat(X)` (`hook`): IEEE 754's roundToIntegral toward negative infinity
+/// (`docs/amendments.md`, AM-6), but at an infinity, the point floor-infinity of
+/// kk:t143-float-special-operands, read as `super::at_open_point` says: `signed-limits`, the
+/// default, gives the infinity itself, and `nan-and-negative-zero` the format's NaN.
+fn floor(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    use crate::open_point::{NAN_AND_NEGATIVE_ZERO, SIGNED_LIMITS};
+    expect_arity(hook, arguments, 1)?;
+    let Some(Operand::Computed(value)) = read_float(hook, &arguments[0])? else {
+        return inspect(hook, arguments, |value| float_term(value.floor()));
     };
-    let stated = matches!(left, KFloat::Binary64(_))
-        && left.as_f64() == 0.0
-        && !left.is_sign_negative()
-        && !right.is_sign_negative()
-        && right.as_f64() == 0.0;
-    left.format() == right.format()
-        && left.as_f64().is_finite()
-        && left.as_f64() == right.as_f64()
-        && !stated
+    let Some(point) = special_operand_point(hook, value) else {
+        return Ok(BuiltinResult::Value(float_term(value.floor())));
+    };
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], &arguments[0], || {
+        let answer = match reading? {
+            SIGNED_LIMITS => value,
+            NAN_AND_NEGATIVE_ZERO => value.nan(),
+            _ => return None,
+        };
+        Some(super::Stated::Answer(BuiltinResult::Value(float_term(
+            answer,
+        ))))
+    })
+}
+
+/// The point of kk:t143-float-special-operands that `hook` over `left` and `right`, two operands
+/// of one format, is at, and the case's pick under the policy `per-case`:
+///
+/// - zero-divisor: `/Float` at a zero divisor, where the quotient sentence (:1556-1558) supplies
+///   no value. A dividend with a sign and no zero value, a finite nonzero or an infinite one, has
+///   a quotient sign, and its case picks `signed-limits`; a zero or NaN dividend has none, and
+///   its case picks `nan-and-negative-zero`.
+/// - zero-result-sign: a zero result of `+Float` or `-Float` over two finite operands, which have
+///   the value 0 exactly where the addends (the subtrahend negated) cancel; the result's value is
+///   0, which both zeros have (:1638), and the text gives no sign, but binary64's
+///   `0.0 -Float 0.0`, whose positive zero :1553 states, which is no instance. A sum of two
+///   negative zeros picks `nan-and-negative-zero`; every other such sum picks `signed-limits`.
+fn binary_point(hook: &str, left: KFloat, right: KFloat) -> Option<(OpenPoint, &'static str)> {
+    use crate::open_point::{NAN_AND_NEGATIVE_ZERO, SIGNED_LIMITS};
+    if left.format() != right.format() {
+        return None;
+    }
+    let (dividend, divisor) = (left.as_f64(), right.as_f64());
+    match hook {
+        "FLOAT.div" if divisor == 0.0 => Some((
+            OpenPoint::FLOAT_ZERO_DIVISOR,
+            if dividend == 0.0 || dividend.is_nan() {
+                NAN_AND_NEGATIVE_ZERO
+            } else {
+                SIGNED_LIMITS
+            },
+        )),
+        "FLOAT.add" | "FLOAT.sub" => {
+            let subtract = hook == "FLOAT.sub";
+            // The second addend's sign: the subtrahend's, flipped.
+            let right_negative = right.is_sign_negative() != subtract;
+            let (augend, addend) = (left.as_f64(), right.as_f64());
+            let cancels = augend.is_finite()
+                && addend.is_finite()
+                && if subtract {
+                    augend == addend
+                } else {
+                    augend == -addend
+                };
+            let stated = subtract
+                && matches!(left, KFloat::Binary64(_))
+                && augend == 0.0
+                && !left.is_sign_negative()
+                && !right.is_sign_negative();
+            let negative_zeros = augend == 0.0 && left.is_sign_negative() && right_negative;
+            (cancels && !stated).then_some((
+                OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+                if negative_zeros {
+                    NAN_AND_NEGATIVE_ZERO
+                } else {
+                    SIGNED_LIMITS
+                },
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// `hook` over `left` and `right` at `point` ([`binary_point`], whose case picks `pick`), read as
+/// `super::at_open_point` says, at the divisor or the second operand (`at`). At zero-divisor
+/// `signed-limits` gives the infinity of the quotient's sign, which a zero or NaN dividend does
+/// not have (krust computes nothing of it there), and `nan-and-negative-zero` the format's NaN;
+/// at zero-result-sign `signed-limits` gives the positive zero and `nan-and-negative-zero` the
+/// negative zero of the format.
+fn binary_at_point(
+    point: OpenPoint,
+    pick: &'static str,
+    (left, right): (KFloat, KFloat),
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::{NAN_AND_NEGATIVE_ZERO, SIGNED_LIMITS};
+    let reading = crate::open_point::per_case_reading(point, pick);
+    super::at_open_point(point, &[reading], at, || {
+        let divides = point == OpenPoint::FLOAT_ZERO_DIVISOR;
+        let answer = match reading? {
+            SIGNED_LIMITS if divides => {
+                if left.as_f64() == 0.0 || left.is_nan() {
+                    return None;
+                }
+                left.signed_infinity(left.is_sign_negative() != right.is_sign_negative())
+            }
+            SIGNED_LIMITS => left.signed_zero(false),
+            NAN_AND_NEGATIVE_ZERO if divides => left.nan(),
+            NAN_AND_NEGATIVE_ZERO => left.signed_zero(true),
+            _ => return None,
+        };
+        Some(super::Stated::Answer(BuiltinResult::Value(float_term(
+            answer,
+        ))))
+    })
 }
 
 /// `rootFloat(F, N)` ([`KFloat::root`]). Under a `choice_sampling` seed, outside the domain
@@ -1118,6 +1195,9 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
     let (Operand::Computed(left), Operand::Computed(right)) = (&left, &right) else {
         return Ok(uncomputed_pair(hook, &left.format(), &right.format()));
     };
+    if let Some((point, pick)) = binary_point(hook, *left, *right) {
+        return binary_at_point(point, pick, (*left, *right), &arguments[1]);
+    }
     Ok(BuiltinResult::Value(float_term(
         left.binary(*right, operation),
     )))
@@ -1487,6 +1567,9 @@ mod tests {
         let unary = |hook: &str, token: &str| value(hook, &[float(token)]);
         for hook in ["FLOAT.floor", "FLOAT.ceil", "FLOAT.trunc"] {
             assert!(unary(hook, "NaN").is_nan(), "{hook}");
+            assert_eq!(bits64(unary(hook, "-0.0")), (-0.0_f64).to_bits(), "{hook}");
+        }
+        for hook in ["FLOAT.ceil", "FLOAT.trunc"] {
             assert_eq!(
                 bits64(unary(hook, "Infinity")),
                 f64::INFINITY.to_bits(),
@@ -1497,7 +1580,20 @@ mod tests {
                 f64::NEG_INFINITY.to_bits(),
                 "{hook}"
             );
-            assert_eq!(bits64(unary(hook, "-0.0")), (-0.0_f64).to_bits(), "{hook}");
+        }
+        // `floorFloat` of an infinity is the point floor-infinity of
+        // kk:t143-float-special-operands, whose default `signed-limits` gives the infinity
+        // itself: a strict run stops there, and only a default-mode run takes it.
+        for (token, infinity) in [
+            ("Infinity", f64::INFINITY),
+            ("-Infinity", f64::NEG_INFINITY),
+        ] {
+            crate::builtin::open_point_scopes::assert_reads(
+                OpenPoint::FLOAT_FLOOR_INFINITY,
+                crate::open_point::SIGNED_LIMITS,
+                &BuiltinResult::Value(float_term(KFloat::Binary64(infinity))),
+                || evaluate("FLOAT.floor", &[float(token)]),
+            );
         }
         assert_eq!(bits64(unary("FLOAT.floor", "0.5")), 0.0_f64.to_bits());
         assert_eq!(bits64(unary("FLOAT.floor", "-0.5")), (-1.0_f64).to_bits());
