@@ -296,6 +296,7 @@ import KcoreSpec.ModelChoiceHeld
 import KcoreSpec.HeldBackAll
 import KcoreSpec.HoldsModelFixed
 import KcoreSpec.TieCons
+import KcoreSpec.ReverseAbsentFunction
 import KcoreSpec.ReverseCertificate
 import KcoreSpec.ReverseIndex
 import KcoreSpec.ReverseSchema
