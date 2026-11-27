@@ -674,6 +674,13 @@ pub const PARAMETERS: &[Parameter] = &[
         choice: Choice::Default("no-value"),
     },
     Parameter {
+        name: "base2string-letter-case",
+        entry: "kk:t466-string-int-conversions-off-syntax",
+        point: Some("base2string-letter-case"),
+        readings: &["lowercase", "uppercase"],
+        choice: Choice::Default("lowercase"),
+    },
+    Parameter {
         name: "collection-order-and-choice",
         entry: "kk:t206-collection-order-choice",
         point: None,
