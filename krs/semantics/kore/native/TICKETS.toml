@@ -428,7 +428,7 @@ ticket = "KK-WAVE0-S2-STR-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketStrUnnamed"
-prose = "a STRING hook's value that no sentence names, which kore.k does not carry; what the -some-value-taken mutations of t174 and t175 answer (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "a STRING hook's value that no sentence names, which kore.k does not carry; no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171 and t176, whose operations are total so that rest states one unnamed value (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-SURROGATE"
@@ -449,7 +449,7 @@ ticket = "KK-WAVE0-S2-SUBSTR-EMPTY"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketSubstrEmpty"
-prose = "substrString at startIndex = endIndex, kk:t171-substr-empty-range's point (undecided: empty-range, rest) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "substrString at startIndex = endIndex, kk:t171-substr-empty-range's point (undecided: empty-range, rest), but at (0, 0) and (n, n) of a non-empty string of length n, where every reading gives \"\" and kore.k computes it (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-SUBSTR-PAST"

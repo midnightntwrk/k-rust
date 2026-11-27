@@ -4497,6 +4497,10 @@ module KORE-NATIVE
   // (findString("", "", 0) is at no index of "", kk:t172-find-out-of-range's point), and stays
   // the ticket. At 0 <= B < E beyond the length a silent point (t170 (5)): one string no sentence
   // names, ticketSubstrPast. At B < 0 < E no entry rules: ticketSubstrNeg.
+  // No registry row decides t170 or t171, so neither ticket rule is a labelled default (a8's
+  // ruling, 2026-11-28). The readings, taken (MUTATIONS.toml): t170-empty-string-taken and
+  // t171-empty-range-taken (h2Str("")); t170-rest-taken and t171-rest-taken (one string no sentence
+  // names, which kore.k does not carry: ticketStrUnnamed).
   syntax Bool ::= substrEdge(String, Int) [function, total, symbol(substrEdge)]   // the string, B = E
   rule substrEdge(S, B) => lengthString(S) >Int 0 andBool (B ==Int 0 orBool B ==Int lengthString(S))
   rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrReversed()) requires B >Int E
@@ -4509,7 +4513,9 @@ module KORE-NATIVE
   // findString(S, T, I): described at an index of S, 0 <= I < the length (domains.md:1763-1765). At
   // I at or past the length, kk:t172-find-out-of-range's point (not-found, rest; undecided):
   // ticketFindPast. At I < 0 neither reading has a sentence: ticketFindNeg. The empty needle at an
-  // index of S is read by no entry here: ticketStrEmptyNeedle.
+  // index of S is read by no entry here: ticketStrEmptyNeedle. No registry row decides t172: its
+  // reading not-found, taken, is t172-not-found-taken (h2Val(-1)); rest (some value or none) runs to
+  // no one end and answers ticketFindPast, the rule as written (native/UNMUTATED.toml).
   rule findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Open(ticketFindNeg()) requires I <Int 0
   rule findDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Open(ticketFindPast())
     requires I >=Int 0 andBool I >=Int lengthString(S)
@@ -4526,7 +4532,9 @@ module KORE-NATIVE
     requires N >Int 0 andBool T ==String ""
   rule replaceDom(_) => h2In [owise]
   // countAllOccurrences(S, ""): kk:t176-count-empty-needle's point (letter, rest; undecided):
-  // ticketCountEmpty.
+  // ticketCountEmpty. No registry row decides it. Its readings, taken: t176-letter-taken (no model,
+  // which no settled id names: the interim KK-EQ-NO-MODEL, as at c72) and t176-rest-taken (one
+  // integer no sentence names: ticketStrUnnamed).
   rule countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Open(ticketCountEmpty()) requires T ==String ""
   rule countDom(_) => h2In [owise]
 

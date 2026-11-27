@@ -116,3 +116,15 @@ t174-some-value-taken = ["defaults"]
 t174-rest-taken = ["defaults"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
+# The undecided STRING points have no registry row: their -taken mutants break the hooks premise's
+# "its point's ticket where an unsettled entry leaves the point open", and t176-letter-taken also
+# ends's "readings that all end in no model end in no model" (only letter does).
+t170-empty-string-taken = ["hooks"]
+t170-rest-taken = ["hooks"]
+t171-empty-range-taken = ["hooks"]
+t171-rest-taken = ["hooks"]
+t172-not-found-taken = ["hooks"]
+# kk:t172-find-out-of-range's rest has no mutation and so no entry: it answers the point's ticket,
+# the strict answer (native/UNMUTATED.toml).
+t176-letter-taken = ["hooks", "ends"]
+t176-rest-taken = ["hooks"]
