@@ -1157,6 +1157,7 @@ fn initial_match(
             context.definition,
             &context.rule.lhs,
             &context.pattern.term,
+            &context.rule.computed_attributes.unread_variables,
         );
         context.instance.set(head);
         (matching, Vec::new())
