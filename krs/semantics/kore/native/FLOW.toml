@@ -126,6 +126,45 @@ cites = "kk:t06-final-configuration"
 ticket = "KK-WAVE0-S2-DV"
 reason = "a configuration no rule applies to is final: the start, a \\dv of a sort with no hook and no rule, ends as written; kore.k's gate answers the \\dv's construct ticket"
 
+# The order controls with no written one-value sentence on the hooked concatenation (INTEG-G,
+# k-rust-a8's final ruling of 2026-11-27): the cat- or merge-term's one value at disjoint operands is
+# the hook's (kk:t35-set-concat-overlap, kk:t36-map-concat [ruling]; kk:t405-hook-attribute (A), (B),
+# [ruling.kore] (2)), which valuesIn does not read until KK-GUARDED-FACT is built (TICKETS.toml), so
+# kore.k answers KK-WAVE0-L3-UNSTATED there today, a recorded gap. While waived, these four kill no
+# mutant (kink-flow's README, "Waived expectations"): d1-comm-order-reversed and
+# ends-compared-before-order have no killer until the waivers close (MUTATIONS.toml).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c67-d1-set-order/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t35-set-concat-overlap"
+ticket = "KK-GUARDED-FACT"
+reason = "SET.concat at two sets with no item in common is their union, one element, by the hook (t35 [ruling]; t405 (A), [ruling.kore] (2)); valuesIn reads one value only from a written sentence, and cat has none"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c68-d1-map-order/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t36-map-concat"
+ticket = "KK-GUARDED-FACT"
+reason = "MAP.concat at two maps with no key in common is the map of the pairs of both, one element, by the hook (t36 [ruling]; t405 (A), [ruling.kore] (2)); valuesIn reads one value only from a written sentence, and merge has none"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c69-d1-set-and-map/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-GUARDED-FACT"
+reason = "SET.concat and MAP.concat at disjoint operands have one value each, the union, by their hooks (t405 (A), [ruling.kore] (2); t35, t36 [ruling]); valuesIn reads one value only from a written sentence, and cat and merge have none"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c83-sameends-set-orders/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t35-set-concat-overlap"
+ticket = "KK-GUARDED-FACT"
+reason = "SET.concat at two sets with no item in common is their union, one element, by the hook (t35 [ruling]; t405 (A), [ruling.kore] (2)); valuesIn reads one value only from a written sentence, and cat has none"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

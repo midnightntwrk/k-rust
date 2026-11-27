@@ -7,9 +7,12 @@ argument = '''
 The text: a sort N declared with hook{}("INT.Int"); a sort C declared with hook{}("SET.Set") whose
 element{}() attribute names el; symbols cat, el and nil declared with hook{}("SET.concat") at
 (C, C) : C, hook{}("SET.element") at (SortKItem{}) : C and hook{}("SET.unit") at () : C; constructors
-go, r at (C) and k at (N) : SortKItem{}; the one-value axioms of every cat-term, every el-term, go,
-every r-term and every k-term (each \exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable
-arguments; INTEG-E wrote cat's and el's, k-rust-a8's ruling of 2026-11-27), the apart axiom \not(\and(go, r(X0))), k's one-way axiom, and the rewrite axiom
+go, r at (C) and k at (N) : SortKItem{}; the one-value axioms of every el-term, go, every r-term and
+every k-term (each \exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable arguments; none
+for cat: INTEG-E wrote one and INTEG-G dropped it, k-rust-a8's final ruling of 2026-11-27, since a
+total one-value sentence on cat contradicts SET.concat having no value where its operands share an
+item, and the text then has no model), the apart axiom \not(\and(go, r(X0))), k's one-way axiom, and
+the rewrite axiom
 go => r(cat(el(k(\dv{N}("9"))), el(k(\dv{N}("10")))). No name is read (kk:t405-hook-attribute
 [ruling.kore] (1) to (3)).
 The signatures. C is declared with SET.Set's sort hook and its element{}() symbol el is declared at
@@ -19,15 +22,19 @@ finite sets of elements of SortKItem{} (t405 [ruling.kore] (3), last paragraph; 
 The literals. "9" and "10" are literals of Int, of the integers 9 and 10, apart (t405 [ruling] (D),
 [ruling.kore] (3); reason (11)). So k(9) and k(10) are one element each (k's one-value axiom) and
 different: an element of both would be k of an element of \and(9, 10) by k's one-way axiom, and that
-conjunction is empty. el(k(9)), el(k(10)) and their cat-term are one element each by el's and cat's
-written sentences (no attribute is read for it: el's functional{}() alone is
-kk:t397-functional-attribute-alone's point, and cat carries none that states one value). Which
-element: el(k(9)) and el(k(10)) are the sets of one item each, with no item in common, and their
-concatenation is their union, the set {k(9), k(10)} (kk:t35-set-concat-overlap; t405 [ruling.kore]
-(4)). Caveat, a question put to k-rust-a8 (INTEG-E): cat's sentence, read at every pair of operands,
-also states one element where the operands have an item in common, where t35 states none for
-SET.concat; no term of this run has such operands, and whether the text has a model with both
-imposed is not argued here.
+conjunction is empty. el(k(9)) and el(k(10)) are one element each by el's written sentence (no
+attribute is read for it: el's functional{}() alone is kk:t397-functional-attribute-alone's point),
+the sets of one item each, with no item in common. Their cat-term is one element by cat's hook, no
+written sentence: at two sets with no item in common SET.concat's value is the set of the items of
+both (kk:t35-set-concat-overlap [ruling]), and the hook gives cat that value at every such pair of
+values, one element, at a signature that passes the test (kk:t405-hook-attribute [ruling] (A), and
+(B) for no value where an item is shared; [ruling.kore] (2), the graph stated over values, and (4),
+its sentence at two sets with no element in common). So cat(el(k(9)), el(k(10))) is the set
+{k(9), k(10)}. The text is consistent: it states no value of cat where t35 states none.
+Recorded gap (KK-GUARDED-FACT, not built): kore.k asks every applied symbol's one value of a written
+sentence alone (valuesIn), so it does not use the hook's one value at disjoint operands, and it
+answers unsupported("KK-WAVE0-L3-UNSTATED") here today; FLOW.toml waives this expectation until that
+ticket is built.
 The step. go steps to r of that set, one element by r's one-value axiom, and to no other
 (kk:t02-step-successors [ruling.kore] (2) and (3)); no r-term is go's element by the apart axiom, so
 it is final (kk:t06-final-configuration).
