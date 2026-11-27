@@ -49,7 +49,11 @@ definition_of defn from "f2-examples/libsub.kompile.kore"
 
 noncomputable abbrev c : Semantics := defn.sem
 
-theorem ite_idx : instIdx ((allSymNames c).map strCode) = [] := by decide +kernel
+/-- LibSub's two branch equations (main-module sentences 462 and 463, one-based) apply
+    the same `KEQUAL.ite` instance at sort K. The reader numbers it since 9cb008cf29. -/
+theorem ite_idx : instIdx ((allSymNames c).map strCode) = [nRegSyms + 9] := by decide +kernel
+
+example : (allSymNames c)[nRegSyms + 9]? = some "Lblite{K}" := by decide +kernel
 
 theorem faithCoreOK : c.faithCoreOK = true :=
   Semantics.faithCoreOK_of_partsK (namesNumbered_of_codes rfl ite_idx (by decide +kernel))
