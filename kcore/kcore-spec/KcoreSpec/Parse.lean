@@ -34,6 +34,7 @@ import KcoreSpec.RightHeld
 import KcoreSpec.OvlHeldDefs
 import KcoreSpec.ParseAttr
 import KcoreSpec.CellCollectionForm
+import KcoreSpec.TopFunctionConflict
 import KcoreSpec.ClausePlainEx
 import KoreParser.Validity
 
@@ -316,6 +317,9 @@ inductive RefusalReason where
   states and the text does not exclude; `\top` and `\not` make the value a sort's extent or a
   complement in it. The detail names the connective. -/
   | manyValuedRightSide
+  /-- A settled equation gives an integer function all integers at a single argument, in
+  contradiction with the bound from its declaration. This refusal concerns the whole theory. -/
+  | functionBoundConflict
   /-- A set variable (`@X`): a pattern of any set of elements, where the semantics reads patterns
   of at most one element. A function equation's two memberships in one are read as dropped
   (`ReadingNote.setVarInDropped`); every other place is refused, and for an equation the detail
@@ -9655,6 +9659,14 @@ def validityRefusal (k : Kore.Definition) (v : Kore.Violation) : Refusal :=
     | .binderSort _ x b s =>
       at_ .binderVariableSort s!"{x.name}: bound at {Kore.Printer.sort b}, free in the body at {Kore.Printer.sort s}"
 
+/-- When a clause cannot express a many-valued right side, report a contradiction if the
+settled sentences prove one. The diagnostic concerns the text as a whole. -/
+def Refusal.checkFunctionBound (r : Refusal) (k : Kore.Definition) : Refusal :=
+  if r.reason == .manyValuedRightSide && TopFunctionConflict.check k then
+    ⟨none, (k.modules.getLast?.map (·.name.ident.name)).getD "", .functionBoundConflict,
+      "no model: an equation gives a function all integers at argument 0, including the distinct results 0 and 1; its declaration permits at most one"⟩
+  else r
+
 /-- KCore's reading of a KORE text: a text that is no valid KORE definition (`Kore.valid`) is
 refused first, at its first violation in the order of the validity entries (`validityRefusal`);
 else its last module is the user module, the modules before it K's prelude; the user module's
@@ -9669,7 +9681,7 @@ def parse (k : Kore.Definition) : Except Refusal Definition :=
     if k.modules.dropLast = preludeModules then
       let S := scan m.sentences
       match S.refused with
-      | [] => (finish m S).mapError (Fault.toRefusal (preludeLength k) m)
+      | [] => (finish m S).mapError fun f => (f.toRefusal (preludeLength k) m).checkFunctionBound k
       | _ :: _ => .error (classRefusal (preludeLength k) m)
     else .error (preludeRefusal k)
 

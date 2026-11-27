@@ -191,12 +191,14 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   | .rangeMapPattern => .unsupported
   -- an open generator's unit law, for which `ParamSig` has no field
   | .openLaw => .unsupported
-  -- every sort is nonempty in a model of the text; `Γ` does not state that: KCore's gap
+  -- no declaration or exhibited value supplied the witness for the dropped variable
   | .unheldVariable => .unsupported
   -- under kk:t244-eq-many-valued-no-functional's at-most-one bound a right side of several values
   -- has no model there (kk:t306-eq-rhs-top-not (5)): no model, not no meaning; an `\or` of partial
   -- functions has models
   | .manyValuedRightSide => .unsupported
+  -- The same kind as the forward check's specFull contradiction, which has a definite theory.
+  | .functionBoundConflict => .unsupported
   -- set variables are matching logic's; KCore reads patterns of at most one element; at a rewrite
   -- axiom, kk:t411-rewrite-free-set-variable's open point (the split is `reader-open-split`)
   | .setVariable => .unsupported
@@ -367,6 +369,8 @@ def RefusalReason.ticket : RefusalReason → String
   | .unheldVariable => "reader-ml"
   -- read many-valued right sides under kk:t244-eq-many-valued-no-functional's bound
   | .manyValuedRightSide => "reader-ml"
+  -- The forward check reports this proof under specFull.
+  | .functionBoundConflict => "specFull"
   -- read set variables; split the rewrite-axiom case out as open (kk:t411-rewrite-free-set-variable)
   | .setVariable => "reader-open-split"
   -- an answer for a meaning no ground search enumerates
@@ -429,7 +433,7 @@ def RefusalReason.all : List RefusalReason :=
    .sentenceInfo, .location, .hookAttribute, .collectionShape, .unaccounted, .overloadForm,
    .projectionDomainShape, .openGenerator, .lawAxiom, .sortAttribute, .userHookedSort,
    .ruleAttribute, .priorityConflict, .openExtent, .openRequires, .existentialEquation, .openGeneratorPattern,
-   .rangeMapPattern, .openLaw, .unheldVariable, .manyValuedRightSide, .setVariable, .openRight,
+   .rangeMapPattern, .openLaw, .unheldVariable, .manyValuedRightSide, .functionBoundConflict, .setVariable, .openRight,
    .registrySymbolName, .equationAttribute, .constructorEquation, .openGeneratorEquation,
    .existentialAxiom, .ctorResultSort, .hookEquation, .hookEqualityUnstated, .generatedEquation,
    .attrOutsideE2, .unkompiledForm, .symbolAttrUnkeyed, .rhsOperandSort, .sortAboveK,

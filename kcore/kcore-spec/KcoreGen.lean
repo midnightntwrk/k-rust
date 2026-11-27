@@ -2984,7 +2984,9 @@ def account (koreFile : String) : IO UInt32 := do
         IO.println s!"        [{origin s}] {place}: {clip 400 (Kore.Printer.sentence s)}"
       | none => pure ()
   match Parse.finish m (Parse.scan m.sentences) with
-  | .error f => IO.println s!"finish: {(f.toRefusal off m).toText}"
+  | .error f =>
+    let refusal := (rs.find? (·.reason == .functionBoundConflict)).getD (f.toRefusal off m)
+    IO.println s!"finish: {refusal.toText}"
   | .ok d =>
     let un := Parse.unconsumed k d
     IO.println s!"read and not accounted for: {un.length}"
