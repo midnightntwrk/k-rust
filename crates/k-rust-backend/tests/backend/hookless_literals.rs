@@ -574,6 +574,80 @@ fn equal_texts_at_a_sort_hooked_in_one_definition_only_are_not_conflated() {
     }
 }
 
+/// A `SET.Set` sort of `KItem` elements, below `KItem`, so that a set is an element of another.
+const SETS: &str = r#"
+  hooked-sort SortSet{}
+    [hook{}("SET.Set"), unit{}(Lbl'Stop'Set{}()), element{}(LblSetItem{}()),
+     concat{}(Lbl'Unds'Set'Unds'{}())]
+  hooked-symbol Lbl'Stop'Set{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol LblSetItem{}(SortKItem{}) : SortSet{}
+    [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortSet{}, SortKItem{}}(From:SortSet{})))
+      [subsort{SortSet{}, SortKItem{}}()]
+"#;
+
+/// `depth` one-element sets nested in one another as `KItem`s, the innermost holding the
+/// hookless literal `text`.
+fn nested_sets(depth: usize, text: &str) -> String {
+    (0..depth).fold(key(text), |inner, _| {
+        format!("inj{{SortSet{{}}, SortKItem{{}}}}(LblSetItem{{}}({inner}))")
+    })
+}
+
+/// `KEQUAL` of two one-element sets nested in one another, whose innermost elements are the
+/// hookless literals `k1` and `k2`, so that they differ only there. Eight levels are compared:
+/// a strict run stops, and a default-mode run gives `false` reading `distinct-elements`. Nine are
+/// past the levels the evaluator compares: in both modes the run leaves the application
+/// unevaluated, takes no reading and stops at no point, and its record lists the application as
+/// an unsupported hook whose reason names the gap's ticket.
+#[test]
+fn kequal_of_hookless_sets_nested_past_the_compared_levels_records_the_gap() {
+    let definition = definition(SETS);
+    let eq = |depth: usize| {
+        format!(
+            "eq{{}}({}, {})",
+            nested_sets(depth, "k1"),
+            nested_sets(depth, "k2")
+        )
+    };
+    let stopped = |depth: usize| {
+        format!(
+            "done{{}}(eqK{{}}({}, {}))",
+            nested_sets(depth, "k1"),
+            nested_sets(depth, "k2")
+        )
+    };
+    assert_reads(
+        &definition,
+        &eq(8),
+        &stopped(8),
+        r#"done{}(\dv{SortBool{}}("false"))"#,
+    );
+    for mode in [ReadingMode::Strict, ReadingMode::Default] {
+        let result = run(&definition, &eq(9), mode);
+        assert!(
+            leaves(&result)
+                .iter()
+                .all(|(_, readings, point)| readings.is_empty() && point.is_none()),
+            "{mode:?}: {result:#?}"
+        );
+        assert!(
+            result.unsupported_hooks.iter().any(|unevaluated| {
+                unevaluated.hook == "KEQUAL.eq"
+                    && unevaluated
+                        .reason
+                        .to_string()
+                        .contains("krust-nested-set-equality-depth")
+            }),
+            "{mode:?}: {:#?}",
+            result.unsupported_hooks
+        );
+    }
+}
+
 /// Two rules that split `chkI(N)` on `N >Int 0` and `N <=Int 0`, over an uninterpreted total
 /// function of a `SortKey` (`fK`) or of a `SortOdd` (`fO`) value. Only the solver refutes the
 /// remainder `¬(N > 0) ∧ ¬(N <= 0)`, and it can only by reading `N` as one value.

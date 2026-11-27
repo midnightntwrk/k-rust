@@ -1880,8 +1880,8 @@ fn evaluate_hook_with_context(
         ),
         "INT.not" => int_unary(hook, arguments, |value| !value),
         "KEQUAL.ite" => kequal_ite(arguments),
-        "KEQUAL.eq" => kequal(arguments, false, sort_graph),
-        "KEQUAL.ne" => kequal(arguments, true, sort_graph),
+        "KEQUAL.eq" => return kequal(arguments, false, sort_graph),
+        "KEQUAL.ne" => return kequal(arguments, true, sort_graph),
         "IO.logString" => return io_log_string(arguments),
         "IO.getc" => {
             return io_getc(arguments, result_sort, definition, execution);
@@ -3369,8 +3369,22 @@ fn kequal(
     arguments: &[Term],
     negate: bool,
     sort_graph: Option<&SortGraph>,
-) -> HookResult<Option<Term>> {
+) -> HookResult<BuiltinResult> {
     expect_arity(if negate { "KEQUAL.ne" } else { "KEQUAL.eq" }, arguments, 2)?;
+    let answer = |left: &Term, right: &Term| {
+        Ok(match evaluate_equality_within_levels(left, right, sort_graph) {
+            Ok(equal) => equal.map(|equal| bool_term(equal != negate)).into(),
+            Err(BeyondNestedSetLevels) => {
+                BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                    detail: format!(
+                        "the operands hold sets of one size nested in one another more than \
+                         {NESTED_SET_LEVELS} levels deep, which the evaluator does not compare \
+                         (ticket {NESTED_SET_EQUALITY_DEPTH_TICKET})"
+                    ),
+                })
+            }
+        })
+    };
     if let (Some(left), Some(right)) = (
         k_sequence_injection(&arguments[0]),
         k_sequence_injection(&arguments[1]),
@@ -3379,10 +3393,11 @@ fn kequal(
             Some(
                 InjectionEquality::Direct(left, right) | InjectionEquality::Split(left, right),
             ) => {
-                return Ok(evaluate_equality(&left, &right, sort_graph)
-                    .map(|equal| bool_term(equal != negate)));
+                return answer(&left, &right);
             }
-            Some(InjectionEquality::Distinct) => return Ok(Some(bool_term(negate))),
+            Some(InjectionEquality::Distinct) => {
+                return Ok(BuiltinResult::Value(bool_term(negate)));
+            }
             Some(InjectionEquality::Unknown) | None => {
                 // Items of sorts that may share values: compare the injected operands, which
                 // separates two certified normal forms of different heads.
@@ -3392,8 +3407,7 @@ fn kequal(
                 ) else {
                     unreachable!("both operands are one-element sequences of an injection")
                 };
-                return Ok(evaluate_equality(left, right, sort_graph)
-                    .map(|equal| bool_term(equal != negate)));
+                return answer(left, right);
             }
         }
     }
@@ -3404,10 +3418,9 @@ fn kequal(
     // (a function hooked `KEQUAL` on `Foo` and `Bar`) spell one value differently, `inj{Bar,
     // Foo}(z())` and `z()`, so their spellings are no evidence and the pair is left undecided.
     if arguments[0].sort() != arguments[1].sort() {
-        return Ok(None);
+        return Ok(BuiltinResult::NotApplicable);
     }
-    Ok(evaluate_equality(&arguments[0], &arguments[1], sort_graph)
-        .map(|equal| bool_term(equal != negate)))
+    answer(&arguments[0], &arguments[1])
 }
 
 /// R-val: strict hook operands, defined wherever the result exists, denote different
@@ -3442,23 +3455,35 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
 /// the roots decide only when one of them is a free-constructor application and the other is a
 /// fixed root too: different roots are different values, and two applications of one
 /// free symbol are equal exactly when their arguments are.
+#[cfg(test)]
 fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
+    evaluate_equality_within_levels(left, right, sort_graph).unwrap_or(None)
+}
+
+/// `evaluate_equality`'s answer, with `Err` where the pair is left undecided and some comparison it
+/// rests on met two sets nested deeper than [`NESTED_SET_LEVELS`].
+fn evaluate_equality_within_levels(
+    left: &Term,
+    right: &Term,
+    sort_graph: Option<&SortGraph>,
+) -> Result<Option<bool>, BeyondNestedSetLevels> {
     if left.holds_hookless_literal() || right.holds_hookless_literal() {
         return evaluate_hookless_equality(left, right, sort_graph);
     }
     if left.attributes().constructor_like && right.attributes().constructor_like {
-        return Some(left == right);
+        return Ok(Some(left == right));
     }
     // Strict hook operands have values. Separate every pair the predicate layer separates,
     // so `a ==K b` is never less decided than `\equals(a, b)`.
     if crate::definedness::terms_apart(sort_graph, left, right).is_some() {
-        return Some(false);
+        return Ok(Some(false));
     }
-    evaluate_equality_by_roots(left, right, sort_graph)
+    Ok(evaluate_equality_by_roots(left, right, sort_graph))
 }
 
-/// [`evaluate_equality`] of operands one of which holds a hookless literal. A pair of literals of
-/// different texts makes the operands different values only under kk:t440-hookless-token-dv's
+/// [`evaluate_equality_within_levels`] of operands one of which holds a hookless literal. A pair
+/// of literals of different texts makes the operands different values only under
+/// kk:t440-hookless-token-dv's
 /// sentence (a), and a literal equal to itself is one value only where it denotes at most one
 /// element (sentence (b)): `false` needs the first where no other pair separates the operands,
 /// `true` the second where the operands are equal through a literal. Each reads the point
@@ -3467,23 +3492,39 @@ fn evaluate_hookless_equality(
     left: &Term,
     right: &Term,
     sort_graph: Option<&SortGraph>,
-) -> Option<bool> {
+) -> Result<Option<bool>, BeyondNestedSetLevels> {
     if crate::definedness::terms_apart_reading_free(sort_graph, left, right).is_some() {
-        return Some(false);
+        return Ok(Some(false));
     }
-    let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph, NESTED_SET_LEVELS);
+    let mut beyond = false;
+    let (equal, hookless) =
+        hookless_equality_by_roots(left, right, sort_graph, NESTED_SET_LEVELS, &mut beyond);
     match (equal, hookless) {
-        (Some(equal), false) => Some(equal),
-        (Some(_), true) => crate::hookless::decides().and(equal),
-        (None, _) => None,
+        (Some(equal), false) => Ok(Some(equal)),
+        (Some(_), true) => Ok(crate::hookless::decides().and(equal)),
+        (None, _) if beyond => Err(BeyondNestedSetLevels),
+        (None, _) => Ok(None),
     }
 }
 
 /// Levels of sets nested in one another below which [`hookless_equality_by_roots`] compares the
 /// elements of two sets of one size: each level compares the elements on the native stack
 /// ([`compare_set_elements`]), and the hook runs between two stack checks of the simplifier.
-/// Two sets nested deeper are left undecided.
+/// Two sets nested deeper are left undecided, and where that leaves the operands undecided the
+/// application is left unevaluated as arguments the evaluator does not support, naming the
+/// ticket [`NESTED_SET_EQUALITY_DEPTH_TICKET`] (`kequal`): the bound is a gap of this evaluator,
+/// not a resource contract, so the records name it rather than leave the application unreduced
+/// with no cause.
 const NESTED_SET_LEVELS: usize = 8;
+
+/// The ticket of the gap [`NESTED_SET_LEVELS`] leaves: `KEQUAL` of two sets of one size nested
+/// deeper than it, which the evaluator leaves unevaluated.
+const NESTED_SET_EQUALITY_DEPTH_TICKET: &str = "krust-nested-set-equality-depth";
+
+/// Some comparison an undecided `KEQUAL` rests on met two sets of one size nested deeper than
+/// [`NESTED_SET_LEVELS`], whose elements were not compared.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct BeyondNestedSetLevels;
 
 /// [`evaluate_equality_by_roots`], keeping the pairs of hookless literals: the answer under
 /// `distinct-elements` (`None` where undecided), and whether it rests on a hookless literal.
@@ -3491,12 +3532,14 @@ const NESTED_SET_LEVELS: usize = 8;
 /// denote. Nothing here takes a reading; the caller does, from the second component.
 ///
 /// Two collections of one sort are compared as the values they denote ([`compare_collections`]),
-/// with sets nested in sets compared below `levels` levels only.
+/// with sets nested in sets compared below `levels` levels only; `beyond` is set where two sets
+/// below them were met and left undecided.
 fn hookless_equality_by_roots(
     left: &Term,
     right: &Term,
     sort_graph: Option<&SortGraph>,
     levels: usize,
+    beyond: &mut bool,
 ) -> (Option<bool>, bool) {
     fn fixed(term: &Term) -> Option<Fixed<'_>> {
         match classify_value(term, &mut NoEvidence) {
@@ -3541,7 +3584,7 @@ fn hookless_equality_by_roots(
                     continue;
                 }
                 RootComparison::Collections(_) => {
-                    match compare_collections(&left, &right, sort_graph, levels) {
+                    match compare_collections(&left, &right, sort_graph, levels, beyond) {
                         CollectionComparison::Differ => return (Some(false), false),
                         CollectionComparison::DifferAtHookless => differ_at_hookless = true,
                         CollectionComparison::Pairs(pairs) => pending.extend(pairs),
@@ -3607,6 +3650,7 @@ fn compare_collections(
     right: &Term,
     sort_graph: Option<&SortGraph>,
     levels: usize,
+    beyond: &mut bool,
 ) -> CollectionComparison {
     if left.sort() != right.sort()
         || !left.attributes().constructor_like
@@ -3675,7 +3719,7 @@ fn compare_collections(
             if left.len() != right.len() {
                 return CollectionComparison::Differ;
             }
-            compare_set_elements(left, right, sort_graph, levels)
+            compare_set_elements(left, right, sort_graph, levels, beyond)
         }
         _ => CollectionComparison::Undecided,
     }
@@ -3689,14 +3733,16 @@ fn compare_collections(
 /// them only under `distinct-elements` they differ there. Every element is tried for the first
 /// before the second is answered, so `{k1, k2}` against `{k3}` rests on no reading and
 /// `{k1, k2}` against `{k2, k3}` on `distinct-elements`. Below `levels` nested sets nothing is
-/// compared.
+/// compared, and `beyond` is set.
 fn compare_set_elements(
     left: &Items<Term>,
     right: &Items<Term>,
     sort_graph: Option<&SortGraph>,
     levels: usize,
+    beyond: &mut bool,
 ) -> CollectionComparison {
     let Some(levels) = levels.checked_sub(1) else {
+        *beyond = true;
         return CollectionComparison::Undecided;
     };
     let mut differ_at_hookless = false;
@@ -3705,7 +3751,7 @@ fn compare_set_elements(
             .iter()
             .filter(|element| others.search(element).is_err())
         {
-            match element_outside(element, others, sort_graph, levels) {
+            match element_outside(element, others, sort_graph, levels, beyond) {
                 Some(Outside::EveryReading) => return CollectionComparison::Differ,
                 Some(Outside::AtHookless) => differ_at_hookless = true,
                 None => {}
@@ -3735,13 +3781,14 @@ fn element_outside(
     others: &Items<Term>,
     sort_graph: Option<&SortGraph>,
     levels: usize,
+    beyond: &mut bool,
 ) -> Option<Outside> {
     let mut outside = Outside::EveryReading;
     for other in others.iter() {
         if crate::definedness::terms_apart_reading_free(sort_graph, element, other).is_some() {
             continue;
         }
-        match hookless_equality_by_roots(element, other, sort_graph, levels) {
+        match hookless_equality_by_roots(element, other, sort_graph, levels, beyond) {
             (Some(false), false) => {}
             (Some(false), true) => outside = Outside::AtHookless,
             (Some(true) | None, _) => return None,
@@ -4205,7 +4252,7 @@ mod tests {
             assert!(
                 matches!(
                     kequal(&arguments, negate, Some(&sorts)),
-                    Ok(Some(found)) if found == bool_term(value)
+                    Ok(BuiltinResult::Value(found)) if found == bool_term(value)
                 ),
                 "negate: {negate}"
             );
@@ -4451,6 +4498,77 @@ mod tests {
                 in_mode(mode, || evaluate(&one_int_set)),
                 Ok((value(true), Vec::new())),
                 "{mode:?}"
+            );
+        }
+    }
+
+    /// `depth` sets nested in one another, each holding one element, the innermost the hookless
+    /// literal `text`: the set of level `n` is of sort `SortSet<n>`, whose elements are of the
+    /// sort of level `n - 1`, `SortKey` at the bottom.
+    fn nested_key_sets(depth: usize, text: &str) -> Term {
+        let symbols = CollectionSymbols {
+            unit: "unit".into(),
+            element: "element".into(),
+            concat: "concat".into(),
+        };
+        let mut element_sort = Sort::simple("SortKey");
+        let mut term = Term::domain_value_of(DomainKind::Token, element_sort, text);
+        for level in 1..=depth {
+            let set_sort = format!("SortSet{level}");
+            let definition = Arc::new(ListDefinition {
+                symbols: symbols.clone(),
+                element_sort,
+                list_sort: set_sort.as_str().into(),
+                set_kind: crate::term::SetSortKind::Library,
+            });
+            element_sort = Sort::simple(set_sort.as_str());
+            term = Term::set(definition, vec![term], None);
+        }
+        term
+    }
+
+    /// `KEQUAL` of two sets nested in one another `depth` levels deep, one element in each,
+    /// whose innermost elements are the hookless literals `k1` and `k2`: each level holds one
+    /// element the other does not hold as a term, and the two differ only at the literals. Eight
+    /// levels are compared, so the pair is `false` under `distinct-elements` and stops a strict
+    /// scope. Nine are past the levels the evaluator compares: the application is left
+    /// unevaluated in both modes, with no reading and no stop, as arguments the evaluator does
+    /// not support, and the reason names the gap's ticket, so a record of the application names
+    /// it too.
+    #[test]
+    fn kequal_of_sets_nested_past_the_compared_levels_names_the_gap() {
+        use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint, ReadingMode};
+        use open_point_scopes::{assert_reads, in_mode};
+        let at = |depth: usize| {
+            hooked(
+                "KEQUAL.eq",
+                Sort::simple("SortBool"),
+                vec![nested_key_sets(depth, "k1"), nested_key_sets(depth, "k2")],
+            )
+        };
+        let evaluate = |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        let compared = at(NESTED_SET_LEVELS);
+        assert_reads(
+            OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            DISTINCT_ELEMENTS,
+            &BuiltinResult::Value(bool_term(false)),
+            || evaluate(&compared),
+        );
+        let past = at(NESTED_SET_LEVELS + 1);
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let Ok((
+                BuiltinResult::Unsupported(reason @ UnsupportedHookReason::ArgumentOutOfRange { .. }),
+                readings,
+            )) = in_mode(mode, || evaluate(&past))
+            else {
+                panic!("{mode:?}: the application is left unevaluated as unsupported arguments");
+            };
+            assert!(readings.is_empty(), "{mode:?}: {readings:?}");
+            assert!(
+                reason
+                    .to_string()
+                    .contains(NESTED_SET_EQUALITY_DEPTH_TICKET),
+                "{mode:?}: {reason}"
             );
         }
     }
