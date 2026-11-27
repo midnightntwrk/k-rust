@@ -585,6 +585,18 @@ misunderstanding = "kk:t13-fn-no-equation's reading any-member is taken: an appl
   replace = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => unnamedValue(F, Vs)"
 
 [[mutation]]
+id = "c11-closure-none+undefined-rhs-does-not-block-taken"
+misunderstanding = "kk:c11-fn-no-equation's reading closure-none+undefined-rhs-does-not-block is taken: an application whose value no equation fixes denotes nothing (kk:t13-fn-no-equation's closure-none), and a rule whose left side matches and whose requires holds, but whose right side has no value, has been tried and failed, so the rules of the next number are tried and, where none applies, the configuration is final (kk:t03-applied-rule-blocks's undefined-rhs-does-not-block). It is c11's one reading that is the meeting of two alternatives at once, against both registry defaults (t13's rest, parameter function-application-without-equation, and t03's applied-blocks, parameter rule-blocks-with-undefined-result; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edits are the two labelled rules, [t13-rest] as t13-closure-none-taken has it and [t03-applied-blocks-default] as t03-undefined-rhs-does-not-block-taken has it; neither of those alone takes this reading, since each keeps the other point's default. native/controls/c182-t13-residual-in-successor kills it (d => e(f(c)), f(c) uncovered: the defaults give the residual end {e(f(c))}; taken, f(c) and so d's right side have no value, d's rule is tried and failed, no other rule applies, d is final, the end {d}; under closure-none alone the end is {}, under undefined-rhs-does-not-block alone the residual in the successor answers the conditioned-end interim KK-EQ-SILENT), as does c136-kd4-t13-uninspected (start f(c), no rewrite axiom: the default's {f(c)}; taken, the start has no value, the end {})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnknown)"
+  replace = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => vals(.List)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t03-applied-blocks-default]: blocksDefault() => true"
+  replace = "rule [t03-applied-blocks-default]: blocksDefault() => false"
+
+[[mutation]]
 id = "match-keeps-first-ticket"
 misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c26-t14-inspected (a rule whose verdict needs a missing apart fact written before one that inspects an unnamed value) kills it"
   [[mutation.edit]]
