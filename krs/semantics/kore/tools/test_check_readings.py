@@ -617,7 +617,7 @@ class Mutant(unittest.TestCase):
         with open(os.path.join(path, 'entry.toml'), 'w') as f:
             f.write(ONE)
         report = check.reading_coverage(tmp.name, registry=[])
-        self.assertEqual(report['counts'], {'covered-by-default': 0, 'covered-by-mutant': 0,
+        self.assertEqual(report['counts'], {'covered-by-default': 0, 'covered-with-recorded': 0, 'covered-by-mutant': 0,
                                             'recorded-no-mutation': 0, 'uncovered': 3})
 
 
@@ -763,13 +763,13 @@ class Report(unittest.TestCase):
         code, out = p.main(['--readings-report'])
         self.assertEqual(code, 0)
         report = json.loads(out)
-        self.assertEqual(report['counts'], {'covered-by-default': 1, 'covered-by-mutant': 2,
+        self.assertEqual(report['counts'], {'covered-by-default': 1, 'covered-with-recorded': 0, 'covered-by-mutant': 2,
                                             'recorded-no-mutation': 0, 'uncovered': 3})
         self.assertEqual(len(report['ids']), 6)
         self.assertEqual(report['ratchet']['stale'], ['no baseline: native/READINGS-BASELINE.toml'])
         lines = check.readings_lines(report, report['ratchet'])
         self.assertTrue(lines[0].startswith('readings: 6 reading ids, 1 covered-by-default, '
-                                            '2 covered-by-mutant, 0 recorded-no-mutation, 3 uncovered; '
+                                            '0 covered-with-recorded, 2 covered-by-mutant, 0 recorded-no-mutation, 3 uncovered; '
                                             '0 evidence mutants'), lines[0])
 
 
@@ -851,7 +851,7 @@ class Unmutated(unittest.TestCase):
         self.assertEqual(mine['status'], 'recorded-no-mutation')
         self.assertEqual((mine['argument'], mine['reopens_if']), ('arg', 'reopen'))
         self.assertNotIn('family', mine)
-        self.assertEqual(report['counts'], {'covered-by-default': 0, 'covered-by-mutant': 0,
+        self.assertEqual(report['counts'], {'covered-by-default': 0, 'covered-with-recorded': 0, 'covered-by-mutant': 0,
                                             'recorded-no-mutation': 1, 'uncovered': 2})
         self.assertEqual(report['unmutated'], {'records': [self.ID], 'faults': []})
         lines = check.readings_lines(report, check.ratchet(report, None))
@@ -863,13 +863,59 @@ class Unmutated(unittest.TestCase):
             report = Package([ONE], unmutated=unmutated).report()
             self.assertEqual(report['unmutated'], {'records': [], 'faults': []})
 
-    def test_a_recorded_alternative_discharges_no_default(self):
+    def test_a_default_covered_with_recorded(self):
         p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
                     defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
                     unmutated=record('kk:t91-one-point#third'))
+        report = p.report()
+        mine = {r['id']: r for r in report['ids']}['kk:t91-one-point#first']
+        self.assertEqual(mine['status'], 'covered-with-recorded')
+        self.assertEqual(mine['recorded_alternatives'], ['kk:t91-one-point#third'])
+        self.assertEqual(mine['labels'], ['KORE-NATIVE.choice'])
+        self.assertEqual(report['counts'], {'covered-by-default': 0, 'covered-with-recorded': 1,
+                                            'covered-by-mutant': 1, 'recorded-no-mutation': 1, 'uncovered': 0})
+        lines = check.readings_lines(report, check.ratchet(report, None))
+        self.assertIn('0 covered-by-default, 1 covered-with-recorded, 1 covered-by-mutant, '
+                      '1 recorded-no-mutation, 0 uncovered;', lines[0])
+
+    def test_every_alternative_recorded(self):
+        p = Package([ONE], defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
+                    unmutated=record('kk:t91-one-point#second') + record('kk:t91-one-point#third'))
+        mine = {r['id']: r for r in p.report()['ids']}['kk:t91-one-point#first']
+        self.assertEqual((mine['status'], mine['recorded_alternatives']),
+                         ('covered-with-recorded', ['kk:t91-one-point#second', 'kk:t91-one-point#third']))
+
+    def test_every_alternative_killed_is_covered_by_default(self):
+        p = Package([ONE], mutations=KILL_ALTERNATIVES[0], lock=KILL_ALTERNATIVES[1],
+                    defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
+                    unmutated='# no rows\n')
+        mine = {r['id']: r for r in p.report()['ids']}['kk:t91-one-point#first']
+        self.assertEqual(mine['status'], 'covered-by-default')
+        self.assertNotIn('recorded_alternatives', mine)
+
+    def test_an_alternative_neither_killed_nor_recorded(self):
+        p = Package([ONE], defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
+                    unmutated=record('kk:t91-one-point#third'))
         self.assertEqual(p.status('kk:t91-one-point#first'),
-                         'uncovered(alternatives without a killed mutant: '
-                         'kk:t91-one-point#third (recorded-no-mutation))')
+                         'uncovered(alternatives without a killed mutant: kk:t91-one-point#second)')
+
+    def test_with_recorded_still_needs_its_citing_rule(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                    unmutated=record('kk:t91-one-point#third'))
+        self.assertEqual(p.status('kk:t91-one-point#first'), 'uncovered(no citing rule (native/DEFAULTS.toml))')
+
+    def test_a_policy_covered_with_recorded(self):
+        p = Package([POLICY_REST], controls={'c1-low': '', 'c2-high': ''},
+                    defaults=cite_policy('kk:t94-policy-rest', 'pick-rest-meaning', 'least-candidate',
+                                         ['low', 'high'], {'low': ['c1-low'], 'high': ['c2-high']}),
+                    unmutated=record('kk:t94-policy-rest#rest'))
+        rows = {r['id']: r for r in p.report()['ids']}
+        for pick, control in (('low', 'c1-low'), ('high', 'c2-high')):
+            mine = rows[f'kk:t94-policy-rest#{pick}']
+            self.assertEqual(mine['status'], 'covered-with-recorded')
+            self.assertEqual(mine['recorded_alternatives'], ['kk:t94-policy-rest#rest'])
+            self.assertEqual(mine['pick_controls'], [control])
+        self.assertEqual(rows['kk:t94-policy-rest#rest']['status'], 'recorded-no-mutation')
 
     def faults(self, unmutated, **kw):
         report = Package([ONE, POLICY], unmutated=unmutated, **kw).report()
@@ -950,15 +996,57 @@ class RatchetRecorded(unittest.TestCase):
              f'{self.ID}: uncovered in the baseline, recorded-no-mutation now'),
             (dict(unmutated=record(self.ID)), f'"{self.ID}" = {{ status = "covered-by-mutant" }}\n',
              f'{self.ID}: covered-by-mutant in the baseline, recorded-no-mutation now'),
-            # recorded in the baseline
-            ({}, held, f'{self.ID}: recorded-no-mutation in the baseline, uncovered now'),
-            (dict(mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken')), held,
-             f'{self.ID}: recorded-no-mutation in the baseline, covered-by-mutant now'),
+            # recorded in the baseline: its record dropped and its reading not killed, or a mutant
+            # that takes it surviving (its record a fault of UNMUTATED.toml then, so no longer applied)
+            ({}, held, f'{self.ID}: recorded-no-mutation in the baseline, uncovered now: '
+                       'its record is dropped and no mutant kills it'),
+            (dict(unmutated=record(self.ID), mutations=mutation('t91-second-taken', 'x'),
+                  lock=verdict('t91-second-taken', status='survived', killer=None)), held,
+             f'{self.ID}: recorded-no-mutation in the baseline, uncovered now: '
+             'a mutant that takes it survives (t91-second-taken)'),
         ]
         for kw, second, fault in cases:
             _, seen = Package([ONE], baseline=self.baseline(second), **kw).verdict()
             self.assertEqual(seen['faults'], [fault], fault)
             self.assertEqual(seen['stale'], [], fault)
+
+    def test_dropped_for_a_kill_is_stale(self):
+        held = f'"{self.ID}" = {{ status = "recorded-no-mutation" }}\n'
+        _, seen = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                          baseline=self.baseline(held)).verdict()
+        self.assertEqual(seen['faults'], [])
+        self.assertEqual(seen['stale'], [f'{self.ID}: recorded-no-mutation, covered-by-mutant now'])
+
+    def test_covered_with_recorded_is_a_status_like_any_other(self):
+        first = 'kk:t91-one-point#first'
+        rec = '"kk:t91-one-point#third" = { status = "recorded-no-mutation" }\n'
+        base = lambda cls: (f'strict = false\n[reading]\n"{first}" = {{ status = "{cls}" }}\n'
+                            f'"{self.ID}" = {{ status = "covered-by-mutant" }}\n{rec}[evidence]\n')
+        kw = dict(mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                  defaults=cite('kk:t91-one-point', 'one-meaning', first))
+        # held and unchanged: nothing
+        _, seen = Package([ONE], unmutated=record('kk:t91-one-point#third'), baseline=base('covered-with-recorded'),
+                          **kw).verdict()
+        self.assertEqual(seen, {'strict': False, 'faults': [], 'stale': []})
+        # from covered-by-default: a stale row, as between any two covered classes
+        _, seen = Package([ONE], unmutated=record('kk:t91-one-point#third'), baseline=base('covered-by-default'),
+                          **kw).verdict()
+        self.assertEqual(seen['stale'], [f'{first}: covered-by-default, covered-with-recorded now'])
+        # the record dropped: the default and the reading are uncovered, each a fault
+        _, seen = Package([ONE], baseline=base('covered-with-recorded'), **kw).verdict()
+        self.assertEqual(seen['faults'], [
+            f'{first}: covered-with-recorded in the baseline, uncovered now',
+            'kk:t91-one-point#third: recorded-no-mutation in the baseline, uncovered now: '
+            'its record is dropped and no mutant kills it'])
+
+    def test_written_with_recorded(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                    defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
+                    unmutated=record('kk:t91-one-point#third'))
+        p.main(['--readings-baseline'])
+        self.assertEqual(check.load_baseline(p.root)['reading']['kk:t91-one-point#first'],
+                         {'status': 'covered-with-recorded'})
+        self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
 
 
 if __name__ == '__main__':
