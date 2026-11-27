@@ -3531,6 +3531,57 @@ fn an_explore_run_reads_no_power_ceil_equation_of_k_rust_s_own() {
     );
 }
 
+/// The same symbolic power `1 ^Int V` under an Explore assignment of `rest`, which states
+/// nothing at a negative exponent ("each interpretation gives A ^Int B its own value there, an
+/// integer or none", kk:t202-int-pow-negative): the step splits on the power's `\ceil` left
+/// opaque, which states only what holds under every interpretation and so is `rest`'s answer;
+/// every leaf records `rest`, and no gap is noted (moved: a `NamesNoValue` gap, no record). The
+/// contrast is `integer-power`, which states `1 ^Int V = 1` at a negative `V`, a value the
+/// opaque `\ceil` does not say: a gap (`NotComputed`).
+#[test]
+fn an_explore_rest_leaves_a_symbolic_power_s_definedness_opaque_and_records_it() {
+    let x = "X:SortInt{}";
+    let rule = go(
+        &format!("goI{{}}({x})"),
+        "doneI",
+        &format!("pow{{}}({}, {x})", int(1)),
+    );
+    let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
+    let start = "goI{}(V:SortInt{})";
+    let successor = format!(
+        "{:?}",
+        internal_term(
+            &definition,
+            &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(1))
+        )
+    );
+    let (leaves, needed, gaps) = explored(&definition, start, &[("int-pow-negative", "rest")]);
+    assert_eq!((needed, gaps), (None, vec![]), "{leaves:#?}");
+    assert!(
+        leaves.iter().any(|(term, _, _)| *term == successor)
+            && leaves.iter().all(|(_, readings, open)| *readings
+                == [("int-pow-negative", "rest")]
+                && open.is_none()),
+        "{leaves:#?}"
+    );
+    let (_, needed, gaps) = explored(
+        &definition,
+        start,
+        &[("int-pow-negative", "integer-power")],
+    );
+    assert_eq!(
+        (needed, gaps),
+        (
+            None,
+            vec![(
+                OpenPoint::INT_POW_NEGATIVE,
+                "integer-power",
+                GapCause::NotComputed
+            )]
+        )
+    );
+}
+
 /// The run of `definition` from `start` under the path condition `constraint`, in `mode`, with
 /// `solver`.
 fn run_under(
@@ -4309,8 +4360,13 @@ mod set_overlap_readings {
     /// makes the pattern's set hold `1` twice. Under `hook-carries` that set is `\bottom`, so the
     /// rule does not apply and the run ends at the start, a default-mode run recording the
     /// reading; under `dedup` it is `{1}`, which the subject is. A strict run stops at the step,
-    /// naming the point; an Explore run with nothing assigned needs it, one assigning `dedup` or
-    /// `rest` records a gap, and one assigning `hook-carries` reads it. The contrast: `pick-k`,
+    /// naming the point; an Explore run with nothing assigned needs it, one assigning
+    /// `hook-carries` reads it, and one assigning `dedup`, the union krust does not compute,
+    /// stops there with a gap (`NotComputed`). One assigning `rest`, under which that set is
+    /// "an element of the declared sort the interpretation chooses, or nothing"
+    /// (kk:t207-hook-result-sort), leaves the set unevaluated and the match undecided, the
+    /// pair its remainder: what holds under every interpretation, `rest`'s answer, recorded,
+    /// with no gap and no stop (moved: a stop and a `NamesNoValue` gap). The contrast: `pick-k`,
     /// the same rule at the library's Set, does not apply in every mode, taking no reading
     /// (kk:t35-set-concat-overlap).
     #[test]
@@ -4335,25 +4391,49 @@ mod set_overlap_readings {
                 vec![]
             )
         );
-        for (reading, cause) in [
-            ("dedup", GapCause::NotComputed),
-            ("rest", GapCause::NamesNoValue),
-        ] {
-            assert_eq!(
-                explored(&definition, &initial, &[(POINT.parameter, reading)]),
-                (
-                    vec![(
-                        start.clone(),
-                        vec![],
-                        vec![(POINT.parameter, reading)],
-                        stopped()
-                    )],
-                    None,
-                    vec![(POINT, reading, cause)]
-                ),
-                "{reading}"
-            );
-        }
+        assert_eq!(
+            explored(&definition, &initial, &[(POINT.parameter, "dedup")]),
+            (
+                vec![(
+                    start.clone(),
+                    vec![],
+                    vec![(POINT.parameter, "dedup")],
+                    stopped()
+                )],
+                None,
+                vec![(POINT, "dedup", GapCause::NotComputed)]
+            ),
+            "dedup"
+        );
+        let rest = (POINT.parameter, "rest");
+        assert_eq!(
+            explored(&definition, &initial, &[rest]),
+            (vec![(start.clone(), vec![], vec![rest], None)], None, vec![]),
+            "rest"
+        );
+        let (result, _, _) = crate::support::execute_explored(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, &initial),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions::default(),
+            &[rest],
+        );
+        assert!(
+            result.leaves.iter().all(|leaf| matches!(
+                &leaf.halt_reason,
+                k_rust_backend::rewrite::HaltReason::Indeterminate(
+                    k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
+                ) if rule_id.to_string() == "pick-i"
+            )),
+            "rest leaves the match undecided: {:?}",
+            result
+                .leaves
+                .iter()
+                .map(|leaf| &leaf.halt_reason)
+                .collect::<Vec<_>>()
+        );
         assert_eq!(
             explored(&definition, &initial, &[CARRIES]),
             (vec![(start, vec![], vec![CARRIES], None)], None, vec![])
@@ -4380,7 +4460,12 @@ mod set_overlap_readings {
     /// set's definedness is one opaque `\ceil`, on which the step splits, the successor's
     /// `\ceil` implied by its term. So does an Explore run with nothing assigned (a symbolic
     /// decider's weaker statement holds in every reading, so no step depends on the point); one
-    /// assigning `dedup` or `rest` records a gap, and one assigning `hook-carries` reads it. The
+    /// assigning `dedup`, under which the set is defined at `A = B`, which the walk does not
+    /// state, splits so with a gap (`NotComputed`); one assigning `rest`, under which the set's
+    /// definedness is whatever the interpretation gives (kk:t207-hook-result-sort), splits on
+    /// the same opaque `\ceil`, which is `rest`'s answer, records `rest` on both leaves and
+    /// notes no gap (moved: a `NamesNoValue` gap, no record); one assigning `hook-carries`
+    /// reads it. The
     /// contrast: `mk-k` builds the set at the library's Set, where the split on `A = B` is K's
     /// text in every mode, with no reading (kk:t35-set-concat-overlap).
     #[test]
@@ -4417,16 +4502,28 @@ mod set_overlap_readings {
             explored(&definition, initial, &[]),
             (withheld.clone(), None, vec![])
         );
-        for (reading, cause) in [
-            ("dedup", GapCause::NotComputed),
-            ("rest", GapCause::NamesNoValue),
-        ] {
-            assert_eq!(
-                explored(&definition, initial, &[(POINT.parameter, reading)]),
-                (withheld.clone(), None, vec![(POINT, reading, cause)]),
-                "{reading}"
-            );
-        }
+        assert_eq!(
+            explored(&definition, initial, &[(POINT.parameter, "dedup")]),
+            (
+                withheld.clone(),
+                None,
+                vec![(POINT, "dedup", GapCause::NotComputed)]
+            ),
+            "dedup"
+        );
+        let rest = (POINT.parameter, "rest");
+        let split_under_rest = sorted(
+            withheld
+                .iter()
+                .cloned()
+                .map(|(term, constraints, _, stop)| (term, constraints, vec![rest], stop))
+                .collect(),
+        );
+        assert_eq!(
+            explored(&definition, initial, &[rest]),
+            (split_under_rest, None, vec![]),
+            "rest"
+        );
         assert_eq!(
             explored(&definition, initial, &[CARRIES]),
             (read, None, vec![])

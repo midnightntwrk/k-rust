@@ -789,13 +789,23 @@ fn ceil_term_node<'a>(
 /// disequalities of its elements and their absence from its rest, under which a set whose
 /// elements denote one element has no value. A symbolic decider computed from the reading
 /// ([`crate::open_point::decides_by_reading`]): a default-mode scope takes it and records it;
-/// an Explore scope that assigns `hook-carries` takes it; one that assigns `dedup` or `rest`
-/// records a gap, since the walk states nothing of theirs; strict work, work that takes no
+/// an Explore scope that assigns `hook-carries` takes it; strict work, work that takes no
 /// reading, and an Explore scope that assigns nothing take none.
+///
+/// Under `rest` the set's value at such an instance is "an element of the declared sort the
+/// interpretation chooses, or nothing" (kk:t207-hook-result-sort): its definedness is whatever
+/// the interpretation gives, so the set's own `\ceil` left opaque, which states only what holds
+/// under every interpretation, is `rest`'s answer. The reading is taken and recorded, as
+/// default mode records a `rest`, and no gap is noted; the walk states nothing more. Under
+/// `dedup` the set is defined there, the union of its elements, which the walk does not state:
+/// a gap ([`crate::open_point::note_unanswered`]).
 fn repeat_reading_stated(point: crate::open_point::OpenPoint) -> bool {
     let reading = crate::open_point::chosen_reading(point, false);
     if reading == Some(crate::open_point::HOOK_CARRIES) {
         crate::open_point::decides_by_reading(point, &[reading])
+    } else if reading == Some(crate::open_point::REST) {
+        crate::open_point::decides_by_reading(point, &[reading]);
+        false
     } else {
         crate::open_point::note_unanswered(point);
         crate::open_point::holds_in_every_reading();
@@ -1219,9 +1229,15 @@ pub(crate) struct OpenRegion {
     pub(crate) stated: Predicate,
     /// The open region, where the application's definedness is the point's.
     pub(crate) open: Predicate,
-    /// The definedness the parameter's choice gives, `None` where the reading it takes states
-    /// nothing in the open region.
+    /// The definedness the parameter's choice gives, `None` where the decider states none of the
+    /// reading it takes in the open region.
     pub(crate) picked: Option<Predicate>,
+    /// Whether the reading taken states nothing anywhere in the open region, so that the
+    /// application's definedness there is whatever each interpretation gives: the application's
+    /// `\ceil` left opaque, which states only what holds under every interpretation, is then that
+    /// reading's answer (`rest`, and a reading that leaves the region as `rest` does), and not a
+    /// statement the decider fails to make.
+    pub(crate) unstated: bool,
 }
 
 /// The open region of `term`, a symbolic application at an open point: an application of `^Int`
@@ -1331,12 +1347,18 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
             .into(),
         )
     });
+    // `rest` states nothing at any negative exponent. `integer-power` states the unit bases'
+    // power, a value, which the opaque `\ceil` does not say: that is a gap, not its answer.
+    let unstated = [true, false]
+        .into_iter()
+        .all(|unit| chosen_reading(point, unit) == Some(crate::open_point::REST));
     Some(OpenRegion {
         point,
         readings,
         stated,
         open,
         picked,
+        unstated,
     })
 }
 

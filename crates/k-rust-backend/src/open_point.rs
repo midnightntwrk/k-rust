@@ -24,9 +24,11 @@
 //!   unassigned one stops as in strict mode and the scope records the point as needed
 //!   ([`ReadingScope::needed`]). Where the step's code computes no answer under the assigned
 //!   reading, the scope records a gap ([`ExploreGap`]) and the step goes on as work that must
-//!   hold in every reading does, taking none. An assigned `rest` that a hook's evaluator answers
-//!   by leaving the application unevaluated is an answer, recorded as default mode records it,
-//!   and no gap. Under the empty assignment a run stops exactly where a strict run does.
+//!   hold in every reading does, taking none. An assigned `rest` that a step answers by leaving
+//!   the instance unevaluated or undecided (a hook's application, a set holding an element
+//!   twice, a match against one, an open region's condition) is an answer, recorded as default
+//!   mode records it, and no gap. Under the empty assignment a run stops exactly where a strict
+//!   run does.
 //!
 //! A run stops so at an undecided parameter in strict and default mode. The mode is the innermost
 //! open [`ReadingScope`] on the thread; with none open a step stops so too, so that no step runs
@@ -867,12 +869,14 @@ pub struct ExploreGap {
 /// Why an assigned reading gives a step no answer ([`ExploreGap`]).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum GapCause {
-    /// The reading names no value at the instance (`some-value`, `empty-some-value`, or `rest`
-    /// at work that takes no reading of it, a match or a definedness walk): a run cannot go on
-    /// with one unnamed value as if it were the answer. A symbolic evaluator over every value
-    /// the entry admits there would answer it; krust has none yet. A hook's evaluator that takes
-    /// `rest` answers it, leaving the application unevaluated, and notes no gap; a reading that
-    /// states no value (`no-value`) is computed, `\bottom`, and is no gap either.
+    /// The reading states a value at the instance but names none (`some-value`,
+    /// `empty-some-value`): a run cannot go on with one unnamed value as if it were the answer.
+    /// A symbolic evaluator over every value the entry admits there would answer it; krust has
+    /// none yet. `rest` states nothing at its instances beyond what holds under every
+    /// interpretation, so work that leaves the instance unevaluated or undecided (a hook's
+    /// application left unevaluated, a set left with its `\ceil` opaque, a match left
+    /// undecided, an open region's condition left opaque) answers it and notes no gap; a
+    /// reading that states no value (`no-value`) is computed, `\bottom`, and is no gap either.
     NamesNoValue,
     /// The step's code computes another reading of the parameter, or none, at this instance.
     NotComputed,
@@ -1108,10 +1112,12 @@ pub(crate) fn note_gap(point: OpenPoint, cause: GapCause) {
 
 /// The readings of the registry's entries whose statement names no value where they speak, but
 /// each interpretation's own one: work cannot go on with one unnamed value as if it were the
-/// answer ([`GapCause::NamesNoValue`]). A hook's evaluator that takes `rest` and leaves the
-/// application unevaluated, its definedness unknown, notes no gap: that residual is `rest`'s
-/// answer (`builtin`'s `answered_at_open_point`). `some-value` and `empty-some-value` state a
-/// value, which that residual, of unknown definedness, does not.
+/// answer ([`GapCause::NamesNoValue`]). Work that takes `rest` and leaves the instance
+/// unevaluated or undecided notes no gap, and calls nothing here: that residual is `rest`'s
+/// answer (`builtin`'s `answered_at_open_point`, `definedness`'s `repeat_reading_stated`,
+/// `matching`'s `repeat_matches_nothing`, `simplify`'s repeated set and open region). `rest`
+/// stays listed for work that meets it and cannot leave it so. `some-value` and
+/// `empty-some-value` state a value, which such a residual, of unknown definedness, does not.
 const UNNAMED_VALUE_READINGS: &[&str] = &[REST, "some-value", "empty-some-value"];
 
 /// Note that work at `point` that takes the reading the innermost scope's Explore assignment

@@ -3543,14 +3543,25 @@ fn check_stored_duplicate_keys(
 /// records it, or an Explore scope assigning it (`open_point::answer_readings`). A strict run
 /// stops there, the `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
 /// `open_point::stopped_since`), as a match has no opaque atom to carry the split; an Explore
-/// scope that assigns nothing records the point as needed; one that assigns `dedup` or `rest`
-/// records a gap, since the matcher computes nothing of theirs; work that takes no reading
-/// leaves the match undecided.
+/// scope that assigns nothing records the point as needed; work that takes no reading leaves
+/// the match undecided.
+///
+/// Under `rest` the set's value at such an instance is "an element of the declared sort the
+/// interpretation chooses, or nothing" (kk:t207-hook-result-sort): whether it matches differs
+/// between the interpretations, so the pair left undecided, which states only what holds under
+/// every interpretation, is `rest`'s answer. The reading is taken and recorded, as default mode
+/// records a `rest`, and no gap is noted. Under `dedup` the set is the union of its elements,
+/// one value the match could decide, which the matcher does not compute: a gap
+/// (`open_point::note_unanswered`).
 fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
     let Some(point) = definition.set_kind.repeat_open_point() else {
         return true;
     };
     let reading = crate::open_point::chosen_reading(point, false);
+    if reading == Some(crate::open_point::REST) {
+        crate::open_point::answer_readings(point, &[reading]);
+        return false;
+    }
     if reading != Some(crate::open_point::HOOK_CARRIES) {
         crate::open_point::note_unanswered(point);
         return false;
