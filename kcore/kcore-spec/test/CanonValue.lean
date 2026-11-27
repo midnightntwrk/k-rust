@@ -329,6 +329,18 @@ theorem singleton_successors :
     Exec.successorsN singletonRun 40 singletonConfig.val ss = [singletonConfig.val] ∧
     CExec.successorsN singletonRun 40 singletonConfig.val ss = [singletonConfig.val] := by decide +kernel
 
+-- The command's ground-term fast path reads the same two singleton spellings.
+private def groundCell := Term.app cell.name [.app (nRegSyms+1) []]
+private def fastImage (map explicitElement : Bool) :=
+  let y := if explicitElement then
+    Term.app entry (if map then [.app (nRegSyms+1) [], groundCell] else [groundCell])
+    else Term.inj C Y groundCell
+  CExec.quickValue (certCore map) (.app topLabel [.inj Y I y]) [row map]
+
+#guard [true,false].all fun map => [true,false].all fun explicitElement =>
+  fastImage map explicitElement == some (configAt C x)
+#guard (CExec.quickValue (certCore false) (.inj D I (.inj C Y groundCell)) ss).isNone
+
 -- A certificate can spell its singleton as an injection or a collection element.
 -- Above the collection both yield the cell's direct injection. A Map with a different
 -- stored key stays at the collection sort, and a false intermediate source is rejected.
