@@ -16,7 +16,10 @@ use k_rust_kore::kore::ast::{KoreString, Pattern, Sort};
 use k_rust_kore::kore::lexer::lex;
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use k_rust_kore::kore::string::unquote;
-use k_rust_kore::kore::validity::{Condition, first_violation};
+use k_rust_kore::kore::validity::{
+    Condition, PatternTextError, first_violation, pattern_from_text, pattern_text_violation,
+};
+use k_rust_kore::kore::{codec, json as kore_json};
 
 const NON_PRINTABLE: &str = "non-printable character in string";
 
@@ -226,4 +229,77 @@ fn printable_ascii_stands_for_itself() {
     let value = string_value(&domain_value(&printable));
     assert_eq!(value, KoreString::from(format!("a{printable}b")));
     assert_eq!(value.raw_character(), None);
+}
+
+/// `pair{}("ab", "a<body>b")`, both `SortString{}` domain values: the second literal is the
+/// pattern's third node in pre-order (the application, then each domain value).
+fn pair_text(body: &str) -> String {
+    format!(
+        r#"pair{{}}(\dv{{SortString{{}}}}("ab"), {})"#,
+        domain_value(body)
+    )
+}
+
+/// A pattern read on its own from KORE text breaks the string literal grammar as a definition's
+/// pattern does: a raw U+00E9 is reported with the condition, its entry and citation, and the
+/// literal's pre-order node, by `pattern_text_violation`, and is refused, so located, where a
+/// consumer reads the text (`pattern_from_text`, and `codec::decode_bytes` on text).
+#[test]
+fn a_text_pattern_with_a_raw_character_is_refused_naming_the_condition_and_the_literal() {
+    let text = pair_text(&'\u{e9}'.to_string());
+    let read = parse_pattern(&text).expect("the reader is total on a raw U+00E9");
+    let violation = pattern_text_violation(&read).expect("a raw U+00E9 is no KORE text");
+    assert_eq!(violation.condition, Condition::RawCharacterInLiteral);
+    assert_eq!(violation.condition.entry(), "kk:t492-raw-non-ascii-literal");
+    assert_eq!(
+        violation.condition.citation(),
+        "kore-syntax.md:17-29, String literals"
+    );
+    assert_eq!((violation.node, violation.sentence), (3, None));
+    assert!(violation.message.contains("U+00E9"), "{violation:?}");
+
+    let refused = pattern_from_text(&text).expect_err("a raw U+00E9 is refused");
+    assert_eq!(refused, PatternTextError::Invalid(violation));
+    let expected = "invalid KORE (kk:t492-raw-non-ascii-literal): pattern node 3: a string \
+                    literal writes U+00E9 as itself; write it as an escape (kore-syntax.md:17-29, \
+                    String literals; kore-syntax.md:323, a valid pattern conforms to the grammar \
+                    of <pattern>)";
+    assert_eq!(refused.to_string(), expected);
+
+    let decoded = codec::decode_bytes(text.as_bytes()).expect_err("decoding text refuses it");
+    assert_eq!(decoded.encoding, codec::Encoding::Text);
+    assert_eq!(decoded.to_string(), format!("text KORE: {expected}"));
+}
+
+/// The contrast: the same code point written as an escape is KORE text, and is read by every
+/// consumer; and the same pattern given as KORE JSON, which spells no literal, is accepted,
+/// whether the JSON was written from the escaped or from the raw reading, since both are one
+/// value.
+#[test]
+fn the_same_code_point_as_an_escape_or_as_json_is_accepted() {
+    for (raw, escapes) in RAW {
+        let raw_reading = parse_pattern(&pair_text(&raw.to_string())).unwrap();
+        assert!(pattern_text_violation(&raw_reading).is_some(), "{raw:?}");
+        for escape in escapes {
+            let text = pair_text(escape);
+            let read = pattern_from_text(&text).unwrap_or_else(|error| panic!("{escape}: {error}"));
+            assert_eq!(pattern_text_violation(&read), None, "{escape}");
+            assert_eq!(read, raw_reading, "{escape}");
+            assert_eq!(
+                codec::decode_bytes(text.as_bytes()).unwrap(),
+                read,
+                "{escape}"
+            );
+        }
+        for reading in [
+            &raw_reading,
+            &pattern_from_text(&pair_text(escapes[0])).unwrap(),
+        ] {
+            let json = kore_json::to_string(reading).unwrap();
+            let decoded = codec::decode_bytes(json.as_bytes())
+                .unwrap_or_else(|error| panic!("{raw:?} as JSON: {error}"));
+            assert_eq!(&decoded, reading, "{raw:?}");
+            assert_eq!(pattern_text_violation(&decoded), None, "{raw:?}");
+        }
+    }
 }

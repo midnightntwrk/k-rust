@@ -4,7 +4,8 @@
 //! A text that breaks one is not a valid KORE definition, and is refused naming the catalogue
 //! entry that rules the condition: kk:t414-duplicate-declaration, kk:t415-import-order,
 //! kk:t416-undeclared-in-scope, kk:t417-undeclared-use, kk:t418-variable-binding,
-//! kk:t419-alias-sentence, and kk:t412-ill-sorted-application. Each condition is one the entry
+//! kk:t419-alias-sentence, kk:t412-ill-sorted-application, and kk:t492-raw-non-ascii-literal
+//! (below). Each condition is one the entry
 //! argues has no meaning, or one under which the text has a definite theory but is no valid
 //! definition all the same ([`Condition::definite`]). Every module is checked, each in its own
 //! scope: its declarations and those of the modules it imports, transitively, which an import
@@ -17,7 +18,13 @@
 //! in the text, an attribute's as much as a pattern's, writes a character outside printable ASCII
 //! only as an escape (`kore-syntax.md`:17-29). The reader reads such a character written as
 //! itself as its code point and records it, and the text is reported here
-//! ([`Condition::RawCharacterInLiteral`]); its entry is pending.
+//! ([`Condition::RawCharacterInLiteral`], entry kk:t492-raw-non-ascii-literal). The condition is
+//! one of KORE text wherever it is read, not of definitions alone: a pattern read from KORE text
+//! on its own (a start, a target or a predicate a consumer reads from a file, stdin or a string)
+//! breaks it too, since a valid pattern conforms to the grammar of `<pattern>`
+//! (`kore-syntax.md`:323), and [`pattern_from_text`] refuses it there
+//! ([`pattern_text_violation`]). A pattern read from KORE JSON or binary KORE has no spelling of
+//! its literals, so it never breaks it.
 //!
 //! Two forms are read as the k-rust backend reads them, which the syntax document leaves open:
 //! a string literal pattern has the sort `SortString{}`, and `\left-assoc{}(f(a1, ..., an))`
@@ -119,15 +126,21 @@ pub enum Condition {
     RawCharacterInLiteral,
 }
 
-// TODO: the validity entry id for `Condition::RawCharacterInLiteral`, and its place in
-// `ENTRY_RANK`, are pending from KRS. Until then `Condition::entry` answers this placeholder, which
-// names no catalogue entry. It ranks first: the condition is one of the string literal grammar,
-// which a text fails before any condition of the Validity section is read.
-const PENDING_ENTRY: &str = "pending";
+/// The catalogue entry that rules [`Condition::RawCharacterInLiteral`], whose text is
+/// `kore-syntax.md`:17-29 (and :323 for a pattern's text) and whose decision is that such a text
+/// is invalid. It ranks first in [`ENTRY_RANK`]: the condition is one of the string literal
+/// grammar, which a text fails before any condition of the Validity section is read.
+const RAW_CHARACTER_ENTRY: &str = "kk:t492-raw-non-ascii-literal";
+
+/// The statement a pattern read on its own from KORE text is checked against beside the string
+/// literal grammar ([`pattern_from_text`]): a valid pattern conforms to the grammar of
+/// `<pattern>`, whose string literals are those of `kore-syntax.md`:17-29.
+pub const PATTERN_GRAMMAR_CITATION: &str =
+    "kore-syntax.md:323, a valid pattern conforms to the grammar of <pattern>";
 
 /// The entries in the order a text's first violation is chosen by (the family's ruling).
 const ENTRY_RANK: [&str; 8] = [
-    PENDING_ENTRY,
+    RAW_CHARACTER_ENTRY,
     "kk:t414-duplicate-declaration",
     "kk:t418-variable-binding",
     "kk:t415-import-order",
@@ -195,8 +208,7 @@ impl Condition {
             | Self::AliasLeftSignature
             | Self::AliasResultSort
             | Self::AliasFreeVariable => "kk:t419-alias-sentence",
-            // TODO: pending from KRS (`PENDING_ENTRY`).
-            Self::RawCharacterInLiteral => PENDING_ENTRY,
+            Self::RawCharacterInLiteral => RAW_CHARACTER_ENTRY,
         }
     }
 
@@ -240,15 +252,17 @@ pub struct Violation {
     /// What is wrong, naming the symbol, sort or connective.
     pub message: String,
     /// The position of the offending pattern node in a pre-order walk of the sentence's
-    /// pattern(s), for ordering violations of one sentence; 0 for the sentence itself.
+    /// pattern(s), for ordering violations of one sentence; 0 for the sentence itself. For a
+    /// pattern read alone ([`read_pattern`], [`pattern_text_violation`]), the node's pre-order
+    /// position in it, from 1 at the root.
     pub node: usize,
 }
 
 /// Every violation of `definition`, in the order its first is chosen by: by the rank of the
-/// condition's entry (the pending string literal entry, then kk:t414 > t418 > t415 > t416 >
-/// t417 > t412 > t419), then the conditions
-/// without a meaning before those with a definite theory, then the order of the text (module,
-/// sentence, the pre-order position of the pattern node).
+/// condition's entry (the string literal entry kk:t492-raw-non-ascii-literal, then kk:t414 >
+/// t418 > t415 > t416 > t417 > t412 > t419), then the conditions without a meaning before those
+/// with a definite theory, then the order of the text (module, sentence, the pre-order position
+/// of the pattern node).
 #[must_use]
 pub fn violations(definition: &Definition) -> Vec<Violation> {
     let mut found = Vec::new();
@@ -387,7 +401,9 @@ impl std::error::Error for ReadPatternError {}
 /// `pattern` read against the declarations the module `module` of `definition` sees (its own and
 /// those of the earlier modules it imports, transitively): the conditions of `kore-syntax.md`,
 /// "Validity", on patterns (1 to 5), which a sentence's pattern must meet, the pattern read as one
-/// with no sort variables in scope, as an `axiom{}` declares none. Only the pattern is checked:
+/// with no sort variables in scope, as an `axiom{}` declares none, and, for a pattern read from
+/// KORE text, the string literal grammar's ([`Condition::RawCharacterInLiteral`], which ranks
+/// first, as in [`violations`]). Only the pattern is checked:
 /// whether the definition itself is valid is [`first_violation`]'s question, which a caller that
 /// relies on its declarations asks first (a name declared twice is read at its first declaration
 /// here, as [`violations`] reads it).
@@ -419,6 +435,16 @@ pub fn read_pattern(
         modules: &scopes[position],
     };
     let mut found = Vec::new();
+    if let Some((character, node)) = first_raw_character(std::iter::once(pattern)) {
+        found.push(violation(
+            Condition::RawCharacterInLiteral,
+            target,
+            position,
+            None,
+            node,
+            raw_character_message(character),
+        ));
+    }
     let sort = SentenceChecker {
         scope: &scope,
         module: target,
@@ -562,14 +588,11 @@ fn raw_characters(definition: &Definition, found: &mut Vec<Violation>) {
             module: module.to_owned(),
             module_position: position,
             sentence,
-            message: format!(
-                "a string literal writes U+{:04X} as itself; write it as an escape",
-                u32::from(character)
-            ),
+            message: raw_character_message(character),
             node: 0,
         });
     };
-    if let Some(character) = first_raw_character(&definition.attributes.0) {
+    if let Some((character, _)) = first_raw_character(&definition.attributes.0) {
         report(found, "", 0, None, character);
     }
     for (position, module) in definition.modules.iter().enumerate() {
@@ -595,34 +618,108 @@ fn raw_characters(definition: &Definition, found: &mut Vec<Violation>) {
                     ..
                 } => (vec![&**pattern], attributes),
             };
-            if let Some(character) =
+            if let Some((character, _)) =
                 first_raw_character(patterns).or_else(|| first_raw_character(&attributes.0))
             {
                 report(found, &module.name, position, Some(index), character);
             }
         }
-        if let Some(character) = first_raw_character(&module.attributes.0) {
+        if let Some((character, _)) = first_raw_character(&module.attributes.0) {
             report(found, &module.name, position, None, character);
         }
     }
 }
 
+fn raw_character_message(character: char) -> String {
+    format!(
+        "a string literal writes U+{:04X} as itself; write it as an escape",
+        u32::from(character)
+    )
+}
+
 /// The first character outside printable ASCII that a string literal of `patterns` writes as
-/// itself, in the order of the text.
-fn first_raw_character<'a>(patterns: impl IntoIterator<Item = &'a Pattern>) -> Option<char> {
+/// itself, in the order of the text, with the pre-order position of the literal's node among the
+/// nodes of `patterns` (counted as [`children`] orders them, from 1).
+fn first_raw_character<'a>(
+    patterns: impl IntoIterator<Item = &'a Pattern>,
+) -> Option<(char, usize)> {
     let mut work: Vec<&Pattern> = patterns.into_iter().collect();
     work.reverse();
+    let mut counter = 0;
     while let Some(pattern) = work.pop() {
+        counter += 1;
         let raw = match pattern {
             Pattern::String(value) | Pattern::DomainValue { value, .. } => value.raw_character(),
             _ => None,
         };
-        if raw.is_some() {
-            return raw;
+        if let Some(character) = raw {
+            return Some((character, counter));
         }
-        work.extend(super::walk::children(pattern).into_iter().rev());
+        work.extend(children(pattern).into_iter().rev());
     }
     None
+}
+
+/// The violation of KORE text that `pattern`, read on its own from KORE text, commits, where it
+/// commits one: a string literal that writes a character outside printable ASCII as itself
+/// ([`Condition::RawCharacterInLiteral`]), at the first such literal in the order of the text.
+/// `node` is the literal's pre-order position in `pattern`, from 1 at the root; `module` is empty
+/// and `sentence` `None`, as the pattern is read against no module and is no sentence. The string
+/// literal grammar is the only condition of KORE text a pattern can break once it parses; the
+/// conditions on its sorts and heads need a signature ([`read_pattern`]). A pattern read from KORE
+/// JSON or binary KORE, or built, records no spelling and has none.
+#[must_use]
+pub fn pattern_text_violation(pattern: &Pattern) -> Option<Violation> {
+    first_raw_character(std::iter::once(pattern)).map(|(character, node)| Violation {
+        condition: Condition::RawCharacterInLiteral,
+        module: String::new(),
+        module_position: 0,
+        sentence: None,
+        message: raw_character_message(character),
+        node,
+    })
+}
+
+/// Why KORE text read as one pattern is refused ([`pattern_from_text`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PatternTextError {
+    /// The text is no pattern by the grammar the reader reads.
+    Parse(super::parser::ParseError),
+    /// The text parses, but breaks a condition of KORE text ([`pattern_text_violation`]).
+    Invalid(Violation),
+}
+
+impl std::fmt::Display for PatternTextError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Parse(error) => write!(formatter, "{error}"),
+            Self::Invalid(violation) => write!(
+                formatter,
+                "invalid KORE ({}): pattern node {}: {} ({}; {PATTERN_GRAMMAR_CITATION})",
+                violation.condition.entry(),
+                violation.node,
+                violation.message,
+                violation.condition.citation()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for PatternTextError {}
+
+/// The pattern the KORE text `input` writes, read as a consumer of a pattern written in KORE text
+/// reads one: parsed by the reader, which is total on every literal it can read, and refused
+/// where the text breaks a condition of KORE text ([`pattern_text_violation`]).
+///
+/// # Errors
+///
+/// Where `input` does not parse as a pattern, or breaks such a condition.
+pub fn pattern_from_text(input: &str) -> Result<Pattern, PatternTextError> {
+    let pattern = super::parser::parse_pattern(input).map_err(PatternTextError::Parse)?;
+    match pattern_text_violation(&pattern) {
+        Some(violation) => Err(PatternTextError::Invalid(violation)),
+        None => Ok(pattern),
+    }
 }
 
 /// Names declared more than once in the definition, and module names declared more than once.

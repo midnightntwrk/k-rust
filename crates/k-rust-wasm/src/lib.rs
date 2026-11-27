@@ -23,9 +23,8 @@ use k_rust::{
     },
     kompile::{CompilationBackend, CompileError, CompileOptions, compile_loaded_definition},
     kore::{
-        json as kore_json,
-        parser::{parse_definition, parse_pattern},
-        printer::Printer as KorePrinter,
+        json as kore_json, parser::parse_definition, printer::Printer as KorePrinter,
+        validity::pattern_from_text,
     },
     outer::{
         LoadOptions, ResolvedSource, SourceResolver, load_with_options, normalize_virtual_path,
@@ -545,7 +544,7 @@ pub fn parse_kore_wasm(source: &str, width: Option<u32>) -> Result<String, JsErr
 }
 
 fn parse_kore(source: &str, width: Option<u32>) -> Result<String, String> {
-    let pattern = parse_pattern(source).map_err(display_error)?;
+    let pattern = pattern_from_text(source).map_err(display_error)?;
     serialize(&SerializedKore {
         text: kore_printer(width).print_pattern(&pattern),
         kore: raw_json(kore_json::to_string(&pattern).map_err(display_error)?)?,
