@@ -12,6 +12,9 @@ states what a proof of that reading shows, as three propositions over a signatur
 `KK.SuccsSound` (each successor `succs` returns is a `Step`), `KK.SuccsStuck` (where it returns none,
 no rule applies) and `KK.SuccsComplete` (where it returns at all, it returns every `Step`).
 
+2026-11-27: the catalogue deleted its encoded `kore.k`. KCore pins its copy in `kk/kk.k`
+(`kk/PIN.toml`) and keeps the committed kompiled text in `examples/ref-kk`.
+
 They are stated at `d.withHooks HookParams.none` for the object definition and at
 `K.withHooks HookParams.none` for `kore.k`'s own semantics: `kore.k` gives no value where the
 equations of a function give none and where a hook's text gives none, which is the member of the
