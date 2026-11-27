@@ -2130,8 +2130,13 @@ impl ProofState {
             ),
             HaltReason::Indeterminate(reason) => {
                 let rule_id = match &reason {
-                    IndeterminateReason::OpenPoint { rule_id, .. } => Some(rule_id.clone()),
-                    _ => None,
+                    IndeterminateReason::OpenPoint { rule_id, .. }
+                    | IndeterminateReason::Match { rule_id, .. }
+                    | IndeterminateReason::Instantiation { rule_id, .. }
+                    | IndeterminateReason::Requires { rule_id, .. }
+                    | IndeterminateReason::Smt { rule_id, .. } => Some(rule_id.clone()),
+                    IndeterminateReason::SurvivingMacroOrAlias { .. }
+                    | IndeterminateReason::Remainder { .. } => None,
                 };
                 (
                     rule_id,
@@ -2187,11 +2192,10 @@ impl UndefinedLeaf {
     /// ([`vacuous_outcome`]); an undecided one keeps its `Indeterminate` outcome whatever the
     /// policy, so that no reading-dependent group becomes `Proven`.
     fn leaf(self, options: ProofOptions) -> Option<ProofLeaf> {
-        let outcome = match self.outcome {
-            ProofLeafOutcome::Trivial => {
-                vacuous_outcome(&self.state, options, ProofLeafOutcome::Trivial)?
-            }
-            undecided => undecided,
+        let outcome = if self.outcome == ProofLeafOutcome::Trivial {
+            vacuous_outcome(&self.state, options, ProofLeafOutcome::Trivial)?
+        } else {
+            self.outcome
         };
         Some(
             self.state
