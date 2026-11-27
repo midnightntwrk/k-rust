@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "7b12bdde641aea85d27faa48129448b6a61f91e9083f3fb2fd5b97e2393745fa",
+  "t494-bytes-foreign-enum-value.k": "c62cae8be86c978e8a8a9a8f3a1d49dfb4eb692b05aaef700a1095ee5ee4f26c"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t494-bytes-foreign-enum-value.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "52d7ed08b56fa7af2b4eead45d57fe73ca1a5bd6159b27d27fb58951e284e7c4",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}
