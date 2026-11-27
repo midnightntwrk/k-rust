@@ -5594,6 +5594,9 @@ mod tests {
         assert_typescript_member("StateMatches", "undecided?: UndecidedStateMatches[]");
         assert_typescript_member("StateMatches", "matched: number");
         assert_typescript_member("StateMatches", "refuted: number");
+        assert_typescript_member("StateMatches", "countReadings?: CountReadings");
+        assert_typescript_member("CountReadings", "refuted?: ParameterReading[]");
+        assert_typescript_member("CountReadings", "dirtyReaches?: ParameterReading[]");
         assert_typescript_member("StateMatches", "smtUnknowns?: number");
         assert_typescript_member("StateMatches", "stackStops?: number");
         assert_typescript_member("StateMatch", "depth: number");
