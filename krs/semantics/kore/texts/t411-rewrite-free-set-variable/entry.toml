@@ -1,5 +1,6 @@
 id = "t411-rewrite-free-set-variable"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose variable is a set variable, rule a(@X) => b(@X), which kompile writes as a rewrite axiom with a free set variable, beside a rule of priority 60 at the same sort: what the step is at that sort. The point kk:t02-step-successors [ruling.kore] (2) leaves open: the closure's disjunct for such an axiom has no stated form, nor has the guard of each rule it is a competitor of."
 rests_on = ["kk:t02-step-successors"]
 

@@ -1,5 +1,6 @@
 id = "t440-hookless-token-dv"
 kind = "text"
+family = "tokens"
 subject = "What \\dv{S}(L) denotes in a KORE text at a sort S declared with hasDomainValues{}() and no hook{}(), the written form of a token sort with no hook, as Key in syntax Key ::= r\"k[0-9]+\" [token]: whether each such domain value is one element, and whether two of different decoded strings are apart. The text writes the tokens k1 and k2 as domain values, in isK1's equation and in atK2's."
 rests_on = ["kk:t19-token-sort-pred", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t244-eq-many-valued-no-functional"]
 

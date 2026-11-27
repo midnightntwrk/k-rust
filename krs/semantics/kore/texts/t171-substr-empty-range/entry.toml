@@ -1,5 +1,6 @@
 id = "t171-substr-empty-range"
 kind = "text"
+family = "strings"
 subject = 'substrString at startIndex = endIndex, here substrString("abc", 1, 1): an empty range, which the prose names and excludes from the valid indices.'
 retro = ["ST2"]
 rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]

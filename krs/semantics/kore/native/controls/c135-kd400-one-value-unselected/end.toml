@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c135-kd400-one-value-unselected (README.md,
+# "Controls"; KD-T400: the one-value silence control that c84 was before t400's default): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C135-KD400-ONE-VALUE-UNSELECTED"
+argument = '''
+The text: c84's, with d carrying anywhere{}(). One sort S; constants go and d of S, go carrying no
+attribute and d carrying anywhere{}() alone; go's one-value axiom \exists{R}(Val, \equals(Val, go));
+the apart axiom \not(\and(go, d)); and the rewrite axiom go => d. No sentence written states how
+many elements d denotes.
+The step at go. go is one element (its axiom) and go's rule is the only rule; its left side is go
+itself, so it applies (kk:t02-step-successors [ruling.kore] (1) and (2)). Its result d is a successor
+only as far as d denotes exactly one element (t02 [ruling.kore] (3), the result restriction). That is
+d's one-value fact, the one fact this step needs that the text does not write.
+The fact is silent. kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) leaves d out, its
+attributes holding anywhere{}(), so t400 speaks of d under neither reading. d carries neither
+functional{}(), injective{}() nor total{}(), so kk:t397-functional-attribute-alone's,
+kk:t493-injective-attribute-alone's and kk:t464-total-attribute-alone's points are not met; no
+reading of an entry states the fact. kk:t423-unstated-fact-conditional-end (7) rules that a text
+leaving a result's one value unstated has no end of the conditioned kind; no entry rules what it has.
+The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a result's one value is left
+unstated (README.md, "The step", Matching, "one value"), c84's end before KD-T400. Writing d's
+one-value axiom, in the form go's is written, would make the end the finals d.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-L3-UNSTATED"

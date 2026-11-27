@@ -1,5 +1,6 @@
 id = "t369-rule-owise-prio200-sibling-rejected"
 kind = "text"
+family = "validity"
 subject = "A rewrite rule carrying both owise and priority(200), beside a second rewrite rule over the same left side: whether the K text has a KORE text."
 origin = "kcore-spec fixture c3-rule-prio-owise-one-comp, at n = 200"
 rests_on = ["kk:t246-owise-prio200-agree"]

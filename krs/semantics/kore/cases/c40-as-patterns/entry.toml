@@ -1,5 +1,6 @@
 id = "c40-as-patterns"
 kind = "case"
+family = "steps"
 subject = "As-patterns written with #as: an alias of a Map pattern with a frame, bound to the whole map for each entry the pattern takes; an alias in a function's argument whose variable occurs earlier in the same left side, so that it matches only a value equal to that occurrence."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t17-nonlinear", "kk:t18-as-pattern", "kk:t34-collection-values", "kk:t38-collection-patterns"]
 

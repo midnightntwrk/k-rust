@@ -1,5 +1,6 @@
 id = "t448-replaceat-empty-off-range"
 kind = "text"
+family = "strings"
 subject = 'replaceAtBytes(dest, index, src) with src empty, N = 0, at an index outside dest, index < 0 or index greater than the length L of dest: here replaceAtBytes(b"abcd", 5, b"") and replaceAtBytes(b"abcd", -1, b""). replaceAtBytes is not total.'
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]
 

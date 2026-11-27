@@ -1,5 +1,6 @@
 id = "t414-duplicate-declaration"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text that declares the symbol Lbla{}() : SortA{} twice, with the same sorts: whether the text is a valid KORE definition, and whether it would have a meaning. The class of validity conditions of a KORE definition that ask a name to be given once (a sort variable in a sentence's list, a declared sort parameter, a sort, symbol or alias name in the definition, a module name), which of its cases would have a definite theory and which none, and what an implementation does with a text that gives a name twice."
 rests_on = ["kk:t412-ill-sorted-application", "kk:t413-inj-no-subsort-pair"]
 

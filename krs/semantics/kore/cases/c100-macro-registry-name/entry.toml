@@ -1,5 +1,6 @@
 id = "c100-macro-registry-name"
 kind = "case"
+family = "attributes"
 subject = "A macro of Int declared under the symbol name of INT's _/Int_, with no module that declares INT's _/Int_ imported, used in a rule's right side at a zero divisor: the macro's rule gives the result, and the name no division."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t285-macro-registry-name", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
 

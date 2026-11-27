@@ -1,5 +1,6 @@
 id = "t14-total-no-equation"
 kind = "text"
+family = "equations"
 subject = "A function declared total whose equations do not cover an argument: even(1), where even is [function, total] with the one equation even(0) => true. What the text states of the application there. Since 2026-11-25 the point also stands where such a function's equations apply and fix no value, as kk:t13-fn-no-equation [ruling.kore] states ([ruling.kore])."
 retro = ["F2"]
 rests_on = ["kk:t11-eq-applies", "kk:t423-unstated-fact-conditional-end"]

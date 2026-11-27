@@ -1206,16 +1206,29 @@ module KORE-NATIVE
   //   apart: that two symbols of a sort build no common element (a left side that does not match
   //     at a head);
   //   one way: that a symbol is injective (a left side that does not match below a head).
-  // A fact holds where the text writes its sentence, in the forms below. Where the step needs a fact
-  // the text does not write:
-  //   - the symbols carry constructor{}() (apart, one way): kk:t396-ctor-attribute-alone's open
-  //     point, openAt(SetItem("kk:t396-ctor-attribute-alone")), a named silence, which the
-  //     answer gives as unsupported("KK-EQ-OPEN-SET-PARTIAL") (outAnswer: a lower bound only);
-  //   - the symbol carries functional{}() (one value): openAt(SetItem("kk:t397-functional-attribute-alone")),
-  //     the same;
-  //   - neither: under every reading of both entries nothing states the fact (kk:t396 reason (6),
-  //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and the
-  //     answer is unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id. What the
+  // A fact holds where the text writes its sentence, in the forms below, or where a decided default
+  // states it (section 3, "the decided defaults"): where the symbols carry constructor{}() (apart,
+  // one way), kk:t396-ctor-attribute-alone's default constructors-for-sort states the fact
+  // (ctorApart, ctorOneWay); where kk:t400-ctor-functional's reader's test selects the symbol (one
+  // value), t400's default one-value states it (oneValueStated's rule
+  // t400-constructor-term-value-count); where the symbol carries injective{}() (one value),
+  // kk:t493-injective-attribute-alone's default unique-output states it (injectiveOneValue); where
+  // the symbol carries functional{}() (one value), kk:t397-functional-attribute-alone's default
+  // functional-axiom states it (oneValueWhy's rule t397-functional-attribute-meaning). Before
+  // KDEFAULTS each of t396's and t397's was its entry's open point,
+  // openAt(SetItem("kk:t396-ctor-attribute-alone")) or openAt(SetItem("kk:t397-functional-attribute-alone")),
+  // a named silence, which the answer gave as unsupported("KK-EQ-OPEN-SET-PARTIAL"); no answer of
+  // the step rests on either now. Where the step needs a fact the text does not write and no
+  // default states:
+  //   - one value at a symbol t400's test does not select (a hooked-symbol or alias sentence, the
+  //     result sort SortK{}, or one of function{}(), sortInjection{}(), anywhere{}(), macro{}(),
+  //     macro-rec{}(), alias{}(), alias-rec{}()) and that carries neither functional{}() nor
+  //     injective{}(); apart where one of the two symbols carries no constructor{}(); one way where
+  //     the symbol carries none, injective{}() aside, which states none under t493's default:
+  //     under every reading of t396 and t397 nothing states the fact (kk:t396 reason (6),
+  //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and t400
+  //     speaks of no symbol its test leaves out ((3)); the answer is
+  //     unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id. What the
   //     ticket now covers differs by fact (apartWhy, oneWayWhy, oneValueWhy below):
   //       apart: kk:t423-unstated-fact-conditional-end rules the end, a finals list whose patterns
   //         carry the missing fact as a condition (the start inside the left side, or outside it);
@@ -1241,14 +1254,12 @@ module KORE-NATIVE
                   | owiseBeside()         [function, total, symbol(owiseBeside)]
                   | freeSetVariable()     [function, total, symbol(freeSetVariable)]
                   | ctorAlone()           [function, total, symbol(ctorAlone)]
-                  | functionalAlone()     [function, total, symbol(functionalAlone)]
   rule ticketUnstated()     => "KK-WAVE0-L3-UNSTATED"
   rule priorityNotNumeral() => "kk:t409-priority-not-numeral"
   rule twoPriorities()      => "kk:t410-two-priority-attributes"
   rule owiseBeside()        => "kk:t424-rewrite-owise-beside-another-priority"
   rule freeSetVariable()    => "kk:t411-rewrite-free-set-variable"
   rule ctorAlone()          => "kk:t396-ctor-attribute-alone"
-  rule functionalAlone()    => "kk:t397-functional-attribute-alone"
 
   // ---------------------------------------------------------------- attributes by name
   //
@@ -1276,7 +1287,8 @@ module KORE-NATIVE
   // neither attribute is 50. Marks that state one number give that number: two priority attributes
   // of one number ("40" and "040"), owise{}() with priority{}("200") (kk:t246-owise-prio200-agree).
   // Marks that state two or more numbers leave the axiom's number open among them (t02 (1)); each
-  // stated number is a candidate, and section 2 reads where the choice changes an order.
+  // stated number is a candidate, and the registry's decided defaults choose one (section 2,
+  // ruleNum: KDEFAULTS, k-rust-a8's ruling, 2026-11-27).
   //   badNum: a priority attribute of any other form (not digits only, no argument or several, an
   //     argument that is no string literal, sort parameters): kk:t409-priority-not-numeral's point,
   //     which bears where another rewrite axiom stands at the axiom's sort (badBears, section 2).
@@ -1289,7 +1301,8 @@ module KORE-NATIVE
   //     200 wherever it stands; t424 reason (6)).
   //   withOwise(Ns, Sp): owise{}() beside priority attributes that state the one number n of Ns, n
   //     not 200: kk:t424-rewrite-owise-beside-another-priority's form, whose candidates are n and
-  //     200 (t424 reason (2): priority-attribute and priority-owise). Sp is the span of Ns.
+  //     200 (t424 reason (2): priority-attribute and priority-owise). Sp is the span of Ns, so n
+  //     alone; spanOf (below) joins 200 to it.
   // The span: span(Lo, Hi), the least and the largest of the numbers stated, under numLess, or
   // noSpan where none is stated. It is gathered with the numbers, as the attribute List is read
   // (priorityText, addNum, numOfMarks), so that no rule takes a number out of the Set: the Set
@@ -1398,44 +1411,37 @@ module KORE-NATIVE
   // have a smaller number, so the forms differ exactly where the order of two rewrite axioms of
   // the sort differs between the candidates (t410 and t424 [ruling.kore], "Where it bears"): for an
   // axiom of the form whose candidates range from N1 to N2, where another rewrite axiom of its sort
-  // has a number q with N1 <= q <= N2 (q = N1 or q = N2 moves a tie to a strict order). The run
-  // reads the sentences of the start's sort alone, so the check is made over the rules at that
-  // sort, and the end is the entry's open point exactly there. Elsewhere, the form alone at its
-  // sort or beside numbers outside [N1, N2] only, every sentence keeps the one form all candidates
-  // give, and the step runs (ruleList: the number it uses).
+  // has a number q with N1 <= q <= N2 (q = N1 or q = N2 moves a tie to a strict order). Elsewhere,
+  // the form alone at its sort or beside numbers outside [N1, N2] only, every sentence keeps the
+  // one form all candidates give.
   //
-  // Both entries rule one axiom of a form at a sort. Where the interval of one axiom of a form holds
-  // a candidate of another such axiom and no single number, whether the two vary together is
-  // ruled by neither entry (each reading of t410 is stated of an axiom, and t410's beside t424's
-  // would be a product): that is not read here, ticketPrioPair. A single number q in an axiom's
-  // interval makes the order of that pair differ under every reading, so the point is open there
-  // whatever the other axioms of a form do.
+  // Where it bears, the registry decides each entry's point (KDEFAULTS, k-rust-a8's ruling,
+  // 2026-11-27): a run with no hypotheses computes the decided default, and an alternative reading
+  // is an in-place edit of one rule (MUTATIONS.toml, the "-taken" mutations). The axiom then has
+  // one number, the one ruleNum gives it (section 2): t410's priority-smaller, its least stated
+  // number, and t424's least-candidate policy, its priority attribute's number below 200 and owise's
+  // 200 above. So where an axiom of a form has another axiom's number in its interval the step runs
+  // as it does where the forms keep their form (prepareAt), and neither entry's point is an end
+  // kore.k reaches.
+  //
+  // Both entries rule one axiom of a form at a sort, and each decided default is stated of every
+  // axiom of its form. Where the interval of one axiom of a form holds a candidate of another such
+  // axiom and no single number, each of the two has its default's number, so the order of the two
+  // is fixed and no choice is left of whether they vary together (KD-T400). Before KD-T400 that
+  // case answered the ticket KK-WAVE0-S2-PRIO-PAIR (ticketPrioPair, section 10, now retired), as
+  // before KDEFAULTS, and the predicates that told it from the rest (ofForm, overlaps, meets,
+  // formMeets, orderVaries, numbersFixed, numbered) are removed with it.
   //   candsOf(M): the numbers an axiom may have; one for an axiom whose number is fixed. Only its
   //     size is read.
   //   spanOf(M): the least and the largest of candsOf(M), as Ints (the span above).
-  //   ofForm(M, F): M is of t410's form (twoNumbers) or of t424's (owisePair).
-  //   meets(Os, M, Fixed): some axiom of Os has a candidate in M's interval [least, most] (an
-  //     overlap of the two intervals); with Fixed, only an axiom of one number counts.
-  //   formMeets(Seen, Rs, F, Fixed): some axiom of form F in Rs meets another axiom (of Seen or the
-  //     rest of Rs).
-  //   orderVaries(Rs, F): the one predicate of t410's open (F = twoNumbers) and t424's (owisePair):
-  //     an axiom of the form has another axiom's one number in its interval.
-  //   numbersFixed(Rs): no interval of an axiom of either form holds a candidate of another axiom,
-  //     so every choice of candidates gives the one order, and the rules have the numbers ruleList
-  //     gives them.
+  //   leastOf(Sp) and mostOf(Sp): the least and the largest of a span. mostOf is read by no rule
+  //     of kore.k as written; the mutations that take a form's largest number (MUTATIONS.toml,
+  //     t410-priority-larger-taken and t410-priority-larger-taken-equation-taken) write it.
   // Attributes that state one number twice ("40" and "040") are that number, of no form.
-  syntax Form ::= "twoNumbers" [symbol(twoNumbers)]
-                | "owisePair"  [symbol(owisePair)]
   syntax Set  ::= candsOf(Num) [function, total, symbol(candsOf)]
   syntax Span ::= spanOf(Num)  [function, total, symbol(spanOf)]
   syntax Int  ::= leastOf(Span) [function, total, symbol(leastOf)]
                 | mostOf(Span)  [function, total, symbol(mostOf)]
-  syntax Bool ::= ofForm(Num, Form)                  [function, total, symbol(ofForm)]
-                | overlaps(Span, Span)               [function, total, symbol(overlaps)]
-                | meets(List, Num, Bool)             [function, total, symbol(meets)]   // a List of nrule
-                | formMeets(List, List, Form, Bool)  [function, total, symbol(formMeets)]
-                | orderVaries(List, Form)            [function, total, symbol(orderVaries)]
-                | numbersFixed(List)                 [function, total, symbol(numbersFixed)]
   rule candsOf(nums(N, _, _)) => N
   rule candsOf(withOwise(N, _)) => N |Set SetItem(200)
   // A priority attribute of another form (kk:t409-priority-not-numeral), reached only where the
@@ -1464,23 +1470,6 @@ module KORE-NATIVE
   rule leastOf(noSpan) => 50
   rule mostOf(span(_, Hi)) => Hi
   rule mostOf(noSpan) => 50
-  rule ofForm(nums(N, _, _), twoNumbers) => size(N) >=Int 2
-  rule ofForm(withOwise(_, _), owisePair) => true
-  rule ofForm(_, _) => false [owise]
-  // Two intervals [least, most] meet where neither lies wholly below the other.
-  rule overlaps(C1, C2) => notBool numLess(mostOf(C1), leastOf(C2)) andBool notBool numLess(mostOf(C2), leastOf(C1))
-  rule meets(.List, _, _) => false
-  rule meets(ListItem(nrule(M2:Num, _, _)) Os, M:Num, Fixed)
-    => ((notBool Fixed orBool size(candsOf(M2)) <Int 2) andBool overlaps(spanOf(M2), spanOf(M)))
-       orBool meets(Os, M, Fixed)
-  rule meets(ListItem(_) Os, M:Num, Fixed) => meets(Os, M, Fixed) [owise]
-  rule formMeets(_, .List, _, _) => false
-  rule formMeets(Seen, ListItem(nrule(M:Num, L:KorePattern, R:KorePattern)) Rs, F:Form, Fixed)
-    => (ofForm(M, F) andBool (meets(Seen, M, Fixed) orBool meets(Rs, M, Fixed)))
-       orBool formMeets(Seen ListItem(nrule(M, L, R)), Rs, F, Fixed)
-  rule formMeets(Seen, ListItem(_) Rs, F:Form, Fixed) => formMeets(Seen, Rs, F, Fixed) [owise]
-  rule orderVaries(Rs, F:Form) => formMeets(.List, Rs, F, true)
-  rule numbersFixed(Rs) => notBool formMeets(.List, Rs, twoNumbers, false) andBool notBool formMeets(.List, Rs, owisePair, false)
 
   // ---------------------------------------------------------------- 2. the rules at a sort
   //
@@ -1574,19 +1563,54 @@ module KORE-NATIVE
        andBool allFormed(Sy, At, Rs)
   rule allFormed(Sy, At, ListItem(_) Rs) => allFormed(Sy, At, Rs) [owise]
 
-  // The rules, each with one number (numbersFixed held): the least of its candidates, which is its
-  // one number where it has one. For an axiom of t410's or t424's form this is one choice among
-  // candidates that give one order: by numbersFixed no other axiom's candidate lies in its interval
-  // [N1, N2], so every other number of the sort is below N1 or above N2, and each number of
-  // [N1, N2] is smaller than, equal to and larger than the same numbers. The step reads a number
-  // only through that order (numLess, and equality in successors), so every candidate gives the
-  // same successors, the same finals and the same answer. Both forms resolve here, withOwise
-  // included: no axiom of the sort is dropped.
+  // The rules, each with one number: ruleNum's. Where an axiom of t410's or t424's form keeps its
+  // form (no other axiom's candidate lies in its interval [N1, N2], so every other number of the
+  // sort is below N1 or above N2, and each number of [N1, N2] is smaller than, equal to and larger
+  // than the same numbers), any candidate gives the same successors, the same finals and the same
+  // answer, the step reading a number only through that order (numLess, and equality in
+  // successors). Where its point bears, the number is the decided default's, and the end is the
+  // end under that default; where two axioms of the forms bear on each other, each has its
+  // default's number. Both forms resolve here, withOwise included: no axiom of the sort is dropped.
   syntax List ::= ruleList(List) [function, total, symbol(ruleList)]
   rule ruleList(.List) => .List
   rule ruleList(ListItem(nrule(M:Num, L:KorePattern, R:KorePattern)) Rs)
-    => ListItem(rl(leastOf(spanOf(M)), side(L), side(R))) ruleList(Rs)
+    => ListItem(rl(ruleNum(M), side(L), side(R))) ruleList(Rs)
   rule ruleList(ListItem(_) Rs) => ruleList(Rs) [owise]
+
+  // ---- the decided defaults of a rule's number (KDEFAULTS, k-rust-a8's ruling, 2026-11-27)
+  //
+  // Two open points of a rule's number the registry decides: kore.k computes the decided default,
+  // in the strict run too, and each choice is one rule below, so that an alternative reading is an
+  // edit of that rule in place (MUTATIONS.toml, the "-taken" mutations). Each choice rule carries a
+  // label naming its entry and default (t410-priority-default, t424-priority-default-attribute,
+  // t424-priority-default-owise), by which a check of the citations finds it. No hypothesis of either
+  // entry is read (KK-READINGS-UNREAD).
+  //
+  // kk:t410-two-priority-attributes, parameter rule-with-two-priorities, default priority-smaller:
+  // "The smaller of the stated numbers holds, whatever the order of the attributes". The span's
+  // least is the least stated number (section 1, joinSpan), whatever the order of the attributes.
+  // owise{}() beside two or more numbers is of this form, 200 among the candidates (t424 reason
+  // (6); the row rule-owise-beside-priority: "Owise beside two or more numbers takes
+  // rule-with-two-priorities' default"). The alternative: priority-larger (mutation
+  // t410-priority-larger-taken: the span's largest).
+  //
+  // kk:t424-rewrite-owise-beside-another-priority, parameter rule-owise-beside-priority, policy
+  // least-candidate, picks priority-attribute and priority-owise: of the candidates n and 200 the
+  // least, which is the reading of one mark at each n. Below 200 it is priority-attribute ("The
+  // priority attribute's number holds, whatever owise states"); above 200, priority-owise ("owise's
+  // number holds, whatever the priority attribute states"). n = 200 is no withOwise (section 1,
+  // numOfMarks). Each pick is one rule; its alternative at its n is the other mark's number
+  // (mutations t424-priority-owise-taken below 200, t424-priority-attribute-taken above).
+  syntax Int ::= ruleNum(Num) [function, total, symbol(ruleNum)]
+  // rule-with-two-priorities: kk:t410-two-priority-attributes#priority-smaller.
+  rule [t410-priority-default]: ruleNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2
+  // rule-owise-beside-priority, n < 200: kk:t424-rewrite-owise-beside-another-priority#priority-attribute.
+  rule [t424-priority-default-attribute]: ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(leastOf(Sp), 200)
+  // rule-owise-beside-priority, n > 200: kk:t424-rewrite-owise-beside-another-priority#priority-owise.
+  rule [t424-priority-default-owise]: ruleNum(withOwise(_, Sp)) => 200 requires numLess(200, leastOf(Sp))
+  // One number, no choice: an axiom's one stated number, 50 or 200 by default, and badNum's 50
+  // (section 1, candsOf), each the least of its span.
+  rule ruleNum(M) => leastOf(spanOf(M)) [owise]
 
   // The order of the checks at the start's sort S. First which axioms are rules of the step at S
   // (unsupported: a rule with sort variables, an attribute that changes an axiom's standing, a
@@ -1599,15 +1623,21 @@ module KORE-NATIVE
   //     the closure differ (t409 [ruling.kore], "Where it bears"; t02 (1)). Alone at S its guard is
   //     \bottom under every candidate and the step runs, with the number spanOf gives it, 50;
   //   kk:t410-two-priority-attributes, a rule stating two numbers, where the order at S differs
-  //     between them (orderVaries); its form presupposes that every priority argument is digits
-  //     only (t410 [ruling.kore]), so t409 comes first;
-  //   kk:t424-rewrite-owise-beside-another-priority, owise{}() beside one other number, where the
-  //     order at S differs between the two (orderVaries); its form presupposes that the priority
-  //     attributes state one number (t424 [ruling.kore], else t410's point), so t410 comes first;
-  //   two rules of those forms whose candidates order each other, with no single number in an
-  //     interval: no entry rules it (numbersFixed above), unsupported (ticketPrioPair);
+  //     between them (another axiom's number in its interval), and
+  //     kk:t424-rewrite-owise-beside-another-priority, owise{}()
+  //     beside one other number, likewise: no end of their own. The registry decides both
+  //     (rule-with-two-priorities, kk:t410-two-priority-attributes#priority-smaller;
+  //     rule-owise-beside-priority, kk:t424-rewrite-owise-beside-another-priority#priority-attribute
+  //     below 200 and #priority-owise above), so the rule has the default's number (ruleNum) and
+  //     the checks below go on. Each default is stated of every axiom of its form, so two such
+  //     axioms at S, whose candidates order each other, each have the default's number too, and the
+  //     order of the two is the order of those numbers (KD-T400; before it such a pair answered
+  //     the ticket KK-WAVE0-S2-PRIO-PAIR, ticketPrioPair, now retired). Their forms presuppose
+  //     that every priority argument is digits only (t410 and t424 [ruling.kore]), so t409 comes
+  //     first;
   //   kk:t411-rewrite-free-set-variable, a rule with a free set variable; its open guard is that
-  //     of each rule of a larger number than this one, which reads the numbers, so it comes last.
+  //     of each rule of a larger number than this one, which reads the numbers, so it comes after
+  //     every rule has one (ruleNum's).
   // Then the forms slice 1 reads (unsupported otherwise).
   syntax Bool ::= badBears(List) [function, total, symbol(badBears)]   // a List of nrule
   rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2
@@ -1621,27 +1651,16 @@ module KORE-NATIVE
     requires anyNum(Rs, unreadNum)
   rule prepareAt(_, _, Rs) => stopWith(open(SetItem(priorityNotNumeral())))
     requires notBool anyNum(Rs, unreadNum) andBool badBears(Rs)
-  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(twoPriorities())))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool notBool numbersFixed(Rs) andBool orderVaries(Rs, twoNumbers)
-  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(owiseBeside())))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
-             andBool orderVaries(Rs, owisePair)
-  rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketPrioPair()))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
-             andBool notBool orderVaries(Rs, owisePair)
   rule prepareAt(_, _, Rs) => stopWith(open(SetItem(freeSetVariable())))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool numbersFixed(Rs) andBool anySetVar(Rs)
+             andBool anySetVar(Rs)
   rule prepareAt(Sy, At, Rs) => stopWith(unsupported(gateTicket(rulesGate(Sy, At, Rs))))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool numbersFixed(Rs) andBool notBool anySetVar(Rs)
+             andBool notBool anySetVar(Rs)
              andBool notBool allFormed(Sy, At, Rs)
   rule prepareAt(Sy, At, Rs) => ready(ruleList(Rs))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool numbersFixed(Rs) andBool notBool anySetVar(Rs)
+             andBool notBool anySetVar(Rs)
              andBool allFormed(Sy, At, Rs)
 
   // ---------------------------------------------------------------- 3. the facts the text writes
@@ -1761,37 +1780,181 @@ module KORE-NATIVE
                | valuesIn(Facts, KorePattern)                [function, total, symbol(valuesIn)]
                | valuesInAll(Facts, KorePatterns)            [function, total, symbol(valuesInAll)]
                | termsValuesWhy(Facts, List)                 [function, total, symbol(termsValuesWhy)]
-  rule oneValueWhy(facts(Fu, _, _, _, _), F:KoreSymbolId) => noWhy requires F in Fu
-  rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(openAt(SetItem(functionalAlone())))
-    requires notBool F in Fu andBool symHas(At, F, #token("functional", "KoreId"))
+  // One value: a written sentence, or a symbol kk:t400-ctor-functional's reader's test selects,
+  // under its default one-value (oneValueStated, below); or injective{}() under
+  // kk:t493-injective-attribute-alone's default unique-output (injectiveOneValue, below). Only then
+  // functional{}() alone, which states the one value under kk:t397-functional-attribute-alone's
+  // default functional-axiom (section 3, "the decided defaults"; registry row t397, reading
+  // functional-axiom). The three rules read one guard G, oneValueStated(..) orBool
+  // injectiveOneValue(..): the first holds where G holds; the other two where it does not, the
+  // second where the symbol carries functional{}() and the third where it does not. So exactly one
+  // rule applies to each symbol whatever G computes, and so under each -taken mutation of t400,
+  // t493 and t397 too, which edits G's parts or the second rule's right side and no guard.
+  rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
+    requires oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)
+  rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
+    requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool symHas(At, F, #token("functional", "KoreId"))
   // One value unstated: outside kk:t423-unstated-fact-conditional-end's ruling (its reason (7)).
-  rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool F in Fu andBool notBool symHas(At, F, #token("functional", "KoreId"))
-  rule apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy requires dpair(F, G) in Di
-  rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
-    requires notBool dpair(F, G) in Di
-             andBool symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+  rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
+    requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool notBool symHas(At, F, #token("functional", "KoreId"))
+  // Apart: a written sentence, or ctorApart (below: both symbols carry constructor{}(), under
+  // kk:t396-ctor-attribute-alone's default constructors-for-sort). Two rules, one the negation of
+  // the other's guard.
+  rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => noWhy
+    requires dpair(F, G) in Di orBool ctorApart(Sy, At, F, G)
   // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
   // list, which no executor emits before its normal form is ruled, ../SCHEMA.md 2.3).
-  rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool dpair(F, G) in Di
-             andBool notBool (symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId")))
-  rule oneWayWhy(facts(_, _, In, _, Sy), F:KoreSymbolId) => noWhy
-    requires F in In orBool symArity(Sy, F) ==Int 0
-  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
-    requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool symHas(At, F, #token("constructor", "KoreId"))
+  rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
+    requires notBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
+  // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: false under
+  // kk:t493-injective-attribute-alone's default unique-output), or ctorOneWay (below: the symbol
+  // carries constructor{}(), under kk:t396-ctor-attribute-alone's default constructors-for-sort).
+  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => noWhy
+    requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F)
   // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
   // proposal no entry rules.
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool notBool symHas(At, F, #token("constructor", "KoreId"))
+    requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F))
+
+  // ---- the decided defaults kore.k reads (KDEFAULTS, k-rust-a8's ruling, 2026-11-27)
+  //
+  // Four attributes whose meaning is an open point the registry decides, and one point on what the
+  // written text states (t400's, below t397's): kore.k computes the decided default, in the strict
+  // run too, and each choice is one rule, so that an alternative reading is an edit of that rule in
+  // place (MUTATIONS.toml, the "-taken" mutations; t400's alternative also edits someIn). A
+  // hypothesis naming the default is read (section 14) and fixes nothing more; a hypothesis of an
+  // alternative reading is not read (KK-READINGS-UNREAD).
+  //
+  // kk:t493-injective-attribute-alone, parameter injective-attribute-meaning, default unique-output.
+  // The reading's statement: injective{}() "states what the manual's gloss names ..., one output
+  // for each input: the functional pattern for the symbol (introduction-to-matching-logic.tex:
+  // 960-964), and no injectivity". The functional pattern is the one-value fact of this section's
+  // head (exactly one value at every argument), so a symbol carrying injective{}() has its one value
+  // (injectiveOneValue, rule t493-one-value), and the attribute states no one-way fact
+  // (injectiveOneWay false, rule t493-one-way): where injectivity is needed and not written, the
+  // answer stays the missing fact's, as before.
+  // The alternatives: attribute-only (mutation t493-attribute-only-taken: injectiveOneValue false)
+  // states neither; injectivity-axiom (mutation t493-injectivity-axiom-taken: injectiveOneValue
+  // false, injectiveOneWay the attribute) states the no confusion of the symbol with itself
+  // (tex:1017-1027) and no one value.
+  syntax Bool ::= injectiveOneValue(Map, KoreSymbolId) [function, total, symbol(injectiveOneValue)]
+                | injectiveOneWay(Map, KoreSymbolId)   [function, total, symbol(injectiveOneWay)]
+  rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))
+  rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false
+  //
+  // kk:t397-functional-attribute-alone, parameter functional-attribute-meaning, default
+  // functional-axiom. The reading's statement: functional{}() "states the pattern for all x there is
+  // y with f(x) = y: the symbol has exactly one value at every argument, as though that sentence were
+  // written". That pattern is the one-value fact of this section's head, so a symbol carrying
+  // functional{}() with no written one-value sentence has its one value. The choice is the rule
+  // [t397-functional-attribute-meaning] of oneValueWhy (above): where neither a written sentence,
+  // t400's default (oneValueStated, below) nor injectiveOneValue gives the one value and the symbol
+  // carries functional{}(), it answers noWhy
+  // (kore.k answered openAt of t397 there before KDEFAULTS, through a ticket function, functionalAlone,
+  // that KDEFAULTS removed with its last use; so did uncoveredBy, now [t397-functional-uncovered],
+  // section 7). The alternative
+  // stated-laws-only (mutation t397-stated-laws-only-taken: that rule answers
+  // why(unsupported(ticketUnstated()))) states nothing, so the symbol's one value is unstated, as at
+  // a symbol carrying no such attribute (oneValueWhy's third rule).
+  //
+  // kk:t400-ctor-functional, parameter constructor-term-value-count, default one-value. The point
+  // is not an attribute's meaning but a reader's test over the written text ([ruling.kore] (3)):
+  // the symbols it speaks of are those declared by a symbol sentence, not a hooked-symbol sentence
+  // (nor an alias sentence), with a result sort other than SortK{}, whose attributes hold none of
+  // function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}() and
+  // alias-rec{}() (ctorSelected). The test reads the attributes in the form (3) writes them, N{}()
+  // (symHas); alias{}() is written alias'Kywd'{}() in a KORE text, alias being a keyword of KORE
+  // that no identifier spells (kore-syntax.k, KoreId; texts/t166-macro/kore.txt:2). It reads no
+  // constructor{}(), no assoc, comm, idem or unit, and no sort parameter ((3)). Under one-value
+  // each symbol it selects has, as a sentence, \exists Val. Val = c(K0, ..., Kn-1) at every
+  // argument ((4)), the one-value fact of this section's head, written or not; where it is written
+  // the theory adds nothing ((4)). The choice is the rule [t400-constructor-term-value-count] of
+  // oneValueStated(W, Sy, At, F), W whether a one-value sentence of F is written: one value where
+  // it is written or the test selects F. kore.k answered one value at a selected symbol only where
+  // the sentence was written, else t493's or t397's default or KK-WAVE0-L3-UNSTATED, before this
+  // rule.
+  // The alternative at-least-one (mutation t400-at-least-one-taken) states \ceil(c(K0, ..., Kn-1))
+  // at each selected symbol and no upper bound, and reads a written one-value sentence of such a
+  // symbol as its at-least part, its at-most part an erratum ((1), (4)): the rule's right side
+  // becomes W andBool notBool ctorSelected(Sy, At, F), and someIn reads the selected symbol's
+  // existence as it reads totalAtLeastOne's (below). Where the symbol also carries functional{}()
+  // or injective{}(), t397's or t493's default still gives the one value (oneValueWhy's rules).
+  syntax Bool ::= oneValueStated(Bool, Map, Map, KoreSymbolId) [function, total, symbol(oneValueStated)]  // written, symbols, attributes
+                | ctorSelected(Map, Map, KoreSymbolId)         [function, total, symbol(ctorSelected)]
+                | ctorDecl(SymDecl)                            [function, total, symbol(ctorDecl)]
+                | ctorExcluded(Map, KoreSymbolId)              [function, total, symbol(ctorExcluded)]
+  rule [t400-constructor-term-value-count]: oneValueStated(W:Bool, Sy, At, F:KoreSymbolId) => W orBool ctorSelected(Sy, At, F)
+  rule ctorSelected(Sy, At, F:KoreSymbolId) => ctorDecl({Sy[F]}:>SymDecl) andBool notBool ctorExcluded(At, F) requires F in_keys(Sy)
+  rule ctorSelected(_, _, _) => false [owise]
+  rule ctorDecl(sym(_, _, R:KoreSort, false)) => R =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+  rule ctorDecl(_) => false [owise]   // a hooked-symbol sentence, an alias sentence
+  rule ctorExcluded(At, F:KoreSymbolId)
+    => symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("sortInjection", "KoreId"))
+       orBool symHas(At, F, #token("anywhere", "KoreId")) orBool symHas(At, F, #token("macro", "KoreId"))
+       orBool symHas(At, F, #token("macro-rec", "KoreId")) orBool symHas(At, F, #token("alias'Kywd'", "KoreId"))
+       orBool symHas(At, F, #token("alias-rec", "KoreId"))
+  //
+  // kk:t396-ctor-attribute-alone, parameter constructor-attribute-meaning, default
+  // constructors-for-sort. The reading's statement: constructor{}() "marks the symbol as one of the
+  // constructors for its result sort in matching logic's sense: no confusion with itself and with
+  // the sort's other symbols that carry the attribute, and no junk" (introduction-to-matching-logic.tex:
+  // 1011-1027). No confusion with itself is the one-way fact of this section's head: a symbol that
+  // carries the attribute is one way (ctorOneWay, rule t396-one-way). No confusion of two such
+  // symbols is the apart fact (ctorApart, rule t396-apart): apartWhy asks it only of two different
+  // symbols heading a left side and a term at one place of a match, which are of one sort, and t396
+  // states it within one result sort only (its reason (6)). Both hold at every symbol that carries
+  // the attribute, whatever sentences stand, one carrying unit{}() among them: there the unit law
+  // (kk:t100-ctor-unit [ruling.kore] (2)) and the default leave no model, or only one where the
+  // sort has one element (t396 [ruling.kore] (4)), and whether the theory has a model is not decided
+  // here (the head of this section). No junk is read by no rule (an uncovered application stays
+  // kk:t13-fn-no-equation's point). The facts were openAt(t396) before KDEFAULTS.
+  // The alternatives: stated-laws-only states neither fact at a symbol whose terms the unit law,
+  // unitOf's unitLaw(E), equates with others of its sort, and both elsewhere; it is two mutations,
+  // one per rule: t396-stated-laws-only-taken (no one-way fact there, rule t396-one-way) and
+  // t396-stated-laws-only-taken-apart (no apart fact where either symbol is such, rule t396-apart).
+  // no-confusion states what the default states but no junk, which no rule here reads, so it
+  // changes no rule and has no mutation (native/UNMUTATED.toml).
+  syntax Bool ::= ctorOneWay(Map, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // symbols, attributes
+                | ctorApart(Map, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApart)]
+  rule [t396-one-way]: ctorOneWay(_, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId"))
+  rule [t396-apart]: ctorApart(_, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+  //
+  // kk:t464-total-attribute-alone, parameter total-attribute-meaning, default at-least-one. The
+  // reading's statement: total{}() on a symbol that carries no function{}() "states that every
+  // application of it has at least one value: axiom{R} \ceil{S, R}(f(X1:S1, ..., Xn:Sn)) at the
+  // symbol's signature, as though written"; its consequence: "A reader may take f(x) to be defined
+  // at every x (a \ceil of it is true), but not to be one value". So it gives existence and never
+  // one value: totalAtLeastOne (rule t464-at-least-one) feeds someIn (below), which \ceil and an empty side read (ceilOf,
+  // sameSets, section 7), and never oneValueWhy, which a match and two values compared read. With
+  // function{}() the symbol is kk:t465-total-with-function's case (exactly one value), which this
+  // rule does not read (uncovered keeps KK-EQ-TOTAL-ATTR). The alternative states-nothing
+  // (mutation t464-states-nothing-taken: totalAtLeastOne false) leaves existence to one value alone.
+  syntax Bool ::= totalAtLeastOne(Map, KoreSymbolId) [function, total, symbol(totalAtLeastOne)]
+  rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))
+  // Existence of a term's value, which \ceil and \equals against the empty set ask: the head has at
+  // least one value at every argument (totalAtLeastOne, or its one value as valuesIn asks it) and
+  // every argument is not empty. Where no symbol of P passes totalAtLeastOne, someIn(Fa, P) is
+  // valuesIn(Fa, P): the same walk, the same head Why (headValueWhy) and the same leaves.
+  syntax Why ::= someIn(Facts, KorePattern)                         [function, total, symbol(someIn)]
+               | someInAll(Facts, KorePatterns)                     [function, total, symbol(someInAll)]
+               | someHead(Bool, Facts, KoreSymbolId, KorePatterns)  [function, total, symbol(someHead)]
+  rule someIn(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
+    => someHead(totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)
+  rule someIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]
+  rule someHead(true, Fa, _, Ps:KorePatterns) => someInAll(Fa, Ps)
+  rule someHead(false, Fa, F:KoreSymbolId, Ps:KorePatterns) => worse(headValueWhy(Fa, F, Ps), someInAll(Fa, Ps))
+  rule someInAll(_, .KorePatterns) => noWhy
+  rule someInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(someIn(Fa, P), someInAll(Fa, Ps))
   // The worse of oneWayWhy (oneValueWhy) over the symbols a pattern applies, in the order of a walk
   // of its applications: the symbol at the head, then its arguments from the left; a pattern that
   // is no application applies none, and its Why is noWhy. These replace oneWayAll and valuesWhy
   // over symsOf's Set of those symbols (kore.k before KK-POSTL6), which chose an element of the Set
   // and took the worse of its Why and the rest's. The Whys folded here are only oneWayWhy's (noWhy,
-  // why(openAt(SetItem(ctorAlone()))), why(unsupported(ticketUnstated())), ranks 0, 1, 3) or only
-  // oneValueWhy's (noWhy, why(openAt(SetItem(functionalAlone()))), why(unsupported(ticketUnstated())),
-  // ranks 0, 1, 3). worse is commutative on every Why since KK-EQ-SILENT, and on these, where every
+  // why(unsupported(ticketUnstated())), ranks 0, 3; why(openAt(SetItem(ctorAlone()))), rank 1, before
+  // KDEFAULTS decided t396) or only oneValueWhy's (noWhy, why(unsupported(ticketUnstated())), ranks 0,
+  // 3; its openAt of t397, rank 1, went with KDEFAULTS's t397 default). worse is commutative on every
+  // Why since KK-EQ-SILENT, and on these, where every
   // rank holds one Why, it is the maximum by rank, associative and idempotent, with noWhy its unit
   // (it was so on these before too, when it kept its first argument on a tie of rank). So the old
   // folds gave one answer whatever element was chosen first, the maximum over the set of symbols;
@@ -2140,19 +2303,26 @@ module KORE-NATIVE
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(Pm, Rds)), Q, Seen, Fs, FL)
         => fork(Pm, Rds, explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
   // No rule of the least number I gives T a value: kk:t03-applied-rule-blocks's point, whose
-  // readings part on whether those rules apply (section 8). Under applied-blocks they apply and
-  // give T no successor, and T is no final configuration (kk:t06-final-configuration: a rule
-  // applies to it); under undefined-rhs-does-not-block they have been tried and failed, and the
-  // rules of the next number that match T are tried (the rules of I dropped), T final where none
-  // does.
-  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepEmpty, Q, Seen, Fs, FL)
-        => fork(pBlocks, ListItem(true) ListItem(false), explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
-    requires notBool pBlocks in_keys(Sg)
+  // readings part on whether those rules apply (section 8). A hypothesis of t03 fixes pBlocks
+  // (section 14); with none, the reading is the registry's decided default, blocksDefault (below),
+  // and no fork is made. Under applied-blocks (true) they apply and give T no successor, and T is
+  // no final configuration (kk:t06-final-configuration: a rule applies to it); under
+  // undefined-rhs-does-not-block (false) they have been tried and failed, and the rules of the
+  // next number that match T are tried (the rules of I dropped), T final where none does.
   rule <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
-    requires (Sg[pBlocks] orDefault 0) ==K true
+    requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
         => judged(Cx, Rs, Sg, T, dropAt(Res, I), leastMatched(dropAt(Res, I), noLeast), Q, Seen, Fs, FL) ... </k>
-    requires (Sg[pBlocks] orDefault 0) ==K false
+    requires (Sg[pBlocks] orDefault blocksDefault()) ==K false
+  // The decided default (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): kk:t03-applied-rule-blocks,
+  // parameter rule-blocks-with-undefined-result, reading applied-blocks. Its statement: "Whether a
+  // rule applies is decided by its left side and its requires": a rule whose left side matches and
+  // whose requires holds applies, whatever its right side denotes, and blocks the rules of larger
+  // numbers. So the strict run takes pBlocks true. The alternative undefined-rhs-does-not-block is
+  // the mutation t03-undefined-rhs-does-not-block-taken (blocksDefault false); its hypothesis is
+  // still read (section 14) and fixes pBlocks false, as applied-blocks's fixes it true.
+  syntax Bool ::= blocksDefault() [function, total, symbol(blocksDefault)]
+  rule [t03-applied-blocks-default]: blocksDefault() => true
   syntax List ::= dropAt(List, Int) [function, total, symbol(dropAt)]
   rule dropAt(.List, _) => .List
   rule dropAt(ListItem(res(J, _, _)) Rs, I) => dropAt(Rs, I) requires J ==Int I
@@ -2193,9 +2363,10 @@ module KORE-NATIVE
   //     kk:t341-hook-eq-owise); a function symbol inside an argument pattern; several values where
   //     a term has one; owise{}() in another form, anywhere, or a priority string with an escape
   //     on an equation axiom (unreadNum, section 1).
-  //     Also two equation axioms whose numbers are open (kk:t425's or kk:t409's form) where both
-  //     bear in one run: each entry's readings are stated of one axiom, and neither rules whether
-  //     two such axioms' numbers vary together (as for rules, open point 4).
+  //     Also two equation axioms whose numbers are open (kk:t409's form) where both bear in one
+  //     run: the entry's readings are stated of one axiom, and it does not rule whether two such
+  //     axioms' numbers vary together (as for rules, open point 4). kk:t425's form leaves no
+  //     number open since KDEFAULTS (eqDecidedNum, section 6).
   //   KK-EQ-NO-MODEL: the text has no model at the application evaluated, and no entry states it
   //     (noModelAnswer, below).
   //   KK-EQ-CYCLE: an application re-entered at the same arguments while it is evaluated, under a
@@ -2440,7 +2611,7 @@ module KORE-NATIVE
   rule anyEqNum(.List, _) => false
   rule anyEqNum(ListItem(E:EqAx) Es, M) => eqNum(E) ==K M orBool anyEqNum(Es, M)
   // Marks that state two or more numbers: the number is open among the candidates (t12, 5th
-  // bullet; kk:t425-eq-owise-beside-another-priority).
+  // bullet; kk:t410-two-priority-attributes, kk:t425-eq-owise-beside-another-priority).
   rule anyEqOpen(.List) => false
   rule anyEqOpen(ListItem(E:EqAx) Es) => size(candsOf(eqNum(E))) >=Int 2 orBool anyEqOpen(Es)
   rule isNonExec(eqn(_, _, _, _, _, As)) => hasNamed(As, #token("non-executable", "KoreId"))
@@ -2448,15 +2619,51 @@ module KORE-NATIVE
   rule anyNonExec(ListItem(E:EqAx) Es) => isNonExec(E) orBool anyNonExec(Es)
 
   // The number an equation has in the run: the reading Sg gives it where its number is open
-  // (pNum, section 8), else its one candidate.
+  // (pNum, section 8), else its one candidate, or the decided default's candidate (eqDecidedNum).
   syntax Int ::= eqNumber(EqAx, Map) [function, total, symbol(eqNumber)]
   rule eqNumber(eqn(I, _, _, _, _, As), Sg)
-    => {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int
-  // An equation whose number is open: marks stating two or more numbers
-  // (kk:t425-eq-owise-beside-another-priority's form), or a priority attribute of
-  // kk:t409-priority-not-numeral's form (widened to equation axioms, its reason (6)).
+    => {Sg[pNum(I, numEntryOf(As))] orDefault eqDecidedNum(numOf(As))}:>Int
+  // The decided defaults (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27). Marks that state two or
+  // more numbers leave an equation's number open among them (t12, 5th bullet); two entries rule
+  // the two forms, one each, and the registry decides both, so no number of either form is open
+  // and the run forks on none (numOpen). Section 1 builds the two forms apart (numOfMarks), so
+  // the three rules below hold disjoint Nums: withOwise; nums of two or more numbers; any other.
+  //
+  // kk:t410-two-priority-attributes, parameter rule-with-two-priorities, default priority-smaller,
+  // whose form is a rewrite or equation axiom whose priority attributes state two or more numbers
+  // (KCore's extension of the form to equation axioms, approved by k-rust-a8, 2026-11-27): "The
+  // smaller of the stated numbers holds, whatever the order of the attributes". An equation's
+  // number restricts its premise as a rule's restricts its left side (kk:t12-eq-priority-owise
+  // [ruling.kore]), so the one default serves both; the span's least is the least stated number
+  // whatever the order of the attributes (section 1, joinSpan). owise{}() beside two or more
+  // numbers is of this form with 200 among the candidates (numOfMarks adds it to the Set, as for
+  // rules, kk:t424-rewrite-owise-beside-another-priority (6)). The rule [t410-priority-default-
+  // equation] is ruleNum's [t410-priority-default] for equations. The alternative priority-larger
+  // (mutation t410-priority-larger-taken-equation: the span's largest).
+  //
+  // kk:t425-eq-owise-beside-another-priority, parameter equation-owise-beside-priority, policy
+  // least-candidate, picks priority-attribute (N < 200) and priority-owise (N > 200): owise{}()
+  // beside priority attributes that state one number N (withOwise), whose candidates are N and
+  // owise's 200. The least is N, priority-attribute's ("the priority attribute's number holds"),
+  // where N < 200, and 200, priority-owise's ("owise's number holds"), where N > 200; at N = 200
+  // the two agree (and numOfMarks builds no withOwise). The alternatives, each at the instances
+  // where it is not the policy's pick: priority-attribute at N > 200 (mutation
+  // t425-priority-attribute-taken: N) and priority-owise at N < 200 (mutation
+  // t425-priority-owise-taken: 200).
+  //
+  // A number of one candidate is that candidate, the least of its span, with no choice to make
+  // (the [owise] rule, unlabelled as ruleNum's is); t409's form (badNum) is forked on before it is
+  // read here (numOpen). No hypothesis of t410 or t425 is read (section 14).
+  syntax Int ::= eqDecidedNum(Num) [function, total, symbol(eqDecidedNum)]
+  rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, Sp)) => leastOf(joinSpan(Sp, span(200, 200)))
+  rule [t410-priority-default-equation]: eqDecidedNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2
+  rule eqDecidedNum(M) => leastOf(spanOf(M)) [owise]
+  // An equation whose number is open: a priority attribute of kk:t409-priority-not-numeral's form
+  // (widened to equation axioms, its reason (6)). Marks stating two or more numbers
+  // (kk:t410-two-priority-attributes's form, kk:t425-eq-owise-beside-another-priority's) leave none
+  // open (eqDecidedNum).
   syntax Bool ::= numOpen(EqAx) [function, total, symbol(numOpen)]
-  rule numOpen(E:EqAx) => eqNum(E) ==K badNum orBool size(candsOf(eqNum(E))) >=Int 2
+  rule numOpen(E:EqAx) => eqNum(E) ==K badNum
   syntax String ::= numEntryOf(List) [function, total, symbol(numEntryOf)]   // an equation's attributes
   rule numEntryOf(As) => #if numOf(As) ==K badNum #then priorityNotNumeral() #else eqOwiseBeside() #fi
   syntax Param ::= numParam(EqAx) [function, total, symbol(numParam)]
@@ -2934,12 +3141,18 @@ module KORE-NATIVE
   //     (kk:t14-total-no-equation). The value is the unnamed application itself (unnamedValue),
   //     which the run carries; a match that reads which element it is answers silentAnswer
   //     (section 4);
-  //   - f carries functional{}() and no fact is written: whether the attribute states one,
-  //     t13's point or t14's, is kk:t397-functional-attribute-alone's point first;
+  //   - f carries functional{}() and oneValueWhy gives no one-value fact: the attribute adds nothing
+  //     more here, and the tests below decide (rule [t397-functional-uncovered]). Under
+  //     kk:t397-functional-attribute-alone's default functional-axiom, which kore.k computes
+  //     (section 3, "the decided defaults"), oneValueWhy gives the fact wherever f carries the
+  //     attribute, so the second test holds first and this rule is not reached; under the
+  //     alternative stated-laws-only (mutation t397-stated-laws-only-taken) the attribute states
+  //     nothing, and f is read as if it did not carry it. (Before KDEFAULTS this answered
+  //     openAt of t397.);
   //   - f carries total{}() and no fact is written: no entry rules it (KK-EQ-TOTAL-ATTR);
   //   - otherwise f(Vs) denotes at most one element (function{}()), and whether none or which is
   //     kk:t13-fn-no-equation's open point.
-  // The two open points here are named silences, not forked: the run's answer gives them as
+  // The open point here is a named silence, not forked: the run's answer gives it as
   // unsupported("KK-EQ-OPEN-SET-PARTIAL") (partialAnswer), a lower bound only.
   syntax EvRes ::= uncovered(Ctx, KoreSymbolId, KorePatterns) [function, total, symbol(uncovered)]
   rule uncovered(Cx, F:KoreSymbolId, Vs:KorePatterns)
@@ -2949,7 +3162,8 @@ module KORE-NATIVE
   syntax EvRes ::= uncoveredBy(KoreSymbolId, KorePatterns, Bool, Bool, Bool, Bool) [function, total, symbol(uncoveredBy)]
   rule uncoveredBy(_, _, true, _, _, _) => evStop(unsupported(ticketOffForm()))
   rule uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, true, _, _) => unnamedValue(F, Vs)
-  rule uncoveredBy(_, _, false, false, true, _) => evStop(openAt(SetItem(functionalAlone())))
+  rule [t397-functional-uncovered]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, true, T:Bool)
+    => uncoveredBy(F, Vs, false, false, false, T)
   rule uncoveredBy(_, _, false, false, false, true) => evStop(unsupported(ticketTotalAttr()))
   rule uncoveredBy(_, _, false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))
 
@@ -3077,8 +3291,9 @@ module KORE-NATIVE
   rule sameSets(_, E1, E2) => jStop(E1) requires notBool isValue(E1) andBool isValue(E2)
   rule sameSets(_, E1, E2) => jStop(E2) requires isValue(E1) andBool notBool isValue(E2)
   rule sameSets(_, vals(.List), vals(.List)) => jHolds
-  rule sameSets(Fa, vals(.List), vals(ListItem(V:KorePattern))) => noneOf(valuesIn(Fa, V))
-  rule sameSets(Fa, vals(ListItem(V:KorePattern)), vals(.List)) => noneOf(valuesIn(Fa, V))
+  // Against the empty set only V's existence is read (someIn, section 3; KDEFAULTS's t464 rule).
+  rule sameSets(Fa, vals(.List), vals(ListItem(V:KorePattern))) => noneOf(someIn(Fa, V))
+  rule sameSets(Fa, vals(ListItem(V:KorePattern)), vals(.List)) => noneOf(someIn(Fa, V))
   rule sameSets(Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => sameTerms(Fa, V1, V2)
   rule sameSets(_, _, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
   rule inSets(Fa, E1, E2) => sameSets(Fa, E1, E2) requires notBool isValue(E1) orBool notBool isValue(E2)
@@ -3088,7 +3303,7 @@ module KORE-NATIVE
   rule inSets(_, _, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
   rule ceilOf(_, E) => jStop(E) requires notBool isValue(E)
   rule ceilOf(_, vals(.List)) => jFails
-  rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(valuesIn(Fa, V))
+  rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(someIn(Fa, V))   // existence only (someIn)
   rule ceilOf(_, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
   rule sameTerms(_, V1:KorePattern, V2:KorePattern) => jHolds requires V1 ==K V2
   rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(Fa, V1, V2)))
@@ -3110,16 +3325,18 @@ module KORE-NATIVE
   // `open`). So at the first point where a parameter bears, the run forks: the state runs to its
   // end under each reading (fork, branch), and the ends are compared (endsOf). The parameters:
   //   pNum(I, Id): the number of the equation axiom at place I, whose marks leave it open:
-  //     Id kk:t425-eq-owise-beside-another-priority (marks stating two or more numbers; its
-  //     readings give the axiom each stated number, 200 among them where owise{}() stands), or
-  //     kk:t409-priority-not-numeral (a priority attribute of another form; its readings
+  //     Id kk:t409-priority-not-numeral (a priority attribute of another form; its readings
   //     unread-is-50, unstated and as-integer, kk:t409 [ruling.kore], read of the equation by its
-  //     reason (6)). Its readings are numbers (numReadings);
+  //     reason (6)). Its readings are numbers (numReadings). Marks stating two or more numbers
+  //     (kk:t410-two-priority-attributes, kk:t425-eq-owise-beside-another-priority) take the
+  //     registry's decided defaults, the least candidate, and fork on none (eqDecidedNum, section 6);
   //   pNonExec: kk:t214-eq-nonexec-owise's in-order (true: a non-executable equation is numbered
   //     as any) or outside-order (false: it neither restricts nor is restricted), one reading
   //     for the text;
   //   pBlocks: kk:t03-applied-rule-blocks's applied-blocks (true) or undefined-rhs-does-not-block
-  //     (false), one reading for the text.
+  //     (false), one reading for the text. Only a hypothesis fixes it (section 14); with none the
+  //     run takes the registry's decided default, applied-blocks (blocksDefault, at the step's
+  //     stepEmpty), and no fork is made on it.
   // A fork is made wherever the parameter may bear (an over-approximation): the comparison of
   // the ends then tells where it does, and none that bears is missed.
   syntax Param ::= pNum(Int, String) [symbol(pNum)]
@@ -3129,6 +3346,11 @@ module KORE-NATIVE
   // reading fixed, so that a second open number is told without reading the keys in an order
   // (keys_list's order is the implementation's).
                  | "pAnyNum"         [symbol(pAnyNum)]
+  // The decided defaults (section 3, KDEFAULTS): no fork reads these; a hypothesis naming the
+  // default fixes them (section 14), so a second reading of the point is a clash.
+                 | "pTotalAttr"      [symbol(pTotalAttr)]
+                 | "pInjectiveAttr"  [symbol(pInjectiveAttr)]
+                 | "pCtorAttr"       [symbol(pCtorAttr)]
   syntax Map ::= withParam(Map, Param, KItem) [function, total, symbol(withParam)]
   rule withParam(Sg, pNum(I, Id), R) => Sg[pNum(I, Id) <- R][pAnyNum <- I]
   rule withParam(Sg, Pm, R) => Sg[Pm <- R] [owise]
@@ -3136,6 +3358,9 @@ module KORE-NATIVE
   rule entryOf(pNum(_, Id)) => Id
   rule entryOf(pNonExec) => eqNonExec()
   rule entryOf(pBlocks) => appliedBlocks()
+  rule entryOf(pTotalAttr) => "kk:t464-total-attribute-alone"
+  rule entryOf(pInjectiveAttr) => "kk:t493-injective-attribute-alone"
+  rule entryOf(pCtorAttr) => ctorAlone()
 
   syntax KItem ::= withReading(KItem, Param, KItem) [function, symbol(withReading)]
   rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, withParam(Sg, Pm, R), P)
@@ -3144,15 +3369,14 @@ module KORE-NATIVE
   // The numbers an equation's open number may have, as far as they part the run. The value of f
   // reads an equation's number only through its order against the numbers of f's other equation
   // axioms (the walk, section 7; kk:t12-eq-priority-owise [ruling.kore]: only f's own equations
-  // restrict), so one number of each class of that order stands for the class.
-  //   - t425's form: its stated numbers, 200 among them where owise{}() stands (candList).
-  //   - t409's form: unstated gives every natural number, so every class: below the least sibling
-  //     number q1 (q1 - 1, where q1 is above 0), each sibling number, one between two that leave
-  //     a gap, and one above the largest; with unread-is-50's number (50, or 200 where owise{}()
-  //     stands, kk:t409 [ruling.kore]) and as-integer's integer where the argument is a signed
-  //     numeral (which may lie below 0, a class no natural number holds).
+  // restrict), so one number of each class of that order stands for the class. The one open form
+  // is t409's (numOpen; t410's and t425's take their decided defaults, eqDecidedNum, section 6): unstated gives
+  // every natural number, so every class: below the least sibling number q1 (q1 - 1, where q1 is
+  // above 0), each sibling number, one between two that leave a gap, and one above the largest;
+  // with unread-is-50's number (50, or 200 where owise{}() stands, kk:t409 [ruling.kore]) and
+  // as-integer's integer where the argument is a signed numeral (which may lie below 0, a class no
+  // natural number holds).
   syntax List ::= numReadings(EqAx, List, Map)  [function, total, symbol(numReadings)]
-                | candList(List, List)          [function, total, symbol(candList)]   // attributes, so far
                 | addInt(List, Int)             [function, total, symbol(addInt)]
                 | siblingNums(EqAx, List, Map)  [function, total, symbol(siblingNums)]
                 | sortInts(List, List)          [function, total, symbol(sortInts)]
@@ -3162,19 +3386,9 @@ module KORE-NATIVE
                 | asIntOf(List)                 [function, total, symbol(asIntOf)]
                 | signedInt(String)             [function, total, symbol(signedInt)] | signedIntOf(String, String) [function, total, symbol(signedIntOf)]
                 | allInts(List, List)           [function, total, symbol(allInts)]
-  rule numReadings(E:EqAx, Es, Sg) => numReadingsBy(eqNum(E) ==K badNum, E, Es, Sg)
-  syntax List ::= numReadingsBy(Bool, EqAx, List, Map) [function, total, symbol(numReadingsBy)]
-  rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+  rule numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
     => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
                ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)
-  rule numReadingsBy(false, eqn(_, _, _, _, _, As), _, _) => candList(As, .List)
-  rule candList(.List, Acc) => Acc
-  rule candList(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L, Acc)
-    => candList(L, addInt(Acc, String2Int(unquote(kstring(S)))))
-    requires F ==K #token("priority", "KoreId") andBool digitsOnly(unquote(kstring(S)))
-  rule candList(ListItem(A:KoreApp) L, Acc) => candList(L, addInt(Acc, 200))
-    requires A ==K `kore'App`(#token("owise", "KoreId"), .KoreSorts, .KorePatterns)
-  rule candList(ListItem(_) L, Acc) => candList(L, Acc) [owise]
   rule addInt(Acc, I) => #if I in Acc #then Acc #else Acc ListItem(I) #fi
   rule allInts(.List, Acc) => Acc
   rule allInts(ListItem(I:Int) L, Acc) => allInts(L, addInt(Acc, I))
@@ -3850,7 +4064,9 @@ module KORE-NATIVE
   //              side (kk:t02-step-successors (3), kk:t03-applied-rule-blocks's fork), an empty start
   //              (kk:t07-undefined-initial-term), an empty argument (kk:t10-fn-innermost);
   //   h2Open(T)  at a point an unsettled entry leaves open, its construct ticket T (slice H4's,
-  //              which widens that hook's one predicate and nothing else).
+  //              which widens that hook's one predicate and nothing else);
+  //   h2Val(V)   at a point where the registry's decided default states the value V (KDEFAULTS:
+  //              INT.pow and INT.powmod at B < 0, below), which is never the host's answer there.
   // INT.powmod is read by kk:t203-int-powmod's own statement, (A ^Int B) %Int C, the power and the
   // t-division remainder composed (the rows INT.pow and INT.tmod read), never by a host powmod: the
   // value t203 states at (-2) ^%Int 3 5 is -3, the remainder's sign the power's.
@@ -3861,9 +4077,11 @@ module KORE-NATIVE
   //     equations at domains.md:1438 and 1440, a shift by a negative amount having no value
   //     (kk:t201-int-bitrange; bitRangeDom, sextDom);
   //   INT.pow: B >= 0, the integer power (domains.md:1228; what every reading of
-  //     kk:t202-int-pow-negative shares, its (1)); B < 0 is t202's, unsettled (powDom);
+  //     kk:t202-int-pow-negative shares, its (1)); B < 0 is t202's, unsettled in the text and
+  //     decided by the registry's int-pow-negative (powDom, powNeg);
   //   INT.powmod: C not 0 and B >= 0 (t203); at C = 0 no value whatever A and B (t203 (4)), and
-  //     B < 0 at C not 0 is kk:t208-int-powmod-negative's, unsettled (powmodDom).
+  //     B < 0 at C not 0 is kk:t208-int-powmod-negative's, unsettled in the text and decided by the
+  //     registry's int-powmod-negative (powmodDom, powmodNeg).
   // Every other point of a passing signature is in its domain (each predicate's owise rule); a list
   // of another shape is no passing signature's, and h2Value's owise answers it (hNone).
 
@@ -3898,6 +4116,7 @@ module KORE-NATIVE
   syntax HDom ::= "h2In"         [symbol(h2In)]
                 | "h2None"       [symbol(h2None)]
                 | h2Open(String) [symbol(h2Open)]
+                | h2Val(Int)     [symbol(h2Val)]
   syntax HDom ::= divDom(List)      [function, total, symbol(divDom)]
                 | shiftDom(List)    [function, total, symbol(shiftDom)]
                 | log2Dom(List)     [function, total, symbol(log2Dom)]
@@ -3920,20 +4139,66 @@ module KORE-NATIVE
   // t201: the equation at 1440 applies 1 <<Int (LEN -Int 1) too, so none at LEN <= 0.
   rule sextDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2None requires IDX <Int 0 orBool LEN <=Int 0
   rule sextDom(_) => h2In [owise]
-  // t202, unsettled: B < 0 answers its ticket until H4 reads its readings.
-  rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2Open(ticketPowNeg()) requires B <Int 0
+  // t202 at B < 0: the registry's decided default (powNeg, below).
+  rule powDom(ListItem(hInt(A)) ListItem(hInt(B))) => powNeg(A, B) requires B <Int 0
   rule powDom(_) => h2In [owise]
-  // t203: at C = 0 no value, at every B (tested first); t208, unsettled: B < 0 at C not 0 answers
-  // its ticket until H4 reads its readings.
+  // t203: at C = 0 no value, at every B (tested first); t208 at B < 0 and C not 0: the registry's
+  // decided default (powmodNeg, below), read from int-pow-negative's answer at the same A and B.
   rule powmodDom(ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hInt(C))) => h2None requires C ==Int 0
-  rule powmodDom(ListItem(hInt(_)) ListItem(hInt(B)) ListItem(hInt(C))) => h2Open(ticketPowmodNeg()) requires C =/=Int 0 andBool B <Int 0
+  rule powmodDom(ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => powmodNeg(powNeg(A, B), C) requires C =/=Int 0 andBool B <Int 0
   rule powmodDom(_) => h2In [owise]
+
+  // ---- the decided defaults at INT.pow and INT.powmod (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27)
+  //
+  // K's text leaves A ^Int B at B < 0 open (kk:t202-int-pow-negative, unsettled) and with it
+  // A ^%Int B C at B < 0 and C not 0 (kk:t208-int-powmod-negative). The registry decides both, and
+  // kore.k computes the decided default in every run, the strict run included. Each pick is one
+  // rule, whose comment names the registry row (parameter) and the reading id it implements, so that
+  // taking another reading is an edit of that rule in place (MUTATIONS.toml, the "-taken"
+  // mutations). No hypothesis of either entry is read (section 14).
+  //
+  // kk:t202-int-pow-negative, parameter int-pow-negative, policy stated-value-else-none, picks
+  // integer-power at |A| = 1 and no-value elsewhere. At B < 0:
+  // - |A| = 1: integer-power's statement, "the power where it is an integer, at |A| = 1". The power
+  //   of A at B is the inverse of A's power at -B > 0; that power is 1 or -1, its own inverse, so
+  //   the value is A ^Int (0 -Int B), the integer power at a positive exponent (h2Val), and the
+  //   host's operation is not asked at B < 0;
+  // - |A| > 1 and A = 0: no integer is the power, and the pick no-value gives no value (h2None:
+  //   the application denotes nothing).
+  // The alternatives, each taken at the whole point: rest (t202-rest-taken: every B < 0 answers
+  // ticketPowNeg, the answer of a point whose readings cannot all be run to an end, rest leaving
+  // an unnamed choice); integer-power (t202-integer-power-taken: at |A| not 1 it states nothing,
+  // as rest, so that rule answers ticketPowNeg); no-value (t202-no-value-taken: no value at
+  // |A| = 1 too).
+  syntax HDom ::= powNeg(Int, Int) [function, total, symbol(powNeg)]
+  // int-pow-negative's pick at |A| = 1: kk:t202-int-pow-negative#integer-power.
+  rule [t202-pow-negative-integer-power]: powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1
+  // int-pow-negative's pick at |A| > 1 and at A = 0: kk:t202-int-pow-negative#no-value.
+  rule [t202-pow-negative-no-value]: powNeg(A, _) => h2None requires absInt(A) =/=Int 1
+  //
+  // kk:t208-int-powmod-negative, parameter int-powmod-negative, policy stated-value-else-none,
+  // picks integer-power and no-value, by int-pow-negative's pick at the same A and B. Every
+  // reading keeps A ^%Int B C equal in value to (A ^Int B) %Int C (t208 (1)), and at C not 0 that
+  // is the t-division remainder where the power has a value and nothing where it has none (t208
+  // (2)): so powmodNeg reads powNeg's answer at A and B. The alternatives: rest (t208-rest-taken:
+  // both rules answer ticketPowmodNeg); integer-power (t208-integer-power-taken: where the power
+  // states no value, integer-power states nothing, so that rule answers ticketPowmodNeg);
+  // no-value (t208-no-value-taken: no value where the power is stated too).
+  syntax HDom ::= powmodNeg(HDom, Int) [function, total, symbol(powmodNeg)]
+  // int-powmod-negative's pick where the power V is stated (|A| = 1):
+  // kk:t208-int-powmod-negative#integer-power, its remainder by C.
+  rule [t208-powmod-negative-integer-power]: powmodNeg(h2Val(V), C) => h2Val(V %Int C)
+  // int-powmod-negative's pick where the power has no value (|A| > 1, A = 0):
+  // kk:t208-int-powmod-negative#no-value.
+  rule [t208-powmod-negative-no-value]: powmodNeg(h2None, _) => h2None
+  // Another answer of powNeg, a ticket under a t202 mutation, is carried as it is.
+  rule powmodNeg(D, _) => D [owise]
 
   // The value: the host operation at h2In alone (domains.md's prose and the entries' statements):
   // /Int and %Int by t-division, divInt and modInt by Euclidean division (t31); >>Int the arithmetic
   // right shift and <<Int the left shift, log2Int the index of the highest bit set (t200);
   // bitRangeInt and signExtendBitRangeInt the bits read unsigned and signed (t201); ^Int the power.
-  // h2None is no value, h2Open its ticket.
+  // h2None is no value, h2Open its ticket, h2Val the value a decided default states.
   syntax HVal ::= "hNoValue"     [symbol(hNoValue)]
                 | hTicket(String) [symbol(hTicket)]
   syntax HVal ::= h2Value(HDom, String, List) [function, total, symbol(h2Value)]
@@ -3950,12 +4215,15 @@ module KORE-NATIVE
   rule h2Value(h2In, "INT.signExtendBitRange", ListItem(hInt(I)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => hInt(signExtendBitRangeInt(I, IDX, LEN))
   rule h2Value(h2None, _, _) => hNoValue
   rule h2Value(h2Open(T), _, _) => hTicket(T)
+  rule h2Value(h2Val(V), _, _) => hInt(V)
   rule h2Value(_, _, _) => hNone [owise]
   // encodeH's other cases (section 11): no value is the empty value; a ticket stops the evaluation.
   rule encodeH(_, hNoValue) => vals(.List)
   rule encodeH(_, hTicket(T)) => evStop(unsupported(T))
 
-  // The tickets of the unsettled points (native/TICKETS.toml), H4's to lift.
+  // The tickets of the two points while their readings could not all be run (native/TICKETS.toml).
+  // Since KDEFAULTS no rule of kore.k as written produces either: they are what the "-taken"
+  // mutations of rest (and of integer-power where it states nothing) answer (powNeg, powmodNeg).
   syntax String ::= ticketPowNeg()    [function, total, symbol(ticketPowNeg)]      // INT.pow at B < 0 (kk:t202-int-pow-negative)
                   | ticketPowmodNeg() [function, total, symbol(ticketPowmodNeg)]   // INT.powmod at B < 0, C not 0 (kk:t208-int-powmod-negative)
   rule ticketPowNeg()    => "KK-WAVE0-S2-POW-NEG"
@@ -4727,10 +4995,27 @@ module KORE-NATIVE
   // parameter never forks, and a parameter no hypothesis fixes forks as before. With no hypothesis
   // the readings start empty, as before $READINGS, and every answer is the one the strict run gives.
   // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
-  // gives under the readings it is handed.
+  // gives under the readings it is handed. The exception is KDEFAULTS (k-rust-a8's ruling (A),
+  // 2026-11-27: a run with no hypotheses is the decision): at the decided points below every run
+  // takes the registry's decided default, each choice one rule (labelled where native/DEFAULTS.toml
+  // cites it; section 3's t464 and t493 rules are unlabelled):
+  //   kk:t202-int-pow-negative and kk:t208-int-powmod-negative (H2, "the decided defaults at
+  //   INT.pow and INT.powmod");
+  //   kk:t410-two-priority-attributes and kk:t424-rewrite-owise-beside-another-priority
+  //   (section 2, ruleNum);
+  //   kk:t03-applied-rule-blocks (section 8, blocksDefault) and
+  //   kk:t425-eq-owise-beside-another-priority (eqNumber, eqDecidedNum);
+  //   kk:t464-total-attribute-alone, kk:t493-injective-attribute-alone and
+  //   kk:t396-ctor-attribute-alone (section 3, "the decided defaults", one rule per choice), where
+  //   kore.k reads only the default's hypothesis;
+  //   kk:t397-functional-attribute-alone (section 3, "the decided defaults": oneValueWhy's rule
+  //   t397-functional-attribute-meaning), whose default has no hypothesis kore.k reads.
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
   // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
-  // with these by whole-value String equality; nothing reads inside it.
+  // with these by whole-value String equality; nothing reads inside it. Since KDEFAULTS (k-rust-a8's
+  // ruling (A), 2026-11-27) the strict run takes t03's decided default, applied-blocks
+  // (blocksDefault), where it forked before; the hypothesis applied-blocks assumes what it already
+  // computes, and undefined-rhs-does-not-block still gives that reading's end.
   // An input kore.k does not read is never ignored: before the text is read (start), the run is
   // refused by a ticket, and no step runs.
   //   KK-READINGS-UNREAD: a hypothesis that is not one of the readings read here (another entry, a
@@ -4748,8 +5033,21 @@ module KORE-NATIVE
                   | hypRhsNoBlock()    [function, total, symbol(hypRhsNoBlock)]
   rule hypAppliedBlocks() => "kk:t03-applied-rule-blocks#applied-blocks"
   rule hypRhsNoBlock()    => "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
+  // KDEFAULTS (k-rust-a8's ruling, 2026-11-27): the decided defaults kore.k computes (section 3),
+  // each read as a hypothesis that assumes what the strict run already computes. It fixes its
+  // point's parameter (pTotalAttr, pInjectiveAttr, pCtorAttr), which no fork reads. The
+  // alternatives (states-nothing; attribute-only, injectivity-axiom; stated-laws-only,
+  // no-confusion) are no hypotheses read here.
+  syntax String ::= hypTotalAtLeastOne()  [function, total, symbol(hypTotalAtLeastOne)]
+                  | hypInjUniqueOutput()  [function, total, symbol(hypInjUniqueOutput)]
+                  | hypCtorsForSort()     [function, total, symbol(hypCtorsForSort)]
+  rule hypTotalAtLeastOne() => "kk:t464-total-attribute-alone#at-least-one"
+  rule hypInjUniqueOutput() => "kk:t493-injective-attribute-alone#unique-output"
+  rule hypCtorsForSort()    => "kk:t396-ctor-attribute-alone#constructors-for-sort"
   syntax Bool ::= hypRead(String) [function, total, symbol(hypRead)]
   rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock()
+                     orBool T ==String hypTotalAtLeastOne() orBool T ==String hypInjUniqueOutput()
+                     orBool T ==String hypCtorsForSort()
   // The parameter a hypothesis read fixes, and its reading.
   syntax Param ::= hypParam(String) [function, symbol(hypParam)]
   syntax KItem ::= hypReading(String) [function, symbol(hypReading)]
@@ -4757,6 +5055,12 @@ module KORE-NATIVE
   rule hypParam(T) => pBlocks requires T ==String hypRhsNoBlock()
   rule hypReading(T) => true requires T ==String hypAppliedBlocks()
   rule hypReading(T) => false requires T ==String hypRhsNoBlock()
+  rule hypParam(T) => pTotalAttr requires T ==String hypTotalAtLeastOne()
+  rule hypParam(T) => pInjectiveAttr requires T ==String hypInjUniqueOutput()
+  rule hypReading(T) => T requires T ==String hypTotalAtLeastOne()
+  rule hypReading(T) => T requires T ==String hypInjUniqueOutput()
+  rule hypParam(T) => pCtorAttr requires T ==String hypCtorsForSort()
+  rule hypReading(T) => T requires T ==String hypCtorsForSort()
 
   // The check, before the text is read: rdPass, or the ticket that refuses the input. An unread
   // hypothesis is told first, so that a clash is only looked for among readings read; either is

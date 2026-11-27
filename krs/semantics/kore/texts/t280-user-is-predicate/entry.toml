@@ -1,5 +1,6 @@
 id = "t280-user-is-predicate"
 kind = "text"
+family = "sorts"
 subject = "A function isFoo(K) : Bool that the text declares under the symbol name isFoo, with two rules, and no sort Foo: whether the symbol is the text's function or a sort predicate K generates."
 rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
 

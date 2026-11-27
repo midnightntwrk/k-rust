@@ -1,5 +1,6 @@
 id = "t112-prio-owise-written-rejected"
 kind = "text"
+family = "priority"
 subject = "A rule with [owise, priority(40)] beside a second rewrite rule: kompile writes a definition and then rejects it in validating it (exit 113). Whether the K text has a meaning."
 retro = ["T5", "P5"]
 origin = "kcore-spec fixture c3-rule-prio-owise-one-comp"

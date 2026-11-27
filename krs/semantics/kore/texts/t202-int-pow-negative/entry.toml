@@ -1,5 +1,6 @@
 id = "t202-int-pow-negative"
 kind = "text"
+family = "integers"
 subject = "^Int at a negative exponent: what the INT module states of A ^Int B for B < 0."
 retro = ["H4"]
 rests_on = ["kk:t405-hook-attribute"]
@@ -100,6 +101,10 @@ name = "no-value"
 statement = "A ^Int B has no value at any B < 0. No sentence states it, the list writing no #False at ^Int; it is the candidate that reads the exponentiation's sentence as holding of every value, so that none is left where no integer is the power, and takes no value at |A| = 1 as well."
 answer = "2 ^Int -1 and 1 ^Int -3 have no value."
 consequence = "A rule whose right side holds A ^Int B with B < 0 gives no successor."
+
+[[note]]
+implementation = "kore.k"
+text = "KD-POW (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): the native kore.k computes this entry's default in every run, the strict run included (kore.k H2, \"the decided defaults at INT.pow and INT.powmod\"). At a passing signature and a literal exponent B < 0, powDom answers powNeg(A, B), whose two rules are the policy's two picks: at |A| = 1 the rule citing kk:t202-int-pow-negative#integer-power gives A ^Int (0 -Int B), the power at -B, which at |A| = 1 is its own inverse (1 ^Int -3 = 1, (-1) ^Int -3 = -1), so the host's operation is never asked at B < 0; at |A| > 1 and at A = 0 the rule citing kk:t202-int-pow-negative#no-value gives no value (h2None), and the application denotes nothing, so a right side holding it meets kk:t03-applied-rule-blocks's point. Before KD-POW kore.k answered the ticket KK-WAVE0-S2-POW-NEG at every B < 0. No hypothesis of this entry is read (KK-READINGS-UNREAD). Each other reading is a mutation: t202-rest-taken (the ticket at every B < 0) and t202-integer-power-taken (the ticket at |A| not 1), which native/controls/c52-h2-int-pow-negative kills (its end open(kk:t03-applied-rule-blocks)), and t202-no-value-taken (no value at |A| = 1 too), which native/controls/c118-kdefaults-t202-unit-base kills (its end {c(1, -1, 1, -1, 0)})."
 
 [default]
 parameter = "int-pow-negative"

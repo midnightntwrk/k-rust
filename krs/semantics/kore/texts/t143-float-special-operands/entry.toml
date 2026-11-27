@@ -1,5 +1,6 @@
 id = "t143-float-special-operands"
 kind = "text"
+family = "float"
 subject = "The Float operations at a zero divisor, at an infinite or NaN operand, and the sign of a zero result: 1.0 /Float 0.0, floorFloat(Infinity), 1.0 -Float 1.0; and absFloat and --Float at a zero, an infinity and a NaN."
 retro = ["FL4"]
 rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t144-float-comparisons"]

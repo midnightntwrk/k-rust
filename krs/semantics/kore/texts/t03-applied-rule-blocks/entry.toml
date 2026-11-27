@@ -1,5 +1,6 @@
 id = "t03-applied-rule-blocks"
 kind = "text"
+family = "steps"
 subject = "A rule that applies (its left side matches, its requires is true) with a result that has no value, beside a rule of a larger priority number: whether it blocks that rule."
 retro = ["R1", "P6"]
 rests_on = ["kk:t05-rule-ensures-result"]
@@ -149,6 +150,10 @@ quote = "It *may* cause the entire term to become undefined, but the backend wil
 [[note]]
 implementation = "kompile"
 text = "The same two rules with #Bottom for the right side (kcore-spec fixture e3-ml-rule-rhs-bottom) kompile to the same shape: an axiom whose right side is empty under the k cell, beside one of priority 60."
+
+[[note]]
+implementation = "kore.k"
+text = "KDEFAULTS (k-rust-a8's ruling (A), 2026-11-27): the native kore.k computes this entry's default applied-blocks in every run, the strict run included. Where no rule of the least number gives a configuration a value (stepAt at stepEmpty), the step reads pBlocks, which only a hypothesis fixes, and otherwise blocksDefault, whose rule [t03-applied-blocks-default] gives true: the rules apply, the configuration has no successor and is no final configuration. No fork is made at this point, so no strict answer is open(kk:t03-applied-rule-blocks). Both readings stay hypotheses kore.k reads (section 14): kk:t03-applied-rule-blocks#applied-blocks assumes what the strict run computes, and kk:t03-applied-rule-blocks#undefined-rhs-does-not-block fixes pBlocks false, so the rules of the next number are tried (native/controls/c75-dd-t03-applied-blocks, c77-dd-t03-unmet-applied). The alternative is the mutation t03-undefined-rhs-does-not-block-taken (blocksDefault false), which native/controls/c12-t03-false-ensures and c75's strict document kill: the end {} under the default, {d} taken."
 
 [default]
 parameter = "rule-blocks-with-undefined-result"

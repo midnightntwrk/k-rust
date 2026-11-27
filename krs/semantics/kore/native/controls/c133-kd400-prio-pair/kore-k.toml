@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c133-kd400-prio-pair.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, r0 = a => b with priority{}("40"); r1 = a => c with
+#   priority{}("40") and priority{}("040"); r2 = b => d with priority{}("100") and priority{}("120");
+#   r3 = b => e with priority{}("110") and priority{}("130"). None has a requires. The text states that
+#   a, b, c, d and e each denote one element and that no two share one.
+#   The numbers (kk:t02-step-successors [ruling.kore] (1)). r0 has 40. r1's two attributes state one
+#   number, 40, a leading zero changing nothing in a decimal numeral, so r1 has 40
+#   (kk:t422-two-priority-attributes-one-number, settled, whose text holds the same pair). r2 and r3
+#   are each of kk:t410-two-priority-attributes's form: r2's candidates are 100 and 120, r3's 110 and
+#   130 (kk:t410-two-priority-attributes (3), entry.toml :15). Each interval holds a candidate of the
+#   other (110 in [100, 120], 120 in [110, 130]), and no axiom of one number lies in either (40 is
+#   below both), so the two axioms' numbers order each other with no single number in an interval: the
+#   pair kore.k answered unsupported("KK-WAVE0-S2-PRIO-PAIR") before KD-T400.
+#   The strict ruling. r2 and r3 both apply at b, and no axiom of a smaller number does. Of the four
+#   pairings of their candidates, (100, 110), (100, 130) and (120, 130) put r2 first, so r3's guard
+#   holds r2's App, b, and b steps to d alone; (120, 110) puts r3 first, and b steps to e alone. The
+#   candidates give two ends, {Lblc{}(), Lbld{}()} and {Lblc{}(), Lble{}()} (below), so the strict end
+#   is open; that each axiom has one of its own candidates is t410's point, stated of one axiom, and
+#   whether the two vary together is stated by neither entry.
+#   The end in a run with no hypotheses. The registry decides t410's point (parameter
+#   rule-with-two-priorities, default priority-smaller, the entry's [default], entry.toml :82-86):
+#   "a rewrite or equation axiom whose marks state two numbers is read at its least stated number
+#   everywhere", a default stated of every axiom of the form. By KDEFAULTS (k-rust-a8's ruling of
+#   2026-11-27) a run with no hypotheses is that decision, at each axiom: r2 has 100 and r3 has 110, so
+#   the pairing is (100, 110), and no choice is left of whether the two vary together.
+#   The run, under kk:t02-step-successors [ruling.kore] (1)-(3). At a, r0 and r1 both apply, both of
+#   40, and no axiom of a smaller number stands at SortS{}: neither guards the other, so the element
+#   of a (one, stated) steps to the element of b and to the element of c (result restriction (3), each
+#   right side one element). No left side holds the element of c (a and b each share no element with
+#   c, stated), so it is final (kk:t06-final-configuration). At b, r2 (100) and r3 (110) both apply,
+#   and no axiom of a number below 100 applies there (a shares no element with b): r3's guard A_110
+#   holds r2's App, b, so r3 applies nowhere at b, and the element of b steps to the element of d
+#   alone. No left side holds the element of d, so it is final. a and b each have a successor and are
+#   no finals. The end is {Lblc{}(), Lbld{}()}.
+#   What this control tells. It is the one program on the pair the retired ticket answered; on the
+#   definition before KD-T400 it answers unsupported("KK-WAVE0-S2-PRIO-PAIR"). The tie of r0 and r1 at
+#   a shows that "40" with "040" is the one number 40: were r1 of another number, one of the two would
+#   guard the other and one of b and c would not be reached. It kills no mutation: under
+#   t410-priority-larger-taken r2 has 120 and r3 130, the same order as 100 and 110, and the end is the
+#   same; only the pairing (120, 110), r2 at its largest beside r3 at its least, which no one reading
+#   taken at both axioms gives, ends in {Lblc{}(), Lble{}()}.
+
+[inputs]
+DEF = { "$file" = "c133-kd400-prio-pair.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C133-KD400-PRIO-PAIR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

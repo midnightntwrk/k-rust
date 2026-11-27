@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c124-kdefaults-t396-ctor-facts.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c86-kplain-one-way-unstated's, with a, b and k carrying constructor{}()
+#   and the apart axiom of a and b left out. One sort S; constants a and b and k of S to S, each
+#   carrying constructor{}() and no other attribute; the one-value axioms of a, of b and of every
+#   k-term, each \exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable arguments; and the
+#   rewrite axiom k(a) => a. No sentence states that a and b are apart or that k is injective, and no
+#   sentence equates two terms of a, b or k.
+#   The step at k(b). k(b) is one element (k's and b's written axioms). Whether k(a)'s rule applies at
+#   that element is whether it is k(a)'s (kk:t02-step-successors [ruling.kore] (1) and (2)). That needs
+#   two facts no sentence writes: a and b apart, and k's one-way fact \implies(\and(k(X0), k(Y0)),
+#   k(\and(X0, Y0))). Both are kk:t396-ctor-attribute-alone's: a, b and k carry constructor{}() and
+#   are of one result sort S.
+#   What t396 states here. Under its registry default constructors-for-sort (parameter
+#   constructor-attribute-meaning) the attribute states the no confusion of each such symbol with
+#   itself and with the sort's other symbols that carry it (introduction-to-matching-logic.tex:
+#   1011-1027): a and b build no common element, and k is injective. So k(a) and k(b) share no element:
+#   their meet is in k(a and b), and a and b meet in no element, so k of it is empty. No rule applies at
+#   k(b), which is final (kk:t06-final-configuration). The same holds under every reading of t396 here:
+#   no sentence of the theory equates terms of a, b or k, and there the attribute states injectivity
+#   and distinctness under every reading (t396 reason (4), "Where no sentence stands against it, it
+#   holds"). A model: the ground terms a, b, k(a), k(b), k(k(a)), ... as distinct elements, each term
+#   its own element.
+#   The strict run. kore.k computes the decided default in every run (KDEFAULTS): ctorApart gives a and
+#   b apart and ctorOneWay gives k one way (kore.k section 3, rules t396-apart and t396-one-way). The end
+#   is the finals k(b). Before KDEFAULTS kore.k answered t396's open point there, openAt(t396), printed
+#   unsupported("KK-EQ-OPEN-SET-PARTIAL").
+#   Under the hypothesis kk:t396-ctor-attribute-alone#constructors-for-sort the run is the same, and
+#   the end is the finals k(b).
+#   No -taken mutation of t396 changes this end: stated-laws-only parts from the default only at a
+#   symbol whose terms the unit law equates with others, and no symbol here carries unit{}(). The control
+#   pins the default: an edit that leaves either fact unstated at a constructor{}() symbol answers
+#   KK-WAVE0-L3-UNSTATED here.
+
+[inputs]
+DEF = { "$file" = "c124-kdefaults-t396-ctor-facts.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C124-KDEFAULTS-T396-CTOR-FACTS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

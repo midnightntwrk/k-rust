@@ -85,9 +85,9 @@ lean = "names one-value and at-least-one"
 name = "rule-with-two-priorities"
 entry = "kk:t410-two-priority-attributes"
 default = "priority-smaller"
-reason = "KCore's choice: the rule then runs at its least stated number everywhere, which is also the number it runs at where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter."
+reason = "KCore's choice: a rewrite or equation axiom whose marks state two numbers is read at its least stated number everywhere, which is also the number it has where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter. An equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled), so one choice serves both, as equation-owise-beside-priority follows rule-owise-beside-priority."
 status = "decided"
-lean = "Spec.numOf gives Num.clash ns false; Spec.below holds a pair open where t410's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, the least stated number (Spec.settled_lt_iff)."
+lean = "Rewrite axioms: Spec.numOf gives Num.clash ns false; Spec.below holds a pair open where t410's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, the least stated number (Spec.settled_lt_iff). Equation axioms: a gap. Parse.eqnPrio (Parse.lean:3208) reads the first priority attribute (attrStr?), so the number depends on attribute order; it should read Spec.numOf's least, or refuse priorityConflict where the order matters, as rewrite axioms do."
 
 [[parameter]]
 name = "rule-owise-beside-priority"

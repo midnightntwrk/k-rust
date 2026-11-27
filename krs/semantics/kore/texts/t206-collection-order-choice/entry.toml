@@ -1,5 +1,6 @@
 id = "t206-collection-order-choice"
 kind = "text"
+family = "collections"
 subject = "choice of an empty collection, Map:choice(.Map) and Set:choice(.Set): what the MAP and SET modules state. The order of keys_list, values and Set2List, the member choice gives at a collection of two or more, and the multiplicity of values are kk:t451-collection-member-order's."
 retro = ["H8"]
 

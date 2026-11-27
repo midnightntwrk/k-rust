@@ -1,5 +1,6 @@
 id = "c36-cell-key-twice"
 kind = "case"
+family = "collections"
 subject = "Two instances of one key in a cell collection (multiplicity=\"*\", type=\"Map\"): adding an instance whose key is present has an undefined result (Map concatenation is undefined on a common key), and whether that path then has a final configuration; a rule that matches any instance gives one successor for each instance."
 retro = ["R1"]
 rests_on = ["kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t38-collection-patterns", "kk:t39-cell-collection-map", "kk:t405-hook-attribute"]

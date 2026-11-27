@@ -1,5 +1,6 @@
 id = "t445-bytes2int-empty"
 kind = "text"
+family = "strings"
 subject = "Bytes2Int at the empty Bytes, here Bytes2Int(.Bytes, BE, Unsigned) and Bytes2Int(.Bytes, LE, Signed): Bytes2Int's prose reads a Bytes as a two's-complement or an unsigned representation of an integer and says nothing of the array of length zero. The round-trip sentence of the second variant of Int2Bytes and the library's equation Int2Bytes(0, E, S) = .Bytes, both of that other production, are weighed as evidence."
 rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 

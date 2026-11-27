@@ -1,5 +1,6 @@
 id = "t355-rangemap-off-domain"
 kind = "text"
+family = "collections"
 subject = "RANGEMAP off the inputs its prose describes: _RangeMap_, the concatenation of two range maps, at two maps with overlapping ranges, here ([0, 2) r|-> 1) ([1, 3) r|-> 2); and the lookup M [ K ] and find_range(M, K) at a key not in the map, here ([0, 2) r|-> 1) [ 5 ] and find_range([0, 2) r|-> 1, 5). None of the three symbols is total. The prose says that an exception is thrown at each during concrete execution, and that the concatenation is only defined on maps whose ranges do not overlap."
 rests_on = ["kk:t405-hook-attribute"]
 

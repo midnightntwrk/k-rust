@@ -1,5 +1,6 @@
 id = "t433-literal-own-prec-before-regex"
 kind = "text"
+family = "tokens"
 subject = '''A literal token production that writes its own precedence, Kw ::= "abc" [token, prec(1)], beside Name ::= r"[a-c]+" [token, prec(2)], which matches abc at its whole length, in a module whose program sort Pgm ::= kw(Kw) | name(Name) observes how abc lexes: whether kk:t432-literal-before-regex's literal-first reaches a literal whose production declares a lower precedence than the regular expression's. Where the two precedences are equal, each reading's answer is kk:t434-literal-equal-prec-regex's.'''
 rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex"]
 

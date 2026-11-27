@@ -1,5 +1,6 @@
 id = "c130-simplification-false"
 kind = "case"
+family = "equations"
 subject = "t217's text, a simplification with an ensures, f(f(X)) => f(X) ensures X >=Int 0, beside f's one equation, f(X) => X of priority 40, at go(-1), whose right side out(f(f(X))) needs f(f(-1)), where the ensures is false: the simplification is a false claim, and the equation alone gives the values."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t217-simp-ens", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

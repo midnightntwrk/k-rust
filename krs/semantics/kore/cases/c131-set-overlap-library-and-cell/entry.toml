@@ -1,5 +1,6 @@
 id = "c131-set-overlap-library-and-cell"
 kind = "case"
+family = "collections"
 subject = "Two sets with an element in common, at the library Set sort (part (a): S SetItem(1) at S = SetItem(1), entry point a(SetItem(1))) and at a cell collection of multiplicity=\"*\" and type=\"Set\" (part (b): two instances <x> 1 </x> put into the empty collection by one right side, entry point b(1)); the program go reaches both. The entry points are tracked beside it as pgm-a and pgm-b, with their KORE pgm-a.kore and pgm-b.kore. (a) has no value; (b) is the open point of kk:t207-hook-result-sort (5)."
 rests_on = ["kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t35-set-concat-overlap", "kk:t405-hook-attribute", "kk:t207-hook-result-sort", "kk:t244-eq-many-valued-no-functional", "kk:t260-cell-collection-subsort", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t439-kompiled-start", "kk:t446-cell-collection-nojunk-erratum"]
 
