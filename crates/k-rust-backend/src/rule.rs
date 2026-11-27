@@ -746,7 +746,18 @@ pub enum CellIndex {
     /// its equations may still rewrite, is `Anything` (`subject_index`). A function that is
     /// evaluated rather than matched is `Anything` on both sides.
     Anywhere(Name),
+    /// A domain value of a hooked sort, by its canonical text: the hook makes two distinct texts
+    /// distinct elements, so the matcher refutes a value against another of a different text.
     Value(KoreString),
+    /// A hookless literal (`Term::holds_hookless_literal`), keyed without its text. That two
+    /// such literals of different texts share no element is a reading of
+    /// kk:t440-hookless-token-dv (`crate::hookless`, sentence (a)), which the matcher takes only
+    /// where its run does, so the key covers every value key, and a value key covers it: the
+    /// index, which selects the same candidates in every reading mode and over every priority
+    /// group at once, never drops a rule at a pair of domain values that only a reading makes
+    /// apart. The matcher answers the point for the candidates it attempts. Against any other
+    /// rigid head it is a value, refuted as one.
+    HooklessValue,
     Map,
     List,
     Set,
@@ -759,7 +770,10 @@ impl CellIndex {
             || (self == subject && !matches!(self, Self::None))
             || matches!(
                 (self, subject),
-                (Self::Overloaded, Self::Anywhere(_)) | (Self::Anywhere(_), Self::Overloaded)
+                (Self::Overloaded, Self::Anywhere(_))
+                    | (Self::Anywhere(_), Self::Overloaded)
+                    | (Self::HooklessValue, Self::Value(_))
+                    | (Self::Value(_), Self::HooklessValue)
             )
     }
 
@@ -767,7 +781,9 @@ impl CellIndex {
     /// same term, so the conjunction is refuted where either conjunct is, and the key must still
     /// cover every term that both conjuncts' keys cover. A function conjunct is `Anything` and
     /// leaves the other key; two distinct `Overloaded`/`Anywhere` keys both cover `Overloaded`;
-    /// any other two distinct keys share only `Anything`, which `None` covers.
+    /// two distinct value keys (a hookless literal's among them) both cover `HooklessValue`, and
+    /// `HooklessValue` covers what either covers; any other two distinct keys share only
+    /// `Anything`, which `None` covers.
     pub fn meet(self, other: Self) -> Self {
         match (self, other) {
             (Self::None, _) | (_, Self::None) => Self::None,
@@ -775,6 +791,9 @@ impl CellIndex {
             (left, right) if left == right => left,
             (Self::Overloaded | Self::Anywhere(_), Self::Overloaded | Self::Anywhere(_)) => {
                 Self::Overloaded
+            }
+            (Self::Value(_) | Self::HooklessValue, Self::Value(_) | Self::HooklessValue) => {
+                Self::HooklessValue
             }
             _ => Self::None,
         }
@@ -786,7 +805,8 @@ pub struct RuleIndex(Vec<CellIndex>);
 
 impl RuleIndex {
     /// These keys with every key that reads a domain value's text made `Anything`: a value key,
-    /// and a `None` that a conjunction of a value with another rigid head gives. The keys of a
+    /// a `HooklessValue` that a conjunction of two value keys gives, and a `None` that a
+    /// conjunction of a value with another rigid head gives. The keys of a
     /// rule holding a literal whose element the definition leaves open (`crate::literal`), whose
     /// value keys hold k-rust's element: in another model the rule may match a subject they
     /// reject, so it is attempted there, and the attempt is marked.
@@ -795,7 +815,9 @@ impl RuleIndex {
             self.0
                 .into_iter()
                 .map(|key| match key {
-                    CellIndex::Value(_) | CellIndex::None => CellIndex::Anything,
+                    CellIndex::Value(_) | CellIndex::HooklessValue | CellIndex::None => {
+                        CellIndex::Anything
+                    }
                     key => key,
                 })
                 .collect(),
@@ -3247,6 +3269,9 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
                 Head::Open(_) | Head::Residual => CellIndex::Anything,
             }
         }
+        // A hookless literal's text keys nothing: two different texts are apart only under a
+        // reading the index does not take (`CellIndex::HooklessValue`).
+        TermKind::DomainValue { .. } if term.holds_hookless_literal() => CellIndex::HooklessValue,
         TermKind::DomainValue { value, .. } => CellIndex::Value(value.clone()),
         TermKind::Map { .. } => CellIndex::Map,
         TermKind::List { .. } => CellIndex::List,
