@@ -20,7 +20,11 @@ What this control tells. With c72, that the answer is a function of the set of t
 the reading the first mark states here is priority-owise, whose no model is t210's, so an answer
 that keeps whichever settled id some reading names gives nomodel("kk:t12-eq-priority-owise") here
 and in c72, and one that keeps the first reading's end gives c72 a different end from this one.
+The strict run (KDEFAULTS, k-rust-a8's ruling (A)). As in c72: the registry's policy
+least-candidate for equation-owise-beside-priority gives e1 40 whichever mark is written first,
+no fork is made, f(a) = b against q's c, and the end is nomodel("kk:t12-eq-priority-owise"),
+c72's.
 '''
 
 [[end]]
-unsupported = "KK-EQ-NO-MODEL"
+nomodel = "kk:t12-eq-priority-owise"

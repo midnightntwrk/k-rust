@@ -49,10 +49,12 @@
 #     equality that is no equation axiom is a sentence as written (t12, 3rd bullet); a right side
 #     that is exactly the application fixes no value (kk:t13-fn-no-equation (6))
 #   ends: an open point is open only where its readings give different ends (../SCHEMA.md 2.3,
-#     `open`), each reading named by its entry: kk:t425-eq-owise-beside-another-priority's
-#     candidates, kk:t214-eq-nonexec-owise's in-order and outside-order,
-#     kk:t03-applied-rule-blocks's applied-blocks and undefined-rhs-does-not-block,
-#     kk:t13-fn-no-equation's readings at an uncovered application; readings that all end in no
+#     `open`), each reading named by its entry: kk:t214-eq-nonexec-owise's in-order and
+#     outside-order, kk:t13-fn-no-equation's readings at an uncovered application; where the registry decides
+#     the point, the strict run takes the decided default and forks on none: kk:t03-applied-rule-blocks
+#     (rule-blocks-with-undefined-result, applied-blocks; a hypothesis of either reading still
+#     fixes it) and kk:t425-eq-owise-beside-another-priority (equation-owise-beside-priority,
+#     least-candidate: the least stated number) (KDEFAULTS, k-rust-a8's ruling (A)); readings that all end in no
 #     model end in no model, nomodel(Id) where every reading reaches it under the one settled Id
 #     and the interim KK-EQ-NO-MODEL otherwise, whatever order the readings run in (k-rust-a8's
 #     ruling (a), 2026-11-25)
@@ -355,16 +357,16 @@ id = "eq-owise-last"
 misunderstanding = "an owise equation is tried after every other equation of its function, whatever their numbers (owise-last, which kk:t426-eq-owise-beside-numbered-sibling (2) rules no reading): the edit gives owise{}() a number above every other"
   [[mutation.edit]]
   file = "kore.k"
-  find = "    => {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int"
-  replace = '''    => {Sg[pNum(I, numEntryOf(As))] orDefault #if hasBare(As, #token("owise", "KoreId")) #then 1000000 #else leastOf(spanOf(numOf(As))) #fi}:>Int'''
+  find = "    => {Sg[pNum(I, numEntryOf(As))] orDefault eqDecidedNum(numOf(As))}:>Int"
+  replace = '''    => {Sg[pNum(I, numEntryOf(As))] orDefault #if hasBare(As, #token("owise", "KoreId")) #then 1000000 #else eqDecidedNum(numOf(As)) #fi}:>Int'''
 
 [[mutation]]
 id = "eq-larger-number-first"
 misunderstanding = "the equations of a function are tried in decreasing number, so the larger number holds where two apply (against kk:t12-eq-priority-owise [ruling.kore]: an equation holds only where none of a smaller number applies)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "    => {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int"
-  replace = "    => 0 -Int {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int"
+  find = "    => {Sg[pNum(I, numEntryOf(As))] orDefault eqDecidedNum(numOf(As))}:>Int"
+  replace = "    => 0 -Int {Sg[pNum(I, numEntryOf(As))] orDefault eqDecidedNum(numOf(As))}:>Int"
 
 [[mutation]]
 id = "eq-owise-premise-dropped"
@@ -377,20 +379,20 @@ misunderstanding = "owise{}() replaces an equation's written premise by 'where n
     => argsJd(Cx, Sg, Stk, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))'''
 
 [[mutation]]
-id = "eq-priority-attribute-taken"
-misunderstanding = "owise{}() beside a priority attribute on an equation gives it the attribute's number (kk:t425-eq-owise-beside-another-priority's reading priority-attribute taken as the ruling), where t425 leaves the point open: the edit leaves owise's 200 out of the candidates read from the attributes"
+id = "t425-priority-attribute-taken"
+misunderstanding = "kk:t425-eq-owise-beside-another-priority's reading priority-attribute is taken at every N: owise{}() beside a priority attribute of one number N on an equation gives it N, whatever owise states (against the registry's decided default, parameter equation-owise-beside-priority, policy least-candidate: the least of N and 200, which is priority-owise's 200 where N > 200; KDEFAULTS, k-rust-a8's ruling (A)). The edit makes eqDecidedNum of such marks N. It differs from the default only where N > 200: native/controls/c122-kdefaults-t425-above-200 kills it (N = 300 beside a sibling of 250: the default 200 restricts the sibling, the end {b}; taken, 300 is restricted by the sibling, the end {c})"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule candList(ListItem(A:KoreApp) L, Acc) => candList(L, addInt(Acc, 200))"
-  replace = "rule candList(ListItem(A:KoreApp) L, Acc) => candList(L, Acc)"
+  find = "rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, Sp)) => leastOf(joinSpan(Sp, span(200, 200)))"
+  replace = "rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, Sp)) => leastOf(Sp)"
 
 [[mutation]]
-id = "eq-priority-owise-taken"
-misunderstanding = "owise{}() beside a priority attribute on an equation gives it owise's 200 (kk:t425-eq-owise-beside-another-priority's reading priority-owise taken as the ruling), where t425 leaves the point open"
+id = "t425-priority-owise-taken"
+misunderstanding = "kk:t425-eq-owise-beside-another-priority's reading priority-owise is taken at every N: owise{}() beside a priority attribute of one number N on an equation gives it owise's 200, whatever the attribute states (against the registry's decided default, parameter equation-owise-beside-priority, policy least-candidate: the least of N and 200, which is priority-attribute's N where N < 200; KDEFAULTS, k-rust-a8's ruling (A)). The edit makes eqDecidedNum of such marks 200. It differs from the default only where N < 200: texts/t425-eq-owise-beside-another-priority's text and native/controls/c37-t425-ends-differ kill it (N = 40 beside a sibling of 50: the default 40 restricts the sibling, the end {b}; taken, the end {c})"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule numReadingsBy(false, eqn(_, _, _, _, _, As), _, _) => candList(As, .List)"
-  replace = '''rule numReadingsBy(false, eqn(_, _, _, _, _, As), _, _) => #if hasBare(As, #token("owise", "KoreId")) #then ListItem(200) #else candList(As, .List) #fi'''
+  find = "rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, Sp)) => leastOf(joinSpan(Sp, span(200, 200)))"
+  replace = "rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, _)) => 200"
 
 [[mutation]]
 id = "open-wherever-a-parameter-forks"
@@ -452,14 +454,12 @@ misunderstanding = "the start is the configuration as written, its function appl
   replace = "rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, vals(ListItem(P))) ... </k>"
 
 [[mutation]]
-id = "t03-applied-blocks-taken"
-misunderstanding = "a rule whose right side has no value applies and blocks (kk:t03-applied-rule-blocks's reading applied-blocks taken as the ruling), where t03 leaves the point open. native/controls/c12-t03-false-ensures kills it"
+id = "t03-undefined-rhs-does-not-block-taken"
+misunderstanding = "kk:t03-applied-rule-blocks's reading undefined-rhs-does-not-block is taken: a rule whose left side matches and whose requires holds, but whose right side has no value, has been tried and failed, so the rules of the next number are tried (against the registry's decided default applied-blocks, parameter rule-blocks-with-undefined-result: whether a rule applies is decided by its left side and its requires, so it applies and blocks; KDEFAULTS, k-rust-a8's ruling (A)). The edit makes blocksDefault false, so the strict run takes the alternative; a hypothesis still fixes pBlocks. native/controls/c12-t03-false-ensures and c75-dd-t03-applied-blocks's strict document kill it: under the default d has no successor and is no final configuration, the end {}; taken, d is final, the end {d}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepEmpty, Q, Seen, Fs, FL)
-        => fork(pBlocks, ListItem(true) ListItem(false), explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>'''
-  replace = '''rule <k> stepAt(Cx, Rs, Sg, _:KorePattern, _, _, stepEmpty, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>'''
+  find = "rule [t03-applied-blocks-default]: blocksDefault() => true"
+  replace = "rule [t03-applied-blocks-default]: blocksDefault() => false"
 
 [[mutation]]
 id = "eq-self-application-is-cycle"
@@ -743,7 +743,7 @@ misunderstanding = "a fork whose readings all end in no model answers the interi
 
 [[mutation]]
 id = "dd-assume-ignored"
-misunderstanding = "the hypotheses are never read: the step begins with no reading fixed whatever $READINGS holds, so a hypothesis on t03 forks as the strict run does and c12's text ends open(kk:t03-applied-rule-blocks) under it (against the readings premise: a hypothesis assumes its reading, and one run takes one assignment). native/controls/c75-dd-t03-applied-blocks's two reading documents (c76 folded into c75 by INTEG-B) kill it"
+misunderstanding = "the hypotheses are never read: the step begins with no reading fixed whatever $READINGS holds, so a hypothesis on t03 takes the strict run's reading, the decided default applied-blocks (KDEFAULTS), and c12's text ends {} under undefined-rhs-does-not-block too (against the readings premise: a hypothesis assumes its reading, and one run takes one assignment). native/controls/c75-dd-t03-applied-blocks's undefined-rhs-does-not-block document kills it (its end {d}); the applied-blocks document no longer does, since its hypothesis assumes what the strict run computes"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hypsMap(patList(Ps), .Map)'''

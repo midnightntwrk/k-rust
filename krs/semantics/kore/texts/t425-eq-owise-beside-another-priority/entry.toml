@@ -78,6 +78,10 @@ consequence = "Beside an equation of a number between 40 and 200 whose premise o
 implementation = "krust"
 text = "k-rust's KORE parser and validity check (through the prebuilt napi binding's KoreDefinition.parse and validity(), main checkout build of 2026-11-25) read the hand-written text, one module of 16 sentences, and find it valid (validity() is null); start.kore parses as a pattern (parseKore). Evidence only."
 
+[[note]]
+implementation = "kore.k"
+text = "KDEFAULTS (k-rust-a8's ruling (A), 2026-11-27): the native kore.k computes this entry's default, policy least-candidate, in every run. An equation axiom's number, where no reading fixes it, is eqDecidedNum of its marks (section 6): for owise{}() beside one priority attribute of N the rule [t425-least-candidate-owise-pair] gives min(N, 200), priority-attribute's N where N < 200 and priority-owise's 200 where N > 200; for two or more priority attributes, with or without owise{}(), the rule [t425-least-candidate] gives the least stated number. No number of this entry's form is open (numOpen holds only at kk:t409-priority-not-numeral's form), so no fork is made and no strict answer is open(kk:t425-eq-owise-beside-another-priority); no t425 hypothesis is read. On this entry's text the strict run gives e 40 and the end {Lblb{}()}, priority-attribute's, where the entry's [ruling.kore].end is the open point (its kore-k.toml is written from that end). The alternatives are mutations of the rule [t425-least-candidate-owise-pair]: t425-priority-owise-taken (200 at every N), which this text and native/controls/c37-t425-ends-differ kill (the end {c}), and t425-priority-attribute-taken (N at every N), which native/controls/c122-kdefaults-t425-above-200 kills (N = 300 beside 250: the end {c} where the default gives {b})."
+
 [default]
 parameter = "equation-owise-beside-priority"
 policy = "least-candidate"

@@ -2184,19 +2184,26 @@ module KORE-NATIVE
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(Pm, Rds)), Q, Seen, Fs, FL)
         => fork(Pm, Rds, explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
   // No rule of the least number I gives T a value: kk:t03-applied-rule-blocks's point, whose
-  // readings part on whether those rules apply (section 8). Under applied-blocks they apply and
-  // give T no successor, and T is no final configuration (kk:t06-final-configuration: a rule
-  // applies to it); under undefined-rhs-does-not-block they have been tried and failed, and the
-  // rules of the next number that match T are tried (the rules of I dropped), T final where none
-  // does.
-  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepEmpty, Q, Seen, Fs, FL)
-        => fork(pBlocks, ListItem(true) ListItem(false), explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
-    requires notBool pBlocks in_keys(Sg)
+  // readings part on whether those rules apply (section 8). A hypothesis of t03 fixes pBlocks
+  // (section 14); with none, the reading is the registry's decided default, blocksDefault (below),
+  // and no fork is made. Under applied-blocks (true) they apply and give T no successor, and T is
+  // no final configuration (kk:t06-final-configuration: a rule applies to it); under
+  // undefined-rhs-does-not-block (false) they have been tried and failed, and the rules of the
+  // next number that match T are tried (the rules of I dropped), T final where none does.
   rule <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
-    requires (Sg[pBlocks] orDefault 0) ==K true
+    requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
         => judged(Cx, Rs, Sg, T, dropAt(Res, I), leastMatched(dropAt(Res, I), noLeast), Q, Seen, Fs, FL) ... </k>
-    requires (Sg[pBlocks] orDefault 0) ==K false
+    requires (Sg[pBlocks] orDefault blocksDefault()) ==K false
+  // The decided default (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): kk:t03-applied-rule-blocks,
+  // parameter rule-blocks-with-undefined-result, reading applied-blocks. Its statement: "Whether a
+  // rule applies is decided by its left side and its requires": a rule whose left side matches and
+  // whose requires holds applies, whatever its right side denotes, and blocks the rules of larger
+  // numbers. So the strict run takes pBlocks true. The alternative undefined-rhs-does-not-block is
+  // the mutation t03-undefined-rhs-does-not-block-taken (blocksDefault false); its hypothesis is
+  // still read (section 14) and fixes pBlocks false, as applied-blocks's fixes it true.
+  syntax Bool ::= blocksDefault() [function, total, symbol(blocksDefault)]
+  rule [t03-applied-blocks-default]: blocksDefault() => true
   syntax List ::= dropAt(List, Int) [function, total, symbol(dropAt)]
   rule dropAt(.List, _) => .List
   rule dropAt(ListItem(res(J, _, _)) Rs, I) => dropAt(Rs, I) requires J ==Int I
@@ -2237,9 +2244,10 @@ module KORE-NATIVE
   //     kk:t341-hook-eq-owise); a function symbol inside an argument pattern; several values where
   //     a term has one; owise{}() in another form, anywhere, or a priority string with an escape
   //     on an equation axiom (unreadNum, section 1).
-  //     Also two equation axioms whose numbers are open (kk:t425's or kk:t409's form) where both
-  //     bear in one run: each entry's readings are stated of one axiom, and neither rules whether
-  //     two such axioms' numbers vary together (as for rules, open point 4).
+  //     Also two equation axioms whose numbers are open (kk:t409's form) where both bear in one
+  //     run: the entry's readings are stated of one axiom, and it does not rule whether two such
+  //     axioms' numbers vary together (as for rules, open point 4). kk:t425's form leaves no
+  //     number open since KDEFAULTS (eqDecidedNum, section 6).
   //   KK-EQ-NO-MODEL: the text has no model at the application evaluated, and no entry states it
   //     (noModelAnswer, below).
   //   KK-EQ-CYCLE: an application re-entered at the same arguments while it is evaluated, under a
@@ -2492,15 +2500,32 @@ module KORE-NATIVE
   rule anyNonExec(ListItem(E:EqAx) Es) => isNonExec(E) orBool anyNonExec(Es)
 
   // The number an equation has in the run: the reading Sg gives it where its number is open
-  // (pNum, section 8), else its one candidate.
+  // (pNum, section 8), else its one candidate, or the decided default's candidate (eqDecidedNum).
   syntax Int ::= eqNumber(EqAx, Map) [function, total, symbol(eqNumber)]
   rule eqNumber(eqn(I, _, _, _, _, As), Sg)
-    => {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int
-  // An equation whose number is open: marks stating two or more numbers
-  // (kk:t425-eq-owise-beside-another-priority's form), or a priority attribute of
-  // kk:t409-priority-not-numeral's form (widened to equation axioms, its reason (6)).
+    => {Sg[pNum(I, numEntryOf(As))] orDefault eqDecidedNum(numOf(As))}:>Int
+  // The decided default (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27):
+  // kk:t425-eq-owise-beside-another-priority, parameter equation-owise-beside-priority, policy
+  // least-candidate, picks priority-attribute (N < 200) and priority-owise (N > 200). An equation
+  // whose marks state two or more numbers has the least of them, so no number of that form is
+  // open and the run forks on none (numOpen). For owise{}() beside one number N (withOwise) the
+  // candidates are N and owise's 200, and the least is N, priority-attribute's ("the priority
+  // attribute's number holds"), where N < 200, and 200, priority-owise's ("owise's number holds"),
+  // where N > 200; at N = 200 the two agree. Marks of two or more priority attributes, with or
+  // without owise{}(), have the least stated number (200 among them where owise{}() stands), the
+  // same policy (the [owise] rule). A number of one candidate is that candidate; t409's form
+  // (badNum) is forked on before it is read here (numOpen). The alternatives, each at the
+  // instances where it is not the policy's pick: priority-attribute at N > 200 (mutation
+  // t425-priority-attribute-taken: N) and priority-owise at N < 200 (mutation
+  // t425-priority-owise-taken: 200). No hypothesis of t425 is read (section 14).
+  syntax Int ::= eqDecidedNum(Num) [function, total, symbol(eqDecidedNum)]
+  rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, Sp)) => leastOf(joinSpan(Sp, span(200, 200)))
+  rule [t425-least-candidate]: eqDecidedNum(M) => leastOf(spanOf(M)) [owise]
+  // An equation whose number is open: a priority attribute of kk:t409-priority-not-numeral's form
+  // (widened to equation axioms, its reason (6)). Marks stating two or more numbers
+  // (kk:t425-eq-owise-beside-another-priority's form) leave none open (eqDecidedNum).
   syntax Bool ::= numOpen(EqAx) [function, total, symbol(numOpen)]
-  rule numOpen(E:EqAx) => eqNum(E) ==K badNum orBool size(candsOf(eqNum(E))) >=Int 2
+  rule numOpen(E:EqAx) => eqNum(E) ==K badNum
   syntax String ::= numEntryOf(List) [function, total, symbol(numEntryOf)]   // an equation's attributes
   rule numEntryOf(As) => #if numOf(As) ==K badNum #then priorityNotNumeral() #else eqOwiseBeside() #fi
   syntax Param ::= numParam(EqAx) [function, total, symbol(numParam)]
@@ -3154,16 +3179,18 @@ module KORE-NATIVE
   // `open`). So at the first point where a parameter bears, the run forks: the state runs to its
   // end under each reading (fork, branch), and the ends are compared (endsOf). The parameters:
   //   pNum(I, Id): the number of the equation axiom at place I, whose marks leave it open:
-  //     Id kk:t425-eq-owise-beside-another-priority (marks stating two or more numbers; its
-  //     readings give the axiom each stated number, 200 among them where owise{}() stands), or
-  //     kk:t409-priority-not-numeral (a priority attribute of another form; its readings
+  //     Id kk:t409-priority-not-numeral (a priority attribute of another form; its readings
   //     unread-is-50, unstated and as-integer, kk:t409 [ruling.kore], read of the equation by its
-  //     reason (6)). Its readings are numbers (numReadings);
+  //     reason (6)). Its readings are numbers (numReadings). Marks stating two or more numbers
+  //     (kk:t425-eq-owise-beside-another-priority) take the registry's decided default, the least
+  //     candidate, and fork on none (eqDecidedNum, section 6);
   //   pNonExec: kk:t214-eq-nonexec-owise's in-order (true: a non-executable equation is numbered
   //     as any) or outside-order (false: it neither restricts nor is restricted), one reading
   //     for the text;
   //   pBlocks: kk:t03-applied-rule-blocks's applied-blocks (true) or undefined-rhs-does-not-block
-  //     (false), one reading for the text.
+  //     (false), one reading for the text. Only a hypothesis fixes it (section 14); with none the
+  //     run takes the registry's decided default, applied-blocks (blocksDefault, at the step's
+  //     stepEmpty), and no fork is made on it.
   // A fork is made wherever the parameter may bear (an over-approximation): the comparison of
   // the ends then tells where it does, and none that bears is missed.
   syntax Param ::= pNum(Int, String) [symbol(pNum)]
@@ -3188,15 +3215,14 @@ module KORE-NATIVE
   // The numbers an equation's open number may have, as far as they part the run. The value of f
   // reads an equation's number only through its order against the numbers of f's other equation
   // axioms (the walk, section 7; kk:t12-eq-priority-owise [ruling.kore]: only f's own equations
-  // restrict), so one number of each class of that order stands for the class.
-  //   - t425's form: its stated numbers, 200 among them where owise{}() stands (candList).
-  //   - t409's form: unstated gives every natural number, so every class: below the least sibling
-  //     number q1 (q1 - 1, where q1 is above 0), each sibling number, one between two that leave
-  //     a gap, and one above the largest; with unread-is-50's number (50, or 200 where owise{}()
-  //     stands, kk:t409 [ruling.kore]) and as-integer's integer where the argument is a signed
-  //     numeral (which may lie below 0, a class no natural number holds).
+  // restrict), so one number of each class of that order stands for the class. The one open form
+  // is t409's (numOpen; t425's takes its decided default, eqDecidedNum, section 6): unstated gives
+  // every natural number, so every class: below the least sibling number q1 (q1 - 1, where q1 is
+  // above 0), each sibling number, one between two that leave a gap, and one above the largest;
+  // with unread-is-50's number (50, or 200 where owise{}() stands, kk:t409 [ruling.kore]) and
+  // as-integer's integer where the argument is a signed numeral (which may lie below 0, a class no
+  // natural number holds).
   syntax List ::= numReadings(EqAx, List, Map)  [function, total, symbol(numReadings)]
-                | candList(List, List)          [function, total, symbol(candList)]   // attributes, so far
                 | addInt(List, Int)             [function, total, symbol(addInt)]
                 | siblingNums(EqAx, List, Map)  [function, total, symbol(siblingNums)]
                 | sortInts(List, List)          [function, total, symbol(sortInts)]
@@ -3206,19 +3232,9 @@ module KORE-NATIVE
                 | asIntOf(List)                 [function, total, symbol(asIntOf)]
                 | signedInt(String)             [function, total, symbol(signedInt)] | signedIntOf(String, String) [function, total, symbol(signedIntOf)]
                 | allInts(List, List)           [function, total, symbol(allInts)]
-  rule numReadings(E:EqAx, Es, Sg) => numReadingsBy(eqNum(E) ==K badNum, E, Es, Sg)
-  syntax List ::= numReadingsBy(Bool, EqAx, List, Map) [function, total, symbol(numReadingsBy)]
-  rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+  rule numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
     => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
                ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)
-  rule numReadingsBy(false, eqn(_, _, _, _, _, As), _, _) => candList(As, .List)
-  rule candList(.List, Acc) => Acc
-  rule candList(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L, Acc)
-    => candList(L, addInt(Acc, String2Int(unquote(kstring(S)))))
-    requires F ==K #token("priority", "KoreId") andBool digitsOnly(unquote(kstring(S)))
-  rule candList(ListItem(A:KoreApp) L, Acc) => candList(L, addInt(Acc, 200))
-    requires A ==K `kore'App`(#token("owise", "KoreId"), .KoreSorts, .KorePatterns)
-  rule candList(ListItem(_) L, Acc) => candList(L, Acc) [owise]
   rule addInt(Acc, I) => #if I in Acc #then Acc #else Acc ListItem(I) #fi
   rule allInts(.List, Acc) => Acc
   rule allInts(ListItem(I:Int) L, Acc) => allInts(L, addInt(Acc, I))
@@ -4827,15 +4843,19 @@ module KORE-NATIVE
   // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
   // gives under the readings it is handed. The exception is KDEFAULTS (k-rust-a8's ruling (A),
   // 2026-11-27: a run with no hypotheses is the decision): at the decided points below every run
-  // takes the registry's decided default, under a labelled choice rule (native/DEFAULTS.toml), and
-  // reads no hypothesis of the entry:
+  // takes the registry's decided default, under a labelled choice rule (native/DEFAULTS.toml):
   //   kk:t202-int-pow-negative and kk:t208-int-powmod-negative (H2, "the decided defaults at
   //   INT.pow and INT.powmod");
   //   kk:t410-two-priority-attributes and kk:t424-rewrite-owise-beside-another-priority
-  //   (section 2, ruleNum).
+  //   (section 2, ruleNum);
+  //   kk:t03-applied-rule-blocks (section 8, blocksDefault) and
+  //   kk:t425-eq-owise-beside-another-priority (eqNumber, eqDecidedNum).
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
   // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
-  // with these by whole-value String equality; nothing reads inside it.
+  // with these by whole-value String equality; nothing reads inside it. Since KDEFAULTS (k-rust-a8's
+  // ruling (A), 2026-11-27) the strict run takes t03's decided default, applied-blocks
+  // (blocksDefault), where it forked before; the hypothesis applied-blocks assumes what it already
+  // computes, and undefined-rhs-does-not-block still gives that reading's end.
   // An input kore.k does not read is never ignored: before the text is read (start), the run is
   // refused by a ticket, and no step runs.
   //   KK-READINGS-UNREAD: a hypothesis that is not one of the readings read here (another entry, a

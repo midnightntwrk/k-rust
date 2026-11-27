@@ -21,9 +21,14 @@ kk:t12-eq-priority-owise [ruling.kore]'s restriction:
 The set. ../SCHEMA.md 2.3's open names the entries p such that two reading assignments differing
 only at p give different ends. t425: with t03 at applied-blocks, its two readings give {b} and
 {}, which differ. t03: with t425 at priority-owise, its two readings give {} and {d}, which
-differ. So both are in the set, and the end is
+differ. So both are in the set the entries' rulings state:
 open({"kk:t03-applied-rule-blocks", "kk:t425-eq-owise-beside-another-priority"}).
+The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides both points: t425's
+equation-owise-beside-priority, policy least-candidate (e1's candidates 40 and 200, so 40,
+priority-attribute's pick at N < 200), and t03's rule-blocks-with-undefined-result, default
+applied-blocks. Under 40, e1 holds and restricts e2, f(a) = b, and d steps to b, which has no
+successor; t03's point is not met. The end is {b}: {Lblb{}()}.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t425-eq-owise-beside-another-priority"]
+finals = ["Lblb{}()"]

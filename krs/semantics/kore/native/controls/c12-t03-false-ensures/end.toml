@@ -21,9 +21,12 @@ is kk:t03-applied-rule-blocks's point, whose readings part on whether the rule a
   end): the end is {};
 - undefined-rhs-does-not-block: the rule has been tried and failed; no other rule matches d, so
   no rule applies to d, and d is final: the end is {d}.
-The two readings give the ends {} and {Lbld{}()}, which differ, so the end is t03's open point,
-open("kk:t03-applied-rule-blocks") (../SCHEMA.md 2.3, `open`).
+The two readings give the ends {} and {Lbld{}()}, which differ, so t03's point bears here: the
+end the entry's ruling states is its open point (../SCHEMA.md 2.3, `open`).
+The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t03's point: parameter
+rule-blocks-with-undefined-result, default applied-blocks (t03's [default]). The strict run takes
+it, so the end is applied-blocks's, {}: done of the empty set.
 '''
 
 [[end]]
-open = "kk:t03-applied-rule-blocks"
+finals = []
