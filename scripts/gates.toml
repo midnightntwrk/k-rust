@@ -680,3 +680,18 @@ run = "certification"
 command = 'kcore/kcore-spec/test/lake-serial.sh KcoreSpec && cd kcore/kcore-spec && LEAN_NUM_THREADS=2 systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 lake build kcore && K_RUST_NAPI="$(git rev-parse --path-format=absolute --git-common-dir)/../crates/k-rust-napi" test/place-flip.sh'
 paths = ['^kcore/', '^crates/(k-rust-napi|k-rust-kore|k-rust)/', '^Cargo\.(toml|lock)$', '^\.cargo/']
 host = "human-uid"
+
+# These construct rows cite a single model for the listed no-direction sentences.
+[[gate]]
+name = "kcore-nodir-instances"
+run = "certification"
+host = "human-uid"
+command = """kcore/kcore-spec/test/lake-serial.sh KcoreSpec && cd kcore/kcore-spec && \
+  for file in test/GenEqsNodirE2CellsStream.lean test/GenEqsNodirRdrConfigDeep.lean; do \
+  LEAN_NUM_THREADS=1 systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 timeout 3600 lake env lean -j1 "$file" || exit $?; done"""
+paths = [
+  '^kcore/kcore-spec/KcoreSpec/(GenEqsNodir[^/]*|Parse|ParseCmd)\.lean$',
+  '^kcore/kcore-spec/test/GenEqsNodir(E2CellsStream|RdrConfigDeep)\.lean$',
+  '^kcore/kcore-spec/f2-examples/(e2-cells-stream|rdr-config-deep)\.kompile\.kore$',
+  '^kcore/kcore-spec/test/lake-serial\.sh$',
+]
