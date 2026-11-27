@@ -7335,11 +7335,12 @@ module KORE-NATIVE
   rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
 
   // The Float case of litOf and dvRead (as STRSLICE's String case, tried first). A sort whose hook
-  // is FLOAT.Float carries no other hook (hookIs), so it is neither String's sort nor a token sort
-  // with no hook; the two conjuncts state that, making this equation apart from STRSLICE's and
-  // TOKENSLICE's litOf by complementary literals.
+  // is FLOAT.Float carries no other hook (hookIs), so it is neither String's sort, nor Bytes's, nor a
+  // token sort with no hook; the three conjuncts state that, making this equation apart from
+  // STRSLICE's, BYTESSLICE's and TOKENSLICE's litOf by complementary literals.
   rule litOf(At, S:KoreSort, L:KoreString) => floatLit(decodeLit(unquote(kstring(L))))
-    requires domainSort(At, S, "FLOAT.Float") andBool notBool domainSort(At, S, "STRING.String") andBool notBool tokenSort(At, S) [priority(40)]
+    requires domainSort(At, S, "FLOAT.Float") andBool notBool domainSort(At, S, "STRING.String")
+             andBool notBool domainSort(At, S, "BYTES.Bytes") andBool notBool tokenSort(At, S) [priority(40)]
   rule dvRead(At, S:KoreSort) => true requires domainSort(At, S, "FLOAT.Float") [priority(40)]
 
   // The tickets of the Float points (native/TICKETS.toml).
