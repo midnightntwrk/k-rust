@@ -8249,8 +8249,9 @@ fn story_lock(package: &str, killers: [&str; 3]) -> String {
          # program's result differs on the mutant; `killer` names it), survived (every program \
          agreed;\n# `horizon`, those that agreed only up to an observation horizon), equivalent or \
          unkillable (no\n# program can tell the mutant apart), timeout, unknown or error (no \
-         verdict), invalid-mutation\n# or not-admitted (its author must fix it; `reason` says \
-         why).\n",
+         verdict), invalid-mutation\n# or not-admitted (no verdict; `reason` says why: at \
+         consistency-open the consistency check\n# decided neither way, and at any other reason \
+         the mutation's author must fix it).\n",
     );
     for (index, (id, killer)) in ["plus/a", "plus/b", "plus/c"]
         .into_iter()
@@ -8303,9 +8304,12 @@ fn row_statuses(document: &Value) -> Vec<(String, String)> {
 }
 
 /// FB-32 acceptance 4 on the corpus `corpus` (`[]` for `kink/`) in its current state: the
-/// statuses of a first-kill run equal a `--full` run's, and the lock a `--full` run would write is
-/// the first-kill run's (`--locked` finds it unchanged). Both runs leave the lock as it was, and
-/// exit `status` (1 where a survivor is unaccounted).
+/// statuses and killers of a first-kill run equal a `--full` run's, and the lock a `--full` run
+/// writes is the first-kill run's with each killed row's `killed_by` set added. A first-kill lock
+/// attests no set, which a full run compares under `--locked`, so the full run writes the lock
+/// first; then a full and a first-kill `--locked` run both find it unchanged (a first-kill run
+/// checks only that its killer is one of the set). Every run exits `status` (1 where a survivor
+/// is unaccounted), and the corpus's lock is put back as it was. Returns the full run's document.
 fn assert_full_agrees(project: &Project, corpus: &[&str], status: i32) -> Value {
     let lock = corpus.get(1).map_or_else(
         || "kink/kink.lock".to_owned(),
@@ -8316,19 +8320,43 @@ fn assert_full_agrees(project: &Project, corpus: &[&str], status: i32) -> Value 
     first_args.push("--locked");
     let first = project.kink("run", &first_args);
     assert_status(&first, status);
+    assert_eq!(project.read(&lock), before);
+    let mut write_args = corpus.to_vec();
+    write_args.push("--full");
+    let written = project.kink("run", &write_args);
+    assert_status(&written, status);
+    let full = json(&written);
+    assert_eq!(row_statuses(&json(&first)), row_statuses(&full));
+    assert_eq!(row_killers(&json(&first)), row_killers(&full));
     let mut full_args = first_args.clone();
     full_args.push("--full");
-    let full = project.kink("run", &full_args);
-    assert_status(&full, status);
-    assert_eq!(
-        json(&full)["lock"]["status"],
-        "unchanged",
-        "{:#}",
-        json(&full)
-    );
-    assert_eq!(row_statuses(&json(&first)), row_statuses(&json(&full)));
-    assert_eq!(project.read(&lock), before);
-    json(&full)
+    for (what, args) in [("full", &full_args), ("first-kill", &first_args)] {
+        let locked = project.kink("run", args);
+        assert_status(&locked, status);
+        assert_eq!(
+            json(&locked)["lock"]["status"],
+            "unchanged",
+            "{what} over the full lock: {:#}",
+            json(&locked)
+        );
+    }
+    project.write(&lock, &before);
+    full
+}
+
+/// Each row's id and `killer` (empty where it has none).
+fn row_killers(document: &Value) -> Vec<(String, String)> {
+    document["mutations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            (
+                row["id"].as_str().unwrap().to_owned(),
+                row["killer"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
 }
 
 /// FB-32 acceptance 1: a fresh checkout with a committed lock and no cache runs each killed
