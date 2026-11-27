@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c277-strslice-t466-int2string-zeros.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); i2s
+#   declared with hook{}("STRING.int2string") at (N) : T, function{}() and total{}(); constants go and
+#   c of one argument at T; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0))); and the one rewrite axiom go => c(i2s(7)). i2s passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test at the sorts K's text states STRING.int2string at,
+#   (Int) : String (domains.md:1835).
+#   The value of i2s(7). Int2String is total (1835), so i2s(7) is one string, in INT's syntax with no
+#   sign, 7 being no negative integer (1820-1823; kk:t466-string-int-conversions-off-syntax (1), (9)).
+#   Which string is t466 (9)'s point, whether Int2String writes leading zeros: under no-leading-zeros it
+#   is "7", {c("7")}; under rest it is one of "7", "07", "007", ..., as each interpretation writes, and no
+#   one end is every interpretation's. "7" and "07" are two strings, apart as values of String
+#   (t405 [ruling.kore] (3)), so the end turns on the point. No registry row decides it: kore.k answers
+#   the point's ticket, KK-WAVE0-S2-CONV-ZEROS (kore.k section 11, STRSLICE, int2StringDom). The point is
+#   of the string written: String2Int reads "07" and "7" alike under every reading (t466 (2)).
+#   What this control tells. An Int2String applied as the host's, or as kore.k's end writer's spelling
+#   of an Int (intDv), would give {c("7")}, which is no-leading-zeros' end, not the ticket.
+
+[inputs]
+DEF = { "$file" = "c277-strslice-t466-int2string-zeros.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C277-STRSLICE-T466-INT2STRING-ZEROS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONV-ZEROS\\\"\",\"String\"))" } }]

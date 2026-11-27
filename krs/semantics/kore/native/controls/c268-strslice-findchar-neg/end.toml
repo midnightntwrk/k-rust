@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c268-strslice-findchar-neg (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C268-STRSLICE-FINDCHAR-NEG"
+argument = '''
+The text: c267-strslice-t172-findchar-past's, with the rewrite axiom go => c(fch("ab", "b", -1)).
+fch is STRING.findChar at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test,
+as in c267.
+The value of fch("ab", "b", -1). The search string is not empty, so 1892 does not apply, and
+findChar's equation (domains.md:1891) is findString("ab", "b", -1) and findChar("ab", "", -1)
+combined; the second is -1 at every index (1892), so the value is findString's at -1, which is
+kk:t184-find-negative-index's point. The text's reading is from-start: read as a bound, the first
+occurrence at or after -1 is the first from 0, 1. The registry row departs from it to rest (KCore's
+staged registry row find-negative-index, kind depart): each interpretation gives the application
+its own value or none, rest asserting no value and so contradicting no reading, and kore.k
+computes nothing there, the application staying a residual of unknown definedness (kore.k section
+11, [t184-find-negative-rest], through findCharDom; hookRestBy, as [t13-rest] at an uncovered
+function). go's rule has no requires, so it applies at go under t03's decided default
+applied-blocks; where fch("ab", "b", -1) is one element v, c(v) is go's one successor, a c-term no
+rule rewrites, final (kk:t06-final-configuration); where it is none, c of it is none
+(kk:t10-fn-innermost (2)) and go has no successor and no final. So in every model the pattern
+c(fch("ab", "b", -1)) denotes exactly the finals; its definedness condition is absorbed, the
+residual occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
+c182-t13-residual-in-successor. The end is that one final, unconditioned.
+What this control tells. t184-from-start-taken (the answer at 0, findChar's at 0) gives {c(1)};
+t184-no-value-taken gives go no successor, {}. Neither is the residual.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblfch{}(\dv{SortT{}}("ab"), \dv{SortT{}}("b"), \dv{SortN{}}("-1")))']

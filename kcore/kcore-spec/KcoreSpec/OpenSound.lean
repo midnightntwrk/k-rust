@@ -31,7 +31,7 @@ theorem famEx_eqOpen {r : Rule} (hp : c.rulePlainOpen r = true) (σ : Subst) :
       ((canonVars c r.vars).map KoreAML.Var.kore)
       (.and (srtOf c topCellSort) (fixK c r σ (List.range r.vars.length) ++
         [.and (srtOf c topCellSort) [Term.kore c (canonVars c r.vars) r.rhs,
-          reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]]))) := by
+          reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]]))) := by
   obtain ⟨hex, -, hpost⟩ := Semantics.rulePlainOpen_top hp
   have hv := filterMap_range_getElem? (canonVars c r.vars)
   rw [canonVars_length] at hv
@@ -75,7 +75,7 @@ theorem applies_matchOpen (h : c.coreOK = true) (hIΓ : I ⊧ᴵP Γ c) {r : Rul
     filterMap_getElem?_of_lt vs l (fun i hi => by rw [canonVars_length]; exact hl i hi)
   rw [applies_eq hpre] at hm
   change (KoreAML.tr ⟨tbl, []⟩ (KoreAML.existsAll C ((l.filterMap (vs[·]?)).map KoreAML.Var.kore)
-    (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))]))).interpret I e (elemOf c I x.val) at hm
+    (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))]))).interpret I e (elemOf c I x.val) at hm
   rw [hbs] at hm
   have hnd : (((l.map (vs.getD · default)).map KoreAML.Var.kore).map fun b => tbl.ev (KoreAML.evarKey b)).Nodup := by
     rw [List.map_map, List.map_map]

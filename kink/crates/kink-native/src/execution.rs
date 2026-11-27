@@ -62,8 +62,8 @@ use k_rust::backend::{
     AxiomGuardOutput, BACKEND_SCHEMA_VERSION, Backend, BackendCapabilities,
     BackendDiagnosticOutput, BackendError, BindingOutput, CancelledResultOutput,
     ChainCompletionOutput, ChainMatchesOutput, ChainStepMatchOutput, ChainUndecidedOutput,
-    ChosenValueOutput, ContradictedClaimOutput, ContradictedTotalOutput, EffectOutput,
-    ExecuteRequest, ExecutionStrategy, GuardCollection, HaltReasonOutput, InProcess,
+    ChosenValueOutput, ContradictedClaimOutput, ContradictedTotalOutput, CountReadingsOutput,
+    EffectOutput, ExecuteRequest, ExecutionStrategy, GuardCollection, HaltReasonOutput, InProcess,
     KoreExecutionLeaf, KoreExecutionMark, KoreExecutionResult, MarkFactsOutput,
     ObservationEventOutput, ObservedInOutput, ObservedRequest, PassedStopOutput,
     ResultModalityOutput, RunCoverageOutput, SearchFailureOutput, ShortCircuitReadingOutput,
@@ -1352,6 +1352,12 @@ pub struct StateMatches {
     pub matched: u64,
     /// The states the matcher refuted.
     pub refuted: u64,
+    /// The readings that the matches of the states each count counts took, where those states
+    /// have no entry of their own (k-rust `countReadings`): what `refuted`, `dirty_reaches` and
+    /// `matched` rest on beyond the entries. An undecided state has none, since it is no answer.
+    /// Empty under the strict reading mode, in which a count that needs a reading leaves its
+    /// state undecided instead; so a strict run's [`Self::all_refuted`] rests on no reading.
+    pub count_readings: CountReadings,
     /// The undecided answers the solver gave the matcher, which [`RunFacts::smt_unknowns`] leaves
     /// out.
     pub smt_unknowns: usize,
@@ -1464,6 +1470,42 @@ pub struct MatchedState {
     pub term_conjunction: bool,
 }
 
+/// The readings the counts of a [`StateMatches`] rest on beyond its entries (k-rust
+/// `CountReadingsOutput`), each list sorted with each reading once. The keys overlap: each lists
+/// what its own count rests on.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CountReadings {
+    /// Those of the refuted states ([`StateMatches::refuted`]).
+    pub refuted: Vec<ReadingOutput>,
+    /// Those of the dirty reaches after the first ([`StateMatches::dirty_reaches`]).
+    pub dirty_reaches: Vec<ReadingOutput>,
+    /// Those of every state counted in [`StateMatches::matched`] without an entry of its own.
+    pub matched: Vec<ReadingOutput>,
+}
+
+impl CountReadings {
+    /// The lists k-rust reported. Every field is destructured, so a field k-rust adds does not
+    /// compile until it is read here.
+    fn of(output: CountReadingsOutput) -> Self {
+        let CountReadingsOutput {
+            refuted,
+            dirty_reaches,
+            matched,
+        } = output;
+        Self {
+            refuted,
+            dirty_reaches,
+            matched,
+        }
+    }
+
+    /// No count rests on a reading.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.refuted.is_empty() && self.dirty_reaches.is_empty() && self.matched.is_empty()
+    }
+}
+
 /// The first matched state whose verdict was undecided for `reason`, and how many were.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UndecidedMatches {
@@ -1484,6 +1526,7 @@ impl StateMatches {
             undecided,
             matched,
             refuted,
+            count_readings,
             smt_unknowns,
             stack_stops,
             chain,
@@ -1508,6 +1551,7 @@ impl StateMatches {
                 .collect(),
             matched,
             refuted,
+            count_readings: CountReadings::of(count_readings),
             smt_unknowns,
             stack_stops,
             proof_agreement,

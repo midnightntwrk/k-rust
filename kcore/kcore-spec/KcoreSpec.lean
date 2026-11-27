@@ -13,6 +13,7 @@ import KcoreSpec.Kore.Print
 import KcoreSpec.Kore.Read
 import KcoreSpec.Kore.Reorder
 import KcoreSpec.Kore.ReorderTheory
+import KcoreSpec.Kore.SelectedScope
 import KcoreSpec.Kore.Signature
 import KcoreSpec.Kore.Translate
 import KcoreSpec.NoModel
@@ -21,6 +22,7 @@ import KcoreSpec.FunctionBound
 import KcoreSpec.RefusalKind
 import KcoreSpec.RegistryIteExtension
 import KcoreSpec.SchemaObligations
+import KcoreSpec.SchemaDomainParameter
 import KcoreSpec.Account
 import KcoreSpec.Builtins
 import KcoreSpec.BuiltinData
@@ -68,6 +70,7 @@ import KcoreSpec.FaithfulCollPat
 import KcoreSpec.FaithfulSound
 import KcoreSpec.FaithfulComplete
 import KcoreSpec.FaithfulFamilies
+import KcoreSpec.EquationGuard
 import KcoreSpec.ModelNamesWitness
 import KcoreSpec.ModelCarrier
 import KcoreSpec.ModelDen
@@ -126,6 +129,7 @@ import KcoreSpec.OvlLawsFn
 import KcoreSpec.PatCtxNF
 import KcoreSpec.Params
 import KcoreSpec.Parse
+import KcoreSpec.EquationExclusion
 import KcoreSpec.ParseHash
 import KcoreSpec.Prelude
 import KcoreSpec.Reachability
@@ -367,6 +371,7 @@ import KcoreSpec.TieRuleCut
 import KcoreSpec.TieRuleCutGen
 import KcoreSpec.TieRuleConnText
 import KcoreSpec.TieRuleUnheld
+import KcoreSpec.DeclaredRuleBinder
 import KcoreSpec.TieRuleRhs
 import KcoreSpec.LibEvSetVar
 import KcoreSpec.LibEvCeil

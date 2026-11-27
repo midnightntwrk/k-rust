@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c423-nd-t451-choice-written-order (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C423-ND-T451-CHOICE-WRITTEN-ORDER"
+argument = '''
+Node NDHOOKS, increment 1: SET.choice at a set of two members written greatest first,
+kk:t451-collection-member-order (2), at the registry's decided default value-order (parameter
+collection-member-order; native/DEFAULTS.toml), under the order kore.k names.
+The text: c420's, read as there (ch is SET.choice at (T) : SortKItem{}). No axiom. The start is
+r(ch(cat(it(k(2)), cat(nil, it(k(1)))))).
+The values. k(1) and k(2) are two elements (t405 [ruling] (D); kk:t396-ctor-attribute-alone's
+decided default). cat(nil, it(k(1))) is the set of k(1), the unit adding no item, and cat of it(k(2))
+and that set is the set of both, with no item in common (kk:t35-set-concat-overlap). The same set is
+written cat(it(k(1)), it(k(2))) too (kk:t34-collection-values): its members have no order of their
+own, and choice gives the same member for the same set (domains.md:799-801).
+The point. Under value-order, the decided default, choice gives the least member under the order
+kore.k names, ../SCHEMA.md 2.3's order of patterns on named values (kore.k section 12b): k(1) and
+k(2) compare by their arguments' strings, "1" before "2". So ch's value is k(1), whatever the written
+order; r of it is one value, final (kk:t06-final-configuration).
+The end is one interpretation's under the default, the one whose order kore.k names. The control
+kills a mutant that chooses the member written first (k(2)), and one that chooses the greatest
+member under that order (nd-choice-greatest-in-kore-order: k(2)).
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblk{}(\dv{SortN{}}("1")))''']

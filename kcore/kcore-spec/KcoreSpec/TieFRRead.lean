@@ -82,12 +82,15 @@ variable {M : Type} {I : Interpretation KoreAML.Sym M}
 /-- Bool's sort, `SortBool{}`. -/
 def boolP : KoreAML.P := sym (.sort "SortBool")
 
+/-- The registry Bool sort in the translation of this semantics. -/
+def regBoolP (c : Semantics) : KoreAML.P := KCore.sortP (c.sortName Srt.bool)
+
 /-- `\dv{SortBool{}}("true")`. -/
 def trueP : KoreAML.P := sym (.dv "true") ⬝ boolP
 
 /-- The pattern φ agrees with `true` on Bool at e. -/
-def EqTrue (I : Interpretation KoreAML.Sym M) (e : Valuation M) (φ : KoreAML.P) : Prop :=
-  ∀ y, (inhOf boolP).interpret I e y → (φ.interpret I e y ↔ trueP.interpret I e y)
+def EqTrue (I : Interpretation KoreAML.Sym M) (e : Valuation M) (φ : KoreAML.P) (B : KoreAML.P := boolP) : Prop :=
+  ∀ y, (inhOf B).interpret I e y → (φ.interpret I e y ↔ (sym (.dv "true") ⬝ B).interpret I e y)
 
 /-- The Bool term of a condition `hoist` lifts that it be `true`. -/
 def scTrue : Parse.SideCond → Option Kore.Pattern
@@ -779,8 +782,8 @@ theorem isTrueOf_spec {u b : Kore.Pattern} (h : Parse.isTrueOf? u = some b) :
   next => cases h
 
 /-- Bool denotes one sort. -/
-def BoolDen (I : Interpretation KoreAML.Sym M) : Prop :=
-  ∃ β, IsSort I β ∧ ∀ (e : Valuation M) a, boolP.interpret I e a ↔ a = β
+def BoolDen (I : Interpretation KoreAML.Sym M) (B : KoreAML.P := boolP) : Prop :=
+  ∃ β, IsSort I β ∧ ∀ (e : Valuation M) a, B.interpret I e a ↔ a = β
 
 section
 variable [Inhabited M] (hD : DefOK I) (hc : I ⊧ᴵ ceilDefItem.pat) (hB : BoolDen I) {tbl : VarTable} {e : Valuation M}
@@ -800,7 +803,7 @@ theorem tr_isTrue_iff {bs s' bs' : Kore.KSort} {b : Kore.Pattern} (h1 : KoreAML.
     rw [tr, trSort_bool h2]; rfl
   rw [hT, interp_sEquals hD hc (hβd e) hτd hβ hτ, interp_inhOf_of hτd]
   unfold EqTrue
-  simp only [interp_inhOf_of (hβd e)]
+  simp only [interp_inhOf_of (hβd e), trueP]
 
 end
 
@@ -1334,7 +1337,7 @@ def altP (c : Semantics) (tbl : VarTable) (vs : List KoreAML.Var) (x : Term × L
 /-- The predicates of an alternative: each of its Bool terms agrees with `true`. -/
 def altG (I : Interpretation KoreAML.Sym M) (c : Semantics) (tbl : VarTable) (vs : List KoreAML.Var)
     (x : Term × List Term) (e : Valuation M) : Prop :=
-  ∀ b ∈ x.2, EqTrue I e (tr ⟨tbl, []⟩ (Term.kore c vs b))
+  ∀ b ∈ x.2, EqTrue I e (tr ⟨tbl, []⟩ (Term.kore c vs b)) (regBoolP c)
 
 /-- The premise of an alternative's clause, `prem ∧ preOf s x` (`withPre`). -/
 def clauseQ (c : Semantics) (tbl : VarTable) (vs : List KoreAML.Var) (s : Srt) (prem : KoreAML.P)
@@ -1363,13 +1366,11 @@ theorem preN_isTop (s : Srt) {xs : List (Term × List Term)} (h : xs ≠ []) : (
   · rfl
 
 theorem tr_boolT (c : Semantics) (tbl : VarTable) (vs : List KoreAML.Var) (b : Bool) :
-    tr ⟨tbl, []⟩ (Term.kore c vs (Parse.boolT b)) = sym (.dv (boolRepr b)) ⬝ boolP := by
-  simp only [Parse.boolT, Term.kore, tr, srtOf, Faithful.sortName_bool, Faithful.trSort_srt, Lit.text, boolP]
-  rfl
+    tr ⟨tbl, []⟩ (Term.kore c vs (Parse.boolT b)) = sym (.dv (boolRepr b)) ⬝ regBoolP c := by
+  simp only [Parse.boolT, Term.kore, tr, srtOf, Faithful.trSort_srt, Lit.text, regBoolP, KCore.sortP]
 
-theorem den_bool (c : Semantics) (b : Bool) : den c (bool b) = sym (.dv (boolRepr b)) ⬝ boolP := by
-  simp only [den, KoreAML.den, bool, GroundTerm.kore, tr, Faithful.sortName_bool, Faithful.trSort_srt, Lit.text, boolP]
-  rfl
+theorem den_bool (c : Semantics) (b : Bool) : den c (bool b) = sym (.dv (boolRepr b)) ⬝ regBoolP c := by
+  simp only [den, KoreAML.den, bool, GroundTerm.kore, tr, Faithful.trSort_srt, Lit.text, regBoolP, KCore.sortP]
 
 theorem trSort_R (tbl : VarTable) : trSort tbl R = .evar (tbl.ev (sortVarKey Rv)) := by
   rw [R, trSort]
@@ -1381,10 +1382,18 @@ include F
 
 omit [Inhabited M] in
 theorem boolDen_of : BoolDen I := by
+  obtain ⟨s, hs, hn⟩ := numbered_named_bool (c := c)
+  obtain ⟨β, hβ, hβd⟩ := F.sort hs
+  refine ⟨β, hβ, fun e a => ?_⟩
+  have := hβd [] e a
+  rwa [srtOf, hn, Faithful.trSort_srt] at this
+
+omit [Inhabited M] in
+theorem regBoolDen_of : BoolDen I (regBoolP c) := by
   obtain ⟨β, hβ, hβd⟩ := F.sort (Faithful.bool_numbered (c := c))
   refine ⟨β, hβ, fun e a => ?_⟩
   have := hβd [] e a
-  rwa [srtOf, Faithful.sortName_bool, Faithful.trSort_srt] at this
+  rwa [srtOf, Faithful.trSort_srt] at this
 
 omit [Inhabited M] in
 /-- A conjunction of conditions, at an element of the sort variable's sort, holds where each does. -/
@@ -1414,12 +1423,13 @@ theorem condKore_ceil {s : Srt} {σ : M} {t : Term}
 /-- `b = true` at an element of the sort variable's sort: b agrees with `true` on Bool. -/
 theorem condKore_isTrue {b : Term} (hr : IsSort I (e.evalEvar (tbl.ev (sortVarKey Rv))))
     (hm : Inh I (e.evalEvar (tbl.ev (sortVarKey Rv))) m) :
-    (tr ⟨tbl, []⟩ (Cond.kore c vs R (Parse.isTrueC b))).interpret I e m ↔ EqTrue I e (tr ⟨tbl, []⟩ (Term.kore c vs b)) := by
-  obtain ⟨β, hβ, hβd⟩ := boolDen_of F
+    (tr ⟨tbl, []⟩ (Cond.kore c vs R (Parse.isTrueC b))).interpret I e m ↔ EqTrue I e (tr ⟨tbl, []⟩ (Term.kore c vs b)) (regBoolP c) := by
+  obtain ⟨β, hβ, hβd⟩ := regBoolDen_of F
   have hT : tr ⟨tbl, []⟩ (Cond.kore c vs R (Parse.isTrueC b)) =
-      sEquals boolP (.evar (tbl.ev (sortVarKey Rv))) (tr ⟨tbl, []⟩ (Term.kore c vs b)) trueP := by
+      sEquals (regBoolP c) (.evar (tbl.ev (sortVarKey Rv))) (tr ⟨tbl, []⟩ (Term.kore c vs b))
+        (sym (.dv "true") ⬝ regBoolP c) := by
     rw [Parse.isTrueC, Cond.kore, tr, ← trSort_R, tr_boolT]
-    simp only [srtOf, Faithful.sortName_bool, Faithful.trSort_srt]
+    simp only [srtOf, Faithful.trSort_srt]
     rfl
   rw [hT, interp_sEquals F.defOK F.ceilDef (hβd e) (fun _ => interp_evar) hβ hr]
   unfold EqTrue
@@ -1541,20 +1551,20 @@ theorem inSort_of_terms (hTS : Faithful.TermsInSort c I) {tbl : VarTable} {vars 
 
 /-! ## The last clause's right side holds nothing -/
 
-/-- **`false = true` holds nothing** (`reqPat S (some false)`, the last clause's `ensures`): the
+/-- **`false = true` holds nothing** (`reqPat c S (some false)`, the last clause's `ensures`): the
 values `false` and `true` of Bool denote two elements (`NodeFacts.val`, `NodeFacts.apart`). -/
 theorem ensFalse_none {tbl : VarTable} {vs : List KoreAML.Var} {S : Kore.KSort} {e : Valuation M} {σ' : M}
     (hS : ∀ a, (trSort tbl S).interpret I e a ↔ a = σ') (hσ' : IsSort I σ') (a : M) :
-    ¬ (tr ⟨tbl, []⟩ (reqPat S (some (Term.kore c vs (Parse.boolT false))))).interpret I e a := by
-  obtain ⟨β, hβ, hβd⟩ := boolDen_of F
-  have hT : tr ⟨tbl, []⟩ (reqPat S (some (Term.kore c vs (Parse.boolT false)))) =
-      sEquals boolP (trSort tbl S) (den c (bool false)) (den c (bool true)) := by
+    ¬ (tr ⟨tbl, []⟩ (reqPat c S (some (Term.kore c vs (Parse.boolT false))))).interpret I e a := by
+  obtain ⟨β, hβ, hβd⟩ := regBoolDen_of F
+  have hT : tr ⟨tbl, []⟩ (reqPat c S (some (Term.kore c vs (Parse.boolT false)))) =
+      sEquals (regBoolP c) (trSort tbl S) (den c (bool false)) (den c (bool true)) := by
     rw [reqPat, tr, tr_boolT, den_bool, den_bool, Faithful.trSort_srt, tr, Faithful.trSort_srt]
     rfl
   rw [hT, interp_sEquals F.defOK F.ceilDef (hβd e) hS hβ hσ']
   rintro ⟨-, h⟩
   obtain ⟨aF, haF, hinF⟩ := F.val (rmS_sortOf_bool c false) tbl e
-  rw [srtOf, Faithful.sortName_bool, Faithful.trSort_srt] at hinF
+  rw [srtOf, Faithful.trSort_srt] at hinF
   have hiF : Inh I β aF := (interp_inhOf_of (hβd e)).mp hinF
   have hT' := (h aF hiF).mp ((haF aF).mpr rfl)
   have := F.apart (rmS_sortOf_bool c false) (rmS_sortOf_bool c true) e aF ((haF aF).mpr rfl) hT'
@@ -1565,7 +1575,7 @@ theorem noneEmpty_of_apart {ws : List KoreAML.P} {r : EVar} {σ : M} {α : Type}
     {A : α → KoreAML.P} {G : α → Valuation M → Prop} {tbl : VarTable} {vs : List KoreAML.Var} {S : Kore.KSort}
     {A₁ : KoreAML.P} (hS : ∀ (e : Valuation M) a, (trSort tbl S).interpret I e a ↔ a = σ) (hσ : IsSort I σ) :
     TieFR.NoneEmpty I ws r σ alts A G
-      (sAnd A₁ (tr ⟨tbl, []⟩ (reqPat S (some (Term.kore c vs (Parse.boolT false)))))) :=
+      (sAnd A₁ (tr ⟨tbl, []⟩ (reqPat c S (some (Term.kore c vs (Parse.boolT false)))))) :=
   TieFR.noneEmpty_of_empty fun e _ _ a _ ha => ensFalse_none F (hS e) hσ a (interp_sAnd.mp ha).2
 
 end
@@ -1655,7 +1665,7 @@ def altsTrOK (c : Semantics) (tbl : VarTable) (vs : List KoreAML.Var) (tblT : Va
 
 /-- **`altsTrOK` gives `readings_of_fr`'s pairing**, the `ensures` part's reading being that its
 Bool terms agree with `true`. -/
-theorem all2_of_altsTrOK {c : Semantics} {tbl tblT : VarTable} {vs : List KoreAML.Var}
+theorem all2_of_altsTrOK {c : Semantics} (hn : c.sortName Srt.bool = "Bool") {tbl tblT : VarTable} {vs : List KoreAML.Var}
     {cs : List Parse.SideCond} {bs : List Kore.Pattern} {Pr : Valuation M → M → Prop} :
     ∀ {ks : List (Kore.Pattern × List Parse.SideCond)} {xs : List (Term × List Term)},
     altsTrOK c tbl vs tblT cs bs ks xs = true →
@@ -1667,9 +1677,9 @@ theorem all2_of_altsTrOK {c : Semantics} {tbl tblT : VarTable} {vs : List KoreAM
   | k :: ks, x :: xs, h => by
     rw [altsTrOK, Bool.and_eq_true, Bool.and_eq_true, decide_eq_true_iff, decide_eq_true_iff] at h
     obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    refine .cons ⟨fun e m _ a => by rw [h1], fun e m _ => ?_⟩ (all2_of_altsTrOK h3)
+    refine .cons ⟨fun e m _ a => by rw [h1], fun e m _ => ?_⟩ (all2_of_altsTrOK hn h3)
     have key : altG I c tbl vs x e ↔ ∀ y ∈ x.2.map (fun b => tr ⟨tbl, []⟩ (Term.kore c vs b)), EqTrue I e y := by
-      unfold altG; simp
+      simp [altG, regBoolP, KCore.sortP, hn, boolP]
     rw [key, h2, ← holdsSC_append]
     unfold HoldsSC
     simp only [List.mem_map, List.mem_append, forall_exists_index, and_imp]
@@ -2040,7 +2050,7 @@ include F
 its sort σ where its Bool terms agree with `true` (`ens_reading`); and the pairing of the
 alternatives with the kept ones decided on the literal (`altsTrOK`, `all2_of_altsTrOK`). What is
 left is `TightSem` (`tightSem_of_ops`) and that the alternatives lie in σ (`inSort_of_terms`). -/
-theorem readings_of_frT {N : Parse.Names} {eq : Parse.RawEqn} {z : List Clause × List KoreAML.Var}
+theorem readings_of_frT (hn : c.sortName Srt.bool = "Bool") {N : Parse.Names} {eq : Parse.RawEqn} {z : List Clause × List KoreAML.Var}
     {al : List String} {tbl tblT : VarTable} {vs : List KoreAML.Var} {s : Srt} {xs : List (Term × List Term)}
     {ws : List KoreAML.P} {σ : M} {prem : KoreAML.P} {en : Kore.Pattern} {bs : List Kore.Pattern}
     (hrd : Parse.frRead N eq = .ok (some z))
@@ -2059,7 +2069,7 @@ theorem readings_of_frT {N : Parse.Names} {eq : Parse.RawEqn} {z : List Clause �
   rw [tr_aliasFree tblT al _ hal, tr_aliasFree tblT al _ hal']
   exact readings_of_fr F (Ens := fun e => ∀ b ∈ bs, EqTrue I e (tr ⟨tblT, []⟩ b)) hrd hr hσ hσS hin hT
     (fun e _ _ a ha => ens_reading F.defOK F.ceilDef (boolDen_of F) hE hES hσS e a ha)
-    (all2_of_altsTrOK hok)
+    (all2_of_altsTrOK hn hok)
 
 end
 

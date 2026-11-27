@@ -575,17 +575,24 @@ fn identical_shared_variables_match_without_a_binding() {
     );
 }
 
+/// t493 unique-output: a declared function's injective licenses no decomposition. `f(X)`
+/// against `f(value)` of a total function declared `injective` is kept as the pair itself, not
+/// bound by `X = value`: another argument may give `f` the same value. (Under the
+/// injectivity-axiom reading the pattern matched with that binding.)
 #[test]
-fn decomposes_matching_injective_functions_during_rewriting() {
+fn keeps_matching_injective_functions_undecomposed_during_rewriting() {
     let symbol = injective_function();
     let variable = variable("X", sort());
     let value = domain_value(sort(), "value");
     let pattern = application(symbol.clone(), Term::variable(variable.clone()));
-    let subject = application(symbol, value.clone());
+    let subject = application(symbol, value);
 
     assert_eq!(
         match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject),
-        MatchResult::Success(Substitution::from([(variable, value)]))
+        MatchResult::Indeterminate {
+            substitution: Substitution::new(),
+            remainder: vec![(pattern, subject)],
+        }
     );
 }
 
@@ -598,6 +605,7 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
                 symbol value{}() : SortS{} [constructor{}(), total{}()]
                 symbol anywhereHead{}(SortS{}) : SortS{} [anywhere{}()]
                 axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(anywhereHead{}(X0:SortS{}), Val:SortS{})) []
+                symbol rigidAnywhereHead{}(SortS{}) : SortS{} [functional{}(), anywhere{}()]
                 symbol constructorHead{}(SortS{}) : SortS{}
                     [constructor{}(), total{}()]
                 symbol functionHead{}(SortS{}) : SortS{}
@@ -622,30 +630,51 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
             vec![argument],
         )
     };
-    let pattern = application("anywhereHead", Term::variable(variable.clone()));
-
-    assert_eq!(
-        definition.symbols()["anywhereHead"].attributes.head_role(),
-        HeadRole::EquationHead
-    );
-    assert_eq!(
-        match_terms_in_definition(
+    // Re-expected under the never-rigid ruling: `anywhereHead` is plain (`anywhere{}()` beside
+    // a one-value sentence, no attribute stating a value), and `anywhere{}()` adds no sentence
+    // (`kk:t490`), so its normal forms are not rigid. Its application is read as a plain one:
+    // the rewrite matcher neither decomposes it (another argument may give the same value) nor
+    // refutes it by its root. The contrast, `rigidAnywhereHead` with `functional{}()`, keeps the
+    // rigid reading: decomposed, and refuted by a constructor root.
+    for head in ["anywhereHead", "rigidAnywhereHead"] {
+        let rigid = head == "rigidAnywhereHead";
+        let attributes = &definition.symbols()[head].attributes;
+        assert_eq!(attributes.head_role(), HeadRole::EquationHead);
+        assert_eq!(attributes.has_rigid_normal_forms(), rigid);
+        let pattern = application(head, Term::variable(variable.clone()));
+        let same = match_terms_in_definition(
             MatchMode::Rewrite,
             &definition,
             &pattern,
-            &application("anywhereHead", value.clone()),
-        ),
-        MatchResult::Success(Substitution::from([(variable, value.clone())]))
-    );
-    assert!(matches!(
-        match_terms_in_definition(
+            &application(head, value.clone()),
+        );
+        let other = match_terms_in_definition(
             MatchMode::Rewrite,
             &definition,
             &pattern,
             &application("constructorHead", value.clone()),
-        ),
-        MatchResult::Failed(FailReason::DifferentSymbols(..))
-    ));
+        );
+        if rigid {
+            assert_eq!(
+                same,
+                MatchResult::Success(Substitution::from([(variable.clone(), value.clone())]))
+            );
+            assert!(
+                matches!(other, MatchResult::Failed(FailReason::DifferentSymbols(..))),
+                "{other:?}"
+            );
+        } else {
+            assert!(
+                matches!(same, MatchResult::Indeterminate { .. }),
+                "{same:?}"
+            );
+            assert!(
+                matches!(other, MatchResult::Indeterminate { .. }),
+                "{other:?}"
+            );
+        }
+    }
+    let pattern = application("anywhereHead", Term::variable(variable.clone()));
 
     for subject in [
         application("functionHead", value.clone()),
@@ -684,7 +713,10 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
 /// B3: `injective` on a declared function that also carries `anywhere` does not make the
 /// matcher compare its applications by arguments. The `anywhere` equation makes `f(s(z))` equal
 /// `f(z)`, so the pattern `f(z)` is not refuted against the subject `f(s(z))` by the clash of
-/// `z` with `s(z)`; without `anywhere` the declared `injective` still decides.
+/// `z` with `s(z)`. Re-expected for `g`, the same declaration without `anywhere`, with its
+/// cause: t493 unique-output: a declared function's injective licenses no decomposition, so
+/// `g(z)` against `g(s(z))` is not refuted by that clash either. (Under the injectivity-axiom
+/// reading the declared `injective` decided it as a clash.)
 #[test]
 fn injective_anywhere_function_is_not_decomposed_by_the_matcher() {
     let syntax = parse_definition(
@@ -734,22 +766,39 @@ fn injective_anywhere_function_is_not_decomposed_by_the_matcher() {
             matches!(result, MatchResult::Indeterminate { .. }),
             "{mode:?}: f(s(z)) equals f(z) by the anywhere equation: {result:?}"
         );
-        assert!(matches!(
-            match_terms_in_definition(
-                mode,
-                &definition,
-                &application("g", z.clone()),
-                &application("g", s_z.clone()),
-            ),
-            MatchResult::Failed(FailReason::DifferentSymbols(..))
-        ));
+        let result = match_terms_in_definition(
+            mode,
+            &definition,
+            &application("g", z.clone()),
+            &application("g", s_z.clone()),
+        );
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. }),
+            "{mode:?}: g's injective licenses no clash: {result:?}"
+        );
     }
 }
 
+/// Re-expected under the never-rigid ruling: the plain `anywhereHead` (`anywhere{}()` and
+/// `injective{}()` beside a one-value sentence, no attribute stating a value) has no rigid
+/// normal forms, since `anywhere{}()` adds no sentence (`kk:t490`). The rewrite matcher reads
+/// its application as a plain one: under the widening injection it is neither refuted against
+/// an injected integer nor decomposed against an application of its own, and a domain value is
+/// not refuted against it. The contrast, the same head with `functional{}()` beside
+/// `anywhere{}()`, keeps every rigid verdict.
 #[test]
 fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
+    for anywhere_attributes in [
+        "anywhere{}(), injective{}()",
+        "functional{}(), anywhere{}()",
+    ] {
+        widening_injection_case(anywhere_attributes);
+    }
+}
+
+fn widening_injection_case(anywhere_attributes: &str) {
     let syntax = parse_definition(
-        r#"[]
+        &r#"[]
             module MAIN
                 sort SortInt{} [hasDomainValues{}()]
                 sort SortExp{} []
@@ -758,7 +807,7 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
                 symbol first{}() : SortExp{} [constructor{}(), total{}()]
                 symbol second{}() : SortExp{} [constructor{}(), total{}()]
                 symbol anywhereHead{}(SortExp{}, SortExp{}) : SortExp{}
-                    [anywhere{}(), injective{}()]
+                    [ANYWHERE_ATTRIBUTES]
                 axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(anywhereHead{}(X0:SortExp{}, X1:SortExp{}), Val:SortExp{})) []
                 symbol declaredHead{}(SortExp{}, SortExp{}) : SortExp{}
                     [function{}(), total{}(), injective{}()]
@@ -768,11 +817,16 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
                 axiom{R} \exists{R}(K:SortKItem{}, \equals{SortKItem{}, R}(
                     K:SortKItem{}, inj{SortExp{}, SortKItem{}}(E:SortExp{})
                 )) [subsort{SortExp{}, SortKItem{}}()]
-            endmodule []"#,
+            endmodule []"#
+            .replace("ANYWHERE_ATTRIBUTES", anywhere_attributes),
     )
     .expect("widening-injection definition should parse");
     let definition = BackendDefinition::internalize(&syntax, "MAIN")
         .expect("widening-injection definition should internalize");
+    let rigid = definition.symbols()["anywhereHead"]
+        .attributes
+        .has_rigid_normal_forms();
+    assert_eq!(rigid, anywhere_attributes.contains("functional"));
     let pattern = internal_term(
         &definition,
         "inj{SortExp{}, SortKItem{}}(anywhereHead{}(HOLE:SortExp{}, K1:SortExp{}))",
@@ -782,10 +836,21 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
         r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
     );
 
-    assert!(matches!(
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &unlike),
-        MatchResult::Failed(FailReason::DifferentSymbols(..))
-    ));
+    let refuted = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &unlike);
+    if rigid {
+        assert!(
+            matches!(
+                refuted,
+                MatchResult::Failed(FailReason::DifferentSymbols(..))
+            ),
+            "{refuted:?}"
+        );
+    } else {
+        assert!(
+            matches!(refuted, MatchResult::Indeterminate { .. }),
+            "{refuted:?}"
+        );
+    }
     for mode in [MatchMode::Evaluate, MatchMode::Implies] {
         assert!(matches!(
             match_terms_in_definition(mode, &definition, &pattern, &unlike),
@@ -797,19 +862,27 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
         &definition,
         "inj{SortExp{}, SortKItem{}}(anywhereHead{}(first{}(), second{}()))",
     );
-    assert_eq!(
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &positive),
-        MatchResult::Success(Substitution::from([
-            (
-                Variable::new("HOLE", Sort::simple("SortExp")),
-                internal_term(&definition, "first{}()"),
-            ),
-            (
-                Variable::new("K1", Sort::simple("SortExp")),
-                internal_term(&definition, "second{}()"),
-            ),
-        ]))
-    );
+    let matched = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &positive);
+    if rigid {
+        assert_eq!(
+            matched,
+            MatchResult::Success(Substitution::from([
+                (
+                    Variable::new("HOLE", Sort::simple("SortExp")),
+                    internal_term(&definition, "first{}()"),
+                ),
+                (
+                    Variable::new("K1", Sort::simple("SortExp")),
+                    internal_term(&definition, "second{}()"),
+                ),
+            ]))
+        );
+    } else {
+        assert!(
+            matches!(matched, MatchResult::Indeterminate { .. }),
+            "{matched:?}"
+        );
+    }
 
     let declared = internal_term(
         &definition,
@@ -824,10 +897,22 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
         &definition,
         r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
     );
-    assert!(matches!(
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &narrow_pattern, &positive,),
-        MatchResult::Failed(FailReason::DifferentSymbols(..))
-    ));
+    let narrow =
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &narrow_pattern, &positive);
+    if rigid {
+        assert!(
+            matches!(
+                narrow,
+                MatchResult::Failed(FailReason::DifferentSymbols(..))
+            ),
+            "{narrow:?}"
+        );
+    } else {
+        assert!(
+            matches!(narrow, MatchResult::Indeterminate { .. }),
+            "{narrow:?}"
+        );
+    }
     assert!(matches!(
         match_terms_in_definition(MatchMode::Evaluate, &definition, &narrow_pattern, &positive,),
         MatchResult::Indeterminate { .. }
@@ -2114,6 +2199,304 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
     ));
     assert_eq!(scope.readings(), []);
     assert_eq!(scope.opened(), None);
+}
+
+/// A Set sort that is not the library's (`SetSortKind::Other`), with the library's symbols.
+fn other_set_definition() -> Arc<k_rust_backend::term::SetDefinition> {
+    Arc::new(k_rust_backend::term::SetDefinition {
+        set_kind: k_rust_backend::term::SetSortKind::Other,
+        ..(*set_definition()).clone()
+    })
+}
+
+/// The reading `hook-carries` of hook-at-declared-sort, as a scope records it.
+fn carries() -> k_rust_backend::open_point::ParameterReading {
+    k_rust_backend::open_point::ParameterReading {
+        parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+        reading: "hook-carries",
+    }
+}
+
+/// `{a}` against `{a, B}`: once the common `a` cancels, the closed pattern has no element left
+/// for the subject's `B`, a clash of item counts. That reads the subject's two elements as
+/// distinct, the reading `hook-carries` of hook-at-declared-sort at a Set sort that is not the
+/// library's; under `dedup` the subject is `{a}` where `B = a`, which the pattern matches. So a
+/// default-mode scope refutes the match by the clash, recording the reading; a strict scope
+/// stops at the point, and work that takes no reading leaves the pair to the collection solver,
+/// undecided. The contrast: at the library's Set the clash is K's text, in strict mode too.
+#[test]
+fn a_count_clash_at_another_set_sort_refutes_only_under_hook_carries() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let element = || domain_value(Sort::simple("SetElement"), "a");
+    let b = var("B", Sort::simple("SetElement"));
+    let matched = |definition: &Arc<k_rust_backend::term::SetDefinition>| {
+        let pattern = Term::set(definition.clone(), vec![element()], None);
+        let subject = Term::set(definition.clone(), vec![element(), b.clone()], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let clash = |result: &MatchResult, definition: &Arc<k_rust_backend::term::SetDefinition>| {
+        matches!(
+            result,
+            MatchResult::Failed(FailReason::DifferentContents(clash))
+                if *clash.pattern() == Term::set(definition.clone(), Vec::new(), None)
+                    && *clash.subject() == Term::set(definition.clone(), vec![b.clone()], None)
+        )
+    };
+    let other = other_set_definition();
+
+    let undecided = matched(&other);
+    assert!(
+        matches!(&undecided, MatchResult::Indeterminate { remainder, .. }
+            if remainder.len() == 1 && remainder[0].1 == Term::set(other.clone(), vec![element(), b.clone()], None)),
+        "{undecided:?}"
+    );
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(clash(&matched(&other), &other));
+    assert_eq!(scope.readings(), [carries()]);
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(matched(&other), MatchResult::Indeterminate { .. }));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    drop(scope);
+
+    let library = set_definition();
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(clash(&matched(&library), &library));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), None);
+}
+
+/// `{X} REST` against `{a}`: `X` takes `a` and `REST` the subject's other elements, none. Under
+/// `dedup` at a Set sort that is not the library's, `REST` may also be `{a}`, the element `X`
+/// matched held again, so that solution is all of them only under `hook-carries`, which a
+/// default-mode scope takes and records; a strict scope stops at the point. The contrast: `{X}`
+/// alone against `{a}` has the one solution in every reading, and takes none; at the library's
+/// Set the frame binding is K's text, in strict mode too.
+#[test]
+fn a_frame_beside_an_element_at_another_set_sort_is_bound_only_under_hook_carries() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let element = || domain_value(Sort::simple("SetElement"), "a");
+    let x = variable("X", Sort::simple("SetElement"));
+    let rest = variable("REST", Sort::simple("SetSort"));
+    let matched = |definition: &Arc<k_rust_backend::term::SetDefinition>, frame: bool| {
+        let pattern = Term::set(
+            definition.clone(),
+            vec![Term::variable(x.clone())],
+            frame.then(|| Term::variable(rest.clone())),
+        );
+        let subject = Term::set(definition.clone(), vec![element()], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let bound = |definition: &Arc<k_rust_backend::term::SetDefinition>| {
+        MatchResult::Success(Substitution::from([
+            (x.clone(), element()),
+            (
+                rest.clone(),
+                Term::set(definition.clone(), Vec::new(), None),
+            ),
+        ]))
+    };
+    let other = other_set_definition();
+
+    assert!(matches!(
+        matched(&other, true),
+        MatchResult::Indeterminate { .. }
+    ));
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert_eq!(matched(&other, true), bound(&other));
+    assert_eq!(scope.readings(), [carries()]);
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(
+        matched(&other, true),
+        MatchResult::Indeterminate { .. }
+    ));
+    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert_eq!(
+        matched(&other, false),
+        MatchResult::Success(Substitution::from([(x.clone(), element())]))
+    );
+    let library = set_definition();
+    assert_eq!(matched(&library, true), bound(&library));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), None);
+}
+
+/// Explore modes assigning nothing and then each reading of hook-at-declared-sort.
+fn explore_modes() -> Vec<k_rust_backend::open_point::ReadingMode> {
+    use k_rust_backend::open_point::{Assignment, OpenPoint, ReadingMode};
+    std::iter::once(ReadingMode::explore(Assignment::empty()))
+        .chain(["hook-carries", "dedup", "rest"].map(|reading| {
+            ReadingMode::explore(
+                Assignment::empty()
+                    .with(OpenPoint::HOOK_AT_DECLARED_SORT.parameter, reading)
+                    .expect("a reading of the point"),
+            )
+        }))
+        .collect()
+}
+
+/// `{c}` against `{a, b}`, all three distinct domain values, at a Set sort that is not the
+/// library's: neither side has a rest and each fixes constructor-like elements, so no instance
+/// of either concatenates two sets with an element in common, and every reading of
+/// hook-at-declared-sort gives each the set of its elements' values. The match is refuted on `c`
+/// without reading the point: in no scope, and in a default, a strict and each Explore scope,
+/// none of which records a reading, stops, needs the point or records a gap. The contrast:
+/// `{c, X}`, whose `X` may be `c`, has an instance that concatenates `{c}` with `{c}`, whose
+/// value the reading `rest` leaves to the interpretation, so the match reads the point: a
+/// strict scope stops at it, and a default one refutes on `c`, recording `hook-carries`.
+#[test]
+fn a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let element = |value: &str| domain_value(Sort::simple("SetElement"), value);
+    let other = other_set_definition();
+    let matched = |symbolic: bool| {
+        let mut elements = vec![element("c")];
+        if symbolic {
+            elements.push(var("X", Sort::simple("SetElement")));
+        }
+        let pattern = Term::set(other.clone(), elements, None);
+        let subject = Term::set(other.clone(), vec![element("a"), element("b")], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let refuted = |result: &MatchResult| matches!(result, MatchResult::Failed(FailReason::KeyNotFound(key)) if *key == element("c"));
+
+    let result = matched(false);
+    assert!(refuted(&result), "{result:?}");
+    let mut modes = vec![ReadingMode::Default, ReadingMode::Strict];
+    modes.extend(explore_modes());
+    for mode in modes {
+        let scope = ReadingScope::enter(mode);
+        let result = matched(false);
+        assert!(refuted(&result), "{mode:?}: {result:?}");
+        assert_eq!(scope.readings(), [], "{mode:?}");
+        assert_eq!(scope.opened(), None, "{mode:?}");
+        assert_eq!(scope.needed(), None, "{mode:?}");
+        assert_eq!(scope.gaps(), [], "{mode:?}");
+    }
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(matched(true), MatchResult::Indeterminate { .. }));
+    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let result = matched(true);
+    assert!(refuted(&result), "{result:?}");
+    assert_eq!(scope.readings(), [carries()]);
+}
+
+/// `{c} REST` against `{a, b}`, all three distinct domain values, at a Set sort that is not the
+/// library's: `c` is no subject element, but an instance of the pattern whose `REST` holds `c`
+/// concatenates two sets with an element in common, whose value the reading `rest` of
+/// hook-at-declared-sort leaves to the interpretation, possibly `{a, b}`. So the refutation
+/// reads the point: a default scope refutes on `c`, recording `hook-carries`; a strict scope
+/// stops at it; an Explore scope needs it where it assigns nothing, refutes recording the
+/// reading where it assigns `hook-carries`, records a gap where it assigns `dedup` (not
+/// computed), and takes and records `rest` where it assigns that, the match left undecided
+/// being its answer; work that takes no reading leaves the match
+/// undecided. The contrast: `{c}`, with no rest, is refuted in every reading
+/// (`a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading`); `{a} REST`
+/// binds `REST` to `{b}` only under `hook-carries` (under `dedup` it may be `{a, b}`), so a
+/// strict scope stops at the point and a default one records the reading.
+#[test]
+fn a_pattern_element_beside_a_frame_no_subject_element_holds_reads_the_point() {
+    use k_rust_backend::open_point::{ExploreGap, GapCause, OpenPoint, ReadingMode, ReadingScope};
+    let element = |value: &str| domain_value(Sort::simple("SetElement"), value);
+    let rest = variable("REST", Sort::simple("SetSort"));
+    let other = other_set_definition();
+    let matched = |fixed: &str| {
+        let pattern = Term::set(
+            other.clone(),
+            vec![element(fixed)],
+            Some(Term::variable(rest.clone())),
+        );
+        let subject = Term::set(other.clone(), vec![element("a"), element("b")], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let refuted = |result: &MatchResult| matches!(result, MatchResult::Failed(FailReason::KeyNotFound(key)) if *key == element("c"));
+    let undecided = |result: &MatchResult| matches!(result, MatchResult::Indeterminate { .. });
+    const POINT: OpenPoint = OpenPoint::HOOK_AT_DECLARED_SORT;
+
+    let result = matched("c");
+    assert!(undecided(&result), "{result:?}");
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let result = matched("c");
+    assert!(refuted(&result), "{result:?}");
+    assert_eq!(scope.readings(), [carries()]);
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    let result = matched("c");
+    assert!(undecided(&result), "{result:?}");
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), Some(POINT));
+    drop(scope);
+
+    let explored = explore_modes();
+    let scope = ReadingScope::enter(explored[0]);
+    let result = matched("c");
+    assert!(undecided(&result), "{result:?}");
+    assert_eq!(scope.needed(), Some(POINT));
+    drop(scope);
+    let scope = ReadingScope::enter(explored[1]);
+    let result = matched("c");
+    assert!(refuted(&result), "{result:?}");
+    assert_eq!(scope.readings(), [carries()]);
+    assert_eq!(scope.gaps(), []);
+    drop(scope);
+    // Under `dedup` the union is one value the matcher does not compute: a gap. Under `rest` the
+    // match left undecided is the reading's answer, what holds under every interpretation: it is
+    // taken and recorded, with no gap.
+    let scope = ReadingScope::enter(explored[2]);
+    let result = matched("c");
+    assert!(undecided(&result), "dedup: {result:?}");
+    assert_eq!(scope.readings(), [], "dedup");
+    assert_eq!(
+        scope.gaps(),
+        [ExploreGap {
+            point: POINT,
+            reading: "dedup",
+            cause: GapCause::NotComputed,
+        }],
+        "dedup"
+    );
+    drop(scope);
+    let scope = ReadingScope::enter(explored[3]);
+    let result = matched("c");
+    assert!(undecided(&result), "rest: {result:?}");
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: POINT.parameter,
+            reading: "rest",
+        }],
+        "rest"
+    );
+    assert_eq!(scope.gaps(), [], "rest");
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(undecided(&matched("a")));
+    assert_eq!(scope.opened(), Some(POINT));
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert_eq!(
+        matched("a"),
+        MatchResult::Success(Substitution::from([(
+            rest.clone(),
+            Term::set(other.clone(), vec![element("b")], None)
+        )]))
+    );
+    assert_eq!(scope.readings(), [carries()]);
 }
 
 #[test]

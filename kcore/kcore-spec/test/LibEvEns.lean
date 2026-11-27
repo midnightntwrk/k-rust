@@ -37,23 +37,23 @@ theorem shapesOKH (H : HookParams) : (cH H).shapesOK = true := (by decide +kerne
 
 theorem ev156 (H : HookParams) : EntailsAtValues (cH H) U.ax156 (trS U.ax156).pat := by
   rw [(by decide +kernel : (trS U.ax156).pat = (trAxiom [] [] U.ax156).pat)]
-  exact LibEv.tmodSmall_ev (coreOKH H) (shapesOKH H) U.ax156 (by decide +kernel) (by decide +kernel)
+  exact LibEv.tmodSmall_ev (coreOKH H) (shapesOKH H) U.ax156 (by decide_text_names) (by decide +kernel)
 
 theorem ev158 (H : HookParams) : EntailsAtValues (cH H) U.ax158 (trS U.ax158).pat := by
   rw [(by decide +kernel : (trS U.ax158).pat = (trAxiom [] [] U.ax158).pat)]
-  exact LibEv.addComm_ev (coreOKH H) (shapesOKH H) U.ax158 (by decide +kernel) (by decide +kernel)
+  exact LibEv.addComm_ev (coreOKH H) (shapesOKH H) U.ax158 (by decide_text_names) (by decide +kernel)
 
 theorem ev159 (H : HookParams) : EntailsAtValues (cH H) U.ax159 (trS U.ax159).pat := by
   rw [(by decide +kernel : (trS U.ax159).pat = (trAxiom [] [] U.ax159).pat)]
-  exact LibEv.addZero_ev (coreOKH H) (shapesOKH H) U.ax159 (by decide +kernel) (by decide +kernel)
+  exact LibEv.addZero_ev (coreOKH H) (shapesOKH H) U.ax159 (by decide_text_names) (by decide +kernel)
 
 theorem ev165 (H : HookParams) : EntailsAtValues (cH H) U.ax165 (trS U.ax165).pat := by
   rw [(by decide +kernel : (trS U.ax165).pat = (trAxiom [] [] U.ax165).pat)]
-  exact LibEv.subAsAdd_ev (coreOKH H) (shapesOKH H) U.ax165 (by decide +kernel) (by decide +kernel)
+  exact LibEv.subAsAdd_ev (coreOKH H) (shapesOKH H) U.ax165 (by decide_text_names) (by decide +kernel)
 
 theorem ev166 (H : HookParams) : EntailsAtValues (cH H) U.ax166 (trS U.ax166).pat := by
   rw [(by decide +kernel : (trS U.ax166).pat = (trAxiom [] [] U.ax166).pat)]
-  exact LibEv.subZero_ev (coreOKH H) (shapesOKH H) U.ax166 (by decide +kernel) (by decide +kernel)
+  exact LibEv.subZero_ev (coreOKH H) (shapesOKH H) U.ax166 (by decide_text_names) (by decide +kernel)
 
 end KCore.LibEvEns
 

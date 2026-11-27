@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c132-kd400-t493-injective-unselected (README.md,
+# "Controls"; KD-T400, k-rust-a8's ruling (A) of 2026-11-27): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C132-KD400-T493-INJECTIVE-UNSELECTED"
+argument = '''
+The text: c114's, with k also carrying anywhere{}(). One sort S; constants a and b, each denoting
+exactly one element (their one-value axioms); k of S to S carrying injective{}() and anywhere{}(),
+with no constructor{}(), no functional{}() and no sentence of its value or its injectivity; the
+apart axiom \not(\and(a, k(K0))); and the rewrite axiom a => k(b).
+The point. The step from a to k(b) needs k(b) to denote one element (the result restriction,
+kk:t02-step-successors [ruling.kore] (3)). b is one element. kk:t400-ctor-functional's reader's
+test ([ruling.kore] (3)) leaves k out, its attributes holding anywhere{}(), so t400's default
+one-value states nothing of k; k carries no functional{}(), so kk:t397-functional-attribute-alone's
+point is not met. Whether k(b) is one element is whether injective{}() on k states it:
+kk:t493-injective-attribute-alone's open point, which the registry decides at its default
+unique-output (parameter injective-attribute-meaning). Under unique-output the attribute states
+"the functional pattern for the symbol (introduction-to-matching-logic.tex:960-964), and no
+injectivity" (the reading's statement): k has exactly one value at every element, so k(b) is one
+element.
+The strict run. kore.k computes the decided defaults in every run (KDEFAULTS): a steps to k(b).
+k(b) has no successor: the one rule's left side a and k(b) are apart by the written axiom, so no
+rule applies (kk:t06-final-configuration). No step reads k's injectivity, which unique-output does
+not state. The end is {k(b)}.
+Under attribute-only and injectivity-axiom (no hypotheses kore.k reads; the mutations
+t493-attribute-only-taken and t493-injectivity-axiom-taken) neither states k's one value, so k(b)
+may be empty or several elements, and the end differs by models: kore.k answers the missing fact's
+ticket, unsupported("KK-WAVE0-L3-UNSTATED"), which is not {k(b)}.
+c114's k, which carries injective{}() alone, is a symbol t400's test selects: there t400's default
+gives k(b) its one value under every reading of t493, so this text, not c114's, tells them apart.
+'''
+
+[[end]]
+defaults = {injective-attribute-meaning = "unique-output"}
+finals = ["Lblk{}(Lblb{}())"]

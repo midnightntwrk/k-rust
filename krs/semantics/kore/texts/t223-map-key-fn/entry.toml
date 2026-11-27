@@ -1,5 +1,6 @@
 id = "t223-map-key-fn"
 kind = "text"
+family = "collections"
 subject = "A function application as the key of a Map element pattern in a rule's left side, <k> get(X) => V ... </k> <m> key(X) |-> V ... </m>: at which configurations the rule applies."
 retro = ["R6"]
 origin = "kcore-spec fixture e3-map-key-fn"

@@ -1,5 +1,6 @@
 id = "t225-pgm-outside-k"
 kind = "text"
+family = "frontend"
 subject = "The configuration variable $PGM in a cell other than <k>: configuration <k> .K </k> <q> $PGM:Pgm </q>. Which cell $PGM initializes, and at which sort."
 retro = ["R8"]
 

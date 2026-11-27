@@ -468,15 +468,18 @@ fn open_guard_run(
     (serde_json::to_value(&result.leaves).unwrap(), hooks)
 }
 
-/// An application at an undecided registry point is no unsupported hook: a guard over one,
-/// whether a rewrite rule's `requires` or an equation's, gives the indeterminate leaf whose
-/// cause is the open point bytes-negative-start, which is its only record, and the run's
-/// `unsupportedHooks` is empty, in default and strict mode alike, with the same leaf. Before,
-/// the rule's guard also listed `BYTES.replaceAt` there: the attempt's re-simplification of
-/// its `requires` in every reading (which takes no reading, leaving the application
-/// unevaluated) reported the application as unsupported, so a client excluded the run as one
-/// meeting a hook krust lacks. At `I = 7` the guard holds and nothing stops. A hook krust has
-/// no evaluator for (`STRING.category`) is still listed.
+/// An application at a registry point is no unsupported hook: a guard over one, whether a
+/// rewrite rule's `requires` or an equation's, lists nothing on the run's `unsupportedHooks`
+/// in either mode. A strict run stops there: the indeterminate leaf's cause is the open point
+/// bytes-negative-start, its only record. A default-mode run takes the row's decided default
+/// `no-value` and records it: the guard is not true under it, so the guarded axiom has no
+/// successor and the run's one leaf is stuck, with no cause, recording the reading (for
+/// `eq(5)`, `f(5)` is the `owise` equation's `val(2)`). Before, the rule's guard also listed
+/// `BYTES.replaceAt` there: the attempt's re-simplification of its `requires` in every
+/// reading (which takes no reading, leaving the application unevaluated) reported the
+/// application as unsupported, so a client excluded the run as one meeting a hook krust
+/// lacks. At `I = 7` the guard holds and nothing stops. A hook krust has no evaluator for
+/// (`STRING.category`) is still listed.
 #[test]
 fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
     let mut resolver = |_: &str, required: &str| {
@@ -513,18 +516,29 @@ fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
         let (default, default_hooks) =
             open_guard_run(&mut backend, &initial, ReadingModeArg::Default);
         let (strict, strict_hooks) = open_guard_run(&mut backend, &initial, ReadingModeArg::Strict);
-        let [leaf] = default.as_array().unwrap().as_slice() else {
-            panic!("{program}: one leaf: {default:#}");
+        let [leaf] = strict.as_array().unwrap().as_slice() else {
+            panic!("{program}: one strict leaf: {strict:#}");
         };
-        assert_eq!(leaf["reason"], "indeterminate", "{program}: {default:#}");
-        assert_eq!(leaf["cause"]["kind"], "open-point", "{program}: {default:#}");
+        assert_eq!(leaf["reason"], "indeterminate", "{program}: {strict:#}");
+        assert_eq!(leaf["cause"]["kind"], "open-point", "{program}: {strict:#}");
         assert_eq!(
             leaf["cause"]["parameter"], "bytes-negative-start",
+            "{program}: {strict:#}"
+        );
+        let [leaf] = default.as_array().unwrap().as_slice() else {
+            panic!("{program}: one default leaf: {default:#}");
+        };
+        assert_eq!(leaf["reason"], "stuck", "{program}: {default:#}");
+        assert!(leaf["cause"].is_null(), "{program}: {default:#}");
+        let readings = leaf["readings"].as_array().unwrap();
+        assert_eq!(readings.len(), 1, "{program}: {default:#}");
+        assert_eq!(
+            readings[0]["parameter"], "bytes-negative-start",
             "{program}: {default:#}"
         );
+        assert_eq!(readings[0]["reading"], "no-value", "{program}: {default:#}");
         assert_eq!(default_hooks, BTreeSet::new(), "{program} default");
         assert_eq!(strict_hooks, BTreeSet::new(), "{program} strict");
-        assert_eq!(strict, default, "{program}: strict and default leaves");
     }
     for program in ["rl(7)", "eq(7)"] {
         let initial = initial(program);

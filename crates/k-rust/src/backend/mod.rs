@@ -1467,6 +1467,10 @@ pub struct StateMatchesOutput<K = Value> {
     pub matched: u64,
     /// The states every required mode refuted.
     pub refuted: u64,
+    /// For each count of states that have no entry of their own, the readings their matches
+    /// took ([`CountReadingsOutput`]). Omitted when no count lists one.
+    #[serde(default, skip_serializing_if = "CountReadingsOutput::is_empty")]
+    pub count_readings: CountReadingsOutput,
     /// The undecided answers the solver gave the matcher; the run's `smtUnknowns` leaves them
     /// out. Absent when zero.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -1597,13 +1601,53 @@ pub struct StateMatchOutput<K = Value> {
     pub state: K,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
-    /// The readings of open parameters the path's steps took ([`wire::ReadingOutput`]); omitted
-    /// when none.
+    /// The readings of open parameters the verdict holds under ([`wire::ReadingOutput`]),
+    /// sorted, each once: those the path's steps took and those the state's own match took,
+    /// which reads in the run's reading mode (a default run's match takes a decided parameter's
+    /// default, an Explore run's its assignment's, a strict run's none; a chain's match takes
+    /// none in any mode). A reading the match took is never among the run's own readings, nor
+    /// does it make the prefix unclean. Omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
     /// The state's term holds a term-level `\and` (present only when true).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub term_conjunction: bool,
+}
+
+/// The readings each count of [`StateMatchesOutput`] rests on, keyed by the count's name, for
+/// the counts whose states have no entry of their own: each key lists the readings of open
+/// parameters ([`wire::ReadingOutput`]) those states' own matches took, sorted, each once, and
+/// is omitted when it lists none. A match reads in the run's reading mode (a default run's
+/// match takes a decided parameter's default, an Explore run's its assignment's). A strict run's
+/// match takes none, and a state whose verdict would rest on a reading is `undecided-match`
+/// there instead, so a strict run lists none. The readings the states' paths took are the run's
+/// own.
+///
+/// `smtUnknowns` and `stackStops` have no key, since they count answers and stops, not states,
+/// nor has an `undecided` entry's count: an undecided state is no answer.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct CountReadingsOutput {
+    /// Those of the refuted states (`refuted`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refuted: Vec<wire::ReadingOutput>,
+    /// Those of the dirty reaches after the first (`dirtyReaches`); `firstDirtyReach` lists its
+    /// own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dirty_reaches: Vec<wire::ReadingOutput>,
+    /// Those of the states counted in `matched` and left without an entry: a refuted state, a
+    /// clean reach `firstCleanReach` replaced or never kept, and a dirty reach after the first
+    /// (so this overlaps `refuted` and `dirtyReaches`, each key listing what its own count rests
+    /// on).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub matched: Vec<wire::ReadingOutput>,
+}
+
+impl CountReadingsOutput {
+    /// Whether no count lists a reading.
+    pub fn is_empty(&self) -> bool {
+        self.refuted.is_empty() && self.dirty_reaches.is_empty() && self.matched.is_empty()
+    }
 }
 
 /// The first matched state left undecided for one reason, and how many were.
@@ -5570,6 +5614,10 @@ mod tests {
         assert_typescript_member("StateMatches", "undecided?: UndecidedStateMatches[]");
         assert_typescript_member("StateMatches", "matched: number");
         assert_typescript_member("StateMatches", "refuted: number");
+        assert_typescript_member("StateMatches", "countReadings?: CountReadings");
+        assert_typescript_member("CountReadings", "refuted?: ParameterReading[]");
+        assert_typescript_member("CountReadings", "dirtyReaches?: ParameterReading[]");
+        assert_typescript_member("CountReadings", "matched?: ParameterReading[]");
         assert_typescript_member("StateMatches", "smtUnknowns?: number");
         assert_typescript_member("StateMatches", "stackStops?: number");
         assert_typescript_member("StateMatch", "depth: number");

@@ -1,5 +1,6 @@
 id = "t125-req-or"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose requires is X >Int 0 #Or X <Int -5, a matching-logic disjunction of two Bool terms; kompile writes it conjoined with a free Bool variable _Gen0 that the K text does not hold."
 retro = ["M5"]
 origin = "kcore-spec fixture e3-ml-req-or"
@@ -84,3 +85,7 @@ consequence = "The requires X >Int 0 #Or X <Int -5 and the requires X >Int 0 orB
 [[observe]]
 file = "kore.txt"
 contains = "Var'Unds'Gen0:SortBool{}),"
+
+[[note]]
+implementation = "kompile"
+text = "kompile's behaviour, no reading change (an observation, outside the reason). K 7.1.337's kompile writes this text's #Or requires conjoined with a free Bool variable, which states can-evaluate-to-true (krs/semantics/kore/texts/t125-req-or/kore.txt:98, as [ruling.kore] reads it), and writes kk:t307-req-predicate-at-bool's predicate requires as an equality with true and no free Bool variable, which states evaluates-to-true (krs/semantics/kore/texts/t307-req-predicate-at-bool/kore.txt:200). One question, whether a requires denoting {true, false} evaluates to true, gets two answers from one tool. KCore's row lane (kkreg-meas, 2026-11-28, row requires-of-several-values-or, its kompile column) records the split as a defect of kompile's, not a reading; the measured runs of the two texts are crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.haskell.out:4 and :16."

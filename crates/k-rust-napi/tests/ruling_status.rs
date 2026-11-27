@@ -107,13 +107,21 @@ fn catalogue() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
 }
 
+/// The frozen copies of krs catalogue entries under `test/fixtures/catalogue`, copied at
+/// c21cb6e922, so that a krs decision moving a status does not move a test of the reader.
+fn frozen() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("test/fixtures/catalogue")
+}
+
+/// The named entries are frozen copies (see [`frozen`]); the sweep below reads every live entry
+/// and case, stating no status of its own.
 #[test]
 fn catalogue_entries_and_cases_give_their_status() {
     let read = |relative: &str| {
-        ruling_status::read_entry_dir(&catalogue().join(relative))
+        ruling_status::read_entry_dir(&frozen().join(relative))
             .unwrap_or_else(|error| panic!("{error}"))
     };
-    assert_eq!(read("cases/c01-fn-prio").as_deref(), Some("settled"));
+    assert_eq!(read("texts/t01-rule-applies").as_deref(), Some("settled"));
     assert_eq!(
         read("cases/c08-undef-rhs-blocks").as_deref(),
         Some("unsettled")

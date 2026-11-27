@@ -560,9 +560,11 @@ impl<'a> Execution<'a> {
             // application is the unsupported-hook outcome.
             // The request's own out-of-range literals are read by every path: each takes their
             // reading, or, in strict mode, every initial state stops, taking no reading of them
-            // (`crate::literal`).
+            // (`crate::literal`). So are the readings the definition's load rests on
+            // (`BackendDefinition::load_readings`), which a strict run takes none of.
             let mut read = true;
             let (resumed, facts) = crate::path_facts::collect(|| {
+                crate::open_point::note_load_readings(definition.load_readings());
                 read = crate::literal::note_request_literals(&options.request_literals);
                 crate::deferred::resumed_constraints(
                     definition,
@@ -616,6 +618,7 @@ impl<'a> Execution<'a> {
                     match_states,
                     match_solver,
                     options.max_simplification_iterations,
+                    options.reading_mode,
                 );
                 (Some(matcher), chain)
             }
@@ -6115,8 +6118,9 @@ mod tests {
             r#"[]
             module MAIN
                 hooked-sort SortS{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
-                symbol wrap{{}}(SortS{{}}) : SortS{{}}
-                    [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
+                sort SortC{{}} []
+                symbol wrap{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}()]
                 {axioms}
@@ -6603,8 +6607,8 @@ mod tests {
     fn a_rules_steps_share_one_identity() {
         use crate::path_facts::ObservingRule;
         let definition = definition(
-            r#"axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
+            r#"axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
                 wrap{}(X:SortS{})
             ) [label{}("loop")]"#,
         );
@@ -7006,8 +7010,8 @@ mod tests {
     fn diamond_chain_axioms(diamonds: usize) -> String {
         let rule = |label: String, from: String, to: String| {
             format!(
-                r#"axiom{{}} \rewrites{{SortS{{}}}}(
-                    \and{{SortS{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortS{{}}}}()),
+                r#"axiom{{}} \rewrites{{SortC{{}}}}(
+                    \and{{SortC{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortC{{}}}}()),
                     wrap{{}}(\dv{{SortS{{}}}}("{to}"))
                 ) [label{{}}("{label}")]
                 "#

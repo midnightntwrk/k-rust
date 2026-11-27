@@ -1,0 +1,18 @@
+[]
+module C277-STRSLICE-T466-INT2STRING-ZEROS
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  // i2s is STRING.int2string, by its hook: function and total, as K's text declares it (domains.md:1835)
+  hooked-symbol Lbli2s{}(SortN{}) : SortT{} [function{}(), total{}(), hook{}("STRING.int2string")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  // go steps to c of the string Int2String writes for 7
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbli2s{}(\dv{SortN{}}("7")))) []
+endmodule []

@@ -1,5 +1,6 @@
 id = "t248-owise-beside-prio200"
 kind = "text"
+family = "priority"
 subject = "An [owise] axiom beside one of priority 200, a function equation and a rewrite rule alike: f(_) => 0 [owise] beside f(X) => X [priority(200)], and a(X) => b(X) [owise] beside a(X) => c(X) [priority(200)]. Whether either is tried first."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t11-eq-applies", "kk:t210-eq-several-owise", "kk:t211-eq-owise-prio250"]
 

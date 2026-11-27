@@ -1,5 +1,6 @@
 id = "t363-simp-lhs-floor-rejected"
 kind = "text"
+family = "validity"
 subject = "A simplification whose left side is #Floor of a function application, #Floor(f(X)) => #Top [simplification]: whether the K text has a KORE text."
 origin = "kcore-spec fixture e3-ml-floor-lhs"
 

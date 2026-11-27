@@ -122,7 +122,7 @@ theorem clause_keys_freeEx {fn : Fn} {cl : Clause} {prem : Kore.Pattern} (F : Eq
   have hinB : ∀ {φ : Kore.Pattern},
       canonKey c cl.vars i ∈ KoreAML.freeOf (((clauseExBinders c cl).map KoreAML.evarKey).reverse) φ →
       φ ∈ ([Term.kore c (canonVars c cl.vars) cl.rhs,
-        reqPat (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))] ++
+        reqPat c (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))] ++
         Cond.conj c (canonVars c cl.vars) (srtOf c fn.result) cl.post) →
       canonKey c cl.vars i ∈ KoreAML.freeOf [] (.implies KoreAML.R prem (eqConclEx c fn (clauseRightEx c fn cl))) :=
     fun {φ} hk hφ => by
@@ -154,7 +154,7 @@ theorem clause_keys_freeEx {fn : Fn} {cl : Clause} {prem : Kore.Pattern} (F : Eq
     | none => rw [ht] at hE; cases hE
     | some t =>
       rw [ht] at hE
-      refine hinB (φ := reqPat (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) ?_
+      refine hinB (φ := reqPat c (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) ?_
         (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       rw [ht]
       simp only [Option.map_some, reqPat]

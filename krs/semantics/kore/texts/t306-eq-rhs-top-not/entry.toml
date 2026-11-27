@@ -1,5 +1,6 @@
 id = "t306-eq-rhs-top-not"
 kind = "text"
+family = "connectives"
 subject = "A function equation whose right side is #Top, f(X) => #Top, and one whose right side is #Not of a term, h(X) => #Not(g(X)) beside g(X) => X, none of the functions declared total: what each equation states of the application, how that stands to the function attribute, and whether the sentences as written have a model."
 origin = "kcore-spec fixtures e3-ml-eq-rhs-top and e3-ml-eq-rhs-not (the second's f named h)"
 rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t244-eq-many-valued-no-functional"]

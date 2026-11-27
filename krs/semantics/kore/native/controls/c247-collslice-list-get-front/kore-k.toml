@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c247-collslice-list-get-front.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Node COLLSLICE, the LIST increment's gaps: LIST.get at a non-negative index within the list, with
+#   its value.
+#   The text: c242's sorts and constructors, with cat, el, nil, get and size declared as there (t405
+#   [ruling.kore] (2)); no axiom. The start is
+#   r(nil, get(cat(el(k(1)), cat(el(k(2)), el(k(3)))), 1), size(nil)).
+#   The values. k(1), k(2) and k(3) are one element each and pairwise different (constructor,
+#   functional and injective: kk:t397-functional-attribute-alone's decided default functional-axiom,
+#   as at c242). cat and el are total (domains.md:930-946): the list is the sequence k(1), k(2), k(3).
+#   L[I] at I >= 0 counts from the front, 0 the first item (960-963), and 0 <= 1 < 3, so get gives the
+#   second item, k(2), stated, and no kk:t356-list-off-range point is met. nil is the empty sequence
+#   and its size is 0 (1039), the Int written \dv{SortN{}}("0"), Int2String's one spelling
+#   (domains.md:1822-1823). r of the three values is one value, and no axiom applies to it: the one
+#   state reachable is final (kk:t06-final-configuration).
+#   The written form. nil stands as the unit term, the empty List's one written form under ../SCHEMA.md
+#   2.3. No unsettled entry bears: the end is the same in every model. The control fails where get
+#   counts from 1, from the end at a non-negative index, or gives no value within the list.
+
+[inputs]
+DEF = { "$file" = "c247-collslice-list-get-front.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C247-COLLSLICE-LIST-GET-FRONT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

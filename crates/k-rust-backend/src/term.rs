@@ -41,7 +41,9 @@
 //! tails of a same-definition list middle with its own, so no stored list has such a middle. \
 //! Allocation synthesizes shape from the completed kind and every immediate child: a repeated \
 //! map key or set element anywhere below a term excludes constructor_like and \
-//! concrete_after_normalization; a collision root also excludes structural evaluated. \
+//! concrete_after_normalization; a collision root also excludes structural evaluated; an \
+//! injection of an application of a cell collection's instance symbol anywhere below a term \
+//! excludes constructor_like. \
 //! with_evaluated_cache rebuilds through the same allocator from its immutable source: the kind \
 //! is the source's, and an Application keeps every other stored attribute of the source, which \
 //! equals the structural and kind-derived value for that kind (checked against recomputation in \
@@ -349,15 +351,23 @@ pub enum HeadRole {
     /// `anywhere` and not a declared `function`: an application denotes the value of its normal
     /// form under the definition's equations, and its root is that value's root only when the
     /// application is a normal form. The equations identify applications with different
-    /// arguments, so the role carries no injectivity.
+    /// arguments, so the role carries no injectivity. The role is operational (the equations
+    /// fire, are paired and cached); a normal form's root and arguments are those of a value
+    /// apart from the others only where [`SymbolAttributes::has_rigid_normal_forms`] holds, never
+    /// for a plain symbol.
     EquationHead,
-    /// A computed or injective symbol. `declared` is the KORE `function` attribute, as distinct from a symbol
-    /// that is total only because it is `functional`; `injective` is the declared attribute,
-    /// dropped with `anywhere` or algebraic axioms, which may identify applications
-    /// with different arguments.
+    /// A declared `function`. `declared` is the KORE `function` attribute, as distinct from a
+    /// symbol that is total only because it is `functional`; [`SymbolAttributes::head_role`]
+    /// gives this role only to declared functions, so it is `true` wherever the role arises.
+    ///
+    /// The role carries no injectivity. A declared `injective{}()` states that each application
+    /// has exactly one value (the decided unique-output reading of the registry row
+    /// `injective-attribute-meaning`, kk:t493); that two applications with different arguments
+    /// have different values is the alternative injectivity-axiom reading, which krust does not
+    /// take. So no consumer decomposes, refutes or separates two applications of a function by
+    /// their arguments on the attribute.
     Function {
         declared: bool,
-        injective: bool,
         /// A failed as-written argument match can refute the application match only when no
         /// algebraic axiom identifies applications with different arguments.
         refutable_arguments: bool,
@@ -399,8 +409,10 @@ pub struct SymbolAttributes {
     /// total only because it is `functional`. Read through [`Self::head_role`].
     declared_function: bool,
     pub binder: bool,
-    /// The source symbol carries the KORE `injective` attribute. Read through
-    /// [`Self::head_role`], which keeps it only without `anywhere` or algebraic axioms.
+    /// The source symbol carries the KORE `injective` attribute. No algorithm reads it: under
+    /// the decided unique-output reading (kk:t493) it states exactly one value per application,
+    /// which licenses no decomposition or clash. It is kept as written for
+    /// [`Self::declaration`], from which the load records `kk:t493#attribute-only`.
     injective: bool,
     algebraic: AlgebraicAxioms,
     pub macro_or_alias: bool,
@@ -417,9 +429,30 @@ pub struct SymbolAttributes {
     /// The facts the written sentences state of this symbol, read through
     /// [`Self::stated_facts`].
     stated: StatedSymbolFacts,
+    /// The symbol's result sort is the instance sort `C` of a cell collection `Y` (the registry
+    /// row `cell-below-its-collection`, `definition::attach_cell_collections`). Under that row
+    /// `inj{C, T}(c)` for `T` at or above `Y` is `inj{Y, T}` of the one-instance collection of
+    /// `c`, so an injection of an application of this symbol that the definition kept (it did
+    /// not build that collection, `BackendDefinition::canonical_injection`) is not a normal
+    /// form, and two different such terms may be one value: such an injection is not
+    /// constructor-like (`synthesize_attributes`). Not part of the declaration
+    /// ([`SymbolDeclaration`]): it is read from another sort's collection once every sort is
+    /// known, so it is false until then.
+    pub(crate) cell_collection_instance: bool,
+    /// The closure of the overload family the symbol is a production of
+    /// (`definition::OverloadGraph::family`), `None` where it overloads no symbol and none
+    /// overloads it. Under kk:t407-overload-uncovered, separating an application of a production
+    /// of a family of constructor productions from a term of another root, or decomposing two
+    /// applications of it into their arguments, is `overload-equal`'s distinctness at uncovered
+    /// arguments, which work makes only where the family's reading separates them
+    /// (`open_point::separates_overloaded`). Not part of the declaration: it is read from the
+    /// definition's overload axioms once every symbol and sort is known.
+    pub(crate) overload_family: Option<crate::definition::FamilyClosure>,
 }
 
-/// Every field of [`SymbolAttributes`], all visible inside the crate: the one way to build
+/// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
+/// states: it is read from another sort's cell collection), all visible inside the crate: the
+/// one way to build
 /// attributes from a declaration with each field named (the internalizer,
 /// `definition::symbol_attributes`), and the declaration read back as written
 /// (`SymbolAttributes::declaration`, for tests and for a finding name's digest, which names
@@ -427,7 +460,7 @@ pub struct SymbolAttributes {
 ///
 /// The conversion into [`SymbolAttributes`] and `SymbolAttributes::declaration` name every field
 /// of both structs without `..`, so a new field of [`SymbolAttributes`] does not compile until it
-/// is added here.
+/// is added here, or named in both as one no declaration states.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SymbolDeclaration {
     pub(crate) symbol_type: SymbolType,
@@ -479,6 +512,8 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             collection,
             result_collection,
             stated,
+            cell_collection_instance: false,
+            overload_family: None,
         }
     }
 }
@@ -506,6 +541,8 @@ impl SymbolAttributes {
             collection: None,
             result_collection: None,
             stated: StatedSymbolFacts::default(),
+            cell_collection_instance: false,
+            overload_family: None,
         }
     }
 
@@ -651,7 +688,8 @@ impl SymbolAttributes {
     /// function is [`HeadRole::Uninterpreted`];
     /// otherwise an `anywhere` symbol that is not a declared function is an
     /// [`HeadRole::EquationHead`], whatever its `constructor` attribute, because the definition's
-    /// own equations identify its applications, which contradicts freeness;
+    /// own equations identify its applications, which contradicts freeness (a plain one is an
+    /// equation head without rigid normal forms, [`Self::has_rigid_normal_forms`]);
     /// otherwise a `constructor` or `sortInjection` symbol is a [`HeadRole::FreeConstructor`];
     /// otherwise a declared function or injective symbol is a [`HeadRole::Function`], whose
     /// injectivity counts only without `anywhere` or algebraic axioms;
@@ -697,17 +735,13 @@ impl SymbolAttributes {
         match self.symbol_type {
             SymbolType::Constructor => HeadRole::FreeConstructor,
             SymbolType::Function(_) => {
+                // `injective{}()` is not read: under the decided unique-output reading
+                // (kk:t493) it states exactly one value per application, which a function's
+                // role does not depend on and `functional` already states.
                 if self.declared_function {
                     HeadRole::Function {
                         declared: true,
-                        injective: self.injective && !self.anywhere && self.algebraic.is_empty(),
                         refutable_arguments: self.algebraic.is_empty(),
-                    }
-                } else if self.injective {
-                    HeadRole::Function {
-                        declared: false,
-                        injective: true,
-                        refutable_arguments: true,
                     }
                 } else {
                     HeadRole::Uninterpreted
@@ -716,6 +750,27 @@ impl SymbolAttributes {
             // `injective{}()` on a plain symbol states nothing; one way is a written sentence.
             SymbolType::Plain => HeadRole::Plain,
         }
+    }
+
+    /// An [`HeadRole::EquationHead`] whose normal forms are rigid: a normal-form application
+    /// denotes a value apart from every other normal form, so its root and arguments decide
+    /// equality. The role is operational (the head's equations fire, the critical-pair check
+    /// pairs them, a normal form is cached); rigidity is semantic, and the role alone does not
+    /// give it.
+    ///
+    /// A plain symbol ([`SymbolType::Plain`]) with `anywhere` (alone, with `total`, or with
+    /// `injective`) is an equation head that is never rigid: `anywhere{}()` adds no sentence
+    /// (`kk:t490`), and a symbol under no axiom is any relation, so two of its applications to
+    /// which no equation applies may still denote one value, or the value of another root. That
+    /// no equation applies is an absence, from which no distinctness follows. Outside firing its
+    /// equations, pairing them and caching, such an application is read as a plain application
+    /// is ([`HeadRole::Plain`]): no refutation, no decomposition, no value claim. The root
+    /// classifier (`term::head::classify`) consults this, as does every other reader of the
+    /// role as rigidity.
+    #[inline]
+    #[must_use]
+    pub fn has_rigid_normal_forms(&self) -> bool {
+        self.head_role() == HeadRole::EquationHead && !self.is_plain()
     }
 
     /// The declaration as written, every field including the flags [`Self::head_role`] folds:
@@ -738,6 +793,10 @@ impl SymbolAttributes {
             collection,
             result_collection,
             stated,
+            // Read from another sort's cell collection, not declared by this symbol.
+            cell_collection_instance: _,
+            // Read from the definition's overload axioms, not declared by this symbol.
+            overload_family: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -979,6 +1038,9 @@ pub struct TermAttributes {
     pub evaluated: bool,
     /// See [`TermAttributes::value_claimed`]; set only by `Term::allocate`.
     value_claimed: bool,
+    /// The term is a normal form built of normal forms, so two different constructor-like
+    /// terms denote different values. Hereditary; an injection of a cell collection's instance
+    /// (`SymbolAttributes::cell_collection_instance`) is never one, nor any term above it.
     pub constructor_like: bool,
     pub concrete_after_normalization: bool,
     pub can_be_evaluated: bool,
@@ -1111,8 +1173,8 @@ impl TermAttributes {
     }
 
     /// False when some node of this term is a variable, a conjunction, a map, list or set, or an
-    /// application of a symbol whose role is neither [`HeadRole::FreeConstructor`] nor
-    /// [`HeadRole::EquationHead`]: such a term is not rigid ([`rigid_apart_skeleton_hash`]
+    /// application of a symbol whose role is neither [`HeadRole::FreeConstructor`] nor an
+    /// equation head with rigid normal forms ([`SymbolAttributes::has_rigid_normal_forms`]): such a term is not rigid ([`rigid_apart_skeleton_hash`]
     /// gives `None`) and has no key header (`has_key_header`). True says only that no node has
     /// one of those kinds. See `may_be_rigid`, which `Term::allocate` stores here.
     pub(crate) fn may_be_rigid(&self) -> bool {
@@ -1591,8 +1653,11 @@ impl Term {
         term
     }
 
-    /// The `Int` domain value of `value`, at the sort `SortInt`, which has the `Int` kind by its
-    /// name whether or not a definition hooks it (`shared_domain_value_contract` C2).
+    /// The `Int` domain value of `value`, at the sort `SortInt` (`shared_domain_value_contract`
+    /// C2). It is a value of that sort only where the definition hooks `SortInt` `INT.Int`
+    /// (`BackendDefinition::reads_as`): the kind is the hook's, never the name's, and an
+    /// unhooked `SortInt` holds hookless literals, not integers (kk:t405-hook-attribute D), so a
+    /// caller building a term for a definition asks that first.
     pub fn int(value: impl Into<BigInt>) -> Self {
         Self::domain_value_of(
             DomainKind::Int,
@@ -1628,8 +1693,10 @@ impl Term {
         )
     }
 
-    /// The `Bool` domain value `true` or `false`, at the sort `SortBool`, which has the `Bool`
-    /// kind by its name whether or not a definition hooks it.
+    /// The `Bool` domain value `true` or `false`, at the sort `SortBool`. It is a Boolean of that
+    /// sort only where the definition hooks `SortBool` `BOOL.Bool` (`BackendDefinition::reads_as`):
+    /// at an unhooked `SortBool` the texts `true` and `false` are hookless literals, not Booleans
+    /// (kk:t405-hook-attribute D), and this value, built with the kind `Bool`, is none of them.
     pub fn bool(value: bool) -> Self {
         Self::domain_value_of(
             DomainKind::Bool,
@@ -2037,7 +2104,17 @@ impl Term {
             "the evaluated mark is certified only on an equation-head or overloaded application \
              whose arguments carry the mark"
         );
-        self.marked_evaluated(certificate.certifies_values())
+        // The mark caches that no equation applies, which is operational. It certifies a value
+        // only at a head whose normal forms are rigid: a plain `anywhere` application to which
+        // no equation applies may still denote another normal form's value (`kk:t490`).
+        let rigid = match self.kind() {
+            TermKind::Application { symbol, .. } => {
+                symbol.attributes.head_role() != HeadRole::EquationHead
+                    || symbol.attributes.has_rigid_normal_forms()
+            }
+            _ => true,
+        };
+        self.marked_evaluated(certificate.certifies_values() && rigid)
     }
 
     /// Return this term with the `evaluated` bit set, without the simplifier's certificate: a
@@ -2319,6 +2396,20 @@ impl Term {
     pub fn structurally_distinct_after_normalization(&self, other: &Self) -> bool {
         self.structurally_distinct_with(other, &|_, _| InjectionComparison::Undecided)
             .is_some()
+    }
+
+    /// Whether two different constructor-like terms ([`TermAttributes::constructor_like`]) may
+    /// be read as different values. Their difference is read through the positions where they
+    /// differ: an ordinary root clash or a different literal separates them in every reading
+    /// of kk:t407-overload-uncovered, while a difference only at or below an application of a
+    /// production of a ruled overload family separates them by `overload-equal`'s
+    /// distinctness, or its injectivity, at uncovered arguments, which is made only where the
+    /// family's reading separates ([`crate::open_point::separates_overload_family`], which
+    /// records the reading or names the point). A collection that differs is read as one
+    /// position, the row's where either holds such an application.
+    pub(crate) fn constructor_like_terms_separate(&self, other: &Self) -> bool {
+        constructor_like_difference(self, other)
+            .is_none_or(crate::open_point::separates_overload_family)
     }
 
     /// R-ground: restrict symbolic apartness to two concrete terms before minting [`head::Distinct`].
@@ -2830,10 +2921,12 @@ fn holds_hookless_literal(kind: &TermKind) -> bool {
 
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
 /// injection, or an application of a symbol whose role is [`HeadRole::FreeConstructor`] or
-/// [`HeadRole::EquationHead`], and every child's stored attribute holds. By induction over the
-/// term, the stored attribute is false exactly when some node of the term has another kind or
-/// role: a variable, a conjunction, a collection, or an application of a function, residual or
-/// uninterpreted symbol.
+/// that is an equation head with rigid normal forms
+/// ([`SymbolAttributes::has_rigid_normal_forms`]), and every child's stored attribute holds. By
+/// induction over the term, the stored attribute is false exactly when some node of the term has
+/// another kind or role: a variable, a conjunction, a collection, or an application of a
+/// function, residual, uninterpreted or plain symbol, a plain `anywhere` one included, whose root
+/// the classifier never fixes as a value.
 ///
 /// Those are the nodes at which the walks of [`rigid_apart_skeleton_hash`] and `has_key_header`
 /// stop with `None` and `false`: the root classification (`head::classify`) gives a variable
@@ -2850,12 +2943,11 @@ fn may_be_rigid(kind: &TermKind) -> bool {
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            matches!(
-                symbol.attributes.head_role(),
-                HeadRole::FreeConstructor | HeadRole::EquationHead
-            ) && arguments
-                .iter()
-                .all(|argument| argument.attributes().may_be_rigid)
+            (symbol.attributes.head_role() == HeadRole::FreeConstructor
+                || symbol.attributes.has_rigid_normal_forms())
+                && arguments
+                    .iter()
+                    .all(|argument| argument.attributes().may_be_rigid)
         }
         TermKind::Variable(_)
         | TermKind::And(..)
@@ -2903,6 +2995,88 @@ fn k_cells(kind: &TermKind) -> u8 {
 /// applications, or an application and an injection, whose values have different roots. A
 /// domain value against another root, and every collection, stay undecided there.
 #[deny(clippy::wildcard_enum_match_arm)]
+/// Where two different constructor-like terms differ only through the row
+/// kk:t407-overload-uncovered ([`Term::constructor_like_terms_separate`]), whether every family
+/// their difference passes through is closed under meets; `None` where some position separates
+/// them in every reading of it. Walks the differing argument and operand pairs from the roots:
+/// two applications of one symbol outside every ruled family, or two injections of one source
+/// and target, differ where some pair below does; a root of a ruled family on either side
+/// (directly or under one injection) is the row's position; any other differing pair (two
+/// symbols outside every family, two literals, two injections of different sorts, a
+/// collection) is separated in every reading, unless it is a collection holding an application
+/// of a ruled family.
+fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
+    let mut gated: Option<bool> = None;
+    let mut pending = vec![(left, right)];
+    while let Some((left, right)) = pending.pop() {
+        if left == right {
+            continue;
+        }
+        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[left, right]) {
+            gated = Some(gated.unwrap_or(true) && meet_closed);
+            continue;
+        }
+        match (left.kind(), right.kind()) {
+            (
+                TermKind::Application {
+                    symbol: left_symbol,
+                    sort_arguments: left_sorts,
+                    arguments: left_arguments,
+                },
+                TermKind::Application {
+                    symbol: right_symbol,
+                    sort_arguments: right_sorts,
+                    arguments: right_arguments,
+                },
+            ) if left_symbol.name == right_symbol.name
+                && left_sorts == right_sorts
+                && left_arguments.len() == right_arguments.len() =>
+            {
+                pending.extend(left_arguments.iter().zip(right_arguments.iter()));
+            }
+            (
+                TermKind::Injection {
+                    source: left_source,
+                    target: left_target,
+                    term: left_operand,
+                },
+                TermKind::Injection {
+                    source: right_source,
+                    target: right_target,
+                    term: right_operand,
+                },
+            ) if left_source == right_source && left_target == right_target => {
+                pending.push((left_operand, right_operand));
+            }
+            (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }, _)
+            | (_, TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
+                let meet_closed = [left, right]
+                    .into_iter()
+                    .filter_map(holds_ruled_overload)
+                    .reduce(|left, right| left && right)?;
+                gated = Some(gated.unwrap_or(true) && meet_closed);
+            }
+            _ => return None,
+        }
+    }
+    gated
+}
+
+/// Whether `term` holds an application of a production of a ruled overload family
+/// (`open_point::ruled_overload_family`) at any depth, and if so whether every such family is
+/// closed under meets.
+fn holds_ruled_overload(term: &Term) -> Option<bool> {
+    let mut held: Option<bool> = None;
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[term]) {
+            held = Some(held.unwrap_or(true) && meet_closed);
+        }
+        pending.extend(immediate_children(term.kind()));
+    }
+    held
+}
+
 fn distinct_roots_decide(left: head::FixedRoot, right: head::FixedRoot) -> bool {
     /// `Some(true)` for an application, `Some(false)` for an injection, `None` otherwise.
     #[deny(clippy::wildcard_enum_match_arm)]
@@ -3101,9 +3275,13 @@ fn apart_by_recursion(
     match apart_step(left, right, injections) {
         ApartStep::Apart(witness) => Some(witness),
         ApartStep::Undecided => None,
+        // Two applications of one overloaded production are apart through an argument pair only
+        // by the production's injectivity at uncovered arguments (kk:t407-overload-uncovered),
+        // which is asked once a pair is found apart, so nothing is read where none is.
         ApartStep::Arguments(same) if levels > 0 => same
             .pairs()
             .find_map(|(left, right)| apart_by_recursion(left, right, injections, levels - 1))
+            .filter(|_| crate::open_point::separates_overloaded(left, right))
             .map(|argument| head::Apart::through_argument(same, argument)),
         ApartStep::Operands(left, right) if levels > 0 => {
             apart_by_recursion(left, right, injections, levels - 1)
@@ -3129,12 +3307,24 @@ fn apart_on_work_list(
     right: Term,
     injections: &dyn Fn(&Term, &Term) -> InjectionComparison,
 ) -> Option<head::Apart> {
-    let mut frames = Vec::new();
+    let mut frames = Vec::<ApartFrame>::new();
     let mut next = Some((left, right));
     loop {
         if let Some((left, right)) = next.take() {
             let operands = match apart_step(&left, &right, injections) {
-                ApartStep::Apart(witness) => return Some(lift_apart(&frames, witness)),
+                // Lifted through an application pair of an overloaded production only by its
+                // injectivity at uncovered arguments (kk:t407-overload-uncovered): where the
+                // family's reading does not separate, that pair and every pair inside it is
+                // undecided, and its parent tries its next argument pair.
+                ApartStep::Apart(witness) => {
+                    match frames.iter().position(|frame| {
+                        !crate::open_point::separates_overloaded(&frame.left, &frame.right)
+                    }) {
+                        None => return Some(lift_apart(&frames, witness)),
+                        Some(refused) => frames.truncate(refused),
+                    }
+                    None
+                }
                 ApartStep::Undecided => None,
                 ApartStep::Arguments(_) => {
                     frames.push(ApartFrame {
@@ -3268,7 +3458,11 @@ fn apart_step<'t>(
     };
     match head::compare_roots(left_root, right_root) {
         head::RootComparison::Distinct(witness) => {
-            if distinct_roots_decide(left_root.root(), right_root.root()) {
+            // Distinct roots one of which is an overloaded production are apart only by
+            // `overload-equal`'s distinctness at uncovered arguments (kk:t407-overload-uncovered).
+            if distinct_roots_decide(left_root.root(), right_root.root())
+                && crate::open_point::separates_overloaded(left, right)
+            {
                 ApartStep::Apart(head::Apart::of_roots(witness))
             } else {
                 ApartStep::Undecided
@@ -3698,7 +3892,19 @@ fn synthesize_attributes(kind: &TermKind) -> (TermAttributes, bool) {
             variables: Variables::singleton(variable.clone()),
             ..TermAttributes::default()
         },
-        TermKind::Injection { term, .. } => term.attributes().clone(),
+        TermKind::Injection { term, .. } => {
+            let mut attributes = term.attributes().clone();
+            // A kept injection of a cell collection's instance is not a normal form: under the
+            // registry row `cell-below-its-collection` it is the one-instance collection the
+            // definition did not build, so it and that collection are two different terms of one
+            // value ([`SymbolAttributes::cell_collection_instance`]).
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.cell_collection_instance
+            {
+                attributes.constructor_like = false;
+            }
+            attributes
+        }
         TermKind::Map { entries, rest, .. } => {
             // The entries' summary: the conjunctions over their keys and values, the variables
             // they mention, and whether two adjacent keys (entries are sorted by key, so a
@@ -5744,7 +5950,6 @@ mod tests {
             role("algebraicFunction"),
             HeadRole::Function {
                 declared: true,
-                injective: false,
                 refutable_arguments: false
             }
         );
@@ -5756,12 +5961,13 @@ mod tests {
         assert_eq!(role("constructorMacro"), HeadRole::Residual);
         assert_eq!(role("functionalMacro"), HeadRole::Residual);
         assert_eq!(role("anywhereAlias"), HeadRole::Residual);
-        // B3: `injective` counts only for a function without `anywhere`.
+        // `injective{}()` changes no role (kk:t493 unique-output): a declared function has the
+        // role of one without the attribute, with or without `anywhere`, and `functional` with
+        // `injective` has the role of `functional` alone.
         assert_eq!(
             role("anywhereFunction"),
             HeadRole::Function {
                 declared: true,
-                injective: false,
                 refutable_arguments: true
             }
         );
@@ -5769,18 +5975,11 @@ mod tests {
             role("injectiveFunction"),
             HeadRole::Function {
                 declared: true,
-                injective: true,
                 refutable_arguments: true
             }
         );
-        assert_eq!(
-            role("injectiveFunctional"),
-            HeadRole::Function {
-                declared: false,
-                injective: true,
-                refutable_arguments: true
-            }
-        );
+        assert_eq!(role("injectiveFunctional"), role("functionalOnly"));
+        assert_eq!(role("injectiveFunctional"), HeadRole::Uninterpreted);
         // `injective{}()` alone states nothing: the symbol is plain, like one with no attribute,
         // and one way would be a written sentence.
         let plain = |name: &str| definition.symbols()[name].attributes.is_plain();
@@ -5789,12 +5988,26 @@ mod tests {
         assert_eq!(role("injectiveOnly"), HeadRole::Plain);
         assert!(plain("injectiveOnly"));
         // `anywhere{}()` alone keeps the equation-head role (its anywhere rules are equations of
-        // it) and states no value: the symbol is plain, computed only as a shape.
+        // it) and states no value: the symbol is plain, computed only as a shape, and its normal
+        // forms are never rigid (`kk:t490`: `anywhere` adds no sentence).
         assert_eq!(role("anywhereOnly"), HeadRole::EquationHead);
         assert!(plain("anywhereOnly"));
         let attributes = &definition.symbols()["anywhereOnly"].attributes;
         assert!(attributes.is_computed());
         assert!(!attributes.exactly_one_value());
+        assert!(!attributes.has_rigid_normal_forms());
+        // Contrast: with `functional{}()` or `constructor{}()` beside `anywhere{}()` the equation
+        // head's normal forms are rigid.
+        assert!(
+            definition.symbols()["wrap"]
+                .attributes
+                .has_rigid_normal_forms()
+        );
+        assert!(
+            definition.symbols()["anywhereConstructor"]
+                .attributes
+                .has_rigid_normal_forms()
+        );
         // Contrast: `functional{}()` beside `injective{}()` is not plain.
         assert!(!plain("injectiveFunctional"));
     }

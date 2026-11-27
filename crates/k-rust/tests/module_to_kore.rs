@@ -4022,8 +4022,11 @@ fn collection_reading_hooks_on_collections_of_their_kind_compile_and_load() {
     );
 }
 
-/// B3 of the generated-input experiment: `owise` is itself a priority, so a rule carrying both
-/// `owise` and `priority` is rejected at the rule, whatever the priority's value.
+/// B3 of the generated-input experiment: `owise` is itself a priority, so a function rule
+/// carrying both `owise` and `priority` states its equation's rank twice, the point
+/// equation-owise-beside-priority, and is rejected at the rule, whatever the priority's value. A
+/// rewrite rule with both compiles: its axiom carries both marks as written, and the backend
+/// reads them as rule-owise-beside-priority (`kk:t112-prio-owise-written-rejected`).
 #[test]
 fn owise_with_a_priority_is_a_located_error() {
     for priority in ["51", "200"] {
@@ -4037,8 +4040,8 @@ fn owise_with_a_priority_is_a_located_error() {
             "{message}"
         );
     }
-    // A rewrite rule is held to the same rule.
-    let (start_line, _) = compile_error(
+    // A rewrite rule is not: both marks reach the backend as written.
+    assert_compiles_and_loads(
         indoc! {r#"
             module MAIN
               syntax Foo ::= "a" | "b"
@@ -4047,7 +4050,6 @@ fn owise_with_a_priority_is_a_located_error() {
         "#},
         "MAIN",
     );
-    assert_eq!(start_line, 3);
 }
 
 /// Each of `owise` and `priority` alone gives a rule its one priority, which the backend reads.

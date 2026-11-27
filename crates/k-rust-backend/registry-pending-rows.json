@@ -1,21 +1,5 @@
 [
   {
-    "name": "substr-off-range",
-    "point": "substrString off 0 <= start <= end <= length, or an empty range strictly inside"
-  },
-  {
-    "name": "find-start-off-range",
-    "point": "findString and rfindString from a start outside [0, length]"
-  },
-  {
-    "name": "find-char-off-range",
-    "point": "findChar and rfindChar from a start outside [0, length]"
-  },
-  {
-    "name": "empty-needle",
-    "point": "countAllOccurrences and replaceAll at an empty needle"
-  },
-  {
     "name": "string-to-int-off-syntax",
     "point": "String2Int of a text off INT's syntax"
   },
@@ -88,10 +72,6 @@
     "point": "the sign bit signFloat gives of a NaN"
   },
   {
-    "name": "letter-case",
-    "point": "the case of Base2String's letter digits"
-  },
-  {
     "name": "signed-zero",
     "point": "minFloat and maxFloat of +0.0 and -0.0"
   },
@@ -110,17 +90,5 @@
   {
     "name": "float-rounding",
     "point": "Float2Int at a tie"
-  },
-  {
-    "name": "total-attribute-meaning",
-    "point": "a symbol declared total{}() without function{}() or functional{}() facts that give it a value"
-  },
-  {
-    "name": "injective-attribute-meaning",
-    "point": "what injective{}() alone states of a symbol: one value at every argument, or distinct values at distinct arguments"
-  },
-  {
-    "name": "anywhere-production-value",
-    "point": "an application of a non-function production under an anywhere rule, at arguments with values"
   }
 ]

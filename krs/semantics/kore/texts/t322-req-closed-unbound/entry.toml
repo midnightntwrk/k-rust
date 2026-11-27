@@ -1,5 +1,6 @@
 id = "t322-req-closed-unbound"
 kind = "text"
+family = "connectives"
 subject = "A function equation f() => 0 requires 1 ==Int 2 *Int H [unboundVariables(H)]: a requires over an Int variable no argument binds, which no integer satisfies. Whether the equation states anything of f()."
 origin = "kcore-spec f2-examples/openh.k (its rule go => f() left out)"
 rests_on = ["kk:t11-eq-applies"]

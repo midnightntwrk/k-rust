@@ -1,7 +1,8 @@
 id = "t38-collection-patterns"
 kind = "text"
+family = "collections"
 subject = "A rule whose left side holds a Map pattern of one element and a frame, or a List pattern of a first element and a frame: at which substitutions it matches, and the successors it gives."
-rests_on = ["kk:t34-collection-values", "kk:t36-map-concat"]
+rests_on = ["kk:t34-collection-values", "kk:t35-set-concat-overlap", "kk:t36-map-concat"]
 
 [text]
 files = ["t38-collection-patterns.k"]
@@ -10,13 +11,15 @@ kompile = "accepts"
 [ruling]
 status = "settled"
 form = "means"
-statement = "A collection pattern of element patterns and one frame variable matches a collection at every substitution under which it denotes that collection. For a Map that is every split of the map into one pair for each element pattern and the rest for the frame; for a List the element patterns take the items at their positions and the frame the items between. A rule gives a successor for each such substitution. So a((1 |-> 2) (3 |-> 4)) has the successors k(1) and k(3), and b(ListItem(1) ListItem(2)) has the successor v(1) and not v(2)."
+statement = "A collection pattern of element patterns and one frame variable matches a collection at every substitution under which it denotes that collection. For a Map that is every split of the map into one pair for each element pattern and the rest for the frame; for a List the element patterns take the items at their positions and the frame the items between. A rule gives a successor for each such substitution. So a((1 |-> 2) (3 |-> 4)) has the successors k(1) and k(3), and b(ListItem(1) ListItem(2)) has the successor v(1) and not v(2). A Map pattern of two frame variables, _Map_(M1, M2) in KORE, is a valid pattern, and matching it at a map denotes every split of the map into two disjoint maps, M1 any sub-map and M2 the rest ([ruling.kore] (3)). The manual's 0 or 1 variables of sort Map restricts the K text a left side may hold; it is a separate point of the frontend, not of this ruling ([ruling.kore] (4))."
 reason = """
 (1) Patterns of sort Map and List may stand on the left side of a rule, and are destructured into pattern matching operations (user_manual.md:2212-2216); the allowed forms are 0 or more elements around 0 or 1 variables of sort List, and 0 or more elements in any order with 0 or 1 variables of sort Map (user_manual.md:2221-2223, 2238-2240).
 (2) A rule is the axiom left implies next of right: at every valuation, every element the left side denotes has a successor among the elements the right side denotes (introduction-to-matching-logic.tex:1965-1969). The left side denotes the configuration exactly at the valuations under which its pattern denotes the configuration's collection.
 (3) Map. (K |-> V) M denotes the map (1 |-> 2) (3 |-> 4) exactly where M is the rest of the map after the pair at K, M having no key K: the concatenation is the union on disjoint keys and has no value otherwise (kk:t36-map-concat), and the map is given by its pairs, not their order (kk:t34-collection-values). So K = 1 with M = 3 |-> 4, and K = 3 with M = 1 |-> 2, are the two valuations, and by (2) the configuration has a successor k(1) and a successor k(3).
 (4) List. ListItem(X) L denotes ListItem(1) ListItem(2) exactly at X = 1, L = ListItem(2): a list is a sequence in which the order counts, and _List_ is the concatenation of sequences (kk:t34-collection-values). So the one successor by the rule is v(1).
-(5) The axiom states what successors exist, not that there are no others; the configurations here have no other rule, so the successors listed are those of the definition."""
+(5) The axiom states what successors exist, not that there are no others; the configurations here have no other rule, so the successors listed are those of the definition.
+(6) The tutorial's paragraph on matching a Set pattern (16_collections/README.md:290-295) speaks of the library's Set sort, which the statement's first sentence covers and its Map and List clauses do not name. It states three things: a pattern of n SetItem element patterns and no variable of sort Set matches a set with exactly n elements (its "bindings", the Map word, said of elements) where each element pattern matches one distinct element of it; a pattern with a variable of sort Set (its "a set with a variable", said of the pattern) also matches each superset of such a set; and the elements left over are bound to that variable, .Set where none are. Each is what the first sentence gives at Set: SetItem(P1) ... SetItem(Pn) S denotes a set T exactly where the values of P1, ..., Pn are pairwise distinct elements of T and S is the set of the rest of T, a concatenation of sets with an element in common having no value (kk:t35-set-concat-overlap) and a set being given by its items (kk:t34-collection-values); with no S, T is the set of those n values. The form with no frame, which the statement's words ("and one frame variable") do not name, is covered by (2), said of any pattern on the left side. What the paragraph does not state: its "will match if" is a condition under which a match exists, and it names neither which distinct elements a match takes where several choices exist, nor that every choice is a substitution, nor that each gives a successor; the statement's "a successor for each such substitution" rests on (2), not on it. So the paragraph agrees with the statement, decides no point the statement leaves open, and changes neither its answer nor its instances. It speaks of the library's Set sort only, not of a cell collection.
+(7) Two frames. The sentence of (1) on Map lists the forms a K left side may write, with 0 or 1 variables of sort Map; it is a restriction on K text and states nothing of what a pattern of two frames denotes. Whether a K left side of two Map frames is refused, and what sentence is written for one, is a separate point, of the frontend family (the sentences written for a K construct), that this entry does not rule. A pattern of two frames written in KORE is ruled at the KORE level, [ruling.kore] (3) and (4), from kk:t34-collection-values and kk:t36-map-concat as (3) is."""
 
 [[ruling.basis]]
 source = "manual"
@@ -37,3 +40,44 @@ quote = "// 0 or more elements in any order plus by 0 or 1 variables of sort Map
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1965-1969 (K 7.1.337)"
 quote = '''We have $M \models \varphi \ra \snext \varphi'$ iff $\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'))$ for any $M$-valuation $\rho$, iff for any $a\in\overline{\rho}(\varphi)$ there is some $b \in \overline{\rho}(\varphi')$ such that $a\mathrel{R_s}b$, which is precisely the interpretation of a rewrite rule'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:290-295 (K 7.1.337)"
+quote = "Matching behaves similarly to the `Map` sort: a set pattern with no variables of sort `Set` will match if the set has exactly as many bindings as `SetItem` symbols, and if each element pattern matches one distinct element in the set. A set with a variable of sort `Set` also matches any superset of such a set. As with map, the elements left over will be bound to the `Set` variable (or `.Set` if no elements are left over)."
+
+[ruling.kore]
+statement = '''(1) What the written text holds. The rule on a's argument has, under the cells, the K sequence and inj, the left side a(_Map_(_|->_(VarK, Var'Unds'Gen0), Var'Unds'Gen1)) (kore.txt:113): one element pattern and one frame variable of SortMap{}, a with its written no-confusion sentence, a(X0) and a(Y0) one element only where X0 and Y0 are (kore.txt:64). _Map_ is the hooked symbol of MAP.concat at (SortMap{}, SortMap{}) : SortMap{}, declared with function{}() and without total{}() (the kompiled definition of kk:t34-collection-values, definition.kore:130), and SortMap{} is hooked MAP.Map: they are the S and CONCAT of kk:t34-collection-values [ruling.kore] (2), with _|->_ its ELEM. An axiom holds at every valuation of its variables (introduction-to-matching-logic.tex:767-768), and a pattern's denotation at a valuation is built from its variables' values up (:727-729): an element variable denotes its value, an application the symbol's interpretation at its arguments' denotations.
+(2) One frame. At a valuation, CONCAT(ELEM(K, V), M) denotes a map m exactly where K is no key of M's value and m is that value with the pair K |-> V added: by kk:t36-map-concat [ruling.kore] (2) it denotes nothing where K is a key of M's value, and by its (3) the one map of the pairs of both where it is not, with kk:t34-collection-values [ruling.kore] (3), whose models of S are the finite maps. So the valuations at which it denotes m are those where K |-> V is a pair of m and M the map of m's other pairs, one for each pair of m. With a's no-confusion sentence the left side denotes a(m) exactly there, and [ruling]'s successors of a((1 |-> 2) (3 |-> 4)), k(1) and k(3), are those of the written rule ([ruling] reason (2) and (5)).
+(3) Two frames. Let M1 and M2 be two different element variables of S. CONCAT{}(M1:S, M2:S) is a valid pattern: an application of CONCAT to two patterns, the number and the sort of the arguments its declaration gives (kore-syntax.md:323-327). No condition of a valid pattern bounds how many variables of a collection sort a pattern holds, or names a collection. At a valuation it denotes CONCAT's value at the two maps the variables take (:727-729): by kk:t36-map-concat [ruling.kore] (2) nothing where the two have a key in common, and by its (3), with kk:t34-collection-values [ruling.kore] (3), the map of the pairs of both where they have none. So it denotes a map m exactly at the valuations where M1 is a sub-map of m, any subset of m's pairs (a map being given by its pairs, at most one for each key), and M2 the map of m's other pairs: every split of m into two disjoint maps, one valuation for each subset, 2^n of them at a map of n pairs, M1 = .Map with M2 = m and M1 = m with M2 = .Map among them. Beside element patterns, CONCAT(ELEM(K, V), CONCAT(M1, M2)), the valuations are (2)'s pairs, each with every split of the rest. Under a symbol with a no-confusion sentence, as a, a rule's left side a(CONCAT(M1, M2)) denotes a(m) exactly at those valuations, so by [ruling] reason (2) and (5) a rule a(M1 M2) => b(M1) at a((1 |-> 2) (3 |-> 4)) gives four successors, b(.Map), b(1 |-> 2), b(3 |-> 4) and b((1 |-> 2) (3 |-> 4)); the native control c278-n16-map-two-frames states that end. kk:t34-collection-values and kk:t36-map-concat are settled, and the derivation uses no reading of an unsettled entry, so this ruling turns on no open point.
+(4) What is not part of this ruling. The manual's 0 or 1 variables of sort Map (user_manual.md:2238-2240; [ruling] reason (7)) restricts the K text a left side may write. It is no sentence of a KORE text and no condition of a valid KORE pattern (kore-syntax.md:323-327), so it bears on nothing above; what a K left side of two Map frames is turned into, or whether it is refused, is [ruling] reason (7)'s separate frontend point. A KORE text holding (3)'s pattern is valid and has the meaning (3) states, so nothing gives it a refused end: an executor that does not match a pattern of several frames answers unsupported, with a ticket that names the construct, never refused.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:113 (K 7.1.337)"
+quote = '''Lbla'LParUndsRParUnds'T38-COLLECTION-PATTERNS'Unds'Exp'Unds'Map{}(Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(VarK:SortKItem{},Var'Unds'Gen0:SortKItem{}),Var'Unds'Gen1:SortMap{}))'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:64 (K 7.1.337)"
+quote = '''axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lbla'LParUndsRParUnds'T38-COLLECTION-PATTERNS'Unds'Exp'Unds'Map{}(X0:SortMap{}), Lbla'LParUndsRParUnds'T38-COLLECTION-PATTERNS'Unds'Exp'Unds'Map{}(Y0:SortMap{})), Lbla'LParUndsRParUnds'T38-COLLECTION-PATTERNS'Unds'Exp'Unds'Map{}(\and{SortMap{}} (X0:SortMap{}, Y0:SortMap{}))) [constructor{}()] // no confusion same constructor'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:130 (K 7.1.337)"
+quote = '''hooked-symbol Lbl'Unds'Map'Unds'{}(SortMap{}, SortMap{}) : SortMap{} [element{}(Lbl'UndsPipe'-'-GT-Unds'{}()), function{}(), hook{}("MAP.concat") ... symbol'Kywd'{}("_Map_"), unit{}(Lbl'Stop'Map{}())]'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323-327 (K 7.1.337)"
+quote = '''A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions: 1. In any application pattern, a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration.'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:727-729 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(x) = \{\rho(x)\}$, for all $x\in\Var_s$ \item $\overline{\rho}(\sigma(\varphi_{1},\ldots,\varphi_{n}))= \sigma_M(\overline{\rho}(\varphi_1),\ldots \overline{\rho}(\varphi_n))$'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'

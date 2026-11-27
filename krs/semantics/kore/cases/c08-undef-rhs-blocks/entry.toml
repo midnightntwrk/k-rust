@@ -1,5 +1,6 @@
 id = "c08-undef-rhs-blocks"
 kind = "case"
+family = "steps"
 subject = "A rule whose left side matches with no requires and whose right side is undefined (a division by zero), beside a rule of larger priority number: whether it blocks that rule, so that the configuration has no successor and is not final, or the rule of larger priority number gives the successor."
 retro = ["R1"]
 rests_on = ["kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
@@ -14,7 +15,7 @@ frontend_difference = "The manual gives a(0) no successor by the first rule (use
 status = "unsettled"
 reason = """
 What every reading shares: at a(0) the rule of priority 40 matches with no requires, and its right side b(10 /Int 0) has no value, so it gives a(0) no successor (kk:t03-applied-rule-blocks, points (1) and (2)); the rule of priority 50 would give c(0), and no rule's left side matches c(0), which would be final (kk:t06-final-configuration; user_manual.md:1748-1749).
-What the text does not determine is kk:t03-applied-rule-blocks's question, on this very pair of rules: whether the first rule, applied with a result that has no value, blocks the rule of a larger priority number (user_manual.md:1711-1713, 1722-1724 speak of rules tried and failed, or shown not to apply, and no sentence has the right side as its subject). The readings are that entry's, with the final configurations from a(0) each gives."""
+What the text does not determine is kk:t03-applied-rule-blocks's question, on this very pair of rules: whether the first rule, applied with a result that has no value, blocks the rule of a larger priority number (user_manual.md:1711-1713, 1722-1724 speak of rules tried and failed, or shown not to apply, and no sentence has the right side as its subject). The readings are that entry's, with the final configurations from a(0) each gives, and are its readings by alias (same_as): applied-blocks is its applied-blocks, under which the first rule applies at a(0), its left side matching and no requires standing against it, and gives nothing, and the rule of priority 50 is not tried; so a(0) has no successor, and a rule applies to it, so it is not final: there is no final configuration. undefined-rhs-does-not-block is its undefined-rhs-does-not-block, under which the first rule, whose right side has no value under its match, has been tried and failed, and the rule of priority 50 is tried; so a(0) steps to c(0) alone, which is final."""
 interpreter = "applied-blocks"
 separates = ["undefined-result-does-not-block"]
 
@@ -35,15 +36,13 @@ quote = "There is one more rule by which priorities are assigned: a rule with no
 
 [[reading]]
 name = "applied-blocks"
-statement = "The first rule applies at a(0), its left side matching and no requires standing against it, and gives nothing; the rule of priority 50 is not tried (kk:t03-applied-rule-blocks, reading applied-blocks)."
+same_as = "kk:t03-applied-rule-blocks#applied-blocks"
 finals = []
-consequence = "a(0) has no successor, and a rule applies to it, so it is not final: there is no final configuration."
 
 [[reading]]
 name = "undefined-rhs-does-not-block"
-statement = "The first rule, whose right side has no value under its match, has been tried and failed; the rule of priority 50 is tried (kk:t03-applied-rule-blocks, reading undefined-rhs-does-not-block)."
+same_as = "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
 finals = ["c(0)"]
-consequence = "a(0) steps to c(0) alone, which is final."
 
 [ruling.kore]
 statement = """Each rule is one rewrite axiom; neither names the other, and the first carries priority 40 as an attribute (kore.txt:99-105, 108-114). The right side of the first holds 10 /Int X (kore.txt:104), which denotes nothing at X = 0, so at that instance the first axiom holds only where its left side has no element; a is a constructor with a functional axiom (kore.txt:60). The written sentences have no model in which a(0) in the k cell is an element, and state no blocking of one rule by another. That is the axioms read alone. The theory holds them under the conventions of kk:t02-step-successors [ruling.kore]: by its (3), the result restriction, the first axiom enters as \\rewrites(\\and(L, \\ceil(R)), R) (no rule has a number below 40, so its guard of (1) is empty), and at X = 0 \\ceil(R) holds no element, so the axiom asks nothing of a(0), which stays a configuration with no successor from the first rule; by its (1) the second axiom is guarded by the first's App', whose form at a(0) is kk:t03-applied-rule-blocks's open point, and so are the finals of the readings. The no-model point is the unrestricted axiom's, recorded as frontend_difference.

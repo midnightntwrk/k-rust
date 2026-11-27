@@ -388,8 +388,10 @@ fn bytes_model(hook: &str, arguments: &[Val]) -> Spec {
         // or below 0, or a negative start whose end is the length, has no value. A negative start
         // whose end is inside the value (kk:t447-replaceat-memset-negative-start), and an empty
         // `src` at an index below 0 or past the length (kk:t448-replaceat-empty-off-range), are
-        // the open points bytes-negative-start and replaceat-empty-off-range, both undecided:
-        // the models' scope stops there, taking no reading, which says nothing of the value.
+        // the open points bytes-negative-start (default `no-value`, which the models'
+        // default-mode scope takes) and replaceat-empty-off-range (default `rest`, which the
+        // scope takes, leaving the application unevaluated); the model accepts either answer
+        // there.
         ("BYTES.replaceAt", [Bytes(bytes), Int(index), Bytes(source)]) => {
             let end = index + BigInt::from(source.len());
             let length = BigInt::from(bytes.len());
@@ -681,30 +683,44 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         }
         ("STRING.length", [Str(value)]) => Spec::value(Val::int(units(value).len())),
         // `[startIndex..endIndex)` on valid indices `0 <= start < end <= length`, and `""` on
-        // the empty ranges at 0 and at the length, which `domains.md`'s `replaceFirst` rule
-        // fixes. The symbol is declared total, so elsewhere it has a value the documentation
-        // does not give; on an empty range strictly inside the string the hook computes one, of
-        // class `outside-domain`.
+        // the empty ranges at 0 and at the length of a non-empty string, which `domains.md`'s
+        // `replaceFirst` rule fixes. At `start > end` (the open point substr-start-after-end)
+        // and at every other empty range (substr-empty-range-inside, `(0, 0)` of `""`
+        // included), the defaults `empty-string` and
+        // `empty-range`, which the models' default-mode scope takes, give `""`. At `start < end`
+        // with a negative `start` (substr-negative-start) or an `end` past the length
+        // (substr-end-past-length), the default `characters-in-range` gives the code points at
+        // the indices of `[start..end)` that exist: both ends clamped into `[0, length]`.
         ("STRING.substr", [Str(value), Int(start), Int(end)]) => {
-            let units = units(value);
-            match at_most(end, units.len())
-                .zip(start.to_usize())
-                .filter(|(end, start)| start <= end)
-            {
-                Some((end, start)) if start < end || start == 0 || start == units.len() => {
-                    Spec::value(Str(units[start..end].concat()))
-                }
-                Some(_) => Spec::open(),
-                None => Spec::unspecified(),
+            if start > end {
+                return Spec::value(Str(Vec::new()));
             }
+            let units = units(value);
+            let clamp = |index: &BigInt| {
+                if index.is_negative() {
+                    0
+                } else {
+                    at_most(index, units.len()).unwrap_or(units.len())
+                }
+            };
+            Spec::value(Str(units[clamp(start)..clamp(end)].concat()))
         }
         // The first occurrence at or after `index` (`find`), or the last at or before it
-        // (`rfind`), in code points; -1 if there is none. The index is a position
-        // `0..=length` of the haystack; from any other the search is not described, and the
-        // hook's value there is of class `outside-domain`.
+        // (`rfind`, rfind-direction's `at-or-before`, which the models' default-mode scope
+        // takes, past the length included), in code points; -1 if there is none. `find` past
+        // the length is -1 at every needle: no occurrence starts there. From a negative start
+        // both are open points decided `rest` (find-negative-index, rfind-below-zero), which
+        // names no value, so the hook leaves the application unevaluated. So does the empty
+        // needle at a start at or past the length, `find`'s at the length and `rfind`'s at
+        // every such start: whether `""` occurs at the length is search-at-length, decided
+        // `rest`. Below the length the empty needle occurs at the start itself.
         ("STRING.find" | "STRING.rfind", [Str(haystack), Str(needle), Int(start)]) => {
             let units = units(haystack);
-            if start.is_negative() || *start > BigInt::from(units.len()) {
+            let length = BigInt::from(units.len());
+            if hook == "STRING.find" && *start > length {
+                return Spec::value(Val::int(-1));
+            }
+            if start.is_negative() || (needle.is_empty() && *start >= length) {
                 return Spec::open();
             }
             let occurs =

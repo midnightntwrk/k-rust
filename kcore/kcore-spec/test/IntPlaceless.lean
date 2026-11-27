@@ -9,8 +9,7 @@
     into `Num` is a value of `Num`.
   - the same text with the declaration's `hasDomainValues` attribute dropped: no library sentence,
     so the declaration is a sort of the definition hooked under its own name to the carrier
-    `INT.Int` (`scanCarrier`, by content), named like a library sort no imported module declares,
-    refused (`registrySortName`).
+    `INT.Int` (`scanCarrier`, by content). The carrier row connects its own sort number to the registry Int.
 -/
 import KcoreSpec
 
@@ -36,12 +35,14 @@ def verdict (path : String) (edit : Kore.Definition → Kore.Definition := id) :
   | .ok k =>
     let k := edit k
     return match Parse.parse k with
-      | .ok d => s!"read; unaccounted {(Parse.unconsumed k d).map (·.detail)}"
+    | .ok d => match d.sem.sortNames.idxOf? "Int" with
+      | some i => s!"own Int with INT.Int carrier: {d.sem.lib.carriers.contains (nRegSorts + i, Srt.int)}"
+      | none => s!"read; unaccounted {(Parse.unconsumed k d).map (·.detail)}"
       | .error r => r.reason.name
 
 /--
 info: read; unaccounted []
-registrySortName
+own Int with INT.Int carrier: true
 -/
 #guard_msgs in
 #eval show IO Unit from do

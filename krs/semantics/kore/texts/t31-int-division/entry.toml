@@ -1,5 +1,6 @@
 id = "t31-int-division"
 kind = "text"
+family = "integers"
 subject = "The values of /Int and %Int (t-division) and of divInt and modInt (Euclidean division), with the signs of their operands, and at a zero divisor."
 retro = ["H3"]
 

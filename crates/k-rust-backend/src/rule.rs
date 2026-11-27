@@ -448,6 +448,14 @@ pub struct ComputedRuleAttributes {
     /// show; for a rule that keeps a run-time obligation (`undefined_symbols` not empty); and for
     /// every other rule. The load sets it once: a second discharge keeps it.
     pub definedness_discharged: bool,
+    /// For a rewrite rule whose definedness the definition's load discharged
+    /// ([`Self::definedness_discharged`]), whether that discharge rested on the reading
+    /// `kk:t491-anywhere-production-value#is-value`: it showed an irreducible `value-production`
+    /// application at a head whose definedness no written sentence states defined
+    /// (`BackendDefinition::irreducible_application_is_defined`). A step by such a rule rests on
+    /// the reading, so a strict run stops there and an Explore run that does not assign it needs
+    /// it (`open_point::rests_on_load_reading`, `rewrite::apply`). False for every other rule.
+    pub discharge_rests_on_production_value: bool,
     /// The rule's shared identity, built at its first use (`path_facts::RuleIdentity::of`).
     pub identity: crate::path_facts::RuleIdentityCell,
     /// For a rewrite rule, whether it is association-open ([`association_open`]): its
@@ -2850,8 +2858,17 @@ pub fn insert_theory(theory: &mut Theory, rule: RewriteRule) {
 
 pub fn insert_rewrite_theory(theory: &mut RewriteTheory, rule: RewriteRule, index: RuleIndex) {
     let priority = rule.attributes.priority;
+    // A left side whose root is a production of a ruled overload family may share a value with
+    // a subject of any root (`overload-equal`'s distinctness at uncovered arguments,
+    // kk:t407-overload-uncovered, is what would separate them), so the rule is offered to every
+    // subject, as a variable-rooted one is, and the matcher reads the family's reading there.
+    let bucket = if crate::open_point::ruled_overload_family(&[&rule.lhs]).is_some() {
+        TermIndex::Variable
+    } else {
+        term_index(&rule.lhs)
+    };
     theory
-        .entry(term_index(&rule.lhs))
+        .entry(bucket)
         .or_default()
         .entry(priority)
         .or_default()
@@ -2921,6 +2938,13 @@ fn cell_keys(definition: &BackendDefinition, cell: Option<&Term>, side: KeySide)
 pub fn subject_index(definition: &BackendDefinition, term: &Term) -> SubjectKey {
     let index = term_index(term);
     let top = match classify_value(term, &mut CertifiedOrScanned(definition)) {
+        // A fixed root of a production of a ruled overload family is apart from the roots of
+        // other buckets only by `overload-equal`'s distinctness at uncovered arguments
+        // (kk:t407-overload-uncovered), so it sees every bucket and the matcher reads the
+        // family's reading.
+        Head::Fixed(_) if crate::open_point::ruled_overload_family(&[term]).is_some() => {
+            TopKey::Open(index)
+        }
         Head::Fixed(_) | Head::Residual => TopKey::Fixed(index),
         Head::Open(_) => TopKey::Open(index),
     };
@@ -3274,6 +3298,12 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
                 // against a rigid head outside every overload relation: overload resolution
                 // needs both heads in one (`Matcher::resolve_overloads`), and the matcher then
                 // fails the two distinct roots.
+                // A production of a family kk:t407-overload-uncovered rules is refuted against
+                // another rigid head only by `overload-equal`'s distinctness at uncovered
+                // arguments, which the matcher reads; the key drops nothing for it.
+                Head::Fixed(_) if crate::open_point::ruled_overload_family(&[term]).is_some() => {
+                    CellIndex::Anything
+                }
                 Head::Fixed(_) if overloaded => CellIndex::Overloaded,
                 Head::Fixed(fixed) => match fixed.root() {
                     FixedRoot::FreeConstructor => CellIndex::Constructor(symbol.name.clone()),
@@ -4034,7 +4064,11 @@ pub(crate) fn internalize_predicate_reading(
         // the equality of the term and that value, an equality of hookless values, which holds
         // by identity and is otherwise left to the equality's own reading. A `SortBool` that
         // declares no domain values has no such value, so the term states nothing there, and a
-        // term of any other sort says nothing as a predicate.
+        // term of any other sort says nothing as a predicate. The readings that take a term of
+        // any sort as a conjunct (`Conjunct`, `Unchecked`) keep it as `Predicate::Term` at every
+        // sort, an unhooked `SortBool` included, whose truth only a Boolean decides
+        // (`rewrite::predicates::bool_term_truth`): no text of an unhooked `SortBool` is read
+        // there as the Boolean `false` or `true`.
         pattern if is_term_pattern(pattern) => {
             let term = term(pattern)?;
             let sort = term.sort();
@@ -5122,6 +5156,7 @@ where
             unread_variables: rename_set(&computed.unread_variables),
             discharged_by: computed.discharged_by.clone(),
             definedness_discharged: computed.definedness_discharged,
+            discharge_rests_on_production_value: computed.discharge_rests_on_production_value,
             // A renaming of variables keeps the rule's id, label, origin and claim.
             identity: computed.identity.sharing(),
             association_open: computed.association_open,
@@ -7622,13 +7657,17 @@ mod tests {
                 .instance_normal(&selection_term(&definition, normal))
                 .is_some()
         );
+        // `app`'s family of constructor productions is one kk:t407-overload-uncovered rules: its
+        // instance-normal head is refuted against `plus` only by `overload-equal`'s
+        // distinctness at uncovered arguments, which the matcher reads (and records), so the
+        // key drops nothing there either.
         assert_eq!(
             subject_index(&definition, &in_k(normal)).cells(),
-            &[CellIndex::Overloaded, CellIndex::Anything]
+            &[CellIndex::Anything, CellIndex::Anything]
         );
         assert_eq!(
             candidate_labels(&definition, &subject_index(&definition, &in_k(normal))),
-            ["app", "any-top"]
+            ["app", "plus", "any-top"]
         );
     }
 

@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c268-strslice-findchar-neg.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c267-strslice-t172-findchar-past's, with the rewrite axiom go => c(fch("ab", "b", -1)).
+#   fch is STRING.findChar at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test,
+#   as in c267.
+#   The value of fch("ab", "b", -1). The search string is not empty, so 1892 does not apply, and
+#   findChar's equation (domains.md:1891) is findString("ab", "b", -1) and findChar("ab", "", -1)
+#   combined; the second is -1 at every index (1892), so the value is findString's at -1, which is
+#   kk:t184-find-negative-index's point. The text's reading is from-start: read as a bound, the first
+#   occurrence at or after -1 is the first from 0, 1. The registry row departs from it to rest (KCore's
+#   staged registry row find-negative-index, kind depart): each interpretation gives the application
+#   its own value or none, rest asserting no value and so contradicting no reading, and kore.k
+#   computes nothing there, the application staying a residual of unknown definedness (kore.k section
+#   11, [t184-find-negative-rest], through findCharDom; hookRestBy, as [t13-rest] at an uncovered
+#   function). go's rule has no requires, so it applies at go under t03's decided default
+#   applied-blocks; where fch("ab", "b", -1) is one element v, c(v) is go's one successor, a c-term no
+#   rule rewrites, final (kk:t06-final-configuration); where it is none, c of it is none
+#   (kk:t10-fn-innermost (2)) and go has no successor and no final. So in every model the pattern
+#   c(fch("ab", "b", -1)) denotes exactly the finals; its definedness condition is absorbed, the
+#   residual occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
+#   c182-t13-residual-in-successor. The end is that one final, unconditioned.
+#   What this control tells. t184-from-start-taken (the answer at 0, findChar's at 0) gives {c(1)};
+#   t184-no-value-taken gives go no successor, {}. Neither is the residual.
+
+[inputs]
+DEF = { "$file" = "c268-strslice-findchar-neg.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C268-STRSLICE-FINDCHAR-NEG"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfch\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ab\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"b\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

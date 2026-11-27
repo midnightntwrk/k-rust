@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c263-strslice-t172-rfind-past.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c260-strslice-t245-rfind-direction's, with the rewrite axiom go => c(rfnd("abc", "c", 5)).
+#   rfnd is STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
+#   in c260.
+#   The value of rfnd("abc", "c", 5). 5 is past the length of "abc", 3: kk:t494-rfind-out-of-range's
+#   index past the length, not kk:t172-find-out-of-range's, which rules findString's search for the
+#   first occurrence alone (t494 (2)). A non-empty needle occurs at no position at or past the length,
+#   so the positions at most 5 are exactly the positions of "abc", and under rfind's decided direction
+#   at-or-before (KCore's staged registry row rfind-direction; kore.k section 11,
+#   [t245-direction-at-or-before]) the value is the last occurrence of "c" in "abc", 2. No point of its
+#   own is left past the length: the direction answers it. So go steps to c(2), a c-term no rule
+#   rewrites: the end is that one final (kk:t06-final-configuration). (The directory keeps the name it
+#   had when t172 was read to rule this point.)
+#   What this control tells. t245-at-or-after-taken gives {c(-1)} (no occurrence at or after 5); a
+#   reader that took t172's not-found here would give {c(-1)} too. Neither is {c(2)}.
+
+[inputs]
+DEF = { "$file" = "c263-strslice-t172-rfind-past.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C263-STRSLICE-T172-RFIND-PAST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

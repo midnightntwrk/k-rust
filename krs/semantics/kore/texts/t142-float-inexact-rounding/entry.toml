@@ -1,5 +1,6 @@
 id = "t142-float-inexact-rounding"
 kind = "text"
+family = "float"
 subject = "Int2Float and roundFloat at a value that is no datum of the target format, here Int2Float(5, 2, 3), halfway between the two data 4 and 6 of the format p2x3."
 retro = ["FL3"]
 rests_on = ["kk:t140-float-ieee-references"]
@@ -57,3 +58,7 @@ name = "rest"
 statement = "The text does not choose: in each interpretation Int2Float(5, 2, 3) is some Float, or has no value, and the text holds of it only what holds under every choice."
 answer = "Int2Float(5, 2, 3) is what each interpretation gives: 4, 6, another float, or none (Int2Float is not total); the text names no value."
 consequence = "A consumer may compute Int2Float only where the integer is a datum of the format; elsewhere a value it computes is one interpretation's, not the text's."
+
+[[note]]
+implementation = "llvm"
+text = "K 7.1.337's runtime rounds to nearest, ties to even (MPFR_RNDN): hook_FLOAT_int2float sets the result with mpfr_set_z(..., MPFR_RNDN) and hook_FLOAT_round with mpfr_set(..., MPFR_RNDN), and mpfr_leave then applies mpfr_check_range and mpfr_subnormalize with MPFR_RNDN (llvm-backend runtime/arithmetic/float.cpp:47-49, 87-103, 115-131). So Int2Float(5, 2, 3) is 4 there, the even of the tie 4 and 6 (KCore's report, 2026-11-28; no measurement of it is recorded in this entry). This is an implementation's behaviour, not a reading: no K sentence names a rounding direction for Int2Float or roundFloat (the reason), so nearest-even is no [[reading]] here (a8, 2026-11-28); the alternative belongs to the registry, as a departure row with its implementation column, and to a kore.k mutant. Related, and no reading either: the smt-hook attributes of *Float, /Float, %Float, +Float and -Float name roundNearestTiesToEven (domains.md:1565-1570), but an smt-hook states no value (kk:t140-float-ieee-references (6)), and none stands at Int2Float or roundFloat."

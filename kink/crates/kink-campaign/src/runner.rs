@@ -105,7 +105,9 @@
 //! to one input with different values leave the mutant with no model, and k-rust's verdict would
 //! be its listing order. k-rust's critical-pair check decides it over every pair of equations of
 //! a symbol the edit can change ([`kink_native::consistency`]); a pair not shown to join refuses
-//! the mutant as `InconsistentMutant`, invalid and outside the score. Before that check, a
+//! the mutant as `InconsistentMutant` when some pair is shown to differ and as `ConsistencyOpen`
+//! when none is (a pair the check could not decide), invalid and outside the score alike. Before
+//! that check, a
 //! claim-free mutant that declares a plain symbol no written sentence states to have one value is
 //! `PlainOneValue`, invalid and outside the score alike ([`kink_native::plain`]); a baseline
 //! that declares one refuses the campaign (`BaselineInvalid`). What the edit changes is read
@@ -3902,8 +3904,10 @@ impl std::fmt::Debug for ClaimFreeMutant {
 /// symbol whose compiled equations differ from the baseline's or reach one, or that the patch
 /// redefines or reaches by kink-patch's source reading ([`ClaimSupport::effect`]), must join by
 /// k-rust's critical-pair check ([`kink_native::consistency::admit_mutant_with`], re-pin
-/// R0c-fix-4). A pair not shown to join, or a check that cannot run, refuses the mutant as
-/// `InconsistentMutant`, invalid and outside the score, with the pairs named. A compiled equation
+/// R0c-fix-4). A pair not shown to join, or a check that cannot run, refuses the mutant, invalid
+/// and outside the score, with the pairs named: as `InconsistentMutant` when some pair is shown to
+/// differ ([`kink_native::consistency::Inconsistency::differs`]), as `ConsistencyOpen` when none
+/// is (the check could not decide, or did not run). A compiled equation
 /// of a sentence the patch touches whose head the source reading does not redefine leaves the
 /// claims the edit unbacks unknown, so the mutant is `UnsupportedClaims`, each such equation
 /// recorded as an unsupported claim with key [`UNREAD_EQUATION_CLAIM`]. The check reads the
@@ -4035,8 +4039,15 @@ pub fn claim_free_mutant(
             ));
         }
         Err(MutantFailure::Inconsistent(inconsistency)) => {
+            // Shown to differ is the author's slip; a pair the check could not decide is a limit
+            // of the check. Both are refused, without a verdict, naming the pairs.
+            let failure = if inconsistency.differs() {
+                MutantScopeFailure::InconsistentMutant
+            } else {
+                MutantScopeFailure::ConsistencyOpen
+            };
             return Err(Box::new(MutantRefusal {
-                failure: MutantScopeFailure::InconsistentMutant,
+                failure,
                 claims,
                 inconsistent_pairs: inconsistency.pairs(),
             }));
@@ -4093,7 +4104,7 @@ impl MutantAdmission {
     /// `assume_joined` names as assumed: its claim support, its compiled equations, which every
     /// mutant's are read against, and its data facts, which every mutant's are compared with
     /// (computed here on `compiled` loaded on kink's route). A baseline whose equations do not
-    /// internalize again leaves every mutant unchecked (`InconsistentMutant`); one that does not
+    /// internalize again leaves every mutant unchecked (`ConsistencyOpen`); one that does not
     /// load leaves every mutant `Infrastructure`. Every mutant loads with kink's solver options
     /// ([`kink_native::BACKEND_OPTIONS`]) unless [`Self::with_solver`] gives others; the data
     /// facts read the loaded definition only, which no solver option changes (a load runs no
@@ -4141,7 +4152,7 @@ impl MutantAdmission {
 }
 
 /// Why a mutant runs no test: its mutant-scope failure, the claims its patch leaves unbacked (as
-/// far as the preparation got), and the pairs of equations that refuse an inconsistent mutant.
+/// far as the preparation got), and the pairs of equations that refuse a mutant for consistency.
 #[derive(Debug)]
 pub struct MutantRefusal {
     pub failure: MutantScopeFailure,

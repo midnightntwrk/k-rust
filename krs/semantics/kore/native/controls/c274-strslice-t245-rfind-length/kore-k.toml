@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c274-strslice-t245-rfind-length.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c263-strslice-t172-rfind-past's, with the rewrite axiom go => c(rfnd("abc", "d", 3)).
+#   rfnd is STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
+#   in c263.
+#   The value of rfnd("abc", "d", 3). 3 is the length of "abc", and the needle "d" is not empty.
+#   kk:t245-rfind-direction's length point is whether the empty string occurs at index n (KCore's staged
+#   row search-at-length); a non-empty needle occurs at no position at or past the length under every
+#   reading of it, so the point is not met here. The positions at most 3 are those of "abc", and "d"
+#   occurs at none of them, so under rfind's decided direction at-or-before (KCore's staged registry row
+#   rfind-direction; kore.k section 11, [t245-direction-at-or-before], rfindDom) the value is -1. So go
+#   steps to c(-1), a c-term no rule rewrites: the end is that one final (kk:t06-final-configuration).
+#   What this control tells. The length is no point of its own at a non-empty needle: a reader that
+#   asked the length point there would leave a residual or answer a ticket, neither {c(-1)}.
+
+[inputs]
+DEF = { "$file" = "c274-strslice-t245-rfind-length.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C274-STRSLICE-T245-RFIND-LENGTH"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

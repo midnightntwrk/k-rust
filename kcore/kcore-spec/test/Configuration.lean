@@ -45,17 +45,19 @@ info: [(read reflectionAsOwn, 8), (unread parametricUnused, 1), (unread setIdemp
   IO.println (← verdict "f2-examples/e6cfg.kompile.kore")
 
 namespace Configuration
+noncomputable section
 
 definition_of defn from "f2-examples/e6cfg.kompile.kore"
 
 /-- The semantics at the interpretation that gives every parameter no value. -/
 noncomputable abbrev c : Semantics := defn.sem.withHooks HookParams.none
 
-def kCell : Sym := 383
-def cfgSym : Sym := 389
-def go : Sym := 386
-def wrap : Sym := 387
-def expS : Srt := 32
+private def ownSym (name : String) : Sym := nRegSyms + defn.sem.symNames.idxOf name
+def kCell : Sym := ownSym "Lbl'-LT-'k'-GT-'"
+def cfgSym : Sym := ownSym "Lbl'Hash'configuration'Unds'K-REFLECTION'Unds'K"
+def go : Sym := ownSym "Lblgo"
+def wrap : Sym := ownSym "Lblwrap"
+def expS : Srt := nRegSorts + defn.sem.sortNames.idxOf "Exp"
 
 theorem names_ok : c.symName kCell = "Lbl'-LT-'k'-GT-'" ∧
     c.symName cfgSym = "Lbl'Hash'configuration'Unds'K-REFLECTION'Unds'K" ∧
@@ -112,4 +114,5 @@ theorem stuck_go : ∀ y, ¬ Step c Go y := by
     rw [hr] at heval
     cases EvalTerm.functional coherent heval (rhs_none σ)
 
+end
 end Configuration

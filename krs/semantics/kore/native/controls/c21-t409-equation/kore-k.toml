@@ -11,15 +11,37 @@
 #   widening (reason (6); [ruling.kore], "The exact form of the point"). e' has 50
 #   (kk:t12-eq-priority-owise [ruling.kore]: neither mark, 50), and its premise holds with e's at a:
 #   "Where it bears on an equation axiom r of f" is met.
-#   The readings ([ruling.kore], read of the equation):
-#   - unread-is-50: e has 50, a tie with e'; neither restricts the other, both hold at a and state
-#     b and c, two elements, and f carries function{}(): the text has no model there
+#   The registry decides t409's point (parameter priority-not-a-numeral, default unstated; KDROWS3,
+#   k-rust-a8's ruling (A): the no-hypothesis run is the decision). Under unstated e has a natural
+#   number no sentence names, and each interpretation fixes one (a rank is a natural number,
+#   kk:t02-step-successors [ruling.kore] (1)). Only its order against e''s 50 bears:
+#   - below 50, e restricts e' at a: f(a) = b, and d steps to b, the end {b};
+#   - at 50, a tie: neither restricts the other, both hold at a and state b and c, two elements,
+#     and f carries function{}(): no interpretation with that number is a model
 #     (kk:t248-owise-beside-prio200's and kk:t210-eq-several-owise's rule for a tie that disagrees);
-#   - as-integer: e has -1, below 50; e restricts e' at a: f(a) = b, and d steps to b;
-#   - unstated: e has a number no sentence names; below 50 the end is {b}, at 50 no model, above 50
-#     e' restricts e and f(a) = c, so d steps to c.
-#   The readings give the ends {b}, {c} and no model, which differ, so the end is t409's open point,
-#   open("kk:t409-priority-not-numeral") (../SCHEMA.md 2.3, `open`).
+#   - above 50, e' restricts e at a: f(a) = c, and d steps to c, the end {c}.
+#   So the text's models are those of a number other than 50: in each, f(a) denotes b or c by that
+#   number, and the classes disagree on f(a)'s value. The number is no element of any model: it picks
+#   which theory the text is, so no condition a pattern can state tells the classes apart.
+#   The end (k-rust-a8's ruling for t409 at an equation, rule [t409-unstated-ends] at the
+#   application): where the classes disagree on an application's value, the application stays
+#   unevaluated and the end holds it as a pattern (../SCHEMA.md 2.3, "A value the text names none
+#   of"). d steps to f(a), the pattern Lblf{}(Lbla{}()), which in every model of the text denotes
+#   exactly f(a)'s value there, b or c, one element in each. Then f(a) is matched against the one
+#   rule's left side d: in every model f(a) is b or c, and b and c are each apart from d (the written
+#   \not(\and(b, d)) and \not(\and(c, d))), so no element of f(a) is in d in any model, no rule
+#   applies, and the state is final (kk:t06-final-configuration). So the end is finals
+#   [Lblf{}(Lbla{}())], exact in every model of the union of the classes: in a model where e's number
+#   is below 50 it denotes {b}, where above, {c}, the ends each class's run reaches. (From KDROWS3 to
+#   KDROWS3c kore.k answered the interim unsupported("KK-EQ-SILENT") here, the ends combined at the
+#   run's end; before KDROWS3 it forked on the three readings, whose ends {b}, {c} and no model
+#   differ, and answered open("kk:t409-priority-not-numeral"), the strict end of the written text,
+#   which [ruling.kore] still states.)
+#   The reading the end rests on: kk:t409-priority-not-numeral#unstated, the registry's decided
+#   default, which this branch's [[end]] records in its `defaults` key (a single other key states the end).
+#   The alternatives part from it: under unread-is-50 e has 50, the tie above, no model by no settled
+#   entry, the interim unsupported("KK-EQ-NO-MODEL") (mutation t409-unread-is-50-taken); under
+#   as-integer e has -1, below 50, and the end is {b} (mutation t409-as-integer-taken).
 
 [inputs]
 DEF = { "$file" = "c21-t409-equation.kore" }
@@ -28,4 +50,4 @@ MODULE = "C21-T409-EQUATION"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t409-priority-not-numeral\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

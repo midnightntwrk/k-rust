@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c271-strslice-rfindchar-neg (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C271-STRSLICE-RFINDCHAR-NEG"
+argument = '''
+The text: c270-strslice-t172-rfindchar-past's, with the rewrite axiom go => c(rfch("ab", "b", -1)).
+rfch is STRING.rfindChar at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test,
+as in c270.
+The value of rfch("ab", "b", -1). The search string is not empty, so 1894 does not apply, and by 1893
+rfindChar applies rfindString at its own index. -1 is below 0: kk:t494-rfind-out-of-range's point
+below zero, whose reason (4) gives rfindChar its answer. The text's reading, under the decided
+direction at-or-before, is -1: no position at or before -1 holds a character. The registry row
+departs from it to rest (KCore's staged registry row rfind-below-zero, kind depart), which asserts
+no value and so contradicts no reading, one rule for both
+hooks (kore.k section 11, [t494-below-zero-rest], rfindCharDom): the application stays a residual of
+unknown definedness (hookRestBy). As at c269-strslice-rfind-neg, go's rule applies at go under t03's
+decided default applied-blocks, and in every model c(rfch("ab", "b", -1)) denotes exactly the
+finals, its definedness condition absorbed (../SCHEMA.md 2.3, CONDNF). The end is that one final,
+unconditioned.
+What this control tells. t494-below-zero-below-zero-not-found-taken gives {c(-1)} and
+t494-below-zero-below-zero-no-value-taken {} here too: the below-zero rule is rfindChar's as well
+as rfindString's.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblrfch{}(\dv{SortT{}}("ab"), \dv{SortT{}}("b"), \dv{SortN{}}("-1")))']

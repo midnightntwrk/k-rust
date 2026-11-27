@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c204-strslice-t170-substr-reversed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
+#   declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constants go and
+#   c of one argument at T; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0))); and the one rewrite axiom go => c(sub("abc", 2, 1)). The run starts at go.
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
+#   by their sort hooks, and sub passes t405 (2)'s test at the sorts K's text states STRING.substr at,
+#   (String, Int, Int) : String (domains.md:1758).
+#   The value of sub("abc", 2, 1). startIndex 2 is greater than endIndex 1: kk:t170-substr-invalid-indices's
+#   point, unsettled, its readings empty-string (the interval [2..1) holds no index and the value is
+#   "") and rest (the symbol is total, the value is one string no sentence names). The two give
+#   different ends at go's step: {c("")} under empty-string; under rest a c-term at a string no
+#   sentence names. So the point is open, and no registry row decides it: kore.k answers the point's
+#   ticket, KK-WAVE0-S2-SUBSTR-REVERSED, the interim of that open end (kore.k section 11, STRSLICE).
+#   What this control tells. Under empty-string the end is {c("")}; under rest kore.k, which carries no
+#   value no sentence names, answers KK-WAVE0-S2-STR-UNNAMED. Neither is the point's ticket.
+
+[inputs]
+DEF = { "$file" = "c204-strslice-t170-substr-reversed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C204-STRSLICE-T170-SUBSTR-REVERSED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SUBSTR-REVERSED\\\"\",\"String\"))" } }]

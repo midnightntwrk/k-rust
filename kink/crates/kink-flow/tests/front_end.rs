@@ -600,6 +600,7 @@ fn next_steps_name_the_front_end_command() {
         Some("baseline-findings"),
         Some("mutant-findings"),
         Some("inconsistent-mutant"),
+        Some("consistency-open"),
         Some("host-stack-refused"),
         Some("outcome-conflict"),
         Some("baseline-mismatch:add"),

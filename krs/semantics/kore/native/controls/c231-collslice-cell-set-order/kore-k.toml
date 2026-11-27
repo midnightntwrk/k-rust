@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c231-collslice-cell-set-order.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   HOOK-PLAN.md section 5 (e), slice C3 (node COLLSLICE): a Set cell collection's value stands in a
+#   done end in ../SCHEMA.md 2.3's normal form, as a library Set's does (c67).
+#   The text: c230's signature. I declared with hook{}("INT.Int"); XS with hook{}("SET.Set"), its
+#   element{}() attribute naming xitem; x at (I) : XCell and xs at (XS) : S, each declared with cell{}(),
+#   constructor{}(), functional{}() and injective{}(); xunit, xitem and xconcat with hook{}("SET.unit"),
+#   ("SET.element") and ("SET.concat") at () : XS, (XCell) : XS and (XS, XS) : XS, xconcat also carrying
+#   idem{}(); no axiom. The start is xs(xconcat(xitem(x(2)), xitem(x(1)))).
+#   The signatures. XS fails kk:t405-hook-attribute [ruling.kore] (2)'s test, its element xitem being
+#   declared at (XCell), not (SortKItem{}). It passes (5)'s reader's test, its one statement: (a) XS is
+#   the argument sort of xs, declared with cell{}(); (b) xitem is declared at (XCell), XCell the result
+#   sort of x, declared with cell{}(). So XS is a cell collection's sort, and xunit, xitem and xconcat
+#   are its unit, element and concatenation ((5), "The convention at a sort S that passes"): the values
+#   of XS are the finite collections of instances, sets (kk:t34-collection-values at XS).
+#   The items. \dv{I}("2") and \dv{I}("1") are literals of two integers, apart (kk:t405-hook-attribute
+#   [ruling.kore] (3) and D; reason (11)). x(2) and x(1) are one element each by functional{}()
+#   (kk:t397-functional-attribute-alone's decided default functional-axiom, as at c230). x carries
+#   constructor{}(), the one symbol of XCell to do so: kk:t396-ctor-attribute-alone's registry default
+#   constructors-for-sort states x one way, and so does every reading of t396 here, no sentence of the
+#   text equating terms of x (t396 reason (4), as at c124). So x(2) and x(1) share no element: their meet
+#   is in x of \and(2, 1), and that conjunction is empty. They are two instances, apart.
+#   The value. xitem(x(2)) and xitem(x(1)) are the collections of one instance each; with no instance in
+#   common, (5) states their concatenation as the collection of both, {x(1), x(2)}, at every reading of
+#   kk:t207-hook-result-sort, whose point is an instance in common. xs, a constructor, applied to that
+#   value is one value, and no axiom applies to it: the one state reachable is final (kk:t06-final-
+#   configuration), and the end is one final, the start's value.
+#   The written form. Two terms of the same instances denote one set, whatever their order
+#   (kk:t34-collection-values [ruling.kore] (2)(b)), so the final is written in ../SCHEMA.md 2.3's normal
+#   form of a collection, which applies at XS by (5)'s reader's test, the one statement of that test that
+#   SCHEMA 2.3 cites: the operands of xconcat flattened and right-nested, in the order of 2.3, units
+#   dropped. The two operands are applications of one symbol, xitem, with no sort parameter, so they
+#   compare by their children: x, then a \dv of one sort, I, so by the string's code points, and "1" is
+#   before "2". The final is xs(xconcat(xitem(x(1)), xitem(x(2)))), its items in the other order than
+#   the start writes them: the control fails where the writer leaves a cell collection unordered.
+
+[inputs]
+DEF = { "$file" = "c231-collslice-cell-set-order.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C231-COLLSLICE-CELL-SET-ORDER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblxs\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblxconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblxitem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblxitem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -1,5 +1,6 @@
 id = "t491-anywhere-production-value"
 kind = "text"
+family = "attributes"
 subject = "A K production with no function attribute over which an anywhere rule stands (an indexing expression E [ Es ], the rule E [ .Exps ] => E [anywhere]), and an application of it that no rule or equation reduces, a() [ 1 , .Exps ], on the right side of the run's one step: whether that application is a value of its sort, or may denote nothing. And what kompile writes for the production's symbol."
 rests_on = ["kk:t490-anywhere-symbol-attribute", "kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t14-total-no-equation", "kk:t108-kompile-options", "kk:t05-rule-ensures-result", "kk:t03-applied-rule-blocks", "kk:t493-injective-attribute-alone"]
 
@@ -102,12 +103,14 @@ name = "is-value"
 statement = "A production with no function attribute under an anywhere rule is still a constructor production (user_manual.md:1338-1340; 02_basics/README.md:152-155), and what K's text states of constructor terms holds of its terms: at arguments that have values, its application has at least one value (kk:t400-ctor-functional (2)). Where no rule or equation reduces it, it is an element of its sort that no sentence names; whether exactly one is kk:t400-ctor-functional's point. The reading is of the value only: it states no no confusion of the symbol."
 answer = "a() [ 1 , .Exps ] denotes at least one element of Exp, unnamed (exactly one under kk:t400-ctor-functional's one-value). The run steps go() to done(a() [ 1 , .Exps ]), and that is the end: <k> done(a() [ 1 , .Exps ]) </k>."
 consequence = "The step's right side always has a value, so the step applies in every model, and the end holds the unnamed application. In the kompiled text this reading is kompile's translation of idx ([ruling.kore] (1), (4)): idx a generator of Exp, a disjunct of Exp's no-junk axiom (kore.txt:364-374), and idx's functional axiom (kore.txt:294-299), which states the value, its at-most-one half being kk:t400-ctor-functional's one-value; and no no-confusion axiom of idx, which this reading does not state either."
+value = "some"
 
 [[reading]]
 name = "may-denote-nothing"
 statement = "K's text gives a constructor production's term a value through user_manual.md:1443-1455 (kk:t400-ctor-functional (2)), and a production under an anywhere rule, a constructor only modulo that rule's axioms (kk:t400-ctor-functional (1)), is not said to be reached by that account (reason (3)). With no other sentence giving its term a value, where no rule or equation reduces its application K's text states nothing of what it denotes, and in each model it is any subset of its sort's carrier, the empty set included."
 answer = "a() [ 1 , .Exps ] may denote nothing. In a model where it denotes nothing, the step's right side denotes nothing and the rule gives go() no successor (kk:t05-rule-ensures-result); go() is then final or not as kk:t03-applied-rule-blocks's readings say. In a model where it denotes elements, the end is done(a() [ 1 , .Exps ])."
 consequence = "The end is no longer one end in every model: go() has no successor where the application is empty. In the kompiled text, idx's written functional axiom states a value this reading does not: under it that axiom is a sentence K's text does not state."
+value = "some-or-none"
 
 [[observe]]
 file = "kore.txt"
@@ -128,3 +131,9 @@ text = "Kompiled with --backend llvm (kompile.txt). The command this catalogue u
 [[note]]
 implementation = "kore.k"
 text = "Not run by this lane. By native/README.md ('Matching', and the KK-WAVE0-S2-ATTR row), the native kore.k takes a symbol's one-value fact from a written functional axiom, names t396's or t397's point only at constructor{}() and functional{}(), and reads anywhere only among a rewrite axiom's attributes (KK-WAVE0-S2-ATTR); kore.k's own text was not read for a test of anywhere{}() on a declaration. The equation axiom kompile writes for the anywhere rule is over a symbol without function{}(). What kore.k answers on a case over this text is for the record step."
+
+[default]
+parameter = "anywhere-production-value"
+reading = "is-value"
+decided_by = "KCore"
+reason = '''A production with no function attribute under an anywhere rule is still a constructor production (user_manual.md:1338-1340), and what K's text states of constructor terms holds of its terms: at arguments with values, its application has a value (kk:t400-ctor-functional (2); exactly one under constructor-term-value-count). The anywhere attribute adds no sentence (kk:t490-anywhere-symbol-attribute, settled). "Distinct unless an equation equates them" is not a reading: it is not a set of sentences but a choice of one model, so it is no alternative here. The sentence-level "still a constructor" (no-confusion and no-junk with the head) has no model whenever an anywhere rule equates the head's term to another constructor term (t491's case).'''

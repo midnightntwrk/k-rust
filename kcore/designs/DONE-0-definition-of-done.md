@@ -556,3 +556,25 @@ The evidence for all 74 parts, including the surviving checks within mixed parts
 
 *Amended 2026-11-27.* The catalogue deleted the encoded `kore.k` and the `MUTATIONS.toml`, `kill-matrix.json` and `kink.lock` cited in the `KK` table entry.
 For the KORE in K entry in `scoreboard_rows`, KCore pins its K copy at `kk/kk.k` (`kk/PIN.toml`) and checks the committed text in `examples/ref-kk`, kompiled from the catalogue source recorded in `test/kk-kompile.toml`.
+
+## Amendment 2026-11-27 — what an accepted census row establishes
+
+For C14, an accepted row records `tieCheck Rs Cs k c = true` for the text, parsed semantics and readings on that row.
+Given `SchemaDvArity`, `SchemaDomains` and `SchemaFallback` at that pair, every interpretation on an inhabited carrier satisfying the selected text theory satisfies Γown (`ClosureMatch.lean`, `own_of_tieCheck`).
+This implication supplies no model-existence witness.
+The detached registry has a separate guarantee. Under `coreOK`, `FnDet` and `detachedB`, each Γown model extends along an injection to a model of the full theory that preserves the own symbols and application on the image (`ConsConservative.lean`, `registry_conservative`).
+
+The step guarantee (`SpecSoundStep.lean`, `specSound_tieCheck`) requires all three schemas for every accepted pair under the selected readings.
+It applies to every step from x to y by rule r with substitution σ, under `coreOK`, `FnDet` and the rule and clause condition decisions.
+It concludes that the source has a successor in the rule family and that the target belongs to the family.
+The last conjunct gives that target as a successor when the rule has no existential variables.
+
+In `tiecount`, `hypotheses` gives the discharge status and evidence for `tieCheck`, the three schemas at each scope, `coreOK`, `FnDet`, and the rule and clause decisions.
+`undischarged` lists the outstanding side conditions and `guarantee` names the accepted row's model claim.
+The local schema columns concern this pair. The columns with suffix `_all` concern every accepted pair.
+`schemaDvArity` supplies literal arity at both scopes.
+The `quantified` field describes the inhabited carriers (`Inhabited`), interpretations satisfying the selected theory (`modelOfTheory`) and individual rule steps (`StepBy`) over which the theorems range.
+For an accepted row, `verdict` is unconditional exactly when `undischarged` is empty, and conditional otherwise.
+The census summary counts only accepted rows.
+At main `197a758884`, the 110 accepted rows give **0 unconditional / 110 conditional**.
+All 110 still require the full domains and fallback schemas at their own pair. Individual certified literal graphs, singleton denotations and distinctions cover parts of the domains schema.

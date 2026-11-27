@@ -1,5 +1,6 @@
 id = "t361-rule-lhs-ceil-fn-rejected"
 kind = "text"
+family = "validity"
 subject = "A function application under #Ceil in a rewrite rule's left side, go(X) #And #Ceil(1 /Int X) => done: whether the K text has a KORE text."
 origin = "kcore-spec fixture e3-ml-rule-lhs-ceil"
 

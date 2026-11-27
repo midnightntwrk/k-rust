@@ -1,5 +1,6 @@
 id = "t313-eq-exists-determined"
 kind = "text"
+family = "connectives"
 subject = "Existential equations whose value the text may determine: a binder the body does not hold, p(X:Bool) => #Exists Z:Int. X and q(X:Int) => #Exists Z:Int. X; a binder named like the argument, pa(X) => #Exists X:Bool. X, pa not total; a total fb() => #Exists B:Bool. (B #And #Not({B #Equals false})); and a nested binder under notBool, fn(X) => #Exists B:Bool. notBool(#Exists C:Bool. (C #And {C #Equals B})), fn not total. What each equation states."
 origin = "kcore-spec fixtures e3-eq-exists-unheld-ml (p), e3-eq-exists-unheld-arg-ml (q), e3-eq-exists-argname-ml (its p named pa) and e3-eq-exists-nested-ml (its f named fn); fb is k1b-decisions.md X48's shape B (decision-ex-boolclosed.md)"
 rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t121-eq-rhs-exists-ml", "kk:t192-sort-no-constructor", "kk:t235-req-not-term", "kk:t244-eq-many-valued-no-functional"]

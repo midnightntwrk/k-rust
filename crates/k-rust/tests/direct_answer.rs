@@ -100,7 +100,12 @@ fn every_malformed_native_program_is_refused_naming_its_entry() {
         }
         seen += 1;
     }
-    assert_eq!(seen, 26, "the native flow's malformed programs");
+    // Not the corpus size, which krs grows: only that the sweep found a program to answer.
+    assert!(
+        seen > 0,
+        "the sweep found no malformed native program under {}",
+        catalogue().join("malformed").display()
+    );
 }
 
 /// A valid text whose load fails is no refusal: validity names no entry, so the load's own error
@@ -539,8 +544,12 @@ fn a_marks_answer_names_its_row() {
         )
     };
     assert!(
-        listed(json!({"hook": "STRING.base2string", "class": "letter-case", "row": "letter-case"}))
-            .contains("(letter-case, row letter-case)")
+        listed(json!({
+            "hook": "STRING.base2string",
+            "class": "letter-case",
+            "row": "base2string-letter-case"
+        }))
+        .contains("(letter-case, row base2string-letter-case)")
     );
     let unrowed = listed(json!({"hook": "MYHOOKS.off", "class": "outside-domain"}));
     assert!(unrowed.contains("(outside-domain)"), "{unrowed}");
@@ -548,11 +557,11 @@ fn a_marks_answer_names_its_row() {
     let on_path = cause(
         json!({}),
         json!([{"state": "a", "depth": 1, "trace": [], "diagnostics": [{
-            "kind": "implementation-chosen-value", "hook": "STRING.substr",
-            "class": "outside-domain", "row": "substr-off-range"}]}]),
+            "kind": "implementation-chosen-value", "hook": "STRING.rfind",
+            "class": "outside-domain", "row": "find-start-off-range"}]}]),
     );
     assert!(
-        on_path.contains("(outside-domain, row substr-off-range)"),
+        on_path.contains("(outside-domain, row find-start-off-range)"),
         "{on_path}"
     );
 }

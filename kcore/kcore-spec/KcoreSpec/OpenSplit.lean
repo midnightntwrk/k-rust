@@ -33,14 +33,13 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 
 /-- An element in `⌈q⌉` (`reqPat`) is in the configuration sort, under any table and valuation. -/
 theorem reqPat_inhSplit {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {tbl : VarTable} {e : Valuation M} {q : Option Kore.Pattern}
-    {m : M} (hm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) q)).interpret I e m)
+    {m : M} (hm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) q)).interpret I e m)
     (tbl' : VarTable) (e' : Valuation M) :
     (KoreAML.inhOf (KoreAML.trSort tbl' (srtOf c topCellSort))).interpret I e' m := by
   have hD := defOK hI
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
   obtain ⟨σC, hσC1, hσC2⟩ := sortSing hI (top_numbered (c := c))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   have hSC : ∀ (tb : VarTable) (ev : Valuation M) b, (KoreAML.trSort tb (srtOf c topCellSort)).interpret I ev b ↔
       b = σC := fun tb ev b => by unfold srtOf; rw [trSort_srt]; exact hσC1 b
   have hinh : Inh I σC m := by
@@ -61,14 +60,13 @@ valuation that give the term's variables the same elements.** -/
 theorem reqPat_transferSplit (hI : I ⊧ᴵP Γ c) [OvlOK c] {vs : List KoreAML.Var} {tbl tbl' : VarTable}
     {e e' : Valuation M} {q : Option Term}
     (h : ∀ t, q = some t → ∀ i ∈ varOccs t, e.evalEvar (tbl.ev (keyAt vs i)) = e'.evalEvar (tbl'.ev (keyAt vs i)))
-    {m m' : M} (hm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (q.map (Term.kore c vs)))).interpret I e m)
+    {m m' : M} (hm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (q.map (Term.kore c vs)))).interpret I e m)
     (hm' : (KoreAML.inhOf (KoreAML.trSort tbl' (srtOf c topCellSort))).interpret I e' m') :
-    (KoreAML.tr ⟨tbl', []⟩ (reqPat (srtOf c topCellSort) (q.map (Term.kore c vs)))).interpret I e' m' := by
+    (KoreAML.tr ⟨tbl', []⟩ (reqPat c (srtOf c topCellSort) (q.map (Term.kore c vs)))).interpret I e' m' := by
   have hD := defOK hI
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
   obtain ⟨σC, hσC1, hσC2⟩ := sortSing hI (top_numbered (c := c))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   have hSC : ∀ (tb : VarTable) (ev : Valuation M) b, (KoreAML.trSort tb (srtOf c topCellSort)).interpret I ev b ↔
       b = σC := fun tb ev b => by unfold srtOf; rw [trSort_srt]; exact hσC1 b
   cases hq : q with
@@ -127,9 +125,9 @@ theorem famOpen_eqSplit {r : Rule} (hp : c.rulePlainOpen r = true) (σ : Subst) 
     famOpen c r σ = KoreAML.denB (KoreAML.existsAll (srtOf c topCellSort)
       ((canonVars c r.vars).map KoreAML.Var.kore)
       (.and (srtOf c topCellSort) (fixK c r σ (varOccs r.lhs) ++
-        [reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
+        [reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
         [.and (srtOf c topCellSort) [Term.kore c (canonVars c r.vars) r.rhs,
-          reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]]))) := by
+          reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]]))) := by
   obtain ⟨hex, hpre, hpost⟩ := Semantics.rulePlainOpen_top hp
   have hv := filterMap_range_getElem? (canonVars c r.vars)
   rw [canonVars_length] at hv
@@ -163,14 +161,14 @@ theorem freeOf_prioSplit (hrules : ∀ r ∈ c.rules, c.ruleSorted r = true ∧ 
   obtain ⟨hex₀, hpre₀, hpost₀⟩ := Semantics.rulePlainOpen_top hp
   have hparts : ∀ {k : KoreAML.VarKey},
       (k ∈ KoreAML.freeOf [] (Term.kore c (canonVars c r.vars) r.lhs) ∨
-        k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))) ∨
+        k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))) ∨
         k ∈ KoreAML.freeOf [] (Term.kore c (canonVars c r.vars) r.rhs) ∨
-        k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))) →
+        k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))) →
       ∃ i < r.vars.length, k = canonKey c r.vars i := by
     intro k hk
     have hq : ∀ (q : Option Term), (∀ t, q = some t →
         sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) r.vars t = some Srt.bool) →
-        k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (q.map (Term.kore c (canonVars c r.vars)))) →
+        k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (q.map (Term.kore c (canonVars c r.vars)))) →
         ∃ i < r.vars.length, k = canonKey c r.vars i := by
       intro q hqs hk
       cases hq : q with
@@ -223,13 +221,13 @@ theorem rule_partsSplit {M : Type} {I : Interpretation KoreAML.Sym M}
     (hs : c.ruleSorted r = true) (hp : c.rulePlainOpen r = true) :
     ∃ L, prioRuleK c r = .rewrites (srtOf c topCellSort) L
         (.and (srtOf c topCellSort) [Term.kore c (canonVars c r.vars) r.rhs,
-          reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]) ∧
+          reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]) ∧
       (∀ i < r.vars.length, canonKey c r.vars i ∈ KoreAML.freeOf [] L ∧ canonKey c r.vars i ∈ KoreAML.varsOf L) ∧
       (∀ r' ∈ c.rules, r'.prio < r.prio → ∀ i < r'.vars.length, i ∈ r'.leftVars →
         canonKey c r'.vars i ∈ KoreAML.varsOf L) ∧
       ∀ (tbl : VarTable) (e : Valuation M) (a : M), (KoreAML.tr ⟨tbl, []⟩ L).interpret I e a →
         (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e a ∧
-        (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))))).interpret
+        (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))))).interpret
           I e a ∧
         ∀ r' ∈ c.rules, r'.prio < r.prio →
           ¬ (KoreAML.tr ⟨tbl, []⟩ (applies c r' (canonRulePres r'))).interpret I e a := by
@@ -244,16 +242,16 @@ theorem rule_partsSplit {M : Type} {I : Interpretation KoreAML.Sym M}
       have := hcomp r' hr' hlt
       rw [List.isEmpty_iff.mp hce] at this
       exact absurd this List.not_mem_nil
-    refine ⟨.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
-        .ceil C C (.and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))])],
+    refine ⟨.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
+        .ceil C C (.and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))])],
       by rw [prioRuleK_top hex₀ hpre₀ hpost₀]; dsimp only; rw [if_pos hce],
       Model.rule_keys_open hs hp (List.mem_cons_self ..) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))),
       fun r' hr' hlt => absurd hlt (hnone r' hr'), fun tbl e a h => ?_⟩
     rw [tr_and3, KoreAML.interp_sAnd, KoreAML.interp_sAnd] at h
     exact ⟨h.1, h.2.1, fun r' hr' hlt => absurd hlt (hnone r' hr')⟩
-  · refine ⟨.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)), .not C (anyOfC C comps),
-        .ceil C C (.and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))])],
+  · refine ⟨.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)), .not C (anyOfC C comps),
+        .ceil C C (.and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))])],
       by rw [prioRuleK_top hex₀ hpre₀ hpost₀]; dsimp only; rw [if_neg hce],
       Model.rule_keys_open hs hp (List.mem_cons_self ..) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))),
@@ -293,12 +291,12 @@ theorem step_successor_axiomOpen
       (∀ i < r.vars.length, InS I (c.sortName (r.vars.getD i 0))
         (e2.evalEvar (tbl.ev (keyAt (canonVars c r.vars) i)))) ∧
       (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e2 (elemOf c I x.val) ∧
-      (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+      (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
         (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e2 (elemOf c I x.val) ∧
       (∀ r' ∈ c.rules, r'.prio < r.prio →
         ¬ (KoreAML.tr ⟨tbl, []⟩ (applies c r' (canonRulePres r'))).interpret I e2 (elemOf c I x.val)) ∧
       (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.rhs)).interpret I e2 b ∧
-      (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+      (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
         (r.ens.map (Term.kore c (canonVars c r.vars))))).interpret I e2 b := by
   have hIΓ : I ⊧ᴵP Γ c := fun φ hφ => hI φ (Or.inl (Or.inl hφ))
   have hD := defOK hIΓ
@@ -332,7 +330,7 @@ theorem step_successor_axiomOpen
   obtain ⟨L, hPL, hLkeys, hLcomp, hLread⟩ := rule_partsSplit (I := I) hrules hsr hpr
   let C := srtOf c topCellSort
   let vs := canonVars c r.vars
-  let R : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))]
+  let R : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))]
   have hfreeP : ∀ k ∈ KoreAML.freeOf [] (.rewrites C L R), ∃ i < r.vars.length, k = canonKey c r.vars i :=
     fun k hk => freeOf_prioSplit hrules hsr hpr (by rw [hPL]; exact hk)
   rw [hPL] at hφm hoff
@@ -381,7 +379,7 @@ theorem step_successor_axiomOpen
   rw [interpret_conj] at hbody
   obtain ⟨hL, hRm⟩ := hbody
   rw [KoreAML.interp_member hD, he2y] at hRm
-  change (KoreAML.tr ⟨tbl, []⟩ (.and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))])).interpret
+  change (KoreAML.tr ⟨tbl, []⟩ (.and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))])).interpret
     I e2 b at hRm
   rw [tr_and2, KoreAML.interp_sAnd] at hRm
   obtain ⟨hl, hreq, hcomp⟩ := hLread tbl e2 _ hL

@@ -353,16 +353,23 @@ fn a_hooked_equation_head_is_withdrawn_through_a_variable_sort() {
     }
 }
 
-/// Review 2, N1 (R1.4): a total injective `pin : S -> Int` into the hooked sort `Int` pins the
-/// heads an `S` can hold, the hooked `hw` included, with no pair at all.
+/// Review 2, N1 (R1.4) under the kk:t493 ruling: a total `pin : S -> Int` into the hooked sort
+/// `Int` declared `injective` pins nothing. Under the decided unique-output reading the
+/// attribute states one value per application, which totality already gives, so the model may
+/// collapse `pin` onto one literal and the hooked `hw` an `S` can hold keeps its claim, exactly
+/// as without the attribute. (Under the injectivity-axiom reading `pin` had to map each new
+/// element to a fresh literal and withdrew `hw`.)
 #[test]
-fn a_hooked_equation_head_is_withdrawn_through_a_pin() {
-    let definition = hooked_head(
+fn a_hooked_equation_head_is_not_withdrawn_through_a_declared_injective_function() {
+    for declaration in [
         r#"hooked-sort SortInt{} [hook{}("INT.Int")]
         symbol pin{}(SortS{}) : SortInt{} [function{}(), functional{}(), total{}(), injective{}()]"#,
-    );
-    assert!(tainted(&definition, "hw"));
-    assert_withdrawn_alike(&definition, "hw");
+        r#"hooked-sort SortInt{} [hook{}("INT.Int")]
+        symbol pin{}(SortS{}) : SortInt{} [function{}(), functional{}(), total{}()]"#,
+    ] {
+        let definition = hooked_head(declaration);
+        assert!(!tainted(&definition, "hw"), "{declaration}");
+    }
 }
 
 /// `w3(X, Y, z) = m(X)` and `w3(z, Y, Z) = m(s(Y))`, which overlap at `w3(z, Y, z)` and do not

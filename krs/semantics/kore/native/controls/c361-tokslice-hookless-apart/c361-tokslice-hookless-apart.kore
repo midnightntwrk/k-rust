@@ -1,0 +1,7 @@
+[]
+module C361-TOKSLICE-HOOKLESS-APART
+  // K is declared with hasDomainValues and no hook: the written form of a token sort with no hook
+  sort SortK{} [hasDomainValues{}()]
+  // the token k1 steps to the token k3
+  axiom{} \rewrites{SortK{}} (\dv{SortK{}}("k1"), \dv{SortK{}}("k3")) []
+endmodule []

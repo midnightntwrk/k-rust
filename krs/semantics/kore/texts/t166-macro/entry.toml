@@ -1,5 +1,6 @@
 id = "t166-macro"
 kind = "text"
+family = "frontend"
 subject = "Productions tagged macro, macro-rec, alias and alias-rec, with one rule each, used in a function equation: what the kompiled text holds of them."
 retro = ["S5"]
 origin = "kcore-spec fixture e2-macro"

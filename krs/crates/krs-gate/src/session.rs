@@ -1243,7 +1243,8 @@ mod tests {
 
     #[test]
     fn retaining_responses_keep_the_open_values_the_run_read() {
-        let marks = json!([{"hook": "STRING.base2string", "class": "letter-case"}]);
+        let marks =
+            json!([{"hook": "STRING.base2string", "class": "letter-case", "row": "letter-case"}]);
         let mut backend = marked_backend();
         let request = json!({"id": "run", "operation": "execute", "pattern": "initial{}()"});
         let (full, _) = execute(&mut backend, &request).unwrap();
