@@ -233,13 +233,6 @@ function = "ticketCollArg"
 prose = "MAP.concat, MAP.lookup or SET.concat (C1), at a passing signature, at a collection argument that is no term of its unit, element and concatenation symbols: a constructor at a collection sort (kk:t103-ctor-hooked-sort's question) or an unnamed value (decVal, kore.k section 12)."
 
 [[ticket]]
-ticket = "KK-WAVE0-S2-COLL-VALUE"
-family = "KK-WAVE0-S2"
-construct = "collection value outside a lookup"
-function = "ticketCollValue"
-prose = "RETIRED by INTEG-C (a8's ruling on D1-SORT x C1, 2026-11-27): no run answers it. It was answered where a Map or Set term of C1's hooks that has a value stood anywhere but as a lookup's map (under a constructor, as a function's argument, as the start or a right side), while the end's one order of a collection's items (design item D1) was open. D1-SORT wrote that order (kore.k section 13), so such a term now stands as its object term in the order it was built (standing, standTerm, kore.k section 12), which the end writer (endInOrder) and a fork's comparison (endsInOrder) order, and c67-c69's values reach their ends where the step reads the term as one element (unverified by a run, INTEG-C). The function stays, total, for this row; no rule produces its answer."
-
-[[ticket]]
 ticket = "KK-WAVE0-S2-UNBUILT"
 family = "KK-WAVE0-S2"
 construct = "no construct"

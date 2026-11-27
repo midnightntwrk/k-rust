@@ -4347,18 +4347,16 @@ module KORE-NATIVE
   // and so in an end, which needs one order of a collection's items (HOOK-PLAN 5 (a), design item
   // D1). D1-SORT wrote that order (section 13), so since INTEG-C (a8's ruling on D1-SORT x C1) such a
   // term stands as its object term, its elements' arguments evaluated (standing, standTerm), which
-  // the end writer and a fork's comparison order (section 13); before, it answered unsupported(ticketCollValue()), now retired (its
-  // function stays, produced by no rule of the run; native/TICKETS.toml). One with no value has none
-  // there too. A value that is no collection term (a constructor at a collection
+  // the end writer and a fork's comparison order (section 13); before, it answered the ticket
+  // KK-WAVE0-S2-COLL-VALUE, retired then and deleted with its function once no rule produced it.
+  // One with no value has none there too. A value that is no collection term (a constructor at a collection
   // sort, kk:t103-ctor-hooked-sort's question, or an unnamed value) is ticketCollArg's. A sentence of
   // the text that applies one of these symbols is kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's
   // point, as for H1's hooks (eqTicket: KK-WAVE0-S2-HOOK-EQ). In an equation's premise or right side
   // these hooks are not read (KK-EQ-S1), as H1's are not.
 
   syntax String ::= ticketCollArg()   [function, total, symbol(ticketCollArg)]     // a collection read at a value no unit, element or concatenation term builds
-                  | ticketCollValue() [function, total, symbol(ticketCollValue)]   // retired by INTEG-C: no rule of the run produces it
   rule ticketCollArg()   => "KK-WAVE0-S2-COLL-ARG"
-  rule ticketCollValue() => "KK-WAVE0-S2-COLL-VALUE"
 
   // C1: the hooks and the sorts K's text states each at (domains.md:240-271, 721-737).
   syntax CollSort ::= "collMap"   [symbol(collMap)]
@@ -4451,7 +4449,7 @@ module KORE-NATIVE
     requires F in_keys(cxSy(Cx))
   rule lookupAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: none reaches it
   // A collection term outside a lookup (INTEG-C, a8's ruling on D1-SORT x C1, 2026-11-27, which
-  // retires KK-WAVE0-S2-COLL-VALUE here): with a value, it stands as its object term, the unit,
+  // retired KK-WAVE0-S2-COLL-VALUE here): with a value, it stands as its object term, the unit,
   // element and concatenation symbols as written and each element's arguments evaluated (standTerm).
   // It is not ordered here: the end writer orders each final (endInOrder, section 13), and the ends
   // of a fork's readings are compared in that order (section 5, the fork), so one value written in
