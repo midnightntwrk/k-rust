@@ -30,11 +30,12 @@
 #   t409: a rewrite axiom with a priority attribute of another form leaves the closure at its sort
 #     open where another rewrite axiom stands at that sort, and alone at its sort keeps every
 #     sentence's form (kk:t409-priority-not-numeral [ruling.kore], "Where it bears")
-#   t410: a rewrite axiom whose priority attributes state two or more numbers has the least of them,
-#     the registry's decided default (kk:t410-two-priority-attributes, parameter
-#     rule-with-two-priorities, default priority-smaller; KDEFAULTS, k-rust-a8's ruling of
-#     2026-11-27), in every run; where the order of two rewrite axioms of its sort is the same under
-#     every stated number, any of them gives that end
+#   t410: a rewrite or equation axiom whose priority attributes state two or more numbers has the
+#     least of them, the registry's decided default (kk:t410-two-priority-attributes, parameter
+#     rule-with-two-priorities, default priority-smaller, its form extended to equation axioms by
+#     KCore, approved by k-rust-a8; KDEFAULTS, k-rust-a8's ruling of 2026-11-27), in every run,
+#     whatever the numbers of the other axioms of its sort or function; where the order of two
+#     rewrite axioms of its sort is the same under every stated number, any of them gives that end
 #   t424: owise{}() beside priority attributes stating one number n other than 200 gives the axiom
 #     the least of n and 200, the registry's decided policy (kk:t424-rewrite-owise-beside-another-
 #     priority, parameter rule-owise-beside-priority, least-candidate: priority-attribute below 200,
@@ -332,6 +333,14 @@ misunderstanding = "kk:t410-two-priority-attributes's reading priority-larger is
   file = "kore.k"
   find = "rule [t410-priority-default]: ruleNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2"
   replace = "rule [t410-priority-default]: ruleNum(nums(N, _, Sp)) => mostOf(Sp) requires size(N) >=Int 2"
+
+[[mutation]]
+id = "t410-equation-priority-larger-taken"
+misunderstanding = "kk:t410-two-priority-attributes's reading priority-larger is taken at its equation axioms: of the numbers one equation axiom's priority attributes state, the larger is its number (against the registry's decided default priority-smaller, parameter rule-with-two-priorities, whose form KCore extended to rewrite and equation axioms, approved by k-rust-a8, 2026-11-27). The point names the site, as t396-stated-laws-only-apart-taken's does: t410-priority-larger-taken is the same reading at rewrite axioms, ruleNum, which equations never reach (their number is eqDecidedNum's), so neither edit covers the other. The edit is eqDecidedNum's rule [t410-priority-default-equation], which gives the span's largest; owise{}() beside two or more numbers is of that form, 200 among its candidates. native/controls/c9-t425-two-priorities kills it (e1 of 40 and 60 beside e2 of 50, premises overlapping at a: the default gives e1 40, f(a) = b and the end {b}; taken, e1 has 60, e2 restricts it, f(a) = c and the end is {c})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t410-priority-default-equation]: eqDecidedNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2"
+  replace = "rule [t410-priority-default-equation]: eqDecidedNum(nums(N, _, Sp)) => mostOf(Sp) requires size(N) >=Int 2"
 
 # --- t424's decided default (KDEFAULTS, KD-PRIO; k-rust-a8's ruling of 2026-11-27) ---------------
 #

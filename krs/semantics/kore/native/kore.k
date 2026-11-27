@@ -2591,7 +2591,7 @@ module KORE-NATIVE
   rule anyEqNum(.List, _) => false
   rule anyEqNum(ListItem(E:EqAx) Es, M) => eqNum(E) ==K M orBool anyEqNum(Es, M)
   // Marks that state two or more numbers: the number is open among the candidates (t12, 5th
-  // bullet; kk:t425-eq-owise-beside-another-priority).
+  // bullet; kk:t410-two-priority-attributes, kk:t425-eq-owise-beside-another-priority).
   rule anyEqOpen(.List) => false
   rule anyEqOpen(ListItem(E:EqAx) Es) => size(candsOf(eqNum(E))) >=Int 2 orBool anyEqOpen(Es)
   rule isNonExec(eqn(_, _, _, _, _, As)) => hasNamed(As, #token("non-executable", "KoreId"))
@@ -2603,26 +2603,45 @@ module KORE-NATIVE
   syntax Int ::= eqNumber(EqAx, Map) [function, total, symbol(eqNumber)]
   rule eqNumber(eqn(I, _, _, _, _, As), Sg)
     => {Sg[pNum(I, numEntryOf(As))] orDefault eqDecidedNum(numOf(As))}:>Int
-  // The decided default (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27):
+  // The decided defaults (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27). Marks that state two or
+  // more numbers leave an equation's number open among them (t12, 5th bullet); two entries rule
+  // the two forms, one each, and the registry decides both, so no number of either form is open
+  // and the run forks on none (numOpen). Section 1 builds the two forms apart (numOfMarks), so
+  // the three rules below hold disjoint Nums: withOwise; nums of two or more numbers; any other.
+  //
+  // kk:t410-two-priority-attributes, parameter rule-with-two-priorities, default priority-smaller,
+  // whose form is a rewrite or equation axiom whose priority attributes state two or more numbers
+  // (KCore's extension of the form to equation axioms, approved by k-rust-a8, 2026-11-27): "The
+  // smaller of the stated numbers holds, whatever the order of the attributes". An equation's
+  // number restricts its premise as a rule's restricts its left side (kk:t12-eq-priority-owise
+  // [ruling.kore]), so the one default serves both; the span's least is the least stated number
+  // whatever the order of the attributes (section 1, joinSpan). owise{}() beside two or more
+  // numbers is of this form with 200 among the candidates (numOfMarks adds it to the Set, as for
+  // rules, kk:t424-rewrite-owise-beside-another-priority (6)). The rule [t410-priority-default-
+  // equation] is ruleNum's [t410-priority-default] for equations. The alternative priority-larger
+  // (mutation t410-equation-priority-larger-taken: the span's largest).
+  //
   // kk:t425-eq-owise-beside-another-priority, parameter equation-owise-beside-priority, policy
-  // least-candidate, picks priority-attribute (N < 200) and priority-owise (N > 200). An equation
-  // whose marks state two or more numbers has the least of them, so no number of that form is
-  // open and the run forks on none (numOpen). For owise{}() beside one number N (withOwise) the
-  // candidates are N and owise's 200, and the least is N, priority-attribute's ("the priority
-  // attribute's number holds"), where N < 200, and 200, priority-owise's ("owise's number holds"),
-  // where N > 200; at N = 200 the two agree. Marks of two or more priority attributes, with or
-  // without owise{}(), have the least stated number (200 among them where owise{}() stands), the
-  // same policy (the [owise] rule). A number of one candidate is that candidate; t409's form
-  // (badNum) is forked on before it is read here (numOpen). The alternatives, each at the
-  // instances where it is not the policy's pick: priority-attribute at N > 200 (mutation
+  // least-candidate, picks priority-attribute (N < 200) and priority-owise (N > 200): owise{}()
+  // beside priority attributes that state one number N (withOwise), whose candidates are N and
+  // owise's 200. The least is N, priority-attribute's ("the priority attribute's number holds"),
+  // where N < 200, and 200, priority-owise's ("owise's number holds"), where N > 200; at N = 200
+  // the two agree (and numOfMarks builds no withOwise). The alternatives, each at the instances
+  // where it is not the policy's pick: priority-attribute at N > 200 (mutation
   // t425-priority-attribute-taken: N) and priority-owise at N < 200 (mutation
-  // t425-priority-owise-taken: 200). No hypothesis of t425 is read (section 14).
+  // t425-priority-owise-taken: 200).
+  //
+  // A number of one candidate is that candidate, the least of its span, with no choice to make
+  // (the [owise] rule, unlabelled as ruleNum's is); t409's form (badNum) is forked on before it is
+  // read here (numOpen). No hypothesis of t410 or t425 is read (section 14).
   syntax Int ::= eqDecidedNum(Num) [function, total, symbol(eqDecidedNum)]
   rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, Sp)) => leastOf(joinSpan(Sp, span(200, 200)))
-  rule [t425-least-candidate]: eqDecidedNum(M) => leastOf(spanOf(M)) [owise]
+  rule [t410-priority-default-equation]: eqDecidedNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2
+  rule eqDecidedNum(M) => leastOf(spanOf(M)) [owise]
   // An equation whose number is open: a priority attribute of kk:t409-priority-not-numeral's form
   // (widened to equation axioms, its reason (6)). Marks stating two or more numbers
-  // (kk:t425-eq-owise-beside-another-priority's form) leave none open (eqDecidedNum).
+  // (kk:t410-two-priority-attributes's form, kk:t425-eq-owise-beside-another-priority's) leave none
+  // open (eqDecidedNum).
   syntax Bool ::= numOpen(EqAx) [function, total, symbol(numOpen)]
   rule numOpen(E:EqAx) => eqNum(E) ==K badNum
   syntax String ::= numEntryOf(List) [function, total, symbol(numEntryOf)]   // an equation's attributes
@@ -3289,8 +3308,8 @@ module KORE-NATIVE
   //     Id kk:t409-priority-not-numeral (a priority attribute of another form; its readings
   //     unread-is-50, unstated and as-integer, kk:t409 [ruling.kore], read of the equation by its
   //     reason (6)). Its readings are numbers (numReadings). Marks stating two or more numbers
-  //     (kk:t425-eq-owise-beside-another-priority) take the registry's decided default, the least
-  //     candidate, and fork on none (eqDecidedNum, section 6);
+  //     (kk:t410-two-priority-attributes, kk:t425-eq-owise-beside-another-priority) take the
+  //     registry's decided defaults, the least candidate, and fork on none (eqDecidedNum, section 6);
   //   pNonExec: kk:t214-eq-nonexec-owise's in-order (true: a non-executable equation is numbered
   //     as any) or outside-order (false: it neither restricts nor is restricted), one reading
   //     for the text;
@@ -3331,7 +3350,7 @@ module KORE-NATIVE
   // reads an equation's number only through its order against the numbers of f's other equation
   // axioms (the walk, section 7; kk:t12-eq-priority-owise [ruling.kore]: only f's own equations
   // restrict), so one number of each class of that order stands for the class. The one open form
-  // is t409's (numOpen; t425's takes its decided default, eqDecidedNum, section 6): unstated gives
+  // is t409's (numOpen; t410's and t425's take their decided defaults, eqDecidedNum, section 6): unstated gives
   // every natural number, so every class: below the least sibling number q1 (q1 - 1, where q1 is
   // above 0), each sibling number, one between two that leave a gap, and one above the largest;
   // with unread-is-50's number (50, or 200 where owise{}() stands, kk:t409 [ruling.kore]) and
