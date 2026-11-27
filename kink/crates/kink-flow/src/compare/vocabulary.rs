@@ -14,6 +14,12 @@ pub struct CompareOptions {
     pub lock: Option<PathBuf>,
     /// `--locked`: compare the section the run would write with the file's, and write nothing.
     pub locked: bool,
+    /// `--explain`: explain each difference by the mutants whose recorded end matches the
+    /// answer ([`explain`]).
+    pub explain: bool,
+    /// `--mutations MUTATIONS`: the mutation list `--explain` reads; `None`, the flow's
+    /// `[mutations] lists`.
+    pub mutations: Option<PathBuf>,
 }
 
 /// How a run of an implementation ended, by its own answer.

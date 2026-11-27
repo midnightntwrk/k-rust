@@ -3986,7 +3986,7 @@ A store publishes a record by renaming a file over its path, which replaces the 
 A manifest or specification that is refused, a declared `krs` patterns package that cannot be compiled, and a query the command could not ask refuse the command (`refusal: {stage, detail}`, exit 2).
 Otherwise it exits 1 where a candidate's expectation is `does-not-hold`, else 3 where an outcome is `unknown` or an expectation `inconclusive`, else 0, each joined with what `--compare` could not ask (2) or did not decide (3).
 
-## Comparing implementations: `kink-flow compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--cache DIR] [--output json|text|verdicts]`
+## Comparing implementations: `kink-flow compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--cache DIR] [--explain [--mutations MUTATIONS]] [--output json|text|verdicts]`
 
 A corpus states what its system does on each of its programs.
 Another implementation of the system (an emulator, a hardware model, a port) is compared with the definition over the same programs, inputs and `[stop]` by declaring it in `FLOW.toml`; a program added to the corpus is compared with no other edit.
@@ -4383,9 +4383,36 @@ A `different` a view waiver covers is 0, and a waiver whose verdict is `equal` (
 A check row's status is its own ("Checks between subjects"): a required check's `does-not-hold` is 1, its `inconclusive` has its reason's status (`too-few-answers` 0, `undecided` and `domain-undecided` 3, `compared-nothing` 2), a check reported only gives 0, `holds` and `waived` are 0, and a lapsed check waiver is 1 whether or not the check is required.
 The command exits with the join of its rows, of its check rows, of its lock ("Exit status"; `stale` 1, `undecided` 3, a lock that does not decode or cannot be written 2) and of its answer records (a record `--locked` finds missing 1, one that cannot be written or an unreadable file 2), 2 for a refusal: an implementation the front end cannot compare (`unsupported-front-end`: under kink-flow's own, which reads K terms, one that needs typed values ("Comparing implementations on a K flow"); run `krs kink compare`), a check whose implementations the front end cannot compare with each other (stage `check`, `unsupported-front-end`), a manifest with no `[[implementation]]` (`no-implementation`), an `--only` name it does not declare (`unknown-implementation`), a declaration the definition refutes (`declaration`), an unreadable `identity` file (`identity`), and a refused specification.
 
+### Explaining a difference: `--explain`
+
+`--explain [--mutations MUTATIONS]` lists, beside each difference, the mutants of a mutation list (`MUTATIONS`, read as `run` reads its operand; else the flow's `[mutations] lists`; with neither the command is refused, stage `explain`, reason `no-mutations`) whose own end at the program matches the leg's answer.
+A mutant is the specification with one alternative reading, so a matching mutant is the hypothesis that the leg reads the text as it does.
+"Matches" is compare's own judgement with the mutant's side in the definition's place: the view's verdict against the mutant would be `equal`, through the same cells, acceptance rule and refusal comparison. No other equality is used.
+
+The mutant's ends are those `run` keeps in the cache's `mutant-ends/` store, under the key `run` writes them by (the ends context, the mutation's identity, the program's digest), read only where the record validates, serves the program's bound of polls and holds every end of the mutant's run as data under both definitions; nothing is run.
+First-kill `run` records a mutant's ends only up to its first kill, and `run --full` every cacheable cell; a mutation that does not resolve, an unkillable weakening, one without an identity and a generated grammar set have none.
+
+A difference is a view entry whose verdict is `different` (waived or not; snapshot and metric views excepted), and a check row that is `does-not-hold` or `waived`; `incomplete`, `agree-incomplete`, `could-not-apply` and `not-compared` give no value to match.
+Each mutant `matches`, `differs`, or is not read (its record is missing or no side, or the view compares nothing against it).
+The entry's `explain` is `{outcome, matching, unread: [{mutation, reason}], readings}`, `readings` the answer's own:
+
+| `outcome` | Meaning |
+| --- | --- |
+| `explained` | Some mutant matches; `matching` names each, in the list's order. |
+| `unexplained` | Every mutant of the list was read and differs. |
+| `open` | No mutant read matches, and some are not read: run `run --full` to record them. |
+| `not-recorded` | A trace view: the store keeps no channel values. |
+| `no-answer` | The difference rests on no answer (a crash). |
+
+A check row's `explain` holds one such object per class without the specification, with its `subjects`, judged on the class's first subject (equality is transitive on the row's common part).
+A waived difference keeps its waiver and is explained beside it: the ruling is the decision, and the matching mutant the reading it accepts.
+The document's `explanations` is `{mutations, mutation_count, store, records_read, summary}` (`store`: why the store is off, else null), and `--output text` prints an entry's explanation on its verdict line.
+An explanation is derived evidence, a function of the cache: it changes no verdict, status, waiver outcome, lock row or answer record, and without `--explain` the document is as before.
+
+
 ### The document
 
-`schema` `kink-flow-compare`, `evidence` (`"testing"`: its verdicts are tests of one build on these programs), the builds (`k_rust_revision`, `profile`, `kink_build`, `z3`), `spec`, `refusal` (`{stage, reason, detail}` or null), `implementations` (each declaration as written, its `identity` with `sha256`), `programs` (each program's baseline `{id, class, cause, cached, cache_error}`), `stop` and `result.not_compared` (the cells the ends leave out), `rows` and `summary`, `records` where a selected implementation declares `answers` ("Committed answer records"), and `check_declarations` and `checks` where the flow declares a `[[check]]` ("Checks between subjects"), with `waivers` where a view or check waiver is evaluated.
+`schema` `kink-flow-compare`, `evidence` (`"testing"`: its verdicts are tests of one build on these programs), the builds (`k_rust_revision`, `profile`, `kink_build`, `z3`), `spec`, `refusal` (`{stage, reason, detail}` or null), `implementations` (each declaration as written, its `identity` with `sha256`), `programs` (each program's baseline `{id, class, cause, cached, cache_error}`), `stop` and `result.not_compared` (the cells the ends leave out), `rows` and `summary`, `records` where a selected implementation declares `answers` ("Committed answer records"), and `check_declarations` and `checks` where the flow declares a `[[check]]` ("Checks between subjects"), with `waivers` where a view or check waiver is evaluated, and `explanations` under `--explain` ("Explaining a difference").
 Each row is one (implementation, program): `{implementation, program, required, request_sha256, answer: {end, reason}, cached, answer_source, failure, wall_ms, clock_stopped, views}` (a `rejected` answer's also `message` and `refused`, an answer's `metrics` where it states them), `request_sha256` the SHA-256 of the request's canonical JSON, `answer_source` where the answer came from (`record`, its committed record; `cache`, the result cache; `run`, a run of the implementation, failed or not; null where nothing was asked), `cached` whether the answer was stored rather than run (`answer_source` `record` or `cache`; its `wall_ms` is then null), `clock_stopped` the run the clock stopped that the row rests on (`baseline`, `start`, `implementation`, or null), and each entry of `views` `{view, required, verdict, difference, reason, detail, omitted, status, distance}`.
 Each program's baseline is `{id, class, cause, cached, not_cached, cache_error}`.
 `summary` counts the verdicts (`verdicts`, and `required`, of the required views) and the `failures`, and gives each (implementation, view)'s agreement over the programs (`views`: `{implementation, view, required, compared, agreeing}`, `compared` the programs whose verdict is not `not-compared`, `agreeing` those of them that are `equal`, or `agree-up-to` with every horizon the definition's); a run that gave no answer has no verdict and counts in neither, and an `outside-domain` entry is counted in no member of `summary`.
