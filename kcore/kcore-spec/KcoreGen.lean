@@ -291,27 +291,9 @@ partial def termSize : Term → Nat
 
 /-! ## Run certificates from krust -/
 
-/-- A ground KORE pattern (a configuration krust prints) as a value, under the definition's
-numbers: constructors and their arguments, injections, domain values. -/
-partial def groundOf (c : Semantics) : Kore.Pattern → Option GroundTerm
-  | .and _ [p, .top _] => groundOf c p
-  | .app h [A, B] [p] => if h.ident.name == "inj" then do
-      pure (.inj (← srtId c A) (← srtId c B) (← groundOf c p)) else none
-  | .app h [] ps => do
-      let f ← symId c h.ident.name
-      pure (.ctor f (← ps.mapM (groundOf c)))
-  | .dv s l => do let s ← srtId c s; pure (.dv s (← Parse.lit? s l))
-  | _ => none
-where
-  symId (c : Semantics) (n : String) : Option Sym :=
-    match regSymNames.idxOf? n with
-    | some i => some i
-    | none => (c.symNames.idxOf? n).map (nRegSyms + ·)
-  srtId (c : Semantics) (s : Kore.KSort) : Option Srt := do
-    let n ← KoreAML.Parse.sortName? s
-    match regSortNames.idxOf? n with
-    | some i => some i
-    | none => (c.sortNames.idxOf? n).map (nRegSorts + ·)
+/-- Read a certificate configuration using the same names and canonical values as execution. -/
+def groundOf (c : Semantics) (p : Kore.Pattern) (rows : List CellCollection.Row := []) : Option GroundTerm :=
+  Cert.groundOf c rows (CExec.namesOf c) p
 
 /-- A value as Lean source, with the package's readable names. -/
 partial def Ctx.ground (g : Ctx) : GroundTerm → String

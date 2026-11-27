@@ -4,6 +4,8 @@ import KcoreSpec.CellCollectionTheory
 import KcoreSpec.CellCollectionCert
 import KcoreSpec.DecreasingL
 import KcoreSpec.CollExecSound
+import KcoreSpec.Cert
+import KcoreSpec.CollExecCmd
 
 namespace CanonValueTest
 open KCore KCore.CellCollection
@@ -243,6 +245,34 @@ private def inConcat (first : Term) := Term.app concat [first, .var 1]
 private def injPart := inConcat (.inj C Y (.var 0))
 private def elemPart := inConcat (.app entry [.var 0])
 private def parts : Subst := [(1,.set Y []), (0,x)]
+
+private def certCore (map : Bool) : Semantics :=
+  let c := fixture map
+  { c with
+    ctors := ⟨topLabel, [I], topCellSort⟩ :: c.ctors
+    userSorts := topCellSort :: c.userSorts
+    params := [{ sig := ⟨entry, if map then [K,C] else [C], Y⟩,
+                 impl := some (if map then mapElem else setElem) }] }
+
+private def certificateValue (map : Bool) (v : GroundTerm) :=
+  let c := certCore map
+  Cert.groundOf c [row map] (CExec.namesOf c) (v.kore c)
+
+private def configAt (a : Srt) (v : GroundTerm) := GroundTerm.ctor topLabel [.inj a I v]
+
+-- A certificate can spell its singleton as an injection or a collection element.
+-- Above the collection both yield the cell's direct injection. A Map with a different
+-- stored key stays at the collection sort, and a false intermediate source is rejected.
+theorem certificate_configurations :
+    admit (written false) (certCore false) ss = true ∧
+    admit (written true) (certCore true) ms = true ∧
+    certificateValue false (configAt Y (.inj C Y x)) = some (configAt C x) ∧
+    certificateValue false (configAt Y sx) = some (configAt C x) ∧
+    certificateValue true (configAt Y (.inj C Y x)) = some (configAt C x) ∧
+    certificateValue true (configAt Y mx) = some (configAt C x) ∧
+    certificateValue true (configAt Y (.map Y [(k₁,x)])) = some (configAt Y (.map Y [(k₁,x)])) ∧
+    certificateValue false (configAt D (.inj C Y x)) = none ∧
+    sortOf (certCore true) ms (configAt C x) = some topCellSort := by decide +kernel
 
 -- This non-ready pattern is unsupported, never a no-match verdict; milestone 5 files a row-edge injection as its canonical element.
 theorem concat_injected_part :

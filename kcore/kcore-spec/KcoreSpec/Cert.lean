@@ -51,6 +51,40 @@ namespace KCore.Cert
 
 open KCore KCore.Exec
 
+section
+variable (c : Semantics) (rows : List CellCollection.Row) (names : Parse.Names)
+
+mutual
+  /-- The configuration written in a run certificate. An explicit injection and the
+  collection's own element symbol can name the same value. Check the source before
+  embedding, since the canonical form can erase an intermediate injection. -/
+  def groundOf : Kore.Pattern → Option GroundTerm
+    | .and _ [p, .top _] => groundOf p
+    | .app h [A, B] [p] => do
+      guard (h.ident.name == "inj")
+      let a ← names.sortOf? A
+      let b ← names.sortOf? B
+      let v ← groundOf p
+      guard (c.subsorts.contains (a, b) && CellCollection.valueSort c rows v == some a)
+      CellCollection.embed? c rows a b v
+    | .app h [] ps => do
+      let f ← names.sym? h.ident.name
+      let vs ← groundList ps
+      if !c.isCtor f && (patternHooks.contains f || c.isCollPat f) then
+        c.collVal f vs (CellCollection.valueSort c rows)
+      else pure (.ctor f vs)
+    | .dv s l => do
+      let a ← names.sortOf? s
+      return .dv a (← Parse.lit? a l)
+    | _ => none
+    termination_by structural p => p
+  def groundList : List Kore.Pattern → Option (List GroundTerm)
+    | [] => some []
+    | p :: ps => do return (← groundOf p) :: (← groundList ps)
+    termination_by structural ps => ps
+end
+end
+
 /-- The reflexive-transitive closure of a relation, head-first. -/
 inductive Reach {α : Type} (r : α → α → Prop) : α → α → Prop where
   | refl (x : α) : Reach r x x
