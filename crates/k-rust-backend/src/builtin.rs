@@ -683,11 +683,16 @@ impl<'a> HookOutcome<'a> {
 ///   binary32 and a binary64 operand are the exact result rounded to some destination format,
 ///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
 /// - `NanSign`: `signFloat` of a NaN, of any format, reads a sign bit no text gives
-///   (`float::nan_sign`).
+///   (`float::nan_sign`); and `absFloat` and `--Float` of a NaN of binary32 or binary64, whose
+///   value no sentence states (the points abs-nan and neg-nan of kk:t143-float-special-operands,
+///   rows `float-abs-nan` and `float-neg-nan`).
 /// - `LetterCase`: `Base2String` with a radix above 10 whose result holds a letter digit; the
 ///   case "is determined by the backend", one case for every application in a model.
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
-///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`).
+///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`); and
+///   `-Float` of two equal finite operands of one format but binary64's `0.0 -Float 0.0`, whose
+///   zero result no sentence gives a sign (`float::zero_difference`; the point zero-result-sign of
+///   kk:t143-float-special-operands, row `float-zero-result-sign`).
 /// - `FreshName`: `substOne` whenever the term it substitutes into holds an application of a
 ///   `binder` production, renamed or not: KORE terms are not quotiented by renaming and the
 ///   contract fixes no names (`substitution::substitutes_under_a_binder`).
@@ -705,10 +710,15 @@ impl<'a> HookOutcome<'a> {
 ///   string, outside its valid indices (`startIndex < endIndex`) and reached by no
 ///   `domains.md` rule (`string::takes_an_empty_range`); and `findString` and
 ///   `rfindString` from a start that is no position of the haystack
-///   (`string::starts_outside_the_haystack`).
+///   (`string::starts_outside_the_haystack`); and the IEEE 754 values the evaluator gives at the
+///   points of kk:t143-float-special-operands where the description states none: `absFloat`,
+///   `--Float` and `floorFloat` of an infinity and `/Float` at a zero divisor
+///   (`float::special_operand_outside_domain`; rows `float-abs-infinity`, `float-neg-infinity`,
+///   `float-floor-infinity`, `float-zero-divisor`).
 /// - `FloatRounding`: `Float2Int` at a tie (`float::float2int_tie`). `Int2Float`, `roundFloat`,
 ///   an inexact root and `floorFloat`, `ceilFloat` and `truncFloat` are determined
-///   (`docs/amendments.md`, AM-4 to AM-6).
+///   (`docs/amendments.md`, AM-4 to AM-6), but `floorFloat` of an infinity, which the registry
+///   row `float-floor-infinity` leaves open (`outside-domain` above).
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
@@ -773,9 +783,12 @@ pub fn chosen_value(
             Some(ChosenClass::FloatDestination)
         }
         _ if float::nan_sign(hook, arguments).is_some() => Some(ChosenClass::NanSign),
+        _ if float::special_operand_outside_domain(hook, arguments) => {
+            Some(ChosenClass::OutsideDomain)
+        }
         _ => fires(
             ChosenClass::SignedZero,
-            float::signed_zeros(hook, arguments),
+            float::signed_zeros(hook, arguments) || float::zero_difference(hook, arguments),
         ),
     }?;
     Some(ChosenValue::of_application(hook.into(), class, total))
@@ -4692,6 +4705,10 @@ mod tests {
 
     #[test]
     fn float_representation_hooks_use_canonical_k_tokens() {
+        // `--Float 0.0f` is the point neg-zero, whose default `neg-flip-zero` a default-mode
+        // evaluation takes.
+        let _default =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let cases = [
             (
                 "FLOAT.precision",
@@ -4937,6 +4954,10 @@ mod tests {
 
     #[test]
     fn float_unary_hooks_cover_ieee_special_values() {
+        // `absFloat(-0.0)` is the point abs-zero, whose default `abs-positive-zero` a
+        // default-mode evaluation takes.
+        let _default =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let cases = [
             ("FLOAT.abs", "-Infinityf", float_term("Infinityp24x8")),
             ("FLOAT.abs", "-0.0", float_term("0e+00p53x11")),

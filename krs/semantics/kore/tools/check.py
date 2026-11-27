@@ -5,6 +5,11 @@
                                          (relative to the package directory, or absolute)
   check.py --ruling-sha ID...            print `ID SHA` per entry id (kk:ID or ID): the SHA-256 of
                                          its ruling (SCHEMA.md, "The ruling hash"); writes nothing
+  check.py --reading-ids ID...           print `HYPOTHESIS POINT` per reading id of each entry: the
+                                         ids its readings take, kk:<id>#<reading> at an entry of one
+                                         point, kk:<id>/<point>#<reading> per point a reading's
+                                         `points` names at an entry of several (SCHEMA.md 2.4,
+                                         "Reading ids"); writes nothing
 
 An entry is a directory with a hand-written entry.toml (SCHEMA.md) and tool-written evidence.
 This script writes neither. An entry fails for one of four causes, and for nothing else:
@@ -21,8 +26,10 @@ This script writes neither. An entry fails for one of four causes, and for nothi
            point, reading, policy or picks, the registry decides a default for the entry (or for
            one of its points) and the entry has no [default] (or no [[default]] table of that
            point), or the entry has a [default] (or a [[default]] table) and the registry decides
-           none for it; or a reading of its [ruling.kore.default_end] is not the default of a
-           decided parameter. Checked after schema.
+           none for it; or a name of a [[reading]]'s `points` is the point of no [[default]]
+           table and of no registry row of the entry; or a reading of its
+           [ruling.kore.default_end] is not the default of a decided parameter. Checked after
+           schema.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -125,7 +132,7 @@ RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical'
 # answer carries refuses = true, and only then may its refused end name the entry itself (SCHEMA.md
 # 2.1, 2.3 and 3). The field is read as written, never inferred from the statement or the reason.
 REFUSES = 'refuses'
-READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
+READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence', 'points'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
 END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
@@ -142,6 +149,10 @@ DEFAULT_KEYS = {'parameter', 'reading', 'policy', 'picks', 'decided_by', 'reason
 # carries too (SCHEMA.md, section 2.4, "Several points")
 POINT = 'point'
 POINT_DEFAULT_KEYS = DEFAULT_KEYS | {POINT}
+# a [[reading]]'s points, at an entry of several open points: the names of the points the reading is
+# a reading of, so that a point's readings are those whose points name it (SCHEMA.md, section 2.4,
+# "Several points")
+POINTS = 'points'
 DECIDED_BY = 'KCore'
 # a parameter's name is descriptive: lower-case words joined by hyphens, none a catalogue id
 PARAMETER_FORM = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
@@ -304,6 +315,7 @@ def schema_faults(entry, directory, index, parameters=None):
             if others:
                 out.append(f'default.parameter {parameter} is also the parameter of '
                            + ', '.join(f'kk:{i}' for i in sorted(set(others))) + ': a parameter names one entry')
+    out += points_faults(entry)
 
     seen = set()
     for i, d in enumerate(dispositions):
@@ -550,6 +562,93 @@ def defaults_of(entry):
     if isinstance(value, list):
         return [d for d in value if isinstance(d, dict)]
     return []
+
+
+def several_points(entry):
+    """Whether the entry is of several open points (SCHEMA.md, section 2.4, "Several points"): its
+    default is [[default]], or a [[reading]] of it has points."""
+    readings = entry.get('reading')
+    return isinstance(entry.get('default'), list) or (
+        isinstance(readings, list) and any(isinstance(r, dict) and POINTS in r for r in readings))
+
+
+def readings_of_point(entry, point):
+    """The names of the entry's readings of `point`, in the entry's order: those whose points name it
+    (SCHEMA.md, section 2.4, "Several points")."""
+    readings = entry.get('reading')
+    if not isinstance(readings, list):
+        return []
+    return [r.get('name') for r in readings
+            if isinstance(r, dict) and is_texts(r.get(POINTS)) and point in r[POINTS]]
+
+
+def reading_id(eid, reading, point=None):
+    """A reading id (SCHEMA.md, section 2.4, "Reading ids"): kk:<eid>#<reading> at an entry of one
+    point; kk:<eid>/<point>#<reading>, the reading at that point, at an entry of several."""
+    return f'kk:{eid}#{reading}' if point is None else f'kk:{eid}/{point}#{reading}'
+
+
+def reading_ids(entry):
+    """The reading ids of the entry, each with its point's whole name and its reading, in the
+    entry's order: at an entry of one point, one per reading, of the point named by the entry's id;
+    at an entry of several, one per point each reading's points names, of the point <id>/<point>.
+    A reading of an entry of several points whose points is absent is of no point yet, and has no
+    id until a point is given it."""
+    eid = entry.get('id')
+    readings = entry.get('reading')
+    if not isinstance(readings, list):
+        return []
+    several = several_points(entry)
+    out = []
+    for r in readings:
+        if not isinstance(r, dict) or not is_text(r.get('name')):
+            continue
+        if not several:
+            out.append((reading_id(eid, r['name']), eid, r['name']))
+        elif is_texts(r.get(POINTS)):
+            out += [(reading_id(eid, r['name'], p), f'{eid}/{p}', r['name']) for p in r[POINTS]]
+    return out
+
+
+def points_faults(entry):
+    """The faults of the entry's [[reading]] points against the entry alone (SCHEMA.md, section 2.4,
+    "Several points"): each points a non-empty list of descriptive names, each once; none beside a
+    [default], the form of an entry of one point; and each [[default]] table's reading, or each of
+    its picks, a reading of the table's point, one whose points name it. That each name of points
+    is a point a [[default]] table or a registry row of the entry declares is open_point_faults'."""
+    readings = entry.get('reading')
+    if not isinstance(readings, list):
+        return []
+    out = []
+    pointed = False
+    for i, r in enumerate(readings):
+        if not isinstance(r, dict) or POINTS not in r:
+            continue
+        pointed = True
+        points = r[POINTS]
+        if not is_texts(points) or not points or len(set(points)) != len(points) \
+                or not all(is_descriptive(p) for p in points):
+            out.append(f'reading[{i}].{POINTS} is a non-empty list of the names of the points the '
+                       'reading is of, each once, each a descriptive name')
+    value = entry.get('default')
+    if pointed and isinstance(value, dict):
+        out.append(f'a [[reading]] has {POINTS} beside [default], the form of an entry of one point: '
+                   'an entry of several points writes [[default]], one table per point')
+    if isinstance(value, list):
+        for i, default in enumerate(value):
+            if not isinstance(default, dict) or not is_text(default.get(POINT)):
+                continue
+            point = default[POINT]
+            own = readings_of_point(entry, point)
+            if is_text(default.get('reading')):
+                named = [default['reading']]
+            else:
+                named = default['picks'] if is_texts(default.get('picks')) else []
+            for name in named:
+                if name not in own:
+                    out.append(f'default[{i}]: {name!r} is no reading of point {point}, whose readings '
+                               f'are those whose {POINTS} name it: {own!r}')
+    return out
 
 
 def defaults_faults(value, names, status):
@@ -828,6 +927,17 @@ def open_point_faults(entry, rows, pending=None):
         else:
             out.append(f'the registry decides parameter {row.get("name")}{of(key)} of this entry, '
                        f'which has no [[default]] table of that point')
+    # each point a reading names is declared: by a [[default]] table, or by a registry row of the
+    # entry, decided or not (SCHEMA.md 2.4, "Several points")
+    declared = {k for k in keys_of_tables if k is not None} | {k for k in rows_by if k is not None}
+    readings = entry.get('reading')
+    for i, r in enumerate(readings if isinstance(readings, list) else []):
+        if not isinstance(r, dict) or not is_texts(r.get(POINTS)):
+            continue
+        for p in r[POINTS]:
+            if p not in declared:
+                out.append(f'reading[{i}].{POINTS} names {p!r}, the point of no [[default]] table and '
+                           'of no registry row of this entry')
     return out
 
 
@@ -1406,11 +1516,32 @@ def print_ruling_hashes(ids, package):
     return 1 if bad else 0
 
 
+def print_reading_ids(ids, package):
+    """One line per reading id of each entry kk:ID: `HYPOTHESIS POINT`, the id and its point's whole
+    name (reading_ids); exit 1 when an id names no entry or its entry.toml does not parse."""
+    known = {os.path.basename(d): d for d in entries_of(package)}
+    bad = 0
+    for i in ids:
+        i = i[3:] if i.startswith('kk:') else i
+        entry, fault = load(known[i]) if i in known else (None, 'names no entry')
+        if entry is None:
+            print(f'{i}: {fault}', file=sys.stderr)
+            bad += 1
+        else:
+            for hypothesis, point, _ in reading_ids(entry):
+                print(f'{hypothesis} {point}')
+    return 1 if bad else 0
+
+
 def main(args, package=PACKAGE):
     if args[:1] == ['--ruling-sha']:
         if len(args) < 2:
             sys.exit(__doc__)
         return print_ruling_hashes(args[1:], package)
+    if args[:1] == ['--reading-ids']:
+        if len(args) < 2:
+            sys.exit(__doc__)
+        return print_reading_ids(args[1:], package)
     flags = {a for a in args if a.startswith('--')}
     if flags - {'--no-run'}:
         sys.exit(__doc__)
