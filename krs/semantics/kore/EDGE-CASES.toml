@@ -538,6 +538,14 @@ reason = "A declaration entry with no K text of its own. A text applying a SUBST
 trigger = "Native kore.k reading SUBSTITUTION and sort parameters (native/HOOK-PLAN.md section 7), until which every control here answers open in strict mode; then native controls, on a text declaring substitution.md's binder production at 70, at x[x |-> y y |-> z], ending in y, and at (lambda x . x)[y / x], ending in lambda x . x, under every reading (both resting on the entry's steps (5)(a) and (5)(b), the second also on (5)(c)); and at x[y / x], y under variable-last and x under variable-first (resting on (5)(a) to (5)(c)). No control fixes the term a prevented capture gives."
 
 [[edge]]
+id = "t477-bytes2hex-letter-case"
+subject = "Bytes2Hex(Bytes) (BYTES.bytes2hex, function, total): one String at every Bytes; \"uses hexadecimal encoding\", read in its words' ordinary sense (the step most open to reversal; reversed, every value unnamed, still settled), writes each byte as two digits in order, so Bytes2Hex of the one byte 0x12 is \"12\"; the letter case of a to f no sentence names, so Bytes2Hex of the one byte 0xab is one String no sentence names (t14's shape, through t296), and no sentence ties the case at one argument to another."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G10, its letter-case point; written by GGAP-14"
+ruling = "kk:t477-bytes2hex-letter-case"
+reason = "A declaration entry with no K text of its own. A text applying BYTES.bytes2hex is refused by the encoder: the BYTES hooks are outside its hook list (tools/korek.py, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k importing BYTES (native/HOOK-PLAN.md 6.2, E4); then a native control at Bytes2Hex of the one byte 0x12, ending in \"12\" (unstated if the entry's step (3) is reversed), and one at Bytes2Hex of the one byte 0xab compared with itself by ==String, ending in true. No control fixes the case of a letter digit."
+
+[[edge]]
 id = "k1b-x7-private-makerat"
 subject = "A module importing RAT whose rules name makeRat, private to the [private] module RAT."
 found = "K1b decisions X7 (k-semantics-core findings/work/k1b-decisions.md; decision-rat-overlap.md:39)"
