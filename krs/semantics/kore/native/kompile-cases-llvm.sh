@@ -4,14 +4,17 @@
 # llvm backend under the reference memory guard, cache definition.kore under ../kompiled.toml's rule,
 # and write the canonical text the case's native document reads (tools/expect.ts, CASE_TEXTS).
 #
-#   K_KOMPILE=<main>/k/result/bin/kompile KRS_GATE=<krs-gate> nice -n 19 native/kompile-cases-llvm.sh [cases/<id> ...]
+#   K_KOMPILE=<main>/k/result/bin/kompile KRS_GATE=<krs-gate> KK_KOMPILED=<cache root> KK_KOMPILE_RUN=<run root> \
+#     nice -n 19 native/kompile-cases-llvm.sh [cases/<id> ...]
 #
 # Per case, by ../kompiled.toml's header: the key is the sha256 of the command line below followed by
-# the sha256 of def.k and of pgm, one per line; the run directory is /tmp/kk-kompile/<id>/, holding
+# the sha256 of def.k and of pgm, one per line; the run directory is $KK_KOMPILE_RUN/<id>/, holding
 # only those two files, refused where it exists, removed afterwards; the cache entry is
-# /artifacts/kk-kompiled/<pin>/<key>/ (definition.kore, exit, stdout.txt, stderr.txt), reused where
+# $KK_KOMPILED/<pin>/<key>/ (definition.kore, exit, stdout.txt, stderr.txt), reused where
 # it holds `exit`. The canonical text is `krs-gate kore-canonicalize --source-root
-# /tmp/kk-kompile/<id> definition.kore cases/<id>/definition.kompile-7.1.337-llvm.kore`
+# $KK_KOMPILE_RUN/<id> definition.kore cases/<id>/definition.kompile-7.1.337-llvm.kore`
+# (the two roots are the machine's, named by ../kompiled.toml's header; the key and the canonical
+# text do not depend on them, since the source root is stripped)
 # (../SCHEMA.md 1). Each case's row for ../kompiled.toml is printed on stdout; this script edits no
 # TOML. Where that row goes is open (a8): kompiled.toml has one row per entry id and
 # tools/excerpt.ts looks rows up by id, so an llvm row beside the haskell one needs a ruling.
@@ -26,7 +29,8 @@ kompile=${K_KOMPILE:?K_KOMPILE names the pinned kompile}
 gate=${KRS_GATE:?KRS_GATE names a krs-gate built from this tree}
 export K_OPTS=${REFERENCE_DIFFERENTIAL_K_OPTS:-$reference_default_k_opts}
 pin=k-7.1.337-4a46d1231473
-cache=${KK_KOMPILED:-/artifacts/kk-kompiled}/$pin
+cache=${KK_KOMPILED:?KK_KOMPILED names the kompiled-text cache root}/$pin
+runroot=${KK_KOMPILE_RUN:?KK_KOMPILE_RUN names the directory the run directories go in}
 command="kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend llvm --enable-search -o llvm"
 cd "$here/.." || exit 2
 if (($# == 0)); then
@@ -39,7 +43,7 @@ for dir in "$@"; do
   sha_pgm=$(sha256sum "$dir/pgm" | cut -c1-64)
   key=$(printf '%s\n' "$command" "$sha_def" "$sha_pgm" | sha256sum | cut -c1-64)
   out=$cache/$key
-  run=/tmp/kk-kompile/$id
+  run=$runroot/$id
   made=0
   if [[ ! -s "$out/exit" ]]; then
     if [[ -e "$run" ]]; then echo "$id: $run exists; one kompile per id at a time" >&2; status=1; continue; fi
