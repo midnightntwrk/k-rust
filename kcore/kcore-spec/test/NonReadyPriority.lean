@@ -1,6 +1,6 @@
 import KcoreSpec.CollExecCmd
 
-/-! The computation used by `kcore exec` after printing readiness. With today's empty
+/-! The readiness boundary of `kcore exec`. With today's empty
 table, putting a Set frame under an alias of itself preserves its binding and value
 but makes the pattern non-ready. The parser accepts the changed text. -/
 
@@ -24,8 +24,19 @@ private def check : IO Unit := do
   let .ok text := Kore.parseDefinition (← IO.FS.readFile "f2-examples/setcat.kompile.kore")
     | throw <| IO.userError "setcat syntax"
   let .ok d := Parse.parse text | throw <| IO.userError "setcat semantics"
-  let input ← IO.FS.readFile "test/collexec/setcat-go.kore"
-  let .ok x := CExec.configOfText d.sem input | throw <| IO.userError "setcat configuration"
+  let config := "test/collexec/setcat-go.kore"
+  let input ← IO.FS.readFile config
+  let output ← IO.mkRef (#[] : Array String)
+  let errors ← IO.mkRef (#[] : Array String)
+  let run (c : Semantics) := CExec.execDefinition c config 1 100
+    (fun line => output.modify (·.push line)) (fun line => errors.modify (·.push line))
+  unless (← run d.sem) == 0 && (← output.get).contains "successors: 2" && (← errors.get).isEmpty do
+    throw <| IO.userError "ready command did not return both successors"
+  output.set #[]
+  let ready ← IO.ofExcept (CExec.ready? d.sem)
+  let x ← IO.ofExcept (ready.configOfText input)
+  let ([next], true) := CExec.runFrom ready 100 1 x | throw <| IO.userError "expected branching drop step"
+  if Exec.same next x then throw <| IO.userError "ready drop did not change the configuration"
   let some (drop, info) := (withPres d.sem.rules d.pres.rules).find? (fun (r, _) =>
       (CExec.ruleMatches d.sem 100 r x).any (·.2 == some true))
     | throw <| IO.userError "missing drop rule"
@@ -39,8 +50,12 @@ private def check : IO Unit := do
   let .ok parsed := Parse.parse { text with modules := text.modules.map replaceRules }
     | throw <| IO.userError "non-ready text refused by parser"
   let c := parsed.sem
+  unless (← run c) == 4 && (← output.get).isEmpty && (← errors.get) == #["unsupported: readiness"] do
+    throw <| IO.userError "non-ready command must report unsupported without successors"
   let [first, fallback] := c.rules | throw <| IO.userError "expected two rules"
-  let .ok subject := CExec.configOfText c input | throw <| IO.userError "non-ready configuration"
+  let .error "unsupported: readiness" := CExec.ready? c | throw <| IO.userError "non-ready runner accepted"
+  let .error "unsupported: readiness" := CExec.configOfText c input | throw <| IO.userError "non-ready input evaluated"
+  let subject := x
   unless CExec.execReady d.sem && !CExec.execReady c && !CExec.readyL c first.vars [first.lhs] &&
       first.prio == 50 && fallback.prio == 200 do throw <| IO.userError "readiness or priority"
   unless sortOfTerm c.patCtxNF first.vars first.lhs == some topCellSort && Exec.wellSorted c first.vars σ &&
