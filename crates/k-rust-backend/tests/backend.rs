@@ -5,6 +5,8 @@
 mod anywhere_matching;
 #[path = "backend/bare_rewrite_left_sides.rs"]
 mod bare_rewrite_left_sides;
+#[path = "backend/blocked_rows.rs"]
+mod blocked_rows;
 #[path = "backend/collection_item_sorts.rs"]
 mod collection_item_sorts;
 #[path = "backend/collection_roles.rs"]

@@ -116,7 +116,7 @@ fn marks(leaf: &KoreExecutionLeaf) -> Vec<(String, String)> {
     leaf.diagnostics
         .iter()
         .filter_map(|diagnostic| match diagnostic {
-            BackendDiagnosticOutput::ImplementationChosenValue { hook, class } => {
+            BackendDiagnosticOutput::ImplementationChosenValue { hook, class, .. } => {
                 Some((hook.clone(), class.clone()))
             }
             _ => None,

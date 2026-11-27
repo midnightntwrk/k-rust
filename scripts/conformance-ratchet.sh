@@ -426,6 +426,13 @@ for _, parameter, reading in rows:
 summary = ", ".join(f"{pair} ({count})" for pair, count in sorted(counts.items())) or "none"
 print(f"[conformance] readings taken (per step log, {out}): {summary}")
 PY
+# Every reading recorded names a registry row and one of its readings
+# (k_rust_backend::registry_rows::readings_tsv_problems); a reading that names none fails the
+# ratchet after the log is appended, as the critical-pair gate does.
+readings_status=0
+if [[ -f "$run_dir/readings.tsv" ]]; then
+  "$krust" check-readings "$run_dir/readings.tsv" || readings_status=$?
+fi
 wall_seconds=$(sed -n 's/^wall_seconds = //p' "$run_dir/driver.meta.toml")
 peak_rss_mib=$(sed -n 's/^peak_rss_mib = //p' "$run_dir/driver.meta.toml")
 [[ "$wall_seconds" =~ ^[0-9]+([.][0-9]+)?$ ]] || die "measurement has no wall_seconds"
@@ -473,5 +480,9 @@ if ((${#value_contract_cases[@]})); then
 fi
 if ((append_status != 0)); then
   exit "$append_status"
+fi
+if ((readings_status != 0)); then
+  echo "error: a reading in $run_dir/readings.tsv names no registry row or no reading of its row" >&2
+  exit "$readings_status"
 fi
 exit "$value_contract_status"

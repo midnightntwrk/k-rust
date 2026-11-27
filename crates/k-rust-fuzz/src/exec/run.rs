@@ -1990,7 +1990,7 @@ where
         !leaf_diagnostics().any(|diagnostic| {
             matches!(
                 diagnostic,
-                BackendDiagnosticOutput::ImplementationChosenValue { hook, class }
+                BackendDiagnosticOutput::ImplementationChosenValue { hook, class, .. }
                     if *hook == value.hook && *class == value.class
             )
         })

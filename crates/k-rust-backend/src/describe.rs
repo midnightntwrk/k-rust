@@ -385,7 +385,8 @@ impl Display for SimplificationError {
             ),
             Self::UnsupportedHook { hook, reason, .. } => write!(
                 formatter,
-                "unsupported hook '{hook}' on constructor-like arguments: {reason}"
+                "unsupported hook '{hook}' on constructor-like arguments: {}",
+                crate::registry_rows::refusal_text(hook, reason)
             ),
             Self::OpenPoint { point, .. } => {
                 write!(
