@@ -72,8 +72,8 @@ use crate::{
 };
 
 use super::{
-    Bindings, MatchFailed, MatchMode, MatchResult, UndecidedReason, match_terms_with_context,
-    match_terms_with_context_reporting_bindings,
+    Bindings, MatchFailed, MatchMode, MatchResult, SortGraph, UndecidedReason,
+    match_terms_with_context, match_terms_with_context_reporting_bindings,
 };
 /// One solution for a set of deferred collection pairs.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -1419,10 +1419,11 @@ fn solve_set_pair(
     // common elements and opaque chunks cancel, the pattern's elements take distinct subject
     // elements, and its rest the subject's elements left. At a Set sort other than the
     // library's that is the reading `hook-carries` (`super::elements_read_distinct`), which is
-    // asked only where an instance of a side, as it was given, may hold an element twice. A
-    // pattern element held by no element of a subject that may hold none twice refutes the pair
-    // in every reading, and is asked first ([`element_held_by_no_subject_element`]); each pair is
-    // tried under the bindings so far, without narrowing, which could bind the subject.
+    // asked only where an instance of a side, as it was given, may hold an element twice. Where
+    // neither side's instances may (a subject that may hold none twice, a pattern with no rest
+    // and pairwise apart elements), a pattern element held by no subject element refutes the
+    // pair in every reading, and is asked first ([`element_held_by_no_subject_element`]); each
+    // pair is tried under the bindings so far, without narrowing, which could bind the subject.
     let concat = &pattern_definition.symbols.concat;
     let subject_may_repeat = set_side_may_repeat(
         subject_elements.len(),
@@ -1441,7 +1442,9 @@ fn solve_set_pair(
         if !subject_may_repeat
             && original_subject_rest.is_none()
             && narrowing.is_none()
+            && original_pattern_rest.is_none()
             && pattern_definition.set_kind.repeat_open_point().is_some()
+            && set_elements_pairwise_apart(pattern_elements.iter(), definition.sort_graph())
             && element_held_by_no_subject_element(
                 pattern_elements.iter(),
                 &subject_elements,
@@ -1909,24 +1912,41 @@ pub(super) fn set_side_may_repeat(
     }
 }
 
-/// A fixed element of a set pattern that is the value of no element of the subject, a set with
-/// no rest none of whose instances holds an element twice ([`set_side_may_repeat`]): it is held
-/// syntactically by no subject element, and each subject element is constructor-like where it
-/// is (two syntactically different constructor-like terms denote different values) or one that
-/// `refutes` the element against (no instance of the element is an instance of it).
+/// Whether no instance of a set term that fixes `elements` and has no rest holds an element
+/// twice: each two of them are apart, both constructor-like (the caller found no syntactic
+/// repeat, and two syntactically different constructor-like terms denote different values) or
+/// with no value in common on any valuation ([`crate::definedness::terms_apart`]). A rest may
+/// hold any fixed element, so the caller asks only of a term with none.
+pub(super) fn set_elements_pairwise_apart<'e>(
+    elements: impl IntoIterator<Item = &'e Term>,
+    sorts: &SortGraph,
+) -> bool {
+    let elements = elements.into_iter().collect::<Vec<_>>();
+    elements.iter().enumerate().all(|(index, left)| {
+        elements[index + 1..].iter().all(|right| {
+            (left.attributes().constructor_like && right.attributes().constructor_like)
+                || crate::definedness::terms_apart(Some(sorts), left, right).is_some()
+        })
+    })
+}
+
+/// A fixed element of a set pattern that is the value of no element of the subject, where no
+/// instance of either side holds an element twice: the subject has no rest and
+/// [`set_side_may_repeat`] says none of its instances does, and the pattern has no rest and its
+/// elements are pairwise apart ([`set_elements_pairwise_apart`]), both of which the caller
+/// checks. The element is held syntactically by no subject element, and each subject element is
+/// constructor-like where it is (two syntactically different constructor-like terms denote
+/// different values) or one that `refutes` the element against (no instance of the element is
+/// an instance of it).
 ///
 /// Such an element refutes the set match whatever hook-at-declared-sort reads, so the matcher
-/// refutes it there without reading the point. Under `hook-carries` and `dedup` a set of the
-/// subject's shape is the set of its elements' values, and so it is at a cell collection's sort
-/// in every reading (kk:t207-hook-result-sort (3), the concatenation where no instance is
-/// shared). An instance of the pattern whose elements and rest share nothing holds each of its
-/// fixed elements; under `hook-carries` an instance that shares one is `\bottom`, which matches
-/// nothing; under `dedup` it is the set of the values of either part, which holds each fixed
-/// element as well. So in both a match makes each fixed element's value some subject element's,
-/// which this element's is not. Under `rest` an instance that shares one is an element of the
-/// sort the interpretation chooses, or nothing, and at a sort other than a cell collection's
-/// `rest` states no value of the hooked symbols at all; the refutation takes those as matching
-/// nothing, as [`set_side_may_repeat`]'s shapes read the subject's value.
+/// refutes it there without reading the point. The readings differ only on a concatenation of
+/// two sets with an element in common, and an instance of neither side is built from one: each
+/// is, in every reading, the set of its elements' values. A match then makes each pattern
+/// element's value some subject element's, which this element's is not. A pattern with a rest,
+/// or with two elements that may denote one value, has instances that concatenate sets sharing
+/// an element, whose value the reading `rest` leaves to the interpretation, a value that may be
+/// the subject's; there the point is read.
 pub(super) fn element_held_by_no_subject_element<'p>(
     pattern_elements: impl IntoIterator<Item = &'p Term>,
     subject_elements: &Items<Term>,

@@ -2314,8 +2314,9 @@ fn an_aliased_set_element_among_several_binds_its_alias_to_each_element_its_patt
 /// value, without a deferred conjunction. Binding the frame to the subject's other elements
 /// reads them as distinct, none in the frame: at `SortWrappedSet`, no library Set, the reading
 /// `hook-carries` ([`solve_taking_hook_carries`]). A bound value no subject element is refutes
-/// the match in every reading, taking none
-/// (`matching::collections::element_held_by_no_subject_element`).
+/// the match only under that reading too, since the frame beside it may hold it again, an
+/// overlap whose value the reading `rest` leaves to the interpretation: a strict scope stops at
+/// the point (`matching::collections::element_held_by_no_subject_element`).
 #[test]
 fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
     let definition = wrapped_collections_definition();
@@ -2347,16 +2348,26 @@ fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
             r#"wrappedSetConcat{}(wrappedSetItem{}(wrap{}(\dv{SortKey{}}("1"))), wrappedSetItem{}(wrap{}(\dv{SortKey{}}("3"))))"#
         ))
     );
-    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
     let missing = internal_term(&definition, r#"wrap{}(\dv{SortKey{}}("4"))"#);
-    let refuted =
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("4"));
+    let refuted = taking_hook_carries(|| {
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("4"))
+    });
     assert!(
         matches!(&refuted, MatchResult::Failed(FailReason::KeyNotFound(key)) if *key == missing),
         "{refuted:?}"
     );
+    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+    let withheld =
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("4"));
+    assert!(
+        matches!(&withheld, MatchResult::Indeterminate { .. }),
+        "{withheld:?}"
+    );
     assert_eq!(scope.readings(), []);
-    assert_eq!(scope.opened(), None);
+    assert_eq!(
+        scope.opened(),
+        Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+    );
 }
 
 /// The wrapped map `{wrap(1) |-> wrap-value(1), wrap(2) |-> ..., wrap(3) |-> ...}`, each value

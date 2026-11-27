@@ -23965,8 +23965,9 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     // withholding at every open point, here hook-at-declared-sort. That is the first step: the
     // rule that applies there matches its `<task>` beside the collection's frame, which takes
     // the collection's other tasks only under `hook-carries` (under `dedup` it may hold the
-    // matched task again). A rule whose `<task>` matches no task of the collection is refuted
-    // in every reading and reads nothing.
+    // matched task again). A rule whose `<task>` matches no task of the collection reads the
+    // point too, since its frame may hold that task again, an overlap whose value the reading
+    // `rest` leaves to the interpretation.
     let (success, stdout, stderr) = set_cell_run(&["--strict-readings"]);
     assert!(!success, "strict Set-cell variant: {stdout}");
     assert!(

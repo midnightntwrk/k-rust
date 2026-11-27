@@ -77,7 +77,7 @@ use collections::{
     CommonKeys, MapRemainder, PairRemainder, PatternMapRemainder, binds_each_key_once,
     element_held_by_no_subject_element, find_common_elements, find_common_keys, is_opaque_concat,
     list_update_cannot_match, match_collection_part, pair_prefix, pair_suffix, prepend,
-    set_side_may_repeat,
+    set_elements_pairwise_apart, set_side_may_repeat,
 };
 
 use std::{
@@ -2421,8 +2421,10 @@ impl<'a> Matcher<'a> {
         // `{a, B}` where `B = a`. Where no instance of either side may hold an element twice
         // (`collections::set_side_may_repeat`) every reading agrees, and so it does where the
         // pattern fixes no element and has a rest, which takes the whole subject, and where the
-        // two sides are the same closed set. A pattern element held by no element of a subject
-        // that may hold none twice refutes the match in every reading
+        // two sides are the same closed set. Where the subject may hold no element twice and the
+        // pattern has no rest and pairwise apart elements
+        // (`collections::set_elements_pairwise_apart`), so that no instance of either side does,
+        // a pattern element held by no subject element refutes the match in every reading
         // (`collections::element_held_by_no_subject_element`), and is asked first; the pairs are
         // tried apart from this problem, under its bindings so far, unless those are a
         // sufficient instance only (`tentative_arguments`). Elsewhere, unless `hook-carries` is
@@ -2454,8 +2456,10 @@ impl<'a> Matcher<'a> {
         if may_overlap
             && !subject_may_repeat
             && subject_rest.is_none()
+            && pattern_rest.is_none()
             && !self.tentative_arguments
             && definition.set_kind.repeat_open_point().is_some()
+            && set_elements_pairwise_apart(&pattern_elements, self.sorts)
             && let Some(element) = element_held_by_no_subject_element(
                 &found.pattern_only,
                 subject_elements,

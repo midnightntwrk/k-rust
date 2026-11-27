@@ -869,12 +869,14 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
             cell_set_task(&definition, stmt_head),
         ],
     ] {
-        // No task the heating pattern takes is among the subject's, so the match is refuted in
-        // every reading of hook-at-declared-sort and a strict step takes the fallback, reading
-        // none (`matching::collections::element_held_by_no_subject_element`).
+        // No task the heating pattern takes is among the subject's, but the pattern's task stands
+        // beside the collection's frame, which may hold it again: under the reading `rest` of
+        // hook-at-declared-sort that overlap's value is the interpretation's, so the refutation
+        // reads the point (`matching::collections::element_held_by_no_subject_element`).
         let subject = cell_set_state(&definition, &entries);
-        let result =
-            taking_no_reading(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
+        let result = taking_hook_carries(|| {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        });
         let RewriteResult::Finished(applied) = result else {
             panic!("an impossible Set-cell heating match must allow the fallback: {result:?}");
         };
@@ -13802,18 +13804,6 @@ fn taking_hook_carries<T>(step: impl FnOnce() -> T) -> T {
             reading: "hook-carries",
         }]
     );
-    result
-}
-
-/// `step` run in a strict scope, asserting that it neither took a reading nor stopped at a
-/// point: its answer holds in every reading.
-fn taking_no_reading<T>(step: impl FnOnce() -> T) -> T {
-    let scope = k_rust_backend::open_point::ReadingScope::enter(
-        k_rust_backend::open_point::ReadingMode::Strict,
-    );
-    let result = step();
-    assert_eq!(scope.readings(), []);
-    assert_eq!(scope.opened(), None);
     result
 }
 

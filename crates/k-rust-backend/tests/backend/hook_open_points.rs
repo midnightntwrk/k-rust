@@ -3458,6 +3458,16 @@ mod set_overlap_readings {
     \and{SortC{}}(dropT{}(tsetConcat{}(tsetItem{}(tag{}(\dv{SortInt{}}("1"), X:SortInt{})),
       R:SortTSet{})), \top{SortC{}}()),
     builtT{}(R:SortTSet{})) [label{}("drop-t")]
+  symbol pairT{}(SortTSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(pairT{}(tsetConcat{}(tsetItem{}(tag{}(\dv{SortInt{}}("1"), X:SortInt{})),
+      tsetItem{}(tag{}(\dv{SortInt{}}("2"), Y:SortInt{})))), \top{SortC{}}()),
+    done{}()) [label{}("pair-t")]
+  symbol meetT{}(SortTSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(meetT{}(tsetConcat{}(tsetItem{}(tag{}(\dv{SortInt{}}("1"), X:SortInt{})),
+      tsetItem{}(tag{}(Y:SortInt{}, \dv{SortInt{}}("2"))))), \top{SortC{}}()),
+    done{}()) [label{}("meet-t")]
   axiom{} \rewrites{SortC{}}(
     \and{SortC{}}(dropK{}(setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(X:SortInt{})),
       R:SortSet{})), \top{SortC{}}()),
@@ -3533,7 +3543,15 @@ mod set_overlap_readings {
     }
 
     fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<Leaf> {
-        leaves(&crate::support::execute_checking_explore(
+        leaves(&executed(definition, initial, mode))
+    }
+
+    fn executed(
+        definition: &BackendDefinition,
+        initial: &str,
+        mode: ReadingMode,
+    ) -> k_rust_backend::rewrite::ExecutionResult {
+        crate::support::execute_checking_explore(
             definition,
             Pattern {
                 term: internal_term(definition, initial),
@@ -3544,7 +3562,7 @@ mod set_overlap_readings {
                 ..ExecutionOptions::default()
             },
             &k_rust_backend::smt::NoSolver,
-        ))
+        )
     }
 
     /// What an Explore run gives: its leaves, the point it first needed, and its gaps' (point,
@@ -3866,38 +3884,38 @@ mod set_overlap_readings {
         }
     }
 
-    /// `drop-t`'s pattern `dropT({tag(1, X)} R)` against `dropT({tag(2, 5), tag(3, 6)})`: the
-    /// element `tag(1, X)` is no instance of either subject element, so no reading gives a
-    /// match. Under `hook-carries` and `dedup` an instance of the pattern's set holds its element
-    /// (or is `\bottom`, under `hook-carries`), while the subject's set, of two different
-    /// constructor terms and no rest, is the set of those two in every reading. So the rule is
-    /// refuted without reading hook-at-declared-sort: the run is stuck at the start in strict,
-    /// default and every Explore mode, recording no reading, needing no point and recording no
-    /// gap. The contrast: against `dropT({tag(1, 5), tag(3, 6)})` the element takes `tag(1, 5)`
-    /// and `R` the other element only under `hook-carries` (under `dedup` `R` may hold
-    /// `tag(1, 5)` again), so a strict run stops at `drop-t`, naming the point, and a default
-    /// run steps, recording the reading.
+    /// The one leaf of an execution, stuck: no rule applies to it.
+    fn stuck(result: &k_rust_backend::rewrite::ExecutionResult) -> bool {
+        result.leaves.len() == 1
+            && matches!(
+                result.leaves[0].halt_reason,
+                k_rust_backend::rewrite::HaltReason::Stuck
+            )
+    }
+
+    /// `pair-t`'s pattern `pairT({tag(1, X), tag(2, Y)})` against `pairT({tag(3, 5), tag(4, 6)})`:
+    /// the pattern's set has no rest and its elements are apart (their first arguments are two
+    /// different domain values), and the subject's, of two different constructor terms and no
+    /// rest, holds no element twice either. So no instance of either side concatenates two sets
+    /// with an element in common, every reading of hook-at-declared-sort gives each the set of its
+    /// elements' values, and `tag(1, X)`, an instance of neither subject element, refutes the rule
+    /// without reading the point: the run is stuck at the start in strict, default and every
+    /// Explore mode, recording no reading, needing no point and recording no gap. The contrast:
+    /// `meet-t`'s `meetT({tag(1, X), tag(Y, 2)})`, whose two elements are both `tag(1, 2)` where
+    /// `X = 2` and `Y = 1`, has an instance that concatenates `{tag(1, 2)}` with itself, whose
+    /// value the reading `rest` leaves to the interpretation; so against the same subject a
+    /// strict run stops at `meet-t`, naming the point, and a default run is stuck, recording
+    /// `hook-carries`.
     #[test]
-    fn a_set_pattern_element_no_subject_element_matches_refutes_in_every_reading() {
+    fn a_closed_set_pattern_of_apart_elements_no_subject_element_matches_refutes_in_every_reading()
+    {
         let definition = definition();
         let tag =
             |key: i64, value: i64| format!("tsetItem{{}}(tag{{}}({}, {}))", int(key), int(value));
-        let subject = |first: i64| {
-            format!(
-                "dropT{{}}(tsetConcat{{}}({}, {}))",
-                tag(first, 5),
-                tag(3, 6)
-            )
-        };
-        let refuted = subject(2);
+        let subject =
+            |head: &str| format!("{head}{{}}(tsetConcat{{}}({}, {}))", tag(3, 5), tag(4, 6));
+        let refuted = subject("pairT");
         let start = printed(&definition, &refuted);
-        let stuck = |result: &k_rust_backend::rewrite::ExecutionResult| {
-            result.leaves.len() == 1
-                && matches!(
-                    result.leaves[0].halt_reason,
-                    k_rust_backend::rewrite::HaltReason::Stuck
-                )
-        };
         let pattern = || Pattern {
             term: internal_term(&definition, &refuted),
             constraints: Vec::new(),
@@ -3944,6 +3962,116 @@ mod set_overlap_readings {
             assert!(
                 stuck(&result),
                 "{assignment:?}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+
+        let coinciding = subject("meetT");
+        let start = printed(&definition, &coinciding);
+        assert_eq!(
+            run(&definition, &coinciding, ReadingMode::Strict),
+            [(
+                start.clone(),
+                vec![],
+                vec![],
+                Some(("meet-t".to_owned(), POINT))
+            )]
+        );
+        let result = executed(&definition, &coinciding, ReadingMode::Default);
+        assert_eq!(leaves(&result), [(start, vec![], vec![CARRIES], None)]);
+        assert!(stuck(&result), "{:?}", result.leaves[0].halt_reason);
+    }
+
+    /// `drop-t`'s pattern `dropT({tag(1, X)} R)` against `dropT({tag(2, 5), tag(3, 6)})`: the
+    /// element `tag(1, X)` is an instance of neither subject element, but an instance of the
+    /// pattern's set whose `R` holds `tag(1, X)` concatenates two sets with an element in common,
+    /// whose value the reading `rest` of hook-at-declared-sort leaves to the interpretation,
+    /// possibly the subject's set. So the refutation reads the point: a strict run stops at
+    /// `drop-t`, naming the point; a default run is stuck, recording `hook-carries`; an Explore
+    /// run needs the point where it assigns nothing, is stuck where it assigns `hook-carries`,
+    /// and records a gap where it assigns `dedup` or `rest`, leaving the step undecided at
+    /// `drop-t`. The contrasts: `pair-t`'s closed pattern of apart elements is refuted in every
+    /// reading (`a_closed_set_pattern_of_apart_elements_no_subject_element_matches_refutes_in_every_reading`);
+    /// against `dropT({tag(1, 5), tag(3, 6)})` the element takes `tag(1, 5)` and `R` the other
+    /// element only under `hook-carries` (under `dedup` `R` may hold `tag(1, 5)` again), so a
+    /// strict run stops at `drop-t` and a default run steps, recording the reading.
+    #[test]
+    fn a_set_pattern_element_beside_a_frame_no_subject_element_matches_reads_the_point() {
+        let definition = definition();
+        let tag =
+            |key: i64, value: i64| format!("tsetItem{{}}(tag{{}}({}, {}))", int(key), int(value));
+        let subject = |first: i64| {
+            format!(
+                "dropT{{}}(tsetConcat{{}}({}, {}))",
+                tag(first, 5),
+                tag(3, 6)
+            )
+        };
+        let refuted = subject(2);
+        let start = printed(&definition, &refuted);
+        let stopped = || Some(("drop-t".to_owned(), POINT));
+        assert_eq!(
+            run(&definition, &refuted, ReadingMode::Strict),
+            [(start.clone(), vec![], vec![], stopped())]
+        );
+        let result = executed(&definition, &refuted, ReadingMode::Default);
+        assert_eq!(
+            leaves(&result),
+            [(start.clone(), vec![], vec![CARRIES], None)]
+        );
+        assert!(stuck(&result), "{:?}", result.leaves[0].halt_reason);
+        assert_eq!(
+            explored(&definition, &refuted, &[]),
+            (
+                vec![(start.clone(), vec![], vec![], stopped())],
+                Some(POINT),
+                vec![]
+            )
+        );
+        assert_eq!(
+            explored(&definition, &refuted, &[CARRIES]),
+            (
+                vec![(start.clone(), vec![], vec![CARRIES], None)],
+                None,
+                vec![]
+            )
+        );
+        for (reading, cause) in [
+            ("dedup", GapCause::NotComputed),
+            ("rest", GapCause::NamesNoValue),
+        ] {
+            let (result, needed, gaps) = crate::support::execute_explored(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, &refuted),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions::default(),
+                &[(POINT.parameter, reading)],
+            );
+            assert_eq!(
+                (
+                    leaves(&result),
+                    needed,
+                    gaps.iter()
+                        .map(|gap| (gap.point, gap.reading, gap.cause))
+                        .collect::<Vec<_>>()
+                ),
+                (
+                    vec![(start.clone(), vec![], vec![], None)],
+                    None,
+                    vec![(POINT, reading, cause)]
+                ),
+                "{reading}"
+            );
+            assert!(
+                matches!(
+                    &result.leaves[0].halt_reason,
+                    k_rust_backend::rewrite::HaltReason::Indeterminate(
+                        k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
+                    ) if rule_id == "drop-t"
+                ),
+                "{reading}: {:?}",
                 result.leaves[0].halt_reason
             );
         }
