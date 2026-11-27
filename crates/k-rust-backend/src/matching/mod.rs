@@ -1122,7 +1122,7 @@ fn match_terms_with_context_reporting_bindings(
     equation_root: bool,
     instances: Instances,
 ) -> (MatchResult, Bindings, Option<Name>) {
-    match_terms_reporting_instance(
+    let (result, bindings, instance) = match_terms_reporting_instance(
         mode,
         sorts,
         definition,
@@ -1132,7 +1132,8 @@ fn match_terms_with_context_reporting_bindings(
         &NO_FRAMES,
         Scopes::Unknown,
         instances,
-    )
+    );
+    (result, bindings, instance.map(|instance| instance.head))
 }
 
 /// Whether a match may succeed by one instance of a pair of applications of one non-free
@@ -1234,12 +1235,20 @@ fn match_terms_reporting_bindings(
 /// match the same subject, so the attempt withholds every claim that rests on the bindings being
 /// forced: a refutation by its conditions (`rewrite::apply`) and the completeness of its
 /// successors (`rewrite::step::with_instance_alternative`).
+///
+/// Another instance differs from this one only in the variables it may bind otherwise
+/// ([`TakenInstance::open`]); every other binding is forced. Where the rule reads none of them
+/// (each is among `unread`, the rule's `ComputedRuleAttributes::unread_variables`: its value
+/// reaches no `requires`, `ensures` or right-hand side), every instance gives the same
+/// conditions and the same successor, so this instance decides the attempt as a forced match
+/// does: the head is `None`.
 pub(crate) fn match_rule_reporting_instance(
     definition: &BackendDefinition,
     pattern: &Term,
     subject: &Term,
+    unread: &BTreeSet<Variable>,
 ) -> (MatchResult, Option<Name>) {
-    let (result, _, head) = match_terms_reporting_instance(
+    let (result, _, instance) = match_terms_reporting_instance(
         MatchMode::Rewrite,
         definition.sort_graph(),
         Some(definition),
@@ -1250,11 +1259,26 @@ pub(crate) fn match_rule_reporting_instance(
         Scopes::Apart,
         Instances::Taken,
     );
+    let head = instance
+        .filter(|instance| {
+            instance
+                .open
+                .iter()
+                .any(|variable| !unread.contains(variable))
+        })
+        .map(|instance| instance.head);
     (result, head)
 }
 
-/// [`match_terms_reporting_bindings`], and the head of the instance a `Sufficient` match was
-/// found by ([`Matcher::instance_head`]).
+/// The instance a `Sufficient` match took at a non-free head ([`Matcher::instance_application`]).
+pub(crate) struct TakenInstance {
+    /// The head of the first pair compared as an instance ([`Matcher::instance_head`]).
+    pub(crate) head: Name,
+    /// The variables another instance may bind otherwise ([`Matcher::instance_open`]).
+    pub(crate) open: BTreeSet<Variable>,
+}
+
+/// [`match_terms_reporting_bindings`], and the instance a `Sufficient` match was found by.
 #[allow(clippy::too_many_arguments)]
 fn match_terms_reporting_instance(
     mode: MatchMode,
@@ -1266,7 +1290,7 @@ fn match_terms_reporting_instance(
     unread_frames: &BTreeSet<Variable>,
     scopes: Scopes,
     instances: Instances,
-) -> (MatchResult, Bindings, Option<Name>) {
+) -> (MatchResult, Bindings, Option<TakenInstance>) {
     let _span = measure::algorithm_span(Algorithm::BackendMatchingSyntactic);
     measure::bump(Counter::MatchingProblems);
     if pattern == subject {
@@ -1343,13 +1367,47 @@ fn match_terms_reporting_instance(
     {
         return (first.0, first.1, None);
     }
-    match matcher(true).finish_noting_instance_head(original) {
-        ((MatchResult::Success(substitution), _), head) => (
+    match matcher(true).finish_noting_instance(original) {
+        ((MatchResult::Success(substitution), _), instance) => (
             MatchResult::Success(substitution),
             Bindings::Sufficient,
-            head,
+            instance,
         ),
         _ => (first.0, first.1, None),
+    }
+}
+
+/// Add to `open` the variables of `pattern`, compared as one instance, that another instance of
+/// it may bind otherwise: every variable of it except one conjoined with a variable-free term
+/// that denotes at most one value (`\and(t, X)`, as `minimize_term_construction` shares a
+/// constant of a rule; [`missing_one_value`]). Every instance that matches binds such an `X` to
+/// `t`'s value: an instance binding it to another value gives the conjunction no value, and the
+/// pattern then none either, so it matches no subject. A `t` that may denote several values
+/// leaves `X` open, as each of them is a binding.
+fn collect_open_instance_variables(pattern: &Term, open: &mut BTreeSet<Variable>) {
+    if pattern.attributes().variables.is_empty() {
+        return;
+    }
+    match pattern.kind() {
+        TermKind::Variable(variable) => {
+            open.insert(variable.clone());
+        }
+        TermKind::And(left, right) => {
+            let pinned = |conjunct: &Term, other: &Term| {
+                matches!(conjunct.kind(), TermKind::Variable(_))
+                    && other.attributes().variables.is_empty()
+                    && missing_one_value(other).is_none()
+            };
+            if !pinned(left, right) && !pinned(right, left) {
+                collect_open_instance_variables(left, open);
+                collect_open_instance_variables(right, open);
+            }
+        }
+        kind => {
+            for child in crate::term::immediate_children(kind) {
+                collect_open_instance_variables(child, open);
+            }
+        }
     }
 }
 
@@ -1430,6 +1488,9 @@ struct Matcher<'a> {
     /// The symbol of the first pair `instance_arm` compared as an instance: the head whose
     /// injectivity a caller of a match by it withholds the consequences of.
     instance_head: Option<Name>,
+    /// The variables of every pattern `instance_arm` compared as an instance that another
+    /// instance may bind otherwise ([`collect_open_instance_variables`]).
+    instance_open: BTreeSet<Variable>,
     /// The oracle that classifies subject terms as the values they denote.
     normal_forms: SubjectNormalForms<'a>,
     /// Map frames of the pattern whose binding nothing reads ([`match_equation_in_definition`]).
@@ -1566,6 +1627,7 @@ impl<'a> Matcher<'a> {
             instance_arm: false,
             instance_candidate: false,
             instance_head: None,
+            instance_open: BTreeSet::new(),
             normal_forms: SubjectNormalForms {
                 definition,
                 given: GivenHeads::default(),
@@ -1607,15 +1669,19 @@ impl<'a> Matcher<'a> {
         (self.conclude(result, original), candidate)
     }
 
-    /// [`Matcher::finish_reporting_bindings`], and the head of the first pair compared as an
-    /// instance ([`Matcher::instance_head`]).
-    fn finish_noting_instance_head(
+    /// [`Matcher::finish_reporting_bindings`], and the instance the pairs compared as instances
+    /// took: the head of the first ([`Matcher::instance_head`]) and the variables of all of them
+    /// another instance may bind otherwise ([`Matcher::instance_open`]).
+    fn finish_noting_instance(
         mut self,
         original: impl FnOnce() -> Vec<(Term, Term)>,
-    ) -> ((MatchResult, Bindings), Option<Name>) {
+    ) -> ((MatchResult, Bindings), Option<TakenInstance>) {
         let result = self.run();
-        let head = self.instance_head.take();
-        (self.conclude(result, original), head)
+        let instance = self.instance_head.take().map(|head| TakenInstance {
+            head,
+            open: std::mem::take(&mut self.instance_open),
+        });
+        (self.conclude(result, original), instance)
     }
 
     fn conclude(
@@ -2058,6 +2124,7 @@ impl<'a> Matcher<'a> {
         {
             self.instance_head = Some(symbol.name.clone());
         }
+        collect_open_instance_variables(pattern, &mut self.instance_open);
         if pattern_arguments.len() != subject_arguments.len()
             || sort_list_relation(pattern_sorts, subject_sorts) != SortRelation::Equal
         {
