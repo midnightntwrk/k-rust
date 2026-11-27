@@ -1,7 +1,7 @@
 id = "t38-collection-patterns"
 kind = "text"
 subject = "A rule whose left side holds a Map pattern of one element and a frame, or a List pattern of a first element and a frame: at which substitutions it matches, and the successors it gives."
-rests_on = ["kk:t34-collection-values", "kk:t36-map-concat"]
+rests_on = ["kk:t34-collection-values", "kk:t35-set-concat-overlap", "kk:t36-map-concat"]
 
 [text]
 files = ["t38-collection-patterns.k"]
@@ -16,7 +16,8 @@ reason = """
 (2) A rule is the axiom left implies next of right: at every valuation, every element the left side denotes has a successor among the elements the right side denotes (introduction-to-matching-logic.tex:1965-1969). The left side denotes the configuration exactly at the valuations under which its pattern denotes the configuration's collection.
 (3) Map. (K |-> V) M denotes the map (1 |-> 2) (3 |-> 4) exactly where M is the rest of the map after the pair at K, M having no key K: the concatenation is the union on disjoint keys and has no value otherwise (kk:t36-map-concat), and the map is given by its pairs, not their order (kk:t34-collection-values). So K = 1 with M = 3 |-> 4, and K = 3 with M = 1 |-> 2, are the two valuations, and by (2) the configuration has a successor k(1) and a successor k(3).
 (4) List. ListItem(X) L denotes ListItem(1) ListItem(2) exactly at X = 1, L = ListItem(2): a list is a sequence in which the order counts, and _List_ is the concatenation of sequences (kk:t34-collection-values). So the one successor by the rule is v(1).
-(5) The axiom states what successors exist, not that there are no others; the configurations here have no other rule, so the successors listed are those of the definition."""
+(5) The axiom states what successors exist, not that there are no others; the configurations here have no other rule, so the successors listed are those of the definition.
+(6) The tutorial's paragraph on matching a Set pattern (16_collections/README.md:290-295) speaks of the library's Set sort, which the statement's first sentence covers and its Map and List clauses do not name. It states three things: a pattern of n SetItem element patterns and no variable of sort Set matches a set with exactly n elements (its "bindings", the Map word, said of elements) where each element pattern matches one distinct element of it; a pattern with a variable of sort Set (its "a set with a variable", said of the pattern) also matches each superset of such a set; and the elements left over are bound to that variable, .Set where none are. Each is what the first sentence gives at Set: SetItem(P1) ... SetItem(Pn) S denotes a set T exactly where the values of P1, ..., Pn are pairwise distinct elements of T and S is the set of the rest of T, a concatenation of sets with an element in common having no value (kk:t35-set-concat-overlap) and a set being given by its items (kk:t34-collection-values); with no S, T is the set of those n values. The form with no frame, which the statement's words ("and one frame variable") do not name, is covered by (2), said of any pattern on the left side. What the paragraph does not state: its "will match if" is a condition under which a match exists, and it names neither which distinct elements a match takes where several choices exist, nor that every choice is a substitution, nor that each gives a successor; the statement's "a successor for each such substitution" rests on (2), not on it. So the paragraph agrees with the statement, decides no point the statement leaves open, and changes neither its answer nor its instances. It speaks of the library's Set sort only, not of a cell collection."""
 
 [[ruling.basis]]
 source = "manual"
@@ -37,3 +38,8 @@ quote = "// 0 or more elements in any order plus by 0 or 1 variables of sort Map
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1965-1969 (K 7.1.337)"
 quote = '''We have $M \models \varphi \ra \snext \varphi'$ iff $\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'))$ for any $M$-valuation $\rho$, iff for any $a\in\overline{\rho}(\varphi)$ there is some $b \in \overline{\rho}(\varphi')$ such that $a\mathrel{R_s}b$, which is precisely the interpretation of a rewrite rule'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:290-295 (K 7.1.337)"
+quote = "Matching behaves similarly to the `Map` sort: a set pattern with no variables of sort `Set` will match if the set has exactly as many bindings as `SetItem` symbols, and if each element pattern matches one distinct element in the set. A set with a variable of sort `Set` also matches any superset of such a set. As with map, the elements left over will be bound to the `Set` variable (or `.Set` if no elements are left over)."

@@ -736,6 +736,14 @@ misunderstanding = "SET.concat is idempotent where the two sets share an item, S
   find = "rule crossed(collSet, kSame, _, _) => decNone"
   replace = "rule crossed(collSet, kSame, L1, _) => decItems(L1)"
 
+[[mutation]]
+id = "t35-library-dedup-taken"
+misunderstanding = "An evidence mutant of kk:t35-set-concat-overlap, no reading of its text (k-rust-a8, 2026-11-27): the plain wording of the tutorial's 'an idempotent unordered collection where elements are deduplicated' (k-distribution/k-tutorial/1_basic/16_collections/README.md:278-281, K 7.1.337) read as S S = S at every set, so the concatenation of two library sets with an item in common is the merged set, the items of both, SetItem(1) SetItem(1) = SetItem(1). It is no reading of the text, because it makes domains.md:705-709's #False at sets with an item in common false, and kk:t35-set-concat-overlap (3)'s joint-truth rule keeps only meanings under which every sentence holds: the entry stays settled, the sets nilpotent, the concatenation of two sets with an item in common without a value, idem stating S S = S only where S S has a value (its reasons (3) and (8)). The edit is at crossed's rule for a Set whose operands share an item (dec in kore.k, the one place that refuses an overlap): it gives decItems(L1 L2) in place of decNone. A repeat in that list stands for one item, since every reader of a Set's items asks membership only (crossAll and crossOne cross the items pair by pair) and standing writes the concatenation's own term, so the list is the merged set's items. c1-set-concat-idempotent, the same rule's left operand's items only, coincides with it only where the right operand's items are all the left's. native/controls/c63-c1-set-concat-common kills it: the start c(sconcat(item(1), item(01))) has no value, done of the empty set; under the mutant sconcat's operands, which share the item 1, have a value, which stands as its object term, so the mutant ends with a final where none is due. native/controls/c110-guard-set-concat-overlap kills it too, at (SetItem(1) SetItem(2)) SetItem(1)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule crossed(collSet, kSame, _, _) => decNone"
+  replace = "rule crossed(collSet, kSame, L1, L2) => decItems(L1 L2)"
+
 # --- order: the canonical order of comm collections in ends (D1-SORT) ----------------------------
 
 [[mutation]]
