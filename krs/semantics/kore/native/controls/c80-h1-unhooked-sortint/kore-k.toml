@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c80-h1-unhooked-sortint.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort, SortInt, declared with no attribute, and no other sentence. The start is
+#   \dv{SortInt{}}("+007").
+#   No domain. A sort is the integers, and its \dv literals the integers they write, only by the sort
+#   hook hook{}("INT.Int"), keyed on the attribute and never on the sort's name
+#   (kk:t405-hook-attribute [ruling.kore] (1) and (3)). SortInt carries no hook, so t405's literal
+#   sentences are not in the theory: nothing states that \dv{SortInt{}}("+007") is the integer 7, nor
+#   that it is one element with \dv{SortInt{}}("7"). No entry rules what a \dv denotes at a sort with
+#   no hook and no hasDomainValues{}() attribute (kk:t440-hookless-token-dv asks it of a sort with that
+#   attribute; t405 reason (13)), and no step below reads it.
+#   The step. The theory has no rewrite axiom, so no rule stands at SortInt and none applies to any
+#   element of the start (kk:t02-step-successors [ruling.kore] (2): a rule of another sort is no
+#   competitor, and here there is none). Each element of the start is a final configuration
+#   (kk:t06-final-configuration), and the finals reached from the start's elements are exactly the
+#   start's elements, whatever t440's readings say they are: the end is the start as written, needing
+#   no fact of it.
+#   The spelling. The final is the start's pattern, \dv{SortInt{}}("+007"). The end writer's canonical
+#   form of an Int value (README.md, "The interface", (c), intDv) is no part of it: the pattern is no Int
+#   value, its sort being of no domain. A reader that took SortInt for Int by its name would write
+#   \dv{SortInt{}}("7"), a different pattern that no sentence of this text makes one element with the
+#   start, so a different end.
+#   No unsettled entry bears. kore.k answers unsupported("KK-WAVE0-S2-DV") here today, its gate reading
+#   out a \dv of a sort not hooked INT.Int or BOOL.Bool (native/FLOW.toml's waiver of this program).
+
+[inputs]
+DEF = { "$file" = "c80-h1-unhooked-sortint.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C80-H1-UNHOOKED-SORTINT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"+007\\\"\",\"KoreString\"))))" } }]

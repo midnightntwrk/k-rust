@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c86-kplain-one-way-unstated (README.md, "Controls";
+# INTEG-E, KPLAIN's silence control for the one-way fact): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C86-KPLAIN-ONE-WAY-UNSTATED"
+argument = '''
+The text: one sort S; constants a and b and k of one argument, all of S and none carrying an
+attribute; the one-value axioms of a, of b and of every k-term, each \exists{R}(Val, \equals(Val,
+h(K0, ..))) with distinct variable arguments; the apart axiom \not(\and(a, b)); and the rewrite axiom
+k(a) => a. Nothing else is written; in particular no sentence states whether k is injective.
+The step at k(b). k(b) is one element (k's and b's axioms). Whether k(a)'s rule applies at that
+element is whether it is k(a)'s (kk:t02-step-successors [ruling.kore] (1) and (2)). a and b are apart,
+but k(a) and k(b) are apart only where k builds no common element from two different arguments: k's
+one-way fact \implies(\and(k(X0), k(Y0)), k(\and(X0, Y0))). That is the one fact this step needs that
+the text does not write: the start's one value, the result a's one value, and the arguments'
+apartness are written.
+The fact is silent. k carries no constructor{}(), so kk:t396-ctor-attribute-alone's point is not met;
+no reading of an entry states it. In a model where k is injective, k(b) is final and the end is the
+finals k(b); in one where k(a) and k(b) are one element, k(b) steps to a and is no final
+configuration, so the ends differ by models. Whether such an end is a finals list conditioned on k's injectivity, as
+kk:t423-unstated-fact-conditional-end rules for the apart fact, is a proposal no entry rules
+(README.md, "The step", Matching, "one way").
+The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a one-way fact is left
+unstated. Writing k's one-way axiom would make the end the finals k(b).
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-L3-UNSTATED"

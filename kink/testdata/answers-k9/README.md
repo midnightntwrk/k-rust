@@ -1,6 +1,6 @@
 # K9 answer-interface fixtures
 
-What kink reads in the native kore.k's committed `kink-implementation/5` answers, written as the bytes a Lean leg targets (KCore's K9).
+What kink reads in the native kore.k's committed `kink-implementation/6` answers, written as the bytes a Lean leg targets (KCore's K9).
 The test is `kink/crates/kink-flow/tests/answers_k9.rs`, in the kink tier (`kink_tier`, `#[ignore = "kink"]`).
 
 ## What is here
@@ -36,7 +36,7 @@ The `exhausted` golden is `{end, failure: {kind, detail}, status: "unanswered", 
 ## What the test checks
 
 It fails, never skips: when `cases.toml` names no `[[case]]`, no `[[protocol_case]]`, no case marked `run` or no `open-two`, when `cut.json` and `cases.toml` name different sets of cases, or when the directory holds a golden of no case.
-For each case, after finding its record through kink.lock's `answer` row (the row must be `equal`):
+For each case, after finding its record through kink.lock's `answer` row (the row must be `equal`, or `agree-incomplete` for a case whose end FLOW.toml declares `incomplete`, where nothing is compared and the record's end and ticket are held to the case document by item 3 below):
 
 1. The protocol reads the record (`read_answer`), and the K flow's vocabulary reads its cells or its refusal as `compare` does.
 2. The cell's content is exactly `kseq(inj{SortAnswer, SortKItem}(t), dotk)`, and `TermCanonicalizer`'s pattern is `t` with only its collections ordered (`order_collections` under `CollectionLaws::of`). kink's normal form of the whole content (`EndMatcher::normal_form`), collections ordered, holds the same pattern, so what kink's match compares is what the key states.

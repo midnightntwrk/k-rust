@@ -1,0 +1,20 @@
+[]
+module C93-ALIAS-CAPTURE-UNREAD
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortT{} []
+  // cap{}(X) stands for \exists Y. X; applied to the variable Y, a replacement of X under the
+  // binder would capture Y
+  alias cap{}(SortT{}) : SortT{} where cap{}(X:SortT{}) := \exists{SortT{}} (Y:SortT{}, X:SortT{}) []
+  // each constant of SortS{} denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants of SortS{} denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // a => b at SortS{}
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+  // c => cap(Y) at SortT{}: a rule of another sort than SortS{}
+  axiom{} \rewrites{SortT{}} (Lblc{}(), cap{}(Y:SortT{})) []
+endmodule []

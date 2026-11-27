@@ -1,11 +1,12 @@
 # A kink case of the native kore.k (native/FLOW.toml): malformed/n31-sort-undeclared.
-# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 
 [inputs]
 DEF = { "$file" = "n31-sort-undeclared.kore" }
 PGM = { "$file" = "start.kore" }
 MODULE = "N31-SORT-UNDECLARED"
+READINGS = "readings{}()"
 
 [expect]
 ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t417-undeclared-use\\\"\",\"String\"))" } }]

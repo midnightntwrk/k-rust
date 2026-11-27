@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c112-judge-t100-a-alias.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c42-h1-int-and's, with mul declared with hook{}("INT.mul") at (N, N) : N in place of band
+#   and the rewrite axiom go => c(mul(\dv{N}("2"), \dv{N}("3"))); beside them .E at () : S and plus at
+#   (S, S) : S declared with unit{}(Lbl'Stop'E{}()), the alias al{}(Y:S) := c(mul(\dv{N}("2"),
+#   \dv{N}("3"))), and the axiom axiom{} \not{S}(\and{S}(plus(X0, X1), al(Y0))). The start is go. The
+#   text is valid: al's left side is one variable of the declared sort, and its right side is of the
+#   declared result sort with no free variable (kk:t419-alias-sentence (3)).
+#   The erratum. plus's declaration carries unit{}(e()) with e = .E, so kk:t100-ctor-unit [ruling.kore]
+#   (4)'s forms are read at plus. The axiom is (a) as written: axiom{}, unconditional, \not of the \and of
+#   plus's application first and a second application, d{}(Y0) with d = al, applied with no sort
+#   argument, its variables X0, X1 and Y0 pairwise different element variables; (a) puts no condition on
+#   d. An erratum is defined by the sentence's exact written form, which decides which sentences are in
+#   the theory before any is read for meaning (k-rust-a8's ruling of 2026-11-27: the filter comes first,
+#   and alias reading is meaning). So the axiom is left out of the theory by t100's id, and al's
+#   application in it is never read. No other axiom is of an erratum's form: the apart axiom of go and c
+#   carries no symbol with unit{}().
+#   The theory. The one-value axioms of go and of every c-term, the apart axiom of go and c, and the rule
+#   go => c(mul(2, 3)). No sentence of the theory applies mul.
+#   The hook. K's text states INT.mul at (Int, Int) : Int (domains.md:1248-1293, README.md's "Hooks: H1" table), and every sort of mul is
+#   declared with INT.Int's sort hook, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s test: mul(2,
+#   3) is the product of the integers its literals write ([ruling.kore] (3); reason (11)), 6, one element.
+#   The step. go steps to c(6), one element by c's one-value axiom, and to no other
+#   (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so
+#   c(6) is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{N}("6")), in the value's one spelling, Int2String's
+#   (domains.md:1822-1823). No unsettled entry bears.
+#   Expanded before the errata are found, the axiom would read \not(\and(plus(X0, X1), c(mul(2, 3)))):
+#   c's argument is no variable, so it is not of (a)'s form and would stay (t100 (4): a sentence of
+#   another form stays in the theory). With the unit law at K = c(6), plus(c(6), .E) is c(6), one
+#   element, while the sentence says that no plus-term shares an element with c(6): by t100 (3)'s
+#   principle that theory has no model. kore.k reads no such contradiction; it would meet the stayed
+#   sentence as one applying mul that it does not read, and answer the interim
+#   unsupported("KK-WAVE0-S2-HOOK-EQ") at go's right side. Either way the end is not {c(6)}: this
+#   control tells the filter first from expansion first.
+
+[inputs]
+DEF = { "$file" = "c112-judge-t100-a-alias.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C112-JUDGE-T100-A-ALIAS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"6\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

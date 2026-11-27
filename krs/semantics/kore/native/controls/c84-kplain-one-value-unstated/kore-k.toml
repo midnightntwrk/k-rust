@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c84-kplain-one-value-unstated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S; constants go and d of S, neither carrying an attribute; go's one-value axiom
+#   \exists{R}(Val, \equals(Val, go)); the apart axiom \not(\and(go, d)); and the rewrite axiom
+#   go => d. Nothing else is written; in particular no sentence states how many elements d denotes.
+#   The step at go. go is one element (its axiom) and go's rule is the only rule; its left side is go
+#   itself, so it applies (kk:t02-step-successors [ruling.kore] (1) and (2)). Its result d is a successor
+#   only as far as d denotes exactly one element (t02 [ruling.kore] (3), the result restriction). That is
+#   d's one-value fact, and it is the one fact this step needs that the text does not write: the start's
+#   one value, and d's apartness from go (which would make d final), are written.
+#   The fact is silent. d carries no attribute, so neither kk:t397-functional-attribute-alone's point
+#   (functional{}() alone) nor kk:t464-total-attribute-alone's (total{}() alone) is met; no reading of an
+#   entry states it. kk:t423-unstated-fact-conditional-end (7) rules that a text leaving a result's one
+#   value unstated has no end of the conditioned kind; no entry rules what it has.
+#   The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a result's one value is left
+#   unstated (README.md, "The step", Matching, "one value"). Writing d's one-value axiom, in the form
+#   go's is written, would make the end the finals d.
+
+[inputs]
+DEF = { "$file" = "c84-kplain-one-value-unstated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C84-KPLAIN-ONE-VALUE-UNSTATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]

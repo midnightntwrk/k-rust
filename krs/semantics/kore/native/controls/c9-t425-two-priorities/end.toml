@@ -21,5 +21,5 @@ candidates give the ends {b} and {c}, which differ: the end is t425's open point
 open("kk:t425-eq-owise-beside-another-priority") (../SCHEMA.md 2.3, `open`).
 '''
 
-[end]
+[[end]]
 open = "kk:t425-eq-owise-beside-another-priority"

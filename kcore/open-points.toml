@@ -16,6 +16,10 @@
 #   lean     the reading KCore's Lean uses today (provenance for reviewers; not checked).
 #   differs  optional: where another implementation is known or suspected to differ. kore.k's case
 #            records the difference.
+#   point    optional: for an entry of several open points (krs/semantics/kore/SCHEMA.md 2.4, "Several
+#            points"), the entry's name of the point the row decides. Such an entry has one row per
+#            decided point, each with its point and none without, and a reading id of it is spelled
+#            kk:<dir>/<point>#<reading>; an entry of one point has one row with no point.
 #
 # The readings are not copied here. They are read from the entry's [[reading]] tables, so a change to
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
@@ -24,6 +28,8 @@
 #   - a decided default, and every policy pick, is one of the entry's [[reading]] names;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
+#   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
+#   - a kk:<dir>/<point>#<reading> id names a point one of the entry's rows carries.
 
 [[parameter]]
 name = "rule-blocks-with-undefined-result"

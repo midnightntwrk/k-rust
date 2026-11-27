@@ -19,5 +19,5 @@ The end. d steps to c (kk:t02-step-successors [ruling.kore]), which has no succe
 {Lblc{}()}, the owise value, as c14 rules of its K text.
 '''
 
-[end]
+[[end]]
 finals = ["Lblc{}()"]

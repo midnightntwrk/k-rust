@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c52-h2-int-pow-negative.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int"); a symbol pow declared with hook{}("INT.pow") at
+#   (N, N) : N, function{}() and no total{}(); constants go and c of one argument at N; the one-value
+#   axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0))); and the one rewrite axiom
+#   go => c(pow(\dv{N}("2"), \dv{N}("-1"))). The run starts at go. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signature. K's text states INT.pow at (Int, Int) : Int (domains.md:1250), and every sort of pow is
+#   declared with INT.Int's sort hook, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s test.
+#   The value of pow(2, -1). kk:t202-int-pow-negative is unsettled: K's text states no value of A ^Int B
+#   at B < 0 where |A| is not 1, and no absence of one (its reasons (3) to (5)). Its readings: rest, each
+#   interpretation gives 2 ^Int -1 its own value, an integer or none; integer-power, which fixes a value
+#   at |A| = 1 only, and at 2 is as rest; no-value, 2 ^Int -1 has none.
+#   The open set. t202's readings part the ends: under no-value the right side is empty at go; under rest
+#   it is c(V) in an interpretation that gives the integer V, and empty in one that gives none, so no one
+#   list of finals holds in every model (../SCHEMA.md 2.3, "Where a point bears"). So t202 is in the set
+#   of entries whose readings give different ends. It is not the whole set, as far as anything here
+#   shows: wherever the right side is empty (no-value, and rest where an interpretation gives none),
+#   kk:t03-applied-rule-blocks's point is met too (its readings give {} and {go}); and under rest the run
+#   goes on from c(V), V an element no sentence names, so an end that holds it is not one this program can
+#   state (as at c13-t13-uncovered's any-member). Its readings cannot all be run to an end
+#   (native/HOOK-PLAN.md section 4 (e), slice H4: rest leaves an unnamed choice).
+#   The end, an interim. The open set is known only from below, {t202} or more. Ruling (a) of k-rust-a8
+#   with KCore on open-set completeness: where only a lower bound on the open set is known, the answer is
+#   unsupported, never open, and no id is added because a reading could not be run; HOOK-PLAN 4 (e) H4
+#   gives t202's point that answer until H4 reads its readings, and slice H2's ticket names its construct
+#   ticket, KK-WAVE0-S2-POW-NEG (native/TICKETS.toml, citing t202). No end is ruled here that kore.k does
+#   not reach, so the ticket is the expectation itself (HOOK-PLAN 4 (a)), as c13-t13-uncovered's
+#   KK-EQ-OPEN-SET-PARTIAL is.
+
+[inputs]
+DEF = { "$file" = "c52-h2-int-pow-negative.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C52-H2-INT-POW-NEGATIVE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-POW-NEG\\\"\",\"String\"))" } }]

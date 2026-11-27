@@ -1,0 +1,12 @@
+# A kink case of the native kore.k (native/FLOW.toml): texts/t463-start-not-valid-pattern.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from entry.toml; do not edit it by hand.
+
+[inputs]
+DEF = { "$file" = "t463-start-not-valid-pattern.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T463-START-NOT-VALID-PATTERN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t463-start-not-valid-pattern\\\"\",\"String\"))" } }]

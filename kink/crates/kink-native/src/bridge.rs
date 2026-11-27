@@ -2150,6 +2150,7 @@ mod tests {
             contradicted_total: None,
             proposal: None,
             probe: None,
+            readings: Vec::new(),
         }
     }
 
@@ -3012,6 +3013,7 @@ mod tests {
             contradicted_total: None,
             proposal: None,
             probe: None,
+            readings: Vec::new(),
         };
         let diagnostic = BackendDiagnosticOutput::UnsupportedHookUnevaluated {
             hook: "TEST.hook".into(),
@@ -3106,6 +3108,7 @@ mod tests {
                     contradicted_total: None,
                     proposal: None,
                     probe: None,
+                    readings: Vec::new(),
                 },
                 AdaptedLeaf {
                     halt: H::Stuck,
@@ -3119,6 +3122,7 @@ mod tests {
                     contradicted_total: None,
                     proposal: None,
                     probe: None,
+                    readings: Vec::new(),
                 },
             ],
             effects: Vec::new(),

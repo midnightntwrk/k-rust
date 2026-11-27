@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c81-h2-int-powmod (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C81-H2-INT-POWMOD"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); a symbol pm declared with hook{}("INT.powmod")
+at (N, N, N) : N, function{}() and no total{}(); constants go and c of four arguments at N; the
+one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, .., X3))); and the
+rewrite axiom go => c(pm(-2, 3, 5), pm(2, 3, 5), pm(-2, 3, -5), pm(-2, 2, 5)), each argument a
+\dv{N}. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signature. K's text states INT.powmod at (Int, Int, Int) : Int (domains.md:1251), and every sort
+of pm is declared with INT.Int's sort hook, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s
+test.
+The values, by kk:t203-int-powmod, settled: for B >= 0 and C not 0, A ^%Int B C is (A ^Int B) %Int C,
+the remainder of the t-division of the power by C, whose sign is the power's (t203's statement, from
+domains.md:1229-1231; ^Int at B >= 0 the integer power, its reason (2); %Int t-division's remainder,
+kk:t31-int-division). So (-2) ^%Int 3 5 = -8 %Int 5 = -3, 2 ^%Int 3 5 = 8 %Int 5 = 3,
+(-2) ^%Int 3 -5 = -8 %Int -5 = -3, (-2) ^%Int 2 5 = 4 %Int 5 = 4: t203's four points at B >= 0. The
+first and third are where a Euclidean remainder (2 at -8 and 5, 2 at -8 and -5) fails. Neither
+t203's C = 0 point nor kk:t208-int-powmod-negative's B < 0 is met.
+The step. go steps to c(-3, 3, -3, 4), one element by c's one-value axiom, and to no other
+(kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so
+it is final (kk:t06-final-configuration).
+The end: that finals pattern, each value in its one spelling, Int2String's (domains.md:1822-1823). No
+unsettled entry bears.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortN{}}("-3"), \dv{SortN{}}("3"), \dv{SortN{}}("-3"), \dv{SortN{}}("4"))''']

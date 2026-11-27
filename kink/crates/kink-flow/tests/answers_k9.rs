@@ -1,5 +1,5 @@
 //! The K9 answer-interface fixtures (kink/testdata/answers-k9/README.md): what kink reads in the
-//! native kore.k's committed `/5` answers, written as the bytes a Lean leg targets.
+//! native kore.k's committed `/6` answers, written as the bytes a Lean leg targets.
 //!
 //! Each case of `cases.toml` names a program of krs/semantics/kore/native/FLOW.toml. Its answer
 //! record is found through kink.lock's `answer` row (the record files are named by a digest of
@@ -227,8 +227,9 @@ mod kink_tier {
         current
     }
 
-    /// The `answer` row of `program` in kink.lock: its request and the build's identity.
-    fn lock_row(lock: &toml::Table, cases: &Cases, program: &str) -> (String, String) {
+    /// The `answer` row of `program` in kink.lock: its request, the build's identity and its
+    /// verdict (judged by [`lock_verdict`] once the flow's ends are admitted).
+    fn lock_row(lock: &toml::Table, cases: &Cases, program: &str) -> (String, String, String) {
         let row = lock
             .get("compare")
             .and_then(|compare| compare.get("verdict"))
@@ -248,16 +249,34 @@ mod kink_tier {
                     cases.implementation, cases.view
                 )
             });
-        assert_eq!(
-            string(row, "verdict", program),
-            "equal",
-            "kink.lock: the record of `{program}` is not equal to the definition's end, so it is \
-             no fixture of kore.k's answer"
-        );
         (
             string(row, "request_sha256", program).to_owned(),
             string(row, "identity_sha256", program).to_owned(),
+            string(row, "verdict", program).to_owned(),
         )
+    }
+
+    /// The lock's verdict on `case` must say its record holds the definition's end. On a compared
+    /// end that is `equal`. On an end the flow declares incomplete nothing is compared: both sides
+    /// ending there is `agree-incomplete`, whatever their tickets (kink-flow's README, "Incomplete
+    /// ends"), and `equal` is never written. The record's end and ticket are then held to the case
+    /// document's ruled cell below, like every rejected case's, so the ticket is still pinned.
+    fn lock_verdict(cases: &Cases, kends: &KEnds, case: &Case, verdict: &str) {
+        let incomplete = cases
+            .ends
+            .iter()
+            .any(|(end, constructor)| *constructor == case.constructor && kends.incomplete(end));
+        let expected = if incomplete {
+            "agree-incomplete"
+        } else {
+            "equal"
+        };
+        assert_eq!(
+            verdict, expected,
+            "kink.lock: the record of `{}` does not hold the definition's end, so it is no \
+             fixture of kore.k's answer",
+            case.program
+        );
     }
 
     /// The record of (request, identity) in the flow's answers directory: its file name and its
@@ -703,9 +722,11 @@ mod kink_tier {
         let native = cases.flow.parent().expect("FLOW.toml has a directory");
         let lock = read_toml(&native.join("kink.lock"));
         let mut records = BTreeMap::new();
+        let mut verdicts = Vec::new();
         let mut identity = None::<String>;
         for case in &cases.cases {
-            let (request, row_identity) = lock_row(&lock, &cases, &case.program);
+            let (request, row_identity, verdict) = lock_row(&lock, &cases, &case.program);
+            verdicts.push((case, verdict));
             match &identity {
                 None => identity = Some(row_identity.clone()),
                 Some(identity) => assert_eq!(
@@ -744,6 +765,9 @@ mod kink_tier {
         let own = OwnVocabulary::new(&manifest);
         own.admitted(&spec);
         let kends: &KEnds = spec.ends.as_deref().expect("FLOW.toml declares ends");
+        for (case, verdict) in &verdicts {
+            lock_verdict(&cases, kends, case, verdict);
+        }
         let artifacts = spec.compiled.artifacts();
         let definition: Definition =
             parse_definition(&artifacts.definition_kore).expect("definition.kore is KORE");
