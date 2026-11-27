@@ -1303,10 +1303,17 @@ fn the_wire_spells_a_chain_in_camel_case() {
 /// A SET-hooked sort other than the library's Set, whose element is declared at `Int`: a set
 /// pattern's frame beside an element takes the subject's other elements only under the reading
 /// `hook-carries` of hook-at-declared-sort (under `dedup` it may hold the matched element
-/// again).
+/// again). `start` takes `startI(S)` to `holdI(S, lengthString(Base2String(255, 16)))`, reading
+/// an implementation-chosen value (the letter case of `Base2String`, which the definition leaves
+/// open; the length is 2 in either case), and `hold` takes `holdI(S, N)` to `dropI(S)`.
 const ISET_DEFINITION: &str = r#"[]
 module MAIN
   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+  hooked-symbol base2string{}(SortInt{}, SortInt{}) : SortString{}
+    [function{}(), hook{}("STRING.base2string")]
+  hooked-symbol lengthString{}(SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.length")]
   hooked-sort SortISet{}
     [hook{}("SET.Set"), unit{}(isetUnit{}()), element{}(isetItem{}()), concat{}(isetConcat{}())]
   hooked-symbol isetUnit{}() : SortISet{} [function{}(), total{}(), hook{}("SET.unit")]
@@ -1319,6 +1326,15 @@ module MAIN
   axiom{} \rewrites{SortC{}}(
     \and{SortC{}}(dropI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{})), \top{SortC{}}()),
     builtI{}(R:SortISet{})) [label{}("drop-i")]
+  symbol startI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol holdI{}(SortISet{}, SortInt{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(startI{}(S:SortISet{}), \top{SortC{}}()),
+    holdI{}(S:SortISet{},
+      lengthString{}(base2string{}(\dv{SortInt{}}("255"), \dv{SortInt{}}("16"))))) [label{}("start")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(holdI{}(S:SortISet{}, N:SortInt{}), \top{SortC{}}()),
+    dropI{}(S:SortISet{})) [label{}("hold")]
 endmodule []"#;
 
 /// The state match follows the run's reading mode, and reports its readings on the verdict,
@@ -1468,28 +1484,40 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
 }
 
 /// A dirty reach after the first lists on the wire the readings its match took under
-/// `countReadings.dirtyReaches`: a default run of `dropI({1, 2, 3})` steps by `drop-i` under
-/// `hook-carries` to `builtI` of each pair, three states on a prefix that is not clean. With the
-/// pattern `builtI({X} R)` each reaches under `hook-carries`, its match's own reading: the first
-/// is `firstDirtyReach`, listing it with its path's, and `countReadings` lists it once under
-/// `dirtyReaches` and under `matched` (each a count of the two later reaches), with no `refuted`
-/// key, since the constructor clash at depth zero took none.
+/// `countReadings.dirtyReaches`: a default run of `startI({1, 2, 3})` steps by `start`, which
+/// reads an implementation-chosen value (`ISET_DEFINITION`), then by `hold`, then by `drop-i`
+/// under `hook-carries` to `builtI` of each pair, three states at depth three on a prefix that
+/// is not clean: in another model the chosen value may differ, and with it the path.
+/// `hook-carries`, the registry's decided default, is no such thing; the wire names no Explore
+/// mode, which is how a reading the registry does not decide would make a path dirty. The three
+/// states before them are refuted by their constructors. With the pattern `builtI({X} R)` each
+/// reaches under `hook-carries`, its match's own reading: the first is `firstDirtyReach`,
+/// listing it with its path's and naming the chosen value among its diagnostics, and
+/// `countReadings` lists it once under `dirtyReaches` and under `matched` (each a count of the
+/// two later reaches), with no `refuted` key, since the constructor clashes took none.
 /// The contrast: with the pattern `builtI(R)` the states reach taking no reading of their own,
-/// and `countReadings` is omitted although the path took `hook-carries`. In both, the result
+/// and `countReadings` is omitted although the path took `hook-carries`. And from
+/// `dropI({1, 2, 3})`, whose one step is `drop-i`'s, the states at depth one are reached on a
+/// clean prefix, `hook-carries` being decided: the first is `firstCleanReach`, listing it,
+/// matching stops there, and no reach is dirty. (Moved: these were the test's dirty reaches,
+/// from when every reading, a decided one too, left a prefix unclean.) In every case the result
 /// without `stateMatches` is the result of the request without `matchStates`.
 #[test]
 fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
     let mut backend = Backend::new(ISET_DEFINITION, "MAIN", BackendOptions::DEFAULT).unwrap();
-    let initial = format!(
-        "dropI{{}}(isetConcat{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})), isetItem{{}}({})))",
-        int(1),
-        int(2),
-        int(3)
-    );
+    let initial = |head: &str| {
+        format!(
+            "{head}{{}}(isetConcat{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})), isetItem{{}}({})))",
+            int(1),
+            int(2),
+            int(3)
+        )
+    };
     let carries =
         serde_json::json!([{"parameter": "hook-at-declared-sort", "reading": "hook-carries"}]);
-    let mut matched = |target: &str| -> serde_json::Value {
-        let plain = ExecuteRequest::new(parse_pattern(&initial).unwrap());
+    let frame = "builtI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{}))";
+    let mut run = |head: &str, target: &str| -> serde_json::Value {
+        let plain = ExecuteRequest::new(parse_pattern(&initial(head)).unwrap());
         let without: serde_json::Value =
             serde_json::from_str(&backend.execute_json(plain.clone()).unwrap()).unwrap();
         let with = ExecuteRequest {
@@ -1505,20 +1533,35 @@ fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
             .expect("the request matched states");
         assert_eq!(with, without, "{target}");
         assert_eq!(without["leaves"].as_array().unwrap().len(), 3, "{without}");
+        found
+    };
+    let mut matched = |target: &str| -> serde_json::Value {
+        let found = run("startI", target);
         assert_eq!(
             (&found["matched"], &found["refuted"], &found["dirtyReaches"]),
             (
-                &serde_json::json!(4),
-                &serde_json::json!(1),
+                &serde_json::json!(6),
+                &serde_json::json!(3),
                 &serde_json::json!(3)
             ),
             "{found}"
         );
-        assert_eq!(found["firstDirtyReach"]["readings"], carries, "{found}");
+        assert!(found.get("firstCleanReach").is_none(), "{found}");
+        let first = &found["firstDirtyReach"];
+        assert_eq!(first["depth"], 3, "{found}");
+        assert_eq!(first["readings"], carries, "{found}");
+        assert!(
+            first["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|diagnostic| diagnostic["kind"] == "implementation-chosen-value"),
+            "{found}"
+        );
         found
     };
 
-    let found = matched("builtI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{}))");
+    let found = matched(frame);
     assert_eq!(
         found["countReadings"],
         serde_json::json!({ "dirtyReaches": carries, "matched": carries }),
@@ -1526,5 +1569,23 @@ fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
     );
 
     let found = matched("builtI{}(R:SortISet{})");
+    assert!(found.get("countReadings").is_none(), "{found}");
+
+    let found = run("dropI", frame);
+    assert_eq!(
+        (&found["matched"], &found["refuted"]),
+        (&serde_json::json!(2), &serde_json::json!(1)),
+        "{found}"
+    );
+    assert!(
+        found.get("dirtyReaches").is_none() && found.get("firstDirtyReach").is_none(),
+        "{found}"
+    );
+    let first = &found["firstCleanReach"];
+    assert_eq!(
+        (&first["depth"], &first["readings"]),
+        (&serde_json::json!(1), &carries),
+        "{found}"
+    );
     assert!(found.get("countReadings").is_none(), "{found}");
 }
