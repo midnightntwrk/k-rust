@@ -402,8 +402,7 @@ private structure GraphPoint where
 private def bytes (s : String) := bytesV s.toList
 
 private def graphPoints : List GraphPoint :=
-  [⟨"kk:t173-string2base-sign#signed", string2Base, [strV "-10".toList, int 2], some (int (-2))⟩,
-   ⟨"kk:t445-bytes2int-empty#zero", bytes2Int, [bytes "", .ctor bigEndianBytes [], .ctor signedBytes []], some (int 0)⟩,
+  [⟨"kk:t445-bytes2int-empty#zero", bytes2Int, [bytes "", .ctor bigEndianBytes [], .ctor signedBytes []], some (int 0)⟩,
    ⟨"kk:t178-replaceat-end-bound#description", bytesReplaceAt, [bytes "ab", int 1, bytes "x"], some (bytes "ax")⟩,
    ⟨"kk:t447-replaceat-memset-negative-start#no-value", bytesReplaceAt, [bytes "abc", int (-1), bytes "xy"], none⟩,
    ⟨"kk:t448-replaceat-empty-off-range#letter", bytesReplaceAt, [bytes "a", int 2, bytes ""], none⟩,

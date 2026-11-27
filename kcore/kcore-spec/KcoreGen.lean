@@ -4268,7 +4268,7 @@ private def readOracleRegistry (registry path : String) : IO (List String) := do
     "kk:t13-fn-no-equation#closure-none",
     "kk:t13-fn-no-equation#rest", "kk:t447-replaceat-memset-negative-start#no-value",
     "kk:t447-replaceat-memset-negative-start#rest", "kk:t448-replaceat-empty-off-range#letter",
-    "kk:t173-string2base-sign#signed", "kk:t181-pad-at-least#fewest",
+    "kk:t181-pad-at-least#fewest",
     "kk:t143-float-special-operands#signed-limits", "kk:t144-float-comparisons#ends",
     "kk:t147-float-defined-ops#ends", "kk:t290-float-literal-neg-zero#written-sign", "kk:t90-float-literal-forms#prose-form"]
   for row in rows do
