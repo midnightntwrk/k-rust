@@ -64,8 +64,8 @@ use k_rust_backend::{
     model::model_of,
     nesting,
     rewrite::{
-        AppliedRule, ExecutionBranchMode, ExecutionMode, ExecutionOptions, HaltReason, Pattern,
-        TraceKind, substitute_predicates,
+        AppliedRule, ExecutionBranchMode, ExecutionMode, ExecutionOptions, HaltReason,
+        IndeterminateReason, Pattern, TraceKind, UndecidedStep, substitute_predicates,
     },
     rule::{Predicate, RulePatternError, SentenceKey},
     session::{SessionError, module_id},
@@ -884,15 +884,40 @@ impl RpcService {
                     },
                     solver,
                 );
-                // Stopping at branches follows one path. The only other leaves are the `Trivial`
-                // leaves of instances a step on that path left without a defined successor, each
-                // pushed when its step is taken, so the path's own leaf is the last one. The
-                // protocol answers with one state and cannot express the undefined instances.
-                let leaf = result
-                    .leaves
-                    .into_iter()
-                    .next_back()
+                // Stopping at branches follows one path. The only other leaves are pushed when a
+                // step on that path is taken, so the path's own leaf is the last one: the
+                // `Trivial` leaves of instances the step left without a defined successor, which
+                // the protocol answers with one state cannot express, and the undecided leaves of
+                // an open alternative beside the step's candidates (further successors of the
+                // same instances the step does not name), which the answer lists.
+                let mut leaves = result.leaves;
+                let leaf = leaves
+                    .pop()
                     .ok_or_else(|| RpcFault::runtime("execution produced no result", None))?;
+                // k-rust extension: each open alternative a step on the path left beside the
+                // candidate it went on with, as the state it stands at with the answer an
+                // `aborted` leaf gives (`open-point`, `rule-id`, `readings`). Its presence says
+                // the path is not every path from the state: the answer claims no complete
+                // successor set.
+                let open_alternatives = leaves
+                    .iter()
+                    .filter_map(|side| {
+                        let undecided = match &side.halt_reason {
+                            HaltReason::Indeterminate(reason) => {
+                                UndecidedStep::Indeterminate(reason.clone())
+                            }
+                            HaltReason::Simplification(error) => {
+                                UndecidedStep::Simplification(error.clone())
+                            }
+                            _ => return None,
+                        };
+                        Some(
+                            execute_state(definition, &side.pattern, &configuration_variables).map(
+                                |state| with_undecided_answer(state, &undecided, &side.readings()),
+                            ),
+                        )
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
                 let mut output = BTreeMap::new();
                 let (reason, next_states, rule) = match &leaf.halt_reason {
                     HaltReason::Stopped(cause) => (execute_stop_reason(cause)?, None, None),
@@ -921,11 +946,23 @@ impl RpcService {
                             })
                             .collect::<Result<Vec<_>, _>>()?;
                         if let Some(remainder) = remainder {
-                            next_states.push(execute_state(
+                            let state = execute_state(
                                 definition,
                                 &remainder.pattern,
                                 &configuration_variables,
-                            )?);
+                            )?;
+                            // k-rust extension: a remainder whose successors the step left
+                            // undecided carries that answer, as an `aborted` leaf does.
+                            next_states.push(match &remainder.indeterminate {
+                                Some(undecided) => with_undecided_answer(
+                                    state,
+                                    undecided,
+                                    &k_rust_backend::diagnostic::parameter_readings(
+                                        &remainder.diagnostics,
+                                    ),
+                                ),
+                                None => state,
+                            });
                         }
                         ("branching", Some(next_states), None)
                     }
@@ -997,6 +1034,12 @@ impl RpcService {
                 );
                 if let Some(next_states) = next_states {
                     output.insert("next-states".into(), RpcValue::Array(next_states));
+                }
+                if !open_alternatives.is_empty() {
+                    output.insert(
+                        "open-alternatives".into(),
+                        RpcValue::Array(open_alternatives),
+                    );
                 }
                 if log_successful_rewrites || log_failed_rewrites {
                     let mut logs = leaf
@@ -2509,6 +2552,43 @@ fn readings_value(readings: &[k_rust_backend::open_point::ParameterReading]) -> 
         )
         .into()
     })
+}
+
+/// `state`, an `execute` state object, with the answer of a state whose successors a step left
+/// undecided (`undecided`), as an `aborted` leaf of `execute` gives it (k-rust extensions):
+/// `reason` `aborted`; at an open point, its parameter (`open-point`) and the rule whose attempt
+/// met it (`rule-id`); and the readings its path took (`readings`), absent when none.
+fn with_undecided_answer(
+    mut state: RpcValue,
+    undecided: &UndecidedStep,
+    readings: &[k_rust_backend::open_point::ParameterReading],
+) -> RpcValue {
+    let RpcValue::Object(object) = &mut state else {
+        unreachable!("execute_state always returns an object")
+    };
+    object.insert("reason".into(), Value::String("aborted".into()).into());
+    let (point, rule) = match undecided {
+        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point }) => {
+            (Some(point.parameter), Some(rule_id))
+        }
+        UndecidedStep::Simplification(SimplificationError::OpenPoint { point, .. }) => {
+            (Some(point.parameter), None)
+        }
+        UndecidedStep::Indeterminate(_) | UndecidedStep::Simplification(_) => (None, None),
+    };
+    if let Some(parameter) = point {
+        object.insert(
+            "open-point".into(),
+            Value::String(parameter.to_owned()).into(),
+        );
+    }
+    if let Some(rule) = rule {
+        object.insert("rule-id".into(), Value::String(rule.clone()).into());
+    }
+    if let Some(readings) = readings_value(readings) {
+        object.insert("readings".into(), readings);
+    }
+    state
 }
 
 fn execute_applied_state(
@@ -6916,6 +6996,106 @@ endmodule
             json!([{ "parameter": "rule-with-two-priorities", "reading": "priority-smaller" }]),
             "{response:#}"
         );
+    }
+
+    /// A service whose one rule is `a(V) => b(V)`, `V` spelled `variable` (`@X`, a set
+    /// variable, or `X`, an element variable), with unique id `set-step`.
+    fn set_variable_service(variable: &str) -> RpcService {
+        let text = format!(
+            r#"[]
+            module TEST
+              sort SortS{{}} []
+              symbol a{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+              symbol b{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+              symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+              axiom{{}} \rewrites{{SortS{{}}}}(\and{{SortS{{}}}}(a{{}}({variable}:SortS{{}}), \top{{SortS{{}}}}()), \and{{SortS{{}}}}(b{{}}({variable}:SortS{{}}), \top{{SortS{{}}}}())) [UNIQUE'Unds'ID{{}}("set-step")]
+            endmodule []"#
+        );
+        RpcService::new(BackendSession::new(
+            parse_definition(&text).unwrap(),
+            "TEST",
+        ))
+    }
+
+    /// The pattern of the KORE JSON term `term`, an answer's.
+    fn answered_pattern(term: &Value) -> KorePattern {
+        serde_json::from_value::<KoreJson>(term.clone())
+            .unwrap_or_else(|error| panic!("{error}: {term:#}"))
+            .0
+    }
+
+    /// rewrite-free-set-variable (decided, default `model-condition`): from `a(c())` through
+    /// `a(@X) => b(@X)` the diagonal step to `b(c())` is in every model, and other models add
+    /// cross edges the step does not name. `execute`, which stops at branches, takes the step
+    /// and goes on to `b(c())`, recording the reading; the open alternative is no next state and
+    /// does not make `a(c())` a branch point: the answer lists it under `open-alternatives`,
+    /// standing at `a(c())`, `aborted` at the open point, so it claims no complete successor
+    /// set. A strict server takes no reading and stops at `a(c())`. Contrast: through
+    /// `a(X) => b(X)`, an element variable, the step is a plain step with nothing open and
+    /// nothing recorded.
+    #[test]
+    fn execute_takes_a_set_variable_step_and_lists_its_open_alternative() {
+        let state = encode_kore(&parse_pattern("a{}(c{}())").unwrap()).unwrap();
+        let initial = parse_pattern("a{}(c{}())").unwrap();
+        let diagonal = parse_pattern("b{}(c{}())").unwrap();
+        let model_condition =
+            json!([{ "parameter": "rewrite-free-set-variable", "reading": "model-condition" }]);
+        let mut sets = set_variable_service("@X");
+        let response = request(&mut sets, 1, "execute", json!({ "state": state }));
+        let result = &response["result"];
+        assert_eq!(result["reason"], "stuck", "{response:#}");
+        assert_eq!(result["depth"], 1, "{response:#}");
+        assert_eq!(
+            answered_pattern(&result["state"]["term"]),
+            diagonal,
+            "{response:#}"
+        );
+        assert!(result.get("next-states").is_none(), "{response:#}");
+        assert_eq!(result["readings"], model_condition, "{response:#}");
+        let open = result["open-alternatives"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{response:#}"));
+        let [open] = open.as_slice() else {
+            panic!("one open alternative: {response:#}");
+        };
+        assert_eq!(answered_pattern(&open["term"]), initial, "{response:#}");
+        assert_eq!(open["reason"], "aborted", "{response:#}");
+        assert_eq!(
+            open["open-point"], "rewrite-free-set-variable",
+            "{response:#}"
+        );
+        assert_eq!(open["rule-id"], "set-step", "{response:#}");
+        assert_eq!(open["readings"], model_condition, "{response:#}");
+
+        let mut strict =
+            set_variable_service("@X").with_reading_mode(k_rust::backend::ReadingModeArg::Strict);
+        let response = request(&mut strict, 2, "execute", json!({ "state": state }));
+        let result = &response["result"];
+        assert_eq!(result["reason"], "aborted", "{response:#}");
+        assert_eq!(
+            result["open-point"], "rewrite-free-set-variable",
+            "{response:#}"
+        );
+        assert_eq!(
+            answered_pattern(&result["state"]["term"]),
+            initial,
+            "{response:#}"
+        );
+        assert!(result.get("readings").is_none(), "{response:#}");
+        assert!(result.get("open-alternatives").is_none(), "{response:#}");
+
+        let mut elements = set_variable_service("X");
+        let response = request(&mut elements, 3, "execute", json!({ "state": state }));
+        let result = &response["result"];
+        assert_eq!(result["reason"], "stuck", "{response:#}");
+        assert_eq!(result["depth"], 1, "{response:#}");
+        assert_eq!(
+            answered_pattern(&result["state"]["term"]),
+            diagonal,
+            "{response:#}"
+        );
+        assert!(result.get("readings").is_none(), "{response:#}");
+        assert!(result.get("open-alternatives").is_none(), "{response:#}");
     }
 
     #[test]

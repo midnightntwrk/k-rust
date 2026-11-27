@@ -7,7 +7,7 @@ use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
 use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode};
 use k_rust_backend::rewrite::{
-    ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern,
+    ExecutionBranchMode, ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern,
 };
 use k_rust_backend::search::{IncompleteSearch, SearchOptions, SearchType, search_graph};
 use k_rust_kore::kore::parser::parse_definition;
@@ -184,6 +184,60 @@ fn a_left_side_set_variable_steps_to_its_diagonal_beside_an_open_alternative() {
     );
 }
 
+/// Stopping at branches, the step from `a(c())` through `a(@X) => b(@X)` is no branch point: its
+/// open alternative stands for further successors of the same instances, not for instances the
+/// diagonal candidate leaves over, so the run goes on to `b(c())` and ends the alternative as
+/// the same `Indeterminate` leaf a run exploring all paths ends it with. The leaves are those of
+/// that run, the open one first, so the path's own leaf is the last.
+#[test]
+fn stopping_at_branches_a_set_variable_step_goes_on_beside_its_open_alternative() {
+    let sets = set_variable_text(&[("a{}(X)", "b{}(X)")], "@X");
+    let initial = internal_term(&sets, "a{}(c{}())");
+    let diagonal = internal_term(&sets, "b{}(c{}())");
+    let stopping = crate::support::execute_checking_explore(
+        &sets,
+        Pattern {
+            term: initial.clone(),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: ReadingMode::Default,
+            branch_mode: ExecutionBranchMode::StopAtBranch,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves;
+    let [open, path] = stopping.as_slice() else {
+        panic!("an open leaf and the path's leaf: {stopping:#?}");
+    };
+    assert_eq!(open.pattern.term, initial, "{stopping:#?}");
+    assert!(
+        matches!(&open.halt_reason, HaltReason::Indeterminate(reason) if names_set_variable_row(reason)),
+        "{open:#?}"
+    );
+    assert!(open.readings().contains(&MODEL_CONDITION), "{open:#?}");
+    assert_eq!(path.pattern.term, diagonal, "{stopping:#?}");
+    assert!(matches!(path.halt_reason, HaltReason::Stuck), "{path:#?}");
+    assert!(path.readings().contains(&MODEL_CONDITION), "{path:#?}");
+    let summary = |leaves: &[ExecutionLeaf]| {
+        let mut summary = leaves
+            .iter()
+            .map(|leaf| {
+                (
+                    format!("{:?}", leaf.halt_reason),
+                    format!("{:?}", leaf.pattern),
+                    format!("{:?}", leaf.readings()),
+                )
+            })
+            .collect::<Vec<_>>();
+        summary.sort();
+        summary
+    };
+    let exploring = run(&sets, "a{}(c{}())", ReadingMode::Default);
+    assert_eq!(summary(&stopping), summary(&exploring));
+}
+
 /// A search for the states reachable from `a(c())` through `a(@X) => b(@X)` reaches `b(c())`
 /// and not `z()`, but it is not complete: the open alternative, which stands for the cross edges
 /// a model may add (`a(c()) => b(m)` for another `m`), is an incomplete entry naming
@@ -259,9 +313,10 @@ fn a_repeated_set_variable_without_a_diagonal_instance_is_open_not_refuted() {
     let diagonal = run(&sets, "f{}(c{}(), c{}())", ReadingMode::Default);
     assert_eq!(diagonal.len(), 2, "{diagonal:#?}");
     assert!(
-        diagonal.iter().any(|leaf| leaf.pattern.term
-            == internal_term(&sets, "g{}(c{}())")
-            && matches!(leaf.halt_reason, HaltReason::Stuck)),
+        diagonal.iter().any(
+            |leaf| leaf.pattern.term == internal_term(&sets, "g{}(c{}())")
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+        ),
         "{diagonal:#?}"
     );
     assert!(
