@@ -26,9 +26,12 @@ reason (5)), whose readings part on whether the rule applies at go:
   (kk:t06-final-configuration; ../SCHEMA.md 2.3): the end is {};
 - undefined-rhs-does-not-block: the rule has been tried and failed; no other rule stands at S, so
   go is final: the end is {go}.
-The two readings give the ends {} and {Lblgo{}()}, which differ, and kore.k reads no hypothesis of
-t03, so the strict end is t03's open point, open("kk:t03-applied-rule-blocks") (../SCHEMA.md 2.3,
-`open`), as at c46-h2-int-div-zero.
+The two readings give the ends {} and {Lblgo{}()}, which differ. The registry decides t03's point too
+(KDEFAULTS, k-rust-a8's ruling (A)): parameter rule-blocks-with-undefined-result, default
+applied-blocks, which kore.k computes in the strict run (blocksDefault). So the rule applies at go
+and gives it no successor, go is no final configuration, and the strict end is {}, done of the
+empty set, as at c46-h2-int-div-zero (KD-FORKCTL: before kdt03 merged, the strict end was t03's
+open point).
 Before KDEFAULTS the end was the interim ticket KK-WAVE0-S2-POW-NEG: under rest the run goes on from
 c(V), V an element no sentence names, so t202's readings could not all be run to an end, and by
 ruling (a) of k-rust-a8 with KCore on open-set completeness the answer was unsupported, never open.
@@ -38,4 +41,4 @@ which is not this end.
 '''
 
 [[end]]
-open = "kk:t03-applied-rule-blocks"
+finals = []
