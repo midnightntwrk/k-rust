@@ -25569,9 +25569,12 @@ fn kcompile_accepts_the_catalogue_text_of_a_prec_on_an_ordinary_production_and_i
 /// `kk:t430-literal-two-prec`, one literal in two token productions at `prec(1)` and `prec(2)`,
 /// and `kk:t431-literal-keyword-and-token`, a keyword without `prec` beside a literal token
 /// production at `prec(1)`. Both entries are unsettled and the texts are valid under each
-/// reading, so `kcompile` compiles them (open only at the step that depends on it), and a
-/// program that writes `abc` stops at it, citing the entry, whichever sort the program expects
-/// there.
+/// reading, so `kcompile` compiles them (open only at the step that depends on it). At t431's
+/// text a program that writes `abc` stops at it, citing the entry, whichever sort the program
+/// expects there. At t430's the readings differ only in which productions may take `abc`
+/// (per-production gives it to `Bar`, the higher precedence; one-terminal to either), so
+/// `bar(abc)`, which both parse alike, runs, `abc` a `Bar`, and `foo(abc)`, where they part,
+/// stops at `abc`, citing the entry.
 #[test]
 fn kcompile_accepts_the_catalogue_texts_of_a_literal_at_two_precedences_and_krun_stops_at_it() {
     let texts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/texts");
@@ -25580,20 +25583,22 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_at_two_precedences_and_krun
          literal without prec at the largest precedence, {})",
         i32::MAX
     );
-    for (directory, module, given, entry, programs) in [
+    for (directory, module, given, entry, programs, runs) in [
         (
             "t430-literal-two-prec",
             "T430-LITERAL-TWO-PREC",
             "two productions give the literal \"abc\" two precedences, 1 and 2",
             TWO_LITERAL_TOKENS_ENTRY,
-            [("foo(abc)", 5), ("bar(abc)", 5)],
+            &[("foo(abc)", 5)][..],
+            Some(("bar(abc)", r#"\dv{SortBar{}}("abc")"#)),
         ),
         (
             "t431-literal-keyword-and-token",
             "T431-LITERAL-KEYWORD-AND-TOKEN",
             one_undeclared.as_str(),
             KEYWORD_AND_LITERAL_TOKEN_ENTRY,
-            [("exp(abc)", 5), ("foo(abc)", 5)],
+            &[("exp(abc)", 5), ("foo(abc)", 5)][..],
+            None,
         ),
     ] {
         let (root, _) = fixture();
@@ -25603,14 +25608,29 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_at_two_precedences_and_krun
             &["--main-module", module],
             &compiled,
         );
-        for (program, column) in programs {
-            let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        let krun = |program: &str| {
+            Command::new(env!("CARGO_BIN_EXE_krust"))
                 .args(["krun", "--definition"])
                 .arg(&compiled)
                 .args(["--sort", "Pgm", "--expression", program])
                 .stdin(Stdio::null())
                 .output()
-                .unwrap();
+                .unwrap()
+        };
+        if let Some((program, token)) = runs {
+            let output = krun(program);
+            assert!(
+                output.status.success(),
+                "{directory} {program}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(
+                String::from_utf8_lossy(&output.stdout).contains(token),
+                "{directory} {program}"
+            );
+        }
+        for &(program, column) in programs {
+            let output = krun(program);
             let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(!output.status.success(), "{directory} {program}: {stderr}");
             let headline =

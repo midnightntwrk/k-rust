@@ -10,6 +10,9 @@
 //!   answers (`ParsedProgram::readings`, `ProgramParseError::readings`); views that carry no
 //!   record still stop at the tie, so krust answers fewer texts than literal-first does
 //!   (`weaker`).
+//! - `kk:t430-literal-two-prec`, unsettled and with no registry row: one literal in two token
+//!   productions at two precedences. A program every reading parses alike parses with no
+//!   reading recorded, and one where they part stops at the literal, citing the entry.
 //! - `kk:t112-prio-owise-written-rejected`, settled at sentences-as-written, so no registry row:
 //!   krust loads and compiles the text kompile rejects (the control that kills the evidence
 //!   mutant `t112-not-a-definition-evidence`), and its run reads the rule's two marks as
@@ -136,8 +139,14 @@ fn outcomes(
 /// `$PGM`'s KORE pattern for `label(_)` of t434's `Pgm` at the `sort` token `text`, read by
 /// krust's KORE reader.
 fn applied_to_token(label: &str, sort: &str, text: &str) -> Pattern {
+    applied_in(T434_MODULE, label, sort, text)
+}
+
+/// `$PGM`'s KORE pattern for `label(_)` of `module`'s `Pgm` at the `sort` token `text`, read
+/// by krust's KORE reader.
+fn applied_in(module: &str, label: &str, sort: &str, text: &str) -> Pattern {
     parse_pattern(&format!(
-        r#"Lbl{label}'LParUndsRParUnds'T434-LITERAL-EQUAL-PREC-REGEX'Unds'Pgm'Unds'{sort}{{}}(\dv{{Sort{sort}{{}}}}("{text}"))"#
+        r#"Lbl{label}'LParUndsRParUnds'{module}'Unds'Pgm'Unds'{sort}{{}}(\dv{{Sort{sort}{{}}}}("{text}"))"#
     ))
     .expect("a KORE pattern")
 }
@@ -188,6 +197,114 @@ fn a_literal_level_with_a_regex_lexes_by_literal_first_and_records_it() {
             Outcome::Halt(t433),
             Outcome::Parses(applied_to_token("name", "Name", "cab"), Vec::new()),
         ]
+    );
+}
+
+const T430_TEXT: &str =
+    include_str!("../../../krs/semantics/kore/texts/t430-literal-two-prec/t430-literal-two-prec.k");
+const T430_MODULE: &str = "T430-LITERAL-TWO-PREC";
+const T430_ENTRY: &str = "kk:t430-literal-two-prec";
+
+const T431_TEXT: &str = include_str!(
+    "../../../krs/semantics/kore/texts/t431-literal-keyword-and-token/t431-literal-keyword-and-token.k"
+);
+const T431_MODULE: &str = "T431-LITERAL-KEYWORD-AND-TOKEN";
+const T431_ENTRY: &str = "kk:t431-literal-keyword-and-token";
+
+const T433_TEXT: &str = include_str!(
+    "../../../krs/semantics/kore/texts/t433-literal-own-prec-before-regex/t433-literal-own-prec-before-regex.k"
+);
+const T433_MODULE: &str = "T433-LITERAL-OWN-PREC-BEFORE-REGEX";
+const T433_ENTRY: &str = "kk:t433-literal-own-prec-before-regex";
+
+/// t430's module with `Bar`'s production attributed `bar`, `extra` sentences after the two
+/// token productions, and `Pgm` declared as `pgm`.
+fn t430_with(bar: &str, extra: &str, pgm: &str) -> String {
+    format!(
+        "module T430-LITERAL-TWO-PREC\n  syntax Foo ::= \"abc\" [token, prec(1)]\n  syntax Bar ::= \
+         \"abc\" [{bar}]\n{extra}  syntax Pgm ::= {pgm}\n  configuration <k> $PGM:Pgm </k>\n\
+         endmodule\n"
+    )
+}
+
+/// At `kk:t430-literal-two-prec`'s text (unsettled), `Foo ::= "abc" [token, prec(1)]` beside
+/// `Bar ::= "abc" [token, prec(2)]`, the readings differ only in which productions may take the
+/// token `abc`: per-production lexes it as `Bar`, the higher precedence, and one-terminal gives
+/// one token the parse takes for either. Both parse `bar(abc)` alike, so krust parses it, to
+/// `$PGM`'s `bar` of the `Bar` token, with no reading recorded, as none is taken; at `foo(abc)`,
+/// which per-production refuses and one-terminal parses, lexing stops at `abc`, citing the
+/// entry. A program that fails to parse under one-terminal, `bar(abc`, fails under both, and is
+/// an ordinary failure naming no entry.
+///
+/// The contrasts, which keep the stop at `bar(abc)` and at `abc` as a `Pgm`: a regex that
+/// matches `abc`, at a precedence above, between, level with or below the literal's, which
+/// pairs it with a regex (`kk:t433-literal-own-prec-before-regex`'s matter, no part of either
+/// reading); `Bar`'s production without `prec`; a third token production at `prec(2)`, two
+/// sorts at the top, where per-production has no one token; and `Pgm ::= Foo | Bar`, at whose
+/// `abc` one-terminal's parse is ambiguous and per-production's is `Bar`. The catalogue's
+/// texts of a keyword beside a literal token production (`kk:t431-literal-keyword-and-token`)
+/// and of a literal token production beside a higher regex
+/// (`kk:t433-literal-own-prec-before-regex`) keep their stops.
+#[test]
+fn a_literal_at_two_precedences_parses_where_every_reading_parses_alike() {
+    assert_eq!(
+        outcomes(
+            T430_TEXT,
+            T430_MODULE,
+            &["bar(abc)", "foo(abc)", "bar(abc"],
+            T430_ENTRY
+        ),
+        [
+            Outcome::Parses(applied_in(T430_MODULE, "bar", "Bar", "abc"), Vec::new()),
+            Outcome::Halt(T430_ENTRY),
+            Outcome::NoParse(Vec::new()),
+        ]
+    );
+
+    let (bar, pgm) = ("token, prec(2)", "foo(Foo) | bar(Bar)");
+    assert_eq!(
+        outcomes(&t430_with(bar, "", pgm), T430_MODULE, &["bar(abc)"], T430_ENTRY),
+        [Outcome::Parses(
+            applied_in(T430_MODULE, "bar", "Bar", "abc"),
+            Vec::new()
+        )],
+        "the module the contrasts vary is the catalogue's"
+    );
+    let mut contrasts = [3, 2, 1, 0]
+        .map(|prec| {
+            (
+                t430_with(
+                    bar,
+                    &format!("  syntax Name ::= r\"[a-c]+\" [token, prec({prec})]\n"),
+                    pgm,
+                ),
+                "bar(abc)",
+            )
+        })
+        .to_vec();
+    contrasts.extend([
+        (t430_with("token", "", pgm), "bar(abc)"),
+        (
+            t430_with(bar, "  syntax Baz ::= \"abc\" [token, prec(2)]\n", pgm),
+            "bar(abc)",
+        ),
+        (t430_with(bar, "", "foo(Foo) | bar(Bar) | Foo | Bar"), "abc"),
+    ]);
+    for (source, program) in contrasts {
+        assert_eq!(
+            outcomes(&source, T430_MODULE, &[program], T430_ENTRY),
+            [Outcome::Halt(T430_ENTRY)],
+            "{source}"
+        );
+    }
+
+    assert_eq!(
+        outcomes(T431_TEXT, T431_MODULE, &["exp(abc)", "foo(abc)"], T431_ENTRY),
+        [Outcome::Halt(T431_ENTRY), Outcome::Halt(T431_ENTRY)]
+    );
+    assert_eq!(
+        outcomes(T433_TEXT, T433_MODULE, &["kw(abc)", "name(abc)"], T433_ENTRY),
+        [Outcome::Halt(T433_ENTRY), Outcome::Halt(T433_ENTRY)]
     );
 }
 
