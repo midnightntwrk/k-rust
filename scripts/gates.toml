@@ -673,3 +673,10 @@ name = "k2lean-heavy"
 run = "heavy"
 command = "k2lean/tests/gate.sh heavy"
 paths = ["@krust", "@k2lean"]
+
+[[gate]]
+name = "place-flip"
+run = "certification"
+command = 'kcore/kcore-spec/test/lake-serial.sh KcoreSpec && cd kcore/kcore-spec && LEAN_NUM_THREADS=2 systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 lake build kcore && K_RUST_NAPI="$(git rev-parse --path-format=absolute --git-common-dir)/../crates/k-rust-napi" test/place-flip.sh'
+paths = ['^kcore/', '^crates/(k-rust-napi|k-rust-kore|k-rust)/', '^Cargo\.(toml|lock)$', '^\.cargo/']
+host = "human-uid"
