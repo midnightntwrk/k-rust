@@ -156,6 +156,7 @@ fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: format!(
                     "substrString from {start} to {end} on a string of length {}, outside 0 <= start <= end <= length",
                     value.chars().count()
@@ -281,6 +282,7 @@ fn empty_needle(operation: &str, needle: &Term) -> Option<BuiltinResult> {
     read_string(needle).is_some_and(str::is_empty).then(|| {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             defined: false,
+            defined_at_defined_arguments: false,
             detail: format!(
                 "{operation} with an empty needle: the domains.md equations give count = 1 + count"
             ),
@@ -534,6 +536,7 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
         || {
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: format!(
                     "chrChar({value}): a surrogate code point, which K's string syntax writes \
                      and KORE's string literals cannot"
@@ -620,6 +623,7 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
                 // `\ceil` holds. Its one argument is a literal here (`read_string` above), so
                 // every argument is defined: no residual argument reaches this site.
                 defined: true,
+                defined_at_defined_arguments: true,
                 point: None,
             })
         } else {

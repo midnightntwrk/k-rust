@@ -1323,6 +1323,7 @@ mod tests {
                 defined,
                 point: Some(at),
                 detail,
+                ..
             })) if at == point => {
                 let arm = if detail.contains("excludes the reading") {
                     Arm::Excluded

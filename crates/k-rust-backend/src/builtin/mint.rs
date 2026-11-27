@@ -228,6 +228,7 @@ fn no_width(operation: &str, total: bool) -> BuiltinResult {
     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
         detail: format!("{operation} at a machine-integer sort whose argument names no width"),
         defined: total && super::arguments_defined(),
+        defined_at_defined_arguments: total,
         point: None,
     })
 }

@@ -1955,8 +1955,11 @@ mod tests {
         };
         // The point the application is left at, the definedness it is left with, and why.
         let left = |result: HookResult<BuiltinResult>| match result {
+            // Every arm gives a value at defined arguments, over the residual value too: its
+            // unknown definedness is the value's (`defined_at_defined_arguments`).
             Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined,
+                defined_at_defined_arguments: true,
                 point,
                 detail,
             })) => Some((point, defined, detail)),

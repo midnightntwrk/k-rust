@@ -246,6 +246,15 @@ pub enum UnsupportedHookReason {
         /// partial symbol, and `true` there without one of the two facts would assume a
         /// definedness the definition does not entail.
         defined: bool,
+        /// Whether one of the two facts above holds, whatever the arguments: the application is
+        /// defined wherever every argument is. `defined` is this and the arguments'
+        /// definedness (`arguments_defined`) at the sites that read the arguments, and this
+        /// alone elsewhere, so `defined` implies it; over a residual argument `defined` is
+        /// `false` and this still says what the outcome is. The simplifier reads it to tell an
+        /// outcome left open by design, a value only an execution chooses or one at an open
+        /// point that is defined at defined arguments, from one whose definedness is unknown
+        /// even there (`simplify::root_unrewritten`, whose warning is kept for the latter only).
+        defined_at_defined_arguments: bool,
         /// The parameter of KCore's registry the application is at, where the outcome is that
         /// of work taking no reading of it (`at_open_point`, `member_order`): a withholding
         /// scope, a reading that states nothing there, or a value no registered reading gives.
@@ -1394,6 +1403,7 @@ fn evaluate_composed(
                      value the definition does not determine"
                 ),
                 defined: arguments_defined(),
+                defined_at_defined_arguments: true,
                 point: None,
             },
         )));
@@ -1467,6 +1477,7 @@ fn evaluate_composed(
                     // The class and the declaration give a value at defined arguments; an
                     // argument that denotes nothing makes the application denote nothing.
                     defined: chosen.defined && arguments_defined(),
+                    defined_at_defined_arguments: chosen.defined,
                     point: None,
                 },
             )));
@@ -2668,6 +2679,7 @@ fn at_open_point(
                      instance admits gives it a value, and only its definedness is read"
                 ),
                 defined: arguments_defined(),
+                defined_at_defined_arguments: true,
                 point: Some(point),
             },
         ));
@@ -2686,6 +2698,7 @@ fn at_open_point(
                          is one the definition does not determine"
                     ),
                     defined: arguments_defined(),
+                    defined_at_defined_arguments: true,
                     point: Some(point),
                 },
             ));
@@ -2743,6 +2756,7 @@ fn answered_at_open_point(
                 )
             },
             defined,
+            defined_at_defined_arguments: declared_total(),
             point: Some(point),
         })
     };
@@ -2931,6 +2945,7 @@ fn member_order(
                  KItem members"
             ),
             defined: arguments_defined(),
+            defined_at_defined_arguments: true,
             point: Some(point),
         })
     };

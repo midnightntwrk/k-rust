@@ -82,6 +82,7 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: "String2Bytes of a string holding a code point above 255".into(),
                 point: None,
             },
@@ -434,6 +435,7 @@ fn int_to_bytes(arguments: &[Term], allowance: &Allowance) -> HookResult<Builtin
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: format!(
                     "Int2Bytes with the negative length {}",
                     describe_int(&length)

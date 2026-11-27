@@ -396,6 +396,7 @@ mod tests {
                 UnsupportedHookReason::Unspecified {
                     detail: String::new(),
                     defined,
+                    defined_at_defined_arguments: defined,
                     point: None,
                 },
             ))

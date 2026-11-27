@@ -992,6 +992,7 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let no_nearest_integer = || {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             defined: false,
+            defined_at_defined_arguments: false,
             detail: "Float2Int of NaN or an infinity, which has no nearest integer".into(),
             point: None,
         })

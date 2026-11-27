@@ -1598,6 +1598,7 @@ mod tests {
                             defined: left,
                             detail,
                             point: None,
+                            ..
                         }) if *left == defined && detail.contains("declared total")
                     ),
                     "{argument}, {mode:?}: {result:?}"

@@ -10023,10 +10023,18 @@ fn root_unrewritten(
             };
             let reason = match unsupported {
                 Some(UnsupportedHookReason::Unspecified { .. }) if placeholder => None,
-                // A value only an execution chooses is left unevaluated by design, which
+                // A value only an execution chooses, or one at an open point that every
+                // remaining reading defines, is left unevaluated by design, which
                 // docs/compatibility.md states; a warning at every occurrence would report
-                // nothing the user can act on.
-                Some(UnsupportedHookReason::Unspecified { defined: true, .. }) => None,
+                // nothing the user can act on. The outcome says so whatever the arguments
+                // (`defined_at_defined_arguments`): an argument that may denote nothing leaves
+                // the application's definedness unknown (`defined: false`), which is that
+                // argument's and no gap of the hook. An outcome whose definedness is unknown even
+                // at defined arguments is still warned.
+                Some(UnsupportedHookReason::Unspecified {
+                    defined_at_defined_arguments: true,
+                    ..
+                }) => None,
                 Some(reason @ UnsupportedHookReason::Unspecified { .. }) => unevaluated(reason),
                 outcome => match uncomputed_reason(outcome, has_equations) {
                     Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => {
@@ -10052,7 +10060,10 @@ fn root_unrewritten(
             && !placeholder
             && !matches!(
                 reason,
-                UnsupportedHookReason::Unspecified { defined: true, .. }
+                UnsupportedHookReason::Unspecified {
+                    defined_at_defined_arguments: true,
+                    ..
+                }
             )
         {
             diagnostic::emit(BackendDiagnostic::UnsupportedHookUnevaluated {

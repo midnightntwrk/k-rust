@@ -1795,6 +1795,7 @@ mod tests {
         let unspecified = |point| UnsupportedHookReason::Unspecified {
             detail: "replaceAtBytes at a negative start".to_owned(),
             defined: false,
+            defined_at_defined_arguments: false,
             point,
         };
         let pointed = unspecified(Some(crate::open_point::OpenPoint::BYTES_NEGATIVE_START));
