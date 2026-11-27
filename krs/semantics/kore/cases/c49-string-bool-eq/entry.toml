@@ -1,5 +1,6 @@
 id = "c49-string-bool-eq"
 kind = "case"
+family = "strings"
 subject = "==String, <String and ==Bool on String domain values, and a String literal in a left side."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t244-eq-many-valued-no-functional", "kk:t33-string-bool-compare", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c209-strslice-escapes (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand but for start.kore and the finals pattern, which hold the escapes and are printed by
+# k-rust-kore's printer through the binding from the decoded string; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C209-STRSLICE-ESCAPES"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); cat
+declared with hook{}("STRING.concat") at (T, T) : T and len with hook{}("STRING.length") at (T) : N,
+each function{}() and total{}(); c of two arguments at (T, N), and the one-value axiom of every
+c-term. No rewrite axiom. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is
+String's domain and N Int's by their sort hooks, and cat and len pass t405 (2)'s test at the sorts
+K's text states STRING.concat and STRING.length at (domains.md:1725, 1733).
+The start: c(cat(L, ""), len(L)), L a String literal of five code points, U+0009, U+000C, U+000D,
+U+263A and U+1F600, spelled by k-rust-kore's canonical printer as the escapes of tab, form feed and
+carriage return, a four-digit u escape and an eight-digit U escape. Its value. KORE's lexical
+syntax decodes the three letter escapes to U+0009, U+000C and U+000D and the u and U escapes to the
+code points their hex digits write (kore-syntax.md:17-77), so L is that string of five code points
+(t405 [ruling.kore] (3); reason (12)): none is a surrogate or above U+10FFFF. The start is
+evaluated innermost (kk:t10-fn-innermost): cat(L, "") is L, the concatenation with the empty string
+(domains.md:1721, 1725), and len(L) is 5, its number of code points (domains.md:1733). So the start
+denotes c(L, 5), a c-term to which no rule applies (there is none): the end is {c(L, 5)}
+(kk:t06-final-configuration), written in the one spelling of each value (../SCHEMA.md 2.3, "The
+patterns": k-rust-kore's canonical spelling), the same five escapes.
+What this control tells. A decoder that leaves an escape undecoded, or reads its digits wrongly,
+gives another string and another length; a writer that spells one of the five code points another
+way gives a final that is not the canonical pattern; at U+1F600, a decoder or length by UTF-16
+units gives 6.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortT{}}("\t\f\r\u263a\U0001f600"), \dv{SortN{}}("5"))']

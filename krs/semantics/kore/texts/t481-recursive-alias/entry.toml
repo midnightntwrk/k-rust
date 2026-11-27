@@ -1,5 +1,6 @@
 id = "t481-recursive-alias"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text whose alias loop{}(X:SortS{}) := loop{}(X:SortS{}) applies itself in its own right side, and whose axiom a => loop(b) applies it: whether the text is valid, and what an application of an alias that is reached again in its own expansion (directly or through other aliases) denotes."
 rests_on = ["kk:t224-all-path-alias", "kk:t417-undeclared-use", "kk:t419-alias-sentence", "kk:t480-alias-sort-instance"]
 

@@ -96,16 +96,20 @@ pub(crate) fn seed() -> Option<u64> {
 ///
 /// A value is counted where its mark is noted. Inside a `suspend`ed evaluation, which reads only
 /// whether the application is defined (`crate::path_facts::suspend`), a value of an application
-/// every model defines (`ChosenClass::defined_in_every_model`, at the declaration of the
-/// application under evaluation, `crate::builtin::declared_total`) decides nothing that depends
-/// on which value was taken, so it does not reach the run's result and neither its mark nor its
-/// count is kept: an unmarked run then takes no value. One whose definedness is open (`outside-domain` at a partial symbol)
-/// is the pick that evaluation reads, so it is marked and counted.
+/// every model defines at defined arguments (`ChosenClass::defined_at_defined_arguments`, at the
+/// declaration of the application under evaluation, `crate::builtin::declared_total`) decides
+/// nothing that depends on which value was taken, so it does not reach the run's result and
+/// neither its mark nor its count is kept: an unmarked run then takes no value. No argument
+/// condition is needed here: application is pointwise, so over an argument that denotes nothing
+/// the application denotes nothing whichever value was taken, and over defined arguments it is
+/// defined whichever; either way its definedness is its arguments', not the pick's. One whose
+/// definedness is open (`outside-domain` at a partial symbol) is the pick that evaluation reads,
+/// so it is marked and counted.
 #[inline(always)]
 pub(crate) fn taken(class: ChosenClass) {
     #[cfg(feature = "choice-sampling")]
     {
-        if class.defined_in_every_model(crate::builtin::declared_total())
+        if class.defined_at_defined_arguments(crate::builtin::declared_total())
             && crate::path_facts::suspended()
         {
             return;

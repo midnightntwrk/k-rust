@@ -1,5 +1,6 @@
 id = "t405-hook-attribute"
 kind = "text"
+family = "attributes"
 subject = "What the attribute hook{}(\"H\") states in a KORE text, where the written sentences carry what K's text says of a hooked operation only by that attribute: on a symbol declaration, such as _+Int_ with hook INT.add (A); at an argument where K's text gives the operation no value, such as a zero divisor (B); and on a sort declaration, such as Int with hook INT.Int (D); and at a cell collection's sort, where the collection's unit, element and concatenation carry the MAP or SET hooks (A, D)."
 rests_on = ["kk:t02-step-successors", "kk:t31-int-division", "kk:t34-collection-values", "kk:t36-map-concat"]
 

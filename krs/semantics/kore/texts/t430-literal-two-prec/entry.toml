@@ -1,5 +1,6 @@
 id = "t430-literal-two-prec"
 kind = "text"
+family = "tokens"
 subject = '''Two token productions that write one literal, Foo ::= "abc" [token, prec(1)] and Bar ::= "abc" [token, prec(2)], in a module whose program sort Pgm ::= foo(Foo) | bar(Bar) observes the sort "abc" lexes as: whether the two precedences order the two productions, as they order two regular expressions at kk:t429-token-two-prec-int-syntax, or the literal is one terminal of the grammar.'''
 rests_on = ["kk:t428-token-two-prec", "kk:t429-token-two-prec-int-syntax", "kk:t432-literal-before-regex", "kk:t433-literal-own-prec-before-regex", "kk:t434-literal-equal-prec-regex"]
 
@@ -197,6 +198,12 @@ name = "one-terminal"
 statement = '''abc, written in Foo's production and in Bar's, is one terminal of the grammar, as a literal is whichever productions write it, and the lexer gives one token for it. The precedences order nothing between the two writings, since the lexer is not choosing between two different tokens; which production the token belongs to, and so its sort, is the parse's choice (03_parsing/README.md:375-377; user_manual.md:696-698). How the terminal stands against a regular expression, of which none matches abc in the program parser, the reading leaves to kk:t432-literal-before-regex and kk:t433-literal-own-prec-before-regex.'''
 answer = '''In the program parser abc is lexed as the one terminal abc. The program foo(abc) parses, abc a token of sort Foo, and the program bar(abc) parses, abc a token of sort Bar. The text is valid.'''
 consequence = "A consumer accepts the text and both programs; a context that admits both a Foo and a Bar at abc would be an ambiguous parse, which no program of this text has."
+
+[[reading]]
+name = "rest"
+statement = '''No sentence chooses between per-production and one-terminal (point (4)). The text holds what both readings hold: it is valid under each, and a program has a parse where both readings give it the same one, and no stated parse where they differ.'''
+answer = '''The text is valid. The program bar(abc) parses, abc a token of sort Bar, under both readings. The program foo(abc) parses under one-terminal and not under per-production, and the text states no parse of it.'''
+consequence = "A consumer accepts the text and parses bar(abc); it refuses foo(abc), naming kk:t430-literal-two-prec, as a program whose parse the text does not state."
 
 [[observe]]
 file = "kompile.txt"

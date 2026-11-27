@@ -1,5 +1,6 @@
 id = "t429-token-two-prec-int-syntax"
 kind = "text"
+family = "tokens"
 subject = '''kk:t428-token-two-prec's token production Foo ::= r"[0-9]+" [token] in a module that imports INT-SYNTAX, which brings Int's r"[0-9]+" [prefer, token, prec(2)]: two productions in view whose regular expressions are spelled alike, at two precedences, and how a digit string lexes.'''
 rests_on = ["kk:t428-token-two-prec"]
 

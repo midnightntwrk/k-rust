@@ -1780,8 +1780,10 @@ impl<'d> Context<'d> {
 
     /// What the conjunction of `requires` instantiated by `substitution` says, simplified with no
     /// assumption, no solver and every claim withheld (the definition holds
-    /// [`ValueClaims::withheld`]): refuted when it simplifies to `\bottom` or its conjuncts are
-    /// contradictory (`conditions.rs`), else the equalities between a variable and a term that
+    /// [`ValueClaims::withheld`]): refuted when it simplifies to `\bottom`, its conjuncts are
+    /// contradictory (`conditions.rs`), or, where it would otherwise stay open, the conditions as
+    /// written hold complementary guards (`conditions.rs`, "guards as written"), else the
+    /// equalities between a variable and a term that
     /// every instance satisfying it has. Each simplification step is an axiom instance that
     /// carries its bindings' definedness, so a `\bottom` holds in every model.
     fn conditions(&mut self, rules: &[&RewriteRule], substitution: &Substitution) -> Conditions {
@@ -1807,8 +1809,23 @@ impl<'d> Context<'d> {
         if switches::active().refute_every_condition {
             return Conditions::Refuted;
         }
+        // The conditions as written, before the simplifier rewrites their conjunction: two that
+        // require one term true and false refute it whatever the term unfolds to
+        // (`conditions.rs`, "guards as written"). Read only where the simplified conjunction
+        // would leave the pair open, so every other answer is the one the simplification gives.
+        let mut written = BTreeSet::new();
+        flatten(Predicate::And(predicates.clone().into()), &mut written);
+        let written = written.into_iter().collect::<Vec<_>>();
+        let definition = self.definition;
+        let open = |equalities: Substitution, conjunction: Option<Predicate>| {
+            if conditions::complementary_as_written(definition, &written) {
+                Conditions::Refuted
+            } else {
+                Conditions::Open(equalities, conjunction)
+            }
+        };
         let Some(simplified) = self.simplify(Predicate::And(predicates.into())) else {
-            return Conditions::Open(Substitution::new(), None);
+            return open(Substitution::new(), None);
         };
         let mut conjuncts = BTreeSet::new();
         flatten(simplified, &mut conjuncts);
@@ -1827,7 +1844,6 @@ impl<'d> Context<'d> {
         // they hold, so each conjunct with the term replaced by the literal holds there too
         // (congruence); simplified again, the conjunction may be refuted (`conditions.rs`,
         // "equality classes").
-        let definition = self.definition;
         let memberships = Arc::clone(&self.memberships);
         if conditions::refuted_by_literals(definition, &memberships, &conjuncts, &mut |predicate| {
             self.simplify(predicate)
@@ -1839,7 +1855,7 @@ impl<'d> Context<'d> {
             Ok([conjunct]) => conjunct,
             Err(conjuncts) => Predicate::And(conjuncts.into()),
         };
-        Conditions::Open(equalities, Some(conjunction))
+        open(equalities, Some(conjunction))
     }
 
     /// The predicate simplified with no assumption and no solver, `None` on a failure or stop:

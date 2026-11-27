@@ -482,11 +482,15 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
 
 /// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
 /// assignment. With nothing assigned it stops at hook-at-declared-sort and the run needs the
-/// point. With `dedup` or `rest` assigned it stops too and records a gap: krust computes no
-/// value of the repeated cell under `dedup` (only `hook-carries`, under which the set has none),
-/// and `rest` names none. With `hook-carries` assigned the step takes that reading and applies
-/// with an undefined result. Outside Explore
-/// (the strict contrast) the step stops and records neither.
+/// point. With `dedup` assigned it stops too and records a gap: krust computes no value of the
+/// repeated cell under `dedup` (only `hook-carries`, under which the set has none). With `rest`
+/// assigned, under which the set is "an element of the declared sort the interpretation
+/// chooses, or nothing" (kk:t207-hook-result-sort), the set is left unevaluated, its
+/// definedness the opaque `\ceil`, which is `rest`'s answer: the step branches on it, applying
+/// where the set has a value and trivially where it has none, records `rest`, and notes no gap
+/// (moved: a stop and a `NamesNoValue` gap). With `hook-carries` assigned the step takes that
+/// reading and applies with an undefined result. Outside Explore (the strict contrast) the step
+/// stops and records neither.
 #[test]
 fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
     use k_rust_backend::open_point::{
@@ -544,17 +548,32 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
     let rest = Assignment::empty()
         .with(point.parameter, "rest")
         .expect("a reading of kk:t207-hook-result-sort");
-    assert_eq!(
-        stopped(ReadingMode::explore(rest)),
-        (
-            None,
-            vec![ExploreGap {
-                point,
-                reading: "rest",
-                cause: GapCause::NamesNoValue,
-            }]
-        )
-    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::explore(rest));
+        let result =
+            rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
+        assert!(
+            matches!(
+                &result,
+                RewriteResult::Branch { branches, trivial, .. }
+                    if !branches.is_empty() && !trivial.is_empty()
+            ),
+            "rest: {result:#?}"
+        );
+        assert_eq!(
+            (
+                scope.needed(),
+                scope.gaps(),
+                scope
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect::<Vec<_>>()
+            ),
+            (None, vec![], vec![(point.parameter, "rest")]),
+            "rest"
+        );
+    }
     let carries = Assignment::empty()
         .with(point.parameter, "hook-carries")
         .expect("a reading of kk:t207-hook-result-sort");

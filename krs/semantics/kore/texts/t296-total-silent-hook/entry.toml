@@ -1,5 +1,6 @@
 id = "t296-total-silent-hook"
 kind = "text"
+family = "attributes"
 subject = "What the total attribute states of a hooked symbol at an argument at which the hook's prose gives no value and no sentence of the text states one, here Float2Int(NaN): Float2Int is [function, total, hook(FLOAT.float2int)] and its prose converts a floating-point number to the nearest integer. And how the symbol's functional sentence stands against an interpretation of the hook that gives no value there."
 rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t190-eq-ens-total", "kk:t405-hook-attribute"]
 

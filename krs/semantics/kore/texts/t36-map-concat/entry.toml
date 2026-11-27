@@ -1,5 +1,6 @@
 id = "t36-map-concat"
 kind = "text"
+family = "collections"
 subject = "The value of _Map_: the union of two maps with disjoint keys, independent of the order of its arguments, and no value where the maps have a key in common."
 retro = ["A4"]
 rests_on = ["kk:t31-int-division"]

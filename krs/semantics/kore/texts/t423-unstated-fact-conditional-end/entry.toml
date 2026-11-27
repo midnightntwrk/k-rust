@@ -1,5 +1,6 @@
 id = "t423-unstated-fact-conditional-end"
 kind = "text"
+family = "steps"
 subject = "A valid KORE text, with no attribute anywhere, whose step needs a fact of its symbols that no sentence states: whether the constants a and b denote one element, at a start b beside the one rule a => c. Whether such a text is open, has no single end, or has an end, and which. The point native kore.k answers with the ticket KK-WAVE0-L3-UNSTATED; the text is hand-written KORE."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration"]
 

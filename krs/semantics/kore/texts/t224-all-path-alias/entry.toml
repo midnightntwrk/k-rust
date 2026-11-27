@@ -1,5 +1,6 @@
 id = "t224-all-path-alias"
 kind = "text"
+family = "frontend"
 subject = "A rule in a module carrying all-path, as kompile writes it: \\rewrites(l, weakAlwaysFinally(r)), with the prelude's alias weakAlwaysFinally. What the axiom states."
 retro = ["R7"]
 origin = "kcore-spec fixture hw-allpath-alias (the text kompile writes for fixture e2-all-path, one parenthesis restored)"

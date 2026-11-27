@@ -1,5 +1,6 @@
 id = "t450-memset-value-range"
 kind = "text"
+family = "strings"
 subject = 'memsetBytes(dest, index, count, v) with v outside -128 to 127 at a run the description names, 0 <= index, count >= 1 and index + count at most the length L of dest: here memsetBytes(b"abcd", 0, 1, 200) and memsetBytes(b"abcd", 0, 1, -129). memsetBytes is not total.'
 rests_on = ["kk:t177-bytes-valid-index", "kk:t180-int2bytes-length", "kk:t405-hook-attribute", "kk:t449-memset-end-bound"]
 
@@ -52,18 +53,21 @@ name = "letter"
 statement = "The range sentence holds by its letter: a v outside -128 to 127 is not an input memsetBytes accepts, and it has no value there."
 answer = 'memsetBytes(b"abcd", 0, 1, 200) and memsetBytes(b"abcd", 0, 1, -129) have no value'
 consequence = "Every memsetBytes with v outside -128 to 127 has no value, whatever dest, index and count are."
+value = "none"
 
 [[reading]]
 name = "description"
 statement = "The description holds at every v: the range sentence is the premise of the exception sentence after it, which states neither a value nor its absence."
 answer = 'memsetBytes(b"abcd", 0, 1, 200) = b"\xc8bcd" and memsetBytes(b"abcd", 0, 1, -129) = b"\x7fbcd"'
 consequence = 'v is read modulo 256, through the truncation of Int2Bytes(1, v, E): wherever the description names a run, memsetBytes(B, I, C, v + 256) = memsetBytes(B, I, C, v), so memsetBytes(b"abcd", 0, 1, 200) = memsetBytes(b"abcd", 0, 1, -56).'
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not say whether the range sentence states which inputs are accepted, nor which of its two sentences holds where it does: in each interpretation memsetBytes with v outside -128 to 127 takes some value or none (memsetBytes is not total), and the text holds of it only what holds under every choice."
 answer = 'memsetBytes(b"abcd", 0, 1, 200) and memsetBytes(b"abcd", 0, 1, -129) are what each interpretation gives: b"\xc8bcd" and b"\x7fbcd", other Bytes, or none'
 consequence = "A consumer may compute memsetBytes only with v within -128 to 127; outside it a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
 
 [default]
 parameter = "memset-value-range"

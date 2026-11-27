@@ -1,5 +1,6 @@
 id = "t401-inj-ctor-distinct"
 kind = "text"
+family = "sorts"
 subject = "Whether an injection into a sort is distinct from a constructor of that sort, as a(x) and inj{Int,T}(y) in kk:t396-ctor-attribute-alone's text, where T ::= Int | a(Int) | b(Int); and whether two injections into one sort from sorts with no common lower sort are distinct. What the K text states, and whether the written text states it."
 rests_on = ["kk:t399-inj-coherence-convention", "kk:t298-inj-triangle-chains", "kk:t228-ctor-distinct", "kk:t406-ctor-algebraic-attribute"]
 

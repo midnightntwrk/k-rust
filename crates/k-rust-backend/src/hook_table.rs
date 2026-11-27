@@ -1528,6 +1528,70 @@ mod tests {
         }
     }
 
+    /// `TOY.undescribed` answers an undescribed `\bottom` whatever it reads, an opaque argument
+    /// included. At a symbol declared `total` the composition leaves that application
+    /// unevaluated on every route (`builtin::evaluate_composed`): over a ground argument it is
+    /// defined, and over a residual one, an application of a partial function nothing
+    /// evaluates, its definedness is unknown, since application is pointwise and the argument
+    /// may denote nothing, which the declaration does not decide. Either way the result is what
+    /// the declaration states at those arguments, so the provided hook is not recorded
+    /// (`provided_hooks::records`). Only the argument differs between the case and its contrast.
+    /// Moved: over the residual argument it was `defined: true`.
+    #[test]
+    fn a_total_undescribed_outcome_over_a_residual_argument_leaves_its_definedness_unknown() {
+        use crate::{
+            evaluation::{EvaluationMode, with_evaluation},
+            provided_hooks::{ProvidedHooks, Scope},
+        };
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-symbol LbltotalUndescribed{}(SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("TOY.undescribed")]
+                symbol Lblpartial{}(SortInt{}) : SortInt{} [function{}()]
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let definition = BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table())
+            .expect("the fixture loads");
+        let term = |source: &str| {
+            let pattern =
+                k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses");
+            definition
+                .internalize_term(&pattern, &[])
+                .expect("the term internalizes")
+        };
+        let one = r#"\dv{SortInt{}}("1")"#;
+        let residual = format!("Lblpartial{{}}({one})");
+        assert!(!term(&residual).attributes().ceil_free());
+        for (argument, defined) in [(one.to_owned(), true), (residual, false)] {
+            let application = term(&format!("LbltotalUndescribed{{}}({argument})"));
+            for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+                let (result, recorded) = with_evaluation(mode, || {
+                    let scope = Scope::open();
+                    let result = crate::builtin::evaluate_in_definition(&application, &definition)
+                        .expect("evaluation should not stop")
+                        .expect("evaluation should not fail");
+                    (result, scope.evaluated())
+                });
+                assert!(
+                    matches!(
+                        &result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            defined: left,
+                            detail,
+                            point: None,
+                            ..
+                        }) if *left == defined && detail.contains("declared total")
+                    ),
+                    "{argument}, {mode:?}: {result:?}"
+                );
+                assert_eq!(recorded, ProvidedHooks::new(), "{argument}, {mode:?}");
+            }
+        }
+    }
+
     #[test]
     fn requirements_resolve_by_shape_not_by_name() {
         let point = g1_symbol("Lblanything");

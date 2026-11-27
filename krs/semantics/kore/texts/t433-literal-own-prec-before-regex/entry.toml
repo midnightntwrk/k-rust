@@ -1,5 +1,6 @@
 id = "t433-literal-own-prec-before-regex"
 kind = "text"
+family = "tokens"
 subject = '''A literal token production that writes its own precedence, Kw ::= "abc" [token, prec(1)], beside Name ::= r"[a-c]+" [token, prec(2)], which matches abc at its whole length, in a module whose program sort Pgm ::= kw(Kw) | name(Name) observes how abc lexes: whether kk:t432-literal-before-regex's literal-first reaches a literal whose production declares a lower precedence than the regular expression's. Where the two precedences are equal, each reading's answer is kk:t434-literal-equal-prec-regex's.'''
 rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex"]
 
@@ -73,6 +74,12 @@ name = "prec-order"
 statement = '''A literal token production that writes prec(N) is ordered by N against a regular expression of equal length, as user_manual.md:684-685 orders token productions; only a literal that specifies no precedence stands ahead of every regular expression (kk:t432-literal-before-regex). Name's precedence 2 is above Kw's 1, so Name's regular expression is tried first.'''
 answer = '''In the program parser abc is lexed as a token of sort Name. The program name(abc) parses; kw(abc) does not. Kw's production yields no token. The text is valid.'''
 consequence = "A consumer lexes abc as Name and refuses kw(abc) as a parse error at abc; it accepts the text."
+
+[[reading]]
+name = "rest"
+statement = '''No sentence chooses between literal-first and prec-order (point (3)). The text holds what both readings hold: it is valid under each, and a program has a parse where both readings give it the same one, and no stated parse where they differ.'''
+answer = '''The text is valid. Every string of a, b and c other than abc, such as cab, is a token of sort Name under both readings, and name(cab) parses. The program kw(abc) parses under literal-first and not under prec-order, name(abc) the converse, and the text states a parse of neither.'''
+consequence = "A consumer accepts the text and parses name(cab); it refuses kw(abc) and name(abc), naming kk:t433-literal-own-prec-before-regex, as programs whose parse the text does not state."
 
 [[observe]]
 file = "kompile.txt"

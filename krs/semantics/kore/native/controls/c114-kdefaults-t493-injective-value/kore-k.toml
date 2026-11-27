@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c114-kdefaults-t493-injective-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S; constants a and b, each denoting exactly one element (their one-value
+#   axioms); k of S to S carrying injective{}() alone, with no constructor{}(), no functional{}() and no
+#   sentence of its value or its injectivity, kk:t493-injective-attribute-alone's form; the apart axiom
+#   \not(\and(a, k(K0))); and the rewrite axiom a => k(b).
+#   The point. The step from a to k(b) needs k(b) to denote one element (the result restriction,
+#   kk:t02-step-successors [ruling.kore] (3)). b is one element; whether k(b) is, is whether injective{}()
+#   on k states it: t493's open point, which the registry decides at its default unique-output (parameter
+#   injective-attribute-meaning). Under unique-output the attribute states "the functional pattern for
+#   the symbol (introduction-to-matching-logic.tex:960-964), and no injectivity" (the reading's
+#   statement): k has exactly one value at every element, so k(b) is one element.
+#   The strict run. kore.k computes the decided default in every run (KDEFAULTS): a steps to k(b). k(b)
+#   has no successor: the one rule's left side a and k(b) are apart by the written axiom, so no rule
+#   applies (kk:t06-final-configuration). No step reads k's injectivity, which unique-output does not
+#   state. The end is {k(b)}.
+#   Under the hypothesis kk:t493-injective-attribute-alone#unique-output the run is the same, and the end
+#   is {k(b)}.
+#   Since KD-T400 k is also a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3):
+#   a symbol sentence, result sort S, none of the excluded attributes), and t400's decided default
+#   one-value (parameter constructor-term-value-count) states k's one value whatever t493's reading.
+#   Under attribute-only and injectivity-axiom (no hypotheses kore.k reads; the mutations
+#   t493-attribute-only-taken and t493-injectivity-axiom-taken) injective{}() states no one value, but
+#   t400's default does, so the end stays {k(b)}: this text no longer tells t493's readings apart, and
+#   native/controls/c132-kd400-t493-injective-unselected, this text with k also carrying anywhere{}(),
+#   which t400's test leaves out, is their one-value killer. Before KD-T400 kore.k answered the missing
+#   fact's ticket here under both.
+
+[inputs]
+DEF = { "$file" = "c114-kdefaults-t493-injective-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C114-KDEFAULTS-T493-INJECTIVE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

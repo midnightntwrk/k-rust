@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c260-strslice-t245-rfind-direction.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); rfnd
+#   declared with hook{}("STRING.rfind") at (T, T, N) : N, function{}() and no total{}(); constants go
+#   and c of one argument at N; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0))); and the one rewrite axiom go => c(rfnd("abab", "ab", 3)). The run starts at
+#   go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N
+#   Int's by their sort hooks, and rfnd passes t405 (2)'s test at the sorts K's text states STRING.rfind
+#   at, (String, String, Int) : Int (domains.md:1769).
+#   The value of rfnd("abab", "ab", 3), kk:t245-rfind-direction's own instance. 3 is an index of "abab";
+#   "ab" occurs at the positions 0 and 2, so it occurs, and its last position, 2, is not the index: the
+#   two values every reading shares (-1 where the needle occurs nowhere, the index where its last
+#   occurrence is at the index) do not apply. t245 is unsettled there, its readings at-or-before (the
+#   last occurrence at a position at most 3: 2), at-or-after (at least 3: none, -1) and rest (some
+#   value or none, rfindString not being total). They give different ends at go's step: {c(2)},
+#   {c(-1)}, and under rest no one end in every interpretation. So the point is open, and no registry
+#   row decides it (kcore/open-points.toml): kore.k answers the point's ticket,
+#   KK-WAVE0-S2-RFIND-DIRECTION, the interim of that open end (kore.k section 11, STRSLICE, rfindDir).
+#   What this control tells. Under at-or-before the end is {c(2)} and under at-or-after {c(-1)}, neither
+#   the point's ticket. Under rest kore.k answers the ticket too, since rest runs to no one end
+#   (native/UNMUTATED.toml, kk:t245-rfind-direction#rest).
+
+[inputs]
+DEF = { "$file" = "c260-strslice-t245-rfind-direction.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C260-STRSLICE-T245-RFIND-DIRECTION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RFIND-DIRECTION\\\"\",\"String\"))" } }]

@@ -1,5 +1,6 @@
 id = "t308-rule-rhs-bottom-inside"
 kind = "text"
+family = "connectives"
 subject = "#Bottom inside a rewrite rule's right side, go(X) => pair(f(X), #Bottom) (f with the one equation f(0) => 1) and c() => d(?Z:Int) #And #Bottom, and a rule whose ensures no value of its existential variable satisfies, e() => d(?Z:Int) ensures ?Z *Int 2 ==Int 1: what each rule states."
 origin = "kcore-spec fixtures e3-ml-rule-rhs-bottom-fn (its rule), e3-vars-bottom (its rule, with ... in the k cell) and e3-vars-ens-unsat (its c named e)"
 rests_on = ["kk:t02-step-successors", "kk:t05-rule-ensures-result", "kk:t10-fn-innermost", "kk:t120-rule-rhs-exists", "kk:t127-rule-rhs-bottom", "kk:t401-inj-ctor-distinct"]

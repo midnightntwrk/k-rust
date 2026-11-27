@@ -1,5 +1,6 @@
 id = "t109-smt-lemma-rule"
 kind = "text"
+family = "validity"
 subject = "smt-lemma on a rewrite rule whose symbols have no smt-hook or smtlib: whether the frontend delivers a KORE text."
 retro = ["T4"]
 origin = "kcore-spec fixture e2-smt-lemma-rule"

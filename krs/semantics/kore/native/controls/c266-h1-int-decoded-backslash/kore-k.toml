@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c266-h1-int-decoded-backslash.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int"); plus declared with hook{}("INT.add") at (N, N) :
+#   N, function{}() and total{}(); a constructor c at (N) and the one-value axiom of every c-term. No
+#   rewrite axiom. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): plus passes t405
+#   (2)'s test, as in c29-h0-int-add.
+#   The start: c(plus(L, "35")), L the literal printed by k-rust-kore's canonical printer from the
+#   three code points 4, U+005C and 2, spelled 4\\2.
+#   Why not a bad escape. An escape KORE does not have (\q, a surrogate, a number above U+10FFFF) makes
+#   no string literal (kore-syntax.md:17-77, 33-34): the text is no KORE text, and kore-syntax.k's
+#   KoreString token, which admits exactly KORE's escapes, does not lex it. So no program reaches kore.k's
+#   undecodable branch (decBad, dvLitEsc), and the nearest control is a valid escape whose decoded text
+#   is no literal of Int.
+#   L's value. \\ is KORE's escape of U+005C, so L decodes to the three characters 4, \ and 2. A literal
+#   of Int is an optional sign and decimal digits (kk:t405-hook-attribute reason (11)), and a backslash
+#   is no digit: L is no literal of Int, and K's text states no value of a \dv of Int's domain whose
+#   string is none (HOOK-PLAN 4 (a)). So plus(L, "35") has no value the text states: INT.add is
+#   described at two integers (domains.md:1238), and L denotes none K's text names.
+#   The end. kore.k reads an argument of an INT hook from its decoded text (litOf through decodeLit),
+#   finds no literal (dvLitNone; escLit's branch at a backslash of the decoded text) and answers INT.add's
+#   literal ticket before any host call: unsupported(KK-WAVE0-S2-ADD-LIT), as at c30-h0-int-not-literal
+#   and c32-h0b-int-empty. At a hook's argument the undecodable branch (dvLitEsc) would give the same
+#   ticket (litArg's owise): the two differ only where a fact of a \dv is needed (KK-WAVE0-S2-DV against
+#   KK-WAVE0-L3-UNSTATED, litWhy).
+#   What this control tells. A reader that took the raw text 4\\2, or dropped the backslash, would still
+#   find no literal; one that read \\ as an escape of nothing, giving 42, would answer c(77).
+
+[inputs]
+DEF = { "$file" = "c266-h1-int-decoded-backslash.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C266-H1-INT-DECODED-BACKSLASH"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }]

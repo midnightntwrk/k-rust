@@ -1,0 +1,13 @@
+[]
+module C209-STRSLICE-ESCAPES
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortS{} []
+  symbol Lblc{}(SortT{}, SortN{}) : SortS{} []
+  // cat is STRING.concat and len STRING.length, by their hooks
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.concat")]
+  hooked-symbol Lbllen{}(SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.length")]
+  // every c-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortN{}))) []
+endmodule []
