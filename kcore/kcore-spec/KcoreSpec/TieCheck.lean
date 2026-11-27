@@ -104,15 +104,18 @@ def detSorts (k : Kore.Definition) : List Srt :=
 other arities of the same hook. A numbered user declaration retains its source name.
 For a sort-parametric declaration, the source head is shared by its numbered instances. -/
 def detSyms (k : Kore.Definition) : List Sym :=
-  let name := fun f => registrySpelling (Parse.namesOf k).syms (regSymNames.getD f "")
+  let ownSyms := (Parse.namesOf k).syms
+  let name := fun f => registrySpelling ownSyms (regSymNames.getD f "")
   let decls := Spec.symDecls k
   (hookSigs.map (·.name)).filter fun f =>
-    decls.all fun d => d.name != name f ||
+    let head := name f
+    decls.all fun d => d.name != head ||
       (!d.params.isEmpty && (Spec.hookAttr? d.attrs).bind regHookOf == some f)
 
 /-- Look up just the declarations of each registry name, sharing one table across the hooks. -/
 def detSymsByName (k : Kore.Definition) : List Sym :=
-  let name := fun f => registrySpelling (Parse.namesOf k).syms (regSymNames.getD f "")
+  let ownSyms := (Parse.namesOf k).syms
+  let name := fun f => registrySpelling ownSyms (regSymNames.getD f "")
   let decls := buckets Spec.SymDecl.name (Spec.symDecls k)
   (hookSigs.map (·.name)).filter fun f =>
     (decls.getD (name f) []).all fun d =>

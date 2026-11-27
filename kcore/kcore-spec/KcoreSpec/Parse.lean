@@ -7018,22 +7018,25 @@ def existentialAxiom? (a : Kore.Axiom) : Option (String × String) :=
 
 /-- `isX` for a registry sort X with no predicate symbol (`predOf X = none`) that is itself no
 registry symbol (`isK` and `isKItem` are): `UnreadReason.noSortPredicate`. -/
-def isNoPredName (n : String) : Bool :=
+def isNoPredName (N : Names) (n : String) : Bool :=
   match dropPrefix? "Lblis" n with
-  | some X => match regSortNames.idxOf? X with
-    | some i => (predOf i).isNone && !regSymNames.contains n
+  | some X => match N.srt? X with
+    | some i => (predOf i).isNone && (N.sym? n).isNone &&
+      !N.cellText.any fun k => k.modules.any fun m => m.sentences.any fun s =>
+        ((scanPlainSort s == some X || (scanLocSort s).map Prod.fst == some X) && !isLibrarySentence s) ||
+        (scanUserSym s).any (·.symbol.ident.ident.name == n)
     | none => false
   | none => false
 
 /-- A sentence of such a predicate: its declaration, its `functional` axiom, or one of its
 equations, whoever wrote it. -/
-def isNoPredSentence (s : Kore.Sentence) : Bool :=
+def isNoPredSentence (N : Names) (s : Kore.Sentence) : Bool :=
   match s with
-  | .symbol x => isNoPredName x.symbol.ident.ident.name
+  | .symbol x => isNoPredName N x.symbol.ident.ident.name
   | .axiom a => (match scanEvent s with
-      | some (.inl f) => isNoPredName f
+      | some (.inl f) => isNoPredName N f
       | _ => match a.pattern with
-        | .implies _ _ (.equals _ _ (.app f [] _) _) => isNoPredName f.ident.name
+        | .implies _ _ (.equals _ _ (.app f [] _) _) => isNoPredName N f.ident.name
         | _ => false)
   | _ => false
 
@@ -7175,7 +7178,7 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
   else if isLibrarySentence s then .read
   -- the predicate's `functional` axiom is `scanEvent`'s whole attribute list; its equation is
   -- checked as an equation is
-  else if isNoPredSentence s then
+  else if isNoPredSentence N s then
     if (scanEvent s).isSome then .unread .noSortPredicate
     else attrsOr .equation .equationAttribute (.unread .noSortPredicate)
   else if isStreamRule a then .readAs .streamRule
@@ -7315,7 +7318,7 @@ def classify (N : Names) : Kore.Sentence → SentenceClass
       -- an open generator is read where the text declares it `functional`: a parameter symbol
       -- that is a generator of its sort (`ParamSig.raw`)
       else if isOpenGenerator s && !hasAttr s.attributes "functional" then .refused .openGenerator
-      else if isNoPredSentence (.symbol s) then unreadOr (.unread .noSortPredicate)
+      else if isNoPredSentence N (.symbol s) then unreadOr (.unread .noSortPredicate)
       else unreadOr .read
   | .hookedSymbol s =>
       let unreadOr := fun (c : SentenceClass) => match symAttrFault? s.attributes with
@@ -7323,13 +7326,7 @@ def classify (N : Names) : Kore.Sentence → SentenceClass
         | none => c
       if isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
       else if isLibrarySentence (.hookedSymbol s) then .read
-      -- a sort-parametric hooked symbol (K-REFLECTION's `#unparseKORE`, MINT's, SUBSTITUTION's) is
-      -- not read, but the registry's `ite` declared again (`regIteDeclIoh`), whose meaning the
-      -- registry gives at each sort, and one under a registry symbol's name (`regHas`): the reader
-      -- reads that name's applications as the registry's symbol (an instance of `Lblite` at a sort
-      -- is K's `ite` there, `iteNames`), so the declaration is no unused one; it is read, and
-      -- `parse` refuses it (`registrySymbolName`) rather than give the name the registry's meaning
-      -- where the text declares it with another shape or hook
+      -- Only the recognized conditional family is implemented at each of its sort instances.
       else if !s.symbol.sortVars.isEmpty && !regIteDeclIoh s then
         unreadOr (.unread .parametricUnused)
       else if isReflectionSentence (.hookedSymbol s) then unreadOr (.readAs .reflectionAsOwn)
@@ -8234,10 +8231,10 @@ has (its own or an imported module's, below one of its own), or a user construct
 `none` for any other. -/
 def eventOf (E : Env) (symProds : List Prod) : Sum String (String × String) → Option (Sum Sym (Srt × Srt))
   | .inr (x, y) =>
-      let libNames := ((importsOf E.imports).flatMap (·.sorts)).map (regSortNames.getD · "")
+      let libNames := ((importsOf E.imports).flatMap (·.sorts)).map E.N.sortNameOf
       -- into one of the definition's sorts; from one of its sorts into a library sort; between
       -- library sorts, when the library's data does not hold it (the text's own declaration)
-      let libSubs := ((importsOf E.imports).flatMap (·.subsorts)).map fun (a, b) => (regSortNames.getD a "", regSortNames.getD b "")
+      let libSubs := ((importsOf E.imports).flatMap (·.subsorts)).map fun (a, b) => (E.N.sortNameOf a, E.N.sortNameOf b)
       -- or from one of the configuration's cell sorts into one of the user's sorts (`KCell < Pgm`)
       if (E.userSortNames.contains x || libNames.contains x) && E.userSortNames.contains y ||
           E.userSortNames.contains x && libNames.contains y ||
@@ -8904,10 +8901,17 @@ mutual
     termination_by structural ps => ps
 end
 
+/-- Look up a theory name in the registry after reserving the source declarations.
+Only displaced entries can add a name with the private prefix. -/
+def registryIndex? (canonical own : List String) (n : String) : Option Nat :=
+  if own.contains n then none
+  else if n.startsWith "Z" then (canonical.map (registrySpelling own)).idxOf? n
+  else canonical.idxOf? n
+
 /-- `f` is a symbol `Γ` applies: one of the registry or of `c`, or the head at which `Γ` writes a
 symbol of `c` named as an instance of a sort-parametric symbol (`Semantics.instHeadFree`). -/
 def symOfDefn (c : Semantics) (f : String) : Bool :=
-  regSymNames.contains f || c.symNames.contains f || !c.instHeadFree f
+  c.symNames.contains f || (registryIndex? regSymNames c.symNames f).isSome || !c.instHeadFree f
 
 /-- **The getter's equation is the one the account takes** (`e` among the text's equations `eqs`):
 it is the only equation of the getter, it has no `requires`, no `ensures` and no exclusion, its
@@ -8956,8 +8960,8 @@ def initEqnOK (N : Names) (msrc : String) (eqs : List RawEqn) (c : Semantics) (x
 parameter of `c` whose `impl` is one (it has that hook's meaning). -/
 def totalInterp (c : Semantics) (h : String) : Bool :=
   let tot := fun (g : Sym) => hookSigs.any (·.name == g) && !partialHooks.contains g
-  (match regSymNames.idxOf? h with
-    | some g => c.symName g == h && tot g
+  (match registryIndex? regSymNames c.symNames h with
+    | some g => tot g
     | none => false) ||
   c.params.any fun k => c.symName k.sig.name == h && match k.impl with
     | some g => tot g
