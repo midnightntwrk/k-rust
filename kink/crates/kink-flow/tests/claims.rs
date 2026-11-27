@@ -362,12 +362,13 @@ fn full_row<'d>(document: &'d Value, name: &str, program: &str) -> &'d Value {
         .unwrap_or_else(|| panic!("{name} {program}: {document:#}"))
 }
 
-/// Answers that state each value in another spelling: `1 +Int 2`, a set in another order, a
-/// reason a function computes.
+/// Answers that state each value in another spelling the collection laws identify: a set with
+/// its unit twice (`.Set .Set`), a set in another order. Each is the definition's value, so
+/// k-rust's canonical form makes it one term with the definition's end.
 const RESPELLED: Answers<'static> = Answers {
-    print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
+    print: r#"{"end": "final", "cells": {"out": "3", "seen": ".Set .Set"}}"#,
     seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
-    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
+    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
 };
 
 /// Answers that differ from the definition on every program, at `<out>`, `<seen>` and the
@@ -379,9 +380,9 @@ const OTHER: Answers<'static> = Answers {
 };
 
 /// A `[[check]]` compares its subjects' values of its projection on each program: the subjects
-/// fall into classes, the transitive closure of the comparisons that agree (a respelled `1 +Int 2`
-/// the definition's end does not decide is decided against `a`'s answer, and joins the
-/// specification's class through it). A split is `does-not-hold`, status 1 by default (a check is
+/// fall into classes, the transitive closure of the comparisons that agree (`b` states each value
+/// in another spelling, `.Set .Set` or a set in another order, and is in the specification's
+/// class by k-rust's canonical form). A split is `does-not-hold`, status 1 by default (a check is
 /// required unless it says otherwise); the first difference between the first two classes is the
 /// row's `detail`, `kink-answers/1` between two implementations. The document states each check
 /// as written (`check_declarations`) and counts the verdicts (`summary.checks`); `--output text`
@@ -456,6 +457,77 @@ fn a_check_partitions_its_subjects_by_the_value_they_give() {
     assert!(
         text.contains("; checks: 2 holds, 7 does-not-hold, 0 inconclusive, 0 waived;"),
         "{text}"
+    );
+}
+
+/// A function of the definition left in an answer makes it different from the definition's end
+/// and from another answer, the difference's `unevaluated` naming the function and the answer:
+/// nothing is evaluated, since an answer states a value (`1 +Int 2` is not the answer `3`, and
+/// `"fail " +String "4"` is not the reason `"fail 4"`). So the check splits, never `undecided`.
+#[test]
+fn a_function_left_in_an_answer_makes_it_different() {
+    let dir = scratch("unevaluated");
+    let unevaluated = Answers {
+        print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
+        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
+        ..RIGHT
+    };
+    let flow = format!(
+        "{}{}{}{}",
+        subject(&dir, "a", RIGHT, ""),
+        subject(&dir, "b", unevaluated, ""),
+        check("legs", "out", "[\"a\", \"b\"]", ""),
+        check("all", "out", "\"all\"", ""),
+    );
+    let (document, status) = checked(&dir, &flow, &[]);
+    assert_eq!(status, EXIT_NO, "{document:#}");
+    let entry = entry(&document, "b", "print", "out");
+    assert_eq!(entry["verdict"], "different", "{document:#}");
+    assert_eq!(
+        entry["difference"]["unevaluated"], "unevaluated `_+Int_` in the implementation's answer",
+        "{document:#}"
+    );
+    for (program, classes) in [
+        ("print", json!([["a"], ["b"]])),
+        ("fail", json!([["a"], ["b"]])),
+        ("seen", json!([["a", "b"]])),
+    ] {
+        assert_eq!(
+            check_row(&document, "legs", program)[1],
+            classes,
+            "{program}: {document:#}"
+        );
+    }
+    assert_eq!(
+        check_row(&document, "all", "print"),
+        json!([
+            "does-not-hold",
+            [["specification", "a"], ["b"]],
+            [],
+            null,
+            1
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        full_row(&document, "legs", "print")["detail"],
+        json!({"subjects": ["a", "b"], "difference": {"format": "kink-answers/1", "at": "cell",
+               "cell": "out", "first": "3", "second": "1 +Int 2",
+               "unevaluated": "unevaluated `_+Int_` in the second answer"}}),
+        "{document:#}"
+    );
+    let refused = &full_row(&document, "legs", "fail")["detail"]["difference"];
+    assert_eq!(
+        json!([refused["format"], refused["at"]]),
+        json!(["kink-answers/1", "refused"]),
+        "{document:#}"
+    );
+    assert!(
+        refused["unevaluated"]
+            .as_str()
+            .is_some_and(|reason| reason.starts_with("unevaluated `_+String_")
+                && reason.ends_with("` in the second answer")),
+        "{document:#}"
     );
 }
 
@@ -590,8 +662,10 @@ fn a_check_flags_the_specification_apart_and_reads_its_waivers() {
 
 /// A subject that gives no value (a failed run) stands beside the classes and splits nothing:
 /// fewer than two answers is `inconclusive` (`too-few-answers`, status 0, the failed row carrying
-/// its own status). A pair the front end leaves undecided, which the closure does not decide, is
-/// `undecided` (status 3). A reason one rejecting subject does not state is compared by none:
+/// its own status). (A pair the front end leaves undecided, which the closure does not decide, is
+/// `undecided`, status 3: kink-flow's own front end decides every comparison of two ground
+/// answers, so the unit test `a_partition_is_the_closure_of_the_agreements` states it.) A reason
+/// one rejecting subject does not state is compared by none:
 /// the refusals are compared on their end alone (`unstated`), so the relation stays an equality.
 #[test]
 fn a_check_is_inconclusive_or_compares_the_common_part() {
@@ -605,13 +679,11 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
         ..RIGHT
     };
     let flow = format!(
-        "{}{}{}{}{}{}{}{}",
+        "{}{}{}{}{}{}",
         subject(&dir, "e", crash, ""),
-        subject(&dir, "b", RESPELLED, ""),
         subject(&dir, "r", reasonless, ""),
         subject(&dir, "c", OTHER, ""),
         check("few", "out", "[\"specification\", \"e\"]", ""),
-        check("open", "out", "[\"specification\", \"b\"]", ""),
         check("common", "accepts", "[\"specification\", \"r\", \"c\"]", ""),
         check("whole", "accepts", "[\"specification\", \"c\"]", ""),
     );
@@ -630,16 +702,6 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
     assert_eq!(
         full_row(&document, "few", "print")["beside"][0]["detail"],
         "`e`'s run failed (malformed)"
-    );
-    assert_eq!(
-        check_row(&document, "open", "print"),
-        json!([
-            "inconclusive",
-            [["specification"], ["b"]],
-            [],
-            "undecided",
-            3
-        ])
     );
     let common = full_row(&document, "common", "fail");
     assert_eq!(

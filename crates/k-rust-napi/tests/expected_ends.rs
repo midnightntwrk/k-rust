@@ -6,16 +6,22 @@ mod expected_ends;
 
 use std::path::{Path, PathBuf};
 
+use k_rust::kore::{
+    ast::Pattern, json as kore_json, parser::parse_pattern, printer::Printer as KorePrinter,
+};
 use serde_json::{Value, json};
 
 fn ends(text: &str) -> Value {
     let ends = expected_ends::expected_ends("e", text).unwrap_or_else(|error| panic!("{error}"));
-    serde_json::from_str(&expected_ends::to_json(&ends)).unwrap()
+    serde_json::from_str(&expected_ends::to_json(ends.as_deref()).unwrap()).unwrap()
 }
 
 fn error(text: &str) -> String {
     match expected_ends::expected_ends("e", text) {
-        Ok(ends) => panic!("expected an error, got {}", expected_ends::to_json(&ends)),
+        Ok(ends) => panic!(
+            "expected an error, got {:?}",
+            expected_ends::to_json(ends.as_deref())
+        ),
         Err(error) => error,
     }
 }
@@ -28,24 +34,109 @@ fn assert_error(text: &str, parts: &[&str]) {
     }
 }
 
-fn strict(kind: &str, ids: &[&str], finals: usize) -> Value {
-    json!({ "assignment": null, "kind": kind, "ids": ids, "finals": finals })
+/// A final as an end record gives it: the pattern k-rust's KORE parser reads from `source`, as its
+/// canonical text at the binding's default width and its KORE JSON v1 document.
+fn serialized(source: &str) -> Value {
+    let pattern = parse_pattern(source).unwrap();
+    json!({
+        "text": KorePrinter::pretty(100).print_pattern(&pattern),
+        "kore": serde_json::from_str::<Value>(&kore_json::to_string(&pattern).unwrap()).unwrap(),
+    })
+}
+
+fn strict(kind: &str, ids: &[&str], finals: &[&str]) -> Value {
+    let patterns: Vec<Value> = finals.iter().map(|source| serialized(source)).collect();
+    json!({
+        "assignment": null,
+        "kind": kind,
+        "ids": ids,
+        "finals": finals.len(),
+        "patterns": patterns,
+    })
+}
+
+/// Each final of a record read back: its `kore` by k-rust's KORE JSON reader and its `text` by its
+/// KORE parser, which must give one pattern.
+fn read_back(record: &Value) -> Vec<Pattern> {
+    record["patterns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pattern| {
+            let from_json = kore_json::from_str(&pattern["kore"].to_string()).unwrap();
+            let from_text = parse_pattern(pattern["text"].as_str().unwrap()).unwrap();
+            assert_eq!(from_json, from_text);
+            from_json
+        })
+        .collect()
 }
 
 #[test]
-fn finals_end_counts_its_patterns() {
-    let text = r#"
-[ruling.kore.end]
-finals = ['Lblc{}()', '''\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))''']
-"#;
-    assert_eq!(ends(text), json!([strict("finals", &[], 2)]));
+fn finals_end_gives_its_patterns_in_written_order() {
+    let first = "Lblc{}()";
+    let second = r"\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))";
+    let text = format!("[ruling.kore.end]\nfinals = ['{first}', '''{second}''']\n");
+    let records = ends(&text);
+    assert_eq!(records, json!([strict("finals", &[], &[first, second])]));
+    assert_eq!(
+        read_back(&records[0]),
+        [
+            parse_pattern(first).unwrap(),
+            parse_pattern(second).unwrap()
+        ]
+    );
+    // Contrast: the same finals in the other order give the patterns in that order.
+    let text = format!("[ruling.kore.end]\nfinals = ['''{second}''', '{first}']\n");
+    assert_eq!(
+        ends(&text),
+        json!([strict("finals", &[], &[second, first])])
+    );
+}
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("test/fixtures/entries")
+        .join(name)
+}
+
+fn fixture_ends(name: &str) -> Value {
+    let json =
+        expected_ends::read_entry_dir(&fixture(name)).unwrap_or_else(|error| panic!("{error}"));
+    serde_json::from_str(&json).unwrap()
+}
+
+/// The fixture entries the TypeScript test reads through the binding give these ends.
+#[test]
+fn fixture_entries_give_their_ends() {
+    let final_kore = std::fs::read_to_string(fixture("final-pattern").join("final.kore")).unwrap();
+    let records = fixture_ends("final-pattern");
+    assert_eq!(
+        records,
+        json!([strict("finals", &[], &[final_kore.trim_end()])])
+    );
+    assert_eq!(
+        read_back(&records[0]),
+        [parse_pattern(&final_kore).unwrap()]
+    );
+    // No `[ruling]`: no stated end. Contrast: a ruling stating the empty end is one record.
+    assert_eq!(fixture_ends("no-ruling"), Value::Null);
+    assert_eq!(
+        fixture_ends("no-status"),
+        json!([strict("finals", &[], &[])])
+    );
+    let error = expected_ends::read_entry_dir(&fixture("malformed-final")).unwrap_err();
+    assert!(
+        error.contains("malformed-final")
+            && error.contains("[ruling.kore.end] finals[1] is not a KORE pattern"),
+        "{error}"
+    );
 }
 
 #[test]
 fn empty_finals_end_has_none() {
     assert_eq!(
         ends("[ruling.kore.end]\nfinals = []\n"),
-        json!([strict("finals", &[], 0)])
+        json!([strict("finals", &[], &[])])
     );
 }
 
@@ -53,7 +144,7 @@ fn empty_finals_end_has_none() {
 fn open_end_as_one_string_is_a_set_of_one() {
     assert_eq!(
         ends("[ruling.kore.end]\nopen = \"kk:t03-a\"\n"),
-        json!([strict("open", &["kk:t03-a"], 0)])
+        json!([strict("open", &["kk:t03-a"], &[])])
     );
 }
 
@@ -61,7 +152,7 @@ fn open_end_as_one_string_is_a_set_of_one() {
 fn open_end_as_a_list_keeps_written_order() {
     assert_eq!(
         ends("[ruling.kore.end]\nopen = [\"kk:t9-z\", \"kk:t1-a\", \"kk:t5-m\"]\n"),
-        json!([strict("open", &["kk:t9-z", "kk:t1-a", "kk:t5-m"], 0)])
+        json!([strict("open", &["kk:t9-z", "kk:t1-a", "kk:t5-m"], &[])])
     );
 }
 
@@ -69,15 +160,15 @@ fn open_end_as_a_list_keeps_written_order() {
 fn nomodel_refused_and_unsupported_ends_give_their_one_name() {
     assert_eq!(
         ends("[ruling.kore.end]\nnomodel = \"kk:t1-a\"\n"),
-        json!([strict("nomodel", &["kk:t1-a"], 0)])
+        json!([strict("nomodel", &["kk:t1-a"], &[])])
     );
     assert_eq!(
         ends("[ruling.kore.end]\nrefused = \"kk:t2-b\"\n"),
-        json!([strict("refused", &["kk:t2-b"], 0)])
+        json!([strict("refused", &["kk:t2-b"], &[])])
     );
     assert_eq!(
         ends("[ruling.kore.end]\nunsupported = \"KK-12\"\n"),
-        json!([strict("unsupported", &["KK-12"], 0)])
+        json!([strict("unsupported", &["KK-12"], &[])])
     );
 }
 
@@ -94,8 +185,8 @@ readings = { second = "y", first = "x" }
     assert_eq!(
         ends(text),
         json!([
-            strict("open", &["kk:t1-a", "kk:t2-b"], 0),
-            { "assignment": { "first": "x", "second": "y" }, "kind": "finals", "ids": [], "finals": 0 },
+            strict("open", &["kk:t1-a", "kk:t2-b"], &[]),
+            { "assignment": { "first": "x", "second": "y" }, "kind": "finals", "ids": [], "finals": 0, "patterns": [] },
         ])
     );
     let text = r#"
@@ -108,20 +199,26 @@ readings = { first = "x" }
 "#;
     assert_eq!(
         ends(text)[1],
-        json!({ "assignment": { "first": "x" }, "kind": "open", "ids": ["kk:t2-b"], "finals": 0 })
+        json!({ "assignment": { "first": "x" }, "kind": "open", "ids": ["kk:t2-b"], "finals": 0, "patterns": [] })
     );
 }
 
 #[test]
-fn no_end_gives_no_record() {
-    assert_eq!(ends(""), json!([]));
+fn no_end_stated_is_null_and_the_empty_end_is_a_record() {
+    // No `[ruling.kore.end]`: no end, `null`, never a list.
+    assert_eq!(ends(""), Value::Null);
     assert_eq!(
         ends("[ruling]\nstatus = \"settled\"\nfinals = [\"a\"]\n"),
-        json!([])
+        Value::Null
     );
     assert_eq!(
         ends("[ruling.kore]\nstatement = \"s\"\nopen = [\"kk:t1-a\"]\n"),
-        json!([])
+        Value::Null
+    );
+    // Contrast, differing only in the stated end: the empty end, no final, is one strict record.
+    assert_eq!(
+        ends("[ruling.kore]\nstatement = \"s\"\n[ruling.kore.end]\nfinals = []\n"),
+        json!([strict("finals", &[], &[])])
     );
 }
 
@@ -284,7 +381,7 @@ fn catalogue_entries_give_their_ends() {
                     "kk:t397-functional-attribute-alone",
                     "kk:t439-kompiled-start",
                 ],
-                0,
+                &[],
             ),
             {
                 "assignment": {
@@ -295,18 +392,19 @@ fn catalogue_entries_give_their_ends() {
                 "kind": "finals",
                 "ids": [],
                 "finals": 0,
+                "patterns": [],
             },
         ])
     );
     // c01's ruling states its finals in `def.k`'s syntax only; it has no `[ruling.kore.end]`.
-    assert_eq!(catalogue_ends("cases/c01-fn-prio"), json!([]));
+    assert_eq!(catalogue_ends("cases/c01-fn-prio"), Value::Null);
     assert_eq!(
         catalogue_ends("texts/t420-priority-numerals"),
-        json!([strict("finals", &[], 1)])
+        json!([strict("finals", &[], &["Lblc{}()"])])
     );
     assert_eq!(
         catalogue_ends("texts/t412-ill-sorted-application"),
-        json!([strict("refused", &["kk:t412-ill-sorted-application"], 0)])
+        json!([strict("refused", &["kk:t412-ill-sorted-application"], &[])])
     );
 }
 
@@ -323,11 +421,125 @@ fn every_catalogue_entry_reads() {
         for dir in dirs {
             let json =
                 expected_ends::read_entry_dir(&dir).unwrap_or_else(|error| panic!("{error}"));
-            if json != "[]" {
+            if json != "null" {
                 println!("{}: {json}", dir.file_name().unwrap().to_string_lossy());
                 with_end += 1;
             }
         }
     }
     assert!(with_end > 0);
+}
+
+fn control(text: &str) -> Value {
+    let end = expected_ends::control_end("c", text).unwrap_or_else(|error| panic!("{error}"));
+    serde_json::from_str(&expected_ends::control_end_json(&end)).unwrap()
+}
+
+fn control_error(text: &str, parts: &[&str]) {
+    let error = match expected_ends::control_end("c", text) {
+        Ok(end) => panic!(
+            "expected an error, got {}",
+            expected_ends::control_end_json(&end)
+        ),
+        Err(error) => error,
+    };
+    assert!(error.starts_with("c: "), "{error}");
+    for part in parts {
+        assert!(error.contains(part), "{error:?} does not contain {part:?}");
+    }
+}
+
+#[test]
+fn control_end_is_read_under_each_assignment_its_readings_name() {
+    let end = "module = \"M\"\nargument = \"a\"\n";
+    // No `readings`: the strict run's end, its hypotheses null.
+    assert_eq!(
+        control(&format!("{end}[end]\nfinals = ['Lblb{{}}()']\n")),
+        json!({ "hypotheses": null, "kind": "finals", "ids": [], "finals": 1 })
+    );
+    // One hypothesis, then another: each end under the assignment its readings name, the ids
+    // whole and in written order.
+    assert_eq!(
+        control(&format!(
+            "{end}readings = [\"kk:t1-a#first\"]\n[end]\nfinals = []\n"
+        )),
+        json!({ "hypotheses": ["kk:t1-a#first"], "kind": "finals", "ids": [], "finals": 0 })
+    );
+    assert_eq!(
+        control(&format!(
+            "{end}readings = [\"kk:t2-b#y\", \"kk:t1-a#second\"]\n[end]\nfinals = ['Lbld{{}}()']\n"
+        )),
+        json!({ "hypotheses": ["kk:t2-b#y", "kk:t1-a#second"], "kind": "finals", "ids": [], "finals": 1 })
+    );
+    // An empty list is kept as written, apart from an absent key.
+    assert_eq!(
+        control(&format!("{end}readings = []\n[end]\nopen = \"kk:t1-a\"\n"))["hypotheses"],
+        json!([])
+    );
+}
+
+#[test]
+fn control_end_toml_is_refused_where_it_states_no_end_or_another_key() {
+    control_error("module = \"M\"\n", &["states no [end]"]);
+    control_error(
+        "module = \"M\"\n[end]\nfinals = []\n[default_end]\nfinals = []\n",
+        &["unknown key \"default_end\""],
+    );
+    control_error("[end]\nfinal = []\n", &["[end]", "unknown key \"final\""]);
+    control_error(
+        "[end]\nfinals = ['Lblb{}(']\n",
+        &["[end]", "finals[0]", "not a KORE pattern"],
+    );
+    control_error(
+        "readings = \"kk:t1-a#x\"\n[end]\nfinals = []\n",
+        &["readings", "not an array"],
+    );
+    control_error(
+        "readings = [1]\n[end]\nfinals = []\n",
+        &["readings[0]", "not a string"],
+    );
+    control_error(
+        "readings = [\"kk:t1-a#x\", \"kk:t1-a#x\"]\n[end]\nfinals = []\n",
+        &["\"kk:t1-a#x\" twice"],
+    );
+    let missing = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("no-such-control");
+    let error = expected_ends::read_control_dir(&missing).unwrap_err();
+    assert!(
+        error.contains("no-such-control") && error.contains("cannot read end.toml"),
+        "{error}"
+    );
+}
+
+fn control_dir_end(name: &str) -> Value {
+    let json = expected_ends::read_control_dir(&catalogue().join("native/controls").join(name))
+        .unwrap_or_else(|error| panic!("{error}"));
+    serde_json::from_str(&json).unwrap()
+}
+
+#[test]
+fn native_controls_give_their_ends() {
+    assert_eq!(
+        control_dir_end("c1-t409-alone"),
+        json!({ "hypotheses": null, "kind": "finals", "ids": [], "finals": 1 })
+    );
+    assert_eq!(
+        control_dir_end("c19-two-open-points"),
+        json!({
+            "hypotheses": null,
+            "kind": "open",
+            "ids": ["kk:t03-applied-rule-blocks", "kk:t425-eq-owise-beside-another-priority"],
+            "finals": 0,
+        })
+    );
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(catalogue().join("native/controls"))
+        .unwrap()
+        .map(|dir| dir.unwrap().path())
+        .filter(|dir| dir.join("end.toml").is_file())
+        .collect();
+    dirs.sort();
+    assert!(!dirs.is_empty());
+    for dir in dirs {
+        let json = expected_ends::read_control_dir(&dir).unwrap_or_else(|error| panic!("{error}"));
+        println!("{}: {json}", dir.file_name().unwrap().to_string_lossy());
+    }
 }

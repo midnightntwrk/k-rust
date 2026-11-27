@@ -352,9 +352,11 @@ use k_rust::{
         compile_search_pattern_with_splits,
     },
     kore::{
-        ast::{Associativity, Pattern},
+        ast::{Associativity, Definition as KoreDefinition, Pattern, Sentence, Sort},
+        canonical::{CollectionLaws, order_collections},
         json as kore_json,
         parser::{parse_definition, parse_pattern},
+        query,
     },
 };
 use kink_campaign::{MatchAnswer, MatchUnknown, UndecidedReason};
@@ -1704,6 +1706,52 @@ pub struct Searcher {
     /// The definition tables of `backend`, kept beside it for every stopped run
     /// ([`Self::run_stopped`]; kink-native `DefinitionTables`).
     tables: DefinitionTables,
+    /// The compiled definition's collection laws, by which two ground terms are compared
+    /// ([`Self::canonical`]) and a collection is told from a function's application
+    /// ([`Self::unevaluated`]).
+    laws: CollectionLaws,
+    /// The compiled definition's cells ([`Cells`]).
+    cells: Cells,
+}
+
+/// The cells of a compiled definition: the symbols declared with the `cell` attribute, and the
+/// cell sorts, each such symbol's result sort and each of its argument sorts that is a cell
+/// collection's (`query::cell_collection_sort`). A variable of a cell sort stands for a whole
+/// cell, or a whole collection of cells, as a rule's completion writes one for a cell it omits.
+#[derive(Clone, Debug, Default)]
+pub struct Cells {
+    pub symbols: BTreeSet<String>,
+    pub sorts: BTreeSet<Sort>,
+}
+
+impl Cells {
+    /// The cells `definition` declares.
+    #[must_use]
+    pub fn of(definition: &KoreDefinition) -> Self {
+        let mut cells = Self::default();
+        for cell in query::cells(definition) {
+            let Sentence::SymbolDeclaration {
+                symbol,
+                argument_sorts,
+                result_sort,
+                ..
+            } = cell.located.sentence
+            else {
+                continue;
+            };
+            cells.symbols.insert(symbol.name.clone());
+            cells.sorts.insert(result_sort.clone());
+            for argument in argument_sorts {
+                if let Sort::Application { name, arguments } = argument
+                    && arguments.is_empty()
+                    && query::cell_collection_sort(definition, name)
+                {
+                    cells.sorts.insert(argument.clone());
+                }
+            }
+        }
+        cells
+    }
 }
 
 /// The name of every compiled rule of `spec` an authored rule is behind (`file:line` of its
@@ -1759,7 +1807,57 @@ impl Searcher {
             budget,
             rule_names: rule_names(spec),
             tables: DefinitionTables::new(),
+            laws: CollectionLaws::of(&kore),
+            cells: Cells::of(&kore),
         })
+    }
+
+    /// The compiled definition's cells.
+    pub const fn cells(&self) -> &Cells {
+        &self.cells
+    }
+
+    /// `term` in k-rust's canonical form under the definition's collection laws
+    /// (`k_rust::kore::canonical::order_collections`): two ground terms are one term exactly
+    /// where their canonical forms are equal, the collections in them compared up to the unit,
+    /// associativity and (SET, MAP) commutativity laws the definition's hooks state. There is one
+    /// such form, k-rust's; kink writes none of its own.
+    #[must_use]
+    pub fn canonical(&self, term: &Pattern) -> Pattern {
+        let mut term = term.clone();
+        order_collections(&mut term, &self.laws);
+        term
+    }
+
+    /// The first symbol `term` applies, outermost first, that is a function of the definition:
+    /// one declared neither a constructor nor an injection (the backend's
+    /// `SymbolType::Function`, read from the declared attributes) and not one of the symbols a
+    /// collection of the definition is written with (`CollectionLaws::constructs`, told from the
+    /// hooks). Its application is not evaluated, so `term` is no value: such a term is not
+    /// compared as one. `None` where `term` applies no function. No symbol is judged by its name.
+    #[must_use]
+    pub fn unevaluated(&self, term: &Pattern) -> Option<String> {
+        let mut pending = vec![term];
+        while let Some(node) = pending.pop() {
+            if let Pattern::Application { symbol, .. }
+            | Pattern::AssociativeApplication { symbol, .. } = node
+                && !self.laws.constructs(&symbol.name)
+                && self
+                    .definition
+                    .symbols()
+                    .get(symbol.name.as_str())
+                    .is_some_and(|declared| {
+                        matches!(
+                            declared.attributes.symbol_type,
+                            k_rust::k_rust_backend::term::SymbolType::Function(_)
+                        )
+                    })
+            {
+                return Some(symbol.name.clone());
+            }
+            pending.extend(k_rust::kore::walk::children(node).into_iter().rev());
+        }
+        None
     }
 
     /// The definition every search runs on.
@@ -1784,31 +1882,6 @@ impl Searcher {
                 k_rust::k_rust_backend::definition::Admission::Verified,
             )
             .map_err(|error| error.to_string())
-    }
-
-    /// Whether `term` applies no function of the definition: a normal form that still applies
-    /// one (a partial function with no equation for its arguments) is not a value, so its
-    /// difference from another term decides nothing.
-    #[must_use]
-    pub fn is_value(&self, term: &Pattern) -> bool {
-        let mut value = true;
-        k_rust::kore::walk::for_each_post_order(term, |node| {
-            if let Pattern::Application { symbol, .. } = node
-                && self
-                    .definition
-                    .symbols()
-                    .get(symbol.name.as_str())
-                    .is_some_and(|declared| {
-                        matches!(
-                            declared.attributes.symbol_type,
-                            k_rust::k_rust_backend::term::SymbolType::Function(_)
-                        )
-                    })
-            {
-                value = false;
-            }
-        });
-        value
     }
 
     /// The exclusions of that definition.

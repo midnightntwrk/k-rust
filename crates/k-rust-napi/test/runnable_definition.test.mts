@@ -14,7 +14,7 @@ import test from 'node:test'
 
 import binding from '../dist/index.js'
 
-const { RunnableDefinition, kastApply, kastFirstDifference, kastSequenceItems, kastToken, kastTokens, parseKast } = binding
+const { RunnableDefinition, kastApply, kastFirstDifference, kastSequenceItems, kastToken, kastTokens, parseKast, parseKore } = binding
 
 const fixtures = path.join(import.meta.dirname, 'fixtures/runnable')
 const fixture = (name: string): string => fs.readFileSync(path.join(fixtures, name), 'utf8')
@@ -131,4 +131,18 @@ test('terms equal by the collection laws have one canonical text, and others do 
   assert.equal(once.kore, definition.canonicalTerm(set(1, 2)).kore)
   // A term the definition has no production for has no canonical form.
   assert.throws(() => definition.canonicalTerm(kastApply('noSuchLabel', [int(1)])))
+})
+
+const korePattern = kcompiled('kore-pattern.k', 'KORE-PATTERN')
+
+test('a term of a grammar that spells KORE is the KORE pattern it spells, and a term at another sort is refused', { skip }, () => {
+  const definition = korePattern()
+  const text = fixture('kore-pattern.kore')
+  const term = definition.parseProgram(text, { sort: 'KorePattern' })
+  assert.deepEqual(definition.korePatternOf(term.kast, 'KorePattern').kore, parseKore(text).kore)
+  // A sort is refused at KorePattern by its sort; at its own sort it is written, and refused only
+  // because a sort's text is not a KORE pattern.
+  const sort = definition.parseProgram(fixture('kore-sort.kore'), { sort: 'KoreSort' })
+  assert.throws(() => definition.korePatternOf(sort.kast, 'KorePattern'), /has sort KoreSort, which is neither KorePattern nor a subsort of it/)
+  assert.throws(() => definition.korePatternOf(sort.kast, 'KoreSort'), /is not a KORE pattern/)
 })

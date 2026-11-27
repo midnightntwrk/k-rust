@@ -332,6 +332,12 @@ fn flatten_connective(
 ///   `(S, S) : S` for such a sort `S`.
 /// - The units: a symbol declared exactly once, without sort parameters, with the unit hook of
 ///   `S`'s domain (`LIST.unit`, `SET.unit`, `MAP.unit`), at `() : S`.
+/// - The elements: a symbol declared exactly once, without sort parameters, with the element hook
+///   of `S`'s domain at the arity the hook gives it: `LIST.element` and `SET.element` at one
+///   argument, `MAP.element` at two (a key and a value), each of any sort, of result sort `S`. No
+///   law here reads them; they are kept so that [`CollectionLaws::constructs`] names every symbol a
+///   collection of these sorts is written with. A symbol with the element hook at another arity
+///   is given no meaning by the hook, and is not named.
 ///
 /// A name declared more than once makes the text invalid ("No sort, symbol, or alias may be
 /// declared more than once", `kore-syntax.md`, "Validity", 3), and its declarations give no law.
@@ -339,6 +345,10 @@ fn flatten_connective(
 pub struct CollectionLaws {
     /// By symbol name, the concatenations the laws hold of.
     concatenations: BTreeMap<String, Concatenation>,
+    /// The names of the concatenation, unit and element symbols of the sorts the laws hold at,
+    /// each told from its hook at its arity, on the same condition whether or not the sort has
+    /// a concatenation.
+    constructors: BTreeSet<String>,
 }
 
 /// A concatenation symbol of [`CollectionLaws`].
@@ -409,8 +419,10 @@ impl CollectionLaws {
         }
         let mut concatenations = Vec::<(&str, &str)>::new();
         let mut units = BTreeMap::<&str, BTreeSet<String>>::new();
-        // Invariant: `concatenations` holds each concatenation visited with its sort, and `units`
-        // each unit visited under its sort.
+        let mut constructors = BTreeSet::new();
+        // Invariant: `concatenations` holds each concatenation visited with its sort, `units`
+        // each unit visited under its sort, and `constructors` the name of each concatenation,
+        // unit and element visited.
         for sentence in all() {
             let Sentence::SymbolDeclaration {
                 symbol,
@@ -446,8 +458,16 @@ impl CollectionLaws {
                     .all(|argument| argument == result_sort)
             {
                 concatenations.push((&symbol.name, sort));
+                constructors.insert(symbol.name.clone());
             } else if hook == Some(hooks.unit) && argument_sorts.is_empty() {
                 units.entry(sort).or_default().insert(symbol.name.clone());
+                constructors.insert(symbol.name.clone());
+            } else if hook == Some(hooks.element) {
+                // A map element is a key and a value; a list or set element is one item.
+                let arity = if hooks.sort == "MAP.Map" { 2 } else { 1 };
+                if argument_sorts.len() == arity {
+                    constructors.insert(symbol.name.clone());
+                }
             }
         }
         let concatenations = concatenations
@@ -462,7 +482,20 @@ impl CollectionLaws {
                 )
             })
             .collect();
-        Self { concatenations }
+        Self {
+            concatenations,
+            constructors,
+        }
+    }
+
+    /// Whether `name` is a concatenation, a unit or an element symbol of a sort these laws hold
+    /// at: one of the symbols a collection of that sort is written with, each told from its hook
+    /// attribute at its arity as the laws are, never from its name. It does not say that a term
+    /// built from them is defined: a set or map concatenation of operands that share an element
+    /// or a key has no value (kk:t35-set-concat-overlap), and nothing here refuses one.
+    #[must_use]
+    pub fn constructs(&self, name: &str) -> bool {
+        self.constructors.contains(name)
     }
 
     /// The symbol `pattern` applies and its law, where it is an application of a concatenation of
