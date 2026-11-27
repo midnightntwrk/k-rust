@@ -1903,12 +1903,6 @@ fn initial_state_definedness(
             }
             Ok(Some(definedness))
         }
-        InitialDefinedness::Undecided { obligations, error } => {
-            Err(SimplificationError::SmtPredicate {
-                predicate: Box::new(obligations),
-                error,
-            })
-        }
         InitialDefinedness::Unsupported(error) => Err(error),
     })
 }

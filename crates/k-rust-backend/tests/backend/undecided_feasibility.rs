@@ -9,12 +9,12 @@
 
 use k_rust_backend::{
     definition::BackendDefinition,
+    diagnostic::BackendDiagnostic,
     rewrite::{
-        ExecutionOptions, HaltReason, IndeterminateReason, Pattern, RewriteResult,
+        ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern, RewriteResult,
         execute_with_solver, rewrite_step_with_solver,
     },
     rule::Predicate,
-    simplify::SimplificationError,
     smt::{NoSolver, Satisfiability, SmtError, SmtSolver, Validity},
     stop::Stoppable,
     substitution::Substitution,
@@ -240,44 +240,64 @@ fn an_undecided_undefined_part_is_an_undecided_leaf_never_a_trivial_one() {
 /// The run of the initial configuration `done(undef())`, which no rule rewrites, with a partial
 /// `undef` that has no equation: the configuration is defined only where `undef()` is, which
 /// only the solver can show to happen.
-fn undefined_initial_run(solver: &dyn SmtSolver) -> Vec<HaltReason> {
+fn undefined_initial_run(solver: &dyn SmtSolver) -> Vec<ExecutionLeaf> {
     let definition = definition("");
     let initial = Pattern {
         term: internal_term(&definition, "done{}(undef{}())"),
         constraints: Vec::new(),
     };
-    execute_with_solver(&definition, initial, ExecutionOptions::default(), solver)
-        .leaves
-        .into_iter()
-        .map(|leaf| leaf.halt_reason)
-        .collect()
+    execute_with_solver(&definition, initial, ExecutionOptions::default(), solver).leaves
 }
 
-/// An initial configuration whose defined instances the solver leaves undecided is neither
-/// stepped nor read as empty: with none it would be a `Vacuous` leaf, and with one it is stuck,
-/// so the run stops at it with the solver's answer on its definedness, for an `Unknown`, a
-/// timeout and no solver alike. The contrast: `Sat` shows a defined instance, so the
-/// configuration is stuck; `Unsat` shows none, so it is a `Vacuous` leaf.
+/// Whether `leaf` names the definedness of `undef()` as the condition its run carried from the
+/// initial configuration.
+fn carries_the_definedness_of_undef(leaf: &ExecutionLeaf) -> bool {
+    leaf.diagnostics.iter().any(|diagnostic| {
+        matches!(
+            diagnostic,
+            BackendDiagnostic::UndefinedInitialInstances { definedness }
+                if matches!(definedness.as_slice(), [Predicate::Ceil(_)])
+        )
+    })
+}
+
+/// An initial configuration whose defined instances the solver leaves undecided is not read as
+/// empty: with none it would be a `Vacuous` leaf, which the solver never showed. It is stepped
+/// on its instances where it is defined, carrying that definedness as the condition of its
+/// leaf, which is `Stuck` only where `undef()` is defined, for an `Unknown`, a timeout and no
+/// solver alike. The contrast: `Sat` shows a defined instance, and the configuration is stuck
+/// under the same condition; `Unsat` shows none, so it is a `Vacuous` leaf.
 #[test]
-fn an_undecided_initial_definedness_stops_the_run_undecided() {
+fn an_undecided_initial_definedness_is_carried_as_the_run_condition() {
     for (solver, error) in undecided_solvers() {
-        let halts = undefined_initial_run(solver.as_ref());
+        let leaves = undefined_initial_run(solver.as_ref());
         assert!(
             matches!(
-                halts.as_slice(),
-                [HaltReason::Simplification(SimplificationError::SmtPredicate {
-                    predicate,
-                    error: found,
-                })] if matches!(predicate.as_ref(), Predicate::Ceil(_)) && *found == error
+                leaves.as_slice(),
+                [leaf @ ExecutionLeaf { halt_reason: HaltReason::Stuck, .. }]
+                    if carries_the_definedness_of_undef(leaf)
             ),
-            "{error:?}: {halts:#?}"
+            "{error:?}: {leaves:#?}"
         );
     }
     let shown = undefined_initial_run(&sat());
-    assert!(matches!(shown.as_slice(), [HaltReason::Stuck]), "{shown:#?}");
+    assert!(
+        matches!(
+            shown.as_slice(),
+            [leaf @ ExecutionLeaf { halt_reason: HaltReason::Stuck, .. }]
+                if carries_the_definedness_of_undef(leaf)
+        ),
+        "{shown:#?}"
+    );
     let empty = undefined_initial_run(&unsat());
     assert!(
-        matches!(empty.as_slice(), [HaltReason::Vacuous { .. }]),
+        matches!(
+            empty.as_slice(),
+            [ExecutionLeaf {
+                halt_reason: HaltReason::Vacuous { .. },
+                ..
+            }]
+        ),
         "{empty:#?}"
     );
 }

@@ -1385,19 +1385,11 @@ pub(crate) enum InitialDefinedness {
     /// The configuration is defined exactly on its instances where these obligations hold; none
     /// when its constraints establish its definedness.
     Where(Vec<Predicate>),
-    /// Whether an instance satisfying the constraints is defined was not decided: the solver
-    /// answered neither `Unsat` nor `Sat` (`error`) on the constraints with the open
-    /// `obligations`. With none the configuration denotes nothing, and with one it is stepped,
-    /// so the run stops at it, undecided.
-    Undecided {
-        obligations: Predicate,
-        error: crate::smt::SmtError,
-    },
     /// Its definedness depends on an impure application in an operand a conditional never
-    /// evaluates (`crate::deferred`): the unsupported-hook outcome. Also, where the solver leaves
-    /// the open obligations undecided as in `Undecided`, the failure of their simplification or
-    /// the refusal of a `\ceil` of an application the backend does not compute among them: that
-    /// is why they are open.
+    /// evaluates (`crate::deferred`): the unsupported-hook outcome. Also, where the solver does
+    /// not decide whether an instance satisfying the constraints and the open obligations
+    /// exists, the failure of their simplification or the refusal of a `\ceil` of an
+    /// application the backend does not compute among them: that is why they are open.
     Unsupported(crate::simplify::SimplificationError),
 }
 
@@ -1469,12 +1461,15 @@ pub(crate) fn initial_definedness(
     match solver_refutation(solver, &defined)? {
         Refutation::Refuted => return Ok(InitialDefinedness::Undefined),
         Refutation::NotRefuted => {}
-        // With no defined instance the configuration denotes nothing, and with one it is
-        // stepped: the answer rests on which, so neither reading may stand. Where the
-        // obligations' simplification failed, or an obligation is the `\ceil` of an application
-        // the backend does not compute (`refuse_uncomputed_applications`), that is why they are
-        // open, and it is the run's halt.
-        Refutation::Undecided(error) => {
+        // Whether a defined instance exists is not decided, so the configuration is neither read
+        // as empty nor stepped as defined: it is stepped on its instances where the obligations
+        // hold, carried as the condition of every answer it reaches (`Where(open)` below). With
+        // no such instance each of those answers holds vacuously; the Vacuous leaf a refutation
+        // would give is never claimed. Where the obligations' simplification failed, or an
+        // obligation is the `\ceil` of an application the backend does not compute
+        // (`refuse_uncomputed_applications`), that is why they are open, and it is the run's
+        // halt instead.
+        Refutation::Undecided(_) => {
             if let Some(failure) = failure {
                 return Ok(InitialDefinedness::Unsupported(failure));
             }
@@ -1483,15 +1478,13 @@ pub(crate) fn initial_definedness(
             {
                 return Ok(InitialDefinedness::Unsupported(refusal));
             }
-            return Ok(InitialDefinedness::Undecided {
-                obligations: all_hold,
-                error,
-            });
         }
     }
     let mut undefined = pattern.constraints.clone();
     undefined.push(Predicate::Not(Arc::new(all_hold)));
     match solver_refutation(solver, &undefined)? {
+        // `φ` entails the obligations, so the configuration is defined on each of its instances
+        // and the condition adds nothing, whether or not the first query was decided.
         Refutation::Refuted => Ok(InitialDefinedness::Where(Vec::new())),
         // Where `φ` already establishes the obligations, restricting the configuration to them
         // keeps exactly its instances, so the restriction stands whether or not the solver

@@ -1692,13 +1692,6 @@ impl<'a> Execution<'a> {
                 }
                 Ok(state)
             }
-            Ok(InitialDefinedness::Undecided { obligations, error }) => Err(Box::new(state.leaf(
-                HaltReason::Simplification(SimplificationError::SmtPredicate {
-                    predicate: Box::new(obligations),
-                    error,
-                }),
-                &self.observation_log,
-            ))),
             Ok(InitialDefinedness::Unsupported(error)) => Err(Box::new(
                 state.leaf(HaltReason::Simplification(error), &self.observation_log),
             )),

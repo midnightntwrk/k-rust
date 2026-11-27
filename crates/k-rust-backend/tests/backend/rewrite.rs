@@ -1674,9 +1674,9 @@ fn initial_bottom_metadata_requires_completed_bottom_simplification_for_every_in
 /// `⌈X /Int 0⌉` the false `0 =/=Int 0`: the initial configuration has no instance, so it is
 /// vacuous before any step, as the same configuration with `⌈X /Int 0⌉` written as a constraint
 /// is. `pair(X, 10 /Int X)` is defined where `X =/=Int 0`: with a solver that shows an instance
-/// there, it stays a depth-bounded state; without one, whether it has a defined instance is not
-/// decided (with none it would be vacuous), so the run stops at it with the missing solver's
-/// answer on that obligation.
+/// there, it stays a depth-bounded state whose leaf carries that definedness as its condition.
+/// Without one, whether it has a defined instance is not decided, so it is not read as vacuous:
+/// it stays the same depth-bounded state under the same condition.
 #[test]
 fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
     let definition = ceil_div_definition();
@@ -1733,15 +1733,31 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
     );
     assert!(!defined_status.simplified_to_bottom());
 
+    let carried = |leaves: &[ExecutionLeaf]| -> Vec<Vec<Predicate>> {
+        leaves
+            .iter()
+            .flat_map(|leaf| &leaf.diagnostics)
+            .filter_map(|diagnostic| match diagnostic {
+                BackendDiagnostic::UndefinedInitialInstances { definedness } => {
+                    Some(definedness.clone())
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let shown_condition = carried(&defined.leaves);
+    assert!(
+        matches!(shown_condition.as_slice(), [definedness] if !definedness.is_empty()),
+        "{:#?}",
+        defined.leaves
+    );
+
     let (undecided, undecided_status) = execute(defined_term);
     assert!(
         matches!(
             undecided.leaves.as_slice(),
             [ExecutionLeaf {
-                halt_reason: HaltReason::Simplification(SimplificationError::SmtPredicate {
-                    error: SmtError::Unavailable,
-                    ..
-                }),
+                halt_reason: HaltReason::DepthBound,
                 depth: 0,
                 ..
             }]
@@ -1749,6 +1765,7 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         "{:#?}",
         undecided.leaves
     );
+    assert_eq!(carried(&undecided.leaves), shown_condition);
     assert!(!undecided_status.simplified_to_bottom());
 }
 
