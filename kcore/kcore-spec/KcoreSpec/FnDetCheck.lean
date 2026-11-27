@@ -1,4 +1,5 @@
 import KcoreSpec.AgreeInst
+import KcoreSpec.Confined
 
 /-! # Function determinism from clause results
 
@@ -140,5 +141,113 @@ theorem instancesFixed_sound {c : Semantics} {cl : Clause} (h : instancesFixed c
         correspondingInstance (fun i hi hn => (fixed i hi hn).symm) h.2 off' ws'
       exact instIs_eq_of_gives (hid hx ρ off ws) ((transferInstance eq).1 _ gives) (all ρ off ws)
     · rfl
+
+
+/-- A sort with neither a generator nor an admitted class of domain values.
+Emptiness here is a statement about sorted ground terms. -/
+def noGroundValues (c : Semantics) (s : Srt) : Bool :=
+  c.litSort s && (s != Srt.int && s != Srt.bool && s != Srt.float &&
+    s != Srt.string && s != Srt.bytes && s != Srt.kconfigVar)
+
+theorem noGroundValues_sound {c : Semantics} {s : Srt} (h : noGroundValues c s = true)
+    (v : GroundTerm) : c.sortOf v ≠ some s := by
+  intro hv
+  simp only [noGroundValues, Semantics.litSort, Bool.and_eq_true, List.all_eq_true,
+    bne_iff_ne, ne_eq, Bool.not_eq_true'] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hct, hov⟩, hsub⟩, hpr⟩, hcoll⟩, htok⟩, hbyte⟩, hcarr⟩, hs⟩ := h
+  cases v with
+  | ctor f ts =>
+    rcases c.sortOf_ctor_iff.mp hv with ⟨k, hk, -, he⟩ | ⟨-, o, ho, -, -, he⟩ | ⟨-, -, k, hk, -, -, he⟩
+    · exact hct k (lookupSig_spec hk).1 he.symm
+    · exact hov o.sig (List.mem_map_of_mem (f := (·.sig)) (List.mem_of_find?_eq_some ho)) he.symm
+    · obtain ⟨hm, hraw, -, -⟩ := c.lookupOpen_spec hk
+      simpa [hraw, ← he] using hpr k hm
+  | inj a b t =>
+    obtain ⟨hab, -, -, rfl⟩ := OvlLaws.sortOf_inj_iff.mp hv
+    exact hsub _ hab rfl
+  | dv t l =>
+    obtain ⟨hd, rfl⟩ := sortOf_dv.mp hv
+    rw [dvOK_self (Lib.carrier_of_not _ (List.all_eq_true.mpr (fun k hk => by simpa using hcarr k hk))) l] at hd
+    obtain ⟨⟨⟨⟨⟨hi, hb⟩, hf⟩, hs⟩, hy⟩, hk⟩ := hs
+    cases l <;> simp only [beq_eq_false_iff_ne.mpr hi, beq_eq_false_iff_ne.mpr hb,
+      beq_eq_false_iff_ne.mpr hf, beq_eq_false_iff_ne.mpr hs, beq_eq_false_iff_ne.mpr hy,
+      beq_eq_false_iff_ne.mpr hk, htok, hbyte, Bool.false_or, Bool.false_and] at hd <;> cases hd
+  | map _ _ => obtain ⟨rfl, hk⟩ := sortOf_map_sort hv; rw [Option.isNone_iff_eq_none.mp hcoll] at hk; cases hk
+  | set _ _ => obtain ⟨rfl, hk⟩ := sortOf_set_sort hv; rw [Option.isNone_iff_eq_none.mp hcoll] at hk; cases hk
+  | list _ _ => obtain ⟨rfl, hk⟩ := sortOf_list_sort hv; rw [Option.isNone_iff_eq_none.mp hcoll] at hk; cases hk
+
+/-- An ordinary clause with a variable of an ungenerated sort admits no
+well-sorted substitution, even when the variable occurs only on the right. -/
+private theorem coherent_noGround {c : Semantics} {cl : Clause} (hx : cl.exs = [])
+    (h : cl.vars.any (noGroundValues c) = true) : Coherent c cl cl := by
+  intro vs σ τ ha _ _ _ _ _ _
+  obtain ⟨s, hs, hempty⟩ := List.any_eq_true.mp h
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hs
+  obtain ⟨v, _, hv⟩ := (wellSortedAt_univ hx).mp ha.1 i _ (List.getElem?_eq_getElem hi)
+  exact (noGroundValues_sound hempty v hv).elim
+
+private def selfCheck (c : Semantics) (cl : Clause) : Bool :=
+  resultFixed cl || instancesFixed cl ||
+    (cl.exs.isEmpty && (c.clauseFixedL cl || cl.vars.any (noGroundValues c)))
+
+private def agreementCheck (c : Semantics) (fn : Fn) : Bool :=
+  (pairs fn.clauses).all (fun (a, b) => notCompeting a b) ||
+    (fn.clauses.all (·.exs.isEmpty) && c.fnExclusiveIO (c.fns.map Fn.sig) fn)
+
+/-- A sufficient check for single-valued function evaluation, including
+undefined results. It uses uniqueness alone for existential results. -/
+def fnDetCheck (c : Semantics) : Bool :=
+  c.fns.all fun fn => fn.clauses.all (selfCheck c) && agreementCheck c fn
+
+private theorem checkedAgreement {c : Semantics} (hok : c.sortedOK = true) (hmc : MatchCtxO c)
+    {fn : Fn} (hf : fn ∈ c.fns) (h : agreementCheck c fn = true) : ClausesAgree c fn := by
+  obtain hd | hd := Bool.or_eq_true_iff.mp h
+  · exact fun a b hp hprio => (notCompeting_iff.mp (List.all_eq_true.mp hd (a,b) hp) hprio).elim
+  · obtain ⟨hn, hi⟩ := Bool.and_eq_true_iff.mp hd
+    have hx : ∀ cl ∈ fn.clauses, cl.exs = [] := fun cl hm => List.isEmpty_iff.mp (List.all_eq_true.mp hn cl hm)
+    have hs := Semantics.sortedOK_sorted hok
+    simp only [Bool.and_eq_true, List.all_eq_true] at hs
+    exact (fnExclusiveIO_sound hmc (hs.1.2 fn hf) hx
+      (fun _ hm => Semantics.pats_noFnOvl hmc.ovlHyp (List.mem_append_left _ hf) hm) hi).agree hx
+
+/-- Each pair of competing clauses is coherent. For one clause, `selfCheck`
+covers its different matches. For distinct clauses, `agreementCheck` covers
+the pair. Generated sort predicates satisfy the existing coherence lemmas. -/
+theorem coherent_of_fnDetCheck {c : Semantics} (hc : c.coreOK = true) (check : fnDetCheck c = true) :
+    CoherentAll c := by
+  obtain ⟨hok, _, hha, _, hids⟩ := Semantics.coreOK_parts hc
+  have hmc : MatchCtxO c := ⟨NamesApart.subsorts_trans_of hids hok, NamesApart.subsorts_irrefl_of hids hok,
+    NamesApart.patHooks_of hha hids, Semantics.coreOK_ovls hc⟩
+  intro f fn hl a ha b hb hprio
+  have hf := (lookupFn_spec hl).1
+  have hu := List.mem_append.mp hf
+  have hag : ClausesAgree c fn := hu.elim
+    (fun h => checkedAgreement hok hmc h (Bool.and_eq_true_iff.mp (List.all_eq_true.mp check fn h)).2) sortPreds_agree
+  by_cases heq : a = b
+  · subst b
+    obtain ⟨hpt, _, L, _, _, hrt, hens⟩ := Faithful.clause_ctxOccE hok hf ha
+    have hpt' := Semantics.pats_nf hmc.ovlHyp hf ha hpt
+    have hens' : reqOK (c.rhsCtx L) a.vars a.ens = true := by
+      cases he : a.ens with
+      | none => rfl
+      | some t => simpa [reqOK, he] using hens t he
+    rcases hu with hu | hp
+    · have hs := List.all_eq_true.mp (Bool.and_eq_true_iff.mp (List.all_eq_true.mp check fn hu)).1 a ha
+      simp only [selfCheck, Bool.or_eq_true, Bool.and_eq_true, List.isEmpty_iff] at hs
+      rcases hs with (h | h) | ⟨hx, h | h⟩
+      · exact (resultFixed_sound h).1
+      · exact instancesFixed_sound h
+      · exact (clauseFixedL_sound hmc hpt' hrt hens' h hx).1
+      · exact coherent_noGround hx h
+    · exact (clauseFixed_sound hmc hpt' hrt hens' (sortPreds_fixed hp a ha) (Semantics.sortPreds_exs hp a ha)).1
+  · rcases mem_pairs_of_ne ha hb heq with hp | hp
+    · exact (hag _ _ hp hprio).1
+    · apply (hag b a hp ?_).2
+      exact hprio.elim (fun h => .inl h.symm) (fun h => .inr h.symm)
+
+/-- Soundness of the executable determinism check at every function and every
+argument list of a core semantics. -/
+theorem fnDet_of_check {c : Semantics} (hc : c.coreOK = true) (h : fnDetCheck c = true) : FnDet c :=
+  fnDet_of_coherent (coherent_of_fnDetCheck hc h)
 
 end KCore.Det
