@@ -2133,9 +2133,9 @@ fn a_trivial_rule_shadows_lower_priority_rules() {
 fn symbolic_trivial_definition(include_fallback: bool) -> BackendDefinition {
     let fallback = if include_fallback {
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("20")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("20"))
             ) [label{}("fallback"), priority{}("50")]
             "#
     } else {
@@ -2143,17 +2143,17 @@ fn symbolic_trivial_definition(include_fallback: bool) -> BackendDefinition {
     };
     symbolic_remainder_definition(&format!(
         r#"
-            axiom{{}} \rewrites{{SortInt{{}}}}(
-                \and{{SortInt{{}}}}(
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(
                     wrap{{}}(X:SortInt{{}}),
-                    \equals{{SortBool{{}}, SortInt{{}}}}(
+                    \equals{{SortBool{{}}, SortC{{}}}}(
                         lt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("0")),
                         \dv{{SortBool{{}}}}("true")
                     )
                 ),
-                \and{{SortInt{{}}}}(
-                    \dv{{SortInt{{}}}}("discarded"),
-                    \bottom{{SortInt{{}}}}()
+                \and{{SortC{{}}}}(
+                    done{{}}(\dv{{SortInt{{}}}}("discarded")),
+                    \bottom{{SortC{{}}}}()
                 )
             ) [label{{}}("trivial"), priority{{}}("10")]
             {fallback}
@@ -2231,10 +2231,7 @@ fn a_trivial_rule_joins_the_group_remainder_symbolically() {
         vec![trivial.undefined.clone()]
     );
     assert!(matches!(leaf.halt_reason, HaltReason::Stuck));
-    assert!(matches!(
-        leaf.pattern.term.kind(),
-        TermKind::DomainValue { value, .. } if value == "20"
-    ));
+    assert_eq!(written_value(&leaf.pattern.term), Some("20"));
     assert!(
         leaf.pattern
             .constraints
@@ -2468,10 +2465,7 @@ fn sequential_mode_narrows_by_trivial_rules() {
     let [branch] = branches.as_slice() else {
         panic!("the fallback should cover only the trivial rule's complement");
     };
-    assert!(matches!(
-        branch.pattern.term.kind(),
-        TermKind::DomainValue { value, .. } if value == "20"
-    ));
+    assert_eq!(written_value(&branch.pattern.term), Some("20"));
     // The trivial rule is alone in its priority, so its undefined instances are its whole
     // sub-case, and the fallback is offered exactly their complement.
     assert!(
@@ -2631,10 +2625,13 @@ fn symbolic_remainder_definition(rules: &str) -> BackendDefinition {
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-                symbol wrap{}(SortInt{}) : SortInt{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
-                symbol pair{}(SortInt{}, SortInt{}) : SortInt{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
+                sort SortC{} []
+                symbol wrap{}(SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol pair{}(SortInt{}, SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
                 symbol partial{}(SortInt{}) : SortInt{} [function{}()]
                 symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
                     [function{}(), total{}(), smt-hook{}("<")]
@@ -2659,33 +2656,33 @@ fn symbolic_subject(definition: &BackendDefinition) -> Pattern {
 fn be08_s0_definition() -> BackendDefinition {
     symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(\dv{SortInt{}}("0"), X:SortInt{}),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("1")
+                done{}(\dv{SortInt{}}("1"))
             ) [label{}("positive"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("2")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("2"))
             ) [label{}("zero-a"), priority{}("50")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("3")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("3"))
             ) [label{}("zero-b"), priority{}("50")]
             "#,
     )
@@ -2697,15 +2694,15 @@ fn be08_s1_definition() -> BackendDefinition {
     for index in 0..8 {
         rules.push_str(&format!(
             r#"
-            axiom{{}} \rewrites{{SortInt{{}}}}(
-                \and{{SortInt{{}}}}(
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(
                     wrap{{}}(X:SortInt{{}}),
-                    \equals{{SortBool{{}}, SortInt{{}}}}(
+                    \equals{{SortBool{{}}, SortC{{}}}}(
                         lt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{index}")),
                         \dv{{SortBool{{}}}}("true")
                     )
                 ),
-                \dv{{SortInt{{}}}}("{}")
+                done{{}}(\dv{{SortInt{{}}}}("{}"))
             ) [label{{}}("be08-symbolic-{index}"), priority{{}}("{}")]
             "#,
             100 + index,
@@ -2714,13 +2711,13 @@ fn be08_s1_definition() -> BackendDefinition {
     }
     rules.push_str(
         r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("200")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("200"))
         ) [label{}("be08-fallback-a"), priority{}("90")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("201")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("201"))
         ) [label{}("be08-fallback-b"), priority{}("90")]
         "#,
     );
@@ -2800,7 +2797,7 @@ fn be08_indeterminate_solver(sat_answers: usize, validity_answers: usize) -> Scr
     )
 }
 
-/// The domain value `term` is, bare or under the constructor `done` of the shared definition.
+/// The domain value `term` is, bare or under a fixture's unary constructor `done`.
 fn written_value(term: &Term) -> Option<&str> {
     let term = match term.kind() {
         TermKind::Application {
@@ -3189,11 +3186,7 @@ fn retains_unresolved_function_equality_as_a_branch_condition() {
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
 
-    let RewriteResult::Branch {
-        branches,
-        remainder: Some(remainder),
-        ..
-    } = rewrite_step_with_solver(
+    let result = rewrite_step_with_solver(
         &definition,
         &Pattern {
             term,
@@ -3201,15 +3194,25 @@ fn retains_unresolved_function_equality_as_a_branch_condition() {
         },
         &mut fresh,
         &solver,
-    )
+    );
+    let RewriteResult::Branch {
+        branches,
+        remainder: Some(remainder),
+        ..
+    } = result
     else {
-        panic!("functional equality should produce applied and complementary branches");
+        panic!(
+            "functional equality should produce applied and complementary branches: {result:?}"
+        );
     };
     let [branch] = branches.as_slice() else {
         panic!("expected one conditional function match, found {branches:?}");
     };
     let [condition @ Predicate::Term(term)] = branch.pattern.constraints.as_slice() else {
-        panic!("expected one functional Boolean condition");
+        panic!(
+            "expected one functional Boolean condition, found {:?}; remainder {:?}",
+            branch.pattern.constraints, remainder.pattern.constraints
+        );
     };
     assert!(matches!(
         term.kind(),
@@ -3741,23 +3744,26 @@ fn z3_proves_or_refutes_symbolic_requires_before_priority_fallback() {
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-                symbol wrap{}(SortInt{}) : SortInt{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
+                sort SortC{} []
+                symbol wrap{}(SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
                 symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
                     [function{}(), total{}(), smt-hook{}("<")]
-                axiom{} \rewrites{SortInt{}}(
-                    \and{SortInt{}}(
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(
                         wrap{}(X:SortInt{}),
-                        \equals{SortBool{}, SortInt{}}(
+                        \equals{SortBool{}, SortC{}}(
                             lt{}(X:SortInt{}, \dv{SortInt{}}("10")),
                             \dv{SortBool{}}("true")
                         )
                     ),
-                    \dv{SortInt{}}("10")
+                    done{}(\dv{SortInt{}}("10"))
                 ) [label{}("high"), priority{}("10")]
-                axiom{} \rewrites{SortInt{}}(
-                    \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                    \dv{SortInt{}}("20")
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                    done{}(\dv{SortInt{}}("20"))
                 ) [label{}("fallback"), priority{}("50")]
             endmodule []"#,
     )
@@ -3797,15 +3803,15 @@ fn z3_proves_or_refutes_symbolic_requires_before_priority_fallback() {
 fn preserves_a_satisfiable_remainder_from_one_symbolic_rule() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative")]
             "#,
     );
@@ -3839,15 +3845,15 @@ fn preserves_a_satisfiable_remainder_from_one_symbolic_rule() {
 fn stopping_at_a_symbolic_branch_preserves_its_remainder() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative")]
             "#,
     );
@@ -3889,33 +3895,33 @@ fn stopping_at_a_symbolic_branch_preserves_its_remainder() {
 fn stopping_at_a_branch_expands_remainders_through_lower_priorities() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(\dv{SortInt{}}("0"), X:SortInt{}),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("1")
+                done{}(\dv{SortInt{}}("1"))
             ) [label{}("positive"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("2")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("2"))
             ) [label{}("zero-a"), priority{}("50")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("3")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("3"))
             ) [label{}("zero-b"), priority{}("50")]
             "#,
     );
@@ -4051,19 +4057,19 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
 fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \bottom{SortInt{}}()),
-                \dv{SortInt{}}("50")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \bottom{SortC{}}()),
+                done{}(\dv{SortInt{}}("50"))
             ) [label{}("lower-stuck"), priority{}("50")]
             "#,
     );
@@ -4108,15 +4114,15 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
 fn any_mode_stopped_branch_uses_the_steps_remainder() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("10")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("100")
+                done{}(\dv{SortInt{}}("100"))
             ) [label{}("conditional"), priority{}("10")]
             "#,
     );
@@ -4688,19 +4694,19 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
 fn carries_a_symbolic_remainder_to_lower_priority_rules() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("20")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("20"))
             ) [label{}("fallback"), priority{}("50")]
             "#,
     );
@@ -4720,13 +4726,13 @@ fn carries_a_symbolic_remainder_to_lower_priority_rules() {
         .leaves
         .iter()
         .map(|leaf| {
-            let TermKind::DomainValue { value, .. } = leaf.pattern.term.kind() else {
+            let Some(value) = written_value(&leaf.pattern.term) else {
                 panic!(
                     "expected rewritten domain value, found {:?}",
                     leaf.pattern.term
                 );
             };
-            value.as_utf8().unwrap().to_owned()
+            value.to_owned()
         })
         .collect::<Vec<_>>();
     values.sort();
@@ -4743,12 +4749,12 @@ fn carries_a_symbolic_remainder_to_lower_priority_rules() {
 fn narrows_a_ground_rule_fragment_over_a_symbolic_configuration() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(\dv{SortInt{}}("0")),
-                    \top{SortInt{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortInt{}}("0")
+                done{}(\dv{SortInt{}}("0"))
             ) [label{}("zero")]
             "#,
     );
@@ -4888,12 +4894,12 @@ fn narrows_a_constructor_pattern_with_fresh_rule_variables() {
 fn narrows_a_function_pattern_with_a_definedness_condition() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(partial{}(X:SortInt{})),
-                    \top{SortInt{}}()
+                    \top{SortC{}}()
                 ),
-                X:SortInt{}
+                done{}(X:SortInt{})
             ) [label{}("partial-destructure")]
             "#,
     );
@@ -4913,7 +4919,14 @@ fn narrows_a_function_pattern_with_a_definedness_condition() {
     let [branch] = branches.as_slice() else {
         panic!("expected one applied branch, found {branches:?}");
     };
-    let TermKind::Variable(result_variable) = branch.pattern.term.kind() else {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = branch.pattern.term.kind()
+    else {
+        panic!("expected done(..), found {:?}", branch.pattern.term);
+    };
+    assert_eq!(symbol.name.as_ref(), "done");
+    let TermKind::Variable(result_variable) = arguments[0].kind() else {
         panic!(
             "expected a fresh function argument, found {:?}",
             branch.pattern.term
@@ -4957,25 +4970,25 @@ fn narrows_a_function_pattern_with_a_definedness_condition() {
 fn branches_only_after_complementary_rules_make_the_remainder_unsatisfiable() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("false")
                     )
                 ),
-                \dv{SortInt{}}("1")
+                done{}(\dv{SortInt{}}("1"))
             ) [label{}("nonnegative")]
             "#,
     );
@@ -11479,15 +11492,15 @@ fn symbolic_remainder_emits_a_distinct_observation_class() {
 
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative")]
             "#,
     );
