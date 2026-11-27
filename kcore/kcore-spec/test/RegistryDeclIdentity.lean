@@ -1,3 +1,4 @@
+import KcoreSpec.Spec
 import KcoreSpec.ParseHash
 import KcoreSpec.ModelCarrier
 
@@ -32,7 +33,7 @@ theorem librarySentence_iff {s : Kore.Sentence} {key : String} (hs : libKey? s =
 
 open Faithful Faithful.Model
 
-/-- Keeping the text's spelling at a fresh sort number would violate the model's sort-name check. -/
+/-- Giving the registry number and the own number the same spelling violates the model’s sort-name check. -/
 theorem sortName_collision {c : Semantics} {registry own : Srt}
     (hr : registry < nRegSorts) (ho : nRegSorts ≤ own)
     (hb : own < nRegSorts + c.sortNames.length) (hn : c.sortName registry = c.sortName own) :
@@ -49,5 +50,23 @@ theorem ctorSig_eq_hook_of_name_eq {c : Semantics} (apart : NamesApartK c) {ctor
   apply apart.1 ctor _ hook _ hn <;> simp only [kernelSyms, List.mem_append]
   · exact .inl (.inl (.inl (.inl hc)))
   · exact .inl (.inr hh)
+
+/-- A plain declaration contributes no fixed operation to the text's hook specification. -/
+theorem noHookOf_unhooked {d : Spec.SymDecl} (h : Spec.hookAttr? d.attrs = none) :
+    Spec.hookOf? d = none := by
+  cases hp : d.params.isEmpty <;> simp [Spec.hookOf?, hp, h]
+
+/-- The canonical-spelling premise of a library certificate fails exactly at the
+part relevant to a shadowed symbol: the canonical spelling belongs to the text. -/
+theorem displaced_symbol {c : Semantics} {f : Sym} (hf : f < nRegSyms)
+    (h : regSymNames.getD f "" ∈ c.symNames) :
+    c.symName f ≠ regSymNames.getD f "" := by
+  simpa only [Semantics.symName, if_pos hf] using registrySpelling_ne_own _ _ h
+
+/-- At a shadowed sort the registry's sort pattern differs from the text's sort pattern. -/
+theorem displaced_sort {c : Semantics} {s : Srt} (hs : s < nRegSorts)
+    (h : regSortNames.getD s "" ∈ c.sortNames) :
+    c.sortName s ≠ regSortNames.getD s "" := by
+  simpa only [Semantics.sortName, if_pos hs] using registrySpelling_ne_own _ _ h
 
 end KCore.RegistryDeclIdentity
