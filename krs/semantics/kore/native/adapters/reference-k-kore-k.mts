@@ -1,15 +1,17 @@
 // reference-k-kore-k: the reference leg of the native kore.k (FLOW.toml, `[[implementation]]`
 // `reference-k-kore-k`): kore.k kompiled by reference K, the Java frontend on the Haskell backend
-// (reference-k.pin), run on a program's three inputs, and its answer cell read back through the
+// (reference-k.pin), run on a program's four inputs, and its answer cell read back through the
 // k-rust napi binding.
 //
 //   bun adapters/reference-k-kore-k.mts      (kink runs it in native/, one request on stdin)
 //
-// kink-implementation/5, `given = "inputs"`: the request's `inputs` are DEF (a KoreDefinition),
-// PGM (a KorePattern) and MODULE (a KoreId), each `{"$text": ..}`. The adapter writes them to
-// files of a temporary directory and runs reference
+// kink-implementation/6, `given = "inputs"`: the request's `inputs` are DEF (a KoreDefinition),
+// PGM (a KorePattern), MODULE (a KoreId) and READINGS (a KorePattern, the hypotheses, kore.k
+// section 14), each `{"$text": ..}`. The adapter writes them to files of a temporary directory and
+// runs reference
 //   krun -d <kompiled> --output kore --depth 100000 -cNAME=<text> -pNAME=<GLR parser of its sort>
-// for each of the three. A value whose `-cNAME=` argument would pass Linux's single-argument bound
+// for each of the four; PGM and READINGS share the KorePattern parser, linked once. A value whose
+// `-cNAME=` argument would pass Linux's single-argument bound
 // (MAX_ARG_STRLEN, 128 KiB) goes by path instead: `-cNAME=<file>` with `-pNAME=` a wrapper that
 // runs the same GLR parser on the file the value names, written here into the temporary directory
 // so that its text is part of this file.
@@ -32,6 +34,22 @@
 // any other content (done(..), open(..), nomodel(..), or a cell holding no answer) is
 //   {"end": "final", "cells": {"answer": <the content as K text>}},
 // so that a run that ends with no answer is compared as it is, never read as a refusal.
+//
+// Readings (kink-implementation/6, kink-flow README "The protocol": every answer, whatever its
+// end, lists `readings`, the ids `kk:<entry>#<reading>` of the readings its run took, each once, `[]`
+// for none; an input-level hypothesis the request's document rests on is listed alike). The
+// reference run takes exactly the hypotheses of READINGS: kore.k holds them in <readings>, which no
+// rule rewrites, reads every one of them into the readings its step begins with (section 14,
+// readingsMap), and refuses any it does not read rather than ignoring it (KK-READINGS-UNREAD); the
+// backend is given no reading of its own. So `readings` is READINGS's ids: the input read by the
+// binding (parseKoreNative) as `readings{}(S1, .., Sn)`, each Si a KORE string literal whose value
+// is one id, sorted in code-unit order. `readings{}()`, the strict run, gives `[]`. A READINGS of
+// another form, or one naming an id twice, is a malformed request (exit 2, no answer), read before
+// any run. The list says which hypotheses the end was taken under; whether the run met their open
+// point is not observable from the answer cell (README "The interface" (d)), so a hypothesis at a
+// point the run never met is listed all the same. `unavailable`, where kore.k gave no answer,
+// states `[]`. A request of another protocol, /5 among them, is refused (exit 2, naming the
+// protocol, no answer): a /5 answer has no `readings`.
 //
 // Symbol identity, a hard failure (exit 3, no answer): kore.k's two compilations must name each
 // symbol alike, or the binding's reading of the reference output through krust's signature is not
@@ -84,6 +102,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEPTH = 100000; // FLOW.toml's [budget] max_depth: the definition's own step bound
+const PROTOCOL = "kink-implementation/6";
+const READINGS_SYMBOL = "readings"; // the head of READINGS's pattern (kore.k section 14)
 const K_OPTS =
   "-Xmx8192m -Xss1m -XX:+UseSerialGC -XX:CompressedClassSpaceSize=128m -XX:MaxMetaspaceSize=256m " +
   "-XX:ReservedCodeCacheSize=128m -Dscala.concurrent.context.numThreads=2 -Dscala.concurrent.context.maxThreads=2";
@@ -93,7 +113,9 @@ const FALLBACK_VIRTUAL_KIB = 25165824;
 const MAX_ARG_STRLEN = 131072; // bytes of one argument, its terminating NUL included
 const KOMPILE = "kompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX --backend haskell -w all -o kompiled";
 const PARSER = (sort: string) => `kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s ${sort} parser`;
-const VARIABLES: [string, string][] = [["DEF", "KoreDefinition"], ["PGM", "KorePattern"], ["MODULE", "KoreId"]];
+const VARIABLES: [string, string][] = [["DEF", "KoreDefinition"], ["PGM", "KorePattern"], ["MODULE", "KoreId"], ["READINGS", "KorePattern"]];
+// The sorts of the variables, each once: one parser row (kompiled.toml) and one link per sort.
+const SORTS: string[] = [...new Set(VARIABLES.map(([, sort]) => sort))];
 
 // The symbol names one compilation of kore.k declares and the other does not, each with the side
 // that declares it and why (README, "Symbol identity"). None may be applied by an output: an
@@ -121,7 +143,7 @@ const ONE_SIDED: { name: string; side: "reference" | "krust"; reason: string }[]
     reason:
       "the box of krust's private module K-RUST-CONFIGURATION-VALUES (crates/k-rust/src/definition/configuration_value.rs:15-17, " +
       "module() :20-52), which krust adds to a definition whose configuration reads a $VAR " +
-      "(crates/k-rust/src/definition/configuration.rs:286-316); kore.k's reads $DEF, $PGM and $MODULE",
+      "(crates/k-rust/src/definition/configuration.rs:286-316); kore.k's reads $DEF, $PGM, $MODULE and $READINGS",
   },
   {
     name: "Lbl'Hash'unboxKConfigValue",
@@ -196,7 +218,7 @@ function setup(): Setup {
   if (fs.readFileSync(versionFile, "utf8").trim() !== pin.version) fail(2, `${versionFile} is not version ${pin.version}`);
   const root = path.join(process.env.KK_KOMPILED_ROOT ?? "/artifacts/kk-kompiled", pin.pin);
   const kompiled = path.join(cacheEntry(root, KOMPILE), "kompiled");
-  const parsers = new Map(VARIABLES.map(([, sort]) => [sort, path.join(cacheEntry(root, PARSER(sort)), "parser")]));
+  const parsers = new Map(SORTS.map((sort) => [sort, path.join(cacheEntry(root, PARSER(sort)), "parser")]));
   const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
   const storeBin = path.join(pin.store, "bin");
   return { binding, krust, krun: path.join(storeBin, "krun"), storeBin, kompiled, parsers };
@@ -209,7 +231,7 @@ function readRequest(stdin: string): Map<string, string> {
   } catch (e) {
     fail(2, `the request is no JSON: ${e}`);
   }
-  if (request.protocol !== "kink-implementation/5") fail(2, `the request's protocol is ${JSON.stringify(request.protocol)}`);
+  if (request.protocol !== PROTOCOL) fail(2, `the request's protocol is ${JSON.stringify(request.protocol)}`);
   const inputs = new Map<string, string>();
   for (const [name] of VARIABLES) {
     const text = request.inputs?.[name]?.$text;
@@ -345,6 +367,27 @@ function checkIdentity(s: Setup, outputJson: string): void {
 
 const kastDocument = (term: unknown) => JSON.stringify({ format: "KAST", version: 4, term });
 
+// The ids of READINGS (header, "Readings"): its pattern read by the binding, each argument a KORE
+// string literal, sorted; any other form, or an id named twice, is a malformed request.
+function hypotheses(binding: Binding, text: string): string[] {
+  let term: { tag?: unknown; name?: unknown; sorts?: unknown; args?: unknown };
+  try {
+    term = JSON.parse(binding.parseKoreNative(text).json).term;
+  } catch (e) {
+    fail(2, `the request's READINGS is no KORE pattern: ${e}`);
+  }
+  const args = term.args;
+  if (term.tag !== "App" || term.name !== READINGS_SYMBOL || !Array.isArray(term.sorts) || term.sorts.length !== 0 || !Array.isArray(args)) {
+    fail(2, `the request's READINGS is not ${READINGS_SYMBOL}{}(..)`);
+  }
+  const ids = args.map((arg: { tag?: unknown; value?: unknown }, i: number) => {
+    if (arg?.tag !== "String" || typeof arg.value !== "string") fail(2, `the request's READINGS argument ${i} is no string literal`);
+    return arg.value;
+  });
+  if (new Set(ids).size !== ids.length) fail(2, "the request's READINGS names a hypothesis twice");
+  return ids.sort();
+}
+
 // The answer to one request: a value of the protocol, or a thrown Failure (no answer).
 function respond(stdin: string): unknown {
   const inputs = readRequest(stdin);
@@ -352,18 +395,25 @@ function respond(stdin: string): unknown {
   try {
     s = setup();
   } catch (e) {
-    if (e instanceof Unavailable) return { end: "unavailable", reason: e.message };
+    if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
     throw e;
   }
+  const readings = hypotheses(s.binding, inputs.get("READINGS") as string);
+  const answer = referenceRun(s, stdin, inputs) as { end: string };
+  return { ...answer, readings: answer.end === "unavailable" ? [] : readings };
+}
+
+// The reference run of one request, answered without `readings` (respond adds them).
+function referenceRun(s: Setup, stdin: string, inputs: Map<string, string>): unknown {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-kore-k-"));
   try {
     fs.mkdirSync(path.join(dir, "parsers"));
+    for (const sort of SORTS) fs.symlinkSync(s.parsers.get(sort) as string, path.join(dir, `parsers/${sort}`));
     const args = ["-d", s.kompiled, "--output", "kore", "--depth", String(DEPTH)];
     const routes: Record<string, string> = {};
     for (const [name, sort] of VARIABLES) {
       const text = inputs.get(name) as string;
       const parser = `parsers/${sort}`;
-      fs.symlinkSync(s.parsers.get(sort) as string, path.join(dir, parser));
       const inline = `-c${name}=${text}`;
       if (process.env.REFERENCE_K_KORE_K_BY_PATH !== "1" && Buffer.byteLength(inline) + 1 <= MAX_ARG_STRLEN) {
         args.push(inline, `-p${name}=${parser}`);

@@ -1,0 +1,15 @@
+[]
+module T490-ANYWHERE-SYMBOL-ATTRIBUTE
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // anywhere alone: no function, no total, no functional, no axiom of f
+  symbol Lblf{}(SortA{}) : SortA{} [anywhere{}()]
+  // anywhere with total: no function, no functional, no axiom of g
+  symbol Lblg{}(SortA{}) : SortA{} [anywhere{}(), total{}()]
+  // the run: h carries anywhere alone and heads the one rewrite axiom, which carries no attribute;
+  // c wraps an element of SortA in SortB, at which no rewrite axiom stands
+  sort SortB{} []
+  symbol Lblh{}(SortA{}) : SortA{} [anywhere{}()]
+  symbol Lblc{}(SortA{}) : SortB{} []
+  axiom{} \rewrites{SortA{}} (Lblh{}(X:SortA{}), X:SortA{}) []
+endmodule []

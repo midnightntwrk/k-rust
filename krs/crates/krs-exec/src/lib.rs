@@ -33,7 +33,7 @@
 //! A kind's version must change when a reader of its old version would read a document of the new shape falsely, a field that keeps its name and changes what it denotes included.
 //! Each document kind (run, search, proof) carries the version of its own last change, and the numbers are one sequence shared by every kind: a change to any kind's shape takes the number after the highest any kind uses, never a number another kind already uses.
 //! A version therefore names one shape of each kind, whatever kind a reader expects.
-//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter of `KCore`'s registry, or stopped at a step depending on one, taking no reading of it, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), and every other document keeps the version and the bytes it had.
+//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter of `KCore`'s registry, or stopped at a step depending on one, taking no reading of it, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), a document at whose end several refused ends hold is of a refusals version (`krs-exec/14` and `/15`, [`RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS`]), and every other document keeps the version and the bytes it had.
 
 mod cell_types;
 mod claims;
@@ -108,7 +108,8 @@ pub use declared_ends::{
 pub use encode::{EncodeError, EncodeErrorKind, canonical_text, decode, encode};
 pub use ends::{
     CellInfo, Compared, Comparison, DIFFERENCE_FORMAT, DeclaredEnd, Difference, DifferenceAt,
-    DifferenceSide, End, EndCell, EndCells, EndClass, EndError, Ends, Rendered, Side, VALUE_CAP,
+    DifferenceSide, End, EndCell, EndCells, EndClass, EndError, Ends, Refusal, Rendered, Side,
+    VALUE_CAP,
 };
 pub use inputs::{
     Case, CaseDocument, CaseProvenance, CaseRun, Expectation, InputError, InputFiles, InputType,
@@ -140,7 +141,8 @@ pub use report::{
     Capabilities, ClaimInfo, ConfigVariable, Coverage, CoveredRule, Crash, Halt, Modality,
     NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_READINGS, PassedStop,
     ProofLeaf, ProofReport, ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS,
-    RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS, RUN_REPORT_SCHEMA_READINGS, ReadingModeReport,
+    RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS, RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS_REFUSALS,
+    RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS, RUN_REPORT_SCHEMA_READINGS, ReadingModeReport,
     RuleKind, RunReport, SEARCH_REPORT_SCHEMA, SEARCH_REPORT_SCHEMA_READINGS, SearchReport,
     Solution, SolverBuild, SolverReport, SourceSpan, Step, StepOrigin, Stop, StopAt, Term,
     Undecided, Verdict, prove_report_schema, run_report_schema,
@@ -2213,7 +2215,7 @@ impl Semantics {
         if let Some(key) = end_document.keys().find(|key| {
             !matches!(
                 key.as_str(),
-                "halt" | "rule" | "cells" | "class" | "end" | "reason"
+                "halt" | "rule" | "cells" | "class" | "end" | "reason" | "refusals"
             )
         }) {
             return Err(refuse(
@@ -2221,7 +2223,7 @@ impl Semantics {
                 if self.ends.is_empty() {
                     "an expected end holds `halt`, `rule`, `cells`, `compare`, `views` and `observer` only"
                 } else {
-                    "an expected end holds `halt`, `rule`, `class`, `end`, `reason`, `cells`, `compare`, `views` and `observer` only"
+                    "an expected end holds `halt`, `rule`, `class`, `end`, `reason`, `refusals`, `cells`, `compare`, `views` and `observer` only"
                 },
             ));
         }
@@ -3408,13 +3410,24 @@ impl Semantics {
         // The declared ends are asked only where no rule applies: a state a bound or a stop
         // ended the run at is not known to be one, so it has no class.
         let taken_steps = leaf.depth.saturating_add(u64::from(taken.is_some()));
-        let (halt, end, end_undecided) = if halt == Halt::Stuck && !self.ends.is_empty() {
-            match self.declared_end(&reached, taken_steps, options.condition_budget)? {
-                Ok(end) => (halt, Some(end), None),
-                Err(undecided) => (Halt::EndUndecided, None, Some(undecided)),
+        // Each refused end that holds is a refusal of its own (its end and its reason), so every
+        // one is read: where two or more hold, the report lists each (`refusals`).
+        let (halt, end, refusals, end_undecided) = if halt == Halt::Stuck && !self.ends.is_empty() {
+            match self.declared_ends_held(&reached, taken_steps, options.condition_budget, true)? {
+                // Several refusals name no one end: `end` states their class alone.
+                Ok(ends) if ends.len() > 1 => {
+                    let end = RunEnd {
+                        class: DeclaredClass::Refused,
+                        item: None,
+                        reason: None,
+                    };
+                    (halt, Some(end), ends, None)
+                }
+                Ok(ends) => (halt, ends.into_iter().next(), Vec::new(), None),
+                Err(undecided) => (Halt::EndUndecided, None, Vec::new(), Some(undecided)),
             }
         } else {
-            (halt, None, None)
+            (halt, None, Vec::new(), None)
         };
         // The one path ends at the arrival the condition was last left undecided at.
         let undecided = oracle
@@ -3474,6 +3487,7 @@ impl Semantics {
             passed_stops,
             observations,
             end,
+            refusals,
             end_undecided,
             resume,
         })

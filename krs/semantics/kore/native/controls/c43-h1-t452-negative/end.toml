@@ -29,5 +29,5 @@ a negative integer (domains.md:1822-1823). No unsettled entry bears: the end is 
 model, and no ticket is answered, the four hooks having a value at every Int.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortN{}}("5"), \dv{SortN{}}("-6"), \dv{SortN{}}("2"), \dv{SortN{}}("7"), \dv{SortN{}}("-4"), \dv{SortN{}}("-1180591620717411303425"))''']

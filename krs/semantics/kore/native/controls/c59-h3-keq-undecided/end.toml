@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c59-h3-keq-undecided (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C59-H3-KEQ-UNDECIDED"
+argument = '''
+The text: c58-h3-keq-ctors-apart's, with a constant e at KItem in b's place and no apart axiom of a
+and e: sorts K and KItem, named SortK{} and SortKItem{}; a sort B declared with hook{}("BOOL.Bool");
+go, dotk, c at (B), kseq at (KItem, K) : K, a and e at KItem; eqk declared with hook{}("KEQUAL.eq")
+at (K, K) : B; the one-value axioms of go, dotk, a, e and every c- and kseq-term;
+\not(\and(go, c(X0))); kseq's one-way axiom; and the rewrite axiom
+go => c(eqk(kseq(a, dotk), kseq(e, dotk))). No symbol carries an attribute but eqk. No name is read
+but the argument sorts' SortK{} (kk:t405-hook-attribute [ruling.kore] (2)).
+The signature passes t405 [ruling.kore] (2)'s test as c56-h3-keq-true's does, with
+kk:t32-keq-ite's value: true where the arguments denote one element, false where they denote
+different ones.
+The arguments. kseq(a, dotk) and kseq(e, dotk) each denote one element. Whether they are the same
+element rests on whether a and e are, and no sentence says: a and e are written differently, which
+states nothing (t32 reason (2): ==K receives the elements, not the way they are written), and no
+apart or equality axiom names them. So in some models of the theory eqk of them is true and in others
+false: the value is the missing apart fact's, and the end would carry it as a condition,
+kk:t423-unstated-fact-conditional-end's kind, whose conditioned end no executor carries until the
+normal form of a conditioned pattern is ruled (../SCHEMA.md 2.3, "The patterns"). Neither a nor e
+carries constructor{}(), so kk:t396-ctor-attribute-alone's point is not met (README.md, "The step",
+Matching).
+The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where an apart fact is missing; a
+false here would read the two spellings as two elements, which K's text does not state.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-L3-UNSTATED"

@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "19e8fa7c17750e6a871b88489da674efb9342b141c567af9acbdf9d86c5aaae7",
+  "t491-anywhere-production-value.k": "6871fc653f2d56a0db4e52958d4ab34916164bdc3fbc43f13733c17d6a703a78"
+ },
+ "kompile": {
+  "command": "kompile --backend llvm t491-anywhere-production-value.k -o out  (cwd: a directory holding the K file alone, as kompiled.toml's header fixes it)",
+  "exit": 0,
+  "kore.txt": "072f5f5af7d6532018fab8f521a3de85519dafd320a31221874fd470f28654e1",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

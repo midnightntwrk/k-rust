@@ -1,0 +1,301 @@
+id = "t472-floatformat-mpfr-precision"
+kind = "text"
+subject = '''Float2String(Float, format) (STRING.floatFormat, function, not total), whose value is stated by reference to mpfr_printf (SCHEMA.md 2.2, "A value stated by reference"): what the reference fixes at a format of one conversion of type R with conversion e, E, f, F, g or G, here Float2String(85.0, "%.0RNe"), Float2String(95.0, "%.0RNe"), Float2String(Infinity, "%Re"), Float2String(-Infinity, "%RE"), Float2String(NaN, "%Rf"), Float2String(1.5, "%Re") and Float2String(1.0f, "%Re"); and Float2String(--Float 0.0, "%.1Rf"); and its three open points there: the precision of the MPFR number the Float is passed as, on which the digits of a conversion e or E with no precision depend (own-precision, rest); the number of digits of an exponent under e and E, where the manual's instance and printf's sentence disagree (two-digit, minimal); and whether a negative zero is written with a minus sign, where C11's and C23's sentences on the + flag differ (negative-sign, negative-value). One version of the MPFR manual was read, 4.2.2: where its words speak (rounding, precision, its tie rule at precision zero, how non-real values are written, and its handover of flags, width, precision and the conversions to C's printf), the point is settled in the text column for that version (a8, 2026-11-27), the cross-version check not done; the points the manual hands to C's printf (flags, width, the layout of a string) are stated by reference to C printf's specification, and settled for the versions read where the C11 and C23 drafts read (N1570, N3220) state them alike; the C17 draft (N2176, password-protected) is unread. Formats of another shape and the conversions a, A and b are not this entry's.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t141-float-thin-formats"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1814 (K 7.1.337)", quote = "syntax String ::= Float2String ( Float , format: String )     [function, symbol(FloatFormat), hook(STRING.floatFormat)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md; "MPFR" is the MPFR manual of the pin specs/local/mpfr-4.2.2/mpfr.info (gitignored, not committed; specs/SPECS.toml records it): the info manual of GNU MPFR 4.2.2, which names that version (the pin's names_version in specs/SPECS.toml), as the package mpfr 4.2.2-1 ships it (gzipped, SHA-256 0eb03490eff36c488075e36eb22302bc6d9686541cfab9acb1b43ff86b374f91), decompressed, SHA-256 d47105f9f218cba8f643d2ba8bc5f6039c3a0a3a57b6e09d44195aa581218cf0; its lines numbered in that text, node "Formatted Output Functions" (read whole: Coverage). Every passage of it relied on below is a [[ruling.external_quote]] table of pin mpfr-manual-4.2.2, located by its lines, cited here by index (SCHEMA.md 2.2, External quotes). Its equality with the manual of the upstream 4.2.2 release is unverified (no upstream file was read). Only that version's manual was read. Where its words speak to a point, the point is settled in the text column for that version, the pin mpfr-manual-4.2.2 (a8, 2026-11-27; SCHEMA.md 2.2: a text-column settlement records what was read): (4)(a) to (4)(d), and the handover sentences of (5) (external_quote[10], external_quote[11]). Whether other versions of the manual document these passages the same is the cross-version check, which is not done: no other version is read, the settlement claims nothing of them, and a version read later that documents a point differently makes it a version point.
+What K's text states, under every reading.
+(1) The declaration. Float2String(Float, format) is declared function and not total (1814): at most one value at each argument (manual:540-544). The hook gives it what K's text states and nothing else (kk:t405-hook-attribute A).
+(2) The reference. "You can also convert a `Float` to a string in a particular syntax using the variant of `Float2String` with a `format`. In this case, the resulting string is one which results directly from passing that `format` to `mpfr_printf`" (1806-1808). It is a sentence of this one operation naming the function its value is: stated by reference (SCHEMA.md 2.2). The Float converted is the argument the format controls: mpfr_printf prints the optional arguments under the control of its template (MPFR, external_quote[0]), and the resulting string is what it prints. The next sentence, that the functionality "may not be supported" where MPFR is not used (1809-1810), is a remark on support and names no value.
+(3) The shape read here. The form of a conversion specification (MPFR, external_quote[1]), and the type R, which makes a following conversion a, A, b, e, E, f, F, g, G or n apply to an mpfr_t argument (MPFR, external_quote[2]). This entry reads formats holding exactly one conversion specification, of type R, with conv e, E, f, F, g or G, with no * in its fields (a * as rounding reads a further argument, MPFR, external_quote[27]; a * as width or precision is a meaning of standard printf, (5)), and no other %. At such a format the template asks one mpfr_t, the Float.
+What MPFR 4.2.2's manual says, in its own words: settled in the text column for the version read, mpfr 4.2.2 (the pin mpfr-manual-4.2.2; a8, 2026-11-27), each of (4)(a) to (4)(d); under every reading of (5)(d), (5)(e) and (6).
+(4) What the manual fixes there, by its own words.
+  (a) Rounding. Settled for the version read, mpfr 4.2.2 (a8, 2026-11-27). The rounding field is one of U, D, Y, Z, N (toward positive infinity, toward negative infinity, away from zero, toward zero, to nearest with ties to even), and the default is rounding to nearest (MPFR, external_quote[3]). The mpfr_t number is rounded to the given precision in the direction of the rounding mode (MPFR, external_quote[4]).
+  (b) Precision. Settled for the version read, mpfr 4.2.2 (a8, 2026-11-27), the rule; what p is stays (6)'s open point. What the precision is (MPFR, external_quote[5]), and what it is where it is missing: with e and E, ceil(p times log(2)/log(10)), where p is "the precision of the input variable" (MPFR, external_quote[6]); with f, F, g and G, 6 (MPFR, external_quote[7]). Where no precision is written, at e and E, this sentence of the manual speaks to the point itself in normative words, so it governs by precedence along the chain (SCHEMA.md 2.2, "Precedence along a reference chain", the nearer link's normative words; a8, 2026-11-27): C's printf, to which the manual defers for the conversions (MPFR, external_quote[11]), takes a missing precision under e and E as 6 (N1570, external_quote[31], printed 312-313; N3220, external_quote[32], printed 333), and that is deferred-to text which MPFR's own sentence overrides there. It gives no reading of (6). At g and G the two say 6 alike (MPFR, external_quote[7]; N1570, external_quote[20]).
+  (c) Ties at precision zero, and an instance. Settled in the text column for the version read, the pin mpfr-manual-4.2.2 (a8, 2026-11-27): the digits and the exponent's value below, not the exponent's digit count, which is (5)(d)'s. The tie rule at precision zero, rounding to nearest and the conversions a, A, b, e, E (to even between two consecutive values of one exponent at the wanted precision, otherwise away from zero), and its instance, 85 displayed as ‘8e+1’ and 95 as ‘1e+2’ under "%.0RNe" (MPFR, external_quote[8]). 85 and 95 are values of binary64, exactly. The rule is a normative sentence of the nearer link and governs (SCHEMA.md 2.2, precedence): 85 is the tie 8.5 times 10, between 8 and 9 times 10, of one exponent, so its digit is 8; 95 is the tie 9.5 times 10, between 9 times 10 and 1 times 100, of two exponents, so it is rounded away from zero to 1 times 100. So under every reading the strings of Float2String(85.0, "%.0RNe") and Float2String(95.0, "%.0RNe") are the digit 8, no point (precision zero, no # flag, (5)(c)), e, +, the exponent 1; and the digit 1, e, +, the exponent 2. How many digits write the exponent the instance and printf's e style state differently, and that is (5)(d)'s open point: "8e+1" and "1e+2" under minimal, "8e+01" and "1e+02" under two-digit. The instance is an example, and an example contradicting a normative sentence makes the point open (SCHEMA.md 2.2, precedence); it does not state its strings over printf's sentence.
+  (d) The values that are not real. Settled for the version read, mpfr 4.2.2 (a8, 2026-11-27). How non-real values are written: nan and inf at a, b, e, f and g, NAN and INF at A, E, F and G, with a sign or a space before them as the value's sign and the flags + and space give (MPFR, external_quote[9]). So, with no flag, the characters of Float2String(Infinity, "%Re") are inf and those of Float2String(-Infinity, "%RE") -INF; that no padding is added where no width is written is width's meaning, printf's, (5). Float2String(NaN, "%Rf") is nan or -nan, as that NaN's sign is positive or negative; which sign the NaN literal's value has is not stated (kk:t90-float-literal-forms (3)).
+  Note (a8, 2026-11-27): that the manual has no words of its own on the number of an exponent's digits ((5)(d)) or on the sign of a zero ((5)(e)) rests on the earlier lanes' reading of MPFR 2310-2595 (Coverage); the lane that wrote (5)(d) and (5)(e) (GGAP-8) read only 2440-2471 again.
+(5) Stated by reference, read in two of three editions (a8, 2026-11-27; SCHEMA.md 2.2, the reference chain). MPFR's manual hands points over to C's printf: flags, width and precision have the meaning they have for the standard printf (MPFR, external_quote[10]), and the conversions other than b the meaning they have for a double argument (MPFR, external_quote[11]). The handover is MPFR's own words, settled for the version read, mpfr 4.2.2 (a8, 2026-11-27). So those points are stated by the specification of C's printf, by reference: flags and their effect, the field width and its padding (and so whether a string with no width written has any), and the layout of a real value's string under e, E, f, F, g, G (how the exponent is written, the digits before the point, when g takes the e style). The manual names no edition of that specification, so editions are a version question: the editions are C11, C17 and C23, read by their public committee drafts (SCHEMA.md 2.2). None is filled from what an implementation prints. Pins (gitignored; specs/SPECS.toml), each quote a [[ruling.external_quote]] table of pin n1570 or n3220, located by printed page and paragraph and copied from the page by hand: every N1570 and N3220 quote here is transcribed, verified = false (SCHEMA.md 2.2, PDF locators):
+  - C11: "N1570", the committee draft of ISO/IEC 9899:201x of April 12, 2011, specs/local/n1570/n1570.pdf, SHA-256 208969fec021e4f4ce87a1873765298c73e7bbb5209b1c5868967c7adfc8492e, section 7.21.6.1 (PDF pages 327-331 read, 2026-11-27);
+  - C23: "N3220", the working draft of ISO/IEC 9899:2024, specs/local/n3220/n3220.pdf, SHA-256 bccd974cd9d0227c282c9557e12e29c90df115b403ea4269f58d69661acfc113, section 7.23.6.1 (printed pages 330-334, PDF 343-347, read 2026-11-27);
+  - C17: "N2176", specs/local/n2176/n2176.pdf, SHA-256 da52749b2db9c0248793ad7029fea82b9a4079b75e460e9e0474681a97d70dd9: fetched, but the file is password-protected and no page was read.
+  Where N1570 and N3220 agree, the two editions read settle the point (a8, 2026-11-27; SCHEMA.md 2.2, the reference chain), N2176 being unread (password-protected); the point is reached through MPFR's handover (external_quote[10], external_quote[11]), settled for mpfr 4.2.2, so it is settled in the text column for the versions read: mpfr 4.2.2, N1570 and N3220 (N2176 unread; a8, 2026-11-27). Where they differ, the point is a version point with one reading per edition's statement ((5)(e)). Passage by passage, at the words relied on below: the field width's padding sentence is the same in both (N1570 309:4, N3220 330:4); the flags -, space, # (its words on floating conversions) and 0 (its words on floating conversions and on infinity and NaN) are the same (N1570 310:6, N3220 331:6), and so is the footnote on a negative zero (N1570 310 note 276, N3220 331 note 322); the flag + is worded differently, (5)(e); the f, F, e, E, g, G paragraphs are the same, with "at least two digits" (N1570, external_quote[19]; N3220, external_quote[22]), and so is the footnote on flags at infinity and NaN (N1570 312 note 277, N3220 333 note 323). N3220 adds conversions b and B to some lists and a word to the precision's description (N3220 330:4), outside the words relied on.
+  (a) Width: its padding (N1570, external_quote[12]; N3220 330:4 the same). The width is "optional" (N1570, external_quote[26]), so with none written nothing is padded, and the characters of (4)(d) are the whole string: Float2String(Infinity, "%Re") is "inf" and Float2String(-Infinity, "%RE") "-INF". Settled for the versions read, mpfr 4.2.2, N1570 and N3220 (N2176 unread; a8, 2026-11-27), with (4)(d) and the handover.
+  (b) Flags (N1570 310:6; N3220 331:6 the same at these words, but for +, (5)(e)): + (N1570, external_quote[13]), space (N1570, external_quote[14]), - (N1570, external_quote[15]), # at a floating conversion (N1570, external_quote[16]) and 0 (N1570, external_quote[17]). Settled for the versions read, mpfr 4.2.2, N1570 and N3220 (N2176 unread; a8, 2026-11-27), but + at a negative zero, (5)(e)'s version point; at every other value the two wordings of + agree ((5)(e)).
+  (c) Layout (N1570 312:8-313:8; N3220 333:8 the same): f and F (N1570, external_quote[18]); e and E (N1570, external_quote[19]); g and G, style f or e by the precision P and the exponent X (N1570, external_quote[20]). C's own choice between inf and infinity, and its nan(n-char-sequence) form, implementation-defined (N1570, external_quote[21]), do not reach these conversions of type R: MPFR's own words fix "nan" / "inf" ((4)(d)). Settled for the versions read, mpfr 4.2.2, N1570 and N3220 (N2176 unread; a8, 2026-11-27), but the number of the exponent's digits under e, E, and g and G in e style, (5)(d)'s open point.
+  (d) Open (a8, 2026-11-27): the number of digits of the exponent under e and E, and under g and G in e style. N1570 and N3220 say the exponent always contains at least two digits, and only as many more as it needs (N1570, external_quote[19]; N3220, external_quote[22]), a normative sentence of the further link, to which the manual defers for the conversions (MPFR, external_quote[11]). The manual's own instance writes 85 under "%.0RNe" as ‘8e+1’ (MPFR, external_quote[8]), one digit, an example; the manual has no sentence of its own on the exponent's digits under e (on what reading that rests, the note closing (4)). By SCHEMA.md 2.2's precedence, the nearer link does not speak to the point in normative words, so printf's sentence would govern; but an example contradicting a normative sentence makes the point open, and neither wins. Two readings, one per candidate the two texts name: two-digit (printf's sentence: at least two digits, more only as needed) and minimal (the instance: as many digits as the exponent needs, no leading zero). Under two-digit, Float2String(85.0, "%.0RNe") is "8e+01" and Float2String(95.0, "%.0RNe") "1e+02"; under minimal, "8e+1" and "1e+2". Open for the versions read, mpfr 4.2.2, N1570 and N3220 (N2176 unread; a8, 2026-11-27): the two C editions read agree on printf's sentence, and the instance is the 4.2.2 manual's. Where MPFR's own words state a point that it also hands to printf (the precision's meaning, (4)(b); the instance, (4)(c)), this entry reads both: at the precision's meaning, the number of digits after the decimal-point character where a precision is written, they agree (N1570, external_quote[28], external_quote[29] and external_quote[30]; N3220 330:4 and 333:8 the same); where no precision is written, under e and E, they do not (MPFR's ceil(p log(2)/log(10)), external_quote[6], against N1570's and N3220's 6, external_quote[31] and external_quote[32]), and the manual's own sentence governs there ((4)(b)), so that is no open point; at the instance's exponent they do not, this point. So the whole strings this entry names are those of (4)(c) under each reading of this point and those of (4)(d) and (5)(a): the rest gives the digit counts and rounding of (4)(a) to (4)(c) and the characters of (4)(d), settled for mpfr 4.2.2, and (5)(a) settled for the versions read.
+  (e) A version point of the text column (a8, 2026-11-27): the sign of a negative zero, for the versions read, mpfr 4.2.2, N1570 and N3220 (N2176 unread). N1570's + flag says a result with no + flag begins with a sign "only when a negative value is converted" (N1570, external_quote[13]); N3220's says "only when a value with a negative sign is converted" (N3220, external_quote[23]). Both have the footnote that all floating conversions of a negative zero, and of negative values that round to zero, include a minus sign (N1570, external_quote[24]; N3220, external_quote[25]), a note, not a normative sentence. The wordings part at a negative zero, the one real value whose sign is negative and which is not less than zero: under N3220's sentence it begins with a minus sign; under N1570's sentence read alone, "a negative value" being a value less than zero, it does not, and its footnote then contradicts it. MPFR's own sign words (4)(d) are of non-real values only and do not reach a zero (on what reading that rests, the note closing (4)), so the further link governs here. Two readings, one per edition's statement: negative-sign (N3220's sentence, and N1570's read with its footnote: Float2String(--Float 0.0, "%.1Rf") is "-0.0") and negative-value (N1570's sentence read alone: "0.0"). The two wordings agree at every other instance listed here: a nonzero real value is negative exactly where its sign is, and at infinity and NaN MPFR's own words govern ((4)(d)). Which zero a literal names is not this point (kk:t290-float-literal-neg-zero); --Float 0.0 is the negative zero (domains.md:1552-1554).
+What the text does not determine.
+(6) The precision of the input variable. p in (4)(b) is "the precision of the input variable" (MPFR, external_quote[6]), the mpfr_t passed. K's sentence passes "that `format`" and says nothing of the mpfr_t that carries the Float: not its precision. A Float has a precision of its own: a format pNxM "specifies exactly `N` bits of precision" (1486-1487), 53 at binary64 and 24 at binary32 (1484-1490; kk:t141-float-thin-formats). That is the one candidate a sentence names for p, so it is a reading, own-precision: p is the Float's N. Under it Float2String(1.5, "%Re") has ceil(53 log(2)/log(10)) = 16 digits after the point and Float2String(1.0f, "%Re") ceil(24 log(2)/log(10)) = 8. No sentence ties p to the Float, so the point is open: rest, any precision each interpretation gives. p bears on no other conversion read here: with a precision written, or with f, F, g, G, the digit count is (4)(b)'s, and the rounding is of the Float's value, not of p.
+So the entry stays unsettled: every point the texts read speak to alike is settled for the versions read ((4), (5)(a) to (5)(c) but for their carve-outs), and three points stay open, each with its readings (SCHEMA.md 2.2, `unsettled`). The three open points, (5)(d), (5)(e) and (6), are independent: none of their readings bears on another's point. Each [[reading]] below is stated of its own point (own-precision and rest of (6), two-digit and minimal of (5)(d), negative-sign and negative-value of (5)(e)), and leaves the other two points as their own readings take them.
+Coverage: read domains.md 1797-1816; MPFR 2310-2595 (the end of the previous node, the node "Formatted Output Functions" whole, lines 2317-2557, the opening of the next), and 1-20, 2336-2485 and 2440-2471 again in the pin (2026-11-27, its SHA-256 checked); N1570 PDF pages 327-331 (printed 309-313), and PDF 330 (printed 312) again for external_quote[29] and external_quote[30], and PDF 330-331 (printed 312-313) again for external_quote[31]; N3220 PDF pages 343-347 (printed 330-334), 349-350 (printed 336-337, examples of the decimal types, not relied on) and its cover and contents (PDF 1-2, 6-8), 2026-11-27, and PDF 346 (printed 333) again for external_quote[32]. Not read: the rest of the MPFR manual, any page of N2176 (password-protected), the rest of N1570 and N3220, any GMP manual (MPFR points to a node of GMP's at 2376, and at 2385-2389 to gmp_vasprintf, for conversions not of type P or R).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1806-1810 (K 7.1.337)"
+quote = '''You can also convert a `Float` to a string in a particular syntax using the
+variant of `Float2String` with a `format`. In this case, the resulting string
+is one which results directly from passing that `format` to `mpfr_printf`. This
+functionality may not be supported on backends that do not use Gnu MPFR to
+implement floating-point numbers.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1814 (K 7.1.337)"
+quote = "syntax String ::= Float2String ( Float , format: String )     [function, symbol(FloatFormat), hook(STRING.floatFormat)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1484-1490 (K 7.1.337)"
+quote = "A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d` or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of `pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and `M` bits of exponent. The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8` is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE `binary64` format."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1552-1554 (K 7.1.337)"
+quote = "Compute the unary negation `--Float` of a float. `--Float X` is distinct from `0.0 -Float X`. For example, `0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2515-2516"
+text = "the optional arguments under the control of the template string TEMPLATE"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2339-2341"
+text = "The conversion specification is of the form: % [flags] [width] [.[precision]] [type] [rounding] conv"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2408-2410"
+text = "The ‘R’ type specifies that a following ‘a’, ‘A’, ‘b’, ‘e’, ‘E’, ‘f’, ‘F’, ‘g’, ‘G’, or ‘n’ conversion specifier applies to a ‘mpfr_t’ argument"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2411-2422"
+text = "The default rounding mode is rounding to nearest"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2458-2459"
+text = "The ‘mpfr_t’ number is rounded to the given precision in the direction specified by the rounding mode"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2460-2464"
+text = "the precision is the number of digits output after the decimal-point character, except for the ‘g’ and ‘G’ conversion specifiers, where it is the number of significant digits (but trailing zeros of the fractional part are not output by default), or 1 if the precision is zero"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2475-2484"
+text = "With ‘e’ and ‘E’, it is ceil(p times log(2)/log(10)), where p is the precision of the input variable"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2475-2484"
+text = "With ‘f’, ‘F’, ‘g’, and ‘G’, it is 6"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2464-2470"
+text = 'If the precision is zero with rounding to nearest mode and one of the following conversion specifiers: ‘a’, ‘A’, ‘b’, ‘e’, ‘E’, tie case is rounded to even when it lies between two consecutive values at the wanted precision which have the same exponent, otherwise, it is rounded away from zero. For instance, 85 is displayed as ‘8e+1’ and 95 is displayed as ‘1e+2’ with the format specification ‘"%.0RNe"’'
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2451-2456"
+text = "Non-real values are always displayed as ‘nan’ / ‘inf’ for the ‘a’, ‘b’, ‘e’, ‘f’, and ‘g’ specifiers, and ‘NAN’ / ‘INF’ for ‘A’, ‘E’, ‘F’, and ‘G’ specifiers, possibly preceded by a sign or a space (the minus sign when the value has a negative sign, the plus sign when the value has a positive sign and the ‘+’ flag is used, a space when the value has a positive sign and the _space_ flag is used)"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2343-2344"
+text = "have the same meaning as for the standard ‘printf’"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2445-2446"
+text = "have the same meaning as for a ‘double’ argument"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "309:4"
+text = "If the converted value has fewer characters than the field width, it is padded with spaces (by default) on the left (or right, if the left adjustment flag, described later, has been given) to the field width"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "310:6"
+text = "+ The result of a signed conversion always begins with a plus or minus sign. (It begins with a sign only when a negative value is converted if this flag is not specified.)"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "310:6"
+text = "space If the first character of a signed conversion is not a sign, or if a signed conversion results in no characters, a space is prefixed to the result"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "310:6"
+text = "- The result of the conversion is left-justified within the field"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "310:6"
+text = "# ... the result of converting a floating-point number always contains a decimal-point character, even if no digits follow it. ... For g and G conversions, trailing zeros are not removed"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "310:6"
+text = "0 ... leading zeros (following any indication of sign or base) are used to pad to the field width rather than performing space padding, except when converting an infinity or NaN"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "312:8"
+text = "decimal notation in the style [-]ddd.ddd ... if the precision is zero and the # flag is not specified, no decimal-point character appears. If a decimal-point character appears, at least one digit appears before it"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "312:8-313"
+text = "the style [-]d.ddde±dd, where there is one digit (which is nonzero if the argument is nonzero) before the decimal-point character ... if the precision is zero and the # flag is not specified, no decimal-point character appears. ... The E conversion specifier produces a number with E instead of e introducing the exponent. The exponent always contains at least two digits, and only as many more digits as necessary to represent the exponent. If the value is zero, the exponent is zero"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "313:8"
+text = "P equal the precision if nonzero, 6 if the precision is omitted, or 1 if the precision is zero. Then, if a conversion with style E would have an exponent of X: if P > X >= -4, the conversion is with style f (or F) and precision P - (X + 1); otherwise, the conversion is with style e (or E) and precision P - 1. Finally, unless the # flag is used, any trailing zeros are removed from the fractional portion of the result and the decimal-point character is removed if there is no fractional portion remaining"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "312:8"
+text = "implementation-defined"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n3220"
+locator = "333:8"
+text = "always contains at least two digits, and only as many more digits as necessary to represent the exponent"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n3220"
+locator = "331:6"
+text = "only when a value with a negative sign is converted"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "310 note 276"
+text = "The results of all floating conversions of a negative zero, and of negative values that round to zero, include a minus sign"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n3220"
+locator = "331 note 322"
+text = "The results of all floating conversions of a negative zero, and of negative values that round to zero, include a minus sign"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "309:4"
+text = "An optional minimum field width"
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2418-2420"
+text = "‘*’ rounding mode indicated by the ‘mpfr_rnd_t’ argument just before the corresponding ‘mpfr_t’ variable."
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "309:4"
+text = "An optional precision that gives ... the number of digits to appear after the decimal-point character for a, A, e, E, f, and F conversions, the maximum number of significant digits for the g and G conversions"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "312:8"
+text = "where the number of digits after the decimal-point character is equal to the precision specification"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "312:8"
+text = "and the number of digits after it is equal to the precision"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "312:8-313"
+text = "if the precision is missing, it is taken as 6"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n3220"
+locator = "333:8"
+text = "if the precision is missing, it is taken as 6"
+verified = false
+
+[[reading]]
+name = "own-precision"
+statement = "Of (6) only: the mpfr_t that carries a Float F to mpfr_printf has F's precision, the N of its format: p in the manual's missing-precision rule for e and E (MPFR, external_quote[6]) is N. (5)(d) and (5)(e) are as their readings take them."
+answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(1.5, "%Re") has 16 digits after the decimal point, Float2String(1.0f, "%Re") 8, each rounded to nearest; Float2String(85.0, "%.0RNe") is "8e+01" or "8e+1" as (5)(d) is read; the characters of Float2String(Infinity, "%Re") are inf, with no padding where no width is written (N1570, external_quote[26] and external_quote[12]; N3220 330:4 the same), as under every reading.'
+consequence = "Strict mode answers open at (6)'s point. Under this reading, a consumer may compute the digit count of a conversion e or E with no precision from the Float's own precision, naming this reading; the layout of the string beyond (4) is stated by reference to printf ((5)(c)), the exponent's digit count and a negative zero's sign as their readings take them ((5)(d), (5)(e)), and never taken from what an implementation prints."
+
+[[reading]]
+name = "rest"
+statement = "Of (6) only: the text does not choose: in each interpretation the mpfr_t carrying F has some precision p, as that interpretation gives, and a conversion e or E with no precision writes ceil(p log(2)/log(10)) digits after the point. The text holds of these only what holds under every choice. (5)(d) and (5)(e) are as their readings take them."
+answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(1.5, "%Re") has ceil(p log(2)/log(10)) digits after the point for the p each interpretation gives; Float2String(85.0, "%.0RNe") and Float2String(95.0, "%.0RNe") as (5)(d) is read; the characters of Float2String(Infinity, "%Re") are inf and those of Float2String(-Infinity, "%RE") -INF, with no padding where no width is written (N1570, external_quote[26] and external_quote[12]; N3220 330:4 the same).'
+consequence = "Strict mode answers open at (6)'s point. Under this reading, a consumer may compute floatFormat at a conversion e or E with no precision only as one interpretation's; with a precision written, or at f, F, g, G, the digit count and rounding are (4)'s under every reading."
+
+[[reading]]
+name = "two-digit"
+statement = "Of (5)(d) only: the exponent under e and E, and under g and G in e style, is written as printf's sentence says, with at least two digits and only as many more as it needs (N1570, external_quote[19]; N3220, external_quote[22]); the manual's instance '8e+1' is not its rule. (6) and (5)(e) are as their readings take them."
+answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(85.0, "%.0RNe") is "8e+01" and Float2String(95.0, "%.0RNe") "1e+02" (the digits and the exponent value by (4)(c), settled for mpfr 4.2.2, under every reading).'
+consequence = "Strict mode answers open here. Under this reading, a consumer writes a one-digit exponent with a leading zero, naming this reading."
+
+[[reading]]
+name = "minimal"
+statement = "Of (5)(d) only: the exponent under e and E, and under g and G in e style, is written as the manual's instance writes it, with as many digits as it needs and no leading zero (MPFR, external_quote[8]). (6) and (5)(e) are as their readings take them."
+answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(85.0, "%.0RNe") is "8e+1" and Float2String(95.0, "%.0RNe") "1e+2", the instance in the manual.'
+consequence = "Strict mode answers open here. Under this reading, a consumer writes the exponent's digits with no leading zero, naming this reading."
+
+[[reading]]
+name = "negative-sign"
+statement = "Of (5)(e) only: with no + flag, a conversion of a value with a negative sign begins with a minus sign, a negative zero among them (N3220, external_quote[23]; N1570, external_quote[13], read with its note 276, external_quote[24]). (6) and (5)(d) are as their readings take them."
+answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(--Float 0.0, "%.1Rf") is "-0.0".'
+consequence = "Strict mode answers open here. Under this reading, a consumer writes a negative zero's minus sign, naming this reading."
+
+[[reading]]
+name = "negative-value"
+statement = "Of (5)(e) only: with no + flag, a conversion begins with a sign only when the value converted is less than zero (N1570, external_quote[13], read alone, its note 276, external_quote[24], not normative), so a negative zero is written with no sign. (6) and (5)(d) are as their readings take them."
+answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(--Float 0.0, "%.1Rf") is "0.0".'
+consequence = "Strict mode answers open here. Under this reading, a consumer writes a negative zero with no sign, naming this reading; Float2String(--Float 0.0, \"%.1Rf\") and Float2String(0.0 -Float 0.0, \"%.1Rf\") are then one string."

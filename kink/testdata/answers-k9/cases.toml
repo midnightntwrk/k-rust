@@ -13,7 +13,7 @@ kompiled = "../../../krs/semantics/kore/native/kompiled.toml"
 implementation = "reference-k-kore-k"
 view = "answer"
 
-# The cell a /5 answer states the end in, and kore.k's Answer constructor each declared refused
+# The cell a /6 answer states the end in, and kore.k's Answer constructor each declared refused
 # end holds for (native/FLOW.toml [[end]], kore.k "declared ends"). The test checks this map
 # against each rejected case's case document, whose expected cell states the constructor.
 cell = "answer"
@@ -101,8 +101,10 @@ program = "native/controls/c26-t14-inspected/kore-k.toml"
 constructor = "unsupported"
 pins = "answerUnsupported and a ticket"
 
-# A protocol-level answer: no record holds one, and it holds no K. The reason is the reference
-# adapter's own for a run that took every step of its depth (adapters/reference-k-kore-k.mts).
+# A protocol-level answer: no record holds one, and it holds no K. Under kink-implementation/6
+# every answer states its `readings`, an exhausted one too (`[]`: it rests on no reading). The
+# reason is the reference adapter's own for a run that took every step of its depth
+# (adapters/reference-k-kore-k.mts).
 [[protocol_case]]
 name = "exhausted"
-answer = { end = "exhausted", reason = "krun --depth 100000: the run took all 100000 steps" }
+answer = { end = "exhausted", readings = [], reason = "krun --depth 100000: the run took all 100000 steps" }

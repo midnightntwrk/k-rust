@@ -1,0 +1,71 @@
+id = "t492-raw-non-ascii-literal"
+kind = "text"
+subject = "A hand-written KORE text whose \\dv writes the string literal \"café\" with U+00E9 as itself, not as an escape: whether the text is a valid KORE definition, and whether it would have a meaning. The class of string literals that hold a character outside printable ASCII written as itself, wherever a literal stands, and what an implementation does with such a text."
+rests_on = ["kk:t414-duplicate-declaration"]
+
+[text]
+files = ["t492-raw-non-ascii-literal.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "invalid"
+statement = """(1) The text is not a valid KORE definition. Its axiom's domain value \\dv{SortString{}}("café") (t492-raw-non-ascii-literal.kore:6) writes U+00E9 between the quotes as itself, where a string literal holds only escape sequences and printable ASCII characters, U+0020 through U+007E, other than '"' and '\\'. So "café" is no <string-literal>, the axiom no <pattern>, and the text does not conform to the grammar of <definition>, which a valid definition does first.
+(2) Its meaning. Read as a sequence of characters, the literal's one candidate reading is the string of those characters, c, a, f, U+00E9: the string "caf\\xe9" writes, the escape \\xhh denoting U+00hh. So the text would otherwise have a definite theory, that of the same text with "caf\\xe9": the sort SortString, the constant Lbla and the axiom that Lbla equals that domain value. It is invalid all the same: validity is what kore-syntax.md states a definition must meet, and the grammar of string literals has no case for a character outside printable ASCII written as itself. This entry rules the text as characters; kore-syntax.md names code points and states no encoding of a text as bytes, so a reading of bytes is no part of the ruling.
+(3) The class: a string literal holding, as itself, a character other than an escape sequence or a printable ASCII character other than '"' and '\\', wherever the literal stands: a \\dv's argument, a string literal as a pattern, an argument of an attribute (an application pattern). Each case is invalid, and each would otherwise have the definite theory of the text with that character written as an escape. This entry rules characters at or above U+0080. A raw control character (U+0000 through U+001F, U+007F) fails the same production and is not ruled here; it is left to a later entry.
+(4) Pattern texts. The production is KORE's lexical structure, used wherever the grammar uses <string-literal> (in <pattern> and in \\dv); a valid KORE pattern also conforms to the grammar of <pattern> first. So a KORE pattern text, read alone, that holds such a literal is no valid KORE pattern, for the same reason.
+(5) What an implementation does. It refuses the text, naming this entry (kk:t492-raw-non-ascii-literal), and says that the text is invalid KORE, not that it has no meaning ((2)). It does not read the character as its escape in the text's place. Where a text fails this entry and an entry of the validity family as well, this entry is read first, before kk:t414-duplicate-declaration: a text is checked against the conditions of a valid definition only once it conforms to the grammar of <definition>."""
+reason = '''
+(1) The production. A string literal is a quote, any number of <char>, and a quote; a <char> is an escape sequence or a printable ASCII character other than '"' and '\', and a printable ASCII character is one of U+0020 through U+007E (kore-syntax.md:17-29). U+00E9 is above U+007E, so it is no printable ASCII character, and it is no escape sequence, each of which begins with '\' (kore-syntax.md:31-77). So the literal "café" (t492-raw-non-ascii-literal.kore:6) is no <string-literal>. The escapes \xhh, \uhhhh and \Uhhhhhhhh are how such a character is written: \xe9 decodes to U+00E9 (kore-syntax.md:66-67).
+(2) The definition. A domain value is \dv of a sort and a <string-literal> (kore-syntax.md:210), so \dv{SortString{}}("café") is no <pattern>, and the axiom holding it is no sentence of the grammar. A valid KORE definition conforms to the grammar of <definition> and to the conditions that follow (kore-syntax.md:301); the text fails the first, so it is no valid definition. A string literal is also a pattern of its own (kore-syntax.md:166), and an attribute is an application pattern (kore-syntax.md:232-233), whose arguments are patterns; so a literal in either place fails in the same way.
+(3) Whether the text would have a meaning. KORE's text is silent on whether a text that fails the grammar is read, so it is argued here as for the other entries of form invalid (kk:t414-duplicate-declaration reason (2)). The production names characters by their code points (kore-syntax.md:28), so the text is read as a sequence of characters. The literal's characters are c, a, f and U+00E9; the escape \xe9 denotes that last character (kore-syntax.md:66-67), so "caf\xe9" is a valid literal of the same four characters, and no other string is a candidate for "café". The text with that literal is valid (one module, its sort and symbol declared once and in scope, the axiom's sort variable R in its list, both operands of sort SortString{}), and its theory is the one the text would otherwise have.
+(4) The order. The conditions of a valid definition are stated on a text that conforms to the grammar (kore-syntax.md:301: the grammar, and the conditions), and each of them reads the sentences the grammar gives. So a text that fails this production is ruled here before any entry of the validity family, before kk:t414-duplicate-declaration, which the family's order puts first (kk:t414-duplicate-declaration reason (5)).
+(5) Pattern texts. A valid KORE pattern conforms to the grammar of <pattern> and to the pattern conditions (kore-syntax.md:323), and <pattern> uses <string-literal> (kore-syntax.md:166, 210). So the production governs a KORE pattern read alone as it governs a definition's patterns.
+(6) What follows for an implementation. Validity is what kore-syntax.md states a definition must meet (kore-syntax.md:301), so an implementation refuses the text, whatever it would otherwise mean, and names this entry; since the text would have a definite theory ((3)), the refusal says the text is invalid KORE.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:17-29 (K 7.1.337)"
+quote = '''### String literals ... <string-literal> ::= ['"'] <char>* ['"'] ... <char> ::= <escape-sequence> | <printable-ascii-char> except ['"', '\'] ... <printable-ascii-char> ::= U+0020 through U+007E'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:66-67 (K 7.1.337)"
+quote = '''<td><code>\xhh</code></td> <td>8-bit character (Unicode <code>U+00hh</code>)</td>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:162-166 (K 7.1.337)"
+quote = '''<pattern> ::= <variable-pattern> | <matching-logic-pattern> | <application-pattern> | <string-literal>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:210 (K 7.1.337)"
+quote = '''| "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:232-233 (K 7.1.337)"
+quote = '''<attribute> ::= <application-pattern>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions:"
+
+[[note]]
+implementation = "kore.k"
+text = "The native kore.k refuses the text before any rule runs: the token sort KoreString of native/kore-syntax.k:44 (its comment :38-40), which native/kore.k requires (:29), admits between the quotes only U+0020, U+0021, U+0023 through U+005B, U+005D through U+007E and the escapes, so $DEF does not parse at KoreDefinition and the run has no answer. So kore.k's refusal is a parse failure: a correct invalid answer that names no cause, not refused(\"kk:t492-raw-non-ascii-literal\"). Its catching case is the parse negative non-ascii-in-string of native/parse-cases.sh:82, the pattern \"é\", which cites this entry (not run here). Until kore.k's reader is total over string literals and reports RawCharacterInLiteral, krust's answer (invalid, this entry the named cause) and kore.k's (no parse) differ in shape for one decision: a cited waiver, a8 2026-11-27. native/TICKETS.toml's KK-READER-RAW-LITERAL holds that work, the malformed program n33-raw-non-ascii-literal that comes back with it, the mutation check's view of this entry, and the validity family's order."
+
+[[note]]
+implementation = "krust"
+text = "Read at e9f7098b80 (main, where e1's branch krust-small-fixes-1 landed; not run here), the load's order and its sites again at 15ca7c1aaa. krust refuses a KORE text one of whose string literals writes a character outside printable ASCII as itself, naming this entry, at the sites below. The reader stays total: unquote_as reads such a character as its code point and records the first one (crates/k-rust-kore/src/kore/string.rs:189-191; KoreString::raw_character, crates/k-rust-kore/src/kore/ast.rs:53-60). Validity reports it as the condition RawCharacterInLiteral (crates/k-rust-kore/src/kore/validity.rs:119-126), entry kk:t492-raw-non-ascii-literal (:133, :240), definite (:247-257; (2)), its entry ranked first, before kk:t414-duplicate-declaration (:156-165; (5)). In a definition, violations checks it first (:307-309; raw_characters, :618-674), over the literals of every sentence's patterns and attributes and of the definition's and each module's attributes, cited to kore-syntax.md:17-29 (:195). In a pattern read alone from KORE text (pattern_text_violation and pattern_from_text, :706-767; read_pattern, :454-505) it is cited to kore-syntax.md:17-29 and :323 (:139-140, :205-212). The sites: codec::decode_bytes on text (crates/k-rust-kore/src/kore/codec.rs:77-85), through which krust's kore-exec, kore-simplify, kore-get-model and kore-implies read their pattern files (crates/k-rust/src/main.rs:3834-3846), and kore-match-disjunction's two pattern files (:3602, :3626); a definition's load, which since ca6aa2ff08 (KPLAIN, merged at 8acd9ba021; read at 15ca7c1aaa) asks validity first on any error of a whole-text load and refuses an invalid text as its violation, whichever load check met it (crates/k-rust-backend/src/definition.rs:2952-2978), so the kore-* commands name this entry; RPC add-module, whose load of the extended text keeps its own error, still answers error code 8, Invalid module, and its data gains the member validity {entry, citation} beside data.error, the first condition the extended text breaks (crates/k-rust-backend/src/session.rs:279-299; crates/k-rust/src/rpc.rs:1214-1218, :1663-1692; tests :6373-6417, where the raw literal's data.error names this entry, and :6438-6460, the member's shape); the direct answer's start (crates/k-rust/src/direct_answer.rs:941-960) and its load reason, which reads the load's error alone, the load having asked validity first (:198-213, :933-940); napi's parseKoreNative, orderCollections and validity() (crates/k-rust-napi/src/lib.rs:496, :672, :601-603); wasm's parseKoreWasm (crates/k-rust-wasm/src/lib.rs:547). Not covered: a pattern read from KORE JSON or binary KORE spells no literal and is never refused (validity.rs:26-27; codec.rs:68-76). At e9f7098b80 the load asked validity only where its own checks passed or failed on a symbol's type, so where another check met such a text first the kore-* commands and add-module refused it with the load's message, which did not name this entry; since ca6aa2ff08 a whole-text load names this entry whichever check met it, and an add-module whose load fails on another check keeps that check's message in data.error and names this entry in data.validity, the condition ranked first. Other direct callers of the text parser were not audited. A raw control character (char::is_control: C0, DEL and C1) is refused by the reader as a parse error that names no entry (string.rs:186-188; crates/k-rust-kore/tests/string_literal.rs:35-36, :93-99). The C1 controls, U+0080 through U+009F, are in this entry's class ((3) rules every character at or above U+0080), so there krust's refusal is a correct invalid answer that names no cause until e1's raw-controls follow-up (native/TICKETS.toml, KK-READER-RAW-LITERAL)."
+
+[[note]]
+implementation = "kompile"
+text = "The pinned K's generated parsers write a raw non-ASCII character of a String token into their KORE output, so their KORE departs from this ruling: docs/compatibility.md:669 reads \"The pinned K's generated parsers copy a `String` token's text into the KORE output unchanged, so a raw non-ASCII or control character, or an octal escape, reaches the KORE reader as written; they copy a `Bytes` token's text after the `b` unchanged, so `b\"é\"` denotes the one code point U+00E9 instead of the two bytes of its encoding; and they write every other token byte by byte, so a token `é` becomes the two code points U+00C3 U+00A9.\" No kast run is recorded here: tools/case.py records kompile and kast only for an entry with a K text, and this entry's text is KORE (kompile = \"not-run\")."

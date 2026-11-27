@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c54-h3-lhs-int-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c53-h3-lhs-int-one-value's, a sort N declared with hook{}("INT.Int"), c at (N, N), d, the
+#   one-value axioms of d and of every c-term, \not(\and(c(X0, X1), d)), c's one-way axiom, and the
+#   rewrite axiom r, c(\dv{N}("7"), \dv{N}("+07")) => d. The start is c(\dv{N}("8"), \dv{N}("7")). No
+#   name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals. "8" writes 8, and "7" and "+07" write 7 (t405 reason (11)). By [ruling.kore] (3)
+#   literals of different integers are apart: \not(\and(\dv{N}("7"), \dv{N}("8"))).
+#   The start: c of 8 and 7, one element by c's one-value axiom.
+#   The step. r's left side and the start differ in the first argument, whose elements are apart, and c
+#   is one way: c(x1, x2) and c(y1, y2) meet only in c(x1 and y1, x2 and y2), which is empty where x1 and
+#   y1 are apart. So no element of the start is in r's left side, r does not apply, and no other rule
+#   stands at the sort: the start is final (kk:t02-step-successors [ruling.kore] (2);
+#   kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{N}("8"), \dv{N}("7")), each literal already in Int2String's one
+#   spelling (domains.md:1822-1823). No unsettled entry bears: the end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c54-h3-lhs-int-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C54-H3-LHS-INT-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

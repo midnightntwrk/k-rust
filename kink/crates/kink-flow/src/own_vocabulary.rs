@@ -1,5 +1,5 @@
 //! What kink-flow's own front end gives `compare` on a K flow ([`OwnVocabulary`]): an
-//! implementation compared by acceptance, by its metrics and, under `kink-implementation/5`, by
+//! implementation compared by acceptance, by its metrics and, under `kink-implementation/6`, by
 //! the K cells of its end (README, "Comparing implementations on a K flow").
 //!
 //! The protocol gives an implementation the program's inputs and, where it is given `start`, the
@@ -14,7 +14,7 @@
 //!
 //! A K flow's cell vocabulary is its K terms: a cell is named by its K name (`compare =
 //! ["credit"]`) and its content is K text. An end view of an implementation of
-//! `kink-implementation/5` compares the cells it names (`compare`), or, written inline without
+//! `kink-implementation/6` compares the cells it names (`compare`), or, written inline without
 //! `compare`, every cell the answer states; the answer's `cells` maps each such cell's K name to
 //! its content as K text, a JSON string. Each text is read as the content of its cell by the
 //! reader `[expect] ends` reads a pattern with (`crate::expect::ends`, [`EndMatcher::read_cell`]):
@@ -26,7 +26,9 @@
 //! `order_collections`), different where they do not, and different where either applies a
 //! function of the definition, the difference then naming it (`unevaluated`, `unevaluated f in
 //! the implementation's answer` or `.. in the definition's end`): neither side is evaluated, and
-//! an answer states a value. Where the definition's end holds the cell other than as a ground
+//! an answer states a value. So is one holding a set or map concatenation two of whose operands
+//! certainly share an element or a key, which has no value (`no_value`, `no value: c shares e in
+//! <leg>`). Where the definition's end holds the cell other than as a ground
 //! term it is matched, and `not-compared` (`undecided`) where that match is not decided. The definition's run with several ends is `not-compared`
 //! (`several-ends`): one answer against several ends is inclusion. A cell the corpus's ends leave
 //! out is `left-out` where the view names it, and is not asked where the view compares the cells
@@ -51,7 +53,7 @@
 //! the definition gives several refusals; an answer that is one of them is one answer against
 //! several, a question of inclusion (`several-ends`), as against several ends, and one that is
 //! none of them differs.
-//! Before `kink-implementation/5` it states no `reason`. Under `/5` its `reason` may be K text,
+//! Its `reason` (since `kink-implementation/5`, and under `/6`, kink's protocol) may be K text,
 //! read by the same reader as a ground term of the result sort of the declared end's reason
 //! function ([`KEnds::reason_reading`]: parsed in a pattern whose condition is the sort's predicate
 //! over the text as a strict cast to the sort, and taken from that condition), so a text of
@@ -61,7 +63,8 @@
 //! its normal form under the definition (`crate::pattern::Searcher::simplify`). The two are
 //! compared only where both sides state a reason, as `refused.end` is: they agree where their
 //! canonical forms are one term, and differ where they are not, or where either still applies a
-//! function (the difference's `unevaluated` names it). The canonical `refused`, which an agreeing
+//! function (the difference's `unevaluated` names it) or holds a concatenation with no value
+//! (`no_value`). The canonical `refused`, which an agreeing
 //! entry, the lock and an `accepts` snapshot hold, has the answer's term in its canonical form as
 //! kink prints it.
 //!
@@ -72,7 +75,8 @@
 //! contents compared by their canonical forms ([`EndMatcher::match_reading`]), neither evaluated:
 //! one where the canonical forms are one term, different where they are not or where either
 //! applies a function (`unevaluated`, naming the answer, the first or the second, as the
-//! difference's `first` and `second` do). The comparison does not depend on which
+//! difference's `first` and `second` do) or holds a concatenation with no value (`no_value`), so
+//! two answers that state one such term are different. The comparison does not depend on which
 //! answer is first. A view without `compare` compares the cells both answers state. Two refusals
 //! agree where they name one refused end and, where both state a reason, the two reasons, each
 //! read as above, have one canonical form; they differ where the ends differ, the reasons are two
@@ -94,7 +98,7 @@ use crate::compare::{
 };
 use crate::declared_ends::{KEnds, ReasonReading};
 use crate::evidence::{DeclaredEnd, EndReader, VALUE_CAP};
-use crate::expect::ends::{EndMatcher, K_CELL_FORMAT, Matched, Side, cell_content};
+use crate::expect::ends::{Cause, EndMatcher, K_CELL_FORMAT, Matched, Side, cell_content};
 use crate::manifest::{EndClass, FlowManifest, Given, ImplementationSection, Program, ViewSection};
 use crate::pattern::LoweredPattern;
 
@@ -111,7 +115,7 @@ fn is_metric(manifest: &FlowManifest, view: &ViewSection) -> bool {
 }
 
 /// Whether `implementation` declares an end view of K cells ([`refusal`] admits it on a K flow
-/// only under `kink-implementation/5`).
+/// only under `kink-implementation/6`).
 fn compares_cells(manifest: &FlowManifest, implementation: &ImplementationSection) -> bool {
     implementation
         .views
@@ -338,9 +342,10 @@ impl<'m> OwnVocabulary<'m> {
 
     /// Two reasons compared as ground terms (module documentation, "Refusals"): a function
     /// either applies makes them two, `unevaluated f in <leg>` (`legs` names the left's leg and
-    /// the right's); else they are one where their canonical forms ([`EndMatcher::canonical`])
-    /// are one term, and two, each printed, where they are not. The definition's refusal and two
-    /// answers' refusals are judged by it alike.
+    /// the right's); else so does a concatenation of either that has no value, `no value: c
+    /// shares e in <leg>` ([`EndMatcher::overlap`]); else they are one where their canonical
+    /// forms ([`EndMatcher::canonical`]) are one term, and two, each printed, where they are not.
+    /// The definition's refusal and two answers' refusals are judged by it alike.
     fn judge_reasons(
         &self,
         left: &Pattern,
@@ -348,18 +353,26 @@ impl<'m> OwnVocabulary<'m> {
         legs: [&str; 2],
     ) -> Result<Reasons, String> {
         self.with_cells(|reader| {
-            let unevaluated = [left, right].into_iter().zip(legs).find_map(|(term, leg)| {
-                reader
-                    .matcher
-                    .unevaluated(term)
-                    .map(|function| format!("unevaluated `{function}` in {leg}"))
-            });
-            if unevaluated.is_none()
-                && reader.matcher.canonical(left) == reader.matcher.canonical(right)
+            let sides = || [left, right].into_iter().zip(legs);
+            let cause = sides()
+                .find_map(|(term, leg)| {
+                    reader
+                        .matcher
+                        .unevaluated(term)
+                        .map(|function| Cause::unevaluated(&function, leg))
+                })
+                .or_else(|| {
+                    sides().find_map(|(term, leg)| {
+                        reader.matcher.overlap(term).map(|no_value| {
+                            Cause::no_value(&no_value, &reader.print(&no_value.shared), leg)
+                        })
+                    })
+                });
+            if cause.is_none() && reader.matcher.canonical(left) == reader.matcher.canonical(right)
             {
                 return Reasons::One;
             }
-            Reasons::Two(reader.print(left), reader.print(right), unevaluated)
+            Reasons::Two(reader.print(left), reader.print(right), cause)
         })
     }
 
@@ -431,8 +444,9 @@ impl<'m> OwnVocabulary<'m> {
 enum Against {
     Agrees,
     /// The reasons differ, each printed (the definition's, the answer's), and why where a
-    /// function one applies makes them two ([`Reasons::Two`]).
-    Differs(String, String, Option<String>),
+    /// function one applies, or a concatenation of one that has no value, makes them two
+    /// ([`Reasons::Two`]).
+    Differs(String, String, Option<Cause>),
     /// The definition's reason at the end is not decided: why.
     Undecided(String),
 }
@@ -440,8 +454,9 @@ enum Against {
 /// How two reasons stand ([`OwnVocabulary::judge_reasons`]).
 enum Reasons {
     One,
-    /// Two, each printed, and why where a function one applies makes them two.
-    Two(String, String, Option<String>),
+    /// Two, each printed, and why where a function one applies, or a concatenation of one that
+    /// has no value, makes them two.
+    Two(String, String, Option<Cause>),
 }
 
 /// Why a K flow states no document a question needs.
@@ -607,14 +622,18 @@ impl Vocabulary for OwnVocabulary<'_> {
                 match reader.matcher.match_cell(&lowered, end) {
                     Matched::Hit => {}
                     Matched::No => differing.push((*cell, text, None)),
-                    matched @ Matched::Unevaluated { .. } => differing.push((
-                        *cell,
-                        text,
-                        matched.unevaluated_reason(|side| match side {
-                            Side::Pattern => "the implementation's answer",
-                            Side::End => "the definition's end",
-                        }),
-                    )),
+                    matched @ (Matched::Unevaluated { .. } | Matched::NoValue { .. }) => differing
+                        .push((
+                            *cell,
+                            text,
+                            matched.cause(
+                                |term| reader.print(term),
+                                |side| match side {
+                                    Side::Pattern => "the implementation's answer",
+                                    Side::End => "the definition's end",
+                                },
+                            ),
+                        )),
                     Matched::Undecided(cause) => {
                         undecided.get_or_insert_with(|| {
                             format!(
@@ -630,7 +649,7 @@ impl Vocabulary for OwnVocabulary<'_> {
                 compared_cells: compared.len(),
             };
             Ok(match (differing.first(), undecided) {
-                (Some((cell, text, unevaluated)), _) => Judged::Different {
+                (Some((cell, text, cause)), _) => Judged::Different {
                     difference: {
                         let mut difference = json!({
                             "format": K_CELL_FORMAT,
@@ -638,8 +657,8 @@ impl Vocabulary for OwnVocabulary<'_> {
                             "definition": reader.printed(end, cell),
                             "implementation": one_line(text),
                         });
-                        if let Some(reason) = unevaluated {
-                            difference["unevaluated"] = json!(reason);
+                        if let Some(cause) = cause {
+                            cause.record(&mut difference);
                         }
                         difference
                     },
@@ -702,14 +721,18 @@ impl Vocabulary for OwnVocabulary<'_> {
                 match matched {
                     Matched::Hit => {}
                     Matched::No => differing.push((*cell, texts, None)),
-                    matched @ Matched::Unevaluated { .. } => differing.push((
-                        *cell,
-                        texts,
-                        matched.unevaluated_reason(|side| match side {
-                            Side::Pattern => "the first answer",
-                            Side::End => "the second answer",
-                        }),
-                    )),
+                    matched @ (Matched::Unevaluated { .. } | Matched::NoValue { .. }) => differing
+                        .push((
+                            *cell,
+                            texts,
+                            matched.cause(
+                                |term| reader.print(term),
+                                |side| match side {
+                                    Side::Pattern => "the first answer",
+                                    Side::End => "the second answer",
+                                },
+                            ),
+                        )),
                     Matched::Undecided(cause) => {
                         undecided.get_or_insert_with(|| {
                             format!(
@@ -724,7 +747,7 @@ impl Vocabulary for OwnVocabulary<'_> {
                 compared_cells: compared.len(),
             };
             Ok(match (differing.first(), undecided) {
-                (Some((cell, [first, second], unevaluated)), _) => Judged::Different {
+                (Some((cell, [first, second], cause)), _) => Judged::Different {
                     difference: {
                         let mut difference = json!({
                             "format": ANSWERS_DIFFERENCE_FORMAT,
@@ -733,8 +756,8 @@ impl Vocabulary for OwnVocabulary<'_> {
                             "first": one_line(first),
                             "second": one_line(second),
                         });
-                        if let Some(reason) = unevaluated {
-                            difference["unevaluated"] = json!(reason);
+                        if let Some(cause) = cause {
+                            cause.record(&mut difference);
                         }
                         difference
                     },
@@ -750,7 +773,7 @@ impl Vocabulary for OwnVocabulary<'_> {
         })?
     }
 
-    /// The refused ends by their K labels, and, where both answers state a reason (`/5`), the
+    /// The refused ends by their K labels, and, where both answers state a reason, the
     /// two reasons read as [`Self::judge_refusal`] reads one: they agree where their canonical
     /// forms are one term, and differ otherwise ([`Self::judge_reasons`]).
     fn judge_answer_refusals(
@@ -782,15 +805,15 @@ impl Vocabulary for OwnVocabulary<'_> {
         Ok(
             match self.judge_reasons(&left, &right, ["the first answer", "the second answer"])? {
                 Reasons::One => RefusalJudged::Agree,
-                Reasons::Two(first, second, unevaluated) => {
+                Reasons::Two(first, second, cause) => {
                     let mut difference = json!({
                         "format": ANSWERS_DIFFERENCE_FORMAT,
                         "at": "refused",
                         "first": {"end": end, "reason": first},
                         "second": {"end": end, "reason": second},
                     });
-                    if let Some(reason) = unevaluated {
-                        difference["unevaluated"] = json!(reason);
+                    if let Some(cause) = cause {
+                        cause.record(&mut difference);
                     }
                     RefusalJudged::Different(difference)
                 }
@@ -911,9 +934,9 @@ impl Vocabulary for OwnVocabulary<'_> {
     /// The answer's refused end against each end's declared class: the same refused end agrees,
     /// any other class (another refused end, a gap) differs, and at an end where the definition
     /// gives several refusals (`several-ends`) the answer's, where it is one of them, is one
-    /// answer against several (`several-ends`, as against several ends). Where the answer states a `reason`
-    /// (`kink-implementation/5`), it is compared too, as a term with the end's reason (module
-    /// documentation, "Refusals"), as a ground term in its canonical form.
+    /// answer against several (`several-ends`, as against several ends). Where the answer
+    /// states a `reason` (`kink-implementation/6`), it is compared too, as a term with the end's
+    /// reason (module documentation, "Refusals"), as a ground term in its canonical form.
     fn judge_refusal(&self, question: &RefusalQuestion<'_>) -> Result<RefusalJudged, String> {
         let stated = question
             .refused
@@ -926,7 +949,7 @@ impl Vocabulary for OwnVocabulary<'_> {
             .cloned()
             .flatten()
             .ok_or("the flow's declared ends are not resolved")?;
-        // The answer's reason, in its canonical form, where it states one (`/5`).
+        // The answer's reason, in its canonical form, where it states one.
         let reason = match question.refused.get("reason").and_then(Value::as_str) {
             None => None,
             Some(text) => {
@@ -965,8 +988,8 @@ impl Vocabulary for OwnVocabulary<'_> {
                     ["the definition's reason", "the implementation's answer"],
                 )? {
                     Reasons::One => Against::Agrees,
-                    Reasons::Two(definition, implementation, unevaluated) => {
-                        Against::Differs(definition, implementation, unevaluated)
+                    Reasons::Two(definition, implementation, cause) => {
+                        Against::Differs(definition, implementation, cause)
                     }
                 },
             )
@@ -975,14 +998,14 @@ impl Vocabulary for OwnVocabulary<'_> {
         // Ends where the definition gives several refusals, the answer's among them.
         let mut among = 0;
         let mut first_difference = None;
-        let reason_difference = |item: &str, printed: (String, String, Option<String>)| {
+        let reason_difference = |item: &str, printed: (String, String, Option<Cause>)| {
             let mut difference = json!({
                 "format": K_REFUSAL_DIFFERENCE_FORMAT,
                 "definition": {"class": "refused", "end": item, "reason": printed.0},
                 "implementation": {"class": "refused", "end": stated, "reason": printed.1},
             });
-            if let Some(reason) = printed.2 {
-                difference["unevaluated"] = json!(reason);
+            if let Some(cause) = printed.2 {
+                cause.record(&mut difference);
             }
             difference
         };
@@ -990,9 +1013,9 @@ impl Vocabulary for OwnVocabulary<'_> {
             match class {
                 DeclaredEnd::Refused { item, .. } if item == stated => match against(end, item)? {
                     Against::Agrees => agree += 1,
-                    Against::Differs(definition, implementation, unevaluated) => {
+                    Against::Differs(definition, implementation, cause) => {
                         first_difference.get_or_insert_with(|| {
-                            reason_difference(item, (definition, implementation, unevaluated))
+                            reason_difference(item, (definition, implementation, cause))
                         });
                     }
                     Against::Undecided(detail) => return Ok(RefusalJudged::Undecided(detail)),
@@ -1004,9 +1027,9 @@ impl Vocabulary for OwnVocabulary<'_> {
                 {
                     match against(end, stated)? {
                         Against::Agrees => among += 1,
-                        Against::Differs(definition, implementation, unevaluated) => {
+                        Against::Differs(definition, implementation, cause) => {
                             first_difference.get_or_insert_with(|| {
-                                reason_difference(stated, (definition, implementation, unevaluated))
+                                reason_difference(stated, (definition, implementation, cause))
                             });
                         }
                         Against::Undecided(detail) => {

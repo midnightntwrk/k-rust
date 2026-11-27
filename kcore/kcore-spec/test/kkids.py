@@ -18,6 +18,13 @@ Kinds:
   reg-name       a parameter name repeats, or contains "kk:" or a t<digits> id
   reg-unlisted   a reading id KCore's Lean emits whose entry has no parameter
   reg-bare       a reason or note cites an entry by a bare t<digits>/c<digits>, not by kk:<dir>
+  no-point       kk:<dir>/<point>#<reading> names a point no registry row of that entry carries
+  reg-point      rows of one entry without distinct points (an entry of several points has one row
+                 per point, each with `point`, never two of one point; SCHEMA.md 2.4 "Several
+                 points"), or a point that is not lower-case words joined by hyphens or that holds
+                 "kk:" or a t<digits> id
+An entry of several points spells a reading id kk:<dir>/<point>#<reading>; a single-point entry
+keeps kk:<dir>#<reading>.
 
 Usage: kkids.py CATALOGUE REGISTRY EMITTED EXPECTED SCANNED-FILE...
 """
@@ -27,6 +34,15 @@ import sys
 import tomllib
 
 catalogue, registry, emitted_path, expected_path, *scanned = sys.argv[1:]
+
+with open(registry, "rb") as f:
+    reg = tomllib.load(f)
+# The points the registry decides, per entry directory.
+reg_points = {}
+for p in reg.get("parameter", []):
+    e = p.get("entry", "")
+    if e.startswith("kk:") and "point" in p:
+        reg_points.setdefault(e[3:], set()).add(p["point"])
 
 dirs = {}
 for sub in ("texts", "cases"):
@@ -45,33 +61,35 @@ def readings(d):
     return _readings[d]
 
 
-# kk:<dir>, optionally #<reading> or #{a,b,...}. A reading ending in '-' before '{' is a template
+# kk:<dir>, optionally /<point> (not followed by ":", so "kk:a/kk:b" is two ids), optionally #<reading> or #{a,b,...}. A reading ending in '-' before '{' is a template
 # (s!"kk:...#priority-{n}"), whose instances test/KkIds.lean prints. A one-letter name is a
 # metavariable (an open kind's `kk:e`), not an id.
-ID = re.compile(r"kk:([A-Za-z][A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?:#(\{[^}]*\}|[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-?))?")
+ID = re.compile(r"kk:([A-Za-z][A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?:/([a-z0-9]+(?:-[a-z0-9]+)*)(?![\w:-]))?(?:#(\{[^}]*\}|[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-?))?")
 
 
 def ids_in(text):
     for m in ID.finditer(text):
-        d, r = m.group(1), m.group(2)
+        d, pt, r = m.group(1), m.group(2), m.group(3)
         if r is None:
-            yield d, None
+            yield d, pt, None
         elif r.startswith("{"):
             for x in r[1:-1].split(","):
-                yield d, x.strip().lstrip("#")
+                yield d, pt, x.strip().lstrip("#")
         elif r.endswith("-"):
             continue
         else:
-            yield d, r
+            yield d, pt, r
 
 
-def check_id(d, r):
-    """The finding for kk:d#r, or None."""
-    full = f"kk:{d}" + (f"#{r}" if r is not None else "")
+def check_id(d, pt, r):
+    """The finding for kk:d[/pt][#r], or None."""
+    full = f"kk:{d}" + (f"/{pt}" if pt is not None else "") + (f"#{r}" if r is not None else "")
     if d not in dirs:
         if any(x.startswith(d + "-") for x in dirs):
             return ("short", full)
         return ("no-entry", full)
+    if pt is not None and pt not in reg_points.get(d, ()):
+        return ("no-point", full)
     if r is not None and r not in readings(d):
         return ("no-reading", full)
     return None
@@ -87,25 +105,23 @@ with open(emitted_path) as f:
         if not line:
             continue
         where, text = line.split("\t", 1)
-        for d, r in ids_in(text):
-            bad = check_id(d, r)
+        for d, pt, r in ids_in(text):
+            bad = check_id(d, pt, r)
             if bad:
                 findings.add((*bad, "lean:" + where))
             elif r is not None:
-                lean_readings.add((d, r))
+                lean_readings.add((d, pt, r))
 
 # The ids written in the sources.
 for p in scanned:
     with open(p, encoding="utf-8") as f:
         text = f.read()
-    for d, r in ids_in(text):
-        bad = check_id(d, r)
+    for d, pt, r in ids_in(text):
+        bad = check_id(d, pt, r)
         if bad:
             findings.add((*bad, p))
 
 # The registry.
-with open(registry, "rb") as f:
-    reg = tomllib.load(f)
 names = set()
 param_entries = set()
 TID = re.compile(r"\bt\d+")
@@ -133,14 +149,27 @@ for p in reg.get("parameter", []):
     for x in picks:
         if x not in readings(d):
             findings.add(("reg-default", f"{entry}#{x}", where))
+    if "point" in p:
+        pt = p["point"]
+        if not isinstance(pt, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", pt) or TID.search(pt):
+            findings.add(("reg-point", f"{entry}/{pt}", where))
     for field in ("reason", "differs"):
         if field in p:
             rest = ID.sub("", p[field])
             for m in BARE.finditer(rest):
                 findings.add(("reg-bare", m.group(0), f"{where}.{field}"))
-for d, r in sorted(lean_readings):
+by_entry = {}
+for p in reg.get("parameter", []):
+    e = p.get("entry", "")
+    if e.startswith("kk:"):
+        by_entry.setdefault(e[3:], []).append(p)
+for d, rows in sorted(by_entry.items()):
+    pts = [p.get("point") for p in rows]
+    if len(rows) > 1 and (None in pts or len(set(pts)) != len(pts)):
+        findings.add(("reg-point", f"kk:{d}", "rows: " + ", ".join(p.get("name", "") for p in rows)))
+for d, pt, r in sorted(lean_readings, key=lambda x: (x[0], x[1] or "", x[2])):
     if d not in param_entries:
-        findings.add(("reg-unlisted", f"kk:{d}#{r}", "lean"))
+        findings.add(("reg-unlisted", f"kk:{d}" + (f"/{pt}" if pt else "") + f"#{r}", "lean"))
 
 lines = sorted("\t".join(x) for x in findings)
 with open(expected_path) as f:

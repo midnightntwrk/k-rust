@@ -41,20 +41,11 @@ work_factor = 4
 
 # Projections. `default` is what a kill compares, every observable cell of each end, as in a flow
 # that declares none; `[run] projections` lists it alone, so `run` judges every mutation as without
-# projections and no kill moves. `kore-text` is the acceptance of a program that is the encoding of a
-# KORE text, every case; the malformed programs (malformed/) are encodings no encoder writes, of no
-# text, so they are outside KCore's input language and outside its domain. Only KCore's view names it
-# (below): `run` does not judge it, since a program outside a domain is not judged under it, and
-# col-frames-unchecked, hook-code-unchecked and inj-subsort-unchecked, killed by malformed programs
-# alone, would have no killer there (README.md, "The kink corpus"). The malformed programs stay in
-# the corpus: `check`, `coverage` and `run` read them as before.
+# projections and no kill moves. The projection `kore-text`, the acceptance of every case (its domain
+# excluding malformed/**), was named by KCore's view alone, so it is out with KCore's leg (below) and
+# comes back with it.
 [[projection]]
 name = "default"
-
-[[projection]]
-name = "kore-text"
-kind = "accepts"
-domain = { exclude = ["malformed/**"] }
 
 [run]
 projections = ["default"]
@@ -126,18 +117,5 @@ mutation = "owise-beside-above-200-read"
 cites = "kk:t211-eq-owise-prio250"
 reason = "the encoded flow refuses at c60 by ruling (kk:t211-eq-owise-prio250; a8 2026-11-27); no killer exists in the retired flow"
 
-# KCore as an implementation (tools/kcore.py): `compare` asks it, per case, whether KCore accepts
-# the case's object definition (kompile's text of def.k, which KCore reads; kore.pgm is kore.k's
-# encoding of it), and compares that with kore.k's acceptance, read from the declared end above.
-# A refusal of KCore's reader is a rejection, its reason the answer's message; where its reason is
-# one of kore.k's (tools/kcore.py, REFUSED_END), the answer names kore.k's refused end for it.
-# Its view is the projection `kore-text`, so it is asked about the cases alone (a malformed
-# program is `outside-domain`). A request names no program, so tools/kcore.py finds the case by its
-# PGM's digest. Where kcore or the kompiled texts are not on this host, it answers `unavailable`: a
-# failure of the run, no verdict.
-[[implementation]]
-name = "kcore"
-command = ["python3", "-I", "tools/kcore.py"]
-given = "inputs"
-time_ms = 60000
-views = [{ projection = "kore-text", required = true }]
+# KCore's leg (tools/kcore.py) is out until it speaks kink-implementation/6: ticket KCORE-LEG-6
+# (native/TICKETS.toml). Restore when KCore says so.

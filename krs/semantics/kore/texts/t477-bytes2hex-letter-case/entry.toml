@@ -1,0 +1,46 @@
+id = "t477-bytes2hex-letter-case"
+kind = "text"
+subject = '''Bytes2Hex(Bytes) (hook(BYTES.bytes2hex); function, total): what K's text states of its value, and of the letter case of the hexadecimal digits a to f it writes, which no sentence names. Here Bytes2Hex of the one byte 0x12 and of the one byte 0xab.'''
+rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t14-total-no-equation"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2095 (K 7.1.337)", quote = "| Bytes2Hex(Bytes)    [function, total, hook(BYTES.bytes2hex)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["BYTES.bytes2hex"]
+statement = '''Bytes2Hex has exactly one value, a String, at every Bytes (function, total). Its one sentence, "`Bytes2Hex` uses hexadecimal encoding" (domains.md:2091), read in its words' ordinary sense, writes each byte of the argument, in order, as two hexadecimal digits, the more significant first: Bytes2Hex of the one byte 0x12 is "12". No sentence names the letter case of a digit a to f, so at an argument holding such a digit the value is one String no sentence names: Bytes2Hex of the one byte 0xab is one of "ab", "aB", "Ab" and "AB", each a hypothesis, not a reading. No sentence says that one case is used at every argument. The ordinary sense of "hexadecimal encoding" is the step most open to reversal (reason (3)); reversed, every value is one String no sentence names, and the entry stays settled.'''
+points = [
+  { at = "Bytes2Hex of the one byte 0x12", value = '"12"' },
+  { at = "Bytes2Hex of the one byte 0xab", value = 'one String no sentence names; under the ordinary sense, one of "ab", "aB", "Ab", "AB"' },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The declaration. Bytes2Hex(Bytes) is declared function and total, with hook(BYTES.bytes2hex), of sort String (2095): it has exactly one value at every argument (manual:546-551; kk:t296-total-silent-hook (1)), so no value is never a candidate (kk:t296-total-silent-hook (4)). The hook gives the production the operation as K's text states it, and nothing else (kk:t405-hook-attribute A).
+(2) What is stated. The conversions' paragraph says of Bytes2Hex only that it "uses hexadecimal encoding" (2089-2091). A Bytes is a finite sequence of bytes, the integers 0 to 255 (kk:t405-hook-attribute D; 2103-2104). Read in its words' ordinary sense, a hexadecimal encoding of a byte sequence writes each byte as the two base-16 digits of its value, the more significant first, the bytes in their order, and nothing else. So Bytes2Hex of the one byte 0x12 is "12", and Bytes2Hex of the one byte 0xab is a two-character String whose characters are the digit a and the digit b, each in some case.
+(3) The step most open to reversal. "hexadecimal encoding" names no document and no function, and the paragraph says no more of it; two digits per byte, their order, and the absence of a prefix or separator rest on the words' ordinary sense, not on a sentence that defines them. Reversed, no sentence names any value of Bytes2Hex, and each is one String no sentence names, by (1) (kk:t14-total-no-equation's shape, here through kk:t296-total-silent-hook (3)); the entry stays settled. Whether the sentence is a reference of SCHEMA.md 2.2's kind, "A value stated by reference", is not ruled here; it names no external function or document.
+(4) The letter case. No sentence of the text read names the case of the digits a to f, in Bytes2Hex's paragraph or elsewhere. Bytes2Hex being total, its value at an argument holding such a digit is one String that no sentence names (kk:t296-total-silent-hook (3)): "ab", "aB", "Ab" and "AB" are hypotheses at the one byte 0xab, not readings, and the text holds of the value only what holds under each (SCHEMA.md 2.2, "A value the text leaves open"). No sentence says that the case is one for every argument either: the value at each argument is one String, and K's text ties the case at one argument to none at another. The entry adds no reading for either question.
+(5) Coverage. Read: domains.md 1985-2224 (the BYTES section to the K implementation's head); manual 546-551. Located by file name only, over K's builtin directory, docs/ and k-distribution/k-tutorial/: Bytes2Hex in domains.md alone. "No sentence" is of the text read.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2089-2091 (K 7.1.337)"
+quote = "You can convert between a `Bytes` and a `String` in O(N) time. The resulting value is a copy of the original and will not be affected by subsequent mutations of the input or output value. `Bytes2Hex` uses hexadecimal encoding."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2095 (K 7.1.337)"
+quote = "| Bytes2Hex(Bytes)    [function, total, hook(BYTES.bytes2hex)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2103-2104 (K 7.1.337)"
+quote = '''The result is `#False` if `value` is
+not in the range [0..255]'''
