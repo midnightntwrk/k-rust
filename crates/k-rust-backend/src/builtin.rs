@@ -3372,18 +3372,18 @@ fn kequal(
 ) -> HookResult<BuiltinResult> {
     expect_arity(if negate { "KEQUAL.ne" } else { "KEQUAL.eq" }, arguments, 2)?;
     let answer = |left: &Term, right: &Term| {
-        Ok(match evaluate_equality_within_levels(left, right, sort_graph) {
-            Ok(equal) => equal.map(|equal| bool_term(equal != negate)).into(),
-            Err(BeyondNestedSetLevels) => {
-                BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+        let Ok(equal) = evaluate_equality_within_levels(left, right, sort_graph) else {
+            return Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::ArgumentOutOfRange {
                     detail: format!(
                         "the operands hold sets of one size nested in one another more than \
                          {NESTED_SET_LEVELS} levels deep, which the evaluator does not compare \
                          (ticket {NESTED_SET_EQUALITY_DEPTH_TICKET})"
                     ),
-                })
-            }
-        })
+                },
+            ));
+        };
+        Ok(equal.map(|equal| bool_term(equal != negate)).into())
     };
     if let (Some(left), Some(right)) = (
         k_sequence_injection(&arguments[0]),
@@ -4557,7 +4557,9 @@ mod tests {
         let past = at(NESTED_SET_LEVELS + 1);
         for mode in [ReadingMode::Strict, ReadingMode::Default] {
             let Ok((
-                BuiltinResult::Unsupported(reason @ UnsupportedHookReason::ArgumentOutOfRange { .. }),
+                BuiltinResult::Unsupported(
+                    reason @ UnsupportedHookReason::ArgumentOutOfRange { .. },
+                ),
                 readings,
             )) = in_mode(mode, || evaluate(&past))
             else {
