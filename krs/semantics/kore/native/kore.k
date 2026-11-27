@@ -5023,9 +5023,10 @@ module KORE-NATIVE
   // every reading (its "edge empty ranges", decided 2026-11-26): replaceFirst(S, S, "c") is "c" by
   // its description, and its equation (domains.md:1901-1903) makes it substrString(S, 0, 0) +String
   // "c" +String substrString(S, n, n), each one string; so both are "", no reading's choice and no
-  // default (substrEdge, h2Str("")). At the empty S, (0, 0) is no edge of that derivation
-  // (findString("", "", 0) is at no index of "", kk:t172-find-out-of-range's point), and stays
-  // the ticket. At 0 <= B < E beyond the length a silent point (t170 (5)): one string no sentence
+  // default (substrEdge, h2Str("")). At the empty S, (0, 0) is no edge of that derivation: there
+  // the derivation turns on findString("", "", 0), whether the empty string occurs at index 0 = n,
+  // which is kk:t245-rfind-direction's length point (searchAtLength, decided rest), so it derives
+  // no one string, and (0, 0) stays the ticket. At 0 <= B < E beyond the length a silent point (t170 (5)): one string no sentence
   // names, ticketSubstrPast. At B < 0 < E no entry rules: ticketSubstrNeg.
   // No registry row decides t170 or t171, so neither ticket rule is a labelled default (a8's
   // ruling, 2026-11-28). The readings, taken (MUTATIONS.toml): t170-empty-string-taken and
