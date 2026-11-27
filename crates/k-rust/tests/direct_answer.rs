@@ -100,7 +100,12 @@ fn every_malformed_native_program_is_refused_naming_its_entry() {
         }
         seen += 1;
     }
-    assert_eq!(seen, 26, "the native flow's malformed programs");
+    // Not the corpus size, which krs grows: only that the sweep found a program to answer.
+    assert!(
+        seen > 0,
+        "the sweep found no malformed native program under {}",
+        catalogue().join("malformed").display()
+    );
 }
 
 /// A valid text whose load fails is no refusal: validity names no entry, so the load's own error
