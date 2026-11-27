@@ -769,6 +769,7 @@ c131, c132 and c134 (KD-T400, (d) "t400's decided default") are c126's, c114's a
 | `c131-kd400-t397-functional-unselected` | c126's text, k with `functional{}()` and `anywhere{}()` | {k(b)} (functional-axiom; kills `t397-stated-laws-only-taken`, under which k(b)'s one value is unstated and the end `unsupported("KK-WAVE0-L3-UNSTATED")`) |
 | `c132-kd400-t493-injective-unselected` | c114's text, k with `injective{}()` and `anywhere{}()` | {k(b)} (unique-output; kills `t493-attribute-only-taken` and the one-value half of `t493-injectivity-axiom-taken`, each answering `unsupported("KK-WAVE0-L3-UNSTATED")`) |
 | `c134-kd400-t464-total-unselected` | c115's text, f with `total{}()` and `anywhere{}()` | {b} (at-least-one; kills `t464-states-nothing-taken`, under which `\ceil(f(a))` rests on an unstated fact and the end `unsupported("KK-WAVE0-L3-UNSTATED")`) |
+| `c135-kd400-one-value-unselected` | c84's text, d with `anywhere{}()` alone | `unsupported("KK-WAVE0-L3-UNSTATED")` (t400's test leaves d out and no attribute states its one value: the one-value silence control c84 was before KD-T400, a document that reaches `oneValueWhy`'s third rule) |
 
 **Kill matrix of the controls** (`run --full`, under `answer`; a mutation no control kills is left out):
 
