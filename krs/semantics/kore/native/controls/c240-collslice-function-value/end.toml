@@ -4,14 +4,13 @@
 # it from this file.
 module = "C240-COLLSLICE-FUNCTION-VALUE"
 argument = '''
-HOOK-PLAN.md section 5 (e), slice C3 (node COLLSLICE): a Set cell collection's value that a function
-returns stands in a done end as the value itself, in ../SCHEMA.md 2.3's normal form (the COLL-ARG
-probe of 2026-11-28, its start s2).
-The text: c231's signature, with f, a function symbol at (XS) : XS with no hook, and e, f's one
-equation axiom, f(X0) = Y under the premise X0 \in Y. X0 and Y are element variables, so X0 \in Y
+Node COLLSLICE, beside c231: a Set cell collection's value that a function returns stands in a done
+end as the value itself, in ../SCHEMA.md 2.3's normal form (the COLL-ARG probe of 2026-11-28, its
+start s2).
+The text: c231's signature, with f, a function symbol at (XS) : XS with no hook, and e, the sentence
+f(X0) = Y under the premise X0 \in Y, the only axiom. X0 and Y are element variables, so X0 \in Y
 holds exactly where X0 and Y are one element: e states f(v) = v at every element v of XS, f the
-identity at XS (kk:t12-eq-priority-owise [ruling.kore]: e is an equation axiom, its premise and its
-right side read as written). No other axiom. The start is xs(f(xitem(x(1)))).
+identity at XS. The start is xs(f(xitem(x(1)))).
 The signatures, as at c231: XS is a cell collection's sort by kk:t405-hook-attribute [ruling.kore]
 (5)'s reader's test, and xunit, xitem and xconcat are its unit, element and concatenation; the values
 of XS are the finite sets of instances (kk:t34-collection-values at XS).

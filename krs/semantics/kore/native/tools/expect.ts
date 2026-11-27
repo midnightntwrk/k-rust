@@ -1011,7 +1011,7 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   }
   // EXCERPT_TEXT: a case's kore.txt is named as an excerpt and read as one; a file that reads as
   // neither a definition nor an excerpt is refused (a Refusal, not the binding's error).
-  const excerpt = entryText({}, FIXTURE_EXCERPT_CASE);
+  const excerpt = entryText(readToml(path.join(corpusRoot, FIXTURE_EXCERPT_CASE, "entry.toml")), FIXTURE_EXCERPT_CASE);
   report(excerpt !== undefined && excerpt.excerpt && excerpt.file === path.join(FIXTURE_EXCERPT_CASE, "kore.txt"), `excerpt: ${FIXTURE_EXCERPT_CASE} names its kore.txt as an excerpt`, JSON.stringify(excerpt), "its kore.txt, excerpt");
   const readsAs = (text: TextRef): string => {
     try {

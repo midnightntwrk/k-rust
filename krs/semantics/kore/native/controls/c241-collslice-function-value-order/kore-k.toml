@@ -3,10 +3,10 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   HOOK-PLAN.md section 5 (e), slice C3 (node COLLSLICE): a Set cell collection's value that a function
-#   returns is written in a done end in ../SCHEMA.md 2.3's normal form, as one written in place is (c231).
-#   The text: c240's, f the identity at XS by its one equation axiom e (f(X0) = Y under X0 \in Y, X0 and
-#   Y element variables). The start is xs(f(xconcat(xitem(x(2)), xitem(x(1))))).
+#   Node COLLSLICE, beside c231: a Set cell collection's value that a function returns is written in a
+#   done end in ../SCHEMA.md 2.3's normal form, as one written in place is (c231).
+#   The text: c240's, f the identity at XS by its only axiom e (f(X0) = Y under X0 \in Y, X0 and Y
+#   element variables). The start is xs(f(xconcat(xitem(x(2)), xitem(x(1))))).
 #   The items, as at c231: x(2) and x(1) are two instances, apart (\dv{I}("2") and \dv{I}("1") are
 #   literals of two integers, kk:t405-hook-attribute [ruling.kore] (3) and D; x a constructor, one way
 #   by kk:t396-ctor-attribute-alone's registry default constructors-for-sort and every reading of t396
