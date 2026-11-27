@@ -16,9 +16,11 @@
                                          exit 1 for an id that is no reading id of the catalogue
   check.py --readings-report             print, as JSON, the coverage of every reading id: its status
                                          covered-by-default, covered-by-mutant(<names>) or
-                                         uncovered(<why>), an uncovered id's family (the premise
-                                         families of native/PREMISES.toml of the mutants at its
-                                         point, else unclassified) and the count per family, the
+                                         uncovered(<why>), an uncovered id's family (its entry's
+                                         `family`, else unclassified) and its premise families (of
+                                         native/PREMISES.toml, of the mutants at its point, else
+                                         unclassified), the counts per family and per premise
+                                         families, the
                                          mutant names off the rule above and the ratchet's verdict
   check.py --readings-baseline [--waits-on NODE]
                                          write native/READINGS-BASELINE.toml for the present tree,
@@ -145,8 +147,17 @@ REFUSED = 'refused'
 # result, if any, is no evidence on the case's point; ruling.unsupported_ticket names the ticket
 UNSUPPORTED = 'unsupported'
 
-TOP_KEYS = {'id', 'kind', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling', 'reading',
-            'default', 'disposition', 'observe', 'note'}
+TOP_KEYS = {'id', 'kind', 'family', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling',
+            'reading', 'default', 'disposition', 'observe', 'note'}
+# an entry's family (a8, graph v81; SCHEMA.md 2.1, "The families"): the subject matter its point is
+# of, one value of this closed list, written by hand. Outside the ruling hash (ruling_hash reads
+# [ruling] and [[reading]] only) and outside the answer hash. A value outside the list is a schema
+# fault wherever the key stands; a missing key is one wherever some entry of the package carries the
+# key (families_required), so that a package of hand-built entries none of which has one is checked
+# without it, and the run says so
+FAMILY = 'family'
+FAMILIES = ('steps', 'priority', 'equations', 'connectives', 'sorts', 'attributes', 'tokens',
+            'frontend', 'validity', 'integers', 'float', 'strings', 'collections', 'kequal')
 # [[ruling.external_quote]], a passage of a pinned specification an entry relies on (SCHEMA.md 2.2,
 # "A value stated by reference"), inside [ruling] and so inside the ruling hash, but for `verified`,
 # which records a tool's check (ruling_hash): every key is required; `verified` is a bool, the other
@@ -265,9 +276,10 @@ def basis_faults(basis, where):
     return out
 
 
-def schema_faults(entry, directory, index, parameters=None):
-    """The schema faults of a parsed entry.toml; `index` gives the status of every entry by id, and
-    `parameters`, where given, the ids of the entries whose [default] names each parameter."""
+def schema_faults(entry, directory, index, parameters=None, family_required=False):
+    """The schema faults of a parsed entry.toml; `index` gives the status of every entry by id,
+    `parameters`, where given, the ids of the entries whose [default] names each parameter, and
+    `family_required` whether a missing `family` is a fault (families_required)."""
     out = []
     cid = os.path.basename(directory)
     kind = entry.get('kind')
@@ -281,6 +293,11 @@ def schema_faults(entry, directory, index, parameters=None):
         out.append(f'the id of a {kind} has the form {"cNN-name" if kind == "case" else "tNN-name"}')
     if os.path.basename(os.path.dirname(directory)) != KIND_DIR[kind]:
         out.append(f'a {kind} entry stands under {KIND_DIR[kind]}/')
+    if FAMILY in entry:
+        if entry[FAMILY] not in FAMILIES:
+            out.append(f'family {entry[FAMILY]!r} is not one of {", ".join(FAMILIES)}')
+    elif family_required:
+        out.append('no family')
     if not is_text(entry.get('subject')):
         out.append('no subject')
     if 'retro' in entry and not is_texts(entry['retro']):
@@ -1218,7 +1235,8 @@ CONTROLS = 'controls'
 PICK_WITHOUT_CONTROL = 'pick-without-control'
 BASELINE_FILE = 'READINGS-BASELINE.toml'
 PREMISES_FILE = 'PREMISES.toml'
-# the family of an uncovered id no mutant at its point gives a premise family to
+# the family of an uncovered id whose entry carries none, and its premise families where no mutant
+# at its point gives one
 UNCLASSIFIED = 'unclassified'
 # the node of an uncovered id the baseline does not know yet (--readings-baseline without
 # --waits-on): written visibly, and a ratchet fault until a node replaces it
@@ -1295,11 +1313,11 @@ def premise_families(package):
     return order, {m: ps for m, ps in table.items() if is_texts(ps)}
 
 
-def families_of(ids, package):
-    """point name -> the family of its readings (a8, graph v79): the premise families
-    (native/PREMISES.toml) of the mutants that take a reading id of the point, joined by '+' in the
-    declared order, else UNCLASSIFIED. Neither entry.toml nor a registry row has a field that
-    classifies an entry, so this is the one structural route; no prose is read."""
+def premise_families_of(ids, package):
+    """point name -> the premise families of its readings (a8, graph v79), a secondary detail
+    since the entry's own `family` (a8, graph v81): the premise families (native/PREMISES.toml) of
+    the mutants that take a reading id of the point, joined by '+' in the declared order, else
+    UNCLASSIFIED. No prose is read."""
     order, premises = premise_families(package)
     rank = {p: i for i, p in enumerate(order)}
     found = {}
@@ -1606,6 +1624,7 @@ def reading_coverage(package, registry=None):
             name = mutant_name(eid, reading, point)
             by_name.setdefault(name, []).append(hypothesis)
             ids.append({'id': hypothesis, 'entry': eid, 'point': point_name, 'reading': reading,
+                        FAMILY: entry[FAMILY] if entry.get(FAMILY) in FAMILIES else UNCLASSIFIED,
                         'default': default_reading(entry, point) == reading,
                         'policy_pick': reading in policy_picks(entry, point),
                         'mutant_name': name, 'readings_row': hypothesis in rows,
@@ -1689,18 +1708,24 @@ def reading_coverage(package, registry=None):
     counts = dict.fromkeys(STATUS_CLASSES, 0)
     for row in ids:
         counts[status_class(row['status'])] += 1
-    family_of = families_of(ids, package)
-    families = {}
+    # the family of an uncovered id is its entry's `family` (UNCLASSIFIED where it has none); its
+    # premise families, by the mutants at its point, are a secondary detail
+    premise_of = premise_families_of(ids, package)
+    families, premise_families = {}, {}
     for row in ids:
+        family = row.pop(FAMILY)
         if status_class(row['status']) == UNCOVERED:
-            row['family'] = family_of[row['point']]
-            families[row['family']] = families.get(row['family'], 0) + 1
+            row[FAMILY] = family
+            row['premise_families'] = premise_of[row['point']]
+            families[family] = families.get(family, 0) + 1
+            premise_families[row['premise_families']] = premise_families.get(row['premise_families'], 0) + 1
     evidence_rows = {mid: {'entry': evidence[mid], 'killed': mid in killed,
                            'status': 'covered' if mid in killed else UNCOVERED}
                      for mid, _ in mutations if mid in evidence}
     hypothesis_ids = sorted(blocks)
     return {'counts': counts, 'ids': ids,
             'families': dict(sorted(families.items(), key=lambda kv: (-kv[1], kv[0]))),
+            'premise_families': dict(sorted(premise_families.items(), key=lambda kv: (-kv[1], kv[0]))),
             'evidence_mutants': evidence_rows,
             'premcheck': prem,
             'hypotheses_without_readings_row': [h for h in hypothesis_ids if h not in rows],
@@ -1828,6 +1853,9 @@ def readings_lines(report, verdict):
              '(check.py --readings-report)']
     lines.append('readings families of the uncovered ids: '
                  + (', '.join(f'{f} {n}' for f, n in report['families'].items()) or 'none')
+                 + " (each entry's family)")
+    lines.append('readings premise families of the uncovered ids: '
+                 + (', '.join(f'{f} {n}' for f, n in report['premise_families'].items()) or 'none')
                  + ' (native/PREMISES.toml, by the mutants at each point)')
     lines += [f'premcheck: FAIL {f}' for f in prem['faults']]
     lines.append(f'premcheck: {len(prem["cites"])} defaults and {len(prem["policies"])} policies '
@@ -2031,15 +2059,16 @@ def load(directory):
         return None, f'entry.toml does not parse: {err}'
 
 
-def check_entry(directory, index, live=None, open_points=None, parameters=None):
+def check_entry(directory, index, live=None, open_points=None, parameters=None, family_required=False):
     """Judge one entry. Returns (passes, line, status, the implementations that differ as recorded).
     `open_points` is KCore's registry rows, None where the registry rule is skipped; `parameters`
-    gives the entries that name each parameter (parameters_of), None where not checked."""
+    gives the entries that name each parameter (parameters_of), None where not checked;
+    `family_required` whether the entry must carry a family (families_required)."""
     cid = os.path.basename(directory)
     entry, fault = load(directory)
     if entry is None:
         return False, f'{cid}: FAIL schema: {fault}', None, []
-    faults = schema_faults(entry, directory, index, parameters)
+    faults = schema_faults(entry, directory, index, parameters, family_required)
     if faults:
         return False, f'{cid}: FAIL schema: ' + '; '.join(faults), None, []
     status = entry['ruling']['status']
@@ -2088,6 +2117,15 @@ def index_of(package):
         ruling = (entry or {}).get('ruling')
         index[os.path.basename(d)] = ruling.get('status') if isinstance(ruling, dict) else None
     return index
+
+
+def families_required(package):
+    """Whether every entry must carry a family: some entry of the package carries the key."""
+    for d in entries_of(package):
+        entry, _ = load(d)
+        if isinstance(entry, dict) and FAMILY in entry:
+            return True
+    return False
 
 
 def krust():
@@ -2203,6 +2241,10 @@ def main(args, package=PACKAGE):
     entries = [os.path.abspath(e) for e in entries]
     index = index_of(package)
     parameters = parameters_of(package)
+    family_required = families_required(package)
+    if not family_required:
+        print('families: skipped: no entry of the package carries a family, so none is required '
+              '(SCHEMA.md 2.1, "The families")')
     registry = open_points_path(package)
     open_points, fault = load_open_points(registry)
     registry_fine = fault is None
@@ -2229,7 +2271,7 @@ def main(args, package=PACKAGE):
         if run and os.path.exists(os.path.join(e, 'kore.pgm')) and not is_unsupported(e):
             live, ms = run_interpreter(e, exe, kc)
             total_ms += ms
-        ok, line, status, differing = check_entry(e, index, live, open_points, parameters)
+        ok, line, status, differing = check_entry(e, index, live, open_points, parameters, family_required)
         passed += ok
         if status:
             statuses[status] += 1

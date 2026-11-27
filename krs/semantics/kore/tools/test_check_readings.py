@@ -501,34 +501,64 @@ picks = ["rest", "right-own"]
 
 
 class Family(unittest.TestCase):
-    """An uncovered id's family: the PREMISES.toml families of the mutants at its point."""
+    """An uncovered id's family: its entry's `family` (a8, graph v81), else unclassified; and, as a
+    secondary detail, the PREMISES.toml families of the mutants at its point."""
     PREMISES = ('premises = ["ends", "order", "collections"]\n[mutations]\n'
                 't91-second-taken = ["collections", "ends"]\nsecond-wins = ["order"]\n')
 
-    def test_families_by_the_mutants_at_the_point(self):
+    @staticmethod
+    def of(text, family):
+        """The entry `text` with `family` inserted after its kind line."""
+        return text.replace('kind = "text"\n', f'kind = "text"\nfamily = "{family}"\n', 1)
+
+    def test_family_of_the_entry(self):
+        p = Package([self.of(ONE, 'collections'), self.of(SEVERAL, 'priority')],
+                    mutations=mutation('t91-second-taken', 'x'), premises=self.PREMISES)
+        report = p.report()
+        rows = {r['id']: r for r in report['ids']}
+        self.assertEqual(rows['kk:t91-one-point#first']['family'], 'collections')
+        self.assertEqual(rows['kk:t92-several-points/left#rest']['family'], 'priority')
+        self.assertEqual(report['families'], {'collections': 3, 'priority': 3})
+        lines = check.readings_lines(report, check.ratchet(report, None))
+        self.assertIn("readings families of the uncovered ids: collections 3, priority 3 (each entry's family)",
+                      lines)
+
+    def test_entry_without_family_is_unclassified(self):
+        p = Package([ONE, self.of(SEVERAL, 'priority')], mutations=mutation('t91-second-taken', 'x'))
+        report = p.report()
+        self.assertEqual(report['families'], {'priority': 3, 'unclassified': 3})
+
+    def test_value_outside_the_list_is_unclassified_in_the_report(self):
+        # the schema fault is check.py's run's; the report counts the id as unclassified
+        p = Package([self.of(ONE, 'no-such-family')], mutations=mutation('t91-second-taken', 'x'))
+        self.assertEqual(p.report()['families'], {'unclassified': 3})
+
+    def test_premise_families_by_the_mutants_at_the_point(self):
         p = Package([ONE, SEVERAL], mutations=mutation('t91-second-taken', 'x'), premises=self.PREMISES)
         report = p.report()
         rows = {r['id']: r for r in report['ids']}
         # the mutant takes second; first and third are of its point
-        self.assertEqual(rows['kk:t91-one-point#first']['family'], 'ends+collections')
-        self.assertEqual(rows['kk:t91-one-point#third']['family'], 'ends+collections')
-        self.assertEqual(rows['kk:t92-several-points/left#rest']['family'], 'unclassified')
-        self.assertEqual(report['families'], {'unclassified': 3, 'ends+collections': 3})
+        self.assertEqual(rows['kk:t91-one-point#first']['premise_families'], 'ends+collections')
+        self.assertEqual(rows['kk:t91-one-point#third']['premise_families'], 'ends+collections')
+        self.assertEqual(rows['kk:t92-several-points/left#rest']['premise_families'], 'unclassified')
+        self.assertEqual(report['premise_families'], {'unclassified': 3, 'ends+collections': 3})
         lines = check.readings_lines(report, check.ratchet(report, None))
-        self.assertIn('readings families of the uncovered ids: ends+collections 3, unclassified 3 '
+        self.assertIn('readings premise families of the uncovered ids: ends+collections 3, unclassified 3 '
                       '(native/PREMISES.toml, by the mutants at each point)', lines)
 
     def test_covered_ids_have_none(self):
         text = "kk:t91-one-point's reading second taken as the ruling"
-        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'),
-                    premises=self.PREMISES)
+        p = Package([self.of(ONE, 'collections')], mutations=mutation('second-wins', text),
+                    lock=verdict('second-wins'), premises=self.PREMISES)
         rows = {r['id']: r for r in p.report()['ids']}
         self.assertNotIn('family', rows['kk:t91-one-point#second'])
-        self.assertEqual(rows['kk:t91-one-point#first']['family'], 'order')
+        self.assertNotIn('premise_families', rows['kk:t91-one-point#second'])
+        self.assertEqual(rows['kk:t91-one-point#first']['family'], 'collections')
+        self.assertEqual(rows['kk:t91-one-point#first']['premise_families'], 'order')
 
     def test_no_premises_file(self):
         p = Package([ONE], mutations=mutation('t91-second-taken', 'x'))
-        self.assertEqual(p.report()['families'], {'unclassified': 3})
+        self.assertEqual(p.report()['premise_families'], {'unclassified': 3})
 
 
 class Mutant(unittest.TestCase):
