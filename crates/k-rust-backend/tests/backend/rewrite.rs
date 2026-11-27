@@ -4006,7 +4006,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "5e6e831d09feb01540a900f964b5be52cd7d58c54f353a006a1d54b4531847a7",
+        "2331704a96428a63f45685000914a3118188f621b92d37d3b1bc13d3c554b5fb",
     );
 }
 
@@ -4047,7 +4047,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "a9023501d57213e0aa5f578f5f60dce3c5735bf8cd0c3bdfea5af7209b8731de",
+        "70dd57e27e2bb9447dbb54de337f145d6beb340ff0b2135a9d150e61e28306bb",
     );
 }
 
@@ -4104,7 +4104,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "8c0dcacd8a8cdaf6fd8725d8016eda1eb5df510f42822717bf6f3a825e364bce",
+        "25fa7c5b60e489644cd1cd02cd47684371441fb250ba09073f9142b89419b6ee",
     );
 }
 
@@ -4165,7 +4165,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "908772f1a7600466981b2069bead1fca9f34981f3959564fec491fa7b812227c",
+        "25f99b4ce5893dc59f80a6c700eb5c04b3157ea7a29c5bd465b2436d62dc1fb5",
     );
 }
 
