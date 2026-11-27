@@ -1,6 +1,7 @@
 import KcoreSpec.TieCheck
 import KcoreSpec.TieUnion
 import KcoreSpec.ModelEmptyInhabited
+import KcoreSpec.FallbackScalar
 
 /-!
 # Which schema premises follow from the text?
@@ -17,8 +18,8 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 | Parameter graph (Faithful.lean:360–365) | N | The arity of the declaration (Kore/Translate.lean:359) bounds the result. At an unimplemented non-raw parameter, `paramVal` reads the supplied interpretation (Evaluation.lean:237). No theory member assigns that interpretation to the parameter. |
 | Value item (Faithful.lean:366–367) | C | At every Int, String and Bool spelling for which t405 states singleton denotation. Bytes alone need not have any literal singleton. |
 | Distinctness (Faithful.lean:368–371) | C | At every pair distinguished by the Int, Bool or String sentences (Spec.lean:621,655,771). Bytes alone need not distinguish even two different byte strings. |
-| Silent hook (Faithful.lean:758–762) | C | If every registry head with a silent key is detached, no such graph is own. At a retained silent point the literal hook convention emits nothing (Spec.lean:924–934). The hook reading at foreign and cell sorts supplies only the specified nilpotence (Spec.lean:569,919). |
-| Fallback equation (Faithful.lean:763–765) | C | Generated sort predicates have a clause which cannot fail (E, ModelEmptyInhabited.lean:854). For user functions, check a catch-all clause or coverage by unconditional typed pattern rows. Otherwise the priority equations (SpecConv.lean:1522,1642) leave uncovered calls open. |
+| Silent hook (Faithful.lean:758–762) | C | A detached head has no own graph. A retained head total on well-sorted inputs has no silent fallback instance. At a retained silent point the literal hook convention emits nothing (Spec.lean:924–934). The hook reading at foreign and cell sorts supplies only the specified nilpotence (Spec.lean:569,919). |
+| Fallback equation (Faithful.lean:763–765) | C | Generated sort predicates have a clause which cannot fail (E, ModelEmptyInhabited.lean:854). For user functions, check a catch-all clause or coverage by typed pattern rows, integer comparison regions, or both Boolean arguments. Otherwise the priority equations (SpecConv.lean:1522,1642) leave uncovered calls open. |
 
 ## Discharged obligations
 
@@ -26,12 +27,14 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 * `graph_of_literalGraphCheck` gives a positive hook or parameter graph at the checked tuple.
   `literalGraphCheck` checks the applied head's arity, the sorted equation for the proposed result, and the declared argument and result sorts.
   The equation may come from an in-reach hook declaration or a finite theory sentence. The theorem applies when the proposed result is the one returned by `hook` or `paramVal`.
+* `graph_of_literalUndefinedCheck` proves the bottom graph from a written sorted undefinedness sentence and the application arity.
 * `value_of_domainLiteral` and `distinct_of_domainLiterals` discharge t405 (3) at the hooked declaration, independently of written occurrences.
   `value_of_statedLiteral` and `distinct_of_statedLiterals` also apply where the text supplies the corresponding sorted sentence, including at Float and Bytes.
   `hookSpec` contains no general singleton or apartness family at Float or Bytes.
 * `silentHook_not_own` eliminates the silent disjunct under `silentHooksDetached`.
   `exists_not_fails_of_functionsCovered` eliminates the equation disjunct under `functionsCovered`, using `EmptyInh.sortPreds_noFail` for generated predicates.
-  Together `schemaFallback_of_checks` gives the entire `SchemaFallback`. Both checks run beside the tie and inspect declarations and clause syntax.
+  `schemaFallback_of_coverage` also admits a retained head where `hook_total` rules out a missing result.
+  The checks run beside the tie and inspect declarations and clause syntax.
 
 ## Not entailed, and why (the claim lists these; owner, 2026-11-25)
 
@@ -221,12 +224,9 @@ def silentHooksDetached (k : Kore.Definition) : Bool :=
   let ds := detSyms k
   hookSigs.all fun sig => !silentKey sig.name || ds.contains sig.name
 
-/-- Under the head check, the left side of a silent graph already mentions a detached name. -/
-theorem silentHook_not_own (h : silentHooksDetached k = true) {sig : CtorSig} (hs : sig ∈ hookSigs)
-    {vs : List GroundTerm} (hp : silent sig.name vs = true) (rhs : P) :
+private theorem hookGraph_not_own {sig : CtorSig} (hs : sig ∈ hookSigs)
+    (hd : sig.name ∈ detSyms k) (vs : List GroundTerm) (rhs : P) :
     own k c (KoreAML.den (symApp c sig.name (GroundTerm.koreList c vs)) ≡ rhs) = false := by
-  have hd : sig.name ∈ detSyms k := by
-    simpa [silentKey_of_silent hp] using List.all_eq_true.mp h sig hs
   have hn : DetachedB.isName c (detSorts k) (detSyms k) (.symbol (c.symName sig.name)) = true :=
     DetachedB.isName_iff.mpr (.inr ⟨sig.name, hd, rfl⟩)
   unfold own
@@ -234,6 +234,22 @@ theorem silentHook_not_own (h : silentHooksDetached k = true) {sig : CtorSig} (h
   change (DetachedB.clean c _ _ (KoreAML.den (KoreAML.ap _ _)) && _) = false
   rw [DetachedB.clean_ap, hn]
   rfl
+
+/-- Under the head check, the left side of a silent graph already mentions a detached name. -/
+theorem silentHook_not_own (h : silentHooksDetached k = true) {sig : CtorSig} (hs : sig ∈ hookSigs)
+    {vs : List GroundTerm} (hp : silent sig.name vs = true) (rhs : P) :
+    own k c (KoreAML.den (symApp c sig.name (GroundTerm.koreList c vs)) ≡ rhs) = false := by
+  have hd : sig.name ∈ detSyms k := by
+    simpa [silentKey_of_silent hp] using List.all_eq_true.mp h sig hs
+  exact hookGraph_not_own hs hd vs rhs
+
+/-- A retained silent key needs no fallback if the fixed hook returns a value on every
+well-sorted tuple. In particular this covers Bytes2Int at the checked BYTES enum shapes. -/
+def silentHooksCovered (k : Kore.Definition) (c : Semantics) : Bool :=
+  let ds := detSyms k
+  let shapes := c.shapesOK
+  hookSigs.all fun sig =>
+    !silentKey sig.name || ds.contains sig.name || (shapes && !partialHooks.contains sig.name)
 
 /-- A nullary unconditional clause, or an unconditional clause with the sole argument X of its sort. -/
 def coversFnArgs (fn : Fn) (cl : Clause) : Bool :=
@@ -261,9 +277,10 @@ private theorem mem_fallbackRows {fn : Fn} {r : List Term} (h : r ∈ fallbackRo
   obtain ⟨⟨⟨hr, hp⟩, ht⟩, hn⟩ := hrow
   exact ⟨cl, hm, hr, Cond.eq_top_of_isTop hp, ht, nodup_of_eq_true hn, rfl⟩
 
-/-- A single catch-all clause or exhaustive constructor and injection rows cover the arguments. -/
+/-- A single catch-all clause, exhaustive constructor/injection rows, or exhaustive unary scalar guards. -/
 def functionArgsCovered (c : Semantics) (fn : Fn) : Bool :=
-  fn.clauses.any (coversFnArgs fn) || c.covers (Semantics.coverFuel fn) fn.args (fallbackRows c fn)
+  fn.clauses.any (coversFnArgs fn) || c.covers (Semantics.coverFuel fn) fn.args (fallbackRows c fn) ||
+    (FallbackScalar.intCovered c fn || FallbackScalar.boolCovered c fn)
 
 /-- User functions have covering clauses. Generated predicates are covered by construction. -/
 def functionsCovered (c : Semantics) : Bool :=
@@ -293,7 +310,12 @@ theorem exists_not_fails_of_functionsCovered (h : functionsCovered c = true)
     {fn : Fn} (hf : fn ∈ c.allFns) {vs : List GroundTerm} (hvs : c.sortsOf vs = some fn.args) :
     ∃ cl ∈ fn.clauses, ¬ Fails c vs cl := by
   rcases List.mem_append.mp hf with hu | hg
-  · rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp h fn hu) with hcl | hrows
+  · rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp h fn hu) with hpat | hscalar
+    case inr =>
+      rcases Bool.or_eq_true_iff.mp hscalar with hi | hb
+      · exact FallbackScalar.intCovered_sound hi hvs
+      · exact FallbackScalar.boolCovered_sound hb hvs
+    rcases Bool.or_eq_true_iff.mp hpat with hcl | hrows
     · exact exists_not_fails_of_catchAll hvs hcl
     · have ht : ∀ r ∈ fallbackRows c fn, ∃ vars, RowTyped c vars fn.args r := by
         intro r hr
@@ -321,6 +343,22 @@ theorem schemaFallback_of_checks (hh : silentHooksDetached k = true) (hf : funct
   · obtain ⟨cl, hc, hn⟩ := exists_not_fails_of_functionsCovered hf hfn hvs
     exact (hn (hall cl hc)).elim
 
+/-- Discharge fallback without detaching a retained total hook. At its well-sorted tuples
+the fixed hook has an answer, contradicting the silent disjunct's missing answer. -/
+theorem schemaFallback_of_coverage (hh : silentHooksCovered k c = true) (hf : functionsCovered c = true) :
+    SchemaFallback Rs Cs Hs k c := by
+  rintro M _ I _ φ (⟨sig, vs, hs, hvs, hnone, hp, rfl⟩ | ⟨fn, vs, hfn, hvs, hall, _⟩) hown
+  · have hc := List.all_eq_true.mp hh sig hs
+    simp only [silentKey_of_silent hp, Bool.not_true, Bool.false_or, Bool.or_eq_true,
+      List.contains_iff_mem, Bool.and_eq_true, Bool.not_eq_true'] at hc
+    rcases hc with hd | ⟨hshape, htotal⟩
+    · exact Bool.noConfusion ((own_of_clean hown).symm.trans (hookGraph_not_own hs hd vs _))
+    · obtain ⟨v, hv⟩ := hook_total hshape sig hs htotal vs hvs
+      rw [hnone] at hv
+      cases hv
+  · obtain ⟨cl, hc, hn⟩ := exists_not_fails_of_functionsCovered hf hfn hvs
+    exact (hn (hall cl hc)).elim
+
 /-- The schema goals left by the forward tie. Literal arity is proved for every input.
 The fallback goal remains only where the two sufficient coverage checks do not both pass. -/
 inductive SchemaGoal where
@@ -329,7 +367,7 @@ inductive SchemaGoal where
   deriving DecidableEq, Repr
 
 def schemaGoals (k : Kore.Definition) (c : Semantics) : List SchemaGoal :=
-  .domains :: (if silentHooksDetached k && functionsCovered c then [] else [.fallback])
+  .domains :: (if silentHooksCovered k c && functionsCovered c then [] else [.fallback])
 
 /-- The exact entailment that discharges a reported goal under the selected readings. -/
 def SchemaGoal.Holds (goal : SchemaGoal) (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
@@ -343,8 +381,8 @@ theorem schemas_of_goals
     (h : ∀ g ∈ schemaGoals k c, g.Holds Rs Cs Hs k c) :
     SchemaDvArity Rs Cs Hs k c ∧ SchemaDomains Rs Cs Hs k c ∧ SchemaFallback Rs Cs Hs k c := by
   refine ⟨schemaDvArity, h .domains List.mem_cons_self, ?_⟩
-  by_cases hc : (silentHooksDetached k && functionsCovered c) = true
-  · exact schemaFallback_of_checks (Bool.and_eq_true_iff.mp hc).1 (Bool.and_eq_true_iff.mp hc).2
+  by_cases hc : (silentHooksCovered k c && functionsCovered c) = true
+  · exact schemaFallback_of_coverage (Bool.and_eq_true_iff.mp hc).1 (Bool.and_eq_true_iff.mp hc).2
   · exact h .fallback (by simp [schemaGoals, hc])
 
 /-- The signature declares the literal's nullary sort. -/
@@ -702,6 +740,53 @@ theorem graph_of_literalGraphCheck {f : KCore.Sym} {xs : List (Srt × Lit)} {s :
     exact (hag a ((interp_inhOf_of hS).mp ht)).mp ha
   · intro ha
     exact (hag a (hin e a ha)).mpr ha
+
+/-- The sorted sentence saying that an application at these literal arguments is undefined. -/
+private def literalUndefinedPrem (c : Semantics) (f : KCore.Sym) (xs : List (Srt × Lit)) (s : Srt) : P :=
+  let R : P := .evar ⟨1⟩
+  guarded [sortGuard ⟨1⟩] (sNot R (sCeil (KCore.sortP (c.sortName s)) R (literalApp c f xs)) ≡ inhOf R)
+
+/-- Check the text's undefinedness sentence and the arity that bounds its application.
+Silence alone supplies neither a sentence nor this certificate. -/
+def literalUndefinedCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
+    (c : Semantics) (f : KCore.Sym) (xs : List (Srt × Lit)) (s : Srt) : Bool :=
+  let sentences := textSentences Rs Cs k
+  literalSortDeclared k (c.sortName s) &&
+    xs.all (fun (t, _) => literalSortDeclared k (c.sortName t)) &&
+    certify1 sentences (literalAppArity c f xs s) &&
+    certify1 sentences (literalUndefinedPrem c f xs s)
+
+/-- The text entails the full AML bottom graph where it states sorted undefinedness.
+This discharges an actual silent graph with empty fallback whenever the check passes. -/
+theorem graph_of_literalUndefinedCheck {f : KCore.Sym} {xs : List (Srt × Lit)} {s : Srt}
+    (h : literalUndefinedCheck Rs Cs k c f xs s = true)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵ (KoreAML.den (symApp c f (GroundTerm.koreList c (xs.map fun (t, v) => .dv t v))) ≡ ⊥) := by
+  obtain ⟨⟨⟨hr, hx⟩, har⟩, hn⟩ := (by simpa only [literalUndefinedCheck, Bool.and_eq_true] using h)
+  obtain ⟨σ, hσ, hS, ⟨n, hnS⟩, _⟩ := literal_in_sort "" hr hI
+  have hD := defOK_of (sat_definedness hI)
+  have hc := hI _ (theory_ceilDef k)
+  have hclosed : Closed (literalApp c f xs) := (symHead_closed f).appList (by
+    intro p hp
+    obtain ⟨⟨_, _⟩, _, rfl⟩ := List.mem_map.mp hp
+    exact (Closed.sym _).app (Closed.sym _))
+  change I ⊧ᴵ (tr ⟨[], []⟩ _ ≡ ⊥)
+  rw [tr_symApp, trArgs_appList, DetachedB.koreList_map]
+  simp only [List.map_map]
+  change I ⊧ᴵ (literalApp c f xs ≡ ⊥)
+  intro e m
+  let u : Valuation M := ⟨fun _ => σ, e.evalSvar⟩
+  have hR : ∀ a, (Pattern.evar ⟨1⟩ : P).interpret I u a ↔ a = σ := fun _ => Iff.rfl
+  have law := certify1_sound hn (sat_textSentences hI) u n
+    ((interp_member hD).mpr (interp_sortsDomain.mpr hσ))
+  have hneg := (interp_sNot.mp (((interp_equal hD).mp law n).mpr ((interp_inhOf_of hR).mpr hnS))).1
+  have htyped := fun a (ha : (literalApp c f xs).interpret I u a) =>
+    (interp_inhOf_of hS).mp (literalApp_in_sort hI hx (certify1_sound har (sat_textSentences hI)) u ha)
+  apply (interp_equal hD).mpr
+  intro a
+  refine ⟨fun ha => ?_, False.elim⟩
+  exact hneg ((interp_sCeil (S := KCore.sortP (c.sortName s)) (S' := .evar ⟨1⟩) (e := u)
+    hD hc hS hR hσ hσ htyped n).mpr ⟨⟨a, (hclosed.interp e u a).mp ha⟩, hnS⟩)
 
 /-- A fixed declaration at which t405 supplies the graph on scalar literals.
 The head, argument and result sorts agree with the application used by the executor. -/
