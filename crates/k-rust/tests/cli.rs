@@ -15011,24 +15011,32 @@ fn claim_report(output: &str, spec: &str, claim: &str) -> Vec<String> {
 /// (`builtin::withheld_in_proof`) says so in kprove's report: one `open value` line per hook and
 /// class, at the leaf's other reasons, naming the hook and the class, followed by one
 /// occurrence. The application is found in the leaf's configuration (a `Float2Int` tie,
-/// `float-rounding`; `findString` from a start past its haystack, `outside-domain`) and in its
+/// `float-rounding`; `rfindString` from a start past its haystack, `outside-domain`) and in its
 /// path condition (`cond-tie`, whose configuration holds none). Two applications of one hook and
 /// class make one line (`two-ties`). Only the report changes: a proven claim (`f2i-near`), a
 /// certified disproof (`f2i-wrong`), a claim whose leaves hold only determined values
 /// (`fnd-wrong`) and one whose `Float2Int` has a symbolic argument, which the proof does not
 /// evaluate and so withholds nothing from (`f2i-symbolic`), print no such line, and every
-/// verdict is the one the proof gives without the names.
+/// verdict is the one the proof gives without the names. `findString` past its haystack
+/// (`fnd-past`) is no class but the open point find-past-end (KCore's row of
+/// kk:t172-find-out-of-range, default `rest`): not proven, and no open-value line.
+///
+/// Moved: `fnd-outside`, `findString("abc", "b", 5)`, was the `outside-domain` case here; past
+/// the length it is find-past-end, no class, so `rfnd-outside` takes its place and `fnd-past`
+/// keeps the application as a contrast.
 #[test]
 fn kprove_names_the_open_values_a_not_proven_leaf_holds() {
     let source = r#"
 module NAMED
   imports DOMAINS
   imports FLOAT
-  syntax Pgm ::= f2i(Float) | two(Float, Float) | fnd(String, Int) | g(Float) | r(KItem)
+  syntax Pgm ::= f2i(Float) | two(Float, Float) | fnd(String, Int) | rfnd(String, Int) | g(Float)
+               | r(KItem)
   configuration <k> $PGM:Pgm </k>
   rule f2i(F) => r(Float2Int(F))
   rule two(F, G) => r(Float2Int(F) +Int Float2Int(G))
   rule fnd(S, I) => r(findString(S, "b", I))
+  rule rfnd(S, I) => r(rfindString(S, "b", I))
   rule g(F) => r(1) requires Float2Int(F) ==Int 2
   rule g(F) => r(2) requires Float2Int(F) =/=Int 2
 endmodule
@@ -15037,7 +15045,8 @@ module NAMED-SPEC
   imports NAMED
   claim [f2i-tie]: <k> f2i(2.5) => r(2) </k>
   claim [two-ties]: <k> two(2.5, 3.5) => r(6) </k>
-  claim [fnd-outside]: <k> fnd("abc", 5) => r(-1) </k>
+  claim [rfnd-outside]: <k> rfnd("abc", 5) => r(1) </k>
+  claim [fnd-past]: <k> fnd("abc", 5) => r(-1) </k>
   claim [cond-tie]: <k> g(2.5) => r(1) </k>
   claim [f2i-near]: <k> f2i(2.4) => r(2) </k>
   claim [f2i-wrong]: <k> f2i(2.4) => r(3) </k>
@@ -15070,10 +15079,10 @@ endmodule
             "LblFloat2Int",
         ),
         (
-            "fnd-outside",
-            "STRING.find",
+            "rfnd-outside",
+            "STRING.rfind",
             "outside-domain",
-            "LblfindString",
+            "LblrfindString",
         ),
         (
             "cond-tie",
@@ -15108,14 +15117,14 @@ endmodule
         "disproved",
         "{output}"
     );
-    for claim in ["fnd-wrong", "f2i-symbolic"] {
+    for claim in ["fnd-wrong", "f2i-symbolic", "fnd-past"] {
         assert_ne!(
             claim_verdict(&verdicts, claim, &output),
             "proven",
             "{claim}: {output}"
         );
     }
-    for claim in ["f2i-near", "f2i-wrong", "fnd-wrong", "f2i-symbolic"] {
+    for claim in ["f2i-near", "f2i-wrong", "fnd-wrong", "f2i-symbolic", "fnd-past"] {
         assert_eq!(open_lines(claim), [], "{claim}: {output}");
     }
 }

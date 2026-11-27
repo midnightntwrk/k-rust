@@ -546,11 +546,11 @@ fn a_marks_answer_names_its_row() {
     let on_path = cause(
         json!({}),
         json!([{"state": "a", "depth": 1, "trace": [], "diagnostics": [{
-            "kind": "implementation-chosen-value", "hook": "STRING.substr",
-            "class": "outside-domain", "row": "substr-off-range"}]}]),
+            "kind": "implementation-chosen-value", "hook": "STRING.rfind",
+            "class": "outside-domain", "row": "find-start-off-range"}]}]),
     );
     assert!(
-        on_path.contains("(outside-domain, row substr-off-range)"),
+        on_path.contains("(outside-domain, row find-start-off-range)"),
         "{on_path}"
     );
 }
