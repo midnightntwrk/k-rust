@@ -247,12 +247,61 @@ pub fn pending(name: &str) -> Option<&'static PendingRow> {
     PENDING_ROWS.iter().find(|row| row.name == name)
 }
 
-/// Every row of the shared set: the registry's ([`PARAMETERS`]), in its order, then the
-/// pending ones ([`PENDING_ROWS`]).
+/// A registry row whose point is met in krust's K frontend (`crates/k-rust`: the loader, the
+/// token grammar, kompile) and nowhere in the backend's steps, so it is no
+/// [`Parameter`]: no step reads it, no [`crate::open_point::ReadingScope`] records it, and
+/// [`PARAMETERS`], the mirror of what the backend reads, leaves it out. It has a disposition
+/// like every other row of the shared set ([`DISPOSITIONS`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FrontendRow {
+    /// The row's registry name.
+    pub name: &'static str,
+    /// The row's catalogue entry, `kk:<dir>`, as the registry states it.
+    pub entry: &'static str,
+}
+
+/// The registry row of `kk:t434-literal-equal-prec-regex`: a literal token production and a
+/// regex matching it at its whole length, both at one written precedence.
+pub const LITERAL_EQUAL_PREC_REGEX: &str = "literal-equal-prec-regex";
+/// The registry row of `kk:t112-prio-owise-written-rejected`: a definition kompile writes and
+/// then rejects in validating it.
+pub const KOMPILE_REJECTED_WRITTEN_DEFINITION: &str = "kompile-rejected-written-definition";
+
+/// The registry rows krust's frontend answers ([`FrontendRow`]), in the registry's order: an
+/// explicit list, never a name pattern. Its source is KRS's frontend index,
+/// `krs/semantics/kore/FRONTEND-TESTS.toml` (branch `kdfrontcov`, not on main yet), whose
+/// entries are the lexer points kompile rejects the texts of, which have no KORE; the
+/// cross-check of this list against that index waits until the index is on main. Until then
+/// `tests/backend/open_points.rs` checks each row here against the registry file and the
+/// catalogue: a registry row with this entry, whose text kompile rejects (`[text] kompile =
+/// "rejects"`, so no KORE of kompile's reaches a backend at the point), and no parameter of
+/// [`PARAMETERS`] shares its entry. `kk:t112-prio-owise-written-rejected` is no lexer point and
+/// the index lists no reading of it: its point, whether a text kompile writes and then rejects
+/// is a definition, is the frontend's acceptance of the text.
+pub const FRONTEND_ROWS: &[FrontendRow] = &[
+    FrontendRow {
+        name: LITERAL_EQUAL_PREC_REGEX,
+        entry: "kk:t434-literal-equal-prec-regex",
+    },
+    FrontendRow {
+        name: KOMPILE_REJECTED_WRITTEN_DEFINITION,
+        entry: "kk:t112-prio-owise-written-rejected",
+    },
+];
+
+/// Whether `name` is a frontend row ([`FRONTEND_ROWS`]).
+pub fn is_frontend_row(name: &str) -> bool {
+    FRONTEND_ROWS.iter().any(|row| row.name == name)
+}
+
+/// Every row of the shared set: the registry's that the backend reads ([`PARAMETERS`]), in its
+/// order, then the registry's frontend ones ([`FRONTEND_ROWS`]), then the pending ones
+/// ([`PENDING_ROWS`]).
 pub fn known_rows() -> impl Iterator<Item = &'static str> {
     PARAMETERS
         .iter()
         .map(|parameter| parameter.name)
+        .chain(FRONTEND_ROWS.iter().map(|row| row.name))
         .chain(PENDING_ROWS.iter().map(|row| row.name))
 }
 
@@ -511,6 +560,17 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         FLOAT_FLOOR_INFINITY,
         "weaker",
         "an execution takes the infinity itself and marks the leaf outside-domain at FLOAT.floor, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+    ),
+    // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
+    row(
+        LITERAL_EQUAL_PREC_REGEX,
+        "weaker",
+        "k-rust inner::parser::scanner Scanner::halt_at (and halt_at_layout at prec(0); the Bison exporter's halting rule alike) stops lexing at the token in every mode and every view, citing kk:t434-literal-equal-prec-regex, where literal-first lexes the literal: the frontend has no channel to record a reading, so it takes none (tests/frontend_registry_rows.rs)",
+    ),
+    row(
+        KOMPILE_REJECTED_WRITTEN_DEFINITION,
+        "follows",
+        "k-rust's loader and kompile accept the text and write both rules with their marks, consulting no validation of kompile's, so no site picks between readings; the backend then reads the marks as rule-owise-beside-priority and records it (tests/frontend_registry_rows.rs)",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(
