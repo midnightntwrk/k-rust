@@ -805,6 +805,10 @@ pub enum GapCause {
 struct Record {
     mode: ReadingMode,
     answers_open: bool,
+    /// The mode of the innermost run's scope this scope is, or is opened inside: its own mode
+    /// for a run's scope, the enclosing run's for a withholding one, `None` for withholding work
+    /// no run encloses (the load). Read only by [`rests_on_load_reading`].
+    run: Option<ReadingMode>,
     used: BTreeSet<ParameterReading>,
     /// The first point at which the work inside stopped, taking no reading ([`Answer::Open`]).
     opened: Option<OpenPoint>,
@@ -843,6 +847,7 @@ impl ReadingScope {
         Self::open(Record {
             mode,
             answers_open: true,
+            run: Some(mode),
             used: BTreeSet::new(),
             opened: None,
             needed: None,
@@ -856,9 +861,11 @@ impl ReadingScope {
     /// match's work): it takes no reading, and a point it meets is withheld undecided
     /// ([`Answer::Withhold`]), as outside every scope.
     pub fn withholding() -> Self {
+        let run = SCOPE.with_borrow(|scope| scope.as_ref().and_then(|record| record.run));
         Self::open(Record {
             mode: ReadingMode::Strict,
             answers_open: false,
+            run,
             used: BTreeSet::new(),
             opened: None,
             needed: None,
@@ -1111,11 +1118,17 @@ thread_local! {
 ///   attempt reports as its own, `rewrite::apply`); an Explore scope that does not assign the
 ///   parameter stops and records it as needed, one that assigns the reading takes it, and one
 ///   that assigns another reading records a gap and does not answer by it.
-/// - No scope, the load's, and a withholding scope answer by it. The load computes its verdicts
-///   under the default reading and marks each rule whose discharge rested on it
-///   ([`RestedMark`]), which a run reads at each step by that rule. A withholding scope inside a
-///   strict run answers by it too, since the scope carries no mode of the run around it: work
-///   that must hold in every reading may rest on it there without naming it.
+/// - A withholding scope inside a strict or Explore run answers as that run's scope does (the
+///   scope carries the run's mode, `Record::run`): inside a strict run the work does not rest
+///   on the reading, so what it concludes holds in every reading, and it stops there, naming
+///   the parameter, as the run would; inside an Explore run that does not assign the parameter
+///   it stops and records it as needed, one that assigns the reading answers by it, and one
+///   that assigns another records a gap. Each counts as an answered point ([`answered`]), so
+///   that no cache serves work done inside one run's mode to another's.
+/// - No scope, the load's, and a withholding scope no run encloses or a default-mode run
+///   encloses answer by it. The load computes its verdicts under the default reading and marks
+///   each rule whose discharge rested on it ([`RestedMark`]), which a run reads at each step by
+///   that rule.
 ///
 /// Outside a run's scope the answer counts as an answered point ([`answered`]), so that no
 /// cache keeps work that rested on it and serves it to work the load would then not see rest
@@ -1128,16 +1141,25 @@ pub(crate) fn rests_on_load_reading(reading: ParameterReading) -> bool {
     let point = OpenPoint {
         parameter: reading.parameter,
     };
-    let run = SCOPE.with_borrow(|scope| {
+    let scope = SCOPE.with_borrow(|scope| {
         scope
             .as_ref()
-            .filter(|record| record.answers_open)
-            .map(|record| record.mode)
+            .map(|record| (record.answers_open, record.run))
     });
-    let rests = match run {
-        Some(ReadingMode::Default) => true,
-        Some(_) => answer(point, &[reading]) == Answer::Read,
-        None => {
+    let rests = match scope {
+        Some((true, Some(ReadingMode::Default))) => true,
+        Some((true, _)) => answer(point, &[reading]) == Answer::Read,
+        // A withholding scope inside a strict or Explore run answers as the run does: what it
+        // concludes holds in every reading only if it does not rest on this one.
+        Some((false, Some(run @ (ReadingMode::Strict | ReadingMode::Explore(_))))) => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let answer = SCOPE.with_borrow_mut(|scope| {
+                let record = scope.as_mut().expect("the scope just read");
+                answer_in(record, run, true, point, true, &[reading])
+            });
+            answer == Answer::Read
+        }
+        Some((false, Some(ReadingMode::Default) | None)) | None => {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
             let (rested, answered) = RESTED.get();
             RESTED.set((rested, answered.wrapping_add(1)));
@@ -1437,15 +1459,11 @@ pub(crate) fn holds_in_every_reading() {
 fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {
     ANSWERED.set(ANSWERED.get().wrapping_add(1));
     let answer = SCOPE.with_borrow_mut(|scope| match scope {
-        Some(record) if matches!(record.mode, ReadingMode::Explore(_)) => {
-            explore_answer(record, point, readings)
+        Some(record) => {
+            let (mode, answers_open) = (record.mode, record.answers_open);
+            answer_in(record, mode, answers_open, point, decided, readings)
         }
-        Some(record) if decided && record.mode == ReadingMode::Default => {
-            record.used.extend(readings.iter().copied());
-            Answer::Read
-        }
-        Some(record) if record.answers_open => stop(record, point),
-        _ => Answer::Withhold,
+        None => Answer::Withhold,
     });
     if answer == Answer::Read {
         for reading in readings {
@@ -1455,6 +1473,28 @@ fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]
     answer
 }
 
+/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point
+/// (`answers_open`) or withholds it would ([`answer_decided`]): `record`'s own mode, or, for a
+/// withholding scope inside a run, the run's ([`rests_on_load_reading`]).
+fn answer_in(
+    record: &mut Record,
+    mode: ReadingMode,
+    answers_open: bool,
+    point: OpenPoint,
+    decided: bool,
+    readings: &[ParameterReading],
+) -> Answer {
+    match mode {
+        ReadingMode::Explore(assignment) => explore_answer(record, assignment, point, readings),
+        ReadingMode::Default if decided => {
+            record.used.extend(readings.iter().copied());
+            Answer::Read
+        }
+        ReadingMode::Default | ReadingMode::Strict if answers_open => stop(record, point),
+        ReadingMode::Default | ReadingMode::Strict => Answer::Withhold,
+    }
+}
+
 /// A stop of the work in `record` at `point`, taking no reading ([`Answer::Open`]).
 fn stop(record: &mut Record, point: OpenPoint) -> Answer {
     record.opened = record.opened.or(Some(point));
@@ -1462,7 +1502,8 @@ fn stop(record: &mut Record, point: OpenPoint) -> Answer {
     Answer::Open
 }
 
-/// How work in the Explore scope `record` answers `point`, where it would take `readings`: the
+/// How work recorded in `record`, read under the Explore assignment `assignment` (`record`'s
+/// own, or its enclosing run's), answers `point`, where it would take `readings`: the
 /// parameters it depends on are `point`'s and those of `readings`.
 ///
 /// - One of them unassigned: the work stops there as in strict mode, and the first such is
@@ -1473,10 +1514,12 @@ fn stop(record: &mut Record, point: OpenPoint) -> Answer {
 ///   work's code computes another reading there, or none): a gap, and the work takes none and
 ///   leaves the point undecided ([`Answer::Withhold`]), as work that must hold in every reading
 ///   does.
-fn explore_answer(record: &mut Record, point: OpenPoint, readings: &[ParameterReading]) -> Answer {
-    let ReadingMode::Explore(assignment) = record.mode else {
-        unreachable!("an Explore scope's record");
-    };
+fn explore_answer(
+    record: &mut Record,
+    assignment: &Assignment,
+    point: OpenPoint,
+    readings: &[ParameterReading],
+) -> Answer {
     let parameters = std::iter::once(point.parameter)
         .chain(readings.iter().map(|reading| reading.parameter))
         .collect::<Vec<_>>();
@@ -1871,6 +1914,59 @@ mod tests {
                     cause: GapCause::NotComputed,
                 }]
             );
+        }
+    }
+
+    /// A withholding scope answers as the run around it does: inside a strict run it does not
+    /// rest on the reading and stops, naming the parameter on the run's record once dropped;
+    /// inside an Explore run without the parameter it needs it; inside a default run, nested
+    /// twice, it rests on it and counts as the load's mark does, as it does with no run around
+    /// it. Each answer counts as an answered point.
+    #[test]
+    fn a_withholding_scope_answers_a_load_reading_as_the_run_around_it() {
+        let point = OpenPoint::ANYWHERE_PRODUCTION_VALUE;
+        let reading = ANYWHERE_PRODUCTION_IS_VALUE;
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let before = stops();
+            let answered_before = answered();
+            {
+                let _withholding = ReadingScope::withholding();
+                let _inner = ReadingScope::withholding();
+                assert!(!rests_on_load_reading(reading));
+            }
+            assert_ne!(answered(), answered_before);
+            assert_eq!(stopped_since(&before), Some(point));
+            assert_eq!((scope.opened(), scope.readings()), (Some(point), vec![]));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[]));
+            {
+                let _withholding = ReadingScope::withholding();
+                assert!(!rests_on_load_reading(reading));
+            }
+            assert_eq!(scope.needed(), Some(point));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[(point.parameter, IS_VALUE)]));
+            {
+                let _withholding = ReadingScope::withholding();
+                assert!(rests_on_load_reading(reading));
+            }
+            assert_eq!((scope.opened(), scope.needed()), (None, None));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let before = stops();
+            {
+                let _withholding = ReadingScope::withholding();
+                let _inner = ReadingScope::withholding();
+                let mark = rested_mark();
+                assert!(rests_on_load_reading(reading));
+                assert!(mark.rested() && !mark.answered_otherwise());
+            }
+            assert_eq!(stopped_since(&before), None);
+            assert_eq!(scope.opened(), None);
         }
     }
 }

@@ -695,3 +695,98 @@ fn a_strict_definedness_question_at_a_total_alone_head_is_not_decided() {
 fn a_strict_definedness_question_at_an_injective_alone_head_is_not_decided() {
     strict_question_is_undecided("j", "qj{}()", "ask-j");
 }
+
+/// `vp`, declared with `attributes`, has the anywhere equation `vp(z) = m(z)` of [`definition`].
+/// The rule `deny` rewrites `probe` to `m(z)` where `vp(s(z))` is not defined, at priority 40,
+/// and `allow` rewrites `probe` to `m(s(z))` otherwise (`owise`). Under `is-value` the
+/// irreducible `vp(s(z))` is defined, so `deny`'s `requires` is false and `allow` steps; under
+/// `may-denote-nothing` it may hold, so `deny`'s refutation, which lets `allow` fire, rests on
+/// the reading.
+fn withheld_definition(attributes: &str) -> BackendDefinition {
+    let source = format!(
+        r#"[]
+module MAIN
+  sort SortNat{{}} []
+  sort SortS{{}} []
+  symbol z{{}}() : SortNat{{}} [constructor{{}}()]
+  symbol s{{}}(SortNat{{}}) : SortNat{{}} [constructor{{}}()]
+  symbol m{{}}(SortNat{{}}) : SortS{{}} [constructor{{}}()]
+  symbol probe{{}}() : SortS{{}} [constructor{{}}()]
+  symbol vp{{}}(SortNat{{}}) : SortS{{}} [{attributes}]
+  axiom{{R}} \implies{{R}}(
+    \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortNat{{}}, R}}(X0:SortNat{{}}, z{{}}()), \top{{R}}())),
+    \equals{{SortS{{}}, R}}(vp{{}}(X0:SortNat{{}}), \and{{SortS{{}}}}(m{{}}(z{{}}()), \top{{SortS{{}}}}()))
+  ) [anywhere{{}}()]
+  axiom{{}} \rewrites{{SortS{{}}}}(
+    \and{{SortS{{}}}}(\not{{SortS{{}}}}(\ceil{{SortS{{}}, SortS{{}}}}(vp{{}}(s{{}}(z{{}}())))), probe{{}}()),
+    \and{{SortS{{}}}}(m{{}}(z{{}}()), \top{{SortS{{}}}}())
+  ) [label{{}}("deny"), priority{{}}("40")]
+  axiom{{}} \rewrites{{SortS{{}}}}(
+    \and{{SortS{{}}}}(\top{{SortS{{}}}}(), probe{{}}()),
+    \and{{SortS{{}}}}(m{{}}(s{{}}(z{{}}())), \top{{SortS{{}}}}())
+  ) [label{{}}("allow"), owise{{}}()]
+endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("the fixture parses");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture internalizes")
+}
+
+/// A strict run whose refutation of `deny` would rest on `is-value` halts on `probe` naming
+/// `deny` and `anywhere-production-value`, and the `owise` rule `allow` does not fire: the run's
+/// own simplification of `deny`'s `requires` stops at the parameter (the stop reaches the attempt
+/// through `open_point::stopped_since`, before any withholding scope is asked). An Explore run
+/// that assigns no reading needs the parameter there. The default-mode contrast steps by `allow`
+/// to `m(s(z))` and records the reading. The withholding scopes' own answer inside a strict or
+/// Explore run is covered by `open_point`'s unit test
+/// `a_withholding_scope_answers_a_load_reading_as_the_run_around_it`.
+///
+/// With `vp` also declared `total{}()` (and so `total{}()` without `function{}()`), the load
+/// records `kk:t464-total-attribute-alone#states-nothing` beside `is-value`, and the strict halt
+/// names `anywhere-production-value` only: no step halts at `total-attribute-meaning`
+/// (orchestrator ruling 2026-11-27), whose reading discharges nothing.
+#[test]
+fn a_strict_refutation_resting_on_the_reading_halts_and_owise_does_not_fire() {
+    for (attributes, recorded) in [
+        (PLAIN_VALUE_PRODUCTION, vec![IS_VALUE]),
+        (
+            "total{}(), anywhere{}(), value-production{}()",
+            vec![IS_VALUE, STATES_NOTHING],
+        ),
+    ] {
+        let definition = withheld_definition(attributes);
+        assert_eq!(definition.load_readings(), recorded, "{attributes}");
+
+        let strict = run_from(&definition, "probe{}()", ReadingMode::Strict);
+        assert_eq!(strict.readings(), [], "{strict:#?}");
+        assert_eq!(trace(&strict), Vec::<&str>::new(), "{strict:#?}");
+        assert!(
+            matches!(
+                &strict.halt_reason,
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                    if rule_id == "deny" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
+            ),
+            "{attributes}: {strict:#?}"
+        );
+
+        let (result, needed, gaps) = crate::support::execute_explored(
+            &definition,
+            from(&definition, "probe{}()"),
+            ExecutionOptions::default(),
+            &[],
+        );
+        assert_eq!(
+            (needed, gaps),
+            (Some(OpenPoint::ANYWHERE_PRODUCTION_VALUE), vec![]),
+            "{attributes}: {result:#?}"
+        );
+
+        let default = run_from(&definition, "probe{}()", ReadingMode::Default);
+        assert_eq!(default.readings(), recorded, "{default:#?}");
+        assert_eq!(trace(&default), ["allow"], "{default:#?}");
+        assert_eq!(
+            default.pattern.term,
+            internal_term(&definition, "m{}(s{}(z{}()))"),
+            "{default:#?}"
+        );
+    }
+}
