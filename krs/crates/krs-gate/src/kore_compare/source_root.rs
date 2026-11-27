@@ -127,9 +127,8 @@ fn names_placeholder(path: &str, name: &str) -> bool {
 /// name is a single path component, so no host path (`krust-builtin:///abs/path`, `a/b`) passes
 /// as an embedded file.
 fn names_builtin(path: &str) -> bool {
-    path.strip_prefix(KRUST_BUILTIN).is_some_and(|name| {
-        !name.is_empty() && !name.contains('/') && name != "." && name != ".."
-    })
+    path.strip_prefix(KRUST_BUILTIN)
+        .is_some_and(|name| !name.is_empty() && !name.contains('/') && name != "." && name != "..")
 }
 
 /// The part of `path` below `root`, empty or beginning with `/`, when `path` is at or below `root`
