@@ -330,17 +330,26 @@ fn run_a_of_one_in(source: &str, mode: ReadingModeArg) -> KoreExecutionResult {
     assembler
         .program(&Sort::new("Cmd"), "a(1)")
         .expect("a(1) parses");
-    let initial = assembler.finish().expect("the initial configuration");
+    let start = assembler.finish().expect("the initial configuration");
     let mut backend = Backend::new(
         &artifacts.definition_kore,
         T112_MODULE,
         BackendOptions::DEFAULT,
     )
     .expect("the backend loads krust's KORE");
+    // The constructor start krun runs from (`KompiledStart::admit`), which compares no keys of
+    // the configuration map and so reads no hookless-token-literal: the leaf's readings are the
+    // rules' alone.
+    let definition = backend
+        .select_definition(None)
+        .expect("the backend's definition");
+    let initial = start
+        .admit(&definition, mode.into())
+        .expect("the constructor start");
     backend
         .execute_kore(ExecuteRequest {
             reading_mode: mode,
-            ..ExecuteRequest::new(initial)
+            ..ExecuteRequest::new(initial.pattern)
         })
         .expect("the run")
 }
