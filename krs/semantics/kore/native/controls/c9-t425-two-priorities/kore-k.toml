@@ -16,8 +16,14 @@
 #   with 40, e1 is unchanged and restricts e2 at a, f(a) = b, and d steps to b; with 60, e2 is
 #   unchanged and restricts e1 at a, f(a) = c, and d steps to c (kk:t02-step-successors [ruling.kore]:
 #   d steps to the element f(a) denotes). b and c have no successor, and they are apart, so the two
-#   candidates give the ends {b} and {c}, which differ: the end is t425's open point,
-#   open("kk:t425-eq-owise-beside-another-priority") (../SCHEMA.md 2.3, `open`).
+#   candidates give the ends {b} and {c}, which differ: the point bears, and the end t425's ruling
+#   states is its open point, open("kk:t425-eq-owise-beside-another-priority") (../SCHEMA.md 2.3,
+#   `open`).
+#   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
+#   equation-owise-beside-priority, policy least-candidate. Its picks name the two readings of owise
+#   beside one number; for marks of two priority attributes the policy's least candidate is the least
+#   stated number (the policy rule-with-two-priorities states for rules, priority-smaller), here 40.
+#   So e1 has 40, restricts e2 at a, f(a) = b, and d steps to b: the end is {b}, {Lblb{}()}.
 
 [inputs]
 DEF = { "$file" = "c9-t425-two-priorities.kore" }
@@ -26,4 +32,4 @@ MODULE = "C9-T425-TWO-PRIORITIES"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t425-eq-owise-beside-another-priority\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
