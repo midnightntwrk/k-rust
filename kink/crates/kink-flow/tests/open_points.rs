@@ -14,8 +14,11 @@
 //!   at, so the settled end is an end of the mutant under every such reading, and an open path
 //!   can only add ends (`a_settled_end_beside_open_paths_kills_one_sidedly`). It does not when
 //!   another path is cut by a bound the rule does not read, when the would-be killing value is
-//!   itself open, or when the other path reaches the open point through a right-hand side. It
-//!   does beside a `Trivial` leaf no rule of a larger priority number may take.
+//!   itself open, or when the other path reaches the open point through a right-hand side. An
+//!   `owise` equation beside an equation guarded at the point is left untried, so a value it
+//!   would give is no kill either
+//!   (`an_owise_equation_beside_a_guard_at_an_open_point_is_left_untried`). It does beside a
+//!   `Trivial` leaf no rule of a larger priority number may take.
 //! - An undefined step a lower rule may take reads `rule-blocks-with-undefined-result` at its
 //!   decided default `applied-blocks` (a strict run stopped there, v10), so the step has no
 //!   successor and its pre-step configuration is an end the mutant settled
@@ -48,10 +51,11 @@ fn open(var: &str) -> String {
 /// `mid(I)`'s one rule, whose right-hand side is the open application: the successor of `mid(5)`
 /// stops in its normalization at the point, so `mid(5)` has no end. (Not a rule guarded by the
 /// open application: in a run of this fixture so guarded, every mutant that reached `mid` was
-/// `unknown` for `unsupported-hook`, not for the open point. Inferred from k-rust-backend
-/// `builtin.rs` `answered_at_open_point`, not checked: the `requires` that stopped is
-/// re-simplified taking no reading, where the application is withheld as an unsupported hook,
-/// and kink's run exclusion reads that before the stop.)
+/// `unknown` for `unsupported-hook`, not for the open point. Checked in kink-native
+/// `tests/run_facts.rs`, `a_guard_at_an_open_point_stops_and_a_rule_guard_also_lists_an_unsupported_hook`:
+/// the rule's leaf is an open-point stop naming the parameter, but k-rust also lists the
+/// application on the run's `unsupportedHooks`, untyped, and kink's run exclusion reads that list
+/// before the leaf, a k-rust gap.)
 fn open_rules() -> String {
     let open = open("I");
     format!("  rule [a]: <k> mid(I:Int) => {open} ...</k>\n")
@@ -64,7 +68,9 @@ fn open_rules() -> String {
 /// - `forks(I)`, which ends in 9 and steps to `mid(5)` and to `mid(6)`;
 /// - `deep(I)`, which is `fork(I)` with a third path that climbs past `[budget] max_depth`;
 /// - `calc(I)`, which steps to `mid(5)` and to `f(5)`, a function whose one equation gives the
-///   open application, so the value of `f(5)` is open (only with `with_f`);
+///   open application, so the value of `f(5)` is open (with [`Function::Open`]), or whose
+///   equation guarded by the open application stands beside an `owise` one, neither of which
+///   applies at 5 (with [`Function::Guarded`]);
 /// - `lit(I)`, which steps to `mid(5)` and to `wide(5)`, whose rule's right-hand side is the
 ///   open application itself;
 /// - `undef(I)`, which is `fork(I)` with a third path to `zap(5)`, whose one step's result is
@@ -76,13 +82,13 @@ fn open_rules() -> String {
 ///   beside `#Ceil(g(_)) => #Top`), beside an `owise` rule that gives `I`;
 /// - `lh(I)`, the same with `I %Int 0`, which a false ceil lemma over the hooked `%Int` states
 ///   defined.
-fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
+fn ends(mutations: &[(&str, &str)], function: Function) -> (String, String, String) {
     let flow = format!(
         "[spec]\nentry = \"open.k\"\nmain_module = \"OPEN\"\nsyntax_module = \
                 \"OPEN-SYNTAX\"\n\n[budget]\nmax_depth = 4\n\n[[program]]\nid = \
                 \"five\"\nfile = \"programs/five.open\"\n"
     );
-    let function = if with_f { f_rules() } else { String::new() };
+    let function = f_rules(function);
     let specification = format!(
         "{}  syntax Exp ::= keep(Int) | mid(Int) | fork(Int) | forks(Int) | deep(Int) | \
          climb(Int) | calc(Int) | lit(Int) | wide(Int) | undef(Int) | zap(Int) | zop(Int) | lg(Int) \
@@ -127,15 +133,34 @@ const LATE_RULES: &str = "  syntax Int ::= g(Int) [function]\n  rule [g]: g(I:In
                           #Top [simplification(10)]\n  rule [lh]: <k> lh(I:Int) => I %Int 0 \
                           ...</k>\n  rule [lh-owise]: <k> lh(I:Int) => I ...</k> [owise]\n";
 
-/// `f`, `calc`'s step to it, and `f`'s one equation, which gives the open application. (Until
-/// KDEFRUN the equation was guarded by the open literal beside an `owise` one, which made the
-/// critical-pair check undecided, so the flow named that finding in `[spec] assume_joined`; an
-/// unconditional equation overlaps none.)
-fn f_rules() -> String {
+/// Which function `f` the fixture declares for `calc` to step to.
+#[derive(Clone, Copy)]
+enum Function {
+    /// No `f`, and no step of `calc` to it.
+    None,
+    /// `f`'s one equation gives the open application.
+    Open,
+    /// `f`'s equation `f-open` gives `I` where the open application is positive, beside the
+    /// `owise` equation `f-owise`, which gives 0: `f-owise` applies only where `f-open`'s guard
+    /// is false, which at 5 is open, so neither applies there.
+    Guarded,
+}
+
+/// `f`, `calc`'s step to it, and `f`'s equations as `function` says, if any. (Until KDEFRUN the
+/// guarded equation's guard was the open literal `511p8 ==K 255p8`.)
+fn f_rules(function: Function) -> String {
+    let equations = match function {
+        Function::None => return String::new(),
+        Function::Open => format!("  rule [f-open]: f(I:Int) => {}\n", open("I")),
+        Function::Guarded => format!(
+            "  rule [f-open]: f(I:Int) => I requires {} >Int 0\n  rule [f-owise]: f(_:Int) => 0 \
+             [owise]\n",
+            open("I")
+        ),
+    };
     format!(
-        "  syntax Int ::= f(Int) [function]\n  rule [calc-f]: <k> calc(I:Int) => f(I) ...</k>\n  \
-         rule [f-open]: f(I:Int) => {open}\n",
-        open = open("I")
+        "  syntax Int ::= f(Int) [function]\n  rule [calc-f]: <k> calc(I:Int) => f(I) \
+         ...</k>\n{equations}"
     )
 }
 
@@ -237,7 +262,7 @@ const STOPPED: &str = "1 leaf stopped at a step depending on bytes-negative-star
 
 #[test]
 fn a_mutant_whose_end_is_open_is_no_kill_and_its_cause_names_the_open_point() {
-    let rows = rows("open", ends(&[("to-open", "mid(I)")], false));
+    let rows = rows("open", ends(&[("to-open", "mid(I)")], Function::None));
     let open = row(&rows, "to-open");
     assert_eq!(open["status"], "unknown", "{open:#}");
     assert_eq!(open["killer"], Value::Null, "{open:#}");
@@ -255,7 +280,10 @@ fn whole_term(row: &Value) -> &Value {
 fn a_settled_end_beside_open_paths_kills_one_sidedly() {
     let runs = runs(
         "fork",
-        ends(&[("to-fork", "fork(I)"), ("to-forks", "forks(I)")], false),
+        ends(
+            &[("to-fork", "fork(I)"), ("to-forks", "forks(I)")],
+            Function::None,
+        ),
         &[RunMode::Search, RunMode::Search, RunMode::Verify],
     );
     for (run, (rows, clean)) in runs.iter().enumerate() {
@@ -291,7 +319,7 @@ fn a_settled_end_beside_open_paths_kills_one_sidedly() {
 
 #[test]
 fn an_open_path_beside_a_path_cut_by_depth_is_no_one_sided_kill() {
-    let rows = rows("deep", ends(&[("to-deep", "deep(I)")], false));
+    let rows = rows("deep", ends(&[("to-deep", "deep(I)")], Function::None));
     let deep = row(&rows, "to-deep");
     assert_eq!(deep["status"], "unknown", "{deep:#}");
     assert!(cause(deep).contains(STOPPED), "{deep:#}");
@@ -302,16 +330,36 @@ fn an_open_path_beside_a_path_cut_by_depth_is_no_one_sided_kill() {
 fn an_open_value_beside_an_open_path_is_no_kill() {
     // `f(5)`'s evaluation stops at the undecided point: a kill on its value would rest on a
     // reading of `bytes-negative-start`.
-    let rows = rows("calc", ends(&[("to-calc", "calc(I)")], true));
+    let rows = rows("calc", ends(&[("to-calc", "calc(I)")], Function::Open));
     let calc = row(&rows, "to-calc");
     assert_eq!(calc["status"], "unknown", "{calc:#}");
     assert_eq!(calc["killer"], Value::Null, "{calc:#}");
     assert!(cause(calc).contains("bytes-negative-start"), "{calc:#}");
 }
 
+/// `f(5)`'s equation `f-open` is guarded by the open application beside the `owise` equation
+/// `f-owise`: whether `f-open`'s guard holds at 5 is open, and so is whether `f-owise` applies,
+/// so the run leaves `f-owise` untried and stops at the point, which the cause names. Taking
+/// `f-owise` would give 0 against the baseline's 5, a kill resting on a reading of
+/// `bytes-negative-start`. (An equation's guard keeps the typed point on its leaf with nothing
+/// on the run's `unsupportedHooks`; a rewrite rule's guard at the point also lists an unsupported
+/// hook, which excludes the run before its leaf is read: kink-native `tests/run_facts.rs`,
+/// `a_guard_at_an_open_point_stops_and_a_rule_guard_also_lists_an_unsupported_hook`.)
+#[test]
+fn an_owise_equation_beside_a_guard_at_an_open_point_is_left_untried() {
+    let rows = rows(
+        "calc-guarded",
+        ends(&[("to-calc", "calc(I)")], Function::Guarded),
+    );
+    let calc = row(&rows, "to-calc");
+    assert_eq!(calc["status"], "unknown", "{calc:#}");
+    assert_eq!(calc["killer"], Value::Null, "{calc:#}");
+    assert!(cause(calc).contains(STOPPED), "{calc:#}");
+}
+
 #[test]
 fn an_open_value_through_a_right_hand_side_is_no_kill() {
-    let rows = rows("lit", ends(&[("to-lit", "lit(I)")], false));
+    let rows = rows("lit", ends(&[("to-lit", "lit(I)")], Function::None));
     let lit = row(&rows, "to-lit");
     assert_eq!(lit["status"], "unknown", "{lit:#}");
     assert_eq!(lit["killer"], Value::Null, "{lit:#}");
@@ -323,7 +371,7 @@ fn an_open_value_through_a_right_hand_side_is_no_kill() {
 /// `rule-blocks-with-undefined-result`: its `Trivial` leaf is settled, and the 9 kills.
 #[test]
 fn a_settled_end_beside_an_open_path_and_an_undefined_step_kills_one_sidedly() {
-    let rows = rows("undef", ends(&[("to-undef", "undef(I)")], false));
+    let rows = rows("undef", ends(&[("to-undef", "undef(I)")], Function::None));
     let undef = row(&rows, "to-undef");
     assert_eq!(undef["status"], "killed", "{undef:#}");
     assert_eq!(undef["killer"], "five", "{undef:#}");
@@ -343,7 +391,7 @@ fn a_settled_end_beside_an_open_path_and_an_undefined_step_kills_one_sidedly() {
 /// and the row was `unknown` naming the point.
 #[test]
 fn an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks() {
-    let rows = rows("zop", ends(&[("to-zop", "zop(I)")], false));
+    let rows = rows("zop", ends(&[("to-zop", "zop(I)")], Function::None));
     let zop = row(&rows, "to-zop");
     assert_eq!(zop["status"], "killed", "{zop:#}");
     assert_eq!(zop["killer"], "five", "{zop:#}");
@@ -362,7 +410,7 @@ fn an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks() {
 /// `317798eb2`), so the mutant's run is excluded and the mutation is no kill.
 #[test]
 fn a_late_bottom_through_a_false_ceil_lemma_is_no_kill() {
-    let rows = rows("lg", ends(&[("to-lg", "lg(I)")], false));
+    let rows = rows("lg", ends(&[("to-lg", "lg(I)")], Function::None));
     let lg = row(&rows, "to-lg");
     assert_eq!(lg["status"], "unknown", "{lg:#}");
     assert_eq!(lg["killer"], Value::Null, "{lg:#}");
@@ -377,7 +425,7 @@ fn a_late_bottom_through_a_false_ceil_lemma_is_no_kill() {
 /// (`ceil-equation`), so the mutant's run is excluded and the mutation is no kill, as `to-lg` is.
 #[test]
 fn a_late_bottom_through_a_false_ceil_lemma_on_a_hook_is_no_kill() {
-    let rows = rows("lh", ends(&[("to-lh", "lh(I)")], false));
+    let rows = rows("lh", ends(&[("to-lh", "lh(I)")], Function::None));
     let lh = row(&rows, "to-lh");
     assert_eq!(lh["status"], "unknown", "{lh:#}");
     assert_eq!(lh["killer"], Value::Null, "{lh:#}");

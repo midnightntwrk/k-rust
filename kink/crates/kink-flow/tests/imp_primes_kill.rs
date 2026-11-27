@@ -39,8 +39,8 @@ use kink_flow::{
     results::{execution_budget, fixed_oracles},
 };
 use kink_native::execution::{
-    AdaptedExecution, ExecutionAdapter, ExecutionBudget, HaltClass, ResultModality, ResultRun,
-    READING_MODE, SolverProfile,
+    AdaptedExecution, ExecutionAdapter, ExecutionBudget, HaltClass, READING_MODE, ResultModality,
+    ResultRun, SolverProfile,
 };
 use kink_patch::ClaimSupport;
 
