@@ -1,17 +1,5 @@
 [
   {
-    "name": "find-start-off-range",
-    "point": "rfindString from a start outside [0, length]"
-  },
-  {
-    "name": "find-char-off-range",
-    "point": "rfindChar from a start outside [0, length]"
-  },
-  {
-    "name": "empty-needle",
-    "point": "countAllOccurrences and replaceAll at an empty needle"
-  },
-  {
     "name": "string-to-int-off-syntax",
     "point": "String2Int of a text off INT's syntax"
   },

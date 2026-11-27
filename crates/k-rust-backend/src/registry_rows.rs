@@ -24,14 +24,6 @@ pub struct PendingRow {
     pub point: &'static str,
 }
 
-/// `STRING.rfind` from a start outside `[0, length]` (`STRING.find` past the length and from a
-/// negative start are the registry rows find-past-end and find-negative-index).
-pub const FIND_START_OFF_RANGE: &str = "find-start-off-range";
-/// `STRING.rfindChar` from a start outside `[0, length]` (`findChar` past the length and from a
-/// negative start follows find-past-end and find-negative-index by its equations).
-pub const FIND_CHAR_OFF_RANGE: &str = "find-char-off-range";
-/// `STRING.countAllOccurrences` and `STRING.replaceAll` at an empty needle.
-pub const EMPTY_NEEDLE: &str = "empty-needle";
 /// `STRING.string2int` of a text off `INT`'s syntax.
 pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
 /// `STRING.string2base` and `STRING.base2string` at a radix outside 2..36, or of a text off the
@@ -110,18 +102,6 @@ pub const FLOAT_ROUNDING: &str = "float-rounding";
 /// `check.py`). It is kept in sync by hand when the list changes; a test
 /// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
 pub const PENDING_ROWS: &[PendingRow] = &[
-    PendingRow {
-        name: FIND_START_OFF_RANGE,
-        point: "rfindString from a start outside [0, length]",
-    },
-    PendingRow {
-        name: FIND_CHAR_OFF_RANGE,
-        point: "rfindChar from a start outside [0, length]",
-    },
-    PendingRow {
-        name: EMPTY_NEEDLE,
-        point: "countAllOccurrences and replaceAll at an empty needle",
-    },
     PendingRow {
         name: STRING_TO_INT_OFF_SYNTAX,
         point: "String2Int of a text off INT's syntax",
@@ -563,11 +543,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::string reads empty-range at substrString of every empty range but those at 0 and the length of a non-empty string, inside the string, (0, 0) of \"\", below 0 or past the length, gives \"\" and records it (OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE, string::empty_range_inside)",
     ),
     row(
-        "find-past-end",
-        "follows",
-        "builtin::string reads not-found at findString from a start past the length, at every needle, gives -1 and records it (OpenPoint::FIND_PAST_END, string::past_end); findChar has no evaluator and reaches it through its domains.md equations",
-    ),
-    row(
         "substr-end-past-length",
         "follows",
         "builtin::string reads characters-in-range at substrString with 0 <= startIndex < endIndex and endIndex past the length, gives the code points from startIndex to the end (\"\" at startIndex >= length) and records it (OpenPoint::SUBSTR_END_PAST_LENGTH, string::characters_in_range)",
@@ -580,7 +555,32 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "find-negative-index",
         "follows",
-        "builtin::string reads rest at findString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::FIND_NEGATIVE_INDEX, string::negative_index); findChar has no evaluator and reaches it through its domains.md equation",
+        "builtin::string reads rest at findString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::FIND_NEGATIVE_INDEX, string::rest_at); findChar has no evaluator and reaches it through its domains.md equation",
+    ),
+    row(
+        "count-empty-needle",
+        "follows",
+        "builtin::string reads description at countAllOccurrences(S, \"\"), every S, with search-at-length's rest, records both and computes nothing: the application stays unevaluated, defined where its arguments are (OpenPoint::COUNT_EMPTY_NEEDLE, string::empty_needle)",
+    ),
+    row(
+        "replace-empty-needle",
+        "refuses",
+        "STRING.replace has no evaluator (builtin::evaluated NOT_EVALUATED): on values where no equation of the definition applies the step is the unsupported-hook refusal, naming this row; where domains.md's replace equations are loaded they run, and at the empty needle on a nonempty haystack at k >= 2 they give the equation reading, unrecorded. replaceAll(S, \"\", R) has an evaluator, which reads description with count-empty-needle's description and search-at-length's rest, records the three and computes nothing (string::empty_needle)",
+    ),
+    row(
+        "rfind-direction",
+        "follows",
+        "builtin::string reads at-or-before at rfindString wherever the last occurrence at or before the index and the last at or after it differ, past the length included, gives the former and records it (OpenPoint::RFIND_DIRECTION, string::directed); where they agree, and at the empty needle below the length (the index itself), no reading; rfindChar reaches it through its domains.md equations",
+    ),
+    row(
+        "search-at-length",
+        "follows",
+        "builtin::string reads rest at findString(S, \"\", n) and rfindString(S, \"\", I) at I >= n (with rfind-direction's at-or-before), and beside count-empty-needle and replace-empty-needle at countAllOccurrences and replaceAll at the empty needle, records it and computes nothing (OpenPoint::SEARCH_AT_LENGTH, string::rest_at, string::empty_needle); replaceFirst(\"\", \"\", R) and replace(\"\", \"\", R, K) reach it through findString(\"\", \"\", 0) in domains.md's equations",
+    ),
+    row(
+        "rfind-below-zero",
+        "follows",
+        "builtin::string reads rest at rfindString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::RFIND_BELOW_ZERO, string::rest_at); rfindChar reaches it through its domains.md equations",
     ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
@@ -589,21 +589,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "a program parse lexes the token as the literal by literal-first and records the reading on its answer, success or failure (k-rust inner::ProgramParser: ParsedProgram::readings, ProgramParseError::readings); the rule and configuration views, a literal at prec(0) beside the layout (Scanner::halt_at_layout) and the Bison exporter's halting rule still stop lexing at the token, citing kk:t434-literal-equal-prec-regex, and the CLI and the configuration assembler carry no record (ticket krust-frontend-reading-record; tests/frontend_registry_rows.rs)",
     ),
     // The pending rows, in PENDING_ROWS' order.
-    row(
-        FIND_START_OFF_RANGE,
-        "weaker",
-        "marked outside-domain at rfindString in an execution, naming this row (string::starts_outside_the_haystack, chosen_row); withheld on every other route",
-    ),
-    row(
-        FIND_CHAR_OFF_RANGE,
-        "weaker",
-        "rfindChar has no evaluator; the definition's equations reach rfindString, marked under find-start-off-range",
-    ),
-    row(
-        EMPTY_NEEDLE,
-        "weaker",
-        "withheld on every route: left unevaluated, Unspecified (string::empty_needle)",
-    ),
     row(
         STRING_TO_INT_OFF_SYNTAX,
         "weaker",
@@ -860,7 +845,6 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
 /// default table's entries that declare the class).
 fn outside_domain_row(hook: &str) -> Option<&'static str> {
     Some(match hook {
-        "STRING.rfind" => FIND_START_OFF_RANGE,
         "STRING.string2int" => STRING_TO_INT_OFF_SYNTAX,
         "STRING.string2base" | "STRING.base2string" => RADIX_CONVERSION_OFF_DOMAIN,
         "STRING.string2token" => STRING_TO_TOKEN_NO_ELEMENT,
@@ -885,7 +869,10 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// refusal names both of the namespace's rows.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
-    ("STRING.replace", &["replace-negative-count"]),
+    (
+        "STRING.replace",
+        &["replace-negative-count", "replace-empty-needle"],
+    ),
     (
         "BYTES.memset",
         &[
@@ -1099,10 +1086,11 @@ mod tests {
         // inside became the registry row substr-empty-range-inside (asserted below).
         assert_eq!(chosen_row("STRING.substr", ChosenClass::OutsideDomain), None);
         // Moved: STRING.find is classified outside-domain nowhere since its negative start became
-        // the registry row find-negative-index; rfind alone keeps find-start-off-range.
+        // the registry row find-negative-index; moved too: STRING.rfind off the haystack is the
+        // registry rows rfind-below-zero and rfind-direction, no class.
         assert_eq!(chosen_row("STRING.find", ChosenClass::OutsideDomain), None);
+        assert_eq!(chosen_row("STRING.rfind", ChosenClass::OutsideDomain), None);
         for (hook, expected) in [
-            ("STRING.rfind", FIND_START_OFF_RANGE),
             ("STRING.string2int", STRING_TO_INT_OFF_SYNTAX),
             ("STRING.string2base", RADIX_CONVERSION_OFF_DOMAIN),
             ("STRING.base2string", RADIX_CONVERSION_OFF_DOMAIN),

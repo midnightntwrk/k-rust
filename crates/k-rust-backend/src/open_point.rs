@@ -248,12 +248,6 @@ impl OpenPoint {
         parameter: "substr-empty-range-inside",
     };
 
-    /// kk:t172-find-out-of-range: `findString(S, N, I)` at `I > lengthString(S)`, a start past the
-    /// end; `findChar` reaches it through its equations (`builtin::string`).
-    pub const FIND_PAST_END: Self = Self {
-        parameter: "find-past-end",
-    };
-
     /// kk:t182-substr-past-length: `substrString(S, START, END)` at `0 <= START < END` with
     /// `END > lengthString(S)` (`builtin::string`).
     pub const SUBSTR_END_PAST_LENGTH: Self = Self {
@@ -271,6 +265,41 @@ impl OpenPoint {
     /// through its equations (`builtin::string`).
     pub const FIND_NEGATIVE_INDEX: Self = Self {
         parameter: "find-negative-index",
+    };
+
+    /// kk:t176-count-empty-needle: `countAllOccurrences(S, "")`, every `S`. Its default
+    /// `description` counts the occurrences of `""`, which [`Self::SEARCH_AT_LENGTH`] decides
+    /// (`builtin::string`).
+    pub const COUNT_EMPTY_NEEDLE: Self = Self {
+        parameter: "count-empty-needle",
+    };
+
+    /// kk:t186-replace-empty-needle: `replace(S, "", R, K)` at `K >= 2` on a non-empty `S`, and
+    /// `replaceAll(S, "", R)`, which is `replace` at the count (`domains.md`:1917). Its default
+    /// `description` replaces the first `K` occurrences of `""`, which
+    /// [`Self::SEARCH_AT_LENGTH`] decides past the length (`builtin::string`).
+    pub const REPLACE_EMPTY_NEEDLE: Self = Self {
+        parameter: "replace-empty-needle",
+    };
+
+    /// kk:t245-rfind-direction, point `direction`: `rfindString(S, N, I)` where the last
+    /// occurrence at or before `I` and the last at or after it differ (`builtin::string`).
+    pub const RFIND_DIRECTION: Self = Self {
+        parameter: "rfind-direction",
+    };
+
+    /// kk:t245-rfind-direction, point `length`: whether `""` occurs at index `lengthString(S)`,
+    /// one shared choice: `findString(S, "", n)`, `rfindString(S, "", I)` at `I >= n`, and,
+    /// through them, `countAllOccurrences`, `replaceAll`, `replace` past the length and
+    /// `replaceFirst("", "", R)` at the empty needle (`builtin::string`).
+    pub const SEARCH_AT_LENGTH: Self = Self {
+        parameter: "search-at-length",
+    };
+
+    /// kk:t494-rfind-out-of-range, point `below-zero`: `rfindString(S, N, I)` at `I < 0`;
+    /// `rfindChar` reaches it through its equations (`builtin::string`).
+    pub const RFIND_BELOW_ZERO: Self = Self {
+        parameter: "rfind-below-zero",
     };
 
     /// The registry's parameter this point names.
@@ -439,9 +468,8 @@ pub(crate) const MODEL_CONDITION: &str = "model-condition";
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range,
-/// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start,
-/// kk:t184-find-negative-index and kk:t172-find-out-of-range: the application has no value at
-/// the point.
+/// kk:t442-float-nonpositive-format-field and kk:t447-replaceat-memset-negative-start: the
+/// application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
 /// kk:t214-eq-nonexec-owise's reading `in-order`: a non-executable equation counts among the
 /// equations an `owise` one waits on, so where it may apply the `owise` equation states nothing.
@@ -460,17 +488,14 @@ pub(crate) const EMPTY_STRING: &str = "empty-string";
 /// kk:t171-substr-empty-range's reading `empty-range`: every empty range is `""`, strictly
 /// inside the string or off it.
 pub(crate) const EMPTY_RANGE: &str = "empty-range";
-/// kk:t172-find-out-of-range's reading `not-found`: `findString` from a start past the end finds
-/// nothing, and is -1.
-pub(crate) const NOT_FOUND: &str = "not-found";
 /// The reading `characters-in-range` of kk:t182-substr-past-length and
 /// kk:t183-substr-negative-start: `substrString(S, START, END)` is the code points of `S` whose
 /// indices fall in `[START..END)`, in their order; an index below 0 or at or past the length
 /// names no code point and gives none.
 pub(crate) const CHARACTERS_IN_RANGE: &str = "characters-in-range";
-/// kk:t184-find-negative-index's reading `from-start`: the index bounds the search from below,
-/// so at a negative one `findString` is the first occurrence from 0, or -1.
-pub(crate) const FROM_START: &str = "from-start";
+/// kk:t245-rfind-direction's reading `at-or-before` (point `direction`): `rfindString(S, N, I)`
+/// is the last occurrence of `N` at a position at most `I`, or -1.
+pub(crate) const AT_OR_BEFORE: &str = "at-or-before";
 /// kk:t356-list-off-range's reading `from-back-update`: one from-end count holds for every
 /// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
 /// replaced length) replaces from the end; of the other points the reading states nothing.
@@ -491,7 +516,11 @@ pub(crate) const VALUE_ORDER: &str = "value-order";
 pub(crate) const ZERO: &str = "zero";
 /// kk:t178-replaceat-end-bound's reading `description`: the description holds where each
 /// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
-/// `DEST` with its last `N` bytes replaced.
+/// `DEST` with its last `N` bytes replaced. kk:t176-count-empty-needle's and
+/// kk:t186-replace-empty-needle's reading of the same name: the prose holds at the empty
+/// needle, so `countAllOccurrences(S, "")` counts the occurrences of `""` and
+/// `replace(S, "", R, K)` puts `R` before each of the first `K`; whether `""` occurs at the
+/// length is search-at-length's.
 pub(crate) const DESCRIPTION: &str = "description";
 /// kk:t491-anywhere-production-value's reading `is-value`: an application of a
 /// `value-production` symbol that no equation reduces is a value of its sort, so it is defined
@@ -581,10 +610,10 @@ fn registry_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
     }
 }
 
-/// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order, the last three
+/// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order, among them
 /// `total-attribute-meaning` (kk:t464-total-attribute-alone), `injective-attribute-meaning`
 /// (kk:t493-injective-attribute-alone) and `anywhere-production-value`
-/// (kk:t491-anywhere-production-value), all decided.
+/// (kk:t491-anywhere-production-value), all decided, and last the `STRING` rows.
 pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
@@ -1063,17 +1092,9 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "substr-empty-range-inside",
         entry: "kk:t171-substr-empty-range",
         point: None,
-        readings: &[EMPTY_RANGE, REST],
+        readings: &[EMPTY_RANGE, "prose-holds", REST],
         kind: RowKind::Choice,
         choice: Choice::Default(EMPTY_RANGE),
-    },
-    Parameter {
-        name: "find-past-end",
-        entry: "kk:t172-find-out-of-range",
-        point: None,
-        readings: &[NOT_FOUND, REST],
-        kind: RowKind::Choice,
-        choice: Choice::Default(NOT_FOUND),
     },
     Parameter {
         name: "substr-end-past-length",
@@ -1095,8 +1116,132 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "find-negative-index",
         entry: "kk:t184-find-negative-index",
         point: None,
-        readings: &[FROM_START, NO_VALUE, "some-value", REST],
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "from-start: the first occurrence from 0",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t184-find-negative-index/entry.toml"),
+                    mutant: Some("from-start"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "throws: no value",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err",
+                    ),
+                    mutant: Some("no-value"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "from-start: findString(\"abc\", \"c\", -1) = 2",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.out",
+                    ),
+                    mutant: Some("from-start"),
+                },
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default(REST),
+    },
+    Parameter {
+        name: "count-empty-needle",
+        entry: "kk:t176-count-empty-needle",
+        point: None,
+        readings: &[DESCRIPTION, "1898-holds", REST],
         kind: RowKind::Choice,
+        choice: Choice::Default(DESCRIPTION),
+    },
+    Parameter {
+        name: "replace-empty-needle",
+        entry: "kk:t186-replace-empty-needle",
+        point: None,
+        readings: &[DESCRIPTION, "equation"],
+        kind: RowKind::Choice,
+        choice: Choice::Default(DESCRIPTION),
+    },
+    Parameter {
+        name: "rfind-direction",
+        entry: "kk:t245-rfind-direction",
+        point: Some("direction"),
+        // The entry's two readings, both of the point direction by their statements; the
+        // catalogue tags neither with `points` yet, so the readings test reports the gap.
+        readings: &[AT_OR_BEFORE, "at-or-after"],
+        kind: RowKind::Choice,
+        choice: Choice::Default(AT_OR_BEFORE),
+    },
+    Parameter {
+        name: "search-at-length",
+        entry: "kk:t245-rfind-direction",
+        point: Some("length"),
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "findString(S, \"\", n) = n and findString(\"\", \"\", 0) = 0",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t245-rfind-direction/entry.toml"),
+                    mutant: Some("occurs-at-length"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "findString(S, \"\", n) = -1, the empty haystack included",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.llvm.out",
+                    ),
+                    mutant: Some("not-at-length"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "0 at both: the text's value at (\"\", \"\", 0), the un-rebased offset at n > 0",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.out",
+                    ),
+                    mutant: Some("un-rebased-offset"),
+                },
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default(REST),
+    },
+    Parameter {
+        name: "rfind-below-zero",
+        entry: "kk:t494-rfind-out-of-range",
+        point: Some("below-zero"),
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "-1 under at-or-before",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t494-rfind-out-of-range/entry.toml"),
+                    mutant: Some("below-zero-not-found"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "throws: no value",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err",
+                    ),
+                    mutant: Some("below-zero-no-value"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
         choice: Choice::Default(REST),
     },
 ];
@@ -1806,14 +1951,23 @@ pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer 
 /// there, each a reading of `point`'s own parameter ([`chosen_reading`]); `None` among them, a
 /// reading no choice gives, makes the point undecided there, so that no step reads it.
 pub(crate) fn answer_readings(point: OpenPoint, readings: &[Option<&'static str>]) -> Answer {
-    match readings.iter().copied().collect::<Option<Vec<_>>>() {
-        Some(readings) => answer(
-            point,
-            &readings
-                .into_iter()
-                .map(|reading| ParameterReading::of(point, reading))
-                .collect::<Vec<_>>(),
-        ),
+    let readings: Vec<_> = readings.iter().map(|reading| (point, *reading)).collect();
+    answer_readings_of(point, &readings)
+}
+
+/// [`answer_readings`] where the readings are of several parameters, each paired with its
+/// parameter's point: what `point` decides rests on all of them, and a run records them all, or
+/// stops at `point`. `None` among them, a reading no choice gives, makes the point undecided.
+pub(crate) fn answer_readings_of(
+    point: OpenPoint,
+    readings: &[(OpenPoint, Option<&'static str>)],
+) -> Answer {
+    match readings
+        .iter()
+        .map(|(of, reading)| reading.map(|reading| ParameterReading::of(*of, reading)))
+        .collect::<Option<Vec<_>>>()
+    {
+        Some(readings) => answer(point, &readings),
         None => answer_decided(point, false, &[]),
     }
 }
