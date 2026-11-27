@@ -1811,7 +1811,7 @@ impl<'a> Matcher<'a> {
                 None => self.undecided(UndecidedReason::OpenSorts(pattern, subject)),
             };
         }
-        if pattern_is_subsort && self.may_be_injected_from_below(subject_term) {
+        if pattern_is_subsort && self.may_be_injected_from(subject_term, pattern_source) {
             let pattern_term =
                 Term::injection(*pattern_source, *subject_source, pattern_term.clone());
             debug_assert_eq!(pattern_term.sort(), subject_term.sort());
@@ -1835,7 +1835,7 @@ impl<'a> Matcher<'a> {
                     Term::injection(*subject_source, *pattern_source, subject_term.clone()),
                 );
             }
-            if self.may_be_injected_from_below(pattern_term) {
+            if self.may_be_injected_from(pattern_term, subject_source) {
                 let subject_term =
                     Term::injection(*subject_source, *pattern_source, subject_term.clone());
                 debug_assert_eq!(pattern_term.sort(), subject_term.sort());
@@ -2736,7 +2736,7 @@ impl<'a> Matcher<'a> {
                 self.bind(variable, subject)
             }
             Ok(false)
-                if self.may_be_injected_from_below(&subject)
+                if self.may_be_injected_from(&subject, &variable.sort)
                     && self.sorts.overlap(&subject_sort, &variable.sort) =>
             {
                 self.defer(pattern, subject)
@@ -2801,21 +2801,51 @@ impl<'a> Matcher<'a> {
         self.queue.0.push_back((pattern, subject));
     }
 
-    /// Whether `term` may denote the injection of a value of a sort strictly below its own, so
-    /// that a subsort arm defers it rather than refuting it. A domain value denotes a value of
-    /// its own sort only, and a free constructor that overloads no other production builds a
-    /// value of its own sort, distinct from every injection into it: neither is such an
-    /// injection. A variable, and an application of any other head (a function, an `anywhere`
-    /// head, a plain or uninterpreted symbol, a macro, an overloaded constructor), may denote
-    /// one, since no fact read of its head excludes it. Injections and collections are refuted
-    /// as before, by their own sorts and kind.
-    fn may_be_injected_from_below(&self, term: &Term) -> bool {
+    /// Whether `term` may denote the injection of a value of `lower`, a sort below or beside its
+    /// own, so that a subsort arm defers it rather than refuting it. A domain value denotes a
+    /// value of its own sort only: it is no such injection. A variable, and an application of
+    /// any head other than a free constructor (a function, an `anywhere` head, a plain or
+    /// uninterpreted symbol, a macro), may denote one, since no fact read of its head excludes
+    /// it. Injections and collections are refuted as before, by their own sorts and kind.
+    ///
+    /// A free constructor builds a value of its own sort distinct from every injection into it,
+    /// except as its `symbol-overload` axioms state: each equates an application of the greater
+    /// symbol with the injection of an application of a lesser one, `f(inj(x)) = inj(g(x))`,
+    /// and the relation is closed transitively. An application of `f` is therefore an injection
+    /// from `lower` only through a lesser overload `g` whose result sort is at or below `lower`
+    /// (were it above or beside `lower`, `g(x)` would itself have to be an injection from below,
+    /// which again only a lesser overload of `g`, also one of `f`, provides). A constructor that
+    /// is only ever the lesser side, or whose lesser overloads all have sorts outside `lower`, is
+    /// refuted. A lesser overload whose sort cannot be computed, or whose order with `lower` is
+    /// undecided, keeps the pair open.
+    fn may_be_injected_from(&self, term: &Term, lower: &Sort) -> bool {
         match term.kind() {
             TermKind::Variable(_) => true,
-            TermKind::Application { symbol, .. } => {
-                term.shape() != Shape::Application(HeadRole::FreeConstructor)
-                    || self.definition.is_some_and(|definition| {
-                        definition.overloads().is_overloaded(&symbol.name)
+            TermKind::Application {
+                symbol,
+                sort_arguments,
+                ..
+            } => {
+                if term.shape() != Shape::Application(HeadRole::FreeConstructor) {
+                    return true;
+                }
+                let Some(definition) = self.definition else {
+                    return false;
+                };
+                definition
+                    .overloads()
+                    .overloaded_by(&symbol.name)
+                    .iter()
+                    .any(|lesser| {
+                        let Some(result) = definition
+                            .symbols()
+                            .get(lesser)
+                            .and_then(|lesser| instantiated_symbol_sort(lesser, sort_arguments))
+                        else {
+                            return true;
+                        };
+                        &result == lower
+                            || !matches!(self.sorts.check_subsort(&result, lower), Ok(false))
                     })
             }
             _ => false,
