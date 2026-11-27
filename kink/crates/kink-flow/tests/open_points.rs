@@ -49,13 +49,11 @@ fn open(var: &str) -> String {
 }
 
 /// `mid(I)`'s one rule, whose right-hand side is the open application: the successor of `mid(5)`
-/// stops in its normalization at the point, so `mid(5)` has no end. (Not a rule guarded by the
-/// open application: in a run of this fixture so guarded, every mutant that reached `mid` was
-/// `unknown` for `unsupported-hook`, not for the open point. Checked in kink-native
-/// `tests/run_facts.rs`, `a_guard_at_an_open_point_stops_and_a_rule_guard_also_lists_an_unsupported_hook`:
-/// the rule's leaf is an open-point stop naming the parameter, but k-rust also lists the
-/// application on the run's `unsupportedHooks`, untyped, and kink's run exclusion reads that list
-/// before the leaf, a k-rust gap.)
+/// stops in its normalization at the point, so `mid(5)` has no end. (A rule guarded by the open
+/// application gives the same open-point stop: its leaf's `OpenPoint` cause names the parameter,
+/// and k-rust lists nothing on the run's `unsupportedHooks`, so the run is not excluded. Checked
+/// in kink-native `tests/run_facts.rs`,
+/// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`.)
 fn open_rules() -> String {
     let open = open("I");
     format!("  rule [a]: <k> mid(I:Int) => {open} ...</k>\n")
@@ -390,10 +388,10 @@ fn an_open_value_beside_an_open_path_is_no_kill() {
 /// `f-owise`: whether `f-open`'s guard holds at 5 is open, and so is whether `f-owise` applies,
 /// so the run leaves `f-owise` untried and stops at the point, which the cause names. Taking
 /// `f-owise` would give 0 against the baseline's 5, a kill resting on a reading of
-/// `bytes-negative-start`. (An equation's guard keeps the typed point on its leaf with nothing
-/// on the run's `unsupportedHooks`; a rewrite rule's guard at the point also lists an unsupported
-/// hook, which excludes the run before its leaf is read: kink-native `tests/run_facts.rs`,
-/// `a_guard_at_an_open_point_stops_and_a_rule_guard_also_lists_an_unsupported_hook`.)
+/// `bytes-negative-start`. (An equation's guard and a rewrite rule's guard at the point each keep
+/// the typed point on the leaf with nothing on the run's `unsupportedHooks`: kink-native
+/// `tests/run_facts.rs`,
+/// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`.)
 #[test]
 fn an_owise_equation_beside_a_guard_at_an_open_point_is_left_untried() {
     let rows = rows(
