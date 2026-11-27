@@ -475,11 +475,11 @@ trigger = "Native kore.k gaining FLOAT and STRING.floatFormat (native/HOOK-PLAN.
 
 [[edge]]
 id = "t473-mint-bytes-conversion"
-subject = "MInt2Bytes(MInt{Width}) and Bytes2MInt(Bytes) (both total, at every width): at a width other than 256, and Bytes2MInt at every width, one value no sentence names (t296), the \"Currently we only support\" sentence stating no absence (t454 (3)); at width 256 the format clause \"in a Big Endian format\" states MInt2Bytes's value or is a remark on implementations: big-endian (MInt2Bytes(1p256) = 31 bytes 0x00 and then 0x01, the 32-byte length being the entry's step most open to reversal) and rest."
-found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G8"
+subject = "MInt2Bytes(MInt{Width}) and Bytes2MInt(Bytes) (both total, at every width), settled (a8, 2026-11-27): at width 256 the format clause \"in a Big Endian format\" states MInt2Bytes's value, big-endian (MInt2Bytes(1p256) = 31 bytes 0x00 and then 0x01, the 32-byte length being the entry's step most open to reversal; the support-remark scope considered and rejected); at a width other than 256, and Bytes2MInt at every width, one value no sentence names (t296), the \"Currently we only support\" sentence stating no absence (t454 (3))."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G8; settled by GGAP-10 on a8's ruling"
 ruling = "kk:t473-mint-bytes-conversion"
 reason = "A declaration entry with no K text of its own. A text applying either hook is refused by the encoder: the MINT hooks are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k gaining MINT and BYTES (native/HOOK-PLAN.md 6.2, E4) and a ruled KORE width (t454 [ruling.kore] (4), t427 (4)); then a native control at lengthBytes(MInt2Bytes(1p256)), 32 under big-endian and the Int each interpretation gives under rest, and one at MInt2Bytes(1p256)[31], 1 under big-endian. No control at another width or at Bytes2MInt fixes a value: there the value is unnamed under every reading."
+trigger = "Native kore.k gaining MINT and BYTES (native/HOOK-PLAN.md 6.2, E4) and a ruled KORE width (t454 [ruling.kore] (4), t427 (4)); then a native control at lengthBytes(MInt2Bytes(1p256)), ending in 32, and one at MInt2Bytes(1p256)[31], ending in 1. No control at another width or at Bytes2MInt fixes a value: there the value is one the text does not name."
 
 [[edge]]
 id = "t453-k-kitem-sort-hooks"
