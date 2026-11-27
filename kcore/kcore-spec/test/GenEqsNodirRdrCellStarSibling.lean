@@ -154,7 +154,7 @@ noncomputable def names : List String := order ++ others
 /-- The registry numbers of the sorts' projections among the names (`ks_ok`). -/
 def ksReg : List Sym := [152, 153, 154, 155, 157, 158, 159, 169, 170, 171, 172]
 /-- `ksReg` holds the registry number of each sort's projection among the names. -/
-theorem ks_ok : (nodRegKs names).all ksReg.contains = true := by decide +kernel
+theorem ks_ok : (nodRegKs c names).all ksReg.contains = true := by decide +kernel
 /-- **The registry's projections among the names are free of the theory**, decided once for all. -/
 theorem free_ok : freeB c ksReg = true := by decide +kernel
 /-- **Each name is no symbol of the semantics, or a sort's projection with an equation

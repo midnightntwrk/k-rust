@@ -1184,7 +1184,7 @@ end Eqns
 
 /-- A name that is no symbol of the registry or of the semantics is one `armNameB` accepts. -/
 theorem nod_name_unnumbered {Nm : Parse.Names} {msrc : String} {eqs : List Parse.RawEqn} {c : Semantics} {n : String}
-    (h : (!(regSymNames ++ c.symNames).contains n && n != "" && n != "inj" && n != "Lblite" &&
+    (h : (!(Faithful.allSymNames c).contains n && n != "" && n != "inj" && n != "Lblite" &&
       c.instHeadFree n) = true) :
     armNameB Nm msrc eqs c n = true := by
   unfold armNameB; rw [h]; rfl
@@ -1192,7 +1192,7 @@ theorem nod_name_unnumbered {Nm : Parse.Names} {msrc : String} {eqs : List Parse
 /-- A registry-numbered projection free of the theory, with an equation `predProjOK?` accepts, is
 one `armNameB` accepts. -/
 theorem nod_name_reg {Nm : Parse.Names} {msrc : String} {eqs : List Parse.RawEqn} {c : Semantics} {n : String}
-    {i : Nat} (hi : regSymNames.idxOf? n = some i) (hf : freeB c [i] = true)
+    {i : Nat} (hi : Parse.registryIndex? regSymNames c.symNames n = some i) (hf : freeB c [i] = true)
     (hp : (eqs.find? fun e => e.fn == n && Parse.predProjOK? Nm msrc eqs c e == some true).isSome = true)
     (hX : (KoreAML.Parse.dropPrefix? "Lblproject'Coln'" n).isSome = true) : armNameB Nm msrc eqs c n = true := by
   obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp hp
@@ -1467,22 +1467,22 @@ end FreeSub
 
 /-- The registry numbers of the sorts' projections among `names`: the symbols one freeness check
 (`freeB`) covers. -/
-def nodRegKs (names : List String) : List Sym :=
+def nodRegKs (c : Semantics) (names : List String) : List Sym :=
   names.filterMap fun n =>
-    if (KoreAML.Parse.dropPrefix? "Lblproject'Coln'" n).isSome then regSymNames.idxOf? n else none
+    if (KoreAML.Parse.dropPrefix? "Lblproject'Coln'" n).isSome then Parse.registryIndex? regSymNames c.symNames n else none
 
 /-- `armNameB` without its freeness check: the name is no symbol of the registry or of `c` (nor
 `""`, `inj`, `Lblite`) and the head of no symbol of `c` named as an instance
 (`Semantics.instHeadFree`), or a sort's projection with an equation `predProjOK?` accepts. -/
 def nodNameB (Nm : Parse.Names) (msrc : String) (eqs : List Parse.RawEqn) (c : Semantics) (n : String) : Bool :=
-  (!(regSymNames ++ c.symNames).contains n && n != "" && n != "inj" && n != "Lblite" && c.instHeadFree n) ||
+  (!(Faithful.allSymNames c).contains n && n != "" && n != "inj" && n != "Lblite" && c.instHeadFree n) ||
   ((KoreAML.Parse.dropPrefix? "Lblproject'Coln'" n).isSome &&
     eqs.any fun e => e.fn == n && Parse.predProjOK? Nm msrc eqs c e == some true)
 
 /-- **The names `armNameB` accepts, with one freeness check**: each name `nodNameB` accepts, the
-registry's projections among them free of the theory together (`freeB c (nodRegKs names)`). -/
+registry's projections among them free of the theory together (`freeB c (nodRegKs c names)`). -/
 theorem nod_names_reg {Nm : Parse.Names} {msrc : String} {eqs : List Parse.RawEqn} {c : Semantics}
-    {names : List String} {ks : List Sym} (hks : (nodRegKs names).all ks.contains = true)
+    {names : List String} {ks : List Sym} (hks : (nodRegKs c names).all ks.contains = true)
     (hfree : freeB c ks = true) (hn : names.all (nodNameB Nm msrc eqs c) = true) :
     names.all (armNameB Nm msrc eqs c) = true := by
   refine List.all_eq_true.mpr fun n hmem => ?_
@@ -1500,7 +1500,7 @@ theorem nod_names_reg {Nm : Parse.Names} {msrc : String} {eqs : List Parse.RawEq
     have hfr : Parse.regProjFree c e.fn = true := by
       unfold Parse.regProjFree
       rw [hX]
-      cases hi : regSymNames.idxOf? e.fn with
+      cases hi : Parse.registryIndex? regSymNames c.symNames e.fn with
       | none => rfl
       | some i =>
         refine nodFreeB_sub (fun k hk => ?_) hfree
@@ -1514,7 +1514,7 @@ theorem nod_names_reg {Nm : Parse.Names} {msrc : String} {eqs : List Parse.RawEq
 theorem nod_instance_reg (c : Semantics) (hc : c.coreOK = true) (hf : FnHyp c) (Nm : Parse.Names) (msrc : String)
     (eqs : List Parse.RawEqn) (cells : List Cell) (names order : List String) (sents : List KoreAML.AxiomDecl)
     (eqIdx funIdx : List Nat)
-    (ks : List Sym) (hks : (nodRegKs names).all ks.contains = true) (hfree : freeB c ks = true)
+    (ks : List Sym) (hks : (nodRegKs c names).all ks.contains = true) (hfree : freeB c ks = true)
     (hnames : names.all (nodNameB Nm msrc eqs c) = true)
     (hR : armRankB order eqs = true)
     (hord : order.all names.contains = true) (hchk : nodOrderB c names eqs order = true)
@@ -1533,7 +1533,7 @@ names** (`nod_names_reg`), decided once on the data. -/
 theorem nod_instance_reg_withHooks (c : Semantics) (hc : c.coreOK = true) (hf : ∀ H, FnHyp (c.withHooks H))
     (Nm : Parse.Names) (msrc : String) (eqs : List Parse.RawEqn) (cells : List Cell) (names order : List String)
     (sents : List KoreAML.AxiomDecl) (eqIdx funIdx : List Nat)
-    (ks : List Sym) (hks : (nodRegKs names).all ks.contains = true) (hfree : freeB c ks = true)
+    (ks : List Sym) (hks : (nodRegKs c names).all ks.contains = true) (hfree : freeB c ks = true)
     (hnames : names.all (nodNameB Nm msrc eqs c) = true)
     (hR : armRankB order eqs = true)
     (hord : order.all names.contains = true) (hchk : nodOrderB c names eqs order = true)

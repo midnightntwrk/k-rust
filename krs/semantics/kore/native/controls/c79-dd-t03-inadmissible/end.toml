@@ -19,6 +19,7 @@ An id of no row of native/READINGS.toml is refused with the same ticket (READING
 '''
 
 [[end]]
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
 finals = []
 
 [[end]]

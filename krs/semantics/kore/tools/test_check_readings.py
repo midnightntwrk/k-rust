@@ -1172,6 +1172,118 @@ class RatchetRecorded(unittest.TestCase):
         self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
 
 
+def behind(reading, tickets=('KK-T',), node='SLICE', reason='a ticket answers first'):
+    names = ', '.join(f'"{t}"' for t in tickets)
+    return (f'"{reading}" = {{ status = "uncovered", waits_on = "{node}", behind_ticket = [{names}], '
+            f'reason = "{reason}" }}\n')
+
+
+class BehindTicket(unittest.TestCase):
+    """A reading kore.k never reaches, a construct ticket answering first (a8, 2026-11-28): uncovered,
+    counted apart by its node, covered only by a killed mutant or a covered default."""
+    ID = 'kk:t91-one-point#second'
+    REST = '"kk:t91-one-point#first" = { status = "uncovered", waits_on = "H24" }\n'
+
+    def baseline(self, rows, strict=False):
+        return f'strict = {"true" if strict else "false"}\n[reading]\n{rows}[evidence]\n'
+
+    def test_uncovered_and_counted_apart(self):
+        rows = self.REST + behind(self.ID, ('KK-A', 'KK-B')) + behind('kk:t91-one-point#third')
+        p = Package([ONE], baseline=self.baseline(rows))
+        report = p.report()
+        mine = {r['id']: r for r in report['ids']}[self.ID]
+        self.assertEqual(mine['status'], 'uncovered(behind-ticket SLICE: KK-A, KK-B; no-mutant)')
+        self.assertEqual(mine['behind_ticket'], {'node': 'SLICE', 'tickets': ['KK-A', 'KK-B'],
+                                                 'reason': 'a ticket answers first'})
+        self.assertEqual(report['counts']['uncovered'], 3)
+        self.assertEqual(report['behind_ticket'], {'count': 2, 'nodes': {'SLICE': 2}, 'faults': []})
+        lines = check.readings_lines(report, check.ratchet(report, check.load_baseline(p.root)))
+        self.assertIn('0 recorded-no-mutation, 3 uncovered, of which 2 behind SLICE;', lines[0])
+        self.assertIn('behind-ticket: 2 uncovered readings behind a ticket, 2 behind SLICE '
+                      '(native/READINGS-BASELINE.toml), 0 faults', lines)
+        self.assertNotIn('behind_ticket', {r['id']: r for r in report['ids']}['kk:t91-one-point#first'])
+        self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
+
+    def test_a_killed_mutant_covers_it(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                    baseline=self.baseline(self.REST + behind(self.ID)))
+        report, seen = p.verdict()
+        mine = {r['id']: r for r in report['ids']}[self.ID]
+        self.assertEqual(mine['status'], 'covered-by-mutant(t91-second-taken)')
+        self.assertNotIn('behind_ticket', mine)
+        self.assertEqual(report['behind_ticket']['count'], 0)
+        self.assertEqual(seen['stale'], [f'{self.ID}: uncovered, covered-by-mutant now'])
+
+    def test_a_surviving_mutant_keeps_it_behind(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'),
+                    lock=verdict('t91-second-taken', status='survived', killer=None),
+                    baseline=self.baseline(self.REST + behind(self.ID)))
+        self.assertEqual(p.status(self.ID), 'uncovered(behind-ticket SLICE: KK-T; mutant without killer: '
+                                            't91-second-taken)')
+
+    def test_never_covered_by_a_record(self):
+        p = Package([ONE], unmutated=record(self.ID), baseline=self.baseline(self.REST + behind(self.ID)))
+        report, seen = p.verdict()
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}[self.ID],
+                         'uncovered(behind-ticket SLICE: KK-T; no-mutant)')
+        self.assertEqual(report['unmutated'], {'records': [], 'faults': [
+            f'UNMUTATED.toml [[unmutated]] 1: {self.ID} is behind a ticket (SLICE: KK-T, '
+            'native/READINGS-BASELINE.toml): kore.k never reaches it, so it is covered by a killed mutant '
+            'or a covered default, never by a record']})
+        self.assertTrue(check.readings_fail(report, seen))
+
+    def test_a_default_whose_alternative_is_behind(self):
+        # third recorded would give covered-with-recorded; behind a ticket it counts as no record
+        first = 'kk:t91-one-point#first'
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                    defaults=cite('kk:t91-one-point', 'one-meaning', first),
+                    unmutated=record('kk:t91-one-point#third'),
+                    baseline=self.baseline(behind('kk:t91-one-point#third')))
+        self.assertEqual(p.status(first), 'uncovered(alternatives without every mutant killed: kk:t91-one-point#third)')
+        # a behind-ticket default is covered as any default is, by killed alternatives
+        p = Package([ONE], mutations=KILL_ALTERNATIVES[0], lock=KILL_ALTERNATIVES[1],
+                    defaults=cite('kk:t91-one-point', 'one-meaning', first),
+                    baseline=self.baseline(behind(first)))
+        self.assertEqual(p.status(first), 'covered-by-default')
+        # but never through a recorded alternative
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                    defaults=cite('kk:t91-one-point', 'one-meaning', first),
+                    unmutated=record('kk:t91-one-point#third'), baseline=self.baseline(behind(first)))
+        self.assertEqual(p.status(first), 'uncovered(behind-ticket SLICE: KK-T; alternatives recorded, not killed, '
+                                          'at a default behind a ticket: kk:t91-one-point#third)')
+
+    def test_row_faults(self):
+        where = f'{self.ID}: behind-ticket row: '
+        cases = [
+            (f'"{self.ID}" = {{ status = "uncovered", waits_on = "S", behind_ticket = [] , reason = "r" }}\n',
+             [f'{where}behind_ticket is no non-empty list of distinct ticket names']),
+            (f'"{self.ID}" = {{ status = "uncovered", waits_on = "S", behind_ticket = ["A", "A"], reason = "r" }}\n',
+             [f'{where}behind_ticket is no non-empty list of distinct ticket names']),
+            (f'"{self.ID}" = {{ status = "uncovered", waits_on = "S", behind_ticket = ["A"] }}\n',
+             [f'{where}reason is no non-empty string']),
+            (f'"{self.ID}" = {{ status = "covered-by-mutant", waits_on = "S", behind_ticket = ["A"], reason = "r" }}\n',
+             [f'{where}status is not uncovered: a reading behind a ticket is uncovered']),
+            (f'"{self.ID}" = {{ status = "uncovered", waits_on = "UNASSIGNED", behind_ticket = ["A"], reason = "r" }}\n',
+             [f'{where}waits_on names no node']),
+            (behind(self.ID)[:-3] + ', why = "x" }\n', [f'{where}unknown key why']),
+            (behind('kk:t91-gone#x'), ['kk:t91-gone#x: behind-ticket row: no reading id of the catalogue']),
+        ]
+        for rows, faults in cases:
+            report, seen = Package([ONE], baseline=self.baseline(self.REST + rows)).verdict()
+            self.assertEqual(report['behind_ticket']['faults'], faults, rows)
+            self.assertTrue(check.readings_fail(report, seen), rows)
+            self.assertIn(f'behind-ticket: FAIL {faults[0]}', check.readings_lines(report, seen))
+
+    def test_writer_keeps_tickets_reason_and_node(self):
+        p = Package([ONE], baseline=self.baseline(self.REST + behind(self.ID, ('KK-A', 'KK-B'), reason=r'why \"so\"')))
+        p.main(['--readings-baseline'])
+        self.assertEqual(check.load_baseline(p.root)['reading'][self.ID],
+                         {'status': 'uncovered', 'waits_on': 'SLICE', 'behind_ticket': ['KK-A', 'KK-B'],
+                          'reason': 'why "so"'})
+        # the id the old baseline did not hold is written with UNASSIGNED
+        self.assertEqual(p.verdict()[1]['faults'], ['kk:t91-one-point#third: uncovered with no node in the baseline'])
+
+
 def frontend(*rows, form='control'):
     """FRONTEND-TESTS.toml's rows of one form, each (reading, test), (reading, test, argument) or a
     dict of its keys."""

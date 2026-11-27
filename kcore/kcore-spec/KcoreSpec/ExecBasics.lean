@@ -37,9 +37,9 @@ theorem isTrue_iff {r : Option GroundTerm} : isTrue r = true ↔ r = some (bool 
 
 variable {c : Semantics}
 
-theorem wellSorted_iff {vars : List Srt} {σ : Subst} :
-    wellSorted c vars σ = true ↔ c.WellSorted vars σ := by
-  unfold wellSorted Semantics.WellSorted
+theorem wellSortedWith_iff {rows : List CellCollection.Row} {vars : List Srt} {σ : Subst} :
+    wellSortedWith c rows vars σ = true ↔ c.WellSorted vars σ (CellCollection.valueSort c rows) := by
+  unfold wellSortedWith Semantics.WellSorted
   rw [List.all_eq_true]
   constructor
   · intro h i s hs
@@ -54,6 +54,10 @@ theorem wellSorted_iff {vars : List Srt} {σ : Subst} :
     have hi' := List.mem_range.mp hi
     obtain ⟨v, hv, hs⟩ := h i vars[i] (List.getElem?_eq_getElem hi')
     simp [hv, hs, List.getElem?_eq_getElem hi']
+
+theorem wellSorted_iff {vars : List Srt} {σ : Subst} :
+    wellSorted c vars σ = true ↔ c.WellSorted vars σ :=
+  wellSortedWith_iff (rows := [])
 
 /-! ## Extending substitutions -/
 

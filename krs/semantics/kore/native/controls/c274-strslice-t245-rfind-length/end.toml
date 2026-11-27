@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c274-strslice-t245-rfind-length (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C274-STRSLICE-T245-RFIND-LENGTH"
+argument = '''
+The text: c263-strslice-t172-rfind-past's, with the rewrite axiom go => c(rfnd("abc", "d", 3)).
+rfnd is STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
+in c263.
+The value of rfnd("abc", "d", 3). 3 is the length of "abc", and "d" occurs at no position of it.
+Whether the length is an index of the haystack is kk:t245-rfind-direction (4)'s point. Under
+length-an-index the sentence speaks at 3 under both directions, and the needle occurring nowhere,
+each gives -1: {c(-1)}. Under length-past-the-end 3 is no index at which a search starts and stands
+as an index past the haystack, so rfindString there takes kk:t494-rfind-out-of-range's readings: read
+as a bound, bound-at-or-before and bound-at-or-after each give -1, {c(-1)}; no-value gives go no
+successor, {}; some-value and rest no one end in every interpretation. length-rest leaves 3 to each
+interpretation, -1 included (t245's consequence of length-rest). So no end is every reading's, and no
+registry row decides t245 (4) or t494: kore.k answers the length's ticket, KK-WAVE0-S2-RFIND-LENGTH
+(kore.k section 11, STRSLICE, rfindDom), before any direction rule.
+What this control tells. A reader that took -1 at the length where the needle occurs nowhere, the
+value of every reading that names one there, would give {c(-1)}; length-past-the-end's no-value gives
+none, so that is not the ticket.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-RFIND-LENGTH"

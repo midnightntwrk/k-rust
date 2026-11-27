@@ -36,4 +36,5 @@ run that took priority-attribute here (the mutation t424-priority-attribute-take
 '''
 
 [[end]]
+defaults = {rule-owise-beside-priority = "priority-owise"}
 finals = ["Lblb{}()"]

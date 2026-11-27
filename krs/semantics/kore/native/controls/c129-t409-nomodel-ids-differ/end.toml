@@ -52,3 +52,4 @@ its parameter forks.
 
 [[end]]
 unsupported = "KK-EQ-NO-MODEL"
+defaults = {priority-not-a-numeral = "unstated"}

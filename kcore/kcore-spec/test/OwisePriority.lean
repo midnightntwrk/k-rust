@@ -1,48 +1,74 @@
 /-
-  An `[owise]` equation beside another equation of priority 200 or more is refused by the reader
-  (`owisePriority`), without the tie. The text's `[owise]` premise excludes every other equation,
-  so it orders the `[owise]` equation after that one; the reading gives the `[owise]` equation
-  priority 200, after the smaller priorities only, and puts two equations of one priority side by
-  side. Run from the package root: `lake env lean test/OwisePriority.lean`.
-  - `f2-examples/fprio-refused.kore` (krust's) and `fprio-refused.kompile.kore` (K 7.1.337's):
-    `hi-top`, of priority 250, beside `hi-ow` `[owise]`;
-  - the same text with `hi-top`'s priority made 200: refused for the same reason;
-  - `f2-examples/fprio.kore`, whose `[owise]` equations are beside priorities 30 and 50 only: read.
+  Both frontends write three equations for Lblhi in fprio-refused. The literal clause has
+  priority 50. The unconditional hi-top clause has priority 250 (edited to 200 below).
+  The written hi-ow premise excludes both, even where hi-top has equal or larger priority.
+  Adding an explicit number to hi-ow checks the reader and the tie on the same marked axiom.
 -/
-import KcoreSpec.Account
+import KcoreSpec.Parse
+import KcoreSpec.TieDefs
 
 open KCore
 
-/-- `priority{}("from")` made `priority{}("to")` on the user module's axioms. -/
-def setPriority (from_ to : String) (k : Kore.Definition) : Kore.Definition :=
-  let attr := fun (ap : Kore.AppPattern) => match ap.head.ident.name, ap.args with
-    | "priority", [.string v] => if v == from_ then { ap with args := [.string to] } else ap
-    | _, _ => ap
+/-- Edit only the attributes of axioms in the user module. -/
+private def editAttrs (edit : List Kore.AppPattern → List Kore.AppPattern)
+    (k : Kore.Definition) : Kore.Definition :=
   let sent := fun (s : Kore.Sentence) => match s with
-    | .axiom a => .axiom { a with attributes := a.attributes.map attr }
+    | .axiom a => .axiom { a with attributes := edit a.attributes }
     | s => s
   { k with modules := k.modules.dropLast ++
       (k.modules.getLast?.map fun m => [{ m with sentences := m.sentences.map sent }]).getD [] }
 
-/-- The reader's verdict on the text at `path` (edited by `edit`): "read", or its refusal. -/
-def verdict (path : String) (edit : Kore.Definition → Kore.Definition := id) : IO String := do
-  match Kore.parseDefinition (← IO.FS.readFile path) with
-  | .error e => return s!"KORE read error {e}"
-  | .ok k => return match Parse.parse (edit k) with
-    | .ok _ => "read"
-    | .error r => r.reason.name
+private def setPriority (from_ to : String) := editAttrs fun attrs => attrs.map fun ap =>
+  match ap.head.ident.name, ap.args with
+  | "priority", [.string v] => if v == from_ then { ap with args := [.string to] } else ap
+  | _, _ => ap
 
-/--
-info: owisePriority
-owisePriority
-owisePriority
-owisePriority
-read
--/
+private def markOwise (n : Nat) := editAttrs fun attrs =>
+  if AttrsAgree.strArg attrs "label" == some "FPRIO-REFUSED.hi-ow" then
+    KoreAML.attrStr "priority" (toString n) :: attrs
+  else attrs
+
+private def readFixture (path : String) (edit : Kore.Definition → Kore.Definition := id) :
+    IO (Kore.Definition × Definition) := do
+  let .ok k := Kore.parseDefinition (← IO.FS.readFile path) | throw <| IO.userError s!"invalid KORE in {path}"
+  let k := edit k
+  match Parse.parse k with
+  | .ok d => return (k, d)
+  | .error r => throw <| IO.userError s!"{path}: {repr r}"
+
+/-- The negative premise excludes both the literal 0 and the unconditional sibling.
+The two frontends write the disjunction in opposite orders. -/
+private def excludesSiblings : Cond → Bool
+  | .not (.or (.mem _ (.var 0) (.dv _ (.int 0))) .top)
+  | .not (.or .top (.mem _ (.var 0) (.dv _ (.int 0)))) => true
+  | _ => false
+
+private def checkHi (path : String) (ow top : Nat) (edit : Kore.Definition → Kore.Definition := id) :
+    IO Unit := do
+  let (k, d) ← readFixture path edit
+  let some (f, fp) := (d.sem.fns.zip d.pres.fns).find? (fun (f, _) => d.sem.symName f.label == "Lblhi")
+    | throw <| IO.userError s!"missing Lblhi in {path}"
+  let clauses := f.clauses.zip fp.clauses
+  let some (owise, _) := clauses.find? (fun (_, cp) => cp.label == some "FPRIO-REFUSED.hi-ow")
+    | throw <| IO.userError s!"missing hi-ow in {path}: {repr (fp.clauses.map (·.label))}"
+  let some (plain, _) := clauses.find? (fun (_, cp) => cp.label == some "FPRIO-REFUSED.hi-top")
+    | throw <| IO.userError s!"missing hi-top in {path}"
+  let ranks := f.clauses.map (·.prio)
+  let matchesUnconditionally := (match plain.pats with | [.var _] => true | _ => false) &&
+    plain.req.isNone && plain.pre.isTop
+  unless owise.prio == ow && excludesSiblings owise.pre && plain.prio == top &&
+      matchesUnconditionally && ranks.isPerm [50, ow, top] do
+    throw <| IO.userError s!"{path}: expected hi-ow {ow} excluding both siblings and hi-top {top}; got {repr f.clauses}"
+  let tieRanks := (AttrsAgree.eqnsOf k "Lblhi").map (AttrsAgree.prioOf ·.attributes)
+  unless tieRanks.isPerm ranks do
+    throw <| IO.userError s!"{path}: tie ranks {tieRanks} disagree with reader ranks {ranks}"
+
 #guard_msgs in
 #eval show IO Unit from do
-  IO.println (← verdict "f2-examples/fprio-refused.kore")
-  IO.println (← verdict "f2-examples/fprio-refused.kompile.kore")
-  IO.println (← verdict "f2-examples/fprio-refused.kore" (setPriority "250" "200"))
-  IO.println (← verdict "f2-examples/fprio-refused.kompile.kore" (setPriority "250" "200"))
-  IO.println (← verdict "f2-examples/fprio.kore")
+  for path in ["f2-examples/fprio-refused.kore", "f2-examples/fprio-refused.kompile.kore"] do
+    checkHi path 200 250
+    checkHi path 200 200 (setPriority "250" "200")
+    checkHi path 40 250 (markOwise 40)
+    checkHi path 200 250 (markOwise 200)
+    checkHi path 200 250 (markOwise 250)
+  let _ ← readFixture "f2-examples/fprio.kore"

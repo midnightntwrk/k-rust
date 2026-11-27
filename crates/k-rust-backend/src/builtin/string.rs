@@ -156,6 +156,7 @@ fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: format!(
                     "substrString from {start} to {end} on a string of length {}, outside 0 <= start <= end <= length",
                     value.chars().count()
@@ -281,6 +282,7 @@ fn empty_needle(operation: &str, needle: &Term) -> Option<BuiltinResult> {
     read_string(needle).is_some_and(str::is_empty).then(|| {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             defined: false,
+            defined_at_defined_arguments: false,
             detail: format!(
                 "{operation} with an empty needle: the domains.md equations give count = 1 + count"
             ),
@@ -503,9 +505,12 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// excludes `no-value`, and the application is a defined value left unevaluated, taking no
 /// reading (`super::at_open_point`).
 fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
+    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39), a gap
+    // under Explore; no reading states nothing here.
     super::absent_at_open_point(
         crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
         crate::open_point::NO_VALUE,
+        &[],
         at,
     )
 }
@@ -531,6 +536,7 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
         || {
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: format!(
                     "chrChar({value}): a surrogate code point, which K's string syntax writes \
                      and KORE's string literals cannot"
@@ -614,8 +620,10 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
                 ),
                 // The declaration is `total`: the application has a value of the result sort in
                 // every model of the definition, which only leaves open which one, so its
-                // `\ceil` holds.
+                // `\ceil` holds. Its one argument is a literal here (`read_string` above), so
+                // every argument is defined: no residual argument reaches this site.
                 defined: true,
+                defined_at_defined_arguments: true,
                 point: None,
             })
         } else {
@@ -1019,7 +1027,10 @@ mod tests {
                 assert!(
                     matches!(
                         in_mode(mode, || {
-                            let _application = crate::builtin::Application::enter(true);
+                            let _application = crate::builtin::Application::enter(
+                                true,
+                                std::slice::from_ref(&argument),
+                            );
                             super::evaluate(hook, std::slice::from_ref(&argument), total)
                         }),
                         Ok((

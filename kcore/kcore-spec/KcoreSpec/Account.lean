@@ -111,7 +111,13 @@ def refusals (k : Kore.Definition) : List Refusal :=
               | [] => [toR f]
           | .ok _ => []
         else ps ++ rs
-    pre ++ cls ++ stages
+    match pre, cls, stages with
+    | [], [], r :: rest =>
+      let verdict := r.checkFunctionBound k
+      if verdict.reason == .functionBoundConflict then
+        verdict :: rest.filter (fun q => q.reason != .manyValuedRightSide)
+      else stages
+    | _, _, _ => pre ++ cls ++ stages
 
 /-- A sort's projection `project:X` whose name the registry numbers is that registry symbol: an
 equation of it that `predProjOK?` accepts is accounted only where no premise of `Γ` names the
@@ -120,7 +126,7 @@ which does not exclude that the semantics lists or applies the registry's symbol
 parameter symbol numbered as it, for example). Any other name: no check. -/
 def regProjFree (c : Semantics) (fn : String) : Bool :=
   if (dropPrefix? "Lblproject'Coln'" fn).isSome then
-    match regSymNames.idxOf? fn with
+    match registryIndex? regSymNames c.symNames fn with
     | some i => GenEqs.freeB c [i]
     | none => true
   else true
@@ -129,7 +135,7 @@ def regProjFree (c : Semantics) (fn : String) : Bool :=
 all the sentences of a text computes once, when it first needs it. -/
 def regProjFreeIdx (A : Thunk (Std.HashSet String)) (c : Semantics) (fn : String) : Bool :=
   if (dropPrefix? "Lblproject'Coln'" fn).isSome then
-    match regSymNames.idxOf? fn with
+    match registryIndex? regSymNames c.symNames fn with
     | some i => GenEqs.freeBIdx A.get c [i]
     | none => true
   else true
@@ -171,7 +177,7 @@ def genEqClassOK (E : Env) (d : Definition) (eqs : List RawEqn) (e : RawEqn)
   let c := d.sem
   let noReq := e.req.isNone && e.ens.isNone && !e.dom
   let argProj := (dropPrefix? "Lblproject'Coln" e.fn).isSome && noReq && e.competitors.isNone &&
-    !regSymNames.contains e.fn && !c.symNames.contains e.fn && c.instHeadFree e.fn &&
+    (registryIndex? regSymNames c.symNames e.fn).isNone && !c.symNames.contains e.fn && c.instHeadFree e.fn &&
     match e.pats, e.rhs with
     | [.app h [] args], .var (.evar v) =>
       c.ctorSigs.any (c.symName ·.name == h.ident.name) &&
@@ -233,10 +239,10 @@ sentences (`unconsumedIdx`, `regProjFreeIdx_eq`). -/
 def consumedWith (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s : Kore.Sentence)
     (pf : String → Bool := regProjFree d.sem) : Bool :=
   let c := d.sem
-  let sortHas := fun (X : String) => regSortNames.contains X || c.sortNames.contains X
+  let sortHas := fun (X : String) => c.sortNames.contains X || (registryIndex? regSortNames c.sortNames X).isSome
   -- a symbol `Γ` applies: one of the registry or of `d`, or the head at which `Γ` writes a symbol
   -- of `d` named as an instance (`Semantics.instHeadFree`)
-  let symHas := fun (f : String) => regSymNames.contains f || c.symNames.contains f || !c.instHeadFree f
+  let symHas := fun (f : String) => symOfDefn c f
   let sortOfName := fun (n : String) => (dropPrefix? "Sort" n).getD n
   let cells := Cell.all d.pres.topCell
   let initLabels := cells.map (·.initLabel c)
@@ -297,7 +303,7 @@ def consumedWith (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s : K
         ((initCell f).any fun x => initFunctionalOK E.N E.src S.eqs (functionalSyms S.events) c x) ||
         isProj f
       | some (.inr (x, y)) =>
-        let libNames := ((importsOf E.imports).flatMap (·.sorts)).map (regSortNames.getD · "")
+        let libNames := ((importsOf E.imports).flatMap (·.sorts)).map c.sortName
         ((E.userSortNames.contains x || libNames.contains x) && E.userSortNames.contains y) ||
         (E.userSortNames.contains x && libNames.contains y) ||
         c.userSubsorts.any (fun (a, b) => c.sortName a == x && c.sortName b == y) ||
@@ -310,7 +316,7 @@ def consumedWith (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s : K
 
 /-- `Semantics.symName` with the semantics' own names read from an array. -/
 def symNameArr (a : Array String) (f : Sym) : String :=
-  if f < nRegSyms then regSymNames.getD f "" else a.getD (f - nRegSyms) ""
+  if f < nRegSyms then registrySpelling a.toList (regSymNames.getD f "") else a.getD (f - nRegSyms) ""
 
 theorem symNameArr_toArray (c : Semantics) : symNameArr c.symNames.toArray = c.symName := by
   funext f
@@ -324,10 +330,10 @@ def consumedWithArr (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s 
     (pf : String → Bool := regProjFree d.sem) : Bool :=
   let c := d.sem
   let symA := symNameArr c.symNames.toArray
-  let sortHas := fun (X : String) => regSortNames.contains X || c.sortNames.contains X
+  let sortHas := fun (X : String) => c.sortNames.contains X || (registryIndex? regSortNames c.sortNames X).isSome
   -- a symbol `Γ` applies: one of the registry or of `d`, or the head at which `Γ` writes a symbol
   -- of `d` named as an instance (`Semantics.instHeadFree`)
-  let symHas := fun (f : String) => regSymNames.contains f || c.symNames.contains f || !c.instHeadFree f
+  let symHas := fun (f : String) => symOfDefn c f
   let sortOfName := fun (n : String) => (dropPrefix? "Sort" n).getD n
   let cells := Cell.all d.pres.topCell
   let initLabels := cells.map (·.initLabel c)
@@ -388,7 +394,7 @@ def consumedWithArr (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s 
         ((initCell f).any fun x => initFunctionalOK E.N E.src S.eqs (functionalSyms S.events) c x) ||
         isProj f
       | some (.inr (x, y)) =>
-        let libNames := ((importsOf E.imports).flatMap (·.sorts)).map (regSortNames.getD · "")
+        let libNames := ((importsOf E.imports).flatMap (·.sorts)).map c.sortName
         ((E.userSortNames.contains x || libNames.contains x) && E.userSortNames.contains y) ||
         (E.userSortNames.contains x && libNames.contains y) ||
         c.userSubsorts.any (fun (a, b) => c.sortName a == x && c.sortName b == y) ||
@@ -456,7 +462,7 @@ def generatedEqsIdx (k : Kore.Definition) (d : Definition) : List (Nat × String
   simp only [regProjFreeIdx_eq]
 
 /-- What a sentence classified read is, as `consumed` reads it. -/
-def readKind (s : Kore.Sentence) : String :=
+def readKind (c : Semantics) (s : Kore.Sentence) : String :=
   if isLibrarySentence s then "builtin sentence" else match s with
   | .sort _ | .hookedSort _ => "sort declaration"
   | .symbol _ | .hookedSymbol _ => "symbol declaration"
@@ -467,7 +473,7 @@ def readKind (s : Kore.Sentence) : String :=
     -- macro for `ListItem(I) L`): the registry fixes the symbol's meaning (Hooks.lean), and the
     -- equation states more of it, here that two distinct lists are one; no function of the
     -- definition has it as a clause
-    | some e => if regSymNames.contains e.fn then
+    | some e => if (registryIndex? regSymNames c.symNames e.fn).isSome then
         "equation of a symbol the registry interprets" else "equation"
     | none => match scanEvent s with
       | some (.inl _) => "functional axiom"
@@ -479,16 +485,16 @@ def readKind (s : Kore.Sentence) : String :=
 registry symbol, sort predicate or projection outside `genEqClassOK`'s classes is
 `generatedEquation`, naming the symbol and the shape (`eqnShape`); any other is `unaccounted`,
 saying what the sentence is (`readKind`). -/
-def unconsumedWhy (s : Kore.Sentence) : RefusalReason × String :=
+def unconsumedWhy (c : Semantics) (s : Kore.Sentence) : RefusalReason × String :=
   match s with
   | .axiom a => match (rawEqn? a).orElse fun _ => projDomainEqn? a with
     | some e =>
-      if (regSymNames.contains e.fn || (dropPrefix? "Lblis" e.fn).isSome ||
+      if ((registryIndex? regSymNames c.symNames e.fn).isSome || (dropPrefix? "Lblis" e.fn).isSome ||
           (dropPrefix? "Lblproject'Coln" e.fn).isSome) then
         (.generatedEquation, s!"{e.fn}: {eqnShape e}")
-      else (.unaccounted, readKind s)
-    | none => (.unaccounted, readKind s)
-  | _ => (.unaccounted, readKind s)
+      else (.unaccounted, readKind c s)
+    | none => (.unaccounted, readKind c s)
+  | _ => (.unaccounted, readKind c s)
 
 /-- The user module's sentences classified read that `d` does not account for (`consumed`), as
 refusals (`unconsumedWhy`: `unaccounted` with what the sentence is, or `generatedEquation`). -/
@@ -504,7 +510,7 @@ def unconsumed (k : Kore.Definition) (d : Definition) : List Refusal :=
       let P := scanCtx m.sentences
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && !consumed S E d s then
-          let (r, why) := unconsumedWhy s
+          let (r, why) := unconsumedWhy d.sem s
           some ⟨some (off + i), headOf s, r, why⟩
         else none
 
@@ -525,7 +531,7 @@ def unconsumedIdx (k : Kore.Definition) (d : Definition) : List Refusal :=
       let pf := regProjFreeIdx (Thunk.mk fun _ => Std.HashSet.ofList (GenEqs.freeBlockNames d.sem)) d.sem
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && !consumedWith true S E d s pf then
-          let (r, why) := unconsumedWhy s
+          let (r, why) := unconsumedWhy d.sem s
           some ⟨some (off + i), headOf s, r, why⟩
         else none
 

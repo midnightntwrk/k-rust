@@ -381,14 +381,14 @@ theorem ruleG_of_sorted {r : Rule} (h : c.ruleSorted r = true) : RuleG c r := by
 /-! ## The builders -/
 
 theorem reqPat_ghk {S : Kore.KSort} {r : Option Term} {vs : List KoreAML.Var}
-    (h : ∀ t, r = some t → HIn c (Term.kore c vs t)) : HIn c (reqPat S (r.map (Term.kore c vs))) := by
+    (h : ∀ t, r = some t → HIn c (Term.kore c vs t)) : HIn c (reqPat c S (r.map (Term.kore c vs))) := by
   cases r with
   | none => exact hin_top
   | some t => simp only [Option.map_some, reqPat, hin_equals, hin_dv, and_true]; exact h t rfl
 
 theorem premise_ghk {vs : List KoreAML.Var} {args : List String} {req : Option Term} {pats : List Term}
     (hr : ∀ t, req = some t → HIn c (Term.kore c vs t)) (hp : HInL c (Term.koreList c vs pats)) :
-    HIn c (premise args (req.map (Term.kore c vs)) (Term.koreList c vs pats)) := by
+    HIn c (premise c args (req.map (Term.kore c vs)) (Term.koreList c vs pats)) := by
   simp only [premise, hin_and, hinL_cons, hinL_nil, and_true]
   refine ⟨reqPat_ghk hr, hin_argsConj 0 _ fun x hx => ?_⟩
   exact (hinL_iff _).mp hp x.2 (List.of_mem_zip hx).2
@@ -402,7 +402,7 @@ theorem withPre_ghk {vs : List KoreAML.Var} {cl : Clause} {prem : Kore.Pattern} 
 
 /-- A clause's premise with its predicate applies Γ's heads only. -/
 theorem clausePremise_ghk {f : Fn} {cl : Clause} (hcl : ClauseG c cl) (vs : List KoreAML.Var) :
-    HIn c (withPre c vs cl (premise (f.args.map c.sortName) (cl.req.map (Term.kore c vs))
+    HIn c (withPre c vs cl (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c vs))
       (Term.koreList c vs cl.pats))) :=
   withPre_ghk (premise_ghk (hcl.req vs) (hcl.pats vs)) (hcl.pre vs KoreAML.R)
 
@@ -469,7 +469,7 @@ theorem prioRuleK_ghk {r : Rule} (hrs : ∀ r' ∈ c.rules, RuleG c r') (hr : Ru
     HIn c (prioRuleK c r) := by
   have hR := ruleRight_ghk hr
   have hleft : HInL c ([Term.kore c (canonVars c r.vars) r.lhs,
-      reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
+      reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
       Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre) :=
     hinL_append.mpr ⟨hinL_cons.mpr ⟨hr.lhs _, hinL_cons.mpr ⟨reqPat_ghk (hr.req _), hinL_nil⟩⟩,
       condConj (hr.pre _ _)⟩
