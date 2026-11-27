@@ -184,6 +184,9 @@ wall_s = 9.5
 peak_kib = 442724
 
 [[entry]]
+# c131 (2026-11-27): this row was kompiled in a scratch run directory, not the fixed one the header names (its text's
+# Source paths name that directory). The tracked text is canonical (SCHEMA.md, kore-canonicalize --source-root), so
+# nothing depends on that directory; a re-record of this row uses the fixed run directory.
 id = "c131-set-overlap-library-and-cell"
 dir = "cases/c131-set-overlap-library-and-cell"
 key = "5f432d0bce6b622cccd707e54256cce7d21effce910b37b0a7dbefcffce76470"
