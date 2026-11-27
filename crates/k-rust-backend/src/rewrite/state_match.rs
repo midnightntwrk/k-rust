@@ -63,8 +63,11 @@
 //! A reach is *clean* when the diagnostics of the path that reached the state, up to the state,
 //! hold nothing the existence of that path may rest on without having been decided: no
 //! implementation-chosen value (in another model the path may differ), no contradicted claim (a
-//! model of the claim may decide otherwise), no reading of an open parameter (under another
-//! reading the path may differ), no simplification budget exhaustion and no failed
+//! model of the claim may decide otherwise), no reading of a parameter that KCore's registry
+//! does not decide so, one only an Explore assignment gives (under another reading the path may
+//! differ; a decided reading, which a default-mode run takes, is KCore's own answer at the step,
+//! recorded with the reach, and leaves it clean), no simplification budget exhaustion and no
+//! failed
 //! condition simplification (a rule may have been left unapplied for lack of budget, or because
 //! simplifying its condition failed, rather than because its condition is open, so the path
 //! taken may not exist), and no undecided definedness of the initial configuration (the path
@@ -721,18 +724,26 @@ impl<'a> StateReader<'a> {
 /// Whether a path whose diagnostics are `diagnostics` is clean for a reach (module
 /// documentation).
 fn clean(diagnostics: &PathDiagnostics) -> bool {
-    !diagnostics.any(|diagnostic| {
-        matches!(
+    !diagnostics.any(|diagnostic| match diagnostic {
+        BackendDiagnostic::ParameterReading(reading) => !decided_reading(*reading),
+        diagnostic => matches!(
             diagnostic,
             BackendDiagnostic::ImplementationChosenValue { .. }
                 | BackendDiagnostic::ContradictedClaim(_)
-                | BackendDiagnostic::ParameterReading(_)
                 | BackendDiagnostic::SimplificationBudgetExhausted { .. }
                 | BackendDiagnostic::RuleConditionUnsimplified { .. }
                 | BackendDiagnostic::RuleConditionFailed { .. }
                 | BackendDiagnostic::UndefinedInitialInstances { .. }
-        )
+        ),
     })
+}
+
+/// Whether `reading` is one KCore's registry decides for its parameter (its default, or a pick
+/// of its policy: `Choice::admits`), as a default-mode run takes it, rather than one only an
+/// Explore assignment gives.
+fn decided_reading(reading: ParameterReading) -> bool {
+    crate::open_point::Parameter::named(reading.parameter)
+        .is_some_and(|parameter| parameter.choice.admits(reading.reading))
 }
 
 /// Whether `term` holds a term-level `\and` anywhere, with equal sides or not; iterative, so a
@@ -798,6 +809,26 @@ mod tests {
         matcher.keep_clean(reach("c", false));
         assert!(matcher.done());
         assert_eq!(kept(&matcher), Some(pattern("c")));
+    }
+
+    /// A path whose steps took the registry's decided reading of `hookless-token-literal`
+    /// (`distinct-elements`, what a default-mode run takes) is clean: that reading is KCore's
+    /// answer at the step. The contrast is `unconstrained`, a reading of the same entry the
+    /// registry does not decide, which only an Explore assignment gives: under another reading
+    /// the path may differ, so it is not clean.
+    #[test]
+    fn a_decided_reading_leaves_a_path_clean_and_an_explored_one_does_not() {
+        let path = |reading: &'static str| {
+            let mut path = PathDiagnostics::new_request();
+            path.extend(&[BackendDiagnostic::ParameterReading(ParameterReading {
+                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+                reading,
+            })]);
+            path
+        };
+        assert!(clean(&PathDiagnostics::new_request()));
+        assert!(clean(&path(crate::open_point::DISTINCT_ELEMENTS)));
+        assert!(!clean(&path("unconstrained")));
     }
 
     /// A map of an unhooked `SortId`, whose literals are hookless (`crate::hookless`), in a
