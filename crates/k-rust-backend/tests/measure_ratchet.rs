@@ -192,6 +192,10 @@ fn unclocked_solver(definition: &BackendDefinition) -> k_rust_backend::smt::Z3So
     k_rust_backend::smt::Z3Solver::new(definition).unwrap()
 }
 
+/// The BE08 rules rewrite `wrap(X)` to `done(n)`, both constructors into a sort without domain
+/// values, so every left side matches `wrap(X)` exactly by `X`. A function-headed `wrap` would
+/// match by one instance only (kk:t493): its priority group's remainder is then undecided and
+/// handed to no lower priority, so no step would complete a remainder to measure.
 #[cfg(feature = "z3")]
 fn be08_measure_definition(rules: &str) -> BackendDefinition {
     definition(
@@ -199,8 +203,11 @@ fn be08_measure_definition(rules: &str) -> BackendDefinition {
         module MAIN
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-            symbol wrap{}(SortInt{}) : SortInt{}
-                [function{}(), total{}(), injective{}(), no-evaluators{}()]
+            sort SortC{} []
+            symbol wrap{}(SortInt{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
+            symbol done{}(SortInt{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
             symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
                 [function{}(), total{}(), smt-hook{}("<")]
             $RULES
@@ -213,33 +220,33 @@ fn be08_measure_definition(rules: &str) -> BackendDefinition {
 fn be08_measure_s0() -> BackendDefinition {
     be08_measure_definition(
         r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(
                 wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(
+                \equals{SortBool{}, SortC{}}(
                     lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                     \dv{SortBool{}}("true")
                 )
             ),
-            \dv{SortInt{}}("-1")
+            done{}(\dv{SortInt{}}("-1"))
         ) [label{}("negative"), priority{}("10")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(
                 wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(
+                \equals{SortBool{}, SortC{}}(
                     lt{}(\dv{SortInt{}}("0"), X:SortInt{}),
                     \dv{SortBool{}}("true")
                 )
             ),
-            \dv{SortInt{}}("1")
+            done{}(\dv{SortInt{}}("1"))
         ) [label{}("positive"), priority{}("10")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("2")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("2"))
         ) [label{}("zero-a"), priority{}("50")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("3")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("3"))
         ) [label{}("zero-b"), priority{}("50")]
         "#,
     )
@@ -251,15 +258,15 @@ fn be08_measure_s1() -> BackendDefinition {
     for index in 0..8 {
         rules.push_str(&format!(
             r#"
-            axiom{{}} \rewrites{{SortInt{{}}}}(
-                \and{{SortInt{{}}}}(
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(
                     wrap{{}}(X:SortInt{{}}),
-                    \equals{{SortBool{{}}, SortInt{{}}}}(
+                    \equals{{SortBool{{}}, SortC{{}}}}(
                         lt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{index}")),
                         \dv{{SortBool{{}}}}("true")
                     )
                 ),
-                \dv{{SortInt{{}}}}("{}")
+                done{{}}(\dv{{SortInt{{}}}}("{}"))
             ) [label{{}}("be08-symbolic-{index}"), priority{{}}("{}")]
             "#,
             100 + index,
@@ -268,13 +275,13 @@ fn be08_measure_s1() -> BackendDefinition {
     }
     rules.push_str(
         r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("200")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("200"))
         ) [label{}("be08-fallback-a"), priority{}("90")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("201")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("201"))
         ) [label{}("be08-fallback-b"), priority{}("90")]
         "#,
     );
@@ -285,15 +292,15 @@ fn be08_measure_s1() -> BackendDefinition {
 fn be08_measure_any() -> BackendDefinition {
     be08_measure_definition(
         r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(
                 wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(
+                \equals{SortBool{}, SortC{}}(
                     lt{}(X:SortInt{}, \dv{SortInt{}}("10")),
                     \dv{SortBool{}}("true")
                 )
             ),
-            \dv{SortInt{}}("100")
+            done{}(\dv{SortInt{}}("100"))
         ) [label{}("conditional"), priority{}("10")]
         "#,
     )
