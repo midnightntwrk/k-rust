@@ -887,9 +887,9 @@ mod tests {
 
     /// The two applications of the test above under an Explore assignment, recorded as the
     /// point's every answer is: unassigned, the hook stops there and the run needs the point;
-    /// `hook-carries` assigned, the hook takes it and has no value; `dedup` assigned, krust
-    /// computes no value there, so the application is left unevaluated with its definedness
-    /// unknown and the run records a gap.
+    /// `hook-carries` assigned, the hook takes it and has no value; `dedup` or `rest` assigned,
+    /// the application is left unevaluated with its definedness unknown and the run records a
+    /// gap: krust computes no value under `dedup`, and `rest` names none.
     #[test]
     fn an_overlap_at_a_cell_collection_sort_is_needed_read_or_a_gap_under_explore() {
         use crate::open_point::{
@@ -942,8 +942,11 @@ mod tests {
                 );
                 assert_eq!((scope.needed(), scope.gaps()), (None, vec![]));
             }
-            {
-                let scope = ReadingScope::enter(assigned("dedup"));
+            for (reading, cause) in [
+                ("dedup", GapCause::NotComputed),
+                ("rest", GapCause::NamesNoValue),
+            ] {
+                let scope = ReadingScope::enter(assigned(reading));
                 assert!(matches!(
                     application(),
                     Ok(BuiltinResult::Unsupported(
@@ -956,10 +959,11 @@ mod tests {
                         None,
                         vec![ExploreGap {
                             point,
-                            reading: "dedup",
-                            cause: GapCause::NotComputed,
+                            reading,
+                            cause,
                         }]
-                    )
+                    ),
+                    "{reading}"
                 );
             }
         }

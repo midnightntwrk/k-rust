@@ -453,9 +453,10 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
 
 /// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
 /// assignment. With nothing assigned it stops at hook-at-declared-sort and the run needs the
-/// point. With `dedup` assigned it stops too and records a gap: krust computes no value of the
-/// repeated cell under `dedup` (only `hook-carries`, under which the set has none). With
-/// `hook-carries` assigned the step takes that reading and does not stop there. Outside Explore
+/// point. With `dedup` or `rest` assigned it stops too and records a gap: krust computes no
+/// value of the repeated cell under `dedup` (only `hook-carries`, under which the set has none),
+/// and `rest` names none. With `hook-carries` assigned the step takes that reading and applies
+/// with an undefined result. Outside Explore
 /// (the strict contrast) the step stops and records neither.
 #[test]
 fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
@@ -511,19 +512,35 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
             }]
         )
     );
+    let rest = Assignment::empty()
+        .with(point.parameter, "rest")
+        .expect("a reading of kk:t207-hook-result-sort");
+    assert_eq!(
+        stopped(ReadingMode::explore(rest)),
+        (
+            None,
+            vec![ExploreGap {
+                point,
+                reading: "rest",
+                cause: GapCause::NamesNoValue,
+            }]
+        )
+    );
     let carries = Assignment::empty()
         .with(point.parameter, "hook-carries")
         .expect("a reading of kk:t207-hook-result-sort");
     let scope = ReadingScope::enter(ReadingMode::explore(carries));
     let result =
         rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
+    // Under `hook-carries` the set holding the cell twice has no value, so the rule applies
+    // with an undefined result: a trivial step of `spawn-duplicate` over the subject.
     assert!(
-        !matches!(
+        matches!(
             &result,
-            RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { .. },
-                ..
-            }
+            RewriteResult::Trivial(pattern, applications)
+                if pattern == &subject
+                    && applications.len() == 1
+                    && applications[0].rule_id == "spawn-duplicate"
         ),
         "hook-carries: {result:#?}"
     );
