@@ -93,6 +93,11 @@ pub const ANYWHERE_PRODUCTION_VALUE: &str = "anywhere-production-value";
 /// The READROWS rows KCore's registry does not carry yet. A row leaves this list in the commit
 /// that adds it to [`PARAMETERS`] (the registry mirror), and never comes back: a test fails while
 /// a name is both pending and in the registry, so the list only shrinks as KCore's batch lands.
+///
+/// `crates/k-rust-backend/registry-pending-rows.json` is this list as data, an array of
+/// `{"name", "point"}` objects in this order, for readers that do not read Rust (KRS's
+/// `check.py`). It is kept in sync by hand when the list changes; a test
+/// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
 pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: SUBSTR_OFF_RANGE,
