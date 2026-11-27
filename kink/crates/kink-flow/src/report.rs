@@ -1370,9 +1370,8 @@ pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> Strin
         }
         ExecutionFailureKind::ImplementationChosenValue => {
             "implementation-chosen-value: the mutant's run read a value the definition leaves \
-             open, which k-rust chose (k-rust's list of the run's open values: a map or set \
-             listing order, choice, mixed-format or NaN-sign Float, Base2String letter case, \
-             substOne names or a #read count)"
+             open, which k-rust chose (k-rust's list of the run's open values, each named by its \
+             class)"
                 .into()
         }
         ExecutionFailureKind::UnsupportedHook => {
