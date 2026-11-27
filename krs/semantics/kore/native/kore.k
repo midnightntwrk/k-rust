@@ -4934,7 +4934,8 @@ module KORE-NATIVE
   // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
   // gives under the readings it is handed. The exception is KDEFAULTS (k-rust-a8's ruling (A),
   // 2026-11-27: a run with no hypotheses is the decision): at the decided points below every run
-  // takes the registry's decided default, under a labelled choice rule (native/DEFAULTS.toml):
+  // takes the registry's decided default, each choice one rule (labelled where native/DEFAULTS.toml
+  // cites it; section 3's t464 and t493 rules are unlabelled):
   //   kk:t202-int-pow-negative and kk:t208-int-powmod-negative (H2, "the decided defaults at
   //   INT.pow and INT.powmod");
   //   kk:t410-two-priority-attributes and kk:t424-rewrite-owise-beside-another-priority
