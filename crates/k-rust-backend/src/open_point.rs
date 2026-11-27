@@ -365,7 +365,11 @@ pub enum RowKind {
     /// decision's reserved outcome, where the entry has no `[[reading]]` of that name: the text
     /// gives a value, and the decision is that each interpretation gives its own value or none.
     /// A strict run stops there, and a default-mode run records `rest` and computes no value,
-    /// as at any default `rest`.
+    /// as at any default `rest`. Its default or a policy pick may also be a value no
+    /// `[[reading]]` names that a measured implementation column shows and agrees with
+    /// ([`Column::shows_and_agrees`]): the decision departs from the text to that
+    /// implementation's value (kk:t142-float-inexact-rounding's `nearest-even`, the llvm
+    /// column's).
     Departure { columns: &'static [Column] },
 }
 
@@ -395,6 +399,22 @@ impl Column {
             evidence: None,
             mutant: None,
         }
+    }
+
+    /// Whether this column is a measured implementation that shows `outcome` and agrees with
+    /// it: a `kompile`, `haskell` or `llvm` source, relation `agrees`, outcome `outcome` (not
+    /// `unmeasured`), with evidence. Only such a column lets a departure decide an alternative
+    /// no `[[reading]]` names (a8, 2026-11-28, kk:t142's `nearest-even`; the rule of
+    /// `kcore/kcore-spec/test/kkids.py`'s `implementation_outcomes`). A krust column is no
+    /// evidence where krust picks for itself, and a text, departing, unsettled or unmeasured
+    /// column shows no agreeing value.
+    pub fn shows_and_agrees(&self, outcome: &str) -> bool {
+        matches!(self.source, "kompile" | "haskell" | "llvm")
+            && self.relation == Some("agrees")
+            && !outcome.is_empty()
+            && outcome != "unmeasured"
+            && self.outcome == outcome
+            && self.evidence.is_some_and(|evidence| !evidence.is_empty())
     }
 }
 
@@ -444,11 +464,33 @@ impl Parameter {
     }
 
     /// Whether a run may record `reading` of this parameter: one of its entry's readings, or,
-    /// on a departure row, `rest`, the decision's reserved outcome, which the row may name with
-    /// no `[[reading]]` of that name ([`RowKind::Departure`]).
+    /// on a departure row, `rest`, the decision's reserved outcome, or a default or policy pick
+    /// that a measured implementation column shows and agrees with ([`Column::shows_and_agrees`]),
+    /// either of which the row may name with no `[[reading]]` of that name
+    /// ([`RowKind::Departure`]).
     pub fn records(&self, reading: &str) -> bool {
-        self.readings.contains(&reading)
-            || (reading == REST && matches!(self.kind, RowKind::Departure { .. }))
+        self.readings.contains(&reading) || self.departure_value(reading).is_some()
+    }
+
+    /// `reading` as a value of this departure row that is no reading of its entry: `rest`, or
+    /// the row's default or a policy pick that a measured implementation column shows and
+    /// agrees with ([`Column::shows_and_agrees`], [`RowKind::Departure`]).
+    fn departure_value(&self, reading: &str) -> Option<&'static str> {
+        let RowKind::Departure { columns } = self.kind else {
+            return None;
+        };
+        if reading == REST {
+            return Some(REST);
+        }
+        let named = match &self.choice {
+            Choice::Default(default) => (*default == reading).then_some(*default),
+            Choice::Policy { picks, .. } => picks.iter().copied().find(|pick| *pick == reading),
+            Choice::Undecided => None,
+        }?;
+        columns
+            .iter()
+            .any(|column| column.shows_and_agrees(named))
+            .then_some(named)
     }
 }
 
@@ -1665,12 +1707,9 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "float-inexact-conversion",
         entry: "kk:t142-float-inexact-rounding",
         point: None,
-        // nearest-even, the default, is no [[reading]] of the entry: KCore's row says the
-        // catalogue is to hold it as a [[note]]. It is mirrored here so that the default is
-        // one this parameter can record (Assignment::with); the catalogue check
-        // (every_default_and_pick_is_a_reading_of_its_entry) names the difference until
-        // the schema says how a departure's non-rest default that is no reading is stated.
-        readings: &["down", "up", "rest", "nearest-even"],
+        // nearest-even, the default, is no [[reading]] of the entry: it is the departure's value,
+        // the llvm column's outcome ([`RowKind::Departure`]).
+        readings: &["down", "up", "rest"],
         kind: RowKind::Departure {
             columns: &[
                 Column {
@@ -1780,7 +1819,7 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "rangemap-empty-range-element",
         entry: "kk:t469-rangemap-element-choice-writings",
         point: Some("empty-range-element"),
-        readings: &["empty-range-unit", "empty-range-no-value"],
+        readings: &["empty-range-unit", "empty-range-no-value", "rest"],
         kind: RowKind::Choice,
         choice: Choice::Default("empty-range-no-value"),
     },
@@ -1788,7 +1827,7 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "rangemap-element-injective",
         entry: "kk:t469-rangemap-element-choice-writings",
         point: Some("injective-attribute"),
-        readings: &["injective-word", "injective-gloss"],
+        readings: &["injective-word", "injective-gloss", "rest"],
         kind: RowKind::Choice,
         choice: Choice::Default("injective-word"),
     },
@@ -1796,7 +1835,7 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "rangemap-choice-key-or-range",
         entry: "kk:t469-rangemap-element-choice-writings",
         point: Some("choice-key-or-range"),
-        readings: &["choice-range", "choice-key"],
+        readings: &["choice-range", "choice-key", "rest"],
         kind: RowKind::Choice,
         choice: Choice::Default("choice-key"),
     },
@@ -1804,7 +1843,7 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "rangemap-choice-empty",
         entry: "kk:t469-rangemap-element-choice-writings",
         point: Some("choice-empty"),
-        readings: &["empty-no-value", "empty-some-value"],
+        readings: &["empty-no-value", "empty-some-value", "rest"],
         kind: RowKind::Choice,
         choice: Choice::Default("empty-no-value"),
     },
@@ -1812,7 +1851,7 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "rangemap-contiguous-split-writing",
         entry: "kk:t469-rangemap-element-choice-writings",
         point: Some("contiguous-split-writing"),
-        readings: &["merged", "as-written"],
+        readings: &["merged", "as-written", "rest"],
         kind: RowKind::Choice,
         choice: Choice::Default("merged"),
     },
@@ -1893,7 +1932,7 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "float-literal-above-range",
         entry: "kk:t90-float-literal-forms",
         point: Some("out-of-range-literal"),
-        readings: &[],
+        readings: &["rest"],
         kind: RowKind::Departure {
             columns: &[
                 Column {
@@ -1928,8 +1967,8 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t140-float-ieee-references",
         point: None,
         // As at float-inexact-conversion: nearest-even, the default, is no reading of the
-        // entry, mirrored so that the default is one this parameter can record.
-        readings: &["nearest-even"],
+        // entry but the departure's value, the llvm and krust columns' outcome.
+        readings: &[],
         kind: RowKind::Departure {
             columns: &[
                 Column {
@@ -2034,10 +2073,9 @@ impl Assignment {
         if !parameter.records(reading) {
             return None;
         }
-        let reading = if reading == REST {
-            REST
-        } else {
-            *parameter.readings.iter().find(|known| **known == reading)?
+        let reading = match parameter.readings.iter().find(|known| **known == reading) {
+            Some(known) => *known,
+            None => parameter.departure_value(reading)?,
         };
         if self.0.contains_key(parameter.name) {
             return None;
@@ -3126,6 +3164,83 @@ pub(crate) fn takes_readings(point: OpenPoint, readings: &[ParameterReading]) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A parameter whose default `chosen` no reading names, of `kind`: the fixture of
+    /// [`a_departure_records_an_alternative_only_a_measured_implementation_agrees_with`].
+    const fn alternative(kind: RowKind) -> Parameter {
+        Parameter {
+            name: "fixture-alternative",
+            entry: "kk:t000-fixture",
+            point: None,
+            readings: &["down", "up"],
+            kind,
+            choice: Choice::Default("chosen"),
+        }
+    }
+
+    /// A measured column of `source` and `relation` showing `outcome`, with evidence.
+    const fn measured(source: &'static str, relation: &'static str, outcome: &'static str) -> Column {
+        Column {
+            source,
+            outcome,
+            relation: Some(relation),
+            evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:74"),
+            mutant: None,
+        }
+    }
+
+    /// kkids.py's `implementation_outcomes` rule, at the mirror (kk-ids-depart.sh's cases): a
+    /// departure may record a default no reading names where a measured kompile, haskell or
+    /// llvm column shows it and agrees (impl-depart, and a policy pick, impl-pick), and not
+    /// where the only such column is krust's (impl-krust), departs (impl-departs) or is
+    /// unmeasured (impl-unmeasured), nor on a row that is no departure (impl-plain). `rest`
+    /// stays a departure's reserved outcome either way.
+    #[test]
+    fn a_departure_records_an_alternative_only_a_measured_implementation_agrees_with() {
+        static AGREES: [Column; 2] = [
+            measured("text", "departs", "rest"),
+            measured("llvm", "agrees", "chosen"),
+        ];
+        let depart = alternative(RowKind::Departure { columns: &AGREES });
+        assert!(depart.records("chosen"));
+        assert!(depart.records(REST));
+        assert!(!depart.records("other"));
+
+        static PICKS: [&str; 2] = ["down", "chosen"];
+        let pick = Parameter {
+            choice: Choice::Policy {
+                name: "fixture-policy",
+                picks: &PICKS,
+            },
+            ..alternative(RowKind::Departure { columns: &AGREES })
+        };
+        assert!(pick.records("chosen"));
+
+        static KRUST: [Column; 1] = [measured("krust", "agrees", "chosen")];
+        static DEPARTS: [Column; 1] = [measured("llvm", "departs", "chosen")];
+        static UNSETTLED: [Column; 1] = [measured("haskell", "unsettled", "chosen")];
+        static TEXT: [Column; 1] = [measured("text", "agrees", "chosen")];
+        static UNMEASURED: [Column; 1] = [Column::unmeasured("llvm")];
+        static NO_EVIDENCE: [Column; 1] = [Column {
+            evidence: None,
+            ..measured("kompile", "agrees", "chosen")
+        }];
+        for columns in [
+            &KRUST[..],
+            &DEPARTS[..],
+            &UNSETTLED[..],
+            &TEXT[..],
+            &UNMEASURED[..],
+            &NO_EVIDENCE[..],
+        ] {
+            let parameter = alternative(RowKind::Departure { columns });
+            assert!(!parameter.records("chosen"), "{columns:?}");
+            assert!(parameter.records(REST), "{columns:?}");
+        }
+        let plain = alternative(RowKind::Choice);
+        assert!(!plain.records("chosen"));
+        assert!(!plain.records(REST));
+    }
 
     const READING: ParameterReading = ParameterReading {
         parameter: "rule-with-two-priorities",
