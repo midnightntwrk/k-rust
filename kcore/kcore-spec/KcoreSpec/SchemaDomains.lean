@@ -161,7 +161,7 @@ theorem schemaDomains_of_check (hc : c.coreOK = true) (h : schemaDomainsCheck Rs
   obtain ⟨⟨⟨hval, hap⟩, hh⟩, hp⟩ := h
   intro M _ I hI φ hφ hclean
   have ho := own_of_clean hclean
-  obtain ⟨hφ, hnj⟩ := hφ
+  obtain ⟨⟨hφ, hnj⟩, -⟩ := hφ
   rcases hφ with ⟨sig, vs, r, hsig, hvs, hr, hn, rfl⟩ | ⟨p, vs, hmem, hvs, rfl⟩ |
     ⟨v, s, hv, rfl⟩ | ⟨v, w, s, hs, hv, hw, hne, rfl⟩ | hj
   · have head := ownHead ho
