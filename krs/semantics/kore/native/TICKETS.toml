@@ -255,6 +255,13 @@ construct = "variable under a unit symbol in a pattern"
 function = "ticketUnitMatch"
 prose = "A left side or an equation's argument pattern headed, at some depth, by a symbol carrying a unit attribute and holding a variable: under the law the match has valuations a syntactic match misses (c(X, Y) holds t at X = t, Y = e), and matching modulo the law is not read (match, unitOpen)."
 
+[[ticket]]
+ticket = "KK-UNIT-UNDECLARED"
+family = "KK-UNIT"
+construct = "unit attribute naming no declared symbol"
+function = "ticketUnitUndeclared"
+prose = "A symbol whose unit attributes unit{}(e{}()) each name an e declared nowhere in scope. Such an attribute names nothing (c(K, e()) is no pattern of the text), so neither the unit law (kk:t100-ctor-unit [ruling.kore] (2)) nor whether c carries unit{}(e()), t100 (4)'s erratum condition, is read (a8's ruling on KERR Q3, 2026-11-27). Answered where the start or a right side applies such a symbol (unitOf: unitUndeclared; evUnit, evFnUnit), and by the theory read where an axiom has t100 (4)(a)'s or (b)'s form at such symbols alone (unitMark, t100Of, unitNamedCheck at judge)."
+
 # DD-S1: the input $READINGS (kore.k section 14). Each is answered before the text is read, and no
 # step runs. native/tools/expect.ts refuses both inputs before any run, so no document of the flow
 # reaches them in kore.k; KK-READINGS-INADMISSIBLE is also the end c79-dd-t03-inadmissible states,
