@@ -1401,6 +1401,8 @@ fn solve_set_pair(
     if pattern_definition != subject_definition {
         return Solved::complete(Vec::new());
     }
+    let (original_pattern_rest, original_subject_rest) =
+        (pattern_rest.clone(), subject_rest.clone());
     let (pattern_rest, subject_rest) = cancel_common_opaque_chunks(
         pattern_rest,
         subject_rest,
@@ -1411,6 +1413,26 @@ fn solve_set_pair(
     // elements are in the set's order, so a repeat is a pair of neighbours, which the summary
     // of each side's tree records.
     if pattern_elements.summary().collision || subject_elements.summary().collision {
+        return Solved::undecided();
+    }
+    // The search below reads each side's elements as distinct, none of them in its rest: the
+    // common elements and opaque chunks cancel, the pattern's elements take distinct subject
+    // elements, and its rest the subject's elements left. At a Set sort other than the
+    // library's that is the reading `hook-carries` (`super::elements_read_distinct`), which is
+    // asked only where an instance of a side, as it was given, may hold an element twice.
+    let concat = &pattern_definition.symbols.concat;
+    if (set_side_may_repeat(
+        pattern_elements.len(),
+        pattern_elements.symbolic_keys(),
+        original_pattern_rest.as_ref(),
+        concat,
+    ) || set_side_may_repeat(
+        subject_elements.len(),
+        subject_elements.symbolic_keys(),
+        original_subject_rest.as_ref(),
+        concat,
+    )) && !super::elements_read_distinct(&pattern_definition)
+    {
         return Solved::undecided();
     }
     // The elements both sides hold syntactically cancel: each pattern element is sought in the
@@ -1829,6 +1851,29 @@ fn rebuild_opaque_chunks(chunks: Vec<Term>, head: Option<OpaqueConcatHead>) -> O
 
 pub(super) fn is_opaque_concat(term: &Term, concat: &Name) -> bool {
     matches!(term.kind(), TermKind::Application { symbol, .. } if &symbol.name == concat)
+}
+
+/// Whether some instance of a set term that fixes `elements` elements, `symbolic` of them not
+/// constructor-like, and has the rest `rest` (an opaque part, `concat` the set's
+/// concatenation) may hold an element twice, the syntactic repeats excluded (the caller found
+/// none).
+///
+/// A rest may hold any fixed element, and an opaque concatenation two sets with one in common.
+/// Without a rest, two syntactically different constructor-like terms denote different values,
+/// so only a symbolic element among two or more may denote another's value. One element, or a
+/// bare rest, holds no element twice. Where neither side of a set match may hold an element
+/// twice, the sets are ones every reading of hook-at-declared-sort gives the same value, so the
+/// matcher answers there without reading the point ([`super::elements_read_distinct`]).
+pub(super) fn set_side_may_repeat(
+    elements: usize,
+    symbolic: usize,
+    rest: Option<&Term>,
+    concat: &Name,
+) -> bool {
+    match rest {
+        Some(rest) => elements > 0 || is_opaque_concat(rest, concat),
+        None => elements >= 2 && symbolic > 0,
+    }
 }
 
 /// The items of a set or map pattern whose parts [`merge_free_parts`] reads.

@@ -2111,6 +2111,135 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
     assert_eq!(scope.opened(), None);
 }
 
+/// A Set sort that is not the library's (`SetSortKind::Other`), with the library's symbols.
+fn other_set_definition() -> Arc<k_rust_backend::term::SetDefinition> {
+    Arc::new(k_rust_backend::term::SetDefinition {
+        set_kind: k_rust_backend::term::SetSortKind::Other,
+        ..(*set_definition()).clone()
+    })
+}
+
+/// The reading `hook-carries` of hook-at-declared-sort, as a scope records it.
+fn carries() -> k_rust_backend::open_point::ParameterReading {
+    k_rust_backend::open_point::ParameterReading {
+        parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+        reading: "hook-carries",
+    }
+}
+
+/// `{a}` against `{a, B}`: once the common `a` cancels, the closed pattern has no element left
+/// for the subject's `B`, a clash of item counts. That reads the subject's two elements as
+/// distinct, the reading `hook-carries` of hook-at-declared-sort at a Set sort that is not the
+/// library's; under `dedup` the subject is `{a}` where `B = a`, which the pattern matches. So a
+/// default-mode scope refutes the match by the clash, recording the reading; a strict scope
+/// stops at the point, and work that takes no reading leaves the pair to the collection solver,
+/// undecided. The contrast: at the library's Set the clash is K's text, in strict mode too.
+#[test]
+fn a_count_clash_at_another_set_sort_refutes_only_under_hook_carries() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let element = || domain_value(Sort::simple("SetElement"), "a");
+    let b = var("B", Sort::simple("SetElement"));
+    let matched = |definition: &Arc<k_rust_backend::term::SetDefinition>| {
+        let pattern = Term::set(definition.clone(), vec![element()], None);
+        let subject = Term::set(definition.clone(), vec![element(), b.clone()], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let clash = |result: &MatchResult, definition: &Arc<k_rust_backend::term::SetDefinition>| {
+        matches!(
+            result,
+            MatchResult::Failed(FailReason::DifferentContents(clash))
+                if *clash.pattern() == Term::set(definition.clone(), Vec::new(), None)
+                    && *clash.subject() == Term::set(definition.clone(), vec![b.clone()], None)
+        )
+    };
+    let other = other_set_definition();
+
+    let undecided = matched(&other);
+    assert!(
+        matches!(&undecided, MatchResult::Indeterminate { remainder, .. }
+            if remainder.len() == 1 && remainder[0].1 == Term::set(other.clone(), vec![element(), b.clone()], None)),
+        "{undecided:?}"
+    );
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(clash(&matched(&other), &other));
+    assert_eq!(scope.readings(), [carries()]);
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(matched(&other), MatchResult::Indeterminate { .. }));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    drop(scope);
+
+    let library = set_definition();
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(clash(&matched(&library), &library));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), None);
+}
+
+/// `{X} REST` against `{a}`: `X` takes `a` and `REST` the subject's other elements, none. Under
+/// `dedup` at a Set sort that is not the library's, `REST` may also be `{a}`, the element `X`
+/// matched held again, so that solution is all of them only under `hook-carries`, which a
+/// default-mode scope takes and records; a strict scope stops at the point. The contrast: `{X}`
+/// alone against `{a}` has the one solution in every reading, and takes none; at the library's
+/// Set the frame binding is K's text, in strict mode too.
+#[test]
+fn a_frame_beside_an_element_at_another_set_sort_is_bound_only_under_hook_carries() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let element = || domain_value(Sort::simple("SetElement"), "a");
+    let x = variable("X", Sort::simple("SetElement"));
+    let rest = variable("REST", Sort::simple("SetSort"));
+    let matched = |definition: &Arc<k_rust_backend::term::SetDefinition>, frame: bool| {
+        let pattern = Term::set(
+            definition.clone(),
+            vec![Term::variable(x.clone())],
+            frame.then(|| Term::variable(rest.clone())),
+        );
+        let subject = Term::set(definition.clone(), vec![element()], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let bound = |definition: &Arc<k_rust_backend::term::SetDefinition>| {
+        MatchResult::Success(Substitution::from([
+            (x.clone(), element()),
+            (
+                rest.clone(),
+                Term::set(definition.clone(), Vec::new(), None),
+            ),
+        ]))
+    };
+    let other = other_set_definition();
+
+    assert!(matches!(
+        matched(&other, true),
+        MatchResult::Indeterminate { .. }
+    ));
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert_eq!(matched(&other, true), bound(&other));
+    assert_eq!(scope.readings(), [carries()]);
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(
+        matched(&other, true),
+        MatchResult::Indeterminate { .. }
+    ));
+    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert_eq!(
+        matched(&other, false),
+        MatchResult::Success(Substitution::from([(x.clone(), element())]))
+    );
+    let library = set_definition();
+    assert_eq!(matched(&library, true), bound(&library));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), None);
+}
+
 #[test]
 fn reports_duplicate_map_keys() {
     let definition = map_definition();

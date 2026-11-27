@@ -76,7 +76,7 @@ pub(crate) use collections::cancel_common_opaque_chunks;
 use collections::{
     CommonKeys, MapRemainder, PairRemainder, PatternMapRemainder, binds_each_key_once,
     find_common_elements, find_common_keys, is_opaque_concat, list_update_cannot_match,
-    pair_prefix, pair_suffix, prepend,
+    pair_prefix, pair_suffix, prepend, set_side_may_repeat,
 };
 
 use std::{
@@ -2395,7 +2395,7 @@ impl<'a> Matcher<'a> {
                 check_stored_duplicate_elements(&definition, subject_elements, &subject_rest)
             })
         {
-            if repeat_matches_nothing(&definition) {
+            if elements_read_distinct(&definition) {
                 return Err(repeat);
             }
             // The collection solver claims no solution for a set holding an element twice
@@ -2410,6 +2410,47 @@ impl<'a> Matcher<'a> {
         // order, in which the subject's are stored.
         pattern_elements.sort();
         let found = find_common_elements(&pattern_elements, subject_elements);
+
+        // Every answer below reads each side's fixed elements as distinct elements, none of them
+        // in its rest: the elements both sides hold cancel, an exhausted pattern's rest takes
+        // the subject's other elements only, the pattern's other elements take distinct subject
+        // elements, and the item counts left refute (`ContentsClash`). That is the reading
+        // `hook-carries` at a Set sort other than the library's ([`elements_read_distinct`]):
+        // under `dedup`, `{X} REST` also matches `{a}` with `REST` holding `a`, and `{a}` matches
+        // `{a, B}` where `B = a`. Where no instance of either side may hold an element twice
+        // (`collections::set_side_may_repeat`) every reading agrees, and so it does where the
+        // pattern fixes no element and has a rest, which takes the whole subject, and where the
+        // two sides are the same closed set. Elsewhere, unless `hook-carries` is read, the pair
+        // stays undecided, which the collection solver answers alike.
+        let concat = &definition.symbols.concat;
+        let pattern_symbolic = pattern_elements
+            .iter()
+            .filter(|element| !element.attributes().constructor_like)
+            .count();
+        let same_closed_set = pattern_rest.is_none()
+            && subject_rest.is_none()
+            && found.pattern_only.is_empty()
+            && pattern_elements.len() == subject_elements.len();
+        let may_overlap = !(pattern_elements.is_empty() && pattern_rest.is_some())
+            && !same_closed_set
+            && (set_side_may_repeat(
+                pattern_elements.len(),
+                pattern_symbolic,
+                pattern_rest.as_ref(),
+                concat,
+            ) || set_side_may_repeat(
+                subject_elements.len(),
+                subject_elements.symbolic_keys(),
+                subject_rest.as_ref(),
+                concat,
+            ));
+        if may_overlap && !elements_read_distinct(&definition) {
+            let pattern_elements = self.unalias_elements(pattern_elements)?;
+            return self.defer(
+                Term::set(definition.clone(), pattern_elements, pattern_rest),
+                Term::set_of_items(definition, subject_elements.clone(), subject_rest),
+            );
+        }
         let set = |elements, rest| Term::set(definition.clone(), elements, rest);
 
         // A constructor-like pattern element that the subject does not hold syntactically,
@@ -3418,21 +3459,27 @@ fn check_stored_duplicate_keys(
     ))
 }
 
-/// Whether a set of `definition`'s sort that holds an element twice matches nothing and is
-/// matched by nothing, so that the repeat refutes the match.
+/// Whether matching reads a set of `definition`'s sort as holding no element twice: a set that
+/// holds one twice matches nothing and is matched by nothing, so that the repeat refutes the
+/// match, and a defined instance of a set term holds the elements it fixes as distinct
+/// elements, none of them in its rest.
 ///
-/// At the library's Set sort such a set is `\bottom` (kk:t35-set-concat-overlap: the
-/// concatenation of sets with an element in common has no value), whatever the reading mode. At
-/// any other `SET.Set` sort that is the reading `hook-carries` of hook-at-declared-sort
-/// (`SetSortKind`); under `dedup` the set is the one holding the element once, which may match.
-/// So the refutation is made only where a step takes `hook-carries`, a default-mode run, which
-/// records it, or an Explore scope assigning it (`open_point::answer_readings`). A strict run
-/// stops there, the `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
+/// At the library's Set sort a set holding an element twice is `\bottom`
+/// (kk:t35-set-concat-overlap: the concatenation of sets with an element in common has no
+/// value), whatever the reading mode. At any other `SET.Set` sort that is the reading
+/// `hook-carries` of hook-at-declared-sort (`SetSortKind`); under `dedup` the set is the one
+/// holding the element once, which may match, and `rest` names no value for it. So a match that
+/// rests on it, a refutation or the claim that its solutions are all the solutions, is made
+/// only where a step takes `hook-carries`, a default-mode run, which records it, or an Explore
+/// scope assigning it (`open_point::answer_readings`). A strict run stops there, the
+/// `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
 /// `open_point::stopped_since`), as a match has no opaque atom to carry the split; an Explore
 /// scope that assigns nothing records the point as needed; one that assigns `dedup` or `rest`
 /// records a gap, since the matcher computes nothing of theirs; work that takes no reading
-/// leaves the match undecided.
-fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
+/// leaves the match undecided. A caller asks only where its answer depends on it (a repeat it
+/// found, or a side that [`collections::set_side_may_repeat`]), so that a match no reading
+/// changes takes none.
+pub(super) fn elements_read_distinct(definition: &crate::term::SetDefinition) -> bool {
     let Some(point) = definition.set_kind.repeat_open_point() else {
         return true;
     };
@@ -3445,7 +3492,7 @@ fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
 }
 
 /// A set that holds an element twice: at the library's Set sort it is `\bottom`, so it matches
-/// nothing and nothing matches it ([`repeat_matches_nothing`] says where it is so at other
+/// nothing and nothing matches it ([`elements_read_distinct`] says where it is so at other
 /// sorts). The pattern's elements are checked after the substitution so far, which can make two
 /// of them equal. The failure reuses `FailReason::DuplicateKeys`: a set's elements are its keys.
 fn check_duplicate_elements(

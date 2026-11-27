@@ -3440,6 +3440,20 @@ mod set_overlap_readings {
   symbol mkI{}(SortInt{}, SortInt{}) : SortC{} [constructor{}()]
   symbol builtK{}(SortSet{}) : SortC{} [constructor{}()]
   symbol builtI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol dropK{}(SortSet{}) : SortC{} [constructor{}()]
+  symbol dropI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol oneI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol got{}(SortInt{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(dropK{}(setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(X:SortInt{})),
+      R:SortSet{})), \top{SortC{}}()),
+    builtK{}(R:SortSet{})) [label{}("drop-k")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(dropI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{})), \top{SortC{}}()),
+    builtI{}(R:SortISet{})) [label{}("drop-i")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(oneI{}(isetItem{}(X:SortInt{})), \top{SortC{}}()),
+    got{}(X:SortInt{})) [label{}("one-i")]
   axiom{} \rewrites{SortC{}}(
     \and{SortC{}}(pickK{}(X:SortInt{}, setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(X:SortInt{})),
       setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))), \top{SortC{}}()),
@@ -3709,6 +3723,132 @@ mod set_overlap_readings {
         ]);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(run(&definition, library, mode), split, "{mode:?}");
+        }
+    }
+
+    /// `drop-i`'s pattern `dropI({X} R)` against `dropI({1, 2})`: under `hook-carries` `X` takes
+    /// one element and `R` the other, two successors, a default-mode run recording the reading;
+    /// under `dedup` `R` may also hold the element `X` took, so those two are all the solutions
+    /// only under `hook-carries`. A strict run stops at the step, naming the point and the rule;
+    /// an Explore run with nothing assigned needs it, one assigning `dedup` or `rest` records a
+    /// gap and leaves the step undecided, and one assigning `hook-carries` reads it. The
+    /// contrasts: `one-i`'s `oneI({X})`
+    /// against `oneI({1})` has the one solution in every reading and takes none, in strict mode
+    /// too; `drop-k`, the frame rule at the library's Set, gives the two successors in every
+    /// mode, taking no reading (kk:t35-set-concat-overlap).
+    #[test]
+    fn a_set_pattern_with_a_frame_beside_an_element_is_the_point() {
+        let definition = definition();
+        let initial = format!(
+            "dropI{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})))",
+            int(1),
+            int(2)
+        );
+        let start = printed(&definition, &initial);
+        let kept = |value| {
+            printed(
+                &definition,
+                &format!("builtI{{}}(isetItem{{}}({}))", int(value)),
+            )
+        };
+        let read = sorted(vec![
+            (kept(1), vec![], vec![CARRIES], None),
+            (kept(2), vec![], vec![CARRIES], None),
+        ]);
+        let stopped = || Some(("drop-i".to_owned(), POINT));
+        assert_eq!(
+            run(&definition, &initial, ReadingMode::Strict),
+            [(start.clone(), vec![], vec![], stopped())]
+        );
+        assert_eq!(run(&definition, &initial, ReadingMode::Default), read);
+        assert_eq!(
+            explored(&definition, &initial, &[]),
+            (
+                vec![(start.clone(), vec![], vec![], stopped())],
+                Some(POINT),
+                vec![]
+            )
+        );
+        // Under `dedup` or `rest` the matcher computes no solution set: the run records the gap
+        // and leaves the step undecided at `drop-i`, giving no successor. No set is built that
+        // holds an element twice, so no other site reads the point (unlike `pick-i`'s, whose
+        // remainder builds `{1, 1}`).
+        for (reading, cause) in [
+            ("dedup", GapCause::NotComputed),
+            ("rest", GapCause::NamesNoValue),
+        ] {
+            let (result, needed, gaps) = crate::support::execute_explored(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, &initial),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions::default(),
+                &[(POINT.parameter, reading)],
+            );
+            assert_eq!(
+                (
+                    leaves(&result),
+                    needed,
+                    gaps.iter()
+                        .map(|gap| (gap.point, gap.reading, gap.cause))
+                        .collect::<Vec<_>>()
+                ),
+                (
+                    vec![(start.clone(), vec![], vec![], None)],
+                    None,
+                    vec![(POINT, reading, cause)]
+                ),
+                "{reading}"
+            );
+            assert!(
+                matches!(
+                    &result.leaves[0].halt_reason,
+                    k_rust_backend::rewrite::HaltReason::Indeterminate(
+                        k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
+                    ) if rule_id.to_string() == "drop-i"
+                ),
+                "{reading}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+        assert_eq!(
+            explored(&definition, &initial, &[CARRIES]),
+            (read, None, vec![])
+        );
+
+        let single = format!("oneI{{}}(isetItem{{}}({}))", int(1));
+        assert_eq!(
+            run(&definition, &single, ReadingMode::Strict),
+            [(
+                printed(&definition, &format!("got{{}}({})", int(1))),
+                vec![],
+                vec![],
+                None
+            )]
+        );
+
+        let item = |value| {
+            format!(
+                "setItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({}))",
+                int(value)
+            )
+        };
+        let library = format!("dropK{{}}(setConcat{{}}({}, {}))", item(1), item(2));
+        let split = sorted(
+            [1, 2]
+                .map(|value| {
+                    (
+                        printed(&definition, &format!("builtK{{}}({})", item(value))),
+                        vec![],
+                        vec![],
+                        None,
+                    )
+                })
+                .to_vec(),
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(run(&definition, &library, mode), split, "{mode:?}");
         }
     }
 }

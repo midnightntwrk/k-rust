@@ -870,7 +870,9 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         ],
     ] {
         let subject = cell_set_state(&definition, &entries);
-        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        let result = taking_hook_carries(|| {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        });
         let RewriteResult::Finished(applied) = result else {
             panic!("an impossible Set-cell heating match must allow the fallback: {result:?}");
         };
@@ -884,7 +886,8 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
     );
     let subject = cell_set_state(&definition, &[other.clone(), matching]);
-    let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    let result =
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one Set element: {result:?}");
     };
@@ -922,19 +925,21 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     );
 
     let RewriteResult::Branch { branches, .. } =
-        rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()))
     else {
         panic!("all mode must retain both Set candidates");
     };
     assert_eq!(branches.len(), 2);
 
     let before = snapshot();
-    let result = rewrite_step_sequential_with_solver(
-        &definition,
-        &subject,
-        &mut FreshCounter::default(),
-        &NoSolver,
-    );
+    let result = taking_hook_carries(|| {
+        rewrite_step_sequential_with_solver(
+            &definition,
+            &subject,
+            &mut FreshCounter::default(),
+            &NoSolver,
+        )
+    });
     let delta = snapshot().delta(&before);
     let RewriteResult::Finished(applied) = result else {
         panic!("any mode must retain one Set candidate: {result:?}");
@@ -13776,6 +13781,28 @@ fn recursively_splits_nested_symbolic_if_then_else() {
     );
 }
 
+/// `step` run in a default-mode scope, which takes the reading `hook-carries` of
+/// hook-at-declared-sort, asserting that it took that reading and no other. A fixture's Set sort
+/// whose element is declared at a sort other than `KItem`, or a cell collection's, is no library
+/// Set: a set match there that pairs a pattern element and a frame with the subject's elements,
+/// cancels common parts, or refutes by item counts reads the elements as distinct, which is
+/// that reading (`matching::elements_read_distinct`); under `dedup` a frame may hold an element
+/// the pattern matched again. Taking no reading, such a match is undecided.
+fn taking_hook_carries<T>(step: impl FnOnce() -> T) -> T {
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
+    let result = step();
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            reading: "hook-carries",
+        }]
+    );
+    result
+}
+
 #[test]
 fn branches_for_every_concrete_set_element_selection() {
     let definition = set_selection_definition();
@@ -13794,7 +13821,7 @@ fn branches_for_every_concrete_set_element_selection() {
         branches,
         remainder: None,
         ..
-    } = rewrite_step(&definition, &subject, &mut fresh)
+    } = taking_hook_carries(|| rewrite_step(&definition, &subject, &mut fresh))
     else {
         panic!("set selection should produce one exhaustive branch per element");
     };
@@ -13841,7 +13868,9 @@ fn narrows_a_closed_set_pattern_into_an_empty_subject_frame() {
         branches,
         remainder: Some(remainder),
         ..
-    } = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    } = taking_hook_carries(|| {
+        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    })
     else {
         panic!("closed Set matching should produce applied and complementary branches");
     };
@@ -14111,7 +14140,9 @@ fn rewrites_after_cancelling_common_opaque_set_chunks() {
         branches,
         remainder: Some(_),
         ..
-    } = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    } = taking_hook_carries(|| {
+        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    })
     else {
         panic!("common opaque chunks should cancel before Set frame narrowing");
     };

@@ -159,6 +159,13 @@ fn a_set_element_failing_under_an_element_bound_as_written_does_not_refute_the_s
             val(&int(1), 1)
         )
     };
+    // `SortSet`'s element is declared at `SortVal`, not `KItem`, so it is no library Set: the
+    // equation's pattern pairs its two elements and its frame with the subject's elements as
+    // distinct ones, the reading `hook-carries` of hook-at-declared-sort, which a default-mode
+    // scope takes and records (`matching::elements_read_distinct`).
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     assert_kept(&definition, &set(&cat(1, 2)));
     assert_evaluates(&definition, &set(&cat(2, 1)), &int(1), "membcv-found");
     // A set of one element is no instance in any order: the `owise` equation applies.
@@ -168,6 +175,17 @@ fn a_set_element_failing_under_an_element_bound_as_written_does_not_refute_the_s
         &int(0),
         "membcv-absent",
     );
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            reading: "hook-carries",
+        }]
+    );
+    drop(scope);
+    // The contrast: taking no reading, the equation's match is undecided at the set of two
+    // elements, which stays unevaluated.
+    assert_kept(&definition, &set(&cat(2, 1)));
 }
 
 /// `reqcv(cat(2, 1))` is 1, with `K = 1, J = 2`; the `requires` `K < J` is refuted only under the

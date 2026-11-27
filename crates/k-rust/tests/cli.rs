@@ -23956,12 +23956,15 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         ),
         "{stderr}"
     );
-    // The contrast: a strict run takes no reading there, so it halts at that step, naming the
-    // parameter, and gives no configuration.
+    // The contrast: a strict run takes no reading of the point, so it halts at the first step
+    // that depends on it, naming the parameter, and gives no configuration. That is the first
+    // step: each rule's `<task>` pattern sits beside the collection's frame, which takes the
+    // collection's other tasks only under `hook-carries` (under `dedup` it may hold the matched
+    // task again).
     let (success, stdout, stderr) = set_cell_run(&["--strict-readings"]);
     assert!(!success, "strict Set-cell variant: {stdout}");
     assert!(
-        stderr.contains("halted at depth 9")
+        stderr.contains("halted at depth 0")
             && stderr.contains(
                 "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
             )
