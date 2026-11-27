@@ -256,6 +256,10 @@ theorem Holds.congr_NI {c : Semantics} {n : Nat} {σ₁ : Subst} {p : Cond} {b :
     Holds c n σ₂ p b :=
   fun ha => Holds.congr_NI_aux h _ ha
 
+namespace HoldsAt
+export Holds (congr_NI)
+end HoldsAt
+
 /-! ## A clause under an extension of a match on its left variables -/
 
 /-- The variables of a clause's predicate are among those of its patterns and conditions. -/
