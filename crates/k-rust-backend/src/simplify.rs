@@ -12176,8 +12176,8 @@ fn apply_equation_instance(
 
 /// The attempt of the equation `rule` at `term` under `substitution` where the instance rests on
 /// what a hookless literal denotes beyond the subject's premise
-/// (`rewrite::reads_hookless_literal`: it writes one, or uses a variable bound to a term holding
-/// one more than once), and the evaluation takes no reading of kk:t440-hookless-token-dv there:
+/// (`rewrite::reads_hookless_literal`: it writes one that no term its match binds holds, or uses
+/// a variable bound to a term holding one more than once), and the evaluation takes no reading of kk:t440-hookless-token-dv there:
 /// a strict run stops, naming the point, and work no run answers with leaves the attempt
 /// undecided. `None` where the instance goes on, recorded in a default-mode run.
 fn hookless_equation_attempt(

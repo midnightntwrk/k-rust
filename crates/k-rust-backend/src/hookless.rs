@@ -162,18 +162,24 @@ fn count_term(
     }
 }
 
-/// Whether a right-hand side or an `ensures` of `rule` writes a hookless literal its left side
-/// does not hold: a step of the rule then states that literal's definedness, which it has only
-/// where the literal denotes an element (kk:t440-hookless-token-dv, sentence (b)). A literal of
-/// the left side matched one of the subject, which the subject's own premise covers.
-pub(crate) fn writes_literal(rule: &crate::rule::RewriteRule) -> bool {
+/// The hookless literals a right-hand side or an `ensures` of `rule` writes that its left side
+/// does not hold, sorted and without repeats: a step of the rule states such a literal's
+/// definedness, which it has only where the literal denotes an element
+/// (kk:t440-hookless-token-dv, sentence (b)), unless the matched instance already holds it
+/// ([`written_unheld`]). A literal of the left side matched one of the subject, which the
+/// subject's own premise covers.
+pub(crate) fn written_literals(rule: &crate::rule::RewriteRule) -> Vec<crate::term::Term> {
     let mut held = std::collections::BTreeSet::new();
     literals(&rule.lhs, &mut |literal| {
         held.insert(literal.clone());
     });
-    let mut written = false;
+    let mut written = std::collections::BTreeSet::new();
     let mut visit = |term: &crate::term::Term| {
-        literals(term, &mut |literal| written |= !held.contains(literal));
+        literals(term, &mut |literal| {
+            if !held.contains(literal) {
+                written.insert(literal.clone());
+            }
+        });
     };
     match &rule.rhs {
         crate::rule::RuleRhs::Term(term) => visit(term),
@@ -195,7 +201,28 @@ pub(crate) fn writes_literal(rule: &crate::rule::RewriteRule) -> bool {
     for predicate in rule.ensures.iter() {
         predicate.visit_terms(&mut visit);
     }
-    written
+    written.into_iter().collect()
+}
+
+/// Whether one of `written` (a rule's [`written_literals`]) is held by no term `substitution`
+/// binds: the step then states the definedness of a literal the subject does not hold, which
+/// rests on sentence (b). A literal a bound term holds is a subterm of the subject, which has an
+/// element where the subject has one (every application is empty where an argument is, so a
+/// defined subject has defined subterms): the subject's premise covers it, as it covers a literal
+/// of the left side, and the written copy, the same pattern, denotes the same set in every
+/// reading. Where the literal had no element, the subject and the step's instance would both be
+/// empty, so writing it again decides nothing of the point.
+pub(crate) fn written_unheld(
+    written: &[crate::term::Term],
+    substitution: &crate::substitution::Substitution,
+) -> bool {
+    written.iter().any(|literal| {
+        !substitution.iter().any(|(_, bound)| {
+            let mut held = false;
+            literals(bound, &mut |found| held |= found == literal);
+            held
+        })
+    })
 }
 
 /// Call `found` on each hookless literal of `term`.

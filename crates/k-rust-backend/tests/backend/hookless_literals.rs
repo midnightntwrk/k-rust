@@ -330,6 +330,64 @@ fn a_requires_over_a_hookless_literal_reads_only_where_it_fails() {
     );
 }
 
+/// The rule `wr(X) => atK(k1)` and the equation `fw(X) = atK(k1)`: each writes the literal `k1`
+/// its left side does not hold.
+const WRITES_K1: &str = r#"
+  symbol wr{}(SortKItem{}) : SortC{} [constructor{}()]
+  symbol fw{}(SortKItem{}) : SortC{} [function{}(), total{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(wr{}(X:SortKItem{}), \top{SortC{}}()),
+      atK{}(\dv{SortKey{}}("k1"))) [label{}("wr")]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(),
+          \and{R}(\in{SortKItem{}, R}(X0:SortKItem{}, X:SortKItem{}), \top{R}())),
+      \equals{SortC{}, R}(fw{}(X0:SortKItem{}),
+          \and{SortC{}}(atK{}(\dv{SortKey{}}("k1")), \top{SortC{}}()))) [label{}("fw")]
+"#;
+
+/// A rule that writes a hookless literal states that literal's definedness, which rests on
+/// sentence (b) where nothing the subject holds is that literal: from `wr(k2)` a strict run stops
+/// at the attempt and a default-mode run takes the step recording `distinct-elements`. From
+/// `wr(k1)` the match binds `X` to a term holding `k1`, a subterm of the defined subject, so the
+/// written copy, the same pattern, is defined by the subject's premise: both modes take the step
+/// and record nothing.
+#[test]
+fn a_rule_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it() {
+    let definition = definition(WRITES_K1);
+    let end = r#"atK{}(\dv{SortKey{}}("k1"))"#;
+    assert_decided(&definition, &format!("wr{{}}({})", key("k1")), end);
+    let lacking = format!("wr{{}}({})", key("k2"));
+    assert_eq!(
+        leaves(&run(&definition, &lacking, ReadingMode::Strict)),
+        [(printed(&definition, &lacking), vec![], Some(POINT))]
+    );
+    assert_eq!(
+        leaves(&run(&definition, &lacking, ReadingMode::Default)),
+        [(printed(&definition, end), vec![DISTINCT], None)]
+    );
+}
+
+/// The same for an equation, at the start's simplification: `fw(k1)` evaluates to `atK(k1)` in
+/// both modes with no reading, the bound argument holding the written literal (a kompiled
+/// start's initializer writes `$PGM`, which its configuration map binds, so). `fw(k2)` stops in
+/// strict mode, the application left as written, and evaluates recording `distinct-elements` in
+/// default mode.
+#[test]
+fn an_equation_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it() {
+    let definition = definition(WRITES_K1);
+    let end = r#"atK{}(\dv{SortKey{}}("k1"))"#;
+    assert_decided(&definition, &format!("fw{{}}({})", key("k1")), end);
+    let lacking = format!("fw{{}}({})", key("k2"));
+    assert_eq!(
+        leaves(&run(&definition, &lacking, ReadingMode::Strict)),
+        [(printed(&definition, &lacking), vec![], Some(POINT))]
+    );
+    assert_eq!(
+        leaves(&run(&definition, &lacking, ReadingMode::Default)),
+        [(printed(&definition, end), vec![DISTINCT], None)]
+    );
+}
+
 /// A map binding one hookless literal twice is `\bottom` only where the literal denotes at most
 /// one element (sentence (b)): a strict run stops at the start's simplification, and a
 /// default-mode run reads the point. The contrast, an `Int` key bound twice, is `\bottom` with

@@ -961,19 +961,22 @@ fn apply_rule_phases(
 }
 
 /// Whether a step of `rule` under `substitution` rests on what a hookless literal denotes beyond
-/// the subject's premise: the rule writes one its left-hand side does not hold, or binds a
-/// variable it uses more than once outside its left-hand side to a term holding one.
+/// the subject's premise: the rule writes one that neither its left-hand side nor a term the
+/// match binds holds (`hookless::written_unheld`), or binds a variable it uses more than once
+/// outside its left-hand side to a term holding one.
 pub(crate) fn reads_hookless_literal(rule: &RewriteRule, substitution: &Substitution) -> bool {
-    rule.computed_attributes.writes_hookless_literal
-        || rule
-            .computed_attributes
-            .hookless_repeated
-            .iter()
-            .any(|variable| {
-                substitution
-                    .get(variable)
-                    .is_some_and(Term::holds_hookless_literal)
-            })
+    crate::hookless::written_unheld(
+        &rule.computed_attributes.written_hookless_literals,
+        substitution,
+    ) || rule
+        .computed_attributes
+        .hookless_repeated
+        .iter()
+        .any(|variable| {
+            substitution
+                .get(variable)
+                .is_some_and(Term::holds_hookless_literal)
+        })
 }
 
 /// Re-enter the attempt with a partial match, the recursion of the invariant above.

@@ -473,10 +473,11 @@ pub struct ComputedRuleAttributes {
     /// (`crate::hookless::repeated_variables`): a step binding one to a term holding a hookless
     /// literal reads kk:t440-hookless-token-dv there. Set when the definition is loaded.
     pub hookless_repeated: Arc<BTreeSet<Variable>>,
-    /// Whether the rule's right-hand side or `ensures` writes a hookless literal its left side
-    /// does not hold (`crate::hookless::writes_literal`): a step of it reads
-    /// kk:t440-hookless-token-dv there. Set when the definition is loaded.
-    pub writes_hookless_literal: bool,
+    /// The hookless literals the rule's right-hand side or `ensures` writes that its left side
+    /// does not hold (`crate::hookless::written_literals`): a step of it reads
+    /// kk:t440-hookless-token-dv there unless a term its match binds holds each of them
+    /// (`crate::hookless::written_unheld`). Set when the definition is loaded.
+    pub written_hookless_literals: Arc<[Term]>,
     /// For a function or simplification equation, what the arguments of its left-hand side
     /// state about the roots of a matching subject's arguments
     /// (`matching::LeftSideKey`): the term scan does not attempt the equation on a subject the
@@ -2671,8 +2672,8 @@ pub fn internalize_axiom(
                     && crate::literal::may_hold_open_literal(definition, &rule.lhs);
                 rule.computed_attributes.hookless_repeated =
                     Arc::new(crate::hookless::repeated_variables(rule));
-                rule.computed_attributes.writes_hookless_literal =
-                    crate::hookless::writes_literal(rule);
+                rule.computed_attributes.written_hookless_literals =
+                    crate::hookless::written_literals(rule).into();
             }
             InternalizedRule::Predicate(rule) => rule.open_literals = Arc::clone(&open_literals),
         }
@@ -5081,7 +5082,8 @@ where
             open_literals: Arc::clone(&computed.open_literals),
             open_literal_in_lhs: computed.open_literal_in_lhs,
             hookless_repeated: Arc::new(rename_set(computed.hookless_repeated.as_ref())),
-            writes_hookless_literal: computed.writes_hookless_literal,
+            // Domain values hold no variables.
+            written_hookless_literals: Arc::clone(&computed.written_hookless_literals),
             // The key reads the left-hand side's symbols and sorts, none of its variables.
             left_side_key: computed.left_side_key.clone(),
             lhs_alias_variables: LhsAliasCell::default(),
