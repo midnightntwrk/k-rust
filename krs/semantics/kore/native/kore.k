@@ -4916,13 +4916,16 @@ module KORE-NATIVE
   // the four divisions where K's text states their value (a8, 2026-11-28: a function is computed in
   // K only where its entry shows such a dispute).
   //
-  // The widths. K writes an MInt's width as a sort (MInt{8}), fixed where the K text is written, and
-  // a rule over {Width} is instantiated at the widths the text names, never at a width read at run
-  // time. So the host is applied at the widths kore.k writes an instance for: 8, the width of
-  // domains.md's example (2882), and 64 and 256, the widths its remarks name (2931, 2980). At any
-  // other width the application answers ticketMIntHostWidth, a gap of kore.k's (one instance per
-  // width widens it), never a K computation and never a wider width's. Where kdparam's walk reads the
-  // width from the sort argument (t454's instance, SortM{W}), the width it reads selects the instance.
+  // The widths: an implementation limit of kore.k's, not a point of the theory. The host call needs
+  // the width written as a sort: a host MInt is at a sort MInt{N} written in kore.k's own text, and a
+  // rule over {Width} is instantiated only at the sorts written there, never at a width read at run
+  // time. So the host is applied at the widths kore.k writes as sorts: 8, the width of domains.md's
+  // example (2882), and 64 and 256, the widths its remarks name (2931, 2980); the kompiled catalogue
+  // cases and the controls apply MInt at no other width (a8, 2026-11-28: every width the corpus
+  // uses). At any other width the application answers ticketMIntHostWidth, which is open work, never
+  // coverage: one more instance per width closes it there, never a K computation and never a wider
+  // width's. Where kdparam's walk reads the width from the sort argument (t454's instance, SortM{W}),
+  // the width it reads selects the instance.
   //
   // The bridge. A held value is (N, U), U its unsigned reading. Its host value is Int2MInt(U) at width
   // N, taken only where MInt2Unsigned of it is U (mint1, mint2): by MInt2Unsigned's statement
@@ -4938,10 +4941,11 @@ module KORE-NATIVE
   // only where both signed readings, the host's MInt2Signed, are at least 0.
   // +MInt, -MInt, *MInt, ~MInt, --MInt, the shifts and Int2MInt are not read yet (MINTSLICE
   // increment 2): they answer the gate's ticketHook. ^MInt, the min/max, roundMInt, signExtendMInt
-  // and the Bytes conversions are hooks krust's backend does not evaluate (e1's E4 inventory):
-  // KK-WAVE0-S2-MINT-HOST-UNEVALUATED (native/TICKETS.toml), a kore.k ticket at those hooks; ^MInt
-  // and the min/max answer it (ticketMIntHostUnevaluated), the others stay at the gate's ticketHook
-  // until their signatures (two widths, a Bytes place) are read.
+  // and the Bytes conversions are hooks krust's backend does not evaluate (e1's E4 inventory): each
+  // is a kore.k ticket at its hook, KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<HOOK> (native/TICKETS.toml),
+  // which closes when krust evaluates that hook. ^MInt and the min/max answer theirs (mintGap, given
+  // the hook's ticket); the others stay at the gate's ticketHook until their signatures (two widths,
+  // a Bytes place) are read.
   rule hookValue("MINT.bitwidth", ListItem(hMInt(N, U))) => mint1("MINT.bitwidth", N, U)
   rule hookValue("MINT.uvalue", ListItem(hMInt(N, U))) => mint1("MINT.uvalue", N, U)
   rule hookValue("MINT.svalue", ListItem(hMInt(N, U))) => mint1("MINT.svalue", N, U)
@@ -4962,11 +4966,11 @@ module KORE-NATIVE
   rule hookValue("MINT.sle", L) => mintBin("MINT.sle", L)
   rule hookValue("MINT.sgt", L) => mintBin("MINT.sgt", L)
   rule hookValue("MINT.sge", L) => mintBin("MINT.sge", L)
-  rule hookValue("MINT.pow", L)  => mintGap(L)
-  rule hookValue("MINT.smax", L) => mintGap(L)
-  rule hookValue("MINT.smin", L) => mintGap(L)
-  rule hookValue("MINT.umax", L) => mintGap(L)
-  rule hookValue("MINT.umin", L) => mintGap(L)
+  rule hookValue("MINT.pow", L)  => mintGap(ticketMIntUnevaluatedPow(), L)
+  rule hookValue("MINT.smax", L) => mintGap(ticketMIntUnevaluatedSmax(), L)
+  rule hookValue("MINT.smin", L) => mintGap(ticketMIntUnevaluatedSmin(), L)
+  rule hookValue("MINT.umax", L) => mintGap(ticketMIntUnevaluatedUmax(), L)
+  rule hookValue("MINT.umin", L) => mintGap(ticketMIntUnevaluatedUmin(), L)
   rule hookSig("MINT.pow")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
   rule hookSig("MINT.smax")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
   rule hookSig("MINT.smin")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
@@ -4974,20 +4978,21 @@ module KORE-NATIVE
   rule hookSig("MINT.umin")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
   syntax HVal ::= mintBin(String, List)          [function, total, symbol(mintBin)]
                 | mintOp(String, Int, Int, Int)  [function, total, symbol(mintOp)]   // the hook, the width, the two unsigned readings
-                | mintGap(List)                  [function, total, symbol(mintGap)]  // a hook the host does not evaluate, past the width guard
+                | mintGap(String, List)          [function, total, symbol(mintGap)]  // a hook the host does not evaluate (its ticket), past the width guard
   rule mintBin(H, ListItem(hMInt(N, X)) ListItem(hMInt(M, Y))) => mintOp(H, N, X, Y) requires N ==Int M
   rule mintBin(_, ListItem(hMInt(N, _)) ListItem(hMInt(M, _))) => hTicket(ticketMIntWidth()) requires N =/=Int M
   rule mintBin(_, _) => hNone [owise]
-  rule mintGap(ListItem(hMInt(N, _)) ListItem(hMInt(M, _))) => hTicket(ticketMIntWidth()) requires N =/=Int M
-  rule mintGap(_) => hTicket(ticketMIntHostUnevaluated()) [owise]
+  rule mintGap(_, ListItem(hMInt(N, _)) ListItem(hMInt(M, _))) => hTicket(ticketMIntWidth()) requires N =/=Int M
+  rule mintGap(T, ListItem(hMInt(N, _)) ListItem(hMInt(M, _))) => hTicket(T) requires N ==Int M
+  rule mintGap(_, _) => hNone [owise]
   rule mintOp(H, N, X, Y) => mintDivZero(H, N, X) requires isMintDiv(H) andBool Y ==Int 0
   rule mintOp(H, N, X, Y) => mint2(H, N, X, Y) requires notBool (isMintDiv(H) andBool Y ==Int 0)
   syntax Bool ::= isMintDiv(String) [function, total, symbol(isMintDiv)]
   rule isMintDiv(H) => H ==String "MINT.udiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.srem"
 
-  // The instances: Int2MInt at each width kore.k writes (the bridge, above), and each operation applied
-  // there. A width with no instance, or a bridge that does not give the held value, answers
-  // ticketMIntHostWidth.
+  // The instances: Int2MInt at each width kore.k writes as a sort (the bridge, above), and each
+  // operation applied there. A width written as no sort here, or a bridge that does not give the held
+  // value, answers ticketMIntHostWidth (the host call needs the width written as a sort).
   syntax MInt{8}   ::= mi8(Int)   [function, total, symbol(mi8)]
   syntax MInt{64}  ::= mi64(Int)  [function, total, symbol(mi64)]
   syntax MInt{256} ::= mi256(Int) [function, total, symbol(mi256)]
@@ -5099,10 +5104,19 @@ module KORE-NATIVE
                   | ticketMIntLitRange()  [function, total, symbol(ticketMIntLitRange)]   // t427's point under rest (t427-rest-taken)
                   | ticketMIntDivZero()   [function, total, symbol(ticketMIntDivZero)]    // t441's point under rest (t441-rest-taken)
                   | ticketMIntUnnamed()   [function, total, symbol(ticketMIntUnnamed)]    // t441's point under some-value (t441-some-value-taken)
-                  | ticketMIntHostWidth() [function, total, symbol(ticketMIntHostWidth)]  // a width kore.k writes no host instance for
-                  | ticketMIntHostUnevaluated() [function, total, symbol(ticketMIntHostUnevaluated)]  // a MINT hook krust's backend does not evaluate
+                  | ticketMIntHostWidth() [function, total, symbol(ticketMIntHostWidth)]  // the host call needs the width written as a sort
+                  // a MINT hook krust's backend does not evaluate, one ticket per hook
+                  | ticketMIntUnevaluatedPow()  [function, total, symbol(ticketMIntUnevaluatedPow)]   // ^MInt
+                  | ticketMIntUnevaluatedSmax() [function, total, symbol(ticketMIntUnevaluatedSmax)]  // sMaxMInt
+                  | ticketMIntUnevaluatedSmin() [function, total, symbol(ticketMIntUnevaluatedSmin)]  // sMinMInt
+                  | ticketMIntUnevaluatedUmax() [function, total, symbol(ticketMIntUnevaluatedUmax)]  // uMaxMInt
+                  | ticketMIntUnevaluatedUmin() [function, total, symbol(ticketMIntUnevaluatedUmin)]  // uMinMInt
   rule ticketMIntHostWidth() => "KK-WAVE0-S2-MINT-HOST-WIDTH"
-  rule ticketMIntHostUnevaluated() => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED"
+  rule ticketMIntUnevaluatedPow()  => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW"
+  rule ticketMIntUnevaluatedSmax() => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX"
+  rule ticketMIntUnevaluatedSmin() => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN"
+  rule ticketMIntUnevaluatedUmax() => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX"
+  rule ticketMIntUnevaluatedUmin() => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN"
   rule ticketMIntWidth()     => "KK-WAVE0-S2-MINT-WIDTH"
   rule ticketMIntSignedNeg() => "KK-WAVE0-S2-MINT-SIGNED-NEG"
   rule ticketMIntLitRange()  => "KK-WAVE0-S2-MINT-LIT-RANGE"

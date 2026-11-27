@@ -618,16 +618,83 @@ prose = "No run of kore.k as written answers it. It is what the mutation t441-so
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-WIDTH"
 family = "KK-WAVE0-S2"
-construct = "a MINT hook applied at a width kore.k writes no host instance for"
+construct = "a MINT host call at a width kore.k does not write as a sort (an implementation limit)"
 function = "ticketMIntHostWidth"
-prose = "kore.k applies the MINT hooks it reads on the host (imports MINT), inside one application (HOOK-PLAN section 1, rule 5). K writes an MInt's width as a sort, fixed where the K text is written, so the host is applied only at the widths kore.k writes an instance of (mi8, mi64, mi256 and the mintAt8, mintAt64, mintAt256 rows: 8, the width of domains.md's example at 2882, and 64 and 256, the widths its remarks name at 2931 and 2980). An application of bitwidth, uvalue, svalue, and, xor, or, a comparison or a division at another width (the width the literals' suffix writes, kk:t427-mint-literal-width (4)) answers this ticket, as does a bridge Int2MInt(U) whose MInt2Unsigned is not U (no run of krust gives one). A gap of kore.k's, not a point of the theory: K's text states the value at every width (kk:t454-sort-parametric-hook-signature). Answered width by width: one more instance and its rows; never by computing the operation in K or at a wider width (a8, 2026-11-28)."
+prose = "An implementation limit of kore.k's, named by its condition: the host call needs the width written as a sort. kore.k applies the MINT hooks it reads on the host (imports MINT), inside one application (HOOK-PLAN section 1, rule 5), and a host MInt is at a sort MInt{N} written in kore.k's own text: a rule over {Width} is instantiated only at the sorts written there, never at a width read at run time. kore.k writes 8, 64 and 256 (mi8, mi64, mi256 and the mintAt8, mintAt64, mintAt256 rows; 8 the width of domains.md's example at 2882, 64 and 256 the widths its remarks name at 2931 and 2980), and the kompiled catalogue cases and the controls apply MInt at no other width (a8, 2026-11-28: every width the corpus uses gets an instance; a read-only survey through the binding's sorts found none other). An application of bitwidth, uvalue, svalue, and, xor, or, a comparison or a division at any other width (the width the literals' suffix writes, kk:t427-mint-literal-width (4)) answers this ticket, as does a bridge Int2MInt(U) whose MInt2Unsigned is not U (no run of krust gives one). An end at this ticket is open work, never coverage of a point. Answered width by width: one more instance and its rows; never by computing the operation in K or at a wider width (a8, 2026-11-28). Control: c345-mintslice-host-width (width 13)."
+
+# The MINT hooks krust's backend does not evaluate (e1's E4 inventory: pow, round, sext, smax, smin,
+# umax, umin, MInt2bytes and bytes2MInt; an application of one stays unevaluated). Where krust is the
+# host, such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K (a8,
+# 2026-11-28), one ticket per hook so that each closes on its own when krust evaluates that hook at
+# the values K's text states (a8, 2026-11-28; they were one ticket, KK-WAVE0-S2-MINT-HOST-UNEVALUATED,
+# before). The five kore.k reads at their one-width signature answer theirs past the width guard
+# (mintGap, given the hook's ticket; two widths at one sort answer KK-WAVE0-S2-MINT-WIDTH first). The
+# other four are not read at their signatures yet (roundMInt and signExtendMInt take two widths,
+# {Width1, Width2}; MInt2Bytes and Bytes2MInt a Bytes place): no run answers their names, and each
+# answers the gate's KK-WAVE0-S2-HOOK until its signature is read.
 
 [[ticket]]
-ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED"
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW"
 family = "KK-WAVE0-S2"
-construct = "a MINT hook krust's backend does not evaluate"
-function = "ticketMIntHostUnevaluated"
-prose = "e1's E4 inventory of krust's MINT hooks: pow, round, sext, smax, smin, umax, umin, MInt2bytes and bytes2MInt are not evaluated (an application of one stays unevaluated). Where krust is the host, such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K (a8, 2026-11-28). kore.k reads ^MInt, sMaxMInt, sMinMInt, uMaxMInt and uMinMInt at their one-width signature and answers this ticket past the width guard (mintGap; two widths at one sort answer KK-WAVE0-S2-MINT-WIDTH first). roundMInt and signExtendMInt (two widths, {Width1, Width2}) and MInt2Bytes and Bytes2MInt (a Bytes place) are not read at their signatures yet and answer the gate's KK-WAVE0-S2-HOOK; their gap is this ticket's when they are. Answered hook by hook when krust's backend evaluates it at the values K's text states."
+construct = "MINT.pow (^MInt), which krust's backend does not evaluate"
+function = "ticketMIntUnevaluatedPow"
+prose = "^MInt at (MInt{W}, MInt{W}) : MInt{W} (domains.md:3003), read at its signature, two operands of one width: kore.k's host does not evaluate it, so the application answers this ticket (mintGap). Answered when krust's backend evaluates MINT.pow."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX"
+family = "KK-WAVE0-S2"
+construct = "MINT.smax (sMaxMInt), which krust's backend does not evaluate"
+function = "ticketMIntUnevaluatedSmax"
+prose = "sMaxMInt at (MInt{W}, MInt{W}) : MInt{W}, read at its signature, two operands of one width: kore.k's host does not evaluate it, so the application answers this ticket (mintGap). Answered when krust's backend evaluates MINT.smax. Control: c346-mintslice-host-unevaluated-smax."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN"
+family = "KK-WAVE0-S2"
+construct = "MINT.smin (sMinMInt), which krust's backend does not evaluate"
+function = "ticketMIntUnevaluatedSmin"
+prose = "sMinMInt at (MInt{W}, MInt{W}) : MInt{W}, read at its signature, two operands of one width: kore.k's host does not evaluate it, so the application answers this ticket (mintGap). Answered when krust's backend evaluates MINT.smin."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX"
+family = "KK-WAVE0-S2"
+construct = "MINT.umax (uMaxMInt), which krust's backend does not evaluate"
+function = "ticketMIntUnevaluatedUmax"
+prose = "uMaxMInt at (MInt{W}, MInt{W}) : MInt{W}, read at its signature, two operands of one width: kore.k's host does not evaluate it, so the application answers this ticket (mintGap). Answered when krust's backend evaluates MINT.umax."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN"
+family = "KK-WAVE0-S2"
+construct = "MINT.umin (uMinMInt), which krust's backend does not evaluate"
+function = "ticketMIntUnevaluatedUmin"
+prose = "uMinMInt at (MInt{W}, MInt{W}) : MInt{W}, read at its signature, two operands of one width: kore.k's host does not evaluate it, so the application answers this ticket (mintGap). Answered when krust's backend evaluates MINT.umin."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND"
+family = "KK-WAVE0-S2"
+construct = "MINT.round (roundMInt), which krust's backend does not evaluate"
+function = "none: not produced yet (the signature is not read)"
+prose = "NOT PRODUCED YET; no run answers this name. roundMInt takes two widths ({Width1, Width2}), a signature kore.k does not read, so an application answers the gate's KK-WAVE0-S2-HOOK. When the signature is read, krust's gap at MINT.round is this ticket's. Answered when krust's backend evaluates MINT.round and kore.k reads its signature."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SEXT"
+family = "KK-WAVE0-S2"
+construct = "MINT.sext (signExtendMInt), which krust's backend does not evaluate"
+function = "none: not produced yet (the signature is not read)"
+prose = "NOT PRODUCED YET; no run answers this name. signExtendMInt takes two widths ({Width1, Width2}), a signature kore.k does not read, so an application answers the gate's KK-WAVE0-S2-HOOK. When the signature is read, krust's gap at MINT.sext is this ticket's. Answered when krust's backend evaluates MINT.sext and kore.k reads its signature."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES"
+family = "KK-WAVE0-S2"
+construct = "MINT.MInt2bytes (MInt2Bytes), which krust's backend does not evaluate"
+function = "none: not produced yet (the signature is not read)"
+prose = "NOT PRODUCED YET; no run answers this name. MInt2Bytes has a Bytes place, and BYTES is not imported into kore.k (HOOK-PLAN 6.2 (a)), so an application answers the gate's KK-WAVE0-S2-HOOK. When the signature is read, krust's gap at MINT.MInt2bytes is this ticket's (kk:t473-mint-bytes-conversion rules its values). Answered when krust's backend evaluates MINT.MInt2bytes and kore.k reads its signature."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-BYTES2MINT"
+family = "KK-WAVE0-S2"
+construct = "MINT.bytes2MInt (Bytes2MInt), which krust's backend does not evaluate"
+function = "none: not produced yet (the signature is not read)"
+prose = "NOT PRODUCED YET; no run answers this name. Bytes2MInt has a Bytes place, and BYTES is not imported into kore.k (HOOK-PLAN 6.2 (a)), so an application answers the gate's KK-WAVE0-S2-HOOK. When the signature is read, krust's gap at MINT.bytes2MInt is this ticket's (kk:t473-mint-bytes-conversion (3)). Answered when krust's backend evaluates MINT.bytes2MInt and kore.k reads its signature."
 
 [[ticket]]
 ticket = "KK-NDHOOKS-CHOICE-UNNAMED"
