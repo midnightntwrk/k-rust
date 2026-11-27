@@ -282,8 +282,8 @@ fn a_guard_beside_the_negation_of_another_stays_open() {
     );
 }
 
-/// `(notBool C andBool symHas(F)) andBool otherApart(F, G)`, the left-nested conjunction K writes
-/// for `notBool C andBool symHas(F) andBool otherApart(F, G)`: the negated guard is two operands
+/// `(notBool C andBool symHas(F)) andBool symHas(G)`, the left-nested conjunction K writes for
+/// `notBool C andBool symHas(F) andBool symHas(G)`: the negated guard is two operands
 /// deep, and the conjunction holds only where it does, so beside `C` the pair is refuted by the
 /// guards as written (the simplified reading leaves it open, as above). With `notBool D` nested in
 /// its place, nothing contradicts `C` and the pair stays open on its condition.
@@ -297,7 +297,7 @@ fn a_guard_beside_its_negation_nested_in_a_conjunction_is_refuted() {
                     "andBool",
                     &[&app("notBool", &[guard]), &app("symHas", &[F])],
                 ),
-                &app("otherApart", &[F, G]),
+                &app("symHas", &[G]),
             ],
         )
     };
