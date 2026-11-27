@@ -1,6 +1,8 @@
 // Usage: bun test/place/flip.mts TEXT OUTDIR
 // Restore cached Source paths throughout the definition. Only the last (user) module
 // and its sentences change places in the strip, swap and kinst variants.
+// 2026-11-27: flip.py mistook symbol'Kywd' and alias'Kywd' inside multiline attribute lists for sentence starts.
+// The binding identifies every sentence in the last module so each receives the requested place edit.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
