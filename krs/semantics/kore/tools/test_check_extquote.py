@@ -38,10 +38,11 @@ class ExternalQuotes(unittest.TestCase):
         with open(os.path.join(self.root, 'specs', 'SPECS.toml'), 'w') as f:
             f.write(text)
 
-    def entry(self, quotes, reason='By the sentence quoted.', kore_statement=None, readings=None):
+    def entry(self, quotes, reason='By the sentence quoted.', kore_statement=None, readings=None,
+              statement='What the text means.'):
         eid = 't91-quoted-by-reference'
         ruling = {'status': 'settled', 'reason': reason, 'basis': BASIS,
-                  'statement': 'What the text means.', 'form': 'means'}
+                  'statement': statement, 'form': 'means'}
         if readings is not None:
             ruling = {'status': 'unsettled', 'reason': reason, 'basis': BASIS}
         if kore_statement is not None:
@@ -61,8 +62,9 @@ class ExternalQuotes(unittest.TestCase):
         os.makedirs(d, exist_ok=True)
         return check.schema_faults(entry, d, {entry['id']: entry['ruling']['status']})
 
-    def faults(self, quotes, reason='By the sentence quoted.', kore_statement=None, readings=None):
-        return self.schema(self.entry(quotes, reason, kore_statement, readings))
+    def faults(self, quotes, reason='By the sentence quoted.', kore_statement=None, readings=None,
+               statement='What the text means.'):
+        return self.schema(self.entry(quotes, reason, kore_statement, readings, statement))
 
     def test_no_field_passes(self):
         self.assertEqual(self.faults(None), [])
@@ -116,8 +118,29 @@ class ExternalQuotes(unittest.TestCase):
     def test_the_quotes_are_inside_the_ruling_hash(self):
         base = check.ruling_hash(self.entry([quote()]))
         self.assertNotEqual(check.ruling_hash(self.entry([quote(text='Another passage.')])), base)
-        self.assertNotEqual(check.ruling_hash(self.entry([quote(verified=True)])), base)
+        self.assertNotEqual(check.ruling_hash(self.entry([quote(locator='13-14')])), base)
+        self.assertNotEqual(check.ruling_hash(self.entry([quote('draft')])), base)
         self.assertEqual(check.ruling_hash(self.entry([quote()])), base)
+
+    def test_verified_is_outside_the_ruling_hash(self):
+        base = check.ruling_hash(self.entry([quote(), quote('draft')]))
+        flipped = self.entry([quote(verified=True), quote('draft')])
+        self.assertEqual(check.ruling_hash(flipped), base)
+        # the entry itself keeps its key, and its schema check still sees it
+        self.assertIs(flipped['ruling']['external_quote'][0]['verified'], True)
+        self.assertEqual(self.schema(flipped), [])
+        # with verified flipped, a change of text still moves the hash
+        self.assertNotEqual(check.ruling_hash(self.entry([quote(verified=True, text='Another passage.'),
+                                                          quote('draft')])), base)
+        # a malformed array is hashed as written, and does not raise
+        check.ruling_hash(self.entry(quote()))
+        check.ruling_hash(self.entry(['a passage']))
+
+    def test_citations_in_a_settled_statement(self):
+        self.assertEqual(self.faults([quote()], statement='As external_quote[0] says.'), [])
+        found = self.faults([quote()], statement='By external_quote[0] and external_quote[1].')
+        self.assertEqual(found, ['ruling.statement cites external_quote[1], and the entry has 1 '
+                                 'ruling.external_quote tables'])
 
     def test_a_citation_past_the_array_fails(self):
         found = self.faults([quote()], reason='By external_quote[0] and external_quote[1], twice external_quote[1].')
