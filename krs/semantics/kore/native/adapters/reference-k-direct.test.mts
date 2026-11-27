@@ -13,7 +13,10 @@
 //   c100-simplify-unevaluated   c100's replies, with simplify answering the init application
 //                               itself and execute at max-depth 0 c100's recorded reply;
 //   c100-init-unevaluated       both answering the init application itself;
-//   *-memory, *-clock           a bound reached by the server or by kore-exec (hand-written halts);
+//   *-heap                      the GHC heap bound reached by the server or by kore-exec (hand-written);
+//   c100-search-clock-stop      a clock stop of the search (hand-written): no answer, since the
+//                               adapter has no clock that answers;
+//   c100-search-empty           c100's replies, the search answering \bottom (built by the binding);
 //   c100-one-step-search-from-final.kore   kore-exec --searchType ONE --depth 1 from c100's final,
 //                               recorded: why the no-successor check is not a one-step search.
 // The c100, c21 and c49 tests read each case's definition.kore by kompiled.toml's path rule
@@ -28,10 +31,11 @@ import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
-import { runLeg, type Answer, type Backend, type Binding, type Premise, type Transcript } from "./reference-k-direct.mts";
+import { Failure, memoryHalt, runLeg, type Answer, type Backend, type Binding, type Premise, type Transcript } from "./reference-k-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const native = path.resolve(here, "..");
@@ -169,17 +173,52 @@ describe("no answer of the program", () => {
     expect(answer).toEqual({ end: "could-not-apply", reason: recorded, readings: [] });
   });
 
-  test("a memory bound of the server is exhausted", async () => {
-    const { answer } = await replay("t410-server-memory", t410.def, t410.pgm, t410.module);
+  test("the heap bound reached by the server is exhausted", async () => {
+    const { answer } = await replay("t410-server-heap", t410.def, t410.pgm, t410.module);
     expect(answer.end).toBe("exhausted");
   });
 
-  for (const name of ["c100-search-memory", "c100-search-clock"]) {
-    test.skipIf(!definitions.c100)(`${name}: a bound reached by the search is exhausted`, async () => {
-      const { answer } = await replay(name, definitions.c100!, fixture("c100.init.kore"));
-      expect(answer.end).toBe("exhausted");
-    });
+  test.skipIf(!definitions.c100)("the heap bound reached by the search is exhausted", async () => {
+    const { answer } = await replay("c100-search-heap", definitions.c100!, fixture("c100.init.kore"));
+    expect(answer.end).toBe("exhausted");
+  });
+});
+
+// Each fails the run (exit 1): no answer, so nothing host-dependent or unestablished is cached.
+const failure = async (name: string, def: string, pgm: string): Promise<Failure> => {
+  try {
+    await replay(name, def, pgm);
+  } catch (e) {
+    if (e instanceof Failure) return e;
+    throw e;
   }
+  throw new Error(`${name} gave an answer`);
+};
+
+describe("no answer at all", () => {
+  test.skipIf(!definitions.c100)("a clock stop of the search is no answer, never exhausted", async () => {
+    expect((await failure("c100-search-clock-stop", definitions.c100!, fixture("c100.init.kore"))).code).toBe(1);
+  });
+
+  test.skipIf(!definitions.c100)("an empty search result is no answer, never done(.Set)", async () => {
+    const e = await failure("c100-search-empty", definitions.c100!, fixture("c100.init.kore"));
+    expect(e.code).toBe(1);
+    expect(e.message).toContain("empty");
+  });
+
+  test("a kill at the scope's MemoryMax fails the run; the GHC heap report is the heap bound", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-test-"));
+    try {
+      fs.writeFileSync(path.join(dir, "server.events"), "low 0\nhigh 0\nmax 3\noom 1\noom_kill 1\n");
+      expect(() => memoryHalt(dir, "server")).toThrow(Failure);
+      fs.writeFileSync(path.join(dir, "exec.stderr"), "kore-exec: Error (ErrorException): heap overflow\n");
+      expect(memoryHalt(dir, "exec")?.halt).toBe("heap");
+      fs.writeFileSync(path.join(dir, "other.stderr"), "");
+      expect(memoryHalt(dir, "other")).toBeNull();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 test.skipIf(!definitions.c100)("a one-step search from a final returns the final, so it shows no absence of successors", () => {

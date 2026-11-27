@@ -96,7 +96,7 @@
  {
   "call": "search",
   "reply": {
-   "halt": "memory",
+   "halt": "heap",
    "detail": "the GHC heap bound was reached (GHCRTS=-N1 -M8G)"
   }
  }

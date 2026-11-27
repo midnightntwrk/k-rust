@@ -53,14 +53,16 @@
 //                        one of a form the backend does not take, and that would be a reading
 //                        of this adapter's own. could-not-apply splits nothing (landing 7);
 //   exhausted            {"end": "exhausted", "reason": ..}: a solution with a successor (the
-//                        search's DEPTH cut it), a memory bound (below), or the adapter's clock
-//                        (CLOCK_MS, below).
+//                        search's DEPTH cut it), or the GHC heap bound (below): only bounds the
+//                        definition and the adapter's fixed limits decide, so the answer is a
+//                        function of the request and the build and may be cached.
 // `readings` is `[]`: the backend is given no reading of an open parameter, and this leg takes the
 // start as the reference computes it, a premise recorded in the evidence, not a reading of an
 // entry's (whether kk:t439-kompiled-start#initializer-value belongs here is KRS's question).
 //
 // A run that gives no answer exits 1 with its reason on stderr, which kink reports as a failed run:
-// kore-exec exiting nonzero, an RPC error on a solution, the server ending during a request,
+// kore-exec exiting nonzero or outliving LIFETIME_S, an empty search result, a kill at the scope's
+// MemoryMax, an RPC error on a solution, the server ending during a request,
 // a constrained solution, a final kore.k's grammar does not read. A malformed request, or a request
 // of another protocol, exits 2; so does a K that is not the pin's.
 //
@@ -68,12 +70,14 @@
 // server, each kore-exec) in its own `systemd-run --user --scope` with MemoryMax 16G and no swap,
 // judged by the scope's own memory.events (an oom_kill count above 0, read inside the scope before
 // it ends: OOMPolicy=continue), or, with no user manager, under an RLIMIT_AS of 24 GiB; under nice
-// 19; GHCRTS `-N1 -M8G`, the GHC heap reporting `heap overflow` or `Heap exhausted` past it. Any of
-// them is `exhausted`. An exit status alone is never read as a bound.
+// 19; GHCRTS `-N1 -M8G`, the GHC heap reporting `heap overflow` or `Heap exhausted` past it. The
+// heap bound is `exhausted`. A kill at the scope's MemoryMax is a failed run (exit 1): what reaches
+// it depends on the host's accounting, so it is no answer to cache. An exit status alone is never
+// read as a bound.
 //
-// The clock: CLOCK_MS for the whole run, below the [[implementation]] row's time_ms, so that a stop
-// is this adapter's `exhausted` (undecided), not kink's `timeout`. Unlike every other bound here it
-// is a clock, so it is host-dependent.
+// The adapter has no clock that answers: a stop by the clock is kink's `time_ms`, which gives no
+// answer. So that no reference process outlives a kill of the adapter (each runs in a scope of its
+// own), each runs under `timeout` at LIFETIME_S; a process ended there gives no answer either.
 //
 // The reference tools resolve as the RPC gate's do (scripts/reference-rpc-differential.sh): from
 // `dirname "$K_KOMPILE"`, else `command -v kompile`, with K_KORE_RPC and K_KORE_EXEC overriding
@@ -105,7 +109,7 @@ import { doneAnswer, FinalUnread, type FinalsBinding, type KoreKDefinition } fro
 const PROTOCOL = "kink-implementation/6";
 const VARIABLES = ["DEF", "PGM", "MODULE"] as const;
 export const DEPTH = 100000; // FLOW.toml's [budget] max_depth: the search's step bound
-export const CLOCK_MS = 240000; // the adapter's clock, below the proposed row's time_ms of 300000
+const LIFETIME_S = 300; // each reference process's lifetime, the proposed row's time_ms; never an answer
 const SEARCH_VARIABLE = "X";
 const GHCRTS = "-N1 -M8G";
 const SCOPE_MEMORY_MAX = "16G";
@@ -136,8 +140,8 @@ export interface Binding extends FinalsBinding {
 // The backend: what the reference was asked and what it gave. The live backend is the server and
 // kore-exec; a recorded one replays a transcript.
 
-// A memory bound or the clock, reached by a reference process.
-export type Halt = { halt: "memory" | "clock"; detail: string };
+// The GHC heap bound, reached by a reference process.
+export type Halt = { halt: "heap"; detail: string };
 // A JSON-RPC reply, `result` or `error`, as the server sent it.
 export type RpcReply = { result?: any; error?: any };
 export type SearchReply = { exit: number; output: string | null; stderr: string };
@@ -151,7 +155,8 @@ export interface Backend {
   close(): Promise<void>;
 }
 
-const isHalt = (x: unknown): x is Halt => typeof x === "object" && x !== null && "halt" in x;
+// Only the heap bound is a halt; any other reply is read as the backend's own.
+const isHalt = (x: unknown): x is Halt => typeof x === "object" && x !== null && (x as { halt?: unknown }).halt === "heap";
 
 export class Failure extends Error {
   constructor(readonly code: number, message: string) {
@@ -268,13 +273,16 @@ export async function runLeg(r: Run): Promise<Answer> {
   }));
   const searched = await r.backend.search(startText, pattern);
   if (isHalt(searched)) return haltAnswer(searched, `kore-exec's FINAL search at depth ${DEPTH}`);
-  if (searched.exit !== 0 || searched.output === null) fail(1, `kore-exec's search exited ${searched.exit}:\n${searched.stderr.slice(-4000)}`);
+  if (searched.exit !== 0 || searched.output === null) fail(1, `kore-exec's search exited ${searched.exit}:\n${String(searched.stderr ?? "").slice(-4000)}`);
   let solutions: { configuration: unknown; predicate: unknown }[];
   try {
     solutions = JSON.parse(r.binding.searchSolutionsNative(r.binding.parseKoreNative(searched.output).json, SEARCH_VARIABLE));
   } catch (e) {
     fail(1, `kore-exec's search result does not read as solutions for ${SEARCH_VARIABLE}: ${e instanceof Error ? e.message : e}`);
   }
+  // No solution would say the start has no final state at all; nothing here establishes that
+  // claim (a ground start has at least itself as a leaf of the search), so it is no answer.
+  if (solutions.length === 0) fail(1, "kore-exec's FINAL search result is empty (\\bottom): no final state is no claim this leg can state");
   solutions.forEach((s, i) => {
     if (s.predicate !== null) fail(1, `kore-exec's solution ${i} is constrained (a predicate), which done(..) cannot hold as a configuration`);
   });
@@ -362,17 +370,17 @@ function startGuarded(dir: string, name: string, argv: string[]) {
 
 const readIn = (dir: string, f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8") : null);
 
-// The memory bound a recorded process reached, if any.
-function memoryHalt(dir: string, name: string): Halt | null {
+// The heap bound a recorded process reached, if any; a kill at the scope's MemoryMax fails the run.
+export function memoryHalt(dir: string, name: string): Halt | null {
   const events = readIn(dir, `${name}.events`);
   if (events !== null) {
     for (const line of events.split("\n")) {
       const [key, value] = line.trim().split(/\s+/);
-      if (key === "oom_kill" && Number(value) > 0) return { halt: "memory", detail: `the scope's MemoryMax ${SCOPE_MEMORY_MAX} was reached (memory.events oom_kill ${value})` };
+      if (key === "oom_kill" && Number(value) > 0) fail(1, `${name}: the scope's MemoryMax ${SCOPE_MEMORY_MAX} was reached (memory.events oom_kill ${value})`);
     }
   }
   const log = `${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`;
-  if (log.includes("heap overflow") || log.includes("Heap exhausted")) return { halt: "memory", detail: `the GHC heap bound was reached (GHCRTS=${GHCRTS})` };
+  if (log.includes("heap overflow") || log.includes("Heap exhausted")) return { halt: "heap", detail: `the GHC heap bound was reached (GHCRTS=${GHCRTS})` };
   return null;
 }
 
@@ -384,22 +392,16 @@ export class LiveBackend implements Backend {
   private port?: number;
   private nextId = 1;
   constructor(
-    private tools: Tools, private dir: string, private definition: string, private module: string, private deadline: number,
+    private tools: Tools, private dir: string, private definition: string, private module: string,
     private depth = DEPTH, // the search's bound; another only to record a cut search for the fixtures
   ) {}
 
-  private remaining(): number {
-    return this.deadline - Date.now();
-  }
-  private clock(during: string): Halt {
-    return { halt: "clock", detail: `the adapter's clock of ${CLOCK_MS} ms ran out during ${during}` };
-  }
 
   async open(): Promise<Opened> {
-    // Under `timeout` at the clock, as kore-exec is: the server's scope is not the adapter's, so a
+    // Under `timeout` at LIFETIME_S, as kore-exec is: the server's scope is not the adapter's, so a
     // stop of the adapter by kink's time_ms would otherwise leave it running.
     this.server = startGuarded(this.dir, "server", [
-      "timeout", "-k", "5", `${Math.max(1, Math.ceil(this.remaining() / 1000))}s`, this.tools.rpc, this.definition, "--module", this.module, "--server-port", "0", "--fallback-on", FALLBACK_ON,
+      "timeout", "-k", "5", `${LIFETIME_S}s`, this.tools.rpc, this.definition, "--module", this.module, "--server-port", "0", "--fallback-on", FALLBACK_ON,
     ]);
     const started = Date.now();
     for (;;) {
@@ -409,7 +411,6 @@ export class LiveBackend implements Backend {
         if (halt) return halt;
         return { refused: `${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}` || `the server exited ${readIn(this.dir, "server.exit")?.trim()} before it listened` };
       }
-      if (this.remaining() <= 0) return this.clock("the server's load of DEF");
       if (Date.now() - started > PORT_WAIT_MS) fail(1, `the reference server did not listen within ${PORT_WAIT_MS} ms`);
       const probe = spawnSync("bash", ["-c", `source "${repository}/scripts/reference-server-port.sh"; reference_server_port ${this.server.pid}`], { encoding: "utf8" });
       if (probe.status === 0) {
@@ -422,27 +423,22 @@ export class LiveBackend implements Backend {
   }
 
   private async call(method: string, params: unknown): Promise<RpcReply | Halt> {
-    const during = `the server's ${method}`;
-    if (this.remaining() <= 0) return this.clock(during);
     const id = this.nextId++;
-    const reply = await new Promise<string | "closed" | "clock">((resolve) => {
+    const reply = await new Promise<string | "closed">((resolve) => {
       const socket = net.connect(this.port!, "127.0.0.1");
       const chunks: Buffer[] = [];
-      const timer = setTimeout(() => (socket.destroy(), resolve("clock")), this.remaining());
       socket.on("data", (d: Buffer) => {
         chunks.push(d);
         if (d.includes(10)) {
-          clearTimeout(timer);
           socket.end();
           const all = Buffer.concat(chunks);
           resolve(all.subarray(0, all.indexOf(10)).toString("utf8"));
         }
       });
-      socket.on("error", () => (clearTimeout(timer), resolve("closed")));
-      socket.on("close", () => (clearTimeout(timer), resolve("closed")));
+      socket.on("error", () => resolve("closed"));
+      socket.on("close", () => resolve("closed"));
       socket.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
     });
-    if (reply === "clock") return this.clock(during);
     if (reply === "closed") {
       await Promise.race([exited(this.server!), Bun.sleep(2000)]);
       const halt = memoryHalt(this.dir, "server");
@@ -462,12 +458,10 @@ export class LiveBackend implements Backend {
   }
 
   async search(startKore: string, patternKore: string): Promise<SearchReply | Halt> {
-    if (this.remaining() <= 0) return this.clock("kore-exec's search");
     fs.writeFileSync(path.join(this.dir, "start.kore"), startKore);
     fs.writeFileSync(path.join(this.dir, "search.kore"), patternKore);
-    const seconds = Math.max(1, Math.floor(this.remaining() / 1000));
     const run = startGuarded(this.dir, "exec", [
-      "timeout", "-k", "5", `${seconds}s`, this.tools.exec, this.definition, "--module", this.module,
+      "timeout", "-k", "5", `${LIFETIME_S}s`, this.tools.exec, this.definition, "--module", this.module,
       "--pattern", "start.kore", "--search", "search.kore", "--searchType", "FINAL", "--depth", String(this.depth), "--output", "final.kore",
     ]);
     await exited(run);
@@ -475,7 +469,7 @@ export class LiveBackend implements Backend {
     if (exit === null) fail(1, `kore-exec's guard ended before its exit was recorded (${guard()})`);
     const halt = memoryHalt(this.dir, "exec");
     if (halt) return halt;
-    if (Number(exit.trim()) === 124) return this.clock("kore-exec's search");
+    if (Number(exit.trim()) === 124) fail(1, `kore-exec's search outlived its lifetime of ${LIFETIME_S} s`);
     return { exit: Number(exit.trim()), output: readIn(this.dir, "final.kore"), stderr: readIn(this.dir, "exec.stderr") ?? "" };
   }
 
@@ -538,7 +532,6 @@ function readRequest(stdin: string): Map<string, string> {
 }
 
 async function respond(stdin: string): Promise<Answer> {
-  const deadline = Date.now() + CLOCK_MS;
   const inputs = readRequest(stdin);
   const definition = path.resolve(inputs.get("DEF")!);
   let binding: Binding;
@@ -561,7 +554,7 @@ async function respond(stdin: string): Promise<Answer> {
   const defBytes = fs.readFileSync(definition);
   const object = binding.parseKoreDefinitionNative(defBytes.toString("utf8"));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-"));
-  const live = new LiveBackend(found, dir, definition, inputs.get("MODULE")!, deadline);
+  const live = new LiveBackend(found, dir, definition, inputs.get("MODULE")!);
   const backend = process.env.REFERENCE_K_DIRECT_RECORD ? new RecordingBackend(live) : live;
   let premise: Premise | undefined;
   let answer: Answer | undefined;

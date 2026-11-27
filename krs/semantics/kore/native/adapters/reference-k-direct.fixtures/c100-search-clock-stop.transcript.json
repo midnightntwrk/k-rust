@@ -97,7 +97,7 @@
   "call": "search",
   "reply": {
    "halt": "clock",
-   "detail": "the adapter's clock of 240000 ms ran out during kore-exec's search"
+   "detail": "a clock stop, which no longer answers"
   }
  }
 ]
