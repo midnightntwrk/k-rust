@@ -174,7 +174,7 @@ ticket = "KK-WAVE0-S2-ADD-LIT"
 family = "KK-WAVE0-S2"
 construct = "INT.add at a text no literal"
 function = "ticketAddLit"
-prose = "INT.add at a \\dv whose text is no escape of KORE's (a backslash before another letter, a surrogate's or a number above U+10FFFF; decodeLit's decBad) or decodes to no literal of Int (\"7.0\", \"\") (hookBy, litTicket). Since STRSLICE's decoder reads Int literals, an escape KORE writes is read: \\x37 is the literal 7 (native/controls/c31-h0b-int-escape, no longer this ticket's)."
+prose = "INT.add at a \\dv whose text is no escape of KORE's (a backslash before another letter, a surrogate's or a number above U+10FFFF; decodeLit's decBad) or decodes to no literal of Int (\"7.0\", \"\", and \"4\\\\2\", the characters 4, U+005C and 2, native/controls/c266-h1-int-decoded-backslash) (hookBy, litTicket). The first kind is reachable by no program: kore-syntax.k's KoreString token admits exactly KORE's escapes, so every lexed text decodes (kore.k, strLit). Since STRSLICE's decoder reads Int literals, an escape KORE writes is read: \\x37 is the literal 7 (native/controls/c31-h0b-int-escape, no longer this ticket's)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-ADD-EQ"
@@ -470,14 +470,14 @@ ticket = "KK-WAVE0-S2-FIND-PAST"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketFindPast"
-prose = "findString and findChar at an index at or past the haystack's length, and rfindString and rfindChar at an index past it (the length itself is an index of kk:t245-rfind-direction's), kk:t172-find-out-of-range's point (undecided: not-found, rest), its reason giving findChar and rfindChar its readings (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c))."
+prose = "findString and findChar at an index at or past the haystack's length, kk:t172-find-out-of-range's point (undecided: not-found, rest), its reason giving findChar its readings (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c)). rfindString and rfindChar off their indices are kk:t494-rfind-out-of-range's (KK-WAVE0-S2-RFIND-RANGE) and at the length kk:t245-rfind-direction (4)'s (KK-WAVE0-S2-RFIND-LENGTH)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FIND-NEG"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketFindNeg"
-prose = "findString, rfindString, and findChar and rfindChar at a search string not empty, at a negative index, where neither of kk:t172-find-out-of-range's readings has a sentence (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c))."
+prose = "findString, and findChar at a search string not empty, at a negative index, where neither of kk:t172-find-out-of-range's readings has a sentence (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c)). rfindString and rfindChar at a negative index are kk:t494-rfind-out-of-range's (KK-WAVE0-S2-RFIND-RANGE)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
@@ -498,4 +498,18 @@ ticket = "KK-WAVE0-S2-RFIND-DIRECTION"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketRfindDir"
-prose = "rfindString or rfindChar at an index of the haystack (0 to its length) where the readings of kk:t245-rfind-direction part: the needle (a character of the search string) occurs and its last position is not the index (undecided: at-or-before, at-or-after, rest) (kore.k section 11, STRSLICE, rfindDir; HOOK-PLAN 6.1 (c))."
+prose = "rfindString or rfindChar at an index of the haystack (0 to its length less one) where the direction readings of kk:t245-rfind-direction part: the needle (a character of the search string) occurs and its last position is not the index (undecided: at-or-before, at-or-after, rest) (kore.k section 11, STRSLICE, rfindDir; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-RFIND-LENGTH"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketRfindLength"
+prose = "rfindString at the haystack's length, and rfindChar there at a search string not empty: kk:t245-rfind-direction (4)'s point, whether the length is an index of the haystack (undecided: length-an-index, length-past-the-end, length-rest). No value there is every reading's: under length-past-the-end the length takes kk:t494-rfind-out-of-range's readings, whose no-value gives none even where the needle occurs nowhere (kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-RFIND-RANGE"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketRfindRange"
+prose = "rfindString past the haystack's length or below 0, and rfindChar there at a search string not empty: kk:t494-rfind-out-of-range's point (undecided: bound-at-or-before, bound-at-or-after, no-value, some-value, rest), not kk:t172-find-out-of-range's, which rules findString's search for the first occurrence alone (kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."

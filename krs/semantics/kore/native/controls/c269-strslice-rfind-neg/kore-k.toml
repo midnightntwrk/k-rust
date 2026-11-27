@@ -7,15 +7,14 @@
 #   (T, T, N) : N, function{}() and no total{}(), in fch's place, and the rewrite axiom
 #   go => c(rfnd("ab", "b", -1)). rfnd passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
 #   sorts K's text states STRING.rfind at, (String, String, Int) : Int (domains.md:1769).
-#   The value of rfnd("ab", "b", -1). kk:t245-rfind-direction reads rfindString at an index of the
-#   haystack, 0 to the length (its own instance rfindString("abc", "b", 3)); -1 is none, and t245 leaves
-#   an index off them to kk:t172-find-out-of-range, whose reason gives rfindChar, and through its equation
-#   (1893) rfindString, findString's readings. Those readings rule an index at or past the end alone
-#   (not-found: every index past the end gives -1; rest), and state nothing below 0, as at
-#   c268-strslice-findchar-neg. No other entry rules it: a point of its own, which kore.k answers by its
-#   ticket, KK-WAVE0-S2-FIND-NEG (kore.k section 11, STRSLICE, rfindDom through findDom).
-#   What this control tells. A host rfind applied at -1, or a search from the end, would give a value
-#   (-1, or 1, the last occurrence); neither is the ticket.
+#   The value of rfnd("ab", "b", -1). -1 is below 0, no position at which an occurrence of any needle
+#   starts: kk:t494-rfind-out-of-range's point. Its readings give different ends at go's step: read as a
+#   bound, at-or-before's gives -1, {c(-1)}, and at-or-after's the last occurrence, {c(1)}; no-value gives
+#   go no successor, {}; some-value and rest no one end in every interpretation. So the point is open,
+#   and no registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-RFIND-RANGE (kore.k
+#   section 11, STRSLICE, rfindDom).
+#   What this control tells. A host rfind applied at -1 would give a value ({c(-1)}), and a search
+#   from the end the last occurrence ({c(1)}); neither is the ticket.
 
 [inputs]
 DEF = { "$file" = "c269-strslice-rfind-neg.kore" }
@@ -24,4 +23,4 @@ MODULE = "C269-STRSLICE-RFIND-NEG"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FIND-NEG\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RFIND-RANGE\\\"\",\"String\"))" } }]

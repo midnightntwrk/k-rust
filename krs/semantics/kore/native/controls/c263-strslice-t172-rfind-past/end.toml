@@ -7,17 +7,17 @@ argument = '''
 The text: c260-strslice-t245-rfind-direction's, with the rewrite axiom go => c(rfnd("abc", "c", 5)).
 rfnd is STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
 in c260.
-The value of rfnd("abc", "c", 5). 5 is past the end of "abc", beyond every index kk:t245-rfind-direction
-reads (0 to the length), and t245 leaves an index past the end to kk:t172-find-out-of-range, whose
-reason gives rfindChar, and through its equation (domains.md:1893) rfindString, the readings of
-findString's point: not-found (the entry's consequence, every index past the end gives -1) and rest
-(in each interpretation some value or none). They give different ends at go's step: {c(-1)}, and
-under rest no one end in every interpretation. So the point is open, and no registry row decides it:
-kore.k answers the point's ticket, KK-WAVE0-S2-FIND-PAST, as at c206-strslice-t172-find-past (kore.k
-section 11, STRSLICE, rfindDom through findDom).
-What this control tells. Under not-found the end is {c(-1)}, which is not the point's ticket. Under
-rest kore.k answers the ticket too (native/UNMUTATED.toml, kk:t172-find-out-of-range#rest).
+The value of rfnd("abc", "c", 5). 5 is past the length of "abc", 3, and so no position at which an
+occurrence of any needle starts: kk:t494-rfind-out-of-range's point, not kk:t172-find-out-of-range's,
+which rules findString's search for the first occurrence alone (t494 (2)). Its readings give
+different ends at go's step: read as a bound, at-or-before's gives the last occurrence, {c(2)}, and
+at-or-after's {c(-1)}; no-value gives go no successor, {}; some-value and rest no one end in every
+interpretation. So the point is open, and no registry row decides it: kore.k answers the point's
+ticket, KK-WAVE0-S2-RFIND-RANGE (kore.k section 11, STRSLICE, rfindDom). (The directory keeps the
+name it had when t172 was read to rule this point.)
+What this control tells. A host rfind clamping the index, or a search towards the start, would give
+{c(2)}; a reader that took t172's not-found here would give {c(-1)}. Neither is the ticket.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FIND-PAST"
+unsupported = "KK-WAVE0-S2-RFIND-RANGE"

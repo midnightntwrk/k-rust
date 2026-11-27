@@ -8,19 +8,17 @@ The text: c267-strslice-t172-findchar-past's, with rfch declared with hook{}("ST
 (T, T, N) : N, function{}() and no total{}(), in fch's place, and the rewrite axiom
 go => c(rfch("ab", "b", 3)). rfch passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
 sorts K's text states STRING.rfindChar at, (String, String, Int) : Int (domains.md:1780).
-The value of rfch("ab", "b", 3). The search string is not empty, so 1894 does not apply. 3 is past
-the end of "ab", beyond every index kk:t245-rfind-direction reads (0 to the length, 2 here), and
-t245 leaves an index past the end to kk:t172-find-out-of-range, whose reason names rfindChar's as its
-own ("findChar and rfindChar ... take the same readings"). Its readings are not-found (every index
-past the end gives -1, so the value is -1) and rest (in each interpretation some value or none). They
-give different ends at go's step: {c(-1)}, and under rest no one end in every interpretation. So the
-point is open, and no registry row decides it: kore.k answers the point's ticket,
-KK-WAVE0-S2-FIND-PAST, as at c263-strslice-t172-rfind-past (kore.k section 11, STRSLICE,
-rfindCharDom through findDom).
-What this control tells. Under not-found (t172-not-found-taken) the end is {c(-1)}, which is not the
-point's ticket; a host rfindChar clamping the index would give {c(1)}. Under rest kore.k answers the
-ticket too (native/UNMUTATED.toml, kk:t172-find-out-of-range#rest).
+The value of rfch("ab", "b", 3). The search string is not empty, so 1894 does not apply, and by 1893
+rfindChar applies rfindString at its own index, rfindString("ab", "b", 3). 3 is past the length of
+"ab", 2: kk:t494-rfind-out-of-range's point, whose reason (4) gives rfindChar its readings. They give
+different ends at go's step: read as a bound, at-or-before's gives the last position of b, {c(1)},
+and at-or-after's {c(-1)}; no-value gives go no successor, {}; some-value and rest no one end in every
+interpretation. So the point is open, and no registry row decides it: kore.k answers the point's
+ticket, KK-WAVE0-S2-RFIND-RANGE (kore.k section 11, STRSLICE, rfindCharDom). (The directory keeps
+the name it had when t172 was read to rule this point.)
+What this control tells. A host rfindChar clamping the index would give {c(1)}, and a reader that
+took t172's not-found here {c(-1)}; neither is the ticket.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FIND-PAST"
+unsupported = "KK-WAVE0-S2-RFIND-RANGE"

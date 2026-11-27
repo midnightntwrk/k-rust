@@ -4365,6 +4365,11 @@ module KORE-NATIVE
                   | "decBad"      [symbol(decBad)]
   syntax DvLit ::= strLit(DecLit) [function, total, symbol(strLit)]
   rule strLit(decOk(T)) => dvLitStr(T)
+  // decBad and dvLitEsc are reachable by no program. kore-syntax.k's KoreString token (line 44)
+  // admits exactly KORE's escapes: \t \n \f \r \" \\, \x with two hex digits, \u with four and
+  // \U with eight, \u and \U writing no surrogate and \U nothing above U+10FFFF. So every text the
+  // lexer reads decodes, and decodeLit gives decOk at every \dv of a lexed text. The two branches
+  // remain only so that decodeLit, strLit and litOf stay total.
   rule strLit(decBad) => dvLitEsc
 
   // The decoder: the text between the quotes, the index, the decoded prefix.
@@ -4578,43 +4583,56 @@ module KORE-NATIVE
     requires T =/=String ""
   rule findCharDom(_) => h2In [owise]
   // rfindString(S, T, I) and rfindChar(S, T, I), "the last occurrence ... starting at a certain
-  // index" (domains.md:1763-1765, 1774-1776). kk:t245-rfind-direction rules them at an index of
-  // the haystack, its own instance rfindString("abc", "b", 3) placing the length among those
-  // indices: 0 <= I <= the length (unlike findString's, t172's, where an index is below the
-  // length). The host's rfindString is never applied (its direction is the point): the positions are
-  // found by findString at indices of S, and a needle occurs at a position p where S's characters
-  // from p on begin with it (overlapping occurrences each a position; lastUpTo).
-  //   - Every reading gives -1 where T occurs at no position of S, and I where T's last position in
-  //     S is I (t245's common values); elsewhere the readings part: ticketRfindDir (rfindDir).
-  //   - rfindChar: -1 at the empty T at every S and I (1894). Else t245 states its common values by
-  //     its own sentence, more than 1893 fixes over rfindString's, never another value: -1 where no
-  //     position of S holds a character of T, and I where the last such position is I
-  //     (rfindChar("abc", "ab", 1) = 1 under both directions); elsewhere the same point
-  //     (charLastUpTo, rfindDir).
-  //   - The empty T in rfindString at an index of S is read by no entry here: ticketStrEmptyNeedle.
-  //   - I > the length or I < 0: t245 leaves it to kk:t172-find-out-of-range, whose reason gives
-  //     rfindChar, and with it rfindString, findString's readings; findDom answers (ticketFindPast,
-  //     ticketFindNeg). t172's not-found states "every index past the end gives -1", so
-  //     t172-not-found-taken gives -1 here too, the entry's stated consequence, though its argument
-  //     is a search forwards from the index (HOOK-PLAN 6.1 (c)).
-  // No registry row decides t245 (kcore/open-points.toml), so its point answers its ticket and no
-  // rule is labelled. The readings, taken (MUTATIONS.toml): t245-at-or-before-taken (the last
-  // position at or before I, -1 where none) and t245-at-or-after-taken (the last position at or
-  // after I, -1 where none); rest, some value or none (rfindString is not total), runs to no one end
-  // and answers the ticket, the rule as written (native/UNMUTATED.toml).
-  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
+  // index" (domains.md:1763-1765, 1774-1776). One phrase serves the first and the last occurrence
+  // ("first (respectively, last)"), so the sentence speaks at the same indices for findString and
+  // rfindString, and K's text names none of them (kk:t245-rfind-direction (4)). Every reading of an
+  // index of S holds 0 <= I < n, n the length; n itself is a point of its own, and I > n and I < 0
+  // are no position at which an occurrence starts. The host's rfindString is never applied (its
+  // direction is the point): the positions are found by findString at indices of S, and a needle
+  // occurs at a position p where S's characters from p on begin with it (overlapping occurrences
+  // each a position; lastUpTo).
+  //   - 0 <= I < n, T not empty: t245's direction point. Every direction gives -1 where T occurs at
+  //     no position of S, and I where T's last position in S is I (t245's common values); elsewhere
+  //     the readings part: ticketRfindDir (rfindDir).
+  //   - rfindChar: -1 at the empty T at every S and I (1894), an equation that holds under every
+  //     reading. Else t245 states its common values by its own sentence, more than 1893 fixes over
+  //     rfindString's, never another value: -1 where no position of S holds a character of T, and I
+  //     where the last such position is I (rfindChar("abc", "ab", 1) = 1 under both directions);
+  //     elsewhere the same point (charLastUpTo, rfindDir).
+  //   - The empty T in rfindString at 0 <= I < n is read by no entry here: ticketStrEmptyNeedle.
+  //   - I = n (rfindString at every T, rfindChar at a T not empty): t245 (4)'s length point
+  //     (length-an-index, length-past-the-end, length-rest). Under length-an-index the direction
+  //     readings give the value at n; under length-past-the-end n is an index past S and takes
+  //     kk:t494-rfind-out-of-range's readings, whose no-value gives none even where T occurs
+  //     nowhere; and length-rest leaves n to each interpretation, -1 included. So no value at n is
+  //     every reading's: ticketRfindLength, before any direction rule.
+  //   - I > n or I < 0 (rfindString at every T, rfindChar at a T not empty): kk:t494-rfind-out-of-
+  //     range's point (bound-at-or-before, bound-at-or-after, no-value, some-value, rest), not
+  //     findString's t172 or a negative index's: a search for the last occurrence read as a bound
+  //     turns on t245's direction, which no findString entry holds. ticketRfindRange.
+  // No registry row decides t245 or t494 (kcore/open-points.toml), so each point answers its ticket
+  // and no rule is labelled. t245's direction readings, taken (MUTATIONS.toml):
+  // t245-at-or-before-taken (the last position at or before I, -1 where none) and
+  // t245-at-or-after-taken (the last position at or after I, -1 where none), at 0 <= I < n only;
+  // rest, some value or none (rfindString is not total), runs to no one end and answers the ticket,
+  // the rule as written (native/UNMUTATED.toml).
+  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Open(ticketRfindRange())
     requires I <Int 0 orBool I >Int lengthString(S)
+  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Open(ticketRfindLength())
+    requires I ==Int lengthString(S)
   rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Open(ticketStrEmptyNeedle())
-    requires I >=Int 0 andBool I <=Int lengthString(S) andBool T ==String ""
+    requires I >=Int 0 andBool I <Int lengthString(S) andBool T ==String ""
   rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => rfindDir(lastUpTo(S, T, lengthString(S)), lastUpTo(S, T, I), I)
-    requires I >=Int 0 andBool I <=Int lengthString(S) andBool T =/=String ""
+    requires I >=Int 0 andBool I <Int lengthString(S) andBool T =/=String ""
   rule rfindDom(_) => h2In [owise]
   rule rfindCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(_))) => h2Val(-1) requires T ==String ""
-  rule rfindCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
+  rule rfindCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Open(ticketRfindRange())
     requires T =/=String "" andBool (I <Int 0 orBool I >Int lengthString(S))
+  rule rfindCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Open(ticketRfindLength())
+    requires T =/=String "" andBool I ==Int lengthString(S)
   rule rfindCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
-    => rfindDir(charLastUpTo(S, T, lengthString(S) -Int 1), charLastUpTo(S, T, minInt(I, lengthString(S) -Int 1)), I)
-    requires T =/=String "" andBool I >=Int 0 andBool I <=Int lengthString(S)
+    => rfindDir(charLastUpTo(S, T, lengthString(S) -Int 1), charLastUpTo(S, T, I), I)
+    requires T =/=String "" andBool I >=Int 0 andBool I <Int lengthString(S)
   rule rfindCharDom(_) => h2In [owise]
   // t245's point, one rule for both hooks.
   rule rfindDir(L, _, I) => h2Val(L) requires L <Int 0 orBool L ==Int I
@@ -4702,7 +4720,9 @@ module KORE-NATIVE
                   | ticketFindNeg()        [function, total, symbol(ticketFindNeg)]         // unruled
                   | ticketStrEmptyNeedle() [function, total, symbol(ticketStrEmptyNeedle)]  // unruled here
                   | ticketCountEmpty()     [function, total, symbol(ticketCountEmpty)]      // t176
-                  | ticketRfindDir()       [function, total, symbol(ticketRfindDir)]        // t245
+                  | ticketRfindDir()       [function, total, symbol(ticketRfindDir)]        // t245, the direction
+                  | ticketRfindLength()    [function, total, symbol(ticketRfindLength)]     // t245 (4), the length
+                  | ticketRfindRange()     [function, total, symbol(ticketRfindRange)]      // t494
   rule ticketChrOrd()         => "KK-WAVE0-S2-CHR-ORD"
   rule ticketReplaceNeg()     => "KK-WAVE0-S2-REPLACE-NEG"
   rule ticketStrUnnamed()     => "KK-WAVE0-S2-STR-UNNAMED"
@@ -4716,6 +4736,8 @@ module KORE-NATIVE
   rule ticketStrEmptyNeedle() => "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
   rule ticketCountEmpty()     => "KK-WAVE0-S2-COUNT-EMPTY"
   rule ticketRfindDir()       => "KK-WAVE0-S2-RFIND-DIRECTION"
+  rule ticketRfindLength()    => "KK-WAVE0-S2-RFIND-LENGTH"
+  rule ticketRfindRange()     => "KK-WAVE0-S2-RFIND-RANGE"
 
   // ================================================================ 12. collections (C1)
   //
