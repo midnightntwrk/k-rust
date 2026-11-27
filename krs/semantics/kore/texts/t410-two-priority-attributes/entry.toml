@@ -65,6 +65,7 @@ name = "priority-smaller"
 statement = "The smaller of the stated numbers holds, whatever the order of the attributes, on a rewrite or an equation axiom: the axiom has 40."
 answer = "a steps to b alone: the axiom of 40 blocks the axiom of 50."
 consequence = "Beside a rewrite axiom of 50 of its sort that matches, the axiom blocks it; beside an equation axiom of 50 of its function whose premise holds with its own, it restricts that axiom."
+value = "not-a-value"
 
 [reading.kore.end]
 finals = ["Lblb{}()"]
@@ -74,6 +75,7 @@ name = "priority-larger"
 statement = "The larger of the stated numbers holds, whatever the order of the attributes, on a rewrite or an equation axiom: the axiom has 60."
 answer = "a steps to c alone: the axiom of 50 blocks it."
 consequence = "Beside a rewrite axiom of 50 of its sort that matches, that axiom blocks this one; beside an equation axiom of 50 of its function whose premise holds with its own, that axiom restricts this one."
+value = "not-a-value"
 
 [reading.kore.end]
 finals = ["Lblc{}()"]

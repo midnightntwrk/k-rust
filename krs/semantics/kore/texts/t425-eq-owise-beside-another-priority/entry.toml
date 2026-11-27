@@ -68,6 +68,7 @@ name = "priority-attribute"
 statement = "Under kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations, the priority attribute's number holds, whatever owise states: the axiom has 40."
 answer = "f(a) = b: e of 40 restricts e' of 50; d steps to b."
 consequence = "Beside an equation of a number between 40 and 200 whose premise overlaps its own, the axiom restricts it."
+value = "not-a-value"
 
 [reading.kore.end]
 finals = ["Lblb{}()"]
@@ -77,6 +78,7 @@ name = "priority-owise"
 statement = "Under kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations, owise's number holds, whatever the priority attribute states: the axiom has 200, the number owise alone states."
 answer = "f(a) = c: e' of 50 restricts e of 200; d steps to c."
 consequence = "Beside an equation of a number between 40 and 200 whose premise overlaps its own, that equation restricts this one."
+value = "not-a-value"
 
 [reading.kore.end]
 finals = ["Lblc{}()"]

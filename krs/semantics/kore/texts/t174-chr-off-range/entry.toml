@@ -34,18 +34,21 @@ name = "no-value"
 statement = "chrChar has no value at a number that is no code point, and ordChar none at a string that is not one code point."
 answer = 'chrChar(1114112), chrChar(-1) and ordChar("ab") denote nothing'
 consequence = "A rule whose right side holds such an application has no successor there."
+value = "none"
 
 [[reading]]
 name = "some-value"
 statement = "Each has some value there, not named."
 answer = 'chrChar(1114112) is some string, ordChar("ab") some integer'
 consequence = "No sentence excludes a value; a consumer may not assume one either."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: in each interpretation chrChar at a number that is no code point, and ordChar at a string that is not one code point, take some value or none (neither is total), and the text holds of them only what holds under every choice."
 answer = 'chrChar(1114112), chrChar(-1) and ordChar("ab") are what each interpretation gives: a string or an integer, or none.'
 consequence = "A consumer may compute chrChar only at a code point and ordChar only at one code point; elsewhere a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
 
 [default]
 parameter = "chr-ord-off-range"
