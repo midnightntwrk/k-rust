@@ -241,6 +241,20 @@ each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\
 string literals, zeros included, and its `//` and `/* */` comments. A text the lexer refuses, or a
 literal that does not unquote, throws.
 
+`erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
+and of every module it imports, transitively, that k-rust-kore's errata matcher
+(`kore::errata::matching`, each sentence read in the whole text) names: one
+`{entry, module, sentenceIndex, text}` per sentence, with the id of the catalogue entry that rules
+it, the module that writes it, its position among that module's sentences (from 0, every kind
+counted, as `KoreDefinition.sentences` counts), and its print by `printKore`'s printer. Modules
+come in the text's order and sentences in their module's; a text with no such sentence gives
+`[]`. A text that does not parse, a module name the text does not declare, and an import of a
+module the text does not declare throw. The matcher is the one krust's emission calls to leave a
+sentence out, so the list is what krust's emission leaves out, both forms, and an erratum the
+matcher learns to name is reported without a change here. The backend, loading a text, leaves out
+through the same matcher only the cell collection no-junk sentences; it keeps the idempotent set
+concatenation axiom, which it drops by its `idem` tag instead.
+
 `hookParts(hook)` splits a hook attribute's value (`INT.add`) where krust's dispatch splits it,
 at the first `.`, into `namespace` and `name`, with `dispatched`, whether krust's dispatch
 evaluates it under the default hook table (false for a sort's hook such as `INT.Int`, and for a

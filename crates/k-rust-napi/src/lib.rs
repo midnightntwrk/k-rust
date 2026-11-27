@@ -5,6 +5,7 @@
 #[path = "../../k-rust-wasm/src/campaign.rs"]
 mod campaign;
 pub mod direct_answer;
+mod erratum_sentences;
 mod expected_ends;
 pub mod fuzz;
 mod lexical_census;
@@ -1314,4 +1315,40 @@ pub fn hook_parts_native(hook: String) -> Option<NativeHookParts> {
 #[napi]
 pub fn kore_lexical_census_native(text: String) -> Result<String> {
     lexical_census::census(&text).map_err(napi_error)
+}
+
+/// A sentence k-rust-kore's errata matcher (`kore::errata::matching`) names.
+#[napi(object)]
+pub struct NativeErratumSentence {
+    /// The id of the catalogue entry that rules the erratum.
+    pub entry: String,
+    /// The module that writes the sentence.
+    pub module: String,
+    /// The sentence's position among its module's sentences, from 0, every kind counted.
+    pub sentence_index: u32,
+    /// The sentence as `printKore`'s printer prints it.
+    pub text: String,
+}
+
+/// The sentences of the module `module_name` of the KORE definition `definition_text`, and of
+/// every module it imports, transitively, that the errata matcher names, in the text's order
+/// (`erratum_sentences::erratum_sentences`). A text that does not parse, a module name it does not
+/// declare, and an import of a module it does not declare are errors.
+#[napi]
+pub fn erratum_sentences_native(
+    definition_text: String,
+    module_name: String,
+) -> Result<Vec<NativeErratumSentence>> {
+    erratum_sentences::erratum_sentences(&definition_text, &module_name, kore_printer(None))
+        .map_err(napi_error)?
+        .into_iter()
+        .map(|found| {
+            Ok(NativeErratumSentence {
+                entry: found.entry.to_owned(),
+                module: found.module,
+                sentence_index: u32::try_from(found.sentence_index).map_err(napi_error)?,
+                text: found.text,
+            })
+        })
+        .collect()
 }
