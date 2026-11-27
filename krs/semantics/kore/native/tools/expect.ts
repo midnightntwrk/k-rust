@@ -681,10 +681,6 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
       continue;
     }
     if (!texts.includes("haskell")) throw new Refusal(`${id}: an llvm text with no haskell text (${CASE_TEXTS})`);
-    if (!fs.existsSync(path.join(corpusRoot, id, "start.kore"))) {
-      waiting.set(id, "START_FROM_THE_BINDING: no start.kore");
-      continue;
-    }
     const module = caseMainModule(rows, name);
     if (module === undefined) throw new Refusal(`${id}: no ../kompiled.toml row naming --main-module (${CASE_TEXTS})`);
     const { end: parsed, defaultMode } = caseEnd(entry, `${id}/entry.toml`);
@@ -693,12 +689,20 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
       waiting.set(id, CONDITIONED_END_WAITS);
       continue;
     }
-    if (!texts.includes("llvm")) skipped.set(id, NO_LLVM_TEXT);
     for (const backend of texts) {
       const text = CASE_TEXT[backend];
       if (!binding.KoreDefinition.parse(read(path.join(id, text))).moduleNames().includes(module)) {
         throw new Refusal(`${id}/${text}: no module ${module} (${CASE_TEXTS})`);
       }
+    }
+    // The start is checked last, so that every check above runs on a case that waits for it.
+    if (!fs.existsSync(path.join(corpusRoot, id, "start.kore"))) {
+      waiting.set(id, "START_FROM_THE_BINDING: no start.kore");
+      continue;
+    }
+    if (!texts.includes("llvm")) skipped.set(id, NO_LLVM_TEXT);
+    for (const backend of texts) {
+      const text = CASE_TEXT[backend];
       out.push({ id, document: CASE_DOCUMENT[backend], source: `${id}/entry.toml`, text, module, end: parsed, readings: [], defaultMode, backend });
     }
   }

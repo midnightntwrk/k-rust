@@ -12,8 +12,10 @@
 # /artifacts/kk-kompiled/<pin>/<key>/ (definition.kore, exit, stdout.txt, stderr.txt), reused where
 # it holds `exit`. The canonical text is `krs-gate kore-canonicalize --source-root
 # /tmp/kk-kompile/<id> definition.kore cases/<id>/definition.kompile-7.1.337-llvm.kore`
-# (../SCHEMA.md 1). Each case's row for ../kompiled.toml is printed on stdout, for the record step
-# to add beside the case's haskell row; this script edits no TOML. One kompile runs at a time.
+# (../SCHEMA.md 1). Each case's row for ../kompiled.toml is printed on stdout; this script edits no
+# TOML. Where that row goes is open (a8): kompiled.toml has one row per entry id and
+# tools/excerpt.ts looks rows up by id, so an llvm row beside the haskell one needs a ruling.
+# A run directory is removed only by the invocation that made it. One kompile runs at a time.
 # Nothing here reads K or KORE: files are hashed, copied and handed to kompile and krs-gate whole.
 set -u
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -38,9 +40,10 @@ for dir in "$@"; do
   key=$(printf '%s\n' "$command" "$sha_def" "$sha_pgm" | sha256sum | cut -c1-64)
   out=$cache/$key
   run=/tmp/kk-kompile/$id
+  made=0
   if [[ ! -s "$out/exit" ]]; then
     if [[ -e "$run" ]]; then echo "$id: $run exists; one kompile per id at a time" >&2; status=1; continue; fi
-    mkdir -p "$run" "$out"
+    mkdir -p "$run" "$out"; made=1
     cp "$dir/def.k" "$dir/pgm" "$run/"
     (cd "$run" && "$kompile" ${command#kompile }) > "$out/stdout.txt" 2> "$out/stderr.txt"
     rc=$?
@@ -51,12 +54,12 @@ for dir in "$@"; do
   rc=$(cat "$out/exit")
   if [[ "$rc" != 0 || ! -f "$out/definition.kore" ]]; then
     echo "$id: kompile exit $rc, no canonical text (see $out/stderr.txt)" >&2
-    rm -rf "$run"; status=1; continue
+    ((made)) && rm -rf "$run"; status=1; continue
   fi
   if ! "$gate" kore-canonicalize --source-root "$run" "$out/definition.kore" "$dir/definition.kompile-7.1.337-llvm.kore"; then
     echo "$id: kore-canonicalize refused" >&2; status=1
   fi
-  rm -rf "$run"
+  ((made)) && rm -rf "$run"
   sha=$(sha256sum "$out/definition.kore" | cut -c1-64)
   printf '\n[[entry]]\nid = "%s"\ndir = "%s"\nkey = "%s"\ncommand = "%s"\nfiles = ["def.k", "pgm"]\nfile_sha256 = ["%s", "%s"]\nexit = %s\ndefinition_kore_sha256 = "%s"\n' \
     "$id" "$dir" "$key" "$command" "$sha_def" "$sha_pgm" "$rc" "$sha"
