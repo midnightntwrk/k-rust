@@ -8873,7 +8873,11 @@ mod tests {
         } else {
             (second, first)
         };
-        assert_eq!(undefined.outcome, ProofLeafOutcome::Trivial, "{undefined:#?}");
+        assert_eq!(
+            undefined.outcome,
+            ProofLeafOutcome::Trivial,
+            "{undefined:#?}"
+        );
         assert_eq!(leaf.outcome, ProofLeafOutcome::Stuck);
         assert_eq!(
             leaf.pattern.term,
@@ -9157,7 +9161,11 @@ mod tests {
             let solver = ScriptedSolver::new([], answer.clone());
             let result = prove_claim(&definition, claim, ProofOptions::default(), &solver)
                 .expect("claim should execute");
-            assert_eq!(result.status, ProofStatus::Proven, "{answer:?}: {result:#?}");
+            assert_eq!(
+                result.status,
+                ProofStatus::Proven,
+                "{answer:?}: {result:#?}"
+            );
             assert!(
                 result.leaves.iter().all(is_proven),
                 "{answer:?}: {result:#?}"
@@ -9200,7 +9208,11 @@ mod tests {
             result
         };
         let undecided = run(Ok(Satisfiability::Sat), unknown("successor"));
-        assert_eq!(undecided.status, ProofStatus::Indeterminate, "{undecided:#?}");
+        assert_eq!(
+            undecided.status,
+            ProofStatus::Indeterminate,
+            "{undecided:#?}"
+        );
         assert!(
             matches!(
                 undecided.leaves.as_slice(),
@@ -9288,14 +9300,21 @@ mod tests {
         ] {
             let undecided = sequential_alternatives_step(solver.as_ref());
             let RewriteResult::Indeterminate {
-                reason: IndeterminateReason::Smt { rule_id, error: found },
+                reason:
+                    IndeterminateReason::Smt {
+                        rule_id,
+                        error: found,
+                    },
                 ..
             } = &undecided
             else {
                 panic!("an undecided step: {undecided:#?}");
             };
             assert_eq!(*found, error, "{undecided:#?}");
-            assert!(["done", "other"].contains(&rule_id.as_str()), "{undecided:#?}");
+            assert!(
+                ["done", "other"].contains(&rule_id.as_str()),
+                "{undecided:#?}"
+            );
             assert_eq!(
                 *committed.get_or_insert_with(|| rule_id.clone()),
                 *rule_id,

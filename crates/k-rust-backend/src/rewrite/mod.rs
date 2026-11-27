@@ -37,12 +37,12 @@ pub(crate) use execute::{
     simplify_result_pattern, successor_undefinedness,
 };
 pub use predicates::substitute_predicates;
-use predicates::{StateNames, extend_unique, pattern_variable_names};
 pub(crate) use predicates::{
     Refutation, alpha_normal, check_concreteness, conjunctively_contains_alpha_equivalent,
     free_variables_by_first_occurrence, predicate_root_truth, predicate_truth, predicates_truth,
     quantify_introduced_variables, solver_refutation, violates_finite_constructor_domain,
 };
+use predicates::{StateNames, extend_unique, pattern_variable_names};
 pub use probe::{
     CellHandle, MarkFacts, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbeMark,
     ProbePath, ProbeRules, ProbeState,
