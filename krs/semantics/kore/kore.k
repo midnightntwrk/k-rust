@@ -1,3 +1,8 @@
+// RETIRED. This is the old encoded kore.k, kept only while other files still cite it. The live
+// interpreter, which reads kompile's KORE text directly, is native/kore.k; all current work happens
+// there. This file is removed once the files that still cite it are moved (RETIRE-INVENTORY.toml,
+// README.md's top note), so its last-change date says nothing about native/kore.k.
+//
 // kore.k: an interpreter, written in K, of a fragment of KORE as kompile writes it.
 //
 // A program is pgm(D, T): D an encoded object definition (its subsorts, its functions with their

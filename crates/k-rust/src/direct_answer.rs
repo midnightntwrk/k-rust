@@ -1019,7 +1019,7 @@ pub fn direct_record(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use k_rust_backend::open_point::{Choice, Parameter};
+    use k_rust_backend::open_point::{Choice, Parameter, RowKind};
 
     /// A reading of a registry parameter of an entry of one point is `kk:<entry>#<reading>`; a
     /// reading of a parameter with a point is `kk:<entry>/<point>#<reading>`, spelled by the
@@ -1036,6 +1036,7 @@ mod tests {
             entry: "kk:t900-two-points",
             point: Some("neg-special"),
             readings: &["neg-flips", "rest"],
+            kind: RowKind::Choice,
             choice: Choice::Undecided,
         };
         assert_eq!(

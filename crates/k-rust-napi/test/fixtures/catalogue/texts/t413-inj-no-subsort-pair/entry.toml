@@ -1,0 +1,101 @@
+id = "t413-inj-no-subsort-pair"
+kind = "text"
+family = "validity"
+subject = "A hand-written KORE text that declares inj{From, To}(From) : To [sortInjection{}()], as kompile declares it, and applies it at SortA{}, SortB{} and at SortA{}, SortA{}, with no sentence carrying subsort{SortA{}, SortB{}}() or subsort{SortA{}, SortA{}}(). Whether such an injection is ill-formed, so that the text has no meaning, or a well-sorted application of a declared symbol; and what kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct add there."
+rests_on = ["kk:t412-ill-sorted-application", "kk:t399-inj-coherence-convention", "kk:t401-inj-ctor-distinct", "kk:t241-kitem-nojunk-sort-left-out", "kk:t02-step-successors", "kk:t06-final-configuration"]
+
+[text]
+files = ["t413-inj-no-subsort-pair.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(1) The text is valid and has a meaning: outcome (b) of the question. inj{SortA{}, SortB{}}(Lbla{}()) and inj{SortA{}, SortA{}}(Lbla{}()) are valid applications of the declared symbol inj: two sort parameters, as declared; one argument, of the declared argument sort From at From = SortA{}; result sort To at the application's To, SortB{} or SortA{}, the sort each \\equals operand needs. No validity condition of a definition or of a pattern names a subsort, and an application whose two sort parameters are one sort is no exception. kk:t412-ill-sorted-application's class does not reach the text.
+(2) The reading. The text is the theory of its written sentences. Its signature holds the instances inj{SortA{},SortB{}}, a symbol of argument sort SortA and result sort SortB, and inj{SortA{},SortA{}}, of argument and result sort SortA, and a model interprets each as any function from the elements of SortA to sets of elements of the result sort, a relation, as every symbol is by default. The two axioms state that inj{SortA{},SortB{}}(a()) and b() denote the same set, and inj{SortA{},SortA{}}(a()) and a() the same set; nothing else is stated of either instance. In particular the text does not state that inj{SortA{},SortB{}} gives each element one element, that it is one-to-one, that its image is apart from b's or from another injection's, or that inj{SortA{},SortA{}} is the identity anywhere but where the second axiom says.
+(3) What kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct add. Their conventions are scoped by the subsort relation the written text states, the pairs (A, B) of the sentences carrying subsort{A, B}(), closed under transitivity, and by the injection's key sortInjection{}(). This text writes no subsort attribute, so the relation is empty: neither (SortA, SortB) nor (SortA, SortA) is a pair, a pair of one sort being one only where a sentence writes subsort{A, A}(). So t399 adds no triangle instance and no injectivity sentence, and t401 adds no distinctness of an injection from a constructor and none of two injections; the subsort axiom that would give each element one element is not written either. They add nothing to this text: the theory is the two axioms over the declarations. At a pair the text writes, they would add their sentences as stated; this entry changes nothing there.
+(4) What an implementation does. It may not refuse the text as having no meaning, by kk:t413-inj-no-subsort-pair or by the absence of a subsort pair: the text has one. It may read it, or refuse it as a construct it does not cover, which says nothing of the text. A reader that gives inj{A,B} at a pair the text does not write the sentences it gives a written pair (one element per element, injectivity, coherence, distinctness) states more than the text.
+(5) The end of a run. From the start Lbla{}() (start.kore), at the text's one module T413-INJ-NO-SUBSORT-PAIR, the end is finals {Lbla{}()}: the text writes no rewrite axiom at any sort, so no state of any sort has a successor, and the final states reachable from the start are exactly the states Lbla{}() denotes, however many it denotes ((7) of the reason). How many elements a denotes, which no sentence of the text states, does not enter. The only sentences kk:t02-step-successors's conventions add to this text are the closure at each sort, with no disjunct; (3) speaks of t399's and t401's conventions."""
+reason = '''
+(1) The declaration. inj is declared with the sort parameters From and To, two distinct sort variables, one argument of sort From and the result sort To (t413-inj-no-subsort-pair.kore:5), which meets the conditions on a symbol sentence (kore-syntax.md:306-308): the parameters are distinct sort variables (2a); the argument and result sorts are the sentence's own sort variables, as a definition's condition 1a asks of every sort variable a sentence uses (kore-syntax.md:303-304), and condition 2b, that they have declarations in scope, is read of the sorts that are no variable: read of From and To too, it would make the prelude's own declaration of inj invalid. It is the prelude's declaration (prelude.kore:50). SortA{} and SortB{} are declared (:3-4), each once.
+(2) The applications. In an application pattern the number of sort parameters agrees with the declaration and the number and sort of the arguments agree with it (kore-syntax.md:325-327). inj{SortA{}, SortB{}}(Lbla{}()) (:9) has two sort parameters, as the declaration has, and one argument, Lbla{}() of result sort SortA{} (:6). The declaration's argument sort is the parameter From, so the sort an argument agrees with is From at the application's first sort parameter, SortA{}; read otherwise, as agreement with the variable From itself, no application of a symbol with sort parameters could meet the condition, and the prelude's own axiom (prelude.kore:51) would be invalid. The application's sort is To at its second sort parameter, SortB{}, and \equals{SortB{}, R} asks for operands of sort SortB{} (condition 4, kore-syntax.md:330): Lblb{}() is one (:7). The same at inj{SortA{}, SortA{}}(Lbla{}()) (:10), with both parameters SortA{}: the condition that a declaration's sort parameters are distinct (kore-syntax.md:307) is on the declaration's variables, which are From and To, not on the sorts an application gives them. So both axioms are valid patterns, and the text meets every condition of kk:t412-ill-sorted-application's class; none of KORE's conditions names a subsort, and KORE's text has no subsort relation: subsort is the name of an attribute, whose meaning is implementation-defined (kore-syntax.md:228). So outcome (a) has no condition to stand on.
+(3) Is the point open? It would be if a text that gives meaning to KORE's injections were silent on something the reading needs. K's text speaks of an injection only where a subsort production states one: the symbol keeps track of where such subsortings occur (11_casts/README.md:164-170). This text is hand-written and has no K text, and no K sentence gives the attribute sortInjection{}() a meaning of its own; kk:t399-inj-coherence-convention reads it as a key ([ruling.kore] (4) there). Nothing beyond the written sentences is needed for the reading, which is the theory of those sentences: the point is not open.
+(4) The reading. The declaration with sort parameters stands for the symbol at each instance; the two applications are of the instances at (SortA, SortB) and (SortA, SortA). A model interprets a symbol of argument sort s1 and result sort s as a function from the elements of s1 to sets of elements of s (introduction-to-matching-logic.tex:704-710): a relation, by default (:955). An equality axiom holds exactly where its two sides denote the same set at every valuation (:880-885). So the axioms state inj{SortA{},SortB{}}(a()) = b() and inj{SortA{},SortA{}}(a()) = a() and nothing more of the two instances. The text has models: interpret every symbol of SortA and SortB as giving the one element of a one-element carrier.
+(5) What the conventions add. kk:t399-inj-coherence-convention's conventions hold at the chains and pairs of the subsort relation the written text states, the pairs of the sentences carrying subsort{A, B}() closed under transitivity ([ruling] (3) and [ruling.kore] (3)-(4) there); kk:t401-inj-ctor-distinct's at the pairs of the same relation ([ruling] (4) and [ruling.kore] (4), (6) there). This text writes no such sentence (t413-inj-no-subsort-pair.kore:3-10), so the relation is empty and neither convention has a pair here. The one-element statement at a written pair is itself a written subsort axiom ([ruling.kore] (2) of kk:t399-inj-coherence-convention), which this text does not hold. So nothing is added. The catalogue reads an injection a kompiled text applies at a pair it writes no subsort axiom for the same way: of inj{#Tok, KItem} and inj{KBott, KItem}, the written text states neither that they give an element an element, nor one only, nor how their images stand to the other injections' (kk:t241-kitem-nojunk-sort-left-out, [ruling.kore]). There the K text states the pair and the written text drops it, a frontend difference; here there is no K text, and the written sentences are the whole of the text.
+(6) What follows for an implementation. A refusal for no meaning says the text has none; this one has a meaning, so such a refusal is false of it. Giving inj at an unwritten pair the sentences of a written pair adds sentences the text does not state, so it reads another theory.
+(7) The end (kk:t02-step-successors [ruling.kore] (2)). The closure stands at every sort of the text, SortA{} and SortB{}, and where no rewrite axiom has the sort its disjunction has no disjunct: \implies{S}(\next{S}(Y:S), \bottom{S}()), so no element of S has a successor. The text's two axioms are \equals axioms, none of them a rewrite axiom, and the text writes no other, so this holds at both sorts. A state with no successor is final (kk:t06-final-configuration). So in every model each state Lbla{}() denotes is final and reaches no other state, and the final states reachable from the start, in zero or more steps, are exactly the states Lbla{}() denotes, whatever their number: none, one or more. This is the end finals {Lbla{}()} in the sense of the expected end (a set of patterns whose denotation is the reachable final states in every model). The theory has a model: (4)'s one-element model with the empty transition relation, where the closure holds at both sorts. The end needs no sentence on how many elements a denotes, nor that a differs from any other constant, since no state steps.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323-327 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions: 1.  In any application pattern, a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:330 (K 7.1.337)"
+quote = "4.  In any matching logic pattern, the sort of pattern arguments agrees with the specified argument sort parameter."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:306-308 (K 7.1.337)"
+quote = "2.  In any symbol or alias sentence, a. the sort parameters of the declared symbol or alias are distinct sort variables; b. the argument and result sorts have declarations in scope."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:303-304 (K 7.1.337)"
+quote = "1.  In any sentence, a. every sort variable used in the sentence appears in the sort variable list;"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:228 (K 7.1.337)"
+quote = "The meaning of particular attributes is implementation-defined."
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:50 (K 7.1.337)"
+quote = "symbol inj{From, To}(From) : To [sortInjection{}()]"
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:51 (K 7.1.337)"
+quote = '''axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/11_casts/README.md:164-170 (K 7.1.337)"
+quote = '''Remember from above that such a production looks like `syntax S ::= S2`. This type of production, called a **subsort production**, can be thought of as a type of inheritance involving constructors. If we have the above production in our grammar, we say that `S2` is a subsort of `S`, or that any `S2` is also an `S`. K implicitly maintains a symbol at runtime which keeps track of where such subsortings occur; this symbol is called an **injection**.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-710 (K 7.1.337)"
+quote = '''A \emph{matching logic $(S,\Sigma)$-model} $M$ consists of: An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty; and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:955 (K 7.1.337)"
+quote = "Note that, by default, symbols are interpreted as relations in matching logic."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:206-208 (K 7.1.337)"
+quote = '''// Rewriting | "\next" "{" <sort> "}" "(" <pattern> ")" | "\rewrites" "{" <sort> "}" "(" <pattern> "," <pattern> ")"'''
+
+[ruling.kore.end]
+finals = ["Lbla{}()"]
+
+[[note]]
+implementation = "krust"
+text = "k-rust's KORE parser (crates/k-rust-kore, through the prebuilt napi binding's parseKoreDefinitionNative and formatKoreDefinitionNative, 2026-11-24) parses the text and prints it back unchanged but for spacing. It checks the grammar only, so its acceptance is no evidence on validity; validity is argued in the reason."
+
+[[note]]
+implementation = "kcore"
+text = "KCore's reader refusal injShape (kcore-spec KcoreSpec/Parse.lean, term; kind noMeaning) is an arity check: inj applied not to two sorts and one argument. It is kk:t412-ill-sorted-application's class (condition 1a or 1b against the prelude's declaration), and it does not refuse this text's applications, which are at two sorts and one argument; so the shape check refuses nothing this entry makes meaningful. Whether another part of the reader refuses inj at a pair with no written subsort, or gives such a pair the Cons-Inj, Cons-Dist or coherence items of a written pair, was not checked: KCore was not run on this text (no kcore build on this host). A refusal there would be of kind unsupported, not noMeaning; items there would state more than the text ([ruling] (4))."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k refuses an encoded injection along no stated subsort with refused(injSubsort) (malformed/n19-inj-no-subsort, inj{10,11}; malformed/n19-inj-same-sort, inj{1,1}). Those programs are encodings no encoder writes, outside the catalogue; the KORE form they stand for is this entry's, which has a meaning, so the refusal is one of a construct kore.k does not cover, not a ruling that the text has none."

@@ -1,0 +1,29 @@
+LblinitGeneratedTopCell{}(
+    /* InternalMap: */ /* concrete element: */ Lbl'UndsPipe'-'-GT-Unds'{}(
+        /* Inj: */ inj{SortKConfigVar{}, SortKItem{}}(
+            \dv{SortKConfigVar{}}("$PGM")
+        ),
+        /* Inj: */ inj{SortS{}, SortKItem{}}(
+            Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(
+                /* InternalMap: */ Lbl'Unds'Map'Unds'{}(
+                    /* concrete element: */ Lbl'UndsPipe'-'-GT-Unds'{}(
+                        /* Inj: */ inj{SortInt{}, SortKItem{}}(
+                            \dv{SortInt{}}("1")
+                        ),
+                        /* Inj: */ inj{SortInt{}, SortKItem{}}(
+                            \dv{SortInt{}}("2")
+                        )
+                    ),
+                    /* concrete element: */ Lbl'UndsPipe'-'-GT-Unds'{}(
+                        /* Inj: */ inj{SortInt{}, SortKItem{}}(
+                            \dv{SortInt{}}("7")
+                        ),
+                        /* Inj: */ inj{SortInt{}, SortKItem{}}(
+                            \dv{SortInt{}}("8")
+                        )
+                    )
+                )
+            )
+        )
+    )
+)

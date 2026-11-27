@@ -28,14 +28,24 @@
 //! only where KCore's registry decides it and a test asserts that krs computes its outcome on the
 //! control.
 //!
-//! No point here has a row in KCore's registry (`kcore/open-points.toml`): every test asserts so
-//! ([`awaits_a_decision`]), and fails once a row lands, until it is rewritten to assert the decided
-//! behaviour. Until then each test asserts what krs does now, exactly.
+//! Each test asserts the state of KCore's registry (`kcore/open-points.toml`) at its point
+//! ([`registry_is_as_stated`]): no row, or the one decided row the point states, and it fails
+//! once that state changes, until it is rewritten to assert what the change calls for. One point
+//! is decided: `kk:t434-literal-equal-prec-regex`, by the row `literal-equal-prec-regex` at
+//! literal-first. There krs's program parser lexes `abc` by the decided reading and records the
+//! row's reading on each answer that rests on it (`ParsedProgram::readings`,
+//! `ProgramParseError::readings`), and the tests assert both: that krs computes the decided
+//! reading's outcome on the control, which covers literal-first's hypothesis (the member
+//! `prec-order[kw]`), and that the answers name the reading they rest on
+//! ([`decided_reading_is_computed`]). The outcome vector alone could not say so, since literal-first
+//! and `prec-order[kw]` admit the same one; the record names the reading. Every test asserts what
+//! krs does now, exactly, its record included.
 
 use k_rust::{
     builtin::embedded,
     definition::ResolvedDefinition,
     inner::{ParseError, ProgramParser, RuleError},
+    k_rust_backend::open_point::ParameterReading,
     kast::Sort,
     kompile::{CompilationBackend, CompileOptions, compile_loaded_definition},
     outer::{LoadError, LoadOptions, LoadedDefinition, ResolvedSource, load_with_options},
@@ -89,11 +99,24 @@ struct Point {
     families: &'static [Family],
     /// Each reading that is a family's member, as `(reading, family, member)`: one hypothesis.
     identified: &'static [(&'static str, &'static str, &'static str)],
+    /// The registry row the point states KCore's registry has, `(name, default)`, decided; `None`
+    /// where the registry has no row for the entry.
+    decided: Option<(&'static str, &'static str)>,
     /// krs's outcomes now, one per input.
     krs: &'static [Outcome],
+    /// The readings of registry rows krs records at each input now, as `(parameter, reading)`,
+    /// one list per input: a program parse's record on its answer, success or failure; a load or
+    /// a compile records none.
+    recorded: &'static [&'static [Recorded]],
     /// Whether krs's frontend now compiles the text to a definition (load and compile).
     krs_compiles: bool,
 }
+
+/// A reading of a registry row as krs's frontend records it: `(parameter, reading)`.
+type Recorded = (&'static str, &'static str);
+
+/// The registry row of `kk:t434-literal-equal-prec-regex`, decided at literal-first.
+const LITERAL_EQUAL_PREC_REGEX: Recorded = ("literal-equal-prec-regex", "literal-first");
 
 /// A reading whose open choice is one of its members' behaviours: its hypotheses are its members,
 /// each named `<reading>[<member>]` and given the outcome vectors of its one behaviour.
@@ -105,7 +128,9 @@ struct Family {
 /// `kk:t430-literal-two-prec`: `Foo ::= "abc" [token, prec(1)]` and `Bar ::= "abc" [token, prec(2)]`.
 /// per-production: `abc` lexes as `Bar`, so `foo(abc)` does not parse and `bar(abc)` does;
 /// one-terminal: both parse; rest: `bar(abc)` parses, on which both agree, and `foo(abc)` is
-/// refused naming the entry.
+/// refused naming the entry. krs stops at `abc` only where the readings part: it parses
+/// `bar(abc)`, recording no reading, as it takes none, and stops at `foo(abc)`, which is rest's
+/// outcome.
 const T430: Point = Point {
     entry: "kk:t430-literal-two-prec",
     text: include_str!(
@@ -122,7 +147,9 @@ const T430: Point = Point {
     ],
     families: &[],
     identified: &[],
-    krs: &[Halt, Halt],
+    decided: None,
+    krs: &[Halt, Parses],
+    recorded: &[&[], &[]],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
@@ -166,7 +193,9 @@ const T431: Point = Point {
         ),
         ("per-production-token", "per-production-arbitrary", "token"),
     ],
+    decided: None,
     krs: &[Halt, Halt],
+    recorded: &[&[], &[]],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
@@ -190,14 +219,18 @@ const T433: Point = Point {
     ],
     families: &[],
     identified: &[],
+    decided: None,
     krs: &[Halt, Halt],
+    recorded: &[&[], &[]],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t434-literal-equal-prec-regex`: the regex and the literal both at `prec(2)`. literal-first:
 /// `kw(abc)` parses, `name(abc)` does not; prec-order: exactly one of them, the text not saying
 /// which, a family whose members are `Kw` chosen and `Name` chosen, literal-first being the member
-/// `kw`. Under both, `name(cab)` is a `Name`.
+/// `kw`. Under both, `name(cab)` is a `Name`. The registry decides literal-first
+/// (`literal-equal-prec-regex`): krs parses `kw(abc)` and fails to parse `name(abc)` as an
+/// ordinary failure, recording the reading at both, and parses the control with none recorded.
 const T434: Point = Point {
     entry: "kk:t434-literal-equal-prec-regex",
     text: include_str!(
@@ -219,7 +252,9 @@ const T434: Point = Point {
         ],
     }],
     identified: &[("literal-first", "prec-order", "kw")],
-    krs: &[Halt, Halt],
+    decided: Some(LITERAL_EQUAL_PREC_REGEX),
+    krs: &[Parses, NoParse],
+    recorded: &[&[LITERAL_EQUAL_PREC_REGEX], &[LITERAL_EQUAL_PREC_REGEX]],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
@@ -245,7 +280,9 @@ const T435: Point = Point {
     ],
     families: &[],
     identified: &[],
+    decided: None,
     krs: &[Halt],
+    recorded: &[&[]],
     krs_compiles: false,
 };
 
@@ -254,7 +291,8 @@ const T435: Point = Point {
 /// ruling, `ruling`). kompile's rejection of the text (exit 113) is no reading but the evidence
 /// mutant `t112-not-a-definition-evidence`, a consumer that refuses the text. The one input is the
 /// text, compiled by krs's frontend; the control is the same module with the first rule's
-/// attributes removed.
+/// attributes removed. krs's frontend compiles the text, the ruling's outcome, so the mutant is
+/// killed. The entry is settled, so the registry has no row for it.
 const T112: Point = Point {
     entry: "kk:t112-prio-owise-written-rejected",
     text: include_str!(
@@ -280,8 +318,10 @@ endmodule
     ],
     families: &[],
     identified: &[],
-    krs: &[NoParse],
-    krs_compiles: false,
+    decided: None,
+    krs: &[Parses],
+    recorded: &[&[]],
+    krs_compiles: true,
 };
 
 /// Whether krs's frontend compiles the texts of t430, t431, t433 and t434 now.
@@ -319,21 +359,31 @@ fn halts_at_abc(point: &Point, error: &ParseError) -> bool {
         && error.to_string().contains(point.entry)
 }
 
-/// krs's outcomes at the point's inputs, in the order of [`Point::readings`]' vectors.
-fn krs_outcomes(point: &Point) -> Vec<Outcome> {
+/// The readings of registry rows a frontend answer records, as `(parameter, reading)`.
+fn recorded(readings: &[ParameterReading]) -> Vec<Recorded> {
+    readings
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .collect()
+}
+
+/// krs's outcomes at the point's inputs, in the order of [`Point::readings`]' vectors, each with
+/// the readings of registry rows krs records there.
+fn krs_outcomes(point: &Point) -> Vec<(Outcome, Vec<Recorded>)> {
     let programs = match point.inputs {
         Inputs::Programs(programs) => programs,
         Inputs::Definition { control } => {
             compiles(point, "control.k", control).unwrap_or_else(|error| {
                 panic!("{}: the control text compiles: {error}", point.entry)
             });
-            return vec![match compiles(point, point.file, point.text) {
+            let outcome = match compiles(point, point.file, point.text) {
                 Ok(()) => Parses,
                 Err(_) => NoParse,
-            }];
+            };
+            return vec![(outcome, Vec::new())];
         }
         Inputs::Rules => {
-            return vec![match load(point, point.file, point.text) {
+            let outcome = match load(point, point.file, point.text) {
                 Ok(_) => Parses,
                 Err(LoadError::RuleParsing(RuleError::LexingHalt(halt)))
                     if halts_at_abc(point, &halt.error) =>
@@ -351,7 +401,8 @@ fn krs_outcomes(point: &Point) -> Vec<Outcome> {
                     "{}: the text fails to load before its rules: {error}",
                     point.entry
                 ),
-            }];
+            };
+            return vec![(outcome, Vec::new())];
         }
     };
     let definition = load(point, point.file, point.text)
@@ -363,24 +414,38 @@ fn krs_outcomes(point: &Point) -> Vec<Outcome> {
         .unwrap_or_else(|error| panic!("{}: the program grammar builds: {error}", point.entry));
     let pgm = Sort::new("Pgm");
     if let Some(control) = point.control {
-        assert!(
-            parser.parse(&pgm, control).is_ok(),
-            "{}: the control {control} parses under every reading",
+        let parsed = parser.parse(&pgm, control).unwrap_or_else(|error| {
+            panic!(
+                "{}: the control {control} parses under every reading: {error}",
+                point.entry
+            )
+        });
+        assert_eq!(
+            recorded(parsed.readings()),
+            [],
+            "{}: the control {control} rests on no reading",
             point.entry
         );
     }
     let mut outcomes = Vec::new();
     for program in programs {
         outcomes.push(match parser.parse(&pgm, program) {
-            Ok(_) => Parses,
-            Err(error) if halts_at_abc(point, &error.error) => Halt,
+            Ok(parsed) => (Parses, recorded(parsed.readings())),
+            Err(error) if halts_at_abc(point, &error.error) => (Halt, recorded(&error.readings)),
             Err(error) if matches!(*error.error, ParseError::LexingHalt(_)) => {
                 panic!(
                     "{}: {program}: a halt at another token or point: {error}",
                     point.entry
                 )
             }
-            Err(_) => NoParse,
+            Err(error) => {
+                assert!(
+                    !error.to_string().contains("kk:"),
+                    "{}: {program}: a failure naming an entry: {error}",
+                    point.entry
+                );
+                (NoParse, recorded(&error.readings))
+            }
         });
     }
     outcomes
@@ -477,8 +542,21 @@ fn registry() -> toml::Table {
         .expect("kcore/open-points.toml parses")
 }
 
-/// The names of the registry's `[[parameter]]` rows whose `entry` is `entry`.
-fn rows_for(registry: &toml::Table, entry: &str) -> Vec<String> {
+/// A registry row as the tests here read it.
+#[derive(Debug, Eq, PartialEq)]
+struct Row {
+    name: String,
+    status: Option<String>,
+    default: Option<String>,
+}
+
+/// The registry's `[[parameter]]` rows whose `entry` is `entry`.
+fn rows_for(registry: &toml::Table, entry: &str) -> Vec<Row> {
+    let field = |row: &toml::Value, key: &str| {
+        row.get(key)
+            .and_then(toml::Value::as_str)
+            .map(str::to_owned)
+    };
     registry
         .get("parameter")
         .and_then(toml::Value::as_array)
@@ -486,47 +564,109 @@ fn rows_for(registry: &toml::Table, entry: &str) -> Vec<String> {
         .unwrap_or_default()
         .iter()
         .filter(|row| row.get("entry").and_then(toml::Value::as_str) == Some(entry))
-        .map(|row| {
-            row.get("name")
-                .and_then(toml::Value::as_str)
-                .unwrap_or("<no name>")
-                .to_owned()
+        .map(|row| Row {
+            name: field(row, "name").unwrap_or_else(|| "<no name>".to_owned()),
+            status: field(row, "status"),
+            default: field(row, "default"),
         })
         .collect()
 }
 
-/// The registry state every test here depends on: no `[[parameter]]` row names the point's entry,
-/// so its point awaits a decision. A row that lands fails the test until it is rewritten to assert
-/// the decided reading's behaviour.
-fn awaits_a_decision(point: &Point) {
-    let landed = rows_for(&registry(), point.entry);
+/// The registry state every test here depends on: no `[[parameter]]` row names the point's entry
+/// where the point states none ([`Point::decided`]), and exactly the one decided row with the
+/// default it states where it states one, that default being one of its readings. A change fails
+/// the test until it is rewritten to assert what krs must then do: a landed row, that krs computes
+/// the decided reading's outcome on the control and records the reading.
+fn registry_is_as_stated(point: &Point) {
+    let rows = rows_for(&registry(), point.entry);
+    match point.decided {
+        None => assert!(
+            rows.is_empty(),
+            "{}: kcore/open-points.toml now has the row(s) {rows:?} for this entry; this test \
+             asserts that the point awaits a decision and must be rewritten to assert that krs \
+             computes the decided reading's outcome on its control and records the reading",
+            point.entry
+        ),
+        Some((name, default)) => {
+            vectors(point, default);
+            assert_eq!(
+                rows,
+                [Row {
+                    name: name.to_owned(),
+                    status: Some("decided".to_owned()),
+                    default: Some(default.to_owned()),
+                }],
+                "{}: the registry's rows for this entry",
+                point.entry
+            );
+        }
+    }
+}
+
+/// Where the registry decides the point: krs's outcomes are among the decided reading's, and
+/// every reading krs records at an input is the decided row's, at least one input recording it,
+/// so its answers name the reading they rest on. Nothing where the point is undecided.
+fn decided_reading_is_computed(point: &Point, krs: &[(Outcome, Vec<Recorded>)]) {
+    let Some(row @ (_, default)) = point.decided else {
+        return;
+    };
+    let outcomes = krs.iter().map(|(outcome, _)| *outcome).collect::<Vec<_>>();
     assert!(
-        landed.is_empty(),
-        "{}: kcore/open-points.toml now has the row(s) {landed:?} for this entry; this test asserts \
-         that the point awaits a decision and must be rewritten to assert that krs computes the \
-         decided reading's outcome on its control (and FRONTEND-TESTS.toml's row moved to covered)",
+        vectors(point, default).contains(&outcomes.as_slice()),
+        "{}: krs's outcomes {outcomes:?} are not the decided reading {default}'s",
+        point.entry
+    );
+    assert!(
+        krs.iter()
+            .all(|(_, readings)| readings.iter().all(|reading| *reading == row)),
+        "{}: krs records a reading other than the decided row's: {krs:?}",
+        point.entry
+    );
+    assert!(
+        krs.iter().any(|(_, readings)| readings.contains(&row)),
+        "{}: no answer of krs records the decided reading: {krs:?}",
         point.entry
     );
 }
 
-/// krs's outcomes at `point`, asserted to be what it does now, and whether it compiles the text.
+/// krs's outcomes at `point`, asserted to be what it does now, with what it records at each
+/// input, and whether it compiles the text; where the registry decides the point, asserted to be
+/// the decided reading's ([`decided_reading_is_computed`]).
 fn krs_is_as_now(point: &Point) -> Vec<Outcome> {
     let krs = krs_outcomes(point);
-    assert_eq!(krs, point.krs, "{}: krs's outcomes changed", point.entry);
+    let outcomes = krs.iter().map(|(outcome, _)| *outcome).collect::<Vec<_>>();
+    assert_eq!(
+        outcomes, point.krs,
+        "{}: krs's outcomes changed",
+        point.entry
+    );
+    let records = krs
+        .iter()
+        .map(|(_, readings)| readings.as_slice())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        records, point.recorded,
+        "{}: the readings krs records changed",
+        point.entry
+    );
     assert_eq!(
         compiles(point, point.file, point.text).is_ok(),
         point.krs_compiles,
         "{}: whether krs compiles the text changed",
         point.entry
     );
-    krs
+    decided_reading_is_computed(point, &krs);
+    outcomes
 }
 
-/// The test of one hypothesis with a distinguishing control: the registry decides nothing at its
-/// point, the hypothesis has an outcome of its own, and krs's outcomes are exactly what it does
-/// now, which `takes` says are, or are not, among the hypothesis's.
+/// The test of one hypothesis with a distinguishing control: the registry's state at its point
+/// is the stated one, the hypothesis has an outcome of its own, and krs's outcomes are exactly
+/// what it does now, which `takes` says are, or are not, among the hypothesis's. Where the
+/// registry decides the point and `takes` holds, the hypothesis is the decided reading's (or the
+/// member it is), and krs computes its outcome on the control, recording the reading: that test
+/// covers it.
 fn distinguishing_control(point: &Point, hypothesis: &str, takes: bool) {
-    awaits_a_decision(point);
+    registry_is_as_stated(point);
     assert!(
         !own_vectors(point, hypothesis).is_empty(),
         "{}#{hypothesis}: no outcome of its own; the inputs do not tell it apart",
@@ -543,11 +683,12 @@ fn distinguishing_control(point: &Point, hypothesis: &str, takes: bool) {
 
 /// One test per hypothesis with a distinguishing control, and the table of their names that the
 /// index's `[[control]]` rows are checked against. `takes` is whether krs's outcomes now are among
-/// the hypothesis's (no decision makes that a coverage).
+/// the hypothesis's (a coverage only where the registry decides the point's reading, which is
+/// t434's `prec-order[kw]`, literal-first).
 macro_rules! control_tests {
     ($($id:literal => $name:ident ($point:ident, $hypothesis:literal, $takes:literal);)*) => {
         $(
-            #[doc = concat!("`", $id, "`: a distinguishing control; awaits a decision.")]
+            #[doc = concat!("`", $id, "`: a distinguishing control.")]
             #[test]
             fn $name() {
                 distinguishing_control(&$point, $hypothesis, $takes);
@@ -563,7 +704,7 @@ control_tests! {
     "kk:t430-literal-two-prec#per-production" =>
         t430_per_production(T430, "per-production", false);
     "kk:t430-literal-two-prec#one-terminal" => t430_one_terminal(T430, "one-terminal", false);
-    "kk:t430-literal-two-prec#rest" => t430_rest(T430, "rest", false);
+    "kk:t430-literal-two-prec#rest" => t430_rest(T430, "rest", true);
     "kk:t431-literal-keyword-and-token#per-production-arbitrary[keyword]" =>
         t431_per_production_arbitrary_keyword(T431, "per-production-arbitrary[keyword]", false);
     "kk:t431-literal-keyword-and-token#per-production-arbitrary[token]" =>
@@ -577,7 +718,7 @@ control_tests! {
         t433_prec_order(T433, "prec-order", false);
     "kk:t433-literal-own-prec-before-regex#rest" => t433_rest(T433, "rest", true);
     "kk:t434-literal-equal-prec-regex#prec-order[kw]" =>
-        t434_prec_order_kw(T434, "prec-order[kw]", false);
+        t434_prec_order_kw(T434, "prec-order[kw]", true);
     "kk:t434-literal-equal-prec-regex#prec-order[name]" =>
         t434_prec_order_name(T434, "prec-order[name]", false);
     "kk:t435-literal-rule-view#literal-first" =>
@@ -588,15 +729,14 @@ control_tests! {
 
 /// `t112-not-a-definition-evidence`, the evidence mutant of the settled
 /// `kk:t112-prio-owise-written-rejected`: a consumer that refuses the text, as kompile does (exit
-/// 113). The text tells it from the ruling, which compiles it; krs's frontend refuses it now, as the
-/// mutant does, so the mutant is not killed: it is killed once krs compiles the text (and this test
-/// is rewritten to assert so). The registry has no row for the entry.
+/// 113). The text tells it from the ruling, which compiles it; krs's frontend compiles it, the
+/// ruling's outcome, so the mutant is killed. The registry has no row for the entry.
 #[test]
 fn t112_not_a_definition_evidence() {
-    distinguishing_control(&T112, "t112-not-a-definition-evidence", true);
+    distinguishing_control(&T112, "t112-not-a-definition-evidence", false);
     assert!(
-        !vectors(&T112, "ruling").contains(&T112.krs),
-        "krs computes the ruling's outcome on the text now: the mutant is killed"
+        vectors(&T112, "ruling").contains(&T112.krs),
+        "krs does not compute the ruling's outcome on the text: the mutant is not killed"
     );
 }
 
@@ -612,7 +752,7 @@ const EVIDENCE_TESTS: &[(&str, &str)] = &[(
 /// member. Over the tabulated inputs this is a check; that no other input parts them otherwise is
 /// the argument of its `[[family]]` row. krs's outcomes are what it does now.
 fn family(point: &Point, reading: &str) {
-    awaits_a_decision(point);
+    registry_is_as_stated(point);
     let family = family_of(point, reading);
     for (at, (member, theirs)) in family.members.iter().enumerate() {
         for (other, others) in &family.members[at + 1..] {
@@ -641,7 +781,7 @@ fn family(point: &Point, reading: &str) {
 /// the reading's. Over the tabulated inputs this is a check; that no other input separates them is the
 /// row's argument. krs's outcomes are what it does now.
 fn is_the_member(point: &Point, reading: &str, of: &str, member: &str) {
-    awaits_a_decision(point);
+    registry_is_as_stated(point);
     assert!(
         point.identified.contains(&(reading, of, member)),
         "{}#{reading}: the point does not make it {of}[{member}]",
@@ -710,15 +850,24 @@ member_tests! {
         t434_literal_first_is_the_member_kw(T434, "literal-first", "prec-order", "kw");
 }
 
-/// [`awaits_a_decision`]'s lookup finds a row that names an entry, and only such a row.
+/// [`registry_is_as_stated`]'s lookup finds a row that names an entry, and only such a row, with
+/// its status and default.
 #[test]
 fn a_registry_row_for_an_entry_is_found() {
     let registry: toml::Table = toml::from_str(
         "[[parameter]]\nname = \"literal-pairing\"\nentry = \"kk:t430-literal-two-prec\"\nstatus = \"decided\"\n\
+         default = \"rest\"\n\
          [[parameter]]\nname = \"other\"\nentry = \"kk:t431-literal-keyword-and-token\"\n",
     )
     .expect("the literal parses");
-    assert_eq!(rows_for(&registry, T430.entry), ["literal-pairing"]);
+    assert_eq!(
+        rows_for(&registry, T430.entry),
+        [Row {
+            name: "literal-pairing".to_owned(),
+            status: Some("decided".to_owned()),
+            default: Some("rest".to_owned()),
+        }]
+    );
     assert!(rows_for(&registry, T433.entry).is_empty());
     assert!(rows_for(&toml::Table::new(), T430.entry).is_empty());
 }
@@ -732,6 +881,7 @@ fn every_point_states_one_outcome_per_input_for_each_reading() {
             Inputs::Rules | Inputs::Definition { .. } => 1,
         };
         assert_eq!(point.krs.len(), inputs, "{}", point.entry);
+        assert_eq!(point.recorded.len(), inputs, "{}", point.entry);
         let members = point.families.iter().flat_map(|family| {
             family
                 .members
@@ -855,7 +1005,9 @@ fn index_rows(index: &toml::Table, key: &str) -> Vec<(Vec<String>, String)> {
 /// member), and one `[[evidence]]` row per evidence mutant, each naming its test in this file, and
 /// no other row: check.py's frontend line reads the index alone, and this test keeps it the tests
 /// that exist. The families and the members' tables are the points' own. It holds no covered row:
-/// no registry row decides any point here ([`awaits_a_decision`]).
+/// check.py has no row form that records a coverage yet, so t434's `prec-order[kw]`, which
+/// `t434_prec_order_kw` covers (the registry decides literal-first, which is that member), and
+/// the killed `t112-not-a-definition-evidence` stand in it as a control and an evidence row.
 #[test]
 fn the_index_names_exactly_the_tests_here() {
     let index: toml::Table =
@@ -926,6 +1078,6 @@ fn the_index_names_exactly_the_tests_here() {
     }
     assert!(
         index.get("covered").is_none(),
-        "FRONTEND-TESTS.toml has [[covered]] rows, and no test here asserts a decided reading"
+        "FRONTEND-TESTS.toml has [[covered]] rows, a row form check.py does not read yet"
     );
 }

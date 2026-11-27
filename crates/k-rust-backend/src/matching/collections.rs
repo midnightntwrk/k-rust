@@ -72,7 +72,7 @@ use crate::{
 };
 
 use super::{
-    Bindings, Instances, MatchFailed, MatchMode, MatchResult, UndecidedReason,
+    Bindings, Instances, MatchFailed, MatchMode, MatchResult, SortGraph, UndecidedReason,
     match_terms_with_context, match_terms_with_context_reporting_bindings,
 };
 /// One solution for a set of deferred collection pairs.
@@ -669,7 +669,7 @@ fn narrow_term_pair(
 /// Where `instances` allows it, a pair of applications of one non-free symbol may match by one
 /// instance, its bindings `Sufficient`, with the instance's head
 /// ([`CollectionSolution::instance_head`]).
-fn match_collection_part(
+pub(super) fn match_collection_part(
     mode: MatchMode,
     definition: &BackendDefinition,
     pattern: &Term,
@@ -1539,6 +1539,8 @@ fn solve_set_pair(
     if pattern_definition != subject_definition {
         return Solved::complete(Vec::new());
     }
+    let (original_pattern_rest, original_subject_rest) =
+        (pattern_rest.clone(), subject_rest.clone());
     let (pattern_rest, subject_rest) = cancel_common_opaque_chunks(
         pattern_rest,
         subject_rest,
@@ -1550,6 +1552,62 @@ fn solve_set_pair(
     // of each side's tree records.
     if pattern_elements.summary().collision || subject_elements.summary().collision {
         return Solved::undecided();
+    }
+    // The search below reads each side's elements as distinct, none of them in its rest: the
+    // common elements and opaque chunks cancel, the pattern's elements take distinct subject
+    // elements, and its rest the subject's elements left. At a Set sort other than the
+    // library's that is the reading `hook-carries` (`super::elements_read_distinct`), which is
+    // asked only where an instance of a side, as it was given, may hold an element twice. Where
+    // neither side's instances may (a subject that may hold none twice, a pattern with no rest
+    // and pairwise apart elements), a pattern element held by no subject element refutes the
+    // pair in every reading, and is asked first ([`element_held_by_no_subject_element`]); each
+    // pair is tried under the bindings so far, without narrowing, which could bind the subject.
+    let concat = &pattern_definition.symbols.concat;
+    let subject_may_repeat = set_side_may_repeat(
+        subject_elements.len(),
+        subject_elements.symbolic_keys(),
+        original_subject_rest.as_ref(),
+        concat,
+    );
+    if subject_may_repeat
+        || set_side_may_repeat(
+            pattern_elements.len(),
+            pattern_elements.symbolic_keys(),
+            original_pattern_rest.as_ref(),
+            concat,
+        )
+    {
+        if !subject_may_repeat
+            && original_subject_rest.is_none()
+            && narrowing.is_none()
+            && original_pattern_rest.is_none()
+            && pattern_definition.set_kind.repeat_open_point().is_some()
+            && set_elements_pairwise_apart(pattern_elements.iter(), definition.sort_graph())
+            && element_held_by_no_subject_element(
+                pattern_elements.iter(),
+                &subject_elements,
+                |element, candidate| {
+                    matches!(
+                        solve_term_pair(
+                            mode,
+                            definition,
+                            solution.clone(),
+                            element,
+                            candidate,
+                            &mut None,
+                            depth,
+                        ),
+                        PairSolution::NoSolution
+                    )
+                },
+            )
+            .is_some()
+        {
+            return Solved::complete(Vec::new());
+        }
+        if !super::elements_read_distinct(&pattern_definition) {
+            return Solved::undecided();
+        }
     }
     // The elements both sides hold syntactically cancel: each pattern element is sought in the
     // subject's tree, and the subject's other elements are that tree with the found ones
@@ -1967,6 +2025,78 @@ fn rebuild_opaque_chunks(chunks: Vec<Term>, head: Option<OpaqueConcatHead>) -> O
 
 pub(super) fn is_opaque_concat(term: &Term, concat: &Name) -> bool {
     matches!(term.kind(), TermKind::Application { symbol, .. } if &symbol.name == concat)
+}
+
+/// Whether some instance of a set term that fixes `elements` elements, `symbolic` of them not
+/// constructor-like, and has the rest `rest` (an opaque part, `concat` the set's
+/// concatenation) may hold an element twice, the syntactic repeats excluded (the caller found
+/// none).
+///
+/// A rest may hold any fixed element, and an opaque concatenation two sets with one in common.
+/// Without a rest, two syntactically different constructor-like terms denote different values,
+/// so only a symbolic element among two or more may denote another's value. One element, or a
+/// bare rest, holds no element twice. Where neither side of a set match may hold an element
+/// twice, the sets are ones every reading of hook-at-declared-sort gives the same value, so the
+/// matcher answers there without reading the point ([`super::elements_read_distinct`]).
+pub(super) fn set_side_may_repeat(
+    elements: usize,
+    symbolic: usize,
+    rest: Option<&Term>,
+    concat: &Name,
+) -> bool {
+    match rest {
+        Some(rest) => elements > 0 || is_opaque_concat(rest, concat),
+        None => elements >= 2 && symbolic > 0,
+    }
+}
+
+/// Whether no instance of a set term that fixes `elements` and has no rest holds an element
+/// twice: each two of them are apart, both constructor-like (the caller found no syntactic
+/// repeat, and two syntactically different constructor-like terms denote different values) or
+/// with no value in common on any valuation ([`crate::definedness::terms_apart`]). A rest may
+/// hold any fixed element, so the caller asks only of a term with none.
+pub(super) fn set_elements_pairwise_apart<'e>(
+    elements: impl IntoIterator<Item = &'e Term>,
+    sorts: &SortGraph,
+) -> bool {
+    let elements = elements.into_iter().collect::<Vec<_>>();
+    elements.iter().enumerate().all(|(index, left)| {
+        elements[index + 1..].iter().all(|right| {
+            (left.attributes().constructor_like && right.attributes().constructor_like)
+                || crate::definedness::terms_apart(Some(sorts), left, right).is_some()
+        })
+    })
+}
+
+/// A fixed element of a set pattern that is the value of no element of the subject, where no
+/// instance of either side holds an element twice: the subject has no rest and
+/// [`set_side_may_repeat`] says none of its instances does, and the pattern has no rest and its
+/// elements are pairwise apart ([`set_elements_pairwise_apart`]), both of which the caller
+/// checks. The element is held syntactically by no subject element, and each subject element is
+/// constructor-like where it is (two syntactically different constructor-like terms denote
+/// different values) or one that `refutes` the element against (no instance of the element is
+/// an instance of it).
+///
+/// Such an element refutes the set match whatever hook-at-declared-sort reads, so the matcher
+/// refutes it there without reading the point. The readings differ only on a concatenation of
+/// two sets with an element in common, and an instance of neither side is built from one: each
+/// is, in every reading, the set of its elements' values. A match then makes each pattern
+/// element's value some subject element's, which this element's is not. A pattern with a rest,
+/// or with two elements that may denote one value, has instances that concatenate sets sharing
+/// an element, whose value the reading `rest` leaves to the interpretation, a value that may be
+/// the subject's; there the point is read.
+pub(super) fn element_held_by_no_subject_element<'p>(
+    pattern_elements: impl IntoIterator<Item = &'p Term>,
+    subject_elements: &Items<Term>,
+    mut refutes: impl FnMut(&Term, &Term) -> bool,
+) -> Option<&'p Term> {
+    pattern_elements.into_iter().find(|element| {
+        subject_elements.search(element).is_err()
+            && subject_elements.iter().all(|candidate| {
+                (element.attributes().constructor_like && candidate.attributes().constructor_like)
+                    || refutes(element, candidate)
+            })
+    })
 }
 
 /// The items of a set or map pattern whose parts [`merge_free_parts`] reads.

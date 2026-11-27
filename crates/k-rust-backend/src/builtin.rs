@@ -748,12 +748,13 @@ impl<'a> HookOutcome<'a> {
 ///   names no element (the `LIST` operations off their range, `ordChar` of a string that is not
 ///   one code point and `chrChar` of a number that is no code point are no class: they are the
 ///   parameters list-off-range and chr-ord-off-range, `list::off_range` and
-///   `string::off_the_characters`); and the value the evaluator
-///   gives where the description gives none: `substrString` of an empty range strictly inside its
-///   string, outside its valid indices (`startIndex < endIndex`) and reached by no
-///   `domains.md` rule (`string::takes_an_empty_range`); and `findString` and
-///   `rfindString` from a start that is no position of the haystack
-///   (`string::starts_outside_the_haystack`); and the IEEE 754 values the evaluator gives at the
+///   `string::off_the_characters`; `substrString` off the valid indices, `findString` and
+///   `rfindString` from a negative start or at the empty needle at the length, and `rfindString`
+///   where its two directions differ, are no class either: they are the parameters
+///   substr-start-after-end, substr-empty-range-inside, substr-negative-start,
+///   substr-end-past-length, find-negative-index, rfind-below-zero, search-at-length and
+///   rfind-direction); and the
+///   IEEE 754 values the evaluator gives at the
 ///   points of kk:t143-float-special-operands where the description states none: `absFloat`,
 ///   `--Float` and `floorFloat` of an infinity and `/Float` at a zero divisor
 ///   (`float::special_operand_outside_domain`; rows `float-abs-infinity`, `float-neg-infinity`,
@@ -795,14 +796,6 @@ pub fn chosen_value(
         }
         // Every other `\bottom` is the application's value in every model.
         _ if matches!(outcome, HookOutcome::Bottom(_)) => None,
-        "STRING.substr" => fires(
-            ChosenClass::OutsideDomain,
-            string::takes_an_empty_range(arguments),
-        ),
-        "STRING.find" | "STRING.rfind" => fires(
-            ChosenClass::OutsideDomain,
-            string::starts_outside_the_haystack(arguments),
-        ),
         "MAP.keys_list" | "MAP.values" => {
             fires(ChosenClass::Order, map::lists_several_items(arguments))
         }
@@ -2740,6 +2733,23 @@ fn at_open_point(
     at: &Term,
     outcome: impl FnOnce() -> Option<Stated>,
 ) -> HookResult<BuiltinResult> {
+    let readings: Vec<_> = readings.iter().map(|reading| (point, *reading)).collect();
+    at_open_points(point, &readings, at, outcome)
+}
+
+/// [`at_open_point`] where the outcome rests on the readings of several parameters: `readings`
+/// pairs each parameter's point with the reading its choice takes there
+/// ([`crate::open_point::chosen_reading`]), `point`'s own among them, and every one is recorded,
+/// or stopped at, together. `point` names the halt and the definedness of the application, as at
+/// [`at_open_point`]. One shared choice that several sites read (search-at-length, whether `""`
+/// occurs at the length, at `findString`, `rfindString` and `countAllOccurrences`) is recorded
+/// at each of them so.
+fn at_open_points(
+    point: crate::open_point::OpenPoint,
+    readings: &[(crate::open_point::OpenPoint, Option<&'static str>)],
+    at: &Term,
+    outcome: impl FnOnce() -> Option<Stated>,
+) -> HookResult<BuiltinResult> {
     if definedness_holds_in_every_reading(point) {
         // Every reading gives a value at defined arguments; at an argument with none, none
         // does. The definedness is the arguments', known only where each is defined.
@@ -2755,7 +2765,7 @@ fn at_open_point(
             },
         ));
     }
-    if declared_total() && readings.iter().all(Option::is_some) {
+    if declared_total() && readings.iter().all(|(_, reading)| reading.is_some()) {
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         if let Some(Stated::Answer(BuiltinResult::Bottom(_))) = outcome {
@@ -2808,7 +2818,7 @@ fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bo
 /// declaration decides nothing there.
 fn answered_at_open_point(
     point: crate::open_point::OpenPoint,
-    readings: &[Option<&'static str>],
+    readings: &[(crate::open_point::OpenPoint, Option<&'static str>)],
     at: &Term,
     outcome: impl FnOnce() -> Option<Stated>,
 ) -> HookResult<BuiltinResult> {
@@ -2831,7 +2841,7 @@ fn answered_at_open_point(
             point: Some(point),
         })
     };
-    match crate::open_point::answer_readings(point, readings) {
+    match crate::open_point::answer_readings_of(point, readings) {
         crate::open_point::Answer::Read => Ok(match outcome() {
             Some(Stated::Answer(result)) => result,
             // The reading taken states nothing at this instance ("as rest leaves it"): the
@@ -2847,7 +2857,7 @@ fn answered_at_open_point(
                 // compute here: under an Explore assignment that is a gap of the run.
                 if !readings
                     .iter()
-                    .all(|reading| *reading == Some(crate::open_point::REST))
+                    .all(|(_, reading)| *reading == Some(crate::open_point::REST))
                 {
                     crate::open_point::note_unanswered(point);
                 }
@@ -3982,7 +3992,12 @@ fn evaluate_equality_by_roots(
     while let Some((left, right)) = pending.pop() {
         if left.attributes().constructor_like && right.attributes().constructor_like {
             if left != right {
-                return Some(false);
+                // Different values, except where they differ only through an overloaded
+                // production at uncovered arguments (kk:t407-overload-uncovered).
+                if left.constructor_like_terms_separate(&right) {
+                    return Some(false);
+                }
+                undecided = true;
             }
             continue;
         }
@@ -3991,6 +4006,13 @@ fn evaluate_equality_by_roots(
                 || right_root.root() == FixedRoot::FreeConstructor)
         {
             match compare_roots(left_root, right_root) {
+                // Separating, or decomposing, an overloaded production at uncovered arguments
+                // is `overload-equal`'s, made only where its family's reading separates.
+                RootComparison::Distinct(_) | RootComparison::SameApplication(_)
+                    if left != right && !crate::open_point::separates_overloaded(&left, &right) =>
+                {
+                    undecided = true;
+                }
                 RootComparison::Distinct(_) | RootComparison::ArityMismatch => return Some(false),
                 // Two applications of one free symbol are equal exactly when their arguments
                 // are.
@@ -7531,24 +7553,21 @@ mod tests {
         }
     }
 
-    /// GAP K2 fix round 2: `substrString` of an empty range strictly inside its string, which
-    /// its valid indices (`startIndex < endIndex`) leave out and no `domains.md` rule reaches, and
-    /// `findString`/`rfindString` from a start that is no position of the haystack, are k-rust's
-    /// values, `outside-domain`: defined at the `total` `substrString`, of open definedness at the
-    /// partial searches. Elsewhere, the empty ranges at 0 and at the length (which the
-    /// `replaceFirst` rule of `domains.md` fixes) and a start at the length included, they are no
-    /// class.
+    /// GAP K2 fix round 2: no `STRING.substr`, `STRING.find` or `STRING.rfind` value is a class
+    /// here; their edges are registry rows read at the evaluator, or determined.
+    ///
+    /// Moved: `substrString` of an empty range strictly inside its string and `findString` past
+    /// the length were `outside-domain` here; the first is the registry row
+    /// substr-empty-range-inside, read as an open point by the evaluator
+    /// (`string::empty_range_inside`), and the second is -1, no class. Moved again:
+    /// `findString` from a negative start was `outside-domain` too; it is the registry row
+    /// find-negative-index (`string::negative_index`), no class, and `substrString` off the valid
+    /// indices at `START < END` is substr-negative-start or substr-end-past-length.
     #[test]
     fn a_string_value_outside_its_description_is_outside_domain() {
         let empty = Term::string("");
         let substr = |start: i64, end: i64| [Term::string("abc"), Term::int(start), Term::int(end)];
-        for (start, end, open) in [
-            (1, 1, true),
-            (2, 2, true),
-            (0, 0, false),
-            (3, 3, false),
-            (1, 2, false),
-        ] {
+        for (start, end) in [(1, 1), (2, 2), (0, 0), (3, 3), (1, 2), (-1, 2), (0, 5)] {
             let chosen = chosen_value(
                 "STRING.substr",
                 &substr(start, end),
@@ -7556,19 +7575,21 @@ mod tests {
                 true,
             );
             assert_eq!(
-                chosen.map(|chosen| (chosen.class, chosen.defined, chosen.withheld_in_proof)),
-                open.then_some((ChosenClass::OutsideDomain, true, true)),
+                chosen.map(|chosen| chosen.class),
+                None,
                 "substrString(abc, {start}, {end})"
             );
         }
         let found = Term::int(0);
         for hook in ["STRING.find", "STRING.rfind"] {
-            for (start, open) in [(-1, true), (4, true), (3, false), (0, false)] {
+            // Moved: rfindString at -1 and 4 was `outside-domain` here; it is the registry rows
+            // rfind-below-zero and rfind-direction, read at the evaluator, no class.
+            for start in [-1, 4, 3, 0] {
                 let arguments = [Term::string("abc"), Term::string("a"), Term::int(start)];
                 let chosen = chosen_value(hook, &arguments, HookOutcome::Value(&found), false);
                 assert_eq!(
-                    chosen.map(|chosen| (chosen.class, chosen.defined, chosen.withheld_in_proof)),
-                    open.then_some((ChosenClass::OutsideDomain, false, true)),
+                    chosen.map(|chosen| chosen.class),
+                    None,
                     "{hook}(abc, a, {start})"
                 );
             }

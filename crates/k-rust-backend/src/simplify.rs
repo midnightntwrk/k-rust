@@ -3749,6 +3749,10 @@ fn decompose_free_application(
             classify_value(left, &mut CertifiedOnly),
             classify_value(right, &mut CertifiedOnly),
         ) && let RootComparison::SameApplication(same) = compare_roots(left_head, right_head)
+            // Equal applications of an overloaded production have equal arguments only by its
+            // injectivity at uncovered arguments (kk:t407-overload-uncovered), which its
+            // family's reading decides.
+            && crate::open_point::separates_overloaded(left, right)
         {
             let unary = same.pairs().count() == 1;
             let left_defined = left_defined || (!unary && !right_defined && defined(left));

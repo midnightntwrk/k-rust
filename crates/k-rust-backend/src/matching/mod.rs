@@ -75,8 +75,9 @@ pub(crate) use collections::{
 pub(crate) use collections::cancel_common_opaque_chunks;
 use collections::{
     CommonKeys, MapRemainder, PairRemainder, PatternMapRemainder, binds_each_key_once,
-    find_common_elements, find_common_keys, is_opaque_concat, list_update_cannot_match,
-    pair_prefix, pair_suffix, prepend,
+    element_held_by_no_subject_element, find_common_elements, find_common_keys, is_opaque_concat,
+    list_update_cannot_match, match_collection_part, pair_prefix, pair_suffix, prepend,
+    set_elements_pairwise_apart, set_side_may_repeat,
 };
 
 use std::{
@@ -1888,8 +1889,26 @@ impl<'a> Matcher<'a> {
             self.enqueue(pattern, right.clone());
             return Ok(());
         }
-        if let Some((pattern, subject)) = self.resolve_overloads(&pattern, &subject) {
-            self.enqueue(pattern, subject);
+        if let Some((lifted_pattern, lifted_subject)) = self.resolve_overloads(&pattern, &subject) {
+            // The lift is the overload equations' own statement, so a match of the lifted pair is
+            // one in every reading. Its refutation separates two productions of the family at the
+            // arguments the subject reduces to, which the more specific side does not cover
+            // (kk:t407-overload-uncovered): it is made only where the family's reading separates
+            // them, and the pair is left undecided elsewhere. Past a tentative decomposition a
+            // refutation refutes nothing ([`Matcher::tentative_arguments`]), so no answer rests
+            // on the separation and the reading is not consulted.
+            if let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
+                && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
+            {
+                return if !self.tentative_arguments
+                    && crate::open_point::separates_overload_family(meet_closed)
+                {
+                    Err(reason)
+                } else {
+                    self.defer(pattern, subject)
+                };
+            }
+            self.enqueue(lifted_pattern, lifted_subject);
             return Ok(());
         }
         if let TermKind::Variable(variable) = pattern.kind() {
@@ -2122,6 +2141,12 @@ impl<'a> Matcher<'a> {
             }
             (_, _) if self.can_narrow_overload(&pattern, &subject) => self.defer(pattern, subject),
             _ => match policy {
+                // Separating an application of an overloaded production from another root is
+                // `overload-equal`'s distinctness at uncovered arguments
+                // (kk:t407-overload-uncovered), made only where the family's reading separates them.
+                RootPolicy::Refute(_) if !self.separates_overloaded_roots(&pattern, &subject) => {
+                    self.defer(pattern, subject)
+                }
                 RootPolicy::Refute(clash) => Err(FailReason::DifferentSymbols(
                     clash.between(pattern, subject),
                 )),
@@ -2635,6 +2660,42 @@ impl<'a> Matcher<'a> {
         Some((pattern, subject))
     }
 
+    /// [`crate::open_point::separates_overloaded`] for a pair this matcher meets: past a
+    /// tentative decomposition a refutation refutes nothing ([`Matcher::tentative_arguments`]),
+    /// so no answer rests on separating an overloaded production there, and the reading is not
+    /// consulted: the pair is left undecided, and nothing is recorded or stopped at.
+    fn separates_overloaded_roots(&self, left: &Term, right: &Term) -> bool {
+        match ruled_overload_family(&[left, right]) {
+            None => true,
+            Some(_) if self.tentative_arguments => false,
+            Some(meet_closed) => crate::open_point::separates_overload_family(meet_closed),
+        }
+    }
+
+    /// The refutation of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with
+    /// this matcher's mode and evidence and none of its bindings; `None` where it matches, is
+    /// undecided, or fails only past a tentative decomposition. A refutation the lifted pair meets
+    /// once the other pairs' bindings apply is not this one.
+    fn refutes_lifted(&self, pattern: &Term, subject: &Term) -> Option<FailReason> {
+        let mut nested = Matcher::new(
+            self.mode,
+            self.sorts,
+            self.definition,
+            [(pattern.clone(), subject.clone())],
+        );
+        nested.normal_forms.settled = self.normal_forms.settled;
+        nested
+            .normal_forms
+            .given
+            .0
+            .clone_from(&self.normal_forms.given.0);
+        nested.unread_frames = self.unread_frames;
+        match nested.run() {
+            Err(reason) if !nested.tentative_arguments => Some(reason),
+            Err(_) | Ok(()) => None,
+        }
+    }
+
     /// Whether some production of the overload family of `pattern`'s head may build a value of
     /// the sort of the variable `subject` injects, so that the pair is left to narrowing rather
     /// than refuted by its roots. A subsort question that depends on a sort variable may have a
@@ -2991,10 +3052,10 @@ impl<'a> Matcher<'a> {
             })
         {
             // The repeat refutes the match where the set's sort makes a repeated element
-            // `\bottom` ([`repeat_matches_nothing`]), and there only where the repeated element
+            // `\bottom` ([`elements_read_distinct`]), and there only where the repeated element
             // is one element: at a hookless literal, that rests on sentence (b)
             // ([`Self::repeated_key`]).
-            if repeat_matches_nothing(&definition) {
+            if elements_read_distinct(&definition) {
                 return self.repeated_key(repeat);
             }
             // The collection solver claims no solution for a set holding an element twice
@@ -3009,6 +3070,84 @@ impl<'a> Matcher<'a> {
         // order, in which the subject's are stored.
         pattern_elements.sort();
         let found = find_common_elements(&pattern_elements, subject_elements);
+
+        // Every answer below reads each side's fixed elements as distinct elements, none of them
+        // in its rest: the elements both sides hold cancel, an exhausted pattern's rest takes
+        // the subject's other elements only, the pattern's other elements take distinct subject
+        // elements, and the item counts left refute (`ContentsClash`). That is the reading
+        // `hook-carries` at a Set sort other than the library's ([`elements_read_distinct`]):
+        // under `dedup`, `{X} REST` also matches `{a}` with `REST` holding `a`, and `{a}` matches
+        // `{a, B}` where `B = a`. Where no instance of either side may hold an element twice
+        // (`collections::set_side_may_repeat`) every reading agrees, and so it does where the
+        // pattern fixes no element and has a rest, which takes the whole subject, and where the
+        // two sides are the same closed set. Where the subject may hold no element twice and the
+        // pattern has no rest and pairwise apart elements
+        // (`collections::set_elements_pairwise_apart`), so that no instance of either side does,
+        // a pattern element held by no subject element refutes the match in every reading
+        // (`collections::element_held_by_no_subject_element`), and is asked first; the pairs are
+        // tried apart from this problem, under its bindings so far, unless those are a
+        // sufficient instance only (`tentative_arguments`). Elsewhere, unless `hook-carries` is
+        // read, the pair stays undecided, which the collection solver answers alike.
+        let concat = &definition.symbols.concat;
+        let pattern_symbolic = pattern_elements
+            .iter()
+            .filter(|element| !element.attributes().constructor_like)
+            .count();
+        let same_closed_set = pattern_rest.is_none()
+            && subject_rest.is_none()
+            && found.pattern_only.is_empty()
+            && pattern_elements.len() == subject_elements.len();
+        let subject_may_repeat = set_side_may_repeat(
+            subject_elements.len(),
+            subject_elements.symbolic_keys(),
+            subject_rest.as_ref(),
+            concat,
+        );
+        let may_overlap = !(pattern_elements.is_empty() && pattern_rest.is_some())
+            && !same_closed_set
+            && (subject_may_repeat
+                || set_side_may_repeat(
+                    pattern_elements.len(),
+                    pattern_symbolic,
+                    pattern_rest.as_ref(),
+                    concat,
+                ));
+        if may_overlap
+            && !subject_may_repeat
+            && subject_rest.is_none()
+            && pattern_rest.is_none()
+            && !self.tentative_arguments
+            && definition.set_kind.repeat_open_point().is_some()
+            && set_elements_pairwise_apart(&pattern_elements, self.sorts)
+            && let Some(element) = element_held_by_no_subject_element(
+                &found.pattern_only,
+                subject_elements,
+                |element, candidate| {
+                    self.definition.is_some_and(|backend| {
+                        matches!(
+                            match_collection_part(
+                                self.mode,
+                                backend,
+                                element,
+                                candidate,
+                                Instances::Withheld,
+                            )
+                            .0,
+                            MatchResult::Failed(_)
+                        )
+                    })
+                },
+            )
+        {
+            return Err(FailReason::KeyNotFound(element.clone()));
+        }
+        if may_overlap && !elements_read_distinct(&definition) {
+            let pattern_elements = self.unalias_elements(pattern_elements)?;
+            return self.defer(
+                Term::set(definition.clone(), pattern_elements, pattern_rest),
+                Term::set_of_items(definition, subject_elements.clone(), subject_rest),
+            );
+        }
         let set = |elements, rest| Term::set(definition.clone(), elements, rest);
 
         // A constructor-like pattern element that the subject does not hold syntactically,
@@ -4114,19 +4253,25 @@ fn check_stored_duplicate_keys(
     ))
 }
 
-/// Whether a set of `definition`'s sort that holds an element twice matches nothing and is
-/// matched by nothing, so that the repeat refutes the match.
+/// Whether matching reads a set of `definition`'s sort as holding no element twice: a set that
+/// holds one twice matches nothing and is matched by nothing, so that the repeat refutes the
+/// match, and a defined instance of a set term holds the elements it fixes as distinct
+/// elements, none of them in its rest.
 ///
-/// At the library's Set sort such a set is `\bottom` (kk:t35-set-concat-overlap: the
-/// concatenation of sets with an element in common has no value), whatever the reading mode. At
-/// any other `SET.Set` sort that is the reading `hook-carries` of hook-at-declared-sort
-/// (`SetSortKind`); under `dedup` the set is the one holding the element once, which may match.
-/// So the refutation is made only where a step takes `hook-carries`, a default-mode run, which
-/// records it, or an Explore scope assigning it (`open_point::answer_readings`). A strict run
-/// stops there, the `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
+/// At the library's Set sort a set holding an element twice is `\bottom`
+/// (kk:t35-set-concat-overlap: the concatenation of sets with an element in common has no
+/// value), whatever the reading mode. At any other `SET.Set` sort that is the reading
+/// `hook-carries` of hook-at-declared-sort (`SetSortKind`); under `dedup` the set is the one
+/// holding the element once, which may match, and `rest` names no value for it. So a match that
+/// rests on it, a refutation or the claim that its solutions are all the solutions, is made
+/// only where a step takes `hook-carries`, a default-mode run, which records it, or an Explore
+/// scope assigning it (`open_point::answer_readings`). A strict run stops there, the
+/// `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
 /// `open_point::stopped_since`), as a match has no opaque atom to carry the split; an Explore
 /// scope that assigns nothing records the point as needed; work that takes no reading leaves
-/// the match undecided.
+/// the match undecided. A caller asks only where its answer depends on it (a repeat it found,
+/// or a side that [`collections::set_side_may_repeat`]), so that a match no reading changes
+/// takes none, and reads `false` as the match left undecided, never as another answer.
 ///
 /// Under `rest` the set's value at such an instance is "an element of the declared sort the
 /// interpretation chooses, or nothing" (kk:t207-hook-result-sort): whether it matches differs
@@ -4135,7 +4280,7 @@ fn check_stored_duplicate_keys(
 /// records a `rest`, and no gap is noted. Under `dedup` the set is the union of its elements,
 /// one value the match could decide, which the matcher does not compute: a gap
 /// (`open_point::note_unanswered`).
-fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
+pub(super) fn elements_read_distinct(definition: &crate::term::SetDefinition) -> bool {
     let Some(point) = definition.set_kind.repeat_open_point() else {
         return true;
     };
@@ -4152,7 +4297,7 @@ fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
 }
 
 /// A set that holds an element twice: at the library's Set sort it is `\bottom`, so it matches
-/// nothing and nothing matches it ([`repeat_matches_nothing`] says where it is so at other
+/// nothing and nothing matches it ([`elements_read_distinct`] says where it is so at other
 /// sorts). The pattern's elements are checked after the substitution so far, which can make two
 /// of them equal. The failure reuses `FailReason::DuplicateKeys`: a set's elements are its keys.
 fn check_duplicate_elements(
@@ -4215,6 +4360,11 @@ fn is_collection(kind: &TermKind) -> bool {
         kind,
         TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }
     )
+}
+
+/// [`crate::open_point::ruled_overload_family`], the one structural test of the row's scope.
+fn ruled_overload_family(terms: &[&Term]) -> Option<bool> {
+    crate::open_point::ruled_overload_family(terms)
 }
 
 fn is_overload_head(definition: Option<&BackendDefinition>, kind: &TermKind) -> bool {

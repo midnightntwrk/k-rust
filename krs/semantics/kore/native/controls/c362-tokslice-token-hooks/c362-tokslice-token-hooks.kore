@@ -1,0 +1,20 @@
+[]
+module C362-TOKSLICE-TOKEN-HOOKS
+  sort SortS{} []
+  // K is declared with hasDomainValues and no hook: the written form of a token sort with no hook
+  sort SortK{} [hasDomainValues{}()]
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}, SortK{}, SortT{}) : SortS{} []
+  // t2s is STRING.token2string and s2t STRING.string2token, by their hooks
+  hooked-symbol Lblt2s{}(SortK{}) : SortT{} [function{}(), total{}(), hook{}("STRING.token2string")]
+  hooked-symbol Lbls2t{}(SortT{}) : SortK{} [function{}(), total{}(), hook{}("STRING.string2token")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortK{}, K2:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortK{}, X2:SortT{}))) []
+  // go steps to c of a token's text, the token of a text no regular expression is written for, and a round trip
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblt2s{}(\dv{SortK{}}("k\x31")), Lbls2t{}(\dv{SortT{}}("a b")), Lblt2s{}(Lbls2t{}(\dv{SortT{}}("\x41\n"))))) []
+endmodule []

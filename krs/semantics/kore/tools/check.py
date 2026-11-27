@@ -200,6 +200,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from collections.abc import Mapping
 
 PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -269,10 +270,19 @@ READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'co
                 'kore', 'value', 'same_as'}
 # a [[reading]]'s same_as, the reading alias (k-rust-a8, 2026-11-28; SCHEMA.md 2.4, "A reading
 # alias"): the reading is another entry's reading, named by its reading id kk:<id>[/<point>]#<reading>,
-# and holds `name` beside it and nothing else, its statement, answer and consequence being the
-# target's, so that one decision has one place. Inside the ruling hash, as every [[reading]] key is
+# and holds `name` beside it and nothing else (a case alias its finals too, below), its statement,
+# answer and consequence being the target's, so that one decision has one place. Inside the ruling
+# hash, as every [[reading]] key is
 SAME_AS = 'same_as'
 ALIAS_KEYS = {'name', SAME_AS}
+# a case alias (k-rust-a8, COVSPLIT ruling 1, 2026-11-28; SCHEMA.md 2.4, "A reading alias"): at a
+# case the alias also holds its finals, `finals` or `finals_canonical` (one or both, as a reading's):
+# the final configurations of this case's program under the target's reading, which the target, a
+# reading of another text, cannot state. tools/case.py writes them into ruling_canonical by the
+# alias's name, and compare matches the implementations' results against them as against any
+# reading's finals. An alias at a text entry holds none: there its answer is its target's (ALIAS_KEYS)
+ALIAS_FINALS = ('finals', 'finals_canonical')
+CASE_ALIAS_KEYS = ALIAS_KEYS | set(ALIAS_FINALS)
 ALIAS_FORM = re.compile(r'kk:([^/#\s]+)(?:/([^/#\s]+))?#([^/#\s]+)\Z')
 # a [[reading]]'s value (SCHEMA.md 2.4, "A reading's value"; k-rust-a8, READVALUE): the reading's own
 # claim on whether the application its point is about has a value, judged by hand and read as
@@ -322,9 +332,20 @@ OPEN_POINT_STATUSES = ('decided', 'undecided')
 # a departure row (kind = "depart", a8, 2026-11-28): the decision departs from the text, and rest,
 # the decision's reserved outcome, may be its default or a pick with no [[reading]] of that name.
 # Its columns are the registry's form, checked by KCore's kkids (reg-columns, reg-source,
-# reg-relation, reg-mutant and the rest), not here.
+# reg-relation, reg-mutant and the rest), not here. At a settled entry the decided row stands with
+# no [default] (a8, 2026-11-28): the row carries the decision, and its text column cites the
+# entry's settled [ruling]; that the column's evidence is this entry's entry.toml is checked here
+# (settled_depart_faults), what its line holds by no tool.
 DEPART = 'depart'
 REST = 'rest'
+# an implementation's alternative on a departure row (a8, 2026-11-28, kk:t142-float-inexact-rounding's
+# nearest-even): a default or a pick with no [[reading]] of that name, where a measured column of one of
+# these sources agrees with it (implementation_outcomes); krust's column is never one
+IMPLEMENTATION_SOURCES = ('kompile', 'haskell', 'llvm')
+AGREES = 'agrees'
+UNMEASURED = 'unmeasured'
+TEXT_SOURCE = 'text'
+ENTRY_FILE = 'entry.toml'
 
 
 def sha(path):
@@ -398,8 +419,8 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
     """The schema faults of a parsed entry.toml; `index` gives the status of every entry by id,
     `parameters`, where given, the ids of the entries whose [default] names each parameter,
     `family_required` whether a missing `family` is a fault (families_required), and `departs` the
-    pairing keys of the entry's departure rows (depart_keys), at which a default of rest needs no
-    rest reading."""
+    names a default may give with no [[reading]] by the pairing key of each of the entry's departure
+    rows (depart_names), or those keys alone (depart_keys), at each of which rest is such a name."""
     out = []
     cid = os.path.basename(directory)
     kind = entry.get('kind')
@@ -611,7 +632,8 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
         out += alias_faults(entry, os.path.dirname(os.path.dirname(directory)))
         for i, r in enumerate(readings):
             if is_alias(r):
-                # its fields are alias_faults'; statement, answer and consequence are its target's
+                # its fields are alias_faults' (a case alias's finals included); statement, answer
+                # and consequence are its target's
                 continue
             for k in sorted(set(r) - READING_KEYS):
                 out.append(f'unknown field reading[{i}].{k}')
@@ -824,7 +846,9 @@ def alias_target(package, target, cache, current=None):
 
 def alias_faults(entry, package):
     """The faults of the entry's reading aliases against the catalogue (SCHEMA.md 2.4, "A reading
-    alias"): an alias holds name and same_as only; its target is a reading id of the catalogue,
+    alias"): an alias holds name and same_as only, and at a case its finals beside them, finals or
+    finals_canonical (one or both, each a list of texts), which it must hold there (CASE_ALIAS_KEYS:
+    the case's final configurations under the target's reading); its target is a reading id of the catalogue,
     kk:<id>[/<point>]#<reading>, whose reading is no alias itself (no chain; a walk that leads back
     to the alias is a cycle, an alias of itself one too); an entry of one point has its own readings
     or aliases, not both, since both would be of its one point, and an entry whose readings are
@@ -851,11 +875,25 @@ def alias_faults(entry, package):
         out.append(f'an entry whose readings are aliases ({SAME_AS}) carries no [default] for their '
                    "point: the target's registry row decides it")
     me = entry.get('id')
+    case = entry.get('kind') == 'case'
     cache = {}
     for i, r in aliases:
         where = f'reading[{i}]'
-        extra = sorted(set(r) - ALIAS_KEYS)
-        if extra or not is_text(r.get('name')):
+        extra = sorted(set(r) - (CASE_ALIAS_KEYS if case else ALIAS_KEYS))
+        if case:
+            if extra or not is_text(r.get('name')):
+                out.append(f'{where}: a case alias holds name, {SAME_AS} and its finals ('
+                           + ' or '.join(ALIAS_FINALS) + ') only'
+                           + (f', not {", ".join(extra)}: they are read from its target' if extra else ''))
+            held = [k for k in ALIAS_FINALS if k in r]
+            if not held:
+                out.append(f'{where}: a case alias needs its finals ({" or ".join(ALIAS_FINALS)}), the '
+                           "final configurations of the case's program under its target's reading, "
+                           'which the target does not state')
+            for k in held:
+                if not is_texts(r[k]):
+                    out.append(f'{where}.{k} is a list of texts')
+        elif extra or not is_text(r.get('name')):
             out.append(f'{where}: an alias holds name and {SAME_AS} only'
                        + (f', not {", ".join(extra)}: they are read from its target' if extra else ''))
         target = r[SAME_AS]
@@ -914,9 +952,11 @@ def points_faults(entry, departs=frozenset()):
     2026-11-28), and each points a non-empty list of descriptive names, each once; none beside a
     [default], the form of an entry of one point; and each [[default]] table's reading, or each of
     its picks, a reading of the table's point, one whose points name it. At a point of `departs`
-    (depart_keys) rest is the decision's reserved outcome and needs no reading there, so such a
-    point may be one no reading names (a8, 2026-11-28). That each name of points is a point a
-    [[default]] table or a registry row of the entry declares is open_point_faults'."""
+    (depart_names, or depart_keys) rest is the decision's reserved outcome and needs no reading
+    there, so such a point may be one no reading names (a8, 2026-11-28), and so does an alternative
+    a measured implementation column of the departure row agrees with (departure_allows). That each
+    name of points is a point a [[default]] table or a registry row of the entry declares is
+    open_point_faults'."""
     readings = entry.get('reading')
     if not isinstance(readings, list):
         return []
@@ -951,8 +991,9 @@ def points_faults(entry, departs=frozenset()):
                 named = [default['reading']]
             else:
                 named = default['picks'] if is_texts(default.get('picks')) else []
+            allowed = departure_allows(departs, point)
             for name in named:
-                if name not in own and not (name == REST and point in departs):
+                if name not in own and name not in allowed:
                     out.append(f'default[{i}]: {name!r} is no reading of point {point}, whose readings '
                                f'are those whose {POINTS} name it: {own!r}')
     return out
@@ -962,16 +1003,19 @@ def defaults_faults(value, names, status, departs=frozenset()):
     """The faults of the entry's default, of either form (SCHEMA.md, section 2.4): one [default]
     table with no point, or [[default]], a non-empty array of tables, each with a point, no two of
     one point or of one parameter. A table whose pairing key (its point, none at [default]) is one
-    of `departs` (depart_keys) may name rest with no rest reading."""
+    of `departs` (depart_names, or depart_keys) may give the names `departs` allows there (rest, and
+    an implementation's alternative) with no [[reading]] of them."""
     if isinstance(value, dict):
-        return default_faults(value, names, status, 'default', DEFAULT_KEYS, None in departs)
+        return default_faults(value, names, status, 'default', DEFAULT_KEYS,
+                              departure_of(departs, None))
     if not isinstance(value, list) or not value:
         return ['default is a table, [default], or a non-empty array of tables, [[default]]']
     out = []
     points, parameters = {}, {}
     for i, default in enumerate(value):
         where = f'default[{i}]'
-        depart = isinstance(default, dict) and is_text(default.get(POINT)) and default[POINT] in departs
+        key = default.get(POINT) if isinstance(default, dict) and is_text(default.get(POINT)) else None
+        depart = departure_of(departs, key) if key is not None else None
         out += default_faults(default, names, status, where, POINT_DEFAULT_KEYS, depart)
         if not isinstance(default, dict):
             continue
@@ -993,17 +1037,28 @@ def defaults_faults(value, names, status, departs=frozenset()):
     return out
 
 
-def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, depart=False):
+def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, depart=None):
     """The faults of [default], or of one table of [[default]] at `where` (SCHEMA.md, section 2.4),
     against the entry alone: its fields, exactly one of reading and policy, picks with a policy
     only, every name it gives one of the entry's [[reading]] names, and an unsettled entry. Where
-    `depart`, the table pairs with a departure row of the registry, and rest, the decision's
-    reserved outcome, is a name it may give with no rest reading (a8, 2026-11-28). Agreement with
-    KCore's registry is open_point_faults'. A [[default]] table's point is defaults_faults'."""
+    `depart` is not None, the table pairs with a departure row of the registry, and `depart` is the
+    names it may give with no [[reading]] (departure_of): rest, the decision's reserved outcome
+    (a8, 2026-11-28), and the alternatives a measured implementation column of the row agrees with
+    (implementation_outcomes); True stands for rest alone. Agreement with KCore's registry is
+    open_point_faults'. A [[default]] table's point is defaults_faults'."""
     if not isinstance(default, dict):
         return [f'{where} is not a table']
-    if depart and REST not in names:
-        names = list(names) + [REST]
+    if depart is True:
+        depart = frozenset({REST})
+    elif depart is False:
+        depart = None
+    readings = set(names)
+    if depart is not None:
+        names = list(names) + sorted(set(depart) - readings)
+    # why a name that is no [[reading]] is refused on a departure, where some such names pass
+    unread = '' if depart is None else (
+        ', and neither rest nor an outcome that a measured kompile, haskell or llvm column of its '
+        'departure row agrees with, its evidence an existing file of the checkout')
     out = [f'unknown field {where}.{k}' for k in sorted(set(default) - keys)]
     if status != 'unsettled':
         out.append(f'{where} stands at an unsettled entry only: a settled entry leaves no point open')
@@ -1014,7 +1069,8 @@ def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, d
         out.append(f'{where} has exactly one of reading and policy')
     if 'reading' in default:
         if not is_text(default['reading']) or default['reading'] not in names:
-            out.append(f'{where}.reading {default["reading"]!r} is no [[reading]] of the entry')
+            out.append(f'{where}.reading {default["reading"]!r} is no [[reading]] of the entry'
+                       + unread)
         if 'picks' in default:
             out.append(f'{where}.picks stands with policy only')
     if 'policy' in default:
@@ -1026,7 +1082,7 @@ def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, d
         else:
             for p in picks:
                 if p not in names:
-                    out.append(f'{where}.picks: {p!r} is no [[reading]] of the entry')
+                    out.append(f'{where}.picks: {p!r} is no [[reading]] of the entry' + unread)
     if default.get('decided_by') != DECIDED_BY:
         out.append(f'{where}.decided_by is "{DECIDED_BY}", who decides a default')
     if not is_text(default.get('reason')):
@@ -1171,8 +1227,11 @@ def open_point_faults(entry, rows, pending=None):
     a [[default]] table is paired with the row of this entry whose point is the table's. A row
     paired so gives the parameter's name, its point, its default (the reading) or its policy and
     picks; only a decided row gives a default, and every decided row of this entry is paired with
-    a table of the entry. A table that no row pairs with is no fault where its parameter waits on a
-    pending row (pending_parameters; `pending` is krust's PENDING_ROWS names, None where not read)."""
+    a table of the entry, but a departure row at a settled entry with no default: there the row
+    carries the decision, departing from the settled text, which its text column cites
+    (settled_depart_faults; a8, 2026-11-28). A table that no row pairs with is no fault where its
+    parameter waits on a pending row (pending_parameters; `pending` is krust's PENDING_ROWS names,
+    None where not read)."""
     own = f'kk:{entry.get("id")}'
     mine = [r for r in rows if r.get('entry') == own]
     value = entry.get('default')
@@ -1195,6 +1254,8 @@ def open_point_faults(entry, rows, pending=None):
         return f'[[default]] table of point {key}' if key is not None else '[default]'
 
     out = []
+    ruling = entry.get('ruling')
+    settled = isinstance(ruling, dict) and ruling.get('status') == 'settled'
     waiting = set(pending_parameters(entry, rows, pending))
     names = {r.get('name') for r in rows if is_text(r.get('name'))}
     keys_of_tables = []
@@ -1226,7 +1287,9 @@ def open_point_faults(entry, rows, pending=None):
         row = at[0]
         if row.get('status') != 'decided' or key in keys_of_tables:
             continue
-        if not tables:
+        if not tables and row.get('kind') == DEPART and settled:
+            out += settled_depart_faults(entry, row)
+        elif not tables:
             out.append(f'the registry decides parameter {row.get("name")}{of(key)} of this entry, '
                        'which has no default')
         elif several and key is None:
@@ -1251,6 +1314,26 @@ def open_point_faults(entry, rows, pending=None):
                 out.append(f'reading[{i}].{POINTS} names {p!r}, the point of no [[default]] table and '
                            'of no registry row of this entry')
     return out
+
+
+def settled_depart_faults(entry, row):
+    """The faults of a decided departure row at a settled entry with no default (a8, 2026-11-28):
+    the row carries the decision, which departs from the entry's settled [ruling], and its text
+    column cites that ruling, so the evidence of its column of source "text" is this entry's
+    entry.toml (`<id>/entry.toml`, a :line aside). What the cited line holds, the settled statement,
+    no tool checks; the columns' form is kkids'."""
+    columns = row.get('columns')
+    texts = [c for c in (columns if isinstance(columns, list) else [])
+             if isinstance(c, dict) and c.get('source') == TEXT_SOURCE]
+    own = f'{entry.get("id")}/{ENTRY_FILE}'
+    for column in texts:
+        evidence = column.get('evidence')
+        path = evidence.split(':', 1)[0] if is_text(evidence) else ''
+        if path == own or path.endswith('/' + own):
+            return []
+    return [f'the registry\'s departure {row.get("name")} decides this settled entry with no default, '
+            f'and its {TEXT_SOURCE} column cites no settled ruling of it: the evidence of a column of '
+            f'source {TEXT_SOURCE!r} is this entry\'s {own}']
 
 
 def default_end_registry_faults(entry, rows, pending=None):
@@ -1301,10 +1384,75 @@ def depart_keys(entry, rows):
                      for r in rows if r.get('entry') == own and r.get('kind') == DEPART)
 
 
+def evidence_file(locator, root=REPOSITORY):
+    """Whether a column's evidence names an existing file of the checkout at `root`: a path relative
+    to it, never absolute, inside it once resolved, optionally followed by :LINE, LINE a positive
+    number written without a leading zero. The file is not opened."""
+    if not is_text(locator):
+        return False
+    path, sep, line = locator.partition(':')
+    if sep and not re.fullmatch(r'[1-9][0-9]*', line):
+        return False
+    if os.path.isabs(path):
+        return False
+    base = os.path.realpath(root)
+    target = os.path.realpath(os.path.join(base, path))
+    return os.path.commonpath([base, target]) == base and os.path.isfile(target)
+
+
+def implementation_outcomes(row, root=REPOSITORY):
+    """The outcomes a departure row's measured implementation columns show and agree with: each
+    column of source kompile, haskell or llvm whose relation is agrees, whose outcome is a text other
+    than unmeasured, and whose evidence is an existing file of the checkout (evidence_file). A krust
+    column is none of them: krust is no evidence where it picks for itself. Empty off a departure
+    row, or where its columns are no list."""
+    columns = row.get('columns')
+    if row.get('kind') != DEPART or not isinstance(columns, list):
+        return frozenset()
+    return frozenset(c['outcome'] for c in columns
+                     if isinstance(c, dict) and c.get('source') in IMPLEMENTATION_SOURCES
+                     and c.get('relation') == AGREES and is_text(c.get('outcome'))
+                     and c['outcome'] != UNMEASURED and evidence_file(c.get('evidence'), root))
+
+
+def depart_names(entry, rows, root=REPOSITORY):
+    """The names a default may give with no [[reading]] of the entry, by the pairing key of each of
+    the entry's departure rows (depart_keys): rest, the decision's reserved outcome, and every
+    outcome the row's measured implementation columns show and agree with (implementation_outcomes;
+    a8, 2026-11-28, kk:t142-float-inexact-rounding's nearest-even). Empty where there is no
+    registry."""
+    if rows is None:
+        return {}
+    own = f'kk:{entry.get("id")}'
+    out = {}
+    for r in rows:
+        if r.get('entry') == own and r.get('kind') == DEPART:
+            key = r.get(POINT) if is_text(r.get(POINT)) else None
+            out[key] = out.get(key, frozenset()) | {REST} | implementation_outcomes(r, root)
+    return out
+
+
+def departure_of(departs, key):
+    """What default_faults is given as `depart` for a table of pairing key `key`: the names
+    `departs` lets it give with no [[reading]] (departure_allows) where a departure row pairs with
+    it, None where none does."""
+    if isinstance(departs, Mapping):
+        return departs[key] if key in departs else None
+    return frozenset({REST}) if key in departs else None
+
+
+def departure_allows(departs, key):
+    """The names `departs` lets a default of pairing key `key` give with no [[reading]]: a mapping
+    (depart_names) gives its own; a set of keys (depart_keys) gives rest at each of its keys."""
+    if isinstance(departs, Mapping):
+        return departs.get(key, frozenset())
+    return frozenset({REST}) if key in departs else frozenset()
+
+
 def readings_without_value(entry):
     """The indices of the entry's [[reading]]s that carry no value. A reading alias (same_as) is not
-    one: it holds name and same_as only, and its value is its target's, as its statement, answer and
-    consequence are (SCHEMA.md 2.4, "A reading alias")."""
+    one: it holds name and same_as (at a case its finals too), and its value is its target's, as its
+    statement, answer and consequence are (SCHEMA.md 2.4, "A reading alias")."""
     readings = entry.get('reading')
     return [i for i, r in enumerate(readings if isinstance(readings, list) else [])
             if not isinstance(r, dict) or (VALUE not in r and not is_alias(r))]
@@ -1770,6 +1918,9 @@ NO_KRS_CASE = f'no krs control ({FRONTEND_FILE})'
 # a default (or a policy's picks) whose alternatives are each killed or recorded-no-mutation, at least
 # one recorded (a8): a status of its own, never plain covered-by-default
 COVERED_WITH_RECORDED = 'covered-with-recorded'
+# a reading of a point at which kore.k has no choice (native/EQUIVALENT.toml; "equivalent", below)
+EQUIVALENT = 'equivalent'
+# counted apart from `counts`, in the report's `equivalent` (its ids)
 STATUS_CLASSES = (COVERED_BY_DEFAULT, COVERED_WITH_RECORDED, COVERED_BY_MUTANT, RECORDED_NO_MUTATION, UNCOVERED)
 # the classes of a frontend id, counted on the frontend line
 FRONTEND_CLASSES = (COVERED_BY_KRS_CASE, DISTINGUISHING_CONTROL, UNCOVERED)
@@ -1803,6 +1954,24 @@ NO_NODE = 'uncovered with no node in the baseline'
 # cannot tell it apart, which a ticketed construct refutes).
 BEHIND_TICKET = 'behind_ticket'
 BEHIND_KEYS = ('status', 'waits_on', BEHIND_TICKET, 'reason')
+# a reading of a point KCore decides (a registry row, or krust's pending row) where kore.k answers
+# the point itself with a ticket (a8, 2026-11-28): kore.k lagging its decision, not a construct met
+# before the point. Uncovered, and counted under the defaults gap, the node DEFAULTS_GAP (the decided
+# rows kore.k does not yet answer by default), never as behind-ticket. Its baseline row carries
+# `point_ticket` (the tickets kore.k answers at the point) and `reason` (the decided row, by name)
+# beside status "uncovered" and waits_on = DEFAULTS_GAP; no row carries both ticket keys
+POINT_TICKET = 'point_ticket'
+POINT_KEYS = ('status', 'waits_on', POINT_TICKET, 'reason')
+DEFAULTS_GAP = 'KDEFAULTS'
+# a reading of a point at which kore.k has no choice (a8, 2026-11-28): no reading of the point
+# changes what kore.k reads, the written KORE deciding it or the point lying outside the KORE kore.k
+# reads, so no case can kill a mutant of it. Recorded with its argument in native/EQUIVALENT.toml
+# (one [[equivalent]] row, keys EQUIVALENT_KEYS); neither covered nor uncovered, counted apart, as
+# recorded-no-mutation is (the precedent: MUTATIONS.toml's note on priority-duplicate-is-clash, a
+# clause that encodes no choice). A point is recorded whole: every reading but its default, which
+# then needs no choice rule and takes the class too (`no_choice_default`). The class is EQUIVALENT
+EQUIVALENT_FILE = 'EQUIVALENT.toml'
+EQUIVALENT_KEYS = ('reading', 'argument')
 
 
 def behind_text(b):
@@ -1820,7 +1989,7 @@ def behind_rows(baseline):
     if not isinstance(held, dict):
         return behind, faults
     for hid, v in sorted(held.items()):
-        if not isinstance(v, dict) or not (BEHIND_TICKET in v or 'reason' in v):
+        if not isinstance(v, dict) or POINT_TICKET in v or not (BEHIND_TICKET in v or 'reason' in v):
             continue
         own = [f'unknown key {k}' for k in sorted(set(v) - set(BEHIND_KEYS))]
         tickets = v.get(BEHIND_TICKET)
@@ -1838,6 +2007,101 @@ def behind_rows(baseline):
         else:
             behind[hid] = {'node': v['waits_on'], 'tickets': list(tickets), 'reason': v['reason']}
     return behind, faults
+
+
+def point_rows(baseline):
+    """(points, faults): the baseline's well-formed point-ticket rows, reading id -> {'node',
+    'tickets', 'reason'}, and a fault per row that carries `point_ticket` in another form: a
+    non-empty list of distinct non-empty strings, `reason` a non-empty string, status "uncovered",
+    waits_on DEFAULTS_GAP, no `behind_ticket` and no other key."""
+    held = (baseline or {}).get('reading')
+    points, faults = {}, []
+    if not isinstance(held, dict):
+        return points, faults
+    for hid, v in sorted(held.items()):
+        if not isinstance(v, dict) or POINT_TICKET not in v:
+            continue
+        own = [f'unknown key {k}' for k in sorted(set(v) - set(POINT_KEYS)) if k != BEHIND_TICKET]
+        if BEHIND_TICKET in v:
+            own.append(f'{BEHIND_TICKET} beside {POINT_TICKET}: kore.k meets the point, or a construct '
+                       'ticket answers first, not both')
+        tickets = v.get(POINT_TICKET)
+        if not (isinstance(tickets, list) and tickets and all(is_text(t) for t in tickets)
+                and len(set(tickets)) == len(tickets)):
+            own.append(f'{POINT_TICKET} is no non-empty list of distinct ticket names')
+        if not is_text(v.get('reason')):
+            own.append('reason is no non-empty string')
+        if v.get('status') != UNCOVERED:
+            own.append(f'status is not {UNCOVERED}: a decided point kore.k answers by a ticket is uncovered')
+        if v.get('waits_on') != DEFAULTS_GAP:
+            own.append(f'waits_on is not {DEFAULTS_GAP}: a decided row kore.k does not yet answer by '
+                       'default is the defaults gap')
+        if own:
+            faults += [f'{hid}: point-ticket row: {f}' for f in own]
+        else:
+            points[hid] = {'node': v['waits_on'], 'tickets': list(tickets), 'reason': v['reason']}
+    return points, faults
+
+
+def equivalent_rows(package):
+    """(rows, fault): native/EQUIVALENT.toml's [[equivalent]] rows, and a fault where the file
+    does not decode or holds another top-level key; no file is no rows."""
+    path = os.path.join(package, NATIVE, EQUIVALENT_FILE)
+    if not os.path.exists(path):
+        return [], None
+    try:
+        data = load_toml_or_none(path)
+    except tomllib.TOMLDecodeError as err:
+        return [], f'{EQUIVALENT_FILE}: does not decode ({err})'
+    rows = data.get('equivalent', [])
+    extra = sorted(set(data) - {'equivalent'})
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        return [], f'{EQUIVALENT_FILE}: equivalent is no array of tables'
+    return rows, (f'{EQUIVALENT_FILE}: unknown top-level key {", ".join(extra)}' if extra else None)
+
+
+def equivalent_check(rows, ids, excluded):
+    """(records, faults) of EQUIVALENT.toml's rows against the report's `ids`: records, reading id
+    -> its row. A row's keys are EQUIVALENT_KEYS, each a non-empty string; its reading is a reading
+    id of the catalogue, recorded once, no default (a default takes the class from its point),
+    taken by no mutant (an edit that expresses it would be a choice kore.k makes), and in no other
+    class of `excluded` (id -> the class it is in: a record of UNMUTATED.toml, behind-ticket,
+    point-ticket, an alias or a frontend id). A point is recorded whole: every reading of it but
+    its default, else each record of it is a fault."""
+    by_id = {r['id']: r for r in ids}
+    records, faults, seen = {}, [], {}
+    for i, row in enumerate(rows):
+        where = f'{EQUIVALENT_FILE} [[equivalent]] {i + 1}'
+        own = [f'unknown key {k}' for k in sorted(set(row) - set(EQUIVALENT_KEYS))]
+        own += [f'{k} is no non-empty string' for k in EQUIVALENT_KEYS if not is_text(row.get(k))]
+        if not own:
+            hid = row['reading']
+            r = by_id.get(hid)
+            if r is None:
+                own.append(f'{hid} is no reading id of the catalogue (check.py --reading-ids)')
+            elif hid in seen:
+                own.append(f'another row ({seen[hid]}) records {hid}')
+            elif r['default']:
+                own.append(f"{hid} is its point's default: it takes the class from its point's other "
+                           'readings, never by a row')
+            elif r['mutants']:
+                own.append(f'{hid} is taken by a mutant ({", ".join(r["mutants"])}): an edit expresses '
+                           'it, so kore.k has a choice there')
+            elif hid in excluded:
+                own.append(f'{hid} is {excluded[hid]}, a class of its own')
+            seen.setdefault(hid, i + 1)
+        if own:
+            faults += [f'{where}: {f}' for f in own]
+        else:
+            records[row['reading']] = row
+    for point in sorted({by_id[h]['point'] for h in records}):
+        rest = [r['id'] for r in ids if r['point'] == point and not r['default'] and r['id'] not in records]
+        if rest:
+            faults.append(f'{EQUIVALENT_FILE}: kk:{point} is recorded in part: {", ".join(rest)} not '
+                          'recorded; a point at which kore.k has no choice is recorded whole')
+            for h in [h for h in records if by_id[h]['point'] == point]:
+                del records[h]
+    return records, faults
 
 
 def number_of(eid):
@@ -2637,6 +2901,21 @@ def reading_coverage(package, registry=None):
                       "target's, never a record" for h in sorted(set(records) & aliases)]
     behind_faults += [f'{h}: behind-ticket row: a reading alias ({SAME_AS}), whose coverage is its '
                       "target's" for h in sorted(set(behind) & aliases)]
+    points, point_faults = point_rows(load_baseline(package))
+    point_faults += [f'{hid}: point-ticket row: no reading id of the catalogue'
+                     for hid in sorted(set(points) - {r['id'] for r in ids})]
+    point_faults += [f'{h}: point-ticket row: a reading alias ({SAME_AS}), whose coverage is its '
+                     "target's" for h in sorted(set(points) & aliases)]
+    record_faults += [f'{UNMUTATED_FILE}: {h} is point-ticket (native/{BASELINE_FILE}): kore.k answers '
+                      'its point by a ticket, so no record says it cannot tell it apart'
+                      for h in sorted(set(records) & set(points))]
+    excluded = {**{h: 'a frontend id' for h in frontend_ids}, **{h: 'a reading alias' for h in aliases},
+                **{h: 'point-ticket' for h in points}, **{h: 'behind a ticket' for h in behind},
+                **{h: f'recorded in {UNMUTATED_FILE}' for h in records}}
+    eq_rows, eq_fault = equivalent_rows(package)
+    equivalent, eq_faults = equivalent_check(eq_rows, ids, excluded)
+    if eq_fault:
+        eq_faults.insert(0, eq_fault)
 
     def covered(row, alternatives, labels, **extra):
         """A default or policy pick whose conditions hold: covered-by-default where every alternative
@@ -2668,6 +2947,18 @@ def reading_coverage(package, registry=None):
                 row['members'] = member_statuses(row['id'], front)
             if row['id'] in front['relations']:
                 row['member_of'] = front['relations'][row['id']][0]
+            continue
+        if row['id'] in equivalent:
+            row['status'] = EQUIVALENT
+            row['argument'] = equivalent[row['id']]['argument']
+            continue
+        others = [r['id'] for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
+                  and r is not row]
+        if row['default'] and others and all(h in equivalent for h in others):
+            # no_choice_default: no reading of the point changes what kore.k reads, so kore.k needs
+            # no choice rule for its default
+            row['status'] = EQUIVALENT
+            row['argument'] = f'its point is no choice of kore.k ({EQUIVALENT_FILE}: {", ".join(others)})'
             continue
         if row['id'] in records:
             row['status'] = RECORDED_NO_MUTATION
@@ -2732,6 +3023,9 @@ def reading_coverage(package, registry=None):
         if row['id'] in behind:
             row[BEHIND_TICKET] = behind[row['id']]
             why.insert(0, f'behind-ticket {behind_text(behind[row["id"]])}')
+        elif row['id'] in points:
+            row[POINT_TICKET] = points[row['id']]
+            why.insert(0, f'point-ticket {behind_text(points[row["id"]])}')
         row['status'] = f'{UNCOVERED}({"; ".join(why)})'
     # an alias passes its target's status through, from this report, never from the baseline; a
     # target that is no reading of its own here is alias_faults' fault, and leaves the alias uncovered
@@ -2763,7 +3057,7 @@ def reading_coverage(package, registry=None):
     # the counts and families are kore.k's coverage: a frontend id is counted apart (`frontend`)
     counts = dict.fromkeys(STATUS_CLASSES, 0)
     for row in ids:
-        if not row['frontend']:
+        if not row['frontend'] and row['status'] != EQUIVALENT:
             counts[status_class(row['status'])] += 1
     # inside the uncovered count, the ids behind a ticket, by the node each waits on
     behind_nodes = {}
@@ -2800,6 +3094,10 @@ def reading_coverage(package, registry=None):
             'unmutated': {'records': sorted(records), 'faults': record_faults},
             'behind_ticket': {'count': sum(behind_nodes.values()), 'nodes': dict(sorted(behind_nodes.items())),
                               'faults': behind_faults},
+            'point_ticket': {'ids': [r['id'] for r in ids if POINT_TICKET in r], 'node': DEFAULTS_GAP,
+                             'faults': point_faults},
+            'equivalent': {'ids': [r['id'] for r in ids if r['status'] == EQUIVALENT],
+                           'records': sorted(equivalent), 'faults': eq_faults},
             'frontend': {'ids': frontend_ids,
                          'counts': {cls: sum(1 for r in ids if r['frontend'] and status_class(r['status']) == cls)
                                     for cls in FRONTEND_CLASSES},
@@ -3057,6 +3355,11 @@ def baseline_text(report, old, waits_on=None):
             b = row[BEHIND_TICKET]
             value += (f', waits_on = {json.dumps(b["node"])}, {BEHIND_TICKET} = '
                       f'[{", ".join(json.dumps(t) for t in b["tickets"])}], reason = {json.dumps(b["reason"])}')
+        elif cls == UNCOVERED and POINT_TICKET in row:
+            # a point-ticket row keeps its node, its tickets and its reason
+            p = row[POINT_TICKET]
+            value += (f', waits_on = {json.dumps(p["node"])}, {POINT_TICKET} = '
+                      f'[{", ".join(json.dumps(t) for t in p["tickets"])}], reason = {json.dumps(p["reason"])}')
         elif cls == UNCOVERED:
             value += f', waits_on = {json.dumps(nodes.get(row["id"]) or waits_on or UNASSIGNED)}'
         lines.append(f'{json.dumps(row["id"])} = {{ {value} }}')
@@ -3102,8 +3405,10 @@ def ratchet(report, baseline):
                 faults.append(f'{i}: {was} in the baseline, uncovered now')
             elif not is_text(old.get('waits_on')) or old['waits_on'] == UNASSIGNED:
                 faults.append(f'{i}: {NO_NODE}')
-        elif (cls == RECORDED_NO_MUTATION and was != cls) or (was == RECORDED_NO_MUTATION
-                                                              and cls not in (was, COVERED_BY_MUTANT)):
+        elif (cls in (RECORDED_NO_MUTATION, EQUIVALENT) and was != cls) or (
+                was == RECORDED_NO_MUTATION and cls not in (was, COVERED_BY_MUTANT)) or (
+                was == EQUIVALENT and cls != was):
+            # equivalent, like recorded-no-mutation, takes an id out of the uncovered count by hand
             faults.append(f'{i}: {cls} and not in the baseline' if was is None
                           else f'{i}: {was} in the baseline, {cls} now')
         elif was in COVERED_CLASSES and cls == DISTINGUISHING_CONTROL:
@@ -3131,6 +3436,7 @@ def readings_fail(report, verdict):
     FRONTEND-TESTS.toml fault, or a ratchet fault under `strict`."""
     return (bool(report['premcheck']['faults']) or bool(report['unmutated']['faults'])
             or bool(report['behind_ticket']['faults'])
+            or bool(report['point_ticket']['faults']) or bool(report['equivalent']['faults'])
             or bool(report['frontend']['faults']) or (verdict['strict'] and bool(verdict['faults'])))
 
 
@@ -3140,14 +3446,19 @@ def readings_lines(report, verdict):
     mode = 'strict' if verdict['strict'] else 'report only'
     prem = report['premcheck']
     behind = report['behind_ticket']
-    of_which = (', of which ' + ', '.join(f'{n} behind {node}' for node, n in behind['nodes'].items())
-                if behind['nodes'] else '')
+    points = report['point_ticket']
+    parts = [f'{n} behind {node}' for node, n in behind['nodes'].items()]
+    if points['ids']:
+        parts.append(f'{len(points["ids"])} point-ticket under {points["node"]}')
+    of_which = ', of which ' + ', '.join(parts) if parts else ''
+    equivalent = report['equivalent']
     frontend = report['frontend']
     # the readings line is kore.k's coverage: the frontend ids are counted on their own line
     lines = [f'readings: {len(report["ids"]) - len(frontend["ids"])} reading ids, {c[COVERED_BY_DEFAULT]} covered-by-default, '
              f'{c[COVERED_WITH_RECORDED]} covered-with-recorded, '
              f'{c[COVERED_BY_MUTANT]} covered-by-mutant, {c[RECORDED_NO_MUTATION]} recorded-no-mutation, '
-             f'{c[UNCOVERED]} uncovered{of_which}; '
+             + (f'{len(equivalent["ids"])} {EQUIVALENT}, ' if equivalent['ids'] else '')
+             + f'{c[UNCOVERED]} uncovered{of_which}; '
              f'{len(report["evidence_mutants"])} evidence mutants; '
              f'{len(report["mismatched_taken_names"])} -taken mutant names off the rule '
              '(check.py --readings-report)']
@@ -3173,6 +3484,14 @@ def readings_lines(report, verdict):
     lines.append(f'behind-ticket: {behind["count"]} uncovered readings behind a ticket'
                  + ''.join(f', {n} behind {node}' for node, n in behind['nodes'].items())
                  + f' (native/{BASELINE_FILE}), {len(behind["faults"])} faults')
+    lines += [f'point-ticket: FAIL {f}' for f in points['faults']]
+    lines.append(f'point-ticket: {len(points["ids"])} uncovered readings of decided points kore.k answers by a '
+                 f'ticket, under the defaults gap {points["node"]} (native/{BASELINE_FILE}): '
+                 + (', '.join(points['ids']) or 'none') + f'; {len(points["faults"])} faults')
+    lines += [f'{EQUIVALENT}: FAIL {f}' for f in equivalent['faults']]
+    lines.append(f'{EQUIVALENT}: {len(equivalent["ids"])} readings at points of no kore.k choice '
+                 f'(native/{EQUIVALENT_FILE}): ' + (', '.join(equivalent['ids']) or 'none')
+                 + f'; {len(equivalent["faults"])} faults')
     lines += [f'frontend: FAIL {f}' for f in frontend['faults']]
     fc = frontend['counts']
     members = sum(len(f['members']) for f in frontend['families'].values())
@@ -3251,8 +3570,9 @@ def record_faults(entry, directory, ev):
             stale.append('evidence.json has no canonical text of the ruling')
         if status == 'unsettled':
             for r in entry['reading']:
-                # an alias has no finals of its own (SCHEMA.md 2.4, "A reading alias")
-                if 'answer' not in r and not is_alias(r) \
+                # a case alias holds its finals and has their canonical text as a reading has; an
+                # alias without them has none (SCHEMA.md 2.4, "A reading alias")
+                if 'answer' not in r and (not is_alias(r) or any(k in r for k in ALIAS_FINALS)) \
                         and not is_texts((canon.get('readings') or {}).get(r['name'])):
                     stale.append(f'evidence.json has no canonical text of reading {r["name"]}')
     return schema, stale
@@ -3288,6 +3608,16 @@ def refusal_reasons(entry, index=None):
     if index is not None:
         rests = [r for r in rests if index.get(r[3:]) == 'unsettled']
     return sorted(w for w, covers in korek.REFUSALS.items() if any(r in covers for r in rests))
+
+
+def reading_mark(entry, name):
+    """What a reading mark names for the reading `name` of an unsettled case: the name itself, and for
+    a case alias its target's full reading id with the alias's name after `via`
+    (`<target id>:via:<name>`), since a reading is cited by its id (SCHEMA.md 2.4, "A reading alias")."""
+    for r in entry.get('reading') or []:
+        if is_alias(r) and r.get('name') == name and isinstance(r[SAME_AS], str):
+            return f'{r[SAME_AS]}:via:{name}'
+    return name
 
 
 def compare(entry, ev, live):
@@ -3344,10 +3674,10 @@ def compare(entry, ev, live):
             elif interp in readings and finals != readings[interp]:
                 bad.append(f'{impl}={shown(res)} is not the reading {interp}, which interpreter names')
             else:
-                marks.append(f'{impl}:reading:{interp}')
+                marks.append(f'{impl}:reading:{reading_mark(entry, interp)}')
         elif how is None:
             if equal_to:
-                marks.append(f'{impl}:reading:{equal_to[0]}')
+                marks.append(f'{impl}:reading:{reading_mark(entry, equal_to[0])}')
             else:
                 bad.append(f'{impl}={shown(res)} is no reading and no disposition names {impl}')
         elif how == 'difference':
@@ -3393,7 +3723,7 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None, 
     if entry is None:
         return False, f'{cid}: FAIL schema: {fault}', None, []
     faults = schema_faults(entry, directory, index, parameters, family_required,
-                           depart_keys(entry, open_points))
+                           depart_names(entry, open_points))
     if faults:
         return False, f'{cid}: FAIL schema: ' + '; '.join(faults), None, []
     status = entry['ruling']['status']
@@ -3445,6 +3775,45 @@ def index_of(package):
         ruling = (entry or {}).get('ruling')
         index[os.path.basename(d)] = ruling.get('status') if isinstance(ruling, dict) else None
     return index
+
+
+def rests_on_cycles(entries):
+    """The cycles of the rests_on relation among `entries`, a map from entry id to the parsed
+    entry.toml, each as the list of ids around it, first id repeated at the end. An edge is a
+    top-level rests_on id naming an entry of the map (`kk:<id>`); a kk: id written in a reading, a
+    reason or any other text is a cross-reference and no edge, so two readings that cite each
+    other's entries form no cycle. rests_on must be acyclic: an entry that rests on itself, through
+    any chain, rests on nothing."""
+    edges = {}
+    for eid, entry in entries.items():
+        rests = (entry or {}).get('rests_on')
+        rests = rests if is_texts(rests) else []
+        edges[eid] = [r[3:] for r in rests if r.startswith('kk:') and r[3:] in entries]
+    cycles, done, path, on_path = [], set(), [], {}
+
+    def visit(eid):
+        on_path[eid] = len(path)
+        path.append(eid)
+        for nxt in edges[eid]:
+            if nxt in on_path:
+                cycles.append(path[on_path[nxt]:] + [nxt])
+            elif nxt not in done:
+                visit(nxt)
+        path.pop()
+        del on_path[eid]
+        done.add(eid)
+
+    for eid in sorted(edges):
+        if eid not in done:
+            visit(eid)
+    return cycles
+
+
+def rests_on_faults(package):
+    """A fault line per cycle of rests_on among the package's entries (rests_on_cycles)."""
+    entries = {os.path.basename(d): load(d)[0] for d in entries_of(package)}
+    return ['rests_on: FAIL cycle: ' + ' -> '.join(f'kk:{e}' for e in cycle)
+            for cycle in rests_on_cycles(entries)]
 
 
 def families_required(package):
@@ -3595,6 +3964,9 @@ def main(args, package=PACKAGE):
         print(f'open points: FAIL registry: pending rows {pending_path} {fault}')
         registry_fine = False
     pending = set(pending) if pending is not None else None
+    cycles = rests_on_faults(package)
+    for line in cycles:
+        print(line)
     exe = kc = None
     kompile_ms = 0
     if run:
@@ -3642,7 +4014,8 @@ def main(args, package=PACKAGE):
     counted_ends = {s: sum(1 for row in ends['rows'] if row[3] == s) for s in (HELD, PENDING_RECORD, UNATTESTED)}
     print('end defaults: ' + ', '.join(f'{n} {s}' for s, n in counted_ends.items())
           + f', {len(ends["faults"])} faults (kink.lock records one killer per mutant)')
-    fine = passed == len(entries) and registry_fine and readings_fine and not ends['faults']
+    fine = (passed == len(entries) and registry_fine and readings_fine and not cycles
+            and not ends['faults'])
     own = differences.pop(INTERPRETER, 0)
     counted = ', '.join(f'{n} {s}' for s, n in statuses.items())
     recorded = ', '.join(f'{impl} {n}' for impl, n in sorted(differences.items())) or 'none'

@@ -1,0 +1,71 @@
+id = "t494-rfind-out-of-range"
+kind = "text"
+family = "strings"
+subject = 'rfindString and rfindChar at an index past the length of the haystack or below 0, here rfindString("abc", "b", 5) and rfindString("abc", "b", -1): the search is described as starting at an index, and such an index is no position of the haystack.'
+rests_on = ["kk:t245-rfind-direction", "kk:t172-find-out-of-range", "kk:t185-find-empty-needle"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1769 (K 7.1.337)", quote = "syntax Int ::= rfindString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.rfind)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What is stated. rfindString finds the last occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765). It is not declared total (1769), so no sentence gives it a value at every argument. The premise, occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i); the occurrences of T in S are at indices from 0 to n, the length of S (kk:t185-find-empty-needle (2)). At an index of S the sentence gives the last occurrence at or before the index, or the last at or after it, the point of kk:t245-rfind-direction, whose readings this entry's are named after. The pairs of this entry are every haystack and needle at an index I > n or I < 0. The index n itself is stated at kk:t245-rfind-direction (4), not here.
+(2) Why a statement of its own. kk:t172-find-out-of-range and kk:t184-find-negative-index rule findString, the search for the first occurrence, which has one direction: the first occurrence is the first at or after the index under every reading (kk:t245-rfind-direction (2)). Read as a bound, rfindString's search past the end and below 0 meets the occurrences on the side of its direction, so its values there turn on kk:t245-rfind-direction's point, which no findString entry holds. One entry holds both sides, since they part in one way, a bound or a search from a position of the haystack only, and under a bound each side's value is the other's under the other direction.
+(3) The readings (a8's ruling, 2026-11-28: the catalogue is the text column, and silence gives no reading). The sentence speaks at every index: its words name no domain of the index, and where K's text restricts the indices of a string operation it says so (1753-1755), which the search section does not (kk:t172-find-out-of-range (2), kk:t245-rfind-direction (4)). So past n and below 0 the index bounds the search, and the search covers the positions of S on the side of its direction; which side that is, is kk:t245-rfind-direction's point, and this entry's readings are named after its two.
+  - bound-at-or-before, under at-or-before. Past n every position of S is at or before the index, so rfindString(S, T, I) is the last occurrence of T in S: rfindString("abc", "b", 5) = 1, and -1 where T occurs nowhere in S. Below 0 no position of S is at or before the index, so nothing is found: rfindString("abc", "b", -1) = -1.
+  - bound-at-or-after, under at-or-after. Past n no position of S is at or after the index: rfindString("abc", "b", 5) = -1. Below 0 every position is, so it is the last occurrence of T in S: rfindString("abc", "b", -1) = 1.
+  - What is no reading. A search from a position of the haystack only, with no value past n or below 0, or with some integer value no sentence names there, rests on no sentence: the sentence names no domain of the index, and the prelude's note on the functions that are not total (domains.md:14-16) names no input of rfindString. The two sides, past-length and below-zero, take one reading together, since each is fixed by the direction; the text leaves the choice open only as far as kk:t245-rfind-direction leaves the direction open.
+(4) rfindChar is its equations over rfindString (1893-1894) and applies it at its own index, through rfindString(S1, substrString(S2, 0, 1), I) (1893), so rfindChar past n and below 0 takes this entry's readings and decides none of them; at the empty search string it is -1 at every index (1894). No other library equation applies rfindString: countAllOccurrences, replaceFirst and replace apply findString at 0 (1896-1914).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1769 (K 7.1.337)"
+quote = "syntax Int ::= rfindString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.rfind)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1893-1894 (K 7.1.337)"
+quote = 'rule rfindChar(S1:String, S2:String, I:Int) => maxInt(rfindString(S1, substrString(S2, 0, 1), I), rfindChar(S1, substrString(S2, 1, lengthString(S2)), I)) requires S2 =/=String "" rule rfindChar(_, "", _) => -1'
+
+[[reading]]
+name = "bound-at-or-before"
+points = ["below-zero"]
+statement = "Under kk:t245-rfind-direction's at-or-before. The index bounds the search from above, at every index (1763-1765 read as at kk:t245-rfind-direction (4)): past the length it covers every position of the haystack, and below 0 none."
+answer = 'rfindString("abc", "b", 5) = 1; rfindString("abc", "d", 5) = -1; rfindString("abc", "b", -1) = -1'
+consequence = "rfindString(S, T, I) past the length is the last occurrence of T in S, -1 where there is none; below 0 it is -1 at every needle."
+value = {below-zero = "some"}
+
+[[reading]]
+name = "bound-at-or-after"
+points = ["below-zero"]
+statement = "Under kk:t245-rfind-direction's at-or-after. The index bounds the search from below, at every index (1763-1765 read as at kk:t245-rfind-direction (4)): past the length it covers no position of the haystack, and below 0 every one."
+answer = 'rfindString("abc", "b", 5) = -1; rfindString("abc", "b", -1) = 1; rfindString("abc", "d", -1) = -1'
+consequence = "rfindString(S, T, I) past the length is -1 at every needle; below 0 it is the last occurrence of T in S, -1 where there is none."
+value = {below-zero = "some"}
+
+[[note]]
+implementation = "llvm"
+text = "LLVM's hook_STRING_rfind (llvm-backend runtime/strings/strings.cpp:123-138 at v0.1.140, the backend K 7.1.337 pins; read in source, not run here) reads the index through gs (:72-77), which throws an invalid-argument error at a negative integer, then searches the haystack up to min(I + |T|, n) for the last occurrence: at I > n the whole haystack. Past the length it behaves as bound-at-or-before. Below 0 it gives no value, which is neither reading (bound-at-or-before gives -1 there); the no-value alternative is no reading of the text, and stays a probe of kore.k and a question for KCore's registry."
+
+[[note]]
+implementation = "haskell"
+text = "The pinned Kore registers no evaluator for STRING.rfind (kore/src/Kore/Builtin/String.hs, builtinFunctions; read in source): no evidence at either point."
+
+[[default]]
+parameter = "rfind-below-zero"
+point = "below-zero"
+reading = "rest"
+decided_by = "KCore"
+reason = "Text against an implementation (a8, 2026-11-28). Under the decided direction (rfind-direction, at-or-before) the text gives -1 below 0: no occurrence starts at or before a negative index (kk:t494-rfind-out-of-range). LLVM's gs throws at a negative index (strings.cpp:72-77, called at :128): rfindString(\"abc\", \"b\", -1) throws [measured: HOOKPROBE case 34], and an LLVM throw counts as no-value (owner's evidence ruling via a8, 2026-11-28). Haskell has no STRING.rfind evaluator. The two disagree, so the decision is rest: each interpretation gives its own value or none. rfindChar takes the same answer through its equation (1893). Past the length the entry has no row: its answer is rfind-direction's pick (at-or-before, the last occurrence), on which the text and LLVM agree. A default names a hypothesis; it discharges nothing."

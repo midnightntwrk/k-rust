@@ -2069,6 +2069,12 @@ fn run_backend_in_execution(
             .iter()
             .map(|leaf| leaf.pattern.clone())
             .collect::<Vec<_>>();
+        // The match of the final states is part of the run's answer, so it reads the
+        // registry's open parameters as the run's steps do, in a scope of the run's mode (the
+        // run's own has closed): a default run takes a parameter's default reading and reports
+        // it beside the run's other readings, a strict run stops the match there, taking none,
+        // and an Explore run follows its assignment.
+        let readings = k_rust_backend::open_point::ReadingScope::enter(options.reading_mode);
         let matches = match_disjunction_with_solver(
             backend,
             &target.pattern,
@@ -2079,8 +2085,23 @@ fn run_backend_in_execution(
             },
             solver,
         )
-        .map_err(|stop| io::Error::other(stop.into_cause().to_string()))?
-        .map_err(|error| pattern_match_error(&error, &target.pattern.term.sort()))?;
+        .map_err(|stop| io::Error::other(stop.into_cause().to_string()))?;
+        let taken = readings
+            .readings()
+            .into_iter()
+            .map(BackendDiagnostic::ParameterReading)
+            .collect::<Vec<_>>();
+        let opened = readings.opened();
+        drop(readings);
+        let target_sort = target.pattern.term.sort();
+        report_diagnostics(backend, &taken, &target_sort, 0, &mut run_wide);
+        let matches = matches.map_err(|error| match opened {
+            Some(point) => io::Error::other(format!(
+                "the --pattern match of the final states stopped at a match depending on {point}, taking no reading of it: {}",
+                error.at(&target_sort)
+            )),
+            None => pattern_match_error(&error, &target_sort),
+        })?;
         return Ok(BackendRunOutput {
             pattern: RunPattern::Matches(pattern_matches_output(
                 &matches,

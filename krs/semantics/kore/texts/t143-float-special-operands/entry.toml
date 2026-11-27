@@ -1,9 +1,9 @@
 id = "t143-float-special-operands"
 kind = "text"
 family = "float"
-subject = "The Float operations at a zero divisor, at an infinite or NaN operand, and the sign of a zero result: 1.0 /Float 0.0, floorFloat(Infinity), 1.0 -Float 1.0; and absFloat and --Float at a zero, an infinity and a NaN."
+subject = "The Float operations at a zero divisor, at an infinite or NaN operand, and the sign of a zero result: 1.0 /Float 0.0, floorFloat(Infinity), 1.0 -Float 1.0; and absFloat and --Float at a zero, an infinity and a NaN; and Float2Int at an infinity and a NaN."
 retro = ["FL4"]
-rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t144-float-comparisons"]
+rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t144-float-comparisons", "kk:t296-total-silent-hook"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1566 (K 7.1.337)", quote = '| Float "/Float" Float [function, left, smt-hook((fp.div roundNearestTiesToEven #1 #2)), hook(FLOAT.div)]' }
@@ -26,7 +26,8 @@ The readings of --Float at a special operand. --Float is total (1562): it has at
 (b) The infinities. neg-infinity is the first form: Infinity with its sign flipped is the datum the token -Infinity of its format writes, and -Infinity with its sign flipped the datum Infinity writes (1496, whose tokens carry an optional sign), so --Float Infinity is -Infinity and --Float -Infinity is Infinity, of the operand's format. That is a statement of the data, which holds whichever value the readings of kk:t144-float-comparisons give the tokens. The second form reaches it only through the negation of an end of the order, which no sentence states (above), and under t144's rest the operand's value is the interpretation's. So neg-infinity is the first form's candidate, and the order's reading withdrawn as stated returns as a candidate only.
 (c) A NaN. neg-nan: a NaN with its sign flipped is a NaN of the operand's format, so the first form gives a NaN; the second has no referent, a NaN being Not-a-Number (1541), and the sentence states nothing there. Which NaN datum the value is, the reading leaves open, no sentence telling two NaN data apart by value (1636-1638); the tokens of 1497 write a NaN with no sign.
 (d) rest, at each of these operands as at every point of the entry: the value an interpretation gives, at least one by totality, the text holding of --Float there only what holds under every choice.
-Where the readings part: what a zero divisor, an infinity or a NaN gives, the operations at an infinity --Float and absFloat included, and the sign of every zero result but the two examples at binary64: 1.0 -Float 1.0; 0.0f -Float 0.0f and --Float 0.0f; --Float -0.0; absFloat(-0.0) and absFloat(0.0); Int2Float(0, p, e), the Int 0 having no sign (1653); floorFloat, ceilFloat, truncFloat and roundFloat at a zero, whose value 0 both zeros have (1579-1588). The prose's sentences have no referent at the other points (there is no next lowest integer of an infinity). The text states none of these values; the readings are candidate values, and the reading rest keeps the choice open per interpretation.'''
+Float2Int at an infinity and a NaN, the point float2int-non-finite. Float2Int is total (1662): it has at least one value at every operand (user_manual.md:546-548), and that value is an integer, the sort Int having no other element; kk:t296-total-silent-hook (settled) states so at NaN, and that an interpretation with no value there is none of the text's. Its sentence converts a floating-point number to the nearest integer (1653-1655). A NaN is Not-a-Number (1541), so the sentence has no referent there. At either infinity it states no integer either: under kk:t144-float-comparisons's reading ends the token names an end of the order, which no integer is nearest to, an order stating no distance from its ends; under its rest the operand's value is itself the interpretation's. So at Infinity, -Infinity and a NaN of every format the text states that Float2Int has an integer value and does not state which, and the one reading of the point is rest: the integer an interpretation gives. A reading that gives Float2Int no value there contradicts its total attribute, by kk:t296-total-silent-hook (4), and is none.
+Where the readings part: what a zero divisor, an infinity or a NaN gives, the operations at an infinity --Float and absFloat included, Float2Int at an infinity and a NaN, and the sign of every zero result but the two examples at binary64: 1.0 -Float 1.0; 0.0f -Float 0.0f and --Float 0.0f; --Float -0.0; absFloat(-0.0) and absFloat(0.0); Int2Float(0, p, e), the Int 0 having no sign (1653); floorFloat, ceilFloat, truncFloat and roundFloat at a zero, whose value 0 both zeros have (1579-1588). The prose's sentences have no referent at the other points (there is no next lowest integer of an infinity). The text states none of these values; the readings are candidate values, and the reading rest keeps the choice open per interpretation.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -98,6 +99,16 @@ source = "manual"
 locator = "docs/user_manual.md:546-548 (K 7.1.337)"
 quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to"
 
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1653-1655 (K 7.1.337)"
+quote = "You can convert an integer to a floating-point number with the specified precision and exponent range. You can also convert a floating-point number to the nearest integer."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1662 (K 7.1.337)"
+quote = "syntax Int ::= Float2Int(Float)    [function, total, hook(FLOAT.float2int)]"
+
 [[reading]]
 name = "signed-limits"
 points = ["zero-result-sign", "zero-divisor", "floor-infinity"]
@@ -116,11 +127,11 @@ value = {zero-result-sign = "some", zero-divisor = "some", floor-infinity = "som
 
 [[reading]]
 name = "rest"
-points = ["abs-zero", "abs-infinity", "abs-nan", "neg-zero", "neg-infinity", "neg-nan", "zero-result-sign", "zero-divisor", "floor-infinity"]
+points = ["abs-zero", "abs-infinity", "abs-nan", "neg-zero", "neg-infinity", "neg-nan", "zero-result-sign", "zero-divisor", "floor-infinity", "float2int-non-finite"]
 statement = "The text does not choose: in each interpretation each such point takes some value, or for /Float none, and the text holds of it only what holds under every choice."
-answer = "1.0 /Float 0.0: the value an interpretation gives, or none (/Float is not total); it is not stated to have none, FLOAT writing no #False. floorFloat(Infinity): a value exists (total) and the text does not say which. 1.0 -Float 1.0: a value an interpretation gives, the text naming no sign of a zero result here."
+answer = "1.0 /Float 0.0: the value an interpretation gives, or none (/Float is not total); it is not stated to have none, FLOAT writing no #False. floorFloat(Infinity): a value exists (total) and the text does not say which. 1.0 -Float 1.0: a value an interpretation gives, the text naming no sign of a zero result here. Float2Int(Infinity), Float2Int(-Infinity) and Float2Int(NaN): each an integer, the one an interpretation gives (total, kk:t296-total-silent-hook)."
 consequence = "Each such point takes the value an interpretation gives; none of them is the bottom form, since FLOAT writes no #False."
-value = {abs-zero = "some", abs-infinity = "some", abs-nan = "some", neg-zero = "some", neg-infinity = "some", neg-nan = "some", zero-result-sign = "some", zero-divisor = "some-or-none", floor-infinity = "some"}
+value = {abs-zero = "some", abs-infinity = "some", abs-nan = "some", neg-zero = "some", neg-infinity = "some", neg-nan = "some", zero-result-sign = "some", zero-divisor = "some-or-none", floor-infinity = "some", float2int-non-finite = "some"}
 
 [[reading]]
 name = "abs-positive-zero"
@@ -190,6 +201,10 @@ value = {neg-nan = "some"}
 implementation = "kore.k"
 text = "The readings of absFloat (abs-positive-zero, keeps-zero, abs-infinity, abs-nan) and of --Float (neg-flip-zero, neg-keeps-zero, neg-infinity, neg-nan) at a special operand are uncovered until the FLOAT slice (H24): kore.k has no FLOAT, so no run of kore.k meets these points, and native/READINGS.toml holds no row of them, nor mutants or controls. The rows that slice adds take the ids of an entry of several points, kk:t143-float-special-operands/<point>#<reading>, one per reading per point its points list names (rest at each of the six). Its alternative-reading mutants, one per reading of a point other than that point's default, are of the hypotheses kk:t143-float-special-operands/abs-zero#keeps-zero, kk:t143-float-special-operands/abs-zero#rest, kk:t143-float-special-operands/abs-infinity#abs-infinity, kk:t143-float-special-operands/abs-nan#abs-nan, kk:t143-float-special-operands/neg-zero#neg-keeps-zero, kk:t143-float-special-operands/neg-zero#rest, kk:t143-float-special-operands/neg-infinity#neg-infinity and kk:t143-float-special-operands/neg-nan#neg-nan."
 
+[[note]]
+implementation = "llvm"
+text = "At the point float2int-non-finite K 7.1.337's LLVM backend gives no value: Float2Int(Infinity), Float2Int(-Infinity) and Float2Int(NaN), at binary32 and binary64, each throw std::invalid_argument from hook_FLOAT_float2int ('Not a finite number') and the interpreter aborts, krun exiting 255 (KCore's PROBE3, job 20261128-074641, cases 511-513; crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.llvm.err, lines 481-540, on q-probe3 at 213903f914, not on main at cb4c84fcce). That is no reading: Float2Int is total, and kk:t296-total-silent-hook rules out an interpretation with no value there. It is a divergence from the text, for KCore's registry as a departing llvm column and for a kore.k mutant (no-value), not a reading here. Default-mode krust leaves the application residual (registry row float-to-int-non-finite, pending), and KCore's Lean model a parameter (the PROBE3 README)."
+
 [[default]]
 parameter = "float-abs-zero"
 point = "abs-zero"
@@ -252,3 +267,10 @@ point = "floor-infinity"
 reading = "rest"
 decided_by = "KCore"
 reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-to-int-non-finite"
+point = "float2int-non-finite"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Float2Int is function and total (domains.md:1662), so at Infinity, -Infinity and a NaN it has an integer value, and no sentence names which (kk:t296-total-silent-hook, kk:t143-float-special-operands): rest is the one reading of the point, and no value is none. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
