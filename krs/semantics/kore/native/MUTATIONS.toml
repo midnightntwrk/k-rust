@@ -57,12 +57,14 @@
 #     equality that is no equation axiom is a sentence as written (t12, 3rd bullet); a right side
 #     that is exactly the application fixes no value (kk:t13-fn-no-equation (6))
 #   ends: an open point is open only where its readings give different ends (../SCHEMA.md 2.3,
-#     `open`), each reading named by its entry: kk:t214-eq-nonexec-owise's in-order and
-#     outside-order, kk:t13-fn-no-equation's readings at an uncovered application; where the registry decides
-#     the point, the strict run takes the decided default and forks on none: kk:t03-applied-rule-blocks
-#     (rule-blocks-with-undefined-result, applied-blocks; a hypothesis of either reading still
-#     fixes it) and kk:t425-eq-owise-beside-another-priority (equation-owise-beside-priority,
-#     least-candidate: the least stated number) (KDEFAULTS, k-rust-a8's ruling (A)); readings that all end in no
+#     `open`), each reading named by its entry: kk:t409-priority-not-numeral's on an equation
+#     (unstated's classes, unread-is-50's number and as-integer's integer),
+#     kk:t214-eq-nonexec-owise's in-order and outside-order, kk:t13-fn-no-equation's readings at an
+#     uncovered application; where the registry decides the point, the strict run takes the decided
+#     default and forks on none: kk:t03-applied-rule-blocks (rule-blocks-with-undefined-result,
+#     applied-blocks; a hypothesis of either reading still fixes it) and
+#     kk:t425-eq-owise-beside-another-priority (equation-owise-beside-priority, least-candidate: the
+#     least stated number) (KDEFAULTS, k-rust-a8's ruling (A)); readings that all end in no
 #     model end in no model, nomodel(Id) where every reading reaches it under the one settled Id
 #     and the interim KK-EQ-NO-MODEL otherwise, whatever order the readings run in (k-rust-a8's
 #     ruling (a), 2026-11-25)
@@ -438,6 +440,33 @@ misunderstanding = "kk:t425-eq-owise-beside-another-priority's reading priority-
   file = "kore.k"
   find = "rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, Sp)) => leastOf(joinSpan(Sp, span(200, 200)))"
   replace = "rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, _)) => 200"
+
+[[mutation]]
+id = "eq-t409-unread-is-50-taken"
+misunderstanding = "an equation axiom whose priority attribute is of kk:t409-priority-not-numeral's form has 50, or 200 where owise{}() stands (kk:t409-priority-not-numeral#unread-is-50 taken as the ruling), where t409 leaves the number open and its default, unstated, gives every number a class: the edit keeps unread-is-50's one number in the fork and drops unstated's classes and as-integer's integer. native/controls/c21-t409-equation kills it: there e (priority{}(\"-1\")) and e' (50) tie at a with two values, no model, where the readings give {b}, {c} and no model, open"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
+               ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)'''
+  replace = '''
+rule numReadingsBy(true, eqn(_, _, _, _, _, As), _, _)
+    => ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi)'''
+
+[[mutation]]
+id = "eq-t409-as-integer-taken"
+misunderstanding = "an equation axiom whose priority attribute is a sign and digits has that integer (kk:t409-priority-not-numeral#as-integer taken as the ruling), where t409 leaves the number open and its default, unstated, gives every number a class: the edit keeps as-integer's integer alone in the fork wherever the attribute states one, and the full list elsewhere (a form that is no integer stays open under as-integer too). native/controls/c21-t409-equation kills it: there e has -1, below the 50 of e', so f(a) = b and d steps to b alone, where the readings give {b}, {c} and no model, open"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
+               ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)'''
+  replace = '''
+rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => #if asIntOf(As) =/=K .List #then asIntOf(As) #else allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
+               ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List) #fi'''
 
 [[mutation]]
 id = "open-wherever-a-parameter-forks"
