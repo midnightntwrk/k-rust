@@ -7090,15 +7090,21 @@ def existentialAxiom? (a : Kore.Axiom) : Option (String × String) :=
       | _ => none
   | _ => none
 
+/-- The sort names declared in the definition, including the prelude. -/
+def declaredSortNames (k : Kore.Definition) : List String :=
+  k.sortDecls.filterMap (dropPrefix? "Sort" ·.name)
+
 /-- `isX` for a registry sort X with no predicate symbol (`predOf X = none`) that is itself no
 registry symbol (`isK` and `isKItem` are): `UnreadReason.noSortPredicate`. -/
 def isNoPredName (N : Names) (n : String) : Bool :=
   match dropPrefix? "Lblis" n with
   | some X => match N.srt? X with
     | some i => (predOf i).isNone && (N.sym? n).isNone &&
-      !N.cellText.any fun k => k.modules.any fun m => m.sentences.any fun s =>
-        ((scanPlainSort s == some X || (scanLocSort s).map Prod.fst == some X) && !isLibrarySentence s) ||
-        (scanUserSym s).any (·.symbol.ident.ident.name == n)
+      !N.cellText.any fun k =>
+        let sorts := declaredSortNames k
+        k.modules.any fun m => m.sentences.any fun s =>
+          ((scanPlainSort s == some X || (scanLocSort s).map Prod.fst == some X) && !isLibrarySentence s) ||
+          (scanUserSym sorts.contains s).any (·.symbol.ident.ident.name == n)
     | none => false
   | none => false
 
@@ -7580,7 +7586,7 @@ def scanText (l : List Kore.Sentence) : Kore.Definition :=
 
 def scanCtx (l : List Kore.Sentence) : ScanCtx :=
   let k := scanText l
-  ⟨cellCollPairs l, l.filterMap scanMacro, some k, k.sortDecls.filterMap (dropPrefix? "Sort" ·.name)⟩
+  ⟨cellCollPairs l, l.filterMap scanMacro, some k, declaredSortNames k⟩
 
 /-- The scan of a module's sentences: at the module's context (`scanCtx`). -/
 def scan (l : List Kore.Sentence) : Scan := scanWith (scanCtx l) l
@@ -7677,7 +7683,9 @@ or projection, read by the reader's own tests of its equations' shape) or by a s
 library's `KERNEL` text (`isKernelSentence`: `#unboxKConfigValue`, whose equation is the library's,
 `Account.kconfigOwnSentence`). -/
 def genEqnFn (S : Scan) (f : String) : Bool :=
-  S.syms.any fun s => s.symbol.ident.ident.name == f && (genDeclShape s || isKernelSentence (.symbol s))
+  S.genSyms.any (·.symbol.ident.ident.name == f) ||
+    S.syms.any fun s => s.symbol.ident.ident.name == f &&
+      (isKernelSentence (.symbol s) || (isLibrarySentence (.symbol s) && genDeclShape s))
 
 /-- **An equation that is a user's sentence about a symbol whose value the registry gives**: no
 symbol-overload or selector-domain axiom, its left side headed by a symbol of the registry

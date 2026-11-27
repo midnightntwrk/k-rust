@@ -25,5 +25,11 @@ private def generatedNames (l : List Kore.Sentence) := (scan l).genSyms.map (·.
 #guard userNames [decl] == ["LblisWidget"] && (generatedNames [decl]).isEmpty
 #guard (userNames [decl, sortDecl]).isEmpty && generatedNames [decl, sortDecl] == ["LblisWidget"]
 #guard (scanCtx []).declaredSorts.contains "KItem"
+#guard !genEqnFn (scan [decl]) "LblisWidget" && genEqnFn (scan [decl, sortDecl]) "LblisWidget"
+
+-- MInt has a registry slot but no predicate. Without a declaration of MInt,
+-- this function belongs to the text even during the scan, before it receives a number.
+private def isMint := symbolDecl "LblisMInt" ["K"] "Bool" [attr "function"]
+#guard userNames [isMint] == ["LblisMInt"] && (generatedNames [isMint]).isEmpty
 
 end KCore.UserPredicateName
