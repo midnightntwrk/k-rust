@@ -16257,6 +16257,45 @@ fn a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative() 
     );
 }
 
+/// An instance at a non-free head differs from another only in the variables of its pattern that
+/// another instance may bind otherwise. `f(X) => d()` reads no such variable: every instance from
+/// `f(a)` gives `d()`, so `d()` is every successor, and the run ends there with nothing open, at a
+/// declared function and at an uninterpreted head alike. `f(\and(a, X)) => b(X)` binds `X` to
+/// `a` at every instance (one binding it otherwise gives the conjunction no value), so `b(a)` is
+/// every successor too. Contrast: `f(X) => b(X)` reads `X`, and leaves `f(a)` open
+/// (`a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative`).
+#[test]
+fn an_instance_step_reading_no_variable_another_instance_binds_is_every_successor() {
+    for head in ["f", "u"] {
+        for (left, right, successor) in [
+            (format!("{head}{{}}(X:SortS{{}})"), "d{}()", "d{}()"),
+            (
+                format!("{head}{{}}(\\and{{SortS{{}}}}(a{{}}(), X:SortS{{}}))"),
+                "b{}(X:SortS{})",
+                "b{}(a{}())",
+            ),
+        ] {
+            let definition = instance_step_definition(&[(
+                &left,
+                None,
+                right,
+                r#"UNIQUE'Unds'ID{}("exact-instance-step")"#,
+            )]);
+            let initial = format!("{head}{{}}(a{{}}())");
+            let leaves =
+                instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == internal_term(&definition, successor)
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                ),
+                "{left}: {leaves:#?}"
+            );
+        }
+    }
+}
+
 /// kk:t493 + a8 option 3: `f(X) => b(X) requires X = c` from `f(a)`: the instance `X = a` fails
 /// the `requires`, but that refutes this instance only; another argument with `f`'s value at `a`
 /// may satisfy it. So `f(a)` is not stuck: the run ends it undecided, naming `f`'s injectivity.
