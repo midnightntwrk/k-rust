@@ -65,10 +65,12 @@ fn compact(text: &str) -> String {
 
 /// Every malformed program of the native flow is refused naming the entry its `end.toml` states:
 /// the first entry, in the family's order, of a condition its text breaks
-/// (kk:t414-duplicate-declaration reason (5)). Five of them are refused first by a check of the
-/// load whose error names no entry (a duplicate module, a duplicate sort, an import of no module,
-/// an alias's repeated or ill-sorted left variables); the answer is still the entry, since
-/// validity is read from the text before the load's error decides anything.
+/// (kk:t414-duplicate-declaration reason (5)). Seventeen of them are refused first by a check of
+/// the load whose error names no entry (a duplicate declaration, an import of no module, a sort
+/// or symbol out of scope, a sort variable repeated or unlisted, an alias's free, repeated or
+/// ill-sorted variables, ...): the load reads plain symbols, so it reaches its own checks on
+/// these texts. The answer is still the entry, since validity is read from the text
+/// before the load's error decides anything.
 #[test]
 fn every_malformed_native_program_is_refused_naming_its_entry() {
     let mut seen = 0;
@@ -101,9 +103,21 @@ fn every_malformed_native_program_is_refused_naming_its_entry() {
     assert_eq!(
         by_load_check,
         [
+            "n22-ill-unimported",
             "n23-dup-module",
             "n23-dup-sort",
+            "n23-dup-symbol",
+            "n23-dup-unimported",
+            "n23-name-shared",
             "n24-import-undefined",
+            "n25-hooked-out-of-scope",
+            "n25-sort-arity",
+            "n25-sort-undeclared",
+            "n26-sortvar-repeated",
+            "n27-param-repeated",
+            "n28-sortvar-unlisted",
+            "n29-binder-sort",
+            "n32-alias-free-variable",
             "n32-alias-lhs-repeated",
             "n32-alias-lhs-sorts"
         ],
@@ -145,17 +159,17 @@ module M
 endmodule []
 ";
 
-const PLAIN: &str = r"
+const HOOKED_PLAIN: &str = r#"
 []
 module M
   sort SortS{} []
-  symbol Lbla{}() : SortS{} []
+  hooked-symbol Lbla{}() : SortS{} [hook{}("INT.abs")]
   symbol Lblb{}() : SortS{} []
   symbol Lblc{}() : SortS{} [constructor{}()]
   axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblb{}()) []
   axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblc{}()) []
 endmodule []
-";
+"#;
 
 const GROWING: &str = r"
 []
@@ -180,12 +194,12 @@ fn a_run_of_constructors_answers_its_finals() {
     }
 }
 
-/// A symbol with no attribute that gives the backend its kind is valid KORE the backend does not
-/// run: unsupported, never refused, since no validity condition names an attribute. The contrast
-/// is `CONSTRUCTORS`, which differs only in the attributes and answers finals.
+/// A plain symbol (no constructor, function or anywhere role) that carries a hook is valid KORE
+/// the backend does not run: a hook evaluates a computed symbol. It is unsupported, never
+/// refused, since no validity condition names an attribute.
 #[test]
-fn a_plain_symbol_is_unsupported_not_refused() {
-    match answer(PLAIN, "M", "Lbla{}()") {
+fn a_hooked_plain_symbol_is_unsupported_not_refused() {
+    match answer(HOOKED_PLAIN, "M", "Lbla{}()") {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::PLAIN_SYMBOL, "{cause}");
             assert!(cause.contains("Lbla"), "{cause}");
