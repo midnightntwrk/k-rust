@@ -88,7 +88,7 @@ strict = false
 "kk:t171-substr-empty-range#empty-range" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t171-substr-empty-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t172-find-out-of-range#not-found" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t172-find-out-of-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t172-find-out-of-range#rest" = { status = "recorded-no-mutation" }
 "kk:t173-string2base-sign#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t173-string2base-sign#signed" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t174-chr-off-range#no-value" = { status = "uncovered", waits_on = "H24" }
