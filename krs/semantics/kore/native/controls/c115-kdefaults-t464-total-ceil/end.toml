@@ -1,9 +1,9 @@
-# The end the native kore.k must give the control c113-kdefaults-t464-total-ceil (README.md,
+# The end the native kore.k must give the control c115-kdefaults-t464-total-ceil (README.md,
 # "Controls"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27): the module whose theory is read, the
 # ends, and the argument for them from the entries' rulings. Written by hand; it has no catalogue
 # entry. native/tools/expect.ts writes kore-k.toml and kore-k.t464-total-attribute-alone.at-least-one.toml
 # beside it from this file.
-module = "C113-KDEFAULTS-T464-TOTAL-CEIL"
+module = "C115-KDEFAULTS-T464-TOTAL-CEIL"
 argument = '''
 The text: one sort S; constants a and b, each denoting exactly one element (their one-value axioms)
 and not the same one (the apart axiom); f of S to S carrying total{}() alone, with no function{}(),

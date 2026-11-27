@@ -847,7 +847,7 @@ misunderstanding = "the axioms of $MODULE's theory are read through their aliase
 
 [[mutation]]
 id = "t464-states-nothing-taken"
-misunderstanding = "kk:t464-total-attribute-alone's reading states-nothing is taken: total{}() on a symbol without function{}() states nothing, so a \\ceil of its application rests on a one-value fact no sentence writes (against the registry's decided default at-least-one, parameter total-attribute-meaning: the attribute states \\ceil(f(X)) at every argument, as though written). native/controls/c113-kdefaults-t464-total-ceil kills it: its premise \\ceil(f(a)) holds under the default and the end is {b}; taken, kore.k answers KK-WAVE0-L3-UNSTATED"
+misunderstanding = "kk:t464-total-attribute-alone's reading states-nothing is taken: total{}() on a symbol without function{}() states nothing, so a \\ceil of its application rests on a one-value fact no sentence writes (against the registry's decided default at-least-one, parameter total-attribute-meaning: the attribute states \\ceil(f(X)) at every argument, as though written). native/controls/c115-kdefaults-t464-total-ceil kills it: its premise \\ceil(f(a)) holds under the default and the end is {b}; taken, kore.k answers KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))'''
@@ -863,7 +863,7 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only i
 
 [[mutation]]
 id = "t493-injectivity-axiom-taken"
-misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). native/controls/c114-kdefaults-t493-injective-value kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. Its one-way half alone (k(b) final where a c86-shaped rule k(a) => a needs k's injectivity) has no killer of its own: under the default that end is the ticket, and no control states it"
+misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). native/controls/c114-kdefaults-t493-injective-value kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. native/controls/c116-kdefaults-t493-one-way-unstated kills it by its one-way half: c86's text with k carrying injective{}() and k's one value written, so the step at k(b) against k(a) => a reads k's one-way fact alone; under the default it is unstated and the end is c86's, KK-WAVE0-L3-UNSTATED; taken, k(a) and k(b) are apart and the end is {k(b)}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''

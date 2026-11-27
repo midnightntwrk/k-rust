@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c113-kdefaults-t464-total-ceil.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c115-kdefaults-t464-total-ceil.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
@@ -28,10 +28,10 @@
 #   unsupported("KK-WAVE0-L3-UNSTATED"), which is not {b}.
 
 [inputs]
-DEF = { "$file" = "c113-kdefaults-t464-total-ceil.kore" }
+DEF = { "$file" = "c115-kdefaults-t464-total-ceil.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C113-KDEFAULTS-T464-TOTAL-CEIL"
-READINGS = "readings{}(\"kk:t464-total-attribute-alone#at-least-one\")"
+MODULE = "C115-KDEFAULTS-T464-TOTAL-CEIL"
+READINGS = "readings{}()"
 
 [expect]
 ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

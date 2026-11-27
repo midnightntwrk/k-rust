@@ -1,5 +1,5 @@
 []
-module C113-KDEFAULTS-T464-TOTAL-CEIL
+module C115-KDEFAULTS-T464-TOTAL-CEIL
   sort SortS{} []
   symbol Lbla{}() : SortS{} []
   symbol Lblb{}() : SortS{} []
