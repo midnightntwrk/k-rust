@@ -2284,7 +2284,37 @@ module KORE-NATIVE
 
   rule <k> explore(_, _, _, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
-        => judged(Cx, Rs, Sg, T, results(cxFa(Cx), Rs, T), leastMatched(results(cxFa(Cx), Rs, T), noLeast), Q, Seen, Fs, FL) ... </k>
+        => judged(Cx, Rs, Sg, T, residResults(cxFa(Cx), Sg, Rs, T), leastMatched(residResults(cxFa(Cx), Sg, Rs, T), noLeast), Q, Seen, Fs, FL) ... </k>
+
+  // The verdicts at a residual the readings mark as defined (residual, section 7; resDefined(Ls),
+  // made where the classes of kk:t409-priority-not-numeral's number disagree, rule
+  // [t409-unstated-ends]): in each model the residual T denotes one of the values Ls, the value of
+  // the class that model interprets. So a left side apart from every value of Ls has no element of
+  // T in any model, and is apart from T; where the match against T is undecided and not every
+  // value of Ls is apart, the verdict stays undecided, the gap (the end would be conditioned on
+  // which value T is). Only a configuration that is itself the residual is read so: a residual
+  // inside a configuration's argument is the matcher's gap as before. A residual of unknown
+  // definedness ([t13-rest]) is read by its head as before.
+  syntax List ::= residResults(Facts, Map, List, KorePattern)    [function, total, symbol(residResults)]
+                | residResultsBy(Facts, KItem, List, KorePattern) [function, total, symbol(residResultsBy)]
+  rule residResults(Fa, Sg, Rs, T:KorePattern) => residResultsBy(Fa, Sg[pResid(T)] orDefault resUnknown, Rs, T)
+    requires pResid(T) in_keys(Sg)
+  rule residResults(Fa, _, Rs, T:KorePattern) => results(Fa, Rs, T) [owise]
+  rule residResultsBy(_, _, .List, _) => .List
+  rule residResultsBy(Fa, D, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
+    => ListItem(res(I, residMatch(Fa, L, D, match(Fa, L, T)), R)) residResultsBy(Fa, D, Rs, T)
+  rule residResultsBy(Fa, D, ListItem(_) Rs, T:KorePattern) => residResultsBy(Fa, D, Rs, T) [owise]
+  syntax Match ::= residMatch(Facts, KorePattern, KItem, Match) [function, total, symbol(residMatch)]
+                 | residApart(Bool, Match)                       [function, total, symbol(residApart)]
+  syntax Bool  ::= apartAll(Facts, KorePattern, List)            [function, total, symbol(apartAll)]
+  rule residMatch(Fa, L:KorePattern, resDefined(Ls), undecided(A:Answer)) => residApart(apartAll(Fa, L, Ls), undecided(A))
+    requires Ls =/=K .List
+  rule residMatch(_, _, _, M) => M [owise]
+  rule residApart(true, _) => apart
+  rule residApart(false, M) => M
+  rule apartAll(_, _, .List) => true
+  rule apartAll(Fa, L:KorePattern, ListItem(V:KorePattern) Ls) => match(Fa, L, V) ==K apart andBool apartAll(Fa, L, Ls)
+  rule apartAll(_, _, _) => false [owise]
 
   rule <k> judged(_, _, _, _, Res, Lo, _, _, _, _) => ended(stopEnd(whyAnswer(relevantWhy(Res, Lo)))) ... </k>
     requires relevantWhy(Res, Lo) =/=K noWhy
@@ -2977,9 +3007,134 @@ module KORE-NATIVE
   syntax EvRes ::= numNeedBy(Bool, Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List, EqAx) [function, total, symbol(numNeedBy)]
   rule numNeedBy(true, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, _) => valued(Cx, Sg, Stk, F, Vs, Es)
   rule numNeedBy(false, true, _, _, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
-  rule numNeedBy(false, false, _, Sg, _, _, _, Es, E:EqAx) => evNeeds(numParam(E), numReadings(E, Es, Sg))
+  rule numNeedBy(false, false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, E:EqAx)
+    => classesAt(Cx, F, Vs, E, liveParam(E) in_keys(Sg), liveOf(E, Es, Sg),
+                 classVals(Cx, Sg, Stk, F, Vs, Es, numParam(E), liveOf(E, Es, Sg)))
   syntax Int ::= placeOf(EqAx) [function, total, symbol(placeOf)]
   rule placeOf(eqn(I, _, _, _, _, _)) => I
+
+  // kk:t409-priority-not-numeral's decided default at the application (KDROWS3; k-rust-a8's
+  // ruling for t409 at an equation; numReadings's rule [t409-unstated], section 8): the classes of
+  // e's number are interpretations of one reading, so the value of f at Vs is the one theory's.
+  // Each class N is evaluated once, valued under the readings with e's number N (the walk reads
+  // it, eqNumber, and an application of f inside reads it again, numNeedBy's first rule, so one
+  // class fixes e's number for the whole evaluation; a second open number is KK-EQ-S1, pAnyNum).
+  // The classes the run is under are the live ones (pLive, section 8): every class at the first
+  // application of f, and after it those under which every application of f so far has a model.
+  // The combination, in this order:
+  //   - a class whose evaluation forks (evNeeds: a mark it sets, as [t13-rest]'s residual) gives
+  //     the fork, and the state runs again under the mark;
+  //   - a class under which the value is no model holds no model of the text, and is left out
+  //     (it is out of every later application too: the narrowing, below); where every class is no
+  //     model, the value is no model, its id kept by NOMODEL's rule (keptEnd, section 8): the one
+  //     settled id where every class reaches no model under it, else none;
+  //   - a live class that stops (an unsupported construct, a named silence) gives its stop, two
+  //     combined as worseEv combines;
+  //   - the live classes are marked in the readings (pLive) by a fork of one reading wherever they
+  //     are not yet marked or fewer than the marked ones, so that no later application of f, nor
+  //     a second open number (pAnyNum), runs under a class this one left out; the state runs again
+  //     under the mark, and this combination is made again with the classes marked;
+  //   - where every live class gives the same value, that value: in every model of the text, f(Vs)
+  //     denotes it;
+  //   - where two differ, f(Vs) stays unevaluated (residual, section 7): the application itself,
+  //     which denotes in each model exactly the value there, so the end holds it as a pattern,
+  //     exact in every model of the union of the classes (../SCHEMA.md 2.3, "A value the text names
+  //     none of"). It is resDefined(Ls), Ls the live classes' values, where every live class gives
+  //     one element; where some live class gives none, it is not known to be defined (each
+  //     interpretation gives none or one), resUnknown, as [t13-rest]'s.
+  // Values are told the same by being one term (==K); two terms that are not one may still denote
+  // one element, and then the residual stands where a common value exists, still exact. Before the
+  // residual value (KDROWS3b) the run forked on the classes and combined their ends (endsOf),
+  // answering KK-EQ-SILENT where two ended differently.
+  syntax Param ::= liveParam(EqAx) [function, total, symbol(liveParam)]
+  rule liveParam(eqn(I, _, _, _, _, As)) => pLive(I, numEntryOf(As))
+  syntax List ::= liveOf(EqAx, List, Map) [function, total, symbol(liveOf)]
+  rule liveOf(E:EqAx, _, Sg) => {Sg[liveParam(E)] orDefault .List}:>List requires liveParam(E) in_keys(Sg)
+  rule liveOf(E:EqAx, Es, Sg) => numReadings(E, Es, Sg) [owise]
+  syntax ClassEv ::= cls(KItem, EvRes) [symbol(cls)]   // a class's number and the value under it
+  syntax List ::= classVals(Ctx, Map, List, KoreSymbolId, KorePatterns, List, Param, List) [function, total, symbol(classVals)]
+  rule classVals(_, _, _, _, _, _, _, .List) => .List
+  rule classVals(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, Pm, ListItem(N) Ns)
+    => ListItem(cls(N, valued(Cx, withParam(Sg, Pm, N), Stk, F, Vs, Es))) classVals(Cx, Sg, Stk, F, Vs, Es, Pm, Ns)
+  syntax EvRes ::= classesAt(Ctx, KoreSymbolId, KorePatterns, EqAx, Bool, List, List) [function, total, symbol(classesAt)]
+                 | classesLive(KoreSymbolId, KorePatterns, EqAx, Bool, List, List, List) [function, total, symbol(classesLive)]
+                 | classesBy(KoreSymbolId, KorePatterns, List)     [function, total, symbol(classesBy)]
+                 | needsOf(List)                                   [function, total, symbol(needsOf)]
+                 | stopsOfClasses(List)                            [function, total, symbol(stopsOfClasses)]
+                 | evOfEnd(RunEnd)                                 [function, total, symbol(evOfEnd)]
+  syntax List ::= liveClasses(List)  [function, total, symbol(liveClasses)]
+                | classNums(List)    [function, total, symbol(classNums)]
+                | classValues(List)  [function, total, symbol(classValues)]
+                | classEnds(List)    [function, total, symbol(classEnds)]
+  syntax Bool ::= anyNeeds(List)     [function, total, symbol(anyNeeds)]
+                | anyStopClass(List) [function, total, symbol(anyStopClass)]
+                | sameVals(List)     [function, total, symbol(sameVals)]
+                | allOneVal(List)    [function, total, symbol(allOneVal)]
+  rule classesAt(_, _, _, _, _, _, Rs) => needsOf(Rs) requires anyNeeds(Rs)
+  // Every class no model: the value is no model, its id NOMODEL's (keptEnd).
+  rule classesAt(_, _, _, _, _, _, ListItem(cls(N, R1:EvRes)) Rs) => evOfEnd(keptEnd(endOfEv(R1), classEnds(Rs)))
+    requires notBool anyNeeds(ListItem(cls(N, R1)) Rs) andBool liveClasses(ListItem(cls(N, R1)) Rs) ==K .List
+  rule classesAt(_, F:KoreSymbolId, Vs:KorePatterns, E:EqAx, Marked, L, Rs) => classesLive(F, Vs, E, Marked, L, Rs, liveClasses(Rs))
+    requires notBool anyNeeds(Rs) andBool liveClasses(Rs) =/=K .List
+  rule classesAt(_, _, _, _, _, _, .List) => evStop(unsupported(ticketEndsUndecided()))   // no class: numReadings gives 0 always
+  rule classesLive(_, _, _, _, _, _, Ls) => stopsOfClasses(Ls) requires anyStopClass(Ls)
+  // The mark carries the left-out classes' no-model ends, so that where the run under the live
+  // classes ends in no model too, the end's id is NOMODEL's over every class (pNarrow, section 8).
+  rule classesLive(_, _, E:EqAx, Marked, L, Rs, Ls) => evNeeds(narrowParam(E, classEnds(deadClasses(Rs))), ListItem(classNums(Ls)))
+    requires notBool anyStopClass(Ls) andBool (notBool Marked orBool classNums(Ls) =/=K L)
+  rule [t409-unstated-ends]: classesLive(F:KoreSymbolId, Vs:KorePatterns, _, true, L, _, Ls) => classesBy(F, Vs, Ls)
+    requires notBool anyStopClass(Ls) andBool classNums(Ls) ==K L
+  rule classesBy(_, _, ListItem(cls(N, V:EvRes)) Ls) => V requires sameVals(ListItem(cls(N, V)) Ls)
+  rule classesBy(F:KoreSymbolId, Vs:KorePatterns, Ls) => residual(F, Vs, resDefined(distinct(classValues(Ls), .List)))
+    requires notBool sameVals(Ls) andBool allOneVal(Ls)
+  rule classesBy(F:KoreSymbolId, Vs:KorePatterns, Ls) => residual(F, Vs, resUnknown)
+    requires notBool sameVals(Ls) andBool notBool allOneVal(Ls) andBool atMostOneVal(Ls)
+  rule classesBy(_, _, Ls) => evStop(unsupported(ticketEqS1()))   // several values where one is due
+    requires notBool sameVals(Ls) andBool notBool atMostOneVal(Ls)
+  rule anyNeeds(.List) => false
+  rule anyNeeds(ListItem(cls(_, R:EvRes)) Rs) => isNeeds(R) orBool anyNeeds(Rs)
+  rule anyNeeds(ListItem(_) Rs) => anyNeeds(Rs) [owise]
+  rule needsOf(ListItem(cls(_, R:EvRes)) _) => R requires isNeeds(R)
+  rule needsOf(ListItem(_) Rs) => needsOf(Rs) [owise]
+  rule needsOf(.List) => evStop(unsupported(ticketEndsUndecided()))   // reached only where anyNeeds holds: never
+  rule liveClasses(.List) => .List
+  rule liveClasses(ListItem(cls(N, R:EvRes)) Rs) => #if isNoModelEnd(endOfEv(R)) #then liveClasses(Rs) #else ListItem(cls(N, R)) liveClasses(Rs) #fi
+  rule liveClasses(ListItem(_) Rs) => liveClasses(Rs) [owise]
+  syntax List ::= deadClasses(List) [function, total, symbol(deadClasses)]
+  rule deadClasses(.List) => .List
+  rule deadClasses(ListItem(cls(N, R:EvRes)) Rs) => #if isNoModelEnd(endOfEv(R)) #then ListItem(cls(N, R)) deadClasses(Rs) #else deadClasses(Rs) #fi
+  rule deadClasses(ListItem(_) Rs) => deadClasses(Rs) [owise]
+  syntax Param ::= narrowParam(EqAx, List) [function, total, symbol(narrowParam)]
+  rule narrowParam(eqn(I, _, _, _, _, As), Ds) => pNarrow(I, numEntryOf(As), Ds)
+  rule classEnds(.List) => .List
+  rule classEnds(ListItem(cls(_, R:EvRes)) Rs) => ListItem(endOfEv(R)) classEnds(Rs)
+  rule classEnds(ListItem(_) Rs) => classEnds(Rs) [owise]
+  rule evOfEnd(noModelEnd) => evNoModel
+  rule evOfEnd(noModelEndAt(Id)) => evNoModelAt(Id)
+  rule evOfEnd(_) => evStop(unsupported(ticketEndsUndecided())) [owise]   // keptEnd of no-model ends is one
+  rule anyStopClass(.List) => false
+  rule anyStopClass(ListItem(cls(_, R:EvRes)) Rs) => notBool isValue(R) orBool anyStopClass(Rs)
+  rule anyStopClass(ListItem(_) Rs) => anyStopClass(Rs) [owise]
+  rule stopsOfClasses(.List) => vals(.List)
+  rule stopsOfClasses(ListItem(cls(_, R:EvRes)) Rs) => #if isValue(R) #then stopsOfClasses(Rs) #else worseEv(R, stopsOfClasses(Rs)) #fi
+  rule stopsOfClasses(ListItem(_) Rs) => stopsOfClasses(Rs) [owise]
+  rule classNums(.List) => .List
+  rule classNums(ListItem(cls(N, _)) Rs) => ListItem(N) classNums(Rs)
+  rule classNums(ListItem(_) Rs) => classNums(Rs) [owise]
+  rule classValues(.List) => .List
+  rule classValues(ListItem(cls(_, vals(ListItem(V:KorePattern)))) Rs) => ListItem(V) classValues(Rs)
+  rule classValues(ListItem(_) Rs) => classValues(Rs) [owise]
+  rule sameVals(.List) => true
+  rule sameVals(ListItem(cls(_, _)) .List) => true
+  rule sameVals(ListItem(cls(N, V:EvRes)) ListItem(cls(_, W:EvRes)) Rs) => V ==K W andBool sameVals(ListItem(cls(N, V)) Rs)
+  rule sameVals(_) => false [owise]
+  rule allOneVal(.List) => true
+  rule allOneVal(ListItem(cls(_, V:EvRes)) Rs) => sizeOfVals(V) ==Int 1 andBool isValue(V) andBool allOneVal(Rs)
+  rule allOneVal(ListItem(_) Rs) => allOneVal(Rs) [owise]
+  syntax Bool ::= atMostOneVal(List) [function, total, symbol(atMostOneVal)]
+  rule atMostOneVal(.List) => true
+  rule atMostOneVal(ListItem(cls(_, V:EvRes)) Rs) => sizeOfVals(V) <=Int 1 andBool atMostOneVal(Rs)
+  rule atMostOneVal(ListItem(_) Rs) => atMostOneVal(Rs) [owise]
 
   // The value of f at Vs under the readings of Sg.
   //   - In order (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder): the walk
@@ -3434,6 +3589,16 @@ module KORE-NATIVE
   // its one reading the residual's definedness. It is set by a fork of one reading, the one way an
   // evaluation passes a fact up to the readings the rest of the run is under.
                  | pResid(KorePattern) [symbol(pResid)]
+  // pLive(I, Id) is no parameter: the readings hold under it the List of the classes of the number
+  // of the equation at place I (Id kk:t409-priority-not-numeral) under which the run so far has a
+  // model (section 7, [t409-unstated-ends]). pNarrow(I, Id, Ds) is no open point either: a fork of
+  // one reading, as pResid's, whose reading is that List; it sets pLive(I, Id), and pAnyNum, so
+  // that a second open number is KK-EQ-S1 as before. Ds are the no-model ends of the classes it
+  // leaves out: where the run under the live classes ends in no model too, every class has none,
+  // and the end's id is NOMODEL's over all of them (keptEnd), the left-out classes' first, in the
+  // order the classes were evaluated.
+                 | pLive(Int, String)  [symbol(pLive)]
+                 | pNarrow(Int, String, List) [symbol(pNarrow)]
   // pAnyNum is no parameter: the readings hold under it the place of the equation whose number a
   // reading fixed, so that a second open number is told without reading the keys in an order
   // (keys_list's order is the implementation's).
@@ -3445,6 +3610,7 @@ module KORE-NATIVE
                  | "pCtorAttr"       [symbol(pCtorAttr)]
   syntax Map ::= withParam(Map, Param, KItem) [function, total, symbol(withParam)]
   rule withParam(Sg, pNum(I, Id), R) => Sg[pNum(I, Id) <- R][pAnyNum <- I]
+  rule withParam(Sg, pNarrow(I, Id, _), R) => Sg[pLive(I, Id) <- R][pAnyNum <- I]
   rule withParam(Sg, Pm, R) => Sg[Pm <- R] [owise]
   syntax String ::= entryOf(Param) [function, total, symbol(entryOf)]
   rule entryOf(pNum(_, Id)) => Id
@@ -3452,7 +3618,9 @@ module KORE-NATIVE
   rule entryOf(pTotalAttr) => "kk:t464-total-attribute-alone"
   rule entryOf(pInjectiveAttr) => "kk:t493-injective-attribute-alone"
   rule entryOf(pCtorAttr) => ctorAlone()
-  rule entryOf(pResid(_)) => "kk:t13-fn-no-equation"   // the one residual built so far ([t13-rest])
+  rule entryOf(pResid(_)) => "kk:t13-fn-no-equation"   // a residual's entry is the run's mark, not read
+  rule entryOf(pLive(_, Id)) => Id
+  rule entryOf(pNarrow(_, Id, _)) => Id
 
   syntax KItem ::= withReading(KItem, Param, KItem) [function, symbol(withReading)]
   rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, withParam(Sg, Pm, R), P)
@@ -3566,6 +3734,10 @@ module KORE-NATIVE
   // A residual's mark (pResid, section 7, residual) is one reading, no open point: the run under
   // it is the run, and its end the end.
   rule endsOf(_, pResid(_), ListItem(E:RunEnd)) => E
+  rule endsOf(_, pNarrow(_, _, Ds), ListItem(E:RunEnd)) => narrowEnd(E, Ds)
+  syntax RunEnd ::= narrowEnd(RunEnd, List) [function, total, symbol(narrowEnd)]
+  rule narrowEnd(E, ListItem(D:RunEnd) Ds) => keptEnd(D, Ds ListItem(E)) requires isNoModelEnd(E)
+  rule narrowEnd(E, _) => E [owise]
   // kk:t409-priority-not-numeral's decided default, parameter priority-not-a-numeral, reading
   // kk:t409-priority-not-numeral#unstated (KDROWS3; numReadings's rule [t409-unstated], above):
   // the ends of the classes of numbers are the ends of interpretations of one reading, so they
@@ -3579,7 +3751,12 @@ module KORE-NATIVE
   // gives its ticket, as endsBy gives it. Before KDROWS3 the fork's readings were unstated's
   // classes with unread-is-50's and as-integer's numbers, and where two ended differently the
   // answer was open(kk:t409-priority-not-numeral).
-  rule [t409-unstated-ends]: endsOf(Fa, pNum(I, Id), Es) => unstatedEnds(Fa, pNum(I, Id), Es, modelEnds(Es))
+  // Since KDROWS3c no run reaches this rule: numNeedBy no longer forks on pNum, and the classes
+  // are combined at the application (classesAt, section 7, which now carries the label
+  // [t409-unstated-ends]). It and unstatedEnds stay until a lane deletes the fork-end machinery
+  // no run reaches (endsBy, constEnds, allSame and the rest; the moved-answer diff of KDROWS3c,
+  // 168 documents, moved c21 alone).
+  rule endsOf(Fa, pNum(I, Id), Es) => unstatedEnds(Fa, pNum(I, Id), Es, modelEnds(Es))
     requires Id ==String priorityNotNumeral()
   syntax List ::= modelEnds(List) [function, total, symbol(modelEnds)]
   rule modelEnds(.List) => .List
