@@ -3637,13 +3637,13 @@ module KORE-NATIVE
   rule evAppAt(true, _, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookAt(c1Hook(hookOf(cxAt(Cx), F)), Cx, Sg, Stk, Th, F, Ps)   // H1's: hookApp (section 12)
   rule evAppAt(false, K:SymKind, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => evApp(K, Cx, Sg, Stk, F, evArgs(Cx, Sg, Stk, Th, Ps))
 
-  // A literal of Int, decoded: its value, or none read (an escape, or no literal of Int).
+  // A literal of Int, from a decoded text (litOf): its value, or none (no literal of Int).
   syntax IntLit ::= intVal(Int)  [symbol(intVal)]
                   | "noIntLit"   [symbol(noIntLit)]
   syntax IntLit ::= intLit(String)            [function, total, symbol(intLit)]
                   | signedLit(String, String) [function, total, symbol(signedLit)]   // the first character, the rest
                   | digitsLit(String, Bool)   [function, total, symbol(digitsLit)] | escLit(Bool, String) [function, total, symbol(escLit)]   // the digits, negated; whether a backslash stands, the text
-  rule escLit(true, _) => noIntLit    // an escape: no decoder yet
+  rule escLit(true, _) => noIntLit    // a backslash of the decoded text (from \\): no character of an Int literal
   rule intLit(S) => noIntLit requires S ==String ""   // H0b: tested before findString, whose index 0 is off an empty string's domain
   rule escLit(false, S) => signedLit(substrString(S, 0, 1), substrString(S, 1, lengthString(S)))   // no escape
   rule intLit(S) => escLit(findString(S, "\\", 0) >=Int 0, S) requires S =/=String ""   // escLit(B, S): S holds a backslash
@@ -3993,9 +3993,9 @@ module KORE-NATIVE
                  | litDec(DecLit, Bool, Bool)           [function, total, symbol(litDec)]    // the decoded text, Int's domain, Bool's
                  | litText(Bool, Bool, String)          [function, total, symbol(litText)]   // Int's domain, Bool's, the decoded text
                  | litOfInt(IntLit)                     [function, total, symbol(litOfInt)]
-  syntax Bool ::= hasEsc(String) [function, total, symbol(hasEsc)]   // a backslash in the text (ordText, section 13)
-  rule hasEsc(T) => false requires T ==String ""
-  rule hasEsc(T) => findString(T, "\\", 0) >=Int 0 requires T =/=String ""
+  // No reader tests a \dv's text for a backslash: its literal (litOf) and its place in SCHEMA 2.3's
+  // order (ordText, section 13) are both read from its decoded string, and every text kore-syntax.k
+  // lexes as a KoreString decodes, so decBad (dvLitEsc) is kept for totality and reached by none.
   rule litOf(At, S:KoreSort, L:KoreString)
     => litDec(decodeLit(unquote(kstring(L))), domainSort(At, S, "INT.Int"), domainSort(At, S, "BOOL.Bool"))
   rule litDec(decOk(T), I, B) => litText(I, B, T)
@@ -4249,8 +4249,8 @@ module KORE-NATIVE
   // element, so \dv{S}("07") matches \dv{S}("7"), and literals of different values are apart. A left
   // side is not evaluated, so its \dv keeps the spelling the text writes; the value it meets is in its
   // one spelling (ev), and dvMatch decides by value, not by spelling. A \dv of another sort in a left
-  // side stays unsupported (ticketDvLhs). A \dv whose text holds a backslash or is no literal has no
-  // stated fact, and a match that needs one answers as dvMatch does (ticketDv, KK-WAVE0-L3-UNSTATED).
+  // side stays unsupported (ticketDvLhs). A \dv is read by its decoded text (litOf, STRSLICE); one with
+  // no literal has no stated fact, and a match that needs one answers as dvMatch does (KK-WAVE0-L3-UNSTATED).
   //
   // KEQUAL.eq and KEQUAL.ne (kk:t32-keq-ite): at arguments A and B that each denote one element,
   // A ==K B is true where they denote the same element and false where they denote different ones,
@@ -4325,7 +4325,7 @@ module KORE-NATIVE
   // U+000C, U+000D, U+0022, U+005C), \xhh, \uhhhh and \Uhhhhhhhh (the code point of the hex digits,
   // either case). A surrogate (U+D800 to U+DFFF) or a number above U+10FFFF in an escape is no
   // escape of KORE's (kore-syntax.md:33-34), and an unknown escape letter none either: the literal
-  // is not read (decBad, dvLitEsc, ticketDv where a fact of it is needed), as before.
+  // is not read (decBad, dvLitEsc, ticketDv). kore-syntax.k's KoreString lexes none, so no text reaches it.
   //
   // Writing (strDv), one spelling per string, so that a String value is one pattern in a
   // configuration and in an end. Which spelling is not kore.k's to choose: an end is compared
@@ -5332,7 +5332,7 @@ module KORE-NATIVE
                | ordSort(KoreSort, KoreSort)              [function, total, symbol(ordSort)]
                | ordSorts(KoreSorts, KoreSorts)           [function, total, symbol(ordSorts)]
                | ordText(KoreString, KoreString)          [function, total, symbol(ordText)]
-               | ordTextBy(Bool, Bool, String, String)    [function, total, symbol(ordTextBy)]   // one token, a backslash stands, the two texts
+               | ordTextBy(Bool, DecLit, DecLit)          [function, total, symbol(ordTextBy)]   // one token, the two texts decoded
   rule patRank(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => ranked(3)
   rule patRank(\dv { _:KoreSort } ( _:KoreString )) => ranked(21)
   rule patRank(_) => unranked [owise]
@@ -5370,10 +5370,10 @@ module KORE-NATIVE
   rule ordSort(_:KoreId, `kore'Sort'App`(_:KoreId, _:KoreSorts)) => ordLt
   rule ordSort(`kore'Sort'App`(_:KoreId, _:KoreSorts), _:KoreId) => ordGt
   rule ordText(L:KoreString, M:KoreString)
-    => ordTextBy(L ==K M, hasEsc(unquote(kstring(L))) orBool hasEsc(unquote(kstring(M))), unquote(kstring(L)), unquote(kstring(M)))
-  rule ordTextBy(true, _, _, _) => ordEq
-  rule ordTextBy(false, true, _, _) => ordStop(ticketDv())
-  rule ordTextBy(false, false, A, B) => ordStr(A, B)
+    => ordTextBy(L ==K M, decodeLit(unquote(kstring(L))), decodeLit(unquote(kstring(M))))
+  rule ordTextBy(true, _, _) => ordEq
+  rule ordTextBy(false, _, _) => ordStop(ticketDv()) [owise]
+  rule ordTextBy(false, decOk(A), decOk(B)) => ordStr(A, B)
 
   // The end written: each final of a finals end in the canonical form, the Set and the List of the
   // finals rebuilt from the List (no rule matches the Set, section 5); a stop answers its ticket.

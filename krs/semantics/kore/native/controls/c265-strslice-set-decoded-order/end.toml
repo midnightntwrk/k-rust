@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c265-strslice-set-decoded-order (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand but for start.kore and the finals pattern, which hold an escape and are
+# printed by k-rust-kore's printer through the binding from the decoded strings; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C265-STRSLICE-SET-DECODED-ORDER"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String"); a sort C declared with hook{}("SET.Set")
+whose element{}() attribute names el; symbols cat, el and nil declared with hook{}("SET.concat") at
+(C, C) : C, hook{}("SET.element") at (SortKItem{}) : C and hook{}("SET.unit") at () : C;
+constructors r at (C) : S and k at (T) : SortKItem{}; the one-value axioms of every el-term, every
+r-term and every k-term (none for cat, as in c67-d1-set-order); and k's one-way axiom. No rewrite
+axiom. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signatures pass t405 [ruling.kore] (2)'s test as in c67-d1-set-order: cat, el and nil are
+SET.concat, SET.element and SET.unit, and C has kk:t34-collection-values's values, the finite sets
+of elements of SortKItem{}. T is String's domain by its sort hook.
+The start: r(cat(el(k(L1)), el(k(L2)))), L1 and L2 String literals printed by k-rust-kore's
+canonical printer from their decoded strings: L1 the one code point U+00E9, spelled as the escape
+\xe9, and L2 the one code point U+007A, spelled z. Their values. KORE's lexical syntax decodes \xe9
+to U+00E9 (kore-syntax.md:17-77), so L1 and L2 are two different strings, each literal one element
+and the two apart (t405 [ruling.kore] (3); reason (12)). So k(L1) and k(L2) are one element each
+(k's one-value axiom) and different (an element of both is k of an element of \and(L1, L2) by k's
+one-way axiom, and that conjunction is empty); el(k(L1)) and el(k(L2)) are sets of one item each
+with no item in common, and their cat-term is the set of both items by cat's hook
+(kk:t35-set-concat-overlap [ruling]; t405 [ruling] (A)), as in c67-d1-set-order. The start denotes
+r of that set, one element by r's one-value axiom, and no rule applies to it (there is none): the
+end is that one final (kk:t06-final-configuration).
+The end, written in ../SCHEMA.md 2.3's normal form of a library collection (a convention, not a
+ruling): cat's two operands compare by the first difference in SCHEMA 2.3's order, through el and
+k to two \dv of one sort T, which are compared by their decoded strings (SCHEMA 2.3: ends are
+compared by decoded value; k-rust-kore's KoreString holds the decoded string and orders it by code
+point). U+007A comes before U+00E9, so el(k(L2)) comes first: the set is cat(el(k(L2)), el(k(L1))),
+and the end is {r(cat(el(k(L2)), el(k(L1))))}, each literal in its one spelling.
+What this control tells. The spelling of L1 begins with a backslash, U+005C, which comes before z,
+U+007A: an order by the text as written puts el(k(L1)) first, and so does the order the start
+writes, which is therefore not the normal form. An order that stops at an escape answers
+unsupported(KK-WAVE0-S2-DV), as kore.k did before ordText read the decoded string.
+'''
+
+[[end]]
+finals = ['Lblr{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortT{}}("z"))), Lblel{}(Lblk{}(\dv{SortT{}}("\xe9")))))']
