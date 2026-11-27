@@ -4262,8 +4262,10 @@ mod tests {
     /// the point hookless-token-literal: `{k1}` against `{k2}`, `{k1, k2}` against `{k2, k3}`,
     /// and `{a(k1), b(k1)}` against `{a(k2), b(k3)}`, whose every element is separated from the
     /// other set's only by a pair of literals, stop in a strict scope and are `false` under
-    /// `distinct-elements`. A set equal to itself through a literal is `true` under that reading
-    /// (sentence (b)); `Int` sets decide in every scope with no reading.
+    /// `distinct-elements`, as do one-item lists of `k1` and `k2`. Maps binding `k1` to `1` and to
+    /// `2` are `false` with no reading; maps binding `k1` and `k2` stay undecided. A set equal to
+    /// itself through a literal is `true` under that reading (sentence (b)); `Int` sets decide in
+    /// every scope with no reading.
     #[test]
     fn kequal_of_collections_holding_hookless_literals_reads_the_point_only_where_sizes_agree() {
         use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint, ReadingMode};
@@ -4286,12 +4288,14 @@ mod tests {
         let wrapped_sets = set_definition("SortWrapped", "SortWrappedSet");
         let int_sets = set_definition("SortInt", "SortIntSet");
         let key_lists = set_definition("SortKey", "SortList");
+        let key_lists_again = key_lists.clone();
         let key_maps = Arc::new(MapDefinition {
             symbols: symbols.clone(),
             key_sort: Sort::simple("SortKey"),
             value_sort: Sort::simple("SortInt"),
             map_sort: "SortMap".into(),
         });
+        let key_maps_again = key_maps.clone();
         let token =
             |text: &str| Term::domain_value_of(DomainKind::Token, Sort::simple("SortKey"), text);
         let wrap = |name: &str, text: &str| {
@@ -4385,6 +4389,38 @@ mod tests {
             assert_reads(point, DISTINCT_ELEMENTS, &value(false), || {
                 evaluate(&comparison)
             });
+        }
+
+        // Lists of one length compare position by position; maps of one size binding the same
+        // keys compare the values each key binds, in every reading; a key only one map binds
+        // leaves the pair undecided, neither stopping nor reading.
+        let key_list = |text: &str| Term::list(key_lists_again.clone(), vec![token(text)], None);
+        assert_reads(point, DISTINCT_ELEMENTS, &value(false), || {
+            evaluate(&at(key_list("k1"), key_list("k2")))
+        });
+        let key_map = |key: &str, bound: i64| {
+            Term::map(
+                key_maps_again.clone(),
+                vec![(token(key), int_term(BigInt::from(bound)))],
+                None,
+            )
+        };
+        let rebound = at(key_map("k1", 1), key_map("k1", 2));
+        let other_key = at(key_map("k1", 1), key_map("k2", 1));
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || evaluate(&rebound)),
+                Ok((value(false), Vec::new())),
+                "{mode:?}"
+            );
+            assert!(
+                matches!(
+                    in_mode(mode, || evaluate(&other_key)),
+                    Ok((result, readings))
+                        if !matches!(result, BuiltinResult::Value(_)) && readings.is_empty()
+                ),
+                "{mode:?}"
+            );
         }
 
         let one_through_a_literal = at(keys(&["k1", "k2"]), keys(&["k1", "k2"]));
