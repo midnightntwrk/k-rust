@@ -494,7 +494,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
   | .ok k =>
   match Parse.parse k with
   | .error r =>
-    let rs := Parse.refusals k
+    let rs := Parse.configuredRefusals k
     let verdicts :=
       if r.reason == .functionBoundConflict then
         let reject := conflictJson .specFull

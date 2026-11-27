@@ -11,10 +11,6 @@ namespace KCore.Parse
 
 open KoreAML ML
 
-/-- The theory and the diagnostic checks take the same projection of the original text. -/
-def selectedText (k : Kore.Definition) (root : Nat) : Kore.Definition :=
-  { k with modules := (k.selectedModules root).map Prod.fst }
-
 /-- Names in declaration order, with their KORE spelling (including any leading `Sort`). -/
 structure DeclarationNames where
   sorts : List String
@@ -65,28 +61,49 @@ def declarationsInScope (names : DeclarationNames) (items : List Item) : Bool :=
 
 /-- The signature theory on precisely this text. A successful reader certifies the *whole*
 signature. A premise with an out-of-scope reference would refuse the read. -/
-structure DeclarationRead (text : Kore.Definition) : Prop where
-  inScope : declarationsInScope (.ofText text) (Theory.ofDefinition text).signature = true
+structure DeclarationRead (text : Kore.Definition) where
+  names : DeclarationNames
+  items : List Item
+  names_eq : names = .ofText text
+  items_eq : items = (Theory.ofDefinition text).signature
+  inScope : declarationsInScope names items = true
 
 namespace DeclarationRead
 
 variable {text : Kore.Definition}
 
+/-- The arity of a numbered, monomorphic symbol. Both its argument sorts and its result sort
+must resolve in the selected declarations. `CtorSig` records the arity only. -/
+def signature? (d : DeclarationRead text) (f : KCore.Sym) : Option CtorSig :=
+  let base := nRegSyms + d.names.sorts.length
+  if f < base then none else do
+    let decl ← text.symbolDecls[f - base]?
+    let sortId := fun (s : Kore.KSort) => match s with
+      | .ctor h [] => d.names.sort? h.ident.name
+      | _ => none
+    return ⟨f, ← decl.args.mapM sortId, ← sortId decl.result⟩
+
+/-- Neither a registered slot nor a reserved predicate slot yields a symbol signature. -/
+theorem signature?_below {d : DeclarationRead text} {f : KCore.Sym}
+    (h : f < nRegSyms + d.names.sorts.length) : d.signature? f = none := by
+  simp only [signature?, h, ite_true]
+
 /-- The premises supplied by plain declarations, including AML definedness at every variable. -/
-def Γ (_ : DeclarationRead text) : Premises KoreAML.Sym :=
-  itemsPremises (Theory.ofDefinition text).signature
+def Γ (d : DeclarationRead text) : Premises KoreAML.Sym := itemsPremises d.items
 
 /-- Every premise comes from the selected text's settled theory. -/
 theorem stated (d : DeclarationRead text) {φ : KoreAML.P} (h : d.Γ φ) : Spec.specFull text φ := by
   rcases h with ⟨it, hit, eq⟩ | hdef
-  · exact .inl (.inl ⟨it, List.mem_append_left _ (List.mem_append_left _ hit), eq⟩)
+  · rw [d.items_eq] at hit
+    exact .inl (.inl ⟨it, List.mem_append_left _ (List.mem_append_left _ hit), eq⟩)
   · exact .inl (.inr hdef)
 
 /-- Every occurrence in a premise is logical or resolves against a declaration in this scope. -/
 theorem active_of_mem (d : DeclarationRead text) {φ : KoreAML.P} (h : d.Γ φ)
     {σ : KoreAML.Sym} (occurs : σ ∈ psyms φ) : (DeclarationNames.ofText text).active σ = true := by
   rcases h with ⟨it, hit, rfl⟩ | ⟨x, rfl⟩
-  · exact List.all_eq_true.mp (List.all_eq_true.mp d.inScope it hit) σ occurs
+  · rw [← d.names_eq]
+    exact List.all_eq_true.mp (List.all_eq_true.mp d.inScope it hit) σ occurs
   · change σ ∈ [KoreAML.Sym.defined] at occurs
     obtain rfl := List.mem_singleton.mp occurs
     rfl

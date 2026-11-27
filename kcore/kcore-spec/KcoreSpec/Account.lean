@@ -5,7 +5,7 @@
   (`unconsumed`), which the generator requires to be none; and the rules and clauses whose
   `CondDecided` the text leaves owed (`owedCondDecided`, `owedClauseCondDecided`).
 -/
-import KcoreSpec.Parse
+import KcoreSpec.ReadSingleton
 import KcoreSpec.Statements
 import KcoreSpec.UniqLists
 import KcoreSpec.DetachedB
@@ -72,7 +72,7 @@ def initContentFaults (m : Kore.Module) (S : Scan) (E : Env) : List Fault :=
 /-- Every refusal of the text: the prelude's, each sentence `classify` refuses, and the stages'
 on the sentences read: the names, then each production and each rule (all of them), then the
 assembly when those pass. -/
-def refusals (k : Kore.Definition) : List Refusal :=
+def configuredRefusals (k : Kore.Definition) : List Refusal :=
   match k.modules.getLast? with
   | none => [⟨none, "", .noModule, ""⟩]
   | some m =>
@@ -80,6 +80,13 @@ def refusals (k : Kore.Definition) : List Refusal :=
     -- a text that is no valid KORE definition is refused first, at its first violation in the
     -- order of the validity entries (kk:t414-duplicate-declaration reason (5)), as `parse` does
     let invalid := match Kore.valid k with | .error v => [validityRefusal k v] | .ok () => []
+    if let some singleton := importFreeSingleton? k then
+      match invalid with
+      | [] => let (first, rest) := configuredSingletonRefusals k singleton; first :: rest
+      | _ => invalid
+    else if k.modules.dropLast = preludeModules ∧ prefixInScope k = false then
+      invalid ++ [prefixScopeRefusal k]
+    else
     let pre := invalid ++ if k.modules.dropLast = preludeModules then [] else [preludeRefusal k]
     let P := scanCtx m.sentences
     let cls := m.sentences.zipIdx.filterMap fun (s, i) => match classifyShapeIn P s with
@@ -118,6 +125,14 @@ def refusals (k : Kore.Definition) : List Refusal :=
         verdict :: rest.filter (fun q => q.reason != .manyValuedRightSide)
       else stages
     | _, _, _ => pre ++ cls ++ stages
+
+/-- The account of the common reader. A successful declaration scan accounts for every
+sentence in the selected module without running configuration or library checks. -/
+def refusals (k : Kore.Definition) : List Refusal :=
+  match readSingleton? k with
+  | some (.ok _) => []
+  | some (.error (first, rest)) => first :: rest
+  | none => configuredRefusals k
 
 /-- A sort's projection `project:X` whose name the registry numbers is that registry symbol: an
 equation of it that `predProjOK?` accepts is accounted only where no premise of `Γ` names the
