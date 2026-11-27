@@ -1805,8 +1805,23 @@ impl<'d> Context<'d> {
         if switches::active().refute_every_condition {
             return Conditions::Refuted;
         }
+        // The conditions as written, before the simplifier rewrites their conjunction: two that
+        // require one term true and false refute it whatever the term unfolds to
+        // (`conditions.rs`, "guards as written"). Read only where the simplified conjunction
+        // would leave the pair open, so every other answer is the one the simplification gives.
+        let mut written = BTreeSet::new();
+        flatten(Predicate::And(predicates.clone().into()), &mut written);
+        let written = written.into_iter().collect::<Vec<_>>();
+        let definition = self.definition;
+        let open = |equalities: Substitution, conjunction: Option<Predicate>| {
+            if conditions::complementary_as_written(definition, &written) {
+                Conditions::Refuted
+            } else {
+                Conditions::Open(equalities, conjunction)
+            }
+        };
         let Some(simplified) = self.simplify(Predicate::And(predicates.into())) else {
-            return Conditions::Open(Substitution::new(), None);
+            return open(Substitution::new(), None);
         };
         let mut conjuncts = BTreeSet::new();
         flatten(simplified, &mut conjuncts);
@@ -1825,7 +1840,6 @@ impl<'d> Context<'d> {
         // they hold, so each conjunct with the term replaced by the literal holds there too
         // (congruence); simplified again, the conjunction may be refuted (`conditions.rs`,
         // "equality classes").
-        let definition = self.definition;
         let memberships = Arc::clone(&self.memberships);
         if conditions::refuted_by_literals(definition, &memberships, &conjuncts, &mut |predicate| {
             self.simplify(predicate)
@@ -1837,7 +1851,7 @@ impl<'d> Context<'d> {
             Ok([conjunct]) => conjunct,
             Err(conjuncts) => Predicate::And(conjuncts.into()),
         };
-        Conditions::Open(equalities, Some(conjunction))
+        open(equalities, Some(conjunction))
     }
 
     /// The predicate simplified with no assumption and no solver, `None` on a failure or stop:
