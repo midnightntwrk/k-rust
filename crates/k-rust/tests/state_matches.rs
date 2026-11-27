@@ -1472,7 +1472,8 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
 /// `hook-carries` to `builtI` of each pair, three states on a prefix that is not clean. With the
 /// pattern `builtI({X} R)` each reaches under `hook-carries`, its match's own reading: the first
 /// is `firstDirtyReach`, listing it with its path's, and `countReadings` lists it once under
-/// `dirtyReaches`, with no `refuted` key, since the constructor clash at depth zero took none.
+/// `dirtyReaches` and under `matched` (each a count of the two later reaches), with no `refuted`
+/// key, since the constructor clash at depth zero took none.
 /// The contrast: with the pattern `builtI(R)` the states reach taking no reading of their own,
 /// and `countReadings` is omitted although the path took `hook-carries`. In both, the result
 /// without `stateMatches` is the result of the request without `matchStates`.
@@ -1520,7 +1521,7 @@ fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
     let found = matched("builtI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{}))");
     assert_eq!(
         found["countReadings"],
-        serde_json::json!({ "dirtyReaches": carries }),
+        serde_json::json!({ "dirtyReaches": carries, "matched": carries }),
         "{found}"
     );
 

@@ -2657,6 +2657,7 @@ fn state_matches_output<K: WireKore>(
         count_readings: super::CountReadingsOutput {
             refuted: readings_output(found.count_readings.refuted),
             dirty_reaches: readings_output(found.count_readings.dirty_reaches),
+            matched: readings_output(found.count_readings.matched),
         },
         smt_unknowns: found.smt_unknowns,
         stack_stops: found.stack_stops,

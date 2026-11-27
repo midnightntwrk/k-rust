@@ -1623,9 +1623,8 @@ pub struct StateMatchOutput<K = Value> {
 /// there instead, so a strict run lists none. The readings the states' paths took are the run's
 /// own.
 ///
-/// `matched` has no key, since it counts every matched state whatever its verdict, nor have
-/// `smtUnknowns` and `stackStops`, which count answers and stops, not states. Clean reaches
-/// have no count; the count of an `undecided` entry has no key here.
+/// `smtUnknowns` and `stackStops` have no key, since they count answers and stops, not states,
+/// nor has an `undecided` entry's count: an undecided state is no answer.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct CountReadingsOutput {
@@ -1636,12 +1635,17 @@ pub struct CountReadingsOutput {
     /// own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dirty_reaches: Vec<wire::ReadingOutput>,
+    /// Those of the reaches, clean or dirty, counted in `matched` and left without an entry: a
+    /// clean reach `firstCleanReach` replaced or never kept, and a dirty reach after the first
+    /// (so this overlaps `dirtyReaches`, each key listing what its own count rests on).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub matched: Vec<wire::ReadingOutput>,
 }
 
 impl CountReadingsOutput {
     /// Whether no count lists a reading.
     pub fn is_empty(&self) -> bool {
-        self.refuted.is_empty() && self.dirty_reaches.is_empty()
+        self.refuted.is_empty() && self.dirty_reaches.is_empty() && self.matched.is_empty()
     }
 }
 
@@ -5597,6 +5601,7 @@ mod tests {
         assert_typescript_member("StateMatches", "countReadings?: CountReadings");
         assert_typescript_member("CountReadings", "refuted?: ParameterReading[]");
         assert_typescript_member("CountReadings", "dirtyReaches?: ParameterReading[]");
+        assert_typescript_member("CountReadings", "matched?: ParameterReading[]");
         assert_typescript_member("StateMatches", "smtUnknowns?: number");
         assert_typescript_member("StateMatches", "stackStops?: number");
         assert_typescript_member("StateMatch", "depth: number");

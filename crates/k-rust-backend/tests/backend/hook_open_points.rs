@@ -4146,7 +4146,7 @@ mod set_overlap_readings {
     ///
     /// - With the pattern `builtI({X} R)`, a frame beside an element, each state at depth one
     ///   reaches under `hook-carries`, its match's own reading: the first is `firstDirtyReach`,
-    ///   listing it, and the two after it list it under `dirtyReaches`, once. The refutation at
+    ///   listing it, and the two after it list it once under `dirtyReaches` and under `matched`. The refutation at
     ///   depth zero took none, so `refuted` lists nothing.
     /// - With the pattern `builtI({7} R)` each state at depth one is refuted under
     ///   `hook-carries` (an instance whose `R` holds `7` concatenates two sets with an element in
@@ -4235,6 +4235,7 @@ mod set_overlap_readings {
             let first = found.first_dirty_reach.as_ref().expect("a dirty reach");
             assert_eq!(listed(&first.readings), [CARRIES]);
             assert_eq!(listed(&found.count_readings.dirty_reaches), [CARRIES]);
+            assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
             assert_eq!(found.count_readings.refuted, []);
 
             let found = matched(&[1, 2, 3], &apart, proof_agreement);
@@ -4265,6 +4266,7 @@ mod set_overlap_readings {
             let first = found.first_dirty_reach.as_ref().expect("a dirty reach");
             assert_eq!(listed(&first.readings), [CARRIES]);
             assert_eq!(found.count_readings.dirty_reaches, []);
+            assert_eq!(found.count_readings.matched, []);
             assert_eq!(listed(&found.count_readings.refuted), [CARRIES]);
         }
     }

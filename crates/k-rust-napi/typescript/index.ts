@@ -800,15 +800,20 @@ export interface UndecidedStateMatches {
  * whose states have no entry of their own: each key lists the readings of open parameters those
  * states' own matches took in the run's reading mode (never among the run's readings), sorted,
  * each once, and is absent when it lists none. A strict run's match takes none, and a state whose
- * verdict would rest on one is 'undecided-match' there instead. `matched`, `smtUnknowns` and
- * `stackStops` have no key (they count every matched state, answers and stops); the count of an
- * `undecided` entry has none either.
+ * verdict would rest on one is 'undecided-match' there instead. `smtUnknowns` and `stackStops`
+ * have no key (they count answers and stops), nor has an `undecided` entry's count (an undecided
+ * state is no answer).
  */
 export interface CountReadings {
   /** Those of the refuted states (`refuted`). */
   refuted?: ParameterReading[]
   /** Those of the dirty reaches after the first (`dirtyReaches`); `firstDirtyReach` lists its own. */
   dirtyReaches?: ParameterReading[]
+  /**
+   * Those of the reaches, clean or dirty, counted in `matched` and left without an entry: a clean
+   * reach `firstCleanReach` replaced or never kept, and a dirty reach after the first.
+   */
+  matched?: ParameterReading[]
 }
 
 /**

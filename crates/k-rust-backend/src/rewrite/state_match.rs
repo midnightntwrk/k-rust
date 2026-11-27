@@ -77,9 +77,11 @@
 //! ([`StateMatch::readings`]), never the run's. A count is an answer too, and it holds under the
 //! readings the matches of the states it counts took. A state with an entry (the first clean
 //! reach, the first dirty reach, the first undecided state of a reason) lists its own; a
-//! refuted state, and a dirty reach after the first, has none, so the readings of those are kept
-//! with their count ([`StateMatches::count_readings`]). (An undecided state after its reason's
-//! first, and a clean reach not kept, have neither an entry nor a list.) A strict
+//! refuted state, a dirty reach after the first, and a clean reach not kept as the first have
+//! none, so the readings of those are kept with each count that counts them
+//! ([`StateMatches::count_readings`]: `refuted`, `dirty_reaches`, and `matched` for every reach
+//! without an entry). An undecided state after its reason's first is no answer and is not
+//! listed. A strict
 //! run's match takes none, so it decides no state where the verdict would rest on one: a matcher
 //! asks a parameter only where its answer depends on it, and a match that takes no reading there
 //! is left undecided (`undecided-match`). A chain's match takes no reading (a completion
@@ -237,9 +239,8 @@ pub struct StateMatches {
 /// states' verdicts took. Those their paths took are the run's own. Every list is empty in strict
 /// mode, where a verdict that would rest on a reading is undecided instead.
 ///
-/// The other counts need no list: `matched` counts every matched state whatever its verdict,
-/// and `smt_unknowns` and `stack_stops` count answers and stops, not states. Clean reaches have no
-/// count, and the per-reason count of undecided states has no list here.
+/// The other counts need no list: `smt_unknowns` and `stack_stops` count answers and stops, not
+/// states, and an undecided state, counted per reason, is no answer.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct CountReadings {
     /// Those of the refuted states (`refuted`).
@@ -247,12 +248,17 @@ pub struct CountReadings {
     /// Those of the dirty reaches after the first (`dirty_reaches`); the first lists its own
     /// ([`StateMatch::readings`]).
     pub dirty_reaches: Vec<ParameterReading>,
+    /// Those of the reaches, clean or dirty, counted in `matched` and left without an entry: a
+    /// clean reach the first clean reach replaced or never kept, and a dirty reach after the
+    /// first (so these overlap `dirty_reaches`, each list being what its own count rests on).
+    /// Undecided states are no answer and are not listed.
+    pub matched: Vec<ParameterReading>,
 }
 
 impl CountReadings {
     /// Whether no count lists a reading.
     pub fn is_empty(&self) -> bool {
-        self.refuted.is_empty() && self.dirty_reaches.is_empty()
+        self.refuted.is_empty() && self.dirty_reaches.is_empty() && self.matched.is_empty()
     }
 }
 
@@ -394,6 +400,9 @@ pub(super) struct StateMatcher<'a> {
     target: Pattern,
     reader: StateReader<'a>,
     found: StateMatches,
+    /// The kept first clean reach is a state counted in `matched` (not a merged arrival), so its
+    /// readings go to [`CountReadings::matched`] if a later reach replaces it.
+    first_clean_counted: bool,
 }
 
 /// ```toml algorithm-site
@@ -418,6 +427,7 @@ impl<'a> StateMatcher<'a> {
                 reading_mode,
             ),
             found: StateMatches::default(),
+            first_clean_counted: false,
         }
     }
 
@@ -430,10 +440,20 @@ impl<'a> StateMatcher<'a> {
     }
 
     /// Keep `reach` as the first clean reach unless one is kept already (which, matching not
-    /// being over, holds a term-level `\and`) and `reach` is no better.
-    fn keep_clean(&mut self, reach: StateMatch) {
+    /// being over, holds a term-level `\and`) and `reach` is no better. `counted` says whether
+    /// `reach` is counted in `matched` (a merged arrival is not); a counted reach left without an
+    /// entry, `reach` not kept or the reach it replaces, lists its readings under
+    /// [`CountReadings::matched`].
+    fn keep_clean(&mut self, reach: StateMatch, counted: bool) {
         if self.found.first_clean_reach.is_none() || !reach.term_conjunction {
-            self.found.first_clean_reach = Some(reach);
+            let counted = std::mem::replace(&mut self.first_clean_counted, counted);
+            if let Some(replaced) = self.found.first_clean_reach.replace(reach)
+                && counted
+            {
+                add_readings(&mut self.found.count_readings.matched, &replaced.readings);
+            }
+        } else if counted {
+            add_readings(&mut self.found.count_readings.matched, &reach.readings);
         }
     }
 
@@ -467,13 +487,14 @@ impl<'a> StateMatcher<'a> {
         match verdict {
             Verdict::Reach { term_conjunction } => {
                 if clean(diagnostics) {
-                    self.keep_clean(state(term_conjunction));
+                    self.keep_clean(state(term_conjunction), true);
                 } else {
                     self.found.dirty_reaches += 1;
                     if self.found.first_dirty_reach.is_none() {
                         self.found.first_dirty_reach = Some(state(term_conjunction));
                     } else {
                         add_readings(&mut self.found.count_readings.dirty_reaches, &readings);
+                        add_readings(&mut self.found.count_readings.matched, &readings);
                     }
                 }
                 MatchMark::Reach {
@@ -528,13 +549,16 @@ impl<'a> StateMatcher<'a> {
         } = mark
             && clean(diagnostics)
         {
-            self.keep_clean(StateMatch {
-                depth,
-                pattern: pattern.clone(),
-                diagnostics: diagnostics.to_vec(),
-                readings,
-                term_conjunction,
-            });
+            self.keep_clean(
+                StateMatch {
+                    depth,
+                    pattern: pattern.clone(),
+                    diagnostics: diagnostics.to_vec(),
+                    readings,
+                    term_conjunction,
+                },
+                false,
+            );
         }
     }
 
@@ -796,13 +820,55 @@ mod tests {
                 .as_ref()
                 .map(|reach| reach.pattern.clone())
         };
-        matcher.keep_clean(reach("a", true));
+        matcher.keep_clean(reach("a", true), true);
         assert!(!matcher.done());
-        matcher.keep_clean(reach("b", true));
+        matcher.keep_clean(reach("b", true), true);
         assert_eq!(kept(&matcher), Some(pattern("a")));
-        matcher.keep_clean(reach("c", false));
+        matcher.keep_clean(reach("c", false), true);
         assert!(matcher.done());
         assert_eq!(kept(&matcher), Some(pattern("c")));
+    }
+
+    /// A clean reach counted in `matched` and left without an entry lists its match's readings
+    /// under `matched`: `b`, which the kept `a` (with a term-level `\and`) keeps out, and `a`,
+    /// which `c` (with none) replaces. The kept `c` lists its own only. The contrast: a merged
+    /// arrival `d`, not counted in `matched`, that is not kept lists nothing.
+    #[test]
+    fn a_clean_reach_left_without_an_entry_lists_its_readings_under_matched() {
+        let solver = crate::smt::NoSolver;
+        let mut matcher = StateMatcher::new(
+            StateMatchOptions {
+                target: pattern("T"),
+                proof_agreement: false,
+                chain: None,
+            },
+            &solver,
+            10,
+            ReadingMode::Default,
+        );
+        let read = |reading: &'static str| ParameterReading {
+            parameter: "hook-at-declared-sort",
+            reading,
+        };
+        let with = |name: &str, term_conjunction: bool, reading: &'static str| StateMatch {
+            readings: vec![read(reading)],
+            ..reach(name, term_conjunction)
+        };
+        matcher.keep_clean(with("a", true, "rest"), true);
+        matcher.keep_clean(with("d", true, "dedup"), false);
+        assert_eq!(matcher.found.count_readings, CountReadings::default());
+        matcher.keep_clean(with("b", true, "hook-carries"), true);
+        assert_eq!(matcher.found.count_readings.matched, [read("hook-carries")]);
+        matcher.keep_clean(with("c", false, "hook-carries"), true);
+        let found = matcher.finish();
+        assert_eq!(found.first_clean_reach.unwrap().pattern, pattern("c"));
+        assert_eq!(
+            found.count_readings,
+            CountReadings {
+                matched: vec![read("hook-carries"), read("rest")],
+                ..CountReadings::default()
+            }
+        );
     }
 
     /// A clean arrival merged into a recorded reaching state shares its verdict, so it is
