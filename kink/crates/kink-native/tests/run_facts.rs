@@ -1143,6 +1143,19 @@ mod kink_tier {
     /// kink's were (v10), ends in one open-point leaf naming `collection-member-order`, which no
     /// verdict reads as an end (one-sided v8), and lists no mark either. Their one-item controls
     /// are unchanged.
+    /// floatrows (2026-11-28; k-rust `d5ed006fc3`, merged by `7d80343976`): the zero difference of
+    /// `-Float` (two equal finite operands of one format, binary64's `0.0 -Float 0.0` excepted,
+    /// which `domains.md`:1553 states) is class `signed-zero`, the registry row
+    /// `float-zero-result-sign` of `kk:t143-float-special-operands`, `rest`: the difference has
+    /// the value 0, which both zeros have, and no sentence gives it a sign; and `/Float` at a zero
+    /// divisor is class `outside-domain` (row `float-zero-divisor`). So K1's zero `1.0 -Float 1.0`
+    /// is no longer read through no open value: `nan(1)`, `mz(1)` and `mx(1)` list `FLOAT.sub`
+    /// `signed-zero` (once per run) before their own class, and `nan(1)` also the zero divisor its
+    /// quotient divides by (`FLOAT.div` `outside-domain`), before `signFloat` of the NaN it
+    /// computes. Each is excluded by its list as before, so no verdict moves; their controls at
+    /// N = 2 subtract 2.0 from 4.0, divide by 2.0 and read no zero, and list nothing. `mz` and `mx`
+    /// negate binary64's `+0.0`, whose negation `-0.0` :1554 states, so they meet no point
+    /// `float-neg-zero` either.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -1156,55 +1169,67 @@ mod kink_tier {
             );
             assert_eq!(exclusions.definition_exclusion(), None);
             let base2string = ("STRING.base2string", "letter-case");
-            let probes = [
-                ("mixed", 1, Some(("FLOAT.add", "float-destination"))),
-                ("mdiv", 1, Some(("FLOAT.div", "float-destination"))),
-                ("nan", 1, Some(("FLOAT.sign", "nan-sign"))),
-                ("mz", 1, Some(("FLOAT.min", "signed-zero"))),
-                ("mx", 1, Some(("FLOAT.max", "signed-zero"))),
-                ("b2s", 255, Some(base2string)),
-                ("lit", 0, Some(base2string)),
-                ("cond", 255, Some(base2string)),
-                ("eqn", 255, Some(base2string)),
-                ("req", 255, Some(base2string)),
-                ("rt", -4, Some(("FLOAT.root", "outside-domain"))),
-                ("keysOne", 1, None),
-                ("choiceOne", 1, None),
-                ("same", 1, None),
-                ("nan", 2, None),
-                ("mz", 2, None),
-                ("mx", 2, None),
-                ("b2s", 9, None),
-                ("cond", 9, None),
-                ("eqn", 9, None),
-                ("req", 9, None),
-                ("i2f", 16_777_216, None),
-                ("i2f", 16_777_217, None),
-                ("i2f", 0, None),
-                ("rt", 4, None),
-                ("rt", 2, None),
+            // floatrows: `1.0 -Float 1.0`, the zero `nan`, `mz` and `mx` build at N = 1, is the
+            // marked zero difference (`signed-zero`, listed once per run), and `nan`'s quotient
+            // the marked zero divisor (`outside-domain`).
+            let zero_difference = ("FLOAT.sub", "signed-zero");
+            let probes: [(_, _, &[(&str, &str)]); 26] = [
+                ("mixed", 1, &[("FLOAT.add", "float-destination")]),
+                ("mdiv", 1, &[("FLOAT.div", "float-destination")]),
+                (
+                    "nan",
+                    1,
+                    &[
+                        zero_difference,
+                        ("FLOAT.div", "outside-domain"),
+                        ("FLOAT.sign", "nan-sign"),
+                    ],
+                ),
+                ("mz", 1, &[zero_difference, ("FLOAT.min", "signed-zero")]),
+                ("mx", 1, &[zero_difference, ("FLOAT.max", "signed-zero")]),
+                ("b2s", 255, &[base2string]),
+                ("lit", 0, &[base2string]),
+                ("cond", 255, &[base2string]),
+                ("eqn", 255, &[base2string]),
+                ("req", 255, &[base2string]),
+                ("rt", -4, &[("FLOAT.root", "outside-domain")]),
+                ("keysOne", 1, &[]),
+                ("choiceOne", 1, &[]),
+                ("same", 1, &[]),
+                ("nan", 2, &[]),
+                ("mz", 2, &[]),
+                ("mx", 2, &[]),
+                ("b2s", 9, &[]),
+                ("cond", 9, &[]),
+                ("eqn", 9, &[]),
+                ("req", 9, &[]),
+                ("i2f", 16_777_216, &[]),
+                ("i2f", 16_777_217, &[]),
+                ("i2f", 0, &[]),
+                ("rt", 4, &[]),
+                ("rt", 2, &[]),
             ];
             let mut failures = Vec::new();
-            let mut judge =
-                |name: String, execution: &AdaptedExecution, mark: Option<(&str, &str)>| {
-                    let listed = execution
-                        .facts()
-                        .implementation_chosen_values
-                        .iter()
-                        .map(|mark| (mark.hook.clone(), mark.class.clone()))
-                        .collect::<Vec<_>>();
-                    let expected = mark
-                        .iter()
-                        .map(|(hook, class)| ((*hook).to_owned(), (*class).to_owned()))
-                        .collect::<Vec<_>>();
-                    let exclusion = exclusions.run_exclusion(execution);
-                    eprintln!("{name}: {listed:?} {exclusion:?}");
-                    if listed != expected
-                        || exclusion != mark.map(|_| Exclusion::ImplementationChosenValue)
-                    {
-                        failures.push(format!("{name}: {listed:?} {exclusion:?}"));
-                    }
-                };
+            let mut judge = |name: String, execution: &AdaptedExecution, marks: &[(&str, &str)]| {
+                let listed = execution
+                    .facts()
+                    .implementation_chosen_values
+                    .iter()
+                    .map(|mark| (mark.hook.clone(), mark.class.clone()))
+                    .collect::<Vec<_>>();
+                let expected = marks
+                    .iter()
+                    .map(|(hook, class)| ((*hook).to_owned(), (*class).to_owned()))
+                    .collect::<Vec<_>>();
+                let exclusion = exclusions.run_exclusion(execution);
+                eprintln!("{name}: {listed:?} {exclusion:?}");
+                if listed != expected
+                    || exclusion
+                        != (!marks.is_empty()).then_some(Exclusion::ImplementationChosenValue)
+                {
+                    failures.push(format!("{name}: {listed:?} {exclusion:?}"));
+                }
+            };
             for (symbol, argument, mark) in probes {
                 let execution = run(&side, &module, call(symbol, argument));
                 judge(format!("{symbol}({argument})"), &execution, mark);
@@ -1215,7 +1240,7 @@ mod kink_tier {
             let mut stop_failures = Vec::new();
             for symbol in ["keys", "vals", "s2l", "choiceMap", "choiceSet"] {
                 let execution = run(&side, &module, call(symbol, 1));
-                judge(format!("{symbol}(1)"), &execution, None);
+                judge(format!("{symbol}(1)"), &execution, &[]);
                 let read = execution
                     .leaves()
                     .iter()
@@ -1238,7 +1263,7 @@ mod kink_tier {
                     stop_failures.push(format!("{symbol}(1) default: {read:?} {execution:?}"));
                 }
                 let execution = strict_run(&side, &module, call(symbol, 1));
-                judge(format!("{symbol}(1) strict"), &execution, None);
+                judge(format!("{symbol}(1) strict"), &execution, &[]);
                 let stops = execution
                     .leaves()
                     .iter()
@@ -1266,7 +1291,7 @@ mod kink_tier {
             )
             .unwrap();
             let execution = run(&side, &module, seeded);
-            judge("done(hex(255))".to_owned(), &execution, Some(base2string));
+            judge("done(hex(255))".to_owned(), &execution, &[base2string]);
             // `#read` without a console: unsupported, not a class value.
             let execution = run(&side, &module, call("rd", 3));
             let facts = execution.facts();

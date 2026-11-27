@@ -262,7 +262,11 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// KINK-17/2) could return `Some` there; since GAP K1 it also returns `Some` for 25 more hooks,
 /// not listed here, which the test `implementation_chosen_hooks_are_k_rusts` lists
 /// (`K_RUST_GAP_K1_HOOKS`); the census keeps the byte conversions among them, and, since rtb2
-/// RTB2-1, none of the crypto hooks ([`K_RUST_CRYPTO_CONTRACT_HOOKS`]).
+/// RTB2-1, none of the crypto hooks ([`K_RUST_CRYPTO_CONTRACT_HOOKS`]). Since k-rust floatrows
+/// (`d5ed006fc3`, the marked `rest` rows of `kk:t143-float-special-operands`) it also returns
+/// `Some` for `FLOAT.abs`, `FLOAT.neg` and `FLOAT.floor` of an infinity and the first two of a
+/// NaN, for `FLOAT.div` at a zero divisor and for `FLOAT.sub`'s zero difference; the first three
+/// are not listed here either (the test's `K_RUST_FLOATROWS_HOOKS`), and none is a census hook.
 /// Those of 8f8ad57c5 are the match arms (`MAP.keys_list`, `MAP.values`, `SET.set2list`,
 /// `MAP.choice`, `SET.choice`, `STRING.base2string`, `SUBSTITUTION.substOne`, `IO.read`), the six
 /// Float operations `float::mixed_destination` reads (`BinaryOperation::of`), `FLOAT.sign`
