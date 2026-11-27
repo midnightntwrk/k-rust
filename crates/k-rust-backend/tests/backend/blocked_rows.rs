@@ -405,36 +405,3 @@ fn a_cell_injected_into_its_collection_sort_is_refuted_by_a_collection_pattern()
         "{under_kitem:?}"
     );
 }
-
-/// float-abs-zero (pending): `absFloat` of either zero is `+0.0` (its sign bit is clear) at
-/// binary64 and binary32, in both modes, with no mark and no reading. K's text states the
-/// value 0 at both zeros and no sign (kk:t143-float-special-operands).
-#[test]
-fn absolute_value_of_a_zero_is_positive_zero_unmarked() {
-    let definition = load(
-        r#"
-  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-  hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
-  hooked-symbol absFloat{}(SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.abs")]
-  hooked-symbol signFloat{}(SortFloat{}) : SortBool{} [function{}(), total{}(), hook{}("FLOAT.sign")]
-  sort SortC{} []
-  symbol go{}(SortFloat{}) : SortC{} [constructor{}()]
-  symbol done{}(SortBool{}) : SortC{} [constructor{}()]
-  axiom{} \rewrites{SortC{}}(
-      \and{SortC{}}(go{}(F:SortFloat{}), \top{SortC{}}()),
-      \and{SortC{}}(done{}(signFloat{}(absFloat{}(F:SortFloat{}))), \top{SortC{}}())
-  ) [label{}("go")]
-"#,
-    );
-    let positive = internal_term(&definition, r#"done{}(\dv{SortBool{}}("false"))"#);
-    for zero in ["0.0", "-0.0", "0.0f", "-0.0f"] {
-        let initial = format!(r#"go{{}}(\dv{{SortFloat{{}}}}("{zero}"))"#);
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            assert_eq!(
-                leaves(&definition, &initial, mode),
-                vec![(true, positive.clone(), 0)],
-                "{zero} {mode:?}"
-            );
-        }
-    }
-}

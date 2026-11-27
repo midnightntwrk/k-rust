@@ -172,6 +172,18 @@ impl OpenPoint {
         parameter: "replaceat-empty-off-range",
     };
 
+    /// kk:t143-float-special-operands, point abs-zero: `absFloat` of `0.0` or `-0.0`, of either
+    /// format krust computes (`builtin::float`).
+    pub const FLOAT_ABS_ZERO: Self = Self {
+        parameter: "float-abs-zero",
+    };
+
+    /// kk:t143-float-special-operands, point neg-zero: `--Float` of a zero other than binary64's
+    /// `0.0`, whose negation `domains.md`:1554 states (`builtin::float`).
+    pub const FLOAT_NEG_ZERO: Self = Self {
+        parameter: "float-neg-zero",
+    };
+
     /// kk:t411-rewrite-free-set-variable: a step through a rewrite axiom whose left side holds a
     /// set variable. Every model has the diagonal step, the set variable bound to the matched
     /// singleton; under `model-condition` a model may add cross edges, witnessed by a larger set,
@@ -314,6 +326,18 @@ pub(crate) const ZERO: &str = "zero";
 /// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
 /// `DEST` with its last `N` bytes replaced.
 pub(crate) const DESCRIPTION: &str = "description";
+/// kk:t143-float-special-operands' reading `abs-positive-zero` (point abs-zero): `absFloat` of
+/// either zero is the datum without its sign, the positive zero of the operand's format.
+pub(crate) const ABS_POSITIVE_ZERO: &str = "abs-positive-zero";
+/// kk:t143-float-special-operands' reading `keeps-zero` (point abs-zero): `absFloat` gives back
+/// each zero itself, neither being below 0.
+pub(crate) const KEEPS_ZERO: &str = "keeps-zero";
+/// kk:t143-float-special-operands' reading `neg-flip-zero` (point neg-zero): `--Float` of a zero
+/// is the zero of the other sign of its format.
+pub(crate) const NEG_FLIP_ZERO: &str = "neg-flip-zero";
+/// kk:t143-float-special-operands' reading `neg-keeps-zero` (point neg-zero): `--Float` gives
+/// back the zero itself where the text does not state its negation.
+pub(crate) const NEG_KEEPS_ZERO: &str = "neg-keeps-zero";
 /// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t441-mint-division-by-zero):
 /// the reading that states a value where one of its picks states one at the instance, and
@@ -632,6 +656,69 @@ pub const PARAMETERS: &[Parameter] = &[
         point: None,
         readings: &["letter", "description", "rest"],
         choice: Choice::Default("description"),
+    },
+    Parameter {
+        name: "float-abs-zero",
+        entry: "kk:t143-float-special-operands",
+        point: Some("abs-zero"),
+        readings: &["rest", "abs-positive-zero", "keeps-zero"],
+        choice: Choice::Default("abs-positive-zero"),
+    },
+    Parameter {
+        name: "float-abs-infinity",
+        entry: "kk:t143-float-special-operands",
+        point: Some("abs-infinity"),
+        readings: &["rest", "abs-infinity"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-abs-nan",
+        entry: "kk:t143-float-special-operands",
+        point: Some("abs-nan"),
+        readings: &["rest", "abs-nan"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-neg-zero",
+        entry: "kk:t143-float-special-operands",
+        point: Some("neg-zero"),
+        readings: &["rest", "neg-flip-zero", "neg-keeps-zero"],
+        choice: Choice::Default("neg-flip-zero"),
+    },
+    Parameter {
+        name: "float-neg-infinity",
+        entry: "kk:t143-float-special-operands",
+        point: Some("neg-infinity"),
+        readings: &["rest", "neg-infinity"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-neg-nan",
+        entry: "kk:t143-float-special-operands",
+        point: Some("neg-nan"),
+        readings: &["rest", "neg-nan"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-zero-result-sign",
+        entry: "kk:t143-float-special-operands",
+        point: Some("zero-result-sign"),
+        readings: &["rest", "signed-limits", "nan-and-negative-zero"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-zero-divisor",
+        entry: "kk:t143-float-special-operands",
+        point: Some("zero-divisor"),
+        readings: &["rest", "signed-limits", "nan-and-negative-zero"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-floor-infinity",
+        entry: "kk:t143-float-special-operands",
+        point: Some("floor-infinity"),
+        readings: &["rest", "signed-limits", "nan-and-negative-zero"],
+        choice: Choice::Default("rest"),
     },
 ];
 

@@ -182,5 +182,108 @@ class Agreement(unittest.TestCase):
         self.assertTrue(any('one table per point' in f for f in faults), faults)
 
 
+POINTED = {'first-a': ['first'], 'first-b': ['first'], 'second-a': ['second'], 'second-b': ['second'],
+           'rest': ['first', 'second']}
+
+
+def pointed(eid, default, points=None, extra=()):
+    """An entry of several points: each reading with its points (POINTED, or `points`), and readings
+    `extra` of no point."""
+    out = entry(eid, default)
+    for r in out['reading']:
+        r['points'] = (points or POINTED)[r['name']]
+    out['reading'] += [{'name': n} for n in extra]
+    return out
+
+
+def single(parameter, reading, point):
+    return {'parameter': parameter, 'point': point, 'reading': reading, 'decided_by': 'KCore',
+            'reason': 'KCore\'s reason.'}
+
+
+class Points(unittest.TestCase):
+    """A [[reading]]'s points (SCHEMA.md 2.4, "Several points"): a point's readings are those whose
+    points name it, and a [[default]] table's reading or picks are among them."""
+
+    def test_readings_of_a_point(self):
+        e = pointed(OWN, [FIRST, SECOND], extra=['joint'])
+        self.assertEqual(check.readings_of_point(e, 'first'), ['first-a', 'first-b', 'rest'])
+        self.assertEqual(check.readings_of_point(e, 'second'), ['second-a', 'second-b', 'rest'])
+        self.assertEqual(check.readings_of_point(e, 'third'), [])
+
+    def test_tagged_entry_passes(self):
+        self.assertEqual(check.points_faults(pointed(OWN, [FIRST, SECOND], extra=['joint'])), [])
+
+    def test_plain_reading_default_of_its_point(self):
+        tables = [single('first-special', 'first-a', 'first'), single('second-special', 'rest', 'second')]
+        self.assertEqual(check.points_faults(pointed(OWN, tables)), [])
+
+    def test_default_reading_of_another_point(self):
+        tables = [single('first-special', 'second-a', 'first')]
+        faults = check.points_faults(pointed(OWN, tables))
+        self.assertTrue(any("'second-a' is no reading of point first" in f for f in faults), faults)
+
+    def test_default_reading_of_no_point(self):
+        tables = [single('first-special', 'joint', 'first')]
+        faults = check.points_faults(pointed(OWN, tables, extra=['joint']))
+        self.assertTrue(any("'joint' is no reading of point first" in f for f in faults), faults)
+
+    def test_pick_of_another_point(self):
+        tables = [table('first-special', ['first-a', 'second-a'], point='first')]
+        faults = check.points_faults(pointed(OWN, tables))
+        self.assertTrue(any("'second-a' is no reading of point first" in f for f in faults), faults)
+
+    def test_points_beside_a_single_default(self):
+        faults = check.points_faults(pointed(ONE, table('one-special', ['first-a', 'rest'])))
+        self.assertTrue(any('beside [default]' in f for f in faults), faults)
+
+    def test_points_form(self):
+        for bad in ([], ['first', 'first'], ['Zero Point'], 'first', ['t143-zero']):
+            points = dict(POINTED, rest=bad)
+            faults = check.points_faults(pointed(OWN, [FIRST], points=points))
+            self.assertTrue(any('reading[4].points' in f for f in faults), (bad, faults))
+
+    def test_points_declared_by_tables_or_rows(self):
+        self.assertEqual(check.open_point_faults(pointed(OWN, [FIRST, SECOND]), ROWS), [])
+
+    def test_point_declared_by_an_undecided_row_only(self):
+        rows = [ROWS[0], {'name': 'second-special', 'entry': f'kk:{OWN}', 'point': 'second',
+                          'status': 'undecided', 'reason': 'Not yet.'}]
+        self.assertEqual(check.open_point_faults(pointed(OWN, [FIRST]), rows), [])
+
+    def test_point_declared_nowhere(self):
+        points = dict(POINTED, rest=['first', 'second', 'third'])
+        faults = check.open_point_faults(pointed(OWN, [FIRST, SECOND], points=points), ROWS)
+        self.assertTrue(any("names 'third', the point of no [[default]] table" in f for f in faults), faults)
+
+
+class ReadingIds(unittest.TestCase):
+    """Reading ids (SCHEMA.md 2.4, "Reading ids"): kk:<entry>#<reading> at an entry of one point,
+    kk:<entry>/<point>#<reading> at an entry of several."""
+
+    def test_forms(self):
+        self.assertEqual(check.reading_id(ONE, 'rest'), f'kk:{ONE}#rest')
+        self.assertEqual(check.reading_id(OWN, 'rest', 'first'), f'kk:{OWN}/first#rest')
+
+    def test_one_point(self):
+        ids = check.reading_ids(entry(ONE, table('one-special', ['first-a', 'rest'])))
+        self.assertEqual(ids, [(f'kk:{ONE}#{n}', ONE, n) for n in READINGS])
+
+    def test_several_points(self):
+        ids = check.reading_ids(pointed(OWN, [FIRST, SECOND], extra=['joint']))
+        want = [(f'kk:{OWN}/first#first-a', f'{OWN}/first', 'first-a'),
+                (f'kk:{OWN}/first#first-b', f'{OWN}/first', 'first-b'),
+                (f'kk:{OWN}/second#second-a', f'{OWN}/second', 'second-a'),
+                (f'kk:{OWN}/second#second-b', f'{OWN}/second', 'second-b'),
+                (f'kk:{OWN}/first#rest', f'{OWN}/first', 'rest'),
+                (f'kk:{OWN}/second#rest', f'{OWN}/second', 'rest')]
+        # joint, of no point yet, has no id
+        self.assertEqual(ids, want)
+
+    def test_several_points_by_tables_alone(self):
+        # [[default]] makes an entry of several points: an untagged reading there has no id
+        self.assertEqual(check.reading_ids(entry(OWN, [FIRST])), [])
+
+
 if __name__ == '__main__':
     unittest.main()
