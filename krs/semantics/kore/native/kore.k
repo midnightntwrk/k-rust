@@ -2198,14 +2198,12 @@ module KORE-NATIVE
   rule whyAnswer(noWhy) => unsupported(ticketUnbuilt())
 
   // A run's end, before it is an answer (endAnswer): the finals reached, as a Set and as a List in
-  // the order they were reached (the List serves the comparison of two runs' ends, section 8, so
-  // that no rule matches the Set); no model, by no entry yet (noModelEnd) or by a settled entry
-  // (noModelEndAt); the Set of the entries whose readings give different ends (openEnd, section 8);
-  // or another answer.
+  // the order they were reached (the List serves the end's canonical form, endInOrder, section 13,
+  // so that no rule matches the Set); no model, by no entry yet (noModelEnd) or by a settled entry
+  // (noModelEndAt); or another answer.
   syntax RunEnd ::= finalsEnd(Set, List)  [symbol(finalsEnd)]
                   | "noModelEnd"          [symbol(noModelEnd)]
                   | noModelEndAt(String)  [symbol(noModelEndAt)]
-                  | openEnd(Set)          [symbol(openEnd)]
                   | stopEnd(Answer)       [symbol(stopEnd)]
   syntax RunEnd ::= endOfEv(EvRes) [function, total, symbol(endOfEv)]
   rule endOfEv(evStop(A:Answer)) => stopEnd(A)
@@ -2217,7 +2215,6 @@ module KORE-NATIVE
   rule endAnswer(finalsEnd(Fs, _)) => done(Fs)
   rule endAnswer(noModelEnd) => noModelAnswer()
   rule endAnswer(noModelEndAt(Id)) => nomodel(Id)
-  rule endAnswer(openEnd(S)) => open(S)
   rule endAnswer(stopEnd(A:Answer)) => outAnswer(A)
   // A named silence, met at a point without a fork, gives only a lower bound on the open set: its
   // readings were not run to their ends, and under one of them another entry could bear. So it is
@@ -2386,10 +2383,10 @@ module KORE-NATIVE
   rule residStepBy(_, _) => why(unsupported(ticketUnbuilt())) [owise]
 
   // A fork (section 8): the state runs to its end under each reading of the parameter in turn, and
-  // the ends are combined (endsOf). Each reading's end is compared as it is written, each final in
-  // the canonical form (endsInOrder, section 13; INTEG-C, a defect a8 confirmed): a collection value
-  // stands as its object term in the order it was built (section 12), and two readings that give one
-  // Set in two operand orders give one end, not two that a match cannot tell apart.
+  // the ends are combined (endsOf; every fork is of one reading, a mark, so the end is the one
+  // reading's). Each end is written with each final in the canonical form (endsInOrder, section
+  // 13; INTEG-C, a defect a8 confirmed): a collection value stands as its object term in the order
+  // it was built (section 12).
   rule <k> fork(Pm, ListItem(R) Rds, St) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, .List) ... </k>
   rule <k> ended(E:RunEnd) ~> branch(Pm, ListItem(R) Rds, St, Es) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, Es ListItem(E)) ... </k>
   rule <k> ended(E:RunEnd) ~> branch(Pm, .List, St, Es) => ended(endsOf(cxFa(ctxOfState(St)), Pm, endsInOrder(Sy, At, Es ListItem(E)))) ... </k>
@@ -2796,8 +2793,7 @@ module KORE-NATIVE
   //     interim, and two settled ones the lesser id;
   //   - two opens give the union of their sets (openAt), each a lower bound (outAnswer); the union
   //     commutes.
-  // endsOf (section 8) reads the ends of one parameter's readings by the same cases: an unsupported
-  // reading's ticket, else a reading ending in a named silence a lower bound.
+  // The stops of t409's live classes combine by the same cases (stopsOfClasses, below).
   syntax Int ::= evRank(EvRes) [function, total, symbol(evRank)]
   rule evRank(evNeeds(_, _)) => 7
   rule evRank(evStop(A:Answer)) => #if isUnsupported(A) #then 5 #else 1 +Int whyRank(why(A)) #fi
@@ -3567,12 +3563,15 @@ module KORE-NATIVE
   // ---------------------------------------------------------------- 8. readings and ends
   //
   // An open point is open only where its readings give different ends (../SCHEMA.md 2.3,
-  // `open`). So at the first point where a parameter bears, the run forks: the state runs to its
-  // end under each reading (fork, branch), and the ends are compared (endsOf). The parameters:
+  // `open`). The run forks on no open point's readings: a fork (fork, branch) is of one reading,
+  // a mark the rest of the run is under (pResid, pNarrow; evNeeds is made by these alone, section
+  // 7), and its end is the end (endsOf).
+  // The parameters:
   //   pNum(I, Id): the number of the equation axiom at place I, whose marks leave it open:
   //     Id kk:t409-priority-not-numeral (a priority attribute of another form; its readings
   //     unread-is-50, unstated and as-integer, kk:t409 [ruling.kore], read of the equation by its
-  //     reason (6)). Its readings are numbers (numReadings). Marks stating two or more numbers
+  //     reason (6)). Its values are numbers, one of each class (numReadings), each set in turn
+  //     while the application is valued (classVals, section 7), not forked on. Marks stating two or more numbers
   //     (kk:t410-two-priority-attributes, kk:t425-eq-owise-beside-another-priority) take the
   //     registry's decided defaults, the least candidate, and fork on none (eqDecidedNum, section 6);
   //   (pNonExec, kk:t214-eq-nonexec-owise's fork, is gone since KD-DECIDE4: the registry decides
@@ -3581,8 +3580,6 @@ module KORE-NATIVE
   //     (false), one reading for the text. Only a hypothesis fixes it (section 14); with none the
   //     run takes the registry's decided default, applied-blocks (blocksDefault, at the step's
   //     stepEmpty), and no fork is made on it.
-  // A fork is made wherever the parameter may bear (an over-approximation): the comparison of
-  // the ends then tells where it does, and none that bears is missed.
   syntax Param ::= pNum(Int, String) [symbol(pNum)]
                  | "pBlocks"         [symbol(pBlocks)]
   // pResid(T) is no open point: it marks the application T as a residual (section 7, residual),
@@ -3642,8 +3639,8 @@ module KORE-NATIVE
   // above 0), each sibling number, one between two that leave a gap, and one above the largest;
   // and 0, the least natural number, which is of the first class or q1 itself, so that an equation
   // with no sibling still has one number to run at. These are interpretations of one reading, not
-  // readings: their ends combine as unstatedEnds does (rule [t409-unstated-ends], below), never as
-  // the readings of an open point. Computed in every run, the strict run included; no hypothesis
+  // readings: their values combine at the application (rule [t409-unstated-ends], section 7),
+  // never as the readings of an open point. Computed in every run, the strict run included; no hypothesis
   // of t409 is read. The alternatives are edits of this rule: unread-is-50 (50, or 200 where
   // owise{}() stands; t409-unread-is-50-taken) and as-integer (the signed integer the argument
   // states, which may lie below 0, where it states one; t409-as-integer-taken, which asIntOf
@@ -3695,144 +3692,38 @@ module KORE-NATIVE
   rule signedIntOf(C, D) => ListItem(String2Int(D)) requires C ==String "+"
   rule signedIntOf(_, _) => .List [owise]
 
-  // The ends of the runs of one parameter Pm, in the order they ran, combined. The one parameter a
-  // run forks on is t409's pNum (numNeedBy, from numOpen), and a second open number is unsupported
-  // (numNeedBy, pAnyNum), so no fork nests and no run's end is itself open: each is finals, no
-  // model, or no end (stopEnd). They combine by rule [t409-unstated-ends] below, which uses endsBy:
-  //   - An end that is no end (a named silence, or unsupported): combined as worseEv combines two
-  //     operands (section 7): an unsupported run gives its ticket; otherwise the silences give only
-  //     a lower bound on the open set, partialAnswer.
-  //   - Every run reaches no model: one no model (constEnds at cmpSame, keptEnd, NOMODEL).
-  // endsOf's [owise] rule is the combination of an open point's readings (Q3 of the design note, as
-  // KCore and k-rust-a8 settled it: open stands only where the readings give different ends); no
-  // parameter reaches it while t409 is the one fork. Before KDROWS3 two readings that ended
-  // differently gave open of Pm's entry (constEnds at cmpDiffer), and one reading whose end was
-  // open beside others gave its set and Pm's entry (endsBy at one open end); no run reached either
-  // once t409's fork became one reading's interpretations, and both were removed. The RunEnd
-  // openEnd stays: endAnswer reads it, and the mutation open-wherever-a-parameter-forks writes it.
-  // No model is an end (../SCHEMA.md 2.3, nomodel), the same as another no model and different
-  // from every finals; the id a kept no model carries is the runs' common one, else none (NOMODEL).
+  // The end of a fork (section 5, fork, branch): the end of the run under the parameter's one
+  // reading. Every fork is of one reading (evNeeds is made by residual's pResid and by
+  // classesLive's pNarrow, section 7, each with one reading), so no fork compares ends: t409's
+  // classes are interpretations of one reading, combined at the application (numNeedBy,
+  // classesAt, rule [t409-unstated-ends], section 7), and no other point forks (the registry
+  // decides t410, t425, t214, t03). Before KDRESID3 endsOf also combined the ends of several
+  // readings (endsBy, constEnds, and their comparison by what the ends denote); no run reached it
+  // once t409's fork was gone (KDROWS3c), and it was deleted. The [owise] rule is no reading:
+  // where no fork reaches it, it names the undecided ends' ticket.
+  // No model is an end (../SCHEMA.md 2.3, nomodel); the id a kept no model carries is the common
+  // one of every class, else none (NOMODEL).
   syntax RunEnd ::= endsOf(Facts, Param, List)              [function, total, symbol(endsOf)]
-                  | constEnds(Facts, Param, List, Cmp)      [function, total, symbol(constEnds)]
-  syntax Bool ::= anyStopEnd(List) [function, total, symbol(anyStopEnd)]
-  syntax Int  ::= openEnds(List)   [function, total, symbol(openEnds)]
-  syntax EvRes ::= stopsOf(List)   [function, total, symbol(stopsOf)]
-  syntax Answer ::= stopAnswerOf(EvRes) [function, total, symbol(stopAnswerOf)]
-  rule anyStopEnd(.List) => false
-  rule anyStopEnd(ListItem(stopEnd(_)) _) => true
-  rule anyStopEnd(ListItem(_) L) => anyStopEnd(L) [owise]
-  rule openEnds(.List) => 0
-  rule openEnds(ListItem(openEnd(_)) L) => 1 +Int openEnds(L)
-  rule openEnds(ListItem(_) L) => openEnds(L) [owise]
-  rule stopsOf(.List) => vals(.List)
-  rule stopsOf(ListItem(stopEnd(A:Answer)) L) => worseEv(evStop(A), stopsOf(L))
-  rule stopsOf(ListItem(_) L) => stopsOf(L) [owise]
-  rule stopAnswerOf(evStop(unsupported(T))) => unsupported(T)
-  rule stopAnswerOf(evStop(openAt(_))) => partialAnswer()
-  rule stopAnswerOf(_) => unsupported(ticketEndsUndecided()) [owise]
-  rule endsOf(Fa, Pm, Es) => endsBy(Fa, Pm, Es, anyStopEnd(Es), openEnds(Es)) [owise]
   // A residual's mark (pResid, section 7, residual) is one reading, no open point: the run under
   // it is the run, and its end the end.
   rule endsOf(_, pResid(_), ListItem(E:RunEnd)) => E
   rule endsOf(_, pNarrow(_, _, Ds), ListItem(E:RunEnd)) => narrowEnd(E, Ds)
+  rule endsOf(_, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]   // every fork is of one reading: never
   syntax RunEnd ::= narrowEnd(RunEnd, List) [function, total, symbol(narrowEnd)]
   rule narrowEnd(E, ListItem(D:RunEnd) Ds) => keptEnd(D, Ds ListItem(E)) requires isNoModelEnd(E)
   rule narrowEnd(E, _) => E [owise]
-  // kk:t409-priority-not-numeral's decided default, parameter priority-not-a-numeral, reading
-  // kk:t409-priority-not-numeral#unstated (KDROWS3; numReadings's rule [t409-unstated], above):
-  // the ends of the classes of numbers are the ends of interpretations of one reading, so they
-  // combine as one theory's ends do, never as an open point's. A class under which the run reaches
-  // no model holds no model of the text, so the text's models are those of the other classes, and
-  // its end is theirs: where they all end alike, that end; where two differ, the end is conditioned
-  // on the number each interpretation fixes, and a conditioned pattern's normal form is not ruled
-  // (../SCHEMA.md 2.3, "The patterns"), so the answer is silentAnswer's, the interim of a
-  // conditioned end (as at kk:t13-fn-no-equation's rest, rule [t13-rest]); where every class
-  // reaches no model, no model, kept as endsBy keeps it (NOMODEL). A class whose end is no end
-  // gives its ticket, as endsBy gives it. Before KDROWS3 the fork's readings were unstated's
-  // classes with unread-is-50's and as-integer's numbers, and where two ended differently the
-  // answer was open(kk:t409-priority-not-numeral).
-  // Since KDROWS3c no run reaches this rule: numNeedBy no longer forks on pNum, and the classes
-  // are combined at the application (classesAt, section 7, which now carries the label
-  // [t409-unstated-ends]). It and unstatedEnds stay until a lane deletes the fork-end machinery
-  // no run reaches (endsBy, constEnds, allSame and the rest; the moved-answer diff of KDROWS3c,
-  // 168 documents, moved c21 alone).
-  rule endsOf(Fa, pNum(I, Id), Es) => unstatedEnds(Fa, pNum(I, Id), Es, modelEnds(Es))
-    requires Id ==String priorityNotNumeral()
-  syntax List ::= modelEnds(List) [function, total, symbol(modelEnds)]
-  rule modelEnds(.List) => .List
-  rule modelEnds(ListItem(E:RunEnd) L) => #if isNoModelEnd(E) #then modelEnds(L) #else ListItem(E) modelEnds(L) #fi
-  rule modelEnds(ListItem(_) L) => modelEnds(L) [owise]
-  syntax RunEnd ::= unstatedEnds(Facts, Param, List, List) [function, total, symbol(unstatedEnds)]
-                  | unstatedBy(List, Cmp)                  [function, total, symbol(unstatedBy)]
-  rule unstatedEnds(Fa, Pm, Es, .List) => endsBy(Fa, Pm, Es, anyStopEnd(Es), openEnds(Es))
-  rule unstatedEnds(Fa, Pm, Es, Ms) => endsBy(Fa, Pm, Es, true, openEnds(Es)) requires Ms =/=K .List andBool anyStopEnd(Ms)
-  rule unstatedEnds(Fa, _, _, Ms) => unstatedBy(Ms, allSame(Fa, Ms))
-    requires Ms =/=K .List andBool notBool anyStopEnd(Ms) andBool openEnds(Ms) ==Int 0
-  rule unstatedEnds(_, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
-  rule unstatedBy(ListItem(E:RunEnd) _, cmpSame) => E
-  rule unstatedBy(_, cmpDiffer) => stopEnd(silentAnswer())
-  rule unstatedBy(_, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
-  syntax RunEnd ::= endsBy(Facts, Param, List, Bool, Int) [function, total, symbol(endsBy)]
-  rule endsBy(_, _, Es, true, _) => stopEnd(stopAnswerOf(stopsOf(Es)))
-  rule endsBy(Fa, Pm, Es, false, 0) => constEnds(Fa, Pm, Es, allSame(Fa, Es))
-  rule endsBy(_, _, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
-  rule constEnds(_, _, ListItem(E:RunEnd) L, cmpSame) => keptEnd(E, L)   // NOMODEL, below
-  rule constEnds(_, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
-
-  // Two ends compared by what they denote: each final of one is an element of the other's, a
-  // final being one element (it was stepped from or reached as one, the step's one-value facts).
-  // Two finals are one element where they match, two where they are apart (section 4), and
-  // otherwise the comparison is not told.
-  syntax Cmp ::= "cmpSame" [symbol(cmpSame)] | "cmpDiffer" [symbol(cmpDiffer)] | "cmpUndecided" [symbol(cmpUndecided)]
-  syntax Cmp ::= allSame(Facts, List)              [function, total, symbol(allSame)]
-               | allSameAs(Facts, RunEnd, List)    [function, total, symbol(allSameAs)]
-               | sameEnds(Facts, RunEnd, RunEnd)   [function, total, symbol(sameEnds)]
-               | covers(Facts, List, List)         [function, total, symbol(covers)]
-               | elemIn(Facts, KorePattern, List, Cmp) [function, total, symbol(elemIn)]
-               | cmpAnd(Cmp, Cmp)                  [function, total, symbol(cmpAnd)]
   syntax Bool ::= isNoModelEnd(RunEnd) [function, total, symbol(isNoModelEnd)]
   rule isNoModelEnd(noModelEnd) => true
   rule isNoModelEnd(noModelEndAt(_)) => true
   rule isNoModelEnd(_) => false [owise]
-  rule cmpAnd(cmpDiffer, _) => cmpDiffer
-  rule cmpAnd(C, cmpDiffer) => cmpDiffer requires C =/=K cmpDiffer
-  rule cmpAnd(cmpSame, C) => C requires C =/=K cmpDiffer
-  rule cmpAnd(cmpUndecided, C) => cmpUndecided requires C =/=K cmpDiffer
-  rule allSame(_, .List) => cmpSame
-  rule allSame(Fa, ListItem(E:RunEnd) L) => allSameAs(Fa, E, L)
-  rule allSame(_, _) => cmpUndecided [owise]
-  rule allSameAs(_, _, .List) => cmpSame
-  rule allSameAs(Fa, E, ListItem(E2:RunEnd) L) => cmpAnd(sameEnds(Fa, E, E2), allSameAs(Fa, E, L))
-  rule allSameAs(_, _, _) => cmpUndecided [owise]
-  rule sameEnds(Fa, E1, E2)
-    => #if isNoModelEnd(E1) andBool isNoModelEnd(E2) #then cmpSame
-       #else #if isNoModelEnd(E1) orBool isNoModelEnd(E2) #then cmpDiffer
-       #else finalsCmp(Fa, E1, E2) #fi #fi
-  syntax Cmp ::= finalsCmp(Facts, RunEnd, RunEnd) [function, total, symbol(finalsCmp)]
-  rule finalsCmp(Fa, finalsEnd(_, L1), finalsEnd(_, L2)) => cmpAnd(covers(Fa, L1, L2), covers(Fa, L2, L1))
-  rule finalsCmp(_, _, _) => cmpUndecided [owise]
-  rule covers(_, .List, _) => cmpSame
-  rule covers(Fa, ListItem(X:KorePattern) L1, L2) => cmpAnd(elemIn(Fa, X, L2, cmpDiffer), covers(Fa, L1, L2))
-  rule covers(_, _, _) => cmpUndecided [owise]
-  // elemIn(Fa, X, L, C): X matches some element of L (cmpSame); C, cmpDiffer while every element
-  // so far is apart from X, cmpUndecided once one is not told. Apart from all, X differs only if
-  // it denotes an element (valuesIn).
-  rule elemIn(Fa, X:KorePattern, .List, cmpDiffer) => #if valuesIn(Fa, X) ==K noWhy #then cmpDiffer #else cmpUndecided #fi
-  rule elemIn(_, _, .List, C) => C requires C =/=K cmpDiffer
-  rule elemIn(Fa, X:KorePattern, ListItem(Y:KorePattern) L, C) => elemAt(Fa, X, L, C, match(Fa, X, Y))
-  rule elemIn(_, _, _, _) => cmpUndecided [owise]
-  syntax Cmp ::= elemAt(Facts, KorePattern, List, Cmp, Match) [function, total, symbol(elemAt)]
-  rule elemAt(_, _, _, _, matched(_)) => cmpSame
-  rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
-  rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
 
   // ---------------------------------------------------------------- NOMODEL
-  // k-rust-a8's ruling (a), 2026-11-25. Where every reading of Pm ends in no model, sameEnds tells
-  // the ends the same, and the end kept is no model. Its id is a function of the set of the
-  // readings' ends, not of the order they ran in: nomodel(Id) where every reading reaches no model
-  // under the one settled id Id (noModelEndAt(Id)); otherwise, the ids differing or some reading's
-  // no model named by no settled entry (noModelEnd), the interim KK-EQ-NO-MODEL (noModelAnswer).
-  // A finals end kept is the first reading's, which every other reading's matches (sameEnds).
+  // k-rust-a8's ruling (a), 2026-11-25. Where every class of t409's number ends in no model (at
+  // the application, classesAt, or the left-out classes beside the live ones', narrowEnd), the
+  // end kept is no model. Its id is a function of the set of the classes' ends, not of the order
+  // they ran in: nomodel(Id) where every class reaches no model under the one settled id Id
+  // (noModelEndAt(Id)); otherwise, the ids differing or some class's no model named by no settled
+  // entry (noModelEnd), the interim KK-EQ-NO-MODEL (noModelAnswer). keptEnd of another end is it.
   syntax RunEnd ::= keptEnd(RunEnd, List)       [function, total, symbol(keptEnd)]
                   | noModelKept(String, List)   [function, total, symbol(noModelKept)]
   rule keptEnd(noModelEndAt(Id), L) => noModelKept(Id, L)
