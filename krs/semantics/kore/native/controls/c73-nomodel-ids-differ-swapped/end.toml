@@ -14,12 +14,13 @@ Under 40 (priority-attribute): f(a) = b against q's c, no model ruled by kk:t12-
 (t12 [ruling.kore], 3rd bullet). Under 200 (priority-owise): f(a) = c, d steps to c, c to g(a),
 where g1 and g2 state a and e, no model ruled by kk:t210-eq-several-owise. The argument is c72's,
 line for line.
-The end. Two readings reach no model under two different ids, so by k-rust-a8's ruling (a),
-2026-11-25, case 2, the answer is the interim unsupported("KK-EQ-NO-MODEL"), c72's end.
-What this control tells. With c72, that the answer is a function of the set of the readings' ends:
-the reading the first mark states here is priority-owise, whose no model is t210's, so an answer
-that keeps whichever settled id some reading names gives nomodel("kk:t12-eq-priority-owise") here
-and in c72, and one that keeps the first reading's end gives c72 a different end from this one.
+Across the readings. Two readings reach no model under two different ids, so by k-rust-a8's ruling
+(a), 2026-11-25, case 2, a run that forked on t425's point would answer the interim
+unsupported("KK-EQ-NO-MODEL"). No run forks on it now (below), so that is no end of this control;
+t409's equation forks carry the case (native/controls/c129-t409-nomodel-ids-differ).
+What this control tells. With c72, that the strict run's end does not turn on the order the marks
+are written in: the first mark here is owise{}(), whose candidate 200 is priority-owise's, and an
+end read from the first mark would differ from c72's.
 The strict run (KDEFAULTS, k-rust-a8's ruling (A)). As in c72: the registry's policy
 least-candidate for equation-owise-beside-priority gives e1 40 whichever mark is written first,
 no fork is made, f(a) = b against q's c, and the end is nomodel("kk:t12-eq-priority-owise"),

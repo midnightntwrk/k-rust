@@ -25,7 +25,8 @@ KDROWS3): the application stays in the state as written, a residual that denotes
 interpretation, none or one element. Where it is an element other than d's, that state is final;
 where it is d's, d steps to d again and no state is final; where it is none, there is no final
 configuration (above). So the end is the residual under the condition that it is not d's, the one
-conditioned pattern \and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}())): the writing
+conditioned pattern \and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}())) (the form of
+kk:t423-unstated-fact-conditional-end's first pattern): the writing
 convention W1 of ../SCHEMA.md 2.3's conditioned normal form (CONDNF, k-rust-a8's ruling of
 2026-11-28; a match the theory leaves undecided, not taken: the state cut by the left side it may
 meet), its definedness not written (absorption). One list in every model, while the element it

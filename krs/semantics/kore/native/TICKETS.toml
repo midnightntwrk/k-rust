@@ -13,7 +13,8 @@
 # Each row: the ticket, its family, the construct, the kore.k function that produces it, and what
 # answers it. The other tickets of kore.k are no rows: KK-WAVE0-L2, KK-WAVE0-L3-UNSTATED and the
 # equation slice's (README.md, "Interim tickets") each name one construct already, but for
-# KK-EQ-NO-MODEL, a row since NOMODEL (family KK-EQ), whose answer a fork's readings now reach too.
+# KK-EQ-NO-MODEL, a row since NOMODEL (family KK-EQ), whose answer a fork's readings now reach too,
+# and KK-EQ-ENDS-UNDECIDED, a row since KDRESID4 (family KK-EQ), a totality guard no run answers.
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FIXPOINT"
@@ -253,6 +254,15 @@ construct = "no model by no one settled id"
 function = "ticketNoModel"
 prose = "No model at an application the run evaluates where no settled entry kore.k reads names it: a tie of apart values, a right side of two apart values, no value beside a one-value fact, kk:t214-eq-nonexec-owise's outside-order (noModelAnswer). Since NOMODEL also a fork whose readings all end in no model where their ids differ or some reading's no model is named by no settled id (keptEnd, noModelKept; k-rust-a8's ruling (a), 2026-11-25); where every reading names the one settled id, the end is nomodel of it. Waits on an entry that states nomodel there (Q1), and on a no-model answer that carries a set of ids (the ruling's (b))."
 
+# A totality guard (KDRESID4): no decided input answers it.
+
+[[ticket]]
+ticket = "KK-EQ-ENDS-UNDECIDED"
+family = "KK-EQ"
+construct = "no construct: a total function's case no rule builds"
+function = "ticketEndsUndecided"
+prose = "A guard, reached by no decided input. It was the ticket of a fork's readings whose ends kore.k could not compare (a missing apart fact, an unsupported end, two open ends); since KDRESID3 every fork is of one reading (residual's pResid, classesLive's pNarrow) and no ends are compared, so no run answers it. It stands where a total function has no case otherwise: endsOf's [owise] (kore.k section 8: its one caller passes one RunEnd and the Pm of an evNeeds, made only as pResid or pNarrow, which its two rules cover; the argument is the comment beside the rule), classesAt at no class (numReadings gives 0 always), needsOf where anyNeeds held, and evOfEnd beside keptEnd of no-model ends (always one). c20-ends-undecided, which answered it before KDEFAULTS, no longer forks."
+
 # A work ticket (INTEG-F, k-rust-a8's ruling on 918e095adf, 2026-11-27), built by GUARD. No run
 # answers its name: it names work, now done, not an answer.
 
@@ -422,3 +432,14 @@ family = "KRS-RENDER"
 construct = "a several-ends entry's typed reasons"
 function = "none: not a kore.k point"
 prose = "NOT BUILT; no run answers this name. A `several-ends` entry (kink-flow README, `declared_ends`) carries each refusal's item and reason text, but its `reason` is null until kink's format carries each refusal's typed reason: krs-cli's kink/render.rs `declared_of_run_ends` keeps each refusal's item and EndReason.text and drops EndReason.document (RENDER-2, landed 433e13cbb7). RENDER-2's 76d5a37738 removed `declared_of_refusals`, which dropped it there too; its successor for the end document, `declared_class_of`, keeps each refusal's typed reason. Answered when kink's format carries each refusal's typed reason and the renderer passes EndReason.document into it."
+
+# A refusal ticket (k-rust-a8's by-hook audit, krs-exec): krs-exec's refusal
+# ExecError::BuiltinSortHook names it (krs_exec::BUILTIN_SORT_HOOK_TICKET). The audit record is
+# krs/crates/krs-exec/docs/builtin-sort-names.md.
+
+[[ticket]]
+ticket = "KRS-SORTNAME-HOOK"
+family = "KRS-SORTNAME"
+construct = "a sort of a builtin domain's KORE name without that domain's hook, at krs-exec's load"
+function = "none: not a kore.k point"
+prose = "krs-exec reads SortInt, SortBool, SortString, SortBytes, SortFloat, SortMap, SortList and SortSet by name as the builtin domains (console's #ostream descriptor and exit code, declared_ends::bool_value, the value index's builtin sorts and collection builders). A builtin domain is the sort its hook names, keyed on the attribute's string and not on the sort's name (kk:t405-hook-attribute, [ruling] D, [ruling.kore] (1) and (3)), so those reads are the domain's only where the sort of that name carries the domain's hook. krs-exec refuses at load (result_sort_hooks, check_builtin_sort_hooks) a definition that declares such a name with no hook or another hook. krust refuses another builtin's hook on these names at load; the hookless case (a sort SortInt of a text's own, as raw_k! or a hand-built Definition IR can write) loads, and this refusal is what stands there. Answered when krs-exec reads these values by the sort's hook at every site instead of by its name (values.rs's domain_value already does), so that a hookless SortInt is read as a sort of the text's own, whose \\dv is kk:t440-hookless-token-dv's open point."

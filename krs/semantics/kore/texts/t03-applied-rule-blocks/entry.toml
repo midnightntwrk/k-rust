@@ -76,12 +76,14 @@ name = "applied-blocks"
 statement = "Whether a rule applies is decided by its left side and its requires (user_manual.md:1156-1157); the result is one pattern RHS #And ENS (user_manual.md:1166-1167), and what user_manual.md:1161-1163 says of a result emptied by the ensures holds of one emptied by the right side. The first rule applies at a(0), gives nothing, and the second is not tried."
 answer = "a(0) has no successor, and a rule applies to it."
 consequence = "A configuration where rules apply and all their results have no value has no successor; it is not one where no rule can be applied (kk:t06-final-configuration)."
+value = "not-a-value"
 
 [[reading]]
 name = "undefined-rhs-does-not-block"
 statement = "A rule whose right side has no value under its match has been tried and failed (user_manual.md:1711-1713, the third check of user_manual.md:1173); the next priority is tried. A result emptied by the ensures still applies the rule (user_manual.md:1161-1163)."
 answer = "a(0) steps to c(0) alone."
 consequence = "The rule of priority 40 makes no difference at a(0); the reading must take an empty right side and an empty ensures apart, which no sentence does or denies."
+value = "not-a-value"
 
 [ruling.kore]
 statement = '''Each rule is one rewrite axiom; neither names the other, and the first carries priority 40 as an attribute (kore.txt:99-105, 108-114). The right side of the first holds 10 /Int X (kore.txt:104), which denotes nothing at X = 0. So at that instance the first axiom holds only where its left side has no element: the written sentences have no model in which a(0) in the k cell is an element, and state no blocking of one rule by another. The second axiom has the conjunct top beside its left side and no guard (kore.txt:111). So as written it makes c(2) a successor of a(2), where every reading gives b(5) alone.
