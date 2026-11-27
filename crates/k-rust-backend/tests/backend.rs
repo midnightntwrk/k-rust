@@ -61,6 +61,8 @@ mod owise_premise;
 mod parametric_collection_elements;
 #[path = "backend/partial_equation_heads.rs"]
 mod partial_equation_heads;
+#[path = "backend/plain_heads.rs"]
+mod plain_heads;
 #[path = "backend/properties.rs"]
 mod properties;
 #[path = "backend/provided_hooks.rs"]

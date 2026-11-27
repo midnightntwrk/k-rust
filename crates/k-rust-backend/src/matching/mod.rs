@@ -1811,9 +1811,7 @@ impl<'a> Matcher<'a> {
                 None => self.undecided(UndecidedReason::OpenSorts(pattern, subject)),
             };
         }
-        if pattern_is_subsort
-            && (is_function(subject_term) || matches!(subject_term.kind(), TermKind::Variable(_)))
-        {
+        if pattern_is_subsort && self.may_be_injected_from_below(subject_term) {
             let pattern_term =
                 Term::injection(*pattern_source, *subject_source, pattern_term.clone());
             debug_assert_eq!(pattern_term.sort(), subject_term.sort());
@@ -1837,7 +1835,7 @@ impl<'a> Matcher<'a> {
                     Term::injection(*subject_source, *pattern_source, subject_term.clone()),
                 );
             }
-            if is_function(pattern_term) {
+            if self.may_be_injected_from_below(pattern_term) {
                 let subject_term =
                     Term::injection(*subject_source, *pattern_source, subject_term.clone());
                 debug_assert_eq!(pattern_term.sort(), subject_term.sort());
@@ -2738,7 +2736,7 @@ impl<'a> Matcher<'a> {
                 self.bind(variable, subject)
             }
             Ok(false)
-                if (is_function(&subject) || matches!(subject.kind(), TermKind::Variable(_)))
+                if self.may_be_injected_from_below(&subject)
                     && self.sorts.overlap(&subject_sort, &variable.sort) =>
             {
                 self.defer(pattern, subject)
@@ -2801,6 +2799,27 @@ impl<'a> Matcher<'a> {
 
     fn enqueue(&mut self, pattern: Term, subject: Term) {
         self.queue.0.push_back((pattern, subject));
+    }
+
+    /// Whether `term` may denote the injection of a value of a sort strictly below its own, so
+    /// that a subsort arm defers it rather than refuting it. A domain value denotes a value of
+    /// its own sort only, and a free constructor that overloads no other production builds a
+    /// value of its own sort, distinct from every injection into it: neither is such an
+    /// injection. A variable, and an application of any other head (a function, an `anywhere`
+    /// head, a plain or uninterpreted symbol, a macro, an overloaded constructor), may denote
+    /// one, since no fact read of its head excludes it. Injections and collections are refuted
+    /// as before, by their own sorts and kind.
+    fn may_be_injected_from_below(&self, term: &Term) -> bool {
+        match term.kind() {
+            TermKind::Variable(_) => true,
+            TermKind::Application { symbol, .. } => {
+                term.shape() != Shape::Application(HeadRole::FreeConstructor)
+                    || self.definition.is_some_and(|definition| {
+                        definition.overloads().is_overloaded(&symbol.name)
+                    })
+            }
+            _ => false,
+        }
     }
 
     fn defer(&mut self, pattern: Term, subject: Term) -> Result<(), FailReason> {
@@ -3559,7 +3578,7 @@ fn check_stored_duplicate_elements(
 /// Whether `term` is an application of a function-typed symbol (`SymbolType::Function`). This is
 /// a declaration read, not a role: it covers equation heads and function-typed macros and
 /// aliases as well as functions, which is what the matcher's `Evaluate` comparison of two
-/// function-typed applications and its subsort arms test.
+/// function-typed applications tests.
 fn is_function(term: &Term) -> bool {
     matches!(
         term.kind(),
