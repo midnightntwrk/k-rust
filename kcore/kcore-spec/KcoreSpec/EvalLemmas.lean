@@ -114,8 +114,8 @@ theorem EvalTerm.ovl_inv {f : Sym} {ts : List Term} {r : Option GroundTerm}
   | ctor h _ => cases ht; rw [hp.1] at h; cases h
   | hook _ h _ _ _ => cases ht; rw [hp.2.1] at h; cases h
   | param _ _ h _ _ => cases ht; rw [hp.2.2.1] at h; cases h
-  | call _ _ _ _ hf _ => cases ht; rw [hf.isOvl_false] at ho; cases ho
-  | ovlFn _ _ _ _ _ hcov => cases ht; rw [hnf] at hcov; cases hcov
+  | call _ _ _ _ hf _ => cases ht; rw [Eval.isOvl_false hf] at ho; cases ho
+  | ovlFn _ _ _ _ _ hcov => cases ht; simp [CellCollection.fnCover, hnf] at hcov
   | _ => cases ht
 
 theorem EvalTerm.var_inv {i : Nat} {r : Option GroundTerm} (h : EvalTerm c σ (.var i) r) :
