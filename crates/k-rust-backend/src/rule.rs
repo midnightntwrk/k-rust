@@ -5250,20 +5250,7 @@ fn unread_variables(
     existentials: &BTreeSet<Variable>,
     concreteness: &Concreteness,
 ) -> BTreeSet<Variable> {
-    fn visit(term: &Term, occurrences: &mut BTreeMap<Variable, usize>) {
-        if let TermKind::Variable(variable) = term.kind() {
-            *occurrences.entry(variable.clone()).or_default() += 1;
-        }
-        for child in crate::term::immediate_children(term.kind()) {
-            visit(child, occurrences);
-        }
-    }
-    if matches!(concreteness, Concreteness::All(_)) {
-        return BTreeSet::new();
-    }
-    let mut occurrences = BTreeMap::new();
-    visit(lhs, &mut occurrences);
-    if occurrences.is_empty() {
+    if matches!(concreteness, Concreteness::All(_)) || lhs.attributes().variables.is_empty() {
         return BTreeSet::new();
     }
     let mut read = existentials.clone();
@@ -5293,6 +5280,27 @@ fn unread_variables(
             constrained.contains_key(&(Name::from(unmarked), variable.sort))
         }
     };
+    variables_once_and_unread(lhs, &read, constrained)
+}
+
+/// The variables that occur once in `lhs`, are not in `read` (the variables of every other part
+/// of the sentence, free or bound) and are not `constrained`: those whose binding no part of the
+/// sentence reads ([`unread_variables`] for a rule; a claim's, `proof::claim_unread_variables`).
+pub(crate) fn variables_once_and_unread(
+    lhs: &Term,
+    read: &BTreeSet<Variable>,
+    constrained: impl Fn(&Variable) -> bool,
+) -> BTreeSet<Variable> {
+    fn visit(term: &Term, occurrences: &mut BTreeMap<Variable, usize>) {
+        if let TermKind::Variable(variable) = term.kind() {
+            *occurrences.entry(variable.clone()).or_default() += 1;
+        }
+        for child in crate::term::immediate_children(term.kind()) {
+            visit(child, occurrences);
+        }
+    }
+    let mut occurrences = BTreeMap::new();
+    visit(lhs, &mut occurrences);
     occurrences
         .into_iter()
         .filter(|(variable, count)| {

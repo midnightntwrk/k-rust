@@ -781,9 +781,10 @@ impl RuleContext<'_> {
     }
 
     /// Record that this level's match took one instance at `head` beyond its initial match (a
-    /// collection solution's `instance_head`, `matching::CollectionSolution`), unless an instance
-    /// was recorded already: the attempt then applies by one instance ([`by_instance`]), as one
-    /// whose initial match took it does.
+    /// collection solution's instance whose open variables the rule reads,
+    /// `matching::CollectionSolution::read_instance_head`), unless an instance was recorded
+    /// already: the attempt then applies by one instance ([`by_instance`]), as one whose initial
+    /// match took it does.
     fn take_instance(&self, head: Option<crate::term::Name>) {
         if let Some(head) = head
             && !self.instance_taken()
@@ -1499,12 +1500,14 @@ fn recover_by_split(
         // A solution by one instance at a non-free head: the rule applies by it, but another
         // instance may match too, so the solutions are not shown to be every way the rule
         // matches, and a condition false under one of them refutes nothing. The attempt applies
-        // by one instance as a whole ([`by_instance`]).
-        context.take_instance(
-            matches
-                .iter()
-                .find_map(|solution| solution.instance_head.clone()),
-        );
+        // by one instance as a whole ([`by_instance`]). Another instance differs from it only
+        // in its open variables, so where the rule reads none of them (each among its
+        // `unread_variables`) every instance gives the same conditions and successor, and the
+        // solutions decide the attempt as forced ones do.
+        context.take_instance(crate::matching::CollectionSolution::read_instance_head(
+            &matches,
+            &rule.computed_attributes.unread_variables,
+        ));
         return Some(combine_rule_attempts(matches.into_iter().map(|solution| {
             let (substitution, solution_conditions) = solution.matched.into_parts();
             let (substitution, _) = freshen_unbound_rule_variables(
