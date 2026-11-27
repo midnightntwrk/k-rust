@@ -302,6 +302,14 @@ impl Display for AtSort<'_, IndeterminateReason> {
                 formatter,
                 "rule {rule_id} stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})), so the step gives no successors"
             ),
+            IndeterminateReason::UnstatedFact {
+                rule_id,
+                fact: fact @ MissingFact::Injectivity(_),
+            } => write!(
+                formatter,
+                "rule {rule_id} applies by one instance, but deciding where it does not, or that its successors are all of them, needs {fact}, which no sentence states (the named silence {})",
+                fact.silence()
+            ),
             IndeterminateReason::UnstatedFact { rule_id, fact } => write!(
                 formatter,
                 "whether rule {rule_id} applies is unsupported: its match needs {fact}, which no sentence states (the named silence {}), so the step gives no successors",
@@ -340,6 +348,11 @@ impl Display for AtSort<'_, ProofIndeterminateReason> {
                 ClaimIndeterminateReason::Smt(error) => write!(
                     formatter,
                     "the solver failed on whether claim {claim_id} applies to the state: {error}"
+                ),
+                ClaimIndeterminateReason::UnstatedFact(fact) => write!(
+                    formatter,
+                    "claim {claim_id} matched the state by one instance and does not apply there, but deciding that it applies at no other instance needs {fact}, which no sentence states (the named silence {})",
+                    fact.silence()
                 ),
             },
         }
@@ -595,6 +608,10 @@ impl Display for MissingFact {
             Self::OneValue(symbol) => write!(
                 formatter,
                 "that {symbol} has at most one value, as a variable written twice binds one element"
+            ),
+            Self::Injectivity(symbol) => write!(
+                formatter,
+                "that {symbol} is injective, as its match binds the arguments of one instance of the left-hand side"
             ),
         }
     }

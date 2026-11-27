@@ -261,7 +261,7 @@ def hookOpCodes (K : Semantics) (hookOp : Sym) : List Int :=
 
 /-- The reader's names of a semantics, for reading a ground pattern as a term. -/
 def namesOf (c : Semantics) : Parse.Names :=
-  { sorts := c.sortNames, syms := c.symNames, own := c.symNames.filter (regSymNames.contains ·) }
+  CExec.namesOf c
 
 /-- A ground pattern as a value of `c`: read as a term without variables, then evaluated
 (`CExec.evalT`). -/

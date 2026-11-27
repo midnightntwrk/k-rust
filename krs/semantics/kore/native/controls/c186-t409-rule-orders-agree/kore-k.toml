@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c186-t409-rule-orders-agree.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c185-t409-rule-orders-differ's, with one more rewrite axiom s = c => b, with no priority
+#   attribute. At the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
+#   element, no two sharing one; r = a => b with priority{}("-1"), q = a => c and s = c => b. The
+#   start is a.
+#   The numbers. q and s have 50 (kk:t02-step-successors [ruling.kore] (1)). r is of
+#   kk:t409-priority-not-numeral's form beside them, and the registry's decided default unstated gives
+#   it a natural number n no sentence names (KDROWS3, k-rust-a8's ruling (A)). The step reads n only
+#   through its order against 50, so three classes:
+#   - n below 50: r restricts q at a, a's one successor is b; no left side holds b (a, b and c are
+#     pairwise apart), so b is final (kk:t06-final-configuration): the end {b};
+#   - n = 50: r and q both apply at a, its successors b and c; b is final; at c only s's left side
+#     holds it, s applies, and c's one successor is b: the end {b};
+#   - n above 50: q restricts r at a, a's one successor is c; at c, s applies (r's left side a does
+#     not hold c, whatever n), and c's one successor is b: the end {b}.
+#   The end. The classes' first steps differ (b, then b and c, then c), but their ends are one: {b} in
+#   every class, every class reaching a model. Combined as one reading's interpretations (as rule
+#   [t409-unstated-ends] combines an equation's classes), the end is that common end, the same in every
+#   model of the text: {Lblb{}()}. This is the near miss of c185, where the classes' ends differ and the
+#   request is refused: a combination that compared successors rather than ends would refuse here too.
+
+[inputs]
+DEF = { "$file" = "c186-t409-rule-orders-agree.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C186-T409-RULE-ORDERS-AGREE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

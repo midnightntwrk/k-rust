@@ -46,8 +46,11 @@ fn definition(axioms: &str) -> BackendDefinition {
         r#"[]
             module MAIN
                 sort SortS{{}} [hasDomainValues{{}}()]
-                symbol wrap{{}}(SortS{{}}) : SortS{{}}
-                    [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
+                sort SortC{{}} []
+                symbol wrap{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol done{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}()]
                 {axioms}
@@ -57,23 +60,48 @@ fn definition(axioms: &str) -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
+/// `f(a)` and `g(a)`, ground applications of two anywhere heads with no equation, under the
+/// constructor `cell`. With the heads rigid (`functional{}()` beside `anywhere{}()`), once the
+/// simplifier has certified both as normal forms they are two values, so `cell(f(a)) = cell(g(a))`
+/// is false. Re-expected for the plain heads (`anywhere{}()`, `injective{}()`, beside a one-value
+/// sentence) under the never-rigid ruling: `anywhere{}()` adds no sentence (`kk:t490`), so no
+/// normal form of a plain head is apart from another one and the ground equality stays unknown.
+/// The other verdicts are the same under both declarations.
 #[test]
 fn ground_normalized_inequality_is_decided_but_symbolic_inequality_is_not() {
+    for (attributes, rigid) in [
+        ("functional{}(), anywhere{}(), injective{}()", true),
+        ("anywhere{}(), injective{}()", false),
+    ] {
+        ground_inequality_case(attributes, rigid);
+    }
+}
+
+fn ground_inequality_case(attributes: &str, rigid: bool) {
     let syntax = parse_definition(
-        r#"[]
+        &r#"[]
             module MAIN
                 sort SortValue{} [hasDomainValues{}()]
                 sort SortCell{} []
-                symbol f{}(SortValue{}) : SortValue{} [anywhere{}(), injective{}()]
+                symbol f{}(SortValue{}) : SortValue{} [ATTRIBUTES]
                 axiom{R} \exists{R}(Val:SortValue{}, \equals{SortValue{}, R}(f{}(X0:SortValue{}), Val:SortValue{})) []
-                symbol g{}(SortValue{}) : SortValue{} [anywhere{}(), injective{}()]
+                symbol g{}(SortValue{}) : SortValue{} [ATTRIBUTES]
                 axiom{R} \exists{R}(Val:SortValue{}, \equals{SortValue{}, R}(g{}(X0:SortValue{}), Val:SortValue{})) []
                 symbol cell{}(SortValue{}) : SortCell{} [constructor{}(), total{}(), injective{}()]
-            endmodule []"#,
+            endmodule []"#
+            .replace("ATTRIBUTES", attributes),
     )
     .expect("ground inequality definition should parse");
     let definition = BackendDefinition::internalize(&syntax, "MAIN")
         .expect("ground inequality definition should internalize");
+    for head in ["f", "g"] {
+        let head_attributes = &definition.symbols()[head].attributes;
+        assert_eq!(
+            head_attributes.head_role(),
+            crate::term::HeadRole::EquationHead
+        );
+        assert_eq!(head_attributes.has_rigid_normal_forms(), rigid, "{head}");
+    }
     let term = |source: &str| {
         definition
             .internalize_term(&parse_pattern(source).unwrap(), &[])
@@ -102,7 +130,8 @@ fn ground_normalized_inequality_is_decided_but_symbolic_inequality_is_not() {
         term(&format!("cell{{}}(g{{}}({value}))")),
     );
 
-    assert_eq!(predicates_truth(&[ground]), Truth::False);
+    let ground_truth = if rigid { Truth::False } else { Truth::Unknown };
+    assert_eq!(predicates_truth(&[ground]), ground_truth, "rigid {rigid}");
     assert_eq!(predicates_truth(&[unnormalized]), Truth::Unknown);
     assert_eq!(predicates_truth(&[constructors]), Truth::False);
     assert_eq!(predicates_truth(&[symbolic]), Truth::Unknown);
@@ -435,12 +464,12 @@ fn internal_term(definition: &BackendDefinition, source: &str) -> Term {
 fn rhs_disjunction_branches_in_all_and_any_modes() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(\dv{SortS{}}("start")),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \or{SortS{}}(
+                \or{SortC{}}(
                     wrap{}(\dv{SortS{}}("left")),
                     wrap{}(\dv{SortS{}}("right"))
                 )
@@ -483,12 +512,12 @@ fn requires_definedness_unless_the_configuration_is_assumed_defined() {
     let definition = definition(
         r#"
             symbol partial{}(SortS{}) : SortS{} [function{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortS{}}("done")
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("variable-match")]
             "#,
     );
@@ -514,7 +543,7 @@ fn requires_definedness_unless_the_configuration_is_assumed_defined() {
     };
     assert_eq!(
         branch.pattern.term,
-        internal_term(&definition, r#"\dv{SortS{}}("done")"#)
+        internal_term(&definition, r#"done{}(\dv{SortS{}}("done"))"#)
     );
     assert_eq!(
         branch.pattern.constraints,
@@ -544,7 +573,7 @@ fn requires_definedness_unless_the_configuration_is_assumed_defined() {
     };
     assert_eq!(
         assumed_defined.pattern.term,
-        internal_term(&definition, r#"\dv{SortS{}}("done")"#)
+        internal_term(&definition, r#"done{}(\dv{SortS{}}("done"))"#)
     );
     assert!(assumed_defined.pattern.constraints.is_empty());
 }

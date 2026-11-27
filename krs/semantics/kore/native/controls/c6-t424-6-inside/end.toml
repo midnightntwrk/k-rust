@@ -54,4 +54,5 @@ c121-kdprio-owise-above-two, whose stated numbers lie above 200, tells it.
 '''
 
 [[end]]
+defaults = {rule-with-two-priorities = "priority-smaller"}
 finals = ["Lblb{}()"]

@@ -54,7 +54,7 @@ theorem applies_eq {c : Semantics} {r : Rule} (hpre : r.pre = .top) :
       ((((List.range r.vars.length).filter r.leftVars.contains).filterMap ((canonVars c r.vars)[·]?)).map
         KoreAML.Var.kore)
       (.and (srtOf c topCellSort) [Term.kore c (canonVars c r.vars) r.lhs,
-        reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))]) := by
+        reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))]) := by
   simp only [applies, Cond.conj, hpre, Cond.isTop, if_true, List.append_nil]
   rfl
 

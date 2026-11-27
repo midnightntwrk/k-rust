@@ -1,6 +1,10 @@
 use k_rust::definition::{Associativity, Attributes, ProductionItem, Sentence};
 use k_rust::inner::{
-    Grammar, HaltReason, LexingView, NoParseInput, NoParseNotes, ParseError, ShadowedToken,
+    Grammar, HaltReason, LITERAL_FIRST, LexingView, NoParseInput, NoParseNotes, ParseError,
+    ShadowedToken,
+};
+use k_rust::k_rust_backend::{
+    open_point::ParameterReading, registry_rows::LITERAL_EQUAL_PREC_REGEX,
 };
 use k_rust::kast::{Label, Sort, Term};
 
@@ -1419,30 +1423,21 @@ fn literal_beside_regex(
 }
 
 /// A literal token production that writes its own precedence beside a regex that matches the
-/// literal at its whole length, at a higher precedence (`kk:t433-literal-own-prec-before-regex`)
-/// or the same one (`kk:t434-literal-equal-prec-regex`), both unsettled: the text is valid under
-/// each reading, so the program grammar builds, whichever production is registered first, and a
-/// program parse stops at a token the literal spells, the step that depends on the point, with
-/// one headline that names the token and its place, the literal's and the regex's precedences
-/// and the entry, takes no reading, and claims neither that the text is invalid nor that the
-/// readings differ there; each production's site follows it. A program without the token parses.
+/// literal at its whole length at a higher precedence (`kk:t433-literal-own-prec-before-regex`,
+/// unsettled): the text is valid under each reading, so the program grammar builds, whichever
+/// production is registered first, and a program parse stops at a token the literal spells, the
+/// step that depends on the point, with one headline that names the token and its place, the
+/// literal's and the regex's precedences and the entry, takes no reading, and claims neither
+/// that the text is invalid nor that the readings differ there; each production's site follows
+/// it. A program without the token parses.
 #[test]
 fn stops_a_program_parse_at_a_literal_token_with_its_own_prec_beside_a_regex_in_either_order() {
-    for (literal_prec, regex_prec, relation, entry) in [
-        (
-            1,
-            2,
-            "a higher precedence",
-            "kk:t433-literal-own-prec-before-regex (unsettled)",
-        ),
-        (
-            2,
-            2,
-            "the same precedence",
-            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
-             kk:t433-literal-own-prec-before-regex)",
-        ),
-    ] {
+    for (literal_prec, regex_prec, relation, entry) in [(
+        1,
+        2,
+        "a higher precedence",
+        "kk:t433-literal-own-prec-before-regex (unsettled)",
+    )] {
         for regex_first in [false, true] {
             let source = literal_beside_regex(
                 &format!("token, prec({literal_prec})"),
@@ -1501,6 +1496,61 @@ fn stops_a_program_parse_at_a_literal_token_with_its_own_prec_beside_a_regex_in_
                 assert!(shown.starts_with("program as Pgm"), "{shown}");
             }
         }
+    }
+}
+
+/// A literal token production that writes `prec(2)` beside a regex at `prec(2)` that matches it
+/// at its whole length, whichever is registered first: the registry row
+/// `literal-equal-prec-regex` decides literal-first, so `abc` is the literal's token. `kw(abc)`
+/// parses and `name(abc)` is an ordinary failure to parse, naming no entry and halting nowhere,
+/// and both record the reading, on which each answer rests; `name(cab)`, a `Name` under every
+/// reading, records none. The contrast is the regex one precedence higher, where the parse still
+/// stops at `abc` (`kk:t433-literal-own-prec-before-regex`), so the answer's cause is the level
+/// precedences.
+#[test]
+fn a_program_parse_takes_a_literal_level_with_a_regex_by_literal_first_and_records_it() {
+    let literal_first = ParameterReading {
+        parameter: LITERAL_EQUAL_PREC_REGEX,
+        reading: LITERAL_FIRST,
+    };
+    let pgm = Sort::new("Pgm");
+    for regex_first in [false, true] {
+        let source =
+            literal_beside_regex("token, prec(2)", "[a-c]+", "token, prec(2)", regex_first);
+        let parser =
+            main_program_parser(&source).unwrap_or_else(|error| panic!("{source}: {error}"));
+        let parsed = parser
+            .parse(&pgm, "kw(abc)")
+            .unwrap_or_else(|error| panic!("{source}: {error}"));
+        assert_eq!(parsed.readings(), [literal_first], "{source}");
+        let error = parser.parse(&pgm, "name(abc)").unwrap_err();
+        assert!(
+            matches!(*error.error, ParseError::NoParse { .. }),
+            "{source}: {error:?}"
+        );
+        assert_eq!(error.readings, [literal_first], "{source}");
+        let shown = error.to_string();
+        assert!(shown.starts_with("could not parse program"), "{shown}");
+        assert!(!shown.contains("kk:"), "{shown}");
+        let parsed = parser
+            .parse(&pgm, "name(cab)")
+            .unwrap_or_else(|error| panic!("{source}: {error}"));
+        assert_eq!(parsed.readings(), [], "{source}");
+
+        let higher =
+            literal_beside_regex("token, prec(2)", "[a-c]+", "token, prec(3)", regex_first);
+        let parser = main_program_parser(&higher).unwrap_or_else(|error| panic!("{error}"));
+        let error = parser.parse(&pgm, "kw(abc)").unwrap_err();
+        assert!(
+            matches!(*error.error, ParseError::LexingHalt(_)),
+            "{higher}: {error:?}"
+        );
+        assert!(
+            error
+                .to_string()
+                .contains("kk:t433-literal-own-prec-before-regex"),
+            "{error}"
+        );
     }
 }
 

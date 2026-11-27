@@ -179,6 +179,7 @@ fn parse_program_exposes_the_structured_noparse_diagnostic() {
             module: "MAIN".into(),
             start_sort: Sort::new("Start"),
             item_attempt: None,
+            readings: Vec::new(),
             error: Box::new(ParseError::NoParse {
                 position: 3,
                 expected: vec!["\"done\"".into()].into(),

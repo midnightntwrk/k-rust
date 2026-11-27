@@ -301,8 +301,8 @@ theorem rpred_clean_wa_fn {c : Semantics} {D D' : KoreAML.Sym → Prop} {O : Str
 section
 variable {S : String → Prop} {A : String → Kore.Pattern → Prop}
 
-theorem rfrag_reqPat_fn (hB : S ("Sort" ++ "Bool")) : ∀ (r : Option Kore.Pattern), (∀ p, r = some p → KFrag p) →
-    RFragA S A (reqPat KoreAML.R r)
+theorem rfrag_reqPat_fn {c : Semantics} (hB : S ("Sort" ++ c.sortName Srt.bool)) : ∀ (r : Option Kore.Pattern), (∀ p, r = some p → KFrag p) →
+    RFragA S A (reqPat c KoreAML.R r)
   | none, _ => by rw [reqPat]; exact .top
   | some p, h => by rw [reqPat]; exact .equals hB (h p rfl) .dv
 
@@ -315,9 +315,9 @@ theorem rfrag_argsConj_fn : ∀ (l : List (String × Kore.Pattern)) (i : Nat),
       (rfrag_argsConj_fn l (i + 1) fun sp hsp => h sp (List.mem_cons_of_mem _ hsp))
 
 /-- The premise of a clause whose predicate is `\top`: `⌈req = true⌉ ∧ X̄ ∈ p̄`. -/
-theorem rfrag_premise_fn (hB : S ("Sort" ++ "Bool")) {args : List String} {req : Option Kore.Pattern}
+theorem rfrag_premise_fn {c : Semantics} (hB : S ("Sort" ++ c.sortName Srt.bool)) {args : List String} {req : Option Kore.Pattern}
     {pats : List Kore.Pattern} (ha : ∀ s ∈ args, S ("Sort" ++ s)) (hr : ∀ p, req = some p → KFrag p)
-    (hp : ∀ p ∈ pats, KFrag p) : RFragA S A (premise args req pats) := by
+    (hp : ∀ p ∈ pats, KFrag p) : RFragA S A (premise c args req pats) := by
   unfold premise
   exact .and (rfrag_reqPat_fn hB req hr) (rfrag_argsConj_fn _ 0 fun sp hsp =>
     ⟨ha _ (List.of_mem_zip hsp).1, hp _ (List.of_mem_zip hsp).2⟩)
@@ -367,7 +367,7 @@ section
 variable {c : Semantics} {S : String → Prop}
 
 /-- The exclusion of a clause whose predicate is `\top`: `∃ȳ. ⌈req = true⌉ ∧ X̄ ∈ p̄`. -/
-theorem rfrag_exclusion_fn (hB : S ("Sort" ++ "Bool")) (f : Fn) (cl : Clause) (cp : ClausePres)
+theorem rfrag_exclusion_fn (hB : S ("Sort" ++ c.sortName Srt.bool)) (f : Fn) (cl : Clause) (cp : ClausePres)
     (ha : ∀ s ∈ f.args, S ("Sort" ++ c.sortName s)) (hv : ∀ s ∈ cl.vars, S ("Sort" ++ c.sortName s))
     (hpre : cl.pre = .top) : RFrag S (exclusion c f cl cp) := by
   unfold exclusion
@@ -393,14 +393,14 @@ theorem kfrag_foldrExist_fn (S : Kore.KSort) {body : Kore.Pattern} (hb : KFrag b
 no existential variable, and `∃ē. (rhs ∧ ens ∧ post)` beside `\top` where it has some. -/
 theorem kfrag_clauseRhs_fn (c : Semantics) (f : Fn) (cl : Clause) :
     KFrag (clauseRhs c f cl).1 ∧ KFrag (clauseRhs c f cl).2 := by
-  have hens : KFrag (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) :=
+  have hens : KFrag (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) :=
     kfrag_reqPat_fg _ _ fun p hp => by
       obtain ⟨t, -, rfl⟩ := Option.map_eq_some_iff.mp hp
       exact kfrag_kore_fg c _ t
   unfold clauseRhs
   split
   · exact ⟨kfrag_kore_fg c _ _, hens⟩
-  · refine ⟨kfrag_foldrExist_fn _ (.and fun r hr => ?_) _, kfrag_reqPat_fg _ none fun _ h => by cases h⟩
+  · refine ⟨kfrag_foldrExist_fn _ (.and fun r hr => ?_) _, .top⟩
     rcases List.mem_append.mp hr with hr | hr
     · rcases mem_two hr with rfl | rfl
       · exact kfrag_kore_fg c _ _
@@ -411,7 +411,7 @@ theorem kfrag_clauseRhs_fn (c : Semantics) (f : Fn) (cl : Clause) :
 and the clause's right side (`clauseRhs`). -/
 theorem clauseEquation_preTop_fn {f : Fn} {cl : Clause} (h : cl.pre = .top) :
     clauseEquation c f cl =
-      eqnSentence c f (premise (f.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
+      eqnSentence c f (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
           (Term.koreList c (canonVars c cl.vars) cl.pats))
         (clauseRhs c f cl).1 (clauseRhs c f cl).2 := by
   unfold clauseEquation; simp only [withPre_top h]
@@ -421,7 +421,7 @@ premise and the clause's right side (`clauseRhs`). -/
 theorem competingEquation_preTop_fn {f : Fn} {others : List Clause} {cl : Clause} (h : cl.pre = .top) :
     competingEquation c f others cl =
       eqnSentence c f
-        (competingPremise (f.args.map c.sortName) (others.map fun cl' => exclusion c f cl' (canonClausePres cl'))
+        (competingPremise c (f.args.map c.sortName) (others.map fun cl' => exclusion c f cl' (canonClausePres cl'))
           (cl.req.map (Term.kore c (canonVars c cl.vars))) (Term.koreList c (canonVars c cl.vars) cl.pats))
         (clauseRhs c f cl).1 (clauseRhs c f cl).2 := by
   unfold competingEquation competingPremise; simp only [withPre_top h]
@@ -429,7 +429,7 @@ theorem competingEquation_preTop_fn {f : Fn} {others : List Clause} {cl : Clause
 /-- **The equation of a clause is a sentence at the sort variable `R` whose pattern is of the
 class**, for a clause in a function whose clauses' predicates are `\top`, the sorts of the
 function, of the clauses' variables and Bool being of `S`. -/
-theorem rfrag_prioEquation_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Clause}
+theorem rfrag_prioEquation_fn (hB : S ("Sort" ++ c.sortName Srt.bool)) {f : Fn} {cl : Clause}
     (ha : ∀ s ∈ f.result :: f.args, S ("Sort" ++ c.sortName s))
     (hv : ∀ cl' ∈ f.clauses, ∀ s ∈ cl'.vars, S ("Sort" ++ c.sortName s))
     (hpre : ∀ cl' ∈ f.clauses, cl'.pre = .top) (hcl : cl ∈ f.clauses) :
@@ -438,7 +438,7 @@ theorem rfrag_prioEquation_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Clause}
   have hargs : ∀ s ∈ f.args.map c.sortName, S ("Sort" ++ s) := fun s hs => by
     obtain ⟨s', hs', rfl⟩ := List.mem_map.mp hs
     exact ha s' (List.mem_cons_of_mem _ hs')
-  have hprem : RFrag S (premise (f.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
+  have hprem : RFrag S (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
       (Term.koreList c (canonVars c cl.vars) cl.pats)) :=
     rfrag_premise_fn hB hargs (fun p hp => by
       obtain ⟨t, -, rfl⟩ := Option.map_eq_some_iff.mp hp
@@ -607,7 +607,7 @@ theorem exclVars_sorts_fn (cl : Clause) (names : List String) :
 
 /-- **The exclusion of a clause is of the class at `TermA`**, whatever its predicate:
 `∃ȳ. ⌈req = true⌉ ∧ X̄ ∈ p̄ ∧ pre`, for a well-sorted predicate whose binders' sorts are numbered. -/
-theorem rfrag_exclusion_pre_fn (hB : S ("Sort" ++ "Bool")) (f : Fn) (cl : Clause) (cp : ClausePres)
+theorem rfrag_exclusion_pre_fn (hB : S ("Sort" ++ c.sortName Srt.bool)) (f : Fn) (cl : Clause) (cp : ClausePres)
     (ha : ∀ s ∈ f.args, S ("Sort" ++ c.sortName s)) (hv : ∀ s ∈ cl.vars, S ("Sort" ++ c.sortName s))
     (hok : c.condOK cl.vars cl.pre = true) (hb : cl.pre.BindersIn (· < nRegSorts + c.sortNames.length)) :
     RFragA S (TermA c) (exclusion c f cl cp) := by
@@ -627,7 +627,7 @@ theorem rfrag_exclusion_pre_fn (hB : S ("Sort" ++ "Bool")) (f : Fn) (cl : Clause
 at `TermA`**, whatever the clauses' predicates are, where each is well sorted (`condOK`) with its
 binders' sorts numbered, the sorts of the function, of the clauses' variables, Bool and the numbered
 sorts being of `S`. -/
-theorem rfrag_prioEquation_pre_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Clause}
+theorem rfrag_prioEquation_pre_fn (hB : S ("Sort" ++ c.sortName Srt.bool)) {f : Fn} {cl : Clause}
     (ha : ∀ s ∈ f.result :: f.args, S ("Sort" ++ c.sortName s))
     (hv : ∀ cl' ∈ f.clauses, ∀ s ∈ cl'.vars, S ("Sort" ++ c.sortName s))
     (hok : ∀ cl' ∈ f.clauses, c.condOK cl'.vars cl'.pre = true)
@@ -637,7 +637,7 @@ theorem rfrag_prioEquation_pre_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Cla
   have hargs : ∀ s ∈ f.args.map c.sortName, S ("Sort" ++ s) := fun s hs => by
     obtain ⟨s', hs', rfl⟩ := List.mem_map.mp hs
     exact ha s' (List.mem_cons_of_mem _ hs')
-  have hprem : RFragA S (TermA c) (premise (f.args.map c.sortName)
+  have hprem : RFragA S (TermA c) (premise c (f.args.map c.sortName)
       (cl.req.map (Term.kore c (canonVars c cl.vars))) (Term.koreList c (canonVars c cl.vars) cl.pats)) :=
     rfrag_premise_fn hB hargs (fun p hp => by
       obtain ⟨t, -, rfl⟩ := Option.map_eq_some_iff.mp hp
@@ -673,7 +673,7 @@ theorem rfrag_prioEquation_pre_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Cla
 under the hypotheses of `rfrag_prioEquation_pre_fn`: its guard is the negated disjunction of the
 clauses' exclusions (`rfrag_exclusion_pre_fn`) and the premise at the values, its right side the
 rest's KORE (a ground pattern) or `\bottom`. -/
-theorem rfrag_fallbackEquation_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {vs : List GroundTerm}
+theorem rfrag_fallbackEquation_fn (hB : S ("Sort" ++ c.sortName Srt.bool)) {f : Fn} {vs : List GroundTerm}
     (ha : ∀ s ∈ f.result :: f.args, S ("Sort" ++ c.sortName s))
     (hv : ∀ cl' ∈ f.clauses, ∀ s ∈ cl'.vars, S ("Sort" ++ c.sortName s))
     (hok : ∀ cl' ∈ f.clauses, c.condOK cl'.vars cl'.pre = true)
@@ -683,7 +683,7 @@ theorem rfrag_fallbackEquation_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {vs : Lis
   have hargs : ∀ s ∈ f.args.map c.sortName, S ("Sort" ++ s) := fun s hs => by
     obtain ⟨s', hs', rfl⟩ := List.mem_map.mp hs
     exact ha s' (List.mem_cons_of_mem _ hs')
-  have hprem : RFragA S (TermA c) (premise (f.args.map c.sortName) none (GroundTerm.koreList c vs)) :=
+  have hprem : RFragA S (TermA c) (premise c (f.args.map c.sortName) none (GroundTerm.koreList c vs)) :=
     rfrag_premise_fn hB hargs (fun _ h => nomatch h) fun p hp => kfrag_of_kground (koreList_ground c vs p hp)
   have hrest : KFrag (restRhs c f vs) := by
     unfold restRhs
@@ -850,7 +850,7 @@ theorem sat_own_fns (hI : I ⊧ᴵP TieCheck.ΓownSound c D) (hne : ∃ τ, IsSo
     obtain ⟨cl, hcl, rfl⟩ := List.mem_map.mp hsen
     obtain ⟨P, hP, hfrag, hsort⟩ := rfrag_prioEquation_pre_fn (c := c)
       (S := fun N => ∃ s, s < nRegSorts + c.sortNames.length ∧ N = "Sort" ++ c.sortName s) (fun s hs => ⟨s, hs, rfl⟩)
-      ⟨Srt.bool, bool_numbered, by rw [sortName_bool]⟩
+      ⟨Srt.bool, bool_numbered, rfl⟩
       (fun s hs => ⟨s, hsig f hf s hs, rfl⟩) (fun cl' hcl' s hs => ⟨s, hvars f hf cl' hcl' s hs, rfl⟩)
       (hok f hf) (hb f hf) hcl
     rw [hP] at hs
@@ -878,7 +878,7 @@ theorem sat_own_fallback (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ �
     obtain rfl := List.mem_singleton.mp hsen
     obtain ⟨P, hP, hfrag, hsort⟩ := rfrag_fallbackEquation_fn (c := c) (vs := vs)
       (S := fun N => ∃ s, s < nRegSorts + c.sortNames.length ∧ N = "Sort" ++ c.sortName s) (fun s hs => ⟨s, hs, rfl⟩)
-      ⟨Srt.bool, bool_numbered, by rw [sortName_bool]⟩
+      ⟨Srt.bool, bool_numbered, rfl⟩
       (fun s hs => ⟨s, hsig f hf s hs, rfl⟩) (fun cl' hcl' s hs => ⟨s, hvars f hf cl' hcl' s hs, rfl⟩)
       (hok f hf) (hb f hf)
     rw [hP] at hs

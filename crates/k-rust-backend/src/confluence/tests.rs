@@ -734,23 +734,26 @@ fn vp_equation(pattern: &str, right: &str) -> String {
     w_equation(pattern, right).replace("w{}(X0", "vp{}(X0")
 }
 
-/// Whether the load discharged the definedness of every rewrite rule of a definition whose value
-/// production `vp` the check withdraws (`vp(z) = m(z)` beside `vp(z) = m(s(z))`); its one rule
-/// rewrites `m(s(z))` to the irreducible `vp(s(z))`.
-fn withdrawn_rule_is_discharged() -> bool {
+/// Whether the load discharged the definedness of every rewrite rule of a definition whose head
+/// `vp`, declared with the attributes `attributes`, has the anywhere equations `equations`; its
+/// one rule rewrites `m(s(z))` to the irreducible `vp(s(z))`. Asserts that the check withdraws
+/// the symbols `tainted`.
+fn rule_over_vp_is_discharged(attributes: &str, equations: &[String], tainted: &[&str]) -> bool {
     let definition = definition(&format!(
-        r#"symbol vp{{}}(SortNat{{}}) : SortS{{}} [anywhere{{}}(), value-production{{}}()]
-        {} {}
+        r#"symbol vp{{}}(SortNat{{}}) : SortS{{}} [{attributes}]
+        {}
         axiom{{}} \rewrites{{SortS{{}}}}(
             \and{{SortS{{}}}}(m{{}}(s{{}}(z{{}}())), \top{{SortS{{}}}}()),
             \and{{SortS{{}}}}(vp{{}}(s{{}}(z{{}}())), \top{{SortS{{}}}}())
         ) [label{{}}("r")]"#,
-        vp_equation("z{}()", "m{}(z{}())"),
-        vp_equation("z{}()", "m{}(s{}(z{}()))"),
+        equations.join(" "),
     ));
     assert_eq!(
         definition.value_claims().tainted_symbols(),
-        vec![crate::term::Name::from("vp")]
+        tainted
+            .iter()
+            .map(|name| crate::term::Name::from(*name))
+            .collect::<Vec<_>>()
     );
     definition
         .rewrite_theory()
@@ -759,12 +762,45 @@ fn withdrawn_rule_is_discharged() -> bool {
         .all(|rule| rule.rule.computed_attributes.definedness_discharged)
 }
 
+/// The attributes of the plain value production `vp`: `anywhere` without `function` or
+/// `functional`, so its normal forms are never rigid (`kk:t490`).
+const PLAIN_VALUE_PRODUCTION: &str = "anywhere{}(), value-production{}()";
+
+/// [`rule_over_vp_is_discharged`] for the plain value production `vp` the check withdraws
+/// (`vp(z) = m(z)` beside `vp(z) = m(s(z))`).
+fn withdrawn_rule_is_discharged() -> bool {
+    rule_over_vp_is_discharged(
+        PLAIN_VALUE_PRODUCTION,
+        &[
+            vp_equation("z{}()", "m{}(z{}())"),
+            vp_equation("z{}()", "m{}(s{}(z{}()))"),
+        ],
+        &["vp"],
+    )
+}
+
 /// The rewrite rules' definedness is discharged after the check and reads its verdict: the
 /// right-hand side of the rule is an application of a withdrawn head, so the rule keeps its
-/// obligation.
+/// obligation. The contrast is the next test: the same plain head left untainted discharges it.
 #[test]
 fn a_rewrite_rule_over_a_withdrawn_head_keeps_its_definedness_obligation() {
     assert!(!withdrawn_rule_is_discharged());
+}
+
+/// With `vp(z) = m(z)` alone the check leaves the plain `vp` untainted, and the rule over the
+/// irreducible `vp(s(z))` is discharged: an irreducible `value-production` application with
+/// defined arguments at an untainted index is defined (`kk:t491`), and the discharge reads no
+/// rigidity, which a plain head never has (`kk:t490`). The contrast without `value-production`
+/// keeps its obligation, so the marker is what discharges it.
+#[test]
+fn a_rewrite_rule_over_an_untainted_plain_value_production_is_discharged() {
+    let equations = [vp_equation("z{}()", "m{}(z{}())")];
+    assert!(rule_over_vp_is_discharged(
+        PLAIN_VALUE_PRODUCTION,
+        &equations,
+        &[]
+    ));
+    assert!(!rule_over_vp_is_discharged("anywhere{}()", &equations, &[]));
 }
 
 /// V7: discharging before the check (with every claim admitted) is caught by the test above.

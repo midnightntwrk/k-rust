@@ -99,7 +99,7 @@ theorem fnHyp : FnHyp c :=
 def names : List String := [initK, initT, initTop, initCtr, initOne, initEc, getter, projExp]
 
 /-- **None of the names is a symbol of the semantics**, nor `inj` or `Lblite`. -/
-theorem unnumbered : ∀ n ∈ names, (regSymNames ++ c.symNames).contains n = false ∧ n ≠ "" ∧ n ≠ "inj" ∧
+theorem unnumbered : ∀ n ∈ names, (Faithful.allSymNames c).contains n = false ∧ n ≠ "" ∧ n ≠ "inj" ∧
     n ≠ "Lblite" ∧ c.instHeadFree n = true := by decide +kernel
 
 /-- The arities the text declares. -/

@@ -1333,10 +1333,10 @@ writes. With the exclusions of `lowerClauses` as `ds` it is the clause's competi
 (`competingEquation_top`). -/
 def owiseWith (c : Semantics) (fn : Fn) (ds : List Kore.Pattern) (cl : Clause) : Kore.Sentence :=
   eqnSentence c fn
-    (competingPremise (fn.args.map c.sortName) ds (cl.req.map (Term.kore c (canonVars c cl.vars)))
+    (competingPremise c (fn.args.map c.sortName) ds (cl.req.map (Term.kore c (canonVars c cl.vars)))
       (Term.koreList c (canonVars c cl.vars) cl.pats))
     (Term.kore c (canonVars c cl.vars) cl.rhs)
-    (reqPat (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars))))
+    (reqPat c (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars))))
 
 /-- **A clause's equation under the negation of more disjuncts is entailed**: for a clause of a
 function, without a predicate or existential variables, and disjuncts `ds` among which are the

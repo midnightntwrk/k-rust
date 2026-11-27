@@ -59,6 +59,20 @@ theorem injNormal_inj (hmc : MatchCtxO c) {a b : Srt} {w w' : GroundTerm}
       simp only [injNormal, GroundTerm.inj.injEq, true_and] at h
       exact h
 
+/-- Two matches of a sorted injected pattern recover the same child, including at a
+collection singleton. The child may bind a repeated variable in either substitution. -/
+theorem inj_common_child {rows : List CellCollection.Row} {a b : Srt} {σ τ : Subst}
+    {p : Term} {v : GroundTerm} (adm : CellCollection.Admitted c rows) (tr : CellCollection.Trans c)
+    (ab : (a,b) ∈ c.subsorts) (hv : CellCollection.sortOf c rows v = some b)
+    (hs : ∀ {u}, PatValAt c rows σ p u → CellCollection.sortOf c rows u = some a)
+    (ht : ∀ {u}, PatValAt c rows τ p u → CellCollection.sortOf c rows u = some a)
+    (hσ : PatValAt c rows σ (.inj a b p) v) (hτ : PatValAt c rows τ (.inj a b p) v) :
+    ∃ u, PatValAt c rows σ p u ∧ PatValAt c rows τ p u := by
+  obtain ⟨u,hu,pu⟩ := (CellCollection.patVal_inj_iff_project adm tr ab hv hs).mp hσ
+  obtain ⟨w,hw,pw⟩ := (CellCollection.patVal_inj_iff_project adm tr ab hv ht).mp hτ
+  cases Option.some.inj (pu.symm.trans pw)
+  exact ⟨u,hu,hw⟩
+
 /-! ## Values a pattern denotes -/
 
 theorem patternHooks_isHook {f : Sym} (h : patternHooks.contains f = true) : isHook f = true := by
@@ -91,7 +105,7 @@ theorem PatVal.app_shapeO {σ : Subst} {f : Sym} {ps : List Term} {v : GroundTer
   | ctor _ _ => cases ht; exact .inl ⟨_, rfl⟩
   | hook hp _ hv => cases ht; obtain ⟨es, rfl⟩ := patternHook_map hp hv; exact .inr (.inl ⟨_, _, rfl⟩)
   | coll _ hp _ hv => cases ht; exact .inr (collVal_shape hp hv)
-  | ovl _ _ _ hv => cases ht; rw [← hv, norm_plain hf]; exact .inl ⟨_, rfl⟩
+  | ovl _ _ _ hv => cases ht; rw [← hv, CellCollection.norm, if_pos (by decide), norm_plain hf]; exact .inl ⟨_, rfl⟩
   | _ => cases ht
 
 theorem PatVal.app_shape (hno : c.ovls = []) {σ : Subst} {f : Sym} {ps : List Term} {v : GroundTerm}
@@ -230,16 +244,19 @@ mutual
       exact (Option.some.inj (Option.some.inj hv)).symm
     | .app f ps, v, v', .coll hc hp hs hv, h', ha => by
       obtain ⟨vs', hs', hv'⟩ := PatVal.coll_inv hc hp h'
+      change c.collVal f _ = some v at hv
       rw [PatVals.functional hmc hs hs' (fun i hi => ha i (by simpa [varOccs] using hi)), hv'] at hv
       exact (Option.some.inj hv).symm
     | .inj a b p, _, v', .inj h, h', ha => by
       obtain ⟨w', hw', rfl⟩ := PatVal.inj_inv h'
-      rw [PatVal.functional hmc h hw' (fun i hi => ha i (by simpa [varOccs] using hi))]
+      exact congrArg (injNormal a b) (PatVal.functional hmc h hw' (fun i hi =>
+        ha i (by simpa [varOccs] using hi)))
     | .as p i, v, v', .as h _, h', ha => by
       obtain ⟨h'', _⟩ := PatVal.as_inv h'
       exact PatVal.functional hmc h h'' (fun j hj => ha j (by simp [varOccs, hj]))
     | .app f ps, v, v', .ovl _ ho hs hv, h', ha => by
       obtain ⟨vs', hs', hv'⟩ := PatVal.ovl_inv ho h'
+      change c.norm f _ = v at hv
       rw [← hv, ← hv', PatVals.functional hmc hs hs' (fun i hi => ha i (by simpa [varOccs] using hi))]
   theorem PatVals.functional (hmc : MatchCtxO c) {σ σ' : Subst} : ∀ {ps : List Term} {vs vs' : List GroundTerm},
       PatVals c σ ps vs → PatVals c σ' ps vs' → (∀ i ∈ varOccsList ps, σ.lookup i = σ'.lookup i) → vs = vs'
@@ -601,9 +618,11 @@ mutual
       simp only [uniq] at hu
       obtain ⟨w, hw, rfl⟩ := PatVal.inj_inv h
       obtain ⟨w', hw', he⟩ := PatVal.inj_inv h'
-      obtain ⟨-, hps, -⟩ := sortOfTerm_inj.mp hs
-      have := injNormal_inj hmc (patVal_sortedAll hmc hσ hw hps) (patVal_sortedAll hmc hσ' hw' hps) he
-      subst this
+      obtain ⟨hab, hps, -⟩ := sortOfTerm_inj.mp hs
+      have left := projectPattern_nil_injNormal hmc.irrefl hab (patVal_sortedAll hmc hσ hw hps)
+      have right := projectPattern_nil_injNormal hmc.irrefl hab (patVal_sortedAll hmc hσ' hw' hps)
+      rw [he] at left
+      cases Option.some.inj (left.symm.trans right)
       exact uniq_sound hmc hσ hσ' p hu hw hw' hps hD
     | .as p j, D, D', v, s, hu, h, h', hs, hD => by
       simp only [uniq, Option.map_eq_some_iff] at hu

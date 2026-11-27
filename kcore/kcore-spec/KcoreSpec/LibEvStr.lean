@@ -83,9 +83,9 @@ theorem fnB2S_holds {c : Semantics} (b : Bool) : (fnB2S b).Holds c := by
   cases b <;> rfl
 
 theorem fnB2S_ev {c : Semantics} (h : c.coreOK = true) (b : Bool) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (fnB2S b).patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = (fnB2S b).patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h (fnB2S b) (by cases b <;> decide) (by cases b <;> rfl) (fnB2S_holds b) ad hp hsv
+  FnEqn.entailed_reg h (fnB2S b) (by cases b <;> decide_registry c) (by cases b <;> rfl) (fnB2S_holds b) ad hp hsv
 
 def fnS2B (b : Bool) : FnEqn :=
   ⟨[], string2Bool, [(Srt.string, stT (boolRepr b), none)], Srt.bool, none, fqB b⟩
@@ -97,9 +97,9 @@ theorem fnS2B_holds {c : Semantics} (b : Bool) : (fnS2B b).Holds c := by
   fq_eval [fnS2B, h0', st_hv_string2Bool]
 
 theorem fnS2B_ev {c : Semantics} (h : c.coreOK = true) (b : Bool) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (fnS2B b).patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = (fnS2B b).patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h (fnS2B b) (by cases b <;> decide) (by cases b <;> rfl) (fnS2B_holds b) ad hp hsv
+  FnEqn.entailed_reg h (fnS2B b) (by cases b <;> decide_registry c) (by cases b <;> rfl) (fnS2B_holds b) ad hp hsv
 
 /-! ## 1867, 1887 to 1889: `=/=String`, `<=String`, `>String`, `>=String` by `==String`, `<String` -/
 
@@ -132,31 +132,31 @@ theorem fnStr2_holds {c : Semantics} (hs : c.shapesOK = true) (f : Sym) (s : Srt
   rw [hl, hag σ a b ha hb]; rfl
 
 theorem fnNeStr_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnNeStr.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnNeStr.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnNeStr (by decide) (by rfl)
+  FnEqn.entailed_reg h fnNeStr (by decide_registry c) (by rfl)
     (fnStr2_holds hs _ _ _ fun σ a b ha hb => by
       simp only [val, valList, allSome, ha, hb, Option.bind_some, Option.map_some, st_hv_ne, st_hv_eq, fhv_boolNot]
       simp only [bne]) ad hp hsv
 
 theorem fnLeStr_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnLeStr.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnLeStr.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnLeStr (by decide) (by rfl)
+  FnEqn.entailed_reg h fnLeStr (by decide_registry c) (by rfl)
     (fnStr2_holds hs _ _ _ fun σ a b ha hb => by
       simp only [val, valList, allSome, ha, hb, Option.bind_some, Option.map_some, st_hv_le, st_hv_lt, fhv_boolNot]) ad hp hsv
 
 theorem fnGtStr_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnGtStr.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnGtStr.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnGtStr (by decide) (by rfl)
+  FnEqn.entailed_reg h fnGtStr (by decide_registry c) (by rfl)
     (fnStr2_holds hs _ _ _ fun σ a b ha hb => by
       simp only [val, valList, allSome, ha, hb, Option.bind_some, Option.map_some, st_hv_gt, st_hv_lt]) ad hp hsv
 
 theorem fnGeStr_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnGeStr.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnGeStr.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnGeStr (by decide) (by rfl)
+  FnEqn.entailed_reg h fnGeStr (by decide_registry c) (by rfl)
     (fnStr2_holds hs _ _ _ fun σ a b ha hb => by
       simp only [val, valList, allSome, ha, hb, Option.bind_some, Option.map_some, st_hv_ge, st_hv_lt, fhv_boolNot]) ad hp hsv
 
@@ -179,9 +179,9 @@ theorem fnCharNone_holds {c : Semantics} (hs : c.shapesOK = true) (f : Sym)
   fq_eval [fnCharNone, h2', h3', h4', hf]
 
 theorem fnCharNone_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (rev : Bool)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (fnCharNone (if rev then stringRfindChar else stringFindChar)).patR)
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (fnCharNone (if rev then stringRfindChar else stringFindChar)).patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h _ (by cases rev <;> decide) (by cases rev <;> rfl)
+  FnEqn.entailed_reg h _ (by cases rev <;> decide_registry c) (by cases rev <;> rfl)
     (fnCharNone_holds hs _ fun a i => by cases rev <;> exact hv_of_value rfl) ad hp hsv
 
 /-! ## The first occurrence of a needle -/
@@ -278,9 +278,9 @@ theorem fnCountNone_holds {c : Semantics} (hs : c.shapesOK = true) : fnCountNone
   fq_eval [fnCountNone, h2', h3', hcount]
 
 theorem fnCountNone_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnCountNone.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnCountNone.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnCountNone (by decide) (by rfl) (fnCountNone_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnCountNone (by decide_registry c) (by rfl) (fnCountNone_holds hs) ad hp hsv
 
 /-! ## 1904: `replaceFirst(Source, ToReplace, _) => Source requires findString(Source, ToReplace, 0) <Int 0` -/
 
@@ -306,9 +306,9 @@ theorem fnRepFirstNone_holds {c : Semantics} (hs : c.shapesOK = true) : fnRepFir
   simp only [KStr.replaceFirst, st_firstAt, hnil, List.head?_nil, st_foS_strV]
 
 theorem fnRepFirstNone_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnRepFirstNone.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnRepFirstNone.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnRepFirstNone (by decide) (by rfl) (fnRepFirstNone_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnRepFirstNone (by decide_registry c) (by rfl) (fnRepFirstNone_holds hs) ad hp hsv
 
 /-! ## 1901: `replaceFirst(S, N, R) => substrString(S, 0, findString(S, N, 0)) +String R +String
 substrString(S, findString(S, N, 0) +Int lengthString(N), lengthString(S)) requires findString(S, N, 0) >=Int 0` -/
@@ -427,9 +427,9 @@ theorem fnRepFirst_holds {c : Semantics} (hs : c.shapesOK = true) : fnRepFirst.H
   rw [st_firstAt, hocc]
 
 theorem fnRepFirst_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnRepFirst.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnRepFirst.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnRepFirst (by decide) (by rfl) (fnRepFirst_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnRepFirst (by decide_registry c) (by rfl) (fnRepFirst_holds hs) ad hp hsv
 
 /-! ## 1911: `replace(S, N, R, Count) => substrString(S, 0, findString(S, N, 0)) +String R +String
 replace(substrString(S, findString(S, N, 0) +Int lengthString(N), lengthString(S)), N, R, Count -Int 1)
@@ -480,9 +480,9 @@ theorem fnReplace_holds {c : Semantics} (hs : c.shapesOK = true) : fnReplace.Hol
   rw [hkn, KStr.replaceN, st_firstAt, hocc]
 
 theorem fnReplace_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnReplace.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnReplace.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnReplace (by decide +kernel) (by rfl) (fnReplace_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnReplace (by decide_registry c) (by rfl) (fnReplace_holds hs) ad hp hsv
 
 /-! ## The last position of a filter of `0 … n - 1` -/
 
@@ -582,9 +582,9 @@ theorem fnReplaceAll_holds {c : Semantics} (hs : c.shapesOK = true) (hc : c.repl
     simp
 
 theorem fnReplaceAll_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (hc : c.replaceAllEq)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = fnReplaceAll.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = fnReplaceAll.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnReplaceAll (by decide +kernel) (by rfl) (fnReplaceAll_holds hs hc) ad hp hsv
+  FnEqn.entailed_reg h fnReplaceAll (by decide_registry c) (by rfl) (fnReplaceAll_holds hs hc) ad hp hsv
 
 /-! ## 1893: `rfindChar(S1, S2, I) => maxInt(rfindString(S1, substrString(S2, 0, 1), I),
 rfindChar(S1, substrString(S2, 1, lengthString(S2)), I)) requires S2 =/=String ""`, under `rfindCharEq` -/
@@ -693,9 +693,9 @@ theorem fnRfindChar_holds {c : Semantics} (hs : c.shapesOK = true) (hc : c.rfind
     simp only [hsub0, Option.bind_some, st_hv_length', hsub1]
 
 theorem fnRfindChar_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (hc : c.rfindCharEq)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = fnRfindChar.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = fnRfindChar.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnRfindChar (by decide +kernel) (by rfl) (fnRfindChar_holds hs hc) ad hp hsv
+  FnEqn.entailed_reg h fnRfindChar (by decide_registry c) (by rfl) (fnRfindChar_holds hs hc) ad hp hsv
 
 /-! ## 1925: `S1 ==K S2 => S1 ==String S2` at K sequences of one injected String -/
 
@@ -716,9 +716,9 @@ theorem stringEq_graphK {c : Semantics} (hs : c.shapesOK = true) (v w : GroundTe
 
 /-- **domains.md 1925** is entailed at values. -/
 theorem strKEq_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true)
-    (hsK : Srt.string ∈ c.sortsBelowKItem) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = strKEq.patR)
+    (hsK : Srt.string ∈ c.sortsBelowKItem) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = strKEq.patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  KSeqEq.entailed h strKEq (by decide) hsK (by decide) (by decide) rfl (by decide) (by decide)
+  KSeqEq.entailed h strKEq (by decide) hsK (by decide) (by decide) rfl (by decide) (by decide_registry c)
     (stringEq_graphK hs) ad hp hsv
 
 /-! ## `#Ceil(t) => {req #Equals true}` over element variables; 2241, 2242: the padding of Bytes -/
@@ -734,16 +734,16 @@ structure CeilEqn where
 namespace CeilEqn
 
 /-- The pattern of the lemma's axiom, over the registry's names. -/
-def patR (E : CeilEqn) : Kore.Pattern :=
+def patR (E : CeilEqn) (names : RegistryNames) : Kore.Pattern :=
   .implies KoreAML.R (.top KoreAML.R)
-    (.equals Q0 KoreAML.R (.ceil (regSrtK E.s) Q0 (koreR E.vars E.t)) (.and Q0 [E.rhs.koreR E.vars, .top Q0]))
+    (.equals Q0 KoreAML.R (.ceil (names.srt E.s) Q0 (koreR names E.vars E.t)) (.and Q0 [E.rhs.koreR names E.vars, .top Q0]))
 
 /-- The variables are of registry sorts, `t` is of the sort `s` and over the registry's names, the
 predicate is typed. -/
 def typed (c : Semantics) (E : CeilEqn) : Bool :=
   E.vars.all (fun p => decide (p.2 < nRegSorts)) && decide (E.s < nRegSorts) && reg E.t &&
     srt? c E.vars E.t == some E.s && E.rhs.typed c E.vars && E.rhs.reg &&
-    E.vars.all (fun p => (KoreAML.freeOf [] E.patR).contains (.evar p.1 (regSrtK p.2)))
+    E.vars.all (fun p => (KoreAML.freeOf [] (E.patR c.registryNames)).contains (.evar p.1 (c.registryNames.srt p.2)))
 
 /-- `t` has a value exactly where the predicate holds, at every substitution of values of the
 variables' sorts. -/
@@ -757,7 +757,7 @@ end CeilEqn
 values.** -/
 theorem CeilEqn.entailed {c : Semantics} (h : c.coreOK = true) (E : CeilEqn) (ht : E.typed c = true)
     (hap : E.rhs.Apart c) (hE : E.Holds c) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = E.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
+    (hp : ad.ax.pattern = E.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   intro M _ I hI e hat m
   haveI : OvlOK c := ovlOK_of_core h
@@ -884,10 +884,12 @@ theorem ceilPad_graph {c : Semantics} (left : Bool) (x : String) (l v : Int) :
 
 /-- **domains.md 2241, 2242** are entailed at values. -/
 theorem ceilPad_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (left : Bool)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (ceilPad (if left then bytesPadLeft else bytesPadRight)).patR)
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (ceilPad (if left then bytesPadLeft else bytesPadRight)).patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   haveI : OvlOK c := ovlOK_of_core h
-  exact CeilEqn.entailed h (ceilPad (if left then bytesPadLeft else bytesPadRight)) (by cases left <;> rfl)
+  exact CeilEqn.entailed h (ceilPad (if left then bytesPadLeft else bytesPadRight)) (by
+    cases left <;> unfold CeilEqn.typed <;> apply Bool.and_eq_true_iff.mpr <;>
+      exact ⟨by rfl, by decide_registry c⟩)
     (apart_of_distinct bool_distinct)
     (ceilPad_holds hs _ (ceilPad_graph left)) ad hp hsv
 

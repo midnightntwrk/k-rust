@@ -55,7 +55,7 @@ L31 changed the reading named by t344’s refusal.
 At L31's head `ce1a752ba` and at L32 the guarded census read 170 of the same 201 files and accepted 89.
 Every sound verdict and rejection also agreed.
 All 89 accepted texts now certify SortK's one-step no junk under `kk:t396-ctor-attribute-alone#constructors-for-sort`.
-The table follows the original 88.
+The table follows the original 88. In these historical counts, “accepted” means the finite tie passed. The 2026-11-27 C14 amendment in `designs/DONE-0-definition-of-done.md` specifies the conditional Γown and registry guarantees reported by `tiecount`.
 
 | Class and theory | Among the original 88 | Outside the original 194 files |
 | --- | --- | --- |

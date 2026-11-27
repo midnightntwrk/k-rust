@@ -131,24 +131,25 @@ end subst
 
 /-- **Bool is one sort with two elements `false` and `true`**, in a model of the signature and the
 domains of a semantics `c`. -/
-theorem boolTwo [Inhabited M] (hD : DefOK I) {c : Semantics} [OvlOK c] (hSig : I ⊧ᴵP ΓSig c) (hDom : I ⊧ᴵP ΓDomains c)
+theorem boolTwoAt [Inhabited M] (hD : DefOK I) {c : Semantics} [OvlOK c] (hSig : I ⊧ᴵP ΓSig c) (hDom : I ⊧ᴵP ΓDomains c)
     (hsf : c.sortOf (KCore.bool false) = some Srt.bool) (hst : c.sortOf (KCore.bool true) = some Srt.bool)
-    (hdf : den c (KCore.bool false) = sym (.dv "false") ⬝ sym (.sort "SortBool"))
-    (hdt : den c (KCore.bool true) = sym (.dv "true") ⬝ sym (.sort "SortBool")) (t : VarTable) (e : Valuation M) :
-    ∃ σB aF aT, (∀ a, (trSort t (srt "Bool")).interpret I e a ↔ a = σB) ∧ IsSort I σB ∧
-      (∀ m, (tr ⟨t, []⟩ (.dv (srt "Bool") "false")).interpret I e m ↔ m = aF) ∧
-      (∀ m, (tr ⟨t, []⟩ (.dv (srt "Bool") "true")).interpret I e m ↔ m = aT) ∧
+    {B : String} (hn : c.sortName Srt.bool = B)
+    (hdf : den c (KCore.bool false) = sym (.dv "false") ⬝ sym (.sort ("Sort" ++ B)))
+    (hdt : den c (KCore.bool true) = sym (.dv "true") ⬝ sym (.sort ("Sort" ++ B))) (t : VarTable) (e : Valuation M) :
+    ∃ σB aF aT, (∀ a, (trSort t (srt B)).interpret I e a ↔ a = σB) ∧ IsSort I σB ∧
+      (∀ m, (tr ⟨t, []⟩ (.dv (srt B) "false")).interpret I e m ↔ m = aF) ∧
+      (∀ m, (tr ⟨t, []⟩ (.dv (srt B) "true")).interpret I e m ↔ m = aT) ∧
       aF ≠ aT ∧ Inh I σB aF ∧ Inh I σB aT := by
   obtain ⟨σB, hσB1, hσB2⟩ := TieRhs.sortSing_sig hD hSig (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
-  have hSB : ∀ a, (trSort t (srt "Bool")).interpret I e a ↔ a = σB := by rw [trSort_srt]; exact hσB1
+  rw [hn] at hσB1
+  have hSB : ∀ a, (trSort t (srt B)).interpret I e a ↔ a = σB := by rw [trSort_srt]; exact hσB1
   obtain ⟨aF, haf, hif⟩ := TieRhs.den_single_dom hD hDom hsf e
   obtain ⟨aT, hat, hit⟩ := TieRhs.den_single_dom hD hDom hst e
-  have htr : ∀ (n : String), tr ⟨t, []⟩ (.dv (srt "Bool") n) = sym (.dv n) ⬝ sym (.sort "SortBool") := by
-    intro n; rw [tr, trSort_srt]; rfl
-  rw [sortName_bool] at hif hit
+  have htr : ∀ (n : String), tr ⟨t, []⟩ (.dv (srt B) n) = sym (.dv n) ⬝ sym (.sort ("Sort" ++ B)) := by
+    intro n; rw [tr, trSort_srt]
+  rw [hn] at hif hit
   refine ⟨σB, aF, aT, hSB, hσB2, fun m => ?_, fun m => ?_, fun hfa => ?_,
-    (interp_inhOf_of (S := sortP "Bool") hσB1).mp hif, (interp_inhOf_of (S := sortP "Bool") hσB1).mp hit⟩
+    (interp_inhOf_of (S := sortP B) hσB1).mp hif, (interp_inhOf_of (S := sortP B) hσB1).mp hit⟩
   · rw [htr, ← hdf]; exact haf m
   · rw [htr, ← hdt]; exact hat m
   · have hne := hDom _ (Or.inr (Or.inr (Or.inr (Or.inl ⟨KCore.bool false, KCore.bool true, Srt.bool,
@@ -156,6 +157,16 @@ theorem boolTwo [Inhabited M] (hD : DefOK I) {c : Semantics} [OvlOK c] (hSig : I
       fun h => by have := GroundTerm.cmp_eq _ _ h; simp [KCore.bool] at this, rfl⟩)))) e aF
     rw [interpret_neg, interpret_conj] at hne
     exact hne ⟨(haf aF).mpr rfl, (hat aF).mpr hfa⟩
+
+theorem boolTwo [Inhabited M] (hD : DefOK I) {c : Semantics} [OvlOK c] (hSig : I ⊧ᴵP ΓSig c) (hDom : I ⊧ᴵP ΓDomains c)
+    (hsf : c.sortOf (KCore.bool false) = some Srt.bool) (hst : c.sortOf (KCore.bool true) = some Srt.bool)
+    (hdf : den c (KCore.bool false) = sym (.dv "false") ⬝ sym (.sort "SortBool"))
+    (hdt : den c (KCore.bool true) = sym (.dv "true") ⬝ sym (.sort "SortBool")) (t : VarTable) (e : Valuation M) :
+    ∃ σB aF aT, (∀ a, (trSort t (srt "Bool")).interpret I e a ↔ a = σB) ∧ IsSort I σB ∧
+      (∀ m, (tr ⟨t, []⟩ (.dv (srt "Bool") "false")).interpret I e m ↔ m = aF) ∧
+      (∀ m, (tr ⟨t, []⟩ (.dv (srt "Bool") "true")).interpret I e m ↔ m = aT) ∧
+      aF ≠ aT ∧ Inh I σB aF ∧ Inh I σB aT :=
+  boolTwoAt hD hSig hDom hsf hst (bool_name_of_den_false hdf) hdf hdt t e
 
 /-- **`p = true` at Bool holds nothing where `p` holds the same of every two elements of Bool**:
 at `true` it must hold, at `false` it must not. -/
@@ -501,8 +512,9 @@ theorem boolLits_of_text_sig [Inhabited M] (hD : DefOK I) {c : Semantics} [OvlOK
   obtain ⟨σI, hI, hσI⟩ := TieRhs.sortSing_sig hD hSig hsI
   rw [hnI] at hI
   have hI : ∀ a, I.evalSymb (.sort "SortInt") a ↔ a = σI := hI
-  obtain ⟨σB, hB, hσB⟩ := TieRhs.sortSing_sig hD hSig (bool_numbered (c := c))
-  rw [sortName_bool] at hB
+  obtain ⟨sB, hsB, hnB⟩ := numbered_named_bool (c := c)
+  obtain ⟨σB, hB, hσB⟩ := TieRhs.sortSing_sig hD hSig hsB
+  rw [hnB] at hB
   obtain ⟨n, hn⟩ := nonempty_of hD hne (e := e)
   have hn' : Inh I σI n := (interp_inhOf_of (S := intP) (σ := σI) (fun a => hI a)).mp hn
   obtain ⟨aF, aT, hF, hT, hne', hiF, hiT⟩ := boolLits_core hD hc hI hσI hB hσB hn'
@@ -529,8 +541,9 @@ theorem boolLit_of_text_sig [Inhabited M] (hD : DefOK I) {c : Semantics} [OvlOK 
   obtain ⟨σI, hI, hσI⟩ := TieRhs.sortSing_sig hD hSig hsI
   rw [hnI] at hI
   have hI : ∀ a, I.evalSymb (.sort "SortInt") a ↔ a = σI := hI
-  obtain ⟨σB, hB, hσB⟩ := TieRhs.sortSing_sig hD hSig (bool_numbered (c := c))
-  rw [sortName_bool] at hB
+  obtain ⟨sB, hsB, hnB⟩ := numbered_named_bool (c := c)
+  obtain ⟨σB, hB, hσB⟩ := TieRhs.sortSing_sig hD hSig hsB
+  rw [hnB] at hB
   obtain ⟨n, hn⟩ := nonempty_of hD hne (e := e)
   have hn' : Inh I σI n := (interp_inhOf_of (S := intP) (σ := σI) (fun a => hI a)).mp hn
   obtain ⟨a, ha, hia⟩ := lit_one_core hD hc hI hσI hB hσB hn' (hSig _ (Or.inr ⟨lit, rfl⟩)) h hf e
@@ -794,8 +807,9 @@ theorem boolLits_of_bool_text_sig [Inhabited M] (hD : DefOK I) {c : Semantics} [
   obtain ⟨σK, hK, hσK⟩ := TieRhs.sortSing_sig hD hSig hsK
   rw [hnK] at hK
   have hK : ∀ a, I.evalSymb (.sort "SortK") a ↔ a = σK := hK
-  obtain ⟨σB, hB, hσB⟩ := TieRhs.sortSing_sig hD hSig (bool_numbered (c := c))
-  rw [sortName_bool] at hB
+  obtain ⟨sB, hsB, hnB⟩ := numbered_named_bool (c := c)
+  obtain ⟨σB, hB, hσB⟩ := TieRhs.sortSing_sig hD hSig hsB
+  rw [hnB] at hB
   have hB : ∀ a, I.evalSymb (.sort "SortBool") a ↔ a = σB := hB
   obtain ⟨k, hk⟩ := nonempty_of hD hne (e := e)
   have hk' : Inh I σK k := (interp_inhOf_of (S := kP) (σ := σK) (fun a => hK a)).mp hk

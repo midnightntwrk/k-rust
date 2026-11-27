@@ -7,7 +7,7 @@
   values' comparison), and `notBool` at every Bool, so neither side reaches a silent point and the
   equation holds of every pair of values; no shape of the values is read.
   - `fnNeK`: the equation; `fnNeK_holds`: it holds of the values; `fnNeK_ev`: entailed at values,
-    for any axiom declaration of a text whose pattern is `fnNeK.patR`.
+    for any axiom declaration of a text whose pattern is `fnNeK.patR c.registryNames`.
 -/
 import KcoreSpec.LibEvFnLib
 
@@ -47,9 +47,9 @@ theorem fnNeK_holds (c : Semantics) : fnNeK.Holds c := by
   rfl
 
 theorem fnNeK_ev {c : Semantics} (h : c.coreOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnNeK.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnNeK.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnNeK (by decide) (by rfl) (fnNeK_holds c) ad hp hsv
+  FnEqn.entailed_reg h fnNeK (by decide_registry c) (by rfl) (fnNeK_holds c) ad hp hsv
 
 end LibEv
 

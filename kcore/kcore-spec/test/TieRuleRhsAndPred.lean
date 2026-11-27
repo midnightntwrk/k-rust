@@ -162,7 +162,7 @@ theorem sorts (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation Kore
   obtain ⟨σB, hB1, hB2⟩ := TieRhs.sortSing_sig hD hSig (bool_numbered (c := cH H))
   obtain ⟨σK, hK1, hK2⟩ := TieRhs.sortSing_sig hD hSig (k_numbered H)
   obtain ⟨σC, hC1, hC2⟩ := TieRhs.sortSing_sig hD hSig (top_numbered (c := cH H))
-  rw [sortName_bool] at hB1
+  rw [sortName_bool (c := cH H) (by decide +kernel : "Bool" ∉ c.sortNames)] at hB1
   rw [k_name] at hK1
   rw [top_name] at hC1
   exact ⟨σB, σK, σC, by rw [trSort_srt]; exact hB1, by rw [trSort_srt]; exact hK1,
@@ -372,7 +372,7 @@ kernel_rfl ens0_eq : r0.ens = some ens0
 
 -- Γ's `ensures` is the equality of the `ensures`' term with `true` at the sort of configurations.
 kernel_rfl ensPat_eq : Kore.Pattern.equals (KoreAML.srt "Bool") q0.1 xy.1 xy.2 =
-  reqPat (srtOf c topCellSort) (some (Term.kore c (canonVars c r0.vars) ens0))
+  reqPat c (srtOf c topCellSort) (some (Term.kore c (canonVars c r0.vars) ens0))
 
 /-- At each match of `go(0)` the `ensures` evaluates to `false`. -/
 theorem ens0_false : ((Exec.matchP c 100 [] r0.lhs Go0.val).filter (Exec.wellSorted c r0.vars)).all

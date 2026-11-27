@@ -38,14 +38,14 @@ theorem freeOf_prioOpen (h : HypModelCore c) {r : Rule} (hs : c.ruleSorted r = t
   -- a key of the left side, the `requires`, the right side or the `ensures`
   have hparts : ∀ {k : KoreAML.VarKey},
       (k ∈ KoreAML.freeOf [] (Term.kore c (canonVars c r.vars) r.lhs) ∨
-        k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))) ∨
+        k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))) ∨
         k ∈ KoreAML.freeOf [] (Term.kore c (canonVars c r.vars) r.rhs) ∨
-        k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))) →
+        k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))) →
       ∃ i < r.vars.length, k = canonKey c r.vars i := by
     intro k hk
     have hq : ∀ (q : Option Term), (∀ t, q = some t →
         sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) r.vars t = some Srt.bool) →
-        k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (q.map (Term.kore c (canonVars c r.vars)))) →
+        k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (q.map (Term.kore c (canonVars c r.vars)))) →
         ∃ i < r.vars.length, k = canonKey c r.vars i := by
       intro q hqs hk
       cases hq : q with
@@ -167,7 +167,7 @@ theorem satStepGoal_open (h : HypModelCore c)
     rw [overE_off (fun i hi => hy_ne _ (hkeys i hi))]
     exact hb0a.symm
   have hensR : ∀ yy, c.sortOf yy = some topCellSort →
-      (KoreAML.tr ⟨tbl, []⟩ (reqPat C (r.ens.map (Term.kore c vs)))).interpret (stdI c) e' (.val yy) := by
+      (KoreAML.tr ⟨tbl, []⟩ (reqPat c C (r.ens.map (Term.kore c vs)))).interpret (stdI c) e' (.val yy) := by
     intro yy hyy
     cases hq : r.ens with
     | none =>
@@ -185,7 +185,7 @@ theorem satStepGoal_open (h : HypModelCore c)
   have hdisj : (KoreAML.closureDisjunct [] off y P).2 =
       ((evarsOf (KoreAML.freeOf [] P).eraseDups).foldr (fun (k, s) φ => KoreAML.sExists (tbl.ev k) (KoreAML.trSort tbl s) φ)
         (KoreAML.tr ⟨tbl, []⟩ L ⋀ (y ∈∈ KoreAML.tr ⟨tbl, []⟩
-          (.and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))])))) := by
+          (.and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))])))) := by
     unfold KoreAML.closureDisjunct
     simp only [tbl]
     simp only [P, hPL]

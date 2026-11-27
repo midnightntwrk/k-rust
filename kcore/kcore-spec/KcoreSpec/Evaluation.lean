@@ -46,8 +46,9 @@ variable (c : Semantics)
 def isCtor (f : Sym) : Bool := (lookupSig c.ctorSigs f).isSome
 
 /-- σ gives each variable of the list a value of its sort. -/
-def WellSorted (vars : List Srt) (σ : Subst) : Prop :=
-  ∀ (i : Nat) (s : Srt), vars[i]? = some s → ∃ v, σ.lookup i = some v ∧ c.sortOf v = some s
+def WellSorted (vars : List Srt) (σ : Subst)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Prop :=
+  ∀ (i : Nat) (s : Srt), vars[i]? = some s → ∃ v, σ.lookup i = some v ∧ valueSort v = some s
 
 /-- A function of the definition: the user's, or a generated sort predicate (`allFns`). -/
 def lookupFn (f : Sym) : Option Fn := (NatMap.ofList (c.allFns.map fun fn => (fn.label, fn))).find f
@@ -68,15 +69,17 @@ variable (c : Semantics)
 
 /-- The interpretation's value of the interpreted symbol `f` at `vs`, kept only when it has `f`'s
 result sort (`hookSigs`). -/
-def fallback (f : Sym) (vs : List GroundTerm) : Option GroundTerm :=
+def fallback (f : Sym) (vs : List GroundTerm)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Option GroundTerm :=
   match lookupSig hookSigs f with
-  | some k => (c.hooks.app f vs).filter fun v => c.sortOf v == some k.result
+  | some k => (c.hooks.app f vs).filter fun v => valueSort v == some k.result
   | none => none
 
 /-- An interpreted symbol's result: `hook`'s, and where `hook` gives no value at a silent point
 (`silent`), the interpretation's (`fallback`). -/
-def hookRes (f : Sym) (vs : List GroundTerm) : Option (Option GroundTerm) :=
-  if silent f vs then (hook f vs).map fun r => r.or (c.fallback f vs) else hook f vs
+def hookRes (f : Sym) (vs : List GroundTerm)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Option (Option GroundTerm) :=
+  if silent f vs then (hook f vs).map fun r => r.or (c.fallback f vs valueSort) else hook f vs
 
 variable {c}
 
@@ -166,8 +169,9 @@ value of `fn` there, kept only when it has `fn`'s result sort; undefined where i
 argument lists not of `fn`'s sorts, which no well-sorted term applies it to. The equations of a
 function say what it is where a clause applies and nothing elsewhere, so the value there is the
 interpretation's (a function with no clause has it at every argument list of its sorts). -/
-def Semantics.fnRest (c : Semantics) (fn : Fn) (vs : List GroundTerm) : Option GroundTerm :=
-  (c.hooks.app fn.label vs).filter fun v => c.sortsOf vs == some fn.args && c.sortOf v == some fn.result
+def Semantics.fnRest (c : Semantics) (fn : Fn) (vs : List GroundTerm)
+    (rows : List CellCollection.Row := []) : Option GroundTerm :=
+  (c.hooks.app fn.label vs).filter fun v => CellCollection.valueSorts c rows vs == some fn.args && CellCollection.valueSort c rows v == some fn.result
 
 /-- A rest is at arguments of the function's sorts, and has its result sort. -/
 theorem Semantics.fnRest_spec {c : Semantics} {fn : Fn} {vs : List GroundTerm} {v : GroundTerm}
@@ -234,14 +238,15 @@ interpretation of the parameters is read as a sorted one. That a registry hook's
 of a symbol declared at another sort than the library's (`_AccountCellMap_` with `MAP.concat`,
 Hooks.lean) is a design rule, not a K sentence: no K text says what a `hook` attribute states of a
 symbol (user_manual.md:3053). -/
-def paramVal (f : Sym) (vs : List GroundTerm) : Option GroundTerm :=
+def paramVal (f : Sym) (vs : List GroundTerm)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Option GroundTerm :=
   match c.lookupParam f with
   | none => none
   | some k =>
     (match k.impl with
       | some g => (c.hookRes g (c.libArgs g vs)).join.map (GroundTerm.asSort c.lib k.sig.result)
       | none => if k.raw then some ((c.hooks.app f vs).getD (.ctor f vs)) else c.hooks.app f vs).filter
-        fun v => c.sortOf v == some k.sig.result
+        fun v => valueSort v == some k.sig.result
 
 /-- The parameters' signatures, looked up by number, are their declarations'. -/
 theorem lookupSig_params (f : Sym) :
@@ -314,8 +319,9 @@ theorem isCollPat_of_hook {f : Sym} (h : patternHooks.contains f = true) : c.isC
 /-- The value a collection pattern symbol builds from its arguments' values: the library symbol's
 (`hook`), or the parameter's (`paramVal`, of the collection's sort), read in the order `EvalTerm`
 reads a symbol, so that the pattern, read as a term, has the same value. -/
-def collVal (f : Sym) (vs : List GroundTerm) : Option GroundTerm :=
-  if isHook f then (hook f vs).join else c.paramVal f vs
+def collVal (f : Sym) (vs : List GroundTerm)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Option GroundTerm :=
+  if isHook f then (hook f vs).join else c.paramVal f vs valueSort
 
 /-- An overloading symbol of `c` (`ovls`) of no other kind: not a constructor, an interpreted
 hook, a parameter symbol or a function, which are read first. Its applications denote normal
@@ -366,7 +372,7 @@ def allSome : List (Option GroundTerm) → Option (List GroundTerm)
 /-! ## Matching: the value a pattern denotes under σ -/
 
 mutual
-  /-- `PatVal c σ p v`: the left-hand-side pattern `p` denotes `v` under σ. Constructors build
+  /-- `PatValAt c rows σ p v`: the left-hand-side pattern `p` denotes `v` under σ. Constructors build
   constructor terms; the map symbols allowed in patterns (`.Map`, `|->`, `_Map_`) denote their
   values (`hook`), so `K |-> V M` denotes the union of the singleton with M, defined only when
   K is not a key of M: the matches modulo associativity, commutativity and unit are exactly the
@@ -376,37 +382,50 @@ mutual
   constructor's pattern keeps its constructor meaning (`hc`). An overloading symbol's pattern
   denotes the value its application denotes (`norm`), so `f(P, Ps)` denotes `lift (g(v, vs))` where
   the arguments' values are covered by an overload of g. -/
-  inductive PatVal (c : Semantics) (σ : Subst) : Term → GroundTerm → Prop where
-    | var {i : Nat} {v : GroundTerm} (h : σ.lookup i = some v) : PatVal c σ (.var i) v
-    | dv {s : Srt} {lit : Lit} : PatVal c σ (.dv s lit) (.dv s lit)
+  inductive PatValAt (c : Semantics) (rows : List CellCollection.Row) (σ : Subst) : Term → GroundTerm → Prop where
+    | var {i : Nat} {v : GroundTerm} (h : σ.lookup i = some v) : PatValAt c rows σ (.var i) v
+    | dv {s : Srt} {lit : Lit} : PatValAt c rows σ (.dv s lit) (.dv s lit)
     | ctor {f : Sym} {ps : List Term} {vs : List GroundTerm}
-        (h : c.isCtor f = true) (hs : PatVals c σ ps vs) : PatVal c σ (.app f ps) (.ctor f vs)
+        (h : c.isCtor f = true) (hs : PatValsAt c rows σ ps vs) : PatValAt c rows σ (.app f ps) (.ctor f vs)
     | hook {f : Sym} {ps : List Term} {vs : List GroundTerm} {v : GroundTerm}
-        (hp : patternHooks.contains f = true) (hs : PatVals c σ ps vs)
-        (hv : hook f vs = some (some v)) : PatVal c σ (.app f ps) v
-    | inj {a b : Srt} {p : Term} {w : GroundTerm} (h : PatVal c σ p w) :
-        PatVal c σ (.inj a b p) (injNormal a b w)
+        (hp : patternHooks.contains f = true) (hs : PatValsAt c rows σ ps vs)
+        (hv : hook f vs = some (some v)) : PatValAt c rows σ (.app f ps) v
+    | inj {a b : Srt} {p : Term} {w : GroundTerm} (h : PatValAt c rows σ p w) :
+        PatValAt c rows σ (.inj a b p) (CellCollection.inject c rows a b w)
     | coll {f : Sym} {ps : List Term} {vs : List GroundTerm} {v : GroundTerm}
-        (hc : c.isCtor f = false) (hp : c.isCollPat f = true) (hs : PatVals c σ ps vs)
-        (hv : c.collVal f vs = some v) :
-        PatVal c σ (.app f ps) v
-    | as {p : Term} {i : Nat} {v : GroundTerm} (h : PatVal c σ p v) (hi : σ.lookup i = some v) :
-        PatVal c σ (.as p i) v
+        (hc : c.isCtor f = false) (hp : c.isCollPat f = true) (hs : PatValsAt c rows σ ps vs)
+        (hv : c.collVal f vs (CellCollection.valueSort c rows) = some v) :
+        PatValAt c rows σ (.app f ps) v
+    | as {p : Term} {i : Nat} {v : GroundTerm} (h : PatValAt c rows σ p v) (hi : σ.lookup i = some v) :
+        PatValAt c rows σ (.as p i) v
     | ovl {f : Sym} {ps : List Term} {vs : List GroundTerm} {v : GroundTerm}
-        (hc : c.isCtor f = false) (ho : c.isOvl f = true) (hs : PatVals c σ ps vs)
-        (hv : c.norm f vs = v) :
-        PatVal c σ (.app f ps) v
-  inductive PatVals (c : Semantics) (σ : Subst) : List Term → List GroundTerm → Prop where
-    | nil : PatVals c σ [] []
+        (hc : c.isCtor f = false) (ho : c.isOvl f = true) (hs : PatValsAt c rows σ ps vs)
+        (hv : CellCollection.norm c rows f vs = v) :
+        PatValAt c rows σ (.app f ps) v
+  inductive PatValsAt (c : Semantics) (rows : List CellCollection.Row) (σ : Subst) : List Term → List GroundTerm → Prop where
+    | nil : PatValsAt c rows σ [] []
     | cons {p : Term} {ps : List Term} {v : GroundTerm} {vs : List GroundTerm}
-        (h : PatVal c σ p v) (hs : PatVals c σ ps vs) : PatVals c σ (p :: ps) (v :: vs)
+        (h : PatValAt c rows σ p v) (hs : PatValsAt c rows σ ps vs) : PatValsAt c rows σ (p :: ps) (v :: vs)
 end
+
+/-- The production pattern judgments specialize the shared relation to the intake table. -/
+abbrev PatVal (c : Semantics) := PatValAt c []
+abbrev PatVals (c : Semantics) := PatValsAt c []
+
+namespace PatVal
+export PatValAt (var dv ctor hook inj coll as ovl)
+end PatVal
+namespace PatVals
+export PatValsAt (nil cons)
+end PatVals
+
 
 /-! ## Evaluation -/
 
 /-- σ gives each listed variable a value of its sort. -/
-def Semantics.WellSortedAt (c : Semantics) (vars : List Srt) (is : List Nat) (σ : Subst) : Prop :=
-  ∀ i ∈ is, ∀ s, vars[i]? = some s → ∃ v, σ.lookup i = some v ∧ c.sortOf v = some s
+def Semantics.WellSortedAt (c : Semantics) (vars : List Srt) (is : List Nat) (σ : Subst)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Prop :=
+  ∀ i ∈ is, ∀ s, vars[i]? = some s → ∃ v, σ.lookup i = some v ∧ valueSort v = some s
 
 /-- σ' is σ off the indices `is`. -/
 def AgreeOff (is : List Nat) (σ σ' : Subst) : Prop := ∀ i, i ∉ is → σ'.lookup i = σ.lookup i
@@ -436,13 +455,14 @@ def sameResult : Option GroundTerm → Option GroundTerm → Bool
   | _, _ => false
 
 /-- σ' is σ on the first `n` variables and gives the next `ys.length` values of the sorts `ys`. -/
-def Extends (c : Semantics) (n : Nat) (ys : List Srt) (σ σ' : Subst) : Prop :=
+def Extends (c : Semantics) (n : Nat) (ys : List Srt) (σ σ' : Subst)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Prop :=
   (∀ i, i < n → σ'.lookup i = σ.lookup i) ∧
-  ∀ j s, ys[j]? = some s → ∃ v, σ'.lookup (n + j) = some v ∧ c.sortOf v = some s
+  ∀ j s, ys[j]? = some s → ∃ v, σ'.lookup (n + j) = some v ∧ valueSort v = some s
 
 mutual
-  /-- `Eval c f vs r`: the function `f` of `c` at `vs` has the result `r` (`none`: undefined). -/
-  inductive Eval (c : Semantics) : Sym → List GroundTerm → Option GroundTerm → Prop where
+  /-- `EvalAt c rows f vs r`: the function `f` of `c` at `vs` has the result `r` (`none`: undefined). -/
+  inductive EvalAt (c : Semantics) (rows : List CellCollection.Row) : Sym → List GroundTerm → Option GroundTerm → Prop where
     /-- A clause that applies decides, when no clause of a smaller priority that is not `aside`
     applies: its patterns denote `vs` under a well-sorted σ, its `requires` evaluates to `true`
     under σ, its predicate `pre` is true under σ, and every clause of a smaller priority that is
@@ -453,19 +473,19 @@ mutual
         {σ : Subst} {r : Option GroundTerm}
         (hfn : c.lookupFn f = some fn)
         (hmem : cl ∈ fn.clauses)
-        (hσ : c.WellSorted cl.vars σ)
-        (hmatch : PatVals c σ cl.pats vs)
-        (hreq : ∀ t, cl.req = some t → EvalTerm c σ t (some (bool true)))
-        (hpre : Holds c cl.vars.length σ cl.pre true)
-        (hprio : ∀ cl' ∈ fn.clauses, cl'.aside = false → cl'.prio < cl.prio → Fails c vs cl')
+        (hσ : c.WellSorted cl.vars σ (CellCollection.valueSort c rows))
+        (hmatch : PatValsAt c rows σ cl.pats vs)
+        (hreq : ∀ t, cl.req = some t → EvalTermAt c rows σ t (some (bool true)))
+        (hpre : HoldsAt c rows cl.vars.length σ cl.pre true)
+        (hprio : ∀ cl' ∈ fn.clauses, cl'.aside = false → cl'.prio < cl.prio → FailsAt c rows vs cl')
         (hex : cl.exs = [])
-        (hrhs : EvalTerm c σ cl.rhs r)
-        (hens : ∀ t, cl.ens = some t → EvalTerm c σ t (some (bool true)))
-        (hpost : Holds c cl.vars.length σ cl.post true) : Eval c f vs r
+        (hrhs : EvalTermAt c rows σ cl.rhs r)
+        (hens : ∀ t, cl.ens = some t → EvalTermAt c rows σ t (some (bool true)))
+        (hpost : HoldsAt c rows cl.vars.length σ cl.post true) : EvalAt c rows f vs r
     /-- Where every clause fails, `f` has its rest (`fnRest`). -/
     | rest {f : Sym} {fn : Fn} {vs : List GroundTerm}
         (hfn : c.lookupFn f = some fn)
-        (hnone : ∀ cl ∈ fn.clauses, Fails c vs cl) : Eval c f vs (c.fnRest fn vs)
+        (hnone : ∀ cl ∈ fn.clauses, FailsAt c rows vs cl) : EvalAt c rows f vs (c.fnRest fn vs rows)
     /-- A clause without existential variables that decides (as in `clause`) whose `ensures`
     evaluates to something other than `true` (`false`, or undefined): `f` has no value there,
     `rhs ∧ ⊥` being empty whatever the right-hand side is. The rest is not read. -/
@@ -473,14 +493,14 @@ mutual
         {σ : Subst} {t : Term} {w : Option GroundTerm}
         (hfn : c.lookupFn f = some fn)
         (hmem : cl ∈ fn.clauses)
-        (hσ : c.WellSorted cl.vars σ)
-        (hmatch : PatVals c σ cl.pats vs)
-        (hreq : ∀ t, cl.req = some t → EvalTerm c σ t (some (bool true)))
-        (hpre : Holds c cl.vars.length σ cl.pre true)
-        (hprio : ∀ cl' ∈ fn.clauses, cl'.aside = false → cl'.prio < cl.prio → Fails c vs cl')
+        (hσ : c.WellSorted cl.vars σ (CellCollection.valueSort c rows))
+        (hmatch : PatValsAt c rows σ cl.pats vs)
+        (hreq : ∀ t, cl.req = some t → EvalTermAt c rows σ t (some (bool true)))
+        (hpre : HoldsAt c rows cl.vars.length σ cl.pre true)
+        (hprio : ∀ cl' ∈ fn.clauses, cl'.aside = false → cl'.prio < cl.prio → FailsAt c rows vs cl')
         (hex : cl.exs = [])
-        (ht : cl.ens = some t) (he : EvalTerm c σ t w) (hw : w ≠ some (bool true)) :
-        Eval c f vs none
+        (ht : cl.ens = some t) (he : EvalTermAt c rows σ t w) (hw : w ≠ some (bool true)) :
+        EvalAt c rows f vs none
     /-- A clause with existential variables that decides under σ: the instance of its right side at
     σ gives the value `v` (its right-hand side has the value `v`, its `ensures` evaluates to `true`,
     its predicate `post` is true), and every instance, at a well-sorted σ' that is σ off the
@@ -490,17 +510,17 @@ mutual
         {σ : Subst} {v : GroundTerm}
         (hfn : c.lookupFn f = some fn)
         (hmem : cl ∈ fn.clauses)
-        (hσ : c.WellSorted cl.vars σ)
-        (hmatch : PatVals c σ cl.pats vs)
-        (hreq : ∀ t, cl.req = some t → EvalTerm c σ t (some (bool true)))
-        (hpre : Holds c cl.vars.length σ cl.pre true)
-        (hprio : ∀ cl' ∈ fn.clauses, cl'.aside = false → cl'.prio < cl.prio → Fails c vs cl')
+        (hσ : c.WellSorted cl.vars σ (CellCollection.valueSort c rows))
+        (hmatch : PatValsAt c rows σ cl.pats vs)
+        (hreq : ∀ t, cl.req = some t → EvalTermAt c rows σ t (some (bool true)))
+        (hpre : HoldsAt c rows cl.vars.length σ cl.pre true)
+        (hprio : ∀ cl' ∈ fn.clauses, cl'.aside = false → cl'.prio < cl.prio → FailsAt c rows vs cl')
         (hne : cl.exs ≠ [])
-        (hrhs : EvalTerm c σ cl.rhs (some v))
-        (hens : ∀ t, cl.ens = some t → EvalTerm c σ t (some (bool true)))
-        (hpost : Holds c cl.vars.length σ cl.post true)
-        (hall : ∀ σ', AgreeOff cl.exsFree σ σ' → c.WellSorted cl.vars σ' → InstIs c σ' cl (some v)) :
-        Eval c f vs (some v)
+        (hrhs : EvalTermAt c rows σ cl.rhs (some v))
+        (hens : ∀ t, cl.ens = some t → EvalTermAt c rows σ t (some (bool true)))
+        (hpost : HoldsAt c rows cl.vars.length σ cl.post true)
+        (hall : ∀ σ', AgreeOff cl.exsFree σ σ' → c.WellSorted cl.vars σ' (CellCollection.valueSort c rows) → InstIsAt c rows σ' cl (some v)) :
+        EvalAt c rows f vs (some v)
     /-- A clause with existential variables that decides under σ (well sorted on the variables its
     right side does not bind), with an instance of its right side (a well-sorted σ' that is σ off
     the existential variables the left side does not hold) and every instance decided and giving
@@ -510,138 +530,217 @@ mutual
         (hfn : c.lookupFn f = some fn)
         (hmem : cl ∈ fn.clauses)
         (hne : cl.exs ≠ [])
-        (hσ : c.WellSortedAt cl.vars cl.univ σ)
-        (hmatch : PatVals c σ cl.pats vs)
-        (hreq : ∀ t, cl.req = some t → EvalTerm c σ t (some (bool true)))
-        (hpre : Holds c cl.vars.length σ cl.pre true)
-        (hprio : ∀ cl' ∈ fn.clauses, cl'.aside = false → cl'.prio < cl.prio → Fails c vs cl')
-        (hsome : ∃ σ', AgreeOff cl.exsFree σ σ' ∧ c.WellSorted cl.vars σ')
-        (hall : ∀ σ', AgreeOff cl.exsFree σ σ' → c.WellSorted cl.vars σ' → InstIs c σ' cl none) :
-        Eval c f vs none
-  /-- `Fails c vs cl`: the clause does not apply at `vs`: for every σ that gives the variables of
+        (hσ : c.WellSortedAt cl.vars cl.univ σ (CellCollection.valueSort c rows))
+        (hmatch : PatValsAt c rows σ cl.pats vs)
+        (hreq : ∀ t, cl.req = some t → EvalTermAt c rows σ t (some (bool true)))
+        (hpre : HoldsAt c rows cl.vars.length σ cl.pre true)
+        (hprio : ∀ cl' ∈ fn.clauses, cl'.aside = false → cl'.prio < cl.prio → FailsAt c rows vs cl')
+        (hsome : ∃ σ', AgreeOff cl.exsFree σ σ' ∧ c.WellSorted cl.vars σ' (CellCollection.valueSort c rows))
+        (hall : ∀ σ', AgreeOff cl.exsFree σ σ' → c.WellSorted cl.vars σ' (CellCollection.valueSort c rows) → InstIsAt c rows σ' cl none) :
+        EvalAt c rows f vs none
+  /-- `FailsAt c rows vs cl`: the clause does not apply at `vs`: for every σ that gives the variables of
   its patterns and conditions values of their sorts and under which its patterns denote `vs`, it
   has a `requires` that evaluates to something other than `true` (`false`, or undefined) or its
   predicate `pre` is false. With no `requires` and the predicate `\top`, no σ may match. A variable
   outside the patterns and conditions does not bear on whether the clause applies. -/
-  inductive Fails (c : Semantics) : List GroundTerm → Clause → Prop where
+  inductive FailsAt (c : Semantics) (rows : List CellCollection.Row) : List GroundTerm → Clause → Prop where
     | intro {vs : List GroundTerm} {cl : Clause}
-        (h : ∀ σ, c.WellSortedAt cl.vars cl.leftVars σ → PatVals c σ cl.pats vs → ReqFails c σ cl) :
-        Fails c vs cl
-  /-- `ReqFails c σ cl`: the clause has a `requires` whose result under σ is not `true` (`intro`),
+        (h : ∀ σ, c.WellSortedAt cl.vars cl.leftVars σ (CellCollection.valueSort c rows) → PatValsAt c rows σ cl.pats vs → ReqFailsAt c rows σ cl) :
+        FailsAt c rows vs cl
+  /-- `ReqFailsAt c rows σ cl`: the clause has a `requires` whose result under σ is not `true` (`intro`),
   or its predicate `pre` is false under σ (`pre`). -/
-  inductive ReqFails (c : Semantics) : Subst → Clause → Prop where
+  inductive ReqFailsAt (c : Semantics) (rows : List CellCollection.Row) : Subst → Clause → Prop where
     | intro {σ : Subst} {cl : Clause} {t : Term} {r : Option GroundTerm}
-        (ht : cl.req = some t) (he : EvalTerm c σ t r) (hr : r ≠ some (bool true)) :
-        ReqFails c σ cl
-    | pre {σ : Subst} {cl : Clause} (h : Holds c cl.vars.length σ cl.pre false) : ReqFails c σ cl
-  /-- `EvalTerm c σ t r`: the right-hand side (or `requires`) `t` has the result `r` under σ. -/
-  inductive EvalTerm (c : Semantics) : Subst → Term → Option GroundTerm → Prop where
-    | var {σ : Subst} {i : Nat} : EvalTerm c σ (.var i) (σ.lookup i)
-    | dv {σ : Subst} {s : Srt} {lit : Lit} : EvalTerm c σ (.dv s lit) (some (.dv s lit))
-    | inj {σ : Subst} {a b : Srt} {t : Term} {r : Option GroundTerm} (h : EvalTerm c σ t r) :
-        EvalTerm c σ (.inj a b t) (r.map (injNormal a b))
+        (ht : cl.req = some t) (he : EvalTermAt c rows σ t r) (hr : r ≠ some (bool true)) :
+        ReqFailsAt c rows σ cl
+    | pre {σ : Subst} {cl : Clause} (h : HoldsAt c rows cl.vars.length σ cl.pre false) : ReqFailsAt c rows σ cl
+  /-- `EvalTermAt c rows σ t r`: the right-hand side (or `requires`) `t` has the result `r` under σ. -/
+  inductive EvalTermAt (c : Semantics) (rows : List CellCollection.Row) : Subst → Term → Option GroundTerm → Prop where
+    | var {σ : Subst} {i : Nat} : EvalTermAt c rows σ (.var i) (σ.lookup i)
+    | dv {σ : Subst} {s : Srt} {lit : Lit} : EvalTermAt c rows σ (.dv s lit) (some (.dv s lit))
+    | inj {σ : Subst} {a b : Srt} {t : Term} {r : Option GroundTerm} (h : EvalTermAt c rows σ t r) :
+        EvalTermAt c rows σ (.inj a b t) (r.map (CellCollection.inject c rows a b))
     /-- A constructor of `c` builds the constructor term (undefined if an argument is). -/
     | ctor {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
-        (h : c.isCtor f = true) (hts : EvalTerms c σ ts rs) :
-        EvalTerm c σ (.app f ts) ((allSome rs).map (.ctor f))
+        (h : c.isCtor f = true) (hts : EvalTermsAt c rows σ ts rs) :
+        EvalTermAt c rows σ (.app f ts) ((allSome rs).map (.ctor f))
     /-- An interpreted hooked symbol has its meaning (Hooks.lean), and at a silent point the
     interpretation's value (`hookRes`). -/
     | hook {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
         {r : Option GroundTerm}
-        (h : c.isCtor f = false) (hhk : isHook f = true) (hts : EvalTerms c σ ts rs)
-        (hh : ∀ vs, allSome rs = some vs → c.hookRes f vs = some r)
-        (hund : allSome rs = none → r = none) : EvalTerm c σ (.app f ts) r
+        (h : c.isCtor f = false) (hhk : isHook f = true) (hts : EvalTermsAt c rows σ ts rs)
+        (hh : ∀ vs, allSome rs = some vs → c.hookRes f vs (CellCollection.valueSort c rows) = some r)
+        (hund : allSome rs = none → r = none) : EvalTermAt c rows σ (.app f ts) r
     /-- A parameter symbol has the value `paramVal` gives it, on defined arguments;
     undefined if an argument is. -/
     | param {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
         {r : Option GroundTerm}
         (h : c.isCtor f = false) (hhk : isHook f = false) (hp : c.isParam f = true)
-        (hts : EvalTerms c σ ts rs) (hr : r = (allSome rs).bind (c.paramVal f)) :
-        EvalTerm c σ (.app f ts) r
+        (hts : EvalTermsAt c rows σ ts rs) (hr : r = (allSome rs).bind (fun vs => c.paramVal f vs (CellCollection.valueSort c rows))) :
+        EvalTermAt c rows σ (.app f ts) r
     /-- A function of `c` is called on defined arguments. -/
     | call {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
         {vs : List GroundTerm} {r : Option GroundTerm}
-        (h : c.isCtor f = false) (hh : isHook f = false) (hts : EvalTerms c σ ts rs)
-        (hvs : allSome rs = some vs) (hf : Eval c f vs r) (hp : c.isParam f = false) :
-        EvalTerm c σ (.app f ts) r
+        (h : c.isCtor f = false) (hh : isHook f = false) (hts : EvalTermsAt c rows σ ts rs)
+        (hvs : allSome rs = some vs) (hf : EvalAt c rows f vs r) (hp : c.isParam f = false) :
+        EvalTermAt c rows σ (.app f ts) r
     /-- A call with an undefined argument is undefined. -/
     | callUndef {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
-        (h : c.isCtor f = false) (hh : isHook f = false) (hts : EvalTerms c σ ts rs)
-        (hvs : allSome rs = none) (hp : c.isParam f = false) : EvalTerm c σ (.app f ts) none
+        (h : c.isCtor f = false) (hh : isHook f = false) (hts : EvalTermsAt c rows σ ts rs)
+        (hvs : allSome rs = none) (hp : c.isParam f = false) : EvalTermAt c rows σ (.app f ts) none
     /-- An overloading symbol builds the normal form (`norm`; undefined if an argument is), where
     no function it overloads covers the arguments (`fnCover`). -/
     | ovl {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
-        (h : c.isCtor f = false) (ho : c.isOvl f = true) (hts : EvalTerms c σ ts rs)
-        (hnf : ∀ vs, allSome rs = some vs → c.fnCover f vs = none) :
-        EvalTerm c σ (.app f ts) ((allSome rs).map (c.norm f))
+        (h : c.isCtor f = false) (ho : c.isOvl f = true) (hts : EvalTermsAt c rows σ ts rs)
+        (hnf : ∀ vs, allSome rs = some vs → CellCollection.fnCover c rows f vs = none) :
+        EvalTermAt c rows σ (.app f ts) ((allSome rs).map (CellCollection.norm c rows f))
     /-- An overloading symbol at values a function it overloads covers (`fnCover`) has that
     function's result at the stripped arguments, lifted to the symbol's result sort; undefined
     where the function is. -/
     | ovlFn {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
         {vs : List GroundTerm} {o : OvlSig} {kg : CtorSig} {r : Option GroundTerm}
-        (h : c.isCtor f = false) (ho : c.isOvl f = true) (hts : EvalTerms c σ ts rs)
-        (hvs : allSome rs = some vs) (hlo : c.lookupOvl f = some o) (hcov : c.fnCover f vs = some kg)
-        (hf : Eval c kg.name (stripAll kg.args o.sig.args vs) r) :
-        EvalTerm c σ (.app f ts) (r.map (lift kg.result o.sig.result))
-  inductive EvalTerms (c : Semantics) : Subst → List Term → List (Option GroundTerm) → Prop where
-    | nil {σ : Subst} : EvalTerms c σ [] []
+        (h : c.isCtor f = false) (ho : c.isOvl f = true) (hts : EvalTermsAt c rows σ ts rs)
+        (hvs : allSome rs = some vs) (hlo : c.lookupOvl f = some o) (hcov : CellCollection.fnCover c rows f vs = some kg)
+        (hf : EvalAt c rows kg.name (CellCollection.coveredArgs c rows kg.args o.sig.args vs) r) :
+        EvalTermAt c rows σ (.app f ts) (r.map (CellCollection.liftResult c rows kg.result o.sig.result))
+  inductive EvalTermsAt (c : Semantics) (rows : List CellCollection.Row) : Subst → List Term → List (Option GroundTerm) → Prop where
+    | nil {σ : Subst} : EvalTermsAt c rows σ [] []
     | cons {σ : Subst} {t : Term} {ts : List Term} {r : Option GroundTerm}
         {rs : List (Option GroundTerm)}
-        (h : EvalTerm c σ t r) (hs : EvalTerms c σ ts rs) : EvalTerms c σ (t :: ts) (r :: rs)
-  /-- `Holds c n σ p b`: the condition p, with n variables in scope, has the truth value b under σ.
+        (h : EvalTermAt c rows σ t r) (hs : EvalTermsAt c rows σ ts rs) : EvalTermsAt c rows σ (t :: ts) (r :: rs)
+  /-- `HoldsAt c rows n σ p b`: the condition p, with n variables in scope, has the truth value b under σ.
   A negation is the result `false`, never a `¬`. -/
-  inductive Holds (c : Semantics) : Nat → Subst → Cond → Bool → Prop where
-    | top {n σ} : Holds c n σ .top true
-    | bot {n σ} : Holds c n σ .bot false
-    | not {n σ p b} (h : Holds c n σ p b) : Holds c n σ (.not p) (!b)
-    | and {n σ p q b b'} (h : Holds c n σ p b) (h' : Holds c n σ q b') : Holds c n σ (.and p q) (b && b')
-    | or {n σ p q b b'} (h : Holds c n σ p b) (h' : Holds c n σ q b') : Holds c n σ (.or p q) (b || b')
-    | implies {n σ p q b b'} (h : Holds c n σ p b) (h' : Holds c n σ q b') :
-        Holds c n σ (.implies p q) (!b || b')
-    | ceil {n σ s t r} (h : EvalTerm c σ t r) : Holds c n σ (.ceil s t) r.isSome
-    | equals {n σ s t u r r'} (h : EvalTerm c σ t r) (h' : EvalTerm c σ u r') :
-        Holds c n σ (.equals s t u) (sameResult r r')
-    | mem {n σ s t u r r'} (h : EvalTerm c σ t r) (h' : EvalTerm c σ u r') :
-        Holds c n σ (.mem s t u) (r.isSome && sameResult r r')
-    | exNone {n σ ys s p t body} (h : EvalTerm c σ t none) : Holds c n σ (.exMatch ys s p t body) false
-    | exSome {n σ ys s p t body v b} (g : Subst → Bool) (h : EvalTerm c σ t (some v))
-        (hb : ∀ σ', Extends c n ys σ σ' → PatVal c σ' p v → Holds c (n + ys.length) σ' body (g σ'))
-        (hr : b = true ↔ ∃ σ', Extends c n ys σ σ' ∧ PatVal c σ' p v ∧ g σ' = true) :
-        Holds c n σ (.exMatch ys s p t body) b
+  inductive HoldsAt (c : Semantics) (rows : List CellCollection.Row) : Nat → Subst → Cond → Bool → Prop where
+    | top {n σ} : HoldsAt c rows n σ .top true
+    | bot {n σ} : HoldsAt c rows n σ .bot false
+    | not {n σ p b} (h : HoldsAt c rows n σ p b) : HoldsAt c rows n σ (.not p) (!b)
+    | and {n σ p q b b'} (h : HoldsAt c rows n σ p b) (h' : HoldsAt c rows n σ q b') : HoldsAt c rows n σ (.and p q) (b && b')
+    | or {n σ p q b b'} (h : HoldsAt c rows n σ p b) (h' : HoldsAt c rows n σ q b') : HoldsAt c rows n σ (.or p q) (b || b')
+    | implies {n σ p q b b'} (h : HoldsAt c rows n σ p b) (h' : HoldsAt c rows n σ q b') :
+        HoldsAt c rows n σ (.implies p q) (!b || b')
+    | ceil {n σ s t r} (h : EvalTermAt c rows σ t r) : HoldsAt c rows n σ (.ceil s t) r.isSome
+    | equals {n σ s t u r r'} (h : EvalTermAt c rows σ t r) (h' : EvalTermAt c rows σ u r') :
+        HoldsAt c rows n σ (.equals s t u) (sameResult r r')
+    | mem {n σ s t u r r'} (h : EvalTermAt c rows σ t r) (h' : EvalTermAt c rows σ u r') :
+        HoldsAt c rows n σ (.mem s t u) (r.isSome && sameResult r r')
+    | exNone {n σ ys s p t body} (h : EvalTermAt c rows σ t none) : HoldsAt c rows n σ (.exMatch ys s p t body) false
+    | exSome {n σ ys s p t body v b} (g : Subst → Bool) (h : EvalTermAt c rows σ t (some v))
+        (hb : ∀ σ', Extends c n ys σ σ' (CellCollection.valueSort c rows) → PatValAt c rows σ' p v → HoldsAt c rows (n + ys.length) σ' body (g σ'))
+        (hr : b = true ↔ ∃ σ', Extends c n ys σ σ' (CellCollection.valueSort c rows) ∧ PatValAt c rows σ' p v ∧ g σ' = true) :
+        HoldsAt c rows n σ (.exMatch ys s p t body) b
     | ex {n σ s body b} (g : Subst → Bool)
-        (hb : ∀ σ', Extends c n [s] σ σ' → Holds c (n + 1) σ' body (g σ'))
-        (hr : b = true ↔ ∃ σ', Extends c n [s] σ σ' ∧ g σ' = true) : Holds c n σ (.ex s body) b
+        (hb : ∀ σ', Extends c n [s] σ σ' (CellCollection.valueSort c rows) → HoldsAt c rows (n + 1) σ' body (g σ'))
+        (hr : b = true ↔ ∃ σ', Extends c n [s] σ σ' (CellCollection.valueSort c rows) ∧ g σ' = true) : HoldsAt c rows n σ (.ex s body) b
     | all {n σ s body b} (g : Subst → Bool)
-        (hb : ∀ σ', Extends c n [s] σ σ' → Holds c (n + 1) σ' body (g σ'))
-        (hr : b = true ↔ ∀ σ', Extends c n [s] σ σ' → g σ' = true) : Holds c n σ (.all s body) b
-  /-- `InstFails c σ cl`: the instance of the clause's right side at σ gives nothing: its `ensures`
+        (hb : ∀ σ', Extends c n [s] σ σ' (CellCollection.valueSort c rows) → HoldsAt c rows (n + 1) σ' body (g σ'))
+        (hr : b = true ↔ ∀ σ', Extends c n [s] σ σ' (CellCollection.valueSort c rows) → g σ' = true) : HoldsAt c rows n σ (.all s body) b
+  /-- `InstFailsAt c rows σ cl`: the instance of the clause's right side at σ gives nothing: its `ensures`
   evaluates to something other than `true` (`ens`), its predicate `post` is false (`post`), or its
   right-hand side is undefined (`rhs`). -/
-  inductive InstFails (c : Semantics) : Subst → Clause → Prop where
+  inductive InstFailsAt (c : Semantics) (rows : List CellCollection.Row) : Subst → Clause → Prop where
     | ens {σ : Subst} {cl : Clause} {t : Term} {w : Option GroundTerm}
-        (ht : cl.ens = some t) (he : EvalTerm c σ t w) (hw : w ≠ some (bool true)) : InstFails c σ cl
-    | post {σ : Subst} {cl : Clause} (h : Holds c cl.vars.length σ cl.post false) : InstFails c σ cl
-    | rhs {σ : Subst} {cl : Clause} (h : EvalTerm c σ cl.rhs none) : InstFails c σ cl
-  /-- `InstIs c σ cl r`: the instance of the clause's right side at σ is decided and agrees with
+        (ht : cl.ens = some t) (he : EvalTermAt c rows σ t w) (hw : w ≠ some (bool true)) : InstFailsAt c rows σ cl
+    | post {σ : Subst} {cl : Clause} (h : HoldsAt c rows cl.vars.length σ cl.post false) : InstFailsAt c rows σ cl
+    | rhs {σ : Subst} {cl : Clause} (h : EvalTermAt c rows σ cl.rhs none) : InstFailsAt c rows σ cl
+  /-- `InstIsAt c rows σ cl r`: the instance of the clause's right side at σ is decided and agrees with
   the result `r`: its predicate `post` has a truth value and it gives nothing (`fails`), or it gives
   the value `v` and `r` is `some v` (`gives`). -/
-  inductive InstIs (c : Semantics) : Subst → Clause → Option GroundTerm → Prop where
+  inductive InstIsAt (c : Semantics) (rows : List CellCollection.Row) : Subst → Clause → Option GroundTerm → Prop where
     | fails {σ : Subst} {cl : Clause} {r : Option GroundTerm} {b : Bool}
-        (hp : Holds c cl.vars.length σ cl.post b) (h : InstFails c σ cl) : InstIs c σ cl r
-    | gives {σ : Subst} {cl : Clause} {v : GroundTerm} (hrhs : EvalTerm c σ cl.rhs (some v))
-        (hens : ∀ t, cl.ens = some t → EvalTerm c σ t (some (bool true)))
-        (hpost : Holds c cl.vars.length σ cl.post true) : InstIs c σ cl (some v)
+        (hp : HoldsAt c rows cl.vars.length σ cl.post b) (h : InstFailsAt c rows σ cl) : InstIsAt c rows σ cl r
+    | gives {σ : Subst} {cl : Clause} {v : GroundTerm} (hrhs : EvalTermAt c rows σ cl.rhs (some v))
+        (hens : ∀ t, cl.ens = some t → EvalTermAt c rows σ t (some (bool true)))
+        (hpost : HoldsAt c rows cl.vars.length σ cl.post true) : InstIsAt c rows σ cl (some v)
 end
 
+/-- Current intake supplies the empty collection-row table. -/
+abbrev Eval (c : Semantics) := EvalAt c []
+abbrev Fails (c : Semantics) := FailsAt c []
+abbrev ReqFails (c : Semantics) := ReqFailsAt c []
+abbrev EvalTerm (c : Semantics) := EvalTermAt c []
+abbrev EvalTerms (c : Semantics) := EvalTermsAt c []
+abbrev Holds (c : Semantics) := HoldsAt c []
+abbrev InstFails (c : Semantics) := InstFailsAt c []
+abbrev InstIs (c : Semantics) := InstIsAt c []
+
+-- Specialize the constructor and induction interfaces used by proofs at current intake.
+namespace Eval
+@[match_pattern] abbrev clause {c : Semantics} := @EvalAt.clause c []
+@[match_pattern] abbrev rest {c : Semantics} := @EvalAt.rest c []
+@[match_pattern] abbrev ensFails {c : Semantics} := @EvalAt.ensFails c []
+@[match_pattern] abbrev clauseEx {c : Semantics} := @EvalAt.clauseEx c []
+@[match_pattern] abbrev exNone {c : Semantics} := @EvalAt.exNone c []
+abbrev rec {c : Semantics} := @EvalAt.rec c []
+end Eval
+namespace Fails
+@[match_pattern] abbrev intro {c : Semantics} := @FailsAt.intro c []
+abbrev rec {c : Semantics} := @FailsAt.rec c []
+end Fails
+namespace ReqFails
+@[match_pattern] abbrev intro {c : Semantics} := @ReqFailsAt.intro c []
+@[match_pattern] abbrev pre {c : Semantics} := @ReqFailsAt.pre c []
+abbrev rec {c : Semantics} := @ReqFailsAt.rec c []
+end ReqFails
+namespace EvalTerm
+@[match_pattern] abbrev var {c : Semantics} := @EvalTermAt.var c []
+@[match_pattern] abbrev dv {c : Semantics} := @EvalTermAt.dv c []
+@[match_pattern] abbrev inj {c : Semantics} := @EvalTermAt.inj c []
+@[match_pattern] abbrev ctor {c : Semantics} := @EvalTermAt.ctor c []
+@[match_pattern] abbrev hook {c : Semantics} := @EvalTermAt.hook c []
+@[match_pattern] abbrev param {c : Semantics} := @EvalTermAt.param c []
+@[match_pattern] abbrev call {c : Semantics} := @EvalTermAt.call c []
+@[match_pattern] abbrev callUndef {c : Semantics} := @EvalTermAt.callUndef c []
+@[match_pattern] abbrev ovl {c : Semantics} := @EvalTermAt.ovl c []
+@[match_pattern] abbrev ovlFn {c : Semantics} := @EvalTermAt.ovlFn c []
+abbrev rec {c : Semantics} := @EvalTermAt.rec c []
+end EvalTerm
+namespace EvalTerms
+@[match_pattern] abbrev nil {c : Semantics} := @EvalTermsAt.nil c []
+@[match_pattern] abbrev cons {c : Semantics} := @EvalTermsAt.cons c []
+abbrev rec {c : Semantics} := @EvalTermsAt.rec c []
+end EvalTerms
+namespace Holds
+@[match_pattern] abbrev top {c : Semantics} := @HoldsAt.top c []
+@[match_pattern] abbrev bot {c : Semantics} := @HoldsAt.bot c []
+@[match_pattern] abbrev not {c : Semantics} := @HoldsAt.not c []
+@[match_pattern] abbrev and {c : Semantics} := @HoldsAt.and c []
+@[match_pattern] abbrev or {c : Semantics} := @HoldsAt.or c []
+@[match_pattern] abbrev implies {c : Semantics} := @HoldsAt.implies c []
+@[match_pattern] abbrev ceil {c : Semantics} := @HoldsAt.ceil c []
+@[match_pattern] abbrev equals {c : Semantics} := @HoldsAt.equals c []
+@[match_pattern] abbrev mem {c : Semantics} := @HoldsAt.mem c []
+@[match_pattern] abbrev exNone {c : Semantics} := @HoldsAt.exNone c []
+@[match_pattern] abbrev exSome {c : Semantics} := @HoldsAt.exSome c []
+@[match_pattern] abbrev ex {c : Semantics} := @HoldsAt.ex c []
+@[match_pattern] abbrev all {c : Semantics} := @HoldsAt.all c []
+abbrev rec {c : Semantics} := @HoldsAt.rec c []
+end Holds
+namespace InstFails
+@[match_pattern] abbrev ens {c : Semantics} := @InstFailsAt.ens c []
+@[match_pattern] abbrev post {c : Semantics} := @InstFailsAt.post c []
+@[match_pattern] abbrev rhs {c : Semantics} := @InstFailsAt.rhs c []
+abbrev rec {c : Semantics} := @InstFailsAt.rec c []
+end InstFails
+namespace InstIs
+@[match_pattern] abbrev fails {c : Semantics} := @InstIsAt.fails c []
+@[match_pattern] abbrev gives {c : Semantics} := @InstIsAt.gives c []
+abbrev rec {c : Semantics} := @InstIsAt.rec c []
+end InstIs
+
 /-- A function with a result is a function, so no overloading symbol. -/
-theorem Eval.isOvl_false {c : Semantics} {f : Sym} {vs : List GroundTerm} {r : Option GroundTerm}
-    (h : Eval c f vs r) : c.isOvl f = false := by
+theorem EvalAt.isOvl_false {c : Semantics} {rows : List CellCollection.Row}
+    {f : Sym} {vs : List GroundTerm} {r : Option GroundTerm}
+    (h : EvalAt c rows f vs r) : c.isOvl f = false := by
   cases h with
   | clause hfn _ _ _ _ _ _ _ _ _ _ => exact c.isOvl_of_lookupFn hfn
   | rest hfn _ => exact c.isOvl_of_lookupFn hfn
   | ensFails hfn _ _ _ _ _ _ _ _ _ _ => exact c.isOvl_of_lookupFn hfn
   | clauseEx hfn _ _ _ _ _ _ _ _ _ _ _ => exact c.isOvl_of_lookupFn hfn
   | exNone hfn _ _ _ _ _ _ _ _ _ => exact c.isOvl_of_lookupFn hfn
+
+theorem Eval.isOvl_false {c : Semantics} {f : Sym} {vs : List GroundTerm} {r : Option GroundTerm}
+    (h : Eval c f vs r) : c.isOvl f = false :=
+  EvalAt.isOvl_false h
 
 /-- An extension of a match is the match on the variables of the left side, so the match is well
 sorted there where the extension is well sorted. -/

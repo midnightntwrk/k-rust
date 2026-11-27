@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 
 use k_rust_backend::open_point::{Choice, PARAMETERS};
 use k_rust_backend::registry_rows::{
-    BLOCKED, DISPOSITIONS, DispositionProblem, PENDING_ROWS, disposition_problems,
+    BLOCKED, DISPOSITIONS, DispositionProblem, FRONTEND_ROWS, PENDING_ROWS, disposition_problems,
+    is_frontend_row,
 };
 
 fn repository() -> PathBuf {
@@ -92,6 +93,12 @@ fn the_parameters_mirror_kcores_registry() {
         .as_array()
         .expect("[[parameter]] tables")
         .iter()
+        // A frontend row is no parameter the backend reads (registry_rows::FRONTEND_ROWS,
+        // checked by the_frontend_rows_are_registry_rows_the_backend_has_no_kore_of).
+        .filter(|table| {
+            !string(table.as_table().expect("a [[parameter]] table"), "name")
+                .is_some_and(is_frontend_row)
+        })
         .map(|table| {
             let table = table.as_table().expect("a [[parameter]] table");
             let picks = table
@@ -173,6 +180,77 @@ fn the_parameters_mirror_kcores_registry() {
         "PARAMETERS does not mirror {}:\n{}",
         path.display(),
         problems.join("\n")
+    );
+}
+
+/// Each frontend row (`registry_rows::FRONTEND_ROWS`, krust's explicit list, whose source is
+/// KRS's `krs/semantics/kore/FRONTEND-TESTS.toml`, not on main yet) is a row of the registry
+/// file with the entry the list states, once; its entry's text is one kompile rejects
+/// (`[text] kompile = "rejects"`), so no KORE of kompile's reaches a backend at the point; its
+/// decided default is one of the entry's readings; and no parameter of `PARAMETERS` is the row
+/// or shares its entry. A registry row that is a backend parameter fails here as a frontend
+/// row: the contrast is `rule-owise-beside-priority`, whose entry's text kompile accepts.
+#[test]
+fn the_frontend_rows_are_registry_rows_the_backend_has_no_kore_of() {
+    let registry = read_toml(&repository().join("kcore/open-points.toml"));
+    let tables: Vec<&toml::Table> = registry["parameter"]
+        .as_array()
+        .expect("[[parameter]] tables")
+        .iter()
+        .map(|table| table.as_table().expect("a [[parameter]] table"))
+        .collect();
+    // The problems of `name` with `entry` as a frontend row.
+    let problems = |name: &str, entry: &str| {
+        let mut problems = Vec::new();
+        let rows: Vec<&&toml::Table> = tables
+            .iter()
+            .filter(|table| string(table, "name") == Some(name))
+            .collect();
+        let [table] = rows.as_slice() else {
+            return vec![format!("{name}: {} registry rows, not one", rows.len())];
+        };
+        if string(table, "entry") != Some(entry) {
+            problems.push(format!("{name}: the registry's entry is not {entry}"));
+        }
+        let directory = entry.strip_prefix("kk:").expect("an entry is kk:<dir>");
+        let catalogue = read_toml(
+            &repository()
+                .join("krs/semantics/kore/texts")
+                .join(directory)
+                .join("entry.toml"),
+        );
+        let kompile = catalogue
+            .get("text")
+            .and_then(toml::Value::as_table)
+            .and_then(|text| string(text, "kompile"));
+        if kompile != Some("rejects") {
+            problems.push(format!("{name}: kompile {kompile:?} the text of {entry}"));
+        }
+        match string(table, "default") {
+            Some(default) if readings_at(&catalogue, None).contains(default) => {}
+            default => problems.push(format!("{name}: default {default:?} is no reading")),
+        }
+        if PARAMETERS
+            .iter()
+            .any(|parameter| parameter.name == name || parameter.entry == entry)
+        {
+            problems.push(format!("{name}: a backend parameter"));
+        }
+        problems
+    };
+    for row in FRONTEND_ROWS {
+        assert_eq!(problems(row.name, row.entry), Vec::<String>::new());
+    }
+    let contrast = problems(
+        "rule-owise-beside-priority",
+        "kk:t424-rewrite-owise-beside-another-priority",
+    );
+    assert!(
+        contrast.iter().any(|problem| problem.contains("kompile"))
+            && contrast
+                .iter()
+                .any(|problem| problem.ends_with("a backend parameter")),
+        "{contrast:?}"
     );
 }
 
@@ -441,11 +519,6 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
         blocked,
         [
             "overload-uncovered-arguments",
-            // Removed by krust-plain-t491-recorded's land commit, together with their
-            // PENDING_ROWS lines.
-            "total-attribute-meaning",
-            "injective-attribute-meaning",
-            "anywhere-production-value",
             // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
             "constructor-term-value-count",
             // Recorded nowhere on main, found by the follows audit; the first two share ticket

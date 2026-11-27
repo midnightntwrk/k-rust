@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c270-strslice-t172-rfindchar-past.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c267-strslice-t172-findchar-past's, with rfch declared with hook{}("STRING.rfindChar") at
+#   (T, T, N) : N, function{}() and no total{}(), in fch's place, and the rewrite axiom
+#   go => c(rfch("ab", "b", 3)). rfch passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
+#   sorts K's text states STRING.rfindChar at, (String, String, Int) : Int (domains.md:1780).
+#   The value of rfch("ab", "b", 3). The search string is not empty, so 1894 does not apply, and by 1893
+#   rfindChar applies rfindString at its own index, rfindString("ab", "b", 3). 3 is past the length of
+#   "ab", 2: kk:t494-rfind-out-of-range's point, whose reason (4) gives rfindChar its readings. They give
+#   different ends at go's step: read as a bound, at-or-before's gives the last position of b, {c(1)},
+#   and at-or-after's {c(-1)}; no-value gives go no successor, {}; some-value and rest no one end in every
+#   interpretation. So the point is open, and no registry row decides it: kore.k answers the point's
+#   ticket, KK-WAVE0-S2-RFIND-RANGE (kore.k section 11, STRSLICE, rfindCharDom). (The directory keeps
+#   the name it had when t172 was read to rule this point.)
+#   What this control tells. A host rfindChar clamping the index would give {c(1)}, and a reader that
+#   took t172's not-found here {c(-1)}; neither is the ticket.
+
+[inputs]
+DEF = { "$file" = "c270-strslice-t172-rfindchar-past.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C270-STRSLICE-T172-RFINDCHAR-PAST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RFIND-RANGE\\\"\",\"String\"))" } }]
