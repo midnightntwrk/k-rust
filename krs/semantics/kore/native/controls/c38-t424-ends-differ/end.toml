@@ -26,11 +26,20 @@ holds r''s App, a, so r applies nowhere at a; the element of a steps to the elem
 final in the same way, and the end is {Lblc{}()}. The readings give two ends, so the guards of r
 and r' and the closure (2) at SortS{} stay open (t02 (1): "A sentence whose form is the same under
 every candidate keeps that form", and only those). The run starts at Lbla{}(), of SortS{}, so the
-end is the open point: open("kk:t424-rewrite-owise-beside-another-priority").
+strict ruling is the open point: open("kk:t424-rewrite-owise-beside-another-priority").
+The end in a run with no hypotheses (KD-PRIO). The registry decides the entry's point (parameter
+rule-owise-beside-priority, policy least-candidate, picks priority-attribute and priority-owise; the
+entry's [default], entry.toml :107-112): "priority-attribute where N < 200, priority-owise where
+N > 200". By KDEFAULTS (k-rust-a8's ruling of 2026-11-27) a run
+with no hypotheses is that decision. N = 40 is below 200, so the pick is priority-attribute,
+kk:t424-rewrite-owise-beside-another-priority#priority-attribute: r has 40, and the end is that
+reading's, {Lblb{}()}. Before KD-PRIO this control's end was the open point.
 What this control tells. c4-t424-alone holds r alone, and c5-t424-6-outside and c6-t424-6-inside
 owise beside two numbers; none holds t424's own form where it bears. This control holds it there,
-beside a competitor of 100, inside [40, 200]: the readings' ends differ, and the point is open.
+beside a competitor of 100, inside [40, 200], where the readings' ends differ: the policy's pick
+gives {Lblb{}()}, and a run that took priority-owise below 200 (the mutation
+t424-priority-owise-taken) ends in {Lblc{}()}. c120-kdprio-t424-above-200 holds the form above 200.
 '''
 
 [[end]]
-open = "kk:t424-rewrite-owise-beside-another-priority"
+finals = ["Lblb{}()"]

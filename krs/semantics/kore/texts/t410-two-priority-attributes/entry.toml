@@ -84,3 +84,7 @@ parameter = "rule-with-two-priorities"
 reading = "priority-smaller"
 decided_by = "KCore"
 reason = "KCore's choice: the rule then runs at its least stated number everywhere, which is also the number it runs at where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter."
+
+[[note]]
+implementation = "kore.k"
+text = "KD-PRIO (KDEFAULTS, k-rust-a8's ruling, 2026-11-27): the native kore.k computes this entry's default priority-smaller (parameter rule-with-two-priorities) in every run, the strict run included (kore.k section 2, ruleNum, the rule citing kk:t410-two-priority-attributes#priority-smaller): an axiom whose priority attributes state two or more numbers runs at the least of them, the span's least, whatever the order of the attributes, owise{}() beside them adding its 200 to the candidates (kk:t424-rewrite-owise-beside-another-priority (6)). Where the order at the start's sort differs between the stated numbers, kore.k answered open(\"kk:t410-two-priority-attributes\") before (prepareAt); it now runs there (numbered), so this entry's text, 40 and 60 beside 50, ends in {Lblb{}()}, the end of priority-smaller, where [ruling.kore.end] states the strict open end. Elsewhere every candidate gives one order and the run is the same as before. No hypothesis of this entry is read (KK-READINGS-UNREAD). priority-larger is the mutation t410-priority-larger-taken (ruleNum gives the span's largest), killed by native/controls/c6-t424-6-inside and native/controls/c121-kdprio-owise-above-two."
