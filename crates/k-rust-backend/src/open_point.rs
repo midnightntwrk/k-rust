@@ -318,7 +318,8 @@ impl Column {
 /// How a parameter's reading is chosen.
 #[derive(Debug, Eq, PartialEq)]
 pub enum Choice {
-    /// One of the entry's readings, everywhere.
+    /// One of the entry's readings, everywhere; on a departure row also `rest`, the decision's
+    /// reserved outcome, which the entry need not name ([`RowKind::Departure`]).
     Default(&'static str),
     /// A stated rule that picks one of `picks`, each one of the entry's readings, per instance.
     Policy {

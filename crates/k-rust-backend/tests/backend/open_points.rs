@@ -1,7 +1,8 @@
 //! `open_point::PARAMETERS` is the Rust mirror of KCore's registry, `kcore/open-points.toml`:
-//! each parameter's name, entry, point and choice; every default and policy pick is one of its
-//! entry's `[[reading]]` names at its point (`krs/semantics/kore/texts/<dir>/entry.toml`); and no
-//! name is a catalogue id. The files are read as plain TOML.
+//! each parameter's name, entry, point, choice, kind and columns; every default and policy pick
+//! is one of its entry's `[[reading]]` names at its point
+//! (`krs/semantics/kore/texts/<dir>/entry.toml`), but a departure's default `rest`, which needs
+//! none; and no name is a catalogue id. The files are read as plain TOML.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
