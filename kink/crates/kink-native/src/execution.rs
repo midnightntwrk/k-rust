@@ -804,7 +804,7 @@ pub struct AdaptedLeaf {
     /// path that steps on a decided parameter lists the reading it took, and an empty list says
     /// the path took none, so the leaf holds under every reading. Every reading listed here is
     /// decided ([`reading_decided`]): a leaf of k-rust's that lists another is adapted as an
-    /// open-point leaf ([`AdaptedLeaf::of`]), whose `readings` stays the list k-rust gave. It is
+    /// open-point leaf (`AdaptedLeaf::of`), whose `readings` stays the list k-rust gave. It is
     /// carried from the result, not assumed, so a reader that states what a definition's end
     /// rests on (kink-flow `compare`) reads it from the run.
     pub readings: Vec<String>,
@@ -2109,7 +2109,7 @@ fn request(
 /// registry default or its policy's pick and records it on the path (a leaf's `readings`); a step
 /// on an undecided parameter still stops, taking no reading of it. Where v10 stopped at a decided
 /// parameter, a v11 run goes on, so its leaves differ there; a leaf that lists a reading no
-/// registry choice takes is adapted as an open-point leaf ([`AdaptedLeaf::of`]). The adapter
+/// registry choice takes is adapted as an open-point leaf (`AdaptedLeaf::of`). The adapter
 /// carries the mode ([`ExecutionAdapter::reading_mode`]), and every run kink judges or stores
 /// is made in [`READING_MODE`], so this version keys every store by the mode: a v10 (strict)
 /// record misses under v11 and is never read as a default-mode one.
