@@ -7016,8 +7016,10 @@ module KORE-NATIVE
                  | tokLit(Bool, Bool, DecLit)    [function, total, symbol(tokLit)]
   rule dvRead(At, S:KoreSort) => true requires tokenSort(At, S) [priority(40)]
   // kk:t440-hookless-token-dv, parameter hookless-token-literal, decided default distinct-elements.
+  // A token sort carries no hook (tokenSort), so it is never STRING.String's sort; the second
+  // conjunct states that, making this equation and STRSLICE's litOf apart by a complementary literal.
   rule [t440-distinct-elements]: litOf(At, S:KoreSort, L:KoreString) => tokLit(true, true, decodeLit(unquote(kstring(L))))
-    requires tokenSort(At, S) [priority(40)]
+    requires tokenSort(At, S) andBool notBool domainSort(At, S, "STRING.String") [priority(40)]
   rule tokLit(O, A, decOk(T)) => dvLitTok(O, A, T)
   rule tokLit(_, _, decBad) => dvLitEsc   // reached by no lexed text, as at strLit
   rule litWhy(dvLitTok(true, _, _)) => noWhy
