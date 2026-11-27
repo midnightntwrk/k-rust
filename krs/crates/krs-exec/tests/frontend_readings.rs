@@ -16,12 +16,16 @@
 //!
 //! A reading predicts, for the inputs of its point, the outcomes a consumer that takes it may give:
 //! a set of outcome vectors, one for a reading that fixes every outcome, several for one that leaves
-//! a choice open. A reading is told apart where one of its vectors is no other reading's: a parser
-//! whose outcomes are that vector implements this reading and no other. Such a vector is a
-//! distinguishing control, and showing it exists covers nothing: a reading is covered only where
-//! KCore's registry decides it and a test asserts that krs computes its outcome on the control. A
-//! reading all of whose vectors another reading admits is told apart by no input
-//! ([`not_told_apart`]); the index records the argument that no input does.
+//! a choice open. A reading whose open choice is one of several behaviours, each fixing every
+//! outcome, is a family ([`Family`], FRONTCOV-4, k-rust-a8 2026-11-28): its hypotheses are its
+//! members, `<reading>[<member>]`, one vector each ([`family`]). A reading whose vectors are
+//! exactly a member's is that member, one hypothesis ([`is_the_member`]): the relation gives no
+//! status of its own, and the other hypotheses are compared with the member left out, since it has
+//! no outcome of its own against the reading. A hypothesis is told apart where one of its vectors is
+//! no other hypothesis's: a parser whose outcomes are that vector implements it and no other. Such a
+//! vector is a distinguishing control, and showing it exists covers nothing: a hypothesis is covered
+//! only where KCore's registry decides it and a test asserts that krs computes its outcome on the
+//! control.
 //!
 //! No point here has a row in KCore's registry (`kcore/open-points.toml`): every test asserts so
 //! ([`awaits_a_decision`]), and fails once a row lands, until it is rewritten to assert the decided
@@ -80,10 +84,21 @@ struct Point {
     /// Each reading's name and its admissible outcome vectors, one outcome per input, as the
     /// entry's `[[reading]]` answers state.
     readings: &'static [(&'static str, &'static [&'static [Outcome]])],
+    /// The readings that are families, with their members.
+    families: &'static [Family],
+    /// Each reading that is a family's member, as `(reading, family, member)`: one hypothesis.
+    identified: &'static [(&'static str, &'static str, &'static str)],
     /// krs's outcomes now, one per input.
     krs: &'static [Outcome],
     /// Whether krs's frontend now compiles the text to a definition (load and compile).
     krs_compiles: bool,
+}
+
+/// A reading whose open choice is one of its members' behaviours: its hypotheses are its members,
+/// each named `<reading>[<member>]` and given the outcome vectors of its one behaviour.
+struct Family {
+    reading: &'static str,
+    members: &'static [(&'static str, &'static [&'static [Outcome]])],
 }
 
 /// `kk:t430-literal-two-prec`: `Foo ::= "abc" [token, prec(1)]` and `Bar ::= "abc" [token, prec(2)]`.
@@ -104,14 +119,18 @@ const T430: Point = Point {
         ("one-terminal", &[&[Parses, Parses]]),
         ("rest", &[&[Halt, Parses]]),
     ],
+    families: &[],
+    identified: &[],
     krs: &[Halt, Halt],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t431-literal-keyword-and-token`: `Exp ::= "abc"` and `Foo ::= "abc" [token, prec(1)]`.
 /// per-production-keyword: `exp(abc)` parses, `foo(abc)` does not; per-production-token: the
-/// converse; per-production-arbitrary: exactly one of them, the text not saying which;
-/// one-terminal: both; rest: both refused naming the entry, no reading agreeing on either.
+/// converse; per-production-arbitrary: exactly one of them, the text not saying which, a family
+/// whose members are the keyword chosen and Foo's token chosen, per-production-keyword and
+/// per-production-token being those members; one-terminal: both; rest: both refused naming the
+/// entry, no reading agreeing on either.
 const T431: Point = Point {
     entry: "kk:t431-literal-keyword-and-token",
     text: include_str!(
@@ -130,6 +149,21 @@ const T431: Point = Point {
         ),
         ("one-terminal", &[&[Parses, Parses]]),
         ("rest", &[&[Halt, Halt]]),
+    ],
+    families: &[Family {
+        reading: "per-production-arbitrary",
+        members: &[
+            ("keyword", &[&[Parses, NoParse]]),
+            ("token", &[&[NoParse, Parses]]),
+        ],
+    }],
+    identified: &[
+        (
+            "per-production-keyword",
+            "per-production-arbitrary",
+            "keyword",
+        ),
+        ("per-production-token", "per-production-arbitrary", "token"),
     ],
     krs: &[Halt, Halt],
     krs_compiles: KRS_COMPILES_PROGRAMS,
@@ -153,13 +187,16 @@ const T433: Point = Point {
         ("prec-order", &[&[NoParse, Parses]]),
         ("rest", &[&[Halt, Halt]]),
     ],
+    families: &[],
+    identified: &[],
     krs: &[Halt, Halt],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t434-literal-equal-prec-regex`: the regex and the literal both at `prec(2)`. literal-first:
 /// `kw(abc)` parses, `name(abc)` does not; prec-order: exactly one of them, the text not saying
-/// which. Under both, `name(cab)` is a `Name`.
+/// which, a family whose members are `Kw` chosen and `Name` chosen, literal-first being the member
+/// `kw`. Under both, `name(cab)` is a `Name`.
 const T434: Point = Point {
     entry: "kk:t434-literal-equal-prec-regex",
     text: include_str!(
@@ -173,6 +210,14 @@ const T434: Point = Point {
         ("literal-first", &[&[Parses, NoParse]]),
         ("prec-order", &[&[Parses, NoParse], &[NoParse, Parses]]),
     ],
+    families: &[Family {
+        reading: "prec-order",
+        members: &[
+            ("kw", &[&[Parses, NoParse]]),
+            ("name", &[&[NoParse, Parses]]),
+        ],
+    }],
+    identified: &[("literal-first", "prec-order", "kw")],
     krs: &[Halt, Halt],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
@@ -197,6 +242,8 @@ const T435: Point = Point {
         ("prec-order", &[&[NoParse]]),
         ("rest", &[&[Halt]]),
     ],
+    families: &[],
+    identified: &[],
     krs: &[Halt],
     krs_compiles: false,
 };
@@ -230,6 +277,8 @@ endmodule
         ("ruling", &[&[Parses]]),
         ("t112-not-a-definition-evidence", &[&[NoParse]]),
     ],
+    families: &[],
+    identified: &[],
     krs: &[NoParse],
     krs_compiles: false,
 };
@@ -346,20 +395,79 @@ fn vectors(point: &Point, reading: &str) -> &'static [&'static [Outcome]] {
         .1
 }
 
-/// The vectors of `reading` that no other reading of `point` admits: the outcomes that tell it
-/// apart.
-fn own_vectors(point: &Point, reading: &str) -> Vec<&'static [Outcome]> {
-    vectors(point, reading)
+/// The family `reading` of `point`.
+fn family_of<'a>(point: &'a Point, reading: &str) -> &'a Family {
+    point
+        .families
+        .iter()
+        .find(|family| family.reading == reading)
+        .unwrap_or_else(|| panic!("{}#{reading} is no family", point.entry))
+}
+
+/// The admissible outcome vectors of a hypothesis of `point`: a reading, or a family's member
+/// `<reading>[<member>]`.
+fn hypothesis_vectors(point: &Point, hypothesis: &str) -> &'static [&'static [Outcome]] {
+    let Some((reading, member)) = hypothesis
+        .strip_suffix(']')
+        .and_then(|named| named.split_once('['))
+    else {
+        return vectors(point, hypothesis);
+    };
+    family_of(point, reading)
+        .members
+        .iter()
+        .find(|(name, _)| *name == member)
+        .unwrap_or_else(|| panic!("{}#{reading} has no member {member}", point.entry))
+        .1
+}
+
+/// The hypotheses of `point`: each reading that is no family, and each family's member that no
+/// reading is (a member a reading is, is that reading).
+fn hypotheses(point: &Point) -> Vec<String> {
+    let mut out = point
+        .readings
+        .iter()
+        .map(|(name, _)| *name)
+        .filter(|name| point.families.iter().all(|family| family.reading != *name))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    for family in point.families {
+        for (member, _) in family.members {
+            if !point
+                .identified
+                .iter()
+                .any(|&(_, of, is)| of == family.reading && is == *member)
+            {
+                out.push(format!("{}[{member}]", family.reading));
+            }
+        }
+    }
+    out
+}
+
+/// The vectors of `hypothesis` that no other hypothesis of `point` admits: the outcomes that tell
+/// it apart.
+fn own_vectors(point: &Point, hypothesis: &str) -> Vec<&'static [Outcome]> {
+    let all = hypotheses(point);
+    assert!(
+        all.iter().any(|h| h == hypothesis),
+        "{}#{hypothesis} is no hypothesis: {all:?}",
+        point.entry
+    );
+    hypothesis_vectors(point, hypothesis)
         .iter()
         .copied()
         .filter(|vector| {
-            point
-                .readings
-                .iter()
-                .filter(|(name, _)| *name != reading)
-                .all(|(_, others)| !others.contains(vector))
+            all.iter()
+                .filter(|other| *other != hypothesis)
+                .all(|other| !hypothesis_vectors(point, other).contains(vector))
         })
         .collect()
+}
+
+/// Whether `a` and `b` hold the same vectors.
+fn same_vectors(a: &[&[Outcome]], b: &[&[Outcome]]) -> bool {
+    a.iter().all(|vector| b.contains(vector)) && b.iter().all(|vector| a.contains(vector))
 }
 
 /// KCore's registry, `kcore/open-points.toml`, read as TOML.
@@ -400,16 +508,8 @@ fn awaits_a_decision(point: &Point) {
     );
 }
 
-/// The test of one reading with a distinguishing control: the registry decides nothing at its
-/// point, the reading has an outcome of its own, and krs's outcomes are exactly what it does now,
-/// which `takes` says are, or are not, among the reading's.
-fn distinguishing_control(point: &Point, reading: &str, takes: bool) {
-    awaits_a_decision(point);
-    assert!(
-        !own_vectors(point, reading).is_empty(),
-        "{}#{reading}: no outcome of its own; the inputs do not tell it apart",
-        point.entry
-    );
+/// krs's outcomes at `point`, asserted to be what it does now, and whether it compiles the text.
+fn krs_is_as_now(point: &Point) -> Vec<Outcome> {
     let krs = krs_outcomes(point);
     assert_eq!(krs, point.krs, "{}: krs's outcomes changed", point.entry);
     assert_eq!(
@@ -418,28 +518,43 @@ fn distinguishing_control(point: &Point, reading: &str, takes: bool) {
         "{}: whether krs compiles the text changed",
         point.entry
     );
+    krs
+}
+
+/// The test of one hypothesis with a distinguishing control: the registry decides nothing at its
+/// point, the hypothesis has an outcome of its own, and krs's outcomes are exactly what it does
+/// now, which `takes` says are, or are not, among the hypothesis's.
+fn distinguishing_control(point: &Point, hypothesis: &str, takes: bool) {
+    awaits_a_decision(point);
+    assert!(
+        !own_vectors(point, hypothesis).is_empty(),
+        "{}#{hypothesis}: no outcome of its own; the inputs do not tell it apart",
+        point.entry
+    );
+    let krs = krs_is_as_now(point);
     assert_eq!(
-        vectors(point, reading).contains(&krs.as_slice()),
+        hypothesis_vectors(point, hypothesis).contains(&krs.as_slice()),
         takes,
-        "{}#{reading}: krs's outcomes {krs:?}",
+        "{}#{hypothesis}: krs's outcomes {krs:?}",
         point.entry
     );
 }
 
-/// One test per reading with a distinguishing control, and the table of their names that the
+/// One test per hypothesis with a distinguishing control, and the table of their names that the
 /// index's `[[control]]` rows are checked against. `takes` is whether krs's outcomes now are among
-/// the reading's (no decision makes that a coverage).
+/// the hypothesis's (no decision makes that a coverage).
 macro_rules! control_tests {
-    ($($reading:literal => $name:ident ($point:ident, $read:literal, $takes:literal);)*) => {
+    ($($id:literal => $name:ident ($point:ident, $hypothesis:literal, $takes:literal);)*) => {
         $(
-            #[doc = concat!("`", $reading, "`: a distinguishing control; awaits a decision.")]
+            #[doc = concat!("`", $id, "`: a distinguishing control; awaits a decision.")]
             #[test]
             fn $name() {
-                distinguishing_control(&$point, $read, $takes);
+                distinguishing_control(&$point, $hypothesis, $takes);
             }
         )*
-        /// Each reading id with a distinguishing control and the name of its test.
-        const CONTROL_TESTS: &[(&str, &str)] = &[$(($reading, stringify!($name))),*];
+        /// Each hypothesis id with a distinguishing control (a member's
+        /// `kk:<entry>#<reading>[<member>]`) and the name of its test.
+        const CONTROL_TESTS: &[(&str, &str)] = &[$(($id, stringify!($name))),*];
     };
 }
 
@@ -448,6 +563,10 @@ control_tests! {
         t430_per_production(T430, "per-production", false);
     "kk:t430-literal-two-prec#one-terminal" => t430_one_terminal(T430, "one-terminal", false);
     "kk:t430-literal-two-prec#rest" => t430_rest(T430, "rest", false);
+    "kk:t431-literal-keyword-and-token#per-production-keyword" =>
+        t431_per_production_keyword(T431, "per-production-keyword", false);
+    "kk:t431-literal-keyword-and-token#per-production-token" =>
+        t431_per_production_token(T431, "per-production-token", false);
     "kk:t431-literal-keyword-and-token#one-terminal" =>
         t431_one_terminal(T431, "one-terminal", false);
     "kk:t431-literal-keyword-and-token#rest" => t431_rest(T431, "rest", true);
@@ -456,7 +575,10 @@ control_tests! {
     "kk:t433-literal-own-prec-before-regex#prec-order" =>
         t433_prec_order(T433, "prec-order", false);
     "kk:t433-literal-own-prec-before-regex#rest" => t433_rest(T433, "rest", true);
-    "kk:t434-literal-equal-prec-regex#prec-order" => t434_prec_order(T434, "prec-order", false);
+    "kk:t434-literal-equal-prec-regex#literal-first" =>
+        t434_literal_first(T434, "literal-first", false);
+    "kk:t434-literal-equal-prec-regex#prec-order[name]" =>
+        t434_prec_order_name(T434, "prec-order[name]", false);
     "kk:t435-literal-rule-view#literal-first" =>
         t435_literal_first(T435, "literal-first", false);
     "kk:t435-literal-rule-view#prec-order" => t435_prec_order(T435, "prec-order", false);
@@ -484,95 +606,108 @@ const EVIDENCE_TESTS: &[(&str, &str)] = &[(
     "t112_not_a_definition_evidence",
 )];
 
-/// The test of a reading no input tells apart: every outcome vector it admits is admitted by the
-/// readings `by` too, so a parser whose outcomes are the reading's implements one of those as well.
-/// Over the tabulated inputs this is a check; that no other input tells it apart is the argument of
-/// its `[[not_distinguishable]]` row. krs's outcomes are what it does now.
-fn not_told_apart(point: &Point, reading: &str, by: &[&str]) {
+/// The test of a family: its reading's outcome vectors are exactly its members', each member's
+/// vectors no other member's, so a parser that implements the reading implements exactly one
+/// member. Over the tabulated inputs this is a check; that no other input parts them otherwise is
+/// the argument of its `[[family]]` row. krs's outcomes are what it does now.
+fn family(point: &Point, reading: &str) {
+    awaits_a_decision(point);
+    let family = family_of(point, reading);
+    for (at, (member, theirs)) in family.members.iter().enumerate() {
+        for (other, others) in &family.members[at + 1..] {
+            assert!(
+                theirs.iter().all(|vector| !others.contains(vector)),
+                "{}#{reading}: the members {member} and {other} share an outcome",
+                point.entry
+            );
+        }
+    }
+    let members = family
+        .members
+        .iter()
+        .flat_map(|(_, theirs)| theirs.iter().copied())
+        .collect::<Vec<_>>();
+    assert!(
+        same_vectors(vectors(point, reading), &members),
+        "{}#{reading}: its outcomes are not exactly its members'",
+        point.entry
+    );
+    krs_is_as_now(point);
+}
+
+/// The test of a reading that is a family's member (a `[[not_distinguishable]]` row, a relation):
+/// the two admit the same outcome vectors, so they are one hypothesis, the reading's control the
+/// member's. Over the tabulated inputs this is a check; that no other input separates them is the
+/// row's argument. krs's outcomes are what it does now.
+fn is_the_member(point: &Point, reading: &str, of: &str, member: &str) {
     awaits_a_decision(point);
     assert!(
-        own_vectors(point, reading).is_empty(),
-        "{}#{reading}: an outcome of its own tells it apart",
+        point.identified.contains(&(reading, of, member)),
+        "{}#{reading}: the point does not make it {of}[{member}]",
         point.entry
     );
-    for vector in vectors(point, reading) {
-        assert!(
-            by.iter()
-                .any(|other| vectors(point, other).contains(vector)),
-            "{}#{reading}: {vector:?} is none of {by:?}'s",
-            point.entry
-        );
-    }
-    let krs = krs_outcomes(point);
-    assert_eq!(krs, point.krs, "{}: krs's outcomes changed", point.entry);
-    assert_eq!(
-        compiles(point, point.file, point.text).is_ok(),
-        point.krs_compiles,
-        "{}: whether krs compiles the text changed",
+    assert!(
+        same_vectors(
+            vectors(point, reading),
+            hypothesis_vectors(point, &format!("{of}[{member}]"))
+        ),
+        "{}#{reading}: its outcomes are not {of}[{member}]'s",
         point.entry
     );
+    krs_is_as_now(point);
 }
 
-/// `kk:t431-literal-keyword-and-token#per-production-arbitrary`: a consumer that takes it lexes
-/// `abc` as the keyword or as `Foo`'s token, one of them, so it behaves at every program as one
-/// taking per-production-keyword or per-production-token does.
-#[test]
-fn t431_per_production_arbitrary_is_not_told_apart() {
-    not_told_apart(
-        &T431,
-        "per-production-arbitrary",
-        &["per-production-keyword", "per-production-token"],
-    );
+/// One test per family, and the table the index's `[[family]]` rows are checked against.
+macro_rules! family_tests {
+    ($($id:literal => $name:ident ($point:ident, $reading:literal);)*) => {
+        $(
+            #[doc = concat!("`", $id, "`: a family; its hypotheses are its members.")]
+            #[test]
+            fn $name() {
+                family(&$point, $reading);
+            }
+        )*
+        /// Each family's reading id, its point and reading, and the name of its test.
+        const FAMILY_TESTS: &[(&str, &Point, &str, &str)] =
+            &[$(($id, &$point, $reading, stringify!($name))),*];
+    };
 }
 
-/// `kk:t431-literal-keyword-and-token#per-production-keyword`: its one outcome, `exp(abc)` parsing
-/// and `foo(abc)` not, is per-production-arbitrary's too, whose choice may be the keyword. It is
-/// told apart from per-production-token and one-terminal, not from per-production-arbitrary.
-#[test]
-fn t431_per_production_keyword_is_not_told_apart() {
-    not_told_apart(
-        &T431,
-        "per-production-keyword",
-        &["per-production-arbitrary"],
-    );
+family_tests! {
+    "kk:t431-literal-keyword-and-token#per-production-arbitrary" =>
+        t431_per_production_arbitrary_is_a_family(T431, "per-production-arbitrary");
+    "kk:t434-literal-equal-prec-regex#prec-order" =>
+        t434_prec_order_is_a_family(T434, "prec-order");
 }
 
-/// `kk:t431-literal-keyword-and-token#per-production-token`: as per-production-keyword, the
-/// converse outcome, which per-production-arbitrary admits too.
-#[test]
-fn t431_per_production_token_is_not_told_apart() {
-    not_told_apart(&T431, "per-production-token", &["per-production-arbitrary"]);
-}
-
-/// `kk:t434-literal-equal-prec-regex#literal-first`: its one outcome, `kw(abc)` parsing and
-/// `name(abc)` not, is prec-order's too, whose arbitrary choice between the two tokens of equal
-/// precedence may be `Kw`'s. prec-order is told apart from it (its outcome with `name(abc)`
-/// parsing is its own); literal-first is not told apart from prec-order.
-#[test]
-fn t434_literal_first_is_not_told_apart() {
-    not_told_apart(&T434, "literal-first", &["prec-order"]);
-}
-
-/// Each reading id no input tells apart and the name of its test, which the index's
+/// One test per reading that is a family's member, and the table the index's
 /// `[[not_distinguishable]]` rows are checked against.
-const NOT_TOLD_APART_TESTS: &[(&str, &str)] = &[
-    (
-        "kk:t431-literal-keyword-and-token#per-production-arbitrary",
-        "t431_per_production_arbitrary_is_not_told_apart",
-    ),
-    (
-        "kk:t431-literal-keyword-and-token#per-production-keyword",
-        "t431_per_production_keyword_is_not_told_apart",
-    ),
-    (
-        "kk:t431-literal-keyword-and-token#per-production-token",
-        "t431_per_production_token_is_not_told_apart",
-    ),
-    (
-        "kk:t434-literal-equal-prec-regex#literal-first",
-        "t434_literal_first_is_not_told_apart",
-    ),
-];
+macro_rules! member_tests {
+    ($($id:literal => $name:ident ($point:ident, $reading:literal, $of:literal, $member:literal);)*) => {
+        $(
+            #[doc = concat!("`", $id, "` is the member `", $of, "[", $member, "]`.")]
+            #[test]
+            fn $name() {
+                is_the_member(&$point, $reading, $of, $member);
+            }
+        )*
+        /// Each reading id that is a member, its point, reading, family and member, and the name
+        /// of its test.
+        const MEMBER_TESTS: &[(&str, &Point, &str, &str, &str, &str)] =
+            &[$(($id, &$point, $reading, $of, $member, stringify!($name))),*];
+    };
+}
+
+member_tests! {
+    "kk:t431-literal-keyword-and-token#per-production-keyword" =>
+        t431_per_production_keyword_is_the_member_keyword(
+            T431, "per-production-keyword", "per-production-arbitrary", "keyword");
+    "kk:t431-literal-keyword-and-token#per-production-token" =>
+        t431_per_production_token_is_the_member_token(
+            T431, "per-production-token", "per-production-arbitrary", "token");
+    "kk:t434-literal-equal-prec-regex#literal-first" =>
+        t434_literal_first_is_the_member_kw(T434, "literal-first", "prec-order", "kw");
+}
 
 /// [`awaits_a_decision`]'s lookup finds a row that names an entry, and only such a row.
 #[test]
@@ -596,7 +731,18 @@ fn every_point_states_one_outcome_per_input_for_each_reading() {
             Inputs::Rules | Inputs::Definition { .. } => 1,
         };
         assert_eq!(point.krs.len(), inputs, "{}", point.entry);
-        for (name, vectors) in point.readings {
+        let members = point.families.iter().flat_map(|family| {
+            family
+                .members
+                .iter()
+                .map(move |(member, theirs)| (format!("{}[{member}]", family.reading), *theirs))
+        });
+        for (name, vectors) in point
+            .readings
+            .iter()
+            .map(|(name, theirs)| ((*name).to_owned(), *theirs))
+            .chain(members)
+        {
             assert!(!vectors.is_empty(), "{}#{name}", point.entry);
             assert!(
                 vectors.iter().all(|vector| vector.len() == inputs),
@@ -607,9 +753,50 @@ fn every_point_states_one_outcome_per_input_for_each_reading() {
     }
 }
 
-/// The `reading` (for `[[evidence]]`, the `mutant`) and `test` of each row of FRONTEND-TESTS.toml's
-/// table `key`, every row's other string fields checked present.
-fn index_rows(index: &toml::Table, key: &str) -> Vec<(String, String)> {
+/// A member's vectors are one behaviour's: one vector each, the family's reading being one of
+/// the point's readings, and a reading that is a member names a family of its point and one of
+/// its members.
+#[test]
+fn every_family_member_is_one_behaviour_and_every_relation_names_one() {
+    for point in POINTS {
+        for family in point.families {
+            vectors(point, family.reading);
+            assert!(
+                family.members.len() >= 2,
+                "{}#{}",
+                point.entry,
+                family.reading
+            );
+            for (member, theirs) in family.members {
+                assert_eq!(
+                    theirs.len(),
+                    1,
+                    "{}#{}[{member}]",
+                    point.entry,
+                    family.reading
+                );
+            }
+        }
+        for &(reading, of, member) in point.identified {
+            vectors(point, reading);
+            hypothesis_vectors(point, &format!("{of}[{member}]"));
+            assert!(
+                point
+                    .families
+                    .iter()
+                    .all(|family| family.reading != reading),
+                "{}#{reading} is a family",
+                point.entry
+            );
+        }
+    }
+}
+
+/// What each row of FRONTEND-TESTS.toml's table `key` names, and its `test`, every row's other
+/// string fields checked present: a `[[control]]`'s hypothesis (`reading`, or
+/// `reading[member]`), a `[[family]]`'s `reading` and then its `members`, a
+/// `[[not_distinguishable]]`'s `reading`, `family` and `member`, an `[[evidence]]`'s `mutant`.
+fn index_rows(index: &toml::Table, key: &str) -> Vec<(Vec<String>, String)> {
     index
         .get(key)
         .and_then(toml::Value::as_array)
@@ -623,44 +810,115 @@ fn index_rows(index: &toml::Table, key: &str) -> Vec<(String, String)> {
                     .unwrap_or_else(|| panic!("a [[{key}]] row without {name}: {row:?}"))
                     .to_owned()
             };
-            if key == "not_distinguishable" || key == "evidence" {
+            if matches!(key, "family" | "not_distinguishable" | "evidence") {
                 field("argument");
             }
-            if key == "evidence" {
-                assert!(
-                    row.get("kompile_exit")
-                        .and_then(toml::Value::as_integer)
-                        .is_some_and(|code| code != 0),
-                    "an [[evidence]] row without a nonzero kompile_exit: {row:?}"
-                );
-                return (field("mutant"), field("test"));
-            }
-            (field("reading"), field("test"))
+            let names = match key {
+                "evidence" => {
+                    assert!(
+                        row.get("kompile_exit")
+                            .and_then(toml::Value::as_integer)
+                            .is_some_and(|code| code != 0),
+                        "an [[evidence]] row without a nonzero kompile_exit: {row:?}"
+                    );
+                    vec![field("mutant")]
+                }
+                "family" => std::iter::once(field("reading"))
+                    .chain(
+                        row.get("members")
+                            .and_then(toml::Value::as_array)
+                            .unwrap_or_else(|| panic!("a [[family]] row without members: {row:?}"))
+                            .iter()
+                            .map(|member| {
+                                member
+                                    .as_str()
+                                    .unwrap_or_else(|| panic!("a member is no string: {row:?}"))
+                                    .to_owned()
+                            }),
+                    )
+                    .collect(),
+                "not_distinguishable" => vec![field("reading"), field("family"), field("member")],
+                _ if row.get("member").is_some() => {
+                    vec![format!("{}[{}]", field("reading"), field("member"))]
+                }
+                _ => vec![field("reading")],
+            };
+            (names, field("test"))
         })
         .collect()
 }
 
-/// `krs/semantics/kore/FRONTEND-TESTS.toml` holds exactly one `[[control]]` row per reading with a
-/// distinguishing control and one `[[not_distinguishable]]` row (with its argument) per reading no
-/// input tells apart, each naming its test in this file, and no other row: check.py's frontend line
-/// reads the index alone, and this test keeps it the tests that exist. It holds no covered row: no
-/// registry row decides any point here ([`awaits_a_decision`]).
+/// `krs/semantics/kore/FRONTEND-TESTS.toml` holds exactly one `[[control]]` row per hypothesis with
+/// a distinguishing control, one `[[family]]` row (with its members) per family, one
+/// `[[not_distinguishable]]` row per reading that is a family's member (with the family and the
+/// member), and one `[[evidence]]` row per evidence mutant, each naming its test in this file, and
+/// no other row: check.py's frontend line reads the index alone, and this test keeps it the tests
+/// that exist. The families and the members' tables are the points' own. It holds no covered row:
+/// no registry row decides any point here ([`awaits_a_decision`]).
 #[test]
 fn the_index_names_exactly_the_tests_here() {
     let index: toml::Table =
         toml::from_str(include_str!("../../../semantics/kore/FRONTEND-TESTS.toml"))
             .expect("FRONTEND-TESTS.toml parses");
     let this_file = file!().replace('\\', "/");
-    for (key, tests) in [
-        ("control", CONTROL_TESTS),
-        ("not_distinguishable", NOT_TOLD_APART_TESTS),
-        ("evidence", EVIDENCE_TESTS),
+    let test = |name: &str| format!("{this_file}::{name}");
+    let families = FAMILY_TESTS
+        .iter()
+        .map(|&(id, point, reading, name)| {
+            assert_eq!(id, format!("{}#{reading}", point.entry), "{name}");
+            let members = family_of(point, reading).members.iter().map(|(m, _)| *m);
+            let names = std::iter::once(id)
+                .chain(members)
+                .map(str::to_owned)
+                .collect();
+            (names, test(name))
+        })
+        .collect::<Vec<_>>();
+    let members = MEMBER_TESTS
+        .iter()
+        .map(|&(id, point, reading, of, member, name)| {
+            assert_eq!(id, format!("{}#{reading}", point.entry), "{name}");
+            let family = format!("{}#{of}", point.entry);
+            (vec![id.to_owned(), family, member.to_owned()], test(name))
+        })
+        .collect::<Vec<_>>();
+    for point in POINTS {
+        let mut tested = FAMILY_TESTS
+            .iter()
+            .filter(|(_, of, _, _)| std::ptr::eq(*of, point))
+            .map(|(_, _, reading, _)| *reading)
+            .collect::<Vec<_>>();
+        let mut stated = point
+            .families
+            .iter()
+            .map(|family| family.reading)
+            .collect::<Vec<_>>();
+        tested.sort_unstable();
+        stated.sort_unstable();
+        assert_eq!(tested, stated, "{}: the families tested", point.entry);
+        let mut tested = MEMBER_TESTS
+            .iter()
+            .filter(|(_, of, ..)| std::ptr::eq(*of, point))
+            .map(|&(_, _, reading, of, member, _)| (reading, of, member))
+            .collect::<Vec<_>>();
+        let mut stated = point.identified.to_vec();
+        tested.sort_unstable();
+        stated.sort_unstable();
+        assert_eq!(tested, stated, "{}: the members tested", point.entry);
+    }
+    let single = |tests: &[(&str, &str)]| {
+        tests
+            .iter()
+            .map(|(id, name)| (vec![(*id).to_owned()], test(name)))
+            .collect::<Vec<_>>()
+    };
+    for (key, mut expected) in [
+        ("control", single(CONTROL_TESTS)),
+        ("family", families),
+        ("not_distinguishable", members),
+        ("evidence", single(EVIDENCE_TESTS)),
     ] {
         let mut indexed = index_rows(&index, key);
-        let mut expected = tests
-            .iter()
-            .map(|(reading, name)| ((*reading).to_owned(), format!("{this_file}::{name}")))
-            .collect::<Vec<_>>();
         indexed.sort();
         expected.sort();
         assert_eq!(indexed, expected, "[[{key}]]");

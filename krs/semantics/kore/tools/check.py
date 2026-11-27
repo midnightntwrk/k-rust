@@ -18,8 +18,8 @@
                                          covered-by-default, covered-with-recorded (its recorded
                                          alternatives listed), covered-by-mutant(<names>),
                                          recorded-no-mutation, covered-by-krs-case(<test>),
-                                         distinguishing-control(<test>) or
-                                         not-distinguishable(<test>) (a frontend id) or
+                                         distinguishing-control(<tests>) (a frontend id;
+                                         a family's names its members' tests) or
                                          uncovered(<why>), an uncovered
                                          id's family (its entry's
                                          `family`, else unclassified) and its premise families (of
@@ -82,10 +82,15 @@ by kompile, which its evidence.json records (`kompile.exit` nonzero; an entry wi
 or with exit 0, is a fault). A [[control]] row (`reading`, its full reading id; `test`,
 `<path from the checkout's root>.rs::<test name>`) names a krs test that shows an input whose
 outcome under the reading is no other reading's and asserts what krs does there:
-distinguishing-control(<test>), which covers nothing. A [[not_distinguishable]] row (`reading`,
-`test`, `argument`) records a reading no input tells apart, every behaviour it admits another
-reading's too, the analogue of an equivalent mutant: not-distinguishable(<test>), its argument
-why no input separates it. A frontend id is covered-by-krs-case only where KCore's registry decides
+distinguishing-control(<test>), which covers nothing. A [[family]] row (`reading`, `members`,
+`argument`, `test`; a8, FRONTCOV-4, 2026-11-28) records a reading whose open choice is one of its
+members', its behaviours exactly theirs: its hypotheses are its members,
+kk:<entry>#<reading>[<member>], and a [[control]] row names one with `member`; one naming the family
+alone is a fault. A [[not_distinguishable]] row (`reading`, `family`, `member`, `test`,
+`argument`) is a relation, no status: the reading's behaviours are exactly the member's, so the
+two are one hypothesis, the reading's control the member's. A family's status is its members':
+distinguishing-control(<their tests>) where each has a control, else uncovered naming those with
+none. not-distinguishable is no status any row is given. A frontend id is covered-by-krs-case only where KCore's registry decides
 its point and a test asserts that krs computes the decided reading's outcome on its control; no
 row form records that yet, since no frontend point is decided, and the Rust test beside the named
 tests fails once a registry row lands for its entry. A frontend id no row names is uncovered (no krs
@@ -120,18 +125,18 @@ apart, covered iff killed. A READINGS.toml row covers nothing.
              change from it to anything but covered-by-mutant: its record dropped with its reading
              not killed, or a mutant that takes it surviving. covered-with-recorded is a covered
              class like covered-by-default, and so is covered-by-krs-case; distinguishing-control
-             is not: a covered id that is a distinguishing control or not distinguishable now is a
-             fault. not-distinguishable is a hand record like recorded-no-mutation: a change to it
-             (or one the baseline does not hold) is a fault, and so is a change from it to anything
-             but a covered class or distinguishing-control.
+             is not: a covered id that is a distinguishing control now is a fault. A baseline's
+             not-distinguishable (a class no row is given since FRONTCOV-4) is held like any
+             other: uncovered now is a fault, another class a stale row.
              --readings-baseline rewrites the file, keeping `strict` and every node.
   unmutated  a row of native/UNMUTATED.toml of the wrong form, or naming no reading it may record,
              fails the run.
   frontend   a row of FRONTEND-TESTS.toml of the wrong form, naming no reading it may name, or of
              an entry whose text kompile accepted, fails the run; the frontend ids are counted on a
-             line of their own, `N frontend ids: C covered, D with a distinguishing control, E not
-             distinguishable, U with no control; V evidence mutants`, and out of the readings
-             line's counts; an [[evidence]] row's exit that is not evidence.json's fails the run.
+             line of their own, `N frontend ids: C covered, D with a distinguishing control, U
+             with no control; F families of M members, R of them a reading; V evidence mutants`,
+             and out of the readings line's counts; an [[evidence]] row's exit that is not
+             evidence.json's fails the run.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -1448,15 +1453,20 @@ RECORDED_NO_MUTATION = 'recorded-no-mutation'
 # no frontend point is decided, so the class is counted and never given. A test that shows an input
 # whose outcome under the reading is no other reading's, and asserts what krs does there, is
 # distinguishing-control(<test>): it shows a distinguishing input exists and covers nothing. A
-# reading no input tells apart, every behaviour it admits another reading's too (the analogue of an
-# equivalent mutant), is not-distinguishable(<test>), a hand record with its argument
+# reading that is a family (a8, FRONTCOV-4, 2026-11-28), its open choice one of its members', has
+# its members as hypotheses: kk:<entry>#<reading>[<member>] (`[`, since `/` names a point). A
+# reading whose behaviours are exactly a member's is that member, one hypothesis, a relation
+# ([[not_distinguishable]]) that gives no status of its own; it was not-distinguishable(<test>)
+# before, a class no row is given now. A family's status is its members': distinguishing-control
+# where each has a control (its own, or the control of the reading that is it), else uncovered
 COVERED_BY_KRS_CASE = 'covered-by-krs-case'
 DISTINGUISHING_CONTROL = 'distinguishing-control'
-NOT_DISTINGUISHABLE = 'not-distinguishable'
-# the index of the krs tests of the frontend ids, at the package's root: [[control]] rows (`reading`,
-# `test` the test's `<path from the checkout's root>.rs::<name>`) and [[not_distinguishable]] rows
-# (`reading`, `test`, `argument`); a Rust test beside the named tests checks the rows against the
-# tests that exist, and that KCore's registry has no row for their entries
+# the index of the krs tests of the frontend ids, at the package's root: [[family]] rows (`reading`,
+# `members`, `argument`, `test`), [[control]] rows (`reading`, `test` the test's `<path from the
+# checkout's root>.rs::<name>`, and `member` where the hypothesis is a family's member), and
+# [[not_distinguishable]] rows (`reading`, `family`, `member`, `test`, `argument`: the reading is the
+# family's member); a Rust test beside the named tests checks the rows against the tests that
+# exist, and that KCore's registry has no row for their entries
 FRONTEND_FILE = 'FRONTEND-TESTS.toml'
 # [[evidence]] rows (a8, 2026-11-28): an evidence mutant of a frontend point, kompile's rejection of a
 # text a settled entry reads as a definition (`mutant` <tNNN>-<what>-evidence, `kompile_exit` the
@@ -1464,9 +1474,13 @@ FRONTEND_FILE = 'FRONTEND-TESTS.toml'
 # and kink mutates kore.k, which has no KORE of such a text to edit, so the mutant is recorded here;
 # it is killed only where a test asserts that krs's frontend compiles the text, a form no row
 # records yet, so it is uncovered
-FRONTEND_FORMS = {'control': ('reading', 'test'), 'not_distinguishable': ('reading', 'test', 'argument'),
+# in the order the rows are read: a family before the rows that name its members
+FRONTEND_FORMS = {'family': ('reading', 'members', 'argument', 'test'),
+                  'not_distinguishable': ('reading', 'family', 'member', 'test', 'argument'),
+                  'control': ('reading', 'test'),
                   'evidence': ('mutant', 'kompile_exit', 'test', 'argument')}
-FRONTEND_STATUS = {'control': DISTINGUISHING_CONTROL, 'not_distinguishable': NOT_DISTINGUISHABLE}
+# the keys a form's row may leave out
+FRONTEND_OPTIONAL = {'control': ('member',)}
 # the why of a frontend evidence mutant: no form records a kill
 NO_KRS_KILL = 'no krs test compiles the text'
 # the why of a frontend id no row names
@@ -1476,7 +1490,7 @@ NO_KRS_CASE = f'no krs control ({FRONTEND_FILE})'
 COVERED_WITH_RECORDED = 'covered-with-recorded'
 STATUS_CLASSES = (COVERED_BY_DEFAULT, COVERED_WITH_RECORDED, COVERED_BY_MUTANT, RECORDED_NO_MUTATION, UNCOVERED)
 # the classes of a frontend id, counted on the frontend line
-FRONTEND_CLASSES = (COVERED_BY_KRS_CASE, DISTINGUISHING_CONTROL, NOT_DISTINGUISHABLE, UNCOVERED)
+FRONTEND_CLASSES = (COVERED_BY_KRS_CASE, DISTINGUISHING_CONTROL, UNCOVERED)
 # the covered classes of the ratchet: a distinguishing control is none
 COVERED_CLASSES = (COVERED_BY_DEFAULT, COVERED_WITH_RECORDED, COVERED_BY_MUTANT, COVERED_BY_KRS_CASE)
 # native/UNMUTATED.toml, a file of its own: kink-flow refuses any top-level key of MUTATIONS.toml
@@ -1624,28 +1638,87 @@ def is_test_path(text):
             and name.isidentifier() and name.isascii())
 
 
+def member_id(reading, member):
+    """The hypothesis id of a family's member (a8, FRONTCOV-4): kk:<entry>#<reading>[<member>]."""
+    return f'{reading}[{member}]'
+
+
+def is_member_list(names):
+    """Whether `names` is a family's `members`: two or more distinct names of the parameter form,
+    lowercase words joined by hyphens, so no `/`, `#`, `[` or `]`."""
+    return (isinstance(names, list) and len(names) >= 2 and len(set(map(str, names))) == len(names)
+            and all(is_text(m) and PARAMETER_FORM.match(m) for m in names))
+
+
+def frontend_relation_faults(form, row, r, by_id, check):
+    """The faults of a [[family]], [[not_distinguishable]] or [[control]] row whose reading `r` (its
+    report row) is a reading id taken by no mutant, against the families and relations `check` holds
+    so far (FRONTEND_FORMS reads a family before the rows that name its members)."""
+    hid, families, relations = row['reading'], check['families'], check['relations']
+    if form == 'family':
+        return []
+    if form == 'control' and 'member' in row:
+        family = families.get(hid)
+        if family is None:
+            return [f'{hid} has no [[family]] row, so no member {row["member"]}']
+        if row['member'] not in family['members']:
+            return [f'{row["member"]} is no member of the family {hid} ({", ".join(family["members"])})']
+        mid = member_id(hid, row['member'])
+        stands = [x for x, (m, _) in relations.items() if m == mid]
+        return [f'{mid} is {stands[0]} ([[not_distinguishable]]): its control is that reading\'s'] if stands else []
+    if hid in families:
+        return [f'{hid} is a family ([[family]]): its hypotheses are its members '
+                f'({", ".join(member_id(hid, m) for m in families[hid]["members"])})']
+    if form == 'control':
+        return []
+    family = families.get(row['family'])
+    if family is None or by_id[row['family']]['entry'] != r['entry']:
+        return [f'{row["family"]} is no family ([[family]]) of kk:{r["entry"]}']
+    if row['member'] not in family['members']:
+        return [f'{row["member"]} is no member of the family {row["family"]} ({", ".join(family["members"])})']
+    mid = member_id(row['family'], row['member'])
+    if hid in relations:
+        return [f'another row makes {hid} a member ({relations[hid][0]})']
+    other = [x for x, (m, _) in relations.items() if m == mid]
+    return [f'{mid} is {other[0]} already'] if other else []
+
+
 def frontend_check(rows, ids, numbers=None, mutations=()):
-    """(cases, evidence, faults) of FRONTEND-TESTS.toml's (form, row)s against the report's `ids`
-    (each with its `mutants`): cases, reading id -> (its status class, its test), and evidence,
-    mutant id -> its row, of the rows without a fault. A row's keys are its form's, each a non-empty
-    string but `kompile_exit`, a nonzero integer; `test` is of the form `<path>.rs::<name>`. A
-    reading is a reading id of the catalogue, named once in the file, and taken by no mutant (one
-    that takes it is a kore.k edit that speaks to it, so its entry is not out of kore.k's reach). An
-    evidence mutant is named <tNNN>-<what>-evidence of one entry (`numbers`, number -> entry ids),
-    once, and is no mutant of native/MUTATIONS.toml (`mutations`, its ids)."""
+    """The index's rows without a fault, and its faults: FRONTEND-TESTS.toml's (form, row)s
+    against the report's `ids` (each with its `mutants`), as a dict of `cases`, hypothesis id ->
+    (its status class, its test), a hypothesis a reading id or a family's member id; `families`,
+    family reading id -> its row; `relations`, reading id -> (the member id it is, its test);
+    `named`, the reading ids the rows name; `evidence`, mutant id -> its row; `faults`. A row's keys
+    are its form's (and its optional keys, FRONTEND_OPTIONAL), each a non-empty string but
+    `kompile_exit`, a nonzero integer, and `members` (is_member_list); `test` is of the form
+    `<path>.rs::<name>`. A reading is a reading id of the catalogue taken by no mutant (one that
+    takes it is a kore.k edit that speaks to it, so its entry is not out of kore.k's reach). A
+    family and a control name their hypothesis once in the file; a control's `member` is one of its
+    reading's family's members, and a control naming a family alone is a fault, its hypotheses
+    being its members. A relation's `family` is a family of the reading's entry and `member` one of
+    its members; the reading is no family, and each reading and each member is in one relation, a
+    member that is a reading taking that reading's control. An evidence mutant is named
+    <tNNN>-<what>-evidence of one entry (`numbers`, number -> entry ids), once, and is no mutant of
+    native/MUTATIONS.toml (`mutations`, its ids)."""
     by_id = {r['id']: r for r in ids}
-    cases, evidence, faults, seen = {}, {}, [], {}
+    check = {'cases': {}, 'families': {}, 'relations': {}, 'named': set(), 'evidence': {}, 'faults': []}
+    cases, evidence, faults, seen = check['cases'], check['evidence'], check['faults'], {}
     index = dict.fromkeys(FRONTEND_FORMS, 0)
+    # frontend_rows gives the rows in FRONTEND_FORMS' order: the families first
     for form, row in rows:
         index[form] += 1
         where = f'{FRONTEND_FILE} [[{form}]] {index[form]}'
-        keys = FRONTEND_FORMS[form]
+        optional = FRONTEND_OPTIONAL.get(form, ())
+        keys = FRONTEND_FORMS[form] + tuple(k for k in optional if k in row)
         own = [f'unknown key {k}' for k in sorted(set(row) - set(keys))]
-        own += [f'{k} is no non-empty string' for k in keys if k != 'kompile_exit' and not is_text(row.get(k))]
+        own += [f'{k} is no non-empty string' for k in keys
+                if k not in ('kompile_exit', 'members') and not is_text(row.get(k))]
         if 'kompile_exit' in keys:
             code = row.get('kompile_exit')
             if not isinstance(code, int) or isinstance(code, bool) or code == 0:
                 own.append('kompile_exit is no nonzero integer')
+        if 'members' in keys and not is_member_list(row.get('members')):
+            own.append('members is no list of two or more distinct names (lowercase words joined by hyphens)')
         if not own and not is_test_path(row['test']):
             own.append(f'test {row["test"]!r} is not <path>.rs::<test name>')
         if not own and form == 'evidence':
@@ -1665,18 +1738,63 @@ def frontend_check(rows, ids, numbers=None, mutations=()):
         if not own:
             hid = row['reading']
             r = by_id.get(hid)
+            # the hypothesis the row names, where it names one once in the file: a relation's is
+            # the member, which the relations hold once
+            key = member_id(hid, row['member']) if form == 'control' and 'member' in row else hid
             if r is None:
                 own.append(f'{hid} is no reading id of the catalogue (check.py --reading-ids)')
-            elif hid in seen:
-                own.append(f'another row ({seen[hid]}) names {hid}')
             elif r['mutants']:
                 own.append(f'{hid} is taken by a mutant: {", ".join(r["mutants"])}')
-            seen.setdefault(hid, f'[[{form}]] {index[form]}')
+            else:
+                own += frontend_relation_faults(form, row, r, by_id, check)
+            if not own and form != 'not_distinguishable' and key in seen:
+                own.append(f'another row ({seen[key]}) names {key}')
+            if r is not None and form != 'not_distinguishable':
+                seen.setdefault(key, f'[[{form}]] {index[form]}')
         if own:
             faults += [f'{where}: {f}' for f in own]
+            continue
+        check['named'].add(hid)
+        if form == 'family':
+            check['families'][hid] = {'members': list(row['members']), 'test': row['test']}
+        elif form == 'not_distinguishable':
+            check['relations'][hid] = (member_id(row['family'], row['member']), row['test'])
         else:
-            cases[row['reading']] = (FRONTEND_STATUS[form], row['test'])
-    return cases, evidence, faults
+            cases[key] = (DISTINGUISHING_CONTROL, row['test'])
+    return check
+
+
+def hypothesis_case(hid, front):
+    """The (status class, test) of a hypothesis that is no family, a reading id or a member id: its
+    control's (a member that is a reading has that reading's), else None."""
+    stands = [r for r, (m, _) in front['relations'].items() if m == hid]
+    return front['cases'].get(stands[0] if stands else hid)
+
+
+def hypothesis_status(hid, front):
+    """The status of a hypothesis that is no family: its control's (hypothesis_case), else
+    uncovered."""
+    case = hypothesis_case(hid, front)
+    return f'{case[0]}({case[1]})' if case else f'{UNCOVERED}({NO_KRS_CASE})'
+
+
+def member_statuses(hid, front):
+    """member id -> its status, for each member of the family `hid`, in its row's order."""
+    return {member_id(hid, m): hypothesis_status(member_id(hid, m), front)
+            for m in front['families'][hid]['members']}
+
+
+def frontend_status(hid, front):
+    """The status of a frontend reading id: a family's is distinguishing-control(<its members'
+    tests>) where every member has a control, else uncovered, naming the members with none; any
+    other reading's is its own (hypothesis_status), a relation giving it none."""
+    if hid not in front['families']:
+        return hypothesis_status(hid, front)
+    members = {m: hypothesis_case(m, front) for m in member_statuses(hid, front)}
+    bare = [m for m, case in members.items() if case is None]
+    if bare:
+        return f'{UNCOVERED}(no krs control of the member {", ".join(bare)}; {FRONTEND_FILE})'
+    return f'{DISTINGUISHING_CONTROL}({", ".join(case[1] for case in members.values())})'
 
 
 def frontend_only_faults(package, entries, exits=None):
@@ -2096,8 +2214,9 @@ def loaded_entries(package):
 def reading_coverage(package, registry=None):
     """The readings report: per reading id of every entry, its status (covered-by-default,
     covered-by-mutant(<names>), recorded-no-mutation, covered-by-krs-case(<test>),
-    distinguishing-control(<test>), not-distinguishable(<test>) or uncovered(<why>)); the evidence mutants; PREMCHECK's result; UNMUTATED.toml's records and
-    faults; FRONTEND-TESTS.toml's frontend ids, the ones its rows cover and its faults; and the names
+    distinguishing-control(<tests>) or uncovered(<why>)); the evidence mutants; PREMCHECK's result; UNMUTATED.toml's records and
+    faults; FRONTEND-TESTS.toml's frontend ids, the ones its rows cover, its families (each member's
+    status) and relations, and its faults; and the names
     that break the mechanical rule. `counts` and `families` are kore.k's coverage, without the
     frontend ids. `registry` is the registry's rows (None: read open_points_path, or none where it
     is absent). Nothing here fails a run but PREMCHECK's, UNMUTATED.toml's and FRONTEND-TESTS.toml's
@@ -2157,11 +2276,13 @@ def reading_coverage(package, registry=None):
     # a reading of, outside kore.k's coverage; each such entry is frontend-only, kompile rejecting
     # its text
     frontend_raw, frontend_fault = frontend_rows(package)
-    cases, frontend_evidence, frontend_faults = frontend_check(
-        frontend_raw, ids, numbers, {mid for mid, _ in mutations})
+    front = frontend_check(frontend_raw, ids, numbers, {mid for mid, _ in mutations})
+    cases, frontend_evidence, frontend_faults = front['cases'], front['evidence'], front['faults']
     if frontend_fault:
         frontend_faults.insert(0, frontend_fault)
-    frontend_entries = {r['entry'] for r in ids if r['id'] in cases}
+    # an entry is a frontend entry where a row without a fault names a reading of it, whatever its
+    # form: an entry whose rows are a family, member controls and relations is one
+    frontend_entries = {r['entry'] for r in ids if r['id'] in front['named']}
     exits = {}
     for row in frontend_evidence.values():
         exits.setdefault(row['entry'][3:], set()).add(row['kompile_exit'])
@@ -2188,9 +2309,13 @@ def reading_coverage(package, registry=None):
         why = []
         if row['frontend']:
             # a frontend id: a krs parser test covers it, or nothing does; never a kore.k choice
-            # rule, mutant or record
-            row['status'] = (f'{cases[row["id"]][0]}({cases[row["id"]][1]})' if row['id'] in cases
-                             else f'{UNCOVERED}({NO_KRS_CASE})')
+            # rule, mutant or record. A family's status is its members' (frontend_status); a
+            # relation gives none, and names the member the reading is
+            row['status'] = frontend_status(row['id'], front)
+            if row['id'] in front['families']:
+                row['members'] = member_statuses(row['id'], front)
+            if row['id'] in front['relations']:
+                row['member_of'] = front['relations'][row['id']][0]
             continue
         if row['id'] in records:
             row['status'] = RECORDED_NO_MUTATION
@@ -2306,6 +2431,9 @@ def reading_coverage(package, registry=None):
                          'counts': {cls: sum(1 for r in ids if r['frontend'] and status_class(r['status']) == cls)
                                     for cls in FRONTEND_CLASSES},
                          'tests': {h: cases[h][1] for h in frontend_ids if h in cases},
+                         'families': {h: {'members': member_statuses(h, front), 'test': f['test']}
+                                      for h, f in front['families'].items()},
+                         'relations': {h: {'member': m, 'test': t} for h, (m, t) in front['relations'].items()},
                          'evidence': sorted(frontend_evidence),
                          'faults': frontend_faults},
             'hypotheses_without_readings_row': [h for h in hypothesis_ids if h not in rows],
@@ -2317,7 +2445,7 @@ def reading_coverage(package, registry=None):
 
 def status_class(status):
     """covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation,
-    covered-by-krs-case, distinguishing-control, not-distinguishable or uncovered: a status without
+    covered-by-krs-case, distinguishing-control or uncovered: a status without
     its parenthesis."""
     return status.split('(', 1)[0]
 
@@ -2334,9 +2462,9 @@ def status_class(status):
 # record dropped and its reading not killed, or a mutant that takes it surviving). covered-with-
 # recorded is a covered class like the others, and so is covered-by-krs-case (a frontend id, a8
 # FRONTCOV); distinguishing-control is not (2026-11-28): a covered id that is now a distinguishing
-# control or not distinguishable is a fault. not-distinguishable is a hand record, as
-# recorded-no-mutation is: a change to it, or one the baseline does not hold, is a fault, and so is
-# a change from it to anything but a covered class or distinguishing-control (a control found). The faults fail the run only where the baseline's
+# control is a fault. not-distinguishable is no status since FRONTCOV-4 (a8, 2026-11-28: a reading
+# no input tells from a family's member is that member, a relation); a baseline that holds it is
+# compared as for any class. The faults fail the run only where the baseline's
 # `strict` is true (a8 sets it once the KD slices finish); otherwise each is printed and the run
 # goes on.
 
@@ -2358,7 +2486,7 @@ def baseline_text(report, old, waits_on=None):
         '# `python3 -I tools/check.py --readings-baseline [--waits-on NODE]` and compared by every run',
         '# of check.py (tools/check.py, "the ratchet"). [reading] maps each reading id to its status',
         '# class (covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation,',
-        '# covered-by-krs-case, distinguishing-control, not-distinguishable, uncovered) and, for an',
+        '# covered-by-krs-case, distinguishing-control, uncovered) and, for an',
         '# uncovered id, the node of the goal graph it waits on; [evidence] maps',
         '# each evidence mutant to covered (killed) or uncovered. A covered id that becomes uncovered',
         '# fails, a change to recorded-no-mutation (native/UNMUTATED.toml), or from it to anything but',
@@ -2422,9 +2550,7 @@ def ratchet(report, baseline):
                                                               and cls not in (was, COVERED_BY_MUTANT)):
             faults.append(f'{i}: {cls} and not in the baseline' if was is None
                           else f'{i}: {was} in the baseline, {cls} now')
-        elif ((cls == NOT_DISTINGUISHABLE and was != cls)
-              or (was == NOT_DISTINGUISHABLE and cls not in (was, DISTINGUISHING_CONTROL) + COVERED_CLASSES)
-              or (was in COVERED_CLASSES and cls in (DISTINGUISHING_CONTROL, NOT_DISTINGUISHABLE))):
+        elif was in COVERED_CLASSES and cls == DISTINGUISHING_CONTROL:
             faults.append(f'{i}: {cls} and not in the baseline' if was is None
                           else f'{i}: {was} in the baseline, {cls} now')
         elif was != cls:
@@ -2485,10 +2611,12 @@ def readings_lines(report, verdict):
                  f'(native/{UNMUTATED_FILE}), {len(unmutated["faults"])} faults')
     lines += [f'frontend: FAIL {f}' for f in frontend['faults']]
     fc = frontend['counts']
+    members = sum(len(f['members']) for f in frontend['families'].values())
     lines.append(f'frontend: {len(frontend["ids"])} frontend ids: {fc[COVERED_BY_KRS_CASE]} covered, '
-                 f'{fc[DISTINGUISHING_CONTROL]} with a distinguishing control, '
-                 f'{fc[NOT_DISTINGUISHABLE]} not distinguishable, {fc[UNCOVERED]} with no control '
-                 f'({FRONTEND_FILE}); {len(frontend["evidence"])} evidence mutants, uncovered ({NO_KRS_KILL}); '
+                 f'{fc[DISTINGUISHING_CONTROL]} with a distinguishing control, {fc[UNCOVERED]} with no control '
+                 f'({FRONTEND_FILE}); {len(frontend["families"])} families of {members} members, '
+                 f'{len(frontend["relations"])} of them a reading; '
+                 f'{len(frontend["evidence"])} evidence mutants, uncovered ({NO_KRS_KILL}); '
                  f'{len(frontend["faults"])} faults')
     word ='FAIL' if verdict['strict'] else 'would fail'
     # report only, an uncovered id with no node is counted, not listed (--readings-report lists it)
