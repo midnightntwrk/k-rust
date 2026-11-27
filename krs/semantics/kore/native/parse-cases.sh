@@ -65,6 +65,9 @@ syn=(kore-syntax.k --module KORE-NATIVE-SYNTAX --output json)
   > /dev/null
 echo "accept: every case parsed"
 
+# A reject case that is a catalogue entry's catching case cites the entry by full id here:
+# non-ascii-in-string, U+00E9 written as itself in a string literal, is the catching case of
+# kk:t492-raw-non-ascii-literal (native/TICKETS.toml, KK-READER-RAW-LITERAL).
 "$krust" kast "${syn[@]}" \
   --batch-reject-case plus-in-identifier KorePattern "Lbl'Unds'+Int'Unds'{}()" \
   --batch-reject-case keyword-as-variable KorePattern 'module:S' \
