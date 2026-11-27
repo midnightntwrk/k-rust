@@ -1,5 +1,6 @@
 id = "t247-float-round-integral"
 kind = "text"
+family = "float"
 subject = "floorFloat, ceilFloat and truncFloat at a float whose value is an integer: whether the next lowest (highest, closest) floating-point value which is an integer is the operand itself, here floorFloat(2.0f)."
 rests_on = ["kk:t140-float-ieee-references"]
 

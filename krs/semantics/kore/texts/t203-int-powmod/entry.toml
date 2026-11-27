@@ -1,5 +1,6 @@
 id = "t203-int-powmod"
 kind = "text"
+family = "integers"
 subject = "^%Int at a zero modulus and at an exponent B >= 0: what the INT module states of A ^%Int B C, where the prose names the remainder of t-division and the declaration's smt-hook names SMT-LIB's mod. B < 0 at a modulus that is not 0 is kk:t208-int-powmod-negative."
 retro = ["H4"]
 rests_on = ["kk:t31-int-division", "kk:t30-hooks-strict"]

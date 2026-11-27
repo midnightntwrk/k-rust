@@ -1,5 +1,6 @@
 id = "t231-generated-symbol-definition"
 kind = "text"
+family = "frontend"
 subject = "The symbols kompile generates for a configuration and for the sorts, on configuration <top> <k> $PGM:Cmd </k> <ts> <t multiplicity=\"*\" type=\"Set\"> <v> $V:Int </v> <p> $P:Cmd </p> </t> </ts> </top> with one rule: the initializer initXCell of each cell, the projection project:S of each sort, and the getter of the generated counter. What the text states of such a symbol (its declaration, its equation, its functional axiom), what those sentences state of the other symbols, and whether the text decides which of these symbols belong to the theory of the rules and the functions."
 origin = "kcore-spec fixture e1-starinit (starinit.k), the module names and the first comment changed"
 rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t100-ctor-unit", "kk:t217-simp-ens", "kk:t399-inj-coherence-convention", "kk:t405-hook-attribute"]

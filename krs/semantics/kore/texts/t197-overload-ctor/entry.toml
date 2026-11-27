@@ -1,5 +1,6 @@
 id = "t197-overload-ctor"
 kind = "text"
+family = "sorts"
 subject = "Two overloaded constructor productions, sum(Exp, Int) and sum(Exp, Exp): whether sum(e, i) built by the first is the term sum(e, i) built by the second at an injected integer, or another term."
 retro = ["F9"]
 origin = "kcore-spec fixture c3-anywhere-ctor"

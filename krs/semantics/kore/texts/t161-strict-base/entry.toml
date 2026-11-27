@@ -1,5 +1,6 @@
 id = "t161-strict-base"
 kind = "text"
+family = "frontend"
 subject = "The attribute strict on productions of one, two and two arguments (neg, pair, +, twice), with KResult ::= Int | Val: the heating and cooling rules it stands for."
 retro = ["S2"]
 origin = "kcore-spec fixture c3-strict-base"

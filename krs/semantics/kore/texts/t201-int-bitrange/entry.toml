@@ -1,5 +1,6 @@
 id = "t201-int-bitrange"
 kind = "text"
+family = "integers"
 subject = "bitRangeInt and signExtendBitRangeInt, at a negative index or length and in range: what the INT module's equations state of their values."
 retro = ["H4"]
 rests_on = ["kk:t30-hooks-strict", "kk:t31-int-division", "kk:t200-int-shift-log2"]

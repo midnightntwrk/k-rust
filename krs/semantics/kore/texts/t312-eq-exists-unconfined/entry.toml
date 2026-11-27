@@ -1,5 +1,6 @@
 id = "t312-eq-exists-unconfined"
 kind = "text"
+family = "connectives"
 subject = "#Exists on a function equation's right side over a sort the argument does not confine or a sort with no closed value: h(X) => #Exists Z:Int. (Z #And {(Z *Int 2 ==Int X) #Equals true}); fl() => true #Or (#Exists B:S. (k(B) #And {B #Equals lp()})), S having the one constructor s(S) and k and lp no equation; p(X) => #Exists Z:S. X. None of the functions is total. What each equation states."
 origin = "kcore-spec fixtures e3-eq-exists-int-ml, e3-eq-exists-ml-in-or-empty and e3-eq-exists-unheld-empty-ml (their equations, in one text)"
 rests_on = ["kk:t11-eq-applies", "kk:t192-sort-no-constructor", "kk:t244-eq-many-valued-no-functional"]

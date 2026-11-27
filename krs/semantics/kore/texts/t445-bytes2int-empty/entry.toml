@@ -1,5 +1,6 @@
 id = "t445-bytes2int-empty"
 kind = "text"
+family = "strings"
 subject = "Bytes2Int at the empty Bytes, here Bytes2Int(.Bytes, BE, Unsigned) and Bytes2Int(.Bytes, LE, Signed): Bytes2Int's prose reads a Bytes as a two's-complement or an unsigned representation of an integer and says nothing of the array of length zero. The round-trip sentence of the second variant of Int2Bytes and the library's equation Int2Bytes(0, E, S) = .Bytes, both of that other production, are weighed as evidence."
 rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 
@@ -71,12 +72,14 @@ name = "zero"
 statement = "Bytes2Int's representation sentence reaches .Bytes: an array of no byte represents 0, read unsigned as the sum of no term and read as two's complement with no top bit, in either byte order."
 answer = "Bytes2Int(.Bytes, E, S) = 0 for E of LE and BE and S of Signed and Unsigned."
 consequence = "A consumer may compute Bytes2Int(.Bytes, E, S) as 0. The round-trip sentence and the library's equation at 0 agree with it."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The representation sentence describes the integer only where an array represents one in its own words, which it does not say of .Bytes. Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S) is some integer, and the text holds of it only what holds under every choice."
 answer = "Bytes2Int(.Bytes, E, S) is the integer each interpretation gives: 0 or another, not named."
 consequence = "A consumer may compute Bytes2Int only at a non-empty Bytes; at .Bytes a value it computes is one interpretation's, not the text's."
+value = "some"
 
 [default]
 parameter = "bytes-to-int-empty"

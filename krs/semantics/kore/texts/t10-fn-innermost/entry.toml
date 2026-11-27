@@ -1,5 +1,6 @@
 id = "t10-fn-innermost"
 kind = "text"
+family = "equations"
 subject = "A function applied to the application of another: dbl(pred(N)), and the constructor p applied to pred(N). What an application denotes when its argument has one value, and when its argument denotes nothing."
 rests_on = ["kk:t128-eq-rhs-bottom"]
 

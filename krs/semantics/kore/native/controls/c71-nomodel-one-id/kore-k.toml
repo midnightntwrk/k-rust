@@ -27,8 +27,14 @@
 #   point gives no two ends and is not open (../SCHEMA.md 2.3, `open`). Every reading reaches no model
 #   under the one settled id kk:t12-eq-priority-owise, so the end is nomodel of that id
 #   (k-rust-a8's ruling (a), 2026-11-25, case 1): nomodel("kk:t12-eq-priority-owise").
-#   What this control tells. A fork whose readings all reach no model under one settled id keeps that
-#   id, whichever reading ran first.
+#   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
+#   equation-owise-beside-priority, policy least-candidate, whose pick at 40 < 200 is
+#   priority-attribute. So kore.k forks on no reading here: e1 has 40, f(a) = b, q states f(a) = e,
+#   and the run reaches no model under kk:t12-eq-priority-owise, the same end.
+#   What this control tells. The strict run that reaches no model at a decided point keeps the settled
+#   id. It told, when t425's point was open and kore.k forked on it, that a fork whose readings all
+#   reach no model under one settled id keeps that id, whichever reading ran first; t409's equation
+#   forks carry that now (native/controls/c128-t409-nomodel-one-id).
 
 [inputs]
 DEF = { "$file" = "c71-nomodel-one-id.kore" }

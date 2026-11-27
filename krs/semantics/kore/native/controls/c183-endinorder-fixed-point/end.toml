@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c183-endinorder-fixed-point (README.md, "Controls";
+# KDRESID4, the end writer applied to its own output): the module whose theory is read, the end, and
+# the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C183-ENDINORDER-FIXED-POINT"
+argument = '''
+The text is c69-d1-set-and-map's, its module renamed: sorts N (hook{}("INT.Int")), C (hook{}("SET.Set"),
+element el) and M (hook{}("MAP.Map"), element bind); cat, el, nil hooked SET.concat, SET.element,
+SET.unit and merge, bind, empty hooked MAP.concat, MAP.element, MAP.unit; constructors go, r at
+(C, M), a, b and k at (N) : SortKItem{}; the one-value axioms of every el- and bind-term, go, every
+r-term, a, b and every k-term (none for cat or merge, as in c69); the apart axioms of go and every
+r-term and of a and b; k's one-way axiom; and the one rewrite axiom go => r(cat(el(b), el(a)),
+merge(bind(k(9), a), bind(k(10), b))). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The start is c69's end: r(cat(el(a), el(b)), merge(bind(k(\dv{N}("10")), b), bind(k(\dv{N}("9")), a))).
+Its values, by c69's argument (the signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test; a
+and b apart, k(9) and k(10) apart by the literals and k's one-way axiom; el- and bind-terms one element
+by their written sentences; the cat-term the set {a, b} and the merge-term the map
+{k(9) |-> a, k(10) |-> b} by their hooks at operands with no item or key in common,
+kk:t35-set-concat-overlap [ruling], kk:t36-map-concat [ruling], kk:t405-hook-attribute [ruling] (A)):
+the start is one element, r of that set and that map, by r's one-value axiom
+(kk:t10-fn-innermost, kk:t07-undefined-initial-term: one element is where the search starts).
+The step. The one rewrite axiom's left side is go, and no r-term is go's element (the apart axiom), so
+no rule applies and the start is final (kk:t02-step-successors [ruling.kore] (2),
+kk:t06-final-configuration). No unsettled entry bears: the end is the same in every model.
+The end: the finals pattern of that one final, written in ../SCHEMA.md 2.3's normal form of a
+library collection (a convention, not a ruling), which the start already is: c69's argument derives
+that form for these two collections (cat(el(a), el(b)) and the binding of k(10) first), and the
+start is written in it.
+What it checks (KDRESID4). c69 runs kore.k's end writer (endInOrder, section 13) at a final built
+out of order, x = r(cat(el(b), el(a)), merge(bind(k(9), a), bind(k(10), b))), and states its output
+y, this start. Here the end writer meets y itself: the evaluation leaves a collection term standing
+as its object term in the order written (kore.k section 12), so the one final is y as written. So
+the two controls together state
+endInOrder(endInOrder(x)) = endInOrder(x) at c69's x: an instance of the end writer's idempotence,
+on which the equivalence of the mutation ends-compared-before-order rests (MUTATIONS.toml).
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblel{}(Lblb{}())), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("10")), Lblb{}()), Lblbind{}(Lblk{}(\dv{SortN{}}("9")), Lbla{}())))''']
