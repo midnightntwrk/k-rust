@@ -43,7 +43,7 @@ use std::{
 use k_rust::backend::BackendOptions;
 use k_rust::backend::{
     Backend, BackendError, execution as backend_execution, implication as backend_implication,
-    simplification as backend_simplification,
+    simplification::{self as backend_simplification, request_literals},
 };
 use k_rust::kore::{
     ast::Pattern as KorePattern, codec as kore_codec, json as kore_json, parser::parse_module,
@@ -1118,32 +1118,6 @@ impl RpcService {
     }
 }
 
-/// The out-of-range machine-integer literals `patterns`, a request's, hold as written
-/// (`k_rust_backend::definition::RequestLiterals`), each pattern admitted under `sort_variables`
-/// as a run's request is. A pattern the admission refuses holds none here: its own
-/// internalization reports the refusal.
-fn request_literals(
-    definition: &k_rust::k_rust_backend::definition::BackendDefinition,
-    patterns: &[&KorePattern],
-    sort_variables: &[BackendName],
-) -> Vec<std::sync::Arc<str>> {
-    let literals = k_rust_backend::definition::RequestLiterals::new();
-    for pattern in patterns {
-        let admitted = definition
-            .admit_unverified(pattern, sort_variables)
-            .for_execution(&literals);
-        if admitted.internalize_implication_pattern().is_err() {
-            let _ = definition
-                .admit_unverified(pattern, sort_variables)
-                .for_execution(&literals)
-                .internalize_pattern_or_predicate();
-        }
-    }
-    let mut literals = literals.to_vec();
-    literals.sort();
-    literals.dedup();
-    literals
-}
 
 /// The answer of a request that is no run, `work` in reading mode `mode` over a request holding
 /// `literals` (`open_point::read_request`): `work`'s object with, in default mode, the

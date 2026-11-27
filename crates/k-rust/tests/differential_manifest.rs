@@ -98,8 +98,8 @@ fn every_gate_builds_krust_with_the_gate_cargo_arguments() {
     }
 }
 
-/// Gates compare decided answers: every krust run, search, proof, kore-exec and RPC server a
-/// gate starts reads K's open parameters in the default mode. It passes
+/// Gates compare decided answers: every krust run, search, proof, kore-exec, RPC server and
+/// kore-simplify a gate starts reads K's open parameters in the default mode. It passes
 /// `reference-memory-guard.sh`'s `krust_gate_reading_args`, which is empty, after the gate has
 /// called the guard's `reference_use_gate_reading_mode`, which exports `KRUST_READING_MODE=default`
 /// (so an inherited `strict` cannot make the gate strict), and the conformance runner's entry
@@ -115,7 +115,7 @@ fn every_gate_runs_krust_in_the_default_reading_mode() {
     ));
     assert!(guard.contains("\nkrust_gate_reading_args=()\n"));
     assert!(guard.contains("\nkrust_gate_strict_reading_args=(--strict-readings)\n"));
-    const EXECUTING: [&str; 4] = ["krun", "kore-exec", "kprove", "kore-rpc"];
+    const EXECUTING: [&str; 5] = ["krun", "kore-exec", "kprove", "kore-rpc", "kore-simplify"];
     for script in [
         "scripts/reference-non-imp-execution-differential.sh",
         "scripts/reference-proof-differential.sh",

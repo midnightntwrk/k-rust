@@ -3269,11 +3269,15 @@ fn krun_evaluates_mint_division_remainder_and_shifts_on_literals() {
 }
 
 /// `1p8 /uMInt 0p8` is the open point mint-division-by-zero (kk:t441-mint-division-by-zero):
-/// K's text states neither a value nor its absence at a zero divisor. `kore-simplify` is no run
-/// and takes no reading, so the application stays as written, its definedness unknown. (Moved:
-/// it was a silent `\bottom`.)
+/// K's text states neither a value nor its absence at a zero divisor. The parameter is decided by
+/// the policy `stated-value-else-none`, whose pick at a quotient, which no pick states, is
+/// `no-value`. `kore-simplify` reads it as a run does: in default mode it takes that pick, the
+/// application has no value (`\bottom`), and it warns which reading it took; with
+/// `--strict-readings` it takes no reading and stops naming the point, writing no pattern.
+/// (Moved twice: a silent `\bottom`, then the application as written while kore-simplify took
+/// no reading in either mode.)
 #[test]
-fn kore_simplify_of_a_mint_division_by_zero_takes_no_reading() {
+fn kore_simplify_of_a_mint_division_by_zero_takes_the_pick_and_strict_stops() {
     let (root, definition) = fixture();
     fs::write(&definition, MINT_DIVISION_AND_SHIFTS).unwrap();
     let compiled = root.join("compiled");
@@ -3284,21 +3288,174 @@ fn kore_simplify_of_a_mint_division_by_zero_takes_no_reading() {
         r#"Lbl'UndsSlsh'uMInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}(\dv{SortMInt{Sort8{}}}("1p8"), \dv{SortMInt{Sort8{}}}("0p8"))"#,
     )
     .unwrap();
+    let definition = compiled.join("definition.kore");
+    let output = kore_simplify_in_mode(&definition, "MINTLIT", &pattern, false);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim(),
+        r"\bottom{SortMInt{Sort8{}}}()"
+    );
+    assert_eq!(
+        reading_warnings(&stderr),
+        ["warning: the simplification took the reading no-value of the open parameter mint-division-by-zero, its default; under another reading the result may differ (--strict-readings stops at a step depending on mint-division-by-zero, taking no reading of it)"],
+        "{stderr}"
+    );
+    let strict = kore_simplify_in_mode(&definition, "MINTLIT", &pattern, true);
+    assert_open_point_halt(&strict, "mint-division-by-zero");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `krust kore-simplify` of the pattern at `pattern` in `definition`'s `module`, in the default
+/// reading mode or, where `strict`, with `--strict-readings`; the environment's
+/// `KRUST_READING_MODE` is removed, so the mode is the command line's alone.
+fn kore_simplify_in_mode(definition: &Path, module: &str, pattern: &Path, strict: bool) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+    command
+        .arg("kore-simplify")
+        .arg(definition)
+        .args(["--module", module, "--pattern"])
+        .arg(pattern)
+        .env_remove("KRUST_READING_MODE")
+        .stdin(Stdio::null());
+    if strict {
+        command.arg("--strict-readings");
+    }
+    command.output().unwrap()
+}
+
+/// The reading warnings of a kore-simplify's standard error, in order.
+fn reading_warnings(stderr: &str) -> Vec<&str> {
+    stderr
+        .lines()
+        .filter(|line| line.starts_with("warning: the simplification took the reading "))
+        .collect()
+}
+
+/// `output` is a kore-simplify that stopped at a step depending on `parameter`, taking no
+/// reading of it: exit 1, no pattern on standard output, the halt named on standard error.
+fn assert_open_point_halt(output: &Output, parameter: &str) {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(output.stdout.is_empty(), "{output:?}");
+    assert!(
+        stderr.contains(&format!(
+            "error: the simplification stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))"
+        )),
+        "{stderr}"
+    );
+    assert!(reading_warnings(&stderr).is_empty(), "{stderr}");
+}
+
+/// A sort declared with a token regular expression and no hook: its domain values are tokens
+/// K's text gives no hooked equality.
+const HOOKLESS_TOKEN_SORT: &str = r#"
+module TOK
+  imports K-EQUAL
+  imports BOOL
+  imports INT
+  syntax Tok ::= r"[a-z]+" [token]
+  syntax KItem ::= "done"
+endmodule
+"#;
+
+/// `kItem ==K kItem'` of two `KItem` patterns, each the sole item of its `K` sequence.
+fn equal_k_items(left: &str, right: &str) -> String {
+    format!(
+        r"Lbl'UndsEqlsEqls'K'Unds'{{}}(kseq{{}}({left},dotk{{}}()),kseq{{}}({right},dotk{{}}()))"
+    )
+}
+
+/// The token `text` of the hookless sort `Tok`, injected into `KItem`.
+fn tok_item(text: &str) -> String {
+    format!(r#"inj{{SortTok{{}},SortKItem{{}}}}(\dv{{SortTok{{}}}}("{text}"))"#)
+}
+
+/// The integer `value` injected into `KItem`.
+fn int_item(value: &str) -> String {
+    format!(r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#)
+}
+
+/// Whether two distinct domain values of a hookless token sort are distinct elements is the
+/// parameter hookless-token-literal (K's text gives such a sort no interpretation of its
+/// literals), decided with the default `distinct-elements`. `kore-simplify` in default mode takes
+/// it: `a ==K b` is `false`, with one warning naming the reading. The cause is the token sort:
+/// the contrast `1 ==K 2`, of the hooked `Int`, whose literals are its integers, is `false` with
+/// no reading taken.
+#[test]
+fn kore_simplify_of_distinct_hookless_tokens_takes_the_default_reading() {
+    let (root, definition) = fixture();
+    fs::write(&definition, HOOKLESS_TOKEN_SORT).unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_krun(&definition, &["--main-module", "TOK"], &compiled);
+    let definition = compiled.join("definition.kore");
+    let tokens = root.join("tokens.kore");
+    fs::write(&tokens, equal_k_items(&tok_item("a"), &tok_item("b"))).unwrap();
+    let output = kore_simplify_in_mode(&definition, "TOK", &tokens, false);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim(),
+        r#"\dv{SortBool{}}("false")"#
+    );
+    assert_eq!(
+        reading_warnings(&stderr),
+        ["warning: the simplification took the reading distinct-elements of the open parameter hookless-token-literal, its default; under another reading the result may differ (--strict-readings stops at a step depending on hookless-token-literal, taking no reading of it)"],
+        "{stderr}"
+    );
+
+    let integers = root.join("integers.kore");
+    fs::write(&integers, equal_k_items(&int_item("1"), &int_item("2"))).unwrap();
+    let output = kore_simplify_in_mode(&definition, "TOK", &integers, false);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim(),
+        r#"\dv{SortBool{}}("false")"#
+    );
+    assert!(reading_warnings(&stderr).is_empty(), "{stderr}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// With `--strict-readings` `kore-simplify` takes no reading of hookless-token-literal: `a ==K b`
+/// stops at the step that depends on it, naming the point, and writes no pattern, not even to
+/// `--output`. The contrast `1 ==K 2` depends on no parameter and is `false` in strict mode too.
+#[test]
+fn kore_simplify_of_distinct_hookless_tokens_stops_in_strict_mode() {
+    let (root, definition) = fixture();
+    fs::write(&definition, HOOKLESS_TOKEN_SORT).unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_krun(&definition, &["--main-module", "TOK"], &compiled);
+    let definition = compiled.join("definition.kore");
+    let tokens = root.join("tokens.kore");
+    fs::write(&tokens, equal_k_items(&tok_item("a"), &tok_item("b"))).unwrap();
+    assert_open_point_halt(
+        &kore_simplify_in_mode(&definition, "TOK", &tokens, true),
+        "hookless-token-literal",
+    );
+    let written = root.join("tokens.simplified.kore");
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args(["kore-simplify", "-m", "MINTLIT", "-p"])
-        .arg(&pattern)
-        .arg(compiled.join("definition.kore"))
+        .arg("kore-simplify")
+        .arg(&definition)
+        .args(["--module", "TOK", "--strict-readings", "--pattern"])
+        .arg(&tokens)
+        .arg("--output")
+        .arg(&written)
+        .env_remove("KRUST_READING_MODE")
         .stdin(Stdio::null())
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_open_point_halt(&output, "hookless-token-literal");
+    assert!(!written.exists(), "{}", written.display());
+
+    let integers = root.join("integers.kore");
+    fs::write(&integers, equal_k_items(&int_item("1"), &int_item("2"))).unwrap();
+    let output = kore_simplify_in_mode(&definition, "TOK", &integers, true);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        "Lbl'UndsSlsh'uMInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}(\n  \\dv{SortMInt{Sort8{}}}(\"1p8\"),\n  \\dv{SortMInt{Sort8{}}}(\"0p8\")\n)"
+        r#"\dv{SortBool{}}("false")"#
     );
     fs::remove_dir_all(root).unwrap();
 }
@@ -3313,6 +3470,7 @@ fn kore_simplify_in(root: &Path, definition: &Path, pattern: &str) -> String {
         .arg(definition)
         .args(["--module", "MAIN", "--pattern"])
         .arg(&path)
+        .env_remove("KRUST_READING_MODE")
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -3484,6 +3642,7 @@ fn hex_parse_output(
         .arg(&pattern)
         .arg("--trace-aggregate")
         .arg(&aggregate)
+        .env_remove("KRUST_READING_MODE")
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -10706,6 +10865,7 @@ endmodule
         .args(["kore-simplify", "-m", "BUFFER2", "-p"])
         .arg(&pattern)
         .arg(llvm.join("definition.kore"))
+        .env_remove("KRUST_READING_MODE")
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -12752,6 +12912,7 @@ fn kore_simplify_applies_the_function_equations_of_the_definition() {
             .arg(kore_rpc_definition())
             .args(["--module", "MAIN", "--pattern"])
             .arg(&path)
+            .env_remove("KRUST_READING_MODE")
             .stdin(Stdio::null())
             .output()
             .unwrap();
