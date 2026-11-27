@@ -1063,13 +1063,15 @@ fn match_terms_with_context(
 }
 
 /// [`match_terms_with_context`], taking a match by one instance at a non-free head
-/// ([`Matcher::instance_application`]), with the [`Bindings`] of a successful match and the
-/// head of the instance it was found by (`None` where its bindings are forced, and for every
-/// `Sufficient` match of an equation's algebraic decomposition, which no instance pair gives).
-/// The collection solver is the one caller: each of its solutions carries both
-/// (`collections::CollectionSolution`), so an equation's instances and a rule's or a claim's
-/// collection solutions (`rewrite::apply`, `rewrite::recover`, `proof::apply_claim`) read them,
-/// as a rule's initial match does (`match_rule_reporting_instance`).
+/// ([`Matcher::instance_application`]) where `instances` allows it, with the [`Bindings`] of a
+/// successful match and the head of the instance it was found by (`None` where its bindings are
+/// forced, and for every `Sufficient` match of an equation's algebraic decomposition, which no
+/// instance pair gives). The collection solver is the one caller: each of its solutions carries
+/// both (`collections::CollectionSolution`), so an equation's instances and a rule's or a
+/// claim's collection solutions (`rewrite::apply`, `rewrite::recover`, `proof::apply_claim`)
+/// read them, as a rule's initial match does (`match_rule_reporting_instance`). The solver
+/// withholds the instance where its narrowing may answer the pair exactly, and takes it only
+/// where no exact answer is found (`collections::solve_term_pair_as_bound`).
 fn match_terms_with_context_reporting_bindings(
     mode: MatchMode,
     sorts: &SortGraph,
@@ -1077,6 +1079,7 @@ fn match_terms_with_context_reporting_bindings(
     pattern: &Term,
     subject: &Term,
     equation_root: bool,
+    instances: Instances,
 ) -> (MatchResult, Bindings, Option<Name>) {
     match_terms_reporting_instance(
         mode,
@@ -1087,7 +1090,7 @@ fn match_terms_with_context_reporting_bindings(
         equation_root,
         &NO_FRAMES,
         Scopes::Unknown,
-        Instances::Taken,
+        instances,
     )
 }
 
@@ -1095,7 +1098,10 @@ fn match_terms_with_context_reporting_bindings(
 /// symbol, its bindings sufficient and not forced ([`Matcher::instance_application`]). Only a
 /// caller that reads the [`Bindings`] it is given, and the instance's head where it has to name
 /// the missing fact, takes such an instance; one that reads a [`MatchResult::Success`] alone as
-/// forced withholds it, and sees the pair open.
+/// forced withholds it, and sees the pair open. A caller that may answer the open pair exactly
+/// (the collection solver's narrowing, which keeps it as a condition equivalent to the pair and
+/// so decomposes nothing) withholds the instance first, since its bindings only suffice, and
+/// takes it only where no exact answer is found.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Instances {
     Taken,

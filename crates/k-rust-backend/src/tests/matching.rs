@@ -3126,11 +3126,15 @@ fn a_declared_injective_function_is_not_matched_by_its_arguments() {
     }
 }
 
-/// A `Rewrite`-mode collection pair whose values are applications of a declared function `f`
-/// is solved by one instance at each entry: `K |-> f(X) REST` against `k1 |-> f(a) k2 |-> f(c)`
-/// has the solutions `X = a` and `X = c`, each with bindings that only suffice and naming `f`
-/// as the head whose injectivity would make them the only ones. Contrast: through the
-/// constructor `g` the same solutions are forced and name no head.
+/// A `Rewrite`-mode collection pair whose values are applications of a declared function `f`,
+/// `K |-> f(X) REST` against `k1 |-> f(a) k2 |-> f(c)`, solved without narrowing (as a claim's
+/// match solves it, `proof::apply_claim`), where the open pair `f(X) = f(a)` has no exact
+/// answer: it is solved by one instance at each entry, the solutions `X = a` and `X = c`, each
+/// with bindings that only suffice and naming `f` as the head whose injectivity would make them
+/// the only ones. With narrowing (rule application's), the exact answer comes first: each entry's
+/// pair is kept as the solution's one condition, `X` unbound, its bindings forced and no head
+/// named. Contrast: through the constructor `g` the solutions `X = a` and `X = c` are forced and
+/// name no head either way.
 #[test]
 fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
     let syntax = parse_definition(
@@ -3152,9 +3156,22 @@ fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
     .expect("definition should parse");
     let definition =
         BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
-    for (head, bindings, instance_head) in [
-        ("f", Bindings::Sufficient, Some("f")),
-        ("g", Bindings::Forced, None),
+    let bound = vec![
+        Some(internal_term(&definition, "a{}()")),
+        Some(internal_term(&definition, "c{}()")),
+    ];
+    for (head, narrowed, values, conditions, bindings, instance_head) in [
+        (
+            "f",
+            false,
+            bound.clone(),
+            0,
+            Bindings::Sufficient,
+            Some("f"),
+        ),
+        ("f", true, vec![None, None], 1, Bindings::Forced, None),
+        ("g", false, bound.clone(), 0, Bindings::Forced, None),
+        ("g", true, bound.clone(), 0, Bindings::Forced, None),
     ] {
         let pattern = internal_term(
             &definition,
@@ -3168,22 +3185,38 @@ fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
                 r#"mapConcat{{}}(mapItem{{}}(\dv{{SortKey{{}}}}("k1"), {head}{{}}(a{{}}())), mapItem{{}}(\dv{{SortKey{{}}}}("k2"), {head}{{}}(c{{}}())))"#
             ),
         );
-        let solutions = solve_with_test_frames(&definition, &[(pattern, subject)])
-            .unwrap_or_else(|| panic!("{head}: the pair is decided"));
+        let pairs = [(pattern, subject)];
+        let solutions = if narrowed {
+            solve_with_test_frames(&definition, &pairs)
+        } else {
+            solve_collection_pairs_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                Substitution::new(),
+                &pairs,
+                None,
+            )
+        }
+        .unwrap_or_else(|| panic!("{head}, narrowed {narrowed}: the pair is decided"));
         let x = variable("X", Sort::simple("SortS"));
-        let mut values = solutions
+        let mut found = solutions
             .iter()
             .map(|solution| solution.matched.substitution().get(&x).cloned())
             .collect::<Vec<_>>();
+        found.sort();
+        let mut values = values;
         values.sort();
-        let mut expected = vec![
-            Some(internal_term(&definition, "a{}()")),
-            Some(internal_term(&definition, "c{}()")),
-        ];
-        expected.sort();
-        assert_eq!(values, expected, "{head}: {solutions:#?}");
+        assert_eq!(found, values, "{head}, narrowed {narrowed}: {solutions:#?}");
         for solution in &solutions {
-            assert_eq!(solution.bindings, bindings, "{head}: {solution:#?}");
+            assert_eq!(
+                solution.matched.conditions().len(),
+                conditions,
+                "{head}, narrowed {narrowed}: {solution:#?}"
+            );
+            assert_eq!(
+                solution.bindings, bindings,
+                "{head}, narrowed {narrowed}: {solution:#?}"
+            );
             assert_eq!(
                 solution
                     .instance_head
@@ -3191,7 +3224,7 @@ fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
                     .map(ToString::to_string)
                     .as_deref(),
                 instance_head,
-                "{head}: {solution:#?}"
+                "{head}, narrowed {narrowed}: {solution:#?}"
             );
         }
     }

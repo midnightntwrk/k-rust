@@ -72,8 +72,8 @@ use crate::{
 };
 
 use super::{
-    Bindings, MatchFailed, MatchMode, MatchResult, UndecidedReason, match_terms_with_context,
-    match_terms_with_context_reporting_bindings,
+    Bindings, Instances, MatchFailed, MatchMode, MatchResult, UndecidedReason,
+    match_terms_with_context, match_terms_with_context_reporting_bindings,
 };
 /// One solution for a set of deferred collection pairs.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -503,8 +503,9 @@ fn solve_term_pair_as_bound(
 ) -> PairSolution {
     let pattern = substitute(pattern, solution.matched.substitution());
     let subject = substitute(subject, solution.matched.substitution());
+    let instances = instances_beside(narrowing);
     let (matched, bindings, instance_head) =
-        match_collection_part(mode, definition, &pattern, &subject);
+        match_collection_part(mode, definition, &pattern, &subject, instances);
     match matched {
         MatchResult::Success(found) => {
             solution.matched.bind(&found);
@@ -512,79 +513,149 @@ fn solve_term_pair_as_bound(
             PairSolution::Solved(vec![solution])
         }
         MatchResult::Failed(_) => PairSolution::NoSolution,
-        // Undecided is no refutation: the placement stays possible, so the problem is undecided.
+        // Undecided is no refutation: the placement stays possible, so the problem is undecided,
+        // unless one instance of the pattern matches.
+        MatchResult::Undecided(_) if instances == Instances::Withheld => {
+            solve_term_pair_by_instance(mode, definition, solution, &pattern, &subject)
+        }
         MatchResult::Undecided(_) => PairSolution::Indeterminate,
         MatchResult::Indeterminate {
             substitution,
             remainder,
         } if narrowing.is_some() => {
-            solution.matched.bind(&substitution);
-            let remainder = if mode == MatchMode::Rewrite {
-                match recover_rewrite_candidate(definition, &mut solution.matched, remainder) {
-                    Ok(recovered) => recovered,
-                    Err(decided) => return decided,
+            let unnarrowed = solution.clone();
+            match narrow_term_pair(
+                mode,
+                definition,
+                solution,
+                &substitution,
+                remainder,
+                narrowing,
+                depth,
+            ) {
+                PairSolution::Indeterminate => {
+                    solve_term_pair_by_instance(mode, definition, unnarrowed, &pattern, &subject)
                 }
-            } else {
-                remainder
-            };
-            if remainder.is_empty() {
-                return PairSolution::Solved(vec![solution]);
-            }
-            let (collection_pairs, remainder): (Vec<_>, Vec<_>) =
-                remainder.into_iter().partition(|(pattern, subject)| {
-                    is_collection_term(pattern) && is_collection_term(subject)
-                });
-            let mut solutions = if collection_pairs.is_empty() {
-                vec![solution]
-            } else {
-                if depth >= MAX_NESTED_COLLECTION_DEPTH {
-                    return PairSolution::Indeterminate;
-                }
-                let Some(solutions) = solve_collection_pairs_from_solution(
-                    mode,
-                    definition,
-                    solution,
-                    &collection_pairs,
-                    narrowing,
-                    DecidedSolutions::Discard,
-                    ListPlacements::Framed,
-                    depth + 1,
-                )
-                .into_complete() else {
-                    return PairSolution::Indeterminate;
-                };
-                solutions
-            };
-            if remainder.is_empty() {
-                return if solutions.is_empty() {
-                    PairSolution::NoSolution
-                } else {
-                    PairSolution::Solved(solutions)
-                };
-            }
-
-            let mut unified_solutions = Vec::new();
-            for solution in solutions.drain(..) {
-                match unify_from(definition, solution.matched.clone(), remainder.clone()) {
-                    MatchUnification::Unified(matched) => {
-                        unified_solutions.push(CollectionSolution {
-                            matched,
-                            fresh: solution.fresh,
-                            bindings: solution.bindings,
-                            instance_head: solution.instance_head,
-                        });
-                    }
-                    MatchUnification::Bottom(_) => {}
-                    MatchUnification::Unsupported { .. } => return PairSolution::Indeterminate,
-                }
-            }
-            if unified_solutions.is_empty() {
-                PairSolution::NoSolution
-            } else {
-                PairSolution::Solved(unified_solutions)
+                exact => exact,
             }
         }
         MatchResult::Indeterminate { .. } => PairSolution::Indeterminate,
+    }
+}
+
+/// Whether the collection solver's matcher takes a match by one instance at a non-free head
+/// first ([`Instances`]). With narrowing, a pair the matcher leaves open is narrowed: its
+/// unresolved pairs are kept as conditions or unified, an answer equivalent to the pair, which
+/// decomposes no application and so needs no injectivity. An instance only gives bindings that
+/// suffice, a weaker answer, so it is withheld there and taken only where narrowing finds no
+/// exact answer ([`solve_term_pair_by_instance`]). Without narrowing an open pair has no exact
+/// answer, and the instance is taken at once.
+fn instances_beside(narrowing: &Option<&mut Narrowing<'_>>) -> Instances {
+    if narrowing.is_some() {
+        Instances::Withheld
+    } else {
+        Instances::Taken
+    }
+}
+
+/// Solve a pair that has no exact answer by one instance of the pattern at a non-free head
+/// ([`Instances::Taken`]): its bindings suffice, the solution is `Sufficient` and names the
+/// instance's head ([`CollectionSolution::instance_head`]). Where no instance matches, the pair
+/// stays undecided. `pattern` and `subject` are under the bindings of `solution`.
+fn solve_term_pair_by_instance(
+    mode: MatchMode,
+    definition: &BackendDefinition,
+    mut solution: CollectionSolution,
+    pattern: &Term,
+    subject: &Term,
+) -> PairSolution {
+    match match_collection_part(mode, definition, pattern, subject, Instances::Taken) {
+        (MatchResult::Success(found), bindings, instance_head) => {
+            solution.matched.bind(&found);
+            solution.take_reading(bindings, instance_head);
+            PairSolution::Solved(vec![solution])
+        }
+        // The instance run repeats the run that left the pair open before it tries an instance,
+        // so nothing else it returns decides the pair.
+        _ => PairSolution::Indeterminate,
+    }
+}
+
+/// Narrow a pair the matcher left open, from `solution` with the matcher's partial
+/// `substitution`: the unresolved collection pairs are solved in turn, and the other unresolved
+/// pairs unified, each solution keeping what the unifier cannot decompose as a condition.
+fn narrow_term_pair(
+    mode: MatchMode,
+    definition: &BackendDefinition,
+    mut solution: CollectionSolution,
+    substitution: &Substitution,
+    remainder: Vec<(Term, Term)>,
+    narrowing: &mut Option<&mut Narrowing<'_>>,
+    depth: usize,
+) -> PairSolution {
+    solution.matched.bind(substitution);
+    let remainder = if mode == MatchMode::Rewrite {
+        match recover_rewrite_candidate(definition, &mut solution.matched, remainder) {
+            Ok(recovered) => recovered,
+            Err(decided) => return decided,
+        }
+    } else {
+        remainder
+    };
+    if remainder.is_empty() {
+        return PairSolution::Solved(vec![solution]);
+    }
+    let (collection_pairs, remainder): (Vec<_>, Vec<_>) = remainder
+        .into_iter()
+        .partition(|(pattern, subject)| is_collection_term(pattern) && is_collection_term(subject));
+    let mut solutions = if collection_pairs.is_empty() {
+        vec![solution]
+    } else {
+        if depth >= MAX_NESTED_COLLECTION_DEPTH {
+            return PairSolution::Indeterminate;
+        }
+        let Some(solutions) = solve_collection_pairs_from_solution(
+            mode,
+            definition,
+            solution,
+            &collection_pairs,
+            narrowing,
+            DecidedSolutions::Discard,
+            ListPlacements::Framed,
+            depth + 1,
+        )
+        .into_complete() else {
+            return PairSolution::Indeterminate;
+        };
+        solutions
+    };
+    if remainder.is_empty() {
+        return if solutions.is_empty() {
+            PairSolution::NoSolution
+        } else {
+            PairSolution::Solved(solutions)
+        };
+    }
+
+    let mut unified_solutions = Vec::new();
+    for solution in solutions.drain(..) {
+        match unify_from(definition, solution.matched.clone(), remainder.clone()) {
+            MatchUnification::Unified(matched) => {
+                unified_solutions.push(CollectionSolution {
+                    matched,
+                    fresh: solution.fresh,
+                    bindings: solution.bindings,
+                    instance_head: solution.instance_head,
+                });
+            }
+            MatchUnification::Bottom(_) => {}
+            MatchUnification::Unsupported { .. } => return PairSolution::Indeterminate,
+        }
+    }
+    if unified_solutions.is_empty() {
+        PairSolution::NoSolution
+    } else {
+        PairSolution::Solved(unified_solutions)
     }
 }
 
@@ -595,13 +666,15 @@ fn solve_term_pair_as_bound(
 /// pattern's occurrences renamed apart ([`match_sharing_subject_variables`]). The answer then
 /// depends on the pair's terms, not on which names they share.
 ///
-/// A pair of applications of one non-free symbol may match by one instance, its bindings
-/// `Sufficient`, with the instance's head ([`CollectionSolution::instance_head`]).
+/// Where `instances` allows it, a pair of applications of one non-free symbol may match by one
+/// instance, its bindings `Sufficient`, with the instance's head
+/// ([`CollectionSolution::instance_head`]).
 fn match_collection_part(
     mode: MatchMode,
     definition: &BackendDefinition,
     pattern: &Term,
     subject: &Term,
+    instances: Instances,
 ) -> (MatchResult, Bindings, Option<Name>) {
     match match_terms_with_context_reporting_bindings(
         mode,
@@ -611,11 +684,12 @@ fn match_collection_part(
         subject,
         // A collection element is never the root an equation is tried on.
         false,
+        instances,
     ) {
         (MatchResult::Undecided(UndecidedReason::SharedVariables(shared)), _, _)
             if mode == MatchMode::Evaluate =>
         {
-            match_sharing_subject_variables(definition, pattern, subject, &shared)
+            match_sharing_subject_variables(definition, pattern, subject, &shared, instances)
         }
         outcome => outcome,
     }
@@ -639,6 +713,7 @@ fn match_sharing_subject_variables(
     pattern: &Term,
     subject: &Term,
     shared: &BTreeSet<Variable>,
+    instances: Instances,
 ) -> (MatchResult, Bindings, Option<Name>) {
     let undecided = || {
         (
@@ -682,6 +757,7 @@ fn match_sharing_subject_variables(
         subject,
         // A collection element is never the root an equation is tried on.
         false,
+        instances,
     );
     let mut found = match matched {
         MatchResult::Success(found) => found,
@@ -763,25 +839,57 @@ fn solve_list_pair(
 ) -> Option<Vec<CollectionSolution>> {
     measure::bump(Counter::MatchingCollectionProblems);
     // `pattern` holds the bindings found so far, which may bring the subject's variables into it.
+    // As for a term pair, narrowing's exact answer comes first, and one instance of the pattern
+    // only where narrowing finds none ([`instances_beside`]).
+    let instances = instances_beside(narrowing);
     let (matched, bindings, instance_head) =
-        match_collection_part(mode, definition, pattern, subject);
-    match matched {
+        match_collection_part(mode, definition, pattern, subject, instances);
+    let by_instance = |solution| match solve_term_pair_by_instance(
+        mode, definition, solution, pattern, subject,
+    ) {
+        PairSolution::Solved(solutions) => Some(solutions),
+        PairSolution::NoSolution | PairSolution::Indeterminate => None,
+    };
+    let unnarrowed = match matched {
         MatchResult::Success(found) => {
             solution.matched.bind(&found);
             solution.take_reading(bindings, instance_head);
             return Some(vec![solution]);
         }
         MatchResult::Failed(_) => return Some(Vec::new()),
+        MatchResult::Undecided(_) if instances == Instances::Withheld => {
+            return by_instance(solution);
+        }
         MatchResult::Undecided(_) => return None,
         MatchResult::Indeterminate { .. } if narrowing.is_none() => return None,
         MatchResult::Indeterminate {
             substitution,
             remainder: _,
         } => {
+            let unnarrowed = solution.clone();
             solution.matched.bind(&substitution);
+            unnarrowed
         }
+    };
+    match solve_list_pair_frames(
+        mode, definition, pattern, subject, solution, narrowing, depth,
+    ) {
+        None => by_instance(unnarrowed),
+        exact => exact,
     }
+}
 
+/// Narrow a list pair the matcher left open by its frames, from `solution`, which holds the
+/// matcher's partial bindings.
+fn solve_list_pair_frames(
+    mode: MatchMode,
+    definition: &BackendDefinition,
+    pattern: &Term,
+    subject: &Term,
+    solution: CollectionSolution,
+    narrowing: &mut Option<&mut Narrowing<'_>>,
+    depth: usize,
+) -> Option<Vec<CollectionSolution>> {
     let pattern = substitute(pattern, solution.matched.substitution());
     let subject = substitute(subject, solution.matched.substitution());
     let (
@@ -2812,7 +2920,7 @@ fn match_ways(
     // A list scan is pattern matching's (`ListPlacements::Scanned`, in `Implies` mode), which
     // compares no pair as one instance, so no way has an instance head to carry.
     let (matched, bindings, instance_head) =
-        match_collection_part(mode, definition, pattern, subject);
+        match_collection_part(mode, definition, pattern, subject, Instances::Taken);
     debug_assert!(instance_head.is_none(), "a list scan takes no instance");
     match matched {
         MatchResult::Success(found) => Ways {
