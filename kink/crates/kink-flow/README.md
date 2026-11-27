@@ -862,9 +862,9 @@ reason = "the build prints one more"
 check = "mutation"       # a survivor the corpus should kill and does not yet ("Every survivor is accounted for")
 mutation = "owise/beside-above"
 cites = "kk:t211-eq-owise-prio250"
-reason = "the case that kills it, c60, misses its own expectation until the owise order is read"
-ticket = "KK-C60"
-while_waived = ["texts/c60-owise-order/kore-k.toml"] # optional: lapses once c60's expectation waiver goes
+reason = "the case that kills it, t425, misses its own expectation until the owise order is read"
+ticket = "KK-OWISE-ORDER"
+while_waived = ["cases/t425/case.toml"] # optional: the waiver lapses once t425's expectation waiver above goes
 
 [[waiver]]
 check = "answer-across-legs" # a [[check]] of the flow: one expected split ("Checks between subjects")
