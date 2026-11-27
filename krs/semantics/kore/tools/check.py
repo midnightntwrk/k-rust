@@ -1411,7 +1411,7 @@ def premcheck(package, loaded, registry):
     rows, fault = defaults_rows(package)
     faults = [fault] if fault else []
     entries = {f'kk:{e["id"]}': e for e in loaded}
-    cites, keys = {}, {}
+    cites, keys, cited = {}, {}, set()
     for i, row in enumerate(rows):
         where = f'{DEFAULTS_FILE} [[default]] {i + 1}'
         own = defaults_row_faults(row, entries, registry)
@@ -1423,7 +1423,7 @@ def premcheck(package, loaded, registry):
             faults += [f'{where}: {f}' for f in own]
         else:
             cites[row['reading']] = row['labels']
-    cited = {(r.get('entry'), r.get(POINT)) for r in rows}
+            cited.add(key)
     without = sorted(r.get('name') for r in (registry or [])
                      if r.get('status') == 'decided' and is_text(r.get('default'))
                      and (r.get('entry'), r.get(POINT) if is_text(r.get(POINT)) else None) not in cited)
@@ -1510,11 +1510,16 @@ def reading_coverage(package, registry=None):
             why.append('no-mutant')
         row['status'] = f'{UNCOVERED}({"; ".join(why)})'
     expected = {r['id']: r['mutant_name'] for r in ids}
+    # each mutant's taken ids (by name or by prose), in the ids' order
+    taken_by = {}
+    for row in ids:
+        for mid in row['mutants']:
+            taken_by.setdefault(mid, []).append(row['id'])
     mismatched, other_claimers = [], []
     for mid, _ in mutations:
         if mid in evidence:
             continue
-        claimed = sorted(claims.get(mid, ()), key=list(expected).index)
+        claimed = taken_by.get(mid, [])
         if mid.endswith(TAKEN):
             names = sorted({expected[h] for h in claimed})
             if names != [mid]:

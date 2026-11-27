@@ -316,6 +316,10 @@ class Premcheck(unittest.TestCase):
             faults, _ = self.faults(defaults)
             self.assertIn(f'DEFAULTS.toml [[default]] 1: {fault}', faults, defaults)
 
+    def test_a_faulty_row_cites_no_registry_row(self):
+        _, report = self.faults(cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#second'))
+        self.assertEqual(report['premcheck']['decided_without_row'], ['left-meaning', 'one-meaning', 'right-meaning'])
+
     def test_two_rows_of_one_point(self):
         one = cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first')
         faults, _ = self.faults(one + one)
@@ -492,6 +496,33 @@ class Ratchet(unittest.TestCase):
         lines = check.readings_lines(report, seen)
         self.assertFalse(any('would fail' in line for line in lines), lines)
         self.assertIn('3 faults (3 uncovered ids with no node)', lines[-1])
+
+
+class Mismatch(unittest.TestCase):
+    def test_taken_name_on_the_rule_without_a_claim(self):
+        # a mutant named by the rule takes its reading by name alone: it is on the rule
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'))
+        self.assertEqual(p.report()['mismatched_taken_names'], [])
+
+    def test_taken_name_off_the_rule(self):
+        text = "kk:t91-one-point's reading second taken as the ruling"
+        p = Package([ONE], mutations=mutation('second-wins-taken', text) + mutation('t91-third-taken', 'x'))
+        report = p.report()
+        self.assertEqual(report['mismatched_taken_names'],
+                         [{'mutant': 'second-wins-taken', 'claims': ['kk:t91-one-point#second'],
+                           'rule_names': ['t91-second-taken']}])
+
+    def test_taken_name_claiming_nothing(self):
+        p = Package([ONE], mutations=mutation('nothing-taken', 'x'))
+        self.assertEqual(p.report()['mismatched_taken_names'],
+                         [{'mutant': 'nothing-taken', 'claims': [], 'rule_names': []}])
+
+    def test_claimer_without_suffix_is_listed_apart(self):
+        text = "kk:t91-one-point's reading second taken as the ruling"
+        p = Package([ONE], mutations=mutation('second-wins', text))
+        report = p.report()
+        self.assertEqual(report['mismatched_taken_names'], [])
+        self.assertEqual([c['mutant'] for c in report['claimers_without_taken_suffix']], ['second-wins'])
 
 
 class Report(unittest.TestCase):
