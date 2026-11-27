@@ -375,6 +375,50 @@ fn declared_classes_are_read_stated_and_compared() {
     assert_acceptance(&package);
 }
 
+/// A second refused end at the trap, with `trapped`'s reason `n` (a krs `refused` end returns
+/// its reason), declared after `trapped` but before it in the order of item names (`caught` <
+/// `trapped`), the order krs declares ends in.
+const CAUGHT: &str = r#"
+/// A trap is refused here too, with `n`.
+#[k::end(refused)]
+pub fn caught(
+    n: Term<Int>,
+    k::cells! {
+        k: k::configuration::KCell(Step::Trap(), ..),
+        n: k::configuration::Cell(n),
+        ..
+    }: Machine,
+) -> Term<Int> {
+    n
+}
+"#;
+
+/// Where two refused ends hold at one end, each is a refusal of its own (its end and its
+/// reason), even where the reasons are one value: the end is `several-ends`, listing every
+/// refusal in the definition's order, and names no one end as the one that holds.
+#[test]
+fn several_refused_ends_that_hold_list_every_refusal() {
+    let package = Package::new(None, &[("trap", "[inputs]\nn = 1\n")]);
+    package.write("src/lib.rs", &LIBRARY.replace("/*ASSUMED*/", CAUGHT));
+    let output = package.kink("coverage", &[]);
+    let document = json_of(&output);
+
+    let trap = program(&document, "cases/trap.toml");
+    let end = &trap["ends"][0];
+    assert_eq!(end["declared"], "several-ends", "{trap:#}");
+    assert_eq!(end.get("declared_by"), None, "{trap:#}");
+    let refusals = end["declared_ends"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{trap:#}"));
+    assert_eq!(refusals.len(), 2, "{trap:#}");
+    assert_eq!(refusals[0]["declared_by"], "crate::caught", "{trap:#}");
+    assert_eq!(refusals[0]["reason_text"], "1", "{trap:#}");
+    assert_eq!(refusals[1]["declared_by"], "crate::trapped", "{trap:#}");
+    assert_eq!(refusals[1]["reason_text"], "1", "{trap:#}");
+    // Several refusals of one class contradict nothing: no declared-end finding.
+    assert_eq!(trap.get("declared_end"), None, "{trap:#}");
+}
+
 /// A gap is no finding where an expectation the flow checks states `class = "none"`, the
 /// expectation scoped to the flow's facet (`expect_for.main`) as well as `expect`; one scoped to
 /// another facet is not read, so the gap it expects stays a finding.

@@ -39,7 +39,7 @@ use crate::definition::{
 };
 use crate::inner::ProgramParser;
 use crate::kast::{Sort, Term};
-use crate::kore::{ast::Pattern, parser::parse_pattern};
+use crate::kore::{ast::Pattern, validity::pattern_from_text};
 
 /// Why a term has no program text, or no KORE pattern of its text.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -91,7 +91,7 @@ pub enum UnparseError {
     /// The text written parses, but as another term: the grammar needs something the walk does
     /// not write (a bracket, for instance).
     ReadBackDiffers { text: String },
-    /// The text written reads back as the term but is not a KORE pattern.
+    /// The text written reads back as the term but is not a KORE pattern, or is no KORE text.
     NotKore { text: String, error: String },
 }
 
@@ -209,8 +209,9 @@ pub fn program_text(
 /// The KORE pattern whose text is the program text of `term` at `sort` ([`program_text`]), for a
 /// grammar whose texts at `sort` spell KORE patterns, such as `kore-syntax.k`'s `KorePattern`.
 ///
-/// The text is parsed by k-rust's KORE parser; a text that does not parse as KORE is refused
-/// ([`UnparseError::NotKore`]).
+/// The text is read as KORE text (`kore::validity::pattern_from_text`): a text that does not
+/// parse as a KORE pattern, or whose string literal writes a character outside printable ASCII as
+/// itself, which no KORE text does, is refused ([`UnparseError::NotKore`]).
 pub fn kore_pattern_of(
     definition: &ResolvedDefinition,
     parser: &ProgramParser,
@@ -218,7 +219,7 @@ pub fn kore_pattern_of(
     sort: &Sort,
 ) -> Result<Pattern, UnparseError> {
     let text = program_text(definition, parser, term, sort)?;
-    parse_pattern(&text).map_err(|error| UnparseError::NotKore {
+    pattern_from_text(&text).map_err(|error| UnparseError::NotKore {
         text,
         error: error.to_string(),
     })

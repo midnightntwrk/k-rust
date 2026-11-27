@@ -128,6 +128,11 @@ pub fn unquote(input: &str) -> Result<KoreString, StringError> {
 
 /// The code points of the literal `input` stored by `encoding`; in a `Bytes` literal a code point
 /// above U+00FF is an error, since it names no byte.
+///
+/// A control character written as itself is refused. Any other character outside printable ASCII
+/// written as itself is read as that code point, though the string literal grammar admits it only
+/// as an escape (`kore-syntax.md`:17-29): the value records the first such character
+/// ([`KoreString::raw_character`]), and the text's validity reports it, so reading stays total.
 pub fn unquote_as(input: &str, encoding: LiteralEncoding) -> Result<KoreString, StringError> {
     unquote_reporting(input, encoding, &mut |_| {})
 }
@@ -174,11 +179,15 @@ fn unquote_reporting(
             .map_err(|_| error(at, "code point above U+00FF in a Bytes literal")),
     };
     let mut offset = 0;
+    let mut raw = None;
     while offset < body.len() {
         let character = body[offset..].chars().next().expect("offset is in bounds");
         if character != '\\' {
             if character.is_control() {
                 return Err(error(offset, "non-printable character in string"));
+            }
+            if raw.is_none() && !UNESCAPED.contains(&character) {
+                raw = Some(character);
             }
             push(character, offset)?;
             offset += character.len_utf8();
@@ -203,7 +212,11 @@ fn unquote_reporting(
         };
         push(character, escape_offset)?;
     }
-    Ok(KoreString::from(result))
+    let value = KoreString::from(result);
+    Ok(match raw {
+        Some(character) => value.written_with_raw(character),
+        None => value,
+    })
 }
 
 /// The literal of `value`, a UTF-8 payload (a string pattern, or a domain value of a sort other

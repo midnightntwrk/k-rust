@@ -62,11 +62,9 @@ use k_rust::{
         ast::{Definition as KoreDefinition, Pattern as KorePattern, Sentence as KoreSentence},
         codec as kore_codec, json as kore_json,
         node::PatternSource,
-        parser::{
-            parse_definition as parse_kore_definition, parse_module as parse_kore_module,
-            parse_pattern as parse_kore_pattern,
-        },
+        parser::{parse_definition as parse_kore_definition, parse_module as parse_kore_module},
         printer::Printer as KorePrinter,
+        validity as kore_validity,
         walk::for_each_post_order,
     },
     krun::{InitialTerm, KrunDefinition, ProgramText, with_initial_term},
@@ -3601,7 +3599,7 @@ fn kore_match_disjunction_command(options: KoreMatchDisjunctionArgs) -> Result<(
     let function_symbols = definition.function_symbol_names();
 
     let target_source = fs::read_to_string(&options.pattern)?;
-    let target = parse_kore_pattern(&target_source).map_err(|error| {
+    let target = kore_validity::pattern_from_text(&target_source).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
@@ -3624,15 +3622,16 @@ fn kore_match_disjunction_command(options: KoreMatchDisjunctionArgs) -> Result<(
         })?;
 
         let disjunction_source = fs::read_to_string(&options.disjunction)?;
-        let disjunction = parse_kore_pattern(&disjunction_source).map_err(|error| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "could not parse configuration disjunction {}: {error}",
-                    options.disjunction.display()
-                ),
-            )
-        })?;
+        let disjunction =
+            kore_validity::pattern_from_text(&disjunction_source).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "could not parse configuration disjunction {}: {error}",
+                        options.disjunction.display()
+                    ),
+                )
+            })?;
         let zone = zone.max(definition.operation_depth(&[&disjunction]));
         k_rust_backend::nesting::with_stack(zone, || -> Result<(), Box<dyn Error>> {
             let alternatives = backend.with_solver(None, |definition, _| {
@@ -5312,6 +5311,7 @@ mod tests {
         kore::{
             ast::{Sentence as KoreSentence, Sort as KoreSort, Symbol as KoreSymbol},
             binary as kore_binary,
+            parser::parse_pattern as parse_kore_pattern,
         },
     };
     use k_rust_backend::{
@@ -5822,6 +5822,34 @@ mod tests {
         assert_eq!(text, syntax);
         assert_eq!(json, syntax);
         assert_eq!(binary, syntax);
+    }
+
+    /// A pattern file of KORE text whose literal writes U+00E9 as itself is no KORE text and is
+    /// refused, naming the file, the condition's entry and citation, and the literal's pre-order
+    /// node; the same code point written as an escape, and the same pattern given as KORE JSON,
+    /// which spells no literal, are read.
+    #[test]
+    fn a_text_pattern_file_with_a_raw_character_is_refused() {
+        let path = Path::new("start.kore");
+        let raw = "wrap{}(\\dv{SortString{}}(\"caf\u{e9}\"))";
+        let error = decode_kore_syntax(path, "initial", raw.as_bytes()).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "could not decode initial text KORE pattern start.kore: invalid KORE \
+             (kk:t492-raw-non-ascii-literal): pattern node 2: a string literal writes U+00E9 as \
+             itself; write it as an escape (kore-syntax.md:17-29, String literals; \
+             kore-syntax.md:323, a valid pattern conforms to the grammar of <pattern>)"
+        );
+
+        let escaped =
+            decode_kore_syntax(path, "initial", br#"wrap{}(\dv{SortString{}}("caf\xe9"))"#)
+                .unwrap();
+        assert_eq!(escaped, parse_kore_pattern(raw).unwrap());
+        let json = kore_json::to_string(&parse_kore_pattern(raw).unwrap()).unwrap();
+        assert_eq!(
+            decode_kore_syntax(path, "initial", json.as_bytes()).unwrap(),
+            escaped
+        );
     }
 
     #[test]

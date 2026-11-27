@@ -144,7 +144,7 @@ fn undefined_instances_that_run_out_of_stack_keep_their_constraints_and_are_coun
             .expect("the emptiness query does not stop")
     });
     assert!(stops >= 1, "no stack stop was counted");
-    let instances = instances.expect("the instances are not shown empty");
+    let (instances, _emptiness) = instances.expect("the instances are not shown empty");
     assert!(
         instances.constraints.contains(&deep),
         "the constraints were not kept unsimplified: {:?}",

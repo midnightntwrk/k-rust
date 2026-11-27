@@ -33,7 +33,9 @@
 //! - A phase of a run collects what it noted (`collect`); closing a collection adds what it
 //!   holds to the enclosing collection. A fact noted inside a candidate-owned scope (`owned`)
 //!   is kept apart from the enclosing phase's own facts (`Facts::owned`), so that the phase can
-//!   attribute it to the candidate alone. A fact of the run only reaches no collection.
+//!   attribute it to the candidate alone; a parameter reading noted there is also the enclosing
+//!   phase's own, since which successors the step has rests on it. A fact of the run only
+//!   reaches no collection.
 //! - A structure that lets a later step skip an evaluation stores the facts its evaluation noted
 //!   (`marker`, `since`) and notes them again where it is served (`replay`), a short-circuit
 //!   reading as observed by the rule whose work it is served to.
@@ -828,7 +830,7 @@ impl RunRecord {
 pub(crate) type FactSet = BTreeSet<PathFact>;
 
 /// What a [`collect`] scope noted: `shared`, outside every candidate-owned scope inside it, and
-/// `owned`, inside one.
+/// `owned`, inside one. A parameter reading noted inside one is in both (`State::close`).
 #[derive(Debug, Default)]
 pub(crate) struct Facts {
     pub(crate) shared: FactSet,
@@ -979,7 +981,19 @@ impl State {
             && let Some(enclosing) = self.sinks.last_mut()
         {
             if sink.owned {
-                enclosing.facts.owned.extend(sink.facts.all());
+                let facts = sink.facts.all();
+                // A reading taken in a candidate's own work is also the enclosing phase's: the
+                // step that tried the candidate has the successors it has under that reading
+                // (whether the candidate is one, or has a value at all, rests on it), so every
+                // successor's path rests on it, a sibling candidate's included, and so does the
+                // path of a step that gives no successor.
+                enclosing.facts.shared.extend(
+                    facts
+                        .iter()
+                        .filter(|fact| matches!(fact, PathFact::ParameterReading(_)))
+                        .cloned(),
+                );
+                enclosing.facts.owned.extend(facts);
             } else {
                 enclosing
                     .facts
@@ -1403,7 +1417,8 @@ pub(crate) fn collect<T>(action: impl FnOnce() -> T) -> (T, Facts) {
 /// Run `action`, work whose result belongs to one candidate only, with a candidate-owned
 /// collection open, and return every fact it noted. The enclosing collection receives them as
 /// `owned`: the caller attributes them to the candidate, or notes them again as shared work
-/// ([`replay`]) when the candidate is not what the work produced.
+/// ([`replay`]) when the candidate is not what the work produced. A parameter reading among them
+/// it also receives as shared: the step's successor set rests on it ([`State::close`]).
 pub(crate) fn owned<T>(action: impl FnOnce() -> T) -> (T, FactSet) {
     let close = Close::open(true);
     let result = action();

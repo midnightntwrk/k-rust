@@ -246,3 +246,66 @@ fn a_token_text_the_grammar_does_not_read_is_refused_by_the_read_back() {
         Ok(parse_pattern("fg{}()").unwrap())
     );
 }
+
+/// A grammar whose string token admits any character but `"`, so a raw U+00E9 is one of its
+/// lexemes: kore.k's `KoreString` admits only KORE's characters and refuses such a text at the
+/// read-back, before KORE reads it.
+const LAX_STRING: &str = r#"
+module LAX-STRING-SYNTAX
+  syntax Pat ::= Str
+  syntax Str ::= r"[\\\"][^\\\"]*[\\\"]" [token]
+endmodule
+
+module LAX-STRING
+  imports LAX-STRING-SYNTAX
+endmodule
+"#;
+
+/// The text written is read as KORE text, so the string literal grammar holds of it
+/// (`kore-syntax.md`:17-29): a literal that writes U+00E9 as itself, which the grammar reads
+/// back, is no KORE text, refused naming the entry, the literal's node and the character. The
+/// contrast is the code point written as an escape, which is the KORE string it spells.
+#[test]
+fn a_text_whose_literal_writes_a_raw_non_ascii_character_is_not_kore() {
+    let mut resolver =
+        |_: &str, required: &str| embedded(required).ok_or_else(|| format!("require {required}"));
+    let loaded = load_with_options(
+        ResolvedSource::new("lax-string.k".to_owned(), LAX_STRING.to_owned()),
+        "LAX-STRING",
+        &mut resolver,
+        &LoadOptions {
+            implicit_sources: vec![embedded("prelude.md").unwrap()],
+            ..CompilationBackend::Rust.load_options()
+        },
+    )
+    .unwrap();
+    let mut frontend = loaded.into_definition();
+    retain_runtime_frontend_sentences(&mut frontend);
+    let grammar = ProgramGrammar::new(&frontend).unwrap();
+    let parser = ProgramParser::from_resolved(grammar.resolved(), "LAX-STRING-SYNTAX").unwrap();
+    let kore_of = |text: &str| {
+        let parsed = parser
+            .parse(&sort("Pat"), text)
+            .unwrap_or_else(|error| panic!("the grammar reads {text:?}: {error}"));
+        let term = parser.present(parsed).term().clone();
+        kore_pattern_of(grammar.resolved(), &parser, &term, &sort("Pat"))
+    };
+
+    let raw = format!("\"caf{}\"", '\u{e9}');
+    match kore_of(&raw) {
+        Err(UnparseError::NotKore { text, error }) => {
+            assert_eq!(text, raw);
+            for part in [
+                "invalid KORE (kk:t492-raw-non-ascii-literal): pattern node 1:",
+                "U+00E9",
+                "kore-syntax.md:17-29",
+                "kore-syntax.md:323",
+            ] {
+                assert!(error.contains(part), "{error:?} does not contain {part:?}");
+            }
+        }
+        other => panic!("a raw U+00E9 is no KORE text: {other:?}"),
+    }
+    let escaped = r#""caf\xe9""#;
+    assert_eq!(kore_of(escaped), Ok(parse_pattern(escaped).unwrap()));
+}

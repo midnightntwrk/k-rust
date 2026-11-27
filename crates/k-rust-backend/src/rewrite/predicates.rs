@@ -567,6 +567,50 @@ pub(crate) fn predicates_truth(predicates: &[Predicate]) -> Truth {
     })
 }
 
+/// What a solver query says of whether constraints have an instance, where a step would keep a
+/// branch, a successor or an undefined part unless they are refuted ([`solver_refutation`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Refutation {
+    /// The constraints have no instance: their constants are false, or the solver answered
+    /// `Unsat`.
+    Refuted,
+    /// The constraints have an instance: their constants are true, or the solver answered `Sat`.
+    NotRefuted,
+    /// The solver did not decide the query: it answered `Unknown` within its own bounds (a
+    /// per-query timeout or resource limit among them), there is no solver, or it refused the
+    /// query (an untranslatable predicate, a fault, a rejected script). The payload is that
+    /// answer as the [`crate::smt::SmtError`] that names it. Whether the constraints have an
+    /// instance is not known, so keeping the branch would give an answer its instances may not
+    /// have, and dropping it would lose one they may have: the caller ends undecided instead.
+    Undecided(crate::smt::SmtError),
+}
+
+impl Refutation {
+    /// Whether the constraints are refuted.
+    pub(crate) fn refuted(&self) -> bool {
+        *self == Self::Refuted
+    }
+}
+
+/// Whether `constraints` have an instance ([`Refutation`]): decided by their constants where
+/// those decide them, otherwise by asking `solver`. A stop of the query is returned.
+pub(crate) fn solver_refutation(
+    solver: &dyn crate::smt::SmtSolver,
+    constraints: &[Predicate],
+) -> crate::stop::Stoppable<Refutation> {
+    use crate::smt::{Satisfiability, SmtError};
+    Ok(match predicates_truth(constraints) {
+        Truth::False => Refutation::Refuted,
+        Truth::True => Refutation::NotRefuted,
+        Truth::Unknown => match solver.is_sat(constraints, &Substitution::new())? {
+            Ok(Satisfiability::Unsat) => Refutation::Refuted,
+            Ok(Satisfiability::Sat) => Refutation::NotRefuted,
+            Ok(Satisfiability::Unknown(reason)) => Refutation::Undecided(SmtError::Unknown(reason)),
+            Err(error) => Refutation::Undecided(error),
+        },
+    })
+}
+
 /// Detect a constructor exclusion that contradicts an internalized finite no-junk axiom.
 ///
 /// Precondition: every term an exclusion `\not(s = c)` is about is defined wherever
