@@ -105,7 +105,7 @@ text = "Ticket TOTALATTR (2026-11-27): krust reads total{}() as exactly one valu
 
 [[note]]
 implementation = "kore.k"
-text = "Ticket TOTALATTR (2026-11-27): the native kore.k reads nothing from total{}() (KK-EQ-TOTAL-ATTR). At a symbol without function{}(), this entry's text, reading nothing is the reading states-nothing. At a symbol that also carries function{}() it reads less than kk:t465-total-with-function rules (it drops the lower bound)."
+text = "Ticket TOTALATTR (2026-11-27): the native kore.k reads nothing from total{}() (KK-EQ-TOTAL-ATTR). It consults the attribute in one place, an uncovered application of a symbol carrying function{}() (uncovered, section 7), which answers that ticket; a symbol without function{}() is read as constructor-like (ctorSym), and its one value is asked of written sentences and functional{}() alone (oneValueWhy), never of total{}() (ROWSKK, 2026-11-27). At a symbol without function{}(), this entry's text, reading nothing is the reading states-nothing, so no kore.k mutation of states-nothing exists until kore.k reads the default at-least-one. At a symbol that also carries function{}() it reads less than kk:t465-total-with-function rules (it drops the lower bound)."
 
 [default]
 parameter = "total-attribute-meaning"
