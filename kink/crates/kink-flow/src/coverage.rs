@@ -4699,7 +4699,7 @@ fn derive_syntax(
         targets.push(json!({
             "family": "syntax",
             "item": id,
-            "text": format!("{text}{}", touched_note(&touched, &open)),
+            "text": format!("{text}{}", touched_note(&touched, open)),
             "file": file,
             "line": line,
             "programs": [],

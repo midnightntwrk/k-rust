@@ -984,36 +984,18 @@ fn an_incomplete_end_is_silence_under_a_view_and_a_check() {
                     VIEW,
                     &[("print 3 ;", &rejection("unsupported", Some("\"KK-1\"")))],
                 ),
-                answering(
-                    dir,
-                    "unticketed",
-                    VIEW,
-                    &[("todo 7", &rejection("unsupported", None))],
-                ),
-                answering(
-                    dir,
-                    "blank",
-                    VIEW,
-                    &[("todo 7", &rejection("unsupported", Some("\"\"")))],
-                ),
             ]
             .concat()
         },
         &["silent", "answers"],
     );
+    // A run of every implementation writes the lock (`--only` leaves it unwritten).
     let lock = dir.join("kink.lock");
     let (document, status) = command(
         &dir,
         "compare",
         CommandFiles::default(),
-        &[
-            "--only",
-            "silent",
-            "--only",
-            "answers",
-            "--lock",
-            lock.to_str().unwrap(),
-        ],
+        &["--lock", lock.to_str().unwrap()],
     );
     assert!(document["refusal"].is_null(), "{document:#}");
     let view = |implementation: &str, program: &str| {
@@ -1100,6 +1082,25 @@ fn an_incomplete_end_is_silence_under_a_view_and_a_check() {
     assert!(recorded.contains("agree-incomplete"), "{recorded}");
     assert!(!recorded.contains("KK-"), "{recorded}");
 
+    // Two implementations that reject `todo 7` at the incomplete end with no ticket, added after
+    // the lock run so that their failures move no lock.
+    let flow = fs::read_to_string(dir.join("FLOW.toml")).unwrap();
+    let unticketed = [
+        answering(
+            &dir,
+            "unticketed",
+            VIEW,
+            &[("todo 7", &rejection("unsupported", None))],
+        ),
+        answering(
+            &dir,
+            "blank",
+            VIEW,
+            &[("todo 7", &rejection("unsupported", Some("\"\"")))],
+        ),
+    ]
+    .concat();
+    write(&dir.join("FLOW.toml"), &format!("{flow}\n{unticketed}"));
     for name in ["unticketed", "blank"] {
         let (document, status) =
             command(&dir, "compare", CommandFiles::default(), &["--only", name]);
@@ -1136,7 +1137,7 @@ fn an_incomplete_end_covers_nothing() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|item| item["id"] == format!("rule:{name}"))
+            .find(|item| item["id"] == format!("rule:SILENT.{name}"))
             .unwrap_or_else(|| panic!("{name}: {document:#}"))
             .clone()
     };
@@ -1150,7 +1151,7 @@ fn an_incomplete_end_covers_nothing() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|target| target["item"] == "rule:defer")
+        .find(|target| target["item"] == "rule:SILENT.defer")
         .unwrap_or_else(|| panic!("{document:#}"));
     assert!(
         target["text"]

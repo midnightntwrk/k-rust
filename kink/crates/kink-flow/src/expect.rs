@@ -469,13 +469,13 @@ pub const UNTICKETED_END: &str = "unticketed-end";
 /// class), by exit status. A row of a definition that declares no end, and one with no
 /// ends, is left as it is. `stop` is whether the corpus has a `[stop]`: an end then has a class
 /// only where its `halt` is `own`. `classes` gives the declared classes of ends
-/// (`AdmittedSpec::declared_ends`), `renderer` reads a case's expected class, and `own` says
-/// that the flow declares its ends itself (`[[end]]`), which the gap's detail names.
+/// (`AdmittedSpec::declared_ends`), `renderer` reads a case's expected class, and `own` is the
+/// flow's own declaration of its ends (`[[end]]`) where it declares them itself: the gap's detail
+/// names it, and it says which ends are incomplete.
 pub(crate) fn with_declared(
     renderer: &Renderer,
     classes: &dyn Fn(&[Pattern]) -> Option<Vec<DeclaredEnd>>,
-    own: bool,
-    incomplete: &dyn Fn(&str) -> bool,
+    own: Option<&crate::declared_ends::KEnds>,
     program: &Program,
     row: &mut Value,
     baseline: &Baseline<'_>,
@@ -516,7 +516,8 @@ pub(crate) fn with_declared(
     });
     // How the definition declares an end: in the flow's `[[end]]` where it declares them
     // there (`own`), else in the front end's language.
-    let declare = if own {
+    let incomplete = |item: &str| own.is_some_and(|ends| ends.incomplete(item));
+    let declare = if own.is_some() {
         "declare it (a `[[end]]` of the flow whose function holds there), or add the rule that \
          is missing"
     } else {
