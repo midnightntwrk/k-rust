@@ -78,8 +78,8 @@ fn terms_and_sorts_of_any_depth_are_read_on_a_small_stack() {
 /// token, and a `String` token whose escape K does not define are each refused, by cause.
 #[test]
 fn string_token_value_decodes_its_escapes_and_other_sorts_are_refused() {
-    use k_rust::kast::string::{StringValueError, string_value};
     use k_rust::kast::{Label, Sort, Term};
+    use k_rust::kast::{StringValueError, string_value};
 
     let token = |text: &str, sort: &str| Term::Token {
         token: text.to_owned(),
