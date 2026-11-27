@@ -989,9 +989,10 @@ impl Z3Solver {
         let mut substitution = Substitution::new();
         for variable in variables {
             let term = Term::variable(variable.clone());
-            // The translation reads `SortInt` and `SortBool` by name as the integers and the
-            // Booleans; a model value is built with the kind the definition gives the sort, which
-            // is that one by name whenever the sort has domain values.
+            // The translation reads `SortInt` and `SortBool` as SMT `Int` and `Bool` only where
+            // the definition hooks them (a query over an unhooked one is approximate, so no model
+            // is read for it); a model value is built with the kind the definition gives the
+            // sort by its hook.
             let value = match &variable.sort {
                 sort if sort.is_builtin(BuiltinSort::Int)
                     && self.model_kinds.int == Some(DomainKind::Int) =>
@@ -2763,9 +2764,9 @@ mod tests {
         assert!(literal.holds_hookless_literal());
         assert_eq!(
             ask(&unhooked, &integers(&unhooked)),
-            Err(SmtError::Translation(crate::smt::TranslationError::MayDenoteSeveral(
-                literal
-            )))
+            Err(SmtError::Translation(
+                crate::smt::TranslationError::MayDenoteSeveral(literal)
+            ))
         );
         // With no literal, the predicate over the unhooked SortInt is an opaque Boolean, and the
         // model is no valuation for that reason alone.

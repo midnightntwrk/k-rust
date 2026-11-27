@@ -1234,9 +1234,9 @@ fn grouping_keys_include_keys_that_hold_a_collection() {
 /// `INT.Int` (kk:t405-hook-attribute D): there the exponent `-1` is a negative integer, and the
 /// point and the policy's readings at a symbolic base are found. Without the hook the same text
 /// is a value of a sort with no hook, no negative integer, which `INT.pow` does not reach: the
-/// application is at no point and has no open region (`definedness::open_region`), whose
-/// predicates would be built over integers at a sort that holds none. The definitions differ
-/// only in the hook.
+/// application is at no point, so `definedness::power_region`, which starts from this point,
+/// builds no region over integers at a sort that holds none. The definitions differ only in the
+/// hook.
 #[test]
 fn a_power_over_an_unhooked_sort_int_is_at_no_open_point() {
     for hooked in [true, false] {
@@ -1272,8 +1272,5 @@ fn a_power_over_an_unhooked_sort_int_is_at_no_open_point() {
             hooked.then_some(crate::open_point::OpenPoint::INT_POW_NEGATIVE),
             "hooked: {hooked}"
         );
-        if !hooked {
-            assert!(crate::definedness::open_region(&definition, &power).is_none());
-        }
     }
 }

@@ -9360,7 +9360,11 @@ fn a_sort_hooked_int_under_another_name_is_the_integers_and_is_read_by_no_hook()
         let at_builtin_name = name == "SortInt";
         let definition = one_hooked_sort_definition(name, "INT.Int", "INT.add");
         let sort = Sort::simple(name);
-        assert_eq!(definition.domain_kind(&sort), Some(DomainKind::Int), "{name}");
+        assert_eq!(
+            definition.domain_kind(&sort),
+            Some(DomainKind::Int),
+            "{name}"
+        );
         assert_eq!(
             definition.reads_as(&sort, DomainKind::Int),
             at_builtin_name,
@@ -9463,12 +9467,19 @@ fn a_sort_named_sort_string_with_the_int_hook_is_the_integers_and_no_string() {
             &definition,
             r#"operation{}(\dv{SortString{}}("1"), \dv{SortString{}}("2"))"#,
         );
-        let result =
-            simplify(&definition, &concatenation, SimplificationOptions::default()).unwrap();
+        let result = simplify(
+            &definition,
+            &concatenation,
+            SimplificationOptions::default(),
+        )
+        .unwrap();
         if strings {
             assert_eq!(result.term, term(&definition, r#"\dv{SortString{}}("12")"#));
         } else {
-            assert_eq!(result.term, concatenation, "no STRING hook reads an integer");
+            assert_eq!(
+                result.term, concatenation,
+                "no STRING hook reads an integer"
+            );
         }
     }
 }

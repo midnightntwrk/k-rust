@@ -882,11 +882,7 @@ fn a_hookless_sort_bool_literal_as_a_conjunct_is_no_boolean() {
         let conjunction = Predicate::And(
             vec![Predicate::Term(term_of(&definition, B1)), conjunct.clone()].into(),
         );
-        let expected = if hooked {
-            Truth::False
-        } else {
-            Truth::Unknown
-        };
+        let expected = if hooked { Truth::False } else { Truth::Unknown };
         assert_eq!(predicate_truth(&conjunct), expected, "{bool}");
         assert_eq!(predicate_truth(&conjunction), expected, "{bool}");
         // The contrast at another sort: a term of SortInt as a conjunct is undecided too.

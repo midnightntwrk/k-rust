@@ -309,7 +309,13 @@ fn a_hookless_sort_bool_literal_as_a_predicate_is_never_the_smt_false() {
                 );
             }
         } else {
-            assert_query_reads_the_literal(&definition, &[], checked, "false", Validity::Contingent);
+            assert_query_reads_the_literal(
+                &definition,
+                &[],
+                checked,
+                "false",
+                Validity::Contingent,
+            );
         }
     }
 }
