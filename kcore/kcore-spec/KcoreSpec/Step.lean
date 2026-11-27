@@ -184,12 +184,17 @@ theorem Rule.wellSortedAt_iff {c : Semantics} {r : Rule} (hb : binds r.vars.leng
 
 /-- A failing condition of a rule whose premise predicate is `\top` is a `requires` whose result
 is not `true`. -/
-theorem RuleReqFails.req_of_top {c : Semantics} {σ : Subst} {r : Rule} (hp : r.pre = .top)
-    (h : RuleReqFails c σ r) :
-    ∃ t v, r.req = some t ∧ EvalTerm c σ t v ∧ v ≠ some (bool true) := by
+theorem RuleReqFailsAt.req_of_top {c : Semantics} {rows : List CellCollection.Row} {σ : Subst} {r : Rule} (hp : r.pre = .top)
+    (h : RuleReqFailsAt c rows σ r) :
+    ∃ t v, r.req = some t ∧ EvalTermAt c rows σ t v ∧ v ≠ some (bool true) := by
   cases h with
   | intro ht he hv => exact ⟨_, _, ht, he, hv⟩
-  | pre h => rw [hp] at h; exact absurd (Holds.top_eq h) (by simp)
+  | pre h => rw [hp] at h; exact absurd h.top_eq (by simp)
+
+theorem RuleReqFails.req_of_top {c : Semantics} {σ : Subst} {r : Rule} (hp : r.pre = .top)
+    (h : RuleReqFails c σ r) :
+    ∃ t v, r.req = some t ∧ EvalTerm c σ t v ∧ v ≠ some (bool true) :=
+  RuleReqFailsAt.req_of_top hp h
 
 /-- `NotApplies` over every variable, for a rule whose left side binds every variable. -/
 theorem NotApplies.of_wellSorted {c : Semantics} {r : Rule} {x : GroundTerm}
