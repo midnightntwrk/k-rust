@@ -18,7 +18,12 @@ outcome = "admitted"
 # program's result differs on the mutant; `killer` names it), survived (every program agreed;
 # `horizon`, those that agreed only up to an observation horizon), equivalent or unkillable (no
 # program can tell the mutant apart), timeout, unknown or error (no verdict), invalid-mutation
-# or not-admitted (its author must fix it; `reason` says why).
+# or not-admitted (no verdict; `reason` says why: at consistency-open the consistency check
+# decided neither way, and at any other reason the mutation's author must fix it).
+# A killed row's `killed_by`, where it has one, is every program whose comparison
+# distinguished the mutant in a run that compared every program on it (`run --full`), sorted;
+# its `killer` is one of them. A row without `killed_by` is not attested: the run that wrote
+# it did not compare every program (a first-kill run), so it says nothing of the others.
 # Each row's `projections` gives the mutation's status under each projection `run` lists, with
 # its `killer` where it is killed there (kept while it still kills there), or undecided (`run`
 # does not judge that projection).
@@ -26,6 +31,20 @@ outcome = "admitted"
 id = "owise-first"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+killed_by = [
+  "cases/c01-fn-prio/case.toml",
+  "cases/c02-rule-prio/case.toml",
+  "cases/c07-strict-args/case.toml",
+  "cases/c17-init-function/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c40-as-patterns/case.toml",
+  "cases/c41-total-requires/case.toml",
+  "cases/c48-fn-undef-requires-larger/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+  "cases/c54-eq-owise-prio200/case.toml",
+  "cases/c59-eq-owise-prio40/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
 ]
@@ -34,6 +53,15 @@ projections = [
 id = "owise-as-default"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+killed_by = [
+  "cases/c02-rule-prio/case.toml",
+  "cases/c07-strict-args/case.toml",
+  "cases/c17-init-function/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c40-as-patterns/case.toml",
+  "cases/c41-total-requires/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
 ]
@@ -42,6 +70,13 @@ projections = [
 id = "priority-ignored"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+killed_by = [
+  "cases/c01-fn-prio/case.toml",
+  "cases/c02-rule-prio/case.toml",
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+  "cases/c59-eq-owise-prio40/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
 ]
@@ -50,6 +85,11 @@ projections = [
 id = "rule-owise-ignored"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+killed_by = [
+  "cases/c02-rule-prio/case.toml",
+  "cases/c17-init-function/case.toml",
+  "cases/c41-total-requires/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
 ]
@@ -58,6 +98,13 @@ projections = [
 id = "fn-owise-ignored"
 status = "killed"
 killer = "cases/c07-strict-args/case.toml"
+killed_by = [
+  "cases/c07-strict-args/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c40-as-patterns/case.toml",
+  "cases/c59-eq-owise-prio40/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c07-strict-args/case.toml" },
 ]
@@ -66,6 +113,13 @@ projections = [
 id = "rule-priority-reversed"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+killed_by = [
+  "cases/c02-rule-prio/case.toml",
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c17-init-function/case.toml",
+  "cases/c41-total-requires/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
 ]
@@ -74,6 +128,17 @@ projections = [
 id = "fn-priority-reversed"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+killed_by = [
+  "cases/c01-fn-prio/case.toml",
+  "cases/c07-strict-args/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c40-as-patterns/case.toml",
+  "cases/c48-fn-undef-requires-larger/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+  "cases/c54-eq-owise-prio200/case.toml",
+  "cases/c55-eq-prio200-no-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
 ]
@@ -82,6 +147,14 @@ projections = [
 id = "fn-first-applicable"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+killed_by = [
+  "cases/c01-fn-prio/case.toml",
+  "cases/c07-strict-args/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c40-as-patterns/case.toml",
+  "cases/c59-eq-owise-prio40/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
 ]
@@ -97,6 +170,13 @@ projections = [
 id = "rule-priority-ignored"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+killed_by = [
+  "cases/c02-rule-prio/case.toml",
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c17-init-function/case.toml",
+  "cases/c41-total-requires/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
 ]
@@ -105,6 +185,13 @@ projections = [
 id = "rule-requires-ignored"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+killed_by = [
+  "cases/c02-rule-prio/case.toml",
+  "cases/c09-undef-requires/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c41-total-requires/case.toml",
+  "cases/c42-total-no-equation/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
 ]
@@ -113,6 +200,17 @@ projections = [
 id = "fn-requires-ignored"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+killed_by = [
+  "cases/c01-fn-prio/case.toml",
+  "cases/c11-fn-no-equation/case.toml",
+  "cases/c14-fn-undef-requires/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c42-total-no-equation/case.toml",
+  "cases/c48-fn-undef-requires-larger/case.toml",
+  "cases/c53-eq-several-owise/case.toml",
+  "cases/c54-eq-owise-prio200/case.toml",
+  "cases/c55-eq-prio200-no-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
 ]
@@ -121,6 +219,10 @@ projections = [
 id = "rule-undefined-requires-holds"
 status = "killed"
 killer = "cases/c09-undef-requires/case.toml"
+killed_by = [
+  "cases/c09-undef-requires/case.toml",
+  "cases/c42-total-no-equation/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c09-undef-requires/case.toml" },
 ]
@@ -129,6 +231,10 @@ projections = [
 id = "fn-undefined-requires-holds"
 status = "killed"
 killer = "cases/c14-fn-undef-requires/case.toml"
+killed_by = [
+  "cases/c14-fn-undef-requires/case.toml",
+  "cases/c48-fn-undef-requires-larger/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c14-fn-undef-requires/case.toml" },
 ]
@@ -137,6 +243,11 @@ projections = [
 id = "subsort-dropped"
 status = "killed"
 killer = "cases/c04-subsort/case.toml"
+killed_by = [
+  "cases/c04-subsort/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c52-subsort-one-entry/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c04-subsort/case.toml" },
 ]
@@ -145,6 +256,10 @@ projections = [
 id = "subsort-not-transitive"
 status = "killed"
 killer = "cases/c04-subsort/case.toml"
+killed_by = [
+  "cases/c04-subsort/case.toml",
+  "cases/c13-inj-bool/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c04-subsort/case.toml" },
 ]
@@ -153,6 +268,10 @@ projections = [
 id = "subsort-unchecked"
 status = "killed"
 killer = "cases/c13-inj-bool/case.toml"
+killed_by = [
+  "cases/c13-inj-bool/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c13-inj-bool/case.toml" },
 ]
@@ -161,6 +280,11 @@ projections = [
 id = "subsort-reversed"
 status = "killed"
 killer = "cases/c04-subsort/case.toml"
+killed_by = [
+  "cases/c04-subsort/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c52-subsort-one-entry/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c04-subsort/case.toml" },
 ]
@@ -169,6 +293,9 @@ projections = [
 id = "subsort-walk-out-holds"
 status = "killed"
 killer = "cases/c52-subsort-one-entry/case.toml"
+killed_by = [
+  "cases/c52-subsort-one-entry/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c52-subsort-one-entry/case.toml" },
 ]
@@ -177,6 +304,11 @@ projections = [
 id = "inj-not-composed"
 status = "killed"
 killer = "cases/c13-inj-bool/case.toml"
+killed_by = [
+  "cases/c13-inj-bool/case.toml",
+  "cases/c37-keq/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c13-inj-bool/case.toml" },
 ]
@@ -185,6 +317,12 @@ projections = [
 id = "inj-composed-outer-source"
 status = "killed"
 killer = "cases/c13-inj-bool/case.toml"
+killed_by = [
+  "cases/c13-inj-bool/case.toml",
+  "cases/c37-keq/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c52-subsort-one-entry/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c13-inj-bool/case.toml" },
 ]
@@ -193,6 +331,13 @@ projections = [
 id = "nonlinear-ignored"
 status = "killed"
 killer = "cases/c15-nonlinear-rule/case.toml"
+killed_by = [
+  "cases/c15-nonlinear-rule/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c31-list-concat/case.toml",
+  "cases/c35-cell-map/case.toml",
+  "cases/c40-as-patterns/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c15-nonlinear-rule/case.toml" },
 ]
@@ -201,6 +346,13 @@ projections = [
 id = "dv-any-value"
 status = "killed"
 killer = "cases/c07-strict-args/case.toml"
+killed_by = [
+  "cases/c07-strict-args/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c34-cells-several/case.toml",
+  "cases/c45-fn-owise-recursion/case.toml",
+  "cases/c53-eq-several-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c07-strict-args/case.toml" },
 ]
@@ -209,6 +361,9 @@ projections = [
 id = "bool-dv-any-value"
 status = "killed"
 killer = "cases/c16-bool-pattern/case.toml"
+killed_by = [
+  "cases/c16-bool-pattern/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c16-bool-pattern/case.toml" },
 ]
@@ -217,6 +372,23 @@ projections = [
 id = "symbol-unchecked"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+killed_by = [
+  "cases/c02-rule-prio/case.toml",
+  "cases/c07-strict-args/case.toml",
+  "cases/c09-undef-requires/case.toml",
+  "cases/c13-inj-bool/case.toml",
+  "cases/c14-fn-undef-requires/case.toml",
+  "cases/c23-map-lookup-missing/case.toml",
+  "cases/c26-map-strict/case.toml",
+  "cases/c38-keq-strict/case.toml",
+  "cases/c42-total-no-equation/case.toml",
+  "cases/c45-fn-owise-recursion/case.toml",
+  "cases/c46-prio-nonterm-requires/case.toml",
+  "cases/c47-undef-rhs-same-prio/case.toml",
+  "cases/c48-fn-undef-requires-larger/case.toml",
+  "cases/c56-rule-owise-prio200-only/case.toml",
+  "cases/c61-rule-owise-prio40-only/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
 ]
@@ -225,6 +397,56 @@ projections = [
 id = "args-unevaluated"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+killed_by = [
+  "cases/c01-fn-prio/case.toml",
+  "cases/c02-rule-prio/case.toml",
+  "cases/c03-nondet/case.toml",
+  "cases/c04-subsort/case.toml",
+  "cases/c05-hooks/case.toml",
+  "cases/c06-nonlinear/case.toml",
+  "cases/c07-strict-args/case.toml",
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c10-strict-ite/case.toml",
+  "cases/c11-fn-no-equation/case.toml",
+  "cases/c12-undef-init/case.toml",
+  "cases/c13-inj-bool/case.toml",
+  "cases/c14-fn-undef-requires/case.toml",
+  "cases/c17-init-function/case.toml",
+  "cases/c18-div-signs/case.toml",
+  "cases/c19-map-choice/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c21-map-concat/case.toml",
+  "cases/c22-map-hooks/case.toml",
+  "cases/c23-map-lookup-missing/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c25-map-equal/case.toml",
+  "cases/c26-map-strict/case.toml",
+  "cases/c27-set-choice/case.toml",
+  "cases/c28-set-overlap/case.toml",
+  "cases/c29-set-hooks/case.toml",
+  "cases/c30-list-positions/case.toml",
+  "cases/c31-list-concat/case.toml",
+  "cases/c32-elem-strict/case.toml",
+  "cases/c33-list-middle-frame/case.toml",
+  "cases/c34-cells-several/case.toml",
+  "cases/c35-cell-map/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c37-keq/case.toml",
+  "cases/c38-keq-strict/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c40-as-patterns/case.toml",
+  "cases/c45-fn-owise-recursion/case.toml",
+  "cases/c47-undef-rhs-same-prio/case.toml",
+  "cases/c48-fn-undef-requires-larger/case.toml",
+  "cases/c49-string-bool-eq/case.toml",
+  "cases/c50-fn-ensures/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+  "cases/c53-eq-several-owise/case.toml",
+  "cases/c54-eq-owise-prio200/case.toml",
+  "cases/c55-eq-prio200-no-owise/case.toml",
+  "cases/c57-string-lt-prefix/case.toml",
+  "cases/c59-eq-owise-prio40/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
 ]
@@ -233,6 +455,13 @@ projections = [
 id = "init-unevaluated"
 status = "killed"
 killer = "cases/c17-init-function/case.toml"
+killed_by = [
+  "cases/c17-init-function/case.toml",
+  "cases/c19-map-choice/case.toml",
+  "cases/c27-set-choice/case.toml",
+  "cases/c33-list-middle-frame/case.toml",
+  "cases/c40-as-patterns/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c17-init-function/case.toml" },
 ]
@@ -241,6 +470,54 @@ projections = [
 id = "rule-rhs-unevaluated"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+killed_by = [
+  "cases/c01-fn-prio/case.toml",
+  "cases/c02-rule-prio/case.toml",
+  "cases/c03-nondet/case.toml",
+  "cases/c04-subsort/case.toml",
+  "cases/c05-hooks/case.toml",
+  "cases/c06-nonlinear/case.toml",
+  "cases/c07-strict-args/case.toml",
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c10-strict-ite/case.toml",
+  "cases/c11-fn-no-equation/case.toml",
+  "cases/c13-inj-bool/case.toml",
+  "cases/c14-fn-undef-requires/case.toml",
+  "cases/c18-div-signs/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c21-map-concat/case.toml",
+  "cases/c22-map-hooks/case.toml",
+  "cases/c23-map-lookup-missing/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c25-map-equal/case.toml",
+  "cases/c26-map-strict/case.toml",
+  "cases/c27-set-choice/case.toml",
+  "cases/c28-set-overlap/case.toml",
+  "cases/c29-set-hooks/case.toml",
+  "cases/c30-list-positions/case.toml",
+  "cases/c31-list-concat/case.toml",
+  "cases/c32-elem-strict/case.toml",
+  "cases/c34-cells-several/case.toml",
+  "cases/c35-cell-map/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c37-keq/case.toml",
+  "cases/c38-keq-strict/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c40-as-patterns/case.toml",
+  "cases/c43-ensures/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+  "cases/c45-fn-owise-recursion/case.toml",
+  "cases/c47-undef-rhs-same-prio/case.toml",
+  "cases/c48-fn-undef-requires-larger/case.toml",
+  "cases/c49-string-bool-eq/case.toml",
+  "cases/c50-fn-ensures/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+  "cases/c53-eq-several-owise/case.toml",
+  "cases/c54-eq-owise-prio200/case.toml",
+  "cases/c55-eq-prio200-no-owise/case.toml",
+  "cases/c57-string-lt-prefix/case.toml",
+  "cases/c59-eq-owise-prio40/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
 ]
@@ -249,6 +526,22 @@ projections = [
 id = "undefined-arg-passed"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+killed_by = [
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c10-strict-ite/case.toml",
+  "cases/c11-fn-no-equation/case.toml",
+  "cases/c13-inj-bool/case.toml",
+  "cases/c21-map-concat/case.toml",
+  "cases/c23-map-lookup-missing/case.toml",
+  "cases/c26-map-strict/case.toml",
+  "cases/c28-set-overlap/case.toml",
+  "cases/c32-elem-strict/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c38-keq-strict/case.toml",
+  "cases/c47-undef-rhs-same-prio/case.toml",
+  "cases/c50-fn-ensures/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
 ]
@@ -257,6 +550,9 @@ projections = [
 id = "no-equation-kept"
 status = "killed"
 killer = "cases/c11-fn-no-equation/case.toml"
+killed_by = [
+  "cases/c11-fn-no-equation/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c11-fn-no-equation/case.toml" },
 ]
@@ -265,6 +561,9 @@ projections = [
 id = "ite-lazy"
 status = "killed"
 killer = "cases/c10-strict-ite/case.toml"
+killed_by = [
+  "cases/c10-strict-ite/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c10-strict-ite/case.toml" },
 ]
@@ -273,6 +572,16 @@ projections = [
 id = "hook-undefined-is-zero"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+killed_by = [
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c10-strict-ite/case.toml",
+  "cases/c12-undef-init/case.toml",
+  "cases/c26-map-strict/case.toml",
+  "cases/c32-elem-strict/case.toml",
+  "cases/c38-keq-strict/case.toml",
+  "cases/c47-undef-rhs-same-prio/case.toml",
+  "cases/c48-fn-undef-requires-larger/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
 ]
@@ -281,6 +590,9 @@ projections = [
 id = "tdiv-as-ediv"
 status = "killed"
 killer = "cases/c18-div-signs/case.toml"
+killed_by = [
+  "cases/c18-div-signs/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c18-div-signs/case.toml" },
 ]
@@ -289,6 +601,9 @@ projections = [
 id = "tmod-as-emod"
 status = "killed"
 killer = "cases/c18-div-signs/case.toml"
+killed_by = [
+  "cases/c18-div-signs/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c18-div-signs/case.toml" },
 ]
@@ -297,6 +612,26 @@ projections = [
 id = "nondeterminism-first-match"
 status = "killed"
 killer = "cases/c03-nondet/case.toml"
+killed_by = [
+  "cases/c03-nondet/case.toml",
+  "cases/c13-inj-bool/case.toml",
+  "cases/c19-map-choice/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c21-map-concat/case.toml",
+  "cases/c27-set-choice/case.toml",
+  "cases/c28-set-overlap/case.toml",
+  "cases/c30-list-positions/case.toml",
+  "cases/c31-list-concat/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c39-tokens-preds/case.toml",
+  "cases/c40-as-patterns/case.toml",
+  "cases/c41-total-requires/case.toml",
+  "cases/c43-ensures/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+  "cases/c49-string-bool-eq/case.toml",
+  "cases/c50-fn-ensures/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c03-nondet/case.toml" },
 ]
@@ -305,6 +640,16 @@ projections = [
 id = "undefined-step-is-final"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+killed_by = [
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c10-strict-ite/case.toml",
+  "cases/c11-fn-no-equation/case.toml",
+  "cases/c12-undef-init/case.toml",
+  "cases/c43-ensures/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+  "cases/c50-fn-ensures/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
 ]
@@ -313,6 +658,16 @@ projections = [
 id = "undefined-result-does-not-block"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+killed_by = [
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c10-strict-ite/case.toml",
+  "cases/c11-fn-no-equation/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c43-ensures/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+  "cases/c50-fn-ensures/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
 ]
@@ -321,6 +676,24 @@ projections = [
 id = "bottom-is-configuration"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+killed_by = [
+  "cases/c08-undef-rhs-blocks/case.toml",
+  "cases/c10-strict-ite/case.toml",
+  "cases/c11-fn-no-equation/case.toml",
+  "cases/c13-inj-bool/case.toml",
+  "cases/c21-map-concat/case.toml",
+  "cases/c23-map-lookup-missing/case.toml",
+  "cases/c26-map-strict/case.toml",
+  "cases/c28-set-overlap/case.toml",
+  "cases/c32-elem-strict/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c38-keq-strict/case.toml",
+  "cases/c43-ensures/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+  "cases/c47-undef-rhs-same-prio/case.toml",
+  "cases/c50-fn-ensures/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
 ]
@@ -329,6 +702,16 @@ projections = [
 id = "undefined-result-empties-step"
 status = "killed"
 killer = "cases/c13-inj-bool/case.toml"
+killed_by = [
+  "cases/c13-inj-bool/case.toml",
+  "cases/c21-map-concat/case.toml",
+  "cases/c23-map-lookup-missing/case.toml",
+  "cases/c26-map-strict/case.toml",
+  "cases/c28-set-overlap/case.toml",
+  "cases/c32-elem-strict/case.toml",
+  "cases/c38-keq-strict/case.toml",
+  "cases/c47-undef-rhs-same-prio/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c13-inj-bool/case.toml" },
 ]
@@ -337,6 +720,9 @@ projections = [
 id = "undefined-init-is-final"
 status = "killed"
 killer = "cases/c12-undef-init/case.toml"
+killed_by = [
+  "cases/c12-undef-init/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c12-undef-init/case.toml" },
 ]
@@ -345,6 +731,9 @@ projections = [
 id = "keq-undefined-false"
 status = "killed"
 killer = "cases/c38-keq-strict/case.toml"
+killed_by = [
+  "cases/c38-keq-strict/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c38-keq-strict/case.toml" },
 ]
@@ -353,6 +742,9 @@ projections = [
 id = "token-any-value"
 status = "killed"
 killer = "cases/c39-tokens-preds/case.toml"
+killed_by = [
+  "cases/c39-tokens-preds/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c39-tokens-preds/case.toml" },
 ]
@@ -361,6 +753,9 @@ projections = [
 id = "token-sort-ignored"
 status = "killed"
 killer = "cases/c39-tokens-preds/case.toml"
+killed_by = [
+  "cases/c39-tokens-preds/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c39-tokens-preds/case.toml" },
 ]
@@ -369,6 +764,10 @@ projections = [
 id = "as-first-subst-only"
 status = "killed"
 killer = "cases/c36-cell-key-twice/case.toml"
+killed_by = [
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c40-as-patterns/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c36-cell-key-twice/case.toml" },
 ]
@@ -377,6 +776,9 @@ projections = [
 id = "as-alias-rebinds"
 status = "killed"
 killer = "cases/c40-as-patterns/case.toml"
+killed_by = [
+  "cases/c40-as-patterns/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c40-as-patterns/case.toml" },
 ]
@@ -385,6 +787,12 @@ projections = [
 id = "ensures-ignored"
 status = "killed"
 killer = "cases/c43-ensures/case.toml"
+killed_by = [
+  "cases/c43-ensures/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+  "cases/c50-fn-ensures/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c43-ensures/case.toml" },
 ]
@@ -393,6 +801,12 @@ projections = [
 id = "ensures-false-not-applied"
 status = "killed"
 killer = "cases/c43-ensures/case.toml"
+killed_by = [
+  "cases/c43-ensures/case.toml",
+  "cases/c44-ensures-priority/case.toml",
+  "cases/c50-fn-ensures/case.toml",
+  "cases/c51-fn-ensures-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c43-ensures/case.toml" },
 ]
@@ -401,6 +815,9 @@ projections = [
 id = "ensures-as-requires"
 status = "killed"
 killer = "cases/c51-fn-ensures-owise/case.toml"
+killed_by = [
+  "cases/c51-fn-ensures-owise/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c51-fn-ensures-owise/case.toml" },
 ]
@@ -409,6 +826,13 @@ projections = [
 id = "subst-first-only"
 status = "killed"
 killer = "cases/c19-map-choice/case.toml"
+killed_by = [
+  "cases/c19-map-choice/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c27-set-choice/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c40-as-patterns/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c19-map-choice/case.toml" },
 ]
@@ -417,6 +841,9 @@ projections = [
 id = "fn-first-subst-only"
 status = "killed"
 killer = "cases/c24-map-fn-pattern/case.toml"
+killed_by = [
+  "cases/c24-map-fn-pattern/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c24-map-fn-pattern/case.toml" },
 ]
@@ -425,6 +852,14 @@ projections = [
 id = "frame-dropped"
 status = "killed"
 killer = "cases/c19-map-choice/case.toml"
+killed_by = [
+  "cases/c19-map-choice/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c27-set-choice/case.toml",
+  "cases/c30-list-positions/case.toml",
+  "cases/c35-cell-map/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c19-map-choice/case.toml" },
 ]
@@ -433,6 +868,12 @@ projections = [
 id = "col-pattern-open"
 status = "killed"
 killer = "cases/c20-map-key-fixed/case.toml"
+killed_by = [
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c30-list-positions/case.toml",
+  "cases/c33-list-middle-frame/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c20-map-key-fixed/case.toml" },
 ]
@@ -441,6 +882,15 @@ projections = [
 id = "col-first-split-only"
 status = "killed"
 killer = "cases/c19-map-choice/case.toml"
+killed_by = [
+  "cases/c19-map-choice/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c27-set-choice/case.toml",
+  "cases/c35-cell-map/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c40-as-patterns/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c19-map-choice/case.toml" },
 ]
@@ -449,6 +899,10 @@ projections = [
 id = "map-duplicate-keys"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+killed_by = [
+  "cases/c21-map-concat/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
 ]
@@ -457,6 +911,10 @@ projections = [
 id = "map-concat-overrides"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+killed_by = [
+  "cases/c21-map-concat/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
 ]
@@ -465,6 +923,14 @@ projections = [
 id = "col-unordered"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+killed_by = [
+  "cases/c21-map-concat/case.toml",
+  "cases/c25-map-equal/case.toml",
+  "cases/c26-map-strict/case.toml",
+  "cases/c27-set-choice/case.toml",
+  "cases/c28-set-overlap/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
 ]
@@ -473,6 +939,9 @@ projections = [
 id = "map-lookup-missing-defined"
 status = "killed"
 killer = "cases/c23-map-lookup-missing/case.toml"
+killed_by = [
+  "cases/c23-map-lookup-missing/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c23-map-lookup-missing/case.toml" },
 ]
@@ -481,6 +950,11 @@ projections = [
 id = "map-update-duplicates"
 status = "killed"
 killer = "cases/c22-map-hooks/case.toml"
+killed_by = [
+  "cases/c22-map-hooks/case.toml",
+  "cases/c28-set-overlap/case.toml",
+  "cases/c29-set-hooks/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c22-map-hooks/case.toml" },
 ]
@@ -489,6 +963,14 @@ projections = [
 id = "map-entry-by-position"
 status = "killed"
 killer = "cases/c19-map-choice/case.toml"
+killed_by = [
+  "cases/c19-map-choice/case.toml",
+  "cases/c20-map-key-fixed/case.toml",
+  "cases/c24-map-fn-pattern/case.toml",
+  "cases/c35-cell-map/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+  "cases/c40-as-patterns/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c19-map-choice/case.toml" },
 ]
@@ -497,6 +979,17 @@ projections = [
 id = "col-frame-not-rebuilt"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+killed_by = [
+  "cases/c21-map-concat/case.toml",
+  "cases/c25-map-equal/case.toml",
+  "cases/c26-map-strict/case.toml",
+  "cases/c27-set-choice/case.toml",
+  "cases/c28-set-overlap/case.toml",
+  "cases/c30-list-positions/case.toml",
+  "cases/c31-list-concat/case.toml",
+  "cases/c35-cell-map/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
 ]
@@ -505,6 +998,11 @@ projections = [
 id = "map-keyed-by-entry"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+killed_by = [
+  "cases/c21-map-concat/case.toml",
+  "cases/c22-map-hooks/case.toml",
+  "cases/c36-cell-key-twice/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
 ]
@@ -513,6 +1011,9 @@ projections = [
 id = "set-idempotent"
 status = "killed"
 killer = "cases/c28-set-overlap/case.toml"
+killed_by = [
+  "cases/c28-set-overlap/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c28-set-overlap/case.toml" },
 ]
@@ -521,6 +1022,10 @@ projections = [
 id = "set-union-partial"
 status = "killed"
 killer = "cases/c28-set-overlap/case.toml"
+killed_by = [
+  "cases/c28-set-overlap/case.toml",
+  "cases/c29-set-hooks/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c28-set-overlap/case.toml" },
 ]
@@ -529,6 +1034,10 @@ projections = [
 id = "list-match-commutative"
 status = "killed"
 killer = "cases/c30-list-positions/case.toml"
+killed_by = [
+  "cases/c30-list-positions/case.toml",
+  "cases/c33-list-middle-frame/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c30-list-positions/case.toml" },
 ]
@@ -537,6 +1046,10 @@ projections = [
 id = "list-split-at-head"
 status = "killed"
 killer = "cases/c30-list-positions/case.toml"
+killed_by = [
+  "cases/c30-list-positions/case.toml",
+  "cases/c33-list-middle-frame/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c30-list-positions/case.toml" },
 ]
@@ -545,6 +1058,10 @@ projections = [
 id = "list-as-set"
 status = "killed"
 killer = "cases/c30-list-positions/case.toml"
+killed_by = [
+  "cases/c30-list-positions/case.toml",
+  "cases/c31-list-concat/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c30-list-positions/case.toml" },
 ]
@@ -553,6 +1070,10 @@ projections = [
 id = "string-lt-reversed"
 status = "killed"
 killer = "cases/c49-string-bool-eq/case.toml"
+killed_by = [
+  "cases/c49-string-bool-eq/case.toml",
+  "cases/c57-string-lt-prefix/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c49-string-bool-eq/case.toml" },
 ]
@@ -561,6 +1082,10 @@ projections = [
 id = "string-eq-prefix"
 status = "killed"
 killer = "cases/c49-string-bool-eq/case.toml"
+killed_by = [
+  "cases/c49-string-bool-eq/case.toml",
+  "cases/c57-string-lt-prefix/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c49-string-bool-eq/case.toml" },
 ]
@@ -569,6 +1094,9 @@ projections = [
 id = "bool-eq-as-and"
 status = "killed"
 killer = "cases/c49-string-bool-eq/case.toml"
+killed_by = [
+  "cases/c49-string-bool-eq/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c49-string-bool-eq/case.toml" },
 ]
@@ -577,6 +1105,9 @@ projections = [
 id = "owise-two-marks-read-200"
 status = "killed"
 killer = "cases/c59-eq-owise-prio40/case.toml"
+killed_by = [
+  "cases/c59-eq-owise-prio40/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c59-eq-owise-prio40/case.toml" },
 ]
@@ -592,6 +1123,9 @@ projections = [
 id = "owise-two-marks-read-attribute"
 status = "killed"
 killer = "cases/c59-eq-owise-prio40/case.toml"
+killed_by = [
+  "cases/c59-eq-owise-prio40/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c59-eq-owise-prio40/case.toml" },
 ]
@@ -600,6 +1134,9 @@ projections = [
 id = "owise-two-marks-refuse-text"
 status = "killed"
 killer = "cases/c61-rule-owise-prio40-only/case.toml"
+killed_by = [
+  "cases/c61-rule-owise-prio40-only/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "cases/c61-rule-owise-prio40-only/case.toml" },
 ]
@@ -608,6 +1145,9 @@ projections = [
 id = "col-frames-unchecked"
 status = "killed"
 killer = "malformed/n16-map-two-frames/case.toml"
+killed_by = [
+  "malformed/n16-map-two-frames/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "malformed/n16-map-two-frames/case.toml" },
 ]
@@ -616,6 +1156,9 @@ projections = [
 id = "hook-code-unchecked"
 status = "killed"
 killer = "malformed/n18-hook-code/case.toml"
+killed_by = [
+  "malformed/n18-hook-code/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "malformed/n18-hook-code/case.toml" },
 ]
@@ -624,6 +1167,10 @@ projections = [
 id = "inj-subsort-unchecked"
 status = "killed"
 killer = "malformed/n19-inj-no-subsort/case.toml"
+killed_by = [
+  "malformed/n19-inj-no-subsort/case.toml",
+  "malformed/n19-inj-same-sort/case.toml",
+]
 projections = [
   { name = "default", status = "killed", killer = "malformed/n19-inj-no-subsort/case.toml" },
 ]

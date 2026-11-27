@@ -1,0 +1,15 @@
+[]
+module C360-TOKSLICE-HOOKLESS-VALUE
+  sort SortS{} []
+  // K is declared with hasDomainValues and no hook: the written form of a token sort with no hook
+  sort SortK{} [hasDomainValues{}()]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortK{}, SortK{}) : SortS{} []
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortK{}, K1:SortK{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortK{}, X1:SortK{}))) []
+  // go steps to c of two tokens, the second written with an escape
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortK{}}("k1"), \dv{SortK{}}("\x6b2"))) []
+endmodule []

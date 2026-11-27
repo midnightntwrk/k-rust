@@ -1,0 +1,62 @@
+# Readings of points at which kore.k has no choice (k-rust-a8, 2026-11-28): no reading of the point
+# changes what kore.k reads, because the written KORE decides the point or the point lies outside
+# the KORE kore.k reads, so no case can kill a mutant of it. check.py's readings report gives each
+# recorded id the status equivalent, neither covered nor uncovered, and counts it apart; the ratchet
+# (READINGS-BASELINE.toml) holds it as a class of its own, as it holds recorded-no-mutation
+# (tools/check.py, "equivalent"). The precedent is native/MUTATIONS.toml's note on
+# priority-duplicate-is-clash: a clause that encodes no choice has no mutant to write.
+#
+# A record is not native/UNMUTATED.toml's: there kore.k reads the point and cannot tell the readings
+# apart; here nothing kore.k reads depends on the reading at all.
+#
+# One [[equivalent]] row per reading, with exactly these keys, each a non-empty string:
+#   reading   the full reading id (check.py --reading-ids)
+#   argument  why no reading of the point changes what kore.k reads
+# A point is recorded whole: every reading of it but its default. The default takes the class from
+# its point and needs no choice rule. A row whose reading is no reading id of the catalogue, is
+# recorded twice, is a default, is taken by a mutant, or is recorded in UNMUTATED.toml, behind a
+# ticket, point-ticket, a reading alias or a frontend id is a fault, and fails check.py's run.
+#
+# Where reading K's text, not the axioms kompile writes, shows that an entry states one reading, the
+# entry is settled on that sentence instead and no row stands here. None of the ids below is such an
+# entry: each one's [ruling] reason says that K's text does not determine its point.
+
+[[equivalent]]
+reading = "kk:t491-anywhere-production-value#may-denote-nothing"
+argument = "At kore.k. kompile writes the functional axiom of the anywhere production's symbol, \\exists Val . Val = idx(K0, K1), beside functional{}() (t491 [ruling.kore] (1), (2)), and the written sentence states the application exactly one element in every model, whatever the attributes carry. kore.k reads that sentence, so no reading of the point changes what it reads: may-denote-nothing is a reading of the K-level translation, not of the written KORE. The decided row anywhere-production-value (default is-value) still matters to krust and KCore, which translate the K text."
+
+[[equivalent]]
+reading = "kk:t125-req-or#evaluates-to-true"
+argument = "The written axiom decides the point: kompile writes the requires as \\equals(\\and(\\or(X >Int 0, X <Int -5), _Gen0), true) with _Gen0 a free Bool variable, and that sentence states can-evaluate-to-true (t125 [ruling.kore]). kore.k reads the written axiom, the same under both readings, so no reading changes what it reads. K's text does not settle the point: user_manual.md:1154-1157 does not say what a requires of two values evaluates to (t125 [ruling] reason)."
+
+[[equivalent]]
+reading = "kk:t125-req-or#can-evaluate-to-true"
+argument = "As evaluates-to-true: the written axiom with its free Bool variable _Gen0 decides the point (t125 [ruling.kore]), kore.k reads that axiom under both readings, and K's text leaves the point open (t125 [ruling] reason)."
+
+[[equivalent]]
+reading = "kk:t307-req-predicate-at-bool#evaluates-to-true"
+argument = "The written axioms decide the point: each rule of priority 50 is written \\rewrites(\\and(L, \\equals(phi, true)), R) with no free Bool variable beside phi, which denotes nothing or both Booleans, so each states nothing, the reading evaluates-to-true (t307 [ruling.kore]). kore.k reads those axioms under both readings, so no reading changes what it reads. K's text does not settle the point: it is kk:t125-req-or's, which user_manual.md:1154-1157 leaves open (t307 [ruling] reason)."
+
+[[equivalent]]
+reading = "kk:t307-req-predicate-at-bool#can-evaluate-to-true"
+argument = "As evaluates-to-true: the written axioms, with no free Bool variable, decide the point (t307 [ruling.kore]), kore.k reads them under both readings, and K's text leaves the point open (t307 [ruling] reason)."
+
+[[equivalent]]
+reading = "kk:c42-total-no-equation#value-true"
+argument = "No point of the written KORE. c42's readings are the value hypotheses of kk:t14-total-no-equation (settled, no readings), sentences no source states, and the reading rest, the theory itself: the case is unsettled by a limit of the case schema, a list of finals carrying no condition, not by a point K's text leaves open (c42 [ruling] reason (3), (4)). Its written KORE's end is open on kk:t397-functional-attribute-alone and kk:t439-kompiled-start alone, whose readings are their own ids (c42 [ruling.kore]); even(3)'s one value is the written axiom kore.txt:64. No reading of c42 changes what kore.k reads."
+
+[[equivalent]]
+reading = "kk:c42-total-no-equation#value-false"
+argument = "As value-true: a value hypothesis of kk:t14-total-no-equation, no point of the written KORE, whose end turns on t397's and t439's readings alone (c42 [ruling] reason (4), [ruling.kore])."
+
+[[equivalent]]
+reading = "kk:c42-total-no-equation#rest"
+argument = "As value-true: the theory itself, recorded as a reading by the case schema's limit (c42 [ruling] reason (4)); no reading of c42 changes what kore.k reads ([ruling.kore], open on t397 and t439 alone)."
+
+[[equivalent]]
+reading = "kk:t104-kseq-attributes#free-sequences"
+argument = "No reading of the point adds a sentence to the written theory: every text declares kseq and dotk with constructor{}(), functional{}() and injective{}() and no sentence states the free-sequence laws, so what the written KORE carries of them is kk:t396-ctor-attribute-alone's and kk:t397-functional-attribute-alone's points (t104 [ruling.kore]; c08 [ruling.kore] cites its fourth and fifth bullets). kore.k reads the same text under both readings, so no reading changes what it reads. K's text does not determine the point (t104, reading stated-laws-only)."
+
+[[equivalent]]
+reading = "kk:t104-kseq-attributes#stated-laws-only"
+argument = "As free-sequences: neither reading adds a sentence to the written KORE, whose attributes of kseq and dotk are t396's and t397's points (t104 [ruling.kore]), so kore.k reads the same text under both."

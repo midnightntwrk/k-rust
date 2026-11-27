@@ -2789,8 +2789,17 @@ pub fn insert_theory(theory: &mut Theory, rule: RewriteRule) {
 
 pub fn insert_rewrite_theory(theory: &mut RewriteTheory, rule: RewriteRule, index: RuleIndex) {
     let priority = rule.attributes.priority;
+    // A left side whose root is a production of a ruled overload family may share a value with
+    // a subject of any root (`overload-equal`'s distinctness at uncovered arguments,
+    // kk:t407-overload-uncovered, is what would separate them), so the rule is offered to every
+    // subject, as a variable-rooted one is, and the matcher reads the family's reading there.
+    let bucket = if crate::open_point::ruled_overload_family(&[&rule.lhs]).is_some() {
+        TermIndex::Variable
+    } else {
+        term_index(&rule.lhs)
+    };
     theory
-        .entry(term_index(&rule.lhs))
+        .entry(bucket)
         .or_default()
         .entry(priority)
         .or_default()
@@ -2860,6 +2869,13 @@ fn cell_keys(definition: &BackendDefinition, cell: Option<&Term>, side: KeySide)
 pub fn subject_index(definition: &BackendDefinition, term: &Term) -> SubjectKey {
     let index = term_index(term);
     let top = match classify_value(term, &mut CertifiedOrScanned(definition)) {
+        // A fixed root of a production of a ruled overload family is apart from the roots of
+        // other buckets only by `overload-equal`'s distinctness at uncovered arguments
+        // (kk:t407-overload-uncovered), so it sees every bucket and the matcher reads the
+        // family's reading.
+        Head::Fixed(_) if crate::open_point::ruled_overload_family(&[term]).is_some() => {
+            TopKey::Open(index)
+        }
         Head::Fixed(_) | Head::Residual => TopKey::Fixed(index),
         Head::Open(_) => TopKey::Open(index),
     };
@@ -3213,6 +3229,12 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
                 // against a rigid head outside every overload relation: overload resolution
                 // needs both heads in one (`Matcher::resolve_overloads`), and the matcher then
                 // fails the two distinct roots.
+                // A production of a family kk:t407-overload-uncovered rules is refuted against
+                // another rigid head only by `overload-equal`'s distinctness at uncovered
+                // arguments, which the matcher reads; the key drops nothing for it.
+                Head::Fixed(_) if crate::open_point::ruled_overload_family(&[term]).is_some() => {
+                    CellIndex::Anything
+                }
                 Head::Fixed(_) if overloaded => CellIndex::Overloaded,
                 Head::Fixed(fixed) => match fixed.root() {
                     FixedRoot::FreeConstructor => CellIndex::Constructor(symbol.name.clone()),
@@ -7522,13 +7544,17 @@ mod tests {
                 .instance_normal(&selection_term(&definition, normal))
                 .is_some()
         );
+        // `app`'s family of constructor productions is one kk:t407-overload-uncovered rules: its
+        // instance-normal head is refuted against `plus` only by `overload-equal`'s
+        // distinctness at uncovered arguments, which the matcher reads (and records), so the
+        // key drops nothing there either.
         assert_eq!(
             subject_index(&definition, &in_k(normal)).cells(),
-            &[CellIndex::Overloaded, CellIndex::Anything]
+            &[CellIndex::Anything, CellIndex::Anything]
         );
         assert_eq!(
             candidate_labels(&definition, &subject_index(&definition, &in_k(normal))),
-            ["app", "any-top"]
+            ["app", "plus", "any-top"]
         );
     }
 

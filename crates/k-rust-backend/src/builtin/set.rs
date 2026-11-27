@@ -61,7 +61,7 @@ pub(super) fn evaluate(
             let reading = crate::open_point::chosen_reading(point, false);
             // `dedup` gives the argument the set of its elements once each, which krust does
             // not compute here (`None`, a gap under Explore).
-            return super::answered_at_open_point(point, &[reading], repeat, || {
+            return super::answered_at_open_point(point, &[(point, reading)], repeat, || {
                 (reading? == crate::open_point::HOOK_CARRIES).then_some(super::Stated::Answer(
                     BuiltinResult::Bottom(Undefinedness::Stated),
                 ))

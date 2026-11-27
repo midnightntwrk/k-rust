@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c421-nd-t206-choice-empty (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C421-ND-T206-CHOICE-EMPTY"
+argument = '''
+Node NDHOOKS, increment 1: SET.choice at the empty set, kk:t206-collection-order-choice (4), at the
+registry's decided default empty-no-value (parameter collection-order-and-choice; native/DEFAULTS.toml).
+The text: c420's, read as there (ch is SET.choice at (T) : SortKItem{}). No axiom. The start is
+r(ch(nil)).
+The point. nil is the empty set (domains.md:729). The sentences that say what choice gives fit a
+set with a member only (799-801), the module writes no #False for the empty set, and choice is not
+declared total (804): K's text states neither a value of ch(nil) nor that it has none (t206 (4)).
+The readings: empty-no-value, the decided default, gives no value; empty-some-value gives a KItem
+the text does not name; rest leaves it to the interpretation.
+The end, under the default. ch(nil) has no value, so r at an argument with no value has none
+(kk:t10-fn-innermost (2)): the start denotes nothing, and the end is done of the empty set
+(kk:t07-undefined-initial-term). So the control kills a mutant that reads rest at this point
+(t206-rest-taken) or gives ch(nil) a value.
+'''
+
+[[end]]
+finals = []

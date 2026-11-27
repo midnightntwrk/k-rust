@@ -1084,9 +1084,140 @@ impl<'a> Admitted<'a> {
 pub struct OverloadGraph {
     greater_than: BTreeMap<Name, BTreeSet<Name>>,
     members: BTreeSet<Name>,
+    /// The members of the families closed under meets ([`FamilyClosure::MeetClosed`]).
+    meet_closed: BTreeSet<Name>,
+    /// The members of the families with a function production ([`FamilyClosure::Unruled`]).
+    unruled: BTreeSet<Name>,
+}
+
+/// How kk:t407-overload-uncovered reads an overload family, a connected component of the
+/// overload relation, computed once at load ([`OverloadGraph::family`]).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum FamilyClosure {
+    /// The family has a production declared `function`: the entry rules families of constructor
+    /// productions only, and no reading is taken.
+    Unruled,
+    /// For any two productions whose argument sorts share a lower bound (at every position a
+    /// common subsort), the family has a production at their meet, more specific than both
+    /// through the overload relation: a term at uncovered arguments has one most specific
+    /// production, and `overload-equal` has a model.
+    MeetClosed,
+    /// Some two productions share a lower bound and the family has no production at its meet
+    /// (or the order does not decide the meet: a sort variable, an unknown sort, two maximal
+    /// common subsorts at a position, which can only pick the weaker reading).
+    NotMeetClosed,
 }
 
 impl OverloadGraph {
+    /// The closure kind of the family of `symbol`; `None` where `symbol` is overloaded by no
+    /// symbol and overloads none.
+    pub fn family(&self, symbol: &Name) -> Option<FamilyClosure> {
+        if !self.members.contains(symbol) {
+            None
+        } else if self.unruled.contains(symbol) {
+            Some(FamilyClosure::Unruled)
+        } else if self.meet_closed.contains(symbol) {
+            Some(FamilyClosure::MeetClosed)
+        } else {
+            Some(FamilyClosure::NotMeetClosed)
+        }
+    }
+
+    /// Classify each family, a connected component of the relation, as [`FamilyClosure`] says:
+    /// the test is on the declared argument sorts and the subsort order alone, and ignores whether
+    /// a meet is inhabited.
+    fn close_families(
+        &mut self,
+        symbols: &BTreeMap<Name, Arc<crate::term::Symbol>>,
+        sorts: &SortGraph,
+    ) {
+        let mut neighbours = BTreeMap::<&Name, BTreeSet<&Name>>::new();
+        for (greater, lessers) in &self.greater_than {
+            for lesser in lessers {
+                neighbours.entry(greater).or_default().insert(lesser);
+                neighbours.entry(lesser).or_default().insert(greater);
+            }
+        }
+        let mut seen = BTreeSet::<&Name>::new();
+        let mut meet_closed = BTreeSet::new();
+        let mut unruled = BTreeSet::new();
+        for start in &self.members {
+            if !seen.insert(start) {
+                continue;
+            }
+            let mut family = vec![start];
+            let mut index = 0;
+            while let Some(&member) = family.get(index) {
+                index += 1;
+                for &next in neighbours.get(member).into_iter().flatten() {
+                    if seen.insert(next) {
+                        family.push(next);
+                    }
+                }
+            }
+            let productions = family
+                .iter()
+                .map(|name| symbols.get(*name))
+                .collect::<Option<Vec<_>>>();
+            let target = match productions {
+                Some(productions)
+                    if productions.iter().any(|symbol| {
+                        matches!(
+                            symbol.attributes.head_role(),
+                            crate::term::HeadRole::Function { declared: true, .. }
+                        )
+                    }) =>
+                {
+                    Some(&mut unruled)
+                }
+                Some(productions) if self.meets_closed(&productions, sorts) => {
+                    Some(&mut meet_closed)
+                }
+                _ => None,
+            };
+            if let Some(target) = target {
+                target.extend(family.into_iter().cloned());
+            }
+        }
+        self.meet_closed = meet_closed;
+        self.unruled = unruled;
+    }
+
+    /// Whether every two of `productions` whose argument sorts share a lower bound have a
+    /// production among them at their meet, below both through the relation.
+    fn meets_closed(&self, productions: &[&Arc<crate::term::Symbol>], sorts: &SortGraph) -> bool {
+        if productions
+            .iter()
+            .any(|symbol| !symbol.sort_variables.is_empty())
+        {
+            return false;
+        }
+        let below = |greater: &crate::term::Symbol, lesser: &crate::term::Symbol| {
+            greater.name == lesser.name || self.is_overloading(&greater.name, &lesser.name)
+        };
+        productions.iter().enumerate().all(|(index, left)| {
+            productions[index + 1..].iter().all(|right| {
+                if left.argument_sorts.len() != right.argument_sorts.len() {
+                    return true;
+                }
+                let mut meet = Vec::with_capacity(left.argument_sorts.len());
+                for (left_sort, right_sort) in left.argument_sorts.iter().zip(&right.argument_sorts)
+                {
+                    match sorts.maximal_common_subsorts(left_sort, right_sort) {
+                        // No common subsort at a position: the two share no lower bound.
+                        Some(common) if common.is_empty() => return true,
+                        Some(common) if common.len() == 1 => meet.push(common[0]),
+                        _ => return false,
+                    }
+                }
+                productions.iter().any(|candidate| {
+                    candidate.argument_sorts == meet
+                        && below(left, candidate)
+                        && below(right, candidate)
+                })
+            })
+        })
+    }
     fn from_relations(
         relations: impl IntoIterator<Item = (Name, Name)>,
     ) -> Result<Self, DefinitionError> {
@@ -3437,7 +3568,7 @@ impl BackendDefinition {
         added: &BTreeSet<&str>,
         ordered: &[&kore::Module],
         sorts: BTreeMap<Name, SortInfo>,
-        symbols: BTreeMap<Name, Arc<Symbol>>,
+        mut symbols: BTreeMap<Name, Arc<Symbol>>,
         aliases: BTreeMap<String, AliasDefinition>,
         stated_sentences: &BTreeSet<SentenceKey>,
         passed_silences: Vec<(SentenceKey, Silence)>,
@@ -3579,7 +3710,16 @@ impl BackendDefinition {
                 return Err(DefinitionError::UnknownSymbol(lesser.to_string()));
             }
         }
-        let overloads = OverloadGraph::from_relations(overloads)?;
+        let mut overloads = OverloadGraph::from_relations(overloads)?;
+        overloads.close_families(&symbols, &sort_graph);
+        // Before any term is built from these symbols: each production carries its family's
+        // closure, which work reads where it separates or decomposes an application of it
+        // (`SymbolAttributes::overload_family`, kk:t407-overload-uncovered).
+        for (name, symbol) in &mut symbols {
+            if let Some(closure) = overloads.family(name) {
+                Arc::make_mut(symbol).attributes.overload_family = Some(closure);
+            }
+        }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
             ordered
                 .iter()
