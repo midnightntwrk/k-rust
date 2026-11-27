@@ -10,9 +10,10 @@
 # checkout's own crates/k-rust-napi is left as it is. Then it runs, from krs/semantics/kore:
 #   1. tools/expect.ts --check, under bun, and under node when node is on PATH: every case document
 #      (kore-k.toml) is the one its stated end and the compiled kore.k give;
-#   2. tools/expect.ts --self-test, under bun: the hypotheses' and the [[end]] blocks' rules on
-#      fixed cases; and tools/expect.ts --canonical, under bun: every finals pattern an end states
-#      is its own canonical form under k-rust-kore's orderCollections (CANONICAL_FIXED_POINT);
+#   2. tools/expect.ts --self-test, under bun: the hypotheses', the [[end]] blocks' and the
+#      default-mode end's rules on fixed cases; and tools/expect.ts --canonical, under bun: every
+#      finals pattern an end states is its own canonical form under k-rust-kore's
+#      orderCollections (CANONICAL_FIXED_POINT);
 #   3. tools/premises.ts, under bun: PREMISES.toml against MUTATIONS.toml's mutations;
 #   4. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json and N1.json are current;
 #   5. parse-cases.sh, with KRUST the krust built here: kore-syntax.k parses each of its accept
@@ -165,7 +166,8 @@ for runtime in "${runtimes[@]}"; do
   check "expect.ts --check ($runtime)" "$runtime" native/tools/expect.ts \
     --binding "$binding/dist/index.js" --definition "$definition" --check
 done
-check "expect.ts --self-test (bun)" bun native/tools/expect.ts --self-test
+check "expect.ts --self-test (bun)" bun native/tools/expect.ts \
+  --binding "$binding/dist/index.js" --definition "$definition" --self-test
 check "expect.ts --canonical (bun)" bun native/tools/expect.ts \
   --binding "$binding/dist/index.js" --definition "$definition" --canonical
 check "premises.ts (bun)" bun native/tools/premises.ts
