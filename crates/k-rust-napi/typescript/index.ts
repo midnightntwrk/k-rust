@@ -9,6 +9,7 @@ import {
   decodeKoreLabelNative,
   entryExpectedEndsNative,
   entryRulingStatusNative,
+  erratumSentencesNative,
   formatKoreDefinitionNative,
   hookPartsNative,
   kastApplyNative,
@@ -3497,6 +3498,29 @@ export interface KoreLexicalCensus {
  */
 export function koreLexicalCensus(text: string): KoreLexicalCensus {
   return JSON.parse(koreLexicalCensusNative(text)) as KoreLexicalCensus
+}
+
+/** A sentence k-rust-kore's errata matcher names (`erratumSentences`). */
+export interface ErratumSentence {
+  /** The id of the catalogue entry that rules the erratum. */
+  entry: string
+  /** The module that writes the sentence. */
+  module: string
+  /** The sentence's position among its module's sentences, from 0, every kind counted. */
+  sentenceIndex: number
+  /** The sentence as `printKore`'s printer prints it. */
+  text: string
+}
+
+/**
+ * The sentences of the module `moduleName` of the KORE definition `definitionText`, and of every
+ * module it imports, transitively, that k-rust-kore's errata matcher names: the sentences krust's
+ * emission leaves out. Modules come in the text's order, and sentences in their module's. Throws
+ * where the text does not parse, does not declare `moduleName`, or imports a module it does not
+ * declare.
+ */
+export function erratumSentences(definitionText: string, moduleName: string): ErratumSentence[] {
+  return erratumSentencesNative(definitionText, moduleName)
 }
 
 /** A term in canonical form (`RunnableDefinition.canonicalTerm`). */
