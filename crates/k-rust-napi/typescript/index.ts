@@ -2708,6 +2708,11 @@ export interface FuzzReport {
     repaired: boolean
   }[]
   'load-records': { kind: string; detail: string }[]
+  /**
+   * The readings of decided parameters of KCore's registry the counted cases' runs took (version
+   * 18), sorted, each once; the outcome and counts hold under them. Absent when none.
+   */
+  readings?: { parameter: string; reading: string }[]
   'sort-overrides': { hole: string; sort: string; refusal: string }[]
   warnings: string[]
   /**

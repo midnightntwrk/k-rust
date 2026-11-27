@@ -379,6 +379,7 @@ fn case(leaves: Vec<LeafReport>, applied: &[&str], matched: &[&str]) -> CaseResu
         run_allowance_refusals: 0,
         definition_data: Some(true),
         load_records: Vec::new(),
+        readings: Vec::new(),
         safety_limit_hit: false,
         failure: None,
         run_facts_off_leaves: false,

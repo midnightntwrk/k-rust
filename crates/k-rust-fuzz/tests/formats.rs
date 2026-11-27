@@ -69,9 +69,12 @@ use k_rust_fuzz::report::{REPORT_VERSION, digest_hex};
 /// Version 17 (hookless literals): the shape is unchanged; a step resting on what a domain value
 /// of a sort with no hook denotes is unjudged `halt-open-point` naming `hookless-token-literal`
 /// (`REPORT_VERSION`'s documentation).
+/// Version 18 (decided readings): the report's `readings`, the readings of decided parameters
+/// the counted cases' runs took, which a campaign's runs now take where version 17's strict runs
+/// stopped (`REPORT_VERSION`'s documentation).
 const REPORT_SHAPE: (u32, &str) = (
-    17,
-    "d5406d8cabb3c296f088491f66940bdb7a7a7fc22f2831dba4f3890c419c4ec5",
+    18,
+    "c6c2aa3f824b8053f43fb2ef4d7b87ba9b6d8eb806fe5dd6c3b589ce56edebd8",
 );
 
 /// The witness file's shape at its version 2 (FZ-CRASH), less the report it holds. Re-pinned
