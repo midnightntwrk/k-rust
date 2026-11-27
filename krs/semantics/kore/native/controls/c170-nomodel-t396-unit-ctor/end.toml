@@ -37,3 +37,4 @@ theory has the model S = {0}, e = {0}, c(0, 0) = {0}. The end it gives is not th
 
 [[end]]
 nomodel = "kk:t100-ctor-unit"
+defaults = {constructor-attribute-meaning = "constructors-for-sort"}

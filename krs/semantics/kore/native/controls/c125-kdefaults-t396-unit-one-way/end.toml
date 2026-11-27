@@ -57,6 +57,7 @@ constructor{}()).
 
 [[end]]
 nomodel = "kk:t100-ctor-unit"
+defaults = {constructor-attribute-meaning = "constructors-for-sort"}
 
 [[end]]
 readings = ["kk:t396-ctor-attribute-alone#constructors-for-sort"]

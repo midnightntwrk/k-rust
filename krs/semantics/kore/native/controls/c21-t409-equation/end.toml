@@ -24,4 +24,5 @@ open("kk:t409-priority-not-numeral") (../SCHEMA.md 2.3, `open`).
 '''
 
 [[end]]
+defaults = {priority-not-a-numeral = "unstated"}
 open = "kk:t409-priority-not-numeral"

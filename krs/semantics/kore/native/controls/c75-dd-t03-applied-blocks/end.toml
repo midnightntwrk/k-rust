@@ -29,6 +29,7 @@ No other entry's reading is met under either hypothesis.
 '''
 
 [[end]]
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
 finals = []
 
 [[end]]

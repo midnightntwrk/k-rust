@@ -24,3 +24,4 @@ final (kk:t06-final-configuration): the finals e, in every model of the theory u
 
 [[end]]
 finals = ['''Lble{}()''']
+defaults = {constructor-term-value-count = "one-value"}

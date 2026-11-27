@@ -30,4 +30,5 @@ the end would be {c} (mutation t410-equation-priority-larger).
 '''
 
 [[end]]
+defaults = {rule-with-two-priorities = "priority-smaller"}
 finals = ["Lblb{}()"]

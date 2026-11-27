@@ -26,4 +26,5 @@ and answered open(t409), which this control refuses.
 '''
 
 [[end]]
+defaults = {constructor-attribute-meaning = "constructors-for-sort"}
 nomodel = "kk:t100-ctor-unit"

@@ -30,4 +30,5 @@ tells the two apart.
 '''
 
 [[end]]
+defaults = {total-attribute-meaning = "at-least-one"}
 finals = ["Lblb{}()"]
