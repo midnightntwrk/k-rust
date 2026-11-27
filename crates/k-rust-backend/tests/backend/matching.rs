@@ -575,17 +575,24 @@ fn identical_shared_variables_match_without_a_binding() {
     );
 }
 
+/// t493 unique-output: a declared function's injective licenses no decomposition. `f(X)`
+/// against `f(value)` of a total function declared `injective` is kept as the pair itself, not
+/// bound by `X = value`: another argument may give `f` the same value. (Under the
+/// injectivity-axiom reading the pattern matched with that binding.)
 #[test]
-fn decomposes_matching_injective_functions_during_rewriting() {
+fn keeps_matching_injective_functions_undecomposed_during_rewriting() {
     let symbol = injective_function();
     let variable = variable("X", sort());
     let value = domain_value(sort(), "value");
     let pattern = application(symbol.clone(), Term::variable(variable.clone()));
-    let subject = application(symbol, value.clone());
+    let subject = application(symbol, value);
 
     assert_eq!(
         match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject),
-        MatchResult::Success(Substitution::from([(variable, value)]))
+        MatchResult::Indeterminate {
+            substitution: Substitution::new(),
+            remainder: vec![(pattern, subject)],
+        }
     );
 }
 
@@ -706,7 +713,10 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
 /// B3: `injective` on a declared function that also carries `anywhere` does not make the
 /// matcher compare its applications by arguments. The `anywhere` equation makes `f(s(z))` equal
 /// `f(z)`, so the pattern `f(z)` is not refuted against the subject `f(s(z))` by the clash of
-/// `z` with `s(z)`; without `anywhere` the declared `injective` still decides.
+/// `z` with `s(z)`. Re-expected for `g`, the same declaration without `anywhere`, with its
+/// cause: t493 unique-output: a declared function's injective licenses no decomposition, so
+/// `g(z)` against `g(s(z))` is not refuted by that clash either. (Under the injectivity-axiom
+/// reading the declared `injective` decided it as a clash.)
 #[test]
 fn injective_anywhere_function_is_not_decomposed_by_the_matcher() {
     let syntax = parse_definition(
@@ -756,15 +766,16 @@ fn injective_anywhere_function_is_not_decomposed_by_the_matcher() {
             matches!(result, MatchResult::Indeterminate { .. }),
             "{mode:?}: f(s(z)) equals f(z) by the anywhere equation: {result:?}"
         );
-        assert!(matches!(
-            match_terms_in_definition(
-                mode,
-                &definition,
-                &application("g", z.clone()),
-                &application("g", s_z.clone()),
-            ),
-            MatchResult::Failed(FailReason::DifferentSymbols(..))
-        ));
+        let result = match_terms_in_definition(
+            mode,
+            &definition,
+            &application("g", z.clone()),
+            &application("g", s_z.clone()),
+        );
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. }),
+            "{mode:?}: g's injective licenses no clash: {result:?}"
+        );
     }
 }
 
