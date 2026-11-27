@@ -349,7 +349,10 @@ pub enum HeadRole {
     /// `anywhere` and not a declared `function`: an application denotes the value of its normal
     /// form under the definition's equations, and its root is that value's root only when the
     /// application is a normal form. The equations identify applications with different
-    /// arguments, so the role carries no injectivity.
+    /// arguments, so the role carries no injectivity. The role is operational (the equations
+    /// fire, are paired and cached); a normal form's root and arguments are those of a value
+    /// apart from the others only where [`SymbolAttributes::has_rigid_normal_forms`] holds, never
+    /// for a plain symbol.
     EquationHead,
     /// A computed or injective symbol. `declared` is the KORE `function` attribute, as distinct from a symbol
     /// that is total only because it is `functional`; `injective` is the declared attribute,
@@ -651,7 +654,8 @@ impl SymbolAttributes {
     /// function is [`HeadRole::Uninterpreted`];
     /// otherwise an `anywhere` symbol that is not a declared function is an
     /// [`HeadRole::EquationHead`], whatever its `constructor` attribute, because the definition's
-    /// own equations identify its applications, which contradicts freeness;
+    /// own equations identify its applications, which contradicts freeness (a plain one is an
+    /// equation head without rigid normal forms, [`Self::has_rigid_normal_forms`]);
     /// otherwise a `constructor` or `sortInjection` symbol is a [`HeadRole::FreeConstructor`];
     /// otherwise a declared function or injective symbol is a [`HeadRole::Function`], whose
     /// injectivity counts only without `anywhere` or algebraic axioms;
@@ -716,6 +720,27 @@ impl SymbolAttributes {
             // `injective{}()` on a plain symbol states nothing; one way is a written sentence.
             SymbolType::Plain => HeadRole::Plain,
         }
+    }
+
+    /// An [`HeadRole::EquationHead`] whose normal forms are rigid: a normal-form application
+    /// denotes a value apart from every other normal form, so its root and arguments decide
+    /// equality. The role is operational (the head's equations fire, the critical-pair check
+    /// pairs them, a normal form is cached); rigidity is semantic, and the role alone does not
+    /// give it.
+    ///
+    /// A plain symbol ([`SymbolType::Plain`]) with `anywhere` (alone, with `total`, or with
+    /// `injective`) is an equation head that is never rigid: `anywhere{}()` adds no sentence
+    /// (`kk:t490`), and a symbol under no axiom is any relation, so two of its applications to
+    /// which no equation applies may still denote one value, or the value of another root. That
+    /// no equation applies is an absence, from which no distinctness follows. Outside firing its
+    /// equations, pairing them and caching, such an application is read as a plain application
+    /// is ([`HeadRole::Plain`]): no refutation, no decomposition, no value claim. The root
+    /// classifier (`term::head::classify`) consults this, as does every other reader of the
+    /// role as rigidity.
+    #[inline]
+    #[must_use]
+    pub fn has_rigid_normal_forms(&self) -> bool {
+        self.head_role() == HeadRole::EquationHead && !self.is_plain()
     }
 
     /// The declaration as written, every field including the flags [`Self::head_role`] folds:
@@ -1089,8 +1114,8 @@ impl TermAttributes {
     }
 
     /// False when some node of this term is a variable, a conjunction, a map, list or set, or an
-    /// application of a symbol whose role is neither [`HeadRole::FreeConstructor`] nor
-    /// [`HeadRole::EquationHead`]: such a term is not rigid ([`rigid_apart_skeleton_hash`]
+    /// application of a symbol whose role is neither [`HeadRole::FreeConstructor`] nor an
+    /// equation head with rigid normal forms ([`SymbolAttributes::has_rigid_normal_forms`]): such a term is not rigid ([`rigid_apart_skeleton_hash`]
     /// gives `None`) and has no key header (`has_key_header`). True says only that no node has
     /// one of those kinds. See `may_be_rigid`, which `Term::allocate` stores here.
     pub(crate) fn may_be_rigid(&self) -> bool {
@@ -2008,7 +2033,17 @@ impl Term {
             "the evaluated mark is certified only on an equation-head or overloaded application \
              whose arguments carry the mark"
         );
-        self.marked_evaluated(certificate.certifies_values())
+        // The mark caches that no equation applies, which is operational. It certifies a value
+        // only at a head whose normal forms are rigid: a plain `anywhere` application to which
+        // no equation applies may still denote another normal form's value (`kk:t490`).
+        let rigid = match self.kind() {
+            TermKind::Application { symbol, .. } => {
+                symbol.attributes.head_role() != HeadRole::EquationHead
+                    || symbol.attributes.has_rigid_normal_forms()
+            }
+            _ => true,
+        };
+        self.marked_evaluated(certificate.certifies_values() && rigid)
     }
 
     /// Return this term with the `evaluated` bit set, without the simplifier's certificate: a
@@ -2728,10 +2763,12 @@ fn has_macro_or_alias(kind: &TermKind) -> bool {
 
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
 /// injection, or an application of a symbol whose role is [`HeadRole::FreeConstructor`] or
-/// [`HeadRole::EquationHead`], and every child's stored attribute holds. By induction over the
-/// term, the stored attribute is false exactly when some node of the term has another kind or
-/// role: a variable, a conjunction, a collection, or an application of a function, residual or
-/// uninterpreted symbol.
+/// that is an equation head with rigid normal forms
+/// ([`SymbolAttributes::has_rigid_normal_forms`]), and every child's stored attribute holds. By
+/// induction over the term, the stored attribute is false exactly when some node of the term has
+/// another kind or role: a variable, a conjunction, a collection, or an application of a
+/// function, residual, uninterpreted or plain symbol, a plain `anywhere` one included, whose root
+/// the classifier never fixes as a value.
 ///
 /// Those are the nodes at which the walks of [`rigid_apart_skeleton_hash`] and `has_key_header`
 /// stop with `None` and `false`: the root classification (`head::classify`) gives a variable
@@ -2748,12 +2785,11 @@ fn may_be_rigid(kind: &TermKind) -> bool {
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            matches!(
-                symbol.attributes.head_role(),
-                HeadRole::FreeConstructor | HeadRole::EquationHead
-            ) && arguments
-                .iter()
-                .all(|argument| argument.attributes().may_be_rigid)
+            (symbol.attributes.head_role() == HeadRole::FreeConstructor
+                || symbol.attributes.has_rigid_normal_forms())
+                && arguments
+                    .iter()
+                    .all(|argument| argument.attributes().may_be_rigid)
         }
         TermKind::Variable(_)
         | TermKind::And(..)
@@ -5670,12 +5706,26 @@ mod tests {
         assert_eq!(role("injectiveOnly"), HeadRole::Plain);
         assert!(plain("injectiveOnly"));
         // `anywhere{}()` alone keeps the equation-head role (its anywhere rules are equations of
-        // it) and states no value: the symbol is plain, computed only as a shape.
+        // it) and states no value: the symbol is plain, computed only as a shape, and its normal
+        // forms are never rigid (`kk:t490`: `anywhere` adds no sentence).
         assert_eq!(role("anywhereOnly"), HeadRole::EquationHead);
         assert!(plain("anywhereOnly"));
         let attributes = &definition.symbols()["anywhereOnly"].attributes;
         assert!(attributes.is_computed());
         assert!(!attributes.exactly_one_value());
+        assert!(!attributes.has_rigid_normal_forms());
+        // Contrast: with `functional{}()` or `constructor{}()` beside `anywhere{}()` the equation
+        // head's normal forms are rigid.
+        assert!(
+            definition.symbols()["wrap"]
+                .attributes
+                .has_rigid_normal_forms()
+        );
+        assert!(
+            definition.symbols()["anywhereConstructor"]
+                .attributes
+                .has_rigid_normal_forms()
+        );
         // Contrast: `functional{}()` beside `injective{}()` is not plain.
         assert!(!plain("injectiveFunctional"));
     }

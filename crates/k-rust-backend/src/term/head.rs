@@ -264,6 +264,30 @@ impl NormalEvidence {
         Self(Source::ScannedPattern)
     }
 
+    /// Whether this evidence fixes the root of the equation-head `application`. At a head with
+    /// rigid normal forms (`SymbolAttributes::has_rigid_normal_forms`) every source does. At a
+    /// head without them (a plain `anywhere` symbol) a normal form's root is not the root of a
+    /// value apart from the others, so only the sources that name the root an equation is tried
+    /// on, which fire or pair its equations and claim nothing of a value, fix it: the
+    /// application an equation is tried on (`Given`), the instance-normal scan's subject
+    /// (`ScannedSubject`), and the critical-pair join's settled root (`Settled`). Every source
+    /// read as a value or as a pattern's root against values (`Certified`, `InstanceNormal`,
+    /// `AsWritten`, `ScannedPattern`) leaves it open, as a plain application is.
+    #[must_use]
+    fn fixes(self, application: &Term) -> bool {
+        let TermKind::Application { symbol, .. } = application.kind() else {
+            unreachable!("an equation-head root is an application");
+        };
+        symbol.attributes.has_rigid_normal_forms()
+            || match self.0 {
+                Source::Given | Source::ScannedSubject | Source::Settled => true,
+                Source::AsWritten
+                | Source::Certified
+                | Source::InstanceNormal
+                | Source::ScannedPattern => false,
+            }
+    }
+
     /// Whether this is evidence about the value the application denotes: every source but a
     /// left-hand side read as written or by its root in the instance-normal scan.
     #[must_use]
@@ -576,8 +600,8 @@ fn classify(term: &Term, equation_head: impl FnOnce() -> Option<NormalEvidence>)
         Shape::Application(role) => match role {
             HeadRole::FreeConstructor => fixed(FixedRoot::FreeConstructor),
             HeadRole::EquationHead => match equation_head() {
-                Some(evidence) => fixed(FixedRoot::EquationHead(evidence)),
-                None => Head::Open(Open::EquationHead),
+                Some(evidence) if evidence.fixes(term) => fixed(FixedRoot::EquationHead(evidence)),
+                Some(_) | None => Head::Open(Open::EquationHead),
             },
             HeadRole::Function {
                 injective,

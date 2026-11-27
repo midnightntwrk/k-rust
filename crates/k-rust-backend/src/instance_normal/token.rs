@@ -85,6 +85,15 @@ impl InstanceNormal {
                 HeadRole::FreeConstructor => {
                     Self::of_free_constructor(term, NormalSubterms::of(term, subterm))
                 }
+                // An equation head without rigid normal forms (a plain `anywhere` symbol) is read
+                // as a plain application is: no token, since a token is evidence that the root is
+                // a value's root (`kk:t490`).
+                HeadRole::EquationHead
+                    if matches!(term.kind(), TermKind::Application { symbol, .. }
+                        if !symbol.attributes.has_rigid_normal_forms()) =>
+                {
+                    None
+                }
                 HeadRole::EquationHead => {
                     let untainted = definition.value_claims().admit_at(
                         definition,
