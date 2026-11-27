@@ -54,6 +54,10 @@
 //! is a theorem of the executable ones: a definition where a backend call stops or an evaluation
 //! contradicts a `total` declaration gets no guarantee and is counted, not judged, and the
 //! instances of a `symbolic` equation, which never applies to a ground term, are not judged.
+//! Whether a definition is outside P2 is a fact of the definition, not of the backend: besides
+//! the backend's evaluation reaching a `total` symbol undefined, the oracle's own evaluator
+//! (`checks::oracle_outside_totality`) judges it, as for the probes, since the backend may leave
+//! the violating term unevaluated. That is the one judgement the second engine makes here.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -1674,6 +1678,17 @@ pub(super) fn check_definition(label: &str, definition: &Definition, rng: &mut R
     match (backend(definition), backend(&reversed)) {
         (Ok(loaded), Ok(reordered)) => {
             let mut tally = check_axioms(label, &loaded, Some(&reordered), rng);
+            // A definition with a `total` symbol undefined on defined arguments is outside the
+            // contract (P2) whether or not the backend's evaluation reaches the violation: the
+            // oracle's evaluator judges it, as for the probes, and no claim of the backend
+            // enters that judgement. A generator of its own keeps the harness's draws unchanged.
+            if tally.outside_termination == 0
+                && tally.outside_totality == 0
+                && super::checks::oracle_outside_totality(definition, &mut Rng(rng.0))
+            {
+                tally.outside_totality = 1;
+                tally.failures.clear();
+            }
             // The sorts with an element in every model are the oracle's on this definition too
             // (`checks::inhabitation_failures`), collections included.
             for failure in super::checks::inhabitation_failures(definition, &loaded) {

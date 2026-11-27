@@ -1571,13 +1571,31 @@ pub(super) fn templates() -> Vec<(String, Definition, Vec<Pat>)> {
 
 /// The claim-dependent refutation probe: `f(X) = c1 requires isH1(h(2))` beside `f(X) = c2`,
 /// where the total `isH1` is `true` on `h(1)` and `false` otherwise (`owise`). Refuting the pair
-/// needs `h(2)` to be a value other than `h(1)`: a claim about `h`, which the pair itself
-/// withdraws (T-sym, through the `requires`).
+/// needs `h(2)` to be a value other than `h(1)`. Here `h` is a value production, a plain
+/// `anywhere{}()` head, whose `anywhere{}()` adds no sentence
+/// (kk:t490-anywhere-symbol-attribute): `h(1)` and `h(2)` are not known apart, so no check
+/// refutes the pair, with claims or without. [`claim_dependent_at_a_rigid_head`] is the contrast.
 pub(super) fn claim_dependent() -> Definition {
-    Definition::new(&["A", "B"])
+    claim_dependent_with(false)
+}
+
+/// [`claim_dependent`] with `h` a rigid head ([`Definition::rigid_head`]): refuting the pair
+/// needs `h(2)` to be a value other than `h(1)`, a claim about `h`, which the pair itself
+/// withdraws (T-sym, through the `requires`). Not part of any corpus.
+pub(super) fn claim_dependent_at_a_rigid_head() -> Definition {
+    claim_dependent_with(true)
+}
+
+fn claim_dependent_with(rigid: bool) -> Definition {
+    let definition = Definition::new(&["A", "B"])
         .constructor("c1", &[], "B")
-        .constructor("c2", &[], "B")
-        .head("h", &["Int"], "A")
+        .constructor("c2", &[], "B");
+    let definition = if rigid {
+        definition.rigid_head("h", &["Int"], "A")
+    } else {
+        definition.head("h", &["Int"], "A")
+    };
+    definition
         .total_function("isH1", &["A"], "Bool")
         .equation(app("isH1", vec![app("h", vec![int(1)])]), boolean(true))
         .full(
@@ -1601,13 +1619,35 @@ pub(super) fn claim_dependent() -> Definition {
 /// (`owise`), and `g(1) = d` beside `g(1) = g(2)`. Refuting `f`'s pair needs `g(2)` to be a value
 /// other than `d`, a claim about `g` that `g`'s own pair withdraws: every model has
 /// `g(2) = g(1) = d`, so `isD(g(2))` holds, `f(X)` is both `hv(1)` and `hv(2)`, and `hv(1) =
-/// hv(2)`. So `hv` must keep no claim.
+/// hv(2)`. So `hv` must keep no claim. Here `g` and `hv` are value productions, plain
+/// `anywhere{}()` heads (kk:t490-anywhere-symbol-attribute): `g(2)` is not known apart from `d`,
+/// so no check refutes `f`'s pair, with claims or without.
+/// [`withdrawn_claim_refutation_at_rigid_heads`] is the contrast.
 pub(super) fn withdrawn_claim_refutation() -> Definition {
-    Definition::new(&["A", "B"])
+    withdrawn_claim_refutation_with(false)
+}
+
+/// [`withdrawn_claim_refutation`] with `g` and `hv` rigid heads ([`Definition::rigid_head`]):
+/// `g(2)` is a value other than `d` unless `g`'s own pair withdraws the claim. Not part of any
+/// corpus.
+pub(super) fn withdrawn_claim_refutation_at_rigid_heads() -> Definition {
+    withdrawn_claim_refutation_with(true)
+}
+
+fn withdrawn_claim_refutation_with(rigid: bool) -> Definition {
+    let definition = Definition::new(&["A", "B"])
         .constructor("d", &[], "A")
-        .constructor("cb", &[], "B")
-        .head("g", &["Int"], "A")
-        .head("hv", &["Int"], "S")
+        .constructor("cb", &[], "B");
+    let definition = if rigid {
+        definition
+            .rigid_head("g", &["Int"], "A")
+            .rigid_head("hv", &["Int"], "S")
+    } else {
+        definition
+            .head("g", &["Int"], "A")
+            .head("hv", &["Int"], "S")
+    };
+    definition
         .total_function("isD", &["A"], "Bool")
         .equation(app("isD", vec![cons("d")]), boolean(true))
         .full(
@@ -1870,17 +1910,40 @@ pub(super) fn chain_across_priorities(definition: Definition) -> (Definition, Ve
 
 /// One self pair over a map with nothing else that fails to join: `pick(K |-> V M) = hv(K)`,
 /// with the value production `hv : Int -> S`. A map with two entries matches the left-hand side
-/// in two ways, with `hv` of each key, two values the backend keeps apart unless the self pair
+/// in two ways, with `hv` of each key, two values a rigid `hv` keeps apart unless the self pair
 /// withdraws them; with `ensures`, `pick(K |-> V M) = hv(1) ensures K <Int 3`, which is `hv(1)`
 /// on one matching of `1 |-> V 5 |-> V'` and `\bottom` on the other (a bound rather than one
 /// key, so that most maps of two entries the harness draws have the two matchings). Beside
 /// other pairs that do not join, the full check would still name one of those, so the self pair
 /// stands alone.
+///
+/// Here `hv` is a value production, a plain `anywhere{}()` head, whose `anywhere{}()` adds no
+/// sentence (kk:t490-anywhere-symbol-attribute), so its applications are not known apart: no
+/// claim keeps `hv(1)` and `hv(2)` apart, whatever the self pair does (with `ensures`, `hv(1)`
+/// beside `\bottom` still contradicts). [`isolated_self_pair_at_a_rigid_head`] is the contrast.
 pub(super) fn isolated_self_pair(definition: Definition, ensures: bool) -> Definition {
-    let definition = definition
-        .with_collections()
-        .head("hv", &["Int"], "S")
-        .head("pick", &["Map"], "S");
+    isolated_self_pair_with(
+        definition.with_collections().head("hv", &["Int"], "S"),
+        ensures,
+    )
+}
+
+/// [`isolated_self_pair`] with `hv` a rigid head ([`Definition::rigid_head`]), whose two values
+/// the backend keeps apart unless the self pair withdraws them. Not part of any corpus.
+pub(super) fn isolated_self_pair_at_a_rigid_head(
+    definition: Definition,
+    ensures: bool,
+) -> Definition {
+    isolated_self_pair_with(
+        definition
+            .with_collections()
+            .rigid_head("hv", &["Int"], "S"),
+        ensures,
+    )
+}
+
+fn isolated_self_pair_with(definition: Definition, ensures: bool) -> Definition {
+    let definition = definition.head("pick", &["Map"], "S");
     let lhs = app("pick", vec![map_entry(int_var("VarK"), var("VarV", "Mv"))]);
     if ensures {
         definition.full(

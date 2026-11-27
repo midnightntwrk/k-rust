@@ -170,6 +170,11 @@ pub(super) struct Definition {
     /// withdraw its claims by the same rules as an unhooked head's (a hook fixes the
     /// interpretation of a function, not of an equation head).
     pub(super) hooked_heads: Vec<String>,
+    /// The equation heads written `anywhere{}(), functional{}()` ([`Definition::rigid_head`]):
+    /// `functional{}()` gives every application exactly one value, so the head is no plain
+    /// symbol and its normal forms are rigid. Only the contrasts of the tests that need a rigid
+    /// head declare one; the random generation path never does.
+    pub(super) rigid_heads: Vec<String>,
     /// Whether the hooked function `selA : Bool A A -> A` is declared, hooked to `KEQUAL.ite`,
     /// whose builtin the evaluator applies before any equation and which has a written meaning
     /// (`confluence/hooks.rs`). For the axiom-instance harness only (`axioms`).
@@ -361,6 +366,23 @@ impl Definition {
 
     /// An equation head declared `total`.
     pub(super) fn total_head(self, name: &str, arguments: &[&str], result: &str) -> Self {
+        self.symbol(
+            name,
+            arguments,
+            result,
+            Kind::Head {
+                value_production: false,
+                total: true,
+            },
+        )
+    }
+
+    /// An equation head written `anywhere{}(), functional{}()`: total, and not plain, so its
+    /// normal forms are rigid, unlike those of [`Self::head`] and [`Self::total_head`], whose
+    /// `anywhere{}()` adds no sentence (kk:t490-anywhere-symbol-attribute). For the contrasts
+    /// that keep a verdict resting on rigidity; the random generation path never calls it.
+    pub(super) fn rigid_head(mut self, name: &str, arguments: &[&str], result: &str) -> Self {
+        self.rigid_heads.push(name.into());
         self.symbol(
             name,
             arguments,
@@ -720,6 +742,9 @@ impl Definition {
                     if value_production {
                         attributes.push_str(", value-production{}()");
                     }
+                    if self.rigid_heads.contains(&symbol.name) {
+                        attributes.push_str(", functional{}()");
+                    }
                     attributes
                 }
                 Kind::Function { total } => {
@@ -754,9 +779,11 @@ impl Definition {
                 sort_kore(&symbol.result)
             )
             .unwrap();
-            if let Kind::Head { total: true, .. } = symbol.kind {
+            if let Kind::Head { total: true, .. } = symbol.kind
+                && !self.rigid_heads.contains(&symbol.name)
+            {
                 // Every application of a total head has exactly one value: the one-value
-                // sentence at the head's sorts.
+                // sentence at the head's sorts (a rigid head's `functional{}()` states it).
                 let result = sort_kore(&symbol.result);
                 writeln!(
                     source,

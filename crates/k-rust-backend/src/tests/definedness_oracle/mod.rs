@@ -676,49 +676,123 @@ fn an_equation_on_a_hooked_collection_agrees_with_the_hook_where_claims_are_kept
 
 /// A definition without a model is judged without the equations that show it has none
 /// (`axioms::check_with_a_model`): `g(5) = c1` beside `g(5) = c2` has no model, and beside it a
-/// map self pair (`generator::isolated_self_pair`) whose claims the load must withdraw. With the
-/// self pair dropped from the check (`drop_several_matches`), `hv` keeps a false claim, which
-/// the harness sees only once `g`'s refuted equation is dropped.
+/// map self pair whose claims the load must withdraw. With the self pair dropped from the check
+/// (`drop_several_matches`), a rigid `hv` (`generator::isolated_self_pair_at_a_rigid_head`)
+/// keeps a false claim, which the harness sees only once `g`'s refuted equation is dropped. With
+/// `hv` a plain value production (`generator::isolated_self_pair`) there is no such claim to
+/// see: `anywhere{}()` adds no sentence (kk:t490-anywhere-symbol-attribute), so `hv(0)` and
+/// `hv(1)` are not known apart, and the reduced definition is judged without a failure.
 #[test]
 fn a_definition_without_a_model_is_judged_without_the_equations_that_show_it() {
     use crate::confluence::switches::{self, Switches};
     use language::{app, cons, int};
     on_large_stack(|| {
-        let definition = generator::isolated_self_pair(
-            Definition::new(&["A"])
+        for rigid in [false, true] {
+            let base = Definition::new(&["A"])
                 .constructor("c1", &[], "A")
                 .constructor("c2", &[], "A")
                 .head("g", &["Int"], "A")
                 .equation(app("g", vec![int(5)]), cons("c1"))
-                .equation(app("g", vec![int(5)]), cons("c2")),
-            false,
-        );
-        let label = "no model beside a self pair";
-        let tally = axioms::check_with_a_model(label, &definition, &mut Rng(DEFAULT_SEED));
-        assert_eq!(
-            (tally.without_model, tally.judged_without_model),
-            (1, 1),
-            "{}",
-            tally.summary(label)
-        );
-        assert!(tally.failures.is_empty(), "{}", tally.failures.join("\n"));
-        let switches = Switches {
-            drop_several_matches: true,
-            ..Switches::default()
-        };
-        let whole = switches::with(switches, || {
-            axioms::check_definition(label, &definition, &mut Rng(DEFAULT_SEED))
-        });
-        assert_eq!(whole.without_model, 1, "{}", whole.summary(label));
-        assert!(whole.failures.is_empty(), "{}", whole.failures.join("\n"));
-        let reduced = switches::with(switches, || {
-            axioms::check_with_a_model(label, &definition, &mut Rng(DEFAULT_SEED))
-        });
-        assert!(
-            !reduced.failures.is_empty(),
-            "the false claim on hv went unnoticed: {}",
-            reduced.summary(label)
-        );
+                .equation(app("g", vec![int(5)]), cons("c2"));
+            let definition = if rigid {
+                generator::isolated_self_pair_at_a_rigid_head(base, false)
+            } else {
+                generator::isolated_self_pair(base, false)
+            };
+            let label = &format!("no model beside a self pair (rigid {rigid})");
+            let tally = axioms::check_with_a_model(label, &definition, &mut Rng(DEFAULT_SEED));
+            assert_eq!(
+                (tally.without_model, tally.judged_without_model),
+                (1, 1),
+                "{}",
+                tally.summary(label)
+            );
+            assert!(tally.failures.is_empty(), "{}", tally.failures.join("\n"));
+            let switches = Switches {
+                drop_several_matches: true,
+                ..Switches::default()
+            };
+            let whole = switches::with(switches, || {
+                axioms::check_definition(label, &definition, &mut Rng(DEFAULT_SEED))
+            });
+            assert_eq!(whole.without_model, 1, "{}", whole.summary(label));
+            assert!(whole.failures.is_empty(), "{}", whole.failures.join("\n"));
+            let reduced = switches::with(switches, || {
+                axioms::check_with_a_model(label, &definition, &mut Rng(DEFAULT_SEED))
+            });
+            let hv0 = app("hv", vec![int(0)]);
+            let token = switches::with(switches, || {
+                checks::token(&definition, &hv0).expect("the definition loads")
+            });
+            if rigid {
+                assert!(token, "the rigid hv(0) gets no token");
+                assert!(
+                    !reduced.failures.is_empty(),
+                    "the false claim on hv went unnoticed: {}",
+                    reduced.summary(label)
+                );
+            } else {
+                assert!(!token, "the plain hv(0) gets a token");
+                assert!(
+                    reduced.failures.is_empty(),
+                    "{}",
+                    reduced.failures.join("\n")
+                );
+            }
+        }
+    });
+}
+
+/// The axiom-instance harness judges P2 through the oracle's evaluator, not through the
+/// backend's evaluation: `e(f(X)) = m(1 /Int 0)` with `e` total makes `e(f(c))` undefined on
+/// the defined `f(c)` (the probe "round 7 total head of another equation"), so the definition
+/// has no model and is outside P2, though the backend leaves `e(f(c))` unevaluated and so never
+/// reaches the violation. Beside it, `e(f(X)) = m(1 /Int 1)` has a model (every `e(f(_))` is
+/// `m(1)`), so it is inside P2 and its instances are judged (the backend leaves them undecided).
+/// With `f` a constructor, whose applications the backend evaluates under `e`, the definition
+/// with a model is compared instance by instance.
+#[test]
+fn the_axiom_harness_judges_totality_with_the_oracles_evaluator() {
+    use language::{app, div, int, var};
+    on_large_stack(|| {
+        for (divisor, constructor, outside) in
+            [(0, false, true), (1, false, false), (1, true, false)]
+        {
+            let definition = Definition::new(&["A"])
+                .constructor("c", &[], "A")
+                .constructor("m", &["Int"], "A")
+                .total_head("e", &["A"], "A");
+            let definition = if constructor {
+                definition.constructor("f", &["A"], "A")
+            } else {
+                definition.head("f", &["A"], "A")
+            };
+            let definition = definition.equation(
+                app("e", vec![app("f", vec![var("VarX", "A")])]),
+                app("m", vec![div(int(1), int(divisor))]),
+            );
+            assert_eq!(
+                checks::oracle_outside_totality(&definition, &mut Rng(DEFAULT_SEED)),
+                outside
+            );
+            let label = &format!(
+                "a total head of another equation, 1 /Int {divisor}, constructor {constructor}"
+            );
+            let tally = axioms::check_with_a_model(label, &definition, &mut Rng(DEFAULT_SEED));
+            assert!(tally.failures.is_empty(), "{}", tally.failures.join("\n"));
+            assert_eq!(
+                tally.outside_totality,
+                usize::from(outside),
+                "{}",
+                tally.summary(label)
+            );
+            if !outside {
+                assert!(tally.instances > 0, "{}", tally.summary(label));
+            }
+            if constructor {
+                assert!(tally.compared > 0, "{}", tally.summary(label));
+            }
+        }
     });
 }
 

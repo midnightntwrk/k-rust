@@ -658,6 +658,16 @@ pub(super) fn deadline() -> crate::stop::DeadlineGuard {
     )
 }
 
+/// Whether the loaded `definition` gives the ground `pattern` an instance-normal token
+/// (`BackendDefinition::instance_normal`): a normal form it keeps apart from every other.
+pub(super) fn token(definition: &Definition, pattern: &Pat) -> Result<bool, String> {
+    let backend = backend(definition)?;
+    let mut universe = Universe::new(definition);
+    let id = universe.ground(pattern);
+    let sort = universe.sort_name(universe.sort_of(id)).to_owned();
+    claims(&backend, &universe.kore(id), &sort).map(|found| found.token)
+}
+
 /// The claims the backend makes about one ground term.
 struct Claims {
     token: bool,
@@ -1409,6 +1419,35 @@ fn judge_instance(
     }
 }
 
+/// Whether the oracle's evaluator finds, among `roots` and their subterms, a total symbol
+/// undefined on defined arguments ([`Universe::violates_totality`]): a violation of P2.
+fn reaches_totality_violation(universe: &mut Universe<'_>, roots: &[Id]) -> bool {
+    let mut found = false;
+    for id in roots {
+        let mut subterms = vec![*id];
+        while let Some(term) = subterms.pop() {
+            found |= universe.violates_totality(term);
+            subterms.extend(universe.children(term));
+        }
+    }
+    found
+}
+
+/// Whether `definition` is outside P2 as the oracle's evaluator judges it, on the ground terms
+/// the oracle asks a definition about with no probe term ([`queries`]: instances of every
+/// equation's left-hand side, applications of the heads and functions to explored values, and
+/// their subterms). The probes judge P2 the same way ([`ask_probes`]). The evaluator has no
+/// maps or sets, so a definition with collections is judged by nothing here.
+pub(super) fn oracle_outside_totality(definition: &Definition, rng: &mut Rng) -> bool {
+    if definition.collections {
+        return false;
+    }
+    let mut universe = Universe::new(definition);
+    let values = values(&mut universe, rng);
+    let asked = queries(&mut universe, &values, &[], rng);
+    reaches_totality_violation(&mut universe, &asked)
+}
+
 /// Asks the loaded `definition` about the probe terms `probes`: for each whose evaluation under
 /// `->E` ends, in order, whether it keeps its `\ceil` obligation and whether it gets a token. A
 /// probe's expectation is stated inside the preconditions P0 and P2, or about the violation of
@@ -1441,14 +1480,8 @@ pub(super) fn ask_probes(
             asked.insert(0, *id);
         }
     }
-    for id in asked.clone() {
-        let mut subterms = vec![id];
-        while let Some(term) = subterms.pop() {
-            if universe.violates_totality(term) {
-                tally.outside_totality = 1;
-            }
-            subterms.extend(universe.children(term));
-        }
+    if reaches_totality_violation(&mut universe, &asked) {
+        tally.outside_totality = 1;
     }
     let mut answers = HashMap::new();
     for id in asked {

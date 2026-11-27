@@ -5,7 +5,11 @@
 //! switches the harness cannot. A switch whose test still passes is a test that cannot see its
 //! class.
 
-use super::{DEFAULT_CASES, DEFAULT_SEED, Rng, checks::check_definition};
+use super::{
+    DEFAULT_CASES, DEFAULT_SEED, Rng,
+    checks::check_definition,
+    language::{Definition, Pat},
+};
 use crate::confluence::switches::{self, Switches};
 
 /// The failures of the V9 and memo run (templates and random definitions) under `switches`.
@@ -48,9 +52,14 @@ fn unifier_failures(switches: Switches) -> Vec<String> {
 /// Refuting the pair needs `h(2)` to be a value other than `h(1)`, so that the `owise` equation
 /// applies: a claim about `h`, which the pair itself withdraws (T-sym, through the `requires`).
 /// The check runs with every claim withheld, so it does not refute the pair, and `h` must be
-/// tainted.
-fn claim_dependent_failures(switches: Switches) -> Vec<String> {
-    let definition = super::generator::claim_dependent();
+/// tainted. `rigid` makes `h` a rigid head (`generator::claim_dependent_at_a_rigid_head`);
+/// otherwise it is a plain value production, whose applications are not known apart.
+fn claim_dependent_failures_at(rigid: bool, switches: Switches) -> Vec<String> {
+    let definition = if rigid {
+        super::generator::claim_dependent_at_a_rigid_head()
+    } else {
+        super::generator::claim_dependent()
+    };
     switches::with(switches, || {
         let (mut tally, verdict) = check_definition("claim-dependent refutation", &definition);
         if std::env::var_os("KRUST_DEFINEDNESS_ORACLE_VERBOSE").is_some() {
@@ -67,9 +76,14 @@ fn claim_dependent_failures(switches: Switches) -> Vec<String> {
 
 /// The failures of the refutation with a withdrawn claim
 /// (`generator::withdrawn_claim_refutation`) under `switches`: `hv` keeps a claim that holds in
-/// no model unless the check refutes no pair with a claim another pair withdraws.
-fn withdrawn_claim_failures(switches: Switches) -> Vec<String> {
-    let definition = super::generator::withdrawn_claim_refutation();
+/// no model unless the check refutes no pair with a claim another pair withdraws. `rigid` makes
+/// `g` and `hv` rigid heads (`generator::withdrawn_claim_refutation_at_rigid_heads`).
+fn withdrawn_claim_failures_at(rigid: bool, switches: Switches) -> Vec<String> {
+    let definition = if rigid {
+        super::generator::withdrawn_claim_refutation_at_rigid_heads()
+    } else {
+        super::generator::withdrawn_claim_refutation()
+    };
     switches::with(switches, || match super::checks::backend(&definition) {
         Ok(backend) => {
             let tainted = backend.value_claims().tainted_symbols();
@@ -83,19 +97,124 @@ fn withdrawn_claim_failures(switches: Switches) -> Vec<String> {
     })
 }
 
+/// The contrasts at rigid heads, the ones the switches' tests run on: a refutation there rests
+/// on a claim of a rigid head, which the check must not use.
+fn rigid_claim_dependent_failures(switches: Switches) -> Vec<String> {
+    claim_dependent_failures_at(true, switches)
+}
+
+fn rigid_withdrawn_claim_failures(switches: Switches) -> Vec<String> {
+    withdrawn_claim_failures_at(true, switches)
+}
+
 #[test]
 fn a_refutation_with_a_claim_another_pair_withdraws_taints_the_head() {
     super::on_large_stack(|| {
-        let failures = withdrawn_claim_failures(Switches::default());
-        assert!(failures.is_empty(), "{}", failures.join("\n"));
+        for rigid in [false, true] {
+            let failures = withdrawn_claim_failures_at(rigid, Switches::default());
+            assert!(
+                failures.is_empty(),
+                "rigid {rigid}: {}",
+                failures.join("\n")
+            );
+        }
     });
 }
 
 #[test]
 fn the_claim_dependent_refutation_probe_taints_the_head() {
     super::on_large_stack(|| {
-        let failures = claim_dependent_failures(Switches::default());
+        for rigid in [false, true] {
+            let failures = claim_dependent_failures_at(rigid, Switches::default());
+            assert!(
+                failures.is_empty(),
+                "rigid {rigid}: {}",
+                failures.join("\n")
+            );
+        }
+    });
+}
+
+/// Whether the definition gives the ground `pattern` an instance-normal token under `switches`.
+fn token_under(switches: Switches, definition: &Definition, pattern: &Pat) -> bool {
+    switches::with(switches, || {
+        super::checks::token(definition, pattern).expect("the definition loads")
+    })
+}
+
+/// kk:t490-anywhere-symbol-attribute: `anywhere{}()` adds no sentence, so a plain head's
+/// applications that no equation reduces are not known apart. A head with no equation shows it
+/// in isolation: the value production's `h(2)` gets no token, the rigid head's does.
+#[test]
+fn a_plain_heads_applications_are_not_known_apart_kk_t490_anywhere_symbol_attribute() {
+    use super::language::{app, int};
+    super::on_large_stack(|| {
+        let plain = Definition::new(&["A"]).head("h", &["Int"], "A");
+        let rigid = Definition::new(&["A"]).rigid_head("h", &["Int"], "A");
+        let h2 = app("h", vec![int(2)]);
+        assert!(!token_under(Switches::default(), &plain, &h2));
+        assert!(token_under(Switches::default(), &rigid, &h2));
+    });
+}
+
+/// kk:t490-anywhere-symbol-attribute: with `h` a plain value production, the claim-dependent
+/// probe's refutation needs `h(2)` apart from `h(1)`, which no claim gives, so checking with the
+/// claims (`claims_during_check`) still refutes nothing and `h` is still tainted: the switch is
+/// invisible here because `h(2)` gets no token, with the switch or without. At a rigid head the
+/// switch keeps `h` untainted and `h(2)` gets its token
+/// ([`checking_with_claims_is_caught`]).
+#[test]
+fn checking_with_claims_changes_nothing_at_a_plain_head_kk_t490_anywhere_symbol_attribute() {
+    use super::language::{app, int};
+    super::on_large_stack(|| {
+        let switches = Switches {
+            claims_during_check: true,
+            ..Switches::default()
+        };
+        let failures = claim_dependent_failures_at(false, switches);
         assert!(failures.is_empty(), "{}", failures.join("\n"));
+        let h2 = app("h", vec![int(2)]);
+        assert!(!token_under(
+            switches,
+            &super::generator::claim_dependent(),
+            &h2
+        ));
+        assert!(token_under(
+            switches,
+            &super::generator::claim_dependent_at_a_rigid_head(),
+            &h2
+        ));
+    });
+}
+
+/// kk:t490-anywhere-symbol-attribute: with `g` and `hv` plain value productions, refuting `f`'s
+/// pair needs `g(2)` apart from `d`, which no claim gives, so neither checking with the claims
+/// (`claims_during_check`) nor discharging before the check (`discharge_before_check`) refutes
+/// it, and `hv` is tainted either way. At rigid heads both switches are caught
+/// ([`checking_with_claims_another_pair_withdraws_is_caught`],
+/// [`discharging_before_the_check_keeps_a_withdrawn_claim`]).
+#[test]
+fn a_withdrawn_claim_refutes_nothing_at_plain_heads_kk_t490_anywhere_symbol_attribute() {
+    use super::language::{app, int};
+    super::on_large_stack(|| {
+        for switches in [
+            Switches {
+                claims_during_check: true,
+                ..Switches::default()
+            },
+            Switches {
+                discharge_before_check: true,
+                ..Switches::default()
+            },
+        ] {
+            let failures = withdrawn_claim_failures_at(false, switches);
+            assert!(failures.is_empty(), "{}", failures.join("\n"));
+            assert!(!token_under(
+                switches,
+                &super::generator::withdrawn_claim_refutation(),
+                &app("g", vec![int(2)])
+            ));
+        }
     });
 }
 
@@ -154,20 +273,23 @@ mutation!(
     no_rename_apart,
     probe_failures
 );
+// The three switches below are seen only where a refutation can rest on a claim: at rigid heads.
+// At plain heads (kk:t490-anywhere-symbol-attribute) no claim keeps the applications apart, so
+// they change nothing there (the plain-head tests above).
 mutation!(
     checking_with_claims_is_caught,
     claims_during_check,
-    claim_dependent_failures
+    rigid_claim_dependent_failures
 );
 mutation!(
     checking_with_claims_another_pair_withdraws_is_caught,
     claims_during_check,
-    withdrawn_claim_failures
+    rigid_withdrawn_claim_failures
 );
 mutation!(
     discharging_before_the_check_keeps_a_withdrawn_claim,
     discharge_before_check,
-    withdrawn_claim_failures
+    rigid_withdrawn_claim_failures
 );
 
 /// The constants check's failures (`checks::junk_check`) on the two empty-sort templates
