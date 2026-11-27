@@ -784,17 +784,18 @@ module MAIN
 endmodule
 "#;
 
-/// Values the `STRING` text does not describe, which k-rust computes: `rfindString` searches
-/// "starting at a certain `index`", one of the positions `0..=lengthString` of the haystack, so
-/// a negative start or one past the end is k-rust's value, marked (`rfnd("a", -1)`, `rfnd("a",
-/// 4)`), and a start at the end is described (`rfnd("", 3)`); so is `findString` at the end
-/// (`fnd("", 3)`).
+/// No `STRING` search or substring value is marked: each edge is determined or an open point of
+/// KCore's registry, read and recorded, no class. `rfindString` from a negative start is
+/// rfind-below-zero, of default `rest`, left unevaluated (`rfnd("a", -1)`); past the end, and
+/// wherever the last occurrence at or before the start and the last at or after it differ, it
+/// is rfind-direction, whose default `at-or-before` gives the former, recorded (`rfnd("a", 4)`);
+/// `""` at the end is search-at-length, of default `rest` (`rfnd("", 3)`, `fnd("", 3)`).
 /// None of `substrString`'s pairs is marked: the empty ranges at 0 and at the length are fixed
 /// by `domains.md`'s own `replaceFirst` rule (STRING-COMMON) (`sub(0, 0)`, `sub(3, 3)`), a
 /// nonempty range inside the string is described (`sub(1, 2)`), and every other pair is an open
 /// point of KCore's registry, read and recorded, no class (`sub(1, 1)`, `sub(2, 2)`, `sub(2,
-/// 1)`, `sub(-1, 2)`, `sub(0, 5)`). Nor is `findString` off the haystack: past the end it is
-/// find-past-end, whose default `not-found` gives -1, recorded (`fnd("a", 4)`), and below 0
+/// 1)`, `sub(-1, 2)`, `sub(0, 5)`). Nor is `findString` off the haystack: past the end it is -1
+/// with no reading, since no occurrence starts there (`fnd("a", 4)`), and below 0
 /// find-negative-index, of default `rest`, left unevaluated (`fnd("a", -1)`). `findChar` has
 /// no evaluator: its prelude equations search
 /// each needle with `findString` from the same start, so a negative start reaches
@@ -808,19 +809,14 @@ endmodule
 /// kk:t172-find-out-of-range, a reading recorded; its default, `rest` for a while, is
 /// `not-found` again, which marks nothing either); `fnd("a", -1)` and `fch("a", -1)` were marked at
 /// `STRING.find` (cause: KCore's row find-negative-index, kk:t184-find-negative-index, default
-/// `rest`).
+/// `rest`); `rfnd("a", -1)` and `rfnd("a", 4)` were marked `outside-domain` at `STRING.rfind`
+/// (causes: KCore's rows rfind-below-zero, kk:t494-rfind-out-of-range, a departure decided
+/// `rest`, and rfind-direction, kk:t245-rfind-direction, default `at-or-before`, recorded).
 #[test]
 fn a_string_value_outside_its_description_is_marked() {
-    let outside = |hooks: &[&str]| {
-        hooks
-            .iter()
-            .map(|hook| mark(hook, "outside-domain"))
-            .collect::<Vec<_>>()
-    };
-    for program in [r#"rfnd("a", -1)"#, r#"rfnd("a", 4)"#] {
-        assert_marked(OUTSIDE_STRING, program, &outside(&["STRING.rfind"]));
-    }
     for unmarked in [
+        r#"rfnd("a", -1)"#,
+        r#"rfnd("a", 4)"#,
         "sub(0, 0)",
         "sub(3, 3)",
         r#"fch("a", 0)"#,

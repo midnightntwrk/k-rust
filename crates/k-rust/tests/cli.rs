@@ -8710,7 +8710,21 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
         .map(|captures| captures[1].parse::<i64>().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(expected, vec![2, 3, 5, -1, 0]);
-    assert_eq!(actual, expected);
+    // Moved: krust gave the reference's 5 and 0 too. `findString("hello", "", 5)` asks whether
+    // `""` occurs at the length (cause: KCore's row search-at-length, decided `rest`), and
+    // `findString("hello", "h", -1)` searches from a negative start (cause: KCore's row
+    // find-negative-index, a departure decided `rest`): both name no value, so krust records
+    // the reading and leaves the two applications unevaluated.
+    assert_eq!(actual, vec![2, 3, -1], "{stdout}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    for parameter in ["search-at-length", "find-negative-index"] {
+        assert!(
+            stderr.contains(&format!(
+                "took the reading rest of the open parameter {parameter}"
+            )),
+            "{parameter}: {stderr}"
+        );
+    }
 
     // substrString outside its valid indices has a value `domains.md` does not give, so it stays
     // unevaluated with the indices it was given.
@@ -8879,9 +8893,13 @@ endmodule
 
 /// `countAllOccurrences(S, "")` has no value the hook's documentation gives, and none its
 /// `domains.md` equations give by evaluation (they state `count = 1 + count` for an empty
-/// needle), so a run ends with the application unevaluated and a warning, instead of applying
-/// those equations until the native stack runs out. `replaceAll(S, "", R)` has the value its
-/// equation states, `replace(S, "", R, countAllOccurrences(S, ""))`, with the count unevaluated.
+/// needle), so a run ends with the application unevaluated, instead of applying those equations
+/// until the native stack runs out. `replaceAll(S, "", R)` has the value its equation states,
+/// `replace(S, "", R, countAllOccurrences(S, ""))`, with the count unevaluated. Moved: the run
+/// warned that the definition does not determine the count; it records the open points' `rest`
+/// instead, count-empty-needle's and search-at-length's, and at `replaceAll`
+/// replace-empty-needle's too (cause: KCore's release 4 rows count-empty-needle and
+/// replace-empty-needle, departures decided `rest`, coupled to search-at-length's `rest`).
 /// A value the definition gives by its own equation is that value (`given`: `substrString` with
 /// reversed indices, which the hook's documentation leaves open). A non-empty needle is counted
 /// and replaced. `s` and `i` hide the constants from the constant folder.
@@ -8940,12 +8958,20 @@ endmodule
         let (success, stdout, stderr) = run(program);
         assert!(success, "{program}: {stdout}{stderr}");
         assert!(stdout.contains(COUNT), "{program}: {stdout}");
-        assert!(
-            stderr.contains("hook STRING.countAllOccurrences was left unevaluated")
-                && stderr.contains("the definition does not determine its value"),
-            "{program}: {stderr}"
-        );
+        for parameter in ["count-empty-needle", "search-at-length"] {
+            assert!(
+                stderr.contains(&format!(
+                    "took the reading rest of the open parameter {parameter}"
+                )),
+                "{program}: {stderr}"
+            );
+        }
     }
+    let (_, _, stderr) = run("replace");
+    assert!(
+        stderr.contains("took the reading rest of the open parameter replace-empty-needle"),
+        "replace: {stderr}"
+    );
     let (_, stdout, _) = run("replace");
     assert!(
         stdout.contains(REPLACE) && !stdout.contains(REPLACE_ALL),
@@ -10036,7 +10062,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Int",
         &[
             &[r#""héllo""#, r#""l""#, "3"],
-            &[r#""abc""#, r#""""#, "3"],
+            &[r#""abc""#, r#""""#, "2"],
             &[r#""abc""#, r#""d""#, "0"],
         ],
     ),
@@ -10101,7 +10127,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.rfind",
         &["String", "String", "Int"],
         "Int",
-        &[&[r#""héllo""#, r#""l""#, "5"], &[r#""abc""#, r#""b""#, "0"]],
+        &[&[r#""héllo""#, r#""l""#, "3"], &[r#""abc""#, r#""d""#, "0"]],
     ),
     (
         "STRING.string2base",
@@ -10372,6 +10398,13 @@ endmodule
 /// the fold writes nothing, so it cannot disagree with the run, and those cases would only be
 /// evaluated twice; each is replaced by a determined neighbour, and the points are pinned unfolded
 /// in `kompile_passes` (`the_fold_reads_no_open_literal_and_folds_every_float_literal`).
+///
+/// String re-pin: the fold takes no reading, so it leaves `findString("abc", "", 3)` (cause:
+/// KCore's row search-at-length, decided `rest`), `rfindString("héllo", "l", 5)` and
+/// `rfindString("abc", "b", 0)` (cause: KCore's row rfind-direction, read where the last
+/// occurrence at or before the start and the last at or after it differ) as written; each is
+/// replaced by a neighbour every reading determines alike: `""` below the length, and `rfind`
+/// where both directions give one occurrence or none.
 #[test]
 fn folded_and_evaluated_applications_agree() {
     let manifest: toml::Value =
@@ -15387,22 +15420,24 @@ fn claim_report(output: &str, spec: &str, claim: &str) -> Vec<String> {
 /// (`builtin::withheld_in_proof`) says so in kprove's report: one `open value` line per hook and
 /// class, at the leaf's other reasons, naming the hook and the class, followed by one
 /// occurrence. The application is found in the leaf's configuration (a `Float2Int` tie,
-/// `float-rounding`; `rfindString` from a start past its haystack, `outside-domain`) and in its
-/// path condition (`cond-tie`, whose configuration holds none). Two applications of one hook and
-/// class make one line (`two-ties`). Only the report changes: a proven claim (`f2i-near`), a
-/// certified disproof (`f2i-wrong`), a claim whose leaves hold only determined values
-/// (`fnd-wrong`) and one whose `Float2Int` has a symbolic argument, which the proof does not
-/// evaluate and so withholds nothing from (`f2i-symbolic`), print no such line, and every
-/// verdict is the one the proof gives without the names. `findString` past its haystack
-/// (`fnd-past`) is no class but the open point find-past-end (KCore's row of
-/// kk:t172-find-out-of-range, default `not-found`): a default-mode proof takes -1 and proves
-/// it, and prints no open-value line.
+/// `float-rounding`; `String2Int` off its syntax, `outside-domain`) and in its path condition
+/// (`cond-tie`, whose configuration holds none). Two applications of one hook and class make one
+/// line (`two-ties`). Only the report changes: a proven claim (`f2i-near`), a certified disproof
+/// (`f2i-wrong`), a claim whose leaves hold only determined values (`fnd-wrong`) and one whose
+/// `Float2Int` has a symbolic argument, which the proof does not evaluate and so withholds
+/// nothing from (`f2i-symbolic`), print no such line, and every verdict is the one the proof
+/// gives without the names. `findString` past its haystack (`fnd-past`) is -1 with no reading
+/// (no occurrence starts past the length, kk:t172-find-out-of-range), and `rfindString` past it
+/// (`rfnd-past`) is no class but the open point rfind-direction, whose default `at-or-before`
+/// gives the last occurrence: a default-mode proof proves both and prints no open-value line.
 ///
-/// Moved: `fnd-outside`, `findString("abc", "b", 5)`, was the `outside-domain` case here; past
-/// the length it is find-past-end, no class, so `rfnd-outside` takes its place and `fnd-past`
-/// keeps the application as a contrast. Moved: `fnd-past` was not proven while find-past-end's
-/// default was `rest`, which names no value; it is proven (cause: KCore's final row
-/// find-past-end, default `not-found`, which gives -1).
+/// Moved: `fnd-outside`, `findString("abc", "b", 5)`, was the `outside-domain` case here, and
+/// then `rfnd-outside`, `rfindString("abc", "b", 5)`; past the length neither is a class, so
+/// `s2i-outside` takes their place and `fnd-past` and `rfnd-past` keep the applications as
+/// contrasts. Moved: `fnd-past` read find-past-end's `not-found`, recorded (cause: findString
+/// past the length is -1 with no reading); `rfnd-past`, formerly `rfnd-outside`, was undecided,
+/// `outside-domain` (cause: KCore's row rfind-direction, default `at-or-before`, recorded where
+/// the last occurrence at or before the start and the last at or after it differ).
 #[test]
 fn kprove_names_the_open_values_a_not_proven_leaf_holds() {
     let source = r#"
@@ -15410,12 +15445,13 @@ module NAMED
   imports DOMAINS
   imports FLOAT
   syntax Pgm ::= f2i(Float) | two(Float, Float) | fnd(String, Int) | rfnd(String, Int) | g(Float)
-               | r(KItem)
+               | s2i(String) | r(KItem)
   configuration <k> $PGM:Pgm </k>
   rule f2i(F) => r(Float2Int(F))
   rule two(F, G) => r(Float2Int(F) +Int Float2Int(G))
   rule fnd(S, I) => r(findString(S, "b", I))
   rule rfnd(S, I) => r(rfindString(S, "b", I))
+  rule s2i(S) => r(String2Int(S))
   rule g(F) => r(1) requires Float2Int(F) ==Int 2
   rule g(F) => r(2) requires Float2Int(F) =/=Int 2
 endmodule
@@ -15424,7 +15460,8 @@ module NAMED-SPEC
   imports NAMED
   claim [f2i-tie]: <k> f2i(2.5) => r(2) </k>
   claim [two-ties]: <k> two(2.5, 3.5) => r(6) </k>
-  claim [rfnd-outside]: <k> rfnd("abc", 5) => r(1) </k>
+  claim [s2i-outside]: <k> s2i("x") => r(1) </k>
+  claim [rfnd-past]: <k> rfnd("abc", 5) => r(1) </k>
   claim [fnd-past]: <k> fnd("abc", 5) => r(-1) </k>
   claim [cond-tie]: <k> g(2.5) => r(1) </k>
   claim [f2i-near]: <k> f2i(2.4) => r(2) </k>
@@ -15458,10 +15495,10 @@ endmodule
             "LblFloat2Int",
         ),
         (
-            "rfnd-outside",
-            "STRING.rfind",
+            "s2i-outside",
+            "STRING.string2int",
             "outside-domain",
-            "LblrfindString",
+            "LblString2Int",
         ),
         (
             "cond-tie",
@@ -15486,7 +15523,7 @@ endmodule
             "{claim}: {occurrence:?} in {output}"
         );
     }
-    for claim in ["f2i-near", "fnd-past"] {
+    for claim in ["f2i-near", "fnd-past", "rfnd-past"] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",
@@ -15494,9 +15531,10 @@ endmodule
         );
     }
     assert!(
-        output.contains("took the reading not-found of the open parameter find-past-end"),
+        output.contains("took the reading at-or-before of the open parameter rfind-direction"),
         "{output}"
     );
+    assert!(!output.contains("find-past-end"), "{output}");
     assert_eq!(
         claim_verdict(&verdicts, "f2i-wrong", &output),
         "disproved",
@@ -15509,7 +15547,14 @@ endmodule
             "{claim}: {output}"
         );
     }
-    for claim in ["f2i-near", "f2i-wrong", "fnd-wrong", "f2i-symbolic", "fnd-past"] {
+    for claim in [
+        "f2i-near",
+        "f2i-wrong",
+        "fnd-wrong",
+        "f2i-symbolic",
+        "fnd-past",
+        "rfnd-past",
+    ] {
         assert_eq!(open_lines(claim), [], "{claim}: {output}");
     }
 }
@@ -15545,15 +15590,23 @@ endmodule
 /// `yes` claim (`ss-empty`) and disproves the `owise` one (`ss-other`); a strict one decides
 /// neither. That some result is reached is proven (`ss-some`); the empty range at the length,
 /// which `domains.md`'s `replaceFirst` rule fixes, is `""` (`ss-end`).
-/// `findString` and `rfindString` from a start below 0, `rfindString` past the length, and
-/// `findChar` through `findString`, have a value of unknown definedness (`fnd-negative`,
-/// `rfnd-*`, `fch-negative`); from a start in `0..=length` they are determined (`*-end`,
-/// `*-in-range`). `findString` past the length is the open point find-past-end
-/// (kk:t172-find-out-of-range): a default-mode proof takes its `not-found`, -1, and proves
-/// `fnd-past`; a strict one does not (moved: `fnd-past` was undecided while find-past-end's
-/// default was `rest`, which names no value; cause: KCore's final row find-past-end, default
-/// `not-found`). The vacuous forms (`vac-ss`, `vac-fnd`, `vac-rfnd`) are undecided;
-/// `vac-fnd-end` is proven.
+/// `findString` and `rfindString` from a start below 0, and `findChar` through `findString`,
+/// are the open points find-negative-index and rfind-below-zero, decided `rest`: the application
+/// keeps a value of unknown definedness (`fnd-negative`, `rfnd-negative`, `fch-negative`).
+/// `findString` past the length is -1 with no reading (no occurrence starts there,
+/// kk:t172-find-out-of-range), proven in both modes (`fnd-past`), and from a start in
+/// `0..=length` it is determined (`fnd-end`, `*-in-range`). `rfindString` past the length and
+/// at it (`rfnd-past`, `rfnd-end`) is the open point rfind-direction, whose default
+/// `at-or-before` gives the last occurrence: a default-mode proof proves both, a strict one
+/// neither. Moved: `fnd-past` read find-past-end's `not-found`, recorded, and a strict proof
+/// left it undecided (cause: findString past the length is -1 with no reading); `rfnd-past` was
+/// undecided, `outside-domain`, and `rfnd-end` proven in both modes (cause: KCore's row
+/// rfind-direction, default `at-or-before`, recorded where the last occurrence at or before the
+/// start and the last at or after it differ). The vacuous forms `vac-ss` and `vac-fnd` are
+/// undecided, and so is `vac-fnd-end`, whose `findString("abc", "", 3)` asks whether `""`
+/// occurs at the length (moved: proven; cause: KCore's row search-at-length, decided `rest`);
+/// `vac-rfnd` is proven, at-or-before giving `rfindString("abc", "a", 4)` 0 (moved: undecided,
+/// `outside-domain`; cause: rfind-direction, as `rfnd-past`).
 ///
 /// GAP A1 re-pin: `replaceAtBytes` up to the end of its `Bytes` (`rpl-tail-*`, from index 1) was
 /// `#False` under one reading of "valid index" and a value under the other, and undecided from
@@ -15619,8 +15672,8 @@ endmodule
     // (kk:t178-replaceat-end-bound), and `replaceAtBytes` at a negative start whose end is an
     // index bytes-negative-start (kk:t447-replaceat-memset-negative-start), whose `no-value` makes
     // the `yes` rule's `requires` false, and `substrString("abc", 1, 1)` substr-empty-range-inside
-    // (kk:t171-substr-empty-range), and `findString("abc", "a", 4)` find-past-end
-    // (kk:t172-find-out-of-range). Moved: `ord-owise` was undecided (`outside-domain`),
+    // (kk:t171-substr-empty-range), and `rfindString("abc", "a", I)` at `I >= 3` rfind-direction
+    // (kk:t245-rfind-direction). Moved: `ord-owise` was undecided (`outside-domain`),
     // `chr-owise` proven from a silent `\bottom` in both modes, `rpl-tail-*` decided by AM-7 in
     // both modes, `rpl-negative` undecided while bytes-negative-start was (t447 no-value:
     // recorded); `ss-empty` and `ss-other` were undecided and are proven and disproved in the
@@ -15636,7 +15689,8 @@ endmodule
         "rpl-tail-yes",
         "rpl-negative",
         "ss-empty",
-        "fnd-past",
+        "rfnd-past",
+        "rfnd-end",
     ];
     for claim in read_in_default_mode {
         assert_eq!(
@@ -15651,7 +15705,7 @@ endmodule
         ("replaceat-end-bound", "description"),
         ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
-        ("find-past-end", "not-found"),
+        ("rfind-direction", "at-or-before"),
     ] {
         assert!(
             output.contains(&format!(
@@ -15679,11 +15733,16 @@ endmodule
         "tok-owise",
         "fnd-negative",
         "rfnd-negative",
-        "rfnd-past",
         "fch-negative",
     ] {
         assert_undecided(&verdicts, claim, &output);
     }
+    assert!(!output.contains("find-past-end"), "{output}");
+    assert_eq!(
+        claim_verdict(&strict, "fnd-past", &strict_output),
+        "proven",
+        "{strict_output}"
+    );
     for claim in [
         "upd-some",
         "upd-in-range",
@@ -15694,9 +15753,9 @@ endmodule
         "rpl-past",
         "rpl-before",
         "ss-some",
+        "fnd-past",
         "fnd-end",
         "fnd-in-range",
-        "rfnd-end",
         "fch-in-range",
         "ss-end",
     ] {
@@ -15735,7 +15794,7 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&vacuous, "OUTSIDE", "VACUOUS-SPEC", &["--allow-vacuous"]);
-    for claim in ["vac-fnd", "vac-rfnd"] {
+    for claim in ["vac-fnd", "vac-fnd-end"] {
         assert_undecided(&verdicts, claim, &output);
     }
     // list-off-range's `no-value`, which a default-mode proof takes, makes these `requires`
@@ -15743,13 +15802,17 @@ endmodule
     // was undecided, `outside-domain`), bytes-negative-start's at `replaceAtBytes(.., -1, ..)`
     // (moved, t447 no-value: recorded; `vac-rpl` was undecided while the parameter was), and
     // substr-empty-range-inside's `empty-range` at `substrString("abc", 1, 1)`, `""` (moved:
-    // `vac-ss` was undecided; cause: KCore's row substr-empty-range-inside). `vac-fnd-end`
-    // searches from the length, which takes no reading.
+    // `vac-ss` was undecided; cause: KCore's row substr-empty-range-inside), and
+    // rfind-direction's `at-or-before` at `rfindString("abc", "a", 4)`, 0 (moved: `vac-rfnd` was
+    // undecided, `outside-domain`; cause: KCore's row rfind-direction). `vac-fnd-end` asks
+    // whether `""` occurs at the length, search-at-length's `rest`, which names no value (moved:
+    // proven while the search from the length took no reading; cause: KCore's row
+    // search-at-length, decided `rest`).
     for claim in [
         "vac-upd",
         "vac-rng",
         "vac-get",
-        "vac-fnd-end",
+        "vac-rfnd",
         "vac-ord",
         "vac-rpl",
         "vac-ss",

@@ -6911,14 +6911,13 @@ mod tests {
         }
     }
 
-    /// GAP K2 fix round 2: `rfindString` from a start that is no position of the haystack is
-    /// k-rust's value, `outside-domain`, of open definedness at the partial search; a start at
-    /// the length is no class.
+    /// GAP K2 fix round 2: no `STRING.substr`, `STRING.find` or `STRING.rfind` value is a class
+    /// here; their edges are registry rows read at the evaluator, or determined.
     ///
     /// Moved: `substrString` of an empty range strictly inside its string and `findString` past
-    /// the length were `outside-domain` here; they are the registry rows
-    /// substr-empty-range-inside and find-past-end, read as open points by the evaluator
-    /// (`string::empty_range_inside`, `string::past_end`), and no class. Moved again:
+    /// the length were `outside-domain` here; the first is the registry row
+    /// substr-empty-range-inside, read as an open point by the evaluator
+    /// (`string::empty_range_inside`), and the second is -1, no class. Moved again:
     /// `findString` from a negative start was `outside-domain` too; it is the registry row
     /// find-negative-index (`string::negative_index`), no class, and `substrString` off the valid
     /// indices at `START < END` is substr-negative-start or substr-end-past-length.

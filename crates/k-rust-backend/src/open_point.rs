@@ -913,6 +913,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t466-string-int-conversions-off-syntax",
         point: Some("base2string-letter-case"),
         readings: &["lowercase", "uppercase"],
+        kind: RowKind::Choice,
         choice: Choice::Default("lowercase"),
     },
     Parameter {
@@ -1253,8 +1254,6 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "rfind-direction",
         entry: "kk:t245-rfind-direction",
         point: Some("direction"),
-        // The entry's two readings, both of the point direction by their statements; the
-        // catalogue tags neither with `points` yet, so the readings test reports the gap.
         readings: &[AT_OR_BEFORE, "at-or-after"],
         kind: RowKind::Choice,
         choice: Choice::Default(AT_OR_BEFORE),
@@ -1301,7 +1300,7 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "rfind-below-zero",
         entry: "kk:t494-rfind-out-of-range",
         point: Some("below-zero"),
-        readings: &[],
+        readings: &["bound-at-or-before", "bound-at-or-after"],
         kind: RowKind::Departure {
             columns: &[
                 Column {

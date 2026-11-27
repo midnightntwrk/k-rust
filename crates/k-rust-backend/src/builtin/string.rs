@@ -407,6 +407,7 @@ fn empty_needle(
 ///   `0 <= I < n` is such a place: `at-or-before` gives `I`, whether or not `""` occurs at the
 ///   length, and `at-or-after` the last occurrence of `""` at or after `I` (`n` where `""`
 ///   occurs at the length), so the reading is recorded there too.
+///
 /// `findChar` and `rfindChar` have no evaluator: their `domains.md` equations pass `I` to these
 /// two hooks, so their points are read through them.
 fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
@@ -1740,8 +1741,9 @@ mod tests {
     }
 
     /// `findString` is the first occurrence starting at or after its index; a start at the end
-    /// is a position of the haystack. One past the end is the open point find-past-end, and a
-    /// negative one find-negative-index, each of which outside a run's scope takes no reading and
+    /// is a position of the haystack, and `""` there is the open point search-at-length. Past the
+    /// end no needle occurs, so the search is -1 with no reading; a negative start is the open
+    /// point find-negative-index. Each open point, outside a run's scope, takes no reading and
     /// leaves the application unevaluated naming it ([`substr_and_find_read_their_open_points`]
     /// reads them).
     ///
