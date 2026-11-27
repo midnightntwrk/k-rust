@@ -1,4 +1,5 @@
 import KcoreSpec.OwiseEntail
+import KcoreSpec.EquationBinders
 import KcoreSpec.TieRhs
 import KcoreSpec.TieInstArity
 
@@ -160,25 +161,7 @@ private theorem emptyMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs :
   exact ⟨fun h => (h.1.1 h.2).elim, fun h => (falseEnsures hI hb ht hook e a h.2).elim⟩
 
 
-private abbrev bindVal {M : Type} (e : Valuation M) (x : EVar) (a : M) : Valuation M :=
-  ⟨Function.update e.evalEvar x a, e.evalSvar⟩
-
-private theorem fresh {M : Type} {I : Interpretation KoreAML.Sym M} {p : P} {x : EVar}
-    (h : p.isFreeEvar x = false) (e : Valuation M) (a m : M) :
-    p.interpret I (bindVal e x a) m ↔ p.interpret I e m :=
-  only_free_var_relevant (φ := p) (Function.update e.evalEvar x a) e.evalEvar e.evalSvar e.evalSvar (fun y hy => Function.update_noteq (show y ≠ x from fun he => by
-    subst y; simp [h] at hy) ..) (fun _ _ => rfl) m
-
-private theorem existsAt {M : Type} {I : Interpretation KoreAML.Sym M} (hD : DefOK I)
-    {s : String} {x : EVar} {p : P} {e : Valuation M} {m : M} :
-    (sExists x (named s) p).interpret I e m ↔
-      ∃ a, (inhOf (named s)).interpret I e a ∧ p.interpret I (bindVal e x a) m := by
-  rw [interp_sExists]
-  apply exists_congr
-  intro a
-  rw [interp_member hD]
-  simp only [Function.update_same]
-  rfl
+open EquationBinders (bindVal fresh existsAt)
 
 private def singletonBody (s : String) (x : EVar) (p : P) : P :=
   sExists x (named s) (sEquals (named s) R (.evar x) p)
@@ -696,9 +679,34 @@ private theorem witnessMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs
     subst w
     exact iffAt.mp (interp_sAnd.mp post).2
 
+private def binderMatch (k : Kore.Definition) (q : Equation) (pre rhs : P) : Bool := Id.run do
+  let some (p, _) := conjParts q.rhs | return false
+  let some (t, _) := conjParts rhs | return false
+  let some f := EquationBinders.readForm p t | return false
+  return pre == q.premise && declared k (f.binderSort q.result) && f.valid &&
+    q.rhs == sAnd (f.written q.sort) (sTop q.sort) &&
+    rhs == sAnd (f.generated q.sort) (sTop q.sort)
+
+private theorem binderMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs : P}
+    (h : binderMatch k q pre rhs = true) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Spec.specFull k) (src : I ⊧ᴵ q.pat) :
+    I ⊧ᴵ ({ q with premise := pre, rhs := rhs } : Equation).pat := by
+  unfold binderMatch at h
+  dsimp only [Id.run, pure, Pure.pure] at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  rename_i f _
+  simp only [Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨⟨⟨rfl, decl⟩, valid⟩, form⟩, rfl⟩ := h
+  apply replaceRhs (definedLaw hI) src (fun _ _ hp => hp)
+  intro e _ _ _ _ _ a ha
+  rw [form, interp_sAnd, interp_sAnd]
+  exact and_congr_left fun _ => f.interp (definedLaw hI) (ceilLaw hI) q.result valid (carrier hI decl) e a ha
+
 private def equationMatch (k : Kore.Definition) (s t : Equation) : Bool :=
   ({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&
-    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs || witnessMatch k s t.premise t.rhs || unionMatch k s t.premise t.rhs)
+    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs || witnessMatch k s t.premise t.rhs || unionMatch k s t.premise t.rhs || binderMatch k s t.premise t.rhs)
 
 private def source (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩
@@ -728,10 +736,11 @@ theorem rhsEntailed_sound {k : Kore.Definition} {it : Item} (h : rhsEntailed k i
   letI : Inhabited M := ⟨m⟩
   rw [← equation?_pat ht, ← heq]
   simp only [Bool.or_eq_true] at hm
-  rcases hm with ((hm | hm) | hm) | hm
+  rcases hm with (((hm | hm) | hm) | hm) | hm
   · exact emptyMatch_sound hm hI hsrc e m
   · exact caseMatch_sound hm hI hsrc e m
   · exact witnessMatch_sound hm hI hsrc e m
   · exact unionMatch_sound hm hI hsrc e m
+  · exact binderMatch_sound hm hI hsrc e m
 
 end KCore.RhsEntail

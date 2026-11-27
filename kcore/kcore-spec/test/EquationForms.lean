@@ -36,4 +36,17 @@ private def defined (f : String) := Kore.Pattern.ceil S R (alt f)
   unless rhsEntailed (unionText false) (item (eqn (.and R [args, neither]) (alt "l") empty)) do
     throw (IO.userError "missing empty union")
 
+private def binderText (written : Kore.Pattern) : Kore.Definition :=
+  ⟨[], [⟨⟨⟨"M"⟩⟩, [.sort ⟨⟨⟨"SortS"⟩⟩, [], []⟩, symbolDecl "h" ["S"] "S" [attr "function"],
+    eqn args written (.top S)], []⟩]⟩
+
+#eval show IO Unit from do
+  let x := evar "x" S
+  let k := binderText (.exist S x arg)
+  unless rhsEntailed k (item (eqn args arg (.top S))) do throw (IO.userError "unused binder")
+  let k := binderText (.exist S (evar "v" S) arg)
+  if rhsEntailed k (item (eqn args arg (.top S))) then throw (IO.userError "captured argument")
+  let bound := Kore.Pattern.exist S x (.and S [ev "x" S, .top S])
+  unless rhsEntailed k (item (eqn args bound (.top S))) do throw (IO.userError "shadowed argument")
+
 end EquationFormsTest
