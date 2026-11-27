@@ -1170,7 +1170,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "symbol_attributes",
-                "e80a7c3144dfc4bb86c601e4514c960f5d0e232b2be077fe7221ba059176eb2a"
+                "53889b77b28a71141f549c58b4a4c7c6a7c5e193b21891d534c90c188bca662d"
             ),
         ]
         .map(|(name, digest)| (name, digest.to_owned()))
