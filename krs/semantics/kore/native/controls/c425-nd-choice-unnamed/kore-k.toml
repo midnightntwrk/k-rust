@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c425-nd-choice-unnamed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Node NDHOOKS, increment 1: SET.choice at a set of two members one of which is no named value, where
+#   the order kore.k names for kk:t451-collection-member-order's decided default value-order does not
+#   place the members.
+#   The text: c420's sorts and hooks, read as there (ch is SET.choice at (T) : SortKItem{}), with a sort
+#   P, a constructor j : P -> KItem, and f : -> P, function and functional, with no equation. No axiom.
+#   The start is r(ch(cat(it(k(1)), it(j(f()))))).
+#   The values. f() is one element (functional: kk:t397-functional-attribute-alone's decided default
+#   functional-axiom), and no sentence names which (kk:t14-total-no-equation's point: the value exists,
+#   unnamed). k(1) and j(f()) are two elements: k and j are different constructors of one sort
+#   (kk:t396-ctor-attribute-alone's decided default constructors-for-sort, the apart fact). cat of the
+#   two items is the set of both (kk:t35-set-concat-overlap).
+#   The point. Under value-order, the decided default, choice gives the least member under one total
+#   order on KItem, which the consumer names. kore.k names ../SCHEMA.md 2.3's order of patterns on named
+#   values (kore.k section 12b), which is an order of elements because two named values that are two
+#   patterns are two elements. j(f()) is no named value: f() is no constructor term, and another pattern
+#   (a constructor term of P, at another collection) may denote the same element, so ordering by f()'s
+#   pattern could order one element two ways. kore.k does not place it: its end is
+#   unsupported("KK-NDHOOKS-CHOICE-UNNAMED") (native/TICKETS.toml), the ticket of choice at two or more
+#   members one of which is no named value, until an order on such values is built. The control fails
+#   where kore.k orders a member that is no named value by its pattern.
+
+[inputs]
+DEF = { "$file" = "c425-nd-choice-unnamed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C425-ND-CHOICE-UNNAMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NDHOOKS-CHOICE-UNNAMED\\\"\",\"String\"))" } }]
