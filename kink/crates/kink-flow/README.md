@@ -4057,7 +4057,7 @@ kink names the definition's own end by the same words: an end some path of the p
 An answer refuses every other key, so an implementation that writes one is told so rather than silently half-read.
 
 Every answer, whatever its `end`, has `readings`: a JSON array of the ids of the readings its run took, each `kk:<entry dir>#<reading>`: `kk:` and the catalogue entry's directory name, its full id as a waiver cites one under `[citations] form = "kk"`, then `#` and the `name` of one of that entry's `[[reading]]` tables in its `entry.toml` (`kk:t440-hookless-token-dv#distinct-elements`), each id once; `[]` says the run took none. A reading of one point of an entry of several open points (KCore's registry row carries `point`) is `kk:<entry dir>/<point>#<reading>`, the point lower-case words and digits joined by hyphens.
-An input-level hypothesis the request's document rests on is listed alike (`kk:t439-kompiled-start#start-counter`).
+An input-level hypothesis the request's document rests on is listed alike (`kk:t439-kompiled-start#initializer-value`).
 It is required for every end word because each says what the answer rests on: the observed run of `stopped`, `final`, `horizon` and `rejected`; the judgement of `could-not-apply`, which a reading can decide; the run up to its budget of `exhausted`, which is cached as the build's answer; and, for `unavailable`, normally `[]`, so that an answer without it is always one of another protocol.
 A missing member, one that is not an array, or an element that is not such an id or repeats one makes the answer `malformed`, a failure (status 2), never a verdict.
 No comparison reads `readings`, and neither does the row's `answer` or a snapshot: no verdict changes with them.

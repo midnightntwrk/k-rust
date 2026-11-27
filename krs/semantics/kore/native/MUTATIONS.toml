@@ -406,6 +406,16 @@ misunderstanding = "at a rewrite axiom of kk:t409-priority-not-numeral's form be
   replace = "rule orderBy(_, cmpSame) => stopEnd(refused(priorityNotNumeral()))"
 
 [[mutation]]
+id = "t411-outside-step-taken"
+misunderstanding = "kk:t411-rewrite-free-set-variable's reading outside-step is taken: a rewrite axiom with a free set variable is no rule of K's step, which K writes set variables for simplifications only, so it gives no step and guards no rule (against the registry's decided default model-condition, parameter rewrite-free-set-variable: the axiom holds at every valuation of its set variable, so its instances are steps, and a step is an instance of a rule at some valuation, set variables included; SETVARSLICE, kore.k section 2a). The edit is rule [t411-model-condition], which drops the axiom it reads in place of keeping it as the rule of its left side's other conjunct. native/controls/c187-setvar-rule kills it (r = \\and(a, @X) => b alone at its sort, start a: the default ends {b}; taken, a has no rule and ends {a}), and so does c400-setvar-lhs-guard (r beside q = a => c at 60: the default ends {b}, q guarded by r at a; taken, q is unguarded and the end is {c})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t411-model-condition]: setVarRule(nrule(N:Num, \and { S:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)) ), R:KorePattern))
+    => ListItem(nrule(N, \and { S } ( `kore'Patterns`(P, `kore'Patterns`(\top { S } ( ), .KorePatterns)) ), R))'''
+  replace = '''rule [t411-model-condition]: setVarRule(nrule(_:Num, \and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)) ), R:KorePattern))
+    => .List'''
+
+[[mutation]]
 id = "t409-unread-is-50-taken"
 misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at an equation axiom: a priority attribute that states no natural number indicates no priority, and the equation has 50, or 200 where owise{}() stands (against the registry's decided default unstated, parameter priority-not-a-numeral: the equation has a natural number no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated], whose classes of numbers become unread-is-50's one number. native/controls/c21-t409-equation kills it (e (priority{}(\"-1\")) f(a) = b beside e' (50) f(a) = c: the default's classes give f(a) the values b, no model and c, so f(a) stays the residual, apart from d under every live class, and the end is {f(a)} (KDROWS3c); taken, e and e' tie at a with two values, no model by no settled entry, unsupported KK-EQ-NO-MODEL). It is ROWS3KK's eq-t409-unread-is-50-taken (kdinteg), written here against the labelled rule"
   [[mutation.edit]]
@@ -1174,26 +1184,76 @@ misunderstanding = "kk:t176-count-empty-needle's reading rest is taken: the equa
   find = '''rule countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Open(ticketCountEmpty()) requires T ==String ""'''
   replace = '''rule countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Open(ticketStrUnnamed()) requires T ==String ""'''
 
-# --- the undecided point at STRING.rfind and STRING.rfindChar (STRSLICE; HOOK-PLAN 6.1 (c)). No
-# registry row decides kk:t245-rfind-direction, so kore.k answers its ticket where the readings part
-# (rfindDir, one rule for both hooks) and each reading is a -taken mutant. rfindString is not total,
-# and t245's rest, some value or none, runs to no one end and answers the ticket: native/UNMUTATED.toml.
-
-[[mutation]]
-id = "t245-at-or-before-taken"
-misunderstanding = "kk:t245-rfind-direction's reading at-or-before is taken: the last occurrence, starting at the index, is the last at a position at most the index, -1 where there is none (against the point being open: at-or-after takes the last at a position at least the index, rest leaves some value or none, the readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-RFIND-DIRECTION). The edit is where the readings part: the needle occurs and its last position is not the index; rfindChar's positions are those of any character of its search string, by t245's own statement of its common values. native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends unsupported(KK-WAVE0-S2-RFIND-DIRECTION); taken, {c(2)}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule rfindDir(L, _, I) => h2Open(ticketRfindDir()) requires L >=Int 0 andBool L =/=Int I'''
-  replace = '''rule rfindDir(L, B, I) => h2Val(B) requires L >=Int 0 andBool L =/=Int I'''
+# --- the decided points at STRING.find, rfind, findChar and rfindChar (KDSTRLAG; HOOK-PLAN 6.1 (c)).
+# KCore's staged registry rows decide them: rfind-direction (at-or-before), find-negative-index,
+# search-at-length and rfind-below-zero (each rest: the application stays a residual of unknown
+# definedness, h2Rest). Each decided answer is one labelled rule, shared by every hook that meets
+# it, and each alternative reading is a -taken mutant of that rule. At-or-before, the default, is
+# no mutant.
 
 [[mutation]]
 id = "t245-at-or-after-taken"
-misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the point being open: at-or-before takes the last at a position at most the index, rest leaves some value or none, the readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-RFIND-DIRECTION). Where the readings part the last position is not the index, so it is the value where it is past the index and -1 where it is before it. native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends unsupported(KK-WAVE0-S2-RFIND-DIRECTION); taken, {c(-1)}"
+misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the decided default at-or-before, KCore's staged row rfind-direction: the last at a position at most the index). L is the last position in the haystack, so the last at or after I is L where L >= I, else none. One rule serves rfindString and rfindChar, at every index from 0, past the length included. native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends {c(2)}; taken, {c(-1)}. c263 (rfnd(\"abc\", \"c\", 5), {c(2)}), c270 (rfch(\"ab\", \"b\", 3), {c(1)}) and c275 (rfch(\"ab\", \"b\", 2), {c(1)}) kill it the same way, each taken {c(-1)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule rfindDir(L, _, I) => h2Open(ticketRfindDir()) requires L >=Int 0 andBool L =/=Int I'''
-  replace = '''rule rfindDir(L, _, I) => h2Val(#if L >Int I #then L #else -1 #fi) requires L >=Int 0 andBool L =/=Int I'''
+  find = '''rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)'''
+  replace = '''rule [t245-direction-at-or-before]: rfindDir(L, _, I) => h2Val(#if L >=Int I #then L #else -1 #fi)'''
+
+[[mutation]]
+id = "t184-from-start-taken"
+misunderstanding = "kk:t184-find-negative-index's reading from-start is taken: read as a bound, the first occurrence at or after a negative index is the first from 0, so findString and findChar at I < 0 give their answer at 0 (against the decided default rest, KCore's staged row find-negative-index: the application stays a residual). The edit answers findDom's answer at 0, read at the index 0 (h2From), so that each hook's own value at 0 is taken: findChar's equation at 0, not findString of the whole search string. native/controls/c268-strslice-findchar-neg kills it: go => c(fch(\"ab\", \"b\", -1)) ends {c(fch(\"ab\", \"b\", -1))}, the residual; taken, {c(1)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t184-find-negative-rest]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Rest requires I <Int 0'''
+  replace = '''rule [t184-find-negative-rest]: findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2From(0, findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(0)))) requires I <Int 0'''
+
+[[mutation]]
+id = "t184-no-value-taken"
+misunderstanding = "kk:t184-find-negative-index's reading no-value is taken: a negative index names no position and the search has no value there (against the decided default rest, KCore's staged row find-negative-index: the application stays a residual). native/controls/c268-strslice-findchar-neg kills it: go => c(fch(\"ab\", \"b\", -1)) ends {c(fch(\"ab\", \"b\", -1))}, the residual; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t184-find-negative-rest]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Rest requires I <Int 0'''
+  replace = '''rule [t184-find-negative-rest]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2None requires I <Int 0'''
+
+[[mutation]]
+id = "t245-length-occurs-at-length-taken"
+misunderstanding = "kk:t245-rfind-direction's reading occurs-at-length is taken at its point length: the empty string occurs at every index 0 to n, n the length, so findString(S, \"\", n) = n and rfindString(S, \"\", I) = n at I >= n (against the decided default rest, KCore's staged row search-at-length: one choice the interpretations make, each application staying a residual). The choice is one rule (searchAtLength), so the edit fixes both hooks together. native/controls/c279-strslice-search-at-length kills it: go => c(fnd(\"ab\", \"\", 2), rfnd(\"ab\", \"\", 5)) ends at the two residuals; taken, {c(2, 2)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t245-search-at-length-rest]: searchAtLength() => lenRest'''
+  replace = '''rule [t245-search-at-length-rest]: searchAtLength() => lenOccurs'''
+
+[[mutation]]
+id = "t245-length-not-at-length-taken"
+misunderstanding = "kk:t245-rfind-direction's reading not-at-length is taken at its point length: the empty string occurs at the indices of the haystack alone, 0 to n - 1, so findString(S, \"\", n) = -1 and rfindString(S, \"\", I) = n - 1 at I >= n, -1 at the empty haystack (against the decided default rest, KCore's staged row search-at-length). native/controls/c279-strslice-search-at-length kills it: the end is the two residuals; taken, {c(-1, 1)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t245-search-at-length-rest]: searchAtLength() => lenRest'''
+  replace = '''rule [t245-search-at-length-rest]: searchAtLength() => lenNotAt'''
+
+[[mutation]]
+id = "t245-length-un-rebased-offset-taken"
+misunderstanding = "kk:t245-rfind-direction's reading un-rebased-offset is taken at its point length: findString(S, \"\", n) is 0 at every S, the offset in the suffix from n not rebased to S; it names no rfindString value, which stays a residual (against the decided default rest, KCore's staged row search-at-length). native/controls/c279-strslice-search-at-length kills it: the end is the two residuals; taken, {c(0, rfnd(\"ab\", \"\", 5))}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t245-search-at-length-rest]: searchAtLength() => lenRest'''
+  replace = '''rule [t245-search-at-length-rest]: searchAtLength() => lenOffset'''
+
+[[mutation]]
+id = "t494-below-zero-below-zero-not-found-taken"
+misunderstanding = "kk:t494-rfind-out-of-range's reading below-zero-not-found is taken at its point below-zero: under the decided direction at-or-before no occurrence starts at or before a negative index, so rfindString and rfindChar give -1 there (against the decided default rest, KCore's staged row rfind-below-zero: the application stays a residual). One rule serves both hooks (rfindBelowZero). native/controls/c269-strslice-rfind-neg kills it: go => c(rfnd(\"ab\", \"b\", -1)) ends at the residual; taken, {c(-1)}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2Rest'''
+  replace = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2Val(-1)'''
+
+[[mutation]]
+id = "t494-below-zero-below-zero-no-value-taken"
+misunderstanding = "kk:t494-rfind-out-of-range's reading below-zero-no-value is taken at its point below-zero: a negative index names no position, and rfindString and rfindChar have no value there (against the decided default rest, KCore's staged row rfind-below-zero). native/controls/c269-strslice-rfind-neg kills it: the end is the residual; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2Rest'''
+  replace = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2None'''
 
 [[mutation]]
 id = "t207-dedup-taken"
@@ -1314,3 +1374,75 @@ misunderstanding = "kk:t441-mint-division-by-zero's reading modulus-dividend is 
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValue requires'''
   replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntDivZero()) requires'''
+
+[[mutation]]
+id = "t440-unconstrained-taken"
+misunderstanding = "kk:t440-hookless-token-dv's reading unconstrained is taken: hasDomainValues{}() at a sort with no hook{}() adds no sentence, so a \\dv of such a sort is stated neither one element nor apart from another of a different decoded string (against the registry's decided default, parameter hookless-token-literal, default distinct-elements). The edit clears both flags of the choice rule t440-distinct-elements (kore.k, TOKENSLICE). native/controls/c360-tokslice-hookless-value kills it: under the default go => c(\\dv{K}(\"k1\"), \\dv{K}(\"\\x6b2\")) ends c(k1, k2); taken, the final's one value is not stated, KK-WAVE0-L3-UNSTATED. c361-tokslice-hookless-apart and c362-tokslice-token-hooks kill it too (whether k1 and k2 are one element, KK-WAVE0-L3-UNSTATED; the token hooks' arguments, KK-WAVE0-S2-HOOK-LIT)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> tokLit(true, true, decodeLit(unquote(kstring(L))))'''
+  replace = '''=> tokLit(false, false, decodeLit(unquote(kstring(L))))'''
+
+[[mutation]]
+id = "t440-distinct-texts-taken"
+misunderstanding = "kk:t440-hookless-token-dv's reading distinct-texts is taken: two \\dv of a hookless token sort of different decoded strings share no element, but no \\dv is stated to be one element (against the registry's decided default, parameter hookless-token-literal, default distinct-elements). The edit clears the one-element flag of the choice rule t440-distinct-elements (kore.k, TOKENSLICE). native/controls/c360-tokslice-hookless-value kills it: under the default the end is c(k1, k2); taken, the final's one value is not stated, KK-WAVE0-L3-UNSTATED. c362-tokslice-token-hooks kills it too: a \\dv argument of K with no one-element fact is no token the hooks read, KK-WAVE0-S2-HOOK-LIT. c361-tokslice-hookless-apart does not: the rule at k1 does not apply at k2 under either reading (apart), and kore.k reads no one-value fact of a start that takes no step"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> tokLit(true, true, decodeLit(unquote(kstring(L))))'''
+  replace = '''=> tokLit(false, true, decodeLit(unquote(kstring(L))))'''
+
+[[mutation]]
+id = "t440-every-string-one-element-taken"
+misunderstanding = "kk:t440-hookless-token-dv's reading every-string-one-element is taken: each \\dv of a hookless token sort is one element, at every string literal, but two of different decoded strings are not stated apart (against the registry's decided default, parameter hookless-token-literal, default distinct-elements). The edit clears the apart flag of the choice rule t440-distinct-elements (kore.k, TOKENSLICE). native/controls/c361-tokslice-hookless-apart kills it: under the default the rule \\dv{K}(\"k1\") => \\dv{K}(\"k3\") does not apply at the start \\dv{K}(\"k2\"), which is final; taken, whether k1 and k2 are one element is not stated, KK-WAVE0-L3-UNSTATED. c360 and c362 do not kill it: their ends need the one-element fact alone"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> tokLit(true, true, decodeLit(unquote(kstring(L))))'''
+  replace = '''=> tokLit(true, false, decodeLit(unquote(kstring(L))))'''
+
+[[mutation]]
+id = "t206-rest-taken"
+misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceOf's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)'''
+  replace = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t451-rest-taken"
+misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (2): K's text names no member choice gives at a Set or Map of two or more, each interpretation giving its own, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names). The edit is at choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b). native/controls/c422-nd-t451-choice-numerals kills it (choice of k(9), k(10) is k(10) under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c423-nd-t451-choice-written-order and c424-nd-t451-map-choice"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
+    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
+  replace = '''  rule [t451-choice-value-order]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _)
+    => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t451-choice-greatest-taken"
+misunderstanding = "kk:t451-collection-member-order's value-order is read with choice giving the greatest member under the order, greatest-first's statement carried from integers to every member (against the registry's decided default value-order: the least member). The edits are at choicePick's rules for a next member less and greater than the one held (kore.k section 12b): the greater is taken in place of the less. native/controls/c423-nd-t451-choice-written-order kills it (choice of k(2), k(1) is k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule choicePick(_, N:KorePattern, Ms, ordLt) => choiceFold(N, Ms)'''
+  replace = '''rule choicePick(_, N:KorePattern, Ms, ordGt) => choiceFold(N, Ms)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule choicePick(M:KorePattern, _, Ms, ordGt) => choiceFold(M, Ms)'''
+  replace = '''rule choicePick(M:KorePattern, _, Ms, ordLt) => choiceFold(M, Ms)'''
+
+[[mutation]]
+id = "nd-choice-first-written"
+misunderstanding = "choice at a Set or Map of two or more members gives the member (key) written first, as if a collection's written order were an order of its members. A Set's or a Map's members have no order of their own: two terms of the same items denote one collection (kk:t34-collection-values), and choice gives the same member for the same collection (domains.md:388-390, 799-801), so a choice by written order gives one collection two members. The edit is at choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b). native/controls/c423-nd-t451-choice-written-order kills it (k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
+    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
+  replace = '''  rule [t451-choice-value-order]: choiceOf(_, ListItem(M:KorePattern) ListItem(_:KorePattern) _)
+    => vals(ListItem(M))'''
+
+[[mutation]]
+id = "nd-choice-unnamed-ordered"
+misunderstanding = "choice at two or more members orders a member that is no named value by its pattern, as if ../SCHEMA.md 2.3's order of patterns were an order of elements there. A member such as j(f()), f a function with no equation, may denote the element another pattern denotes, so ordering by the pattern can order one element two ways across collections, which value-order's one order on KItem forbids. The edit is at choiceLeast's rule for members not all named (kore.k section 12b). native/controls/c425-nd-choice-unnamed kills it: unsupported(KK-NDHOOKS-CHOICE-UNNAMED) as due; taken, a final r(..) of the pattern-least member"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))'''
+  replace = '''rule choiceLeast(false, ListItem(M:KorePattern) Ms) => choiceOut(choiceFold(M, Ms))'''

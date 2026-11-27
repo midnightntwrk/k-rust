@@ -314,11 +314,18 @@ function = "ticketErratumParametric"
 prose = "An axiom of kk:t100-ctor-unit [ruling.kore] (4)(a)'s or (b)'s form at a symbol carrying a unit attribute, but for the axiom's sort parameters (axiom{R}, ..). (4) puts such a parametric variant outside the form, never extended to it by analogy, and makes it a point on which t100 is silent; so it is neither left out by t100's id nor read as a fact, and the theory read answers this ticket, a named silence (erratumOf, errataCheck at judge; a8's ruling of 2026-11-27). Not covered: the variant whose symbols are applied with sort arguments, which (4) also names parametric; kore.k reads it as written."
 
 [[ticket]]
-ticket = "KK-SETVAR"
+ticket = "KK-SETVAR-RHS"
 family = "KK-SETVAR"
-construct = "rewrite axiom with a free set variable"
-function = "ticketSetVar"
-prose = "A rewrite axiom at the start's sort whose left or right side has a free set variable (anySetVar, freeSetVar; prepareAt, kore.k section 2, before t409's classes and the forms gate). KCore's registry decides kk:t411-rewrite-free-set-variable's point (parameter rewrite-free-set-variable, default model-condition): the axiom is a rule of the step at some valuation of its set variable, so the point is no open end, and kore.k's earlier answer open(kk:t411-rewrite-free-set-variable) was false. kore.k's sides read element variables only (allFormed, ctorTerm; match binds element variables), so the step that model-condition gives is not formed: the construct is refused, whatever the numbers at the sort (k-rust-a8's ruling, KDRULESITE). Reached by native/controls/c187-setvar-rule. Answered until SETVARSLICE reads set variables in a rule's sides."
+construct = "rewrite axiom with a free set variable in its right side"
+function = "ticketSetVarRhs"
+prose = "A rewrite axiom at the start's sort whose right side has a free set variable (anySetVarRhs, setVarTicket; prepareAt, kore.k section 2, before t409's classes and the forms gate), kk:t411-rewrite-free-set-variable's own text (a(@X) => b(@X)). KCore's registry decides the point (parameter rewrite-free-set-variable, default model-condition): the axiom is a rule of the step, a step an instance of it at some valuation, set variables included. With the set variable in the right side the right side's set varies with the valuation: each valuation's instance is required, and the closure also admits instances at larger valuations (a(n) to b(m) at {n, m}), so the step is not fixed by the text; and at the empty valuation the right side's set may be empty while the left side's is not, so the theory may have no model (native/controls/c403-setvar-rhs-only). Neither the successors nor that test are computed (kore.k section 2a). Reached by native/controls/c402-setvar-rhs-both-sides and c403-setvar-rhs-only. Before SETVARSLICE this construct, with KK-SETVAR-LHS's, was KK-SETVAR (ticketSetVar)."
+
+[[ticket]]
+ticket = "KK-SETVAR-LHS"
+family = "KK-SETVAR"
+construct = "rewrite axiom with a free set variable in its left side, other than beside it"
+function = "ticketSetVarLhs"
+prose = "A rewrite axiom at the start's sort with no free set variable in its right side and one in its left side that section 2a's reading leaves in place (setVarTicket; prepareAt, kore.k section 2): anywhere but as the second conjunct of a left side \\and{S}(P, @X) with P free of set variables, which is read as the rule P => R under kk:t411-rewrite-free-set-variable's default model-condition (rule [t411-model-condition]). Where every occurrence is positive (under symbols and \\and), the left side's union over the valuations is the left side at the whole carrier, a pattern matching any term at each occurrence independently (c(@X, @X) holds c(a, b) at {a, b}); kore.k's matcher has no such pattern for a rule's side alone (match is shared with the equations, where a set variable states something else), so it is not built. Under \\not, \\implies or another connective the union is not that pattern. Reached by native/controls/c404-setvar-lhs-under-symbol, whose end under the default is {b}. Answered until SETVARSLICE's increment 2 reads a positive set variable under a symbol."
 
 [[ticket]]
 ticket = "KK-T409-RULES"
@@ -487,7 +494,7 @@ ticket = "KK-WAVE0-S2-FIND-NEG"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketFindNeg"
-prose = "findString, and findChar at a search string not empty, at a negative index: kk:t184-find-negative-index's point, settled from-start (the first occurrence of the needle, as at 0), which kore.k does not compute yet; answered when findDom computes from-start there (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c)). At or past the length findDom gives values: -1, and the length at the empty needle at the length (kk:t172-find-out-of-range, kk:t245-rfind-direction (4)). rfindString and rfindChar at a negative index are kk:t494-rfind-out-of-range's (KK-WAVE0-S2-RFIND-RANGE)."
+prose = "findString, and findChar at a search string not empty, at a negative index: kk:t184-find-negative-index's point. Since KDSTRLAG no rule of kore.k as written produces it: the point is decided rest (KCore's staged row find-negative-index), and the application stays a residual ([t184-find-negative-rest]; kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
@@ -508,21 +515,14 @@ ticket = "KK-WAVE0-S2-RFIND-DIRECTION"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketRfindDir"
-prose = "rfindString or rfindChar at an index of the haystack (0 to its length less one) where the direction readings of kk:t245-rfind-direction part: the needle (a character of the search string) occurs and its last position is not the index (undecided: at-or-before, at-or-after) (kore.k section 11, STRSLICE, rfindDir; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-RFIND-LENGTH"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketRfindLength"
-prose = "rfindString at the haystack's length, and rfindChar there at a search string not empty: kk:t245-rfind-direction (4)'s point, whether the length is an index of the haystack (undecided: length-an-index, length-past-the-end, length-rest). No value there is every reading's: under length-past-the-end the length takes kk:t494-rfind-out-of-range's readings, whose no-value gives none even where the needle occurs nowhere (kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
+prose = "rfindString or rfindChar at an index of the haystack (0 to its length less one) where the direction readings of kk:t245-rfind-direction part: the needle (a character of the search string) occurs and its last position is not the index. Since KDSTRLAG no rule of kore.k as written produces it: the direction is decided at-or-before (KCore's staged row rfind-direction; [t245-direction-at-or-before]; kore.k section 11, STRSLICE, rfindDir; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-RFIND-RANGE"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketRfindRange"
-prose = "rfindString past the haystack's length or below 0, and rfindChar there at a search string not empty: kk:t494-rfind-out-of-range's point (undecided: bound-at-or-before, bound-at-or-after), not kk:t172-find-out-of-range's, which rules findString's search for the first occurrence alone (kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
+prose = "rfindString past the haystack's length or below 0, and rfindChar there at a search string not empty: kk:t494-rfind-out-of-range's point. Since KDSTRLAG no rule of kore.k as written produces it: past the length the decided direction (at-or-before) gives the last occurrence, and below 0 the point is decided rest (KCore's staged row rfind-below-zero; [t494-below-zero-rest]; kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STRING2INT-SYNTAX"
@@ -628,6 +628,13 @@ family = "KK-WAVE0-S2"
 construct = "a MINT hook krust's backend does not evaluate"
 function = "ticketMIntHostUnevaluated"
 prose = "e1's E4 inventory of krust's MINT hooks: pow, round, sext, smax, smin, umax, umin, MInt2bytes and bytes2MInt are not evaluated (an application of one stays unevaluated). Where krust is the host, such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K (a8, 2026-11-28). kore.k reads ^MInt, sMaxMInt, sMinMInt, uMaxMInt and uMinMInt at their one-width signature and answers this ticket past the width guard (mintGap; two widths at one sort answer KK-WAVE0-S2-MINT-WIDTH first). roundMInt and signExtendMInt (two widths, {Width1, Width2}) and MInt2Bytes and Bytes2MInt (a Bytes place) are not read at their signatures yet and answer the gate's KK-WAVE0-S2-HOOK; their gap is this ticket's when they are. Answered hook by hook when krust's backend evaluates it at the values K's text states."
+
+[[ticket]]
+ticket = "KK-NDHOOKS-CHOICE-UNNAMED"
+family = "NDHOOKS"
+construct = "choice at a collection of two or more members, one of which is no named value"
+function = "ticketChoiceUnnamed"
+prose = "SET.choice or MAP.choice at a Set (Map) of two or more members (keys), each pair decided apart, where a member (key) is no named value: no \\dv literal of a sort hooked INT.Int, BOOL.Bool or STRING.String, and no application of a constructor{}() symbol with no sort parameter at an unhooked result sort whose arguments are named values (an unnamed value, a residual, a collection term, an injection). kk:t451-collection-member-order's decided default value-order gives the least member under one total order on KItem fixed for every collection; the order kore.k names is ../SCHEMA.md 2.3's order of patterns, an order of elements only where two named values that are two patterns are two elements, so a member outside that class is not placed (kore.k section 12b, choiceLeast; control c425-nd-choice-unnamed). Answered when an order on such values is built (injections of integers first: least-first and greatest-first bear there)."
 
 # A work ticket (k-rust-a8's ruling 3, 2026-11-28): written before it is built. No run answers its
 # name, and no function of kore.k produces it: it names a change to how kore.k combines the tickets of
