@@ -927,7 +927,7 @@ theorem int2_val_inv {σ : Subst} {f : Sym} {t u : Term} {g : Int → Int → Op
       | none => rw [hund (by simp [allSome])] at hr; cases hr
       | some w₂ =>
         have hv := hh [w₁, w₂] (by simp [allSome])
-        rw [Semantics.hookRes_of_notKey hs, hf, Option.some.injEq] at hv
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey hs, hf, Option.some.injEq] at hv
         subst hv
         cases hx : asInt w₁ with
         | none => simp [int2, hx] at hr
