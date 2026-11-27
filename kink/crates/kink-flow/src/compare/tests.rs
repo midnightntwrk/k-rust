@@ -8,6 +8,9 @@ fn the_definition_refuses_a_program_only_where_every_end_is_refused() {
     let normal = json!({"class": "normal"});
     assert!(refused_everywhere(std::slice::from_ref(&refused)));
     assert!(refused_everywhere(&[refused.clone(), refused.clone()]));
+    // Several refusals at one end refuse there as one does.
+    let several = json!({"declared": "several-ends", "declared_ends": []});
+    assert!(refused_everywhere(&[refused.clone(), several]));
     // A refusal on one path does not answer for another the definition also states.
     assert!(!refused_everywhere(&[refused.clone(), finished]));
     // A definition that declares no end has no `declared`.
@@ -48,6 +51,15 @@ fn the_definition_accepts_by_its_declared_ends_and_its_stop() {
     assert_eq!(reason(ends_acceptance(&[end("undecided")])), "undecided");
     assert_eq!(reason(ends_acceptance(&[end("overlap")])), "undecided");
     assert_eq!(reason(ends_acceptance(&[json!({})])), "undecided");
+    // An end of several refusals rejects: every end that holds there is refused.
+    assert_eq!(
+        ends_acceptance(&[end("several-ends")]),
+        Acceptance::Rejected
+    );
+    assert_eq!(
+        reason(ends_acceptance(&[end("finished"), end("several-ends")])),
+        "several-ends"
+    );
 }
 
 /// RTB-1: without a declared `finished` end, each end is still read by what decides it: an

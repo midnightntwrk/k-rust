@@ -1926,7 +1926,9 @@ fn materialize_search_state(
 /// The third list is the path facts the step noted outside its candidates' own right-hand sides
 /// (`crate::path_facts`), which are on the state's path whatever the step's answer: the caller
 /// adds them to it before deriving its successors. The candidates' own facts travel with their
-/// diagnostics, and the first list holds them too, for a step that halts or stopped.
+/// diagnostics, and the first list holds them too, for a step that halts or stopped; their
+/// parameter readings are in the third list as well, since the step's successor set rests on
+/// them (`path_facts::State::close`).
 fn step_search_state(
     definition: &BackendDefinition,
     pattern: &Pattern,

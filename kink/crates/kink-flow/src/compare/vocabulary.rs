@@ -637,7 +637,8 @@ pub(crate) fn row_acceptance(row: &Value, finished: bool) -> Acceptance {
 /// - one reached at the stop (`halt = "stop"`) is accepted: the corpus's stop says the run
 ///   completed, whatever the definition declares;
 /// - one of a declared `finished` class is accepted and one of a declared `refused` class is
-///   rejected, by the definition's own declaration;
+///   rejected, by the definition's own declaration, also where it gives several refusals there
+///   (`several-ends`, every end that holds refused);
 /// - any other end (`none`, or no class at all) is one at which no rule applies and no declared
 ///   end holds. Where the definition declares a `finished` end (`finished`), a completed run
 ///   ends at one, so such an end is a gap: rejected. Where it declares none, nothing tells such
@@ -658,7 +659,9 @@ pub(crate) fn ends_acceptance_of(
         }
         match summary["declared"].as_str() {
             Some("finished") => accepted += 1,
-            Some("refused") => rejected += 1,
+            // Several refusals reject the program at the end as one does: each end that holds
+            // there is refused.
+            Some("refused" | "several-ends") => rejected += 1,
             Some("none") if finished => rejected += 1,
             Some("none") => open += 1,
             None if !finished => open += 1,

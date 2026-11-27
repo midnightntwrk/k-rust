@@ -23933,33 +23933,58 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         );
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args([
-            "krun",
-            definition.to_str().unwrap(),
-            fixtures.join("two.pgm").to_str().unwrap(),
-            "--main-module",
-            "STAR-CELL-HEATING-SET",
-            "--syntax-module",
-            "STAR-CELL-HEATING-SYNTAX",
-            "--sort",
-            "Stmt",
-        ])
-        .output()
-        .unwrap();
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    let stderr = String::from_utf8(output.stderr).unwrap();
+    let set_cell_run = |extra: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "krun",
+                definition.to_str().unwrap(),
+                fixtures.join("two.pgm").to_str().unwrap(),
+                "--main-module",
+                "STAR-CELL-HEATING-SET",
+                "--syntax-module",
+                "STAR-CELL-HEATING-SYNTAX",
+                "--sort",
+                "Stmt",
+            ])
+            .args(extra)
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
     // When the spawned task completes it equals the first one, so the step that completes it
-    // builds a cell Set collection holding one instance twice. Whether that has no value or is
-    // the collection of the one instance is open (kk:t207-hook-result-sort (5)), so the run
-    // stops at that step, naming the entry, and gives no configuration
-    // (docs/compatibility.md#set-concatenation-is-nilpotent).
-    assert!(!output.status.success(), "Set-cell variant: {stdout}");
+    // builds a cell Set collection holding one instance twice. What that collection is, is the
+    // open point hook-at-declared-sort (kk:t207-hook-result-sort (5)). The default run takes its
+    // default reading `hook-carries`: the `SET.Set` hook is the library's operation at the cell
+    // sort too, whose concatenation is nilpotent (t35), so the collection has no value, the step
+    // applies with an undefined result, and the run prints `\bottom`, warning that it took the
+    // reading (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open).
+    let (success, stdout, stderr) = set_cell_run(&[]);
+    assert!(success, "Set-cell variant: {stderr}");
+    assert_eq!(
+        stdout.trim(),
+        r"\bottom{SortGeneratedTopCell{}}()",
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains(
+            "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
+        ),
+        "{stderr}"
+    );
+    // The contrast: a strict run takes no reading there, so it halts at that step, naming the
+    // parameter, and gives no configuration.
+    let (success, stdout, stderr) = set_cell_run(&["--strict-readings"]);
+    assert!(!success, "strict Set-cell variant: {stdout}");
     assert!(
         stderr.contains("halted at depth 9")
             && stderr.contains(
                 "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
-            ),
+            )
+            && !stderr.contains("took the reading"),
         "{stderr}"
     );
     assert_eq!(stdout.trim(), "", "{stdout}");
@@ -24093,15 +24118,17 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         ],
         &compiled,
     );
-    let run = |program: &str| {
+    let run_with = |program: &str, extra: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_krust"))
             .args(["krun", "--definition"])
             .arg(&compiled)
             .arg(fixtures.join(program))
             .args(["--sort", "Stmt"])
+            .args(extra)
             .output()
             .unwrap()
     };
+    let run = |program: &str| run_with(program, &[]);
     // The cast whose base is not declared stays: the run ends with the main task stuck on it.
     let output = run("neg-two.pgm");
     assert!(
@@ -24113,23 +24140,51 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
     assert!(stdout.contains("Lblcast"), "neg-two.pgm: {stdout}");
     assert!(!stdout.contains("\\or{"), "neg-two.pgm: {stdout}");
     // In the others both tasks complete, to two equal `<task>` cells of the type="Set"
-    // collection: whether that has no value or is one cell is open
-    // (kk:t207-hook-result-sort (5)), so the run stops there, naming the entry
-    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open).
-    for program in ["pos-two.pgm", "pos2-two.pgm", "two.pgm"] {
+    // collection. What a collection holding one instance twice is, is the open point
+    // hook-at-declared-sort (kk:t207-hook-result-sort (5)). The default run takes its default
+    // reading `hook-carries`: the `SET.Set` hook is the library's operation at the cell sort too,
+    // whose concatenation is nilpotent (t35), so the collection has no value; the step that
+    // builds it applies with an undefined result (its `\ceil` is refuted), and the run ends with
+    // no successor, warning that it took the reading
+    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The undefined step is
+    // reported at the depth it would reach. A strict run halts at the state of the first step
+    // that depends on the point: for `pos-two.pgm` and `pos2-two.pgm` that is the undefined
+    // step's, one depth earlier; for `two.pgm` an earlier step, at depth 7, already depends on
+    // it, which the default run also answers by `hook-carries`.
+    for (program, depth, strict_depth) in [
+        ("pos-two.pgm", 11, 10),
+        ("pos2-two.pgm", 11, 10),
+        ("two.pgm", 12, 7),
+    ] {
         let output = run(program);
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(!output.status.success(), "{program}: {stderr}");
+        assert!(output.status.success(), "{program}: {stderr}");
         assert!(
             stderr.contains(
-                "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
-            ),
+                "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
+            ) && stderr.contains(&format!(
+                "execution ended with no successor at depth {depth}"
+            )) && stderr.contains("applied with an undefined result")
+                && stderr.contains(r"\ceil{SortTaskCellSet{}"),
             "{program}: {stderr}"
+        );
+        // The contrast: a strict run takes no reading there, so it halts at that step, naming
+        // the parameter, and gives no configuration.
+        let output = run_with(program, &["--strict-readings"]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "strict {program}: {stderr}");
+        assert!(
+            stderr.contains(&format!("halted at depth {strict_depth}"))
+                && stderr.contains(
+                    "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
+                )
+                && !stderr.contains("took the reading"),
+            "strict {program}: {stderr}"
         );
         assert_eq!(
             String::from_utf8_lossy(&output.stdout).trim(),
             "",
-            "{program}"
+            "strict {program}"
         );
     }
     fs::remove_dir_all(root).unwrap();
@@ -28456,4 +28511,66 @@ endmodule
         );
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+/// Two sets sharing an element (`krs/semantics/kore/cases/c131-set-overlap-library-and-cell`),
+/// each beside a rule of the same priority whose result always has a value. (a) At the library
+/// Set sort, `S SetItem(1)` at `S = SetItem(1)`: `SET.concat` is stated there, the overlap has no
+/// value, and `a(SetItem(1))` reaches `doneA` in both modes taking no reading. (b) At the cell
+/// collection `<x multiplicity="*" type="Set">`, a sort hooked `SET.Set` that is not the
+/// library's, two equal `<x> 1 </x>` instances: whether the hook's concatenation is the
+/// operation there is the open point hook-at-declared-sort. Default mode takes its default
+/// `hook-carries`, under which the join has no value, so `b(1)` reaches `doneB` with the
+/// collection empty and warns of the reading; `--strict-readings` stops at the step.
+#[test]
+fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_library_set_does_not()
+{
+    let definition = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/cases/c131-set-overlap-library-and-cell/def.k");
+    let run = |program: &str, strict: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command
+            .args([
+                "krun",
+                definition.to_str().unwrap(),
+                "-m",
+                "CASE",
+                "-s",
+                "S",
+            ])
+            .args(["-e", program])
+            .env_remove("KRUST_READING_MODE")
+            .stdin(Stdio::null());
+        if strict {
+            command.arg("--strict-readings");
+        }
+        let output = command.output().unwrap();
+        (
+            output.status.success(),
+            output.stdout,
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let reading =
+        "the run took the reading hook-carries of the open parameter hook-at-declared-sort";
+    // The configurations `doneA` and `doneB` start from: each with the collection empty.
+    let (_, done_a, _) = run("doneA", true);
+    let (_, done_b, _) = run("doneB", true);
+    for strict in [false, true] {
+        let (success, stdout, stderr) = run("a(SetItem(1))", strict);
+        assert!(success && stdout == done_a, "{stderr}");
+        assert!(!stderr.contains("hook-at-declared-sort"), "{stderr}");
+    }
+    let (success, stdout, stderr) = run("b(1)", false);
+    assert!(success && stdout == done_b, "{stderr}");
+    assert!(stderr.contains(reading), "{stderr}");
+    let (success, stdout, stderr) = run("b(1)", true);
+    assert!(!success && stdout.is_empty(), "{stderr}");
+    assert!(
+        stderr.contains(
+            "stopped at a step depending on hook-at-declared-sort, taking no reading of it \
+             (open-point halt open(hook-at-declared-sort))"
+        ),
+        "{stderr}"
+    );
 }

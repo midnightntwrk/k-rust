@@ -681,9 +681,10 @@ pub struct ListDefinition {
 ///   (kk:t207-hook-result-sort (7)), and its readings disagree.
 ///
 /// At the last two a repeated element is the open point
-/// [`OpenPoint::HOOK_AT_DECLARED_SORT`](crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT): an
-/// evaluation that
-/// builds one stops there, naming it, and does not answer `\bottom`.
+/// [`OpenPoint::HOOK_AT_DECLARED_SORT`](crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT),
+/// answered as every point is: a default-mode run takes the parameter's reading
+/// `hook-carries`, under which the set is `\bottom` as at the library's sort, and records it; a
+/// strict run stops there, naming the point; work that takes no reading leaves it undecided.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SetSortKind {
     #[default]
