@@ -17,7 +17,7 @@ pin = "k-7.1.337-4a46d1231473"
 # row is the build of an earlier kore.k, kept because a consumer pins its key: one row per key, each
 # with id kore-k (or its parser's id), selected by key (KCore's check-kk reads the row of the key
 # kcore-spec/test/fixtures/kore-k-native/FIXTURE.txt names; native/n3/n3.ts reads the current row).
-current = "53a8db6e382770f4f878c6c0192104ad1fd81ec2f973a80163b57eacec3f2e45"
+current = "b0abf26b7787fe2ff07c5bd09caec73adc34ab93642180f7e8d436e4a5a328ff"
 # Rows 1-4, key 3058e50c… (not current): the builds of kore.k at KK-EQ-SILENT slice 2a (2026-11-25),
 # the text KCore's L33 fixture was cut from, on a shared host (the scope's memory.peak counts its page
 # cache too, so it is above KK-POSTL6's 1.57 GB).
@@ -33,10 +33,13 @@ current = "53a8db6e382770f4f878c6c0192104ad1fd81ec2f973a80163b57eacec3f2e45"
 # shared host; peak_kib is the in-scope memory.peak.
 # Rows 17-20, key dc17e60f… (not current): the builds of kore.k at H0b's Addendum 1 (2026-11-26:
 # priorityText guarded as intLit is), on a shared host; peak_kib is the in-scope memory.peak.
-# Rows 21-24, key 53a8db6e… (current): the builds of kore.k at H1 (2026-11-27: the total INT and
+# Rows 21-24, key 53a8db6e… (not current): the builds of kore.k at H1 (2026-11-27: the total INT and
 # BOOL hooks, a \dv of Int or Bool read as a value, the literal facts; sections 9 and 11), on a
 # shared host; peak_kib is the in-scope memory.peak.
-# The parsers of all six are byte for byte KK-POSTL6's (kore-syntax.k is unchanged). The builds of
+# Rows 25-28, key b0abf26b… (current): the builds of kore.k at integ's record (2026-11-27: the
+# lanes merged on integ since H1), on a shared host (load about 100 on 32 CPUs);
+# peak_kib is the in-scope memory.peak.
+# The parsers of all seven are byte for byte KK-POSTL6's (kore-syntax.k is unchanged). The builds of
 # earlier kore.k texts (keys 40b84953…, df52b01c…, 7ed37bbf…, 8855c32b…, a7fa1a48…, 1e787415…,
 # 61d1df25…) stay in
 # the cache directory, but no row names them.
@@ -304,3 +307,47 @@ exit = 0
 parser_sha256 = "f7de64a6147b86cda7745aa95c43e1217df46ced9265a0669c3055a53a94596f"
 wall_s = 3.9
 peak_kib = 255692
+
+[[entry]]
+id = "kore-k"
+key = "b0abf26b7787fe2ff07c5bd09caec73adc34ab93642180f7e8d436e4a5a328ff"
+command = "kompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX --backend haskell -w all -o kompiled"
+files = ["kore.k", "kore-syntax.k"]
+file_sha256 = ["d0fd573e63205d722f3c83695490ba18017f7d88657c009f2b0b9276e6bde54b", "c15a59410633518679cb4bb85ae615cbcc439325b5a91acf0202ff246b2c4333"]
+exit = 0
+definition_kore_sha256 = "9f0ea37b9910dc505dfb6da451f99aeca4f6152f72bd997de5e34d38dccab05e"
+wall_s = 37.7
+peak_kib = 4692504
+
+[[entry]]
+id = "kore-k-parser-KoreDefinition"
+key = "22d20d51348cb57b21d96697bb873f0080e6f5f32b2d4dd98288d699372d7e6d"
+command = "kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s KoreDefinition parser"
+files = ["kore.k", "kore-syntax.k"]
+file_sha256 = ["d0fd573e63205d722f3c83695490ba18017f7d88657c009f2b0b9276e6bde54b", "c15a59410633518679cb4bb85ae615cbcc439325b5a91acf0202ff246b2c4333"]
+exit = 0
+parser_sha256 = "511a59f9adbebe3befcbcdc470b423ae8065f8a2226928032345de4c4b232091"
+wall_s = 5.3
+peak_kib = 319248
+
+[[entry]]
+id = "kore-k-parser-KorePattern"
+key = "029810abd1668de089077671806bb5315afc5a8633eef2d244e7947ef84cb990"
+command = "kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s KorePattern parser"
+files = ["kore.k", "kore-syntax.k"]
+file_sha256 = ["d0fd573e63205d722f3c83695490ba18017f7d88657c009f2b0b9276e6bde54b", "c15a59410633518679cb4bb85ae615cbcc439325b5a91acf0202ff246b2c4333"]
+exit = 0
+parser_sha256 = "8a1c4ea115c73414581ff3f5788885a9d79e295b306a522ef3a9776233e7d59d"
+wall_s = 3.3
+peak_kib = 293860
+
+[[entry]]
+id = "kore-k-parser-KoreId"
+key = "92da5c736500f58883946befcbdd0f3116360e44c6a3963c2cc86212c662922e"
+command = "kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s KoreId parser"
+files = ["kore.k", "kore-syntax.k"]
+file_sha256 = ["d0fd573e63205d722f3c83695490ba18017f7d88657c009f2b0b9276e6bde54b", "c15a59410633518679cb4bb85ae615cbcc439325b5a91acf0202ff246b2c4333"]
+exit = 0
+parser_sha256 = "f7de64a6147b86cda7745aa95c43e1217df46ced9265a0669c3055a53a94596f"
+wall_s = 4.7
+peak_kib = 317352
