@@ -805,3 +805,15 @@ hooks = ["LIST.range", "LIST.get", "LIST.update", "LIST.make", "LIST.updateAll",
 [[hookValue]]
 entry = "t476-substitution-capture-aware"
 hooks = ["SUBSTITUTION.substOne", "SUBSTITUTION.substMany"]
+
+[[hookValue]]
+entry = "t496-mint-bitwidth"
+hooks = ["MINT.bitwidth"]
+
+[[hookValue]]
+entry = "t497-mint-bitwise"
+hooks = ["MINT.not", "MINT.and", "MINT.xor", "MINT.or"]
+
+[[hookValue]]
+entry = "t498-mint-comparisons"
+hooks = ["MINT.slt", "MINT.ult", "MINT.sle", "MINT.ule", "MINT.sgt", "MINT.ugt", "MINT.sge", "MINT.uge", "MINT.eq", "MINT.ne"]

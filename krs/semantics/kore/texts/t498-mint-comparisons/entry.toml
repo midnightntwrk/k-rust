@@ -1,0 +1,81 @@
+id = "t498-mint-comparisons"
+kind = "text"
+family = "integers"
+subject = "The comparisons of MINT, <sMInt, <uMInt, <=sMInt, <=uMInt, >sMInt, >uMInt, >=sMInt, >=uMInt, ==MInt and =/=MInt (MINT.slt, MINT.ult, MINT.sle, MINT.ule, MINT.sgt, MINT.ugt, MINT.sge, MINT.uge, MINT.eq, MINT.ne, all total, Bool result): what K's text states of their values, and which reading of the operands each takes."
+rests_on = ["kk:t497-mint-bitwise", "kk:t296-total-silent-hook", "kk:t454-sort-parametric-hook-signature", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3032-3041 (K 7.1.337)", quote = '''syntax {Width} Bool ::= MInt{Width} "<sMInt" MInt{Width} [function, total, hook(MINT.slt), smt-hook(bvslt)] | MInt{Width} "<uMInt" MInt{Width} [function, total, hook(MINT.ult), smt-hook(bvult)] ... | MInt{Width} "==MInt" MInt{Width} [function, total, hook(MINT.eq), smt-hook(=)] | MInt{Width} "=/=MInt" MInt{Width} [function, total, hook(MINT.ne), smt-hook(distinct)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.slt", "MINT.ult", "MINT.sle", "MINT.ule", "MINT.sgt", "MINT.ugt", "MINT.sge", "MINT.uge", "MINT.eq", "MINT.ne"]
+statement = "For m and n of MInt{N}, with s and u the signed (2's complement) and unsigned readings of kk:t497-mint-bitwise: m <sMInt n, m <=sMInt n, m >sMInt n and m >=sMInt n are true exactly where s(m) < s(n), s(m) <= s(n), s(m) > s(n) and s(m) >= s(n), and false elsewhere; m <uMInt n, m <=uMInt n, m >uMInt n and m >=uMInt n are the same of u(m) and u(n). m ==MInt n is true exactly where m and n are one machine integer (the same N bits, so the same value under either reading), and m =/=MInt n is true exactly where m ==MInt n is false. All ten have a value, true or false, at every argument, at every width."
+points = [
+  { at = "3p8 <sMInt 5p8, 3p8 <uMInt 5p8, 5p8 <=sMInt 5p8, 5p8 >uMInt 3p8, 3p8 >=sMInt 5p8", value = "true, true, true, true, false" },
+  { at = "M <sMInt 0p8, M <=sMInt 0p8, M >sMInt 0p8, M >=sMInt 0p8, with M = ~MInt 0p8 (eight 1 bits: signed -1, unsigned 255)", value = "true, true, false, false" },
+  { at = "M <uMInt 0p8, M <=uMInt 0p8, M >uMInt 0p8, M >=uMInt 0p8, with M = ~MInt 0p8", value = "false, false, true, true" },
+  { at = "5p8 ==MInt 5p8, 5p8 ==MInt 3p8, 5p8 =/=MInt 5p8, 5p8 =/=MInt 3p8", value = "true, false, false, true" },
+  { at = "(~MInt 0p8) ==MInt 0p8, (~MInt 0p8) =/=MInt 0p8", value = "false, true" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentence. "You can compute whether one `MInt` is less than, less than or equal to, greater than, or greater than or equal to another `MInt` when interpreted as signed or unsigned integers. You can also compute whether one `MInt` is equal to or unequal to another `MInt`." (3026-3029). The ten declarations carry the hooks MINT.slt, MINT.ult, MINT.sle, MINT.ule, MINT.sgt, MINT.ugt, MINT.sge, MINT.uge, MINT.eq and MINT.ne, function and total, at {Width}, both operands of one sort MInt{Width} and the result Bool (3032-3041): exactly one value at every argument (user_manual.md:546-551; kk:t296-total-silent-hook (1)), at every width (kk:t454-sort-parametric-hook-signature).
+(2) The readings. A value m of MInt{N} is N bits with an unsigned reading u(m) and a signed, 2's complement reading s(m), each one-to-one from the bits (kk:t497-mint-bitwise (1), from 2872-2873, 2886-2887 and 2911-2915). An MInt "does not have a sign; its sign is instead reflected in how operators interpret its value either as a signed integer or as an unsigned integer" (2911-2915). So an ordering of MInts is an ordering of integers under one reading, and the sentence says it is had "when interpreted as signed or unsigned integers": each of the four orderings under each of the two readings.
+(3) Which production is which. The sentence lists less than, less than or equal to, greater than, greater than or equal to, "when interpreted as signed or unsigned"; the declarations list, in that order, the pairs <sMInt and <uMInt, <=sMInt and <=uMInt, >sMInt and >uMInt, >=sMInt and >=uMInt (3032-3039), each pair one ordering written with the relation's sign, the s production first and the u second, as signed comes before unsigned in the sentence. The letters s and u are the ones the same module's list ties to the two readings by name: "the quotient `/sMInt` of two `MInt`s interpreted as signed integers" and "the quotient `/uMInt` of two `MInt`s interpreted as unsigned integers" (2982-2986). So <sMInt reads both operands signed and <uMInt both unsigned, and likewise for the others. This is the step most open to reversal: no sentence names a comparison production beside its reading in words. Against it stands only a pairing no sentence suggests, s with unsigned; the order of the sentence, the order of the declarations and the module's letters all give the one above.
+(4) Equal and unequal. The sentence names no reading for "equal to or unequal to", and none is needed: each reading is one-to-one from the bits (2), so two MInts are equal under the signed reading exactly where they are equal under the unsigned one, exactly where they are one machine integer. ==MInt is true there and false elsewhere, and =/=MInt, "unequal to", is its negation. Being total with result Bool, each is true or false at every pair.
+(5) The points. 3p8 and 5p8 are the machine integers of 8 bits whose signed and unsigned readings are 3 and 5 (literals with 0 <= v < 2^(N-1), kk:t497-mint-bitwise (2)), so every ordering of them is the ordering of 3 and 5 under both readings. ~MInt 0p8 is 8 one bits, signed -1 and unsigned 255 (kk:t497-mint-bitwise, its points), and 0p8 is 0 under both: signed, -1 < 0, so <s and <=s are true and >s and >=s false; unsigned, 255 > 0, the reverse. It is not 0p8, whose bits are all 0, so ==MInt is false and =/=MInt true there.
+(6) Sentences checked against the ruling, none of which states another value: the smt-hook attributes bvslt to bvuge, = and distinct (3032-3041), which give the term a query encodes the production by and state nothing of its value (user_manual.md:2387-2389; kk:t140-float-ieee-references (6)); the min/max operations sMaxMInt to uMinMInt (3046-3054), whose sentences name the signed and unsigned minimum and maximum and agree with (3), but are another operation's sentence and are not this entry's ground.
+(7) A KORE text. Which KORE sort writes a width no sentence of K's text says (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), so this entry states the operations at the K sorts MInt{N} and has no [ruling.kore].
+(8) Coverage. Read: domains.md 2869-3073 (MINT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:3026-3029 (K 7.1.337)"
+quote = '''You can compute whether one `MInt` is less than, less than or equal to, greater
+than, or greater than or equal to another `MInt` when interpreted as signed
+or unsigned integers. You can also compute whether one `MInt` is equal to or
+unequal to another `MInt`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3032-3041 (K 7.1.337)"
+quote = '''syntax {Width} Bool ::= MInt{Width} "<sMInt" MInt{Width} [function, total, hook(MINT.slt), smt-hook(bvslt)]
+                        | MInt{Width} "<uMInt" MInt{Width} [function, total, hook(MINT.ult), smt-hook(bvult)]
+                        | MInt{Width} "<=sMInt" MInt{Width} [function, total, hook(MINT.sle), smt-hook(bvsle)]
+                        | MInt{Width} "<=uMInt" MInt{Width} [function, total, hook(MINT.ule), smt-hook(bvule)]
+                        | MInt{Width} ">sMInt" MInt{Width} [function, total, hook(MINT.sgt), smt-hook(bvsgt)]
+                        | MInt{Width} ">uMInt" MInt{Width} [function, total, hook(MINT.ugt), smt-hook(bvugt)]
+                        | MInt{Width} ">=sMInt" MInt{Width} [function, total, hook(MINT.sge), smt-hook(bvsge)]
+                        | MInt{Width} ">=uMInt" MInt{Width} [function, total, hook(MINT.uge), smt-hook(bvuge)]
+                        | MInt{Width} "==MInt" MInt{Width} [function, total, hook(MINT.eq), smt-hook(=)]
+                        | MInt{Width} "=/=MInt" MInt{Width} [function, total, hook(MINT.ne), smt-hook(distinct)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2982-2986 (K 7.1.337)"
+quote = '''* Compute the quotient `/sMInt` of two `MInt`s interpreted as signed integers.
+* Compute the modulus `%sMInt` of two `MInt`s interpreted as signed integers.
+* Compute the quotient `/uMInt` of two `MInt`s interpreted as unsigned
+  integers.
+* Compute the modulus `%uMInt` of two `MInt`s interpreted as unsigned integers.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2387-2389 (K 7.1.337)"
+quote = "`smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver."
