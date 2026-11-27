@@ -107,8 +107,7 @@ def read (S : P) : Nat → P → Guard
     if let some (a,b) := conjParts p then return .both (read S n a) (read S n b)
     return .atom p
 
-/-- The element variables that have the distinguished argument's value, inferred
-from positive membership conjuncts. Each pass follows one more link in a chain. -/
+/-- Pairs of variables equated by a positive membership conjunct. -/
 def Guard.edges : Guard → List (EVar × EVar)
   | .both p q => p.edges ++ q.edges
   | .member x y => [(x,y)]
@@ -116,10 +115,18 @@ def Guard.edges : Guard → List (EVar × EVar)
 
 private def grow (xs : List EVar) (edge : EVar × EVar) : List EVar :=
   let (x,y) := edge
-  if xs.contains x then y :: xs else if xs.contains y then x :: xs else xs
+  if xs.contains x then xs.insert y else if xs.contains y then xs.insert x else xs
 
+private def closeEdges (es : List (EVar × EVar)) : Nat → List EVar → List EVar
+  | 0, xs => xs
+  | n+1, xs =>
+    let ys := es.foldl grow xs
+    if ys.length == xs.length then xs else closeEdges es n ys
+
+/-- Close the known argument variables under the guard's positive equalities. A
+growing pass reaches another endpoint, so at most one pass per edge is needed. -/
 def Guard.known (p : Guard) (xs : List EVar) :=
-  p.edges.foldl (fun acc _ => p.edges.foldl grow acc) xs
+  closeEdges p.edges p.edges.length xs
 
 abbrev AtArg {M : Type} (e : Valuation M) (a : M) (xs : List EVar) :=
   ∀ x ∈ xs, e.evalEvar x = a
@@ -155,23 +162,29 @@ theorem Guard.known_sound {M : Type} {I : Interpretation Sym M} {e : Valuation M
       simp only [grow]
       split
       · rename_i hit
-        exact List.forall_mem_cons.mpr ⟨hxy.symm.trans (hy x (List.contains_iff_mem.mp hit)), hy⟩
+        intro z hz
+        rcases (by simpa using hz : z = y ∨ z ∈ ys) with rfl | hz
+        · exact hxy.symm.trans (hy x (List.contains_iff_mem.mp hit))
+        · exact hy z hz
       · split
         · rename_i hit
-          exact List.forall_mem_cons.mpr ⟨hxy.trans (hy y (List.contains_iff_mem.mp hit)), hy⟩
+          intro z hz
+          rcases (by simpa using hz : z = x ∨ z ∈ ys) with rfl | hz
+          · exact hxy.trans (hy y (List.contains_iff_mem.mp hit))
+          · exact hy z hz
         · exact hy
   unfold known
-  generalize hes : g.edges = es at ⊢
-  -- The outer fold counts passes over the same checked edges.
-  have run (todo : List (EVar × EVar)) (ys : List EVar) (hy : AtArg e a ys)
-      (he : ∀ edge ∈ es, e.evalEvar edge.1 = e.evalEvar edge.2) :
-      AtArg e a (todo.foldl (fun acc _ => es.foldl grow acc) ys) := by
-    induction todo generalizing ys with
-    | nil => exact hy
-    | cons _ _ ih => exact ih _ (pass es he _ hy)
-  apply run _ _ hx
-  exact hes ▸ g.edges_sound h
+  generalize g.edges.length = n
+  induction n generalizing xs with
+  | zero => exact hx
+  | succ n ih =>
+    simp only [closeEdges]
+    split
+    · exact hx
+    · exact ih (pass _ (g.edges_sound h) xs hx)
 
+/-- Compare an atom at its bound variables with a predicate at the clause argument.
+The result-sort variable retains its own value. -/
 def atProbe (xs : List EVar) (p probe : P) : Bool :=
   OwiseEntail.same (fun x y => (x == resultVar && y == resultVar) ||
     (xs.contains x && y != resultVar)) p probe
@@ -199,6 +212,7 @@ def Guard.proves (probe : P) (value want : Bool) (xs : List EVar) : Guard → Bo
     g != resultVar && x != g && xs.contains x &&
       p.proves probe value want (g :: xs.filter (· != g))
 
+/-- Instantiate every element variable other than the predicate sort at one argument. -/
 def uniform {M : Type} (r a : M) (e : Valuation M) : Valuation M :=
   ⟨fun x => if x = resultVar then r else a, e.evalSvar⟩
 
@@ -263,6 +277,8 @@ private theorem matchedAt {x g : EVar} {p : P} {e : Valuation M} (hx : e.evalEva
     simp only [interp_evar, Function.update_noteq (Ne.symm hg), hR]
   simp only [interp_sAnd, show (sTop R).interpret I (bindAt e g w) v ↔ True from iff_true_intro ht, and_true]
 
+/-- A checked polarity holds at every result point with the specified argument and
+predicate value, including under arbitrary witnesses in a negated competitor. -/
 theorem Guard.proves_sound (p : Guard) {probe : P} {value want : Bool}
     {e : Valuation M} {xs : List EVar} (he : AtArg e a xs) (hR : e.evalEvar resultVar = r)
     (hint : Says value (probe.interpret I (uniform r a e) v))

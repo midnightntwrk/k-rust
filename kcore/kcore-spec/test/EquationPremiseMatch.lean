@@ -68,4 +68,6 @@ private def check (sortName : String) (src dst : Kore.Pattern) (right right' : K
   check "Bool" src dst lit lit false "missing second premise"
   check "Bool" src (.and R [dst,eq q]) lit (dv "Bool" "false") false "changed conclusion"
 
+#print axioms RhsEntail.premiseMatch_sound
+
 end EquationPremiseTest

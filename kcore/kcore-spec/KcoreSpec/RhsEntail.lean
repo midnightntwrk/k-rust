@@ -5,7 +5,7 @@ import KcoreSpec.SetVarIn
 import KcoreSpec.TieRhs
 import KcoreSpec.TieInstArity
 
-/-! Certificates for changes of right side in the settled equation sentences. -/
+/-! Certificates for transporting the premises and right sides of settled equations. -/
 namespace KCore.RhsEntail
 open ML KoreAML TieAlpha Rename
 
