@@ -76,7 +76,9 @@ where its id is the reading's mutant name (--mutant-name) or where the prose rou
 in its misunderstanding
 (`<kk:entry or tNNN>'s reading <name> taken as the ruling` or `... is taken`); an evidence mutant
 (its misunderstanding leads `An evidence mutant of kk:<entry>`) takes no reading and is listed
-apart, covered iff killed. A READINGS.toml row covers nothing.
+apart, covered iff killed. A READINGS.toml row covers nothing. A reading alias (`same_as`, a8,
+2026-11-28) keeps its own id, and its status is exactly its target's, passed through from the
+report; no record or behind-ticket row is of an alias.
   premcheck  a DEFAULTS.toml row of the wrong form, disagreeing with the registry or the entry, or
              naming a control directory that does not exist, fails the run; a decided registry row
              (of a default or a policy) that no row cites is reported.
@@ -212,7 +214,15 @@ RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical'
 # answer carries refuses = true, and only then may its refused end name the entry itself (SCHEMA.md
 # 2.1, 2.3 and 3). The field is read as written, never inferred from the statement or the reason.
 REFUSES = 'refuses'
-READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence', 'points'}
+READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence', 'points',
+                'same_as'}
+# a [[reading]]'s same_as, the reading alias (k-rust-a8, 2026-11-28; SCHEMA.md 2.4, "A reading
+# alias"): the reading is another entry's reading, named by its reading id kk:<id>[/<point>]#<reading>,
+# and holds `name` beside it and nothing else, its statement, answer and consequence being the
+# target's, so that one decision has one place. Inside the ruling hash, as every [[reading]] key is
+SAME_AS = 'same_as'
+ALIAS_KEYS = {'name', SAME_AS}
+ALIAS_FORM = re.compile(r'kk:([^/#\s]+)(?:/([^/#\s]+))?#([^/#\s]+)\Z')
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
 END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
@@ -522,11 +532,17 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
         if answers:
             out.append(f'an unsettled entry has no answer of its own ({", ".join(answers)}): '
                        'its readings carry one each')
-        if len(readings) < 2:
+        # an alias counts through its target: two aliases of one target are one reading
+        targets = {r[SAME_AS] for r in readings if is_alias(r) and isinstance(r[SAME_AS], str)}
+        if len([r for r in readings if not is_alias(r)]) + len(targets) < 2:
             out.append('an unsettled entry needs at least two readings')
         if len(set(names)) != len(names):
             out.append('two readings have one name')
+        out += alias_faults(entry, os.path.dirname(os.path.dirname(directory)))
         for i, r in enumerate(readings):
+            if is_alias(r):
+                # its fields are alias_faults'; statement, answer and consequence are its target's
+                continue
             for k in sorted(set(r) - READING_KEYS):
                 out.append(f'unknown field reading[{i}].{k}')
             if not is_text(r.get('name')) or not is_text(r.get('statement')):
@@ -693,6 +709,131 @@ def reading_ids(entry):
             out.append((reading_id(eid, r['name']), eid, r['name']))
         elif is_texts(r.get(POINTS)):
             out += [(reading_id(eid, r['name'], p), f'{eid}/{p}', r['name']) for p in r[POINTS]]
+    return out
+
+
+def is_alias(r):
+    """Whether a [[reading]] is a reading alias: it carries same_as (SCHEMA.md 2.4, "A reading alias")."""
+    return isinstance(r, dict) and SAME_AS in r
+
+
+def entry_by_id(package, eid):
+    """The parsed entry.toml of the package's entry `eid`, None where there is none or it does not
+    parse."""
+    for sub in KIND_DIR.values():
+        d = os.path.join(package, sub, eid)
+        if os.path.isdir(d):
+            return load(d)[0]
+    return None
+
+
+def alias_target(package, target, cache, current=None):
+    """(the entry, its [[reading]] table) of the reading id `target`, None where it is no reading id
+    of the catalogue: one of the ids reading_ids gives the entry, so that its point is of the
+    entry's form (none at an entry of one point, one of its points at an entry of several). The
+    entry `current`, the one being checked, is read as given, not from its file; `cache` holds the
+    entries read."""
+    m = ALIAS_FORM.match(target) if isinstance(target, str) else None
+    if m is None:
+        return None
+    eid = m.group(1)
+    if current is not None and current.get('id') == eid:
+        e = current
+    else:
+        if eid not in cache:
+            cache[eid] = entry_by_id(package, eid)
+        e = cache[eid]
+    if not isinstance(e, dict):
+        return None
+    for hypothesis, _, name in reading_ids(e):
+        if hypothesis == target:
+            return e, next(r for r in e['reading'] if isinstance(r, dict) and r.get('name') == name)
+    return None
+
+
+def alias_faults(entry, package):
+    """The faults of the entry's reading aliases against the catalogue (SCHEMA.md 2.4, "A reading
+    alias"): an alias holds name and same_as only; its target is a reading id of the catalogue,
+    kk:<id>[/<point>]#<reading>, whose reading is no alias itself (no chain; a walk that leads back
+    to the alias is a cycle, an alias of itself one too); an entry of one point has its own readings
+    or aliases, not both, since both would be of its one point, and an entry whose readings are
+    aliases carries no [default], its target's registry row deciding the point. An alias carries no
+    points, so its point at an entry of several points is not ruled, and it stands at an entry of one
+    point only. That the target's parameter has a registry row is cause 4's (alias_registry_faults).
+    `rests_on` is not followed: an alias is no rests_on, and a target that rests on the aliasing
+    entry is no cycle."""
+    readings = entry.get('reading')
+    if not isinstance(readings, list):
+        return []
+    aliases = [(i, r) for i, r in enumerate(readings) if is_alias(r)]
+    if not aliases:
+        return []
+    out = []
+    several = several_points(entry)
+    if several:
+        out.append(f'an alias ({SAME_AS}) stands at an entry of one point only: it carries no '
+                   f'{POINTS}, and its point at an entry of several is not ruled')
+    elif any(isinstance(r, dict) and not is_alias(r) for r in readings):
+        out.append(f'an entry of one point holds its own readings or aliases ({SAME_AS}), not both: '
+                   'they would be of its one point')
+    if isinstance(entry.get('default'), dict):
+        out.append(f'an entry whose readings are aliases ({SAME_AS}) carries no [default] for their '
+                   "point: the target's registry row decides it")
+    me = entry.get('id')
+    cache = {}
+    for i, r in aliases:
+        where = f'reading[{i}]'
+        extra = sorted(set(r) - ALIAS_KEYS)
+        if extra or not is_text(r.get('name')):
+            out.append(f'{where}: an alias holds name and {SAME_AS} only'
+                       + (f', not {", ".join(extra)}: they are read from its target' if extra else ''))
+        target = r[SAME_AS]
+        if not isinstance(target, str) or ALIAS_FORM.match(target) is None:
+            out.append(f'{where}.{SAME_AS} is no reading id kk:<id>[/<point>]#<reading>')
+            continue
+        found = alias_target(package, target, cache, entry)
+        if found is None:
+            out.append(f'{where}.{SAME_AS}: {target} is no reading id of the catalogue (check.py --reading-ids)')
+            continue
+        if not is_alias(found[1]):
+            continue
+        mine = None if several or not is_text(r.get('name')) else reading_id(me, r['name'])
+        cycle, cur, seen = target == mine, found[1], {target}
+        while not cycle and is_alias(cur):
+            nxt = cur[SAME_AS]
+            if nxt == mine:
+                cycle = True
+            elif not isinstance(nxt, str) or nxt in seen:
+                break
+            else:
+                seen.add(nxt)
+                step = alias_target(package, nxt, cache, entry)
+                if step is None:
+                    break
+                cur = step[1]
+        if cycle:
+            out.append(f'{where}.{SAME_AS}: {target} leads back to this reading: a cycle')
+        else:
+            out.append(f'{where}.{SAME_AS}: {target} is itself an alias (of {found[1][SAME_AS]}): a '
+                       'target is a reading of its own, never a chain')
+    return out
+
+
+def alias_registry_faults(entry, rows):
+    """Cause 4 of the entry's reading aliases (SCHEMA.md 2.4, "A reading alias"): each target is a
+    reading of a parameter with a registry row, a row whose entry is the target's kk:<id> and whose
+    point is the target's (none at an entry of one point), decided or not."""
+    readings = entry.get('reading')
+    out = []
+    for i, r in enumerate(readings if isinstance(readings, list) else []):
+        m = ALIAS_FORM.match(r[SAME_AS]) if is_alias(r) and isinstance(r[SAME_AS], str) else None
+        if m is None:
+            continue
+        eid, point = m.group(1), m.group(2)
+        if not any(isinstance(row, dict) and row.get('entry') == f'kk:{eid}' and row.get(POINT) == point
+                   for row in rows):
+            out.append(f'reading[{i}].{SAME_AS}: {r[SAME_AS]} is a reading of no parameter with a registry '
+                       f'row (none of entry kk:{eid}' + (f' and point {point}' if point else ' and no point') + ')')
     return out
 
 
@@ -1870,6 +2011,8 @@ def reading_coverage(package, registry=None):
         eid = entry['id']
         several = several_points(entry)
         short = number_of(eid) if len(numbers[number_of(eid)]) == 1 else None
+        aliased = {r['name']: r[SAME_AS] for r in entry.get('reading') or []
+                   if is_alias(r) and is_text(r.get('name'))}
         for hypothesis, point_name, reading in reading_ids(entry):
             point = point_name.split('/', 1)[1] if several else None
             refs_of.append((hypothesis, [f'kk:{point_name}'] + ([] if several or short is None else [short]),
@@ -1881,7 +2024,8 @@ def reading_coverage(package, registry=None):
                         'default': default_reading(entry, point) == reading,
                         'policy_pick': reading in policy_picks(entry, point),
                         'mutant_name': name, 'readings_row': hypothesis in rows,
-                        'controls': sorted(blocks.get(hypothesis, ()))})
+                        'controls': sorted(blocks.get(hypothesis, ())),
+                        **({SAME_AS: aliased[reading]} if reading in aliased else {})})
     claims, evidence = prose_route(mutations, [e['id'] for e in loaded], refs_of)
     takers = {}
     for mid, _ in mutations:
@@ -1902,6 +2046,13 @@ def reading_coverage(package, registry=None):
     records, record_faults = unmutated_check(unmutated, ids, behind)
     if unmutated_fault:
         record_faults.insert(0, unmutated_fault)
+    # an alias's coverage is exactly its target's (SCHEMA.md 2.4, "A reading alias"): no record and
+    # no behind-ticket row of its own
+    aliases = {r['id'] for r in ids if SAME_AS in r}
+    record_faults += [f'{UNMUTATED_FILE}: {h} is a reading alias ({SAME_AS}), whose coverage is its '
+                      "target's, never a record" for h in sorted(set(records) & aliases)]
+    behind_faults += [f'{h}: behind-ticket row: a reading alias ({SAME_AS}), whose coverage is its '
+                      "target's" for h in sorted(set(behind) & aliases)]
 
     def covered(row, alternatives, labels, **extra):
         """A default or policy pick whose conditions hold: covered-by-default where every alternative
@@ -1921,6 +2072,9 @@ def reading_coverage(package, registry=None):
 
     for row in ids:
         why = []
+        if SAME_AS in row:
+            # its status is its target's, taken below once every other row has one
+            continue
         if row['id'] in records:
             row['status'] = RECORDED_NO_MUTATION
             row['argument'] = records[row['id']]['argument']
@@ -1979,6 +2133,14 @@ def reading_coverage(package, registry=None):
             row[BEHIND_TICKET] = behind[row['id']]
             why.insert(0, f'behind-ticket {behind_text(behind[row["id"]])}')
         row['status'] = f'{UNCOVERED}({"; ".join(why)})'
+    # an alias passes its target's status through, from this report, never from the baseline; a
+    # target that is no reading of its own here is alias_faults' fault, and leaves the alias uncovered
+    by_id = {r['id']: r for r in ids}
+    for row in ids:
+        if SAME_AS in row:
+            target = by_id.get(row[SAME_AS])
+            row['status'] = target['status'] if target is not None and SAME_AS not in target \
+                else f'{UNCOVERED}(alias of {row[SAME_AS]}, no reading of its own)'
     expected = {r['id']: r['mutant_name'] for r in ids}
     # each mutant's taken ids (by name or by prose), in the ids' order
     taken_by = {}
@@ -2273,7 +2435,9 @@ def record_faults(entry, directory, ev):
             stale.append('evidence.json has no canonical text of the ruling')
         if status == 'unsettled':
             for r in entry['reading']:
-                if 'answer' not in r and not is_texts((canon.get('readings') or {}).get(r['name'])):
+                # an alias has no finals of its own (SCHEMA.md 2.4, "A reading alias")
+                if 'answer' not in r and not is_alias(r) \
+                        and not is_texts((canon.get('readings') or {}).get(r['name'])):
                     stale.append(f'evidence.json has no canonical text of reading {r["name"]}')
     return schema, stale
 
@@ -2418,7 +2582,8 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None, 
     status = entry['ruling']['status']
     if open_points is not None:
         disagreements = (open_point_faults(entry, open_points, pending)
-                         + default_end_registry_faults(entry, open_points, pending))
+                         + default_end_registry_faults(entry, open_points, pending)
+                         + alias_registry_faults(entry, open_points))
         if disagreements:
             return False, f'{cid}: FAIL registry: ' + '; '.join(disagreements), status, []
     ev = evidence_of(directory)
