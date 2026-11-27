@@ -3013,7 +3013,9 @@ mod kink_tier {
     /// than keeping the entry on no evidence. An undecided leaf is not an undefined step, so it
     /// names no rule and its path's `undefined_rule` is null; that is asserted in that profile.
     /// The naming of a symbolic undefined step with a carried `ensures` is therefore checked only
-    /// with Z3 for now (`ground-stop` checks the naming in both profiles). This is a k-rust
+    /// with Z3 for now (`ground-stop` checks the naming in both profiles), and "whether or not the
+    /// leaf is shown feasible" is unexercised: the portable `symbolic-apart` row was the one
+    /// undefined-step leaf not shown feasible, and both named leaves left are. This is a k-rust
     /// precision gap: when ticket krust-solved-form-satisfiability-witness lands, the portable
     /// leaf returns to `Trivial` and this row to the Z3 expectation.
     #[test]

@@ -1049,8 +1049,10 @@ mod kink_tier {
     /// set is shown nonempty (`f` uninterpreted), so it is `trivial`. Without a solver its
     /// emptiness is undecided, and since k-rust 10db054222 an undecided feasibility query ends the
     /// step `indeterminate` rather than keeping it on no evidence: the run's census is then
-    /// `indeterminate 2`. That leaf holds `f(1)` too, so the cause, the reason and the action are
-    /// the same in both profiles.
+    /// `indeterminate 2`. That leaf's path is then incomplete, so the row's reason is
+    /// `open-application` only if the census finds the open `f(1)` on it as well (the reason
+    /// requires it of every incomplete leaf); the reason asserted below is the same in both
+    /// profiles, as are the cause's opening, the action and the warm-cache row.
     #[test]
     #[ignore = "kink"]
     fn an_open_function_application_is_named_in_the_cause() {
