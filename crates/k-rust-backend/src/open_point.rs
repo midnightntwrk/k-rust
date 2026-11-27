@@ -1665,7 +1665,12 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "float-inexact-conversion",
         entry: "kk:t142-float-inexact-rounding",
         point: None,
-        readings: &["down", "up", "rest"],
+        // nearest-even, the default, is no [[reading]] of the entry: KCore's row says the
+        // catalogue is to hold it as a [[note]]. It is mirrored here so that the default is
+        // one this parameter can record (Assignment::with); the catalogue check
+        // (every_default_and_pick_is_a_reading_of_its_entry) names the difference until
+        // the schema says how a departure's non-rest default that is no reading is stated.
+        readings: &["down", "up", "rest", "nearest-even"],
         kind: RowKind::Departure {
             columns: &[
                 Column {
@@ -1922,7 +1927,9 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "float-inexact-arithmetic-rounding",
         entry: "kk:t140-float-ieee-references",
         point: None,
-        readings: &[],
+        // As at float-inexact-conversion: nearest-even, the default, is no reading of the
+        // entry, mirrored so that the default is one this parameter can record.
+        readings: &["nearest-even"],
         kind: RowKind::Departure {
             columns: &[
                 Column {
