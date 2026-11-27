@@ -787,10 +787,11 @@ fn decomposes_freely(term: &Term) -> bool {
             // head is decomposed on its declaration (t493: a declared function's injective
             // licenses no decomposition). EquationHead is left to k-rust's
             // normal-on-every-instance decomposition.
-            // Behaviour change: a non-anywhere function declared `injective` now passes here,
-            // where it was refused. The unifier keeps its equation as a constraint, so callers
-            // decide only on other grounds (syntactic equality, a free-constructor or value
-            // clash elsewhere, a hooked head the solver interprets) and otherwise go undecided.
+            // `decomposed` must cover every head k-rust's unifier decomposes on its declaration.
+            // No function head is one (t493), so a function head passes here, and its equation
+            // stays a constraint, which the callers decide only on other grounds (syntactic
+            // equality, a free-constructor or value clash, a hooked head the solver interprets)
+            // or leave undecided.
             let decomposed = matches!(symbol.attributes.head_role(), HeadRole::FreeConstructor)
                 || symbol.attributes.is_constructed();
             (!decomposed || free_constructor(symbol)) && arguments.iter().all(decomposes_freely)
