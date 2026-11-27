@@ -1140,7 +1140,8 @@ fn hookless_list_definition() -> BackendDefinition {
 }
 
 /// An empty list has no position for the item `b`, whatever the literal denotes: the expansion
-/// has no branch and asks nothing of the literal, with no reading scope and in a strict one. The
+/// has no branch and asks nothing of the literal, with no reading scope, in a strict one, and in a
+/// default one, which records no reading. The
 /// contrast is the one-item list `a`, where the item has a position and only the reading that
 /// literals of different texts share no element rules it out: with no scope that position stays
 /// a branch, a strict scope stops there, and a default one records that reading.
@@ -1171,6 +1172,15 @@ fn an_item_between_two_list_parts_of_an_empty_hookless_list_has_no_branch_and_re
             Some(Vec::new())
         );
         assert!(!crate::hookless::unread_since(mark));
+        assert_eq!(scope.opened(), None);
+        assert_eq!(scope.readings(), Vec::new());
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            expand_list_pair(&definition, &pattern, &empty),
+            Some(Vec::new())
+        );
         assert_eq!(scope.opened(), None);
         assert_eq!(scope.readings(), Vec::new());
     }
