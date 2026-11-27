@@ -1343,10 +1343,11 @@ pub(crate) fn holds_in_every_reading() {
 /// (`krs/semantics/kore/texts/<entry>/entry.toml`) and the sentence that makes each valued.
 ///
 /// The list is kept by hand. Its replacement is the catalogue's closed `value` field on each
-/// reading at a hook's point (node READVALUE): a reading states that the application has a value
-/// there, that it has none, or neither. A mirror test will then check this list against that
-/// field for each krust [`OpenPoint`]: a point belongs here exactly where no reading of it at
-/// the hook's point leaves the application without a value.
+/// reading at a hook's point (node READVALUE), one of `some`, `none`, `some-or-none` and
+/// `not-a-value`, stating the reading's own claim (a written `total` is not folded in). A mirror
+/// test will then check this list against that field for each krust [`OpenPoint`]: a point
+/// belongs here exactly where none of its parameter's readings is `none` or `some-or-none`; a
+/// parameter whose readings are all `not-a-value` is outside the rule.
 const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // t451-collection-member-order/entry.toml: `value-order` (:60-62) gives the least member
     // and the increasing listing; `least-first` and `greatest-first` (:66-68, :72-74) and
