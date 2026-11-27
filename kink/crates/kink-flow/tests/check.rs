@@ -3125,8 +3125,8 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
         assert!(record.refusal.is_none(), "{}", record.text());
         let (spec, mut inputs) = admitted.unwrap();
 
-        let mut session = inputs.session(&spec);
-        let refused = session
+        let refused = inputs
+            .session(&spec)
             .admit(&program)
             .outcome
             .expect_err("default mode refuses the start");
@@ -3136,20 +3136,9 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
             "{}",
             refused.detail
         );
-        let read = session.read(&program).unwrap();
-        let test = session.test_case(&program, &read).unwrap();
-        let run = session.initial_run(&test.initial_state).unwrap();
-        assert!(
-            !run.leaves().is_empty()
-                && run
-                    .leaves()
-                    .iter()
-                    .all(|leaf| leaf.halt == HaltClass::Vacuous
-                        && leaf.readings == ["kk:t202-int-pow-negative#no-value"]),
-            "{:?}",
-            run.leaves()
-        );
 
+        // The value check refuses the case before it gives a test case, so the start is
+        // assembled by the strict session, which admits it; the assembly reads no mode.
         let mut strict = inputs
             .session(&spec)
             .with_reading_mode(ReadingModeArg::Strict);
@@ -3169,6 +3158,91 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
             ),
             "{:?}",
             leaf.cause
+        );
+
+        // The same start in default mode: the power is read at `A = 2`, so the text parsed as a
+        // power at a negative exponent, and every leaf is vacuous under the recorded pick.
+        let run = inputs
+            .session(&spec)
+            .initial_run(&test.initial_state)
+            .unwrap();
+        assert!(
+            !run.leaves().is_empty()
+                && run
+                    .leaves()
+                    .iter()
+                    .all(|leaf| leaf.halt == HaltClass::Vacuous
+                        && leaf.readings == ["kk:t202-int-pow-negative#no-value"]),
+            "{:?}",
+            run.leaves()
+        );
+    });
+}
+
+/// A refused baseline's cause names each open point a leaf of its run stopped at, as a mutant's
+/// executed cause does (kink-flow `report::open_point_clause`). `replaceAtBytes(b"abc", -1, b"xy")`
+/// is a nonempty replacement at a negative index whose end, 1, is below the length 3: the point
+/// `bytes-negative-start` (`kk:t447-replaceat-memset-negative-start`), undecided in KCore's
+/// registry, so a run in kink's default mode stops there, taking no reading, as a strict run
+/// does. The start is admitted in default mode (its depth-0 run is one open-point leaf, no
+/// vacuity), and the program's baseline run gives no end: it is `unknown`, and its cause names
+/// the point beside the reason no path ended.
+#[test]
+fn a_refused_baselines_cause_names_the_open_point_its_run_stopped_at() {
+    use k_rust::backend::SearchFailureOutput;
+    use kink_native::execution::HaltClass;
+    let dir = cases_flow(
+        "undecided-reading-start",
+        r#"
+[[program]]
+id = "negative-start"
+variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))', ROM = 'b""' }
+"#,
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    on_stack(move || {
+        let program = manifest.programs[0].clone();
+        let (record, admitted) = kink_flow::admit::admit_spec(&manifest);
+        assert!(record.refusal.is_none(), "{}", record.text());
+        let (spec, mut inputs) = admitted.unwrap();
+        let mut session = inputs.session(&spec);
+        let test = session
+            .admit(&program)
+            .outcome
+            .expect("default mode admits a start that stops at an undecided point");
+        let run = session.initial_run(&test.initial_state).unwrap();
+        let [leaf] = run.leaves() else {
+            panic!("one leaf: {:?}", run.leaves())
+        };
+        assert_eq!(leaf.halt, HaltClass::Indeterminate);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert!(
+            matches!(
+                &leaf.cause,
+                Some(SearchFailureOutput::OpenPoint { parameter, .. })
+                    if parameter == "bytes-negative-start"
+            ),
+            "{:?}",
+            leaf.cause
+        );
+
+        let (results, _) = kink_flow::coverage::coverage(
+            &manifest,
+            &kink_flow::coverage::CoverageOptions {
+                verify: false,
+                cache: None,
+                ..kink_flow::coverage::CoverageOptions::default()
+            },
+        );
+        let program = &results["programs"][0];
+        assert_eq!(program["class"], "unknown", "{results:#}");
+        let cause = program["cause"].as_str().unwrap_or_default();
+        assert!(
+            cause.contains(
+                "a path did not end; 1 leaf stopped at a step depending on bytes-negative-start, \
+                 taking no reading of it; leaves: indeterminate at depth"
+            ),
+            "{results:#}"
         );
     });
 }
