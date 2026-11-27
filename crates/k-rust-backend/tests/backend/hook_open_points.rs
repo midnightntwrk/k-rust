@@ -608,10 +608,12 @@ fn explored(
 /// int-pow-negative under an Explore assignment, at `2 ^Int -1` and `1 ^Int -3`: the empty
 /// assignment stops before the step as strict mode does and needs the point; `no-value` is
 /// read at both bases (no value, so `go()` is the leaf at 2, and at 1 too, unlike the policy,
-/// which picks `integer-power` there); `integer-power` gives 1 at base 1 and states nothing at
-/// base 2, a gap. `rest` is read at both and no gap: the power left unevaluated, its
-/// definedness unknown, is what `rest` answers, recorded as default mode records a `rest`
-/// (moved: a gap, `NamesNoValue`, before Explore answered `rest` so).
+/// which picks `integer-power` there); `integer-power` gives 1 at base 1, and at base 2 is "as
+/// under rest" (krs/semantics/kore/texts/t202-int-pow-negative/entry.toml:96), so it is
+/// answered as `rest` is: read, recorded, no gap, the same leaves (moved: a gap, `NotComputed`,
+/// before a reading could state nothing at an instance). `rest` is read at both and no gap: the
+/// power left unevaluated, its definedness unknown, is what `rest` answers, recorded as default
+/// mode records a `rest` (moved: a gap, `NamesNoValue`, before Explore answered `rest` so).
 #[test]
 fn an_assignment_reads_int_pow_negative_or_records_a_gap() {
     let point = OpenPoint::INT_POW_NEGATIVE;
@@ -656,14 +658,27 @@ fn an_assignment_reads_int_pow_negative_or_records_a_gap() {
                 ),
                 "{base}: integer-power"
             );
-        } else {
-            assert_eq!(
-                (integer_power.1, integer_power.2),
-                (None, vec![(point, "integer-power", GapCause::NotComputed)]),
-                "{base}: integer-power"
-            );
         }
         let rest = explored(&definition, "go{}()", &[("int-pow-negative", "rest")]);
+        if base != 1 {
+            assert_eq!(
+                (integer_power.1, integer_power.2),
+                (None, vec![]),
+                "{base}: integer-power"
+            );
+            assert_eq!(
+                integer_power
+                    .0
+                    .iter()
+                    .map(|leaf| (&leaf.0, leaf.1.as_slice(), leaf.2))
+                    .collect::<Vec<_>>(),
+                rest.0
+                    .iter()
+                    .map(|leaf| (&leaf.0, &[("int-pow-negative", "integer-power")][..], leaf.2))
+                    .collect::<Vec<_>>(),
+                "{base}: integer-power answers as rest does"
+            );
+        }
         assert_eq!((rest.1, rest.2), (None, vec![]), "{base}: rest");
         assert!(
             !rest.0.is_empty()

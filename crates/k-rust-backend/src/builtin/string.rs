@@ -503,9 +503,12 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// excludes `no-value`, and the application is a defined value left unevaluated, taking no
 /// reading (`super::at_open_point`).
 fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
+    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39), a gap
+    // under Explore; no reading states nothing here.
     super::absent_at_open_point(
         crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
         crate::open_point::NO_VALUE,
+        &[],
         at,
     )
 }

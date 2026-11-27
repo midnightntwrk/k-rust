@@ -344,6 +344,13 @@ pub(crate) const ZERO: &str = "zero";
 /// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
 /// `DEST` with its last `N` bytes replaced.
 pub(crate) const DESCRIPTION: &str = "description";
+/// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
+/// of the literal syntax, of which the value at a zero field is to be a datum; the value at a
+/// zero or a negative field is as `rest` leaves it.
+pub(crate) const PRODUCTIONS: &str = "productions";
+/// kk:t442-float-nonpositive-format-field's reading `prose-form`: a field that is not positive
+/// names no format, and the value there is as `rest` leaves it.
+pub(crate) const PROSE_FORM: &str = "prose-form";
 /// kk:t143-float-special-operands' reading `abs-positive-zero` (point abs-zero): `absFloat` of
 /// either zero is the datum without its sign, the positive zero of the operand's format.
 pub(crate) const ABS_POSITIVE_ZERO: &str = "abs-positive-zero";

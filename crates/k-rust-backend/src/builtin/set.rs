@@ -58,9 +58,12 @@ pub(super) fn evaluate(
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
             let reading = crate::open_point::chosen_reading(point, false);
-            return super::answered_at_open_point(point, &[reading], repeat, || {
-                (reading? == crate::open_point::HOOK_CARRIES)
-                    .then_some(BuiltinResult::Bottom(Undefinedness::Stated))
+            // `dedup` gives the argument the set of its elements once each, which krust does
+            // not compute here (`None`, a gap under Explore).
+            return super::answered_at_open_point(point, &[reading], repeat, false, || {
+                (reading? == crate::open_point::HOOK_CARRIES).then_some(super::Stated::Answer(
+                    BuiltinResult::Bottom(Undefinedness::Stated),
+                ))
             });
         }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
@@ -118,9 +121,12 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     Ok(match (elements.len(), rest) {
         (0, None) => {
+            // `empty-some-value` states a value it does not name (a gap under Explore), and
+            // no reading states nothing here.
             return super::absent_at_open_point(
                 crate::open_point::OpenPoint::COLLECTION_ORDER_AND_CHOICE,
                 crate::open_point::EMPTY_NO_VALUE,
+                &[],
                 &arguments[0],
             );
         }
@@ -188,9 +194,12 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
         // this sort too, whose concatenation of sets sharing an element has no value; the point
         // is answered as every point is (`absent_at_open_point`).
         if let Some(point) = left_definition.set_kind.repeat_open_point() {
+            // `dedup` gives the union, each element once, which krust does not compute here
+            // (a gap under Explore).
             return super::absent_at_open_point(
                 point,
                 crate::open_point::HOOK_CARRIES,
+                &[],
                 &Term::set_of_items(
                     left_definition.clone(),
                     united,

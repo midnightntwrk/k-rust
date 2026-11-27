@@ -180,9 +180,11 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     Ok(match (entries.len(), rest) {
         (0, None) => {
+            // As at `choice(.Set)`: no reading states nothing here.
             return super::absent_at_open_point(
                 crate::open_point::OpenPoint::COLLECTION_ORDER_AND_CHOICE,
                 crate::open_point::EMPTY_NO_VALUE,
+                &[],
                 &arguments[0],
             );
         }

@@ -25,7 +25,7 @@
 //! width argument (`Term::domain_value_of`), so the hooks read the residue from that text and
 //! write their results in it, from the residue itself (`Term::mint_of_residue`).
 
-use super::Undefinedness;
+use super::{Stated, Undefinedness};
 use std::cmp::Ordering;
 
 use num_bigint::{BigInt, BigUint, Sign};
@@ -329,8 +329,8 @@ fn wrapping_unary(
 /// `divisor`, the open point mint-division-by-zero (kk:t441-mint-division-by-zero): K's text
 /// states neither a value nor its absence there, for any of `/sMInt`, `%sMInt`, `/uMInt` and
 /// `%uMInt` ((3), (4)). Under `modulus-dividend` a modulus by 0, the residue of the dividend
-/// modulo 0, is the dividend ((6)), and a quotient is not stated; under `no-value` none of the
-/// four has a value. The policy `stated-value-else-none` picks `modulus-dividend` at a modulus
+/// modulo 0, is the dividend ((6)), and a quotient is as `rest` leaves it ([`Stated::Nothing`]);
+/// under `no-value` none of the four has a value. The policy `stated-value-else-none` picks `modulus-dividend` at a modulus
 /// and `no-value` at a quotient; the reading is taken as `super::at_open_point` says (a
 /// default-mode run takes and records it, a strict run stops, work that holds in every reading
 /// leaves the application unevaluated).
@@ -338,11 +338,17 @@ fn by_zero(divisor: &Term, modulus: bool, dividend: &Word) -> HookResult<Builtin
     let point = OpenPoint::MINT_DIVISION_BY_ZERO;
     let reading = open_point::chosen_reading(point, modulus);
     super::at_open_point(point, &[reading], divisor, || match reading? {
-        open_point::MODULUS_DIVIDEND if modulus => Some(BuiltinResult::Value(word_term(
-            &dividend.sort,
-            &dividend.residue,
+        open_point::MODULUS_DIVIDEND if modulus => Some(Stated::Answer(BuiltinResult::Value(
+            word_term(&dividend.sort, &dividend.residue),
         ))),
-        open_point::NO_VALUE => Some(BuiltinResult::Bottom(Undefinedness::Stated)),
+        // A quotient under `modulus-dividend`: "/sMInt and /uMInt there are as rest leaves
+        // them" (t441-mint-division-by-zero/entry.toml:107).
+        open_point::MODULUS_DIVIDEND => Some(Stated::Nothing),
+        open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(
+            Undefinedness::Stated,
+        ))),
+        // `some-value` (:113) states a value it does not name, which the application left
+        // unevaluated with its definedness unknown does not give: a gap under Explore.
         _ => None,
     })
 }
@@ -577,6 +583,77 @@ mod tests {
                     || evaluate(hook, &operands, None, false),
                 );
             }
+        }
+    }
+
+    /// Under an Explore assignment of `modulus-dividend`, a quotient by zero, which that reading
+    /// leaves "as rest leaves them" (t441-mint-division-by-zero/entry.toml:107), is left
+    /// unevaluated with its definedness unknown, the reading recorded and no gap, as under
+    /// `rest`; a modulus by zero is the dividend. The contrast: `some-value` (:113) states a
+    /// value it does not name, which the unevaluated application does not give, so the same
+    /// quotient under it is a gap (moved: `modulus-dividend` at a quotient was a gap).
+    #[test]
+    fn a_quotient_by_zero_under_modulus_dividend_is_as_rest_leaves_it() {
+        use crate::open_point::{
+            Assignment, ExploreGap, GapCause, MODULUS_DIVIDEND, ParameterReading, REST,
+            ReadingMode, ReadingScope,
+        };
+        let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("Sort8")]);
+        let literal = |text: &str| Term::raw_domain_value(sort, text);
+        let point = OpenPoint::MINT_DIVISION_BY_ZERO;
+        let operands = [literal("7p8"), literal("0p8")];
+        let explore = |reading| {
+            ReadingScope::enter(ReadingMode::explore(
+                Assignment::empty()
+                    .with(point.parameter, reading)
+                    .expect("a reading of mint-division-by-zero"),
+            ))
+        };
+        let unevaluated = |result: HookResult<BuiltinResult>| {
+            matches!(
+                result,
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified { defined: false, .. }
+                ))
+            )
+        };
+        for hook in ["MINT.udiv", "MINT.sdiv"] {
+            for (reading, gaps) in [
+                (MODULUS_DIVIDEND, vec![]),
+                (REST, vec![]),
+                (
+                    "some-value",
+                    vec![ExploreGap {
+                        point,
+                        reading: "some-value",
+                        cause: GapCause::NamesNoValue,
+                    }],
+                ),
+            ] {
+                let scope = explore(reading);
+                assert!(
+                    unevaluated(evaluate(hook, &operands, None, false)),
+                    "{hook} {reading}"
+                );
+                assert_eq!(
+                    (scope.readings(), scope.gaps()),
+                    (vec![ParameterReading::of(point, reading)], gaps),
+                    "{hook} {reading}"
+                );
+            }
+        }
+        for hook in ["MINT.urem", "MINT.srem"] {
+            let scope = explore(MODULUS_DIVIDEND);
+            assert_eq!(
+                evaluate(hook, &operands, None, false),
+                Ok(BuiltinResult::Value(literal("7p8"))),
+                "{hook}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.gaps()),
+                (vec![ParameterReading::of(point, MODULUS_DIVIDEND)], vec![]),
+                "{hook}"
+            );
         }
     }
 }

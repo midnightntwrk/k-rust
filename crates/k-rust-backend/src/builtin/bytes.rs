@@ -294,9 +294,12 @@ fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// and records it, a strict run stops, and at a symbol declared `total` the declaration
 /// excludes it.
 fn negative_start(at: &Term) -> HookResult<BuiltinResult> {
+    // Its readings are `no-value` and `rest` only
+    // (t447-replaceat-memset-negative-start/entry.toml:72-80): none states nothing but `rest`.
     super::absent_at_open_point(
         crate::open_point::OpenPoint::BYTES_NEGATIVE_START,
         crate::open_point::NO_VALUE,
+        &[],
         at,
     )
 }
@@ -308,8 +311,11 @@ fn negative_start(at: &Term) -> HookResult<BuiltinResult> {
 fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<BuiltinResult> {
     let point = crate::open_point::OpenPoint::REPLACEAT_END_BOUND;
     let reading = crate::open_point::chosen_reading(point, false);
+    // `letter` states that the application has no value
+    // (t178-replaceat-end-bound/entry.toml:36), which krust does not compute here (`None`, a gap
+    // under Explore).
     super::at_open_point(point, &[reading], at, || {
-        (reading? == crate::open_point::DESCRIPTION).then(replaced)
+        (reading? == crate::open_point::DESCRIPTION).then(|| super::Stated::Answer(replaced()))
     })
 }
 
@@ -509,7 +515,7 @@ fn empty_bytes_to_int(at: &Term) -> HookResult<BuiltinResult> {
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
         (reading? == crate::open_point::ZERO)
-            .then(|| BuiltinResult::Value(int_term(BigInt::zero())))
+            .then(|| super::Stated::Answer(BuiltinResult::Value(int_term(BigInt::zero()))))
     })
 }
 
@@ -1391,6 +1397,53 @@ mod tests {
                     "{order} {signedness}"
                 );
             }
+        }
+    }
+
+    /// `Bytes2Int(.Bytes, E, S)` left unevaluated, under an Explore assignment of `rest` (the
+    /// reading recorded, no gap) and in work outside a run's scope (withheld): at a symbol
+    /// declared `total`, as domains.md declares `Bytes2Int`, the application is defined, since
+    /// the declaration states a value in every model ("Bytes2Int is total, so in each
+    /// interpretation Bytes2Int(.Bytes, E, S) is some integer",
+    /// t445-bytes2int-empty/entry.toml:77). The contrast: without the declaration its
+    /// definedness is unknown. Moved: a `total` application left so was `defined: false`.
+    #[test]
+    fn bytes_to_int_of_no_byte_left_unevaluated_is_defined_where_declared_total() {
+        use crate::builtin::Application;
+        use crate::open_point::{
+            Assignment, OpenPoint, ParameterReading, REST, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::BYTES_TO_INT_EMPTY;
+        let arguments = [
+            bytes_term(&[]),
+            constructor("LbllittleEndianBytes", "SortEndianness"),
+            constructor("LblunsignedBytes", "SortSignedness"),
+        ];
+        let left_unevaluated = |defined: bool| {
+            matches!(
+                bytes_to_int(&arguments),
+                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: left_defined,
+                    ..
+                })) if left_defined == defined
+            )
+        };
+        for total in [true, false] {
+            let _application = Application::enter(total);
+            {
+                let scope = ReadingScope::enter(ReadingMode::explore(
+                    Assignment::empty()
+                        .with(point.parameter, REST)
+                        .expect("a reading of bytes-to-int-empty"),
+                ));
+                assert!(left_unevaluated(total), "rest, total {total}");
+                assert_eq!(
+                    (scope.readings(), scope.gaps()),
+                    (vec![ParameterReading::of(point, REST)], vec![]),
+                    "rest, total {total}"
+                );
+            }
+            assert!(left_unevaluated(total), "withheld, total {total}");
         }
     }
 
