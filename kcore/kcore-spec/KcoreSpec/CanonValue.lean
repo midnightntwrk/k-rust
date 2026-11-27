@@ -487,6 +487,20 @@ theorem embed_at_ordinary (H : Admitted c es) (tr : Trans c) {a b v}
   have hl := OvlLaws.le_of_mem hab
   simp [embed, embed?_present H tr hv hl, origin, hi, untag_base ht, present, strict H hab, hl, hr]
 
+/-- Off the collection image, a strict embedding into an ordinary target agrees
+with the flattened tag, including when the source already carries a tag. -/
+theorem embed_eq_injNormal (H : Admitted c es) (tr : Trans c) {a b v}
+    (hv : sortOf c es v = some a) (hab : (a,b) ∈ c.subsorts)
+    (hr : rowAt es b = none) (hi : image es a v = none) :
+    embed c es a b v = injNormal a b v := by
+  cases v with
+  | inj d a' w =>
+    obtain ⟨hda,_,_,_,_,rfl⟩ := inj_iff.mp hv
+    have hdb := tr _ _ _ hda hab
+    simp [embed, embed?_present H tr hv (OvlLaws.le_of_mem hab), origin, hi, untag,
+      present, strict H hdb, OvlLaws.le_of_mem hdb, hr, injNormal]
+  | _ => exact embed_at_ordinary H tr hv hab hr rfl hi
+
 theorem origin_le_of_embed (H : Admitted c es) (tr : Trans c) {a b v w}
     (hv : sortOf c es v = some a) (hab : c.le a b = true) (he : embed c es a b v = w) :
     c.le (origin es b w).1 a = true := by
