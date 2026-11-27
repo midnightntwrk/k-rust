@@ -55,33 +55,50 @@ locator = "docs/user_manual.md:3116 (K 7.1.337)"
 quote = "| `userList`     | prod | all     | Identifies the desugared form of `Lst ::= List{Elm,\"delim\"}`                          |"
 
 [ruling.kore]
-statement = '''The written text, kompiled from lst.k and cached as kompiled.toml records (kore.txt: whole lines of that definition.kore, each after the line it holds there). Is is declared with no attribute (kore.txt:2). isCons : Int, Is -> Is and isNil : -> Is are declared by symbol sentences with constructor{}(), functional{}(), injective{}() and their symbol'Kywd' names, and no function{}() (kore.txt:4, 6), as is s : Int -> Ss (kore.txt:8). The text writes their functional axioms (kore.txt:16, 22, 24), the no-confusion axioms of isCons with itself and with isNil (kore.txt:18, 20), as of s with itself (kore.txt:26), and the no-junk axiom of Is, whose disjuncts are isCons and isNil (kore.txt:28). Is is below Ss and KItem (kore.txt:14, 10). No sentence of the main module names isCons, isNil or s but these (listed over the module's 414 sentences through k-rust-kore). So the cons and the terminator are written exactly as constructor productions are, and a reader of the written text alone cannot tell them from one: a reader's test that keeps constructor productions keeps them.'''
+statement = '''The written text, kompiled from lst.k and cached as kompiled.toml records (kore.txt: the excerpt tools/excerpt.ts writes from that definition.kore, the sentences the text adds to an empty module, each after a line //@ N, N its index in the main module plus one, printed without its Source and Location attributes, which name the K file and a position in it). Is is declared with no attribute (kore.txt:4). isCons : Int, Is -> Is and isNil : -> Is are declared by symbol sentences with constructor{}(), functional{}(), injective{}() and their symbol'Kywd' names, and no function{}() (kore.txt:6-7, 11-12), as is s : Int -> Ss (kore.txt:20-21). The text writes their functional axioms (kore.txt:236-241, 261, 307-309), the no-confusion axioms of isCons with itself and with isNil (kore.txt:243-251, 253-255), as of s with itself (kore.txt:311-316), and the no-junk axiom of Is, whose disjuncts are isCons and isNil (kore.txt:325-334). Is is below Ss and KItem (kore.txt:37-42, 23-28). No sentence of the main module names isCons, isNil or s but these (listed over the module's 414 sentences through k-rust-kore). So the cons and the terminator are written exactly as constructor productions are, and a reader of the written text alone cannot tell them from one: a reader's test that keeps constructor productions keeps them.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:6-7"
+quote = '''symbol LblisCons{}(SortInt{}, SortIs{}) : SortIs{}
+[constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("isCons")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:11-12"
+quote = '''symbol LblisNil{}() : SortIs{}
+[constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("isNil")]'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
 locator = "kore.txt:4"
-quote = '''symbol LblisCons{}(SortInt{}, SortIs{}) : SortIs{} [constructor{}(), functional{}(), injective{}(), ... symbol'Kywd'{}("isCons")]'''
-
-[[ruling.kore.basis]]
-source = "kompiled"
-locator = "kore.txt:6"
-quote = '''symbol LblisNil{}() : SortIs{} [constructor{}(), functional{}(), injective{}(), ... symbol'Kywd'{}("isNil")]'''
-
-[[ruling.kore.basis]]
-source = "kompiled"
-locator = "kore.txt:2"
 quote = '''sort SortIs{} []'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "kore.txt:20"
-quote = '''axiom{}\not{SortIs{}} (\and{SortIs{}} (LblisCons{}(X0:SortInt{}, X1:SortIs{}), LblisNil{}())) [constructor{}()] // no confusion different constructors'''
+locator = "kore.txt:253-255"
+quote = '''axiom{}
+  \not{SortIs{}}(\and{SortIs{}}(LblisCons{}(X0:SortInt{}, X1:SortIs{}), LblisNil{}()))
+  [constructor{}()]'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "kore.txt:28"
-quote = '''axiom{} \or{SortIs{}} (\exists{SortIs{}} (X0:SortInt{}, \exists{SortIs{}} (X1:SortIs{}, LblisCons{}(X0:SortInt{}, X1:SortIs{}))), LblisNil{}(), \bottom{SortIs{}}()) [constructor{}()] // no junk'''
+locator = "kore.txt:325-334"
+quote = '''axiom{}
+  \or{SortIs{}}(
+    \exists{SortIs{}}(
+      X0:SortInt{},
+      \exists{SortIs{}}(X1:SortIs{}, LblisCons{}(X0:SortInt{}, X1:SortIs{}))
+    ),
+    LblisNil{}(),
+    \bottom{SortIs{}}()
+  )
+  [constructor{}()]'''
 
 [[note]]
 implementation = "kompile"
-text = "The text was kompiled once, by the RULINGS-CONS lane in its scratch directory, and cached at /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/ac6a478bb7997ddb482f2991f9f3bb93cd5ffbbd1d5c0d67e4b3faf2ded38c03/ (definition.kore sha256 e1aa98d2b26f7eed05da68d27421a3de2081b6b47a362d8361dcccb190d1de7a); that kompile was found deterministic over two runs. Its Source attributes name that scratch path, and kore.txt keeps them, its lines being whole lines of the file. The K file keeps its name lst.k, not the entry's id: kompile takes its default main module from the file name (module LST), so a renamed file would be another text and another key."
+text = "The text was kompiled once, by the RULINGS-CONS lane in its scratch directory, not in the fixed run directory of kompiled.toml's header, whose rule (2026-11-25) this row predates; it is cached under kompiled.toml row t408-syntactic-list (key ac6a478bb7997ddb482f2991f9f3bb93cd5ffbbd1d5c0d67e4b3faf2ded38c03, definition.kore sha256 e1aa98d2b26f7eed05da68d27421a3de2081b6b47a362d8361dcccb190d1de7a); that kompile was found deterministic over two runs. Its Source attributes name that scratch directory; kore.txt is the excerpt tools/excerpt.ts writes (the row's excerpt field), which drops them with the Location attributes, so it names no host path. The K file keeps its name lst.k, not the entry's id: kompile takes its default main module from the file name (module LST), so a renamed file would be another text and another key."
+
+[[note]]
+implementation = "kompile"
+text = "2026-11-27: kore.txt was rebuilt in index form, as tools/excerpt.ts write prints it from the cached definition.kore (kompiled.toml's row now says excerpt = \"tools/excerpt.ts\", so tools/excerpt.ts check compares it byte for byte). It replaces a quote-form file written by hand, whose excerpts were whole lines of definition.kore, each after a //@ definition.kore:N line. Why: SCHEMA.md's kompile.txt, kore.txt row commits a kore.txt whose sentences are printed without their Source and Location attributes, so that no absolute path is committed, and the quote form has no Source-free form: a line kept whole keeps its Source attribute, which names the scratch path the text was kompiled in. The excerpt holds 59 sentences; the 15 the old file held are among them, each koreSentencesEqual to its old form with Source and Location dropped (through the napi binding, 15 of 15), and, the excerpt being part of the main module, no other of its sentences names isCons, isNil or s ([ruling.kore]). Every kore.txt locator of [ruling.kore] moved with the file (its bases' quotes recopied from the printed sentences), and [ruling.kore].statement's account of kore.txt, \"whole lines of that definition.kore\", was restated as the index form; the statement is inside the ruling hash, which moved from 352d9ab5c129f2887455220f9ef217d53239e13f9b0fefadea51448857cafa82. What the ruling states is unchanged. kk:t400-ctor-functional and kk:t401-inj-ctor-distinct cite these locators and moved with them."

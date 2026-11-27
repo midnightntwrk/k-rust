@@ -615,7 +615,7 @@ paths = [
 # kink's per-change tier: light and kink in one run, both solver profiles.
 name = "kink"
 run = "certification"
-command = "kink/scripts/kink-tier.py run gate && kink/scripts/kink-tier.py run gate --portable"
+command = "kink/scripts/kink-tier.py run gate --measure && kink/scripts/kink-tier.py run gate --portable --measure"
 paths = ["@kink"]
 
 [[gate]]
