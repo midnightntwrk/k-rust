@@ -64,6 +64,11 @@
     always have own premises. `SchemaFallback` is reported `empty` only when the semantics has no
     function and every interpreted hook is detached (then every fallback premise names a detached
     name); otherwise `applies`, an over-approximation.
+  - `reverse`: counts and first uncovered origins per family for finite occurrences and
+    parameterized generators. Generator counts require a proof for all emitted instances.
+    Indices in each uncovered list refer to that report population in emission order.
+    Dropped written axioms link to their finite replacement occurrences by KCore sentence index.
+    The hook reading in `--readings` selects its reverse sources.
   - `ms`: wall time of the text, in milliseconds; `ms_read` of it the reading, `ms_tie` the tie.
 -/
 import KcoreSpec.Parse
@@ -71,6 +76,7 @@ import KcoreSpec.Account
 import KcoreSpec.RefusalKind
 import KcoreSpec.KItemWritten
 import KcoreSpec.TieCheck
+import KcoreSpec.ReverseSchema
 import Lean.Data.Json
 
 open Lean KCore KCore.TieCheck
@@ -109,17 +115,20 @@ def kitemOmittedText (k : Kore.Definition) (c : Semantics) : List String :=
 inductive Key where
   | spec (R : Spec.ReadingId)
   | conv (C : Spec.ConvReading)
+  | hook (H : Spec.HookReadingId)
 
 def allKeys : List Key :=
   [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .ctorsForSort, .spec .cellSetDedup,
    .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock,
    .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
    .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten,
-   .conv .eqNonExecInOrder, .conv .eqNonExecOutsideOrder, .conv .oneCellCollection, .conv .cellCollectionApart]
+   .conv .eqNonExecInOrder, .conv .eqNonExecOutsideOrder, .conv .oneCellCollection, .conv .cellCollectionApart,
+   .hook .cellCollHookCarries]
 
 def Key.key : Key → String
   | .spec R => R.key
   | .conv C => C.key
+  | .hook H => H.key
 
 def keyOf? (s : String) : Option Key := allKeys.find? (·.key == s)
 
@@ -128,11 +137,15 @@ def defaultKeys : List Key :=
 
 def specOf : Key → Option Spec.ReadingId
   | .spec R => some R
-  | .conv _ => none
+  | _ => none
 
 def convOf : Key → Option Spec.ConvReading
   | .conv C => some C
-  | .spec _ => none
+  | _ => none
+
+def hookOf : Key → Option Spec.HookReadingId
+  | .hook H => some H
+  | _ => none
 
 def whyName : Spec.OpenWhy → String
   | .clash ns ow => s!"clash {ns}{if ow then " owise" else ""}"
@@ -306,6 +319,60 @@ def collAtsJson (k : Kore.Definition) : Json :=
 def verdictJson (acc : Bool) (uncertified : Nat) (reject : Json) : Json :=
   Json.mkObj [("accepted", toJson acc), ("uncertified", toJson uncertified), ("reject", reject)]
 
+private def locationJson (w : Reverse.WrittenAt) : Json := Json.mkObj [
+  ("module", toJson w.module), ("sentence_index", toJson w.sentenceIndex),
+  ("axiom_index", toJson w.axiomIndex)]
+
+private def originJson (s : Reverse.Source) (i : Nat) : Json := Json.mkObj [
+  ("occurrence", toJson i), ("generator", toJson s.generator), ("reading", toJson s.reading),
+  ("written", toJson (s.written.map locationJson)), ("declaration", toJson s.declaration),
+  ("instance", toJson (s.instanceAx.map fun ax => Kore.Printer.sentence (.axiom ax)))]
+
+private structure Coverage where
+  certified : Nat := 0
+  gaps : Array Nat := #[]
+  first : Option Json := none
+  deriving Inhabited
+
+/-- Count occurrences, retaining their indices and the complete first uncovered source of each family. -/
+private def coverageJson (xs : List (Reverse.Source × Bool)) : Json := Id.run do
+  let mut counts : Std.HashMap String Coverage := {}
+  for ((s, ok), i) in xs.zipIdx do
+    let old := counts.getD s.family {}
+    let row := if ok then { old with certified := old.certified + 1 } else
+      { old with gaps := old.gaps.push i, first := old.first.orElse fun _ => some (originJson s i) }
+    counts := counts.insert s.family row
+  return Json.mkObj (counts.toList.map fun (family, row) => (family, Json.mkObj [
+    ("certified", toJson row.certified), ("uncovered", toJson row.gaps.size),
+    ("first_uncovered", toJson row.first), ("uncovered_occurrences", toJson row.gaps)]))
+
+/-- The reverse check is independent of both forward verdicts. Fixed schema instances join the
+finite occurrences. Counts of parameterized generators use all-instance certificates. -/
+private def reverseJson (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (Hs : List Spec.HookReadingId) (k : Kore.Definition) (c : Semantics) : Json := Id.run do
+  let finite := Reverse.finiteIndex Rs Cs k
+  let (idx, images) := Reverse.prepareOccurrences k c finite
+  let check := Reverse.checkPattern idx images
+  let schemas := Reverse.schemaIndex Rs Cs Hs k
+  let fixed := schemas.filterMap fun
+    | .fixed s φ => some (s, check φ)
+    | _ => none
+  let parameterized := schemas.filterMap fun s => match s with
+    | .fixed .. => none
+    | _ => some (s.source, s.allChecked check)
+  let rows := finite.map fun x => (x.origin, check x.item.pat)
+  let mut images : Std.HashMap Nat (Array Nat) := {}
+  for (row, i) in finite.zipIdx do
+    if let some w := row.origin.written then
+      images := images.insert w.axiomIndex ((images.getD w.axiomIndex #[]).push i)
+  let dropped := (Reverse.droppedIndex k).map fun (w, why) => Json.mkObj [
+    ("written", toJson (w.map locationJson)), ("dropped_by", toJson why),
+    ("emitted_occurrences", toJson (w.elim #[] fun l => images.getD l.axiomIndex #[]))]
+  return Json.mkObj [
+    ("spec_readings", toJson (Rs.map (·.key))), ("convention_readings", toJson (Cs.map (·.key))),
+    ("hook_readings", toJson (Hs.map (·.key))), ("finite", coverageJson (rows ++ fixed)),
+    ("parameterized_generators", coverageJson parameterized), ("dropped_axioms", toJson dropped)]
+
 def run (Ks : List Key) (file : String) : IO Json := do
   let t0 ← IO.monoMsNow
   let Rs := Ks.filterMap specOf
@@ -394,6 +461,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("sound", verdictJson accS (unc psS) (if accS then Json.null else if conflict then conflictJ else rejectJson why firstS)),
       ("complete", verdictJson accC (unc ps) (if accC then Json.null else if conflict then conflictJ else rejectJson why first)),
       ("accepted", toJson acc),
+      ("reverse", reverseJson Rs Cs (Ks.filterMap hookOf) k c),
       ("unsupported", Json.arr (((droppedSubsorts k c).map fun ((t, a, b) : String × String × String) =>
         Json.mkObj [("ticket", toJson t), ("what", toJson "written subsort the reader drops"),
           ("subsort", toJson s!"{a} < {b}")]) ++ unformedJ ++ (if conflict then [conflictJ] else [])).toArray),
