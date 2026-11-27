@@ -2333,11 +2333,17 @@ module KORE-NATIVE
 
   // The classes' ends combined: the classes are interpretations of one reading, unstated, as at an
   // equation (rule [t409-unstated-ends]), never the readings of an open point.
-  //   - A class whose run reaches no model found an application whose equation axioms no model
-  //     makes one. A rule's number restricts no equation (kk:t12-eq-priority-owise [ruling.kore]:
-  //     only f's own equations restrict), so that holds whatever the rule's number: the text has
-  //     no model, and the end is no model, kept by the NOMODEL rule over the classes that reached it
-  //     (keptEnd). This differs from an equation's classes, whose number is what parts the models.
+  //   - A class whose run reaches no model makes the end no model (k-rust-a8, RULESITE review). The
+  //     priority classes differ only in the priority encoding of the rewrite axioms (ruleListAt
+  //     changes only the t409 rule's number; every run reads the same cells). A no-model comes from
+  //     the facts kore.k's no-model checks read, <stated> and the attributes, meaning equations and
+  //     attribute facts, and those are identical in every class: a rule's number restricts no
+  //     equation (kk:t12-eq-priority-owise [ruling.kore]: only f's own equations restrict). So
+  //     reaching a no-model in one class shows the shared theory has none, and nomodel is the end,
+  //     kept by the NOMODEL rule over the classes that reached it (keptEnd), whatever the other
+  //     classes end in: their ends are stated under the hypothesis that the theory has a model
+  //     (../SCHEMA.md 2.3, nomodel). This differs from the equation case, where the class does
+  //     change the equations (rule [t409-unstated-ends]). Control: c188-t409-rule-nomodel-one-class.
   //   - Otherwise a class that ends in no end gives its ticket, as endsBy gives it.
   //   - Otherwise every class ends in finals: where all are the same (sameEnds), that end; where two
   //     differ, each interpretation has its own end and none is the same in every model, so the
