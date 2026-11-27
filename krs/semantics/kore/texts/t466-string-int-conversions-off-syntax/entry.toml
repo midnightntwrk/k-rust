@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["STRING.string2int", "STRING.base2string", "STRING.string2base"]
 reason = '''
 What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) The declarations. String2Int, Base2String and String2Base are declared function and not total (1834, 1836, 1837): at most one value at each argument (manual:540-544), and no sentence asks for one at every argument. Int2String is declared function and total (1835): exactly one string at every integer (manual:546-551); which string is (9)'s question, and no point. The hook gives each production the operation as K's text states it, at every argument at which K's text states its value (kk:t405-hook-attribute A).

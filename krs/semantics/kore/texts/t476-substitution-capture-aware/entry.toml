@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["SUBSTITUTION.substOne", "SUBSTITUTION.substMany"]
 reason = '''
 A bare line number is a line of substitution.md; "manual" is user_manual.md.
 What is stated, under every reading.

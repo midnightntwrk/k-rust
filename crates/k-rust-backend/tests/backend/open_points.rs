@@ -902,12 +902,11 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
             "constructor-term-value-count",
             // Recorded nowhere on main, found by the follows audit; the first two share ticket
-            // krust-ctor-value-count-load-reading, the last two are krust-start-counter-reading
-            // and krust-hookless-dv-reading.
+            // krust-ctor-value-count-load-reading, the last is krust-start-counter-reading
+            // (hookless-token-literal, found the same way, is recorded per site on this branch).
             "constructor-attribute-meaning",
             "functional-attribute-meaning",
             "start-counter",
-            "hookless-token-literal",
             // Recorded nowhere on main, exposed by KK-REG releases 1-3 and 5.
             // Ticket krust-float-infinity-order.
             "float-infinity-token-order",

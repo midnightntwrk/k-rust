@@ -179,6 +179,14 @@ impl OpenPoint {
         parameter: "replaceat-empty-off-range",
     };
 
+    /// kk:t440-hookless-token-dv: what a domain value of a sort declared with
+    /// `hasDomainValues{}()`, no `hook{}()` and no sort parameter denotes: whether two of
+    /// different texts are apart ((a)) and whether each is exactly one element ((b)). A step
+    /// whose outcome rests on either reads it (`crate::hookless`).
+    pub const HOOKLESS_TOKEN_LITERAL: Self = Self {
+        parameter: "hookless-token-literal",
+    };
+
     /// kk:t464-total-attribute-alone: what `total{}()` on a symbol without `function{}()`,
     /// `functional{}()` or `constructor{}()` states of its applications. krust takes the weakest
     /// reading, `states-nothing` (`definition::symbol_attributes`), which claims nothing the
@@ -513,6 +521,17 @@ pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
 /// kk:t427-mint-literal-width's reading `residue`: a machine-integer literal names its numeral
 /// modulo 2^N, whatever its magnitude or sign.
 pub(crate) const RESIDUE: &str = "residue";
+/// kk:t440-hookless-token-dv's reading `distinct-elements`: each domain value of a hookless sort
+/// is one element, and two of different decoded strings are different elements.
+pub const DISTINCT_ELEMENTS: &str = "distinct-elements";
+/// kk:t439-kompiled-start's reading `initializer-value`: the start's `<generatedCounter>` holds
+/// what the equation of the counter cell's initializer states, reached through the equation of
+/// the symbol `topCellInitializer` names. A start that writes that content itself (the
+/// constructor start of a kompiled definition) has taken this reading there.
+pub const START_COUNTER_INITIALIZER_VALUE: ParameterReading = ParameterReading {
+    parameter: "start-counter",
+    reading: "initializer-value",
+};
 /// kk:t411-rewrite-free-set-variable's reading `model-condition`: a step is an instance of a rule
 /// at some valuation, set variables included, so a rewrite axiom's left-side set variable bound
 /// to the matched element gives a successor, and the closure admits others the text does not
@@ -2701,7 +2720,7 @@ pub(crate) fn note_gap(point: OpenPoint, cause: GapCause) {
 /// answer ([`GapCause::NamesNoValue`]). Work that takes `rest` and leaves the instance
 /// unevaluated or undecided notes no gap, and calls nothing here: that residual is `rest`'s
 /// answer (`builtin`'s `answered_at_open_point`, `definedness`'s `repeat_reading_stated`,
-/// `matching`'s `repeat_matches_nothing`, `simplify`'s repeated set and open region). `rest`
+/// `matching`'s `elements_read_distinct`, `simplify`'s repeated set and open region). `rest`
 /// stays listed for work that meets it and cannot leave it so. `some-value` and
 /// `empty-some-value` state a value, which such a residual, of unknown definedness, does not.
 const UNNAMED_VALUE_READINGS: &[&str] = &[REST, "some-value", "empty-some-value"];
@@ -3159,6 +3178,37 @@ pub(crate) fn separates_overloaded(left: &crate::term::Term, right: &crate::term
 /// step has no undecided answer of its own.
 pub(crate) fn takes_readings(point: OpenPoint, readings: &[ParameterReading]) -> bool {
     answer(point, readings) == Answer::Read
+}
+
+/// Whether work in reading mode `mode` that has no undecided answer of its own, and whose result
+/// is what it should be only under the reading `reading` of `point`'s parameter, takes that
+/// reading (`takes_readings`), asked in a scope of `mode` opened for it: a default-mode scope
+/// takes it where the parameter's choice gives it, and records it; a strict scope stops there; an
+/// Explore scope takes it where its assignment gives the parameter `reading`, notes a gap
+/// ([`GapCause::NotComputed`]) where it assigns another, and records the point as needed where it
+/// assigns none (`explore_answer`). What that scope records reaches the scope it is opened in,
+/// as an inner scope's does. `false` where `reading` is no reading of the parameter's entry.
+///
+/// A kompiled start that is no constructor start asks it before a run begins: the application
+/// of the top cell's initializer names the start only where the run reads the evaluation of its
+/// configuration map's keys (k-rust's `KompiledStart::admit`).
+pub fn takes_reading_in(mode: ReadingMode, point: OpenPoint, reading: &str) -> bool {
+    let Some(&reading) = point
+        .parameter()
+        .readings
+        .iter()
+        .find(|known| **known == reading)
+    else {
+        return false;
+    };
+    let _scope = ReadingScope::enter(mode);
+    takes_readings(
+        point,
+        &[ParameterReading {
+            parameter: point.parameter,
+            reading,
+        }],
+    )
 }
 
 #[cfg(test)]

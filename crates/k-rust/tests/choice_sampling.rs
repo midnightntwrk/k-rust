@@ -360,7 +360,10 @@ fn compile(source: &str, program: &str) -> (String, Pattern) {
     let mut assembler =
         ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &artifacts.configuration_variables);
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    (artifacts.definition_kore, assembler.finish().unwrap())
+    (
+        artifacts.definition_kore,
+        assembler.finish().unwrap().pattern,
+    )
 }
 
 /// Per class name, the open values the chooser's sites took (`choice_sampling::take_counts`).

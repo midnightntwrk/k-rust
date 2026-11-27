@@ -768,14 +768,31 @@ fn an_undefined_step_completes_a_differential_side_as_an_end() {
     );
 }
 
-/// Point 4 of the undefined-end ruling: the campaign's runs are strict, so where an undefined
-/// step's successors depend on `rule-blocks-with-undefined-result` (a rule of a larger priority
-/// number may apply where the step is undefined) the run stops at that open point, taking no
-/// reading, and the leaf is no undefined step and no end: a differential side is incomplete
-/// with `halt-open-point`. Without the competing rule the same step is a clean undefined step,
-/// an end, at the configuration before it.
+/// `text` run as [`Run::run_with`] runs it with no matcher, under strict readings: the utility
+/// check, not a campaign's run.
+fn run_strict(
+    compiled: &Compiled,
+    text: &str,
+    options: &CaseOptions,
+    needs: &TargetNeeds,
+) -> CaseResult {
+    let mut executor = compiled.executor(options);
+    let shape = CaseRequestShape::new(options, needs).strict();
+    executor
+        .run(&compiled.initial_of(text), &shape, &[], None)
+        .expect("no solver prelude fails")
+}
+
+/// Point 4 of the undefined-end ruling, under decided readings: where an undefined step's
+/// successors depend on `rule-blocks-with-undefined-result` (a rule of a larger priority number
+/// may apply where the step is undefined), a campaign's run takes the parameter's decided
+/// reading `applied-blocks`, records it, and the step is a clean undefined step, an end at the
+/// configuration before it, judged. Under strict readings (a utility check) the run stops at that
+/// open point, taking no reading, and the leaf is no undefined step and no end: a differential
+/// side is incomplete with `halt-open-point`. Without the competing rule the same step is a
+/// clean undefined step resting on no reading.
 #[test]
-fn a_step_depending_on_whether_an_undefined_result_blocks_stops_at_the_open_point() {
+fn a_step_depending_on_whether_an_undefined_result_blocks_takes_the_decided_reading() {
     let options = CaseOptions {
         paths: PathMode::AllPaths,
         ..CaseOptions::default()
@@ -784,10 +801,25 @@ fn a_step_depending_on_whether_an_undefined_result_blocks_stops_at_the_open_poin
         data_end: true,
         ..TargetNeeds::default()
     };
-    let open = support::BLOCKS
+    let decided = support::BLOCKS
         .compiled()
         .run_with("a(0)", &options, &needs, &[]);
+    let leaf = only_leaf(&decided);
+    assert!(
+        leaf.is_undefined_step() && leaf.is_clean_compared_end(),
+        "{leaf:#?}"
+    );
+    assert_eq!(super::reasons::incomplete(&decided), None);
+    assert_eq!(
+        decided.readings,
+        [k_rust::backend::ReadingOutput {
+            parameter: "rule-blocks-with-undefined-result".into(),
+            reading: "applied-blocks".into(),
+        }]
+    );
+    let open = run_strict(support::BLOCKS.compiled(), "a(0)", &options, &needs);
     assert!(open.failure.is_none(), "{:?}", open.failure);
+    assert!(open.readings.is_empty(), "{:?}", open.readings);
     let leaf = only_leaf(&open);
     assert!(!leaf.is_compared_end(), "{leaf:#?}");
     assert_eq!(
@@ -816,6 +848,7 @@ fn a_step_depending_on_whether_an_undefined_result_blocks_stops_at_the_open_poin
         "{leaf:#?}"
     );
     assert_eq!(super::reasons::incomplete(&alone), None);
+    assert!(alone.readings.is_empty(), "{:?}", alone.readings);
 }
 
 #[test]
@@ -1073,6 +1106,7 @@ fn halted(halt: HaltReasonOutput) -> LeafReport {
 fn result(leaves: Vec<LeafReport>) -> CaseResult {
     CaseResult {
         leaves,
+        readings: Vec::new(),
         work: 1,
         coverage: None,
         stack_stops: 0,

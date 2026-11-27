@@ -6,7 +6,8 @@ use k_rust::{
         Backend, BackendDiagnosticOutput, BackendError, BackendErrorKind, CancellationToken,
         ChosenValueOutput, ContradictedClaimOutput, ExecuteRequest, ExecutionLeaf,
         HaltReasonOutput, KoreExecutionLeaf, KoreExecutionResult, ObservedInOutput,
-        ObservedRequest, StateMatchesOutput, StopCause, search::prepare_backend_match_target,
+        ObservedRequest, ReadingModeArg, ReadingOutput, StateMatchesOutput, StopCause,
+        search::prepare_backend_match_target,
     },
     definition::{AttributeKey, Attributes, ProductionItem, ResolvedDefinition, Sentence},
     k_rust_backend::{
@@ -14,6 +15,7 @@ use k_rust::{
         definedness::{application_owes_nothing, ceil_term},
         definition::BackendDefinition,
         evaluation::{EvaluationMode, with_evaluation},
+        open_point::{ParameterReading, ReadingMode, ReadingScope},
         rewrite::Pattern,
         rule::Predicate,
         search::{PatternMatch, PatternMatchError, match_disjunction_with_solver},
@@ -900,6 +902,7 @@ impl Executor {
             load_stack_stops: self.load_stack_stops,
             forward: None,
             panicked: std::cell::Cell::new(false),
+            reading_mode: shape.reading_mode(),
         };
         let backend = &mut self.backend;
         #[cfg(not(target_arch = "wasm32"))]
@@ -980,8 +983,10 @@ impl Executor {
             load_stack_stops: 0,
             forward: None,
             panicked: std::cell::Cell::new(false),
+            // As outside any run: no reading taken.
+            reading_mode: ReadingModeArg::Strict,
         };
-        let mut internal = judge
+        let (mut internal, _) = judge
             .judge_internally(&mut self.backend, std::slice::from_ref(&leaf))
             .expect("the judgement runs");
         let internal = internal.pop().expect("one leaf");
@@ -1074,6 +1079,9 @@ struct Judge<'a> {
     forward: Option<(CancellationToken, CancellationToken)>,
     /// The run or its judgement panicked (FZ-CRASH): the executor is poisoned.
     panicked: std::cell::Cell<bool>,
+    /// The request's reading mode, in which the leaves are judged too
+    /// ([`Self::judge_internally`]).
+    reading_mode: ReadingModeArg,
 }
 
 /// A leaf pattern's verdict on one leaf.
@@ -1255,7 +1263,7 @@ impl Judge<'_> {
                 stop_end,
             });
         }
-        let mut internal = match self.judge_internally(backend, &leaves) {
+        let (mut internal, judged_readings) = match self.judge_internally(backend, &leaves) {
             Ok(internal) => internal,
             Err(error) => return Ok(self.failed(failure_of(&error, CrashStage::Judge)?)),
         };
@@ -1294,7 +1302,6 @@ impl Judge<'_> {
             leaf.data_end = internal.data_end;
             leaf.term_conjunction = internal.term_conjunction;
         }
-        let run_facts_off_leaves = run_facts_off_leaves(result);
         let mut load_records = load_records(result);
         load_records.extend(self.load_stack_stop_record());
         Ok(CaseResult {
@@ -1307,7 +1314,7 @@ impl Judge<'_> {
             load_records,
             safety_limit_hit: false,
             failure: None,
-            run_facts_off_leaves,
+            run_facts_off_leaves: run_facts_off_leaves(result),
             hooks: RunHooks::of_result(result),
             definition_data: self.data_heads.map(DataHeads::confluent),
             passed_stops: if self.stopped {
@@ -1319,6 +1326,7 @@ impl Judge<'_> {
             } else {
                 Vec::new()
             },
+            readings: leaf_readings(result, judged_readings),
         })
     }
 
@@ -1391,20 +1399,31 @@ impl Judge<'_> {
 
     /// Internalize every leaf in its definition and judge it: decided, ceil-free, natural end,
     /// each matcher, data. One operation over every leaf state and every matcher.
+    ///
+    /// The judgement reads the parameters of `KCore`'s registry as the run did: under decided
+    /// readings, a leaf's existence, its matches and its data rest on the same decided readings
+    /// as its steps (two `Id` keys of a map told apart by `distinct-elements` of
+    /// `hookless-token-literal`), and the readings the judgement took are returned beside it, to
+    /// be recorded with the run's. Under strict readings it takes none, and a point it meets is
+    /// left undecided.
     fn judge_internally(
         &self,
         backend: &mut Backend,
         leaves: &[LeafReport],
-    ) -> Result<Vec<Internal>, BackendError> {
+    ) -> Result<(Vec<Internal>, Vec<ParameterReading>), BackendError> {
         let mut patterns: Vec<&KorePattern> = leaves.iter().map(|leaf| &leaf.state).collect();
         patterns.push(&self.normal_end.kore);
         patterns.extend(self.matchers.iter().map(|matcher| &matcher.kore));
-        backend.with_solver_over(None, &patterns, |definition, solver| {
+        let scope = (self.reading_mode == ReadingModeArg::Default)
+            .then(|| ReadingScope::enter(ReadingMode::Default));
+        let internal = backend.with_solver_over(None, &patterns, |definition, solver| {
             leaves
                 .iter()
                 .map(|leaf| self.judge_leaf(definition, solver, leaf))
                 .collect()
-        })
+        })?;
+        let readings = scope.map_or_else(Vec::new, |scope| scope.readings());
+        Ok((internal, readings))
     }
 
     fn judge_leaf(
@@ -1461,7 +1480,11 @@ impl Judge<'_> {
         // the constraints, so a leaf with constraints but no variable is judged by it too (and is
         // `undecided-state`, not `not-ceil-free`, when its term exists). A leaf with variables is
         // judged by the same walk on the open term: whether it owes nothing on every instance.
-        let defined = term_exists(definition, &pattern.term);
+        let defined = term_exists(
+            definition,
+            &pattern.term,
+            self.reading_mode == ReadingModeArg::Default,
+        );
         if !defined {
             internal
                 .reasons
@@ -1646,8 +1669,14 @@ fn initial_has_k(backend: &mut Backend, state: &KorePattern) -> Option<bool> {
 /// (`k_rust_backend::definedness::ceil_term`, in `Proof` mode as `ground_defined` runs it)
 /// owing nothing but `\top`, which, element variables denoting elements, says the term exists
 /// whatever value they take. Every term whose stored `ceil_free` attribute is true passes.
-fn term_exists(definition: &BackendDefinition, term: &Term) -> bool {
-    if term.attributes().variables.is_empty() {
+///
+/// With `decided` (the run took decided readings, and the judgement runs in a default-mode
+/// scope, [`Judge::judge_internally`]) a ground term is judged by the same walk inside that
+/// scope, not by `ground_defined`, which takes no reading: the leaf exists under the readings
+/// its run took (two hookless `Id` keys of a map are apart under `distinct-elements`), and the
+/// readings the walk takes are recorded with the run's.
+fn term_exists(definition: &BackendDefinition, term: &Term, decided: bool) -> bool {
+    if term.attributes().variables.is_empty() && !decided {
         return definition.ground_defined(term);
     }
     if term.attributes().ceil_free() {
@@ -1924,7 +1953,20 @@ fn failed_result(failure: CaseFailure, load_stack_stops: usize) -> CaseResult {
         hooks: RunHooks::default(),
         definition_data: None,
         passed_stops: Vec::new(),
+        readings: Vec::new(),
     }
+}
+
+/// The readings the steps of `result`'s leaves took, with those the leaves' judgement took
+/// (`judged`, [`Judge::judge_internally`]): [`CaseResult::readings`], sorted, each once.
+fn leaf_readings(result: &KoreExecutionResult, judged: Vec<ParameterReading>) -> Vec<ReadingOutput> {
+    let readings: std::collections::BTreeSet<ReadingOutput> = result
+        .leaves
+        .iter()
+        .flat_map(|leaf| leaf.readings.iter().cloned())
+        .chain(judged.into_iter().map(ReadingOutput::from))
+        .collect();
+    readings.into_iter().collect()
 }
 
 fn load_stack_stop_record(load_stack_stops: usize) -> Option<LoadRecord> {

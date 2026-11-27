@@ -87,7 +87,7 @@ use crate::{
         simplify_pattern_details_with_solver, simplify_predicates_with_solver,
         simplify_with_solver,
     },
-    smt::{SmtError, SmtSolver},
+    smt::SmtSolver,
     stop::{self, Stop, StopCause, Stoppable},
     timeout::{StepTimeoutController, StepTimeoutOptions, StepTimer},
     transition::{
@@ -116,7 +116,7 @@ use super::{
     initial_definedness, normalize_pattern_substitution,
     path_trace::PathTrace,
     predicate_truth,
-    predicates::{Refutation, solver_refutation},
+    predicates::{Refutation, UndecidedCause, solver_refutation},
     predicates_truth, retain_substitution_predicates, rewrite_step_with_optional_execution,
     state_match::{ChainMatcher, MatchMark, Progress, StateMatcher, StateMatches},
     stuck, trivial_halt, vacuous_halt,
@@ -5711,8 +5711,8 @@ pub(crate) fn decide_undefined_step(
             || match solver_refutation(solver, &part.pattern.constraints)? {
                 Refutation::Refuted => true,
                 Refutation::NotRefuted => false,
-                Refutation::Undecided(error) => {
-                    part.halt = undecided_part_halt(&part.halt, error);
+                Refutation::Undecided(cause) => {
+                    part.halt = undecided_part_halt(&part.halt, cause);
                     false
                 }
             };
@@ -5735,9 +5735,9 @@ pub(crate) fn decide_undefined_step(
             .map(|part| part.pattern.constraints.clone())
             .collect(),
     );
-    // One leaf per pre-step term, in the order of their first parts. A part whose emptiness the
-    // solver left undecided is a leaf of its own, so that no `Trivial` leaf stands for its
-    // instances.
+    // One leaf per pre-step term, in the order of their first parts. A part whose emptiness was
+    // left undecided (by the solver, or at a hookless literal) is a leaf of its own, so that no
+    // `Trivial` leaf stands for its instances.
     let mut groups: Vec<Vec<UndefinedPart>> = Vec::new();
     for part in found {
         let decided = |part: &UndefinedPart| !matches!(part.halt, HaltReason::Indeterminate(_));
@@ -5764,11 +5764,12 @@ pub(crate) fn decide_undefined_step(
     Ok(UndefinedDecision::Groups(leaves, excluded))
 }
 
-/// The halt of an undefined part whose emptiness query the solver did not decide (`error`,
+/// The halt of an undefined part whose emptiness query was not decided (`cause`,
 /// `Refutation::Undecided`), in place of its `Trivial` halt `trivial`: whether its instances
-/// exist is not known, so no `Trivial` leaf may stand for them, and the leaf ends undecided with
-/// the solver's answer, naming the rule.
-fn undecided_part_halt(trivial: &HaltReason, error: SmtError) -> HaltReason {
+/// exist is not known (the solver did not decide, or the readings of a hookless literal the
+/// query took none of may refute the part), so no `Trivial` leaf may stand for them, and the
+/// leaf ends undecided with that cause, naming the rule.
+fn undecided_part_halt(trivial: &HaltReason, cause: UndecidedCause) -> HaltReason {
     let rule_id = match trivial {
         HaltReason::Trivial {
             rule_id: Some(rule_id),
@@ -5776,7 +5777,7 @@ fn undecided_part_halt(trivial: &HaltReason, error: SmtError) -> HaltReason {
         } => rule_id.clone(),
         _ => String::from("trivial"),
     };
-    HaltReason::Indeterminate(IndeterminateReason::Smt { rule_id, error })
+    HaltReason::Indeterminate(cause.reason(rule_id))
 }
 
 /// The constraints of one leaf for the non-empty `group` of parts over one term: the part's
@@ -5842,7 +5843,7 @@ fn joined_conditions(
 /// successor's `depth`): the pattern it was applied to, restricted to `entry.undefined`, on the
 /// path through the higher-priority remainder simplifications it went through. `None` when that
 /// set is shown empty ([`TrivialApplication::decided_undefined_instances`]). A set whose
-/// emptiness the solver left undecided is a part whose leaf ends undecided with its answer
+/// emptiness was left undecided is a part whose leaf ends undecided with that cause
 /// ([`undecided_part_halt`]).
 pub(crate) fn entry_undefined_part(
     definition: &BackendDefinition,
@@ -5868,7 +5869,7 @@ pub(crate) fn entry_undefined_part(
         pattern,
         decided: true,
         halt: match emptiness {
-            Refutation::Undecided(error) => undecided_part_halt(&halt, error),
+            Refutation::Undecided(cause) => undecided_part_halt(&halt, cause),
             Refutation::Refuted | Refutation::NotRefuted => halt,
         },
         rule: None,
@@ -6109,11 +6110,14 @@ mod tests {
         pub(super) static FINAL_MERGES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
+    /// The tests' states are literals of `SortS`, which they read as distinct values: the sort
+    /// carries a hook the backend does not know, so its literals are apart by their texts and
+    /// outside kk:t440-hookless-token-dv's point.
     fn definition(axioms: &str) -> BackendDefinition {
         let source = format!(
             r#"[]
             module MAIN
-                sort SortS{{}} [hasDomainValues{{}}()]
+                hooked-sort SortS{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
                 sort SortC{{}} []
                 symbol wrap{{}}(SortS{{}}) : SortC{{}}
                     [constructor{{}}(), functional{{}}(), injective{{}}()]

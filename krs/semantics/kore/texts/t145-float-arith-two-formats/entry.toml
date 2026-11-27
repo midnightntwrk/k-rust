@@ -11,6 +11,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["FLOAT.add"]
 reason = '''
 What is stated. The prose computes the sum +Float of two floats (domains.md:1559), and +Float is not total (1569). The result is a Float, and a Float value has a format (1484-1488). No sentence names the format of a result whose operands have different formats, and none says the operation has no value there. The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references), so it supplies no format here either.
 So at 1.0f +Float 1.0 the text states neither a value nor that there is none.'''

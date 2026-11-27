@@ -31,7 +31,6 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use k_rust_kore::measure::{self, Algorithm, Counter};
-use k_rust_kore::names::BuiltinSort;
 
 use crate::{
     condition::MatchSolution,
@@ -733,6 +732,14 @@ pub(crate) fn functional_pattern_node(term: &Term) -> bool {
         TermKind::Application { symbol, .. } => symbol.attributes.at_most_one_value(),
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         TermKind::And(..) => false,
+        // A hookless literal denotes at most one element only under kk:t440-hookless-token-dv's
+        // sentence (b). Answering no takes the literal as a pattern that may denote several
+        // elements, which holds in every reading, so a strict run does not stop here: a
+        // default-mode run reads and records the point, and other work answers no
+        // ([`crate::hookless::decides_symbolically`]).
+        TermKind::DomainValue { .. } if term.holds_hookless_literal() => {
+            crate::hookless::decides_symbolically()
+        }
         TermKind::DomainValue { .. }
         | TermKind::Injection { .. }
         | TermKind::Map { .. }
@@ -768,6 +775,7 @@ pub(crate) fn is_functional_pattern(term: &Term) -> bool {
             elements.iter().all(is_functional_pattern)
                 && rest.as_ref().is_none_or(is_functional_pattern)
         }
+        // A hookless literal was answered by `functional_pattern_node` above.
         TermKind::DomainValue { .. } => true,
         // An element variable denotes one element; a set variable denotes an arbitrary pattern.
         TermKind::Variable(_) => true,
@@ -826,8 +834,16 @@ pub(super) fn recover_symbolic_map_key_matches(
             else {
                 return None;
             };
+            // Pairing constructor-like pattern keys with the subject's variable keys alone reads
+            // the subject's constructor-like keys as different values from them, which keys
+            // holding hookless literals are only under kk:t440-hookless-token-dv's sentence (a):
+            // such a pair is not recovered here.
             if pattern_definition != subject_definition
                 || pattern_entries.is_empty()
+                || (subject_entries.summary().extra.holds_hookless_key()
+                    && pattern_entries
+                        .iter()
+                        .any(|(key, _)| key.holds_hookless_literal()))
                 || !pattern_entries.iter().all(|(key, _)| {
                     key.attributes().constructor_like
                         || (!key.attributes().variables.is_empty()
@@ -996,7 +1012,7 @@ pub(super) fn recover_boolean_matches(
         .find_map(|(index, (left, right))| {
             let left = substitute(left, &substitution);
             let right = substitute(right, &substitution);
-            split_boolean_pair(&left, &right).map(|split| (index, split))
+            split_boolean_pair(definition, &left, &right).map(|split| (index, split))
         })?;
     let mut branch_remainder = remainder
         .iter()
@@ -1047,8 +1063,12 @@ pub(super) fn recover_boolean_matches(
     }])
 }
 
-fn split_boolean_pair(left: &Term, right: &Term) -> Option<BooleanSplit> {
-    if let Some(value) = bool_domain_value(right)
+fn split_boolean_pair(
+    definition: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<BooleanSplit> {
+    if let Some(value) = bool_domain_value(definition, right)
         && let Some((expected, operands)) = boolean_operands(left, value)
     {
         return Some(BooleanSplit {
@@ -1057,7 +1077,7 @@ fn split_boolean_pair(left: &Term, right: &Term) -> Option<BooleanSplit> {
             operands,
         });
     }
-    let value = bool_domain_value(left)?;
+    let value = bool_domain_value(definition, left)?;
     let (expected, operands) = boolean_operands(right, value)?;
     Some(BooleanSplit {
         side: SplitSide::Subject,
@@ -1101,7 +1121,7 @@ pub(super) fn recover_map_not_in_keys_matches(
         .find_map(|(index, (left, right))| {
             let left = substitute(left, &substitution);
             let right = substitute(right, &substitution);
-            split_map_not_in_keys_pair(&left, &right).map(|split| (index, split))
+            split_map_not_in_keys_pair(definition, &left, &right).map(|split| (index, split))
         })?;
     let substitution = if matches!(split.side, SplitSide::Pattern) {
         freshen_unbound_rule_variables(rule, pattern, substitution, fresh_counter, one_state).0
@@ -1166,8 +1186,12 @@ pub(super) fn recover_map_not_in_keys_matches(
     }])
 }
 
-fn split_map_not_in_keys_pair(left: &Term, right: &Term) -> Option<MapNotInKeysSplit> {
-    if bool_domain_value(right) == Some(false)
+fn split_map_not_in_keys_pair(
+    definition: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<MapNotInKeysSplit> {
+    if bool_domain_value(definition, right) == Some(false)
         && let Some((symbol, sort_arguments, key, map)) = map_in_keys_arguments(left)
     {
         return Some(MapNotInKeysSplit {
@@ -1178,7 +1202,7 @@ fn split_map_not_in_keys_pair(left: &Term, right: &Term) -> Option<MapNotInKeysS
             map,
         });
     }
-    if bool_domain_value(left) != Some(false) {
+    if bool_domain_value(definition, left) != Some(false) {
         return None;
     }
     let (symbol, sort_arguments, key, map) = map_in_keys_arguments(right)?;
@@ -1237,7 +1261,7 @@ pub(super) fn recover_equality_matches(
         .find_map(|(index, (left, right))| {
             let left = substitute(left, &substitution);
             let right = substitute(right, &substitution);
-            split_equality_pair(&left, &right).map(|split| (index, split))
+            split_equality_pair(definition, &left, &right).map(|split| (index, split))
         })?;
     let mut untouched = remainder
         .iter()
@@ -1315,9 +1339,13 @@ pub(super) fn recover_equality_matches(
     }])
 }
 
-fn split_equality_pair(left: &Term, right: &Term) -> Option<EqualitySplit> {
+fn split_equality_pair(
+    definition: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<EqualitySplit> {
     if let Some((operand1, operand2)) = equality_arguments(left)
-        && let Some(value) = bool_domain_value(right)
+        && let Some(value) = bool_domain_value(definition, right)
     {
         return Some(EqualitySplit {
             side: SplitSide::Pattern,
@@ -1329,7 +1357,7 @@ fn split_equality_pair(left: &Term, right: &Term) -> Option<EqualitySplit> {
     let (operand1, operand2) = equality_arguments(right)?;
     Some(EqualitySplit {
         side: SplitSide::Subject,
-        value: bool_domain_value(left)?,
+        value: bool_domain_value(definition, left)?,
         left: operand1,
         right: operand2,
     })
@@ -1355,11 +1383,14 @@ fn equality_arguments(term: &Term) -> Option<(Term, Term)> {
     Some((left.clone(), right.clone()))
 }
 
-fn bool_domain_value(term: &Term) -> Option<bool> {
+/// The Boolean of a domain value of a sort the definition hooks `BOOL.Bool`
+/// ([`BackendDefinition::reads_as`]); the same text at a sort without that hook is no Boolean
+/// (kk:t405-hook-attribute D).
+fn bool_domain_value(definition: &BackendDefinition, term: &Term) -> Option<bool> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !sort.is_builtin(BuiltinSort::Bool) {
+    if !definition.reads_as(sort, crate::term::DomainKind::Bool) {
         return None;
     }
     match value.as_utf8().ok()? {
@@ -1596,6 +1627,76 @@ pub(super) fn recover_overload_symbolic_match(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// "Is a functional pattern" of a term holding a hookless literal rests on sentence (b) of
+    /// kk:t440-hookless-token-dv. Every caller reads a "no" as "not known to denote at most one
+    /// element" and falls to a weaker answer (scratchpad audit "decides_symbolically audit"), so
+    /// only a default-mode scope reads the point, and records it; a strict run answers no without
+    /// stopping, and so does work that withholds the point or runs in no scope. The cause is the
+    /// literal's sort: the same text at a sort with an unknown hook (outside the point) is
+    /// functional in every scope with no reading. A strict "no" asked first leaves no trace a
+    /// default-mode scope then reuses: it still answers yes and records the reading.
+    #[test]
+    fn a_hookless_literal_is_a_functional_pattern_only_where_a_default_scope_reads_the_point() {
+        use crate::open_point::{ReadingMode, ReadingScope, stopped_since, stops};
+        let syntax = k_rust_kore::kore::parser::parse_definition(
+            r#"[]
+            module MAIN
+                sort SortKey{} [hasDomainValues{}()]
+                hooked-sort SortOdd{} [hook{}("ODD.Odd"), hasDomainValues{}()]
+                sort SortC{} []
+                symbol c{}(SortKey{}) : SortC{} [constructor{}()]
+                symbol o{}(SortOdd{}) : SortC{} [constructor{}()]
+            endmodule []"#,
+        )
+        .expect("the definition parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+        let term = |source: &str| {
+            definition
+                .internalize_term(
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                    &[],
+                )
+                .expect("the term internalizes")
+        };
+        let hookless = term(r#"c{}(\dv{SortKey{}}("a"))"#);
+        let opaque = term(r#"o{}(\dv{SortOdd{}}("a"))"#);
+        assert!(hookless.holds_hookless_literal() && !opaque.holds_hookless_literal());
+        let distinct = |scope: &ReadingScope| {
+            scope
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+        let mark = stops();
+        assert!(!is_functional_pattern(&hookless));
+        assert!(is_functional_pattern(&opaque));
+        {
+            let scope = ReadingScope::withholding();
+            assert!(!is_functional_pattern(&hookless));
+            assert!(is_functional_pattern(&opaque));
+            assert!(distinct(&scope).is_empty() && scope.opened().is_none());
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!is_functional_pattern(&hookless));
+            assert!(is_functional_pattern(&opaque));
+            assert!(distinct(&scope).is_empty() && scope.opened().is_none());
+        }
+        assert_eq!(stopped_since(&mark), None);
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(is_functional_pattern(&opaque));
+            assert!(distinct(&scope).is_empty());
+            assert!(is_functional_pattern(&hookless));
+            assert_eq!(
+                distinct(&scope),
+                [("hookless-token-literal", "distinct-elements")]
+            );
+        }
+    }
 
     #[test]
     fn set_variables_are_not_functional_patterns() {

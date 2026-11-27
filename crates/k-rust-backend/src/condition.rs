@@ -627,7 +627,7 @@ impl ConsumedDefinedness {
         pattern: &Term,
         subject: &Term,
     ) -> Result<Self, DeferredOutcome> {
-        let positions = deferred_positions(subject);
+        let positions = deferred_positions(definition, subject);
         let mut obligations = Vec::new();
         let mut consume = |position: Option<usize>, argument: &Term| {
             if argument.attributes().ceil_free() {
@@ -674,7 +674,7 @@ impl ConsumedDefinedness {
         }
         Ok(Self {
             obligations,
-            deferred_variables: DeferredVariables::of([(pattern, subject)]),
+            deferred_variables: DeferredVariables::of(definition, [(pattern, subject)]),
         })
     }
 
@@ -719,12 +719,16 @@ impl DeferredVariables {
     /// The deferred variables of a left-hand side whose terms are matched against the subject's
     /// in `pairs` (a term of the left-hand side, the subject term it is matched against): one
     /// pair for a term equation, one per term operand for a predicate equation.
-    pub(crate) fn of<'a>(pairs: impl IntoIterator<Item = (&'a Term, &'a Term)>) -> Self {
+    pub(crate) fn of<'a>(
+        definition: &BackendDefinition,
+        pairs: impl IntoIterator<Item = (&'a Term, &'a Term)>,
+    ) -> Self {
         let mut deferred = BTreeSet::new();
         let mut evaluated = BTreeSet::new();
         let mut pending = pairs.into_iter().collect::<Vec<_>>();
         while let Some((pattern, subject)) = pending.pop() {
             collect_deferred_variables(
+                definition,
                 pattern,
                 subject,
                 &mut deferred,
@@ -757,6 +761,7 @@ impl DeferredVariables {
 /// One step of [`DeferredVariables::of`]: read `pattern` against `subject`, adding the pairs
 /// still to read to `pending`.
 fn collect_deferred_variables<'a>(
+    definition: &BackendDefinition,
     pattern: &'a Term,
     subject: &'a Term,
     deferred: &mut BTreeSet<Variable>,
@@ -783,7 +788,7 @@ fn collect_deferred_variables<'a>(
                 symbol, arguments, ..
             },
         ) if pattern_symbol.name == symbol.name && patterns.len() == arguments.len() => {
-            let positions = deferred_positions(subject);
+            let positions = deferred_positions(definition, subject);
             for (position, (pattern, argument)) in patterns.iter().zip(arguments).enumerate() {
                 if positions.contains(&position) {
                     collect_variables(pattern, deferred);
@@ -796,7 +801,7 @@ fn collect_deferred_variables<'a>(
             pending.push((pattern, term));
         }
         _ => {
-            let target = if holds_deferred_operand(subject) {
+            let target = if holds_deferred_operand(definition, subject) {
                 deferred
             } else {
                 evaluated
@@ -821,13 +826,13 @@ fn collect_variables(pattern: &Term, variables: &mut BTreeSet<Variable>) {
 
 /// Whether `term` holds a short-circuit application with an operand that is not evaluated. The
 /// `ceil_free` parts are passed over, a collection's through its trees' summaries.
-fn holds_deferred_operand(term: &Term) -> bool {
+fn holds_deferred_operand(definition: &BackendDefinition, term: &Term) -> bool {
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
         if term.attributes().ceil_free() {
             continue;
         }
-        if !deferred_positions(term).is_empty() {
+        if !deferred_positions(definition, term).is_empty() {
             return true;
         }
         pending.extend(crate::term::children_lacking(

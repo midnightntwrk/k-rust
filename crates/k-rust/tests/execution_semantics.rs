@@ -96,7 +96,7 @@ fn compile_bound(
     for (name, text) in bindings {
         assembler.bind(name, text).unwrap();
     }
-    let initial = assembler.finish().unwrap();
+    let initial = assembler.finish().unwrap().pattern;
     Compiled {
         kore: artifacts.definition_kore,
         initial,
@@ -1074,7 +1074,7 @@ fn aliased_instance_outcomes(collection: &str, programs: &[&str]) -> Vec<(String
                 &artifacts.configuration_variables,
             );
             assembler.program(&Sort::new("Pgm"), program).unwrap();
-            let initial = assembler.finish().unwrap();
+            let initial = assembler.finish().unwrap().pattern;
             let mut backend =
                 Backend::new(&artifacts.definition_kore, "TEST", BackendOptions::DEFAULT).unwrap();
             let run = match backend.execute_kore(ExecuteRequest::new(initial.clone())) {

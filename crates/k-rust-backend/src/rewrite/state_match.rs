@@ -25,9 +25,10 @@
 //!
 //! The verdict of a state ([`Verdict`]) is decided as a final configuration's would be: a state
 //! *reaches* when it is decided (no constraint, no variable), shown to exist
-//! ([`BackendDefinition::ground_defined`]: it denotes exactly one value; it runs in `Proof` mode
-//! whatever the run's mode, so it reads no value the definition leaves to the implementation and
-//! gives the answer a final configuration read back would get) and the pattern matches it with
+//! ([`BackendDefinition::ground_defined_in_scope`]: it denotes exactly one value; it runs in
+//! `Proof` evaluation mode whatever the run's evaluation mode, so it reads no value the
+//! definition leaves to the implementation, and in the run's reading mode, as below) and
+//! the pattern matches it with
 //! empty constraints, in execution mode and, when the
 //! request asks for proof agreement, in proof mode too, where a value the definition leaves to
 //! the implementation stays unevaluated. It is *refuted* when every required mode refutes it,
@@ -46,8 +47,11 @@
 //! A reach is *clean* when the diagnostics of the path that reached the state, up to the state,
 //! hold nothing the existence of that path may rest on without having been decided: no
 //! implementation-chosen value (in another model the path may differ), no contradicted claim (a
-//! model of the claim may decide otherwise), no reading of an open parameter (under another
-//! reading the path may differ), no simplification budget exhaustion and no failed
+//! model of the claim may decide otherwise), no reading of a parameter that KCore's registry
+//! does not decide so, one only an Explore assignment gives (under another reading the path may
+//! differ; a decided reading, which a default-mode run takes, is KCore's own answer at the step,
+//! recorded with the reach, and leaves it clean), no simplification budget exhaustion and no
+//! failed
 //! condition simplification (a rule may have been left unapplied for lack of budget, or because
 //! simplifying its condition failed, rather than because its condition is open, so the path
 //! taken may not exist), and no undecided definedness of the initial configuration (the path
@@ -67,11 +71,13 @@
 //! the readings their matches took, each once ([`CountReadings`]); nothing else grows with the
 //! run.
 //!
-//! A state's match (its normalization and its match) is part of the run's answer, so it reads
+//! A state's match (its normalization, its match and the existence walk,
+//! [`BackendDefinition::ground_defined_in_scope`]) is part of the run's answer, so it reads
 //! the registry's open parameters in the run's reading mode, as the run's steps do
 //! ([`ExecutionOptions::reading_mode`](super::ExecutionOptions::reading_mode)): a default run's
-//! match takes a decided parameter's default reading, an Explore run's its assignment's, and a
-//! strict run's none, its match being left undecided where it would rest on one. It reads apart
+//! match takes a decided parameter's default reading (two hookless `Id` keys of a map are apart
+//! under `distinct-elements` of `hookless-token-literal`), an Explore run's its assignment's, and
+//! a strict run's none, its match being left undecided where it would rest on one. It reads apart
 //! from the run (`open_point::read_apart`): a point it takes no reading of leaves the match
 //! undecided and never stops the run, and the readings it took are the state's own
 //! ([`StateMatch::readings`]), never the run's. A count is an answer too, and it holds under the
@@ -577,7 +583,7 @@ impl<'a> StateMatcher<'a> {
         }
         let ways = self.reader.ways(definition, &self.target, pattern, &[]);
         if !ways.found.is_empty() {
-            return if definition.ground_defined(&pattern.term) {
+            return if definition.ground_defined_in_scope(&pattern.term) {
                 Verdict::Reach {
                     term_conjunction: holds_term_conjunction(&pattern.term),
                 }
@@ -749,18 +755,26 @@ impl<'a> StateReader<'a> {
 /// Whether a path whose diagnostics are `diagnostics` is clean for a reach (module
 /// documentation).
 fn clean(diagnostics: &PathDiagnostics) -> bool {
-    !diagnostics.any(|diagnostic| {
-        matches!(
+    !diagnostics.any(|diagnostic| match diagnostic {
+        BackendDiagnostic::ParameterReading(reading) => !decided_reading(*reading),
+        diagnostic => matches!(
             diagnostic,
             BackendDiagnostic::ImplementationChosenValue { .. }
                 | BackendDiagnostic::ContradictedClaim(_)
-                | BackendDiagnostic::ParameterReading(_)
                 | BackendDiagnostic::SimplificationBudgetExhausted { .. }
                 | BackendDiagnostic::RuleConditionUnsimplified { .. }
                 | BackendDiagnostic::RuleConditionFailed { .. }
                 | BackendDiagnostic::UndefinedInitialInstances { .. }
-        )
+        ),
     })
+}
+
+/// Whether `reading` is one KCore's registry decides for its parameter (its default, or a pick
+/// of its policy: `Choice::admits`), as a default-mode run takes it, rather than one only an
+/// Explore assignment gives.
+fn decided_reading(reading: ParameterReading) -> bool {
+    crate::open_point::Parameter::named(reading.parameter)
+        .is_some_and(|parameter| parameter.choice.admits(reading.reading))
 }
 
 /// Whether `term` holds a term-level `\and` anywhere, with equal sides or not; iterative, so a
@@ -779,6 +793,7 @@ fn holds_term_conjunction(term: &Term) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::open_point::OpenPoint;
     use crate::term::{Sort, Variable};
 
     fn pattern(name: &str) -> Pattern {
@@ -828,6 +843,172 @@ mod tests {
         matcher.keep_clean(reach("c", false), true);
         assert!(matcher.done());
         assert_eq!(kept(&matcher), Some(pattern("c")));
+    }
+
+    /// A path whose steps took the registry's decided reading of `hookless-token-literal`
+    /// (`distinct-elements`, what a default-mode run takes) is clean: that reading is KCore's
+    /// answer at the step. The contrast is `unconstrained`, a reading of the same entry the
+    /// registry does not decide, which only an Explore assignment gives: under another reading
+    /// the path may differ, so it is not clean.
+    #[test]
+    fn a_decided_reading_leaves_a_path_clean_and_an_explored_one_does_not() {
+        let path = |reading: &'static str| {
+            let mut path = PathDiagnostics::new_request();
+            path.extend(&[BackendDiagnostic::ParameterReading(ParameterReading {
+                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+                reading,
+            })]);
+            path
+        };
+        assert!(clean(&PathDiagnostics::new_request()));
+        assert!(clean(&path(crate::open_point::DISTINCT_ELEMENTS)));
+        assert!(!clean(&path("unconstrained")));
+    }
+
+    /// A map of an unhooked `SortId`, whose literals are hookless (`crate::hookless`), in a
+    /// constructor cell.
+    fn hookless_map_definition() -> BackendDefinition {
+        let syntax = k_rust_kore::kore::parser::parse_definition(
+            r#"[]
+            module MAIN
+                sort SortId{} [hasDomainValues{}()]
+                sort SortV{} []
+                sort SortCfg{} []
+                hooked-sort SortMap{}
+                    [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+                hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+                hooked-symbol mapItem{}(SortId{}, SortV{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                symbol v{}() : SortV{} [constructor{}(), functional{}()]
+                symbol cfg{}(SortMap{}) : SortCfg{} [constructor{}(), functional{}()]
+            endmodule []"#,
+        )
+        .expect("the hookless map definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the hookless map definition loads")
+    }
+
+    fn decided(definition: &BackendDefinition, source: &str) -> Pattern {
+        Pattern {
+            term: definition
+                .internalize_term(
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                    &[],
+                )
+                .expect("the term internalizes"),
+            constraints: Vec::new(),
+        }
+    }
+
+    /// A state match inside a run answers in the run's reading mode, its existence walk too. The
+    /// state `cfg(x |-> v  y |-> v)`, `x` and `y` literals of the hookless `SortId`, matches the
+    /// target `cfg(x |-> V  R)`, but its map exists only if its keys are apart, which only the
+    /// reading that literals of different texts denote distinct elements (`distinct-elements` of
+    /// `hookless-token-literal`) gives. In a default-mode run the match takes that reading: the
+    /// state reaches, and the reach lists the reading. In a strict run, or an Explore run that
+    /// assigns nothing, the match takes no reading: the state is undecided (`not-ceil-free`, its
+    /// existence owed), and the run's own record of stops is unchanged.
+    #[test]
+    fn a_state_match_inside_a_run_takes_the_runs_readings() {
+        use crate::open_point::{Assignment, DISTINCT_ELEMENTS, ReadingScope};
+
+        let definition = hookless_map_definition();
+        let key = |name: &str| format!(r#"\dv{{SortId{{}}}}("{name}")"#);
+        let state = decided(
+            &definition,
+            &format!(
+                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, v{{}}()), mapItem{{}}({}, v{{}}())))",
+                key("x"),
+                key("y")
+            ),
+        );
+        let target = decided(
+            &definition,
+            &format!(
+                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, V:SortV{{}}), R:SortMap{{}}))",
+                key("x")
+            ),
+        );
+        let solver = crate::smt::NoSolver;
+        let options = || StateMatchOptions {
+            target: target.clone(),
+            proof_agreement: false,
+            chain: None,
+        };
+        let path = PathDiagnostics::new_request();
+        let distinct = ParameterReading {
+            parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+            reading: DISTINCT_ELEMENTS,
+        };
+
+        // The match's own answer, in each mode: the verdict and its readings.
+        for (mode, verdict, readings) in [
+            (
+                ReadingMode::Default,
+                Verdict::Reach {
+                    term_conjunction: false,
+                },
+                vec![distinct],
+            ),
+            (
+                ReadingMode::Strict,
+                Verdict::Undecided(UndecidedMatchReason::NotCeilFree),
+                Vec::new(),
+            ),
+            (
+                ReadingMode::explore(Assignment::empty()),
+                Verdict::Undecided(UndecidedMatchReason::NotCeilFree),
+                Vec::new(),
+            ),
+        ] {
+            let run = ReadingScope::enter(mode);
+            let matcher = StateMatcher::new(options(), &solver, 10, mode);
+            let (taken, taken_readings) =
+                matcher.reader.apart(|| matcher.verdict(&definition, &state));
+            assert_eq!(taken, verdict, "{mode:?}");
+            assert_eq!(taken_readings, readings, "{mode:?}");
+            // Nothing of the match reaches the run's scope.
+            assert_eq!(run.opened(), None, "{mode:?}");
+            assert_eq!(run.readings(), Vec::new(), "{mode:?}");
+        }
+
+        // Reported through the run's matcher: the default reach carries its reading.
+        let default = {
+            let _run = ReadingScope::enter(ReadingMode::Default);
+            let mut matcher = StateMatcher::new(options(), &solver, 10, ReadingMode::Default);
+            let mark = matcher.observe(&definition, 1, &state, &path);
+            assert_eq!(
+                mark,
+                MatchMark::Reach {
+                    term_conjunction: false,
+                    readings: vec![distinct],
+                }
+            );
+            matcher.finish()
+        };
+        let reach = default.first_clean_reach.expect("a clean reach");
+        assert_eq!(reach.readings, vec![distinct]);
+        assert_eq!(
+            crate::diagnostic::parameter_readings(&reach.diagnostics),
+            Vec::new()
+        );
+        assert!(default.undecided.is_empty(), "{:?}", default.undecided);
+
+        let strict = {
+            let _run = ReadingScope::enter(ReadingMode::Strict);
+            let mut matcher = StateMatcher::new(options(), &solver, 10, ReadingMode::Strict);
+            assert_eq!(
+                matcher.observe(&definition, 1, &state, &path),
+                MatchMark::Other
+            );
+            matcher.finish()
+        };
+        assert!(strict.first_clean_reach.is_none());
+        assert!(strict.first_dirty_reach.is_none());
+        let [undecided] = strict.undecided.as_slice() else {
+            panic!("one undecided reason: {:?}", strict.undecided);
+        };
+        assert_eq!(undecided.reason, UndecidedMatchReason::NotCeilFree);
+        assert_eq!(undecided.first.readings, Vec::new());
     }
 
     /// A clean reach counted in `matched` and left without an entry lists its match's readings

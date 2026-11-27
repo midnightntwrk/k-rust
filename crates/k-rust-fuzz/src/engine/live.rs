@@ -1751,8 +1751,10 @@ fn run_of(covered: &CaseResult, sides: &[&CaseResult]) -> CaseRun {
         })
         .unwrap_or_default();
     let mut load_records = Vec::new();
+    let mut readings = std::collections::BTreeSet::new();
     for side in sides {
         load_records.extend(side.load_records.iter().cloned());
+        readings.extend(side.readings.iter().cloned());
     }
     CaseRun {
         class: OutcomeClass::Unsupported,
@@ -1776,6 +1778,7 @@ fn run_of(covered: &CaseResult, sides: &[&CaseResult]) -> CaseRun {
         rejection: None,
         unjudged: None,
         load_records,
+        readings: readings.into_iter().collect(),
         defects: Vec::new(),
         warnings: Vec::new(),
         hit: None,

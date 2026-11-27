@@ -80,7 +80,10 @@ fn compile_in(source: &str, main: &str, sort: &str, program: &str) -> (String, P
     let mut assembler =
         ConfigurationAssembler::new(&grammar, main, main, &artifacts.configuration_variables);
     assembler.program(&Sort::new(sort), program).unwrap();
-    (artifacts.definition_kore, assembler.finish().unwrap())
+    (
+        artifacts.definition_kore,
+        assembler.finish().unwrap().pattern,
+    )
 }
 
 /// One input of a definition.

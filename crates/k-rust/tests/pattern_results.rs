@@ -71,10 +71,11 @@ const COLLECTIONS: &str = r#"[]
         ) [label{}("finish")]
     endmodule []"#;
 
-/// Two rules from `initial`, each logging a line (an effect) on its branch.
+/// Two rules from `initial`, each logging a line (an effect) on its branch. `IO.logString`
+/// states its value at a `String` argument, a sort its hook makes the strings.
 const EFFECTFUL_BRANCH: &str = r#"[]
     module MAIN
-        sort SortString{} [hasDomainValues{}()]
+        hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
         sort SortK{} []
         sort SortState{} []
         symbol initial{}() : SortState{} [constructor{}()]

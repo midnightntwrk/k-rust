@@ -11,6 +11,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["BYTES.padLeft", "BYTES.padRight"]
 reason = '''
 What is stated. The result is at least length bytes long, made by taking the input and padding it on the left (on the right) with value; one implementation returns the input unchanged if it is already at least that long; the result is #False if value is outside [0..255] or the length is negative (domains.md:2172-2177). So padLeftBytes(b"ab", 4, 300) and padLeftBytes(b"ab", -1, 0) have no value (a stated #False is no value, kk:t405-hook-attribute B).
 At a length of at least 0 and a value in [0..255] the prose describes the result as the input padded with value to at least length bytes, which the hook carries (kk:t405-hook-attribute A): every reading gives a padding of the input there. The library's sentences #Ceil(padRightBytes(_, LEN, VAL)) and #Ceil(padLeftBytes(_, LEN, VAL)) => {(0 <=Int LEN andBool 0 <=Int VAL andBool VAL <Int 256) #Equals true} (2241-2242) agree, claiming a value exactly at those arguments. They are claims of the library (kk:t243-ceil-lemma-fn-undecided, kk:t217-simp-ens), so they are evidence and not grounds, and they say nothing of how many bytes the padding adds.

@@ -520,6 +520,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::bytes reads zero and records it (OpenPoint::BYTES_TO_INT_EMPTY)",
     ),
     row(
+        "hookless-token-literal",
+        "follows",
+        "a step whose outcome rests on a hookless domain value (crate::hookless: the matcher, the unifier, rewrite::step's clash walk, the Map and Set hooks, KEQUAL, definedness, the SMT translation) takes distinct-elements and records it in default mode, and a strict run stops (OpenPoint::HOOKLESS_TOKEN_LITERAL; the t443 sites are lane krust-hookless-token-check's)",
+    ),
+    row(
         "replaceat-end-bound",
         "follows",
         "builtin::bytes reads description and records it (OpenPoint::REPLACEAT_END_BOUND)",
@@ -910,11 +915,7 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     BlockedRow {
         row: "start-counter",
-        problem: "initializer-value, the default, but silent and in every reading mode: a run from a program starts at LblinitGeneratedTopCell(..) (k-rust kompile::initial_configuration::top_cell_initializer), which the backend evaluates by the written equations, initGeneratedCounterCell's value included, and no open point records it, so a strict run does not stop where its end depends on the counter; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded on every run from such a start (ticket krust-start-counter-reading)",
-    },
-    BlockedRow {
-        row: "hookless-token-literal",
-        problem: "distinct-elements, the default, but silent and in every reading mode: the matcher's and the unifier's clash of two literals of a sort with no hook (term::head::compare_roots RootComparison::DomainValues), rewrite::step clashes_at_every_instance, KEQUAL, the key search of Map and Set and the definedness of their concatenation read distinct texts as distinct elements, and no open point records it; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded at each site that compares two such domain values (ticket krust-hookless-dv-reading)",
+        problem: "initializer-value, the default, but silent and in every reading mode: krun starts a run from a program at its admitted start (k-rust kompile::initial_configuration, KompiledStart::admit), whose <generatedCounter> content initGeneratedCounterCell's equation states and which notes initializer-value on the AdmittedStart, but no run's readings carry it; kink, krs-exec, krust fuzz and the napi binding start at the assembled LblinitGeneratedTopCell(..) application, which the backend evaluates by the same equations, and no open point records it there either, so a strict run does not stop where its end depends on the counter; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded on every run from such a start (ticket krust-start-counter-reading)",
     },
     // KK-REG releases 1-3 and 5: rows newly shared that expose behaviour already on main, a
     // reading taken silently, in the registry's order.

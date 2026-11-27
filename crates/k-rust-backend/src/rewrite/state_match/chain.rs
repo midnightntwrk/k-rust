@@ -626,6 +626,9 @@ impl<'a> ChainMatcher<'a> {
         }
         let empty = BTreeMap::new();
         let partials = parent.map_or(&empty, |parent| &parent.partials);
+        // A chain's progress is carried from state to state and its completions name no
+        // readings, so its matching takes none: its reader's scope is strict, and a point it
+        // meets leaves the part undecided.
         let ((normalized, normalizing_stops, outcome, matching_stops), readings) =
             self.reader.apart(|| {
                 let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
@@ -730,6 +733,7 @@ impl<'a> ChainMatcher<'a> {
                 self.found.first_dirty_completion = Some(best.completion(diagnostics));
             }
         }
+        // The chain's matching withholds (`Self::observe`), so its verdicts take no reading.
         MatchMark::Reach {
             term_conjunction: best.term_conjunction,
             readings: Vec::new(),
