@@ -1534,10 +1534,26 @@ const UNACCOUNTED_ACTION: &str = "kill it with a case; or, if no corpus should k
 /// mutation that states `expect = "survive"` is a control, accounted for by its expectation
 /// ([`mutation_expectation`]); a mutation that states `expect` takes no waiver
 /// ([`crate::mutation::MutationList::check_waivers`]).
+///
+/// A waiver that names programs in `while_waived` accepts a `survived` row only while each of
+/// them has an expectation waiver among `programs`, the flow's ([`MutationWaiver::restored`]).
+/// Where one has none, the survivor is unaccounted again, does-not-hold, and the waiver
+/// `lapsed` (1), with `lapse: {reason: "expectation-restored", programs}` naming those programs:
+/// the waived expectation it rested on is restored (or never was waived), so the corpus should
+/// kill the mutant now, or the waiver be written afresh with a new reason. Every other status
+/// is judged as without the key. The waiver states `while_waived` only where it is written, so
+/// a waiver without it reads as before.
+///
+/// [`MutationWaiver::restored`]: crate::manifest::MutationWaiver::restored
 #[must_use]
-pub fn implied_expectation(row: &Value, waiver: Option<&crate::manifest::MutationWaiver>) -> Value {
+pub fn implied_expectation(
+    row: &Value,
+    waiver: Option<&crate::manifest::MutationWaiver>,
+    programs: &[crate::manifest::Program],
+) -> Value {
     use crate::manifest::WaiverOutcome;
     let status = row["status"].as_str().unwrap_or("no status");
+    let restored = waiver.map_or_else(Vec::new, |waiver| waiver.restored(programs));
     let (verdict, detail, outcome) = match status {
         "killed" => (
             "holds",
@@ -1547,6 +1563,22 @@ pub fn implied_expectation(row: &Value, waiver: Option<&crate::manifest::Mutatio
                     killers(row)
                 )
             }),
+            WaiverOutcome::Lapsed,
+        ),
+        "survived" if waiver.is_some() && !restored.is_empty() => (
+            "does-not-hold",
+            Some(format!(
+                "survived, and its waiver has lapsed (expectation-restored): it rests on the \
+                 waived expectation of {}, and the flow has no [[waiver]] check = \
+                 \"expectation\" of {}, so the survival is unaccounted again: kill it with a \
+                 case, or waive it afresh with a new reason",
+                restored
+                    .iter()
+                    .map(|program| format!("`{program}`"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                if restored.len() == 1 { "it" } else { "them" },
+            )),
             WaiverOutcome::Lapsed,
         ),
         "survived" if waiver.is_some() => (crate::expect::WAIVED, None, WaiverOutcome::Waived),
@@ -1590,9 +1622,20 @@ pub fn implied_expectation(row: &Value, waiver: Option<&crate::manifest::Mutatio
             "ticket": waiver.ticket,
             "outcome": outcome.as_str(),
         });
+        if !waiver.while_waived.is_empty() {
+            value["waiver"]["while_waived"] = json!(waiver.while_waived);
+        }
+        if status == "survived" && !restored.is_empty() {
+            value["waiver"]["lapse"] =
+                json!({"reason": EXPECTATION_RESTORED, "programs": restored});
+        }
     }
     value
 }
+
+/// Why a mutation waiver that names programs in `while_waived` lapsed on a survivor
+/// (`waiver.lapse.reason`, [`implied_expectation`]): one of them has no expectation waiver.
+pub const EXPECTATION_RESTORED: &str = "expectation-restored";
 
 /// [`mutation_expectation`] of `row`'s own status against `expect`.
 fn status_expectation(row: &Value, expect: crate::Expect) -> Value {
@@ -1837,7 +1880,8 @@ fn with_reason(row: &Value, status: &str) -> String {
 
 /// Each row's `expectation`: the one its mutation states ([`mutation_expectation`]), else the
 /// one every mutation is held to ([`implied_expectation`]: some program kills it, unless a
-/// `[[waiver]] check = "mutation"` of `waivers` accepts its survival); and the `survived` row of
+/// `[[waiver]] check = "mutation"` of `waivers` accepts its survival, its `while_waived` read
+/// against the expectation waivers of `programs`, the flow's); and the `survived` row of
 /// a met control whose survival nothing limits asks nothing ([`EXPECTED_SURVIVOR_ACTION`]; one
 /// resting on a horizon or a hidden edit keeps its action). Returns the run document's
 /// `expectations`: the ids of the rows whose stated expectation holds, does not hold and is
@@ -1851,6 +1895,7 @@ pub fn check_expectations(
     mutations: &mut [Value],
     list: &[Mutation],
     waivers: &[crate::manifest::MutationWaiver],
+    programs: &[crate::manifest::Program],
 ) -> Value {
     let mut verdicts = BTreeMap::from([
         ("holds", Vec::new()),
@@ -1869,7 +1914,7 @@ pub fn check_expectations(
             let waiver = waivers
                 .iter()
                 .find(|waiver| row["id"] == waiver.mutation.as_str());
-            implied_expectation(row, waiver)
+            implied_expectation(row, waiver, programs)
         };
         let listed = match expectation["verdict"].as_str() {
             Some(verdict) if stated => Some(verdict),
