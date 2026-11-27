@@ -99,19 +99,21 @@ quote = "The `total` attribute indicates that a symbol cannot be equal to matchi
 
 [[reading]]
 name = "signed-limits"
+points = ["zero-result-sign", "zero-divisor", "floor-infinity"]
 statement = "A zero divisor gives the infinity of the quotient's sign, an infinite operand of floorFloat gives itself, and a zero difference of equal finite operands is positive zero."
 answer = "1.0 /Float 0.0 is Infinity, floorFloat(Infinity) is Infinity, 1.0 -Float 1.0 is 0.0."
 consequence = "Each such point has one value, an infinity or a positive zero."
 
 [[reading]]
 name = "nan-and-negative-zero"
+points = ["zero-result-sign", "zero-divisor", "floor-infinity"]
 statement = "A zero divisor and an infinite operand of floorFloat give NaN, and a zero difference of equal finite operands is negative zero."
 answer = "1.0 /Float 0.0 is NaN, floorFloat(Infinity) is NaN, 1.0 -Float 1.0 is -0.0."
 consequence = "Each such point has one value, NaN or a negative zero."
 
 [[reading]]
 name = "rest"
-points = ["abs-zero", "abs-infinity", "abs-nan", "neg-zero", "neg-infinity", "neg-nan"]
+points = ["abs-zero", "abs-infinity", "abs-nan", "neg-zero", "neg-infinity", "neg-nan", "zero-result-sign", "zero-divisor", "floor-infinity"]
 statement = "The text does not choose: in each interpretation each such point takes some value, or for /Float none, and the text holds of it only what holds under every choice."
 answer = "1.0 /Float 0.0: the value an interpretation gives, or none (/Float is not total); it is not stated to have none, FLOAT writing no #False. floorFloat(Infinity): a value exists (total) and the text does not say which. 1.0 -Float 1.0: a value an interpretation gives, the text naming no sign of a zero result here."
 consequence = "Each such point takes the value an interpretation gives; none of them is the bottom form, since FLOAT writes no #False."
@@ -217,3 +219,24 @@ point = "neg-nan"
 reading = "rest"
 decided_by = "KCore"
 reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands) and a NaN's identity is open (row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-zero-result-sign"
+point = "zero-result-sign"
+reading = "rest"
+decided_by = "KCore"
+reason = '''At equal finite operands the difference has value zero (domains.md 1559), and the two zeros have that same value (1638). The example in 1553 gives the sign at two positive binary64 zeros only (1485–1486). At every other such difference the candidate readings select opposite signs. Neither sign is common to them. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-zero-divisor"
+point = "zero-divisor"
+reading = "rest"
+decided_by = "KCore"
+reason = '''The quotient sentence (domains.md 1556–1558) supplies no quotient at a zero divisor. Unlike integer division (1233–1234), /Float writes no #False there. Its declaration (1566) is partial. The candidate infinity and NaN differ; an interpretation may also leave the application undefined. No one of those answers follows. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-floor-infinity"
+point = "floor-infinity"
+reading = "rest"
+decided_by = "KCore"
+reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''
