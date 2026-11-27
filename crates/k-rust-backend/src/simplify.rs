@@ -434,7 +434,8 @@ pub enum SimplificationError {
     /// The evaluation stopped at a step depending on `point`'s parameter, taking no reading of
     /// it ([`crate::open_point`]), at `term`: a set of a sort at which the concatenation of sets
     /// with an element in common depends on hook-at-declared-sort
-    /// ([`crate::term::SetSortKind::repeat_open_point`]) holding an element twice, or an
+    /// ([`crate::term::SetSortKind::repeat_open_point`]) holding an element twice, where the
+    /// work takes no reading of it (a strict run, or work that must hold in every reading), or an
     /// application an equation holding an out-of-range machine-integer literal may rewrite
     /// (mint-literal-out-of-range), or an application an `owise` equation applies to where a
     /// non-executable equation of its function may match (equation-nonexecutable-beside-owise,
@@ -9650,17 +9651,33 @@ fn root_builtin(
     // `ceil_term` states for the node. A `ceil_free` collection has pairwise distinct
     // elements and keys, so only other collections are scanned.
     if !term.attributes().ceil_free() && term.repeated_collection_key().is_some() {
-        // At a `SET.Set` sort other than the library's, whether the repeat has no value is open
-        // (`SetSortKind`): the evaluation stops there, naming the point.
+        // At a `SET.Set` sort other than the library's, whether the repeat has no value is the
+        // open point hook-at-declared-sort (`SetSortKind`), answered as every point is
+        // (`open_point::answer_readings`). A default-mode run takes the parameter's reading;
+        // under `hook-carries` the hook is the library's operation at this sort too, so the
+        // set is `\bottom` as below, and the reading is recorded. Elsewhere the evaluation
+        // stops there, naming the point: a strict run's halt (an Explore run's where the point
+        // is unassigned, which records it as needed), or work that takes no reading, which
+        // reads the stop as an undecided outcome. An Explore assignment of another reading
+        // (`dedup`, `rest`) is one krust computes nothing of here: a gap
+        // (`open_point::note_unanswered`).
         if let TermKind::Set { definition, .. } = term.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
-            crate::open_point::stops_unread(point);
-            return Err(SimplificationError::OpenPoint {
-                point,
-                term: term.clone(),
+            let reading = crate::open_point::chosen_reading(point, false);
+            let read = crate::open_point::answer_readings(point, &[reading])
+                == crate::open_point::Answer::Read;
+            let carries = reading == Some(crate::open_point::HOOK_CARRIES);
+            if read && !carries {
+                crate::open_point::note_unanswered(point);
             }
-            .into());
+            if !(read && carries) {
+                return Err(SimplificationError::OpenPoint {
+                    point,
+                    term: term.clone(),
+                }
+                .into());
+            }
         }
         return Ok(ControlFlow::Break((
             Simplification::repeated_collection(term),
