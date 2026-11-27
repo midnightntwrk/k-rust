@@ -17,11 +17,6 @@
   checks of a clause (`clausesAgree_of_sortedOK`, `matchIndependentAll_of_sortedOK`).
 -/
 import KcoreSpec.ModelFns
-import KcoreSpec.ModelUndefRhsWitness
-import KcoreSpec.ModelJunkWitness
-import KcoreSpec.ModelNamesWitness
-import KcoreSpec.ModelDupCtorWitness
-import KcoreSpec.ModelFnCtorWitness
 import KcoreSpec.Totals
 import KcoreSpec.FnExclusive
 import KcoreSpec.RangeMapKeys

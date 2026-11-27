@@ -4503,7 +4503,7 @@ mod tests {
             result_sort: result,
             attributes: {
                 let mut attributes = SymbolAttributes::constructor().with_declared_function(true);
-                attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+                attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
                 attributes.smt = smt;
                 attributes
             },
@@ -4581,7 +4581,9 @@ mod tests {
         let hooked = |name: &str, hook: &str, smt: Option<SmtType>, arity: usize| {
             let mut symbol = Arc::unwrap_or_clone(symbol(name, smt, vec![int; arity], int));
             symbol.attributes.hook = Some(hook.into());
-            symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+            symbol
+                .attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Partial));
             Arc::new(symbol)
         };
         let bit_range = hooked("bitRange", "INT.bitRange", None, 3);
@@ -5320,8 +5322,9 @@ mod tests {
             vec![int, int],
             int,
         );
-        Arc::make_mut(&mut partial_symbol).attributes.symbol_type =
-            SymbolType::Function(FunctionType::Partial);
+        Arc::make_mut(&mut partial_symbol)
+            .attributes
+            .set_symbol_type(SymbolType::Function(FunctionType::Partial));
         let partial = Term::application(
             partial_symbol,
             Vec::new(),

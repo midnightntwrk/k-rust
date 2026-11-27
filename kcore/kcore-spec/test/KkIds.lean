@@ -22,7 +22,7 @@ open KCore.Parse KCore.Spec
 
 /-- Every finite reading of `Spec.lean`. -/
 def readingIds : List ReadingId :=
-  [.ctorNoConfusion, .ctorsForSort, .functionalAttr, .cellSetDedup]
+  [.ctorNoConfusion, .ctorsForSort, .functionalAttr, .cellSetDedup, .tokenDistinctElements]
 
 theorem readingIds_complete (r : ReadingId) : r ∈ readingIds := by cases r <;> decide
 

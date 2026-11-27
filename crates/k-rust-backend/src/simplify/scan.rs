@@ -376,10 +376,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
 fn applies_no_function(term: &Term) -> bool {
     let mut function = false;
     term.visit_symbols(&mut |symbol| {
-        function |= matches!(
-            symbol.attributes.symbol_type,
-            crate::term::SymbolType::Function(_)
-        );
+        function |= symbol.attributes.is_computed();
     });
     !function
 }

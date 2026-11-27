@@ -242,21 +242,28 @@ fn an_answer_is_read_by_the_protocol() {
         cells,
         observations: None,
         metrics: None,
+        readings: Default::default(),
     };
     assert_eq!(
-        read_answer(br#"{"end": "stopped", "cells": {"pc": 1}}"#, ended),
+        read_answer(
+            br#"{"end": "stopped", "readings": [], "cells": {"pc": 1}}"#,
+            ended
+        ),
         Ok(answer(
             StatedEnd::Ended(EndWord::Stopped),
             Some(json!({"pc": 1}))
         ))
     );
     assert_eq!(
-        read_answer(b" {\"end\": \"final\", \"cells\": {}}\n", ended),
+        read_answer(
+            b" {\"end\": \"final\", \"readings\": [], \"cells\": {}}\n",
+            ended
+        ),
         Ok(answer(StatedEnd::Ended(EndWord::Final), Some(json!({}))))
     );
     assert_eq!(
         read_answer(
-            br#"{"end": "could-not-apply", "reason": "late request"}"#,
+            br#"{"end": "could-not-apply", "readings": [], "reason": "late request"}"#,
             ended
         ),
         Ok(answer(
@@ -268,28 +275,31 @@ fn an_answer_is_read_by_the_protocol() {
         (&b"not json"[..], "stdout is not one JSON document"),
         (b"[]", "the answer is not a JSON object"),
         (
-            b"{\"end\": \"final\"}",
+            b"{\"end\": \"final\", \"readings\": []}",
             "a `final` answer states its end's `cells`",
         ),
         (
-            b"{\"end\": \"final\", \"cells\": {}, \"rule\": \"x\"}",
+            b"{\"end\": \"final\", \"readings\": [], \"cells\": {}, \"rule\": \"x\"}",
             "the answer has the key `rule`",
         ),
         (
-            b"{\"end\": \"stopped\", \"cells\": {}, \"reason\": \"x\"}",
+            b"{\"end\": \"stopped\", \"readings\": [], \"cells\": {}, \"reason\": \"x\"}",
             "a `stopped` answer gives no `reason`",
         ),
         (
-            b"{\"end\": \"could-not-apply\"}",
+            b"{\"end\": \"could-not-apply\", \"readings\": []}",
             "a `could-not-apply` answer gives its",
         ),
         (
-            b"{\"end\": \"could-not-apply\", \"reason\": \"x\", \"cells\": {}}",
+            b"{\"end\": \"could-not-apply\", \"readings\": [], \"reason\": \"x\", \"cells\": {}}",
             "a `could-not-apply` answer states no `cells`",
         ),
-        (b"{\"end\": \"stuck\", \"cells\": {}}", "`end` is `stuck`"),
         (
-            b"{\"end\": \"final\", \"cells\": 1}",
+            b"{\"end\": \"stuck\", \"readings\": [], \"cells\": {}}",
+            "`end` is `stuck`",
+        ),
+        (
+            b"{\"end\": \"final\", \"readings\": [], \"cells\": 1}",
             "`cells` is not a JSON object",
         ),
     ] {
@@ -896,16 +906,16 @@ fn a_request_and_its_cache_record_name_the_protocol() {
     };
     assert_eq!(
         request(None).unwrap(),
-        r#"{"inputs":{"n":3},"protocol":"kink-implementation/5","start":{"pc":0}}"#
+        r#"{"inputs":{"n":3},"protocol":"kink-implementation/6","start":{"pc":0}}"#
     );
     assert_eq!(
         request(Some(json!({"channels": []}))).unwrap(),
-        r#"{"inputs":{"n":3},"observe":{"channels":[]},"protocol":"kink-implementation/5","start":{"pc":0}}"#
+        r#"{"inputs":{"n":3},"observe":{"channels":[]},"protocol":"kink-implementation/6","start":{"pc":0}}"#
     );
     let key = AnswerKey::new(implementation, "aa", "bb");
     assert_eq!(
         canonical_json(&key.record),
-        r#"{"command":["bin/cpu","--kink"],"identity_sha256":"aa","protocol":"kink-implementation/5","request_sha256":"bb","version":"kink-flow/implementation-answer/v1"}"#
+        r#"{"command":["bin/cpu","--kink"],"identity_sha256":"aa","protocol":"kink-implementation/6","request_sha256":"bb","version":"kink-flow/implementation-answer/v1"}"#
     );
     assert_eq!(key.name, digest(canonical_json(&key.record).as_bytes()));
 }
@@ -919,7 +929,7 @@ fn an_answer_may_say_the_budget_is_exhausted() {
         end_view: false,
     };
     let failure = read_answer(
-        br#"{"end": "exhausted", "reason": "out of fuel after 1000 steps"}"#,
+        br#"{"end": "exhausted", "readings": [], "reason": "out of fuel after 1000 steps"}"#,
         ended,
     )
     .unwrap_err();
@@ -930,15 +940,15 @@ fn an_answer_may_say_the_budget_is_exhausted() {
     assert_eq!(failure.status(), EXIT_UNANSWERED);
     for (bytes, expected) in [
         (
-            &br#"{"end": "exhausted"}"#[..],
+            &br#"{"end": "exhausted", "readings": []}"#[..],
             "an `exhausted` answer gives its `reason`",
         ),
         (
-            br#"{"end": "exhausted", "reason": "x", "metrics": {}}"#,
+            br#"{"end": "exhausted", "readings": [], "reason": "x", "metrics": {}}"#,
             "an `exhausted` answer states no `metrics`",
         ),
         (
-            br#"{"end": "exhausted", "reason": "x", "refused": {"end": "e"}}"#,
+            br#"{"end": "exhausted", "readings": [], "reason": "x", "refused": {"end": "e"}}"#,
             "an `exhausted` answer states no `refused`",
         ),
     ] {
@@ -962,7 +972,7 @@ fn an_answer_may_reject_the_program() {
         end_view: true,
     };
     let stated = read_answer(
-        br#"{"end": "rejected", "message": "bad", "refused": {"end": "crate::trap", "reason": 1}}"#,
+        br#"{"end": "rejected", "readings": [], "message": "bad", "refused": {"end": "crate::trap", "reason": 1}}"#,
         ended,
     )
     .unwrap();
@@ -980,7 +990,9 @@ fn an_answer_may_reject_the_program() {
                    "refused": {"end": "crate::trap", "reason": 1}})
     );
     assert_eq!(
-        read_answer(br#"{"end": "rejected"}"#, ended).unwrap().end,
+        read_answer(br#"{"end": "rejected", "readings": []}"#, ended)
+            .unwrap()
+            .end,
         StatedEnd::Rejected {
             message: None,
             refused: None
@@ -988,23 +1000,23 @@ fn an_answer_may_reject_the_program() {
     );
     for (bytes, expected) in [
         (
-            &br#"{"end": "rejected", "cells": {}}"#[..],
+            &br#"{"end": "rejected", "readings": [], "cells": {}}"#[..],
             "a `rejected` answer states no `cells`",
         ),
         (
-            br#"{"end": "final", "cells": {}, "message": "x"}"#,
+            br#"{"end": "final", "readings": [], "cells": {}, "message": "x"}"#,
             "a `final` answer states no `message`",
         ),
         (
-            br#"{"end": "rejected", "refused": {"reason": 1}}"#,
+            br#"{"end": "rejected", "readings": [], "refused": {"reason": 1}}"#,
             "`refused` names its `end`",
         ),
         (
-            br#"{"end": "rejected", "refused": {"end": "e", "why": 1}}"#,
+            br#"{"end": "rejected", "readings": [], "refused": {"end": "e", "why": 1}}"#,
             "`refused` has the key `why`",
         ),
         (
-            br#"{"end": "rejected", "message": 3}"#,
+            br#"{"end": "rejected", "readings": [], "message": 3}"#,
             "`message` is not a string",
         ),
     ] {
@@ -1022,7 +1034,11 @@ fn an_answer_may_state_metrics() {
         observe: false,
         end_view: false,
     };
-    let stated = read_answer(br#"{"end": "final", "metrics": {"bytes": 12}}"#, asked).unwrap();
+    let stated = read_answer(
+        br#"{"end": "final", "readings": [], "metrics": {"bytes": 12}}"#,
+        asked,
+    )
+    .unwrap();
     assert_eq!(
         stated.metrics,
         Some(json!({"bytes": 12}).as_object().unwrap().clone())
@@ -1031,23 +1047,27 @@ fn an_answer_may_state_metrics() {
         stated.value(),
         json!({"end": "final", "reason": null, "metrics": {"bytes": 12}})
     );
-    let rejected = read_answer(br#"{"end": "rejected", "metrics": {"bytes": 0}}"#, asked).unwrap();
+    let rejected = read_answer(
+        br#"{"end": "rejected", "readings": [], "metrics": {"bytes": 0}}"#,
+        asked,
+    )
+    .unwrap();
     assert_eq!(rejected.metrics.unwrap()["bytes"], 0);
     // No `metrics`: the row's answer is what it was.
-    let plain = read_answer(br#"{"end": "final"}"#, asked).unwrap();
+    let plain = read_answer(br#"{"end": "final", "readings": []}"#, asked).unwrap();
     assert_eq!(plain.metrics, None);
     assert_eq!(plain.value(), json!({"end": "final", "reason": null}));
     for (bytes, expected) in [
         (
-            &br#"{"end": "could-not-apply", "reason": "no", "metrics": {}}"#[..],
+            &br#"{"end": "could-not-apply", "readings": [], "reason": "no", "metrics": {}}"#[..],
             "a `could-not-apply` answer states no `metrics`",
         ),
         (
-            br#"{"end": "final", "metrics": {"bytes": 1.5}}"#,
+            br#"{"end": "final", "readings": [], "metrics": {"bytes": 1.5}}"#,
             "`metrics.bytes` is 1.5, not a metric's value",
         ),
         (
-            br#"{"end": "final", "metrics": []}"#,
+            br#"{"end": "final", "readings": [], "metrics": []}"#,
             "`metrics` is not a JSON object",
         ),
     ] {
@@ -1066,7 +1086,7 @@ fn an_answer_may_say_the_implementation_is_unavailable() {
         end_view: true,
     };
     let failure = read_answer(
-        br#"{"end": "unavailable", "reason": "no cc on PATH"}"#,
+        br#"{"end": "unavailable", "readings": [], "reason": "no cc on PATH"}"#,
         traced,
     )
     .unwrap_err();
@@ -1086,27 +1106,27 @@ fn an_answer_may_say_the_implementation_is_unavailable() {
     };
     for (bytes, expected) in [
         (
-            &br#"{"end": "unavailable"}"#[..],
+            &br#"{"end": "unavailable", "readings": []}"#[..],
             "an `unavailable` answer gives its `reason`",
         ),
         (
-            br#"{"end": "unavailable", "reason": " "}"#,
+            br#"{"end": "unavailable", "readings": [], "reason": " "}"#,
             "an `unavailable` answer gives its `reason`",
         ),
         (
-            br#"{"end": "unavailable", "reason": "x", "cells": {}}"#,
+            br#"{"end": "unavailable", "readings": [], "reason": "x", "cells": {}}"#,
             "an `unavailable` answer states no `cells`",
         ),
         (
-            br#"{"end": "unavailable", "reason": "x", "metrics": {}}"#,
+            br#"{"end": "unavailable", "readings": [], "reason": "x", "metrics": {}}"#,
             "an `unavailable` answer states no `metrics`",
         ),
         (
-            br#"{"end": "unavailable", "reason": "x", "message": "m"}"#,
+            br#"{"end": "unavailable", "readings": [], "reason": "x", "message": "m"}"#,
             "an `unavailable` answer states no `message`",
         ),
         (
-            br#"{"end": "unavailable", "reason": "x", "why": 1}"#,
+            br#"{"end": "unavailable", "readings": [], "reason": "x", "why": 1}"#,
             "the answer has the key `why`",
         ),
     ] {
@@ -1132,6 +1152,7 @@ fn a_view_judged_by_acceptance_compares_accept_and_reject() {
         cells: None,
         observations: None,
         metrics: None,
+        readings: Default::default(),
     };
     let verdict = |row: &Value| {
         (
@@ -1345,6 +1366,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         cells: None,
         observations: None,
         metrics: None,
+        readings: Default::default(),
     };
     let equal = || ("equal".to_owned(), Value::Null, Value::Null);
     let different = || ("different".to_owned(), Value::Null, Value::Null);
@@ -1467,6 +1489,7 @@ fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_ste
         cells: None,
         observations: None,
         metrics: None,
+        readings: Default::default(),
     };
     let no_trace = NotCompared::RejectedBeforeRun("no run".to_owned());
     let rows = answered_rows(
@@ -1499,7 +1522,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
     let observations = json!({"schema": "krs-observations/1", "channels": []});
     assert_eq!(
             read_answer(
-                br#"{"end": "horizon", "observations": {"schema": "krs-observations/1", "channels": []}}"#,
+                br#"{"end": "horizon", "readings": [], "observations": {"schema": "krs-observations/1", "channels": []}}"#,
                 traced
             ),
             Ok(Stated {
@@ -1507,11 +1530,12 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 cells: None,
                 observations: Some(observations.clone()),
                 metrics: None,
+                readings: Default::default(),
             })
         );
     assert_eq!(
             read_answer(
-                br#"{"end": "final", "cells": {"pc": 1}, "observations": {"schema": "krs-observations/1", "channels": []}}"#,
+                br#"{"end": "final", "readings": [], "cells": {"pc": 1}, "observations": {"schema": "krs-observations/1", "channels": []}}"#,
                 both
             ),
             Ok(Stated {
@@ -1519,80 +1543,89 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 cells: Some(json!({"pc": 1})),
                 observations: Some(observations),
                 metrics: None,
+                readings: Default::default(),
             })
         );
     // Without an end view the end's cells may be left out.
     assert!(
-        read_answer(br#"{"end": "stopped", "observations": {}}"#, traced)
-            .is_ok_and(|stated| stated.cells.is_none())
+        read_answer(
+            br#"{"end": "stopped", "readings": [], "observations": {}}"#,
+            traced
+        )
+        .is_ok_and(|stated| stated.cells.is_none())
     );
     // A request without `observe` is answered without `observations`.
     assert_eq!(
-        read_answer(br#"{"end": "stopped", "cells": {}}"#, ended),
+        read_answer(br#"{"end": "stopped", "readings": [], "cells": {}}"#, ended),
         Ok(Stated {
             end: StatedEnd::Ended(EndWord::Stopped),
             cells: Some(json!({})),
             observations: None,
             metrics: None,
+            readings: Default::default(),
         })
     );
     assert_eq!(
-        read_answer(br#"{"end": "could-not-apply", "reason": "late"}"#, both),
+        read_answer(
+            br#"{"end": "could-not-apply", "readings": [], "reason": "late"}"#,
+            both
+        ),
         Ok(Stated {
             end: StatedEnd::CouldNotApply("late".to_owned()),
             cells: None,
             observations: None,
             metrics: None,
+            readings: Default::default(),
         })
     );
     for (bytes, asked, expected) in [
         (
-            &br#"{"end": "final", "cells": {}}"#[..],
+            &br#"{"end": "final", "readings": [], "cells": {}}"#[..],
             both,
             "a `final` answer to a request with `observe` states its `observations`",
         ),
         (
-            br#"{"end": "horizon"}"#,
+            br#"{"end": "horizon", "readings": []}"#,
             traced,
             "a `horizon` answer to a request with `observe` states its `observations`",
         ),
         (
-            br#"{"end": "final", "observations": {}}"#,
+            br#"{"end": "final", "readings": [], "observations": {}}"#,
             both,
             "a `final` answer states its end's `cells`",
         ),
         (
-            br#"{"end": "horizon", "cells": {}, "observations": {}}"#,
+            br#"{"end": "horizon", "readings": [], "cells": {}, "observations": {}}"#,
             both,
             "a `horizon` answer states no `cells`",
         ),
         (
-            br#"{"end": "final", "cells": {}, "observations": {}}"#,
+            br#"{"end": "final", "readings": [], "cells": {}, "observations": {}}"#,
             ended,
             "the answer states `observations`, and the request has no `observe`",
         ),
         (
-            br#"{"end": "horizon"}"#,
+            br#"{"end": "horizon", "readings": []}"#,
             ended,
             "`end` is `horizon`, and the request has no `observe`",
         ),
         (
-            br#"{"end": "final", "cells": {}, "observations": []}"#,
+            br#"{"end": "final", "readings": [], "cells": {}, "observations": []}"#,
             both,
             "`observations` is not a JSON object",
         ),
         (
-            br#"{"end": "could-not-apply", "reason": "x", "observations": {}}"#,
+            br#"{"end": "could-not-apply", "readings": [], "reason": "x", "observations": {}}"#,
             both,
             "a `could-not-apply` answer states no `observations`",
         ),
         (
-            br#"{"end": "final", "cells": {}, "observations": {}, "rule": 1}"#,
+            br#"{"end": "final", "readings": [], "cells": {}, "observations": {}, "rule": 1}"#,
             both,
             "the answer has the key `rule`",
         ),
         (
-            br#"{"end": "stuck", "observations": {}}"#,
+            br#"{"end": "stuck", "readings": [], "observations": {}}"#,
             traced,
             "`end` is `stuck`",
         ),
@@ -1677,6 +1710,7 @@ fn stated(end: StatedEnd, cells: bool, observations: bool) -> Stated {
         cells: cells.then(|| json!({"pc": 1})),
         observations: observations.then(|| json!({"channels": [{"name": "ticks"}]})),
         metrics: None,
+        readings: Default::default(),
     }
 }
 
@@ -2201,7 +2235,11 @@ fn an_end_view_row_summary_and_text_hold_no_trace() {
         observe: false,
         end_view: true,
     };
-    let answer = read_answer(br#"{"end": "stopped", "cells": {"pc": 1}}"#, ended).unwrap();
+    let answer = read_answer(
+        br#"{"end": "stopped", "readings": [], "cells": {"pc": 1}}"#,
+        ended,
+    )
+    .unwrap();
     let rows = answered_rows(
         &mock,
         implementation,
@@ -2726,4 +2764,228 @@ fn a_run_is_its_output_or_a_failure_of_the_implementation() {
     .err()
     .unwrap();
     assert_eq!(missing.kind, "spawn");
+}
+
+// ---- readings (kink-implementation/6) ----
+
+/// The ids of `ids`, as a set.
+fn readings(ids: &[&str]) -> BTreeSet<String> {
+    ids.iter().map(|id| (*id).to_owned()).collect()
+}
+
+/// `readings` is read as a set of ids: `[]` is a run that took no reading, and the order an
+/// answer writes them in says nothing.
+#[test]
+fn an_answer_lists_the_readings_its_run_took() {
+    let ended = Asked {
+        observe: false,
+        end_view: false,
+    };
+    let none = read_answer(br#"{"end": "final", "readings": []}"#, ended).unwrap();
+    assert!(none.readings.is_empty());
+    let two = read_answer(
+        br#"{"end": "final", "readings": ["kk:t440-hookless-token-dv#distinct-elements",
+            "kk:t439-kompiled-start#start-counter", "kk:c3-x#a b"]}"#,
+        ended,
+    )
+    .unwrap();
+    assert_eq!(
+        two.readings,
+        readings(&[
+            "kk:c3-x#a b",
+            "kk:t439-kompiled-start#start-counter",
+            "kk:t440-hookless-token-dv#distinct-elements",
+        ])
+    );
+    // The row's `answer` shows no readings: no comparison or snapshot reads them.
+    assert_eq!(two.value(), none.value());
+    assert_eq!(two.value(), json!({"end": "final", "reason": null}));
+}
+
+/// Every shape of `readings` that is no list of distinct reading ids makes the answer
+/// `malformed`, naming what is wrong, whatever its `end`.
+#[test]
+fn an_ill_shaped_readings_member_is_malformed() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    for (readings, expected) in [
+        (r#""readings": {}"#, "`readings` is not a JSON array"),
+        (
+            r#""readings": "kk:t1-a#b""#,
+            "`readings` is not a JSON array",
+        ),
+        (r#""readings": null"#, "`readings` is not a JSON array"),
+        (r#""readings": [1]"#, "`readings[0]` is not a string"),
+        (
+            r#""readings": ["kk:t1-a#b", "kk:t440-hookless-token-dv"]"#,
+            "`readings[1]` is `kk:t440-hookless-token-dv`, no reading's id",
+        ),
+        (
+            r#""readings": ["t440-x#y"]"#,
+            "`readings[0]` is `t440-x#y`, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:t440-x#"]"#,
+            "`readings[0]` is `kk:t440-x#`, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:t440-x#  "]"#,
+            "`readings[0]` is `kk:t440-x#  `, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:t440-X#y"]"#,
+            "`readings[0]` is `kk:t440-X#y`, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:x440-a#y"]"#,
+            "`readings[0]` is `kk:x440-a#y`, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:t-a#y"]"#,
+            "`readings[0]` is `kk:t-a#y`, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:t1-a#b", "kk:t2-c#d", "kk:t1-a#b"]"#,
+            "`readings[2]`: `kk:t1-a#b` is listed twice",
+        ),
+        (
+            r#""readings": ["kk:t143-a/#y"]"#,
+            "`readings[0]` is `kk:t143-a/#y`, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:t143-a/Abs#y"]"#,
+            "`readings[0]` is `kk:t143-a/Abs#y`, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:t143-a/kk:t1-b#y"]"#,
+            "`readings[0]` is `kk:t143-a/kk:t1-b#y`, no reading's id",
+        ),
+    ] {
+        for end in [
+            r#""end": "final""#,
+            r#""end": "rejected""#,
+            r#""end": "could-not-apply", "reason": "x""#,
+            r#""end": "exhausted", "reason": "x""#,
+            r#""end": "unavailable", "reason": "x""#,
+        ] {
+            let bytes = format!("{{{end}, {readings}}}");
+            let failure = read_answer(bytes.as_bytes(), asked).unwrap_err();
+            assert_eq!(failure.kind, "malformed", "{bytes}: {}", failure.detail);
+            assert!(
+                failure.detail.starts_with(expected),
+                "{bytes}: {}",
+                failure.detail
+            );
+        }
+    }
+}
+
+/// A reading of one point of an entry of several is `kk:<entry dir>/<point>#<reading>`, and is
+/// read whole, beside a reading of an entry of one point.
+#[test]
+fn a_reading_id_may_name_a_point_of_its_entry() {
+    let read = read_readings(Some(json!([
+        "kk:t143-float-special-operands/abs-special#abs-positive-zero",
+        "kk:t143-float-special-operands/neg-special#rest",
+        "kk:t440-hookless-token-dv#distinct-elements",
+    ])))
+    .expect("well-formed ids");
+    assert_eq!(read.len(), 3);
+    assert!(read.contains("kk:t143-float-special-operands/abs-special#abs-positive-zero"));
+}
+
+/// An answer of `kink-implementation/5`, which has no `readings`, is `malformed` under every end
+/// word, naming the protocol: an `unavailable` or `exhausted` one is no word of this protocol
+/// either, so it is neither of those failures.
+#[test]
+fn an_answer_of_the_previous_protocol_is_malformed() {
+    let asked = Asked {
+        observe: false,
+        end_view: true,
+    };
+    for bytes in [
+        &br#"{"end": "stopped", "cells": {}}"#[..],
+        br#"{"end": "final", "cells": {"pc": 1}}"#,
+        br#"{"end": "rejected", "message": "no"}"#,
+        br#"{"end": "could-not-apply", "reason": "late"}"#,
+        br#"{"end": "unavailable", "reason": "no cc"}"#,
+        br#"{"end": "exhausted", "reason": "out of fuel"}"#,
+    ] {
+        let failure = read_answer(bytes, asked).unwrap_err();
+        assert_eq!(failure.kind, "malformed", "{}", failure.detail);
+        assert_eq!(
+            failure.detail,
+            format!(
+                "the answer has no `readings`: under {PROTOCOL} every answer lists the ids of the \
+                 readings its run took (`[]` for none)"
+            )
+        );
+        assert_eq!(failure.status(), EXIT_UNASKED);
+    }
+    assert_eq!(PROTOCOL, "kink-implementation/6");
+}
+
+/// A view's verdict does not move with readings: an answer is judged the same whatever it lists,
+/// and a `different` row carries both sides' lists only where they differ.
+#[test]
+fn a_view_ignores_readings_and_its_difference_carries_both_lists() {
+    let implementation = second("{ name = \"accepts\", kind = \"accepts\", required = true }");
+    let view = &implementation.views[0];
+    let read = Stated {
+        readings: readings(&["kk:t440-hookless-token-dv#distinct-elements"]),
+        ..stated(StatedEnd::Ended(EndWord::Final), true, false)
+    };
+    let plain = stated(StatedEnd::Ended(EndWord::Final), true, false);
+    for acceptance in [Acceptance::Accepted, Acceptance::Rejected] {
+        assert_eq!(
+            acceptance_row(view, &acceptance, &read, None),
+            acceptance_row(view, &acceptance, &plain, None)
+        );
+    }
+    let none = BTreeSet::new();
+    let definition = readings(&["kk:t03-applied-rule-blocks#applied-blocks"]);
+    // Agreement: nothing is added, whatever either side lists.
+    let mut rows = vec![acceptance_row(view, &Acceptance::Accepted, &read, None)];
+    with_definition_readings(&mut rows, &definition, &read);
+    assert_eq!(rows[0]["verdict"], "equal");
+    assert!(rows[0]["difference"].is_null(), "{:#}", rows[0]);
+    // A difference whose sides' lists are equal: nothing is added.
+    let mut rows = vec![acceptance_row(view, &Acceptance::Rejected, &plain, None)];
+    let before = rows[0].clone();
+    with_definition_readings(&mut rows, &none, &plain);
+    assert_eq!(rows[0], before);
+    // A difference whose sides' lists differ carries both, sorted, by the difference's names.
+    let mut rows = vec![acceptance_row(view, &Acceptance::Rejected, &read, None)];
+    with_definition_readings(&mut rows, &none, &read);
+    assert_eq!(
+        rows[0]["difference"],
+        json!({"format": ACCEPTS_DIFFERENCE_FORMAT, "definition": "rejects",
+               "implementation": "accepts",
+               "readings": {"definition": [],
+                            "implementation": ["kk:t440-hookless-token-dv#distinct-elements"]}})
+    );
+    let mut rows = vec![acceptance_row(view, &Acceptance::Rejected, &plain, None)];
+    with_definition_readings(&mut rows, &definition, &plain);
+    assert_eq!(
+        rows[0]["difference"]["readings"],
+        json!({"definition": ["kk:t03-applied-rule-blocks#applied-blocks"], "implementation": []})
+    );
+}
+
+/// The definition's readings are those its record's ends state, every end's, each once; an end
+/// that states none (a strict run's) adds none.
+#[test]
+fn the_definition_s_readings_are_its_ends_readings() {
+    assert!(definition_readings(&[]).is_empty());
+    assert!(definition_readings(&[json!({"halt": "own"}), json!({"class": "normal"})]).is_empty());
+    assert_eq!(
+        definition_readings(&[
+            json!({"halt": "own", "readings": ["kk:t2-b#y"]}),
+            json!({"halt": "stop"}),
+            json!({"halt": "own", "readings": ["kk:t1-a#x", "kk:t2-b#y"]}),
+        ]),
+        readings(&["kk:t1-a#x", "kk:t2-b#y"])
+    );
 }

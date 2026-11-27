@@ -34,7 +34,7 @@ use crate::{
     definition::BackendDefinition,
     rule::{Predicate, RewriteRule, RuleRhs, TermIndex},
     substitution::{Substitution, substitute},
-    term::{FunctionType, Name, Sort, Symbol, SymbolType, Term, TermKind, Variable},
+    term::{Name, Sort, Symbol, Term, TermKind, Variable},
 };
 
 #[derive(Clone, Debug, Default)]
@@ -323,7 +323,7 @@ impl Selectors {
         };
         if !sort_arguments.is_empty()
             || !symbol.sort_variables.is_empty()
-            || symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
+            || !symbol.attributes.is_partial_function()
             || symbol.attributes.binder
             || symbol.attributes.macro_or_alias
             || symbol.attributes.smt.is_some()

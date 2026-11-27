@@ -567,46 +567,83 @@ pub(crate) fn predicates_truth(predicates: &[Predicate]) -> Truth {
     })
 }
 
-/// What a solver query says of whether constraints have an instance, where a step keeps a branch
-/// unless they are refuted ([`solver_refutation`]).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// What a solver query says of whether constraints have an instance, where a step would keep a
+/// branch, a successor or an undefined part unless they are refuted ([`solver_refutation`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Refutation {
-    /// The solver answered `Unsat`: the constraints have no instance.
+    /// The constraints have no instance: their constants are false, or the solver answered
+    /// `Unsat`.
     Refuted,
-    /// The query was posed and not refuted: satisfiable, or undecided within the solver's own
-    /// bounds (`Satisfiability::Unknown`, an untranslatable predicate), which rests on no reading
-    /// of an open point; the branch keeps its constraints.
+    /// The constraints have an instance: their constants are true, or the solver answered `Sat`.
     NotRefuted,
-    /// The query was not posed because its translation took no reading of a hookless literal
-    /// (kk:t440-hookless-token-dv, sentence (b): a literal is one SMT value only where it denotes
-    /// at most one element), in work that withholds the point or in a strict run that stops at
-    /// it. The readings with (b) may refute the constraints, so keeping the branch would give a
-    /// final they do not have: the branch ends undecided at the point instead.
-    Undecided,
+    /// Whether the constraints have an instance was not decided, for the reason the payload
+    /// names ([`UndecidedCause`]). Keeping the branch would give an answer its instances may not
+    /// have, and dropping it would lose one they may have: the caller ends undecided instead.
+    Undecided(UndecidedCause),
 }
 
 impl Refutation {
     /// Whether the constraints are refuted.
-    pub(crate) fn refuted(self) -> bool {
-        self == Self::Refuted
+    pub(crate) fn refuted(&self) -> bool {
+        *self == Self::Refuted
     }
 }
 
-/// Ask `solver` whether `constraints` have an instance ([`Refutation`]). A stop of the query is
-/// returned.
+/// Why a query left undecided whether constraints have an instance ([`Refutation::Undecided`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum UndecidedCause {
+    /// The query was not posed because its translation took no reading of the point, a hookless
+    /// literal (kk:t440-hookless-token-dv, sentence (b): a literal is one SMT value only where it
+    /// denotes at most one element), in work that withholds the point or in a strict run that
+    /// stops at it. The readings with (b) may refute the constraints, so the caller ends
+    /// undecided at the point.
+    Point(crate::open_point::OpenPoint),
+    /// The solver did not decide the query: it answered `Unknown` within its own bounds (a
+    /// per-query timeout or resource limit among them), there is no solver, or it refused the
+    /// query (an untranslatable predicate, a fault, a rejected script). The payload is that
+    /// answer as the [`crate::smt::SmtError`] that names it, and the caller ends undecided with
+    /// it.
+    Solver(crate::smt::SmtError),
+}
+
+impl UndecidedCause {
+    /// The reason a step of `rule_id` ends undecided for this cause: at the point
+    /// ([`IndeterminateReason::OpenPoint`]) or with the solver's answer
+    /// ([`IndeterminateReason::Smt`]).
+    pub(crate) fn reason(self, rule_id: String) -> super::IndeterminateReason {
+        match self {
+            Self::Point(point) => super::IndeterminateReason::OpenPoint { rule_id, point },
+            Self::Solver(error) => super::IndeterminateReason::Smt { rule_id, error },
+        }
+    }
+}
+
+/// Whether `constraints` have an instance ([`Refutation`]): decided by their constants where
+/// those decide them, otherwise by asking `solver`. A stop of the query is returned. A query the
+/// solver left undecided after its translation took no reading of a hookless literal is
+/// undecided at that point ([`UndecidedCause::Point`]), any other with the solver's answer.
 pub(crate) fn solver_refutation(
     solver: &dyn crate::smt::SmtSolver,
     constraints: &[Predicate],
 ) -> crate::stop::Stoppable<Refutation> {
-    use crate::smt::Satisfiability;
-    let unread = crate::hookless::unread_mark();
-    Ok(match solver.is_sat(constraints, &Substitution::new())? {
-        Ok(Satisfiability::Unsat) => Refutation::Refuted,
-        Ok(Satisfiability::Sat) => Refutation::NotRefuted,
-        Ok(Satisfiability::Unknown(_)) | Err(_) if crate::hookless::unread_since(unread) => {
-            Refutation::Undecided
+    use crate::smt::{Satisfiability, SmtError};
+    Ok(match predicates_truth(constraints) {
+        Truth::False => Refutation::Refuted,
+        Truth::True => Refutation::NotRefuted,
+        Truth::Unknown => {
+            let unread = crate::hookless::unread_mark();
+            let error = match solver.is_sat(constraints, &Substitution::new())? {
+                Ok(Satisfiability::Unsat) => return Ok(Refutation::Refuted),
+                Ok(Satisfiability::Sat) => return Ok(Refutation::NotRefuted),
+                Ok(Satisfiability::Unknown(reason)) => SmtError::Unknown(reason),
+                Err(error) => error,
+            };
+            Refutation::Undecided(if crate::hookless::unread_since(unread) {
+                UndecidedCause::Point(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
+            } else {
+                UndecidedCause::Solver(error)
+            })
         }
-        Ok(Satisfiability::Unknown(_)) | Err(_) => Refutation::NotRefuted,
     })
 }
 

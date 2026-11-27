@@ -69,8 +69,8 @@ use crate::{
     },
     rewrite::{
         HaltReason, IndeterminateReason, Pattern, RecoveredMatch, Refutation, RemainderBranch,
-        RewriteResult, Sibling, TraceEntry, TraceKind, Truth, UndecidedStep, UndefinedDecision,
-        UndefinedGroup, UndefinedPart, collection_unification_definedness,
+        RewriteResult, Sibling, TraceEntry, TraceKind, Truth, UndecidedCause, UndecidedStep,
+        UndefinedDecision, UndefinedGroup, UndefinedPart, collection_unification_definedness,
         conjunctively_contains_alpha_equivalent, decide_undefined_step, entry_undefined_part,
         predicates_truth, quantify_introduced_variables, recover_indeterminate_match,
         rewrite_step_sequential_tracking_dropped, rewrite_step_sequential_with_options,
@@ -202,9 +202,15 @@ pub enum ProofIndeterminateReason {
     /// show the state empty was not posed because it needs that reading (a strict run, or work
     /// that withholds the point). The readings may differ on whether the state is empty, so the
     /// branch ends at the state: neither stepped as a state with instances nor graded as empty.
-    Emptiness {
+    EmptinessOpenPoint {
         point: crate::open_point::OpenPoint,
     },
+    /// Whether the state has an instance was not decided: the solver answered neither `Unsat`
+    /// nor `Sat` on its constraints (an `Unknown`, its per-query timeout among them, no solver,
+    /// or a refused query; the payload), and the leaf's outcome rests on its having one. Where
+    /// an empty state would be graded otherwise than the leaf ([`vacuous_outcome`]), neither
+    /// grade may stand: the leaf is this, and it is never proven, failed or a refutation.
+    Emptiness(SmtError),
     Rewrite(IndeterminateReason),
     Simplification(SimplificationError),
     Claim {
@@ -810,21 +816,48 @@ fn search_claim(
                 }),
         );
 
-        match state_is_bottom(&state, solver) {
-            Ok(Refutation::Refuted) => record_bottom!(contradicted_total),
-            Ok(Refutation::NotRefuted) => {}
+        let emptiness = match state_is_bottom(&state, solver) {
+            Ok(emptiness) => emptiness,
+            Err(stop) => publish_stop!(stop.into_cause()),
+        };
+        match emptiness {
+            Refutation::Refuted => record_bottom!(contradicted_total),
+            // The state has an instance, and so has every state on its trace.
+            Refutation::NotRefuted => state.emptiness_undecided = None,
             // Whether the state is empty rests on the point: the branch ends here, in every
             // vacuity mode, since an empty state's grading (`vacuous_outcome`) holds only in
             // the readings where it is empty.
-            Ok(Refutation::Undecided) => {
+            Refutation::Undecided(UndecidedCause::Point(point)) => {
                 record_leaf!(state.leaf(ProofLeafOutcome::Indeterminate(
-                    ProofIndeterminateReason::Emptiness {
-                        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
-                    },
+                    ProofIndeterminateReason::EmptinessOpenPoint { point },
                 )));
                 continue;
             }
-            Err(stop) => publish_stop!(stop.into_cause()),
+            Refutation::Undecided(UndecidedCause::Solver(error)) => {
+                if state
+                    .emptiness_undecided
+                    .as_ref()
+                    .is_some_and(|undecided| undecided.implies_emptiness_of(&state.pattern))
+                {
+                    // The state is empty only where the state on its trace whose emptiness is
+                    // undecided is, whose record already stands for it.
+                } else if empty_state_holds(&state, options) {
+                    // An empty state would be proven or no leaf: the branch is explored as if the
+                    // state had an instance, and only a proven leaf below it stands.
+                    state.emptiness_undecided = Some(UndecidedEmptiness {
+                        error,
+                        constraints: state.pattern.constraints.clone(),
+                    });
+                } else {
+                    // An empty state would be a failure (`Vacuous`, or a step's undefined step),
+                    // and one with an instance is explored, which may prove it: neither reading
+                    // may stand for the state, which ends undecided with the solver's answer.
+                    record_leaf!(state.leaf(ProofLeafOutcome::Indeterminate(
+                        ProofIndeterminateReason::Emptiness(error),
+                    )));
+                    continue;
+                }
+            }
         }
 
         let mut current_target_refuted = None;
@@ -987,7 +1020,7 @@ fn search_claim(
 
         if let ProofStateKind::Remaining(undecided) = state.kind.clone() {
             let outcome = match undecided {
-                Some(UndecidedStep::Indeterminate(reason)) => {
+                Some(UndecidedStep::Indeterminate(reason) | UndecidedStep::Incomplete(reason)) => {
                     ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(reason))
                 }
                 Some(UndecidedStep::Simplification(error)) => {
@@ -1087,7 +1120,7 @@ fn search_claim(
                         if let Some(remainder) = remainder
                             && extend_frontier(
                                 &mut pending,
-                                std::iter::once(state.remaining(remainder)),
+                                std::iter::once(state.remaining(*remainder)),
                                 options.breadth_limit,
                                 horizon_depth,
                                 &mut unexplored.beyond_horizon,
@@ -1876,9 +1909,39 @@ struct ProofState {
     /// the claim there, before the path went on. A check that ran and was undecided ends its
     /// branch instead (`Coverage::Undecided` in [`prove_claim`]), so no path goes on past one.
     destination_undecided: bool,
+    /// Set when some state on this trace was not shown to have an instance or to have none, and
+    /// an empty state there would have been proven or no leaf (its emptiness is checked in
+    /// [`search_claim`]). Every state below it has its instances among that state's, so if it
+    /// was empty, the branch holds whatever is found below; only a proven leaf holds under both
+    /// readings, and a leaf graded otherwise is undecided ([`ProofState::leaf`]). A later state
+    /// shown to have an instance clears it, since so has every state above it.
+    emptiness_undecided: Option<UndecidedEmptiness>,
     /// The rule step that produced this state, for the undefined step it is when it turns out
     /// to denote no state ([`proof_undefined_step`]); `None` for a state no rule step produced.
     producer: Option<std::rc::Rc<ProofProducer>>,
+}
+
+/// A state on a proof's trace whose emptiness the solver left undecided, and which would have
+/// been a proven leaf or no leaf were it empty ([`ProofState::emptiness_undecided`]).
+#[derive(Clone)]
+struct UndecidedEmptiness {
+    /// The solver's answer on the state's constraints.
+    error: SmtError,
+    /// The state's constraints.
+    constraints: Vec<crate::rule::Predicate>,
+}
+
+impl UndecidedEmptiness {
+    /// Whether a state below the recorded one is empty only where the recorded state is: every
+    /// constraint of `pattern` is one of the recorded state's, so each instance of the recorded
+    /// state satisfies them. An empty `pattern` then makes the recorded state empty, which
+    /// holds the branch, so the emptiness of `pattern` adds nothing undecided to it.
+    fn implies_emptiness_of(&self, pattern: &Pattern) -> bool {
+        pattern
+            .constraints
+            .iter()
+            .all(|constraint| self.constraints.contains(constraint))
+    }
 }
 
 /// The rule step that produced a proof state: the state it was taken from, the candidate whose
@@ -1958,11 +2021,39 @@ impl ProofState {
             kind: ProofStateKind::Rewritable,
             alternative_discarded: false,
             destination_undecided: false,
+            emptiness_undecided: None,
             producer: None,
         }
     }
 
+    /// The leaf of this state with `outcome`. Under an undecided emptiness on its trace
+    /// (`emptiness_undecided`), an outcome that says the branch fails (`Stuck`, `Trivial`,
+    /// `Vacuous`) rests on that state having an instance, since if it had none the branch would
+    /// hold: the leaf is undecided instead, and a `Stuck` one is never certified. A proven or
+    /// trusted outcome holds either way, and an undecided, stopped or bounded one claims nothing
+    /// that an empty state would contradict, so those stay.
+    #[deny(clippy::wildcard_enum_match_arm)]
     fn leaf(self, outcome: ProofLeafOutcome) -> ProofLeaf {
+        let outcome = match (outcome, &self.emptiness_undecided) {
+            (
+                ProofLeafOutcome::Stuck | ProofLeafOutcome::Trivial | ProofLeafOutcome::Vacuous,
+                Some(undecided),
+            ) => ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Emptiness(
+                undecided.error.clone(),
+            )),
+            (
+                outcome @ (ProofLeafOutcome::Stuck
+                | ProofLeafOutcome::Trivial
+                | ProofLeafOutcome::Vacuous
+                | ProofLeafOutcome::Proven(_)
+                | ProofLeafOutcome::Trusted
+                | ProofLeafOutcome::DepthBound
+                | ProofLeafOutcome::BreadthBound
+                | ProofLeafOutcome::Stopped(_)
+                | ProofLeafOutcome::Indeterminate(_)),
+                _,
+            ) => outcome,
+        };
         ProofLeaf {
             pattern: self.pattern,
             depth: self.depth,
@@ -2112,7 +2203,12 @@ impl ProofState {
     ///
     /// Its outcome is the group's halt ([`UndefinedLeaf::outcome`]): `Trivial` for a group whose
     /// instances were not shown empty, `Indeterminate` for one whose emptiness was left undecided
-    /// (`rewrite::execute`'s `undecided_part_halt`).
+    /// (`rewrite::execute`'s `undecided_part_halt`). A group whose emptiness the solver left
+    /// undecided (an `Indeterminate` halt with the solver's answer) is no undefined step:
+    /// whether its instances exist is not known, so its leaf is that state, not stepped, ending
+    /// `Indeterminate` with the halt's reason, never `Trivial` and never read by the vacuity
+    /// policy. One left undecided at an open point is the state one step below, naming the
+    /// part's rule, ending `Indeterminate` at the point.
     fn undefined_group(&self, group: UndefinedGroup) -> UndefinedLeaf {
         let mut undefined = ProofState {
             producer: None,
@@ -2133,6 +2229,18 @@ impl ProofState {
                     }),
             );
         }
+        if let HaltReason::Indeterminate(reason) = &group.halt
+            && !matches!(reason, IndeterminateReason::OpenPoint { .. })
+        {
+            let outcome =
+                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(reason.clone()));
+            undefined.pattern = group.pattern;
+            return UndefinedLeaf {
+                state: undefined,
+                outcome,
+                contradicted_total: None,
+            };
+        }
         let (rule_id, label, contradicted_total, outcome) = match group.halt {
             HaltReason::Trivial {
                 rule_id,
@@ -2151,7 +2259,8 @@ impl ProofState {
                     | IndeterminateReason::Match { rule_id, .. }
                     | IndeterminateReason::Instantiation { rule_id, .. }
                     | IndeterminateReason::Requires { rule_id, .. }
-                    | IndeterminateReason::Smt { rule_id, .. } => Some(rule_id.clone()),
+                    | IndeterminateReason::Smt { rule_id, .. }
+                    | IndeterminateReason::UnstatedFact { rule_id, .. } => Some(rule_id.clone()),
                     IndeterminateReason::SurvivingMacroOrAlias { .. }
                     | IndeterminateReason::Remainder { .. } => None,
                 };
@@ -2197,9 +2306,9 @@ impl ProofState {
 struct UndefinedLeaf {
     state: ProofState,
     /// `Trivial`, or `Indeterminate` where the group's emptiness was left undecided: its query
-    /// needed a reading of a hookless literal and took none. Such a group has instances in some
-    /// readings and none in others, so it is an undefined step only in some, and a `Trivial`
-    /// leaf would fail the claim on instances that may not exist.
+    /// needed a reading of a hookless literal and took none, or the solver did not decide it.
+    /// Such a group may have no instance, so a `Trivial` leaf would fail the claim on instances
+    /// that may not exist.
     outcome: ProofLeafOutcome,
     contradicted_total: Option<Box<ContradictedTotal>>,
 }
@@ -2228,7 +2337,8 @@ enum ClaimApplication {
     /// the claim matched only under a condition on the subject.
     Applied {
         patterns: Vec<Pattern>,
-        remainder: Option<RemainderBranch>,
+        // Boxed: a remainder branch is far larger than the other variants.
+        remainder: Option<Box<RemainderBranch>>,
     },
     Indeterminate(ClaimIndeterminateReason),
 }
@@ -2603,7 +2713,7 @@ fn apply_claim(
     }
     Ok(ClaimApplication::Applied {
         patterns,
-        remainder,
+        remainder: remainder.map(Box::new),
     })
 }
 
@@ -3060,7 +3170,7 @@ fn is_proven(leaf: &ProofLeaf) -> bool {
 /// What a proof state that denotes no state comes to ([`proof_undefined_step`]).
 enum ProofUndefined {
     /// The undefined step of the step that produced it: its groups' leaves, `Trivial` or, where
-    /// a group's emptiness was left undecided, `Indeterminate`.
+    /// a group's emptiness was left undecided, `Indeterminate` ([`ProofState::undefined_group`]).
     Leaves(Vec<UndefinedLeaf>),
     /// No instance is left undefined: another candidate or the remainder takes every instance,
     /// or an earlier decision of the step already reported its instances.
@@ -3163,17 +3273,29 @@ fn proof_undefined_step(
     })
 }
 
-/// Whether the state's constraints are shown unsatisfiable ([`Refutation`]). A stop of the
-/// solver's query is returned, never read as "not bottom", which would keep the state from a
-/// missing answer. A query not posed because it needs a reading of a hookless literal the work
-/// does not take is [`Refutation::Undecided`]: the readings that take it may refute the state,
-/// so keeping it as a state with instances would give it a step (an undefined one, a `Failed`
-/// claim) those readings do not have.
+/// Whether the state's constraints are shown unsatisfiable ([`Refutation::Refuted`]), shown
+/// satisfiable, or left undecided ([`Refutation::Undecided`]). A stop of the solver's query is
+/// returned, never read as "not bottom", which would keep the state from a missing answer; an
+/// undecided answer is not read as "not bottom" either. A query not posed because it needs a
+/// reading of a hookless literal the work does not take is undecided at that point
+/// ([`UndecidedCause::Point`]): the readings that take it may refute the state, so keeping it
+/// as a state with instances would give it a step (an undefined one, a `Failed` claim) those
+/// readings do not have.
 fn state_is_bottom(state: &ProofState, solver: &dyn SmtSolver) -> Stoppable<Refutation> {
-    if predicates_truth(&state.pattern.constraints) == Truth::False {
-        return Ok(Refutation::Refuted);
-    }
     solver_refutation(solver, &state.pattern.constraints)
+}
+
+/// Whether `state`, were it empty, would be a proven leaf or no leaf, so that its branch holds
+/// whether it is empty or not when it holds with an instance. That is [`vacuous_outcome`]'s
+/// grade, except for a state a rule step produced: its emptiness is that step's undefined step
+/// ([`proof_undefined_step`]), a decision shared with its siblings that is not taken unless the
+/// state is shown empty, and whose leaves may be failures; such a state does not count.
+fn empty_state_holds(state: &ProofState, options: ProofOptions) -> bool {
+    state.producer.is_none()
+        && matches!(
+            vacuous_outcome(state, options, ProofLeafOutcome::Vacuous),
+            None | Some(ProofLeafOutcome::Proven(_))
+        )
 }
 
 /// The leaf of a state shown to denote no configuration, decided by what the state is
@@ -6906,6 +7028,46 @@ mod tests {
         definition(&rules, &claims)
     }
 
+    /// A solver that shows every constraint satisfiable and decides no validity, under which the
+    /// claim `indeterminate-second`'s requires is undecided while every state has an instance.
+    fn satisfiable() -> FixedSolver {
+        FixedSolver {
+            satisfiability: Ok(Satisfiability::Sat),
+            validity: Ok(Validity::Contingent),
+        }
+    }
+
+    /// Without a solver, the part of `b()` that `indeterminate-second` applies to (where its
+    /// requires `opaque() = a()` holds) is not shown to have an instance. Empty, that successor
+    /// would be a vacuous path, rejected without `allow_vacuous`; with an instance it goes on,
+    /// so the proof is undecided at it, with the missing solver as its cause.
+    fn assert_undecided_claim_successor_without_a_solver(definition: &BackendDefinition) {
+        let result = prove_claim(
+            definition,
+            claim_with_label(definition, "main"),
+            ProofOptions {
+                max_counterexamples: 2,
+                ..ProofOptions::default()
+            },
+            &NoSolver,
+        )
+        .unwrap();
+        assert_eq!(result.status, ProofStatus::Indeterminate, "{result:#?}");
+        assert!(
+            result.leaves.iter().any(|leaf| {
+                leaf.outcome
+                    == ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Emptiness(
+                        SmtError::Unavailable,
+                    ))
+                    && leaf.trace.iter().any(|entry| {
+                        entry.kind == TraceKind::Claim
+                            && entry.label.as_deref() == Some("indeterminate-second")
+                    })
+            }),
+            "{result:#?}"
+        );
+    }
+
     #[test]
     fn later_applicable_claim_wins_over_an_indeterminate_candidate() {
         let definition = optional_indeterminate_claims("", true);
@@ -6914,7 +7076,7 @@ mod tests {
             &definition,
             claim_with_label(&definition, "main"),
             ProofOptions::default(),
-            &NoSolver,
+            &satisfiable(),
         )
         .unwrap();
 
@@ -6930,6 +7092,7 @@ mod tests {
                 entry.kind == TraceKind::Claim && entry.label.as_deref() == Some("applicable-third")
             })
         }));
+        assert_undecided_claim_successor_without_a_solver(&definition);
     }
 
     #[test]
@@ -6948,7 +7111,7 @@ mod tests {
             &definition,
             claim_with_label(&definition, "main"),
             ProofOptions::default(),
-            &NoSolver,
+            &satisfiable(),
         )
         .unwrap();
 
@@ -6958,6 +7121,7 @@ mod tests {
                 .iter()
                 .any(|entry| entry.label.as_deref() == Some("b-to-c"))
         }));
+        assert_undecided_claim_successor_without_a_solver(&definition);
     }
 
     #[test]
@@ -6973,9 +7137,10 @@ mod tests {
                 max_counterexamples: 2,
                 ..ProofOptions::default()
             },
-            &NoSolver,
+            &satisfiable(),
         )
         .unwrap();
+        assert_undecided_claim_successor_without_a_solver(&definition);
 
         let requires = crate::rule::Predicate::Equals(
             term(&definition, "opaque{}()"),
@@ -8786,27 +8951,59 @@ mod tests {
             &modal_claim(ReachabilityMode::AllPath, "a", "c", false),
         );
         let claim = &definition.reachability_claims()[0];
-
-        let result = prove_claim(
-            &definition,
-            claim,
-            ProofOptions {
-                max_counterexamples: 2,
-                ..ProofOptions::default()
-            },
-            &NoSolver,
-        )
-        .expect("the claim should execute");
+        let options = ProofOptions {
+            max_counterexamples: 2,
+            ..ProofOptions::default()
+        };
 
         // `partial(b())` is an unevaluated function application: the leaf may be empty. The
-        // step carries its definedness, so the instances where it is undefined are a `Trivial`
-        // leaf of their own. Both are reported, at one depth with one status, the `Stuck` leaf
-        // first by outcome ([`LeafKey`]).
+        // step carries its definedness, so the instances where it is undefined are a leaf of
+        // their own. Without a solver nothing shows that either part exists: the undefined
+        // part's leaf is the state the step was taken from, `Indeterminate` for the missing
+        // solver and naming the rule, never `Trivial`; the defined part, which an empty
+        // successor would make a failure of the step and an instance makes stuck, is
+        // `Indeterminate` for its emptiness, never `Stuck`.
+        let unsolved =
+            prove_claim(&definition, claim, options, &NoSolver).expect("the claim should execute");
+        assert_eq!(unsolved.status, ProofStatus::Indeterminate, "{unsolved:#?}");
+        assert!(
+            unsolved.leaves.iter().any(|leaf| matches!(
+                &leaf.outcome,
+                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(
+                    IndeterminateReason::Smt {
+                        rule_id,
+                        error: SmtError::Unavailable,
+                    }
+                )) if rule_id == "step"
+            )),
+            "{unsolved:#?}"
+        );
+        assert!(
+            unsolved.leaves.iter().any(|leaf| leaf.outcome
+                == ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Emptiness(
+                    SmtError::Unavailable
+                ))),
+            "{unsolved:#?}"
+        );
+
+        // A solver that shows both parts satisfiable: the undefined part is a `Trivial` leaf,
+        // and the defined one is stuck. Both are reported.
+        let result = prove_claim(&definition, claim, options, &satisfiable())
+            .expect("the claim should execute");
         assert_eq!(result.status, ProofStatus::Failed, "{result:#?}");
-        let [leaf, undefined] = result.leaves.as_slice() else {
+        let [first, second] = result.leaves.as_slice() else {
             panic!("expected two leaves, found {:?}", result.leaves);
         };
-        assert_eq!(undefined.outcome, ProofLeafOutcome::Trivial);
+        let (leaf, undefined) = if first.outcome == ProofLeafOutcome::Stuck {
+            (first, second)
+        } else {
+            (second, first)
+        };
+        assert_eq!(
+            undefined.outcome,
+            ProofLeafOutcome::Trivial,
+            "{undefined:#?}"
+        );
         assert_eq!(leaf.outcome, ProofLeafOutcome::Stuck);
         assert_eq!(
             leaf.pattern.term,
@@ -8909,5 +9106,364 @@ mod tests {
                 "binder {binder}"
             );
         }
+    }
+
+    /// A solver that answers its satisfiability queries from a script, in order, and every
+    /// query after the script with `then`; every validity query is `Contingent`. It records the
+    /// constraints of each satisfiability query.
+    struct ScriptedSolver {
+        script: std::cell::RefCell<std::collections::VecDeque<Result<Satisfiability, SmtError>>>,
+        then: Result<Satisfiability, SmtError>,
+        queries: std::cell::RefCell<Vec<Vec<crate::rule::Predicate>>>,
+    }
+
+    impl ScriptedSolver {
+        fn new(
+            script: impl IntoIterator<Item = Result<Satisfiability, SmtError>>,
+            then: Result<Satisfiability, SmtError>,
+        ) -> Self {
+            Self {
+                script: std::cell::RefCell::new(script.into_iter().collect()),
+                then,
+                queries: std::cell::RefCell::new(Vec::new()),
+            }
+        }
+
+        /// Whether every scripted answer was given.
+        fn spent(&self) -> bool {
+            self.script.borrow().is_empty()
+        }
+    }
+
+    impl SmtSolver for ScriptedSolver {
+        fn is_sat(
+            &self,
+            predicates: &[crate::rule::Predicate],
+            _substitution: &Substitution,
+        ) -> Stoppable<Result<Satisfiability, SmtError>> {
+            self.queries.borrow_mut().push(predicates.to_vec());
+            Ok(self
+                .script
+                .borrow_mut()
+                .pop_front()
+                .unwrap_or_else(|| self.then.clone()))
+        }
+
+        fn check_predicates(
+            &self,
+            _known: &[crate::rule::Predicate],
+            _substitution: &Substitution,
+            _checked: &[crate::rule::Predicate],
+        ) -> Stoppable<Result<Validity, SmtError>> {
+            Ok(Ok(Validity::Contingent))
+        }
+    }
+
+    fn unknown(reason: &str) -> Result<Satisfiability, SmtError> {
+        Ok(Satisfiability::Unknown(reason.into()))
+    }
+
+    /// Claims from `start(X) ∧ X > 0`, whose emptiness only the solver decides, over `rules`:
+    /// `stuck` to `done()`, which no rule reaches from `start(X)` when there is none; `covered`
+    /// to `start(X)` itself, which covers the left-hand side before any step.
+    fn emptiness_definition(rules: &str) -> BackendDefinition {
+        let source = format!(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+                hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+                sort SortState{{}} []
+                symbol start{{}}(SortInt{{}}) : SortState{{}} [constructor{{}}()]
+                symbol done{{}}() : SortState{{}} [constructor{{}}()]
+                hooked-symbol gtInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.gt"), smt-hook{{}}(">")]
+                alias weakAlwaysFinally{{S}}(S) : S
+                    where weakAlwaysFinally{{S}}(@X:S) := @X:S []
+                {rules}
+                claim{{}} \implies{{SortState{{}}}}(
+                    \and{{SortState{{}}}}(
+                        start{{}}(X:SortInt{{}}),
+                        \equals{{SortBool{{}}, SortState{{}}}}(
+                            \dv{{SortBool{{}}}}("true"),
+                            gtInt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("0"))
+                        )
+                    ),
+                    weakAlwaysFinally{{SortState{{}}}}(\and{{SortState{{}}}}(done{{}}(), \top{{SortState{{}}}}()))
+                ) [label{{}}("stuck")]
+                claim{{}} \implies{{SortState{{}}}}(
+                    \and{{SortState{{}}}}(
+                        start{{}}(X:SortInt{{}}),
+                        \equals{{SortBool{{}}, SortState{{}}}}(
+                            \dv{{SortBool{{}}}}("true"),
+                            gtInt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("0"))
+                        )
+                    ),
+                    weakAlwaysFinally{{SortState{{}}}}(
+                        \and{{SortState{{}}}}(start{{}}(X:SortInt{{}}), \top{{SortState{{}}}}())
+                    )
+                ) [label{{}}("covered")]
+            endmodule []"#
+        );
+        let syntax = parse_definition(&source).expect("definition should parse");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+    }
+
+    /// The claim's left-hand side, whose emptiness the solver leaves undecided, has no
+    /// successor and is not in the destination. Empty, it would hold vacuously; with an
+    /// instance, it is stuck. The failure rests on the instance, so the leaf is undecided with
+    /// the solver's answer, never a `Stuck` failure or refutation. The contrast: `Sat` shows the
+    /// instance, so the stuck leaf refutes the claim; `Unsat` shows none, so it holds.
+    #[test]
+    fn a_failure_resting_on_an_undecided_emptiness_is_undecided() {
+        let definition = emptiness_definition("");
+        let claim = claim_with_label(&definition, "stuck");
+        for (solver, error) in [
+            (
+                Box::new(ScriptedSolver::new([], unknown("left side"))) as Box<dyn SmtSolver>,
+                SmtError::Unknown("left side".into()),
+            ),
+            (Box::new(NoSolver), SmtError::Unavailable),
+        ] {
+            let result = prove_claim(&definition, claim, ProofOptions::default(), solver.as_ref())
+                .expect("claim should execute");
+            assert_eq!(result.status, ProofStatus::Indeterminate, "{result:#?}");
+            assert!(
+                matches!(
+                    result.leaves.as_slice(),
+                    [ProofLeaf {
+                        outcome: ProofLeafOutcome::Indeterminate(
+                            ProofIndeterminateReason::Emptiness(found)
+                        ),
+                        certified: false,
+                        ..
+                    }] if *found == error
+                ),
+                "{error:?}: {result:#?}"
+            );
+        }
+        let shown = prove_claim(
+            &definition,
+            claim,
+            ProofOptions::default(),
+            &ScriptedSolver::new([], Ok(Satisfiability::Sat)),
+        )
+        .expect("claim should execute");
+        assert_eq!(shown.status, ProofStatus::Disproved, "{shown:#?}");
+        assert!(
+            matches!(
+                shown.leaves.as_slice(),
+                [ProofLeaf {
+                    outcome: ProofLeafOutcome::Stuck,
+                    certified: true,
+                    ..
+                }]
+            ),
+            "{shown:#?}"
+        );
+        let empty = prove_claim(
+            &definition,
+            claim,
+            ProofOptions::default(),
+            &ScriptedSolver::new([], Ok(Satisfiability::Unsat)),
+        )
+        .expect("claim should execute");
+        assert_eq!(empty.status, ProofStatus::Proven, "{empty:#?}");
+    }
+
+    /// The claim's left-hand side, whose emptiness the solver leaves undecided, is in the
+    /// destination. Empty, it would hold vacuously; with an instance, the destination covers it.
+    /// Both readings prove it, so the undecided emptiness changes nothing: the leaf is proven,
+    /// as it is when the solver shows the left-hand side non-empty (`Sat`) or empty (`Unsat`).
+    #[test]
+    fn a_proof_holding_under_both_readings_of_an_undecided_emptiness_stands() {
+        let definition = emptiness_definition("");
+        let claim = claim_with_label(&definition, "covered");
+        for answer in [
+            unknown("left side"),
+            Err(SmtError::Unavailable),
+            Ok(Satisfiability::Sat),
+            Ok(Satisfiability::Unsat),
+        ] {
+            let solver = ScriptedSolver::new([], answer.clone());
+            let result = prove_claim(&definition, claim, ProofOptions::default(), &solver)
+                .expect("claim should execute");
+            assert_eq!(
+                result.status,
+                ProofStatus::Proven,
+                "{answer:?}: {result:#?}"
+            );
+            assert!(
+                result.leaves.iter().all(is_proven),
+                "{answer:?}: {result:#?}"
+            );
+        }
+    }
+
+    /// A successor whose emptiness the solver leaves undecided, under a proof that does not
+    /// allow vacuous results. Empty, it would be a failure of the step (its undefined step, or
+    /// a vacuous path); with an instance, it is in the destination and proves the claim. Neither
+    /// reading may stand, so it is an undecided leaf with the solver's answer. The contrast:
+    /// `Sat` on the successor proves the claim, although the left-hand side's emptiness is
+    /// undecided, since an empty left-hand side holds too; `Unsat` on the successor, after `Sat`
+    /// on the left-hand side, shows the successor empty, and the proof is not proven. The
+    /// successor's constraints are the left-hand side's, so that an undecided emptiness of the
+    /// left-hand side would stand for the successor's (`UndecidedEmptiness`): the successor's
+    /// query is undecided only after the left-hand side's was decided.
+    #[test]
+    fn a_successor_with_an_undecided_emptiness_is_undecided_without_vacuous_results() {
+        let definition = emptiness_definition(
+            r#"
+            axiom{} \rewrites{SortState{}}(
+                \and{SortState{}}(start{}(X:SortInt{}), \top{SortState{}}()),
+                \and{SortState{}}(done{}(), \top{SortState{}}())
+            ) [label{}("finish")]
+            "#,
+        );
+        let claim = claim_with_label(&definition, "stuck");
+        // The left-hand side's emptiness query, the query of its destination check, then the
+        // successor's emptiness query; every later query is `Sat`.
+        let run = |left: Result<Satisfiability, SmtError>,
+                   successor: Result<Satisfiability, SmtError>| {
+            let solver = ScriptedSolver::new(
+                [left, Ok(Satisfiability::Sat), successor],
+                Ok(Satisfiability::Sat),
+            );
+            let result = prove_claim(&definition, claim, ProofOptions::default(), &solver)
+                .expect("claim should execute");
+            assert!(solver.spent(), "{:#?}", solver.queries.borrow());
+            result
+        };
+        let undecided = run(Ok(Satisfiability::Sat), unknown("successor"));
+        assert_eq!(
+            undecided.status,
+            ProofStatus::Indeterminate,
+            "{undecided:#?}"
+        );
+        assert!(
+            matches!(
+                undecided.leaves.as_slice(),
+                [ProofLeaf {
+                    outcome: ProofLeafOutcome::Indeterminate(
+                        ProofIndeterminateReason::Emptiness(SmtError::Unknown(reason))
+                    ),
+                    depth: 1,
+                    ..
+                }] if reason == "successor"
+            ),
+            "{undecided:#?}"
+        );
+        let shown = run(unknown("left side"), Ok(Satisfiability::Sat));
+        assert_eq!(shown.status, ProofStatus::Proven, "{shown:#?}");
+        // Both undecided: the successor is empty only where the left-hand side is, which would
+        // hold, so the proof stands.
+        let implied = run(unknown("left side"), unknown("successor"));
+        assert_eq!(implied.status, ProofStatus::Proven, "{implied:#?}");
+        let empty = run(Ok(Satisfiability::Sat), Ok(Satisfiability::Unsat));
+        assert_ne!(empty.status, ProofStatus::Proven, "{empty:#?}");
+        assert!(
+            !empty.leaves.iter().any(|leaf| matches!(
+                leaf.outcome,
+                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Emptiness(_))
+            )),
+            "{empty:#?}"
+        );
+    }
+
+    /// The one-path proof's step of `start(X) ∧ X > 0` by two rules of one priority, `done`
+    /// (`start(X) => done()`) and `other` (`start(X) => other()`), whose satisfiability queries
+    /// `solver` answers in turn. The sequential step commits to the first rule that gives the
+    /// configuration a successor, so before committing to the first it asks whether that
+    /// successor has an instance: the later rule is the alternative it would drop.
+    fn sequential_alternatives_step(solver: &dyn SmtSolver) -> RewriteResult {
+        let definition = emptiness_definition(
+            r#"
+            symbol other{}() : SortState{} [constructor{}()]
+            axiom{} \rewrites{SortState{}}(
+                \and{SortState{}}(start{}(X:SortInt{}), \top{SortState{}}()),
+                \and{SortState{}}(done{}(), \top{SortState{}}())
+            ) [label{}("done")]
+            axiom{} \rewrites{SortState{}}(
+                \and{SortState{}}(start{}(X:SortInt{}), \top{SortState{}}()),
+                \and{SortState{}}(other{}(), \top{SortState{}}())
+            ) [label{}("other")]
+            "#,
+        );
+        let pattern = claim_with_label(&definition, "stuck").lhs.clone();
+        rewrite_step_sequential_with_options(
+            &definition,
+            &pattern,
+            &mut FreshCounter::default(),
+            SimplificationOptions::default(),
+            solver,
+        )
+        .expect("the step does not stop")
+    }
+
+    /// The successor of the rule the step would commit to has constraints the solver leaves
+    /// undecided: the successor is neither kept nor dropped, and the step ends `Indeterminate`,
+    /// naming that rule and the solver's answer, for an `Unknown` and no solver alike. The
+    /// contrast: `Sat` keeps that rule's successor; `Unsat` shows it empty, so the step gives it
+    /// no successor and takes the other rule's.
+    #[test]
+    fn an_undecided_successor_ends_the_one_path_step_undecided() {
+        let rule_of = |result: &RewriteResult| -> Vec<String> {
+            match result {
+                RewriteResult::Finished(applied) => vec![applied.unique_id.clone()],
+                RewriteResult::Branch { branches, .. } => branches
+                    .iter()
+                    .map(|applied| applied.unique_id.clone())
+                    .collect(),
+                _ => Vec::new(),
+            }
+        };
+        let mut committed = None;
+        for (solver, error) in [
+            (
+                Box::new(ScriptedSolver::new([], unknown("successor"))) as Box<dyn SmtSolver>,
+                SmtError::Unknown("successor".into()),
+            ),
+            (Box::new(NoSolver), SmtError::Unavailable),
+        ] {
+            let undecided = sequential_alternatives_step(solver.as_ref());
+            let RewriteResult::Indeterminate {
+                reason:
+                    IndeterminateReason::Smt {
+                        rule_id,
+                        error: found,
+                    },
+                ..
+            } = &undecided
+            else {
+                panic!("an undecided step: {undecided:#?}");
+            };
+            assert_eq!(*found, error, "{undecided:#?}");
+            assert!(
+                ["done", "other"].contains(&rule_id.as_str()),
+                "{undecided:#?}"
+            );
+            assert_eq!(
+                *committed.get_or_insert_with(|| rule_id.clone()),
+                *rule_id,
+                "{undecided:#?}"
+            );
+        }
+        let committed = committed.expect("the step was run");
+        let kept = sequential_alternatives_step(&ScriptedSolver::new([], Ok(Satisfiability::Sat)));
+        assert_eq!(
+            rule_of(&kept),
+            std::slice::from_ref(&committed),
+            "{kept:#?}"
+        );
+        // `Unsat` on the committed rule's successor only; the other rule's successor, which the
+        // step does not ask about, is then the step's.
+        let dropped = sequential_alternatives_step(&ScriptedSolver::new(
+            [Ok(Satisfiability::Unsat)],
+            Ok(Satisfiability::Sat),
+        ));
+        let taken = rule_of(&dropped);
+        assert!(
+            !taken.is_empty() && !taken.contains(&committed),
+            "{dropped:#?}"
+        );
     }
 }

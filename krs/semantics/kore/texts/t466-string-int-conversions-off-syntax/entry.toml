@@ -1,0 +1,114 @@
+id = "t466-string-int-conversions-off-syntax"
+kind = "text"
+subject = '''String2Int, Base2String and String2Base, none of them total, off what their prose describes: String2Int of a string that is no string of INT's syntax, here String2Int("abc"), String2Int(""), String2Int(" 7") and String2Int("7.0"); Base2String at a radix outside 2 to 36, here Base2String(5, 1) and Base2String(5, 37), and at a negative integer, here Base2String(-5, 2); String2Base of a string holding a character that is no digit of the radix, here String2Base("12", 2), String2Base("g", 16) and String2Base("", 10). Beside them, two points of the strings written: the letter case of Base2String, which the prose leaves to the implementation with a consistency clause, and whether Int2String (total) and Base2String write leading zeros, here Int2String(7) and Base2String(5, 2). String2Base's sign and its radix outside 2 to 36 are kk:t173-string2base-sign's points, not this entry's.'''
+rests_on = ["kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1834 (K 7.1.337)", quote = "syntax Int    ::= String2Int   ( String )             [function, hook(STRING.string2int)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The declarations. String2Int, Base2String and String2Base are declared function and not total (1834, 1836, 1837): at most one value at each argument (manual:540-544), and no sentence asks for one at every argument. Int2String is declared function and total (1835): exactly one string at every integer (manual:546-551); its one point here is (9)'s. The hook gives each production the operation as K's text states it, at every argument at which K's text states its value (kk:t405-hook-attribute A).
+(2) String2Int. "The String will be represented in the syntax of the `INT` module (i.e., a nonempty sequence of digits optionally prefixed by a sign)" (1820-1822). Those strings are the literals of Int's token syntax, and each writes the integer its digits write in base ten, negated after - (kk:t405-hook-attribute reason (11)). So String2Int(S), S such a string, is that integer: String2Int("7") = String2Int("+007") = 7, String2Int("-0") = 0, String2Int("-12") = -12.
+(3) The conversions in a radix. "This radix can be anywhere between 2 and 36", with the digits 0 to N-1 at a radix N up to 10 and the digits 0 to 9 with the first N-10 letters of the Latin alphabet beyond (1825-1828). So at a radix N in 2 to 36, String2Base(S, N), S a nonempty string of the radix's digits, is the integer they write in radix N, and Base2String(I, N), I >= 0, is a string of the radix's digits that writes I in radix N. "Both uppercase and lowercase letters are supported by `String2Base`" (1828-1829): String2Base("ff", 16) = String2Base("FF", 16) = 255, String2Base("101", 2) = 5. So String2Base(Base2String(I, N), N) = I at every I >= 0 and N in 2 to 36, whatever case and leading zeros Base2String writes.
+(4) Base2String's letter case. "Whether the letters returned by `Base2String` are upper or lowercase is determined by" whatever runs the text, which "will consistently choose one or the other" (1829-1831). So, under every reading, at a radix above 10 the letters Base2String writes are lower case at every application or upper case at every application, one choice for all: those of Base2String(255, 16) and of Base2String(10, 11) are in one case, and no application mixes the two. Which case is not said. The sentence names the two candidates, so each is a reading: lowercase and uppercase; rest leaves the choice to each interpretation, one case for all its applications. (It is not kk:t14-total-no-equation's shape, one value per application of a total function with no sentence a candidate: Base2String is not total, and here a sentence names the candidates and asks one choice across applications, as kk:t451-collection-member-order's candidates are named.)
+What the text does not determine.
+(5) String2Int off INT's syntax. "abc", "" (no digit), " 7" (a space), "7.0" (a point) are no nonempty sequence of digits optionally prefixed by a sign. The sentence describes the conversion at strings of that syntax and names no integer elsewhere, and it writes no #False or #Bottom. K's text states the absence of a value in words where it means it: #False at a key missing from a Map (267-268) and at a zero divisor (1233-1234). STRING writes neither here, and K's general sentence on functions that are not total (14-16) names no input (kk:t405-hook-attribute (5)). So K's text says nothing there: t405 B's third kind. kk:t174-chr-off-range finds the same of chrChar and ordChar off their descriptions.
+(6) Base2String at a radix outside 2 to 36. "This radix can be anywhere between 2 and 36" is said of both conversions (1825-1826). It says which radixes the conversions cover and states nothing of a radix outside them, neither a value nor the absence of one; the digit sentences are said of 2 <= N <= 10 and 11 <= N <= 36 (1826-1828), and no sentence names digits elsewhere. So nothing is stated at Base2String(5, 1) or Base2String(5, 37), (5)'s kind. kk:t173-string2base-sign finds the same of String2Base at a radix outside 2 to 36 ("At a radix outside 2 to 36 nothing is stated"): the one sentence has one reading in both entries. no-value at these points is, as at (5) and (8), the candidate no sentence states.
+(7) Base2String at a negative integer. The radix sentences name digits and no sign (1825-1828). The one sentence on a sign in a conversion to a string, "the sign will not be present unless the integer is negative" (1822-1823), is said of "converting from an `Int` to a `String`" in the paragraph that opens "You can convert between a `String` and an `Int`" (1820), before the next paragraph opens "You can also convert between a `String` and an `Int` in a particular radix" (1825). Base2String converts an Int to a String too, and neither paragraph says whether the first one's "converting" reaches the radix conversions the second introduces with "also". Read as reaching them, as the reading signed takes it, Base2String(-5, 2) is the sign - followed by a numeral of 5 in radix 2; read as the paragraph of the conversion in base ten alone, it says nothing of Base2String, and the point is open (rest). It mirrors kk:t173-string2base-sign's point, whether String2Base reads a sign.
+(8) String2Base off the radix's digits. "12" at radix 2 holds 2, no digit of radix 2; "g" at radix 16 holds the seventh letter, beyond the first six; "" holds no digit. The radix sentence names the digits that "will be used", and states no integer at a string holding another character; no #False is written. So nothing is stated there, (5)'s kind.
+(9) Leading zeros. Int2String(I) is one string (1); by 1820-1823 it is in INT's syntax, a nonempty sequence of digits with a sign only where I is negative, and by (2) its digits write the magnitude of I in base ten. So String2Int(Int2String(I)) = I at every integer, under every reading. But "7", "07" and "007" all write 7 (kk:t405-hook-attribute reason (11) gives "02" and "2" one value), and Base2String(5, 2) is a string of the radix's digits writing 5 (3), "101" or "0101". No sentence says whether a leading 0 is written. The paragraph of 1820-1823 chooses among INT's spellings of one integer where it speaks of the sign; read as fixing the numeral Int2String writes, it gives the integer's digits with no leading 0 (the one digit 0 at zero), and the reading no-leading-zeros takes that of Int2String and of Base2String's numerals; read as saying only which syntax the string is in, with the sign, it leaves the leading zeros to each interpretation (rest), Int2String still having one string at every integer. No sentence is a candidate for any other count of leading zeros. The point is apart from (4)'s: a reading of one fixes nothing of the other.
+(10) So every point of (5)-(8) is open, and (4)'s and (9)'s. The readings are named: no-value, the candidate that no sentence states, the absence of a value at every point of (5)-(8); signed, which reads Int2String's sign sentence into Base2String at (7); lowercase and uppercase, (4)'s two candidates; no-leading-zeros, (9)'s; and rest, the choice each interpretation makes. Each reading but rest fixes its own points and leaves the others as rest leaves them.
+Coverage: read domains.md 1795-1938 (String and Float, String and Int conversions, replace, comparison, the deprecated hooks, the STRING module's rules to its end and STRING-KORE), which holds no rule of the four; located by file name only, String2Int, Base2String and String2Base, and their hook names, occur among the builtin files, docs/ and the tutorial in domains.md alone. For (9): domains.md's one paragraph on Int2String among the lines read is 1820-1823. user_manual.md holds the name Int2String; read for it 1-504, 739-1529, 1578-2249, 2481-3014 and 3200-3204 (the rest of the manual, 505-738, 1530-1577, 2250-2480 and 3015-3204, was read for other entries' points, and no Int2String was met there). The one occurrence met is in a K rule of an example in its section on location information, "Error: Division by zero at " +String File +String ":" Int2String(StartLine) (user_manual.md:2816-2817), which applies Int2String to a line number to build a message and states nothing of the string it gives. No sentence read fixes the numeral Int2String writes; (9) stays open for Int2String as for Base2String.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1820-1823 (K 7.1.337)"
+quote = '''You can convert between a `String` and an `Int`. The String will be represented
+in the syntax of the `INT` module (i.e., a nonempty sequence of digits
+optionally prefixed by a sign). When converting from an `Int` to a `String`,
+the sign will not be present unless the integer is negative.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1825-1831 (K 7.1.337)"
+quote = '''You can also convert between a `String` and an `Int` in a particular radix.
+This radix can be anywhere between 2 and 36. For a radix 2 <= N <= 10, the
+digits 0 to N-1 will be used. For a radix 11 <= N <= 36, the digits 0 to 9
+and the first N-10 letters of the Latin alphabet will be used. Both uppercase
+and lowercase letters are supported by `String2Base`. Whether the letters
+returned by `Base2String` are upper or lowercase is determined by the backend,
+but the backend will consistently choose one or the other.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1834-1837 (K 7.1.337)"
+quote = '''  syntax Int    ::= String2Int   ( String )             [function, hook(STRING.string2int)]
+  syntax String ::= Int2String   ( Int )                [function, total, hook(STRING.int2string)]
+  syntax String ::= Base2String  ( Int , base: Int )          [function, hook(STRING.base2string)]
+  syntax Int    ::= String2Base  ( String , base: Int )       [function, hook(STRING.string2base)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:265-268 (K 7.1.337)"
+quote = "The value is `#False` if the key is not in the map (in particular, this will yield an exception during concrete execution)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = '''* Compute the quotient `/Int` or modulus `%Int` of two integers using
+  t-division, which rounds towards zero. Division by zero is `#False`.'''
+
+[[reading]]
+name = "no-value"
+statement = "Each of the three has no value at every point of (5)-(8): String2Int at a string that is no string of INT's syntax, Base2String at a radix outside 2 to 36 and at a negative integer, and String2Base at a string holding a character that is no digit of the radix. No sentence states it; it is the candidate that reads each description as holding of every value, so that none is left where it names none. The letter case and leading zeros are as rest leaves them."
+answer = 'String2Int("abc"), String2Int(""), String2Int(" 7"), String2Int("7.0"), Base2String(5, 1), Base2String(5, 37), Base2String(-5, 2), String2Base("12", 2), String2Base("g", 16) and String2Base("", 10) denote nothing; String2Int("+007") = 7, String2Base("FF", 16) = 255.'
+consequence = "A rule whose right side applies one of the three at such a point gives no successor there."
+
+[[reading]]
+name = "signed"
+statement = "Base2String writes a negative integer as the sign - followed by a numeral of its magnitude in the radix, as the sentence on Int2String writes the sign of a negative integer. The other points are as rest leaves them."
+answer = 'Base2String(-5, 2) is "-" followed by a numeral of 5 in radix 2; String2Int("abc"), String2Int(""), String2Int(" 7"), String2Int("7.0"), Base2String(5, 1), Base2String(5, 37), String2Base("12", 2), String2Base("g", 16) and String2Base("", 10) are what each interpretation gives: an integer or a string, or none.'
+consequence = "A consumer may compute Base2String at a negative integer at a radix in 2 to 36, with a leading -, its letter case and leading zeros being as rest leaves them; elsewhere off the descriptions a value it computes is one interpretation's."
+
+[[reading]]
+name = "lowercase"
+statement = "At a radix above 10 the letters Base2String writes are lower case, at every application. The other points are as rest leaves them."
+answer = 'The letters of Base2String(255, 16) are f, the numeral being "ff" with any leading zeros rest leaves; those of Base2String(10, 11) are a.'
+consequence = "A consumer may compute Base2String's letters in lower case and names this reading; String2Base reads them either way, so String2Base(Base2String(255, 16), 16) = 255 under every reading."
+
+[[reading]]
+name = "uppercase"
+statement = "At a radix above 10 the letters Base2String writes are upper case, at every application. The other points are as rest leaves them."
+answer = 'The letters of Base2String(255, 16) are F, the numeral being "FF" with any leading zeros rest leaves; those of Base2String(10, 11) are A.'
+consequence = "A consumer may compute Base2String's letters in upper case and names this reading; String2Base reads them either way."
+
+[[reading]]
+name = "no-leading-zeros"
+statement = "Int2String and Base2String write a numeral with no leading 0: its first digit is 0 only where the numeral is the one digit 0. The other points are as rest leaves them."
+answer = 'Int2String(7) = "7", Int2String(-12) = "-12", Int2String(0) = "0"; Base2String(5, 2) = "101", Base2String(0, 2) = "0".'
+consequence = "A consumer may write an Int as the numeral without leading zeros, with a sign only at a negative integer, and names this reading where it takes it as Int2String's value."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: at each point of (5)-(8), each interpretation gives the application some value of its result sort or none; at a radix above 10 each interpretation writes Base2String's letters in one case, the same at every application, lower or upper as it gives; and Int2String and Base2String write each numeral with as many leading zeros as the interpretation gives, Int2String one string at every integer. The text holds of these only what holds under every choice."
+answer = 'String2Int("abc"), String2Int(""), String2Int(" 7"), String2Int("7.0"), String2Base("12", 2), String2Base("g", 16) and String2Base("", 10) are what each interpretation gives: an integer or none; Base2String(5, 1), Base2String(5, 37) and Base2String(-5, 2) a string or none. Int2String(7) is one of "7", "07", "007", ...; Base2String(255, 16) one of "ff", "FF", "0ff", "0FF", ..., in the case the interpretation writes at every application. String2Int("+007") = 7, String2Base("FF", 16) = 255, String2Int(Int2String(I)) = I.'
+consequence = "A consumer may compute String2Int only at strings of INT's syntax, Base2String only at a radix in 2 to 36 and an integer >= 0, and String2Base only at a nonempty string of the radix's digits (its sign and radix being kk:t173-string2base-sign's); Base2String's letter case and the leading zeros of Int2String and Base2String it writes are one interpretation's, and so is any value it computes elsewhere."

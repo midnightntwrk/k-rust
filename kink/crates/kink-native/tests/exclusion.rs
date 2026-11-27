@@ -96,6 +96,36 @@ fn run(side: &ValidatedDefinition, module: &str, program: Pattern) -> AdaptedExe
         .unwrap()
 }
 
+/// [`run`] in strict mode, which takes no reading of any parameter it reads (kink's runs read
+/// in default mode, `execution::READING_MODE`).
+fn strict_run(side: &ValidatedDefinition, module: &str, program: Pattern) -> AdaptedExecution {
+    ExecutionAdapter::with_profile(SolverProfile::BUILD)
+        .with_reading_mode(k_rust::backend::ReadingModeArg::Strict)
+        .execute(
+            &mut backend(side, module),
+            &support::initial_state(program, "SortProg"),
+            budget(),
+        )
+        .unwrap()
+}
+
+/// Of each leaf of `execution`, whether it stopped at an open point and whether it records the
+/// reading `value-order` of `collection-member-order` (`kk:t451-collection-member-order`).
+fn value_order(execution: &AdaptedExecution) -> Vec<(bool, bool)> {
+    execution
+        .leaves()
+        .iter()
+        .map(|leaf| {
+            (
+                kink_native::bridge::open_point_leaf(leaf),
+                leaf.readings
+                    .iter()
+                    .any(|id| id == "kk:t451-collection-member-order#value-order"),
+            )
+        })
+        .collect()
+}
+
 /// The run's `implementationChosenValues` list, as `(hook, class)`.
 fn chosen(execution: &AdaptedExecution) -> Vec<(String, String)> {
     execution
@@ -305,13 +335,16 @@ fn k_rust_backend() -> PathBuf {
 /// The hooks' silent points (k-rust G9, `65cab67b7`; re-pinned on the co-land head):
 /// `chosen_value`'s `outside-domain` `\bottom` arm loses `LIST.update`, `LIST.range` and
 /// `LIST.updateAll`, listed in [`K_RUST_LIST_OFF_RANGE_HOOKS`]. Off its domain each is now the
-/// open point `list-off-range`: a strict run, as kink's are, stops at it (`open(list-off-range)`,
-/// an open-point leaf, which no verdict reads as an end), and a default-mode run reads and records
-/// it, so no application of the three gives a chosen value any more. The arm only loses hooks and
+/// open point `list-off-range`: a default-mode run, as kink's are since KDEFRUN, reads its
+/// registry default `no-value` and records it on the path, and a strict run (kink's before, v10)
+/// stops at it (`open(list-off-range)`, an open-point leaf, which no verdict reads as an end), so
+/// no application of the three gives a chosen value any more. The arm only loses hooks and
 /// no other arm changed, so the classifier narrows exactly there. None of the three is a census
 /// hook (K2's assertion below), so no definition-level status moves. A run that reached such a
-/// `\bottom` carried a mark and was excluded by its list; it now stops at that step, and only its
-/// other leaves can be read, as kink `trust.md` says of every open point (one-sided v8).
+/// `\bottom` carried a mark and was excluded by its list; a strict run stopped at that step, and
+/// only its other leaves could be read (one-sided v8); a default-mode run goes on under the
+/// recorded `no-value`, and its leaves hold under that decided reading (kink `trust.md`, "What
+/// every verdict holds under").
 ///
 /// The registry's unregistered silent points (k-rust `b4879e4fb`, krust-unregistered-silent-points,
 /// with collection-member-order `58cf0652cf`; re-pinned on the co-land head `04cf35144`):
@@ -334,7 +367,8 @@ fn k_rust_backend() -> PathBuf {
 /// the length (`#False`, no sentence naming a value: `\bottom` in
 /// every model, no mark needed). Its end bound from a nonnegative index,
 /// which GAP A1 read as determined (AM-7), is the open point `replaceat-end-bound`
-/// (`kk:t178-replaceat-end-bound`), a strict stop, and AM-7 is retired. So no application of the
+/// (`kk:t178-replaceat-end-bound`), decided `description`: a strict stop, read and recorded by a
+/// default-mode run such as kink's, and AM-7 is retired. So no application of the
 /// two gives a chosen value any more; the arm only
 /// loses hooks and no other arm changed, so the classifier narrows exactly there. Both were K2
 /// hooks and neither is a census hook (K2's assertion below), so no definition-level status moves.
@@ -586,7 +620,8 @@ const K_RUST_GAP_A1_HOOKS: [&str; 13] = [
 ];
 
 /// The hooks G9 removed from k-rust's `chosen_value`: off its domain each is the open point
-/// `list-off-range`, at which a strict run stops (`implementation_chosen_hooks_are_k_rusts`).
+/// `list-off-range`, decided `no-value`, which a default-mode run records and at which a strict
+/// run stops (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_LIST_OFF_RANGE_HOOKS: [&str; 3] = ["LIST.update", "LIST.range", "LIST.updateAll"];
 
 /// The hooks the unregistered silent points (k-rust `b4879e4fb`) removed from k-rust's
@@ -3441,12 +3476,24 @@ fn a_skipped_operand_no_other_operand_evaluates_stays_flagged() {
         assert!(leaf.branch.state.to_string().contains(r#""3""#));
         assert_eq!(exclusions.run_exclusion(&value), None);
         let undefined = run(&side, &module, support::app("Lblgo", vec![support::int(3)]));
+        // The leaf for the instances where `pd(3)` is undefined: an undefined step (`Trivial`)
+        // with Z3, which shows that set nonempty (no equation decides `pd(3)`); without a solver
+        // its emptiness is undecided and, since k-rust 10db054222, the step ends `Indeterminate`
+        // rather than being kept on no evidence. The claim checked below, that the run is not
+        // excluded for the short-circuit reading, holds of the run either way.
+        let residue = if SolverProfile::BUILD == SolverProfile::Z3 {
+            HaltClass::Trivial
+        } else {
+            HaltClass::Indeterminate
+        };
         assert!(
+            undefined.leaves().iter().any(|leaf| leaf.halt == residue),
+            "go(3): {residue:?} for the undefined step: {:?}",
             undefined
                 .leaves()
                 .iter()
-                .any(|leaf| leaf.halt == HaltClass::Trivial),
-            "go(3): an undefined step"
+                .map(|leaf| leaf.halt)
+                .collect::<Vec<_>>()
         );
         assert_ne!(
             exclusions.run_exclusion(&undefined),
@@ -3625,14 +3672,18 @@ fn a_base2string_rule_excludes_the_runs_that_read_a_letter_digit() {
 ///
 /// Re-pin for k-rust's collection-member-order (`58cf0652cf`, `kk:t451-collection-member-order`):
 /// the order in which `keys_list` lists two or more keys is no longer a class an execution marks;
-/// it is that open point, at which a strict run, as kink's are, stops before the step, taking no
-/// reading. So `start(1)` lists no mark and its list excludes nothing; it ends in one open-point
-/// leaf naming `collection-member-order`, which no verdict reads as an end (kink `trust.md`,
-/// one-sided v8), so it still decides nothing (before: one `implementation-chosen-value` leaf).
+/// it is that open point, decided `value-order`. So `start(1)` lists no mark and its list
+/// excludes nothing in either mode. A strict run (kink's before KDEFRUN) stops before the step,
+/// taking no reading: it ends in one open-point leaf naming `collection-member-order`, which no
+/// verdict reads as an end (kink `trust.md`, one-sided v8), so it decides nothing (before: one
+/// `implementation-chosen-value` leaf). A default-mode run, as kink's are since KDEFRUN, takes
+/// `value-order` and records it on every leaf, none of which is open, so its ends hold under
+/// that decided reading (kink `trust.md`, "What every verdict holds under").
 /// `count(3)` and `keysfree` are unchanged: a listing of fewer than two keys is determined. The
 /// sentence above that the seed's normalization marks a listing of two or more keys no longer
-/// holds: it stops there, as a run's step does, so the initial-state check still need not flag
-/// such a seed (a seed listing two keys on `keysfree` stops in its normalization, below). The
+/// holds: it is the point there, as at a run's step, so the initial-state check still need not
+/// flag such a seed (a seed listing two keys on `keysfree` stops in its normalization in strict
+/// mode and reads `value-order` there in default mode, below). The
 /// test is renamed from `an_implementation_chosen_hook_excludes_the_runs_that_read_its_value`,
 /// which no longer holds of `keys_list`; that a class value an execution still marks excludes
 /// exactly the runs that read it is `a_base2string_rule_excludes_the_runs_that_read_a_letter_digit`.
@@ -3647,11 +3698,20 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
         );
         assert_eq!(exclusions.definition_exclusion(), None);
         for (symbol, argument, stops) in [("Lblstart", 1, true), ("Lblcount", 3, false)] {
-            let execution = run(
-                &side,
-                &module,
-                support::app(symbol, vec![support::int(argument)]),
+            let program = support::app(symbol, vec![support::int(argument)]);
+            let execution = run(&side, &module, program.clone());
+            assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
+            assert_eq!(
+                exclusions.run_exclusion(&execution),
+                None,
+                "{symbol}({argument})"
             );
+            let read = value_order(&execution);
+            assert!(
+                !read.is_empty() && read.iter().all(|(open, value)| !open && *value == stops),
+                "{symbol}({argument}): {execution:?}"
+            );
+            let execution = strict_run(&side, &module, program);
             assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
             assert_eq!(
                 exclusions.run_exclusion(&execution),
@@ -3707,8 +3767,9 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
         assert!(chosen(&execution).is_empty(), "{execution:?}");
         assert_eq!(exclusions.run_exclusion(&execution), None);
         // collection-member-order: a seed that lists two keys is not flagged either, and its
-        // normalization, part of the run, stops at the point, noting no mark. k-rust reports a
-        // stop in a state's normalization as the open-point halt (`Indeterminate`, cause
+        // normalization, part of the run, meets the point, noting no mark. In default mode it
+        // takes `value-order` and records it, and no leaf is open. In strict mode k-rust reports
+        // a stop in a state's normalization as the open-point halt (`Indeterminate`, cause
         // `open(collection-member-order)`, no rule; k-rust `f856ca2ab`), so it is an open-point
         // leaf (`bridge::open_point_leaf`): the run gives no end, and it has no other terminal
         // a one-sided kill could read. The halt is pinned so that a change of either side is
@@ -3726,7 +3787,15 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
             })
             .unwrap();
         assert!(!flagged);
-        let execution = run(&free, &free_module, two);
+        let execution = run(&free, &free_module, two.clone());
+        assert!(chosen(&execution).is_empty(), "{execution:?}");
+        assert_eq!(exclusions.run_exclusion(&execution), None);
+        let read = value_order(&execution);
+        assert!(
+            !read.is_empty() && read.iter().all(|(open, value)| !open && *value),
+            "{execution:?}"
+        );
+        let execution = strict_run(&free, &free_module, two);
         assert!(chosen(&execution).is_empty(), "{execution:?}");
         assert_eq!(exclusions.run_exclusion(&execution), None);
         assert_eq!(

@@ -538,6 +538,7 @@ mod tests {
             ends,
             undefined_steps: false,
             one_sided_ends: BTreeSet::new(),
+            end_readings: std::collections::BTreeMap::new(),
             payloads: std::collections::BTreeMap::new(),
         }
     }

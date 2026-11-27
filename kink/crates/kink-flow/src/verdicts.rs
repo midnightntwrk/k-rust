@@ -249,13 +249,15 @@ pub const COMPARE_LEGEND: &[&str] = &[
     "equal (its end agrees with the definition's under the view; for a trace view, both subjects",
     "close every channel after the same elements), agree-up-to (a trace view: no difference up",
     "to `horizon`, which names per channel the elements that agree and the subject that states no",
-    "more), different (`difference`, the first difference), could-not-apply (it declined the",
-    "program, a disagreement whose reason is reported, never recorded) or not-compared (`reason`",
-    "says why). An acceptance view compares whether each subject accepts the program (`refused`,",
-    "the parts of a rejection both subjects stated). A trace view is a test at equal indices:",
-    "that the implementation's element k is its state at the definition's",
-    "point k is the implementation's claim. `request_sha256` names the request it was given, and",
-    "`identity_sha256` its build (its `identity` file); a run that gave no answer keeps its rows.",
+    "more), different (`difference`, the first difference), agree-incomplete (both subjects end at",
+    "an end the flow declares incomplete), incomplete (one does and the other answers: a gap of",
+    "coverage, never a difference), could-not-apply (it declined the program, a disagreement whose",
+    "reason is reported, never recorded) or not-compared (`reason` says why). An acceptance view",
+    "compares whether each subject accepts the program (`refused`, the parts of a rejection both",
+    "subjects stated). A trace view is a test at equal indices: that the implementation's element",
+    "k is its state at the definition's point k is the implementation's claim. `request_sha256`",
+    "names the request it was given, and `identity_sha256` its build (its `identity` file); a run",
+    "that gave no answer keeps its rows.",
 ];
 
 /// The comment before a compare section's first `[[compare.check]]`: what a check row is.

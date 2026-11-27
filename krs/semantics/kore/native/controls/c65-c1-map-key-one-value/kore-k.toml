@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c65-c1-map-key-one-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   A lookup where the key and the map's key are two literals of one value, "07" and "7".
+#   The text: c60-c1-map-lookup-present's, with the rewrite axiom
+#   go => c(lookup(elem(\dv{KItem}("07"), \dv{KItem}("5")), \dv{KItem}("7"))).
+#   The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c60.
+#   The literals. "07" and "7" are literals of Int; "07" writes 7, its leading zero adding nothing
+#   (kk:t405-hook-attribute reason (11)). So \dv{KItem}("07") and \dv{KItem}("7") are two literals of one
+#   integer, one element ([ruling.kore] (3): "two literals of one integer one element",
+#   axiom{R} \equals{S, R}(\dv{S}("007"), \dv{S}("7")) in kind). \dv{KItem}("5") is the integer 5.
+#   The value. elem(07, 5) is the map of the one pair 7 |-> 5 (kk:t34-collection-values). Its key is one
+#   element with the looked-up key, so 7 is a key of the map, paired with 5: lookup gives 5, one element
+#   (kk:t37-map-lookup-missing). A reading of keys by their spelling would find no key "7" and give no
+#   value; the literal facts, not the spelling, decide (HOOK-PLAN.md section 5 (a): "Two keys are one key
+#   where ... [they] are literals of one value").
+#   The step. As in c60: go steps to c(5) alone, which is final.
+#   The end: the finals pattern c(\dv{KItem}("5")). It holds no Map. No unsettled entry bears.
+
+[inputs]
+DEF = { "$file" = "c65-c1-map-key-one-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C65-C1-MAP-KEY-ONE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -1,0 +1,130 @@
+id = "t491-anywhere-production-value"
+kind = "text"
+subject = "A K production with no function attribute over which an anywhere rule stands (an indexing expression E [ Es ], the rule E [ .Exps ] => E [anywhere]), and an application of it that no rule or equation reduces, a() [ 1 , .Exps ], on the right side of the run's one step: whether that application is a value of its sort, or may denote nothing. And what kompile writes for the production's symbol."
+rests_on = ["kk:t490-anywhere-symbol-attribute", "kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t14-total-no-equation", "kk:t108-kompile-options", "kk:t05-rule-ensures-result", "kk:t03-applied-rule-blocks", "kk:t493-injective-attribute-alone"]
+
+[text]
+files = ["t491-anywhere-production-value.k"]
+kompile = "accepts"
+frontend = "manual-silent"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The text. Exp has the constant a(), Int as a subsort, and the production Exp "[" Exps "]" (symbol idx), which carries no function attribute; Exps has the constant .Exps and the production Exp "," Exps (t491-anywhere-production-value.k:6-8). The one rule over idx carries anywhere and states that indexing by no index is the expression itself: E [ .Exps ] => E (:10). The run starts at <k> go() </k>, and its one rule steps go() to done(a() [ 1 , .Exps ]) (:11-14). a() [ 1 , .Exps ] is reduced by no rule and no equation: the anywhere rule's left side needs .Exps where the application has 1 , .Exps, and no other rule or equation of the text has idx at the top of its left side. The question is what that application denotes.
+(2) What K's text says of the production. A production without the function attribute is a constructor production (02_basics/README.md:152-155). Of the symbol an anywhere rule rewrites, the manual says that the rule "allows the symbol _;_ to still be a constructor, even though it is simplified similarly to a function" (user_manual.md:1338-1340). That sentence is said of the production _;_ of :1333 and the rule of :1335; it reaches idx, a production with no function attribute under an anywhere rule, as kk:t490-anywhere-symbol-attribute (5) carries it to the KORE symbol kompiled from such a production: its "still" says what the symbol keeps, being a constructor production, not what anywhere gives it. So K's text classes idx two ways in one sentence: still a constructor, and simplified similarly to a function.
+(3) What each class states of definedness. Of constructor productions, kk:t400-ctor-functional (2) reads K's text as stating at least one value at arguments that have values: a simplification must preserve definedness where its left side refers to a partial function, and the most preferred option is to write total functions and avoid the entire issue (user_manual.md:1443-1446, 1455), which would be false if a term built by constructors at defined arguments could be #Bottom. Of function productions, the function attribute states at most one value, and no lower bound: the symbol is a partial function (user_manual.md:540-544). kk:t400-ctor-functional (1) leaves a production with an anywhere rule out of the productions its (2) speaks of, "a constructor only modulo that rule's axioms", and kk:t396-ctor-attribute-alone (5) leaves a symbol that carries anywhere{}() out of its lower bound for that reason. So no entry has read the point, and the sentences of (2) do not decide it. If idx's terms are among the constructor terms of kk:t400-ctor-functional (2), its argument carries to them, and a() [ 1 , .Exps ], whose arguments a() and 1 , .Exps each have a value, has one. But that argument rests on 1455 being false otherwise, and 1455 is false only for a left side built from constructors and total functions that could still be #Bottom. A symbol that is a constructor only modulo its anywhere rule's axioms is not said to be one of those: K's text names no sentence that gives such a symbol's term a value where the rule does not reduce it, and it names none that takes the value away. "Still a constructor" says what kind of production the symbol is (kk:t490-anywhere-symbol-attribute (5)); "simplified similarly to a function" says how the rule acts and, as that entry reads it, does not make the symbol a function. Neither sentence speaks of definedness, and the manual's account of anywhere (:1324-1327) speaks of where the rule applies, not of what the symbol denotes where it does not. So the texts leave open whether 1443-1455's account reaches idx's terms.
+(4) So the entry is unsettled, with two readings: is-value, under which a() [ 1 , .Exps ] denotes at least one element of Exp, as a constructor production's term (whether exactly one is kk:t400-ctor-functional's point, on which the readings do not part); and may-denote-nothing, under which K's text states no value of it, so it is any subset of Exp's carrier in each model, the empty set included, as a symbol with no sentence behind it (kk:t490-anywhere-symbol-attribute's answer at f). Under either, no sentence of K's text says which element the application is: under is-value it is an element (or elements) of Exp that the text does not name, as kk:t14-total-no-equation's even(1) is a Bool the text does not name.
+(5) The run tells the readings apart. Under is-value the right side done(a() [ 1 , .Exps ]) denotes at least one element, the step applies, and no rule applies to done(_): the end is <k> done(a() [ 1 , .Exps ]) </k>, holding the unnamed application (one end, or several under kk:t400-ctor-functional's at-least-one; one under its one-value). Under may-denote-nothing there are models where the right side denotes nothing; there the rule gives no successor (kk:t05-rule-ensures-result), and whether go() is then final is kk:t03-applied-rule-blocks's point: under applied-blocks it is no end, under undefined-rhs-does-not-block it is final, since no other rule matches it. So the two readings give different ends in such a model.
+(6) kk:t397-functional-attribute-alone and kk:t396-ctor-attribute-alone are points of KORE attributes where no sentence stands; this is a point of K's text, and neither entry's readings decide it. What the kompiled text writes, and how the two entries stand there, is [ruling.kore].
+(7) What was read. user_manual.md:540-544, 1320-1343, 1443-1455; 02_basics/README.md:152-155 as kk:t400-ctor-functional and kk:t396-ctor-attribute-alone quote it; kk:t490-anywhere-symbol-attribute (3)-(5) for the manual's other sentences on anywhere, which name it only on a rule. Not read: the tutorial beyond 02_basics, domains.md.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/02_basics/README.md:152-155 (K 7.1.337)"
+quote = "Most of productions above are **constructor** productions (e.g., `Yellow()`, `Blue()`, or `Blueberry()`), while the last one is a **function** production (`colorOf(Fruit) [function]`). It's easy to distinguish the two as the latter production has additional attribute `function`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1338-1340 (K 7.1.337)"
+quote = "Then after every step, all occurrences of `_;_` will be re-associated. Note that this allows the symbol `_;_` to still be a constructor, even though it is simplified similarly to a `function`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1324-1327 (K 7.1.337)"
+quote = "Some rules are not functional, but you want them to apply anywhere in the configuration (similar to functional rules). You can use the `anywhere` attribute on a rule to instruct the backends to make sure they apply anywhere they match in the entire configuration."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1443-1446 (K 7.1.337)"
+quote = "rules with the simplification attribute must preserve definedness; that is, if the left-hand side refers to any partial function then: -   the right-hand side must be `#Bottom` when the left-hand side is `#Bottom`, or"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1455 (K 7.1.337)"
+quote = "The most preferred option is to write total functions and avoid the entire issue."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "The `function` attribute tells K that a given symbol should be simplified immediately when it appears anywhere in the configuration. Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:955-959 (K 7.1.337)"
+quote = '''Note that, by default, symbols are interpreted as relations in matching logic. It is often the case, though, that we want symbols to be interpreted as (partial or total) \emph{functions}. This can be easily done by axiomatically constraining those symbols to evaluate to singletons.'''
+
+[ruling.kore]
+statement = '''(1) What kompile writes for idx (kompile.txt; kore.txt). The symbol is declared Lblidx{}(SortExp{}, SortExps{}) : SortExp{} with the attributes anywhere{}(), functional{}(), injective{}() and symbol'Kywd'{}("idx"): no function{}() and no constructor{}() (kore.txt:18-19). Every other production of the text without the function attribute (a, cons, nil, go, done) is declared with constructor{}(), functional{}() and injective{}(). Beside the attributes, kompile writes three sentences that name idx: its functional axiom, \exists Val . Val = Lblidx(K0, K1) (kore.txt:294-299), which states that idx(x, y) is exactly one element at all elements x and y (introduction-to-matching-logic.tex:968-977); a disjunct of Exp's no-junk axiom (kore.txt:364-374); and the anywhere rule as an equation axiom, Lblidx(X0, X1) = VarE where X0 is in VarE and X1 is in Lblnil, which carries the axiom attribute anywhere{}() (kore.txt:462-479). It writes no no-confusion axiom of idx. The rule of the run is a rewrite axiom whose right side holds Lbldone(Lblidx(Lbla(), Lblcons(inj(1), Lblnil()))) (kore.txt:431-460).
+(2) What the written text states of the application. The functional axiom is a sentence of the theory and holds in every model, whatever the attributes carry: Lblidx(Lbla(), Lblcons(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("1")), Lblnil())) is exactly one element of SortExp, its arguments each being one element by the functional axioms of a, cons and nil, the subsort axiom of inj, and \dv{SortInt{}}("1") being the integer 1 of the sort hooked INT.Int. The equation states nothing of it: its premise needs X1 in Lblnil, and Lblcons(...) and Lblnil share no element by the written no confusion of cons and nil (kore.txt:265-267). No other sentence names it. So it is exactly one element of SortExp that no sentence names: kk:t14-total-no-equation's shape, where the end holds the unnamed application, which denotes the same in every model (SCHEMA.md 2.3, "A value the text names none of"). In the written text, is-value holds, with exactly one element, and may-denote-nothing does not.
+(3) The attributes add nothing to that. injective{}() on idx is kk:t493-injective-attribute-alone's point: under its reading injectivity-axiom the text has no model, the functional axiom making idx(a, cons(inj(1), nil)) one element e0 (kore.txt:294-299), the equation giving idx(e0, nil) = e0 (kore.txt:462-479), and cons and nil being apart (kore.txt:265-267), so is-value holds under its other two readings, attribute-only and unique-output. anywhere{}() on the declaration gives no sentence (kk:t490-anywhere-symbol-attribute, settled). functional{}() stands beside its written axiom, so kk:t397-functional-attribute-alone's point, the attribute where no sentence stands, does not arise at idx; idx carries no constructor{}(), so kk:t396-ctor-attribute-alone's does not either, and at a, cons, nil, go and done the text writes the functional, no-confusion and no-junk sentences, which hold under every reading of kk:t396-ctor-attribute-alone (its (3)). The axiom attribute anywhere{}() on the equation is ruled by no entry (kk:t490-anywhere-symbol-attribute (5) sets it aside); K's text gives anywhere on a rule the meaning that the rule applies wherever it matches (user_manual.md:1324-1327), and the equation's left side matches no position of the run's terms, whose one idx-term has Lblcons(...) where the left side needs Lblnil. So under K's meaning of the attribute the equation states nothing more of the application.
+(4) The written text and the readings. The text read is the one kompile wrote under the recorded command (kk:t108-kompile-options). kompile's translation of idx is is-value's: the no-junk disjunct and the functional axiom, and no no-confusion axiom ((1)). Under is-value with kk:t400-ctor-functional's one-value, idx's functional axiom is a sentence K's text states; under is-value with its at-least-one, its upper bound is not; under may-denote-nothing, neither half is. That is how the kompiled sentence stands against each reading of [ruling]; it does not decide them. kk:t490-anywhere-symbol-attribute's text, where a symbol carries anywhere{}() alone with no axiom, leaves its application any subset, the empty set included; that is a different text, with no functional axiom.'''
+open = ["kk:t493-injective-attribute-alone"]
+rests_on = ["kk:t490-anywhere-symbol-attribute", "kk:t14-total-no-equation", "kk:t108-kompile-options", "kk:t493-injective-attribute-alone"]
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:18-19"
+quote = '''symbol Lblidx{}(SortExp{}, SortExps{}) : SortExp{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("idx")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:294-299"
+quote = '''axiom{R} ... \equals{SortExp{}, R}(Val:SortExp{}, Lblidx{}(K0:SortExp{}, K1:SortExps{})) ... [functional{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:265-267"
+quote = '''axiom{} \not{SortExps{}}(\and{SortExps{}}(Lblcons{}(X0:SortExp{}, X1:SortExps{}), Lblnil{}())) [constructor{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:364-374"
+quote = '''\exists{SortExp{}}(X1:SortExps{}, Lblidx{}(X0:SortExp{}, X1:SortExps{})) ... [constructor{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:431-460"
+quote = '''kseq{}(inj{SortPgm{}, SortKItem{}}(Lblgo{}()), dotk{}()) ... Lbldone{}( ... Lblidx{}( ... Lbla{}(), ... Lblcons{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("1")), Lblnil{}())'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:462-479"
+quote = '''\in{SortExp{}, R}(X0:SortExp{}, VarE:SortExp{}) ... \in{SortExps{}, R}(X1:SortExps{}, Lblnil{}()) ... Lblidx{}(X0:SortExp{}, X1:SortExps{}), ... \and{SortExp{}}(VarE:SortExp{}, \top{SortExp{}}()) ... anywhere{}()'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:968-977 (K 7.1.337)"
+quote = '''Inspired from similar notations in other logics, we adopt the familiar notation ``$\sigma : s_1 \times \cdots \times s_n \ra s$'' to indicate that $\sigma$ is a symbol in $\Sigma_{s_1\ldots s_n,s}$ and that the pattern $ \exists y\,.\,\sigma(x_1,\ldots,x_n) = y $ is in $A$. In this case, we call $\sigma$ a \emph{function symbol} or even just a \emph{function}.'''
+
+[[reading]]
+name = "is-value"
+statement = "A production with no function attribute under an anywhere rule is still a constructor production (user_manual.md:1338-1340; 02_basics/README.md:152-155), and what K's text states of constructor terms holds of its terms: at arguments that have values, its application has at least one value (kk:t400-ctor-functional (2)). Where no rule or equation reduces it, it is an element of its sort that no sentence names; whether exactly one is kk:t400-ctor-functional's point. The reading is of the value only: it states no no confusion of the symbol."
+answer = "a() [ 1 , .Exps ] denotes at least one element of Exp, unnamed (exactly one under kk:t400-ctor-functional's one-value). The run steps go() to done(a() [ 1 , .Exps ]), and that is the end: <k> done(a() [ 1 , .Exps ]) </k>."
+consequence = "The step's right side always has a value, so the step applies in every model, and the end holds the unnamed application. In the kompiled text this reading is kompile's translation of idx ([ruling.kore] (1), (4)): idx a generator of Exp, a disjunct of Exp's no-junk axiom (kore.txt:364-374), and idx's functional axiom (kore.txt:294-299), which states the value, its at-most-one half being kk:t400-ctor-functional's one-value; and no no-confusion axiom of idx, which this reading does not state either."
+
+[[reading]]
+name = "may-denote-nothing"
+statement = "K's text gives a constructor production's term a value through user_manual.md:1443-1455 (kk:t400-ctor-functional (2)), and a production under an anywhere rule, a constructor only modulo that rule's axioms (kk:t400-ctor-functional (1)), is not said to be reached by that account (reason (3)). With no other sentence giving its term a value, where no rule or equation reduces its application K's text states nothing of what it denotes, and in each model it is any subset of its sort's carrier, the empty set included."
+answer = "a() [ 1 , .Exps ] may denote nothing. In a model where it denotes nothing, the step's right side denotes nothing and the rule gives go() no successor (kk:t05-rule-ensures-result); go() is then final or not as kk:t03-applied-rule-blocks's readings say. In a model where it denotes elements, the end is done(a() [ 1 , .Exps ])."
+consequence = "The end is no longer one end in every model: go() has no successor where the application is empty. In the kompiled text, idx's written functional axiom states a value this reading does not: under it that axiom is a sentence K's text does not state."
+
+[[observe]]
+file = "kore.txt"
+contains = '''[anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("idx")]'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''\equals{SortExp{}, R}(Val:SortExp{}, Lblidx{}(K0:SortExp{}, K1:SortExps{}))'''
+
+[[observe]]
+file = "kore.txt"
+absent = '''Lblidx{}(Y0:SortExp{}'''
+
+[[note]]
+implementation = "kompile"
+text = "Kompiled with --backend llvm (kompile.txt). The command this catalogue usually records, --backend haskell, refuses every anywhere rule ('anywhere is not supported by the haskell backend', kk:t221-anywhere-rule-rejected), so no kompiled text of that target holds this production. kompile writes idx with anywhere{}(), functional{}() and injective{}(), without constructor{}(), and a functional axiom for it; the same attribute set as the overloaded production sumEE of kk:t197-overload-ctor (its kore.txt, //@ 136), which carries no anywhere rule of the K text. The excerpt is taken against the empty module kompiled with --backend haskell; it also holds functional axioms of Int and Bool symbols of K's builtin modules, which that empty module does not hold in the same form. Why they differ was not checked."
+
+[[note]]
+implementation = "kore.k"
+text = "Not run by this lane. By native/README.md ('Matching', and the KK-WAVE0-S2-ATTR row), the native kore.k takes a symbol's one-value fact from a written functional axiom, names t396's or t397's point only at constructor{}() and functional{}(), and reads anywhere only among a rewrite axiom's attributes (KK-WAVE0-S2-ATTR); kore.k's own text was not read for a test of anywhere{}() on a declaration. The equation axiom kompile writes for the anywhere rule is over a symbol without function{}(). What kore.k answers on a case over this text is for the record step."

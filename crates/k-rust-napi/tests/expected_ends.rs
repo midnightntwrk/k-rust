@@ -93,6 +93,29 @@ fn finals_end_gives_its_patterns_in_written_order() {
     );
 }
 
+/// A final is KORE text, so the string literal grammar holds of it (`kore-syntax.md`:17-29): a
+/// literal that writes U+00E9 as itself makes it no KORE text, refused naming the end, the index,
+/// the entry and the character. The contrast is the code point written as an escape, which is a
+/// final. Both TOML strings are literal ones, which keep the escape's backslash as written.
+#[test]
+fn a_final_whose_literal_writes_a_raw_non_ascii_character_is_refused() {
+    let raw = format!(r#"\dv{{SortString{{}}}}("caf{}")"#, '\u{e9}');
+    assert_error(
+        &format!("[ruling.kore.end]\nfinals = ['Lblc{{}}()', '{raw}']\n"),
+        &[
+            "[ruling.kore.end] finals[1] is not a KORE pattern",
+            "invalid KORE (kk:t492-raw-non-ascii-literal): pattern node 1:",
+            "U+00E9",
+            "kore-syntax.md:323",
+        ],
+    );
+    let escaped = r#"\dv{SortString{}}("caf\xe9")"#;
+    assert_eq!(
+        ends(&format!("[ruling.kore.end]\nfinals = ['{escaped}']\n")),
+        json!([strict("finals", &[], &[escaped])])
+    );
+}
+
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("test/fixtures/entries")
@@ -430,17 +453,25 @@ fn every_catalogue_entry_reads() {
     assert!(with_end > 0);
 }
 
-fn control(text: &str) -> Value {
-    let end = expected_ends::control_end("c", text).unwrap_or_else(|error| panic!("{error}"));
-    serde_json::from_str(&expected_ends::control_end_json(&end)).unwrap()
+fn ids(readings: &[&str]) -> Vec<String> {
+    readings.iter().map(|id| (*id).to_owned()).collect()
 }
 
-fn control_error(text: &str, parts: &[&str]) {
-    let error = match expected_ends::control_end("c", text) {
-        Ok(end) => panic!(
-            "expected an error, got {}",
-            expected_ends::control_end_json(&end)
-        ),
+/// The end of the control text `text` under the set `readings`, as the JSON record.
+fn control(text: &str, readings: &[&str]) -> Value {
+    let ends = expected_ends::control_ends("c", text).unwrap_or_else(|error| panic!("{error}"));
+    let end = expected_ends::control_end_under("c", &ends, &ids(readings))
+        .unwrap_or_else(|error| panic!("{error}"));
+    serde_json::from_str(&expected_ends::control_end_json(end)).unwrap()
+}
+
+fn control_error(text: &str, readings: &[&str], parts: &[&str]) {
+    let read = expected_ends::control_ends("c", text).and_then(|ends| {
+        expected_ends::control_end_under("c", &ends, &ids(readings))
+            .map(expected_ends::control_end_json)
+    });
+    let error = match read {
+        Ok(json) => panic!("expected an error, got {json}"),
         Err(error) => error,
     };
     assert!(error.starts_with("c: "), "{error}");
@@ -449,81 +480,203 @@ fn control_error(text: &str, parts: &[&str]) {
     }
 }
 
+const CONTROL_HEAD: &str = "module = \"M\"\nargument = \"a\"\n";
+
 #[test]
-fn control_end_is_read_under_each_assignment_its_readings_name() {
-    let end = "module = \"M\"\nargument = \"a\"\n";
-    // No `readings`: the strict run's end, its hypotheses null.
-    assert_eq!(
-        control(&format!("{end}[end]\nfinals = ['Lblb{{}}()']\n")),
-        json!({ "hypotheses": null, "kind": "finals", "ids": [], "finals": 1 })
+fn control_end_is_the_block_under_the_set_of_readings_asked_for() {
+    let text = format!(
+        "{CONTROL_HEAD}[[end]]\nopen = \"kk:t1-a\"\n\
+         [[end]]\nreadings = [\"kk:t1-a#first\"]\nfinals = []\n\
+         [[end]]\nreadings = [\"kk:t2-b#y\", \"kk:t1-a#second\"]\nfinals = ['Lbld{{}}()']\n\
+         [[end]]\nreadings = [\"kk:t1-a#first\", \"kk:t1-a#second\"]\nunsupported = \"KK-READINGS-INADMISSIBLE\"\n"
     );
-    // One hypothesis, then another: each end under the assignment its readings name, the ids
-    // whole and in written order.
+    // No readings: the strict block, its hypotheses null.
     assert_eq!(
-        control(&format!(
-            "{end}readings = [\"kk:t1-a#first\"]\n[end]\nfinals = []\n"
-        )),
+        control(&text, &[]),
+        json!({ "hypotheses": null, "kind": "open", "ids": ["kk:t1-a"], "finals": 0 })
+    );
+    // One hypothesis: its block, the id whole.
+    assert_eq!(
+        control(&text, &["kk:t1-a#first"]),
         json!({ "hypotheses": ["kk:t1-a#first"], "kind": "finals", "ids": [], "finals": 0 })
     );
+    // Two, asked for in the other order: one set, the block's ids in written order.
     assert_eq!(
-        control(&format!(
-            "{end}readings = [\"kk:t2-b#y\", \"kk:t1-a#second\"]\n[end]\nfinals = ['Lbld{{}}()']\n"
-        )),
+        control(&text, &["kk:t1-a#second", "kk:t2-b#y"]),
         json!({ "hypotheses": ["kk:t2-b#y", "kk:t1-a#second"], "kind": "finals", "ids": [], "finals": 1 })
     );
-    // An empty list is kept as written, apart from an absent key.
+    // A block that states its readings inadmissible: its unsupported end, the ticket its one id.
     assert_eq!(
-        control(&format!("{end}readings = []\n[end]\nopen = \"kk:t1-a\"\n"))["hypotheses"],
+        control(&text, &["kk:t1-a#second", "kk:t1-a#first"]),
+        json!({
+            "hypotheses": ["kk:t1-a#first", "kk:t1-a#second"],
+            "kind": "unsupported",
+            "ids": ["KK-READINGS-INADMISSIBLE"],
+            "finals": 0,
+        })
+    );
+    // An id of another form is opaque: compared whole.
+    let floated = format!(
+        "{CONTROL_HEAD}[[end]]\nfinals = []\n[[end]]\nreadings = [\"kk:t1-a/p2#x\"]\nfinals = []\n"
+    );
+    assert_eq!(
+        control(&floated, &["kk:t1-a/p2#x"])["hypotheses"],
+        json!(["kk:t1-a/p2#x"])
+    );
+    control_error(
+        &floated,
+        &["kk:t1-a#x"],
+        &["no [[end]] block under the readings"],
+    );
+    // A strict block written `readings = []` is kept as written, and is the strict block.
+    assert_eq!(
+        control(
+            &format!("{CONTROL_HEAD}[[end]]\nreadings = []\nopen = \"kk:t1-a\"\n"),
+            &[]
+        )["hypotheses"],
         json!([])
+    );
+    // module_absent = true is a key of the file.
+    assert_eq!(
+        control(
+            "module = \"M\"\nmodule_absent = true\n[[end]]\nrefused = \"kk:t462\"\n",
+            &[]
+        )["kind"],
+        json!("refused")
     );
 }
 
 #[test]
-fn control_end_toml_is_refused_where_it_states_no_end_or_another_key() {
-    control_error("module = \"M\"\n", &["states no [end]"]);
+fn control_end_is_refused_for_a_set_no_block_names() {
+    let text = format!(
+        "{CONTROL_HEAD}[[end]]\nfinals = []\n[[end]]\nreadings = [\"kk:t1-a#first\"]\nfinals = []\n"
+    );
     control_error(
-        "module = \"M\"\n[end]\nfinals = []\n[default_end]\nfinals = []\n",
+        &text,
+        &["kk:t1-a#second"],
+        &["no [[end]] block under the readings", "\"kk:t1-a#second\""],
+    );
+    // A subset or a superset of a block's set is another set.
+    control_error(
+        &text,
+        &["kk:t1-a#first", "kk:t2-b#y"],
+        &[
+            "no [[end]] block under the readings",
+            "\"kk:t1-a#first\"",
+            "\"kk:t2-b#y\"",
+        ],
+    );
+    control_error(
+        &text,
+        &["kk:t1-a#first", "kk:t1-a#first"],
+        &["\"kk:t1-a#first\" twice", "readings are a set"],
+    );
+}
+
+#[test]
+fn control_end_toml_is_refused_where_its_blocks_are_malformed() {
+    control_error("module = \"M\"\n", &[], &["states no [[end]] block"]);
+    control_error(
+        "module = \"M\"\nend = []\n",
+        &[],
+        &["states no [[end]] block"],
+    );
+    control_error(
+        "module = \"M\"\n[end]\nfinals = []\n",
+        &[],
+        &["plain [end] table", "[[end]] blocks"],
+    );
+    control_error("end = 1\n", &[], &["end is a integer", "not an array"]);
+    control_error("end = [1]\n", &[], &["end[0] is a integer", "not a table"]);
+    control_error(
+        "readings = [\"kk:t1-a#x\"]\n[[end]]\nfinals = []\n",
+        &[],
+        &["unknown key \"readings\""],
+    );
+    control_error(
+        "module = \"M\"\n[[end]]\nfinals = []\n[default_end]\nfinals = []\n",
+        &[],
         &["unknown key \"default_end\""],
     );
-    control_error("[end]\nfinal = []\n", &["[end]", "unknown key \"final\""]);
     control_error(
-        "[end]\nfinals = ['Lblb{}(']\n",
-        &["[end]", "finals[0]", "not a KORE pattern"],
+        "module_absent = false\n[[end]]\nfinals = []\n",
+        &[],
+        &["module_absent is written only as true"],
     );
     control_error(
-        "readings = \"kk:t1-a#x\"\n[end]\nfinals = []\n",
-        &["readings", "not an array"],
+        "[[end]]\nfinal = []\n",
+        &[],
+        &["end[0]", "unknown key \"final\""],
     );
     control_error(
-        "readings = [1]\n[end]\nfinals = []\n",
-        &["readings[0]", "not a string"],
+        "[[end]]\nfinals = []\n[[end]]\nreadings = [\"kk:t1-a#x\"]\nfinals = ['Lblb{}(']\n",
+        &[],
+        &["end[1]", "finals[0]", "not a KORE pattern"],
     );
     control_error(
-        "readings = [\"kk:t1-a#x\", \"kk:t1-a#x\"]\n[end]\nfinals = []\n",
-        &["\"kk:t1-a#x\" twice"],
+        "[[end]]\nfinals = []\nunsupported = \"KK-X\"\n",
+        &[],
+        &["end[0]", "2 end keys"],
+    );
+    control_error(
+        "[[end]]\nreadings = \"kk:t1-a#x\"\nfinals = []\n",
+        &[],
+        &["end[0] readings", "not an array"],
+    );
+    control_error(
+        "[[end]]\nreadings = [1]\nfinals = []\n",
+        &[],
+        &["end[0] readings[0]", "not a string"],
+    );
+    control_error(
+        "[[end]]\nreadings = [\"kk:t1-a#x\", \"kk:t1-a#x\"]\nfinals = []\n",
+        &[],
+        &["end[0] readings", "\"kk:t1-a#x\" twice"],
+    );
+    // Exactly one strict block, an empty list strict as an absent key.
+    control_error(
+        "[[end]]\nfinals = []\n[[end]]\nreadings = []\nopen = \"kk:t1-a\"\n",
+        &[],
+        &["end[0] and end[1] are both strict"],
+    );
+    control_error(
+        "[[end]]\nreadings = [\"kk:t1-a#x\"]\nfinals = []\n",
+        &["kk:t1-a#x"],
+        &["no strict [[end]] block"],
+    );
+    // No set of readings in two blocks, whatever the order written.
+    control_error(
+        "[[end]]\nfinals = []\n\
+         [[end]]\nreadings = [\"kk:t1-a#x\", \"kk:t2-b#y\"]\nfinals = []\n\
+         [[end]]\nreadings = [\"kk:t2-b#y\", \"kk:t1-a#x\"]\nfinals = ['Lblb{}()']\n",
+        &[],
+        &["end[1] and end[2] name one set of readings"],
     );
     let missing = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("no-such-control");
-    let error = expected_ends::read_control_dir(&missing).unwrap_err();
+    let error = expected_ends::read_control_dir(&missing, &[]).unwrap_err();
     assert!(
         error.contains("no-such-control") && error.contains("cannot read end.toml"),
         "{error}"
     );
 }
 
-fn control_dir_end(name: &str) -> Value {
-    let json = expected_ends::read_control_dir(&catalogue().join("native/controls").join(name))
-        .unwrap_or_else(|error| panic!("{error}"));
+fn control_dir_end(name: &str, readings: &[&str]) -> Value {
+    let json = expected_ends::read_control_dir(
+        &catalogue().join("native/controls").join(name),
+        &ids(readings),
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
     serde_json::from_str(&json).unwrap()
 }
 
 #[test]
 fn native_controls_give_their_ends() {
     assert_eq!(
-        control_dir_end("c1-t409-alone"),
+        control_dir_end("c1-t409-alone", &[]),
         json!({ "hypotheses": null, "kind": "finals", "ids": [], "finals": 1 })
     );
     assert_eq!(
-        control_dir_end("c19-two-open-points"),
+        control_dir_end("c19-two-open-points", &[]),
         json!({
             "hypotheses": null,
             "kind": "open",
@@ -531,6 +684,19 @@ fn native_controls_give_their_ends() {
             "finals": 0,
         })
     );
+    assert_eq!(
+        control_dir_end(
+            "c75-dd-t03-applied-blocks",
+            &["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
+        ),
+        json!({
+            "hypotheses": ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"],
+            "kind": "finals",
+            "ids": [],
+            "finals": 1,
+        })
+    );
+    // Every block of every control, chosen by its own set.
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(catalogue().join("native/controls"))
         .unwrap()
         .map(|dir| dir.unwrap().path())
@@ -539,7 +705,16 @@ fn native_controls_give_their_ends() {
     dirs.sort();
     assert!(!dirs.is_empty());
     for dir in dirs {
-        let json = expected_ends::read_control_dir(&dir).unwrap_or_else(|error| panic!("{error}"));
-        println!("{}: {json}", dir.file_name().unwrap().to_string_lossy());
+        let name = dir.display().to_string();
+        let text = std::fs::read_to_string(dir.join("end.toml")).unwrap();
+        let ends =
+            expected_ends::control_ends(&name, &text).unwrap_or_else(|error| panic!("{error}"));
+        for end in &ends {
+            let readings = end.hypotheses.clone().unwrap_or_default();
+            let json = expected_ends::read_control_dir(&dir, &readings)
+                .unwrap_or_else(|error| panic!("{error}"));
+            assert_eq!(json, expected_ends::control_end_json(end));
+            println!("{}: {json}", dir.file_name().unwrap().to_string_lossy());
+        }
     }
 }

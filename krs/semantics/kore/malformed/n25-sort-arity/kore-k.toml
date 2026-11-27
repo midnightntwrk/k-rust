@@ -1,11 +1,12 @@
 # A kink case of the native kore.k (native/FLOW.toml): malformed/n25-sort-arity.
-# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 
 [inputs]
 DEF = { "$file" = "n25-sort-arity.kore" }
 PGM = { "$file" = "start.kore" }
 MODULE = "N25-SORT-ARITY"
+READINGS = "readings{}()"
 
 [expect]
 ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t416-undeclared-in-scope\\\"\",\"String\"))" } }]

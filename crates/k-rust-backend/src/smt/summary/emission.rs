@@ -16,7 +16,7 @@ use crate::{
     smt::{Exactness, SExpr, TranslationError, TranslationState, prelude_smt_sort, word},
     stop::{self, Stoppable},
     substitution::Substitution,
-    term::{SymbolType, Term, TermKind},
+    term::{Term, TermKind},
 };
 
 const WORK: usize = 16_384;
@@ -122,7 +122,7 @@ fn calls<'a>(
                         }
                         if symbol.attributes.hook.is_none()
                             && symbol.attributes.smt.is_none()
-                            && matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+                            && symbol.attributes.is_computed()
                         {
                             candidates.push(term);
                         }

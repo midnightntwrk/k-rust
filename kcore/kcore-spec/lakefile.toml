@@ -1,5 +1,6 @@
 name = "kcoreSpec"
 version = "0.1.0"
+testDriver = "KcoreTests"
 defaultTargets = ["KcoreSpec", "gammad"]
 
 [[require]]
@@ -26,3 +27,8 @@ root = "KcoreGen"
 [[lean_exe]]
 name = "tiecount"
 root = "TieCount"
+
+[[lean_lib]]
+name = "KcoreTests"
+srcDir = "test"
+moreLeanArgs = ["-j1"]

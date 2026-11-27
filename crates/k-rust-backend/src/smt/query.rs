@@ -108,7 +108,7 @@ mod tests {
                 attributes: {
                     let mut attributes =
                         SymbolAttributes::constructor().with_declared_function(true);
-                    attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+                    attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
                     attributes
                 },
             }),

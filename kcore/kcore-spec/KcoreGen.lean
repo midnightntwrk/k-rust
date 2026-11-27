@@ -332,12 +332,12 @@ def certFuel : Nat := 100
 several of them do, each is a reading of the one sentence the id names and each gives the step as
 a step of `Step`, so any of them justifies it: the first is taken. The id of one rule is that
 rule's number, and the package's check decides the step. -/
-def certRuleOfStep (c : Semantics) (uids : List String) (path : String) (k : Nat) (uid : String)
+private def certRuleOfStep (c : CExec.Ready) (uids : List String) (path : String) (k : Nat) (uid : String)
     (x y : GroundTerm) : Except String Nat :=
   match (List.range uids.length).filter (uids[·]? == some uid) with
   | [] => throw s!"{path}: step {k}: rule id {uid} is no rule's"
   | [i] => pure i
-  | is => match is.find? (fun i => match c.rules[i]? with
+  | is => match is.find? (fun i => match c.val.rules[i]? with
       | some r => Cert.checkStep c certFuel r x y
       | none => false) with
     | some i => pure i
@@ -347,6 +347,7 @@ def certRuleOfStep (c : Semantics) (uids : List String) (path : String) (k : Nat
 ended) as values and rule numbers (`certRuleOfStep`). -/
 def readCert (c : Semantics) (p : Presentation) (path : String) :
     IO (Except String (GroundTerm × List (Nat × GroundTerm) × Bool)) := do
+  let .ok ready := CExec.ready? c | return .error CExec.unsupportedReadiness
   let txt ← IO.FS.readFile path
   let .ok j := Lean.Json.parse txt | return .error s!"{path}: not JSON"
   let pat (s : String) : Except String GroundTerm := do
@@ -361,7 +362,7 @@ def readCert (c : Semantics) (p : Presentation) (path : String) :
       (fun (x, acc) (st, k) => do
         let uid ← (← st.getObjVal? "uid").getStr?
         let y ← pat (← (← st.getObjVal? "config").getStr?)
-        let i ← certRuleOfStep c uids path (k + 1) uid x y
+        let i ← certRuleOfStep ready uids path (k + 1) uid x y
         pure (y, acc.push (i, y)))
       (start, (#[] : Array (Nat × GroundTerm)))
     let steps := steps.toList
@@ -2033,6 +2034,9 @@ def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs :
           let _ ← reportUnconsumed d
       | none => pure ()
       return 1
+  if !certs.isEmpty && !CExec.execReady d.sem then
+    IO.eprintln CExec.unsupportedReadiness
+    return CExec.readinessExit
   unless ← reportUnconsumed d do return 1
   -- the inert constructor axioms are the induced ones, the library modules a K installation's
   -- text holds sentences of are whole in it, no left side applies a function symbol, and the law
@@ -2506,7 +2510,9 @@ end {ns}
       let final := (steps.getLast?.map (·.2)).getD start
       let stepsSrc := ",\n  ".intercalate (steps.map fun (i, t) => s!"({i}, {g.ground t})")
       let stuckPart := if stuck then s!"
-theorem {nm}_stuck : stuckCheck c {certFuel} {nm}_final = true := by decide +kernel
+theorem {nm}_stuck : stuckCheck c {certFuel} {nm}_final = true := by
+  have : CExec.execReady c = true := by decide +kernel
+  decide +kernel
 
 /-- The run's last configuration has no successor, for every interpretation of the parameters. -/
 theorem {nm}_ends{if c.agreeObligations.isEmpty then "" else " (hco : ∀ H : HookParams, CoherentAll (c.withHooks H))"} (H : HookParams) (hf : (c.withHooks H).sortOf {nm}_final = some topCellSort) :
@@ -2522,7 +2528,9 @@ def {nm}_final : GroundTerm := {g.ground final}
 def {nm}_steps : List (Nat × GroundTerm) := [
   {stepsSrc}]
 
-theorem {nm}_run : checkRun c {certFuel} {nm}_start {nm}_steps {nm}_final = true := by decide +kernel
+theorem {nm}_run : checkRun c {certFuel} {nm}_start {nm}_steps {nm}_final = true := by
+  have : CExec.execReady c = true := by decide +kernel
+  decide +kernel
 
 /-- krust's run is a run of `Step`, for every interpretation of the parameters. -/
 theorem {nm}_reaches (H : HookParams) : ∃ (hs : (c.withHooks H).sortOf {nm}_start = some topCellSort)
@@ -3661,18 +3669,12 @@ def gapCmd (koreFile : String) (all : Bool) : IO UInt32 := do
 
 A case (one JSON line; test/agree-cases.py builds them) is a KORE text, an input configuration
 (KORE), a mode with an optional depth, the expected result (KORE) and where it came from.
-`kcore agree CASES.jsonl...` reads each case's text with `parse`, chooses the executable step
-(`Executable`: `CExec` where `CExec.execReady` holds, else `Exec` where `ok`, `srReady` and
-`matchReady` hold), reads the input and the expected configurations as values with its evaluation
+`kcore agree CASES.jsonl...` reads each case's text with `parse`, checks `CExec.execReady` before selecting the executable step, reads the input and the expected configurations as values with its evaluation
 (`valueOf`), runs its step in the case's mode, and compares the two sets of configurations. -/
 
-/-- An executable step and its evaluation, at the fuel `Exec.fuel`. Each lists, for some fuel,
-exactly `Step`'s successors on the cores it is chosen for (`CExec.step_iff` under `execReady`,
-`Exec.step_iff_of_ok` under `ok`, `srReady`, `matchReady`, both also given `CoherentAll`, which is not
-checked here). At the fixed fuel, every successor listed is a `Step` successor; for `CExec` the list
-is exactly the `Step` successors where `outOfFuel` is false (`CExec.step_iff_at`, given
-`CoherentAll`), which the runs check at every configuration they expand (`runMode`); for `Exec` only
-soundness is proved. `ruleMatches` lists, per rule, the step's own matches of its left-hand side at
+/-- The executable step and its evaluation at `Exec.fuel`. Runs check for exhausted fuel at
+each configuration (`runMode`). For a ready definition with coherent functions, `CExec.step_iff_at`
+identifies the resulting successors with those of `Step`. `ruleMatches` lists, per rule, the step's own matches of its left-hand side at
 a configuration, each with its `requires` value at that fuel (`some true`, `some false` for false
 or undefined, `none` out of fuel); `evalRhs` evaluates a right-hand side under a match at that
 fuel. -/
@@ -3683,13 +3685,9 @@ structure Executable where
   ruleMatches : GroundTerm → List (Rule × List (Subst × Option Bool))
   evalRhs : Subst → Term → Option (Option GroundTerm)
 
-def Executable.cexec (c : Semantics) : Executable :=
+def Executable.cexec (c : CExec.Ready) : Executable :=
   ⟨"CExec", CExec.successors c, CExec.evalT c Exec.fuel [],
-   fun x => c.rules.map fun r => (r, CExec.ruleMatches c Exec.fuel r x), CExec.evalT c Exec.fuel⟩
-
-def Executable.exec (c : Semantics) : Executable :=
-  ⟨"Exec", Exec.successors c, Exec.evalT c Exec.fuel [],
-   fun x => c.rules.map fun r => (r, Exec.ruleMatches c Exec.fuel r x), Exec.evalT c Exec.fuel⟩
+   fun x => c.val.rules.map fun r => (r, CExec.ruleMatches c Exec.fuel r x), CExec.evalT c Exec.fuel⟩
 
 /-- Whether some match the step lists at x has its `requires` out of fuel, or its `requires`
 `true` and its right-hand side out of fuel: for `CExec`, `CExec.outOfFuel c Exec.fuel x`. -/
@@ -3820,17 +3818,12 @@ def Executable.atNone (ex : Executable) (c : Semantics) (ovl dedup : Bool)
   { name := ex.name, successors := succ, evalT := ev [], ruleMatches := rm, evalRhs := ev }
 
 /-- `CExec` without the interpretation. -/
-def Executable.cexecAtNone (c : Semantics) : Executable :=
+def Executable.cexecAtNone (c : CExec.Ready) : Executable :=
   (Executable.cexec c).atNone c true true (CExec.clauseMatches c) fun r x => CExec.cmatch c r.vars [r.lhs] [x]
-
-/-- `Exec` without the interpretation. -/
-def Executable.execAtNone (c : Semantics) : Executable :=
-  (Executable.exec c).atNone c false false (Exec.clauseMatches c) fun r x =>
-    (Exec.matchP c (Exec.patFuel [r.lhs]) [] r.lhs x).filter (Exec.wellSorted c r.vars)
 
 /-- What `kcore agree` says of the executables, once per run. -/
 def agreeNote : String :=
-  "CExec runs where CExec.execReady holds (CExec.step_iff), Exec where only ok, srReady and matchReady hold (Exec.step_iff_of_ok); both theorems take CoherentAll, not checked here. At the fixed fuel Exec.fuel: every successor listed is a Step successor (CExec.successorsN_sound); for CExec the listed successors are exactly the Step successors at every configuration a run expands, since a run stops (not-runnable) at one where CExec.outOfFuel holds (CExec.step_iff_at, given CoherentAll); for Exec only soundness is proved, and a successor could be missed. search-final: the finals are the reached configurations at which no rule applies (N: every match the step lists of every rule has its requires false or undefined; CExec.noRule_of_ruleMatches gives NotApplies for every rule, at any fuel, from execReady alone; conversely CExec.noRule_iff, CExec.noRule_iff_at given CoherentAll), compared with the expected; those at which a rule applies (a listed match with requires true: CExec.applies_of_ruleMatches, CExec.not_notApplies_of_ruleMatches) with no Step successor (CExec.noStep_at, given CoherentAll) (U) are printed apart (undefined), not compared. Not checked here: CoherentAll; the input's evaluation and the expected's are sound at the fixed fuel (evalT_sound). A verdict whose run read the interpretation of the parameters (a parameter's value, a silent point, a function's rest; or a raw parameter's sort: the same run with the evaluation that has no result there, Executable.atNone, judges otherwise) is agree-at-none or differ-at-none, a verdict at HookParams.none only, counted apart from agree and differ"
+  "CExec runs where CExec.execReady holds. Otherwise the verdict is unsupported with reason readiness. CExec.step_iff takes CoherentAll, not checked here. At the fixed fuel Exec.fuel: every successor listed is a Step successor (CExec.successorsN_sound); for CExec the listed successors are exactly the Step successors at every configuration a run expands, since a run stops (not-runnable) at one where CExec.outOfFuel holds (CExec.step_iff_at, given CoherentAll). search-final: the finals are the reached configurations at which no rule applies (N: every match the step lists of every rule has its requires false or undefined; CExec.noRule_of_ruleMatches gives NotApplies for every rule, at any fuel, from execReady alone; conversely CExec.noRule_iff, CExec.noRule_iff_at given CoherentAll), compared with the expected; those at which a rule applies (a listed match with requires true: CExec.applies_of_ruleMatches, CExec.not_notApplies_of_ruleMatches) with no Step successor (CExec.noStep_at, given CoherentAll) (U) are printed apart (undefined), not compared. Not checked here: CoherentAll; the input's evaluation and the expected's are sound at the fixed fuel (evalT_sound). A verdict whose run read the interpretation of the parameters (a parameter's value, a silent point, a function's rest; or a raw parameter's sort: the same run with the evaluation that has no result there, Executable.atNone, judges otherwise) is agree-at-none or differ-at-none, a verdict at HookParams.none only, counted apart from agree and differ"
 
 
 /-- The names `Parse.term` reads a definition's patterns with, from its semantics: its own sorts
@@ -3976,15 +3969,9 @@ def readCase (dir : System.FilePath) (j : Lean.Json) : Except String Case := do
 
 def jsonStrs (l : List String) : Lean.Json := Lean.Json.arr (l.map Lean.Json.str).toArray
 
-/-- A case's text read for running: the semantics and the executable step chosen, or why it is not
-runnable. `CExec` lists exactly `Step`'s successors (for some fuel) where `CExec.execReady` holds
-(`CExec.step_iff`), `Exec` where `ok`, `srReady` and `matchReady` hold (`Exec.step_iff_of_ok`);
-`CExec` is chosen where both apply. Elsewhere no theorem says so, and the case is not run as
-evidence of KCore's meaning; where `okAll`, `srReady` and `matchReady` hold, the semantics comes
-back with the reason, and the case is run anyway with `CExec`, its result said in the reason. A text
-the account refuses (the checks `kcore gen` makes after reading) is run anyway too, where
-`execReady` holds: the semantics read is not the text's there. -/
-def runnable (path : String) : IO (Except String (Semantics × Executable × Option String)) := do
+/-- Read a definition for execution. A non-ready definition gives an unsupported verdict.
+For a ready definition, keep any account refusal alongside the executable for diagnostic runs. -/
+def runnable (path : String) : IO (Except String (CExec.Ready × Executable × Option String)) := do
   unless ← System.FilePath.pathExists path do
     return .error s!"no text at {path} (test/corpus.py extracts the corpus)"
   let .ok k := Kore.parseDefinition (← IO.FS.readFile path) | return .error "the text is not KORE"
@@ -3992,21 +3979,11 @@ def runnable (path : String) : IO (Except String (Semantics × Executable × Opt
   | .error r => return .error s!"the text is refused by the reader ({r.toText})"
   | .ok d =>
     let c := d.sem
-    -- the account's refusals, which `kcore gen` makes too: the text read is not what it states
-    -- there (e.g. `functionInPattern`: a left side applying a function symbol), so the case is run
-    -- anyway, not judged
+    let .ok ready := CExec.ready? c | return .error CExec.unsupportedReadiness
     let refused := Parse.accountRefusals k d
-    unless refused.isEmpty do
-      let why := s!"the account refuses the reading ({"; ".intercalate (refused.map (clip 120 ·.toText))})"
-      if CExec.execReady c then return .ok (c, .cexec c, some why)
-      return .error why
-    if CExec.execReady c then return .ok (c, .cexec c, none)
-    let failing := [("ok", c.ok), ("srReady", c.srReady), ("matchReady", c.matchReady)].filter (!·.2)
-    if failing.isEmpty then return .ok (c, .exec c, none)
-    let why := s!"outside what the executable steps cover: CExec.execReady fails, {", ".intercalate (failing.map (·.1))} fails"
-    if c.okAll && c.srReady && c.matchReady then
-      return .ok (c, .cexec c, some s!"{why} (`okAll` holds)")
-    return .error why
+    let why := if refused.isEmpty then none else
+      some s!"the account refuses the reading ({"; ".intercalate (refused.map (clip 120 ·.toText))})"
+    return .ok (ready, .cexec ready, why)
 
 /-- One case's verdict, reason, (when they differ) both results as KORE, and the undefined-result
 configurations its search reached, as KORE. -/
@@ -4042,22 +4019,21 @@ def judge (c : Semantics) (ex : Executable) (cs : Case) :
 /-- Whether a case's judgement `j` (by `ex`) read the interpretation of the parameters: `none` where
 the run without it (`Executable.atNone`) gives the same judgement, else what that run gives. Every
 judgement on a semantics with a raw parameter reads it (its sorts are the interpretation's). -/
-def atNoneReading (c : Semantics) (ex : Executable) (cs : Case)
+def atNoneReading (c : CExec.Ready) (cs : Case)
     (j : String × String × List String × List String × List String) : Option String :=
-  if c.params.any (·.raw) then some "a parameter is raw: its applications' sorts are the interpretation's"
+  if c.val.params.any (·.raw) then some "a parameter is raw: its applications' sorts are the interpretation's"
   else
-    let exN := if ex.name == "CExec" then Executable.cexecAtNone c else Executable.execAtNone c
+    let exN := Executable.cexecAtNone c
     let j' := judge c exN cs
     if j' == j then none
     else some s!"without it the run gives {j'.1}{if j'.2.1.isEmpty then "" else s!": {j'.2.1}"}"
 
 /-- `kcore agree CASES.jsonl...`: first a line `{"note"}` (`agreeNote`: what is proved of the
 executables), then one JSON line per case, `{"id", "verdict", "executable", "reason", "kcore",
-"expected", "undefined"}`, `executable` the step whose result the verdict compares (`CExec` or `Exec`; empty when the verdict
+"expected", "undefined"}`, `executable` the step whose result the verdict compares (`CExec`; empty when the verdict
 is not `agree` or `differ`), the verdict
 one of `agree`, `differ` (with both results, as KORE), `not-runnable` (with the reason: the text
-missing, refused by the reader, or outside what the executable steps cover, with the result of
-running it anyway with `CExec` where `okAll` holds; an input or expected pattern KCore
+missing, refused by the reader, or refused by the account; an input or expected pattern KCore
 does not read as a value; the mode's bound exceeded) and `no-reference` (no expected result, the
 case's `no_reference` text the reason); then a summary line. An input read as a term whose
 evaluation is undefined is no configuration, and its result is empty in every mode; an expected
@@ -4069,9 +4045,9 @@ Each `agree` or `differ` says in `interpretation` whether the run read the inter
 parameters (`read`, `not read`; `atNoneReading`): where it did, the verdict is `agree-at-none` or
 `differ-at-none`, a judgement at `HookParams.none` only, outside the counts of `agree` and `differ`
 (the summary counts it apart), and the reason says what the run without the interpretation gives.
-Exit 1 when a case differs and the run read no interpretation. -/
+Exit 4 when a case is unsupported for readiness, otherwise 1 when a case differs and the run read no interpretation. -/
 def agree (files : List String) : IO UInt32 := do
-  let mut defs : Std.HashMap String (Except String (Semantics × Executable × Option String)) := {}
+  let mut defs : Std.HashMap String (Except String (CExec.Ready × Executable × Option String)) := {}
   let mut counts : Std.HashMap String Nat := {}
   IO.println (Lean.Json.compress (Lean.Json.mkObj [("note", agreeNote)]))
   for f in files do
@@ -4084,26 +4060,29 @@ def agree (files : List String) : IO UInt32 := do
         | .error e => IO.eprintln s!"{f}: {e}"; return 2
       if !defs.contains cs.definition then defs := defs.insert cs.definition (← runnable cs.definition)
       let (verdict, exName, reason, mine, theirs, undef, interp) := match defs.getD cs.definition (.error "") with
-        | .error e => ("not-runnable", "", e, [], [], [], "")
+        | .error e =>
+          if e == CExec.unsupportedReadiness then ("unsupported", "", "readiness", [], [], [], "")
+          else ("not-runnable", "", e, [], [], [], "")
         | .ok (c, ex, none) =>
           let j := judge c ex cs
           let (v, r, m, t, u) := j
           if v == "agree" || v == "differ" then
-            match atNoneReading c ex cs j with
+            match atNoneReading c cs j with
             | none => (v, ex.name, r, m, t, u, "not read")
             | some w => (v ++ "-at-none", ex.name, s!"{r}; the run read the interpretation of the parameters, so the verdict is at HookParams.none ({w})", m, t, u, "read")
           else (v, "", r, m, t, u, "")
         | .ok (c, ex, some why) =>
           let j := judge c ex cs
           let (v, r, m, t, u) := j
-          let v := if (v == "agree" || v == "differ") && (atNoneReading c ex cs j).isSome then v ++ "-at-none" else v
+          let v := if (v == "agree" || v == "differ") && (atNoneReading c cs j).isSome then v ++ "-at-none" else v
           ("not-runnable", "", s!"{why}; run anyway with {ex.name}: {v}{if r.isEmpty then "" else s!" ({r})"}", m, t, u, "")
       counts := counts.insert verdict (counts.getD verdict 0 + 1)
       IO.println (Lean.Json.compress (Lean.Json.mkObj [("id", cs.id), ("verdict", verdict),
         ("executable", exName), ("interpretation", interp), ("reason", reason), ("kcore", jsonStrs mine), ("expected", jsonStrs theirs), ("undefined", jsonStrs undef)]))
       (← IO.getStdout).flush
   IO.println (Lean.Json.compress (Lean.Json.mkObj [("summary", Lean.Json.mkObj
-    (["agree", "differ", "agree-at-none", "differ-at-none", "not-runnable", "no-reference"].map fun v => (v, Lean.Json.num (counts.getD v 0))))]))
+    (["agree", "differ", "agree-at-none", "differ-at-none", "unsupported", "not-runnable", "no-reference"].map fun v => (v, Lean.Json.num (counts.getD v 0))))]))
+  if counts.getD "unsupported" 0 > 0 then return CExec.readinessExit
   return if counts.getD "differ" 0 > 0 then 1 else 0
 
 /-- Whether `CoherentAll c` is decided on the data: where `coreOK` holds and the deciders name no
@@ -4132,7 +4111,7 @@ successors are exactly the `Step` successors (`CExec.step_iff_at`); a configurat
 `CExec.noRule_of_ruleMatches`, from `execReady` alone; `CExec.noRule_iff_at` for the converse) and
 `U` otherwise (a rule applies, `CExec.applies_of_ruleMatches`, and no `Step` successor,
 `CExec.noStep_at`). -/
-def oracleRun (c : Semantics) (x : GroundTerm) (cap : Nat := 20000) : Except String (List Reached) := do
+def oracleRun (c : CExec.Ready) (x : GroundTerm) (cap : Nat := 20000) : Except String (List Reached) := do
   let ex := Executable.cexec c
   let mut frontier := [x]
   let mut seen := [x]
@@ -4159,7 +4138,7 @@ from the input, the sets N (no rule applies) and U (a rule applies, no successor
 when the reader and the account accept the text, `execReady` holds, the input is a configuration
 and no reached configuration has `outOfFuel`, and `exact` says what the lists then rest on. With an
 expected result (a case's `expected`), `vs_expected` compares N with it as `kcore agree` does. -/
-def oracleOne (path : String) (input : Option String) (expected : Option String) :
+def oracleOne (path : String) (readInput : IO (Option String)) (expected : Option String) :
     IO (List (String × Lean.Json)) := do
   let fail := fun (why : String) => pure [("oracle", Lean.Json.bool false), ("reason", Lean.Json.str why)]
   unless ← System.FilePath.pathExists path do return ← fail s!"no text at {path}"
@@ -4168,16 +4147,16 @@ def oracleOne (path : String) (input : Option String) (expected : Option String)
   | .error r => fail s!"the text is refused by the reader ({r.toText})"
   | .ok d =>
     let c := d.sem
+    let .ok ready := CExec.ready? c | return [("oracle", Lean.Json.bool false), ("execReady", Lean.Json.bool false),
+      ("verdict", Lean.Json.str "unsupported"), ("reason", Lean.Json.str "readiness")]
+    let input ← readInput
     let refused := Parse.accountRefusals k d
-    let ready := CExec.execReady c
     let (co, opn) := coherentVerdict c
-    let head : List (String × Lean.Json) := [("execReady", Lean.Json.bool ready), ("coherent", Lean.Json.str co),
+    let head : List (String × Lean.Json) := [("execReady", Lean.Json.bool true), ("coherent", Lean.Json.str co),
       ("coherent_open", jsonStrs opn), ("fuel", Lean.Json.num Exec.fuel)]
-    let why : List String := (if refused.isEmpty then [] else
-        [s!"the account refuses the reading ({"; ".intercalate (refused.map (clip 120 ·.toText))})"]) ++
-      (if ready then [] else ["CExec.execReady fails"])
-    unless ready do return [("oracle", Lean.Json.bool false), ("reason", Lean.Json.str ("; ".intercalate why))] ++ head
-    let ex := Executable.cexec c
+    let why := if refused.isEmpty then [] else
+      [s!"the account refuses the reading ({"; ".intercalate (refused.map (clip 120 ·.toText))})"]
+    let ex := Executable.cexec ready
     let pat (t : String) : Except String Kore.Pattern := (Kore.parsePattern t).mapError (s!"KORE: " ++ ·)
     let pr := fun (v : GroundTerm) => Lean.Json.str (Kore.Printer.pattern (GroundTerm.kore c v))
     let run : Except String (Option (List Reached)) := do
@@ -4187,7 +4166,7 @@ def oracleOne (path : String) (input : Option String) (expected : Option String)
       | none => pure none
       | some x =>
         unless c.sortOf x == some topCellSort do throw "the input: its value is not of the top cell's sort"
-        some <$> oracleRun c x
+        some <$> oracleRun ready x
     match run with
     | .error e => return [("oracle", Lean.Json.bool false), ("reason", Lean.Json.str ("; ".intercalate (why ++ [e])))] ++ head
     | .ok rs =>
@@ -4215,12 +4194,14 @@ def oracleOne (path : String) (input : Option String) (expected : Option String)
 (`oracleOne`), one JSON line per definition and initial configuration (per case, with its `id`); it
 does not compare with a backend, except `vs_expected` where a case carries an expected result. -/
 def oracle (args : List String) : IO UInt32 := do
+  let unsupported (fs : List (String × Lean.Json)) := fs.lookup "verdict" == some (.str "unsupported")
+  let mut hasUnsupported := false
   match args with
   | [df, cf] =>
     if df.endsWith ".kore" && cf.endsWith ".kore" then
-      let fields ← oracleOne df (some (← IO.FS.readFile cf)) none
+      let fields ← oracleOne df (some <$> IO.FS.readFile cf) none
       IO.println (Lean.Json.compress (Lean.Json.mkObj ([("definition", Lean.Json.str df)] ++ fields)))
-      return 0
+      return if unsupported fields then CExec.readinessExit else 0
   | _ => pure ()
   for f in args do
     let dir := (System.FilePath.mk f).parent.getD "."
@@ -4230,10 +4211,11 @@ def oracle (args : List String) : IO UInt32 := do
       let cs ← match readCase dir j with
         | .ok cs => pure cs
         | .error e => IO.eprintln s!"{f}: {e}"; return 2
-      let fields ← oracleOne cs.definition cs.input cs.expected
+      let fields ← oracleOne cs.definition (pure cs.input) cs.expected
+      hasUnsupported := hasUnsupported || unsupported fields
       IO.println (Lean.Json.compress (Lean.Json.mkObj ([("id", Lean.Json.str cs.id)] ++ fields)))
       (← IO.getStdout).flush
-  return 0
+  return if hasUnsupported then CExec.readinessExit else 0
 
 /-- The heads of a right-hand side that `totalTermG tot tp fs` does not accept, each with why. -/
 partial def nonTotalHeads (c : Semantics) (tot tp : List Sym) (fs : List (Term × Bool)) : Term → List String
@@ -4427,25 +4409,7 @@ def execCmd (koreFile cfgFile : String) (steps fuel : Nat) : IO UInt32 := do
   let d ← match Parse.parse k with
     | .ok d => pure d
     | .error r => IO.eprintln s!"{koreFile}: refused: {r.toText}"; return 1
-  let c := d.sem
-  out s!"readiness (CExec.execReady): {if CExec.execReady c then "holds" else "FAILS"}"
-  let x ← match CExec.configOfText c (← IO.FS.readFile cfgFile) with
-    | .ok x => pure x
-    | .error e => IO.eprintln s!"{cfgFile}: {e}"; return 1
-  if steps ≤ 1 then
-    let ys := (CExec.successorsN c fuel x).foldl
-      (fun acc y => if acc.any (Exec.same · y) then acc else acc ++ [y]) []
-    out s!"successors: {ys.length}"
-    for y in ys do out (CExec.showValue c y)
-    if CExec.outOfFuel c fuel x then out "out of fuel: a rule's requires or right-hand side was not evaluated"
-  else
-    let (path, branched) := CExec.runFrom c fuel steps x
-    let last := path.getLast?.getD x
-    let stuck := (CExec.successorsN c fuel last).isEmpty
-    out s!"steps: {path.length}{if stuck then " (no successor)" else " (bound reached)"}{if branched then ", a step had several successors (the first taken)" else ""}"
-    out (CExec.showValue c last)
-    if stuck && CExec.outOfFuel c fuel last then out "out of fuel: a rule's requires or right-hand side was not evaluated"
-  return 0
+  CExec.execDefinition d.sem cfgFile steps fuel out IO.eprintln
 
 /-- `kcore rule-ids KORE`: the rules of KCore's parse by number, one line each, `NUMBER UID`: the
 numbers a package generated from the text gives its rules (`c.rules[NUMBER]`) and the `UNIQUE_ID`
@@ -4717,12 +4681,12 @@ def sentenceHeadsCmd (koreFile : String) : IO UInt32 := do
 /-- kore.k's semantics read from its kompiled text at `path` and the symbols `succs` and
 `strictHook`, or why not (the text refused, a symbol missing, a number of the embeddings naming
 another symbol in it). -/
-def kkNativeLoad (path : String) : IO (Except String (Semantics × Sym × Sym × Sym)) := do
+def kkNativeLoad (path : String) : IO (Except String (CExec.Ready × Sym × Sym × Sym)) := do
   let .ok k := Kore.parseDefinition (← IO.FS.readFile path) | return .error s!"{path}: not KORE"
   match Parse.parse k with
   | .error r => return .error s!"{path}: refused by the reader ({r.toText})"
   | .ok kd =>
-    let K := kd.sem
+    let .ok K := CExec.ready? (kd.sem.withHooks HookParams.none) | return .error CExec.unsupportedReadiness
     let wrong := KK.Native.embNamesWrong K
     unless wrong.isEmpty do return .error s!"the embeddings' symbols {wrong} have other names in {path}"
     match KK.Native.symOf K KK.Native.succsName, KK.Native.symOf K KK.Native.strictHookName,
@@ -4774,9 +4738,9 @@ def kkNativeHookArgs (f : Sym) : List (List GroundTerm) :=
 `encR` of KCore's `hook`. One line per symbol; exit 1 on any difference. -/
 def kkNativeHooks (kkPath : String) : IO UInt32 := do
   match ← kkNativeLoad kkPath with
-  | .error e => IO.eprintln s!"kk-native-hooks: {e}"; return 2
-  | .ok (K, _, strict, hookOp) =>
-    let K0 := K.withHooks HookParams.none
+  | .error e => IO.eprintln s!"kk-native-hooks: {e}"; return if e == CExec.unsupportedReadiness then CExec.readinessExit else 2
+  | .ok (K0, _, strict, hookOp) =>
+    let K := K0.val
     let mut bad := 0
     let table := KK.hookCodes.map (·.2)
     let inText := KK.Native.hookOpCodes K hookOp
@@ -4809,12 +4773,12 @@ configuration (`reaches`, KORE) that must be a successor at a configuration that
 line per case, then one indented line per configuration that does not agree. -/
 def kkNative (kkPath cases : String) (only : List String) : IO UInt32 := do
   match ← kkNativeLoad kkPath with
-  | .error e => IO.eprintln s!"kk-native: {e}"; return 2
-  | .ok (K, succs, _, _) =>
-    let K0 := K.withHooks HookParams.none
+  | .error e => IO.eprintln s!"kk-native: {e}"; return if e == CExec.unsupportedReadiness then CExec.readinessExit else 2
+  | .ok (K0, succs, _, _) =>
     IO.println s!"kk: {kkPath}: succs {succs}, the embeddings' {KK.Native.embNames.length} symbols named as in Emb.lean, execReady K₀ {CExec.execReady K0}"
     let dir := (System.FilePath.mk cases).parent.getD "."
     let mut differ := 0
+    let mut hasUnsupported := false
     for line in (← IO.FS.readFile cases).splitOn "\n" do
       let .ok j := Lean.Json.parse line | continue
       let .ok id := j.getObjValAs? String "id" | continue
@@ -4830,15 +4794,17 @@ def kkNative (kkPath cases : String) (only : List String) : IO UInt32 := do
       | .error r => IO.println s!"case {id} refused ({clip 120 r.toText})"
       | .ok dd =>
         let d := dd.sem
-        let ready := CExec.execReady d
+        let .ok d0 := CExec.ready? (d.withHooks HookParams.none) | do
+          IO.println s!"case {id} {CExec.unsupportedReadiness}"
+          hasUnsupported := true
+          continue
         match KK.encDef d with
-        | none => IO.println s!"case {id} outside-encDef execReady={ready} ({"; ".intercalate (KK.Native.outsideWhy d)})"
+        | none => IO.println s!"case {id} outside-encDef execReady=true ({"; ".intercalate (KK.Native.outsideWhy d)})"
         | some E =>
-          let d0 := d.withHooks HookParams.none
           let pr := fun (v : GroundTerm) => clip 400 (Kore.Printer.pattern (GroundTerm.kore d v))
           match (do KK.Native.valueOf d0 (← (Kore.parsePattern input).mapError (s!"KORE: " ++ ·))) with
           | .error e => IO.println s!"case {id} no-input ({e})"
-          | .ok none => IO.println s!"case {id} no-configuration execReady={ready} (the input's evaluation at d₀ is undefined)"
+          | .ok none => IO.println s!"case {id} no-configuration execReady=true (the input's evaluation at d₀ is undefined)"
           | .ok (some x) =>
             let mut frontier := [x]
             let mut seen := [x]
@@ -4866,11 +4832,11 @@ def kkNative (kkPath cases : String) (only : List String) : IO UInt32 := do
               | .ok r => match (do KK.Native.valueOf d0 (← (Kore.parsePattern r).mapError (s!"KORE: " ++ ·))) with
                 | .ok (some y) => if agreed.any (Exec.same · y) then " reaches=yes" else " reaches=no"
                 | _ => " reaches=unreadable"
-            IO.println s!"case {id} execReady={ready} configurations={rows.size}{if frontier.isEmpty then "" else "+ (capped)"} agree={cnt "agree"} (next {kinds "next("} stuck {kinds "stuck"} next-empty {kinds "next(0), a rule"}) differ={cnt "differ"} no-verdict={cnt "no-verdict"}{reaches} ms={dt}"
+            IO.println s!"case {id} execReady=true configurations={rows.size}{if frontier.isEmpty then "" else "+ (capped)"} agree={cnt "agree"} (next {kinds "next("} stuck {kinds "stuck"} next-empty {kinds "next(0), a rule"}) differ={cnt "differ"} no-verdict={cnt "no-verdict"}{reaches} ms={dt}"
             for ((c, v, why), n) in rows.toList.zipIdx do
               if v != "agree" then IO.println s!"  {v} at configuration {n}: {why}: {pr c}"
             differ := differ + cnt "differ"
-    return if differ == 0 then 0 else 1
+    return if hasUnsupported then CExec.readinessExit else if differ == 0 then 0 else 1
 
 /-! ## `kcore encodable` -/
 

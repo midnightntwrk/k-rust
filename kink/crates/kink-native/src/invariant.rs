@@ -127,7 +127,7 @@ use k_rust_backend::simplify::{
 use k_rust_backend::smt::{Satisfiability, SmtError, SmtSolver};
 use k_rust_backend::stop::{PollBudgetRecord, with_poll_budget};
 use k_rust_backend::substitution::Substitution;
-use k_rust_backend::term::{Symbol, SymbolType, Term, TermKind, Variable, VariableKind};
+use k_rust_backend::term::{Symbol, Term, TermKind, Variable, VariableKind};
 use k_rust_backend::timeout::StepTimeoutMode;
 
 use crate::coverage::unifies;
@@ -616,9 +616,12 @@ fn bool_function(symbol: &Symbol) -> bool {
     plain_function(symbol) && symbol.result_sort.is_builtin(BuiltinSort::Bool)
 }
 
-/// Whether `symbol` is a function without sort parameters, of any result sort.
+/// Whether `symbol` is a function without sort parameters, of any result sort. A plain symbol
+/// is no function, even an `anywhere` one, which `is_computed` (the disjunction alone) would admit.
 fn plain_function(symbol: &Symbol) -> bool {
-    matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+    let attributes = &symbol.attributes;
+    !attributes.is_plain()
+        && (attributes.is_total_function() || attributes.is_partial_function())
         && symbol.sort_variables.is_empty()
 }
 

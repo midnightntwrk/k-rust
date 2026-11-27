@@ -25,7 +25,7 @@ import KcoreSpec.FaithfulStep
 import KcoreSpec.CoreDecide
 import KcoreSpec.Sound
 import KcoreSpec.Obligations
-import KcoreSpec.ModelUndefRhsWitness
+import KcoreSpec.WitnessCells
 
 set_option autoImplicit false
 set_option maxRecDepth 100000

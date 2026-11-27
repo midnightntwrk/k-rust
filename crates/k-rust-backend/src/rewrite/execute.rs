@@ -116,7 +116,7 @@ use super::{
     initial_definedness, normalize_pattern_substitution,
     path_trace::PathTrace,
     predicate_truth,
-    predicates::{Refutation, solver_refutation},
+    predicates::{Refutation, UndecidedCause, solver_refutation},
     predicates_truth, retain_substitution_predicates, rewrite_step_with_optional_execution,
     state_match::{ChainMatcher, MatchMark, Progress, StateMatcher, StateMatches},
     stuck, trivial_halt, vacuous_halt,
@@ -3039,6 +3039,30 @@ impl<'a> Execution<'a> {
         )
     }
 
+    /// The undecided leaf of `open`, an undecided remainder of `state`'s step: the leaf its
+    /// remainder state (`remaining_state`) reaches on its own pass, which takes no step and
+    /// halts with the remainder's cause.
+    fn open_alternative_leaf(
+        &mut self,
+        state: &ExecutionState,
+        open: RemainderBranch,
+    ) -> ExecutionLeaf {
+        let undecided = open
+            .indeterminate
+            .clone()
+            .expect("an open alternative is undecided");
+        let remaining = remaining_state(
+            self.definition,
+            state.clone(),
+            state.pattern.clone(),
+            open,
+            &mut self.observation_log,
+            self.observation,
+        );
+        let pattern = remaining.pattern.clone();
+        self.halt_leaf(remaining, undecided.into_result(pattern), None)
+    }
+
     /// E7: several rules applied, or one with a complete remainder. Under `StopAtBranch`, the
     /// original and every child are simplified and reported together. Under `ExploreAll`, applied
     /// branches and the remainder become the returned successors.
@@ -3052,6 +3076,25 @@ impl<'a> Execution<'a> {
     ) -> Phase<Vec<ExecutionState>> {
         record_trivial_candidates(&mut self.discarded, &trivial, &original, self.observation);
         let (branches, mut remainder) = self.read_stop_step(branches, remainder);
+        // A remainder of the kind `UndecidedStep::Incomplete`, beside a candidate, holds no
+        // instance the candidates leave over: it stands for further successors of the same
+        // instances that the step does not name (the open alternative of
+        // `step::with_set_variable_alternative`). It is no successor state, so it does not make
+        // the state a branch point: stopping at branches, it ends here as its undecided leaf, as
+        // it would on the next pass exploring all paths, and the step goes on with its
+        // candidates alone. The leaf precedes every leaf of the path the step goes on with. An
+        // undecided remainder of another kind holds instances no candidate covers, and the step
+        // branches over it below.
+        if self.options.branch_mode == ExecutionBranchMode::StopAtBranch
+            && !branches.is_empty()
+            && remainder.as_ref().is_some_and(|candidate| {
+                matches!(candidate.indeterminate, Some(UndecidedStep::Incomplete(_)))
+            })
+        {
+            let open = remainder.take().expect("the open alternative is present");
+            let leaf = self.open_alternative_leaf(&state, open);
+            self.leaves.push(leaf);
+        }
         // The instances the step itself left without a defined successor (its trivial entries)
         // are parts of its undefined step, with those of the candidates whose successors
         // normalize to `\bottom`: the step has one `Trivial` leaf, standing for every instance on
@@ -5665,8 +5708,8 @@ pub(crate) fn decide_undefined_step(
             || match solver_refutation(solver, &part.pattern.constraints)? {
                 Refutation::Refuted => true,
                 Refutation::NotRefuted => false,
-                Refutation::Undecided => {
-                    part.halt = undecided_part_halt(&part.halt);
+                Refutation::Undecided(cause) => {
+                    part.halt = undecided_part_halt(&part.halt, cause);
                     false
                 }
             };
@@ -5689,8 +5732,9 @@ pub(crate) fn decide_undefined_step(
             .map(|part| part.pattern.constraints.clone())
             .collect(),
     );
-    // One leaf per pre-step term, in the order of their first parts. A part left undecided at a
-    // hookless literal is a leaf of its own, so that no `Trivial` leaf stands for its instances.
+    // One leaf per pre-step term, in the order of their first parts. A part whose emptiness was
+    // left undecided (by the solver, or at a hookless literal) is a leaf of its own, so that no
+    // `Trivial` leaf stands for its instances.
     let mut groups: Vec<Vec<UndefinedPart>> = Vec::new();
     for part in found {
         let decided = |part: &UndefinedPart| !matches!(part.halt, HaltReason::Indeterminate(_));
@@ -5717,11 +5761,12 @@ pub(crate) fn decide_undefined_step(
     Ok(UndefinedDecision::Groups(leaves, excluded))
 }
 
-/// The halt of an undefined part whose emptiness query took no reading of a hookless literal it
-/// needed (`Refutation::Undecided`), in place of its `Trivial` halt `trivial`: the readings that
-/// refute the part leave its instances no undefined step, so its leaf ends undecided at the
-/// point, naming the rule.
-fn undecided_part_halt(trivial: &HaltReason) -> HaltReason {
+/// The halt of an undefined part whose emptiness query was not decided (`cause`,
+/// `Refutation::Undecided`), in place of its `Trivial` halt `trivial`: whether its instances
+/// exist is not known (the solver did not decide, or the readings of a hookless literal the
+/// query took none of may refute the part), so no `Trivial` leaf may stand for them, and the
+/// leaf ends undecided with that cause, naming the rule.
+fn undecided_part_halt(trivial: &HaltReason, cause: UndecidedCause) -> HaltReason {
     let rule_id = match trivial {
         HaltReason::Trivial {
             rule_id: Some(rule_id),
@@ -5729,10 +5774,7 @@ fn undecided_part_halt(trivial: &HaltReason) -> HaltReason {
         } => rule_id.clone(),
         _ => String::from("trivial"),
     };
-    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-        rule_id,
-        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
-    })
+    HaltReason::Indeterminate(cause.reason(rule_id))
 }
 
 /// The constraints of one leaf for the non-empty `group` of parts over one term: the part's
@@ -5798,7 +5840,7 @@ fn joined_conditions(
 /// successor's `depth`): the pattern it was applied to, restricted to `entry.undefined`, on the
 /// path through the higher-priority remainder simplifications it went through. `None` when that
 /// set is shown empty ([`TrivialApplication::decided_undefined_instances`]). A set whose
-/// emptiness was left undecided at a hookless literal is a part whose leaf ends there
+/// emptiness was left undecided is a part whose leaf ends undecided with that cause
 /// ([`undecided_part_halt`]).
 pub(crate) fn entry_undefined_part(
     definition: &BackendDefinition,
@@ -5824,7 +5866,7 @@ pub(crate) fn entry_undefined_part(
         pattern,
         decided: true,
         halt: match emptiness {
-            Refutation::Undecided => undecided_part_halt(&halt),
+            Refutation::Undecided(cause) => undecided_part_halt(&halt, cause),
             Refutation::Refuted | Refutation::NotRefuted => halt,
         },
         rule: None,

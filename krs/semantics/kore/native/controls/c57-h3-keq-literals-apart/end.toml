@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c57-h3-keq-literals-apart (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C57-H3-KEQ-LITERALS-APART"
+argument = '''
+The text: c56-h3-keq-true's sorts and symbols, c now at (B, B), with a symbol nek declared with
+hook{}("KEQUAL.ne") at (K, K) : B; the one-value axioms of go, dotk and every c-, kseq- and k-term;
+\not(\and(go, c(X0, X1))); the one-way axioms of kseq and of k; and the rewrite axiom
+go => c(eqk(A, B), nek(A, B)), A = kseq(k(\dv{N}("7")), dotk) and B = kseq(k(\dv{N}("8")), dotk). No
+name is read but the argument sorts' SortK{} (kk:t405-hook-attribute [ruling.kore] (2)).
+The signatures. K's text states KEQUAL.eq and KEQUAL.ne at (K, K) : Bool (domains.md:2325-2326); both
+symbols' argument sorts are SortK{} and their result sort is declared with BOOL.Bool's sort hook, so
+both pass t405 [ruling.kore] (2)'s test, with kk:t32-keq-ite's values: A ==K B true where A and B
+denote one element, false where they denote different ones, and A =/=K B notBool (A ==K B).
+The arguments. A and B each denote one element (the one-value axioms; each literal is one element,
+t405 [ruling.kore] (3)). "7" writes 7 and "8" writes 8 (t405 reason (11)), and literals of different
+integers are apart ([ruling.kore] (3)). k is one way, so k(7) and k(8) meet only in k(7 and 8), which
+is empty: they are apart. kseq is one way, so kseq(k(7), dotk) and kseq(k(8), dotk) meet only in
+kseq(k(7) and k(8), dotk and dotk), which is empty: A and B denote different elements. That is the
+apart fact a false needs: two literals of different values, carried up by written one-way facts.
+The values. eqk(A, B) is false and nek(A, B) is notBool false, true (t32), the elements \dv{B}("false")
+and \dv{B}("true") denote (t405 [ruling] (D)).
+The step. go is go's left side, and c(false, true) is one element by c's one-value axiom, so go steps
+to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element,
+so it is final (kk:t06-final-configuration).
+The end: the finals pattern c(\dv{B}("false"), \dv{B}("true")). No unsettled entry bears: the end is
+the same in every model.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))''']

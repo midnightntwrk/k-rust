@@ -20,5 +20,5 @@ share no element, stated), so it has no successor and is final (kk:t06-final-con
 end is {Lblb{}()}.
 '''
 
-[end]
+[[end]]
 finals = ["Lblb{}()"]

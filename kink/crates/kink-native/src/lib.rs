@@ -16,6 +16,9 @@
 //! - [`consistency`] refuses a mutant whose edit makes two equations of one function disagree
 //!   (k-rust's critical-pair check on the claim-free mutant), reading what the edit changes from
 //!   the compiled definitions, with kink-patch's source reading as a fail-closed cross-check.
+//! - [`plain`] withholds verdicts from a definition with a plain symbol that no written sentence
+//!   states to have one value ([`plain::plain_without_one_value`], reason `plain-one-value`),
+//!   until k-rust stops reading every plain application as one value.
 //! - [`feasibility`] decides solver-free leaf feasibility and payload relations with the
 //!   backend's definition and unifier ([`feasibility::BackendRelations`]).
 //! - [`invariant`] decides whether an invariant over configuration cells excludes an obligation
@@ -33,6 +36,7 @@ pub mod feasibility;
 mod hook_modules;
 pub mod invariant;
 pub mod observation;
+pub mod plain;
 pub mod report;
 pub mod representation;
 pub mod signature;

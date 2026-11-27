@@ -4,27 +4,13 @@
   satisfies the signature, the constructors, the domains, the collections, the functions, the
   rules and the step's closure (ModelSig.lean, ModelCons.lean, ModelDomains.lean, ModelColls.lean,
   ModelFns.lean, OpenModel.lean, OpenConsistent.lean).
-
-  The two regression cores that `Γ`'s repairs made consistent meet `HypModel`
-  (ModelUndefRhsWitness.lean, ModelJunkWitness.lean); two others do not, by design: two symbols
-  with one name are what `namesApartK` rejects (ModelNamesWitness.lean), a constructor listed twice
-  is what `ctorsOnce` rejects (ModelDupCtorWitness.lean), and a function named like a constructor
-  is what `fnsApart` rejects (ModelFnCtorWitness.lean).
 -/
 import KcoreSpec.ModelFns
-import KcoreSpec.ModelUndefRhsWitness
-import KcoreSpec.ModelJunkWitness
-import KcoreSpec.ModelNamesWitness
-import KcoreSpec.ModelDupCtorWitness
-import KcoreSpec.ModelFnCtorWitness
 import KcoreSpec.OpenConsistent
 import KcoreSpec.ExStepT
 import KcoreSpec.ModelChoiceHeld
 
 set_option autoImplicit false
--- the witnesses' conditions decided in the kernel enumerate `hookSigs` (`itesApart` compares every
--- pair of a semantics' symbols, the interpreted ones among them)
-set_option maxHeartbeats 1000000
 
 namespace KCore
 
@@ -96,36 +82,6 @@ theorem has_model (h : HypModel c) (htop : ∀ r ∈ c.rules, r.pre = .top ∧ r
     hc.2.2.1) htop hl
 
 end Model
-
-namespace UndefRhsWitness
-
-theorem hypModel : Model.HypModel c :=
-  ⟨hyp, hypSound, by decide +kernel, by decide +kernel, idsOK, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
-
-theorem has_model : ∃ (M : Type) (_ : Inhabited M) (I : ML.Interpretation KoreAML.Sym M), I ⊧ᴵP (Γ c ∪ Γstep c) :=
-  Model.has_model hypModel (Semantics.rulesTop_of_isTop (by decide +kernel)) (openLaws_of_plain (by decide +kernel))
-
-end UndefRhsWitness
-
-namespace JunkWitness
-
-theorem hypModel : Model.HypModel c :=
-  ⟨hyp, ⟨okAll, srReady, namesNumbered, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, inferInstance⟩, by decide +kernel, by decide +kernel, idsOK, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
-
-theorem has_model : ∃ (M : Type) (_ : Inhabited M) (I : ML.Interpretation KoreAML.Sym M), I ⊧ᴵP (Γ c ∪ Γstep c) :=
-  Model.has_model hypModel (Semantics.rulesTop_of_isTop (by decide +kernel)) (openLaws_of_plain (by decide +kernel))
-
-end JunkWitness
-
-namespace NamesWitness
-
-/-- The core with two symbols of one name is outside `HypModel`. -/
-theorem not_hypModel : ¬ Model.HypModel c := fun h => absurd h.names (by decide +kernel)
-
-end NamesWitness
 
 end Faithful
 

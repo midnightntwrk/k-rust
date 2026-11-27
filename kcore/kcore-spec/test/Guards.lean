@@ -2,8 +2,7 @@
   Guards of the reading notes (findings/REVIEW-RN-reading-notes.md §3): for each note whose
   justification is about a value `Γ` gives, the statement of that justification for every
   interpretation H of the points the text leaves open, never only at the parsed semantics (whose
-  interpretation, `HookParams.none`, gives nothing). Run from the package root:
-  `lake env lean test/Guards.lean`.
+  interpretation, `HookParams.none`, gives nothing). Run `test/guards.sh` from the package root.
 
   - G0, "where every clause fails, no value": false since the rest is the interpretation's
     (`Eval.rest`, `Semantics.fnRest`); `g0_refuted` is its refutation. No reading note rests on it:
@@ -229,6 +228,8 @@
     with a fixture account that lists sentences of the class.
 -/
 import KcoreSpec
+import KcoreTests.ModelPrioTextWitness
+import KcoreTests.ModelUndefRhsWitness
 
 set_option autoImplicit false
 set_option maxRecDepth 1000000
@@ -4956,3 +4957,10 @@ run_cmd do
     IO.println (e.lineAs "GUARD-CLASS" s!"{n} ({dir})")
 
 end KCore.Guards.Table
+
+-- DONE-0 C10.4 uses the native KK definition of this text.
+open Lean Elab Command in
+run_cmd do
+  let c ← KCore.semanticsOfFile "examples/ref-kimp/RefKimp/definition.kore"
+  if (KCore.KK.encDef c).isNone then
+    throwError "guards: KK.encDef is none for ref-kimp"

@@ -57,7 +57,7 @@ theorem bottom_noModel (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
   exact (interp_sNot.mp hbot).1 ((interp_sTop hD (by rfl) m).mpr hm)
 
 /-- `TieCount.defaultKeys` split with `specOf` and `convOf` (TieCount.lean:126–135). -/
-private abbrev Rs : List Spec.ReadingId := [.ctorNoConfusion, .functionalAttr, .ctorsForSort]
+private abbrev Rs : List Spec.ReadingId := [.ctorNoConfusion, .functionalAttr, .ctorsForSort, .tokenDistinctElements]
 private abbrev Cs : List Spec.ConvReading := [.appliedRuleBlocks]
 
 /-- The contradiction detector misses the kept bottom under the default readings. -/

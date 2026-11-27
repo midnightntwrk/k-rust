@@ -55,7 +55,7 @@ use crate::{
     smt::{NoSolver, SmtSolver},
     stop::Stoppable,
     term::{
-        FunctionType, InjectionComparison, SymbolType, Term, TermKind, Variable, VariableKind,
+        InjectionComparison, Term, TermKind, Variable, VariableKind,
         head::{Apart, certified_ground_normal_form},
         rigid_apart_skeleton_hash, same_apart_skeleton,
     },
@@ -202,7 +202,7 @@ pub fn application_owes_nothing(definition: &BackendDefinition, term: &Term) -> 
     let TermKind::Application { symbol, .. } = term.kind() else {
         return true;
     };
-    symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
+    !symbol.attributes.owes_definedness()
         || crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
             crate::open_point::reading_free(|| {
                 crate::instance_normal::with_scan_memo(|| apply_ceil_equation(definition, term))
@@ -633,7 +633,7 @@ fn ceil_term_node<'a>(
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Partial) {
+            if symbol.attributes.owes_definedness() {
                 before.extend(
                     apply_ceil_equation(definition, term)
                         .unwrap_or_else(|| vec![Predicate::Ceil(term.clone())]),
@@ -755,6 +755,22 @@ fn ceil_term_node<'a>(
                     ));
                 }
             }
+            // The disequalities and absences state that no two of the set's elements, and no
+            // element and its rest, denote one element: the set's definedness where the
+            // concatenation of sets with an element in common has no value. At the library's
+            // Set sort that is K's text (kk:t35-set-concat-overlap). At any other `SET.Set` sort
+            // it is the reading `hook-carries` of hook-at-declared-sort (`SetSortKind`), under
+            // which such a set is defined at those instances too; it is stated only where a
+            // symbolic decider takes that reading (`repeat_reading_stated`), and otherwise the
+            // set's own definedness stays one opaque `\ceil`, which holds in every reading, as
+            // a partial application's does. Elements shown apart owe nothing in any reading.
+            if !after.is_empty()
+                && let Some(point) = set.set_kind.repeat_open_point()
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+                return Ok(Vec::new());
+            }
             Ok(after)
         }
         TermKind::DomainValue { .. } => Ok(Vec::new()),
@@ -765,6 +781,25 @@ fn ceil_term_node<'a>(
             before.push(Predicate::Ceil(term.clone()));
             Ok(Vec::new())
         }
+    }
+}
+
+/// Whether the definedness walk states the reading `hook-carries` of `point`
+/// (hook-at-declared-sort) at a set of a sort where a repeated element is that point: the
+/// disequalities of its elements and their absence from its rest, under which a set whose
+/// elements denote one element has no value. A symbolic decider computed from the reading
+/// ([`crate::open_point::decides_by_reading`]): a default-mode scope takes it and records it;
+/// an Explore scope that assigns `hook-carries` takes it; one that assigns `dedup` or `rest`
+/// records a gap, since the walk states nothing of theirs; strict work, work that takes no
+/// reading, and an Explore scope that assigns nothing take none.
+fn repeat_reading_stated(point: crate::open_point::OpenPoint) -> bool {
+    let reading = crate::open_point::chosen_reading(point, false);
+    if reading == Some(crate::open_point::HOOK_CARRIES) {
+        crate::open_point::decides_by_reading(point, &[reading])
+    } else {
+        crate::open_point::note_unanswered(point);
+        crate::open_point::holds_in_every_reading();
+        false
     }
 }
 
@@ -1277,7 +1312,7 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
     let at_least = definition.symbols().values().find(|candidate| {
         candidate.sort_variables.is_empty()
             && candidate.attributes.hook.as_deref() == Some("INT.ge")
-            && candidate.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+            && candidate.attributes.is_total_function()
             && matches!(&candidate.attributes.smt,
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
             && candidate.argument_sorts == [exponent.sort(), exponent.sort()]
@@ -2540,6 +2575,7 @@ mod tests {
     use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
     use super::*;
+    use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
     use crate::rewrite::{Pattern, RewriteResult, rewrite_step};
     use crate::term::Sort;
 
@@ -3104,6 +3140,26 @@ mod tests {
         (ceil_term(definition, &term).unwrap(), Predicate::Ceil(pick))
     }
 
+    /// `action` in a default-mode reading scope, and the readings its steps took there.
+    ///
+    /// [`collection_definition`]'s `SortSet` declares its element at `SortKey`, not `KItem`, so
+    /// it is no library Set (`SetSortKind::Other`): the absences and disequalities that state a
+    /// set's definedness there are the reading `hook-carries` of hook-at-declared-sort, which
+    /// only such a scope takes, recording it ([`hook_carries`]).
+    fn in_default_mode<R>(action: impl FnOnce() -> R) -> (R, Vec<ParameterReading>) {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let result = action();
+        (result, scope.readings())
+    }
+
+    /// The reading `hook-carries` of hook-at-declared-sort, as a scope records it.
+    fn hook_carries() -> Vec<ParameterReading> {
+        vec![ParameterReading::of(
+            OpenPoint::HOOK_AT_DECLARED_SORT,
+            crate::open_point::HOOK_CARRIES,
+        )]
+    }
+
     fn internal(definition: &BackendDefinition, source: &str) -> Term {
         definition
             .internalize_term(&parse_pattern(source).unwrap(), &[])
@@ -3219,11 +3275,10 @@ mod tests {
         let definition = collection_definition("");
         let (map, set) = keyed_collections(&definition);
         let set_source = "setConcat{}(setItem{}(pick{}(K:SortKey{})), S:SortSet{})";
-        let (obligations, pick) = collection_obligations(
-            &definition,
-            "mapConcat{}(mapItem{}(pick{}(K:SortKey{}), V:SortValue{}), M:SortMap{})",
-            set_source,
-        );
+        let map_source = "mapConcat{}(mapItem{}(pick{}(K:SortKey{}), V:SortValue{}), M:SortMap{})";
+        let ((obligations, pick), readings) =
+            in_default_mode(|| collection_obligations(&definition, map_source, set_source));
+        assert_eq!(readings, hook_carries());
         let expected = vec![
             pick,
             absence(&definition, &map, "pick{}(K:SortKey{})", "M:SortMap{}"),
@@ -3235,23 +3290,39 @@ mod tests {
                 .iter()
                 .all(|atom| matches!(atom, Predicate::Absent(_)))
         );
-        let (other_value, _) = collection_obligations(
-            &definition,
-            r#"mapConcat{}(mapItem{}(pick{}(K:SortKey{}), \dv{SortValue{}}("1")), M:SortMap{})"#,
-            set_source,
-        );
+        let ((other_value, _), _) = in_default_mode(|| {
+            collection_obligations(
+                &definition,
+                r#"mapConcat{}(mapItem{}(pick{}(K:SortKey{}), \dv{SortValue{}}("1")), M:SortMap{})"#,
+                set_source,
+            )
+        });
         assert_eq!(other_value, expected);
 
-        let simplified = simplify_predicates_with_solver(
-            &definition,
-            &obligations,
-            &[],
-            SimplificationOptions::default(),
-            &NoSolver,
-        )
-        .unwrap()
-        .unwrap();
+        let (simplified, _) = in_default_mode(|| {
+            simplify_predicates_with_solver(
+                &definition,
+                &obligations,
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+            )
+            .unwrap()
+            .unwrap()
+        });
         assert_eq!(simplified, obligations);
+
+        // Work that takes no reading states none of `hook-carries`: under `dedup` the set is
+        // defined where its element is in its rest too, so the set's own definedness stays one
+        // opaque `\ceil`, beside its element's. The map's absence is K's text at every map sort.
+        let (withheld, _) = collection_obligations(&definition, map_source, set_source);
+        assert!(withheld.contains(&expected[0]), "{withheld:?}");
+        assert!(withheld.contains(&expected[1]), "{withheld:?}");
+        assert!(!withheld.contains(&expected[2]), "{withheld:?}");
+        assert!(
+            withheld.contains(&Predicate::Ceil(internal(&definition, set_source))),
+            "{withheld:?}"
+        );
     }
 
     /// Two entries over one rest: one absence per entry, each from the rest alone, beside the
@@ -3287,11 +3358,15 @@ mod tests {
                 hooked-symbol inSet{}(SortKey{}, SortSet{}) : SortBool{}
                     [function{}(), total{}(), hook{}("SET.in")]"#,
         );
-        let (obligations, _) = collection_obligations(
-            &definition,
-            "mapConcat{}(mapItem{}(K:SortKey{}, V:SortValue{}), M:SortMap{})",
-            "setConcat{}(setItem{}(K:SortKey{}), S:SortSet{})",
-        );
+        // The set's absence is `hook-carries`' at this `SortSet` (`in_default_mode`).
+        let ((obligations, _), readings) = in_default_mode(|| {
+            collection_obligations(
+                &definition,
+                "mapConcat{}(mapItem{}(K:SortKey{}, V:SortValue{}), M:SortMap{})",
+                "setConcat{}(setItem{}(K:SortKey{}), S:SortSet{})",
+            )
+        });
+        assert_eq!(readings, hook_carries());
         let not_member = |source: &str| {
             Predicate::Not(Arc::new(Predicate::Term(
                 definition
@@ -3366,12 +3441,24 @@ mod tests {
                 ..
             })
         ));
+        // The absences of `a` and `b` from `T` are `hook-carries`' at this sort: a default-mode
+        // scope takes it, recording it. Work that takes no reading leaves the definedness of
+        // the joined set one opaque `\ceil`: under `dedup` that set is defined whatever `T`
+        // holds.
+        let (decomposed, readings) =
+            in_default_mode(|| simplified(absence(&definition, &set, a, &set_rest(b))));
         assert_eq!(
-            simplified(absence(&definition, &set, a, &set_rest(b))),
+            decomposed,
             vec![
                 absence(&definition, &set, a, "T:SortSet{}"),
                 absence(&definition, &set, b, "T:SortSet{}"),
             ]
+        );
+        assert_eq!(readings, hook_carries());
+        let joined = format!("setConcat{{}}(setItem{{}}({a}), {})", set_rest(b));
+        assert_eq!(
+            simplified(absence(&definition, &set, a, &set_rest(b))),
+            vec![Predicate::Ceil(internal(&definition, &joined))]
         );
         assert_eq!(
             simplified(absence(&definition, &set, a, "setUnit{}()")),

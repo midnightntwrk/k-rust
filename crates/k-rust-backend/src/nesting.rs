@@ -1863,13 +1863,23 @@ mod tests {
         });
     }
 
-    /// A definition with a sentence deeper than any segment provides for is refused with
-    /// `InsufficientStack`, at the depth of its deepest sentence, whatever else is wrong with it
-    /// and wherever that is, although the declarations are read and earlier sentences verified
-    /// before the deep sentence is measured. One definition that deep (about 700,000 levels at
-    /// opt-level 1, a million in a release build, 175,000 unoptimized) is held at a time.
+    /// A valid definition with a sentence deeper than any segment provides for is refused with
+    /// `InsufficientStack`, at the depth of its deepest sentence, whatever else the load refuses
+    /// in it and wherever that is, although the declarations are read and earlier sentences
+    /// verified before the deep sentence is measured: here a parametric constructor applied at a
+    /// sort with domain values, which the load refuses in the same text without the deep sentence
+    /// (the contrast) and which breaks no condition of validity.
+    ///
+    /// An invalid definition is refused as invalid, naming its first violation, however deep it
+    /// is: validity is a property of the text alone and is decided first, on walks that keep their
+    /// own stacks. An undeclared sort in a declaration (definition 2b) and an undeclared head in
+    /// an axiom (pattern 3), before or after the deep sentence, are such texts.
+    ///
+    /// One definition that deep (about 700,000 levels at opt-level 1, a million in a release
+    /// build, 175,000 unoptimized) is held at a time.
     #[test]
-    fn definitions_deeper_than_any_segment_are_refused_whatever_else_they_hold() {
+    fn valid_definitions_deeper_than_any_segment_are_refused_for_their_depth() {
+        use k_rust_kore::kore::validity::{Condition, first_violation};
         on_stack(SMALL_STACK, || {
             let levels = max_depth() + 1;
             let deep = format!(
@@ -1879,23 +1889,48 @@ mod tests {
                 ) []"#,
                 chain(levels, r"\not{SortS{}}(", r"\top{SortS{}}()", ")")
             );
+            let values = r#"sort SortD{} [hasDomainValues{}()]"#;
+            let constructor_at_values = r#"axiom{} \rewrites{SortS{}}(
+                \and{SortS{}}(a{}(), \ceil{SortD{}, SortS{}}(c{SortD{}}())),
+                \and{SortS{}}(a{}(), \top{SortS{}}())
+            ) []"#;
+            let unknown_sort = "symbol bad{}(SortMissing{}) : SortS{} []";
             let unknown_head = r#"axiom{} \rewrites{SortS{}}(
                 \and{SortS{}}(nosuch{}(), \top{SortS{}}()),
                 \and{SortS{}}(a{}(), \top{SortS{}}())
             ) []"#;
+
+            let shallow =
+                parse_definition(&module_with(&format!("{values}\n{constructor_at_values}")))
+                    .expect("definition should parse");
+            assert_eq!(first_violation(&shallow), None, "the text is valid");
+            let Err(error) = BackendDefinition::internalize(&shallow, "MAIN") else {
+                panic!("the constructor at a sort with domain values is refused");
+            };
+            assert!(
+                matches!(error, DefinitionError::Verification(_))
+                    && error
+                        .to_string()
+                        .contains("which is hooked or has domain values"),
+                "{error}"
+            );
+            drop(shallow);
+
             for (name, sentences) in [
                 ("alone", deep.clone()),
                 (
-                    "after an unknown sort",
-                    format!("symbol bad{{}}(SortMissing{{}}) : SortS{{}} []\n{deep}"),
+                    "after a constructor at a sort with domain values",
+                    format!("{values}\n{constructor_at_values}\n{deep}"),
                 ),
                 (
-                    "before an unknown sort",
-                    format!("{deep}\nsymbol bad{{}}(SortMissing{{}}) : SortS{{}} []"),
+                    "before a constructor at a sort with domain values",
+                    format!("{values}\n{deep}\n{constructor_at_values}"),
                 ),
-                ("after an invalid axiom", format!("{unknown_head}\n{deep}")),
             ] {
-                let Err(error) = load(&module_with(&sentences)) else {
+                let syntax =
+                    parse_definition(&module_with(&sentences)).expect("definition should parse");
+                assert_eq!(first_violation(&syntax), None, "{name}: the text is valid");
+                let Err(error) = BackendDefinition::internalize(&syntax, "MAIN") else {
                     panic!("{name}: the definition is refused");
                 };
                 assert!(
@@ -1904,6 +1939,45 @@ mod tests {
                         DefinitionError::InsufficientStack { depth, .. } if depth > levels
                     ),
                     "{name}: {error}"
+                );
+            }
+
+            // The five declarations of `module_with` are sentences 0 to 4.
+            for (name, sentences, condition, entry, sentence) in [
+                (
+                    "after an unknown sort",
+                    format!("{unknown_sort}\n{deep}"),
+                    Condition::DeclarationSortNotInScope,
+                    "kk:t416-undeclared-in-scope",
+                    5,
+                ),
+                (
+                    "before an unknown sort",
+                    format!("{deep}\n{unknown_sort}"),
+                    Condition::DeclarationSortNotInScope,
+                    "kk:t416-undeclared-in-scope",
+                    6,
+                ),
+                (
+                    "after an undeclared head",
+                    format!("{unknown_head}\n{deep}"),
+                    Condition::UndeclaredHead,
+                    "kk:t417-undeclared-use",
+                    5,
+                ),
+            ] {
+                let Err(error) = load(&module_with(&sentences)) else {
+                    panic!("{name}: the definition is refused");
+                };
+                let DefinitionError::Invalid(violation) = &error else {
+                    panic!("{name}: refused as invalid, not {error}");
+                };
+                assert_eq!(violation.condition, condition, "{name}");
+                assert_eq!(violation.condition.entry(), entry, "{name}");
+                assert_eq!(
+                    (violation.module.as_str(), violation.sentence),
+                    ("MAIN", Some(sentence)),
+                    "{name}"
                 );
             }
         });

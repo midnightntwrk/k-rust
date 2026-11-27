@@ -54,10 +54,7 @@ use crate::{
     simplify::{EquationInstances, Instance, SimplificationError, equation_instances},
     stop::{self, Stoppable},
     substitution::{Substitution, substitute},
-    term::{
-        DomainKind, FunctionType, NodeIdentity, Sorts, Symbol, SymbolType, Term, TermKind,
-        VariableKind,
-    },
+    term::{DomainKind, NodeIdentity, Sorts, Symbol, Term, TermKind, VariableKind},
 };
 
 /// The three hooked symbols whose deciding operand selects the operand that is evaluated.
@@ -591,19 +588,16 @@ pub(crate) fn deferred_obligations(
                 symbol, arguments, ..
             } => {
                 children.extend(arguments);
-                match symbol.attributes.symbol_type {
-                    SymbolType::Constructor | SymbolType::Function(FunctionType::Total) => {}
-                    SymbolType::Function(FunctionType::Partial) => {
-                        match console_domain(definition, term) {
-                            Some(true) => {}
-                            Some(false) => {
-                                return Err(DeferredOutcome::new(term, CONSOLE_OUTSIDE_DOMAIN));
-                            }
-                            None if is_impure_application(definition, term) => {
-                                return Err(DeferredOutcome::new(term, IMPURE_UNDER_OBLIGATION));
-                            }
-                            None => atoms.push(Predicate::Defined(term.clone())),
+                if symbol.attributes.owes_definedness() {
+                    match console_domain(definition, term) {
+                        Some(true) => {}
+                        Some(false) => {
+                            return Err(DeferredOutcome::new(term, CONSOLE_OUTSIDE_DOMAIN));
                         }
+                        None if is_impure_application(definition, term) => {
+                            return Err(DeferredOutcome::new(term, IMPURE_UNDER_OBLIGATION));
+                        }
+                        None => atoms.push(Predicate::Defined(term.clone())),
                     }
                 }
             }
@@ -694,10 +688,7 @@ pub(crate) fn fold_hooks_for_definedness(
 /// Whether an application of `symbol` is defined wherever its arguments are: a constructor, or a
 /// function declared `total`.
 fn preserves_definedness(symbol: &Symbol) -> bool {
-    matches!(
-        symbol.attributes.symbol_type,
-        SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-    )
+    !symbol.attributes.owes_definedness()
 }
 
 /// [`fold_hooks`], where a ground application of a function that no hook folds also takes the
@@ -1511,7 +1502,7 @@ fn hook_arithmetic(definition: &BackendDefinition, term: &Term) -> bool {
             TermKind::Injection { term, .. } => pending.push(term),
             TermKind::Application {
                 symbol, arguments, ..
-            } if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+            } if symbol.attributes.is_total_function()
                 && symbol
                     .attributes
                     .hook
@@ -1544,9 +1535,7 @@ fn function_below_root(term: &Term) -> bool {
         let mut pending = vec![term];
         while let Some(term) = pending.pop() {
             match term.kind() {
-                TermKind::Application { symbol, .. }
-                    if matches!(symbol.attributes.symbol_type, SymbolType::Function(_)) =>
-                {
+                TermKind::Application { symbol, .. } if symbol.attributes.is_computed() => {
                     return true;
                 }
                 TermKind::Map { .. } | TermKind::Set { .. } | TermKind::List { .. } => return true,
@@ -1622,7 +1611,7 @@ fn select_single_step(
     else {
         return Ok(None);
     };
-    if !matches!(symbol.attributes.symbol_type, SymbolType::Function(_)) {
+    if !symbol.attributes.is_computed() {
         return Ok(None);
     }
     let groups = applicable_groups(definition.function_theory(), &term_index(term));
@@ -1810,7 +1799,7 @@ fn has_function_application(term: &Term) -> bool {
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
         if let TermKind::Application { symbol, .. } = term.kind()
-            && matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+            && symbol.attributes.is_computed()
         {
             return true;
         }

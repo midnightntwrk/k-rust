@@ -65,8 +65,8 @@ use crate::{
     definition::BackendDefinition,
     substitution::{Substitution, substitute},
     term::{
-        CollectionMetadata, FunctionType, Items, ListDefinition, MapDefinition, Name, Sort, Sorts,
-        SymbolType, Term, TermKind, Variable, chunked::Item,
+        CollectionMetadata, Items, ListDefinition, MapDefinition, Name, Sort, Sorts, Term,
+        TermKind, Variable, chunked::Item,
     },
     unification::{MatchUnification, unify_from},
 };
@@ -3270,7 +3270,7 @@ pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
         return false;
     };
     if symbol.attributes.hook.as_deref() != Some("LIST.update")
-        || !matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+        || !symbol.attributes.is_computed()
         || !subject.attributes().constructor_like
         || !matches!(subject.kind(), TermKind::List { rest: None, .. })
     {
@@ -3281,7 +3281,7 @@ pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
     };
     // At a `total` symbol the update outside the indices of `L` is some list, which no
     // evaluation takes, so the pattern may match any list.
-    if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total) {
+    if symbol.attributes.is_total_function() {
         return false;
     }
     // false only declines to refute the match (an open point a strict run stops at included,

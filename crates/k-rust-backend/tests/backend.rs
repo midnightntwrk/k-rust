@@ -5,6 +5,8 @@
 mod anywhere_matching;
 #[path = "backend/bare_rewrite_left_sides.rs"]
 mod bare_rewrite_left_sides;
+#[path = "backend/blocked_rows.rs"]
+mod blocked_rows;
 #[path = "backend/collection_item_sorts.rs"]
 mod collection_item_sorts;
 #[path = "backend/collection_roles.rs"]
@@ -63,6 +65,8 @@ mod owise_premise;
 mod parametric_collection_elements;
 #[path = "backend/partial_equation_heads.rs"]
 mod partial_equation_heads;
+#[path = "backend/plain_heads.rs"]
+mod plain_heads;
 #[path = "backend/properties.rs"]
 mod properties;
 #[path = "backend/provided_hooks.rs"]
@@ -83,6 +87,8 @@ mod set_aside_equations;
 mod simplify;
 #[path = "backend/smt_unknowns.rs"]
 mod smt_unknowns;
+#[path = "backend/stated_symbol_facts.rs"]
+mod stated_symbol_facts;
 #[path = "backend/structural_distinctness.rs"]
 mod structural_distinctness;
 #[path = "backend/stuck_instances.rs"]
@@ -97,6 +103,8 @@ mod tentative_bindings;
 mod term_order;
 #[path = "backend/text_validity.rs"]
 mod text_validity;
+#[path = "backend/undecided_feasibility.rs"]
+mod undecided_feasibility;
 #[path = "backend/unhooked_builtin_conditions.rs"]
 mod unhooked_builtin_conditions;
 #[path = "backend/unification.rs"]

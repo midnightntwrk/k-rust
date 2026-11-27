@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c102-kerr-t35-implies-kept (README.md, "Controls";
+# KERR): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C102-KERR-T35-IMPLIES-KEPT"
+argument = '''
+The text: c101-kerr-t35-left-out's, with the idempotency equality written under a premise:
+axiom{R} \implies{R}(\top{R}(), \equals{SortC{}, R}(cat(K:SortC{}, K:SortC{}), K:SortC{})) [idem{}()].
+The start is r(cat(el(a), el(b))).
+Not the erratum. kk:t35-set-concat-overlap [ruling.kore] (4)'s form is unconditional, "no \implies,
+\and or requires around it"; this sentence has an \implies around it, so it is not of the form, and a
+sentence of the same meaning in another form stays in the theory with its own no-model ((4)). It is
+the variant just outside t35's form that must stay.
+Its meaning. By (3)'s steps the theory then has no model: at K = el(a), one element, cat(K, K) has no
+value (two sets with the item a in common, t35 [ruling]) while K has one.
+The end. The theory has no model, so no start has a final configuration in a model of it; the run
+reaches the point at the start's application of cat. The no model is ruled by kk:t35-set-concat-overlap ((3), and (4): a sentence of the same meaning in another
+form stays in the theory with its own no-model), a settled entry, so the end is
+nomodel("kk:t35-set-concat-overlap") (README.md, "Controls": an end is argued from the entries, a8's
+ruling of 2026-11-27 on KERR-2's question).
+What kore.k reaches today is stated apart, as this program's expectation waiver in native/FLOW.toml:
+the run evaluates the start's application of cat, a symbol hooked SET.concat at
+kk:t405-hook-attribute [ruling.kore] (2)'s signature, and a sentence of the text applies cat, which is
+kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's point; kore.k answers its interim ticket
+KK-WAVE0-S2-HOOK-EQ there (TICKETS.toml).
+'''
+
+[[end]]
+nomodel = "kk:t35-set-concat-overlap"

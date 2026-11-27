@@ -1,5 +1,5 @@
 # The core of KCore: what a reader must understand to know what `sound` and `complete` say.
-# Everything outside it is checked by Lean's kernel against it and needs no review.
+# Generated packages are consumers of the core. Their kernel checks have the frequency in each cell.
 #
 # This file drives two things:
 #   - the docs-site Lean course: the doc owner writes about entries with status = "stable" only,
@@ -291,7 +291,7 @@ status = "stable"
 teaches = "coreOK, the decidable check on the semantics, as five conjuncts, each in words with its Lean text. sortedOK, six conjuncts: subsorts a strict partial order whose upper sorts are user sorts or library constructor sorts (subsortsOK); every clause and every rule well sorted, each of its variables occurring in it (clauseSorted, ruleSorted); the rules, the clauses and the parameters plain (rulesPlain, clausesPlain, paramsPlain: which variables a left side may leave open, the existential variables and the right-side predicate of a clause, the shape of an open generator). faithCoreOK: twelve conditions on names, numbering, generated values and collections (genWf among them: a constructor's result sort holds no domain value and is no collection sort, so a token sort, whose values are its literals, has no constructors); most close a way the theory Γ would otherwise have no model, and the others are kept for soundness or for a proof that reads them (test/witnesses.toml gives each leaf its witness or its ruling). predsApart, idsOK: names apart and numbering; that no constructor and no function of the definition is named like an interpreted hook (hooksApart) follows from faithCoreOK and is no conjunct. overloadsOK: each overloading symbol is declared once, plainly named, of a constructor sort, over constructors, earlier overloading symbols or functions of the definition, each of its arity at sorts at most its own, with coherent overloads, and lists every function it reaches along the overloads; no pattern applies a symbol that overloads a function (ovlPatsOK, the last conjunct of overloadsOK: sortedOK implies it, and it is kept because proofs read it with overloadsOK alone). What coreOK does not ask, because no proof of either theorem reads it: that every sort has a value, that signatures are over declared sorts, that a map pattern has one frame, that a function without clauses is never applied, that the sorts hooked to a library carrier are well formed (carriersOK, which wf asks beside paramsPlain); and, in idsOK since CORE1, that there are at least as many symbol names as sort names, that no function of the definition bears a registry number, that no registry sort is listed twice among the user sorts, and that a constructor of the definition numbered in the registry is a generated one. It does ask one clause that no proof reads, kept for the reading of the data (test/witnesses.toml, the note of sortedOK.6): in paramsPlain, that a parameter that is no open generator has no law attribute"
 file = "KcoreSpec/Statements.lean (coreOK), Tie.lean (sortedOK, clauseSorted, ruleSorted, rulesPlain, clausesPlain, paramsPlain, predsApart), DefinitionWf.lean (subsortsOK, libConsSorts, idsOK), FaithOK.lean (faithCoreOK, overloadsOK)"
 declarations = ["KCore.Semantics.coreOK", "sortedOK", "subsortsOK", "libConsSorts", "clauseSorted", "ruleSorted", "rulesPlain", "clausesPlain", "paramsPlain", "faithCoreOK", "predsApart", "idsOK", "overloadsOK"]
-examples = "the witness modules (KcoreSpec/Model*Witness.lean; test/witnesses.toml gives each leaf of coreOK its module, or none with the ruling that keeps it, and each module's note says how much it shows). Kernel-checked definitions failing one condition whose Γ has no model, by the leaf failed: in sortedOK, ModelExShadowWitness (clausesPlain: a clause listing a variable of its left side among its existential variables) and ModelRawBoundWitness (paramsPlain: an open generator numbered inside the registry); in faithCoreOK, ModelLibIntWitness (genWf: a library constructor of result Int), ModelCollUnitWitness (collsOK: a list collection whose unit is implemented by the library list's element symbol), ModelNamesWitness (namesApartK: two constructors with one name), ModelLitsWitness (LitsApart: a library token sort Int), ModelSortsWitness (sortsNumbered: an unnumbered token sort sharing the default name with a user sort), ModelKindsWitness (kindsApart: a hook also listed as a constructor), ModelDupCtorWitness (ctorsOnce: a constructor listed twice), ModelFnCtorWitness (fnsApart: a function named like a constructor), ModelInstArityWitness (itesApart: instance names of one head at one sort and at two), ModelInstInjWitness (itesApart: an instance name of the head inj), ModelInstConstWitness (itesApart: a constant plainly named by the head of an instance-named symbol); ModelPredTwiceWitness (predsApart: two functions under one own sort's predicate number); in idsOK, ModelOvlTwiceWitness (one overloading symbol listed twice); in overloadsOK, ModelOvlLibCtorWitness (an overloading symbol that is also a library constructor), ModelOvlIncohWitness (two constructors of one signature overloaded by one symbol, whose overload equations make them equal), ModelOvlClosedWitness (an overloading symbol that does not list a function it reaches). Of the hypotheses of consistent_of: ModelFnDetWitness (FnDet), ModelFnSolvesWitness (FnSolves), test/CeNoModel.lean (ClausePostDecided). The other witness modules are of the theory's form, not of a condition of coreOK: ModelItesWitness (two parameters whose names differ in the closing brace of the sort list: coreOK holds and the semantics is sound), ModelJunkWitness and ModelJunkNonemptyWitness (ΓSig must not say that every sort is inhabited), ModelPrioTextWitness (Γ reads the priorities of a function's equations), ModelSetIdemWitness (Γ refutes the idempotence axiom of set concatenation), ModelUndefRhsWitness (the premise ⌈rhs⌉ of a rule's axiom). test/LibrarySubsort.lean (a user sort below JSON: a value and a step)"
+examples = "the witness modules (KcoreSpec/Model*Witness.lean; test/witnesses.toml gives each leaf of coreOK its module, or none with the ruling that keeps it, and each module's note says how much it shows). Kernel-checked definitions failing one condition whose Γ has no model, by the leaf failed: in sortedOK, ModelExShadowWitness (clausesPlain: a clause listing a variable of its left side among its existential variables) and ModelRawBoundWitness (paramsPlain: an open generator numbered inside the registry); in faithCoreOK, ModelLibIntWitness (genWf: a library constructor of result Int), ModelCollUnitWitness (collsOK: a list collection whose unit is implemented by the library list's element symbol), ModelNamesWitness (namesApartK: two constructors with one name), ModelLitsWitness (LitsApart: a library token sort Int), ModelSortsWitness (sortsNumbered: an unnumbered token sort sharing the default name with a user sort), ModelKindsWitness (kindsApart: a hook also listed as a constructor), ModelDupCtorWitness (ctorsOnce: a constructor listed twice), ModelFnCtorWitness (fnsApart: a function named like a constructor), ModelInstArityWitness (itesApart: instance names of one head at one sort and at two), ModelInstInjWitness (itesApart: an instance name of the head inj), ModelInstConstWitness (itesApart: a constant plainly named by the head of an instance-named symbol); ModelPredTwiceWitness (predsApart: two functions under one own sort's predicate number); in idsOK, ModelOvlTwiceWitness (one overloading symbol listed twice); in overloadsOK, ModelOvlLibCtorWitness (an overloading symbol that is also a library constructor), ModelOvlIncohWitness (two constructors of one signature overloaded by one symbol, whose overload equations make them equal), ModelOvlClosedWitness (an overloading symbol that does not list a function it reaches). Of the hypotheses of consistent_of: ModelFnDetWitness (FnDet), ModelFnSolvesWitness (FnSolves), test/CeNoModel.lean (ClausePostDecided). The six model witnesses in test/KcoreTests/ check the theory's form: ModelItesWitness (two parameters whose names differ in the closing brace of the sort list: coreOK holds and the semantics is sound), ModelJunkWitness and ModelJunkNonemptyWitness (ΓSig must not say that every sort is inhabited), ModelPrioTextWitness (Γ reads the priorities of a function's equations), ModelSetIdemWitness (Γ refutes the idempotence axiom of set concatenation), ModelUndefRhsWitness (the premise ⌈rhs⌉ of a rule's axiom). test/LibrarySubsort.lean (a user sort below JSON: a value and a step)"
 except = [
   { declaration = "inside overloadsOK: an overloading symbol is not named like an instance of a sort-parametric symbol (instDecode?), in particular not like ite at a sort", status = "stable", reason = "Term.kore writes an application of a symbol named like ite at a sort X as Lblite applied to the sort symbol of X, while a value and the constructor and overload items write it under its own name, and Γc relates the two heads nowhere: test/OvlIteSoundC.lean kernel-checks a semantics failing this conjunct alone (every other condition of coreOK, and FnHyp, hold) whose Γc with the step closure has a model (consistent) and for which SoundC fails (not_sound)", relabelled = "stable as asked for soundness, not for a model: no semantics failing it alone whose Γ has no model was found (test/witnesses.toml, overloadsOK.3), and without it the kernel-checked counterexample would meet coreOK and FnHyp and falsify sound_hyp; no entry of rows.toml (rows, cases, also_refused, split, [C3]) is refused or parameter because of it", leaves = "no construct depends on it" },
   { declaration = "inside faithCoreOK: the first leaf of itesApart (every sort name of an instance name names a numbered sort)", status = "stable", reason = "kept for its reader (test/witnesses.toml, itesApart.1, ruling; findings/work/decision-wit-decide.md section 6): the value model's construction interprets a sort symbol by its name among the numbered sorts, and reads this leaf for it (ModelSig.lean instSorts_numbered, which instHead_app_inst takes). The other three leaves are witnessed and are not under this entry: ModelInstArityWitness (all instance names of one head are at one number of sorts), ModelInstInjWitness (no instance name has the head inj), ModelInstConstWitness (no symbol of no arguments is plainly named by the head of an instance name). Two instance names with one decoding are one name, so no two symbols are at one head and the same sorts under namesApartK (FaithOK.lean, instsApart), and that is no conjunct", relabelled = "stable as kept with its reason, not witnessed: no example shows this leaf is needed for Γ to have a model or for soundness. It is not implied by the others (test/ItesNumbered.lean, kernel-checked: a parameter named Lblite{Foo}, Foo naming no sort, meets every other condition of coreOK and FnHyp), and Γ of that semantics has a model (argued: the semantics with Foo made an own sort of no constructor meets coreOK and FnHyp and has its value model, kernel-checked, and that model meets the items of the first; for another head or number of sorts the same construction is the argument). No entry of rows.toml (rows, cases, also_refused, split, [C3]) is refused or parameter because of it", leaves = "no construct depends on it" },
@@ -309,6 +309,12 @@ items = [
   "theorem kinds (invariants, determinism, noninterference), certificates, the symbolic layer: taught later as uses of the core, each when its interface is stable. All-path reachability over Step (Reachability.AllPath) is in the cone, as the imp consumer's statement is written with it",
 ]
 
+[release_evidence]
+constructs = "L, last green at 317f0b5cc for the construct table checks (job 20261124-033730-q-kkpin3). Counts and fixture citations below come from that table. A applies only to the standard fixture hashes and the assertions of the stage 2 tests listed in DONE-0's 2026-11-27 land amendment. Old kk_sha values and citations of test/TieKk* and test/TotalsAgreeKk are historical (retired at 253223ff2f)."
+teaching = "L, last green at c7292205b for the completion gate's review of the layer prose, including the F10 correction (GATE-DONE §6.1). Review of all subsequent layer changes (last green: unknown)."
+imp_record = "INTEG2 job 20261123-121806-q-integ2, release rows examples, axioms-refkimp and axioms-sumspec, and integration pins-kimp. See DONE-0's 2026-11-27 land amendment for the run record."
+kk_record = "KKPIN phase 2, rows/user.log, pins-kk.log, axioms-refkk.log and axioms-kkinst.log. The consumer (C10.4) and kk_step (C10.2) are red at 80348a7d09. See DONE-0's 2026-11-27 land amendment for the run record."
+
 # A cell of the release scoreboard (designs/DONE-0-definition-of-done.md section 3: a row of
 # `scoreboard_rows` by a column of `scoreboard_columns`) with the theorem that meets it and how that
 # theorem is checked. A cell is not an entry of the review cone: its theorem is a use of the core,
@@ -318,11 +324,12 @@ row = "KORE in K"
 column = "consumer"
 criterion = "DONE-0 C10 part 4 (reading R-6): encDef at ref-kimp's semantics by computation, and one concrete imp configuration whose successor succs_sound gives as a named Step"
 theorem = "KCore.KK.KimpInst.step_named"
+land = "L, not checked on land; last green at cc8e2b5c93"
 statement = "Step (RefKimp.defn.sem.withHooks HookParams.none) ⟨x₀, x₀_sorted⟩ ⟨y₀, y₀_sorted⟩"
 file = "kcore-spec/examples/ref-kk/User/KimpInst.lean"
 through = [
   "KCore.KK.KimpInst.encDef_kimp : encDef RefKimp.defn.sem = some E₀",
-  "KCore.KK.KimpInst.succs_at : Eval KK.c₀ 510 [embD E₀, t₀] (some r₀)",
+  "KCore.KK.KimpInst.succs_at : Eval KK.c₀ 531 [embD E₀, t₀] (some r₀)",
   "KCore.KK.succs_sound (kcore-spec/examples/ref-kk/User/KkThree.lean)",
 ]
 meaning = "x₀ is kimp's configuration `while (!($n <= 0)) { $s = $s + $n; $n = $n + -1; }` before .K, with $n ↦ 3, $s ↦ 0 and the counter 0 (the loop of K's claim sum-spec at N = 3, S = 0); y₀ is the loop unfolded by the rule while, the store and the counter unchanged. E₀, x₀, y₀, t₀ and r₀ are literals, and the statements of encDef_kimp, succs_at and step_named name no encoding of a configuration and no embedding of a term or of a result"
@@ -336,6 +343,7 @@ row = "imp"
 column = "consumer"
 criterion = "DONE-0 C9 part 5: the statement k2lean generates from K's claim sum-spec equals the statement of the claim's KORE sentence fixed beforehand, the stronger statement fixed beforehand from the claim's text is proved about the package's Step with no hypothesis on the functions, and one concrete configuration meets its hypotheses"
 theorem = "RefKimp.Claims.sum_spec_holds"
+land = "L, not checked on land; last green at c93a7f5ad4"
 statement = "Expected.«sum-spec»"
 file = "kcore-spec/examples/ref-kimp/User/SumSpecHolds.lean"
 through = [
@@ -356,6 +364,7 @@ row = "imp"
 column = "coreOK"
 criterion = "DONE-0 C9 part 2: coreOK_defn kernel-checked in the package"
 theorem = "RefKimp.coreOK_defn"
+land = "L, not checked on land; last green at c93a7f5ad4"
 statement = "defn.sem.coreOK = true"
 file = "kcore-spec/examples/ref-kimp/RefKimp/Sound.lean"
 through = [
@@ -372,6 +381,7 @@ row = "imp"
 column = "statements"
 criterion = "DONE-0 C9 part 3, consistent: the theory has a model for every interpretation H, with no hypothesis on the functions"
 theorem = "RefKimp.consistent"
+land = "L, not checked on land; last green at c93a7f5ad4"
 statement = "∀ H : HookParams, Consistent (defn.sem.withHooks H)"
 file = "kcore-spec/examples/ref-kimp/RefKimp/FnHyp.lean"
 through = [
@@ -389,6 +399,7 @@ row = "imp"
 column = "statements"
 criterion = "DONE-0 C9 part 3, sound_at: every step of Step is a theorem of Γ, concluding Consistent, for every interpretation H"
 theorem = "RefKimp.sound_at"
+land = "L, not checked on land; last green at c93a7f5ad4"
 statement = "∀ (H : HookParams) (x y : Config (defn.sem.withHooks H)) (_hs : Step (defn.sem.withHooks H) x y), Consistent (defn.sem.withHooks H) ∧ (Γ (defn.sem.withHooks H) ⊧ (den (defn.sem.withHooks H) x.val ⇒ KoreAML.sNext (den (defn.sem.withHooks H) y.val)))"
 file = "kcore-spec/examples/ref-kimp/RefKimp/FnHyp.lean"
 through = [
@@ -406,6 +417,7 @@ row = "imp"
 column = "statements"
 criterion = "DONE-0 C9 part 3, complete_at: where the evaluations the step at x reads have results, every successor of x is one of a list holding Step's successors, concluding Consistent, for every interpretation H"
 theorem = "RefKimp.complete_at"
+land = "L, not checked on land; last green at c93a7f5ad4"
 statement = "∀ (H : HookParams) (x : Config (defn.sem.withHooks H)) (_hd : StepDecided (defn.sem.withHooks H) x.val) (ys : List GroundTerm) (_hys : ∀ y : Config (defn.sem.withHooks H), Step (defn.sem.withHooks H) x y → y.val ∈ ys), Consistent (defn.sem.withHooks H) ∧ ((Γ (defn.sem.withHooks H) ∪ Γstep (defn.sem.withHooks H)) ⊧ (den (defn.sem.withHooks H) x.val ⇒ KoreAML.allNext (KoreAML.disjList (ys.map (den (defn.sem.withHooks H))))))"
 file = "kcore-spec/examples/ref-kimp/RefKimp/FnHyp.lean"
 through = [
@@ -423,6 +435,7 @@ row = "imp"
 column = "statements"
 criterion = "DONE-0 C9 part 3, run_exact: at a fuel where nothing ran out, with the step's closure every successor of x is one successorsN lists, and each one it lists is a successor of x in every model of Γ, concluding Consistent, for every interpretation H"
 theorem = "RefKimp.run_exact"
+land = "L, not checked on land; last green at c93a7f5ad4"
 statement = "∀ (H : HookParams) {n : Nat} {x : Config (defn.sem.withHooks H)} (_hfu : CExec.outOfFuel (defn.sem.withHooks H) n x.val = false), Consistent (defn.sem.withHooks H) ∧ ((Γ (defn.sem.withHooks H) ∪ Γstep (defn.sem.withHooks H)) ⊧ (den (defn.sem.withHooks H) x.val ⇒ KoreAML.allNext (KoreAML.disjList ((CExec.successorsN (defn.sem.withHooks H) n x.val).map (den (defn.sem.withHooks H)))))) ∧ ∀ y ∈ CExec.successorsN (defn.sem.withHooks H) n x.val, (Γ (defn.sem.withHooks H) ⊧ (den (defn.sem.withHooks H) x.val ⇒ KoreAML.sNext (den (defn.sem.withHooks H) y)))"
 file = "kcore-spec/examples/ref-kimp/RefKimp/FnHyp.lean"
 through = [
@@ -440,6 +453,7 @@ row = "imp"
 column = "admitted interpretations"
 criterion = "DONE-0 C9 part 4: every [total] function of the definition is Total for every interpretation H, no exception claimed"
 theorem = "RefKimp.totals_withHooks"
+land = "L, not checked on land; last green at c93a7f5ad4"
 statement = "(H : HookParams) : ∀ f fn, (c.withHooks H).lookupFn f = some fn → fn.total = true → Total (c.withHooks H) f"
 file = "kcore-spec/examples/ref-kimp/RefKimp/Facts/Terminates.lean"
 through = [
@@ -458,6 +472,7 @@ row = "KORE in K"
 column = "coreOK"
 criterion = "DONE-0 C10 part 1: coreOK_defn kernel-checked in the package"
 theorem = "RefKk.coreOK_defn"
+land = "L, not checked on land; last green at cc8e2b5c93"
 statement = "defn.sem.coreOK = true"
 file = "kcore-spec/examples/ref-kk/RefKk/CoreOK.lean"
 through = [
@@ -475,6 +490,7 @@ row = "KORE in K"
 column = "statements"
 criterion = "DONE-0 C10 part 2: succs_sound, succs_stuck and succs_complete at d.withHooks HookParams.none, with the hypotheses execReady d and encDef d = some E, and for completeness CoherentAll (d₀ d) and succs having a value at x"
 theorem = "KCore.KK.kk_step"
+land = "L, not checked on land; last green at cc8e2b5c93"
 statement = "SuccsSound sig ∧ SuccsStuck sig ∧ SuccsComplete sig"
 file = "kcore-spec/examples/ref-kk/User/KkThree.lean"
 through = [
@@ -482,7 +498,7 @@ through = [
   "KCore.KK.succs_stuck : SuccsStuck sig",
   "KCore.KK.succs_complete : SuccsComplete sig",
 ]
-meaning = "SuccsSound, SuccsStuck and SuccsComplete are the propositions of kcore-spec/KcoreSpec/KKStatements.lean, each over every d and E with CExec.execReady d = true and S.encDef d = some E, at d₀ d, SuccsComplete also under CoherentAll (d₀ d); sig = ⟨RefKk.defn.sem, 510, emb, embD, embSt, enc, encDef⟩"
+meaning = "SuccsSound, SuccsStuck and SuccsComplete are the propositions of kcore-spec/KcoreSpec/KKStatements.lean, each over every d and E with CExec.execReady d = true and S.encDef d = some E, at d₀ d, SuccsComplete also under CoherentAll (d₀ d); sig = ⟨RefKk.defn.sem, 531, emb, embD, embSt, enc, encDef⟩"
 checked_by = [
   "test/pins-kk.sh (test/release.sh, step pins-kk): the three statements, kk_step and sig's fields pinned in test/PinsKk.lean on the package kcore gen --core writes for kore.k, with ref-kk's User modules up to User.KkThree",
   "examples/run.sh with ref-kk selected (test/release.sh, step examples): gen/build.sh examples/ref-kk ... User.KkThree",
@@ -493,6 +509,7 @@ row = "KORE in K"
 column = "statements"
 criterion = "DONE-0 C10 part 8: consistent for kore.k's semantics at HookParams.none, by consistent_of with FnDet and FnSolves proved"
 theorem = "KK.consistent"
+land = "L, not checked on land; last green at cc8e2b5c93"
 statement = "Consistent (defn.sem.withHooks HookParams.none)"
 file = "kcore-spec/examples/ref-kk/User/Consistent.lean"
 through = [

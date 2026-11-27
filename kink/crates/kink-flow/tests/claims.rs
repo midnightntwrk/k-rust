@@ -82,9 +82,9 @@ struct Answers<'a> {
 
 /// The answers of an implementation that agrees with the definition everywhere.
 const RIGHT: Answers<'static> = Answers {
-    print: r#"{"end": "final", "cells": {"out": "3", "seen": ".Set"}}"#,
-    seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(1) SetItem(2)"}}"#,
-    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
+    print: r#"{"end": "final", "readings": [], "cells": {"out": "3", "seen": ".Set"}}"#,
+    seen: r#"{"end": "final", "readings": [], "cells": {"out": "5", "seen": "SetItem(1) SetItem(2)"}}"#,
+    fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
 };
 
 /// An implementation `name`, the script `<name>.sh` beside the flow
@@ -154,7 +154,7 @@ fn a_view_waiver_is_a_claim_about_one_verdict() {
     const OFF: &str = "[[waiver]]\ncheck = \"view\"\nimplementation = \"off\"\nprogram = \
                        \"print\"\nview = \"out\"\ncites = \"KC3-C\"\nreason = \"it prints one more\"\n";
     let wrong = Answers {
-        print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "4", "seen": ".Set"}}"#,
         ..RIGHT
     };
     // Without the waiver, the difference is a finding.
@@ -234,7 +234,7 @@ fn a_view_waiver_is_a_claim_about_one_verdict() {
 
     // A comparison of nothing is `not-compared` (status 2), which the waiver leaves as it is.
     let empty = Answers {
-        print: r#"{"end": "final", "cells": {}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {}}"#,
         ..RIGHT
     };
     let inline = implementation(&dir, "off", empty, OFF).replace(
@@ -366,17 +366,17 @@ fn full_row<'d>(document: &'d Value, name: &str, program: &str) -> &'d Value {
 /// its unit twice (`.Set .Set`), a set in another order. Each is the definition's value, so
 /// k-rust's canonical form makes it one term with the definition's end.
 const RESPELLED: Answers<'static> = Answers {
-    print: r#"{"end": "final", "cells": {"out": "3", "seen": ".Set .Set"}}"#,
-    seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
-    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
+    print: r#"{"end": "final", "readings": [], "cells": {"out": "3", "seen": ".Set .Set"}}"#,
+    seen: r#"{"end": "final", "readings": [], "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
+    fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
 };
 
 /// Answers that differ from the definition on every program, at `<out>`, `<seen>` and the
 /// reason.
 const OTHER: Answers<'static> = Answers {
-    print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
-    seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(1)"}}"#,
-    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 5\""}}"#,
+    print: r#"{"end": "final", "readings": [], "cells": {"out": "4", "seen": ".Set"}}"#,
+    seen: r#"{"end": "final", "readings": [], "cells": {"out": "5", "seen": "SetItem(1)"}}"#,
+    fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail 5\""}}"#,
 };
 
 /// A `[[check]]` compares its subjects' values of its projection on each program: the subjects
@@ -468,8 +468,8 @@ fn a_check_partitions_its_subjects_by_the_value_they_give() {
 fn a_function_left_in_an_answer_makes_it_different() {
     let dir = scratch("unevaluated");
     let unevaluated = Answers {
-        print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
-        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
+        fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
         ..RIGHT
     };
     let flow = format!(
@@ -540,7 +540,7 @@ fn a_function_left_in_an_answer_makes_it_different() {
 fn a_check_flags_the_specification_apart_and_reads_its_waivers() {
     let dir = scratch("check-waivers");
     let seven = Answers {
-        print: r#"{"end": "final", "cells": {"out": "7", "seen": ".Set"}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "7", "seen": ".Set"}}"#,
         ..RIGHT
     };
     let waiver = |name: &str, program: &str| {
@@ -675,7 +675,7 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
         ..RIGHT
     };
     let reasonless = Answers {
-        fail: r#"{"end": "rejected", "refused": {"end": "failed"}}"#,
+        fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed"}}"#,
         ..RIGHT
     };
     let flow = format!(
@@ -723,11 +723,11 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
 fn a_check_compares_its_implementations_where_the_definition_has_no_end() {
     let dir = scratch("check-no-end");
     let other = Answers {
-        seen: r#"{"end": "final", "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
+        seen: r#"{"end": "final", "readings": [], "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
         ..RIGHT
     };
     let exhausted = Answers {
-        seen: r#"{"end": "exhausted", "reason": "out of fuel"}"#,
+        seen: r#"{"end": "exhausted", "readings": [], "reason": "out of fuel"}"#,
         ..RIGHT
     };
     let flow = format!(
@@ -1065,6 +1065,176 @@ fn class<'d>(document: &'d Value, program: &str) -> &'d Value {
         .unwrap_or_else(|| panic!("{program}: {document:#}"))["class"]
 }
 
+/// A definition with a set cell (`<seen>`, which `add N ;` grows), a map cell (`<env>`, which
+/// `put K V ;` binds) and a refused end whose reason is a set, so that an answer can state a set
+/// or map concatenation that has no value.
+const BAGS_K: &str = r#"
+module BAGS-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "add" Int ";" Stmt [symbol(add)]
+                | "put" Int Int ";" Stmt [symbol(put)]
+                | "end" [symbol(end)]
+                | "fail" [symbol(fail)]
+endmodule
+
+module BAGS
+  imports BAGS-SYNTAX
+  imports BASIC-K
+  imports SET
+  imports MAP
+  imports INT
+  imports BOOL
+  configuration <T> <k> $PGM:Stmt </k> <seen> .Set </seen> <env> .Map </env> </T>
+
+  rule [add]: <k> add I ; S => S ... </k> <seen> X => X SetItem(I) </seen>
+  rule [put]: <k> put A B ; S => S ... </k> <env> M => M [ A <- B ] </env>
+  rule [end]: <k> end => .K ... </k>
+
+  syntax Bool ::= done(TCell) [function, total, symbol(done)]
+  rule done(<T> <k> .K </k> _:SeenCell _:EnvCell </T>) => true
+  rule done(_) => false [owise]
+
+  syntax Bool ::= failed(TCell) [function, total, symbol(failed)]
+  rule failed(<T> <k> fail </k> _:SeenCell _:EnvCell </T>) => true
+  rule failed(_) => false [owise]
+
+  syntax Set ::= why(TCell) [function, symbol(why)]
+  rule why(<T> <k> fail </k> _:SeenCell _:EnvCell </T>) => SetItem(7)
+endmodule
+"#;
+
+/// A SET or MAP concatenation two of whose operands certainly share an element or a key has no
+/// value (kk:t35-set-concat-overlap), so an answer that states one is no value of the cell: the
+/// comparison is `different`, its difference's `no_value` naming the concatenation, what its
+/// operands share and the answer, whether the duplicate is a set's element or a map's key, in a
+/// cell or in a refusal's reason. Two answers that state the same such term are different too,
+/// never one canonical form. The same answers without the duplicate (a set written in another
+/// order) agree.
+#[test]
+fn an_answer_whose_set_or_map_shares_an_element_has_no_value() {
+    let dir = scratch("no-value");
+    fs::write(dir.join("bags.k"), BAGS_K).unwrap();
+    let head = "[spec]\nentry = \"bags.k\"\nmain_module = \"BAGS\"\nsyntax_module = \
+                \"BAGS-SYNTAX\"\n\n[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
+                [[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"why\"\n\n\
+                [[program]]\nid = \"bags\"\ntext = \"add 1 ; add 2 ; put 1 2 ; end\"\n\n\
+                [[program]]\nid = \"fail\"\ntext = \"fail\"\n\n[[projection]]\nname = \
+                \"cells\"\ncompare = [\"seen\", \"env\"]\n\n[[projection]]\nname = \
+                \"accepts\"\nkind = \"accepts\"\n\n";
+    let subject = |name: &str, seen: &str, env: &str, reason: &str| {
+        let script = format!("{name}.sh");
+        fs::write(
+            dir.join(&script),
+            format!(
+                "req=$(cat)\ncase \"$req\" in\n  *'\"$text\":\"fail\"'*) printf '%s\\n' \
+                 '{{\"end\": \"rejected\", \"readings\": [], \"refused\": {{\"end\": \
+                 \"failed\", \"reason\": \"{reason}\"}}}}' ;;\n  *) printf '%s\\n' '{{\"end\": \
+                 \"final\", \"readings\": [], \"cells\": {{\"seen\": \"{seen}\", \"env\": \
+                 \"{env}\"}}}}' ;;\nesac\n"
+            ),
+        )
+        .unwrap();
+        format!(
+            "[[implementation]]\nname = \"{name}\"\ngiven = \"inputs\"\ncommand = [\"sh\", \
+             \"{script}\"]\nviews = [{{ projection = \"accepts\" }}, {{ projection = \
+             \"cells\" }}]\n\n"
+        )
+    };
+    let flow = format!(
+        "{}{}{}{}{}{}",
+        subject("right", "SetItem(2) SetItem(1)", "1 |-> 2", "SetItem(7)"),
+        subject(
+            "twice",
+            "SetItem(1) SetItem(1) SetItem(2)",
+            "1 |-> 2",
+            "SetItem(7) SetItem(7)"
+        ),
+        subject(
+            "again",
+            "SetItem(1) SetItem(1) SetItem(2)",
+            "1 |-> 2",
+            "SetItem(7) SetItem(7)"
+        ),
+        subject(
+            "rebound",
+            "SetItem(1) SetItem(2)",
+            "1 |-> 2 1 |-> 3",
+            "SetItem(7)"
+        ),
+        check("pair", "cells", "[\"twice\", \"again\"]", ""),
+        check("all", "cells", "\"all\"", ""),
+    );
+    let (document, status) = compare_flow(&dir, head, &flow, &[]);
+    assert_eq!(status, EXIT_NO, "{document:#}");
+    assert_eq!(
+        entry(&document, "right", "bags", "cells")["verdict"],
+        "equal",
+        "{document:#}"
+    );
+    let twice = entry(&document, "twice", "bags", "cells");
+    assert_eq!(twice["verdict"], "different", "{document:#}");
+    assert_eq!(
+        twice["difference"]["no_value"],
+        "no value: `_Set_` shares `SetItem ( 1 )` in the implementation's answer",
+        "{document:#}"
+    );
+    assert!(
+        twice["difference"].get("unevaluated").is_none(),
+        "{document:#}"
+    );
+    let rebound = entry(&document, "rebound", "bags", "cells");
+    assert_eq!(
+        json!([
+            rebound["verdict"],
+            rebound["difference"]["cell"],
+            rebound["distance"]
+        ]),
+        json!(["different", "env", {"differing_cells": 1, "compared_cells": 2}]),
+        "{document:#}"
+    );
+    assert_eq!(
+        rebound["difference"]["no_value"],
+        "no value: `_Map_` shares `1` in the implementation's answer",
+        "{document:#}"
+    );
+    // Two answers stating one term with no value are two classes, not one.
+    let pair = check_row(&document, "pair", "bags");
+    assert_eq!(
+        json!([pair[0], pair[1]]),
+        json!(["does-not-hold", [["twice"], ["again"]]]),
+        "{document:#}"
+    );
+    assert_eq!(
+        full_row(&document, "pair", "bags")["detail"]["difference"]["no_value"],
+        "no value: `_Set_` shares `SetItem ( 1 )` in the first answer",
+        "{document:#}"
+    );
+    let refused = &full_row(&document, "pair", "fail")["detail"]["difference"];
+    assert_eq!(
+        json!([refused["at"], refused["no_value"]]),
+        json!([
+            "refused",
+            "no value: `_Set_` shares `SetItem ( 7 )` in the first answer"
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        check_row(&document, "all", "bags")[1],
+        json!([
+            ["specification", "right"],
+            ["twice"],
+            ["again"],
+            ["rebound"]
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        check_row(&document, "all", "fail")[1],
+        json!([["specification", "right", "rebound"], ["twice"], ["again"]]),
+        "{document:#}"
+    );
+}
+
 /// The row of `implementation` on `program`.
 #[track_caller]
 fn row<'d>(document: &'d Value, implementation: &str, program: &str) -> &'d Value {
@@ -1196,32 +1366,92 @@ mod kink_tier {
         assert!(!section.contains("compare.pair"), "{section}");
     }
 
-    /// `dir`'s definition with two more programs the definition gives no end: `pow -1 ;`, a power
-    /// at a negative exponent, at which a strict run stops (the open point `int-pow-negative`),
-    /// and `spin ;`, which never ends, so the clock (500 ms, the work budget too large to bind
-    /// first) stops it on every host. Each implementation here answers both as it answers
-    /// `fail 4`.
+    /// An answer's `readings` decide no verdict, so the lock records none: a `[[compare.verdict]]`
+    /// row's `difference` is the difference without them and a `[[compare.check]]` row records
+    /// no difference. Two runs whose answers differ only in their readings write the same
+    /// section, byte for byte, and `--locked` finds the second unchanged, while its document
+    /// carries both sides' readings in each difference (`definition`/`implementation` in a view's,
+    /// `first`/`second` in a check's `kink-answers/1`).
+    #[test]
+    #[ignore = "kink"]
+    fn readings_alone_never_move_the_lock() {
+        const READING: &str = "kk:t440-hookless-token-dv#distinct-elements";
+        let dir = scratch("readings-lock");
+        let lock = dir.join("kink.lock");
+        let lock_arg = lock.to_str().unwrap().to_owned();
+        let read = [OTHER.print, OTHER.seen, OTHER.fail].map(|answer| {
+            answer.replace(
+                "\"readings\": []",
+                &format!("\"readings\": [\"{READING}\"]"),
+            )
+        });
+        let read = Answers {
+            print: &read[0],
+            seen: &read[1],
+            fail: &read[2],
+        };
+        let flow = |b: Answers<'_>| {
+            format!(
+                "{}{}{}",
+                subject(&dir, "a", RIGHT, ""),
+                subject(&dir, "b", b, ""),
+                check("legs", "out", "[\"a\", \"b\"]", ""),
+            )
+        };
+        let (written, status) = checked(&dir, &flow(OTHER), &["--lock", &lock_arg]);
+        assert_eq!(written["lock"]["status"], "created", "{written:#}");
+        let recorded = fs::read_to_string(&lock).unwrap();
+        assert!(recorded.contains("\ndifference = "), "{recorded}");
+        assert!(!recorded.contains("readings"), "{recorded}");
+
+        // The same answers but for `b`'s readings: each difference now carries both lists.
+        let (locked, again) = checked(&dir, &flow(read), &["--lock", &lock_arg, "--locked"]);
+        assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
+        assert_eq!(again, status, "{locked:#}");
+        assert_eq!(
+            entry(&locked, "b", "print", "out")["difference"]["readings"],
+            json!({"definition": [], "implementation": [READING]}),
+            "{locked:#}"
+        );
+        assert_eq!(
+            full_row(&locked, "legs", "print")["detail"]["difference"]["readings"],
+            json!({"first": [], "second": [READING]}),
+            "{locked:#}"
+        );
+        let (rewritten, _) = checked(&dir, &flow(read), &["--lock", &lock_arg]);
+        assert_eq!(rewritten["lock"]["status"], "unchanged", "{rewritten:#}");
+        assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
+    }
+
+    /// `dir`'s definition with two more programs the definition gives no end: `splice -1 ;`, which
+    /// writes `lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))` to `<out>`, a nonempty replacement
+    /// at a negative index whose end is below the length, at which a run stops in either reading
+    /// mode (the undecided open point `bytes-negative-start`), and `spin ;`, which never ends, so
+    /// the clock (500 ms, the work budget too large to bind first) stops it on every host. Each
+    /// implementation here answers both as it answers `fail 4`.
     fn no_end_head(dir: &Path) -> String {
         let k = CLAIMS_K
+            .replace("  imports STRING\n", "  imports STRING\n  imports BYTES\n")
             .replace(
                 "| \"fail\" Int [symbol(fail)]",
-                "| \"fail\" Int [symbol(fail)]\n                | \"pow\" Int \";\" \
-                 [symbol(pow)]\n                | \"spin\" \";\" [symbol(spin)]",
+                "| \"fail\" Int [symbol(fail)]\n                | \"splice\" Int \";\" \
+                 [symbol(splice)]\n                | \"spin\" \";\" [symbol(spin)]",
             )
             .replace(
                 "  rule [add]:",
-                "  rule [pow]: <k> pow I ; => .K ... </k> <out> _ => 2 ^Int I </out>\n  rule \
+                "  rule [splice]: <k> splice I ; => .K ... </k> <out> _ => \
+                 lengthBytes(replaceAtBytes(b\"abc\", I, b\"xy\")) </out>\n  rule \
                  [spin]: <k> spin ; => spin ; ... </k>\n  rule [add]:",
             );
         fs::write(dir.join("claims.k"), k).unwrap();
         format!(
-            "{HEAD}{PROJECTIONS}[[program]]\nid = \"pow\"\ntext = \"pow -1 ;\"\n\n[[program]]\nid \
+            "{HEAD}{PROJECTIONS}[[program]]\nid = \"splice\"\ntext = \"splice -1 ;\"\n\n[[program]]\nid \
              = \"spin\"\ntext = \"spin ;\"\n\n[budget]\ntime_ms = 500\nmax_depth = 1000000000\n\
              work_factor = 1000000000000\n\n"
         )
     }
 
-    /// Where a strict run of the definition stops at an open point (`unknown`) or the clock stops
+    /// Where a run of the definition stops at an open point (`unknown`) or the clock stops
     /// it (`timeout`), the specification stands beside the classes (`no-end`, and `no-answer` for
     /// the clock, which gave no answer on this host) and the implementations of a check with two
     /// of them are compared. In the lock a row resting on a run that gave no answer (the
@@ -1230,7 +1460,7 @@ mod kink_tier {
     /// host's runs give, and the section is stale.
     #[test]
     #[ignore = "kink"]
-    fn a_check_where_a_strict_run_stops_or_the_clock_does() {
+    fn a_check_where_a_run_stops_or_the_clock_does() {
         let dir = scratch("check-stops");
         let lock = dir.join("kink.lock");
         let lock_arg = lock.to_str().unwrap().to_owned();
@@ -1245,12 +1475,12 @@ mod kink_tier {
         };
         let (document, _) = compare_flow(&dir, &head, &flow(RIGHT), &["--lock", &lock_arg]);
         assert_eq!(
-            json!([class(&document, "pow"), class(&document, "spin")]),
+            json!([class(&document, "splice"), class(&document, "spin")]),
             json!(["unknown", "timeout"]),
             "{document:#}"
         );
         assert_eq!(
-            check_row(&document, "legs", "pow"),
+            check_row(&document, "legs", "splice"),
             json!([
                 "holds",
                 [["a", "b"]],
@@ -1292,7 +1522,7 @@ mod kink_tier {
         // `b` now ends where `a` rejects: on `spin`, whose definition run the clock stopped, the
         // split contradicts the record and replaces it.
         let ends = Answers {
-            fail: r#"{"end": "final", "cells": {"out": "0", "seen": ".Set"}}"#,
+            fail: r#"{"end": "final", "readings": [], "cells": {"out": "0", "seen": ".Set"}}"#,
             ..RIGHT
         };
         let (moved, status) =

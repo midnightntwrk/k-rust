@@ -1,5 +1,5 @@
 import KcoreSpec.KKEncDef
-import KcoreSpec.Statements
+import KcoreSpec.CollExecCmd
 import KcoreSpec.Parse
 
 /-!
@@ -177,7 +177,7 @@ def kkOut : Option (Option GroundTerm) → KkOut
   | some (some v) => .other v
 
 /-- kore.k's `succs` at `E` and the configuration `x`, at `K₀` (`K0`, symbol `succs`). -/
-def kkAt (K0 : Semantics) (succs : Sym) (E : D) (x : GroundTerm) : KkOut :=
+def kkAt (K0 : CExec.Ready) (succs : Sym) (E : D) (x : GroundTerm) : KkOut :=
   kkOut (CExec.evalF K0 Exec.fuel succs [embD E, emb (enc x)])
 
 /-- What the object side gives at a configuration: successors; none, where no rule applies (every
@@ -191,11 +191,11 @@ def dedup (l : List GroundTerm) : List GroundTerm :=
 def sameSet (a b : List GroundTerm) : Bool :=
   a.all (fun v => b.any (Exec.same v ·)) && b.all (fun v => a.any (Exec.same v ·))
 
-def objAt (d0 : Semantics) (x : GroundTerm) : ObjOut :=
+def objAt (d0 : CExec.Ready) (x : GroundTerm) : ObjOut :=
   let ys := dedup (CExec.successorsN d0 Exec.fuel x)
   if CExec.outOfFuel d0 Exec.fuel x then .fuel ys
   else if !ys.isEmpty then .step ys
-  else if d0.rules.all fun r => (CExec.ruleMatches d0 Exec.fuel r x).all (·.2 == some false) then .noRule
+  else if d0.val.rules.all fun r => (CExec.ruleMatches d0 Exec.fuel r x).all (·.2 == some false) then .noRule
   else .undef
 
 /-- The verdict at a configuration: `agree` where `succs` gives `next` of the successors'
@@ -227,7 +227,7 @@ def verdict (o : ObjOut) (k : KkOut) : String × String :=
 /-- kore.k's `strictHook` at code `o` on the encoded arguments, against KCore's `hook f` at `d₀`
 (`(d₀ d).hookRes f vs = hook f vs`), encoded with `encR`. `derivedHook`'s symbols (`=/=Bool`) are
 compared through their nested form. -/
-def hookCase (K0 : Semantics) (strict : Sym) (f : Sym) (vs : List GroundTerm) : Bool × String :=
+def hookCase (K0 : CExec.Ready) (strict : Sym) (f : Sym) (vs : List GroundTerm) : Bool × String :=
   let want := emb (encR (hook f vs).join)
   let call := fun (o : Int) (as : GroundTerm) => CExec.evalF K0 Exec.fuel strict [.dv 3 (.int o), as]
   let got : Option (Option GroundTerm) := match opOf f, derivedHook f (encTs vs) with
@@ -265,7 +265,7 @@ def namesOf (c : Semantics) : Parse.Names :=
 
 /-- A ground pattern as a value of `c`: read as a term without variables, then evaluated
 (`CExec.evalT`). -/
-def valueOf (c : Semantics) (p : Kore.Pattern) : Except String (Option GroundTerm) := do
+def valueOf (c : CExec.Ready) (p : Kore.Pattern) : Except String (Option GroundTerm) := do
   let (t, vs) ← (Parse.term (namesOf c) [] p).mapError fun f => s!"{repr f.reason} {f.detail}"
   unless vs.isEmpty do throw "a pattern with variables"
   match CExec.evalT c Exec.fuel [] t with
@@ -281,12 +281,10 @@ partial def appHeads : Term → List Sym
   | _ => []
 
 /-- The conditions of `encodable` that fail, each with the names it fails at where it is C2
-(parameters without a collection form) or C3 (applied symbols with no reading). -/
+(parameters without a native form) or C3 (applied symbols with no reading). -/
 def outsideWhy (d : Semantics) : List String :=
   let nm := fun (f : Sym) => d.symName f
-  let params := (d.params.filter fun p => match p.impl.bind libCollOf, d.collOf p.sig.result with
-    | some (kd, _, _), some k => kindOf k.kind != some kd
-    | _, _ => true).map (nm ·.sig.name)
+  let params := (d.params.filter fun p => !paramOK d p).map (nm ·.sig.name)
   let heads := ((lhsTerms d ++ rhsTerms d).flatMap appHeads).eraseDups.filter (fun f =>
     (readApp d f (some []) (some [])).isNone)
   let rows : List (String × Bool × List String) := [("ovls", ovlsOK d, ([] : List String)), ("params", paramsOK d, params), ("apps", appsOK d, heads.map nm),

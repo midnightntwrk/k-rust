@@ -3,6 +3,7 @@ set -euo pipefail
 
 workspace=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$workspace/scripts/reference-memory-guard.sh"
+reference_use_gate_reading_mode
 reference_enter_whole_job "$@"
 source "$workspace/scripts/reference-pins.sh"
 source "$workspace/scripts/reference-cache.sh"
@@ -356,6 +357,16 @@ normalize_rule_substitution_keys() {
          else . end)'
 }
 
+# rpc_readings RESPONSE
+#   The readings a default-mode k-rust answer took, from its `readings` extension
+#   ({parameter, reading} objects on the result and on each next state): distinct
+#   `parameter=reading` pairs joined by commas, or `none`.
+rpc_readings() {
+  jq -r '[(.result? // {}) | objects | (.readings // []), ((.["next-states"] // []) | .[] | objects | (.readings // []))]
+    | add // [] | map("\(.parameter)=\(.reading)") | unique
+    | if length == 0 then "none" else join(",") end' "$1"
+}
+
 normalize_rpc_response() {
   local response=$1
   local input=$2
@@ -364,9 +375,13 @@ normalize_rpc_response() {
   # only on output, so the sort key canonicalizes them itself.
   # k-rust's `open-point` extension names the parameter at which an `aborted` execute stopped
   # (docs/compatibility.md, "Reading modes"); the reference has no such field, and the answer
-  # both sides give is `aborted` with its state, which is still compared.
+  # both sides give is `aborted` with its state, which is still compared. Its `readings`
+  # extension lists the readings of decided parameters a default-mode answer took (on the result
+  # and on each next state); the gate records them (rpc_readings) and compares the answer.
   local next_states='def canonical: walk(if type == "object" then to_entries | sort_by(.key) | from_entries else . end) | tojson;
-    (if (.result? | type) == "object" then del(.result["open-point"]) else . end)
+    (if (.result? | type) == "object" then del(.result["open-point"]) | del(.result.readings) else . end)
+    | (if (.result? | type) == "object" and (.result["next-states"]? | type) == "array"
+    then .result["next-states"] |= map(if type == "object" then del(.readings) else . end) else . end)
     | if (.result? | type) == "object" and (.result["next-states"]? | type) == "array"
     then .result["next-states"] |= sort_by(canonical) else . end'
   # N40 runs first: the N27 sort key includes the rule-substitution keys.
@@ -646,6 +661,7 @@ for reference_oracle in "${reference_oracles[@]}"; do
   fi
   for response in "${responses[@]}"; do
     echo "[$name:rpc:$oracle_name:$response] comparing JSON response"
+    echo "[$name:rpc:$response] readings taken: $(rpc_readings "$work/rust-$response.json")"
     oracle_exception=$(jq -c --arg oracle "$oracle_name" --arg response "$response" \
       '(."oracle-exception" // [])[] |
        select(.oracle == $oracle and .response == $response)' <<<"$rpc")

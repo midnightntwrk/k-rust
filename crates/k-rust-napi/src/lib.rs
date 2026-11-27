@@ -48,9 +48,8 @@ use k_rust::{
     },
     kompile::{CompilationBackend, CompileError, CompileOptions, compile_loaded_definition},
     kore::{
-        json as kore_json,
-        parser::{parse_definition, parse_pattern},
-        printer::Printer as KorePrinter,
+        json as kore_json, parser::parse_definition, printer::Printer as KorePrinter,
+        validity::pattern_from_text,
     },
     outer::{
         LoadOptions, ResolvedSource, SourceResolver, load_with_options, normalize_virtual_path,
@@ -489,10 +488,12 @@ pub fn print_kast_native(json: String) -> Result<String> {
     KastPrinter::new().try_print_term(&term).map_err(napi_error)
 }
 
-/// Convert a textual KORE pattern into canonical text and KORE JSON v1.
+/// Convert a textual KORE pattern into canonical text and KORE JSON v1. A text that is no KORE
+/// text (a string literal that writes a character outside printable ASCII as itself) is refused
+/// (`kore::validity::pattern_from_text`), as JSON, which keeps no spelling, could not refuse it.
 #[napi]
 pub fn parse_kore_native(source: String, width: Option<u32>) -> Result<NativeSerializedTerm> {
-    let pattern = parse_pattern(&source).map_err(napi_error)?;
+    let pattern = pattern_from_text(&source).map_err(napi_error)?;
     Ok(NativeSerializedTerm {
         text: kore_printer(width).print_pattern(&pattern),
         json: kore_json::to_string(&pattern).map_err(napi_error)?,
@@ -668,7 +669,7 @@ impl NativeKoreDefinition {
     /// (100 by default).
     #[napi]
     pub fn order_collections(&self, pattern: String, width: Option<u32>) -> Result<String> {
-        let mut pattern = parse_pattern(&pattern).map_err(napi_error)?;
+        let mut pattern = pattern_from_text(&pattern).map_err(napi_error)?;
         let laws = k_rust::kore::canonical::CollectionLaws::of(&self.definition);
         k_rust::kore::canonical::order_collections(&mut pattern, &laws);
         Ok(kore_printer(width).print_pattern(&pattern))
@@ -785,12 +786,19 @@ pub fn entry_ruling_status_native(entry_dir: String) -> Result<Option<String>> {
 }
 
 /// The end the native control in `control_dir` states in its `end.toml`
-/// (`krs/semantics/kore/native/README.md`, "Controls"), read by the reader of
-/// `entry_expected_ends_native`, as a JSON record: `hypotheses`, the ids of its `readings` key in
-/// written order (`null` where it has none), and its `[end]`'s `kind`, `ids` and `finals`.
+/// (`krs/semantics/kore/native/README.md`, "Controls") under the set of hypotheses `readings`
+/// (none, the strict run, where absent), read by the reader of `entry_expected_ends_native`: the
+/// one `[[end]]` block whose `readings` are that set, compared as sets, as a JSON record:
+/// `hypotheses`, the block's `readings` in written order (`null` where it has none), and its
+/// end's `kind`, `ids` and `finals`. A set no block names is an error naming the control and the
+/// set.
 #[napi]
-pub fn control_expected_end_native(control_dir: String) -> Result<String> {
-    expected_ends::read_control_dir(Path::new(&control_dir)).map_err(napi_error)
+pub fn control_expected_end_native(
+    control_dir: String,
+    readings: Option<Vec<String>>,
+) -> Result<String> {
+    expected_ends::read_control_dir(Path::new(&control_dir), &readings.unwrap_or_default())
+        .map_err(napi_error)
 }
 
 /// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,
@@ -1409,4 +1417,72 @@ pub fn erratum_sentences_native(
             })
         })
         .collect()
+}
+
+/// One replacement of `replace_kore_attributes_native`: which list, and its new attributes.
+#[napi(object)]
+pub struct NativeAttributeEdit {
+    /// The module whose list, or one of whose sentences' list, is replaced; absent for the
+    /// definition's own list.
+    pub module: Option<String>,
+    /// The sentence at this position among the module's sentences, from 0, every kind counted.
+    pub index: Option<u32>,
+    /// With `name`, the kind of the sentence that declares it (a `KoreSentence` tag).
+    pub kind: Option<String>,
+    /// The sentence that declares this name: a sort, a symbol, an alias, or an import's module.
+    pub name: Option<String>,
+    /// The new attributes as a JSON array of KORE JSON version 1 terms, as a KORE definition JSON
+    /// document writes a list's `attributes`.
+    pub attributes: String,
+}
+
+/// The KORE definition `definition_text` with each edit's attribute list replaced by its
+/// attributes, printed by k-rust-kore's printer, and every byte outside the replaced lists
+/// unchanged (`kore::splice::replace_attributes_many`). A text that does not parse, an edit naming
+/// a module or sentence the text does not have, or naming no single list, two edits of one list,
+/// and attributes that are not KORE JSON terms are errors.
+#[napi]
+pub fn replace_kore_attributes_native(
+    definition_text: String,
+    edits: Vec<NativeAttributeEdit>,
+) -> Result<String> {
+    use k_rust::kore::splice::{AttributeEdit, AttributeTarget, SentenceSelector};
+    let edits = edits
+        .iter()
+        .map(|edit| {
+            let kind = edit
+                .kind
+                .as_deref()
+                .map(|tag| {
+                    query::SentenceKind::from_tag(tag)
+                        .ok_or_else(|| Error::from_reason(format!("unknown sentence kind {tag:?}")))
+                })
+                .transpose()?;
+            let target = match (edit.module.as_deref(), edit.index, edit.name.as_deref()) {
+                (None, None, None) if kind.is_none() => AttributeTarget::Definition,
+                (Some(module), None, None) if kind.is_none() => AttributeTarget::Module(module),
+                (Some(module), Some(index), None) if kind.is_none() => AttributeTarget::Sentence {
+                    module,
+                    sentence: SentenceSelector::Index(index as usize),
+                },
+                (Some(module), None, Some(name)) => AttributeTarget::Sentence {
+                    module,
+                    sentence: SentenceSelector::Named { kind, name },
+                },
+                _ => {
+                    return Err(Error::from_reason(
+                        "an attribute edit names the definition (no module), a module, a \
+                         module's sentence by index, or a module's sentence by name and \
+                         optional kind",
+                    ));
+                }
+            };
+            let attributes = k_rust::kore::definition_json::attributes_from_str(&edit.attributes)
+                .map_err(|error| {
+                Error::from_reason(format!("the attributes for the {target}: {error}"))
+            })?;
+            Ok(AttributeEdit { target, attributes })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    k_rust::kore::splice::replace_attributes_many(&definition_text, &edits).map_err(napi_error)
 }

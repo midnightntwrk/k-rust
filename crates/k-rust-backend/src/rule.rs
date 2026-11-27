@@ -1389,18 +1389,21 @@ pub enum ClassifiedAxiom {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AxiomError {
-    /// A rewrite axiom whose left side is neither an `\and` nor a term (a bare term `L` is read
-    /// as `\and(L, \top)`, [`classify_axiom`]).
-    MalformedRewrite,
     MalformedEquation,
     MalformedArgumentBinder,
     Unexpected,
     /// An equation whose `simplification` attribute stands beside a `priority` or `owise` mark:
     /// several numbers on an equation, which no catalogue entry rules.
     ConflictingPriorities(Vec<&'static str>),
-    /// A `priority` attribute whose string is no decimal numeral of digits only
-    /// (kk:t409-priority-not-numeral).
+    /// A `simplification` attribute whose string is neither empty nor a decimal numeral of
+    /// digits only.
     InvalidPriority(String),
+    /// A `priority` attribute that states no decimal numeral of digits only ([`PriorityForm`]):
+    /// the form of the registry row priority-not-a-numeral (kk:t409-priority-not-numeral). The
+    /// text is valid KORE; k-rust does not yet compute the steps its default `unstated` leaves
+    /// fixed (ticket krust-priority-unstated-follows) and refuses the axiom at load, naming the
+    /// row.
+    PriorityNotANumeral(PriorityForm),
     /// A stated number larger than [`MAX_RULE_PRIORITY`], which the wire does not carry exactly
     /// (ticket krust-priority-numbers); the text is valid KORE.
     UnsupportedPriority(String),
@@ -1424,6 +1427,7 @@ impl AxiomError {
             self,
             Self::ConflictingPriorities(_)
                 | Self::UnsupportedPriority(_)
+                | Self::PriorityNotANumeral(_)
                 | Self::EquationSeveralNumbers(_)
         )
     }
@@ -1440,9 +1444,6 @@ impl From<MalformedAttribute> for AxiomError {
 impl std::fmt::Display for AxiomError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::MalformedRewrite => {
-                formatter.write_str("the left-hand side of the rewrite is not an \\and pattern")
-            }
             Self::MalformedEquation => {
                 formatter.write_str("the equation does not have a shape the backend reads")
             }
@@ -1461,7 +1462,15 @@ impl std::fmt::Display for AxiomError {
             ),
             Self::InvalidPriority(value) => write!(
                 formatter,
-                "the priority '{value}' is no decimal numeral of digits only"
+                "the simplification priority '{value}' is no decimal numeral of digits only"
+            ),
+            Self::PriorityNotANumeral(form) => write!(
+                formatter,
+                "unsupported: {form}, which states no decimal numeral of digits only, so the \
+                 axiom's number is the registry row {}, whose steps k-rust does not compute \
+                 (ticket krust-priority-unstated-follows), and it refuses the axiom; the text is \
+                 valid KORE",
+                crate::registry_rows::PRIORITY_NOT_A_NUMERAL
             ),
             Self::UnsupportedPriority(value) => write!(
                 formatter,
@@ -1469,17 +1478,29 @@ impl std::fmt::Display for AxiomError {
                  number the wire carries exactly (ticket krust-priority-numbers); the text is \
                  valid KORE"
             ),
-            Self::EquationSeveralNumbers(numbers) => write!(
-                formatter,
-                "unsupported: the marks of an equation state the numbers {}, and no catalogue \
-                 entry rules an equation of several numbers (ticket equation-several-priorities); \
-                 the text is valid KORE",
-                numbers
+            Self::EquationSeveralNumbers(numbers) => {
+                let stated = numbers
                     .iter()
                     .map(u64::to_string)
                     .collect::<Vec<_>>()
-                    .join(", ")
-            ),
+                    .join(", ");
+                if numbers.len() == 2 && numbers.contains(&OWISE_NUMBER) {
+                    write!(
+                        formatter,
+                        "unsupported: the marks of an equation state the numbers {stated}: \
+                         owise beside another number is the registry row {}, whose policy \
+                         k-rust does not read, so it refuses the equation; the text is valid KORE",
+                        crate::registry_rows::EQUATION_OWISE_BESIDE_PRIORITY
+                    )
+                } else {
+                    write!(
+                        formatter,
+                        "unsupported: the marks of an equation state the numbers {stated}, and no \
+                         catalogue entry rules an equation of several numbers (ticket \
+                         equation-several-priorities); the text is valid KORE"
+                    )
+                }
+            }
             Self::InvalidConcreteness(text) => write!(
                 formatter,
                 "the concreteness constraint '{text}' is not a variable name and sort written \
@@ -1565,27 +1586,27 @@ pub fn classify_axiom(
         kore::Pattern::Rewrites { sort, left, right } => {
             let lhs = match left.as_ref() {
                 kore::Pattern::And { .. } => (**left).clone(),
-                // A bare term left side `L` is the left side `\and{S}(L, \top{S}())`: the rule
-                // with the term `L` and no requires. The two are one pattern: `\and` denotes the
-                // intersection of what its operands denote (introduction-to-matching-logic.tex
-                // :732-736, kk:t234-lhs-and-pred reason (1)) and `\top{S}` denotes the whole
-                // carrier of `S` (:679, :737-741, kk:t124-rule-lhs-top reason (2)), so `L` and
-                // `\and{S}(L, \top{S}())` denote the same set at every valuation; K's `#And`
-                // declares `#Top` its unit (kast.md:148, quoted by t234). A rewrite axiom states
-                // that every element its left side denotes at a valuation has a successor in its
-                // right side (kk:t02-step-successors reason (4); introduction-to-matching-logic
-                // .tex:1965-1970), so it reads its left side only through what it denotes: the
-                // two spellings are one axiom. The wrapped pattern is built here, at the
-                // rewrite's own sort `S`, so every later step reads the rule exactly as it reads
-                // the spelling with the conjunct `\top` written ([`ConditionSlot`]). Aliases are
+                // A bare left side `L`, of any shape, is the left side `\and{S}(L, \top{S}())`.
+                // The two are one pattern: `\and` denotes the intersection of what its operands
+                // denote (introduction-to-matching-logic.tex:732-736, kk:t234-lhs-and-pred
+                // reason (1)) and `\top{S}` denotes the whole carrier of `S` (:679, :737-741,
+                // kk:t124-rule-lhs-top reason (2)), so `L` and `\and{S}(L, \top{S}())` denote
+                // the same set at every valuation, whatever `L` is; K's `#And` declares `#Top`
+                // its unit (kast.md:148, quoted by t234). A rewrite axiom states that every
+                // element its left side denotes at a valuation has a successor in its right side
+                // (kk:t02-step-successors reason (4); introduction-to-matching-logic.tex
+                // :1965-1970), so it reads its left side only through what it denotes: the two
+                // spellings are one axiom, and must share one outcome. The wrapped pattern is
+                // built here, at the rewrite's own sort `S`, so every later step reads the rule
+                // exactly as it reads the spelling with the conjunct `\top` written
+                // ([`ConditionSlot`]): a left side the backend reads (a term) runs as its
+                // wrapped spelling runs, and one it does not read (a predicate, `\top`, `\or`, a
+                // binder, ...) is refused where and as its wrapped spelling is. Aliases are
                 // unfolded before an axiom is classified, so an application here is of a symbol.
-                // A bare left side of another shape (a predicate, `\top`, `\or`, a binder, ...)
-                // is refused as before; this reading covers term left sides only.
-                bare if is_term_pattern(bare) => kore::Pattern::And {
+                bare => kore::Pattern::And {
                     sort: sort.clone(),
                     arguments: vec![bare.clone(), kore::Pattern::Top { sort: sort.clone() }],
                 },
-                _ => return Err(AxiomError::MalformedRewrite),
             };
             let (rhs, existentials) = extract_existentials((**right).clone());
             Ok(Some(ClassifiedAxiom::Rewrite {
@@ -3224,7 +3245,10 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
         }
         TermKind::Variable(_) => CellIndex::Anything,
         TermKind::Application { symbol, .. }
-            if symbol.attributes.head_role() == HeadRole::Uninterpreted =>
+            if matches!(
+                symbol.attributes.head_role(),
+                HeadRole::Uninterpreted | HeadRole::Plain
+            ) =>
         {
             CellIndex::Anything
         }
@@ -4769,9 +4793,7 @@ fn computed_attributes<'a>(terms: impl IntoIterator<Item = &'a Term>) -> Compute
     for term in terms {
         term.visit_symbols(&mut |symbol| {
             result.contains_ac_symbols |= !symbol.attributes.algebraic_axioms().is_empty();
-            if symbol.attributes.symbol_type
-                == crate::term::SymbolType::Function(crate::term::FunctionType::Partial)
-            {
+            if symbol.attributes.owes_definedness() {
                 result.undefined_symbols.insert(symbol.name.clone());
             }
         });
@@ -5484,8 +5506,9 @@ fn rename_concreteness(
 
 /// The number a `priority` (or `simplification`) attribute's string states: a decimal numeral of
 /// digits only, compared as a number, a leading zero changing nothing
-/// (kk:t420-priority-numerals). Any other string states no number
-/// (kk:t409-priority-not-numeral). A number larger than [`MAX_RULE_PRIORITY`], the largest the
+/// (kk:t420-priority-numerals). Any other string states no number: [`AxiomError::InvalidPriority`]
+/// here, which a `priority` attribute never reaches, since [`priority_number`] refuses its other
+/// forms first, naming their registry row. A number larger than [`MAX_RULE_PRIORITY`], the largest the
 /// wire carries exactly, is valid KORE the backend does not run (ticket krust-priority-numbers).
 fn stated_number(value: &str) -> Result<u64, AxiomError> {
     if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -5498,9 +5521,78 @@ fn stated_number(value: &str) -> Result<u64, AxiomError> {
         .ok_or_else(|| AxiomError::UnsupportedPriority(value.to_owned()))
 }
 
+/// A `priority` attribute that states no decimal numeral of digits only: the forms of the registry
+/// row priority-not-a-numeral (kk:t409-priority-not-numeral, its [ruling.kore] and reason (4)),
+/// at which the axiom's number is unstated ([`AxiomError::PriorityNotANumeral`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PriorityForm {
+    /// One string argument that is not one or more of the digits 0 to 9 and nothing else, the
+    /// empty string included; a string that is no UTF-8 is written with replacement characters.
+    NotDigits(String),
+    /// Sort parameters, whatever the argument (`priority{S}("7")`).
+    SortParameters,
+    /// No argument, or several.
+    Arguments(usize),
+    /// One argument that is no string literal.
+    NotAString,
+}
+
+impl std::fmt::Display for PriorityForm {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotDigits(value) => write!(formatter, "the priority '{value}'"),
+            Self::SortParameters => {
+                formatter.write_str("a priority attribute with sort parameters")
+            }
+            Self::Arguments(count) => {
+                write!(formatter, "a priority attribute of {count} arguments")
+            }
+            Self::NotAString => {
+                formatter.write_str("a priority attribute whose argument is no string literal")
+            }
+        }
+    }
+}
+
+/// The number one `priority` attribute, the application `symbol(arguments)`, states: a decimal
+/// numeral of digits only, read by [`stated_number`]. Any other form is the registry row
+/// priority-not-a-numeral ([`PriorityForm`]), refused.
+fn priority_number(symbol: &kore::Symbol, arguments: &[kore::Pattern]) -> Result<u64, AxiomError> {
+    let refused = |form| Err(AxiomError::PriorityNotANumeral(form));
+    if !symbol.sort_parameters.is_empty() {
+        return refused(PriorityForm::SortParameters);
+    }
+    let [argument] = arguments else {
+        return refused(PriorityForm::Arguments(arguments.len()));
+    };
+    let kore::Pattern::String(value) = argument else {
+        return refused(PriorityForm::NotAString);
+    };
+    match value.as_utf8() {
+        Ok(text) if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) => {
+            stated_number(text)
+        }
+        Ok(text) => refused(PriorityForm::NotDigits(text.to_owned())),
+        Err(_) => refused(PriorityForm::NotDigits(
+            String::from_utf8_lossy(value.as_bytes()).into_owned(),
+        )),
+    }
+}
+
 impl RuleAttributes {
     pub fn parse(attributes: &kore::Attributes) -> Result<Self, AxiomError> {
-        let priorities = attributes.strings(KoreAttribute::Priority)?;
+        let priorities = attributes
+            .0
+            .iter()
+            .filter_map(|pattern| match pattern {
+                kore::Pattern::Application { symbol, arguments }
+                    if symbol.name == KoreAttribute::Priority.as_str() =>
+                {
+                    Some(priority_number(symbol, arguments))
+                }
+                _ => None,
+            })
+            .collect::<Result<Vec<u64>, _>>()?;
         let simplification_priority = attributes.string_or_empty(KoreAttribute::Simplification)?;
         let owise = attributes.has(KoreAttribute::Owise);
         // A simplification's number is its own attribute's; beside a priority or owise mark it
@@ -5516,14 +5608,7 @@ impl RuleAttributes {
             .collect::<Vec<_>>();
             return Err(AxiomError::ConflictingPriorities(present));
         }
-        let mut stated = BTreeSet::new();
-        for value in priorities {
-            stated.insert(if value.is_empty() {
-                UNSTATED_NUMBER
-            } else {
-                stated_number(value)?
-            });
-        }
+        let stated = priorities.into_iter().collect::<BTreeSet<_>>();
         let numbers = RuleNumbers { stated, owise };
         let priority = match simplification_priority {
             Some("") => DEFAULT_RULE_PRIORITY,
@@ -6198,11 +6283,12 @@ mod tests {
         }
     }
 
-    /// A bare left side that is no term is refused as before, with the error and message of a
-    /// left side that is not an `\and`; the same axioms with a bare term left side classify, so
-    /// the refusal's cause is the left side's shape.
+    /// A rewrite reads its left side only through what it denotes, so a bare left side that is
+    /// no term and its conjunction with `\top` give one result: the same classified axiom, whose
+    /// left side is the conjunction. Whatever a later step does with the wrapped left side, it
+    /// does with the bare one.
     #[test]
-    fn bare_non_term_rewrite_left_sides_are_refused_as_before() {
+    fn bare_non_term_rewrite_left_sides_classify_as_their_conjunction_with_top() {
         for left in [
             r"\top{S{}}()",
             r"\bottom{S{}}()",
@@ -6211,15 +6297,17 @@ mod tests {
             r"\not{S{}}(c{}())",
             r"\exists{S{}}(X:S{}, lhs{}(X:S{}))",
         ] {
-            let error = classify(&format!(
+            let bare = classify(&format!(
                 r"axiom{{}} \rewrites{{S{{}}}}({left}, rhs{{}}()) []"
-            ))
-            .expect_err(left);
-            assert_eq!(error, AxiomError::MalformedRewrite, "{left}");
-            assert_eq!(
-                error.to_string(),
-                r"the left-hand side of the rewrite is not an \and pattern",
-                "{left}"
+            ));
+            let wrapped = classify(&format!(
+                r"axiom{{}} \rewrites{{S{{}}}}(\and{{S{{}}}}({left}, \top{{S{{}}}}()), rhs{{}}()) []"
+            ));
+            assert_eq!(bare, wrapped, "{left}");
+            assert!(
+                matches!(&bare, Ok(Some(ClassifiedAxiom::Rewrite { lhs: kore::Pattern::And { arguments, .. }, .. }))
+                    if matches!(arguments.as_slice(), [_, kore::Pattern::Top { .. }])),
+                "{left}: {bare:?}"
             );
         }
         assert!(matches!(
@@ -6790,6 +6878,15 @@ mod tests {
             ),
             Err(AxiomError::EquationSeveralNumbers(vec![40, OWISE_NUMBER]))
         );
+        // The refusal of owise beside another number names its registry row; two stated
+        // numbers without owise are no row's point, and the refusal names none.
+        let owise = AxiomError::EquationSeveralNumbers(vec![40, OWISE_NUMBER]).to_string();
+        assert!(
+            owise.contains("registry row equation-owise-beside-priority"),
+            "{owise}"
+        );
+        let numbers = AxiomError::EquationSeveralNumbers(vec![40, 60]).to_string();
+        assert!(!numbers.contains("registry row"), "{numbers}");
         assert_eq!(
             classify(
                 r#"axiom{R} \implies{R}(\top{R}(), \equals{S{}, R}(f{}(), g{}()))
@@ -6841,7 +6938,69 @@ mod tests {
         }
         assert_eq!(
             rank(r#"priority{}("+40")"#),
-            Err(AxiomError::InvalidPriority("+40".into()))
+            Err(AxiomError::PriorityNotANumeral(PriorityForm::NotDigits(
+                "+40".into()
+            )))
+        );
+    }
+
+    /// Every form of a priority attribute that states no decimal numeral of digits only is the
+    /// registry row priority-not-a-numeral, whose default `unstated` k-rust does not yet compute
+    /// (ticket krust-priority-unstated-follows): the axiom is refused at load as valid KORE the
+    /// backend does not run, and the refusal names the row. Contrast: the numeral `"7"` ranks 7,
+    /// and the same attribute with sort parameters is the row's form too.
+    #[test]
+    fn a_priority_that_states_no_numeral_is_refused_naming_its_row() {
+        let rank = |attributes: &str| {
+            let source = format!(
+                r#"axiom{{}} \rewrites{{S{{}}}}(
+                    \and{{S{{}}}}(lhs{{}}(), \top{{S{{}}}}()), rhs{{}}()
+                ) [{attributes}]"#
+            );
+            match classify(&source) {
+                Ok(Some(ClassifiedAxiom::Rewrite { attributes, .. })) => Ok(attributes.priority),
+                Ok(other) => panic!("expected a rewrite rule: {other:?}"),
+                Err(error) => Err(error),
+            }
+        };
+        assert_eq!(rank(r#"priority{}("7")"#), Ok(7));
+        for (attributes, form) in [
+            (r#"priority{}("")"#, PriorityForm::NotDigits(String::new())),
+            (r#"priority{}("-1")"#, PriorityForm::NotDigits("-1".into())),
+            (r#"priority{}("x1")"#, PriorityForm::NotDigits("x1".into())),
+            (r#"priority{S{}}("7")"#, PriorityForm::SortParameters),
+            ("priority{}()", PriorityForm::Arguments(0)),
+            (r#"priority{}("7", "8")"#, PriorityForm::Arguments(2)),
+            ("priority{}(lhs{}())", PriorityForm::NotAString),
+            // Beside a numeral attribute, the other form still refuses the axiom.
+            (
+                r#"priority{}("7"), priority{}("")"#,
+                PriorityForm::NotDigits(String::new()),
+            ),
+        ] {
+            let error = rank(attributes).unwrap_err();
+            assert_eq!(error, AxiomError::PriorityNotANumeral(form), "{attributes}");
+            assert!(error.is_unsupported(), "{attributes}");
+            assert!(
+                error
+                    .to_string()
+                    .contains(crate::registry_rows::PRIORITY_NOT_A_NUMERAL),
+                "{error}"
+            );
+        }
+        // A simplification's number is no priority attribute: its non-numeral is refused
+        // without the row.
+        let simplification = classify(
+            r#"axiom{R} \implies{R}(\top{R}(), \equals{S{}, R}(lhs{}(), rhs{}()))
+                [simplification{}("x")]"#,
+        )
+        .unwrap_err();
+        assert_eq!(simplification, AxiomError::InvalidPriority("x".into()));
+        assert!(
+            !simplification
+                .to_string()
+                .contains(crate::registry_rows::PRIORITY_NOT_A_NUMERAL),
+            "{simplification}"
         );
     }
 

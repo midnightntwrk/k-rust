@@ -3,7 +3,9 @@
 #
 # The invariant this list is written for, which kink.lock records (native/README.md "The kink
 # flow"): every mutation is killed by a program of FLOW.toml, or is
-# marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`. The
+# marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`, or survives
+# under a FLOW.toml mutation waiver tied by `while_waived` to the expectation waivers that keep its
+# killer from counting (h1-domain-sort-by-name, while c80's KK-WAVE0-S2-DV waiver stands). The
 # premises below are the rulings kore.k reads (README.md); which of them each mutation breaks is
 # carried by native/PREMISES.toml alone, keyed by mutation id and checked by native/tools/premises.ts
 # (a8's ruling, 2026-11-27). The prose `[premise: ...]` tags the misunderstandings once ended with
@@ -48,7 +50,10 @@
 #     `open`), each reading named by its entry: kk:t425-eq-owise-beside-another-priority's
 #     candidates, kk:t214-eq-nonexec-owise's in-order and outside-order,
 #     kk:t03-applied-rule-blocks's applied-blocks and undefined-rhs-does-not-block,
-#     kk:t13-fn-no-equation's readings at an uncovered application
+#     kk:t13-fn-no-equation's readings at an uncovered application; readings that all end in no
+#     model end in no model, nomodel(Id) where every reading reaches it under the one settled Id
+#     and the interim KK-EQ-NO-MODEL otherwise, whatever order the readings run in (k-rust-a8's
+#     ruling (a), 2026-11-25)
 #   silent: at an uncovered application whose one-value fact is written the end holds the
 #     application itself where nothing inspects its value, and is conditioned where a match reads
 #     which element it is; with no one-value fact it is kk:t13-fn-no-equation's point; never open
@@ -64,7 +69,46 @@
 #     and its spellings of one integer ("7", "07", "+7", "+007") are one element; Bool's literals are
 #     "true" and "false" alone, and any other \dv text has no denotation; a value is written back in
 #     its one spelling, Int2String's (kk:t405-hook-attribute [ruling] (A), [ruling.kore] (2) and (3),
-#     reasons (11) and (13); domains.md:1822-1823; README.md, "Hooks: H0" and "Hooks: H1")
+#     reasons (11) and (13); domains.md:1822-1823; README.md, "Hooks: H0" and "Hooks: H1"); a partial
+#     INT hook (H2) is its operation only inside the domain its entry rules, has no value where the
+#     entry states none (kk:t31-int-division, kk:t200-int-shift-log2, kk:t201-int-bitrange), and
+#     answers its ticket where an unsettled entry leaves the point open (kk:t202-int-pow-negative,
+#     kk:t208-int-powmod-negative); the host is called inside the domain alone; INT.powmod is
+#     (A ^Int B) %Int C by kk:t203-int-powmod's statement, no value at C = 0
+#   kequal: a symbol declared hook{}("KEQUAL.eq") at (SortK{}, SortK{}) to a sort declared with
+#     BOOL.Bool's sort hook is ==K: true where both arguments denote one element, false only where
+#     an apart fact says they denote different ones (literals of different values, written
+#     constructor facts), the matcher's missing-fact answer otherwise, never the arguments' spelling;
+#     KEQUAL.ne is notBool of it (kk:t32-keq-ite; kk:t405-hook-attribute [ruling.kore] (2) and (3);
+#     HOOK-PLAN.md section 4 (b), "==K and apartness")
+#   collections: a symbol declared hook{}("H"), H MAP.unit, MAP.element, MAP.concat, MAP.lookup,
+#     SET.unit, SET.element or SET.concat, at the library's signature, is H's operation on finite
+#     maps and sets (kk:t34-collection-values): a concatenation over a key or item in common has no
+#     value (kk:t36-map-concat, kk:t35-set-concat-overlap, idem notwithstanding), a lookup of no key
+#     of the map has none (kk:t37-map-lookup-missing); two keys are one only where the facts say so
+#     (literals of one value, kk:t405-hook-attribute [ruling.kore] (3)) and two only where they are
+#     apart, never by spelling (HOOK-PLAN.md section 5 (a))
+#   order: every final of a finals end is written in ../SCHEMA.md 2.3's normal form of a library
+#     collection, a convention: at a concatenation hooked SET.concat, MAP.concat or LIST.concat at a
+#     sort that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, a nest is flattened and the
+#     units are dropped, and a Set's or a Map's operands are listed in SCHEMA 2.3's order, a List's as
+#     written; no repeat is merged (kk:t34-collection-values [ruling.kore] (2)(b),
+#     kk:t35-set-concat-overlap; kore.k section 13)
+#   readings: a hypothesis kk:<entry>#<reading> in $READINGS assumes that reading of the entry's
+#     open point: the run takes it there and does not fork on it; a point no hypothesis names
+#     forks as in the strict run, and no hypothesis gives the strict answer (kore.k section 14;
+#     README.md, "The interface", (a), (b) and (d); DD-S1)
+#   request: a request a valid text cannot answer is refused, naming the entry that rules it: a
+#     $MODULE no module of the text has is refused by kk:t462-requested-module-absent, where no
+#     construct ticket stands beside it (../SCHEMA.md 2.3, `refused`, widened by k-rust-a8's MAINMOD
+#     ruling (a), 2026-11-27; README.md, "The theory of $MODULE"; INTEG-E)
+#   errata: a written sentence of an erratum entry's exact form is left out of the theory by that
+#     entry's id, whoever wrote the text, and nothing beyond the forms the entries state
+#     (kk:t100-ctor-unit [ruling.kore] (4), kk:t35-set-concat-overlap [ruling.kore] (4),
+#     kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)); at a symbol c : S, S -> S whose
+#     declaration carries exactly one unit{}(e{}()), e of no argument and result S, the theory holds
+#     c(K, e()) = K and c(e(), K) = K (kk:t100-ctor-unit [ruling.kore] (2); kore.k, "errata" and "the
+#     unit law"; KERR)
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -149,8 +193,8 @@ id = "declaration-scope-unchecked"
 misunderstanding = "a symbol sentence's argument and result sorts need no declaration in its module's scope (definition condition 2b off)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
-  replace = "=> modCheck(false, C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
+  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
+  replace = "=> modCheck(false, C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
 
 [[mutation]]
 id = "undeclared-use-unchecked"
@@ -169,8 +213,8 @@ id = "alias-unchecked"
 misunderstanding = "an alias sentence's left side and right side are not checked against its declaration (definition conditions 4a to 4d off)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
-  replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), false)"
+  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
+  replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), false)"
 
 # --- the theory of a valid text (t413) -------------------------------------------------------
 
@@ -357,7 +401,7 @@ id = "open-wherever-a-parameter-forks"
 misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end. native/controls/c7-t425-disjoint (a disjoint sibling) and c8-t425-ends-agree (values that differ, ends that agree) kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule constEnds(_, _, ListItem(E:RunEnd) _, cmpSame) => E"
+  find = "rule constEnds(_, _, ListItem(E:RunEnd) L, cmpSame) => keptEnd(E, L)"
   replace = "rule constEnds(_, Pm, ListItem(_:RunEnd) _, cmpSame) => openEnd(SetItem(entryOf(Pm)))"
 
 [[mutation]]
@@ -477,7 +521,7 @@ misunderstanding = "of two unsupported answers of commuting operands (the conjun
 
 [[mutation]]
 id = "int-value-signed-spelling"
-misunderstanding = "an Int value is written back with a + before a non-negative integer, \\dv(\"+42\"): the literal facts make it one element with \"42\", so the spelling is taken as free (against the one spelling of a value, Int2String's, which writes the sign only where the integer is negative, domains.md:1822-1823: an end is compared as a term, so two spellings of one value would be two ends). native/controls/c29-h0-int-add kills it"
+misunderstanding = "an Int value is written back with a + before a non-negative integer, \\dv(\"+42\"): the literal facts make it one element with \"42\", so the spelling is taken as free (against the end writer's canonical form of an Int value, intDv's, which writes the sign only where the integer is negative, as Int2String does, domains.md:1822-1823: ends are compared after that one form, so two spellings of one value would be two ends). The mutant tests the writer's canonical form. native/controls/c29-h0-int-add kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule intDv(R:KoreSort, I) => \dv { R } ( koreString("\"" +String Int2String(I) +String "\"") )'''
@@ -511,7 +555,7 @@ misunderstanding = "a symbol declared hook{}(\"INT.add\") is read as INT.sub, so
 
 [[mutation]]
 id = "int-literal-leading-zero-unread"
-misunderstanding = "an unsigned Int literal with a leading zero (\"02\") is no literal, so \\dv(\"02\") has no denotation and a hook applied to it is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): the digits write their value in base ten, in which leading zeros add nothing; HOOK-PLAN.md section 4 (e)'s second mutant). The edit is in the Int decoder, not in digitsOnly, which the priority numerals share (priority-leading-zero-unread). native/controls/c39-h1-int-add-02 kills it"
+misunderstanding = "an unsigned Int literal with a leading zero (\"02\") is no literal, so \\dv(\"02\") has no denotation and a hook applied to it is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): the digits write their value in base ten, in which leading zeros add nothing; HOOK-PLAN.md section 4 (e)'s second mutant). The edit is in the Int decoder, not in digitsOnly, which the priority numerals share (priority-leading-zero-unread). It tests the reading of a written literal, not the end writer's form. native/controls/c39-h1-int-add-02 kills it (its strict end c(3), back from INTEG-C's open at kk:t466 by a8's ruling of 2026-11-27: t466's point (9) bears only where a conversion's result string is observed)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule signedLit(C, D) => digitsLit(C +String D, false) requires C =/=String "+" andBool C =/=String "-"'''
@@ -519,7 +563,7 @@ misunderstanding = "an unsigned Int literal with a leading zero (\"02\") is no l
 
 [[mutation]]
 id = "int-literal-kept-as-written"
-misunderstanding = "a bare Int \\dv in a right side is kept as written, \\dv(\"+007\"), since the literal facts make it one element with \\dv(\"7\") (against the one spelling of a value, Int2String's, domains.md:1822-1823: an end is compared as a term, so two spellings of one value would be two ends, and two terms in the seen set; HOOK-PLAN.md section 4 (e)'s third mutant, the canonical spelling dropped, at a value no hook wrote). native/controls/c45-h1-int-bare-literal kills it"
+misunderstanding = "a bare Int \\dv in a right side is kept as written, \\dv(\"+007\"), since the literal facts make it one element with \\dv(\"7\") (against the end writer's canonical form of an Int value, intDv's: \"+007\" and \"7\" write one integer, kk:t405-hook-attribute [ruling] (D), so the end is one value, and it is written in that one form and compared after it; two spellings of one value would be two ends, and two terms in the seen set; HOOK-PLAN.md section 4 (e)'s third mutant, the canonical form dropped, at a value no hook wrote). The mutant tests the writer's canonical form, not kk:t466-string-int-conversions-off-syntax's point (9), which bears only where Int2String's or Base2String's result string is observed (a8, 2026-11-27). native/controls/c45-h1-int-bare-literal kills it (its strict end c(7))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule dvValue(dvLitInt(I), S:KoreSort, _) => vals(ListItem(intDv(S, I)))'''
@@ -540,3 +584,255 @@ misunderstanding = "~Int X is -X, the twos-complement read as the negation (agai
   file = "kore.k"
   find = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(~Int X)'''
   replace = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(0 -Int X)'''
+
+# --- hooks: the partial INT hooks (H2) ------------------------------------------------------------
+
+[[mutation]]
+id = "h2-tdiv-read-as-floor"
+misunderstanding = "A /Int B is floor division, the quotient rounded towards minus infinity, so -7 /Int 2 is -4 (against kk:t31-int-division: /Int is t-division, the quotient rounded towards zero, domains.md:1233-1234, so -7 /Int 2 is -3). native/controls/c47-h2-int-div-negative kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)'''
+  replace = '''rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(#if A %Int B =/=Int 0 andBool (A <Int 0) =/=Bool (B <Int 0) #then (A /Int B) -Int 1 #else A /Int B #fi)'''
+
+[[mutation]]
+id = "h2-zero-divisor-guard-dropped"
+misunderstanding = "the zero-divisor guard dropped, a division by zero read as having a value, here the quotient 0 a host may give, so tdiv(1, 0) is 0 and go steps to c(0) (against kk:t31-int-division: at B = 0 none of /Int, %Int, divInt and modInt has a value, domains.md:1233-1237, #False; HOOK-PLAN.md section 1, rule 2: every host call is guarded by the ruled domain, and the host's behaviour off it is never the meaning). The value is written out because a bare host call at 0 leaves the mutant's end undecided, kink's unknown, not a kill: the edited tdiv rule divides (#if B ==Int 0 #then 0 #else A #fi) by (#if B ==Int 0 #then 1 #else B #fi), 0 /Int 1 at B = 0 and A /Int B elsewhere, so no host call is made at 0 whichever order the operands are evaluated in, and the rule stays one sentence. native/controls/c46-h2-int-div-zero kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B ==Int 0'''
+  replace = '''rule divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2In requires B ==Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)'''
+  replace = '''rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt((#if B ==Int 0 #then 0 #else A #fi) /Int (#if B ==Int 0 #then 1 #else B #fi))'''
+
+[[mutation]]
+id = "h2-emod-read-as-tmod"
+misunderstanding = "A modInt B is t-division's remainder, whose sign is A's, so -7 modInt 2 is -1 (against kk:t31-int-division: modInt is the remainder of Euclidean division, always in 0 to |B| - 1, domains.md:1235-1237, so -7 modInt 2 is 1). native/controls/c47-h2-int-div-negative kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.emod", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A modInt B)'''
+  replace = '''rule h2Value(h2In, "INT.emod", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A %Int B)'''
+
+[[mutation]]
+id = "h2-shift-guard-dropped"
+misunderstanding = "the shift guard dropped, a shift by a negative quantity read as the opposite shift, so shr(1, -1) is 1 <<Int 1 = 2 and the start c(shr(1, -1)) is the final c(2) (against kk:t200-int-shift-log2: for N < 0 neither X >>Int N nor X <<Int N has a value, domains.md:1239-1242, #False; HOOK-PLAN.md section 1, rule 2). The value is written out because a bare host call at N < 0 leaves the mutant's end undecided, kink's unknown, not a kill: the edited shr rule is (A <<Int L) >>Int R with L = -N, R = 0 at N < 0 and L = 0, R = N elsewhere, so both shifts are by non-negative quantities whichever order the operands are evaluated in, and the rule stays one sentence. native/controls/c48-h2-int-shr-negative kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires N <Int 0'''
+  replace = '''rule shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2In requires N <Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.shr", ListItem(hInt(A)) ListItem(hInt(N))) => hInt(A >>Int N)'''
+  replace = '''rule h2Value(h2In, "INT.shr", ListItem(hInt(A)) ListItem(hInt(N))) => hInt((A <<Int (#if N <Int 0 #then 0 -Int N #else 0 #fi)) >>Int (#if N <Int 0 #then 0 #else N #fi))'''
+
+[[mutation]]
+id = "h2-pow-negative-guard-dropped"
+misunderstanding = "the B < 0 guard dropped, a negative exponent read as settled by one reading, no-value, so pow(2, -1) has no value and go meets t03's fork (against kk:t202-int-pow-negative, unsettled: K's text states no value of A ^Int B at B < 0 where |A| is not 1, and no absence of one; no-value is one of its readings, a candidate no sentence states, and rest leaves an unnamed choice, so the open set is known only from below; HOOK-PLAN.md section 4 (e), slice H4: the point answers its ticket until its readings are read). A bare host call at B < 0 instead leaves the mutant's end undecided at the registry's int-pow-negative, kink's unknown, not a kill. native/controls/c52-h2-int-pow-negative kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2Open(ticketPowNeg()) requires B <Int 0'''
+  replace = '''rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B <Int 0'''
+
+[[mutation]]
+id = "h2-powmod-euclidean"
+misunderstanding = "A ^%Int B C is the Euclidean remainder of the power, always in 0 to |C| - 1, as the declaration's smt-hook (mod (^ #1 #2) #3) would give, so (-2) ^%Int 3 5 is 2 (against kk:t203-int-powmod: A ^%Int B C is (A ^Int B) %Int C, the t-division remainder, whose sign is the power's, domains.md:1229-1231, so (-2) ^%Int 3 5 is -3; the smt-hook states no value, t203 reason (5)). native/controls/c81-h2-int-powmod kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)'''
+  replace = '''rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) modInt C)'''
+
+# --- hooks: left-side literals and KEQUAL (H3) ----------------------------------------------------
+
+[[mutation]]
+id = "h3-left-literal-by-spelling"
+misunderstanding = "two \\dv of one sort are one element only where they are spelled alike, so a left side's \\dv(\"+07\") is apart from the value \\dv(\"7\") and the left side c(\\dv(\"7\"), \\dv(\"+07\")) does not match the start c(\\dv(\"07\"), \\dv(\"7\")) (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): \"7\", \"07\" and \"+07\" write one integer, and two literals of one integer are one element; a left side is not evaluated, so its literal keeps the spelling the text writes). native/controls/c53-h3-lhs-int-one-value kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule dvMatchBy(false, X:DvLit, Y:DvLit) => litMatch(worse(litWhy(X), litWhy(Y)), X, Y)'''
+  replace = '''rule dvMatchBy(false, _:DvLit, _:DvLit) => apart'''
+
+[[mutation]]
+id = "h3-keq-false-without-apart-fact"
+misunderstanding = "==K is false wherever its two arguments are different terms, so kseq(a, dotk) ==K kseq(e, dotk) is false though no sentence says whether a and e are one element (against kk:t32-keq-ite: ==K receives the elements its arguments denote, not the way they are written, and is false only where they denote different ones; HOOK-PLAN.md section 4 (b): syntactic difference alone gives no verdict, and where no fact decides the answer is the matcher's for a missing apart fact). native/controls/c59-h3-keq-undecided kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule keqBy(W, undecided(A:Answer)) => hargsStop(whyAnswer(worse(W, why(A))))'''
+  replace = '''rule keqBy(_, undecided(_)) => hargs(ListItem(hEqK(false)))'''
+
+[[mutation]]
+id = "h3-kne-read-as-keq"
+misunderstanding = "a symbol declared hook{}(\"KEQUAL.ne\") is read as KEQUAL.eq, so =/=K of two apart sequences is false (against kk:t32-keq-ite and domains.md:2355: A =/=K B is notBool (A ==K B); kk:t405-hook-attribute [ruling] (A): a production declared with hook(H) is H's operation). native/controls/c57-h3-keq-literals-apart kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookValue("KEQUAL.ne", ListItem(hEqK(B))) => hBool(notBool B)'''
+  replace = '''rule hookValue("KEQUAL.ne", ListItem(hEqK(B))) => hBool(B)'''
+
+# --- collections: MAP.lookup and the concatenations at literal keys (C1) --------------------------
+
+[[mutation]]
+id = "c1-lookup-missing-default"
+misunderstanding = "a lookup of a key that is no key of the map gives a default, 0 (against kk:t37-map-lookup-missing: M[K] has no value where K is not a key of M, domains.md:265-268's #False; lookupOrDefault is another hook). native/controls/c61-c1-map-lookup-missing kills it (c((1 |-> 2)[5]) has no value, done of the empty set; the mutant ends c(0))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule lookAt(_, lookNone) => vals(.List)"
+  replace = "rule lookAt(R:KoreSort, lookNone) => vals(ListItem(intDv(R, 0)))"
+
+[[mutation]]
+id = "c1-map-concat-keeps-left"
+misunderstanding = "a concatenation of two maps with a key in common keeps the left map's binding (against kk:t36-map-concat: where M and N have a key in common M N has no value, whether or not the two values at that key are equal, domains.md:227-229). native/controls/c62-c1-map-concat-shared kills it (((1 |-> 2) (1 |-> 3))[1] has no value; the mutant ends c(2))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule crossed(collMap, kSame, _, _) => decNone"
+  replace = "rule crossed(collMap, kSame, L1, _) => decItems(L1)"
+
+[[mutation]]
+id = "c1-keys-by-spelling"
+misunderstanding = "two keys of a map are one key where they are written alike and two keys where they are written differently (against HOOK-PLAN.md section 5 (a) and kk:t405-hook-attribute [ruling.kore] (3): two keys are one where they are literals of one value, two only where an apart fact says so; a syntactic difference decides nothing). native/controls/c66-c1-map-key-undecided kills it (a and b, with no apart fact, read as two keys: the mutant ends c(a) where the missing fact's answer is due). c65-c1-map-key-one-value does not: kore.k writes each Int literal in its one spelling before the keys are compared, so \"07\" and \"7\" are one term there"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule keyBy(Fa, K1:KorePattern, K2:KorePattern) => keyOf(match(Fa, K1, K2), worse(valuesIn(Fa, K1), valuesIn(Fa, K2)))"
+  replace = "rule keyBy(_, K1:KorePattern, K2:KorePattern) => #if K1 ==K K2 #then kSame #else kApart #fi"
+
+[[mutation]]
+id = "c1-set-concat-idempotent"
+misunderstanding = "SET.concat is idempotent where the two sets share an item, S S = S, as the idem attribute is read to state (against kk:t35-set-concat-overlap: the sets are nilpotent, the concatenation of two sets with an item in common has no value, domains.md:705-709, and idem states no value there). native/controls/c63-c1-set-concat-common kills it (the start has no value, done of the empty set; under the mutant the set has a value outside any lookup, which since INTEG-C stands as its object term, so the mutant ends with a final where none is due; before INTEG-C it answered KK-WAVE0-S2-COLL-VALUE). native/controls/c110-guard-set-concat-overlap kills it too (GUARD-2's scratch run, c110 alone): dec is the single place that refuses a shared item, which KK-GUARDED-FACT's guard relies on (valuesIn sees only values the evaluation built), so this mutation, not one of the guard, is what c110 guards"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule crossed(collSet, kSame, _, _) => decNone"
+  replace = "rule crossed(collSet, kSame, L1, _) => decItems(L1)"
+
+# --- order: the canonical order of comm collections in ends (D1-SORT) ----------------------------
+
+[[mutation]]
+id = "d1-comm-order-reversed"
+misunderstanding = "a Set's or a Map's operands in an end are listed in the reverse of the order ../SCHEMA.md 2.3 states, each operand after every operand less than it, so {k(9), k(10)} is written cat(el(k(9)), el(k(10))) and {p |-> w, q |-> v} merge(bind(q, v), bind(p, w)) (against SCHEMA 2.3's normal form of a library collection, the one order it states: an end is matched through it as a term, and kink compares the answer cell as a term, so another order is another end; kk:t34-collection-values [ruling.kore] (2)(b) makes every order denote the same value, so only the convention fixes it). native/controls/c67-d1-set-order, c68-d1-map-order and c69-d1-set-and-map kill it (and c83-sameends-set-orders), unwaived since GUARD built KK-GUARDED-FACT: cat's and merge's one value at disjoint operands is read from the hook, so the collection values reach the end (confirmed by GUARD's scratch run, killed_by all four)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(P, Q))'''
+  replace = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(Q, P))'''
+
+[[mutation]]
+id = "ends-compared-before-order"
+misunderstanding = "the ends of a fork's readings are compared as built, before their finals are written in the canonical form, so two readings that give one Set in two operand orders give two ends a match cannot tell the same (against kk:t34-collection-values [ruling.kore] (2)(b): the order of a collection's operands is no part of its value, so the two ends are one, and ../SCHEMA.md 2.3, `open`: a point is open only where its readings give different ends; INTEG-C, a defect a8 confirmed). native/controls/c83-sameends-set-orders kills it, unwaived since GUARD built KK-GUARDED-FACT (confirmed by GUARD's scratch run); no other program has a fork whose readings' finals differ only in a collection's operand order. Its stated end: t03's readings end in r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one final; the mutant does not end with that one final. c83 writes a one-value sentence for el and none for cat (a8's final ruling: the cat-term's one value at disjoint operands is the hook's, t35, t405 (A), read as the guarded fact), and no one-way sentence for el: compared as built, el(a) against el(b) stays undecided, and the mutant does not end with the one final. Its t03 point is a rule of number 10 whose right side f(a) has no value (f(a) = \\bottom), not an overlap of cat's operands"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''endsInOrder(Sy, At, Es ListItem(E))'''
+  replace = '''endsInOrder(Sy, At, .List) Es ListItem(E)'''
+
+# --- no model across a fork's readings (NOMODEL) -------------------------------------------------
+
+[[mutation]]
+id = "nomodel-first-reading-id"
+misunderstanding = "where every reading of a fork ends in no model, the first reading's end is kept, its settled id or none, so readings that reach no model under different ids answer whichever runs first (against k-rust-a8's ruling (a), 2026-11-25: nomodel(Id) only where every reading reaches no model under the one settled id Id, else the interim KK-EQ-NO-MODEL, a function of the set of the readings' ends and not of their order). native/controls/c72-nomodel-ids-differ kills it (t12's reading first, t210's second)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule keptEnd(noModelEndAt(Id), L) => noModelKept(Id, L)"
+  replace = "rule keptEnd(noModelEndAt(Id), _) => noModelEndAt(Id)"
+
+[[mutation]]
+id = "nomodel-some-settled-id-answers"
+misunderstanding = "where every reading of a fork ends in no model and some reading's is ruled by a settled id, that id answers whatever the other readings reach (against k-rust-a8's ruling (a), 2026-11-25: where the ids differ, or some reading's no model is named by no settled id, no one id is the text's, and the answer is the interim KK-EQ-NO-MODEL). native/controls/c72-nomodel-ids-differ and c73-nomodel-ids-differ-swapped kill it, the settled reading first in c72 and second in c73"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule keptEnd(E, _) => E [owise]"
+  replace = "rule keptEnd(E, L) => #if E ==K noModelEnd andBool size(L) >Int 0 #then keptEnd({L[0]}:>RunEnd, range(L, 1, 0)) #else E #fi [owise]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule noModelKept(_, _) => noModelEnd [owise]"
+  replace = "rule noModelKept(Id, ListItem(_) L) => noModelKept(Id, L) [owise]"
+
+[[mutation]]
+id = "nomodel-fork-drops-settled-id"
+misunderstanding = "a fork whose readings all end in no model answers the interim KK-EQ-NO-MODEL even where every reading reaches no model under the one settled id (against k-rust-a8's ruling (a), 2026-11-25, case 1, and kk:t12-eq-priority-owise [ruling.kore], 3rd bullet: under every reading the text has no model there by that entry, so the end is nomodel of it). native/controls/c71-nomodel-one-id kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule noModelKept(Id, .List) => noModelEndAt(Id)"
+  replace = "rule noModelKept(_, .List) => noModelEnd"
+
+# --- readings (DD-S1) ----------------------------------------------------------------------
+
+[[mutation]]
+id = "dd-assume-ignored"
+misunderstanding = "the hypotheses are never read: the step begins with no reading fixed whatever $READINGS holds, so a hypothesis on t03 forks as the strict run does and c12's text ends open(kk:t03-applied-rule-blocks) under it (against the readings premise: a hypothesis assumes its reading, and one run takes one assignment). native/controls/c75-dd-t03-applied-blocks's two reading documents (c76 folded into c75 by INTEG-B) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hypsMap(patList(Ps), .Map)'''
+  replace = '''rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns)) => hypsMap(.List, .Map)'''
+
+[[mutation]]
+id = "dd-assume-t03-swapped"
+misunderstanding = "kk:t03-applied-rule-blocks's two readings are swapped: applied-blocks fixes the rule as tried and failed, and undefined-rhs-does-not-block as applied (against t03's [[reading]]s: under applied-blocks whether a rule applies is decided by its left side and requires, so it applies and blocks). native/controls/c75-dd-t03-applied-blocks's two reading documents (c76 folded into c75 by INTEG-B) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hypReading(T) => true requires T ==String hypAppliedBlocks()'''
+  replace = '''rule hypReading(T) => false requires T ==String hypAppliedBlocks()'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hypReading(T) => false requires T ==String hypRhsNoBlock()'''
+  replace = '''rule hypReading(T) => true requires T ==String hypRhsNoBlock()'''
+
+# --- the domain by its sort hook (INTEG-E) -------------------------------------------------------
+
+[[mutation]]
+id = "h1-domain-sort-by-name"
+misunderstanding = "a sort is Int's domain by its name: a sort named SortInt is read as INT.Int's domain whether or not its declaration carries hook{}(\"INT.Int\"), so a \\dv of it is read as an Int literal and written in Int2String's spelling (against kk:t405-hook-attribute [ruling.kore] (1) to (3): a sort is a hook's domain by its sort hook, and no name is read; a sort with no hook has no literal sentence, so its \\dv stands as written). native/controls/c80-h1-unhooked-sortint is its killer once c80's expectation waiver closes; until then no program kills it, a waived expectation counting towards no kill (kink-flow's README, \"Waived expectations\"), and FLOW.toml's mutation waiver, ticket KK-WAVE0-S2-DV, accounts for the survivor until then; no other program of the corpus declares a sort named SortInt. Under the mutant c80's start \\dv{SortInt{}}(\"+007\") is read and written \"7\", which neither the stated end (the \\dv as written) nor kore.k's waived answer today (KK-WAVE0-S2-DV) is"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule domainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => hookIs(At, N, D)'''
+  replace = '''rule domainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => hookIs(At, N, D) orBool (D ==String "INT.Int" andBool N ==K #token("SortInt", "KoreId"))'''
+
+# --- a request a valid text cannot answer (MAINMOD, INTEG-E) --------------------------------------
+
+[[mutation]]
+id = "t462-module-absent-unsupported"
+misunderstanding = "a $MODULE no module of a valid text has is a construct not read: the verdict answers the reader's interim ticket unsupported(\"KK-WAVE0-L2\") there, as before INTEG-E (against kk:t462-requested-module-absent, settled: such a request has no answer, and its ruled end is refused naming t462, ../SCHEMA.md 2.3 `refused` as widened by k-rust-a8's MAINMOD ruling (a), 2026-11-27). native/controls/c82-mainmod-t462-module-absent kills it: its stated end is refused(\"kk:t462-requested-module-absent\"), unwaived since INTEG-E (that kore.k answers it is not yet confirmed by a run)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''<answer> _ => refused(requestedModuleAbsent()) </answer>'''
+  replace = '''<answer> _ => unsupported(T) </answer>'''
+
+# --- errata and the unit law (KERR) --------------------------------------------------------------
+
+[[mutation]]
+id = "kerr-errata-read"
+misunderstanding = "the written sentences of an erratum entry's form are read as facts, as any other sentence (against kk:t100-ctor-unit [ruling.kore] (4) and kk:t35-set-concat-overlap [ruling.kore] (4): each is a sentence the K text does not state, left out by the entry's id and form, and reading it is a mutation a case kills). native/controls/c99-kerr-t100-unit-unruled kills it (kore.txt:28 read makes x and plus(x, x) apart, the end {plus(x, x)}), and c101-kerr-t35-left-out (t35's idempotency axiom read applies the hooked cat, KK-WAVE0-S2-HOOK-EQ)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""'''
+  replace = '''rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""'''
+
+[[mutation]]
+id = "kerr-unit-law-unread"
+misunderstanding = "the attribute unit{}(e{}()) states nothing, so a constructor's application at e() is a term of its own (against kk:t100-ctor-unit [ruling.kore] (2): at c : S, S -> S with one unit{}(e{}()), e of no argument and result S, a convention keyed on the attribute adds c(K, e()) = K and c(e(), K) = K). native/controls/c97-kerr-t100-unit (the end {plus(x, .E)} where {x} is due) and c98-kerr-t100-unit-step (x => .E then meets plus(x, .E) with no apart fact) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule evApp(ctorKind, Cx, _, _, F:KoreSymbolId, A) => evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)'''
+  replace = '''rule evApp(ctorKind, _, _, _, F:KoreSymbolId, A) => evCtor(F, A)'''
+
+[[mutation]]
+id = "kerr-parametric-read-as-fact"
+misunderstanding = "t100 (4)'s parametric variant (its (a) or (b) sentence but for the axiom's sort parameters, axiom{R}) is read as written, a fact, as any sentence of no erratum's form (against kk:t100-ctor-unit [ruling.kore] (4): a parametric variant is outside the form, never extended to it by analogy, and a point on which the entry is silent; a8's ruling of 2026-11-27 names the silence KK-ERRATUM-PARAMETRIC). native/controls/c103-kerr-t100-parametric ((b), the end {.E} where KK-ERRATUM-PARAMETRIC is due) and c107-kerr-t100-a-parametric ((a), the same) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires Vs =/=K .KoreSortVars andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone'''
+  replace = '''requires false andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires Vs =/=K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone'''
+  replace = '''requires false andBool unitMark(Sy, At, F) =/=K markNone'''
+
+# --- the order of the errata filter and alias reading (JUDGE) ------------------------------------
+
+[[mutation]]
+id = "judge-expand-before-errata"
+misunderstanding = "the axioms of $MODULE's theory are read through their aliases first, and the errata are then found among the expanded axioms, so an axiom of an erratum's form whose other application is an alias is judged by its expansion (against kk:t100-ctor-unit [ruling.kore] (4)(a): an erratum is defined by a sentence's exact written form, which decides which sentences are in the theory before any is read for meaning; alias reading is meaning, k-rust-a8's ruling of 2026-11-27). A regression mutant, not a reading: expand-first is no reading of any entry and has no registry row; it guards the order of judge's two steps. The edit applies keptAxioms and errataCheck to axiomsRead's expanded list, keeping the expansion's verdict and lazy stops, in two sentences edited in place (a rule mutation keeps the module's sentences): judge reads the axioms as written and leaves the errata context errCx(Sy, At, Cs) on <k> after aliasRead, and aliasRead's rule, the one sentence that takes the expansion axExp(Ax, Cx, Z) apart, consumes it and filters Ax. native/controls/c112-judge-t100-a-alias kills it: its (4)(a) axiom applies an alias whose right side applies the hooked mul at literals; left out as written, the end is {c(6)}; expanded, it is no erratum, an unread sentence applying mul, and go's right side answers KK-WAVE0-S2-HOOK-EQ"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> aliasRead(axiomsRead(names(So, Sy), Ad, keptAxioms(errCx(Sy, At, Cs), Ax)), C &&C Cm &&C errataCheck(errCx(Sy, At, Cs), Ax), Ad) </k>'''
+  replace = '''=> aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad) ~> errCx(Sy, At, Cs) </k>'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z) </k>'''
+  replace = '''rule <k> (aliasRead(axExp(Ax, Cx, Z), C, Ad) ~> Ec:ErrCx) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx &&C errataCheck(Ec, Ax), keptAxioms(Ec, Ax), Z) </k>'''

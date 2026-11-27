@@ -1,0 +1,10 @@
+command: kompile --backend llvm t491-anywhere-production-value.k -o out  (cwd: a directory holding the K file alone, as kompiled.toml's header fixes it)
+release: K v7.1.337
+exit: 0
+definition.kore sha256: 8b07192931b157c6039570c15b8c1705baf779d7dd59b891ee4fa863f889eefc
+messages:
+  [Warning] Compiler: Could not find main syntax module with name
+  T491-ANYWHERE-PRODUCTION-VALUE-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T491-ANYWHERE-PRODUCTION-VALUE as default.
+
+kore.txt: written by tools/excerpt.ts from the cached definition.kore (kompiled.toml row t491-anywhere-production-value, excerpt = "tools/excerpt.ts"). The empty module it is taken against is kompiled with --backend haskell; the excerpt also holds functional axioms of builtin Int and Bool symbols, why was not checked. The haskell target refuses this K text (kk:t221-anywhere-rule-rejected), so the llvm one is recorded.

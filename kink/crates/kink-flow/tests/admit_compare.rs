@@ -54,17 +54,17 @@ const HEAD: &str = "[spec]\nentry = \"ends.k\"\nmain_module = \"ENDS\"\nsyntax_m
 const RUN: &str = r#"#!/bin/sh
 req=$(cat); mode=$(cat mode)
 case "$mode:$req" in
-  exhausted:*) echo '{"end": "exhausted", "reason": "out of fuel"}' ;;
-  *'"print 4 ;"'*) echo '{"end": "rejected", "message": "four"}' ;;
-  *'"print '*) echo '{"end": "final", "cells": {}}' ;;
-  *) echo '{"end": "rejected", "message": "fails"}' ;;
+  exhausted:*) echo '{"end": "exhausted", "readings": [], "reason": "out of fuel"}' ;;
+  *'"print 4 ;"'*) echo '{"end": "rejected", "readings": [], "message": "four"}' ;;
+  *'"print '*) echo '{"end": "final", "readings": [], "cells": {}}' ;;
+  *) echo '{"end": "rejected", "readings": [], "message": "fails"}' ;;
 esac
 "#;
 
 /// `twin`, which claims to compute what `run` computes: it accepts every program.
 const TWIN: &str = r#"#!/bin/sh
 cat > /dev/null
-echo '{"end": "final", "cells": {}}'
+echo '{"end": "final", "readings": [], "cells": {}}'
 "#;
 
 fn scratch(name: &str) -> PathBuf {

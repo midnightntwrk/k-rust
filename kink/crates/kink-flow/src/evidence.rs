@@ -95,6 +95,14 @@
 //! keeps one leaf of the two, so which halt the run reports for such an end can depend on the
 //! order the run explored them.
 //!
+//! An end some path of whose run took readings of KCore's open parameters also lists them,
+//! `readings`: the ids (`<entry>#<reading>`, kink-native `reading_id`) of the readings of every
+//! leaf whose path reached the end, sorted, each once. A run that took none gives no end the
+//! member, so its summaries are as they were before readings existed; kink's runs read in default
+//! mode (kink-native `execution::READING_MODE`), so an end reached by a step on a decided
+//! parameter lists the reading it took. Evidence for a reader, never compared: `compare` states them as the definition's side
+//! of a difference whose implementation's answer lists others.
+//!
 //! # Declared ends
 //!
 //! A definition may declare ends (krs: `#[k::end(finished)]`, `#[k::end(refused)]`; a K flow:
@@ -794,6 +802,33 @@ impl EndReader {
         )
     }
 
+    /// `summaries`, the summaries of `ends` in the set's order, each with `readings` where a
+    /// path that reached the end took some (module documentation, "An end's summary"): the ids
+    /// `readings` holds (kink-campaign `TestEvidence::end_readings`, by the run's ends) of every
+    /// run end the slot projects to it, as [`Self::halted_summaries`] projects the stop ends.
+    pub fn with_readings(
+        &self,
+        mut summaries: Value,
+        ends: &BTreeSet<Pattern>,
+        readings: &BTreeMap<Pattern, BTreeSet<String>>,
+    ) -> Value {
+        if readings.is_empty() {
+            return summaries;
+        }
+        let mut projected: BTreeMap<Pattern, BTreeSet<&String>> = BTreeMap::new();
+        for (end, ids) in readings {
+            projected.entry(self.compared(end)).or_default().extend(ids);
+        }
+        if let Value::Array(entries) = &mut summaries {
+            for (summary, end) in entries.iter_mut().zip(ends) {
+                if let Some(ids) = projected.get(end).filter(|ids| !ids.is_empty()) {
+                    summary["readings"] = json!(ids);
+                }
+            }
+        }
+        summaries
+    }
+
     /// An end as the second slot compares it: with the cells it leaves out replaced
     /// ([`Self::projecting`]), else with `<generatedCounter>`'s content erased.
     fn compared(&self, end: &Pattern) -> Pattern {
@@ -1461,6 +1496,45 @@ mod tests {
 
     const LOCKED: &str = "LblstepLocked{}()";
 
+    /// An end's summary states the readings the leaves that reached it took, those of every run
+    /// end the slot projects to it, each once, sorted; an end no reading led to, and every end of
+    /// a run that took none, states none.
+    #[test]
+    fn an_end_s_summary_states_the_readings_its_leaves_took() {
+        let reader = reader();
+        // Two run ends that differ only in `<generatedCounter>`, which the slot erases, and one
+        // other.
+        let (one, two, other) = (
+            config(LOCKED, &[(1, 1)], 1),
+            config(LOCKED, &[(1, 1)], 2),
+            config(LOCKED, &[(2, 2)], 1),
+        );
+        let ends = [&one, &two, &other]
+            .into_iter()
+            .map(|end| reader.compared(end))
+            .collect::<BTreeSet<_>>();
+        assert_eq!(ends.len(), 2);
+        let summaries = reader.summaries(&ends);
+        assert_eq!(
+            reader.with_readings(summaries.clone(), &ends, &BTreeMap::new()),
+            summaries
+        );
+        let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
+        let readings = BTreeMap::from([
+            (one.clone(), ids(&["kk:t2-b#y"])),
+            (two, ids(&["kk:t1-a#x", "kk:t2-b#y"])),
+        ]);
+        let read = reader.with_readings(summaries, &ends, &readings);
+        let compared = reader.compared(&one);
+        for (summary, end) in read.as_array().unwrap().iter().zip(&ends) {
+            if *end == compared {
+                assert_eq!(summary["readings"], json!(["kk:t1-a#x", "kk:t2-b#y"]));
+            } else {
+                assert!(summary.get("readings").is_none(), "{summary:#}");
+            }
+        }
+    }
+
     /// FB-51: a witness prints the cells the pattern names in full and shortens every other by
     /// its structure: a long map by its length and its first entries in printed order, a long
     /// list by its length and its last elements, any other content cut at [`HEAD_CAP`]. A binding
@@ -1691,6 +1765,7 @@ mod tests {
             undefined_steps: false,
             one_sided_ends: BTreeSet::new(),
             stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
             payloads: BTreeMap::new(),
         }
     }

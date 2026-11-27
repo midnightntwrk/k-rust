@@ -135,7 +135,7 @@ use k_rust_backend::{
     data_term::Finding,
     definition::BackendDefinition,
     rule::{PredicateRewriteRule, RewriteRule, RuleRhs, TermIndex, term_index},
-    term::{FunctionType, SymbolType, Term},
+    term::Term,
 };
 use kink_patch::{SentenceOrigin, SentenceRef, SourceEffect};
 
@@ -251,7 +251,8 @@ pub struct CompiledEquations {
     equations: Vec<AuthoredEquation>,
     /// The K labels of the side's source productions, KORE-encoded.
     source_labels: BTreeSet<String>,
-    /// The compiled symbols declared `total`.
+    /// The compiled symbols with exactly one value at every argument (a `total` or `functional`
+    /// attribute, or a written sentence that states one value).
     total: BTreeSet<String>,
 }
 
@@ -361,9 +362,7 @@ impl CompiledEquations {
         let total = definition
             .symbols()
             .iter()
-            .filter(|(_, symbol)| {
-                symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
-            })
+            .filter(|(_, symbol)| symbol.attributes.is_total_function())
             .map(|(name, _)| name.to_string())
             .collect();
         Self {
@@ -636,6 +635,11 @@ pub enum MutantFailure {
     UnreadEquations(Vec<UnreadEquation>),
     /// The mutant is not shown to be a theory with models: `inconsistent-mutant`.
     Inconsistent(Inconsistency),
+    /// The mutant declares a plain symbol that no written sentence states to have one value
+    /// (the KORE names, sorted; [`crate::plain::plain_without_one_value`]), so k-rust's runs on it
+    /// may take steps its theory does not justify: `plain-one-value`, `not-admitted` like
+    /// `inconsistent-mutant`, outside the score, never killed or survived.
+    PlainOneValue(Vec<String>),
     /// The mutant's own KORE does not internalize (without the probe head either), so no test
     /// could run on it: kink-campaign's infrastructure failure, as when its runtime cannot be
     /// prepared.
@@ -682,6 +686,9 @@ pub struct CompiledEffect {
 /// the canonical renaming of their variables) is changed, a witness reaches the symbols it
 /// applies as an equation of its head does, and a flip of the adopted pass between the two
 /// checks ([`DataFacts::witness_pass_adopted`]) checks every head.
+///
+/// Before any of this, a claim-free mutant that declares a plain symbol no written sentence states
+/// to have one value is refused as [`MutantFailure::PlainOneValue`] ([`crate::plain`]).
 ///
 /// This loads `side` on kink's route itself ([`loaded_definition`]) and reads its full check
 /// with no name assumed, before anything is reached; kink-campaign's runner, which loads the
@@ -739,6 +746,12 @@ pub fn admit_mutant_with(
     definition: &BackendDefinition,
     facts: &DataFacts,
 ) -> Result<CompiledEffect, MutantFailure> {
+    // The plain-symbol withhold comes first: on such a definition no reading below, which runs
+    // on k-rust's evaluation, is known to be sound.
+    let plain = crate::plain::plain_without_one_value(definition);
+    if !plain.is_empty() {
+        return Err(MutantFailure::PlainOneValue(plain));
+    }
     let unchecked = |why: String| MutantFailure::Inconsistent(Inconsistency::Unchecked(why));
     let mutant = CompiledEquations::read(definition, side);
 

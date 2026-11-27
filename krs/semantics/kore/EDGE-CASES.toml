@@ -418,6 +418,86 @@ reason = "A declaration entry with no K text of its own. A text applying either 
 trigger = "Native kore.k gaining BYTES.bytes2string and BYTES.string2bytes with an end at a byte from 128 to 255 (a refusal naming the open point in strict mode); then a native control at Bytes2String of the bytes 0xc3, 0xa9 whose reading latin1 (\"\\xc3\\xa9\") is compared by its end and rest as reading:rest, and one at lengthString(Bytes2String(...)) of those bytes, 2 under latin1, which a map through UTF-8 fails."
 
 [[edge]]
+id = "t466-string-int-conversions-off-syntax"
+subject = "String2Int, Base2String and String2Base (none total) off their descriptions, as String2Int(\"abc\"), String2Int(\" 7\"), Base2String(5, 37), Base2String(-5, 2) and String2Base(\"12\", 2): no sentence names a value there or writes #False, the radix sentence saying which radixes are covered and nothing outside them (as at t173); beside them Base2String's letter case, one case for every application, the readings lowercase and uppercase, and whether Int2String (total) and Base2String write leading zeros, the reading no-leading-zeros, each with rest."
+found = "Ticket GGAP-2 (2026-11-27), for the STRING slice (native/HOOK-PLAN.md 6.1): gap G7"
+ruling = "kk:t466-string-int-conversions-off-syntax"
+reason = "A declaration entry with no K text of its own. A text applying one of the three hooks is refused by the encoder: STRING.string2int, STRING.base2string and STRING.string2base are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining the three hooks with an end off their descriptions (a refusal naming the open point in strict mode); then a native control at String2Int(\"abc\") whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest, and one at Base2String(-5, 2) where signed (a string starting with -) parts from no-value. A control on Base2String's case or on leading zeros asserts only what holds under every reading, as String2Base(Base2String(255, 16), 16) = 255 and String2Int(Int2String(7)) = 7, unless it names the reading it runs under."
+
+[[edge]]
+id = "t467-rangemap-inclusion"
+subject = "<=RangeMap (RANGEMAP.inclusion, total) at a range inside a larger range of the other map, as ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1): the sentence that keys within equal or overlapping ranges bound to the same value count as equal makes it inclusion of the keys with their values, not of the written range/value pairs, so true; false at a key bound to another value; true at two equal range maps."
+found = "Ticket GGAP-2 (2026-11-27): native/HOOK-PLAN.md section 7's gap G9, its inclusion point"
+ruling = "kk:t467-rangemap-inclusion"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: RANGEMAP.inclusion is outside its hook list (tools/korek.py:182-187, HOOKS), as is every RANGEMAP hook. The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then a native control at ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1) ending in true, which an inclusion of written pairs fails, and at ([0, 2) r|-> 1) <=RangeMap ([0, 2) r|-> 2) ending in false, which an inclusion of key sets alone fails."
+
+[[edge]]
+id = "t468-rand-uuid-results"
+subject = "randInt, srandInt and newUUID (function, impure, not total): no sentence names a value; every occurrence of one application at one argument is one value or none, so randInt(5) ==Int randInt(5) is never false and a seed is no fact of the theory; readings closure-none, any-member and rest, after t13."
+found = "a8's ruling on GGAP-2 (2026-11-27), through ticket GGAP-3: native/HOOK-PLAN.md section 9's gap G3"
+ruling = "kk:t468-rand-uuid-results"
+reason = "A declaration entry with no K text of its own. A text applying one of the three is refused by the encoder: INT.rand, INT.srand and STRING.uuid are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k reading world-dependent hooks (native/HOOK-PLAN.md section 7, revised 2026-11-27: strict mode answers open on t468 at the three; a value only in default mode under a named reading, once a registry row is decided); then a native control at randInt(5) ==Int randInt(5), whose readings any-member (true) and closure-none (no successor) part and which no reading ends in false."
+
+[[edge]]
+id = "t469-rangemap-element-choice-writings"
+subject = "RANGEMAP points the prose leaves: r|-> at an empty or reversed range, as [3, 3) r|-> 1 (empty-range-unit, empty-range-no-value), and the reading of its attribute injective (injective-word, injectivity; injective-gloss, nothing beyond function); choice's key as a range or a key in one, and choice(.RangeMap) (choice-range, choice-key, empty-no-value, empty-some-value); and ([0, 1) r|-> 1) ([1, 2) r|-> 1) against [0, 2) r|-> 1, which keys, size and find_range observe (merged, as-written); each with rest."
+found = "Ticket GGAP-3 (2026-11-27): native/HOOK-PLAN.md section 7's gap G9, its elementRng and choice points, and a8's ruling 4 on t467"
+ruling = "kk:t469-rangemap-element-choice-writings"
+reason = "A declaration entry with no K text of its own. A text applying a RANGEMAP hook is refused by the encoder: every RANGEMAP hook is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then native controls at size(([0, 1) r|-> 1) ([1, 2) r|-> 1)), 1 under merged and 2 under as-written, and at [3, 3) r|-> 1, .RangeMap under empty-range-unit with injective-gloss (under empty-range-unit with injective-word the text has no model, a claim naming both readings) and no successor under empty-range-no-value."
+
+[[edge]]
+id = "t470-string2float-off-syntax"
+subject = "String2Float (not total) at a string of Float's syntax under neither of t90's readings, as String2Float(\"abc\"), String2Float(\"+NaN\"), String2Float(\"1.0p24\") and String2Float(\"inf\"): the sentence says which syntax its strings are in and names no Float elsewhere, and writes no #False; readings no-value and rest. Strings in one of t90's syntaxes only (\"+.5\", \"1e3\") are t90's."
+found = "Ticket GGAP-6 (2026-11-27): native/HOOK-PLAN.md section 9's gap G6, its String2Float point"
+ruling = "kk:t470-string2float-off-syntax"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: STRING.string2float is outside its hook list (tools/korek.py:182-187, HOOKS), as are the STRING conversions. The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining FLOAT and STRING.string2float (native/HOOK-PLAN.md 6.2, E4); then a native control at String2Float(\"abc\"), whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest, beside String2Float(\"1.5\") ending in 3/2 at binary64 under every reading."
+
+[[edge]]
+id = "t471-float2string-spelling"
+subject = "Float2String(Float) (total): one string of Float's syntax per Float, which the text names none of (t14's shape), with String2Float of it the Float itself, so injective (the two zeros, 1.0 and 1.0f, two NaN data get two strings; the suffix names the format); ordinary values and infinities have such a string under both of t90's readings; at the zeros and NaN the round trip asks every datum of a format to be some literal's value (a model shown at the zeros, not at NaN)."
+found = "Ticket GGAP-6 (2026-11-27): native/HOOK-PLAN.md section 9's gap G6, its Float2String point"
+ruling = "kk:t471-float2string-spelling"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: STRING.float2string is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining FLOAT and STRING.float2string (native/HOOK-PLAN.md 6.2, E4); then native controls asserting only what holds under every hypothesis of the spelling: String2Float(Float2String(1.5)) ==K 1.5, and Float2String(--Float 0.0) ==String Float2String(0.0 -Float 0.0) ending in false. A control that fixes the string (Float2String(1.5) = \"1.5\") asserts a hypothesis and needs a named one."
+
+[[edge]]
+id = "t472-floatformat-mpfr-precision"
+subject = "Float2String(Float, format) (STRING.floatFormat, not total), stated by reference to mpfr_printf (SCHEMA.md 2.2): at a format of one R conversion e, E, f, F, g or G, the MPFR 4.2.2 manual's rounding and precision (85 and 95 under \"%.0RNe\" give the digits 8 and 1, the exponents 1 and 2), and the characters inf of Float2String(Infinity, \"%Re\"), settled in the text column for MPFR 4.2.2, the one version read (a8, 2026-11-27; t472 (4)), the cross-version check not done; flags, width (padding) and a string's layout stated by C printf by reference through MPFR 4.2.2's handover, settled for the versions read where C11 N1570 and C23 N3220 state them alike (C17 N2176, password-protected, unread). Three open points: the exponent's digit count, where printf's \"at least two digits\" and the manual's instance 8e+1 disagree (two-digit: \"8e+01\", \"1e+02\"; minimal: \"8e+1\", \"1e+2\"); a negative zero's sign, where C11's + flag wording and C23's differ (negative-sign: Float2String(--Float 0.0, \"%.1Rf\") = \"-0.0\"; negative-value: \"0.0\"); the precision of the mpfr_t carrying the Float, on which e and E with no precision depend (own-precision, rest; there MPFR's own default, ceil(p log(2)/log(10)), governs by the chain's precedence over N1570's and N3220's 6, deferred-to text it overrides: a8, 2026-11-27, t472 (4)(b)). Other formats, a, A and b are not ruled."
+found = "Ticket GGAP-6 (2026-11-27): native/HOOK-PLAN.md section 9's gap G6, its floatFormat point, and a8's stated-by-reference ruling"
+ruling = "kk:t472-floatformat-mpfr-precision"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: STRING.floatFormat is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining FLOAT and STRING.floatFormat (native/HOOK-PLAN.md 6.2, E4), until which every control here answers open in strict mode; then, for the versions read (MPFR 4.2.2, N1570, N3220), a native control at Float2String(85.0, \"%.0RNe\") and one at Float2String(95.0, \"%.0RNe\"), ending in \"8e+01\" and \"1e+02\" under two-digit and in \"8e+1\" and \"1e+2\" under minimal (t472 (5)(d)), which a reader that writes the other count fails; one at Float2String(--Float 0.0, \"%.1Rf\"), \"-0.0\" under negative-sign and \"0.0\" under negative-value (t472 (5)(e)); one at Float2String(1.5, \"%Re\") counting 16 digits after the point under own-precision; and one at Float2String(Infinity, \"%Re\") ending in \"inf\" under every reading. No control is filled from what an implementation prints."
+
+[[edge]]
+id = "t473-mint-bytes-conversion"
+subject = "MInt2Bytes(MInt{Width}) and Bytes2MInt(Bytes) (both total, at every width), settled (a8, 2026-11-27): at width 256 the format clause \"in a Big Endian format\" states MInt2Bytes's value, big-endian (MInt2Bytes(1p256) = 31 bytes 0x00 and then 0x01, the 32-byte length being the entry's step most open to reversal; the support-remark scope considered and rejected); at a width other than 256, and Bytes2MInt at every width, one value no sentence names (t296), the \"Currently we only support\" sentence stating no absence (t454 (3))."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G8; settled by GGAP-10 on a8's ruling"
+ruling = "kk:t473-mint-bytes-conversion"
+reason = "A declaration entry with no K text of its own. A text applying either hook is refused by the encoder: the MINT hooks are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining MINT and BYTES (native/HOOK-PLAN.md 6.2, E4) and a ruled KORE width (t454 [ruling.kore] (4), t427 (4)); then a native control at lengthBytes(MInt2Bytes(1p256)), ending in 32, and one at MInt2Bytes(1p256)[31], ending in 1. No control at another width or at Bytes2MInt fixes a value: there the value is one the text does not name."
+
+[[edge]]
+id = "t474-stringbuffer-modules"
+subject = "StringBuffer's two modules, STRING-BUFFER-IN-K (symbolic, rules over String) and STRING-BUFFER-HOOKED (concrete, the four BUFFER hooks, .StringBuffer also impure): in a text holding either, StringBuffer2String((.StringBuffer +String \"a\") +String \"b\") = \"ab\" (the paragraph's content descriptions, and IN-K's rules), .StringBuffer one element at every occurrence (function, total; impure described by no sentence, states nothing, no reading), and two buffers of one content one element, the paragraph giving the sort axiomatically by the module over String (the step most open to reversal; reversed, unstated in a HOOKED text, still settled)."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G11; written by GGAP-11"
+ruling = "kk:t474-stringbuffer-modules"
+reason = "A declaration entry with no K text of its own. A text applying a BUFFER hook is refused by the encoder: the BUFFER hooks are outside its hook list (tools/korek.py, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k reading BUFFER with STRING (native/HOOK-PLAN.md 6.3 (e)); then a native control on a hand-written text declaring STRING-BUFFER-HOOKED's sort and symbols, at StringBuffer2String((.StringBuffer +String \"a\") +String \"b\"), ending in \"ab\", and one at (.StringBuffer +String \"ab\") ==K ((.StringBuffer +String \"a\") +String \"b\"), ending in true (unstated if the entry's step (3) is reversed)."
+
+[[edge]]
+id = "t475-json-string-conversions"
+subject = "JSON2String and String2JSON (function, neither total), which json.md says convert to and from \"the actual syntax of JSON\": JSON2String at each term of the unextended JSON sort one string no sentence names (t14's shape; \"can be converted\" read as stating a value, the step most open to reversal; no round trip stated); String2JSON at a string not written in valid JSON open (no-value, rest). Which strings are valid JSON is settled for RFC 8259 and ECMA-404's 2nd edition where both state it (\"null\" valid; \"\" and \"NaN\" not); neither names the term a valid string gives, so String2JSON there is one term no sentence names (\"you can convert it\" read as stating a value, the second step most open to reversal); whether every term has a string of JSON's syntax (an infinite Float, \"k\" : true alone) is not ruled, nor is a text extending the JSON sort."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G12; written by GGAP-12"
+ruling = "kk:t475-json-string-conversions"
+reason = "A declaration entry with no K text of its own. A text applying a JSON hook is refused by the encoder: JSON.json2string and JSON.string2json are outside its hook list (tools/korek.py, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k reading JSON (native/HOOK-PLAN.md section 7), until which every control here answers open in strict mode; then a native control at JSON2String(null) ==String JSON2String(null), ending in true under every hypothesis of the string (unstated if t475 (5)'s reading of 35-37 is reversed); no control fixes JSON2String's string, and one at String2JSON(\"\") or String2JSON(\"NaN\"), strings not written in valid JSON for RFC 8259 and ECMA-404's 2nd edition, answers open in strict mode (no-value, rest). No control is filled from what an implementation prints."
+
+[[edge]]
 id = "t453-k-kitem-sort-hooks"
 subject = "The sort hooks K.K and K.KItem, and how t405 [ruling.kore] (2)'s test tells K and KItem: by the whole names SortK{} and SortKItem{}, the prelude's sorts, which carry no attribute (prelude.kore:2-3), whatever attributes a text writes on them; on K and KItem the hooks add no sentence, and a sort of another name declared with hook{}(\"K.K\") or hook{}(\"K.KItem\") is left unruled."
 found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 4(c)'s gap G2"
@@ -448,6 +528,46 @@ found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 5(c)'s gap G5
 ruling = "kk:t456-list-mint-variants-off-range"
 reason = "A declaration entry with no K text of its own. A text applying one of the three hooks is refused by the encoder: they are outside its hook list (tools/korek.py, HOOKS), and MINT is outside its domain values. The encoder is retired and gains no hook, so no encoded case can hold the point."
 trigger = "Native kore.k importing MINT (native/HOOK-PLAN.md 10, E4), with the width a KORE SortMInt argument writes ruled (kk:t454-sort-parametric-hook-signature (4)); then a native control at L[1p8] ending in 2, and unsettled controls at L[2p64] and L200[m8(150) <- 9] answering open in strict mode, whose readings part at the second (index 150 under unsigned-index, no value under no-value)."
+
+[[edge]]
+id = "t462-requested-module-absent"
+subject = "A valid KORE text asked of under a module name that is none of its modules (its one module T462-REQUESTED-MODULE-ABSENT, the name T462-NO-SUCH-MODULE): the pair denotes no theory, so no run or end is asked of anything; the request is refused naming the entry, and the text is not invalid."
+found = "e1's request under k-rust-a8's L3 ruling (a shared id names a shared question, not one leg's wave limit), ticket MAINMOD (2026-11-27): native kore.k answers unsupported(\"KK-WAVE0-L2\") there, and krust's direct leg reuses that ticket"
+ruling = "kk:t462-requested-module-absent"
+reason = "The entry states its end, refused(\"kk:t462-requested-module-absent\") with refuses = true (SCHEMA 2.3's refused row, widened by k-rust-a8's ruling of 2026-11-27), but no program form yet asks the run at a module its text lacks: native/tools/expect.ts writes a text entry's document at the text's one module (expect.ts:209-210, 217), which here is the module that exists, and a malformed program's or a control's end.toml must name a module of its text (expect.ts:229, 251)."
+trigger = "expect.ts asking an entry's run at the module name its statement gives where the text lacks it (the integration lane's module_absent), with native/README.md (c)'s refused(Id) widened as SCHEMA's row is; then this entry's kore-k.toml, MODULE T462-NO-SUCH-MODULE and PGM start.kore, whose end refused(\"kk:t462-requested-module-absent\") kore.k's unsupported(\"KK-WAVE0-L2\") of today fails and the direct leg's answer is compared with."
+
+[[edge]]
+id = "t463-start-not-valid-pattern"
+subject = "A valid KORE text asked of from a start that is no valid pattern of its module (Lblf{}(Lblc{}()), Lblf asking for SortA and Lblc of sort SortC): the start denotes nothing, so no run or end is asked of anything; the request is refused naming the entry, and the text is not invalid."
+found = "MAINMOD follow-up (orchestrator, 2026-11-27): KK-WAVE0-L2's other use, which native kore.k answers at a start that is no valid pattern of the theory"
+ruling = "kk:t463-start-not-valid-pattern"
+reason = "No program holds it yet: the entry states its end, refused(\"kk:t463-start-not-valid-pattern\") with refuses = true, and native/tools/expect.ts would write its document as it writes any text entry with an end (its one module, PGM start.kore), but this lane writes no kore-k.toml, and native/README.md (c)'s refused(Id) is still stated of an invalid text."
+trigger = "native/README.md (c) widened as SCHEMA 2.3's refused row is, and expect.ts run over this entry; then its kore-k.toml, whose end refused(\"kk:t463-start-not-valid-pattern\") kore.k's unsupported(\"KK-WAVE0-L2\") of today fails and the direct leg's answer is compared with."
+
+[[edge]]
+id = "t476-substitution-capture-aware"
+subject = "T[A / B] and T[M] (SUBSTITUTION.substOne, substMany; sort-parametric, function, not total, impure), described as capture-aware substitution over KVar and binder: which argument of T[A / B] is the KVar no sentence says (variable-last: x[y / x] = y; variable-first: x; position-rest); at an argument the description does not cover, a non-KVar in the variable's place or a map key, open (uncovered-no-value, uncovered-rest). Under every reading, read by the ordinary sense of free, bound, capture and atomically (the file defines none): (lambda x . x)[y / x] = lambda x . x, x[x |-> y y |-> z] = y, and a prevented capture gives one term no sentence names. impure, the support clause and the one-implementation naming paragraph state nothing."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G13; written by GGAP-13"
+ruling = "kk:t476-substitution-capture-aware"
+reason = "A declaration entry with no K text of its own. A text applying a SUBSTITUTION hook is refused by the encoder: SUBSTITUTION.substOne and substMany are outside its hook list (tools/korek.py, HOOKS), and the hooks are sort-parametric. The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k reading SUBSTITUTION and sort parameters (native/HOOK-PLAN.md section 7), until which every control here answers open in strict mode; then native controls, on a text declaring substitution.md's binder production at 70, at x[x |-> y y |-> z], ending in y, and at (lambda x . x)[y / x], ending in lambda x . x, under every reading (both resting on the entry's steps (5)(a) and (5)(b), the second also on (5)(c)); and at x[y / x], y under variable-last and x under variable-first (resting on (5)(a) to (5)(c)). No control fixes the term a prevented capture gives."
+
+[[edge]]
+id = "t477-bytes2hex-letter-case"
+subject = "Bytes2Hex(Bytes) (BYTES.bytes2hex, function, total): one String at every Bytes; \"uses hexadecimal encoding\", read in its words' ordinary sense (the step most open to reversal; reversed, every value unnamed, still settled), writes each byte as two digits in order, so Bytes2Hex of the one byte 0x12 is \"12\"; the letter case of a to f no sentence names, so Bytes2Hex of the one byte 0xab is one String no sentence names (t14's shape, through t296), and no sentence ties the case at one argument to another."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G10, its letter-case point; written by GGAP-14"
+ruling = "kk:t477-bytes2hex-letter-case"
+reason = "A declaration entry with no K text of its own. A text applying BYTES.bytes2hex is refused by the encoder: the BYTES hooks are outside its hook list (tools/korek.py, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k importing BYTES (native/HOOK-PLAN.md 6.2, E4); then a native control at Bytes2Hex of the one byte 0x12, ending in \"12\" (unstated if the entry's step (3) is reversed), and one at Bytes2Hex of the one byte 0xab compared with itself by ==String, ending in true. No control fixes the case of a letter digit."
+
+[[edge]]
+id = "t478-memset-empty-in-range"
+subject = "memsetBytes(dest, index, 0, v) at 0 <= index < the length of dest (not total): with v within -128 to 127 the description names dest and nothing contests it, so memsetBytes(b\"abcd\", 2, 0, 0) = b\"abcd\" under every reading; with v outside the range the description still names dest (no byte is written) and the range sentence, read by its letter, contests it: t450's question at count 0, open with t450's readings letter (no value), description (dest) and rest. count 0 off the range with v outside the range is not joined here."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G10, its two memset count-0 points; written by GGAP-14"
+ruling = "kk:t478-memset-empty-in-range"
+reason = "A declaration entry with no K text of its own. A text applying BYTES.memset is refused by the encoder: the BYTES hooks are outside its hook list (tools/korek.py, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k importing BYTES (native/HOOK-PLAN.md 6.2, E4); then a native control at memsetBytes(B, 2, 0, 0) on a four-byte B, ending in B under every reading, and one at memsetBytes(B, 2, 0, 200) answering open in strict mode, whose readings part there (no successor under letter, B under description)."
 
 [[edge]]
 id = "k1b-x7-private-makerat"

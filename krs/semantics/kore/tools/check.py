@@ -15,11 +15,14 @@ This script writes neither. An entry fails for one of four causes, and for nothi
   differs  an implementation's result is not the ruling (or, at an unsettled entry, no reading)
            and no disposition names the implementation; or a disposition names one whose result
            is the ruling (a disposition does not outlive its difference);
-  registry its [default] disagrees with KCore's open-point registry (SCHEMA.md, section 2.4): the
-           registry's parameter for the entry names another parameter, reading, policy or picks,
-           the registry decides a default for the entry and the entry has no [default], or the
-           entry has a [default] and the registry decides none for it; or a reading of its
-           [ruling.kore.default_end] is not the default of a decided parameter. Checked after schema.
+  registry its [default], or a table of its [[default]], disagrees with KCore's open-point
+           registry (SCHEMA.md, section 2.4): the registry's parameter for the entry (for a
+           [[default]] table, the entry's row of the table's point) names another parameter,
+           point, reading, policy or picks, the registry decides a default for the entry (or for
+           one of its points) and the entry has no [default] (or no [[default]] table of that
+           point), or the entry has a [default] (or a [[default]] table) and the registry decides
+           none for it; or a reading of its [ruling.kore.default_end] is not the default of a
+           decided parameter. Checked after schema.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -94,9 +97,25 @@ UNSUPPORTED = 'unsupported'
 
 TOP_KEYS = {'id', 'kind', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling', 'reading',
             'default', 'disposition', 'observe', 'note'}
+# [[ruling.external_quote]], a passage of a pinned specification an entry relies on (SCHEMA.md 2.2,
+# "A value stated by reference"), inside [ruling] and so inside the ruling hash, but for `verified`,
+# which records a tool's check (ruling_hash): every key is required; `verified` is a bool, the other
+# three are text
+EXTERNAL_QUOTE_KEYS = ('pin', 'locator', 'text', 'verified')
+# a citation of one in [ruling].reason, [ruling].statement, [ruling.kore].statement or a [[reading]]'s
+# statement, answer or consequence, by its index in the array from 0
+EXTERNAL_QUOTE_CITE = re.compile(r'external_quote\[(\d+)\]')
+# the manifest of the pins, relative to the package: check.py reads the names of its [[spec]] rows,
+# and never a pinned copy
+SPECS = os.path.join('specs', 'SPECS.toml')
 TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference'}
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
-               'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates'}
+               'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates',
+               'refuses', 'external_quote'}
+# [ruling].refuses: a settled text entry of form means that rules a request on a valid text to have no
+# answer carries refuses = true, and only then may its refused end name the entry itself (SCHEMA.md
+# 2.1, 2.3 and 3). The field is read as written, never inferred from the statement or the reason.
+REFUSES = 'refuses'
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
@@ -109,6 +128,11 @@ START = 'start.kore'
 # [default], KCore's default for an unsettled entry's open point (SCHEMA.md, section 2.4): execution's
 # choice, never the ruling, so it stands outside [ruling] and outside the ruling hash
 DEFAULT_KEYS = {'parameter', 'reading', 'policy', 'picks', 'decided_by', 'reason'}
+# [[default]], the form of an entry of several open points: one table per point the registry decides,
+# each with the keys of [default] and the point's name, which the registry row of that parameter
+# carries too (SCHEMA.md, section 2.4, "Several points")
+POINT = 'point'
+POINT_DEFAULT_KEYS = DEFAULT_KEYS | {POINT}
 DECIDED_BY = 'KCore'
 # a parameter's name is descriptive: lower-case words joined by hyphens, none a catalogue id
 PARAMETER_FORM = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
@@ -141,10 +165,18 @@ def answer_hash(entry):
 
 def ruling_hash(entry):
     """The SHA-256 of an entry's ruling (SCHEMA.md, "The ruling hash"): its [ruling] table, which
-    holds [ruling.kore] and [[ruling.basis]], and its [[reading]] blocks, serialized as
-    answer_hash serializes the answer. Dispositions, notes, observe pointers and the other fields
-    are outside it, so a row that cites the entry stays current when only they change."""
-    ruling = {'ruling': entry.get('ruling', {}), 'reading': entry.get('reading', [])}
+    holds [ruling.kore], [[ruling.basis]] and [[ruling.external_quote]], and its [[reading]] blocks,
+    serialized as answer_hash serializes the answer. Dispositions, notes, observe pointers and the
+    other fields are outside it, so a row that cites the entry stays current when only they change.
+    So is each external quote's `verified`: it records a tool's check of the quote, not the ruling.
+    The entry is not changed: the hash is taken of a copy."""
+    ruling = entry.get('ruling', {})
+    quotes = ruling.get('external_quote') if isinstance(ruling, dict) else None
+    if isinstance(quotes, list):
+        ruling = dict(ruling)
+        ruling['external_quote'] = [{k: v for k, v in q.items() if k != 'verified'}
+                                    if isinstance(q, dict) else q for q in quotes]
+    ruling = {'ruling': ruling, 'reading': entry.get('reading', [])}
     text = json.dumps(ruling, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -243,18 +275,20 @@ def schema_faults(entry, directory, index, parameters=None):
     status = ruling.get('status')
     if status not in STATUSES:
         return out + [f'ruling.status is not one of {", ".join(STATUSES)}']
+    out += refuses_faults(entry)
     readings = entry.get('reading', [])
     dispositions = entry.get('disposition', [])
     if not isinstance(readings, list) or not isinstance(dispositions, list):
         return out + ['reading and disposition are arrays of tables']
     names = [r.get('name') for r in readings]
     if 'default' in entry:
-        out += default_faults(entry['default'], names, status)
-        parameter = entry['default'].get('parameter') if isinstance(entry['default'], dict) else None
-        others = [i for i in (parameters or {}).get(parameter, []) if i != cid]
-        if others:
-            out.append(f'default.parameter {parameter} is also the parameter of '
-                       + ', '.join(f'kk:{i}' for i in others) + ': a parameter names one entry')
+        out += defaults_faults(entry['default'], names, status)
+        for default in defaults_of(entry):
+            parameter = default.get('parameter')
+            others = [i for i in (parameters or {}).get(parameter, []) if i != cid]
+            if others:
+                out.append(f'default.parameter {parameter} is also the parameter of '
+                           + ', '.join(f'kk:{i}' for i in sorted(set(others))) + ': a parameter names one entry')
 
     seen = set()
     for i, d in enumerate(dispositions):
@@ -333,6 +367,7 @@ def schema_faults(entry, directory, index, parameters=None):
                         out.append(f'ruling.kore.rests_on: {r!r} names no entry by its full id')
                     elif r not in rests:
                         out.append(f'ruling.kore.rests_on: {r} is not one of rests_on')
+    out += external_quote_faults(entry, os.path.dirname(os.path.dirname(directory)))
     if kind == 'text' and os.path.exists(os.path.join(directory, START)) and not hand_written_kore(entry):
         out.append(f'{START} stands beside a hand-written KORE text only')
 
@@ -421,40 +456,155 @@ def schema_faults(entry, directory, index, parameters=None):
     return out
 
 
-def default_faults(default, names, status):
-    """The faults of [default] (SCHEMA.md, section 2.4) against the entry alone: its fields, exactly
-    one of reading and policy, picks with a policy only, every name it gives one of the entry's
-    [[reading]] names, and an unsettled entry. Agreement with KCore's registry is open_point_faults'."""
+def spec_names(package):
+    """(the names of the [[spec]] rows of the package's specs/SPECS.toml, None) or (None, the
+    fault): only the manifest is read, never a pinned copy it names."""
+    path = os.path.join(package, SPECS)
+    if not os.path.exists(path):
+        return None, f'no {SPECS} in the package, whose [[spec]] rows ruling.external_quote pins name'
+    try:
+        with open(path, 'rb') as f:
+            specs = tomllib.load(f).get('spec', [])
+    except tomllib.TOMLDecodeError as err:
+        return None, f'{SPECS} does not parse: {err}'
+    if not isinstance(specs, list):
+        return None, f'{SPECS}: spec is not an array of tables'
+    return {s.get('name') for s in specs if isinstance(s, dict)}, None
+
+
+def external_quote_faults(entry, package):
+    """The faults of the entry's [[ruling.external_quote]] tables (SCHEMA.md 2.2, "A value stated
+    by reference"): their keys and types, each pin a [[spec]] name of specs/SPECS.toml, and each
+    citation external_quote[N] in [ruling].reason, [ruling].statement (a settled text entry's),
+    [ruling.kore].statement or a [[reading]]'s statement, answer or consequence an index of the
+    array. A quote's text is not compared with its pin: no pinned copy is read."""
+    ruling = entry.get('ruling', {})
+    quotes = ruling.get('external_quote', [])
+    if not isinstance(quotes, list) or not all(isinstance(q, dict) for q in quotes):
+        return ['ruling.external_quote is an array of tables']
+    out = []
+    if quotes:
+        names, fault = spec_names(package)
+        if fault:
+            out.append(fault)
+        for i, q in enumerate(quotes):
+            where = f'ruling.external_quote[{i}]'
+            for k in sorted(set(q) - set(EXTERNAL_QUOTE_KEYS)):
+                out.append(f'unknown field {where}.{k}')
+            for k in EXTERNAL_QUOTE_KEYS:
+                if k not in q:
+                    out.append(f'{where} needs {k}')
+                elif k == 'verified':
+                    if not isinstance(q[k], bool):
+                        out.append(f'{where}.verified is not true or false')
+                elif not is_text(q[k]):
+                    out.append(f'{where}.{k} is not a text')
+            if names is not None and is_text(q.get('pin')) and q['pin'] not in names:
+                out.append(f'{where}.pin {q["pin"]} names no [[spec]] of {SPECS}')
+    kore = ruling.get('kore')
+    cited = [('ruling.reason', ruling.get('reason')), ('ruling.statement', ruling.get('statement'))]
+    if isinstance(kore, dict):
+        cited.append(('ruling.kore.statement', kore.get('statement')))
+    readings = entry.get('reading', [])
+    if isinstance(readings, list):
+        for i, r in enumerate(readings):
+            if isinstance(r, dict):
+                cited += [(f'reading[{i}].{k}', r.get(k)) for k in ('statement', 'answer', 'consequence')]
+    for where, prose in cited:
+        if not isinstance(prose, str):
+            continue
+        missing = sorted({int(m.group(1)) for m in EXTERNAL_QUOTE_CITE.finditer(prose)
+                          if int(m.group(1)) >= len(quotes)})
+        for n in missing:
+            out.append(f'{where} cites external_quote[{n}], and the entry has {len(quotes)} '
+                       'ruling.external_quote tables')
+    return out
+
+
+def is_descriptive(name):
+    """Whether `name` is a descriptive name: lower-case words joined by hyphens, none a catalogue id."""
+    return is_text(name) and bool(PARAMETER_FORM.match(name)) and not CATALOGUE_ID_WORD.search(name)
+
+
+def defaults_of(entry):
+    """The entry's default tables: its one [default], or each table of its [[default]] (SCHEMA.md,
+    section 2.4); empty where it has none. A value of neither form gives none (a schema fault)."""
+    value = entry.get('default')
+    if isinstance(value, dict):
+        return [value]
+    if isinstance(value, list):
+        return [d for d in value if isinstance(d, dict)]
+    return []
+
+
+def defaults_faults(value, names, status):
+    """The faults of the entry's default, of either form (SCHEMA.md, section 2.4): one [default]
+    table with no point, or [[default]], a non-empty array of tables, each with a point, no two of
+    one point or of one parameter."""
+    if isinstance(value, dict):
+        return default_faults(value, names, status, 'default', DEFAULT_KEYS)
+    if not isinstance(value, list) or not value:
+        return ['default is a table, [default], or a non-empty array of tables, [[default]]']
+    out = []
+    points, parameters = {}, {}
+    for i, default in enumerate(value):
+        where = f'default[{i}]'
+        out += default_faults(default, names, status, where, POINT_DEFAULT_KEYS)
+        if not isinstance(default, dict):
+            continue
+        point = default.get(POINT)
+        if not is_descriptive(point):
+            out.append(f'{where}.{POINT} is the name of one of the entry\'s open points, a descriptive '
+                       'name, lower-case words joined by hyphens, never a catalogue or ticket id')
+        else:
+            points.setdefault(point, []).append(i)
+        if is_text(default.get('parameter')):
+            parameters.setdefault(default['parameter'], []).append(i)
+    for point, at in sorted(points.items()):
+        if len(at) > 1:
+            out.append(f'default tables {", ".join(map(str, at))} are of one point, {point}: one table per point')
+    for parameter, at in sorted(parameters.items()):
+        if len(at) > 1:
+            out.append(f'default tables {", ".join(map(str, at))} name one parameter, {parameter}: '
+                       'a parameter decides one point')
+    return out
+
+
+def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS):
+    """The faults of [default], or of one table of [[default]] at `where` (SCHEMA.md, section 2.4),
+    against the entry alone: its fields, exactly one of reading and policy, picks with a policy
+    only, every name it gives one of the entry's [[reading]] names, and an unsettled entry.
+    Agreement with KCore's registry is open_point_faults'. A [[default]] table's point is
+    defaults_faults'."""
     if not isinstance(default, dict):
-        return ['default is not a table']
-    out = [f'unknown field default.{k}' for k in sorted(set(default) - DEFAULT_KEYS)]
+        return [f'{where} is not a table']
+    out = [f'unknown field {where}.{k}' for k in sorted(set(default) - keys)]
     if status != 'unsettled':
-        out.append('[default] stands at an unsettled entry only: a settled entry leaves no point open')
-    parameter = default.get('parameter')
-    if not is_text(parameter) or not PARAMETER_FORM.match(parameter) or CATALOGUE_ID_WORD.search(parameter):
-        out.append('default.parameter is a descriptive name, lower-case words joined by hyphens, '
+        out.append(f'{where} stands at an unsettled entry only: a settled entry leaves no point open')
+    if not is_descriptive(default.get('parameter')):
+        out.append(f'{where}.parameter is a descriptive name, lower-case words joined by hyphens, '
                    'never a catalogue or ticket id')
     if ('reading' in default) == ('policy' in default):
-        out.append('[default] has exactly one of reading and policy')
+        out.append(f'{where} has exactly one of reading and policy')
     if 'reading' in default:
         if not is_text(default['reading']) or default['reading'] not in names:
-            out.append(f'default.reading {default["reading"]!r} is no [[reading]] of the entry')
+            out.append(f'{where}.reading {default["reading"]!r} is no [[reading]] of the entry')
         if 'picks' in default:
-            out.append('default.picks stands with policy only')
+            out.append(f'{where}.picks stands with policy only')
     if 'policy' in default:
         picks = default.get('picks')
         if not is_text(default['policy']):
-            out.append('default.policy is not a text')
+            out.append(f'{where}.policy is not a text')
         if not is_texts(picks) or len(set(picks)) != len(picks) or len(picks) < 2:
-            out.append('a policy needs picks, the two or more readings it can pick, each once')
+            out.append(f'{where}: a policy needs picks, the two or more readings it can pick, each once')
         else:
             for p in picks:
                 if p not in names:
-                    out.append(f'default.picks: {p!r} is no [[reading]] of the entry')
+                    out.append(f'{where}.picks: {p!r} is no [[reading]] of the entry')
     if default.get('decided_by') != DECIDED_BY:
-        out.append(f'default.decided_by is "{DECIDED_BY}", who decides a default')
+        out.append(f'{where}.decided_by is "{DECIDED_BY}", who decides a default')
     if not is_text(default.get('reason')):
-        out.append('default: no reason')
+        out.append(f'{where}: no reason')
     return out
 
 
@@ -487,19 +637,23 @@ def open_point_text(row, key):
 
 def registry_faults(rows, index):
     """The faults of the registry's rows as the catalogue reads them: a name of the parameter's form,
-    an entry of the catalogue, one row per name and per entry, a status, and a decided row with
-    exactly one of default and policy (picks with a policy only), an undecided one with neither.
-    Whether a default or a pick is one of the entry's [[reading]] names is checked at the entry,
-    whose [default] must agree with the row and name its own readings."""
+    an entry of the catalogue, one row per name, one row per entry or, at an entry of several
+    points, one row per point, each row of that entry carrying its point (SCHEMA.md 2.4, "Several
+    points"), a status, and a decided row with exactly one of default and policy (picks with a
+    policy only), an undecided one with neither. Whether a default or a pick is one of the entry's
+    [[reading]] names is checked at the entry, whose [default] (or [[default]] table of the row's
+    point) must agree with the row and name its own readings."""
     out = []
     names, entries = {}, {}
     for i, row in enumerate(rows):
         name, entry = row.get('name'), row.get('entry')
         where = f'parameter[{i}] ({name})' if is_text(name) else f'parameter[{i}]'
-        if not is_text(name) or not PARAMETER_FORM.match(name) or CATALOGUE_ID_WORD.search(name):
+        if not is_descriptive(name):
             out.append(f'{where}: name is not a descriptive name')
         else:
             names.setdefault(name, []).append(i)
+        if POINT in row and not is_descriptive(row[POINT]):
+            out.append(f'{where}: {POINT} is not a descriptive name')
         if not is_text(entry) or not entry.startswith('kk:') or entry[3:] not in index:
             out.append(f'{where}: entry {entry!r} names no entry of the catalogue by its full id')
         else:
@@ -520,38 +674,86 @@ def registry_faults(rows, index):
         if len(at) > 1:
             out.append(f'parameters {", ".join(map(str, at))} have one name, {name}')
     for entry, at in sorted(entries.items()):
-        if len(at) > 1:
-            out.append(f'parameters {", ".join(map(str, at))} name one entry, {entry}')
+        if len(at) < 2:
+            continue
+        points = [rows[i].get(POINT) for i in at]
+        if not all(is_text(p) for p in points):
+            out.append(f'parameters {", ".join(map(str, at))} name one entry, {entry}, and not each '
+                       f'with a {POINT} of its own: an entry of several points has one row per point')
+            continue
+        for point in sorted(set(points)):
+            same = [i for i in at if rows[i].get(POINT) == point]
+            if len(same) > 1:
+                out.append(f'parameters {", ".join(map(str, same))} name one point, {point}, of {entry}')
     return out
 
 
 def open_point_faults(entry, rows):
-    """The disagreements of the entry's [default] with KCore's registry rows (SCHEMA.md, section
-    2.4): the row whose entry is this one gives the parameter's name, its default (the reading) or
-    its policy and picks, and only a decided row gives a default."""
+    """The disagreements of the entry's default with KCore's registry rows (SCHEMA.md, section
+    2.4). A [default] is paired with the one row whose entry is this one, and neither has a point;
+    a [[default]] table is paired with the row of this entry whose point is the table's. A row
+    paired so gives the parameter's name, its point, its default (the reading) or its policy and
+    picks; only a decided row gives a default, and every decided row of this entry is paired with
+    a table of the entry."""
     own = f'kk:{entry.get("id")}'
     mine = [r for r in rows if r.get('entry') == own]
-    if len(mine) > 1:
-        return [f'{len(mine)} registry parameters name this entry']
-    row = mine[0] if mine else None
-    decided = row is not None and row.get('status') == 'decided'
-    default = entry.get('default')
-    if default is None:
-        if decided:
-            return [f'the registry decides parameter {row.get("name")} of this entry, which has no [default]']
-        return []
-    if row is None:
-        return ['[default] stands where no registry parameter names this entry']
-    if not decided:
-        return [f'[default] stands where the registry\'s parameter {row.get("name")} is undecided']
+    value = entry.get('default')
+    several = isinstance(value, list)
+    tables = defaults_of(entry)
+    # the pairing key: the point at [[default]], none at [default] (registry_faults has checked that
+    # no two rows of one entry share a key)
+    rows_by = {}
+    for r in mine:
+        rows_by.setdefault(r.get(POINT) if is_text(r.get(POINT)) else None, []).append(r)
+    for key, at in rows_by.items():
+        if len(at) > 1:
+            return [f'{len(at)} registry parameters name this entry'
+                    + (f' at point {key}' if key is not None else ' with no point')]
+
+    def of(key):
+        return f' of point {key}' if key is not None else ''
+
+    def form(key):
+        return f'[[default]] table of point {key}' if key is not None else '[default]'
+
     out = []
-    for key, theirs in (('parameter', 'name'), ('reading', 'default'), ('policy', 'policy')):
-        if default.get(key) != open_point_text(row, theirs):
-            out.append(f'default.{key} is {default.get(key)!r} where the registry\'s {theirs} is '
-                       f'{open_point_text(row, theirs)!r}')
-    picks, their_picks = default.get('picks'), row.get('picks')
-    if as_set(picks) != as_set(their_picks):
-        out.append(f'default.picks is {picks!r} where the registry\'s picks is {their_picks!r}')
+    keys_of_tables = []
+    for i, default in enumerate(tables):
+        key = default.get(POINT) if several else None
+        keys_of_tables.append(key)
+        where = f'default[{i}]' if several else 'default'
+        row = (rows_by.get(key) or [None])[0]
+        if row is None:
+            out.append(f'{form(key)} stands where no registry parameter names this entry'
+                       + (f' with {POINT} = {key!r}' if several else ' without a point'))
+            continue
+        if row.get('status') != 'decided':
+            out.append(f'{form(key)} stands where the registry\'s parameter {row.get("name")} is undecided')
+            continue
+        for k, theirs in (('parameter', 'name'), ('reading', 'default'), ('policy', 'policy')):
+            if default.get(k) != open_point_text(row, theirs):
+                out.append(f'{where}.{k} is {default.get(k)!r} where the registry\'s {theirs} is '
+                           f'{open_point_text(row, theirs)!r}')
+        picks, their_picks = default.get('picks'), row.get('picks')
+        if as_set(picks) != as_set(their_picks):
+            out.append(f'{where}.picks is {picks!r} where the registry\'s picks is {their_picks!r}')
+    for key, at in sorted(rows_by.items(), key=lambda kv: (kv[0] is not None, kv[0] or '')):
+        row = at[0]
+        if row.get('status') != 'decided' or key in keys_of_tables:
+            continue
+        if not tables:
+            out.append(f'the registry decides parameter {row.get("name")}{of(key)} of this entry, '
+                       'which has no default')
+        elif several and key is None:
+            out.append(f'the registry decides parameter {row.get("name")} of this entry with no {POINT}, '
+                       'where the entry\'s default is [[default]], one table per point')
+        elif not several:
+            out.append(f'the registry decides parameter {row.get("name")}{of(key)} of this entry, '
+                       'whose default is [default], of an entry of one point: an entry of several '
+                       'points writes [[default]], one table per point')
+        else:
+            out.append(f'the registry decides parameter {row.get("name")}{of(key)} of this entry, '
+                       f'which has no [[default]] table of that point')
     return out
 
 
@@ -584,13 +786,13 @@ def as_set(picks):
 
 
 def parameters_of(package):
-    """The ids of the entries whose [default] names each parameter."""
+    """The ids of the entries whose [default], or a table of whose [[default]], names each parameter."""
     out = {}
     for d in entries_of(package):
         entry, _ = load(d)
-        default = (entry or {}).get('default')
-        if isinstance(default, dict) and is_text(default.get('parameter')):
-            out.setdefault(default['parameter'], []).append(os.path.basename(d))
+        for default in defaults_of(entry or {}):
+            if is_text(default.get('parameter')):
+                out.setdefault(default['parameter'], []).append(os.path.basename(d))
     return out
 
 
@@ -649,6 +851,28 @@ def kore_open_faults(entry, index):
             out.append(f'{where}: {one} is neither this entry nor one of rests_on')
         if not re.search(re.escape(one) + r'(?![a-z0-9-])', prose):
             out.append(f'{where}: {one} is named neither in ruling.kore.statement nor in ruling.reason')
+    return out
+
+
+def refuses_itself(ruling):
+    """Whether a refused end may name the entry itself: the entry's form is invalid (the text is no
+    valid definition), or it is means and carries refuses = true (a request a valid text cannot
+    answer). Read from the two fields alone, never from prose (SCHEMA.md 2.3, the refused row)."""
+    form = ruling.get('form')
+    return form == 'invalid' or (form == 'means' and ruling.get(REFUSES) is True)
+
+
+def refuses_faults(entry):
+    """The faults of [ruling].refuses: where present it is the boolean true, at a settled text entry
+    of form means (SCHEMA.md 2.1 and 3)."""
+    ruling = entry['ruling']
+    if REFUSES not in ruling:
+        return []
+    out = []
+    if ruling[REFUSES] is not True:
+        out.append(f'ruling.{REFUSES} is true where it stands, and is otherwise left out')
+    if entry.get('kind') != 'text' or ruling.get('status') != 'settled' or ruling.get('form') != 'means':
+        out.append(f'ruling.{REFUSES} stands at a settled text entry of form means only')
     return out
 
 
@@ -716,12 +940,15 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
             out.append(f'{where}.{key}: {value!r} names no entry by its full id')
         elif index[value[3:]] != 'settled':
             out.append(f'{where}.refused: {value} is not settled')
-        elif value == own and ruling.get('form') != 'invalid':
-            out.append(f'{where}.refused names this entry, whose form is not invalid')
+        elif value == own and not refuses_itself(ruling):
+            out.append(f'{where}.refused names this entry, whose form is not invalid, '
+                       f'nor means with {REFUSES} = true')
     elif not is_text(value) or value.startswith('kk:'):
         out.append(f'{where}.unsupported is not the name of a ticket')
     if ruling.get('form') == 'invalid' and key != 'refused':
         out.append('the end of a text of form invalid is refused')
+    if ruling.get(REFUSES) is True and key != 'refused':
+        out.append(f'the end of an entry with {REFUSES} = true is refused')
     if entry.get('kind') == 'text':
         if not hand_written_kore(entry):
             out.append('an end at a text entry is of a hand-written KORE text only')
@@ -730,25 +957,27 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
     return out
 
 
-def default_of(entry, directory, index, eid):
-    """The [default] table of the entry kk:<eid> (this entry's own, or read from the package), or None."""
+def defaults_of_id(entry, directory, index, eid):
+    """The default tables of the entry kk:<eid> (this entry's own, or read from the package): its
+    [default], or the tables of its [[default]], each with a parameter; empty where it has none."""
     if eid == f'kk:{entry.get("id")}':
         other = entry
     elif not eid.startswith('kk:') or eid[3:] not in index:
-        return None
+        return []
     else:
         kind = 'case' if eid[3:].startswith('c') else 'text'
         other, _ = load(os.path.join(os.path.dirname(os.path.dirname(directory)), KIND_DIR[kind], eid[3:]))
-    default = (other or {}).get('default')
-    return default if isinstance(default, dict) and is_text(default.get('parameter')) else None
+    return [d for d in defaults_of(other or {}) if is_text(d.get('parameter'))]
 
 
 def default_end_faults(entry, directory, index):
     """The faults of [ruling.kore.default_end] (SCHEMA.md, section 2.3, "The default-mode end"): it
     stands beside an open end only; its readings name, by parameter, the [default] of an entry the
-    open end names or the entry rests on, each with that default's reading (or a pick of its
-    policy), and every id of the open end whose entry has a [default]; its one end key has the forms
-    of ruling.kore.end. That each [default] is the registry's is checked at its own entry."""
+    open end names or the entry rests on (or of a table of its [[default]]), each with that
+    default's reading (or a pick of its policy), and every id of the open end whose entry has a
+    default (at an entry of several points, at least one of its parameters: which of its points
+    the run meets is the statement's claim); its one end key has the forms of ruling.kore.end.
+    That each default is the registry's is checked at its own entry."""
     kore = entry['ruling']['kore']
     value, where = kore['default_end'], 'ruling.kore.default_end'
     if not isinstance(value, dict):
@@ -762,8 +991,7 @@ def default_end_faults(entry, directory, index):
     # parameter -> (the entry, its [default]), over the entries the end may be read under
     defaults = {}
     for one in sorted(strict | rests | {f'kk:{entry.get("id")}'}):
-        default = default_of(entry, directory, index, one)
-        if default is not None:
+        for default in defaults_of_id(entry, directory, index, one):
             defaults[default['parameter']] = (one, default)
     out = []
     readings = value.get(READINGS)
@@ -787,6 +1015,20 @@ def default_end_faults(entry, directory, index):
                    'whose [default] decides one')
     end = {k: v for k, v in value.items() if k != READINGS}
     return out + end_form_faults(entry, directory, index, end, where, open_at=strict - with_default)
+
+
+def default_end_absent(entry):
+    """Whether the entry is decided and lacks [ruling.kore.default_end] where it could stand: it has a
+    [default] (or [[default]]) and an open [ruling.kore].end, and no default_end (a8's ruling (D), 1:
+    every decided entry carries the end under its registry default). The entry's structure only:
+    what default_end restates, the end of the reading its default names, is compared by
+    native/tools/expect.ts (DEFAULT_END_RESTATES), never here. Reported, not a fault, until the
+    entries that lack it gain it (main)."""
+    ruling = entry.get('ruling') if isinstance(entry, dict) else None
+    kore = ruling.get('kore') if isinstance(ruling, dict) else None
+    if not isinstance(kore, dict) or 'default_end' in kore:
+        return False
+    return bool(defaults_of(entry)) and bool(open_ids_of(kore))
 
 
 def mutation_ids(package):
@@ -1132,6 +1374,10 @@ def main(args, package=PACKAGE):
         for impl in differing:
             differences[impl] = differences.get(impl, 0) + 1
         print(line)
+    absent = [os.path.basename(e) for e in entries if default_end_absent(load(e)[0] or {})]
+    for cid in absent:
+        print(f'{cid}: pending default_end: a [default] beside an open ruling.kore.end, and no '
+              '[ruling.kore.default_end] (reported, not a fault)')
     fine = passed == len(entries) and registry_fine
     own = differences.pop(INTERPRETER, 0)
     counted = ', '.join(f'{n} {s}' for s, n in statuses.items())
@@ -1143,7 +1389,8 @@ def main(args, package=PACKAGE):
     print(f'{"PASS" if fine else "FAIL"} kore-in-k: {passed} of {len(entries)} entries pass ({counted}); '
           f'recorded differences: {recorded}; {INTERPRETER} is not the ruling, or is outside the readings, '
           f'at {own}; {ran}; ' + (f'open points: {len(open_points)} parameters of {registry}'
-                                   if open_points is not None else 'open points: not checked'))
+                                   if open_points is not None else 'open points: not checked')
+          + f'; default_end pending at {len(absent)}')
     return 0 if fine else 1
 
 

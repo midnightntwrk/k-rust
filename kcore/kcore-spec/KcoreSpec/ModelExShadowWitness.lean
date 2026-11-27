@@ -25,7 +25,7 @@ import KcoreSpec.FaithfulStage4
 import KcoreSpec.FaithfulStep
 import KcoreSpec.ModelCons
 import KcoreSpec.ModelFnsEx
-import KcoreSpec.ModelUndefRhsWitness
+import KcoreSpec.WitnessCells
 
 set_option autoImplicit false
 set_option maxRecDepth 100000

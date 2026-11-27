@@ -39,6 +39,7 @@ pub mod open_point;
 pub mod path_facts;
 pub mod proof;
 pub mod provided_hooks;
+pub mod registry_rows;
 pub mod rewrite;
 pub mod rule;
 pub(crate) mod rule_order;

@@ -25,5 +25,5 @@ differ. So both are in the set, and the end is
 open({"kk:t03-applied-rule-blocks", "kk:t425-eq-owise-beside-another-priority"}).
 '''
 
-[end]
+[[end]]
 open = ["kk:t03-applied-rule-blocks", "kk:t425-eq-owise-beside-another-priority"]

@@ -58,7 +58,7 @@ fn symbol() -> impl Strategy<Value = Arc<Symbol>> {
                     .with_anywhere(anywhere)
                     .with_declared_function(declared_function)
                     .with_injective(injective);
-                symbol.attributes.symbol_type = symbol_type;
+                symbol.attributes.set_symbol_type(symbol_type);
                 symbol.attributes.macro_or_alias = macro_or_alias;
                 if other {
                     symbol.sort_variables = vec!["S".into()];

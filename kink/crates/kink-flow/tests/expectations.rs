@@ -48,7 +48,7 @@ fn row(id: &str, status: &str, expect: Option<&str>) -> Value {
 
 /// The run document of `rows`, its expectations checked as the run checks them.
 fn document(mut rows: Vec<Value>) -> Value {
-    let expectations = check_expectations(&mut rows, &[], &[]);
+    let expectations = check_expectations(&mut rows, &[], &[], &[]);
     json!({
         "spec": {"outcome": "admitted"},
         "programs": [],
@@ -158,10 +158,11 @@ fn a_mutation_waiver_accepts_a_survivor_and_lapses_where_nothing_survives() {
         cites: "kk:t1-a".to_owned(),
         reason: "no case reaches it yet".to_owned(),
         ticket: Some("T-1".to_owned()),
+        while_waived: Vec::new(),
     };
     for status in STATUSES {
         let mut rows = vec![row("m", status, None), row("other", "survived", None)];
-        let expectations = check_expectations(&mut rows, &[], std::slice::from_ref(&waiver));
+        let expectations = check_expectations(&mut rows, &[], std::slice::from_ref(&waiver), &[]);
         let document = json!({
             "spec": {"outcome": "admitted"},
             "programs": [],
@@ -221,6 +222,144 @@ fn a_mutation_waiver_accepts_a_survivor_and_lapses_where_nothing_survives() {
             assert_eq!(lines.len(), 1, "{status}: {lines:?}");
             assert!(lines[0].contains("drop it"), "{lines:?}");
         }
+    }
+}
+
+/// A mutation waiver's `while_waived`: it accepts a survivor only while every program it names has
+/// a `[[waiver]] check = "expectation"` in the flow, read from the decoded manifest as `run` reads
+/// it. While they stand the survivor is waived (status 0); once one is gone, or never existed (a
+/// typo), the survivor is unaccounted again and the waiver `lapsed` (status 1, `lapse` naming the
+/// programs without one, and a stderr line saying so); a kill lapses it as a kill lapses every
+/// mutation waiver, with nothing about the programs.
+#[test]
+fn a_mutation_waiver_while_waived_lapses_once_an_expectation_it_rests_on_is_restored() {
+    // Two cases with expectations, `cases/p.toml` and `cases/q.toml`, read as `run` reads them.
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("kink-flow-while-waived-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("cases")).unwrap();
+    for id in ["p", "q"] {
+        fs::write(
+            dir.join(format!("cases/{id}.toml")),
+            "[inputs]\nPGM = \"1\"\n\n[expect]\nends = [\"<k> 1 </k>\"]\n",
+        )
+        .unwrap();
+    }
+    let expectation = |id: &str| {
+        format!(
+            "[[waiver]]\ncheck = \"expectation\"\nprogram = \"cases/{id}.toml\"\ncites = \"c\"\n\
+             reason = \"r\"\nreaches = {{ ends = [\"<k> 2 </k>\"] }}\n"
+        )
+    };
+    // The mutation waiver is written first: it names programs by id, whatever the order of the
+    // waivers of their expectations.
+    let flow = |names: &str, waived: &[&str]| {
+        let mut text = format!(
+            "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n[[program]]\n\
+             cases = \"cases/*.toml\"\n\n[[waiver]]\ncheck = \"mutation\"\nmutation = \"m\"\n\
+             cites = \"c\"\nreason = \"the case p kills it once its expectation holds\"\n\
+             while_waived = [{names}]\n"
+        );
+        for id in waived {
+            text.push_str(&expectation(id));
+        }
+        fs::write(dir.join("FLOW.toml"), text).unwrap();
+        kink_flow::manifest::FlowManifest::read(&dir.join("FLOW.toml")).unwrap()
+    };
+    let judge = |manifest: &kink_flow::manifest::FlowManifest, status: &str| {
+        let mut rows = vec![row("m", status, None)];
+        let expectations = check_expectations(
+            &mut rows,
+            &[],
+            &manifest.mutation_waivers,
+            &manifest.programs,
+        );
+        json!({
+            "spec": {"outcome": "admitted"},
+            "programs": [],
+            "mutations": rows,
+            "expectations": expectations,
+            "mismatches": [],
+        })
+    };
+    let survived = mutation_exit_status("survived", None);
+    // Both expectation waivers stand: waived.
+    let standing = flow("\"cases/p.toml\", \"cases/q.toml\"", &["p", "q"]);
+    let document = judge(&standing, "survived");
+    let checked = &document["mutations"][0]["expectation"];
+    assert_eq!(checked["verdict"], "waived", "{checked}");
+    assert_eq!(
+        checked["waiver"],
+        json!({"cites": "c", "reason": "the case p kills it once its expectation holds",
+               "ticket": null, "outcome": "waived",
+               "while_waived": ["cases/p.toml", "cases/q.toml"]})
+    );
+    assert_eq!(document["expectations"]["waived"], json!(["m"]));
+    assert_eq!(document["expectations"]["lapsed"], json!([]));
+    assert_eq!(
+        run_status(&document),
+        kink_flow::cli::exit_join(survived, EXIT_YES)
+    );
+    assert!(expectation_lines(&document).is_empty());
+    // One is restored (its waiver removed), or named by a typo: lapsed, naming only those.
+    for (manifest, restored) in [
+        (
+            flow("\"cases/p.toml\", \"cases/q.toml\"", &["p"]),
+            json!(["cases/q.toml"]),
+        ),
+        (
+            flow("\"cases/p.toml\", \"cases/q.toml\"", &[]),
+            json!(["cases/p.toml", "cases/q.toml"]),
+        ),
+        (
+            flow("\"cases/p.toml\", \"cases/pp.toml\"", &["p", "q"]),
+            json!(["cases/pp.toml"]),
+        ),
+    ] {
+        let document = judge(&manifest, "survived");
+        let checked = &document["mutations"][0]["expectation"];
+        assert_eq!(checked["verdict"], "does-not-hold", "{checked}");
+        assert_eq!(checked["waiver"]["outcome"], "lapsed", "{checked}");
+        assert_eq!(
+            checked["waiver"]["lapse"],
+            json!({"reason": "expectation-restored", "programs": restored})
+        );
+        assert_eq!(document["expectations"]["unaccounted"], json!(["m"]));
+        assert_eq!(document["expectations"]["lapsed"], json!(["m"]));
+        assert_eq!(document["expectations"]["waived"], json!([]));
+        let status = run_status(&document);
+        assert_eq!(status, kink_flow::cli::exit_join(survived, EXIT_NO));
+        assert_ne!(status, EXIT_YES);
+        let lines = expectation_lines(&document);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(
+            lines[0].contains("expectation-restored") && lines[0].contains("waive it afresh"),
+            "{lines:?}"
+        );
+        for program in restored.as_array().unwrap() {
+            assert!(
+                lines[0].contains(&format!("`{}`", program.as_str().unwrap())),
+                "{lines:?}"
+            );
+        }
+    }
+    // A kill lapses it as before, whether or not its expectations stand.
+    for manifest in [standing, flow("\"cases/p.toml\", \"cases/q.toml\"", &["p"])] {
+        let document = judge(&manifest, "killed");
+        let checked = &document["mutations"][0]["expectation"];
+        assert_eq!(checked["verdict"], "holds", "{checked}");
+        assert_eq!(checked["waiver"]["outcome"], "lapsed", "{checked}");
+        assert!(checked["waiver"].get("lapse").is_none(), "{checked}");
+        assert!(
+            checked["detail"].as_str().unwrap().contains("drop it"),
+            "{checked}"
+        );
+        assert_eq!(document["expectations"]["lapsed"], json!(["m"]));
+        assert_eq!(document["expectations"]["unaccounted"], json!([]));
+        assert_eq!(
+            run_status(&document),
+            kink_flow::cli::exit_join(mutation_exit_status("killed", None), EXIT_NO)
+        );
     }
 }
 
@@ -410,7 +549,7 @@ expect = "survive"
     )
     .unwrap();
     let mut rows = vec![row("ran", "survived", Some("survive"))];
-    let expectations = check_expectations(&mut rows, &list.mutations, &[]);
+    let expectations = check_expectations(&mut rows, &list.mutations, &[], &[]);
     assert_eq!(
         expectations,
         json!({

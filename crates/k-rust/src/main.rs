@@ -62,11 +62,9 @@ use k_rust::{
         ast::{Definition as KoreDefinition, Pattern as KorePattern, Sentence as KoreSentence},
         codec as kore_codec, json as kore_json,
         node::PatternSource,
-        parser::{
-            parse_definition as parse_kore_definition, parse_module as parse_kore_module,
-            parse_pattern as parse_kore_pattern,
-        },
+        parser::{parse_definition as parse_kore_definition, parse_module as parse_kore_module},
         printer::Printer as KorePrinter,
+        validity as kore_validity,
         walk::for_each_post_order,
     },
     krun::{InitialTerm, KrunDefinition, ProgramText, with_initial_term},
@@ -296,6 +294,7 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
         Command::CheckHookLaws(options) => {
             check_hook_laws(options.into()).map(|()| ExitCode::SUCCESS)
         }
+        Command::CheckReadings(options) => check_readings(options),
         Command::Fuzz(options) => Ok(fuzz(options)),
     }
 }
@@ -446,10 +445,38 @@ enum Command {
     /// Sample the equations a definition states about its provided hooks against the providers
     /// that serve them, and report each instance that refutes one.
     CheckHookLaws(CheckHookLawsArgs),
+    /// Check a conformance run's readings.tsv: every reading names a registry row and one of
+    /// that row's readings (exits 1 naming each line that does not).
+    #[command(hide = true)]
+    CheckReadings(CheckReadingsArgs),
     /// Craft input values that make a program reach a target, with the `krust-fuzz` executable
     /// installed beside krust (`krust fuzz --help` shows its options).
     #[command(disable_help_flag = true)]
     Fuzz(FuzzArgs),
+}
+
+#[derive(Debug, Args)]
+struct CheckReadingsArgs {
+    /// The `readings.tsv` a conformance run wrote (`<log>\t<parameter>\t<reading>` lines).
+    #[arg(value_name = "READINGS_TSV")]
+    readings: PathBuf,
+}
+
+/// `krust check-readings READINGS_TSV`: the problems of a conformance run's readings
+/// (`k_rust_backend::registry_rows::readings_tsv_problems`), one per line on standard error, and
+/// status 1 when there is one.
+fn check_readings(options: CheckReadingsArgs) -> Result<ExitCode, Box<dyn Error>> {
+    let text = fs::read_to_string(&options.readings)
+        .map_err(|error| format!("{}: {error}", options.readings.display()))?;
+    let problems = k_rust_backend::registry_rows::readings_tsv_problems(&text);
+    for problem in &problems {
+        eprintln!("{}: {problem}", options.readings.display());
+    }
+    Ok(if problems.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
 #[derive(Debug, Args)]
@@ -756,9 +783,11 @@ struct SearchArgs {
 struct ReadingArgs {
     /// Take no default reading of a parameter of KCore's registry: the run stops at a step
     /// depending on one, taking no reading of it, instead. Without it, a step takes the parameter's
-    /// default (or its policy's pick) and the run warns which reading it took. Conformance gates
-    /// and reference differentials pass it. Without the flag, the environment variable
-    /// `KRUST_READING_MODE` (`strict` or `default`) chooses; the flag takes precedence.
+    /// default (or its policy's pick) and the run warns which reading it took. The conformance
+    /// gates and reference differentials run in default mode and compare its answers; they pass
+    /// it only to check that a program halts at a parameter its decided-readings table lists.
+    /// Without the flag, the environment variable `KRUST_READING_MODE` (`strict` or `default`)
+    /// chooses; the flag takes precedence.
     #[arg(long = "strict-readings")]
     strict_readings: bool,
 }
@@ -3602,7 +3631,7 @@ fn kore_match_disjunction_command(options: KoreMatchDisjunctionArgs) -> Result<(
     let function_symbols = definition.function_symbol_names();
 
     let target_source = fs::read_to_string(&options.pattern)?;
-    let target = parse_kore_pattern(&target_source).map_err(|error| {
+    let target = kore_validity::pattern_from_text(&target_source).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
@@ -3625,15 +3654,16 @@ fn kore_match_disjunction_command(options: KoreMatchDisjunctionArgs) -> Result<(
         })?;
 
         let disjunction_source = fs::read_to_string(&options.disjunction)?;
-        let disjunction = parse_kore_pattern(&disjunction_source).map_err(|error| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "could not parse configuration disjunction {}: {error}",
-                    options.disjunction.display()
-                ),
-            )
-        })?;
+        let disjunction =
+            kore_validity::pattern_from_text(&disjunction_source).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "could not parse configuration disjunction {}: {error}",
+                        options.disjunction.display()
+                    ),
+                )
+            })?;
         let zone = zone.max(definition.operation_depth(&[&disjunction]));
         k_rust_backend::nesting::with_stack(zone, || -> Result<(), Box<dyn Error>> {
             let alternatives = backend.with_solver(None, |definition, _| {
@@ -5313,6 +5343,7 @@ mod tests {
         kore::{
             ast::{Sentence as KoreSentence, Sort as KoreSort, Symbol as KoreSymbol},
             binary as kore_binary,
+            parser::parse_pattern as parse_kore_pattern,
         },
     };
     use k_rust_backend::{
@@ -5823,6 +5854,34 @@ mod tests {
         assert_eq!(text, syntax);
         assert_eq!(json, syntax);
         assert_eq!(binary, syntax);
+    }
+
+    /// A pattern file of KORE text whose literal writes U+00E9 as itself is no KORE text and is
+    /// refused, naming the file, the condition's entry and citation, and the literal's pre-order
+    /// node; the same code point written as an escape, and the same pattern given as KORE JSON,
+    /// which spells no literal, are read.
+    #[test]
+    fn a_text_pattern_file_with_a_raw_character_is_refused() {
+        let path = Path::new("start.kore");
+        let raw = "wrap{}(\\dv{SortString{}}(\"caf\u{e9}\"))";
+        let error = decode_kore_syntax(path, "initial", raw.as_bytes()).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "could not decode initial text KORE pattern start.kore: invalid KORE \
+             (kk:t492-raw-non-ascii-literal): pattern node 2: a string literal writes U+00E9 as \
+             itself; write it as an escape (kore-syntax.md:17-29, String literals; \
+             kore-syntax.md:323, a valid pattern conforms to the grammar of <pattern>)"
+        );
+
+        let escaped =
+            decode_kore_syntax(path, "initial", br#"wrap{}(\dv{SortString{}}("caf\xe9"))"#)
+                .unwrap();
+        assert_eq!(escaped, parse_kore_pattern(raw).unwrap());
+        let json = kore_json::to_string(&parse_kore_pattern(raw).unwrap()).unwrap();
+        assert_eq!(
+            decode_kore_syntax(path, "initial", json.as_bytes()).unwrap(),
+            escaped
+        );
     }
 
     #[test]
@@ -6373,7 +6432,7 @@ mod tests {
     fn test_function(arguments: Vec<Term>) -> Term {
         let sort = BackendSort::simple("SortGeneratedTopCell");
         let mut attributes = SymbolAttributes::constructor();
-        attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+        attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
         Term::application(
             std::sync::Arc::new(Symbol {
                 name: "LbltestFunction".into(),
@@ -6538,7 +6597,7 @@ mod tests {
         let sort = BackendSort::simple("SortBool");
         let variable = Variable::new("Var'Unds'Gen0", sort);
         let mut attributes = SymbolAttributes::constructor();
-        attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+        attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
         let function = Term::application(
             std::sync::Arc::new(Symbol {
                 name: "LbltestFunction".into(),
@@ -6592,7 +6651,7 @@ mod tests {
               sort S{} []
               symbol exact{}() : S{} [function{}()]
               symbol functionalOnly{}() : S{} [functional{}()]
-              symbol totalOnly{}() : S{} [total{}()]
+              symbol anywhereOnly{}() : S{} [anywhere{}()]
               symbol constructor{}() : S{} [constructor{}()]
             endmodule []"#,
         )

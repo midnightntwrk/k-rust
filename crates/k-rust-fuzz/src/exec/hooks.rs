@@ -53,7 +53,7 @@ impl LeafHooks {
                 BackendDiagnosticOutput::UnsupportedHookUnevaluated { hook, .. } => {
                     unevaluated.insert(hook.clone());
                 }
-                BackendDiagnosticOutput::ImplementationChosenValue { hook, class } => {
+                BackendDiagnosticOutput::ImplementationChosenValue { hook, class, .. } => {
                     chosen.insert(ReasonHook::chosen(hook, class));
                 }
                 _ => {}
@@ -114,7 +114,7 @@ impl RunHooks {
                     .any(|diagnostic| {
                         matches!(
                             diagnostic,
-                            BackendDiagnosticOutput::ImplementationChosenValue { hook, class }
+                            BackendDiagnosticOutput::ImplementationChosenValue { hook, class, .. }
                                 if *hook == value.hook && *class == value.class
                         )
                     })
@@ -138,7 +138,7 @@ impl RunHooks {
             .diagnostics
             .iter()
             .filter_map(|diagnostic| match diagnostic {
-                BackendDiagnosticOutput::ImplementationChosenValue { hook, class } => {
+                BackendDiagnosticOutput::ImplementationChosenValue { hook, class, .. } => {
                     Some(ReasonHook::chosen(hook, class))
                 }
                 _ => None,

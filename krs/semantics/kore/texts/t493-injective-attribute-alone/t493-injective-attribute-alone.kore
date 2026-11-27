@@ -1,0 +1,17 @@
+[]
+module T493-INJECTIVE-ATTRIBUTE-ALONE
+  sort SortA{} []
+  // a and b carry no attribute: their one value and their apartness are the sentences below
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortA{} []
+  // f carries injective alone: no constructor, no functional, and no axiom of its injectivity
+  symbol Lblf{}(SortA{}) : SortA{} [injective{}()]
+  // a and b each denote exactly one element
+  axiom{R} \exists{R}(V:SortA{}, \equals{SortA{}, R}(V:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R}(V:SortA{}, \equals{SortA{}, R}(V:SortA{}, Lblb{}())) []
+  // no confusion of a and b: no element is both
+  axiom{} \not{SortA{}}(\and{SortA{}}(Lbla{}(), Lblb{}())) []
+  // f sends a and b, two different elements, to one element, a's
+  axiom{R} \equals{SortA{}, R}(Lblf{}(Lbla{}()), Lbla{}()) []
+  axiom{R} \equals{SortA{}, R}(Lblf{}(Lblb{}()), Lbla{}()) []
+endmodule []

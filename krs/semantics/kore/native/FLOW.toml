@@ -1,11 +1,13 @@
 # kink-flow corpus for the native kore.k (README.md): each program is a KORE text read as it is,
-# its start pattern and the module whose theory is read, through the case document kore-k.toml
-# beside it, which tools/expect.ts writes from the end the program states: a catalogue entry's
-# [ruling.kore].end (../SCHEMA.md 2.3) under ../texts/, or a malformed program's end.toml under
-# ../malformed/. Its `[expect] ends` is the answer cell kore.k must end with.
+# its start pattern, the module whose theory is read and the hypotheses its end is taken under,
+# through a case document beside it, which tools/expect.ts writes from the end the program states:
+# a catalogue entry's [ruling.kore].end (../SCHEMA.md 2.3) under ../texts/, a malformed program's
+# end.toml under ../malformed/, or a control's end.toml [[end]] blocks under controls/, one document
+# per block (README.md (b)). Its `[expect] ends` is the answer cell kore.k must end with.
 
 # The specification is kore.k itself: module KORE-NATIVE over KORE's grammar, KORE-NATIVE-SYNTAX,
-# which reads each input ($DEF a KoreDefinition, $PGM a KorePattern, $MODULE a KoreId).
+# which reads each of the four inputs ($DEF a KoreDefinition, $PGM a KorePattern, $MODULE a KoreId,
+# $READINGS a KorePattern).
 [spec]
 entry = "kore.k"
 main_module = "KORE-NATIVE"
@@ -24,6 +26,11 @@ root = ".."
 #   catalogue, a nomodel answer an inconsistency a settled entry rules; coverage, no refusal.
 # - answerRefused: refused(_), a text a catalogue entry rules invalid; a ruled refusal, coverage.
 # - answerUnsupported: unsupported(_), a construct kore.k does not read yet; open, never coverage.
+#   Declared incomplete (kink-flow's README, "Incomplete ends"): a run ending there states that
+#   kore.k gives the program no value yet, so against a real answer it is a coverage gap
+#   (`incomplete`), never `different`, and two such ends agree (`agree-incomplete`). Its reason is
+#   the run's ticket, the TICKETS.toml row of unsupported(T) (kore.k, "the tickets of an
+#   unsupported answer"), one row per ticket, so no single row is named here.
 # The two refused ends are told apart by the end itself, not by the reason's form. Each reason is
 # answerReason, the entry's id or the ticket's name, a String, which a refusal compares by.
 [[end]]
@@ -39,6 +46,7 @@ reason = "answerReason"
 class = "refused"
 function = "answerUnsupported"
 reason = "answerReason"
+incomplete = true
 
 # kore.k's runs are deterministic and short: a few hundred steps on texts under 1 KB.
 [budget]
@@ -73,10 +81,15 @@ cases = "malformed/*/kore-k.toml"
 # ends, the set form, nomodel and the interims. c25 to c28 (KK-EQ-SILENT) hold kk:t14's shape: the
 # unnamed application in the end where nothing inspects it, KK-EQ-SILENT where a match or a premise
 # does, and one premise's conjuncts in the two orders. end.toml beside each states and argues its
-# end.
-# The pattern is relative to the corpus root, as the two above are.
+# end. Each [[end]] block of an end.toml is a document of its own: the strict block's is
+# kore-k.toml, matched first; a block taken under readings has kore-k.<entry>.<reading>.toml (its
+# read-table rows, joined by `+`), matched second, so a strict program keeps its id.
+# The patterns are relative to the corpus root, as the two above are.
 [[program]]
 cases = "native/controls/*/kore-k.toml"
+
+[[program]]
+cases = "native/controls/*/kore-k.*.toml"
 
 # Waived expectations (kink-flow's README, "Waived expectations"): a program whose expectation
 # states the ruled end, which kore.k does not reach yet. `reaches` is what it reaches today, written
@@ -94,8 +107,88 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-ADD-LIT"
 reason = "reason (11) of the ruling gives finals c(42): \\x37 decodes to the literal 7; no decoder reads the escape yet"
 
+# A start that is no valid pattern: its entry rules the end refused, by the entry itself
+# (../SCHEMA.md 2.3, refused, widened by a8's MAINMOD ruling). kore.k answers its wave ticket
+# KK-WAVE0-L2 there today (README.md, "The step"); unverified by a run when written (INTEG-B), the
+# record step confirms it. A request that names no module of a valid text (t462, c82) is refused by
+# kore.k since INTEG-E, so its waiver is gone.
+[[waiver]]
+check = "expectation"
+program = "texts/t463-start-not-valid-pattern/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L2\\\"\",\"String\"))" } }] }
+cites = "kk:t463-start-not-valid-pattern"
+ticket = "KK-WAVE0-L2"
+reason = "the ruling refuses a start that is no valid pattern in the module's scope, naming this entry; kore.k answers its wave ticket there"
+
+# A \dv at a sort with no hook, in a start no rule applies to (INTEG-D): the start is final as
+# written, a \dv of no domain. kore.k's gate answers the construct ticket of a \dv of a sort not
+# hooked INT.Int or BOOL.Bool there today (TICKETS.toml, KK-WAVE0-S2-DV; unverified by a run when
+# written, the record step confirms it).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c80-h1-unhooked-sortint/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
+cites = "kk:t06-final-configuration"
+ticket = "KK-WAVE0-S2-DV"
+reason = "a configuration no rule applies to is final: the start, a \\dv of a sort with no hook and no rule, ends as written; kore.k's gate answers the \\dv's construct ticket"
+
+# A survivor that rests on the expectation waiver above alone (kink-flow's README, "Every survivor
+# is accounted for"): h1-domain-sort-by-name reads a sort named SortInt as INT.Int's domain, and
+# c80 is the one program of the corpus that declares a sort of that name. c80's expectation does
+# not hold while KK-WAVE0-S2-DV stands, so it counts towards no kill. This waiver stands and falls
+# with c80's: drop both together when KK-WAVE0-S2-DV is built. `while_waived` ties them: once
+# c80's expectation waiver goes, this waiver lapses (status 1, expectation-restored) unless c80
+# kills the mutant, and the mutant must then be killed or waived afresh.
+[[waiver]]
+check = "mutation"
+mutation = "h1-domain-sort-by-name"
+while_waived = ["native/controls/c80-h1-unhooked-sortint/kore-k.toml"]
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-S2-DV"
+reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAVE0-S2-DV) and expires with it: c80, the one program with a sort named SortInt, kills the mutant once its expectation holds, and until then counts towards no kill; by t405 [ruling.kore] (1) to (3) a sort is a hook's domain by its sort hook, never its name"
+
+# The order controls c67-c69 and c83 had expectation waivers here (INTEG-G, ticket KK-GUARDED-FACT):
+# dropped by GUARD, which builds the guarded fact (kore.k section 12, headValueWhy), so they hold
+# their ordered finals.
+#
+# KK-GUARDED-FACT's unsettled control (GUARD): two hookless literals as set items, kk:t440's point;
+# the strict end is open on t440. kore.k's gate answers the construct ticket of a \dv of a sort not
+# hooked INT.Int or BOOL.Bool in the start (TICKETS.toml, KK-WAVE0-S2-DV) before any pair is crossed.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c111-guard-hookless-items/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
+cites = "kk:t440-hookless-token-dv"
+ticket = "KK-WAVE0-S2-DV"
+reason = "whether two hookless literals of different strings are different elements is t440's open point, so the guard does not hold on its own and the strict end is open on t440; kore.k's gate answers the \\dv's construct ticket first"
+
+# t35's idempotency axiom under \implies{R}(\top{R}(), ..) (KERR): not of the erratum's form, so it
+# stays, and the theory has no model by kk:t35-set-concat-overlap (3) and (4). kore.k answers the
+# interim ticket of a collection hook a sentence applies at the start's application of cat
+# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; a8's ruling of 2026-11-27 on KERR-2's question).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c102-kerr-t35-implies-kept/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t35-set-concat-overlap"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "statements (3) and (4) of the ruling: the idempotency equality under a premise is not the erratum's form and stays, and the theory has no model; kore.k answers its interim hook-equation ticket at the start's application of cat"
+
+# t100 (4)(b) with its inner pairs exchanged (KERR-4): not of the erratum's form, so it stays, and it
+# states the negation of the unit law, so the theory has no model by kk:t100-ctor-unit (3) and (4).
+# kore.k reads it as a one-way fact and decides no model only at an evaluated application; at the
+# start plus(x, x) against the left side x it answers c99's interim apart ticket (TICKETS.toml,
+# KK-NOMODEL-UNIT-FACT; a8's ruling of 2026-11-27 on KERR-3's question).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c106-kerr-t100-b-swapped/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-NOMODEL-UNIT-FACT"
+reason = "statements (3) and (4) of the ruling: (4)(b) with its inner pairs exchanged is not the erratum's form and stays, and with the unit law the theory has no model; kore.k reads it as a fact and answers the interim missing-apart-fact ticket at plus(x, x) against x"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
-# backend (reference-k.pin), run by reference krun on each program's three inputs, its answer cell
+# backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
 # and its answers are committed records (answers/), so a host without the reference reads them.
 # Both projections are required: the answer cell, and acceptance.

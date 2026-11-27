@@ -612,7 +612,9 @@ mod tests {
     fn function(name: &str, arguments: Vec<Term>) -> Term {
         let sorts = vec![sort(); arguments.len()];
         let mut symbol = Symbol::constructor(name, sorts, sort());
-        symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+        symbol
+            .attributes
+            .set_symbol_type(SymbolType::Function(FunctionType::Total));
         symbol.attributes.has_evaluators = true;
         Term::application(Arc::new(symbol), Vec::new(), arguments)
     }
@@ -761,10 +763,7 @@ mod tests {
         let TermKind::Application { symbol, .. } = left.kind() else {
             panic!("f should be an application");
         };
-        assert!(matches!(
-            symbol.attributes.symbol_type,
-            SymbolType::Function(_)
-        ));
+        assert!(symbol.attributes.is_computed());
         assert_eq!(
             symbol.attributes.head_role(),
             HeadRole::Function {
@@ -1118,7 +1117,9 @@ mod tests {
                 .clone()
                 .with_declared_function(true)
                 .with_injective(true);
-            symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            symbol
+                .attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
             Arc::new(symbol)
         };
         let injective_application =
@@ -1295,7 +1296,7 @@ mod tests {
                     && definition.instance_normal(right).is_some()
             }
             HeadRole::Function { injective, .. } => injective,
-            HeadRole::Uninterpreted | HeadRole::Residual => false,
+            HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => false,
         };
         let rigid = |kind: &TermKind| match kind {
             TermKind::DomainValue { .. } | TermKind::Injection { .. } => true,
@@ -1462,7 +1463,7 @@ mod tests {
                         matches!(
                             term.kind(),
                             TermKind::Application { symbol, .. }
-                                if symbol.attributes.head_role() == HeadRole::Uninterpreted
+                                if matches!(symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain)
                         )
                     };
                     if uninterpreted(&left) || uninterpreted(&right) {

@@ -86,7 +86,7 @@ def order (path : String) : IO String := do
 #guard_msgs in
 #eval show IO Unit from do IO.println (← verdict "f2-examples/ovllist.kompile.kore" (names := false))
 
-/-- info: [(400 nil Defns, [393 nil EmptyStmts]), (401 nil Instrs, [393 nil EmptyStmts]), (402 cons Defns, [394 cons EmptyStmts]), (403 cons Instrs, [394 cons EmptyStmts]), (404 nil Stmts, [400 nil Defns, 393 nil EmptyStmts, 401 nil Instrs]), (405 cons Stmts, [403 cons Instrs, 394 cons EmptyStmts, 402 cons Defns])]; last 405; idsOK true -/
+/-- info: [(401 nil Defns, [393 nil EmptyStmts]), (402 nil Instrs, [393 nil EmptyStmts]), (403 cons Defns, [394 cons EmptyStmts]), (404 cons Instrs, [394 cons EmptyStmts]), (405 nil Stmts, [401 nil Defns, 393 nil EmptyStmts, 402 nil Instrs]), (406 cons Stmts, [404 cons Instrs, 394 cons EmptyStmts, 403 cons Defns])]; last 406; idsOK true -/
 #guard_msgs in
 #eval show IO Unit from do IO.println (← order "f2-examples/ovllist.kompile.kore")
 
@@ -123,10 +123,15 @@ def ovlRhs : String := "inj{SortN{}, SortGas{}} (LblcapN{}(K0:SortN{})))"
   IO.println (← verdict "f2-examples/ovlsub.kompile.kore" fun s =>
     s.replace ovlLhsArg "LblcapGas{}(inj{SortN{}, SortGas{}} (LblcapN{}(K0:SortN{})))")
 
-/-- info: overloadForm (a right side other than an application of LblcapN (injected where the result sorts differ)) -/
+/-- info: rhsOperandSort (\equals{SortGas{}}: operand 1 of sort SortN{}) -/
 #guard_msgs in
 #eval show IO Unit from do
   IO.println (← verdict "f2-examples/ovlsub.kompile.kore" fun s => s.replace ovlRhs "LblcapN{}(K0:SortN{}))")
+
+/-- info: overloadForm (a right side other than an application of LblcapN (injected where the result sorts differ)) -/
+#guard_msgs in
+#eval show IO Unit from do
+  IO.println (← verdict "f2-examples/ovlsub.kompile.kore" fun s => s.replace ovlRhs "Lblinf{}())")
 
 /-- info: read; ovls []; unaccounted 0; not induced 3; confusions []; functionInPattern [LblcapGas]; coreOK false -/
 #guard_msgs in
@@ -256,7 +261,7 @@ def inf : Sym := 389
 def run : Sym := 390
 def wrap : Sym := 392
 def z : Sym := 393
-def capGas : Sym := 394
+def capGas : Sym := 395
 def gasS : Srt := 32
 def nS : Srt := 33
 def pgmS : Srt := 34
@@ -401,7 +406,7 @@ readiness; with `steps`, the run of that many steps (each to the first successor
 def execShow (path : String) (names : List String) (steps : Nat := 1) : IO Unit := do
   let .ok k := Kore.parseDefinition (← IO.FS.readFile path) | throw (IO.userError "KORE read error")
   let .ok d := Parse.parse k | throw (IO.userError "refused")
-  let c := d.sem
+  let c ← IO.ofExcept (CExec.ready? d.sem)
   IO.println s!"{path}: readiness {CExec.execReady c}"
   for n in names do
     let x ← match CExec.configOfText c (← IO.FS.readFile s!"test/collexec/{n}.kore") with

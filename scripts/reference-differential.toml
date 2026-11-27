@@ -1314,31 +1314,29 @@ programs = [
   "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/two.pgm",
 ]
 
-[[execution.open-point]]
+[[execution.decided-reading]]
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos-two.pgm"
 parameter = "hook-at-declared-sort"
-reference = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos-two.reference.kore"
 reading = "hook-carries"
-reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection <tasks>. Whether that concatenation has no value or is the collection of the one cell is open (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), so krust stops there naming the entry. The pinned Haskell krun answers \\bottom, the reading hook-carries."
+reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection <tasks>. What that concatenation is, is the point hook-at-declared-sort (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), which the registry decides with the default hook-carries: the collection has no value, so the run answers \\bottom. The pinned Haskell krun answers \\bottom too, the same reading's answer."
 
-[[execution.open-point]]
+[[execution.decided-reading]]
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos2-two.pgm"
 parameter = "hook-at-declared-sort"
-reference = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos2-two.reference.kore"
 reading = "hook-carries"
-reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection <tasks>. Whether that concatenation has no value or is the collection of the one cell is open (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), so krust stops there naming the entry. The pinned Haskell krun answers \\bottom, the reading hook-carries."
+reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection <tasks>. What that concatenation is, is the point hook-at-declared-sort (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), which the registry decides with the default hook-carries: the collection has no value, so the run answers \\bottom. The pinned Haskell krun answers \\bottom too, the same reading's answer."
 
-[[execution.open-point]]
+[[execution.decided-reading]]
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/two.pgm"
 parameter = "hook-at-declared-sort"
-reference = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/two.reference.kore"
 reading = "hook-carries"
-reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection <tasks>. Whether that concatenation has no value or is the collection of the one cell is open (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), so krust stops there naming the entry. The pinned Haskell krun answers \\bottom, the reading hook-carries."
+reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection <tasks>. What that concatenation is, is the point hook-at-declared-sort (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), which the registry decides with the default hook-carries: the collection has no value, so the run answers \\bottom. The pinned Haskell krun answers \\bottom too, the same reading's answer."
 
-# one.pgm completes to one <task> cell, which the gate compares against the reference's result as
-# the reference's own simplifier reduces it (N41). In two.pgm and two-late.pgm the two tasks
-# complete to two equal <task> cells, the open point of kk:t207-hook-result-sort (5): krust
-# halts naming it, and the reference's result is kept as one reading's answer (open-point).
+# The gate compares every program's result against the reference's result as the reference's own
+# simplifier reduces it (N41). one.pgm completes to one <task> cell. In two.pgm and two-late.pgm the
+# two tasks complete to two equal <task> cells, the point hook-at-declared-sort of
+# kk:t207-hook-result-sort (5): the run takes its decided reading hook-carries, which the
+# decided-readings table records (N53), and a strict run halts naming it.
 [[execution]]
 name = "star-cell-heating-set"
 requires = ["reference-toolchain"]
@@ -1357,19 +1355,17 @@ programs = [
   "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two-late.pgm",
 ]
 
-[[execution.open-point]]
+[[execution.decided-reading]]
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two.pgm"
 parameter = "hook-at-declared-sort"
-reference = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two.reference.kore"
 reading = "hook-carries"
-reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection. Whether that concatenation has no value or is the collection of the one cell is open (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), so krust stops there naming the entry. The pinned Haskell krun answers a disjunction every disjunct of which carries isKResult(n) = false for an integer n, which KResult ::= Int makes false, and its own simplifier reduces it to \\bottom: the reading hook-carries."
+reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection. What that concatenation is, is the point hook-at-declared-sort (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), which the registry decides with the default hook-carries: the collection has no value, so the run answers \\bottom. The pinned Haskell krun answers a disjunction every disjunct of which carries isKResult(n) = false for an integer n, which KResult ::= Int makes false, and its own simplifier reduces it to \\bottom (N41): the same reading's answer."
 
-[[execution.open-point]]
+[[execution.decided-reading]]
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two-late.pgm"
 parameter = "hook-at-declared-sort"
-reference = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two-late.reference.kore"
 reading = "hook-carries"
-reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection. Whether that concatenation has no value or is the collection of the one cell is open (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), so krust stops there naming the entry. The pinned Haskell krun answers a disjunction every disjunct of which carries isKResult(n) = false for an integer n, which KResult ::= Int makes false, and its own simplifier reduces it to \\bottom: the reading hook-carries."
+reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection. What that concatenation is, is the point hook-at-declared-sort (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), which the registry decides with the default hook-carries: the collection has no value, so the run answers \\bottom. The pinned Haskell krun answers a disjunction every disjunct of which carries isKResult(n) = false for an integer n, which KResult ::= Int makes false, and its own simplifier reduces it to \\bottom (N41): the same reading's answer."
 
 [[execution]]
 name = "concrete-symbolic-rules"

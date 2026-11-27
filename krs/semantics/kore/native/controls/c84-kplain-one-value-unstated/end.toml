@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c84-kplain-one-value-unstated (README.md,
+# "Controls"; INTEG-E, KPLAIN's silence control for the one-value fact): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C84-KPLAIN-ONE-VALUE-UNSTATED"
+argument = '''
+The text: one sort S; constants go and d of S, neither carrying an attribute; go's one-value axiom
+\exists{R}(Val, \equals(Val, go)); the apart axiom \not(\and(go, d)); and the rewrite axiom
+go => d. Nothing else is written; in particular no sentence states how many elements d denotes.
+The step at go. go is one element (its axiom) and go's rule is the only rule; its left side is go
+itself, so it applies (kk:t02-step-successors [ruling.kore] (1) and (2)). Its result d is a successor
+only as far as d denotes exactly one element (t02 [ruling.kore] (3), the result restriction). That is
+d's one-value fact, and it is the one fact this step needs that the text does not write: the start's
+one value, and d's apartness from go (which would make d final), are written.
+The fact is silent. d carries no attribute, so neither kk:t397-functional-attribute-alone's point
+(functional{}() alone) nor kk:t464-total-attribute-alone's (total{}() alone) is met; no reading of an
+entry states it. kk:t423-unstated-fact-conditional-end (7) rules that a text leaving a result's one
+value unstated has no end of the conditioned kind; no entry rules what it has.
+The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a result's one value is left
+unstated (README.md, "The step", Matching, "one value"). Writing d's one-value axiom, in the form
+go's is written, would make the end the finals d.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-L3-UNSTATED"

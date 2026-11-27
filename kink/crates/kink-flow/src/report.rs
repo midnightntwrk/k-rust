@@ -734,6 +734,15 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
              right-hand side or a rewrite rule instead; a narrowing ranked before another \
              equation of its function widens that one, and the mutant may have no model"
         }
+        "not-admitted" if reason == Some(kink_native::plain::PLAIN_ONE_VALUE_REASON) => {
+            "change the mutation, or wait for k-rust: the mutant declares a plain symbol (one with \
+             no constructor, function or macro attribute, such as `total` without `function`) \
+             that no written sentence states to have exactly one value, and k-rust still reads \
+             such an application as one value in places (ticket \
+             krust-plain-one-value-assumptions), so no verdict is drawn from the mutant; keep \
+             the attribute that gives the symbol its value, or state its one value as an axiom, \
+             until that ticket lands"
+        }
         "not-admitted" if reason == Some("stop-unresolved") => {
             "keep the stop's rule a labelled rewrite rule: the edit removes or renames the label a \
              rule of [stop] names, or turns that rule into an equation, so the observation the \
@@ -980,17 +989,28 @@ pub fn census_clause(census: &LeafCensus) -> String {
         if total == 1 { "leaf" } else { "leaves" },
         census.deepest.unwrap_or_default()
     );
-    for (parameter, count) in &census.open_points {
-        clause.push_str(&format!(
-            "; {count} {} at a step depending on {parameter}, taking no reading of it",
-            if *count == 1 {
-                "leaf stopped"
-            } else {
-                "leaves stopped"
-            },
-        ));
-    }
+    clause.push_str(&open_point_clause(&census.open_points));
     clause
+}
+
+/// What a run's open-point leaves say, by the parameter each stopped at (`LeafCensus::open_points`,
+/// counted from each `Indeterminate` leaf's `SearchFailureOutput::OpenPoint` cause): `; 2 leaves
+/// stopped at a step depending on P, taking no reading of it` for each parameter, in name order,
+/// and nothing for a run without one.
+pub fn open_point_clause(open_points: &BTreeMap<String, usize>) -> String {
+    open_points
+        .iter()
+        .map(|(parameter, count)| {
+            format!(
+                "; {count} {} at a step depending on {parameter}, taking no reading of it",
+                if *count == 1 {
+                    "leaf stopped"
+                } else {
+                    "leaves stopped"
+                },
+            )
+        })
+        .collect()
 }
 
 /// What [`executed_cause`] reads of a mutant's run beyond the runner's evidence, when the session
@@ -1534,10 +1554,26 @@ const UNACCOUNTED_ACTION: &str = "kill it with a case; or, if no corpus should k
 /// mutation that states `expect = "survive"` is a control, accounted for by its expectation
 /// ([`mutation_expectation`]); a mutation that states `expect` takes no waiver
 /// ([`crate::mutation::MutationList::check_waivers`]).
+///
+/// A waiver that names programs in `while_waived` accepts a `survived` row only while each of
+/// them has an expectation waiver among `programs`, the flow's ([`MutationWaiver::restored`]).
+/// Where one has none, the survivor is unaccounted again, does-not-hold, and the waiver
+/// `lapsed` (1), with `lapse: {reason: "expectation-restored", programs}` naming those programs:
+/// the waived expectation it rested on is restored (or never was waived), so the corpus should
+/// kill the mutant now, or the waiver be written afresh with a new reason. Every other status
+/// is judged as without the key. The waiver states `while_waived` only where it is written, so
+/// a waiver without it reads as before.
+///
+/// [`MutationWaiver::restored`]: crate::manifest::MutationWaiver::restored
 #[must_use]
-pub fn implied_expectation(row: &Value, waiver: Option<&crate::manifest::MutationWaiver>) -> Value {
+pub fn implied_expectation(
+    row: &Value,
+    waiver: Option<&crate::manifest::MutationWaiver>,
+    programs: &[crate::manifest::Program],
+) -> Value {
     use crate::manifest::WaiverOutcome;
     let status = row["status"].as_str().unwrap_or("no status");
+    let restored = waiver.map_or_else(Vec::new, |waiver| waiver.restored(programs));
     let (verdict, detail, outcome) = match status {
         "killed" => (
             "holds",
@@ -1547,6 +1583,22 @@ pub fn implied_expectation(row: &Value, waiver: Option<&crate::manifest::Mutatio
                     killers(row)
                 )
             }),
+            WaiverOutcome::Lapsed,
+        ),
+        "survived" if waiver.is_some() && !restored.is_empty() => (
+            "does-not-hold",
+            Some(format!(
+                "survived, and its waiver has lapsed (expectation-restored): it rests on the \
+                 waived expectation of {}, and the flow has no [[waiver]] check = \
+                 \"expectation\" of {}, so the survival is unaccounted again: kill it with a \
+                 case, or waive it afresh with a new reason",
+                restored
+                    .iter()
+                    .map(|program| format!("`{program}`"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                if restored.len() == 1 { "it" } else { "them" },
+            )),
             WaiverOutcome::Lapsed,
         ),
         "survived" if waiver.is_some() => (crate::expect::WAIVED, None, WaiverOutcome::Waived),
@@ -1590,9 +1642,20 @@ pub fn implied_expectation(row: &Value, waiver: Option<&crate::manifest::Mutatio
             "ticket": waiver.ticket,
             "outcome": outcome.as_str(),
         });
+        if !waiver.while_waived.is_empty() {
+            value["waiver"]["while_waived"] = json!(waiver.while_waived);
+        }
+        if status == "survived" && !restored.is_empty() {
+            value["waiver"]["lapse"] =
+                json!({"reason": EXPECTATION_RESTORED, "programs": restored});
+        }
     }
     value
 }
+
+/// Why a mutation waiver that names programs in `while_waived` lapsed on a survivor
+/// (`waiver.lapse.reason`, [`implied_expectation`]): one of them has no expectation waiver.
+pub const EXPECTATION_RESTORED: &str = "expectation-restored";
 
 /// [`mutation_expectation`] of `row`'s own status against `expect`.
 fn status_expectation(row: &Value, expect: crate::Expect) -> Value {
@@ -1837,7 +1900,8 @@ fn with_reason(row: &Value, status: &str) -> String {
 
 /// Each row's `expectation`: the one its mutation states ([`mutation_expectation`]), else the
 /// one every mutation is held to ([`implied_expectation`]: some program kills it, unless a
-/// `[[waiver]] check = "mutation"` of `waivers` accepts its survival); and the `survived` row of
+/// `[[waiver]] check = "mutation"` of `waivers` accepts its survival, its `while_waived` read
+/// against the expectation waivers of `programs`, the flow's); and the `survived` row of
 /// a met control whose survival nothing limits asks nothing ([`EXPECTED_SURVIVOR_ACTION`]; one
 /// resting on a horizon or a hidden edit keeps its action). Returns the run document's
 /// `expectations`: the ids of the rows whose stated expectation holds, does not hold and is
@@ -1851,6 +1915,7 @@ pub fn check_expectations(
     mutations: &mut [Value],
     list: &[Mutation],
     waivers: &[crate::manifest::MutationWaiver],
+    programs: &[crate::manifest::Program],
 ) -> Value {
     let mut verdicts = BTreeMap::from([
         ("holds", Vec::new()),
@@ -1869,7 +1934,7 @@ pub fn check_expectations(
             let waiver = waivers
                 .iter()
                 .find(|waiver| row["id"] == waiver.mutation.as_str());
-            implied_expectation(row, waiver)
+            implied_expectation(row, waiver, programs)
         };
         let listed = match expectation["verdict"].as_str() {
             Some(verdict) if stated => Some(verdict),
@@ -2762,6 +2827,7 @@ mod tests {
             undefined_steps: false,
             one_sided_ends: BTreeSet::new(),
             stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
             payloads: BTreeMap::new(),
         }
     }

@@ -16,6 +16,7 @@ out=$(mktemp); trap 'rm -f "$out"' EXIT
 LEAN_PATH=$(lake env printenv LEAN_PATH) LEAN_NUM_THREADS=1 systemd-run --user --scope -q \
   -p MemoryMax=12G -p MemorySwapMax=0 timeout 1200 "$TC/bin/lean" -j1 --run test/KkIds.lean > "$out"
 mapfile -t scanned < <(git ls-files -- ':(glob)*.lean' ':(glob)KcoreSpec/**/*.lean' \
-  ':(glob)test/*.lean' ':(glob)../kore-lean/**/*.lean')
+  ':(glob)test/*.lean' ':(glob)test/KcoreTests/**/*.lean' ':(glob)../kore-lean/**/*.lean')
 python3 -I test/kkids.py ../../krs/semantics/kore ../open-points.toml "$out" test/kk-ids.expected \
   "${scanned[@]}" ../open-points.toml
+test/kk-ids-depart.sh

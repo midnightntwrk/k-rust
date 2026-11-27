@@ -76,7 +76,7 @@ use crate::{
     simplify::{Simplification, SimplificationOptions, simplify, simplify_predicate_with_solver},
     smt::NoSolver,
     substitution::{Substitution, substitute},
-    term::{FunctionType, HeadRole, Sort, SymbolType, Term, TermKind, Variable},
+    term::{HeadRole, Sort, Term, TermKind, Variable},
 };
 
 /// Values kept per sort.
@@ -264,10 +264,7 @@ fn claim_free(backend: &BackendDefinition, term: &Term, definedness_only: bool) 
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            let total = matches!(
-                symbol.attributes.symbol_type,
-                SymbolType::Function(FunctionType::Total)
-            );
+            let total = symbol.attributes.is_total_function();
             (!claimable(backend, symbol) || (definedness_only && total))
                 && arguments.iter().all(free)
         }

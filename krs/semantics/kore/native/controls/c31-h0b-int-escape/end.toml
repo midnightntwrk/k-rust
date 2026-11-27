@@ -18,5 +18,5 @@ kore.k decodes no escape yet (native/HOOK-PLAN.md section 4 (a)), so what it rea
 apart, as this program's expectation waiver in native/FLOW.toml, not here.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortN{}}("42"))''']

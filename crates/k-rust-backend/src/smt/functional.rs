@@ -12,7 +12,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::{SExpr, TranslationError, TranslationState};
 use crate::{
     rule::Predicate,
-    term::{FunctionType, SymbolType, Term, TermKind},
+    term::{Term, TermKind},
 };
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -211,7 +211,7 @@ impl TranslationState {
                     SExpr::application("=", vec![ordinary, value]),
                 ],
             ))?;
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Partial) {
+            if symbol.attributes.is_partial_function() {
                 let arguments_domain = if arguments.is_empty() {
                     SExpr::atom("true")
                 } else {
@@ -401,7 +401,7 @@ impl TranslationState {
             && let TermKind::Application {
                 symbol, arguments, ..
             } = term.kind()
-            && symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Partial)
+            && symbol.attributes.is_partial_function()
             && self.functional_head(term).is_some()
             && self.domain_link_seen.insert((
                 term.clone(),
@@ -654,36 +654,30 @@ pub(super) fn domain_plan(
         || -> crate::stop::Stoppable<Option<Vec<Predicate>>> {
             Ok(match term.kind() {
                 TermKind::Application { symbol, .. } if state.functional_head(term).is_some() => {
-                    Some(
-                        if symbol.attributes.symbol_type
-                            == SymbolType::Function(FunctionType::Partial)
-                        {
-                            match apply_ceil_equation(definition, term) {
-                                // The condition as stated: the translation reads each of its
-                                // atoms with its operands' domains, so it needs no
-                                // definedness-explicit form, whose conversion walks the shared
-                                // argument terms as trees.
-                                Some(conditions)
-                                    if admit_conditions(state, &conditions, remaining) =>
-                                {
-                                    conditions
-                                }
-                                Some(_) => vec![Predicate::Ceil(term.clone())],
-                                // No ceil theory states it: the hook's own reading, which the
-                                // simplifier reads at the same place (`builtin::hook_domain`).
-                                None => match crate::builtin::hook_domain(definition, term)? {
-                                    Some(true) => Vec::new(),
-                                    Some(false) => vec![Predicate::False],
-                                    None => {
-                                        domain_lemmas(definition, state, term, remaining);
-                                        vec![Predicate::Ceil(term.clone())]
-                                    }
-                                },
+                    Some(if symbol.attributes.owes_definedness() {
+                        match apply_ceil_equation(definition, term) {
+                            // The condition as stated: the translation reads each of its
+                            // atoms with its operands' domains, so it needs no
+                            // definedness-explicit form, whose conversion walks the shared
+                            // argument terms as trees.
+                            Some(conditions) if admit_conditions(state, &conditions, remaining) => {
+                                conditions
                             }
-                        } else {
-                            Vec::new()
-                        },
-                    )
+                            Some(_) => vec![Predicate::Ceil(term.clone())],
+                            // No ceil theory states it: the hook's own reading, which the
+                            // simplifier reads at the same place (`builtin::hook_domain`).
+                            None => match crate::builtin::hook_domain(definition, term)? {
+                                Some(true) => Vec::new(),
+                                Some(false) => vec![Predicate::False],
+                                None => {
+                                    domain_lemmas(definition, state, term, remaining);
+                                    vec![Predicate::Ceil(term.clone())]
+                                }
+                            },
+                        }
+                    } else {
+                        Vec::new()
+                    })
                 }
                 TermKind::Variable(_)
                 | TermKind::DomainValue { .. }

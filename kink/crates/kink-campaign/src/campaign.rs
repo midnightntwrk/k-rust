@@ -45,8 +45,9 @@ pub enum MutantStatus {
     /// kink did not admit the mutant for judging: validation or compilation rejected it, its
     /// lowering does not terminate, or kink's consistency gate
     /// ([`kink_native::consistency::admit_mutant`]) did not admit it
-    /// ([`MutantScopeFailure::InconsistentMutant`]), or the campaign's stop names no rewrite rule
-    /// of it ([`MutantScopeFailure::StopUnresolved`]). Reported as `not-admitted`, a name apart
+    /// ([`MutantScopeFailure::InconsistentMutant`], [`MutantScopeFailure::PlainOneValue`]), or
+    /// the campaign's stop names no rewrite rule of it ([`MutantScopeFailure::StopUnresolved`]).
+    /// Reported as `not-admitted`, a name apart
     /// from the compile-stage [`MutantScopeFailure::Rejected`] that is one of its causes and
     /// from the generation stage's rejected origins.
     NotAdmitted,
@@ -93,6 +94,12 @@ pub enum MutantScopeFailure {
     /// names them; [`kink_native::consistency`]). [`MutantStatus::NotAdmitted`] like a compile
     /// failure: outside the score, never killed or survived.
     InconsistentMutant,
+    /// The claim-free mutant declares a plain symbol that no written sentence states to have one
+    /// value (`plain-one-value`; [`kink_native::plain`]): k-rust still reads every plain
+    /// application as one value in places, so a run on the mutant may take a step its theory
+    /// does not justify. [`MutantStatus::NotAdmitted`] like [`Self::InconsistentMutant`]:
+    /// outside the score, never killed or survived.
+    PlainOneValue,
     /// The baseline's full critical-pair check has a finding no `assume_joined` name assumes
     /// (`baseline-findings`, fz26 KINK-BASELINE-FINDINGS): the definition may identify any two
     /// ends kink compares, so no end of it is data (kink-native `data::data_ends`) and no
@@ -147,6 +154,7 @@ impl MutantScopeFailure {
             Self::Rejected
             | Self::LoweringNontermination
             | Self::InconsistentMutant
+            | Self::PlainOneValue
             | Self::StopUnresolved
             | Self::StopConditionIncompatible
             | Self::PointUnresolved

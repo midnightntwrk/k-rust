@@ -980,7 +980,8 @@ impl ImplicationError {
             UndecidedReason::Subsorting(error) => Self::Subsorting(error),
             reason @ (UndecidedReason::SharedVariables(_)
             | UndecidedReason::OpenSorts(..)
-            | UndecidedReason::HooklessLiteral) => Self::UndecidedMatch(reason),
+            | UndecidedReason::HooklessLiteral
+            | UndecidedReason::UnstatedFact(_)) => Self::UndecidedMatch(reason),
         }
     }
 }
@@ -5653,8 +5654,15 @@ mod tests {
     /// the knowledge simplifies to `false` with or without a solver, and the implication holds
     /// vacuously. Reduced from the symbolic set-frame differential case, whose remainder leaf is
     /// such a state.
+    ///
+    /// `SortSet` declares its element at `SortInt`, not `KItem`, so it is no library Set: the
+    /// term's definedness `¬(1 in S)` is the reading `hook-carries` of hook-at-declared-sort,
+    /// which a default-mode scope takes, recording it. Work that takes no reading leaves the
+    /// set's definedness one opaque `\ceil`, and the implication is then covered, not shown
+    /// vacuous.
     #[test]
     fn an_antecedent_that_states_its_term_undefined_implies_anything() {
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let definition = set_frame_definition();
         let set = r#"setConcat{}(S:SortSet{}, setItem{}(\dv{SortInt{}}("1")))"#;
         let state = format!("cfg{{}}(end{{}}(), {set})");
@@ -5679,6 +5687,19 @@ mod tests {
         check(&NoSolver);
         #[cfg(feature = "z3")]
         check(&Z3Solver::new(&definition).expect("Z3 should initialize"));
+        assert_eq!(
+            scope.readings(),
+            [crate::open_point::ParameterReading::of(
+                crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+                crate::open_point::HOOK_CARRIES,
+            )]
+        );
+        drop(scope);
+        // The contrast: taking no reading, the implication still holds, but not vacuously.
+        assert_eq!(
+            check_implication(&definition, &antecedent, &consequent, &NoSolver),
+            Ok(Coverage::Covered(Bindings::default()))
+        );
     }
 
     /// `A -> \bottom` holds exactly when `A` is empty, also when only the definedness of its term

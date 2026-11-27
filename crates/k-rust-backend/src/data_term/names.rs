@@ -49,10 +49,12 @@
 //! each of the finding's compiled sentences hashed by exclusion (the whole internalized rule but
 //! its label, `UNIQUE_ID`, origins and derived attributes, variables renamed by first
 //! occurrence) and the declarations of the symbols they apply (argument and result sorts and
-//! symbol attributes). A root pair's sentences are hashed in the order of their names before any
-//! spelling, so the order an author writes does not change `D`, and swapping two sentences'
-//! labels does. It does not cover the subsort or overload relations of the sorts, nor any other
-//! equation: what makes the premise true is re-checked on every run, and a change that decides
+//! symbol attributes, with the facts the written sentences state of those symbols: one value,
+//! one way, and apartness among them). A root pair's sentences are hashed in the order of their
+//! names before any spelling, so the order an author writes does not change `D`, and swapping
+//! two sentences' labels does. It does not cover the subsort or overload relations of the sorts,
+//! nor any other equation beyond those stated facts: what makes the premise true is re-checked
+//! on every run, and a change that decides
 //! the finding refuses the premise (`decided`).
 //!
 //! # Matching

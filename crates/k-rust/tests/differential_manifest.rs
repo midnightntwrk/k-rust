@@ -98,17 +98,23 @@ fn every_gate_builds_krust_with_the_gate_cargo_arguments() {
     }
 }
 
-/// A gate compares krust against what every reading of K's text gives, so every krust run,
-/// search, proof, kore-exec and RPC server a gate starts reads K's open parameters strictly: it
-/// passes `reference-memory-guard.sh`'s `krust_gate_reading_args`, which is `--strict-readings`,
-/// and the conformance runner's entry points export `KRUST_READING_MODE=strict` to every krust it
-/// spawns.
+/// Gates compare decided answers: every krust run, search, proof, kore-exec and RPC server a
+/// gate starts reads K's open parameters in the default mode. It passes
+/// `reference-memory-guard.sh`'s `krust_gate_reading_args`, which is empty, after the gate has
+/// called the guard's `reference_use_gate_reading_mode`, which exports `KRUST_READING_MODE=default`
+/// (so an inherited `strict` cannot make the gate strict), and the conformance runner's entry
+/// points export `KRUST_READING_MODE=default` to every krust it spawns. `--strict-readings` is only the strict check at a program a decided-readings table
+/// lists (`krust_gate_strict_reading_args`).
 #[test]
-fn every_gate_runs_krust_with_strict_readings() {
+fn every_gate_runs_krust_in_the_default_reading_mode() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let guard = fs::read_to_string(workspace.join("scripts/reference-memory-guard.sh"))
         .expect("read the memory guard");
-    assert!(guard.contains("\nkrust_gate_reading_args=(--strict-readings)\n"));
+    assert!(guard.contains(
+        "\nreference_use_gate_reading_mode() {\n  export KRUST_READING_MODE=default\n}\n"
+    ));
+    assert!(guard.contains("\nkrust_gate_reading_args=()\n"));
+    assert!(guard.contains("\nkrust_gate_strict_reading_args=(--strict-readings)\n"));
     const EXECUTING: [&str; 4] = ["krun", "kore-exec", "kprove", "kore-rpc"];
     for script in [
         "scripts/reference-non-imp-execution-differential.sh",
@@ -119,6 +125,12 @@ fn every_gate_runs_krust_with_strict_readings() {
         "scripts/wasm-execution-gate.sh",
     ] {
         let text = fs::read_to_string(workspace.join(script)).expect("read gate script");
+        assert!(
+            text.contains(
+                "\nsource \"$workspace/scripts/reference-memory-guard.sh\"\nreference_use_gate_reading_mode\n"
+            ),
+            "{script} does not select the gates' reading mode right after sourcing the guard"
+        );
         let mut executions = 0;
         // The WASM gate runs krust through `run_case LIMIT NAME SUBCOMMAND ...`.
         for starter in [
@@ -139,14 +151,14 @@ fn every_gate_runs_krust_with_strict_readings() {
                 executions += 1;
                 assert!(
                     command.contains("\"${krust_gate_reading_args[@]}\""),
-                    "{script} runs krust without the strict reading arguments:\n{command}"
+                    "{script} runs krust without the gate's reading arguments:\n{command}"
                 );
             }
         }
         assert!(executions > 0, "{script} no longer executes krust");
     }
     // The conformance driver (run.py) is held as it is, so its two entry points set
-    // `KRUST_READING_MODE=strict` before starting it, and the driver passes its environment on to
+    // `KRUST_READING_MODE=default` before starting it, and the driver passes its environment on to
     // every krust it spawns: it builds each child's environment from `os.environ`, and replaces it
     // nowhere.
     for (script, start) in [
@@ -158,8 +170,8 @@ fn every_gate_runs_krust_with_strict_readings() {
     ] {
         let text = fs::read_to_string(workspace.join(script)).expect("read conformance entry");
         let export = text
-            .find("\nexport KRUST_READING_MODE=strict\n")
-            .unwrap_or_else(|| panic!("{script} does not export KRUST_READING_MODE=strict"));
+            .find("\nexport KRUST_READING_MODE=default\n")
+            .unwrap_or_else(|| panic!("{script} does not export KRUST_READING_MODE=default"));
         let started = text
             .find(start)
             .unwrap_or_else(|| panic!("{script} no longer starts the driver with {start}"));
@@ -878,10 +890,15 @@ fn differential_gate_scripts_wire_the_runtime_contract() {
         );
     }
     assert!(EXECUTION_SCRIPT.contains("oracle-exception"));
-    // An open-point program: krust must halt naming the parameter, and the reference's result
-    // is checked against its committed file, not compared with krust's.
+    // An open-point program (an undecided parameter): krust must halt naming the parameter, and
+    // the reference's result is checked against its committed file, not compared with krust's.
     assert!(EXECUTION_SCRIPT.contains(r#"(."open-point" // [])[]"#));
     assert!(EXECUTION_SCRIPT.contains(r#"grep -qF "open($parameter)""#));
+    // A decided-readings program: the readings recorded from the default-mode run must equal the
+    // table's rows, and a strict run must halt naming one of them.
+    assert!(EXECUTION_SCRIPT.contains(r#"(."decided-reading" // [])[]"#));
+    assert!(EXECUTION_SCRIPT.contains("reference_krust_readings"));
+    assert!(EXECUTION_SCRIPT.contains(r#""${krust_gate_strict_reading_args[@]}""#));
     assert!(EXECUTION_SCRIPT.contains("expected_exit_code"));
     assert!(EXECUTION_SCRIPT.contains("rust_status != expected_exit_code"));
     assert!(PROOF_SCRIPT.contains("if ((${#proven_claims[@]})); then"));
@@ -1728,12 +1745,12 @@ fn execution_gate_sends_simplify_requests_to_the_port_its_own_server_bound() {
         .lines()
         .filter(|line| line.starts_with("kore-rpc "))
         .collect::<Vec<_>>();
-    assert_eq!(servers.len(), 1, "{log}");
+    assert_eq!(servers.len(), 3, "{log}");
     for server in servers {
         assert!(server.ends_with("--server-port 0|"), "{server}");
     }
     let bound = bound_simplifier_ports(&log);
-    assert_eq!(bound.len(), 1, "{log}");
+    assert_eq!(bound.len(), 3, "{log}");
     assert!(bound.iter().all(|port| *port != 0), "{log}");
     assert_eq!(simplify_request_ports(&log), bound, "{log}");
 
@@ -1754,8 +1771,8 @@ fn execution_gate_sends_simplify_requests_to_the_port_its_own_server_bound() {
         );
     }
     let pinned = pinned.parse::<u16>().unwrap();
-    assert_eq!(bound_simplifier_ports(&log), [pinned], "{log}");
-    assert_eq!(simplify_request_ports(&log), [pinned], "{log}");
+    assert_eq!(bound_simplifier_ports(&log), [pinned; 3], "{log}");
+    assert_eq!(simplify_request_ports(&log), [pinned; 3], "{log}");
 }
 
 /// N41: for a case with `reference-result-simplification-reason` the execution gate first
@@ -1775,15 +1792,17 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
         .lines()
         .filter_map(|line| line.strip_prefix("comparator "))
         .collect::<Vec<_>>();
-    // one.pgm is compared through the reference simplifier (N41); at the two open-point programs
-    // the reference result is checked against its committed file only.
+    // Every program is compared through the reference simplifier (N41): one.pgm, and the two
+    // decided-readings programs, whose default-mode runs take hook-carries.
     assert_eq!(
         comparisons,
         [
             "star-cell-heating-set-one.pgm.reference.kore|",
             "star-cell-heating-set-one.pgm.reference.simplified.json|",
-            "two.reference.kore|",
-            "two-late.reference.kore|",
+            "star-cell-heating-set-two.pgm.reference.kore|",
+            "star-cell-heating-set-two.pgm.reference.simplified.json|",
+            "star-cell-heating-set-two-late.pgm.reference.kore|",
+            "star-cell-heating-set-two-late.pgm.reference.simplified.json|",
         ],
         "{log}"
     );
@@ -1793,7 +1812,7 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
         .collect::<Vec<_>>();
     assert_eq!(
         servers.len(),
-        1,
+        3,
         "one server per compared program result: {log}"
     );
     for server in servers {
@@ -1806,7 +1825,7 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
         log.lines()
             .filter(|line| line.starts_with("kore-rpc-client ") && line.contains(" simplify "))
             .count(),
-        1,
+        3,
         "{log}"
     );
     assert_eq!(
@@ -1814,7 +1833,7 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
             .lines()
             .filter(|line| line.contains("N41: comparing with the reference result as the reference simplifies it: The pinned krun reports heating branches"))
             .count(),
-        1,
+        3,
         "{stdout}"
     );
 
@@ -1862,40 +1881,63 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
     assert!(!log.contains(".json"), "{log}");
 }
 
-/// At an open-point program the gate requires krust to halt naming the point, and the
-/// reference's result to be its committed one; either failing fails the gate.
+/// At a program its decided-readings table lists, the gate requires the readings the default-mode
+/// run recorded to be exactly the table's rows and a strict run to halt naming one of them; either
+/// failing fails the gate. A program the table does not list records its readings and compares.
 #[test]
-fn execution_gate_requires_the_open_point_and_the_committed_reference() {
-    let (status, _, stdout, stderr, _) =
+fn execution_gate_requires_the_decided_readings_and_the_strict_halt() {
+    let (status, log, stdout, stderr, _) =
         execution_gate_with_reference_simplifier("star-cell-heating-set", &[]);
     assert_eq!(status, Some(0), "{stdout}{stderr}");
+    for needle in [
+        "[star-cell-heating-set:one.pgm] readings taken: none",
+        "[star-cell-heating-set:two.pgm] readings taken: hook-at-declared-sort=hook-carries",
+        "[star-cell-heating-set:two.pgm] decided-reading: hook-at-declared-sort=hook-carries: ",
+        "[star-cell-heating-set:two.pgm] strict run halts at open(hook-at-declared-sort)",
+        "[star-cell-heating-set:two-late.pgm] strict run halts at open(hook-at-declared-sort)",
+    ] {
+        assert!(stdout.contains(needle), "{needle}: {stdout}");
+    }
     assert!(
-        stdout.contains("[star-cell-heating-set:two.pgm] open-point hook-at-declared-sort: ")
-            && stdout.contains(
-                "[star-cell-heating-set:two.pgm] reference: the reading hook-carries of \
-                 hook-at-declared-sort"
-            ),
+        !stdout.contains("[star-cell-heating-set:one.pgm] strict run"),
         "{stdout}"
+    );
+    // The default-mode run passes no reading argument; only the strict check does.
+    let krust_runs = log
+        .lines()
+        .filter(|line| line.starts_with("krust-args "))
+        .collect::<Vec<_>>();
+    assert_eq!(krust_runs.len(), 5, "{log}");
+    assert_eq!(
+        krust_runs
+            .iter()
+            .filter(|line| line.contains(" --strict-readings"))
+            .count(),
+        2,
+        "{log}"
     );
 
     let (status, _, _, stderr, _) = execution_gate_with_reference_simplifier(
         "star-cell-heating-set",
-        &[("FAKE_OPEN_POINT", "0")],
+        &[("FAKE_READING", "dedup")],
     );
     assert_eq!(status, Some(1), "{stderr}");
     assert!(
-        stderr.contains("krust krun exited 0 without naming open(hook-at-declared-sort)"),
+        stderr.contains(
+            "krust krun took other readings than the decided-readings table lists for \
+             star-cell-heating-set:two.pgm"
+        ),
         "{stderr}"
     );
 
     let (status, _, _, stderr, _) = execution_gate_with_reference_simplifier(
         "star-cell-heating-set",
-        &[("FAKE_OPEN_REFERENCE_STATUS", "101")],
+        &[("FAKE_STRICT_HALT", "0")],
     );
-    assert_ne!(
-        status,
-        Some(0),
-        "a reference result that changed must fail: {stderr}"
+    assert_eq!(status, Some(1), "{stderr}");
+    assert!(
+        stderr.contains("krust krun --strict-readings exited 0 without naming open(<parameter>)"),
+        "{stderr}"
     );
 }
 
@@ -1924,7 +1966,7 @@ fn execution_gate_simplifies_the_reference_result_it_received() {
             .collect::<Vec<_>>();
         assert_eq!(
             digests.len(),
-            1,
+            3,
             "one simplified comparison per compared program: {log}"
         );
         digests
@@ -4482,21 +4524,36 @@ fi
     target
 }
 
-/// A fake `krust` prologue: at a program the manifest lists as an open point (the overlapping
-/// Set-cell programs of `star-cell-heating-set` and `star-cell-map-nested-set`), halt naming the
-/// point, as the real krust does, unless `FAKE_OPEN_POINT=0`.
+/// A fake `krust` prologue: at a program the manifest's decided-readings table lists (the
+/// overlapping Set-cell programs of `star-cell-heating-set` and `star-cell-map-nested-set`), a
+/// default-mode run warns that it took the reading `hook-carries` of `hook-at-declared-sort` (or
+/// `FAKE_READING`), as the real krust does, and a `--strict-readings` run halts naming the point
+/// unless `FAKE_STRICT_HALT=0`. Every `krun` logs its arguments as `krust-args ...`.
 const FAKE_KRUST_OPEN_POINT_PROLOGUE: &str = r#"
-if [[ ${FAKE_OPEN_POINT:-1} == 1 ]]; then
-  for argument in "$@"; do
-    case $argument in
-      */star-cell-heating/two.pgm | */star-cell-heating/two-late.pgm | \
-        */star-cell-map-nested-set/pos-two.pgm | */star-cell-map-nested-set/pos2-two.pgm | \
-        */star-cell-map-nested-set/two.pgm)
-        echo "error: rule r stopped at a step depending on hook-at-declared-sort, taking no reading of it (open-point halt open(hook-at-declared-sort))" >&2
-        exit 1
-        ;;
-    esac
-  done
+if [[ ${1:-} == krun ]]; then
+  printf 'krust-args %s|\n' "$*" >>"$ENVIRONMENT_CALLS"
+fi
+strict=0
+listed=0
+for argument in "$@"; do
+  case $argument in
+    --strict-readings) strict=1 ;;
+    */star-cell-heating/two.pgm | */star-cell-heating/two-late.pgm | \
+      */star-cell-map-nested-set/pos-two.pgm | */star-cell-map-nested-set/pos2-two.pgm | \
+      */star-cell-map-nested-set/two.pgm)
+      listed=1
+      ;;
+  esac
+done
+if ((listed)); then
+  if ((strict)); then
+    if [[ ${FAKE_STRICT_HALT:-1} == 1 ]]; then
+      echo "error: rule r stopped at a step depending on hook-at-declared-sort, taking no reading of it (open-point halt open(hook-at-declared-sort))" >&2
+      exit 1
+    fi
+  else
+    echo "warning: the run took the reading ${FAKE_READING:-hook-carries} of the open parameter hook-at-declared-sort, its default; under another reading the results may differ (--strict-readings stops at a step depending on hook-at-declared-sort, taking no reading of it)" >&2
+  fi
 fi
 "#;
 
@@ -5167,7 +5224,7 @@ fn execution_gate_runs_the_reference_simplifier_client_without_the_callers_ghcrt
         .collect::<Vec<_>>();
     assert_eq!(
         clients.len(),
-        1,
+        3,
         "one simplify request per compared program result: {log}"
     );
     for client in clients {

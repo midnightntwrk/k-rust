@@ -28,7 +28,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{
     definition::BackendDefinition,
     matching::ClosedSort,
-    term::{FunctionType, HeadRole, Name, Sort, SortNode, Symbol, SymbolType},
+    term::{HeadRole, Name, Sort, SortNode, Symbol},
 };
 
 /// The class of a symbol other than the sort injection (R1.2).
@@ -61,11 +61,14 @@ impl Class {
             return Self::Collection;
         }
         let role = attributes.head_role();
-        let total = attributes.symbol_type != SymbolType::Function(FunctionType::Partial);
+        let total = !attributes.owes_definedness();
         match role {
             HeadRole::FreeConstructor => return Self::Constructor,
             HeadRole::EquationHead => return Self::EquationHead,
-            HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {}
+            HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
+            | HeadRole::Residual => {}
         }
         if attributes.hook.is_some() {
             return Self::Hooked { total };
@@ -76,13 +79,14 @@ impl Class {
             HeadRole::Function { injective, .. } if total => Self::Total {
                 collapsible: !injective && attributes.algebraic_axioms().is_empty(),
             },
-            HeadRole::Uninterpreted if total => Self::Total {
+            HeadRole::Uninterpreted | HeadRole::Plain if total => Self::Total {
                 collapsible: attributes.algebraic_axioms().is_empty(),
             },
             HeadRole::Residual if total => Self::Total { collapsible: false },
-            HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {
-                Self::OtherPartial
-            }
+            HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
+            | HeadRole::Residual => Self::OtherPartial,
         }
     }
 
@@ -106,7 +110,7 @@ impl Class {
         match self {
             Self::Constructor => true,
             Self::Collection | Self::EquationHead | Self::Hooked { .. } | Self::Total { .. } => {
-                symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
+                !symbol.attributes.owes_definedness()
             }
             Self::PartialFunction | Self::OtherPartial => false,
         }

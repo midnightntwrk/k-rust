@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c66-c1-map-key-undecided.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   A lookup whose map joins two keys that no fact decides: two constants a and b with no apart fact.
+#   The text: KItem, with no hook; M declared with hook{}("MAP.Map"), its element{}() attribute naming elem;
+#   unit, elem, concat and lookup by their MAP hooks at the library's signature (as in
+#   c60-c1-map-lookup-present); constants go, a and b, and c of one argument at KItem; the one-value
+#   axioms of go, a, b and every c-term; the apart axiom \not(\and(go, c(X0))); no sentence of a and b
+#   together; and the rewrite axiom go => c(lookup(concat(elem(a, a), elem(b, b)), a)).
+#   The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test: each key and value place is
+#   SortKItem{}, and M is declared with MAP.Map, its element symbol at (SortKItem{}, SortKItem{}). So M is
+#   the finite maps of elements of KItem (kk:t34-collection-values), concat is MAP.concat and lookup
+#   MAP.lookup there.
+#   The keys. a and b each denote one element of KItem, by their one-value axioms. No sentence states
+#   whether they are one element or two: no apart axiom names them, neither carries constructor{}(), and
+#   KItem has no hook, so no literal fact holds (kk:t405-hook-attribute D states facts of \dv literals
+#   only). In a model where a and b denote one element, elem(a, a) and elem(b, b) share a key and concat
+#   has no value (kk:t36-map-concat); in one where they denote two, concat is the map of both pairs and
+#   lookup gives a (kk:t37-map-lookup-missing). Which holds rests on the apart fact of a and b, which the
+#   text does not write (HOOK-PLAN.md section 5 (a): "An undecided pair is the matcher's missing-fact
+#   answer"). A syntactic difference between a and b decides nothing.
+#   The end: the missing fact's answer where no reading of an entry states it (README.md, "The step",
+#   Matching: neither symbol carries constructor{}(), so kk:t396-ctor-attribute-alone's point is not met):
+#   unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer to kk:t423-unstated-fact-conditional-end's
+#   ruled end, a finals list conditioned on the missing fact, whose normal form is not ruled. No end
+#   with a collection is involved.
+
+[inputs]
+DEF = { "$file" = "c66-c1-map-key-undecided.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C66-C1-MAP-KEY-UNDECIDED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]

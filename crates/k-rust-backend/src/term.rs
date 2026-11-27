@@ -76,6 +76,7 @@
 use std::{
     cell::Cell,
     cmp::Ordering,
+    collections::BTreeSet,
     fmt,
     hash::{Hash, Hasher},
     sync::{Arc, LazyLock, OnceLock},
@@ -220,6 +221,12 @@ pub enum FunctionType {
 pub enum SymbolType {
     Constructor,
     Function(FunctionType),
+    /// No attribute gives the symbol a value, one value or freeness: `constructor`,
+    /// `sortInjection`, `function`, `functional` and `macro`/`alias` are all absent (`total{}()`
+    /// without `function{}()`, `anywhere{}()` and `injective{}()` state no fact of a symbol).
+    /// The symbol denotes a relation: an application has a value, one value or a root apart
+    /// from another only where a written sentence says so ([`StatedSymbolFacts`]).
+    Plain,
 }
 
 /// Axioms that identify applications with different arguments.
@@ -284,6 +291,54 @@ impl AlgebraicAxioms {
     }
 }
 
+/// The facts the definition's written sentences state of one symbol, each read by its form
+/// (`k_rust_kore::kore::stated_facts`): one value, one way, and the symbols it is apart from.
+///
+/// These are the text's theory, no reading of an attribute: a sentence states what it states
+/// whatever attributes it or its symbols carry (kk:t396 reason (2)-(3), kk:t397 reason (2)).
+/// Every symbol holds its own facts, attributed or not, so a consumer that holds two symbols
+/// decides their pair without a handle on the definition. A missing fact is only the absence of
+/// an entry, never a refusal.
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct StatedSymbolFacts {
+    one_value: bool,
+    one_way: bool,
+    apart_from: Arc<BTreeSet<Name>>,
+}
+
+impl StatedSymbolFacts {
+    /// The facts `one_value` (form F1), `one_way` (form F3, or no argument) and the symbols a
+    /// sentence states the symbol apart from (form F2, in either order).
+    #[must_use]
+    pub fn new(one_value: bool, one_way: bool, apart_from: BTreeSet<Name>) -> Self {
+        Self {
+            one_value,
+            one_way,
+            apart_from: Arc::new(apart_from),
+        }
+    }
+
+    /// A sentence states that every application has exactly one value.
+    #[must_use]
+    pub fn one_value(&self) -> bool {
+        self.one_value
+    }
+
+    /// Applications with the symbol at the root are equal only at equal arguments: a sentence
+    /// states it, or the symbol takes no argument.
+    #[must_use]
+    pub fn one_way(&self) -> bool {
+        self.one_way
+    }
+
+    /// A sentence states that no element is both an application of this symbol and one of the
+    /// symbol named `other`.
+    #[must_use]
+    pub fn apart_from(&self, other: &str) -> bool {
+        self.apart_from.contains(other)
+    }
+}
+
 /// What the declaration and identifying axioms imply about applications, computed by [`SymbolAttributes::head_role`].
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum HeadRole {
@@ -314,14 +369,26 @@ pub enum HeadRole {
     /// or an algebraic axiom identifies applications with different arguments.
     /// Only syntactic identity decides.
     Uninterpreted,
+    /// A plain symbol ([`SymbolType::Plain`]) with no `anywhere`, macro or alias attribute and
+    /// no algebraic facts: no equation evaluates its applications, so they are normal forms,
+    /// and nothing about their roots follows from that. Whether two roots are apart, whether
+    /// applications are equal only at equal arguments, and whether one has exactly one value
+    /// are the written sentences' facts ([`SymbolAttributes::stated_facts`]); a consumer that
+    /// does not read them treats the role as [`HeadRole::Uninterpreted`]: no refutation, no
+    /// decomposition, no value claim.
+    Plain,
 }
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct SymbolAttributes {
-    /// Whether applications are constructed or computed, and whether a computed one is total.
-    /// Algorithms read freeness from [`Self::head_role`]; the readers of this field that remain
-    /// are listed there.
-    pub symbol_type: SymbolType,
+    /// Whether applications are constructed, computed or plain, and whether a computed one is
+    /// total. Private: a comparison with `==` would read [`SymbolType::Plain`] silently as
+    /// "owes nothing" or "at most one value", so algorithms read freeness from
+    /// [`Self::head_role`] and the other properties from the accessors that name them
+    /// ([`Self::owes_definedness`], [`Self::exactly_one_value`], [`Self::at_most_one_value`],
+    /// [`Self::is_computed`], [`Self::is_total_function`], [`Self::is_partial_function`],
+    /// [`Self::is_constructed`], [`Self::is_plain`]).
+    symbol_type: SymbolType,
     /// The source symbol carries the KORE `constructor` attribute. `SymbolType::Constructor`
     /// also covers `sortInjection` declarations, which embed source-sort values rather than
     /// adding constructor roots.
@@ -347,12 +414,16 @@ pub struct SymbolAttributes {
     /// value of the result sort is built from that collection's own symbols and holds elements
     /// of its element sorts, so a hook builds its value there (`builtin::ResultCollection`).
     pub result_collection: Option<CollectionMetadata>,
+    /// The facts the written sentences state of this symbol, read through
+    /// [`Self::stated_facts`].
+    stated: StatedSymbolFacts,
 }
 
 /// Every field of [`SymbolAttributes`], all visible inside the crate: the one way to build
 /// attributes from a declaration with each field named (the internalizer,
-/// `definition::symbol_attributes`), and, in tests, the declaration read back as written
-/// (`SymbolAttributes::declaration`).
+/// `definition::symbol_attributes`), and the declaration read back as written
+/// (`SymbolAttributes::declaration`, for tests and for a finding name's digest, which names
+/// every field without `..` too).
 ///
 /// The conversion into [`SymbolAttributes`] and `SymbolAttributes::declaration` name every field
 /// of both structs without `..`, so a new field of [`SymbolAttributes`] does not compile until it
@@ -372,6 +443,7 @@ pub(crate) struct SymbolDeclaration {
     pub(crate) hook: Option<Name>,
     pub(crate) collection: Option<CollectionMetadata>,
     pub(crate) result_collection: Option<CollectionMetadata>,
+    pub(crate) stated: StatedSymbolFacts,
 }
 
 impl From<SymbolDeclaration> for SymbolAttributes {
@@ -390,6 +462,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             hook,
             collection,
             result_collection,
+            stated,
         } = declaration;
         Self {
             symbol_type,
@@ -405,6 +478,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             hook,
             collection,
             result_collection,
+            stated,
         }
     }
 }
@@ -431,7 +505,98 @@ impl SymbolAttributes {
             hook: None,
             collection: None,
             result_collection: None,
+            stated: StatedSymbolFacts::default(),
         }
+    }
+
+    /// The facts the definition's written sentences state of this symbol.
+    #[must_use]
+    pub fn stated_facts(&self) -> &StatedSymbolFacts {
+        &self.stated
+    }
+
+    /// These attributes with the symbol's type set to `symbol_type`: for builders and tests.
+    pub fn set_symbol_type(&mut self, symbol_type: SymbolType) {
+        self.symbol_type = symbol_type;
+    }
+
+    /// Every application has exactly one value wherever its arguments do. A constructor's (the
+    /// reading built in today, kk:t400-ctor-functional, `docs/compatibility.md` "Backend
+    /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`,
+    /// kk:t397-functional-attribute-alone's default reading) are attribute readings; a plain
+    /// symbol's is a written sentence, form F1, and nothing else.
+    #[must_use]
+    pub fn exactly_one_value(&self) -> bool {
+        match self.symbol_type {
+            SymbolType::Constructor | SymbolType::Function(FunctionType::Total) => true,
+            SymbolType::Function(FunctionType::Partial) => false,
+            SymbolType::Plain => self.stated.one_value,
+        }
+    }
+
+    /// An application may denote no element where its arguments are defined, so its
+    /// definedness is an obligation: the negation of [`Self::exactly_one_value`].
+    #[must_use]
+    pub fn owes_definedness(&self) -> bool {
+        !self.exactly_one_value()
+    }
+
+    /// Every application has at most one value. For a constructor or a function this is the
+    /// convention of a `function{}()` symbol (kk:t244-eq-many-valued-no-functional), built in
+    /// for every constructed or computed symbol; a plain symbol carries no `function{}()` to key
+    /// it on, so it has at most one value only where a sentence states exactly one (F1).
+    #[must_use]
+    pub fn at_most_one_value(&self) -> bool {
+        match self.symbol_type {
+            SymbolType::Constructor | SymbolType::Function(_) => true,
+            SymbolType::Plain => self.stated.one_value,
+        }
+    }
+
+    /// An equation may replace an application by another term: a function, a macro or alias,
+    /// or an `anywhere{}()` symbol, whose anywhere rules are equations of it. This is a shape of
+    /// the definition, no fact of the symbol: a plain `anywhere{}()` symbol is computed though
+    /// its attribute states nothing of its values.
+    #[must_use]
+    pub fn is_computed(&self) -> bool {
+        match self.symbol_type {
+            SymbolType::Function(_) => true,
+            SymbolType::Constructor => false,
+            SymbolType::Plain => self.anywhere,
+        }
+    }
+
+    /// A computed symbol ([`Self::is_computed`]) with exactly one value at every argument
+    /// ([`Self::exactly_one_value`]).
+    #[must_use]
+    pub fn is_total_function(&self) -> bool {
+        self.is_computed() && self.exactly_one_value()
+    }
+
+    /// A computed symbol ([`Self::is_computed`]) whose applications owe definedness
+    /// ([`Self::owes_definedness`]).
+    #[must_use]
+    pub fn is_partial_function(&self) -> bool {
+        self.is_computed() && self.owes_definedness()
+    }
+
+    /// The symbol is a constructor or a sort injection.
+    #[must_use]
+    pub fn is_constructed(&self) -> bool {
+        self.symbol_type == SymbolType::Constructor
+    }
+
+    /// The symbol is plain ([`SymbolType::Plain`]).
+    #[must_use]
+    pub fn is_plain(&self) -> bool {
+        self.symbol_type == SymbolType::Plain
+    }
+
+    /// These attributes with the facts the written sentences state set to `stated`.
+    #[must_use]
+    pub fn with_stated_facts(mut self, stated: StatedSymbolFacts) -> Self {
+        self.stated = stated;
+        self
     }
 
     /// These attributes with the KORE `anywhere` attribute set to `anywhere`.
@@ -490,6 +655,7 @@ impl SymbolAttributes {
     /// otherwise a `constructor` or `sortInjection` symbol is a [`HeadRole::FreeConstructor`];
     /// otherwise a declared function or injective symbol is a [`HeadRole::Function`], whose
     /// injectivity counts only without `anywhere` or algebraic axioms;
+    /// otherwise a plain symbol is [`HeadRole::Plain`];
     /// otherwise it is [`HeadRole::Uninterpreted`].
     ///
     /// No algorithm reads the `anywhere`, `declared_function` or `injective` flags; outside this
@@ -509,24 +675,10 @@ impl SymbolAttributes {
     /// }
     /// ```
     ///
-    /// Freeness is read here and nowhere else. The public `symbol_type` field stays, for the
-    /// readers that ask whether an application is computed or total rather than free, and a
-    /// read of it spelled `symbol_type == SymbolType::Constructor` would bypass this role. The
-    /// readers of `symbol_type` that remain:
-    /// - `synthesize_attributes` (the possible normalized shape, excluding uninterpreted roots
-    ///   through this role) and `ceil_free` (partiality), here;
-    /// - partiality or totality: `definedness::ceil_term_node`, `simplify`
-    ///   (`is_total_application`, `occurs_under_total_context`),
-    ///   `rule::computed_attributes` (undefined symbols), `definition::inhabited_sorts` (value
-    ///   builders);
-    /// - computed rather than constructed: `rewrite::recover` (`recover_indeterminate_match`,
-    ///   `is_functional_pattern`, `contains_function_pattern`),
-    ///   `matching::collections::list_update_cannot_match`, the matcher's `is_function`;
-    /// - the declaration as written: `verify::verify_function_head` (an equation's left-hand
-    ///   side headed by a symbol declared constructor) and
-    ///   `builtin::substitution::KVarSorts::of` (every symbol declared constructor builds values
-    ///   whose sort may hold a `KVar`, whatever its role, so the `KVar`-free sorts stay an
-    ///   under-approximation).
+    /// Freeness is read here and nowhere else. The `symbol_type` field is private; its other
+    /// properties (definedness, one value, computed or constructed) are read through the
+    /// accessors that name them, so no reader compares the type with `==` and reads
+    /// [`SymbolType::Plain`] silently as one of the other types.
     #[inline]
     #[must_use]
     #[deny(clippy::wildcard_enum_match_arm)]
@@ -536,9 +688,7 @@ impl SymbolAttributes {
         }
         // Loading rejects algebraic constructors. Public builders may combine raw facts,
         // so even a simultaneous function flag must not make such a constructor free.
-        if !self.algebraic.is_empty()
-            && (!self.declared_function || self.symbol_type == SymbolType::Constructor)
-        {
+        if !self.algebraic.is_empty() && (!self.declared_function || self.is_constructed()) {
             return HeadRole::Uninterpreted;
         }
         if self.anywhere && !self.declared_function {
@@ -563,12 +713,15 @@ impl SymbolAttributes {
                     HeadRole::Uninterpreted
                 }
             }
+            // `injective{}()` on a plain symbol states nothing; one way is a written sentence.
+            SymbolType::Plain => HeadRole::Plain,
         }
     }
 
-    /// The declaration as written, every field including the flags [`Self::head_role`] folds,
-    /// for tests only. No algorithm reads the flags, so this is test-only.
-    #[cfg(test)]
+    /// The declaration as written, every field including the flags [`Self::head_role`] folds:
+    /// for tests, and for a finding name's digest (`data_term::names::digest`), which hashes
+    /// every field as the identity of the declaration and decides nothing from it. No algorithm
+    /// reads the flags.
     pub(crate) fn declaration(&self) -> SymbolDeclaration {
         let Self {
             symbol_type,
@@ -584,6 +737,7 @@ impl SymbolAttributes {
             hook,
             collection,
             result_collection,
+            stated,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -599,6 +753,7 @@ impl SymbolAttributes {
             hook,
             collection,
             result_collection,
+            stated,
         }
     }
 }
@@ -2532,10 +2687,7 @@ fn ceil_free(kind: &TermKind) -> bool {
     match kind {
         TermKind::Application {
             symbol, arguments, ..
-        } => {
-            symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
-                && arguments.iter().all(free)
-        }
+        } => !symbol.attributes.owes_definedness() && arguments.iter().all(free),
         // Sides without obligations hold no set variable and each denote one element, the one
         // their first conjuncts denote; the conjunction owes nothing more exactly when those
         // are equal (`definedness::and_side`). Stored, so this is O(1) for a chain of any shape,
@@ -3527,9 +3679,12 @@ fn synthesize_attributes(kind: &TermKind) -> (TermAttributes, bool) {
             attributes.value_claimed &= free;
             attributes.constructor_like &= free;
             // Concreteness describes a possible normalized shape, not a definedness claim.
-            attributes.concrete_after_normalization &= (symbol.attributes.symbol_type
-                == SymbolType::Constructor
-                || (symbol.attributes.anywhere && !symbol.attributes.declared_function))
+            // A plain application is a normal form: no equation evaluates it.
+            attributes.concrete_after_normalization &= (matches!(
+                symbol.attributes.symbol_type,
+                SymbolType::Constructor | SymbolType::Plain
+            ) || (symbol.attributes.anywhere
+                && !symbol.attributes.declared_function))
                 && role != HeadRole::Uninterpreted;
             attributes.can_be_evaluated &= symbol.attributes.has_evaluators;
             attributes
@@ -5573,6 +5728,9 @@ mod tests {
                 symbol algebraic{}(SortNat{}) : SortNat{} [functional{}(), assoc{}()]
                 symbol algebraicFunction{}(SortNat{}) : SortNat{}
                     [function{}(), total{}(), injective{}(), comm{}()]
+                symbol injectiveOnly{}(SortNat{}) : SortNat{} [injective{}()]
+                symbol anywhereOnly{}(SortNat{}) : SortNat{} [anywhere{}()]
+                symbol noAttribute{}(SortNat{}) : SortNat{} []
             endmodule []"#,
         )
         .expect("role definition should parse");
@@ -5623,5 +5781,21 @@ mod tests {
                 refutable_arguments: true
             }
         );
+        // `injective{}()` alone states nothing: the symbol is plain, like one with no attribute,
+        // and one way would be a written sentence.
+        let plain = |name: &str| definition.symbols()[name].attributes.is_plain();
+        assert_eq!(role("noAttribute"), HeadRole::Plain);
+        assert!(plain("noAttribute"));
+        assert_eq!(role("injectiveOnly"), HeadRole::Plain);
+        assert!(plain("injectiveOnly"));
+        // `anywhere{}()` alone keeps the equation-head role (its anywhere rules are equations of
+        // it) and states no value: the symbol is plain, computed only as a shape.
+        assert_eq!(role("anywhereOnly"), HeadRole::EquationHead);
+        assert!(plain("anywhereOnly"));
+        let attributes = &definition.symbols()["anywhereOnly"].attributes;
+        assert!(attributes.is_computed());
+        assert!(!attributes.exactly_one_value());
+        // Contrast: `functional{}()` beside `injective{}()` is not plain.
+        assert!(!plain("injectiveFunctional"));
     }
 }

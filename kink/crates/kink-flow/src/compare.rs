@@ -7,12 +7,14 @@
 //! count, and the definition's start when `given = "start"`, never the program's id), and whose
 //! answer is one JSON document on its stdout: how its run ended, `stopped` (it reached the
 //! corpus's `[stop]`), `final` (it ended on its own) or `could-not-apply` (with a `reason`), and
-//! for the first two its end's cells in the definition's cell vocabulary. The definition's side
-//! is the program's baseline run as every command observes it (`[stop]`, `[budget]`, the cells
-//! the projections keep, the result cache), its ends named by the same words: an end some path
-//! reached at its last stop is `stopped`, one every path reached on its own is `final`. Neither
-//! side names a rule or the computation: the words are the corpus's observation, which both
-//! sides share.
+//! for the first two its end's cells in the definition's cell vocabulary; every answer also lists
+//! the ids of the readings its run took (`readings`, [`read_readings`]), which no comparison
+//! reads and a difference of two subjects whose lists differ carries ([`with_readings`]). The
+//! definition's side is the program's baseline run as every command observes it (`[stop]`,
+//! `[budget]`, the cells the projections keep, the result cache), its ends named by the same
+//! words: an end some path reached at its last stop is `stopped`, one every path reached on its
+//! own is `final`. Neither side names a rule or the computation: the words are the corpus's
+//! observation, which both sides share.
 //!
 //! The comparison of cells is the front end's ([`Vocabulary`]): a front end that reads the
 //! definition's values has a cell vocabulary of typed values an implementation can write (krs:
@@ -208,7 +210,15 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// ([`read_answer`]): the one protocol kink speaks with implementations. An adapter checks the name
 /// to refuse a request of another build's protocol; it is also in every answer record's key, so a
 /// record of it stays valid while the protocol does.
-pub const PROTOCOL: &str = "kink-implementation/5";
+///
+/// `/6` adds `readings`, required in every answer ([`read_readings`]): the ids of the readings
+/// the run took. A required member under the old name would have broken every adapter with no
+/// signal, since an adapter learns what to answer only from the request's `protocol`; under a new
+/// name an adapter of `/5` can see it is asked another protocol, and its answer, which has no
+/// `readings`, is `malformed`. kink speaks one protocol, so `/6` replaces `/5`: a record of `/5`
+/// is no record of a `/6` request (its key names the protocol), and `--locked` reports it
+/// missing until the implementation's answers are recorded again.
+pub const PROTOCOL: &str = "kink-implementation/6";
 /// The format of a trace view's first difference ([`TraceDifference`]).
 pub const TRACE_DIFFERENCE_FORMAT: &str = "kink-trace/1";
 /// What a trace row's `correspondence` says: that the implementation's element k is its state
@@ -220,7 +230,9 @@ pub const EVIDENCE: &str = "testing";
 /// The format of a cached answer of an implementation (module documentation): a record
 /// `{version, protocol, identity_sha256, command, request_sha256, answer}` whose name is the
 /// digest of all but `answer`, the implementation's stdout. Every build reads `answer` again by
-/// the protocol, so the record holds nothing kink's build decides.
+/// the protocol, so the record holds nothing kink's build decides. A new protocol changes what
+/// `answer` holds (`/6`: its `readings`) and neither the key nor the layout, and the key's
+/// `protocol` already tells a record of one protocol from another's, so the version stays.
 pub const IMPLEMENTATION_ANSWER_VERSION: &str = "kink-flow/implementation-answer/v1";
 /// The directory of the result cache that holds the cached answers.
 const ANSWERS_DIRECTORY: &str = "implementation-answers";

@@ -1,10 +1,10 @@
 /-
-  The witness modules (`KcoreSpec/Model*Witness.lean`): semantics built to show that a condition of
-  `coreOK` or of the hypotheses cannot be dropped (each module's header says which). For each
-  module: its theorems, each depending on no axiom but `propext`, `Classical.choice` and
-  `Quot.sound`, and the names of the negative ones among them (`no_model`, `not_*`).
-  Fails when a module has no theorem or a theorem depends on another axiom. Run from the package
-  root: `lake env lean test/Witnesses.lean`.
+  The modules in KcoreSpec/Model*Witness.lean witness the hypotheses recorded by DONE-0 C8.2.
+  The modules in test/KcoreTests/Model*Witness.lean check the form of the theory.
+  For each module, this check lists its negative theorems (`no_model`, `not_*`) and checks that
+  every theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
+  It fails on a module without a theorem or a theorem using another axiom.
+  Run `lake env lean test/Witnesses.lean` from the package root after `lake build KcoreSpec KcoreTests`.
 
   The table `test/witnesses.toml`: one row per leaf conjunct of `coreOK` and per hypothesis
   on the functions (`hyps`), each with its witness or `none` and the reason. A witness is a
@@ -22,14 +22,21 @@
   `kept: <reason>`, or a file its `evidence` names is missing. A row's `note` is free text.
 -/
 import KcoreSpec
+import KcoreTests
 
 open Lean Elab Command Meta
+
+/-- Model witnesses retained by DONE-0 C8.2 and theory-form regressions in the test target. -/
+private def isModelWitness (m : Name) : Bool :=
+  match m with
+  | .str parent leaf => (parent == `KcoreSpec || parent == `KcoreTests) &&
+      leaf.startsWith "Model" && leaf.endsWith "Witness"
+  | _ => false
 
 run_cmd do
   let env ← getEnv
   let std : Array Name := #[``propext, ``Classical.choice, ``Quot.sound]
-  let mods := env.header.moduleNames.filter fun m =>
-    (`KcoreSpec).isPrefixOf m && m.toString.startsWith "KcoreSpec.Model" && m.toString.endsWith "Witness"
+  let mods := env.header.moduleNames.filter isModelWitness
   if mods.isEmpty then throwError "no witness module found"
   let mut byMod : Std.HashMap Name (Array Name) := {}
   for (c, ci) in env.constants.map₁.toList do
@@ -149,8 +156,7 @@ end WitnessTable
 open WitnessTable in
 run_cmd do
   let env ← getEnv
-  let mods := (env.header.moduleNames.filter fun m =>
-    (`KcoreSpec).isPrefixOf m && m.toString.startsWith "KcoreSpec.Model" && m.toString.endsWith "Witness").map toString
+  let mods := (env.header.moduleNames.filter isModelWitness).map toString
   let leaves ← liftTermElabM do
     withLocalDeclD `c (mkConst ``KCore.Semantics) fun c =>
       walk ``KCore.Semantics.coreOK (mkApp (mkConst ``KCore.Semantics.coreOK) c) #[]

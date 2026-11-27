@@ -48,8 +48,7 @@ use crate::{
     stop::{Layered, Stoppable, Unwind},
     substitution::{Substitution, compose, substitute},
     term::{
-        HeadRole, Sort, Sorts, Symbol, SymbolType, Term, TermKind, Variable, VariableKind,
-        Variables,
+        HeadRole, Sort, Sorts, Symbol, Term, TermKind, Variable, VariableKind, Variables,
         names::{VariableProvenance, split_marker},
     },
     unification::{
@@ -316,9 +315,7 @@ fn recover_by_simplifying_pairs(
             unresolved.extend(pair_remainder);
             continue;
         };
-        if !matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
-            || !simplified_subject.attributes().constructor_like
-        {
+        if !symbol.attributes.is_computed() || !simplified_subject.attributes().constructor_like {
             unresolved.extend(pair_remainder);
             continue;
         }
@@ -704,10 +701,7 @@ fn is_collection_term(term: &Term) -> bool {
 /// The caller must also establish this property for every immediate subterm.
 pub(crate) fn functional_pattern_node(term: &Term) -> bool {
     match term.kind() {
-        TermKind::Application { symbol, .. } => matches!(
-            symbol.attributes.symbol_type,
-            SymbolType::Constructor | SymbolType::Function(_)
-        ),
+        TermKind::Application { symbol, .. } => symbol.attributes.at_most_one_value(),
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         TermKind::And(..) => false,
         // A hookless literal denotes at most one element only under kk:t440-hookless-token-dv's
@@ -766,10 +760,7 @@ fn contains_function_pattern(term: &Term) -> bool {
     match term.kind() {
         TermKind::Application {
             symbol, arguments, ..
-        } => {
-            matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
-                || arguments.iter().any(contains_function_pattern)
-        }
+        } => symbol.attributes.is_computed() || arguments.iter().any(contains_function_pattern),
         TermKind::Injection { term, .. } => contains_function_pattern(term),
         TermKind::And(left, right) => {
             contains_function_pattern(left) || contains_function_pattern(right)

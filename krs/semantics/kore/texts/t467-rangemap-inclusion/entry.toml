@@ -1,0 +1,75 @@
+id = "t467-rangemap-inclusion"
+kind = "text"
+subject = "<=RangeMap (RANGEMAP.inclusion, total), described as \"strict subset\" with only keys within equal or overlapping ranges bound to the same value counted equal: its value at a range map whose range lies inside a larger range of the other, as ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1), where inclusion by keys and inclusion of the written range/value pairs part; at a key the second map binds to another value; and at two equal range maps. Keys are Int keys here; ranges over other keys are not ruled."
+rests_on = ["kk:t405-hook-attribute", "kk:t455-map-inclusion"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:671 (K 7.1.337)", quote = '''syntax Bool ::= RangeMap "<=RangeMap" RangeMap               [function, total, hook(RANGEMAP.inclusion)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["RANGEMAP.inclusion"]
+statement = "M1 <=RangeMap M2 is true where every key of M1 is a key of M2 and M2 binds it to the value M1 binds it to, and false otherwise; the ranges as written do not count, only the keys they hold. So ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1) is true, the keys 0 and 1 lying in [0, 5) bound to 1; ([0, 5) r|-> 1) <=RangeMap ([0, 2) r|-> 1) is false, the key 2 being absent from the second; ([0, 2) r|-> 1) <=RangeMap ([0, 2) r|-> 2) is false, a key bound to another value counting as absent. At two equal range maps it is true: M <=RangeMap M is true for every range map M. ([0, 2) r|-> 1) <=RangeMap ([0, 1) r|-> 1) ([1, 2) r|-> 1) is true, the two binding the keys 0 and 1 to 1."
+points = [
+  { at = "([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1)", value = "true" },
+  { at = "([0, 5) r|-> 1) <=RangeMap ([0, 2) r|-> 1)", value = "false" },
+  { at = "([0, 2) r|-> 1) <=RangeMap ([1, 3) r|-> 1)", value = "false" },
+  { at = "([0, 2) r|-> 1) <=RangeMap ([0, 2) r|-> 2)", value = "false" },
+  { at = "([0, 2) r|-> 1) <=RangeMap ([0, 1) r|-> 1) ([1, 2) r|-> 1), M <=RangeMap M for any range map M", value = "true" },
+  { at = ".RangeMap <=RangeMap M, any range map M", value = "true" },
+]
+reason = """
+(1) What the module says of the symbol. The heading Range map inclusion (domains.md:663); the paragraph "You can determine whether a `RangeMap` is a strict subset of another `RangeMap` in O(M+N) time (...). Only keys within equal or overlapping ranges that are bound to the same value are considered equal." (665-668); the name <=RangeMap; and the declaration function and total, so one Bool value at every two range maps (671; user_manual.md:546-551). The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). The O(M+N) clause speaks of time. RANGEMAP holds no rule of <=RangeMap (the module, 480-683, declares its symbols and states no equation).
+(2) What a range map is. RANGEMAP gives range maps from Int to KItem (471-472), "a map whose keys are stored as ranges, bounded inclusively below and exclusively above" (498-499): [0, 2) holds the keys 0 and 1, [0, 5) the keys 0 to 4. An element r|-> has "The range of keys" on its left and the value on its right (521-522), and the lookup gives "the value associated with a key" (533-534): a range map binds keys, each to one value, and the ranges are how the keys are stored. "Contiguous or overlapping ranges that map to the same value are merged into a single range" (499-500) describes how one range map stores its keys (kk:t355-rangemap-off-domain (5)); nothing here rests on it.
+(3) What the second sentence decides. Two inclusions are candidates: of the keys with their values, and of the range/value pairs as written, by which [0, 2) r|-> 1 would not be included in [0, 5) r|-> 1, the pair ([0, 2), 1) not being a pair of the second. The second sentence says which keys of the two count as equal: the keys "within equal or overlapping ranges that are bound to the same value". Keys within overlapping ranges, not only within equal ones, count as equal, so a key of [0, 2) is one of [0, 5) where both bind it to one value, and the comparison is of keys, not of written ranges. Read as inclusion of written pairs, the sentence's "overlapping" would name nothing that counts. So the subset is of the bindings: M1 is included in M2 where every key of M1 is a key of M2 bound to the same value. A key of M1 that M2 binds to another value counts as absent from M2, as kk:t455-map-inclusion (2) finds of MAP's sentence on keys bound to the same value: ([0, 2) r|-> 1) <=RangeMap ([0, 2) r|-> 2) is false. The value two maps bind a key to is an element, and the same value is the same element however written (kk:t455-map-inclusion (2)).
+(4) At two different range maps. Where every binding of M1 is one of M2, M1 is a strict subset of M2, and the paragraph and inclusion agree: ([0, 2) r|-> 1) in ([0, 5) r|-> 1), true. ([0, 5) r|-> 1) binds 2, 3 and 4, which ([0, 2) r|-> 1) does not, false; ([0, 2) r|-> 1) binds 0, which ([1, 3) r|-> 1) does not, false. .RangeMap, with zero elements (513), binds no key, so it is included in every range map, strictly in every other.
+(5) At two equal range maps. The paragraph, which speaks of a range map and another, says nothing at a range map and itself; inclusion, which the heading and the name state, is true there, and total says there is one value: true. This is kk:t455-map-inclusion (4)'s argument for <=Map, whose paragraph has the same words (domains.md:378-380), restated at range maps; the second sentence does not reach this point, every key of M being bound to the same value in M and in M. ([0, 2) r|-> 1) <=RangeMap ([0, 1) r|-> 1) ([1, 2) r|-> 1) is true by (3), the two binding 0 and 1 to 1, and so is its converse. Whether the two writings are one range map is not this entry's point and is not decided by kk:t355-rangemap-off-domain (5), which reads the merging sentence as storage and says it is not about the concatenation of two: it is kk:t469-rangemap-element-choice-writings's point (5), unsettled (readings merged, as-written, rest). Inclusion both ways holds under each, since it compares keys and values only.
+(6) Scope. The points here are at Int keys and proper ranges (lower bound below upper), at range maps whose writing has a value: no range map here concatenates overlapping ranges (kk:t355-rangemap-off-domain's point) or holds an empty or reversed range (elementRng's, gap G9). The module states its keys at Int (471-472); that its ranges hold keys of another sort, which the Range syntax admits (491), is said only of the data structure and of what one implementation supports (475-477), and no sentence orders such keys, so a range over them is not ruled here. Among the builtin files, docs/ and the tutorial only domains.md names <=RangeMap or RANGEMAP.inclusion (located by file name only). Read: domains.md 462-691 (RANGEMAP whole)."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:663-668 (K 7.1.337)"
+quote = "### Range map inclusion You can determine whether a `RangeMap` is a strict subset of another `RangeMap` in O(M+N) time (where M is the size of the first `RangeMap` and N is the size of the second `RangeMap`). Only keys within equal or overlapping ranges that are bound to the same value are considered equal."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:671 (K 7.1.337)"
+quote = '''syntax Bool ::= RangeMap "<=RangeMap" RangeMap               [function, total, hook(RANGEMAP.inclusion)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:471-472 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of immutable, associative,
+commutative range maps from `Int` to `KItem`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:498-500 (K 7.1.337)"
+quote = "The `RangeMap` sort represents a map whose keys are stored as ranges, bounded inclusively below and exclusively above. Contiguous or overlapping ranges that map to the same value are merged into a single range."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:521-522 (K 7.1.337)"
+quote = "An element of a `RangeMap` is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:533-534 (K 7.1.337)"
+quote = "You can look up the value associated with a key of a `RangeMap` in O(log(N))"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:513 (K 7.1.337)"
+quote = "The `RangeMap` with zero elements is represented by `.RangeMap`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:376-380 (K 7.1.337)"
+quote = "### Map inclusion You can determine whether a `Map` is a strict subset of another `Map` in O(N) time (where N is the size of the first map). Only keys that are bound to the same value are considered equal."

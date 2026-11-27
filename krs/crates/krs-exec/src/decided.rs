@@ -33,10 +33,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use k_rust::k_rust_backend::{
-    definition::BackendDefinition,
-    term::{FunctionType, HeadRole, SymbolType},
-};
+use k_rust::k_rust_backend::{definition::BackendDefinition, term::HeadRole};
 use k_rust::kore::{
     ast::{Pattern, Variable, VariableKind},
     walk,
@@ -95,7 +92,7 @@ pub(crate) fn decided_at_values(
                 Role::Judged
             }
             HeadRole::Function { declared: true, .. }
-                if attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+                if attributes.is_total_function()
                     && attributes.smt.is_none()
                     && covered.contains(symbol) =>
             {

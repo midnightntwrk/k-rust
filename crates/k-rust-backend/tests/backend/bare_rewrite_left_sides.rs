@@ -1,12 +1,12 @@
-//! A rewrite axiom whose left side is a bare term `L` is the axiom whose left side is
+//! A rewrite axiom whose left side is a bare pattern `L` is the axiom whose left side is
 //! `\and{S}(L, \top{S}())`: the two denote one pattern (`rule::classify_axiom`). The load gives
 //! the two spellings one theory, a run reaches the same finals under both, and a bare left side
-//! that is no term is still refused.
+//! that is no term has its wrapped spelling's outcome.
 
 use k_rust_backend::{
     definition::{BackendDefinition, DefinitionError},
     rewrite::{ExecutionOptions, ExecutionResult, HaltReason, Pattern, execute},
-    rule::{AxiomError, RulePatternError},
+    rule::RulePatternError,
 };
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -118,22 +118,117 @@ endmodule []
     );
 }
 
-/// A bare left side that is no term is refused at load with today's error, naming the left
-/// side's shape; the same text with a bare term left side loads, so the shape is the cause.
+/// A bare left side of any shape and its conjunction with `\top` give one outcome: the two
+/// denote one pattern, and a rewrite reads its left side only through what it denotes. For each
+/// shape the load gives both spellings the same result, the same refusal or the same theory, and
+/// where both load, the runs from `a` are equal. The bare term `a` is the contrast: it loads.
 #[test]
-fn a_bare_left_side_that_is_no_term_is_refused() {
-    let Err(error) = load(r#"axiom{} \rewrites{SortS{}} (\top{SortS{}} (), Lblb{}()) []"#) else {
-        panic!("a bare \\top left side is refused");
-    };
-    assert_eq!(error, DefinitionError::Axiom(AxiomError::MalformedRewrite));
-    assert!(
-        error
-            .to_string()
-            .contains(r"the left-hand side of the rewrite is not an \and pattern"),
-        "{error}"
-    );
+fn a_bare_left_side_of_any_shape_has_its_conjunction_with_top_outcome() {
+    for left in [
+        r"\top{SortS{}} ()",
+        r"\bottom{SortS{}} ()",
+        r"\equals{SortS{}, SortS{}} (X:SortS{}, Lbla{}())",
+        r"\or{SortS{}} (Lbla{}(), Lblb{}())",
+        r"\not{SortS{}} (Lbla{}())",
+        r"\exists{SortS{}} (X:SortS{}, Lblg{}(X:SortS{}))",
+    ] {
+        let bare = load(&format!(
+            r"axiom{{}} \rewrites{{SortS{{}}}} ({left}, Lblc{{}}()) []"
+        ));
+        let wrapped = load(&format!(
+            r"axiom{{}} \rewrites{{SortS{{}}}} (\and{{SortS{{}}}} ({left}, \top{{SortS{{}}}} ()), Lblc{{}}()) []"
+        ));
+        match (bare, wrapped) {
+            (Err(bare), Err(wrapped)) => {
+                assert_eq!(bare, wrapped, "{left}");
+                assert_eq!(bare.to_string(), wrapped.to_string(), "{left}");
+            }
+            (Ok(bare), Ok(wrapped)) => {
+                assert_eq!(
+                    bare.classified_axioms(),
+                    wrapped.classified_axioms(),
+                    "{left}"
+                );
+                assert_eq!(run(&bare, "Lbla{}()"), run(&wrapped, "Lbla{}()"), "{left}");
+            }
+            (bare, wrapped) => panic!(
+                "{left}: one outcome expected, bare {:?} against wrapped {:?}",
+                bare.err(),
+                wrapped.err()
+            ),
+        }
+    }
     load(r#"axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []"#)
-        .expect("the same text with a bare term left side loads");
+        .expect("a bare term left side loads");
+}
+
+/// The load of the rewrite `L => c` with the bare left side `left`, the axiom the sixth
+/// sentence of the module (index 5).
+fn load_bare(left: &str) -> Result<BackendDefinition, DefinitionError> {
+    load(&format!(
+        r"axiom{{}} \rewrites{{SortS{{}}}} ({left}, Lblc{{}}()) []"
+    ))
+}
+
+/// What each of the six bare left sides above does, since the shared outcome holds for a
+/// refusal and a load alike. `\top`, `\bottom` and the predicate `\equals` state no term,
+/// and a rule's left side is read from its term: refused, the pattern states no term. `\not`
+/// of a term states that the subject is outside a set of configurations, which no rule
+/// condition states: refused. `\exists` is read as a predicate, its body `g(X)` a term of sort
+/// `SortS{}` read as true: refused. `\or` of the terms `a` and `b` loads, and the run from `a`
+/// and the run from `b` each take its one step to `c`; the run from `c`, which the
+/// disjunction does not denote, takes none.
+#[test]
+fn each_bare_left_side_shape_has_its_own_outcome() {
+    for left in [
+        r"\top{SortS{}} ()",
+        r"\bottom{SortS{}} ()",
+        r"\equals{SortS{}, SortS{}} (X:SortS{}, Lbla{}())",
+    ] {
+        let error = load_bare(left)
+            .err()
+            .unwrap_or_else(|| panic!("{left} loads"));
+        assert_eq!(
+            error,
+            DefinitionError::RulePattern(RulePatternError::MissingTerm),
+            "{left}"
+        );
+        assert_eq!(
+            error.to_string(),
+            "Invalid pattern: the pattern states no term, only predicates, where a term is needed",
+            "{left}"
+        );
+    }
+    let negated = load_bare(r"\not{SortS{}} (Lbla{}())").err();
+    assert!(
+        matches!(
+            &negated,
+            Some(DefinitionError::RulePattern(RulePatternError::NegatedConfiguration { sentence, .. }))
+                if (&*sentence.0, sentence.1) == ("M", 5)
+        ),
+        "{negated:?}"
+    );
+    let quantified = load_bare(r"\exists{SortS{}} (X:SortS{}, Lblg{}(X:SortS{}))").err();
+    assert!(
+        matches!(
+            &quantified,
+            Some(DefinitionError::RulePattern(RulePatternError::NonBoolTermAsPredicate { sort, .. }))
+                if sort.to_string() == "SortS{}"
+        ),
+        "{quantified:?}"
+    );
+
+    let disjunction =
+        load_bare(r"\or{SortS{}} (Lbla{}(), Lblb{}())").expect("a bare disjunction of terms loads");
+    let c = vec![format!("{:?}", internal_term(&disjunction, "Lblc{}()"))];
+    for start in ["Lbla{}()", "Lblb{}()"] {
+        let result = run(&disjunction, start);
+        assert_eq!(finals(&result), c, "{start}");
+        assert!(result.leaves.iter().all(|leaf| leaf.depth == 1), "{start}");
+    }
+    let from_c = run(&disjunction, "Lblc{}()");
+    assert_eq!(finals(&from_c), c);
+    assert!(from_c.leaves.iter().all(|leaf| leaf.depth == 0));
 }
 
 /// A left side conjoining a negated configuration to its term is refused, naming the axiom's

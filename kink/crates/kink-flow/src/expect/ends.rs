@@ -56,7 +56,12 @@
 //! makes the two different, with the reason `unevaluated f in <leg>` ([`Matched::Unevaluated`]):
 //! an end is a value, and the comparison does not evaluate either side. An expectation that
 //! applies a function in its body is refused at admission (`expectation-value`), so the
-//! expectation states the value it means. While the matcher is kept beside the canonical form,
+//! expectation states the value it means. A SET or MAP concatenation in a compared cell of either
+//! side whose operands certainly share an element or a key (`Searcher::overlap`, k-rust's
+//! `CollectionLaws::overlap`) has no value, and makes the two different too, with the reason
+//! `no value: c shares e in <leg>` ([`Matched::NoValue`]); an expectation whose body holds one is
+//! refused at admission, naming the concatenation and what its operands share. Finding none
+//! proves nothing, and is never read as a fact. While the matcher is kept beside the canonical form,
 //! a ground comparison whose canonical forms differ is also asked of the matcher, and a match it
 //! finds is written to standard error as a warning naming both canonical forms; the canonical
 //! forms decide. Every other pattern (a frame, an anonymous or named variable in a cell's
@@ -423,10 +428,27 @@ impl EndMatcher {
         pattern: &EndPattern,
     ) -> Result<LoweredPattern, Unlowered> {
         let lowered = self.lower_pattern_as_written(imports, pattern)?;
-        match self.applied_function(&lowered) {
-            Some(function) => Err(Unlowered::Function(function)),
-            None => Ok(lowered),
+        if let Some(function) = self.applied_function(&lowered) {
+            return Err(Unlowered::Function(function));
         }
+        if let Some(overlap) = self.body_overlap(&lowered) {
+            return Err(Unlowered::NoValue(overlap));
+        }
+        Ok(lowered)
+    }
+
+    /// A concatenation of the body of `lowered` (its configuration, not its conditions, as
+    /// [`Self::applied_function`] reads it) whose operands certainly share an element or a key
+    /// ([`Searcher::overlap`]): the body then has no value under any valuation of its variables,
+    /// so no end matches it, and an expectation that writes it states no end (module
+    /// documentation, "Ground ends"). An overlap only in a condition, such as a `requires`, is
+    /// not read here, as a function there is not.
+    fn body_overlap(&self, lowered: &LoweredPattern) -> Option<NoValue> {
+        let body = match &lowered.target {
+            Pattern::And { arguments, .. } => arguments.first()?,
+            target => target,
+        };
+        self.overlap(body)
     }
 
     /// The first function of the definition the body of `lowered` applies (its configuration,
@@ -495,25 +517,47 @@ impl EndMatcher {
         }
     }
 
-    /// Lowers each pattern of `expectation`, the first that does not lower giving why.
+    /// Lowers each pattern of `expectation`, the first that does not lower giving why; `spec` is
+    /// the specification the matcher was built for, whose printer shows a shared element or key.
     ///
     /// # Errors
     ///
     /// Why the first pattern that does not lower is refused, from its place in `ends`
-    /// (`ends[i]: the pattern does not lower: ..` with k-rust's message, or `ends[i].cells: ..`
-    /// for a cell the configuration does not declare).
-    pub fn admit(&mut self, expectation: &EndsExpectation) -> Result<(), String> {
+    /// (`ends[i]: the pattern does not lower: ..` with k-rust's message, `ends[i].cells: ..`
+    /// for a cell the configuration does not declare, or `ends[i]: ..` for a function it applies
+    /// or a concatenation of it that has no value).
+    pub fn admit(
+        &mut self,
+        spec: &AdmittedSpec,
+        expectation: &EndsExpectation,
+    ) -> Result<(), String> {
         for (index, pattern) in expectation.patterns.iter().enumerate() {
-            self.lower_pattern(&expectation.imports, pattern)
-                .map_err(|why| match why {
+            if let Err(why) = self.lower_pattern(&expectation.imports, pattern) {
+                return Err(match why {
                     Unlowered::Pattern(why) => {
                         format!("{ENDS}[{index}]: the pattern does not lower: {why}")
                     }
                     Unlowered::Cell(why) => format!("{ENDS}[{index}].{CELLS}: {why}"),
-                    Unlowered::Function(_) => format!("{ENDS}[{index}]: {}", why.text()),
-                })?;
+                    Unlowered::Function(_) | Unlowered::NoValue(_) => {
+                        format!("{ENDS}[{index}]: {}", self.unlowered_text(spec, &why))
+                    }
+                });
+            }
         }
         Ok(())
+    }
+
+    /// The printer of `spec`'s terms, built on its first use.
+    fn printer(&mut self, spec: &AdmittedSpec) -> &EndReader {
+        self.printer
+            .get_or_insert_with(|| EndReader::of(&spec.compiled))
+    }
+
+    /// Why a pattern does not lower ([`Unlowered::text`]), a shared element or key printed by
+    /// `spec`'s printer.
+    fn unlowered_text(&mut self, spec: &AdmittedSpec, why: &Unlowered) -> String {
+        let printer = self.printer(spec);
+        why.text(|term| print_term(printer, term))
     }
 
     /// The check of `expectation` against `ends`, a comparable baseline's ends in the order its
@@ -537,9 +581,15 @@ impl EndMatcher {
             .enumerate()
             .map(|(index, pattern)| {
                 self.lower_pattern(&expectation.imports, pattern)
-                    .map_err(|why| format!("{ENDS}[{index}] does not lower: {}", why.text()))
+                    .map_err(|why| (index, why))
             })
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|(index, why)| {
+                format!(
+                    "{ENDS}[{index}] does not lower: {}",
+                    self.unlowered_text(spec, &why)
+                )
+            })?;
         if ends.is_empty() {
             return Ok(CheckedExpectation::inconclusive(
                 "the baseline run has no end (no path of it ends in a configuration), so no end \
@@ -552,7 +602,7 @@ impl EndMatcher {
             let at = MatchedEnd::of(end);
             let left_out = &at.left_out;
             let mut first_unknown = None;
-            let mut unevaluated = None;
+            let mut unvalued = None;
             let mut hit = false;
             for (pattern, lowered) in lowered.iter().enumerate() {
                 match self.matched(&at, lowered) {
@@ -561,13 +611,17 @@ impl EndMatcher {
                         break;
                     }
                     Matched::No => {}
-                    matched @ Matched::Unevaluated { .. } => {
-                        unevaluated.get_or_insert_with(|| {
-                            matched.unevaluated_reason(|side| match side {
-                                Side::Pattern => "the pattern",
-                                Side::End => "the baseline end",
-                            })
-                        });
+                    matched @ (Matched::Unevaluated { .. } | Matched::NoValue { .. }) => {
+                        if unvalued.is_none() {
+                            let printer = self.printer(spec);
+                            unvalued = matched.cause(
+                                |term| print_term(printer, term),
+                                |side| match side {
+                                    Side::Pattern => "the pattern",
+                                    Side::End => "the baseline end",
+                                },
+                            );
+                        }
                     }
                     Matched::Undecided(cause) => {
                         first_unknown.get_or_insert((pattern, cause));
@@ -579,19 +633,15 @@ impl EndMatcher {
             }
             match first_unknown {
                 None => {
-                    let configuration = self
-                        .printer
-                        .get_or_insert_with(|| EndReader::of(&spec.compiled))
-                        .print(recorded, VALUE_CAP);
+                    let configuration = self.printer(spec).print(recorded, VALUE_CAP);
                     return Ok(CheckedExpectation {
                         verdict: ExpectationVerdict::Unmet,
                         detail: Some(format!(
                             "end {index} of the baseline matches none of the {} pattern(s) of \
                              `{ENDS}`: each pattern's match against it is refuted{}",
                             lowered.len(),
-                            unevaluated
-                                .flatten()
-                                .map(|reason| format!(" ({reason})"))
+                            unvalued
+                                .map(|cause| format!(" ({})", cause.reason))
                                 .unwrap_or_default()
                         )),
                         difference: Some(json!({
@@ -671,10 +721,13 @@ enum Unlowered {
     Cell(String),
     /// The pattern applies this function ([`EndMatcher::applied_function`]).
     Function(String),
+    /// A concatenation of the pattern's body has no value ([`EndMatcher::body_overlap`]).
+    NoValue(NoValue),
 }
 
 impl Unlowered {
-    fn text(&self) -> String {
+    /// Why the pattern is refused, a shared element or key printed by `print`.
+    fn text(&self, print: impl Fn(&Pattern) -> String) -> String {
         match self {
             Self::Pattern(why) | Self::Cell(why) => why.clone(),
             Self::Function(function) => format!(
@@ -682,7 +735,38 @@ impl Unlowered {
                  evaluated: an expectation states an end as a value, so write the value the \
                  function has"
             ),
+            Self::NoValue(NoValue {
+                concatenation,
+                shared,
+            }) => format!(
+                "the pattern's `{concatenation}` has two operands that share `{}`, so it has no \
+                 value and no end matches it: an expectation states an end as a value, so write \
+                 each element or key once",
+                print(shared)
+            ),
         }
+    }
+}
+
+/// A concatenation that has no value (`Searcher::overlap`): its symbol as a K label where it
+/// decodes, and the element (a SET's) or the key (a MAP's) two of its operands share, in
+/// k-rust's canonical form. A SET concatenation of two sets with an element in common is
+/// undefined (kk:t35-set-concat-overlap); so is a MAP concatenation of two maps with a key in
+/// common, even where the two bind it to one value (kk:t36-map-concat).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NoValue {
+    pub concatenation: String,
+    pub shared: Pattern,
+}
+
+/// `term` as K text on one line by `printer`, cut at [`VALUE_CAP`] (`...` where cut).
+fn print_term(printer: &EndReader, term: &Pattern) -> String {
+    let printed = printer.print(term, VALUE_CAP);
+    let text = printed["text"].as_str().unwrap_or_default().to_owned();
+    if printed["truncated"] == true {
+        format!("{text}...")
+    } else {
+        text
     }
 }
 
@@ -701,8 +785,8 @@ fn cells_text<'c>(cells: impl IntoIterator<Item = (&'c str, &'c str)>) -> String
 }
 
 /// How one lowered pattern stands to one end: a decided match, a refuted one, a ground
-/// comparison one side of which applies a function (module documentation, "Ground ends"), or
-/// none of these, with the query's cause.
+/// comparison one side of which applies a function or has no value (module documentation,
+/// "Ground ends"), or none of these, with the query's cause.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Matched {
     Hit,
@@ -711,6 +795,13 @@ pub enum Matched {
     /// name), left unevaluated: the two sides are different, whatever the other states.
     Unevaluated {
         function: String,
+        side: Side,
+    },
+    /// A compared cell of `side` holds a SET or MAP concatenation whose operands certainly share
+    /// an element or a key ([`NoValue`]): that cell has no value, so the two sides are different,
+    /// whatever the other states.
+    NoValue {
+        no_value: NoValue,
         side: Side,
     },
     Undecided(String),
@@ -726,16 +817,69 @@ pub enum Side {
 }
 
 impl Matched {
-    /// The reason a function makes the comparison different, `unevaluated f in <leg>`, the leg
-    /// named by `leg` from the side; `None` for any other match.
+    /// Why a ground comparison is different without comparing the two sides' forms: a function
+    /// one side leaves unevaluated ([`Cause::unevaluated`]) or a concatenation of one side that
+    /// has no value ([`Cause::no_value`]), the leg named by `leg` from the side and a shared
+    /// element or key printed by `print`; `None` for any other match.
     #[must_use]
-    pub fn unevaluated_reason(&self, leg: impl Fn(Side) -> &'static str) -> Option<String> {
+    pub fn cause(
+        &self,
+        print: impl Fn(&Pattern) -> String,
+        leg: impl Fn(Side) -> &'static str,
+    ) -> Option<Cause> {
         match self {
-            Self::Unevaluated { function, side } => {
-                Some(format!("unevaluated `{function}` in {}", leg(*side)))
-            }
+            Self::Unevaluated { function, side } => Some(Cause::unevaluated(function, leg(*side))),
+            Self::NoValue { no_value, side } => Some(Cause::no_value(
+                no_value,
+                &print(&no_value.shared),
+                leg(*side),
+            )),
             _ => None,
         }
+    }
+}
+
+/// The key of a difference's reason that one side applies a function, left unevaluated.
+pub const UNEVALUATED: &str = "unevaluated";
+/// The key of a difference's reason that a concatenation of one side has no value.
+pub const NO_VALUE: &str = "no_value";
+
+/// Why two ground sides are different though their forms were not compared: the key the
+/// difference writes the reason under ([`UNEVALUATED`] or [`NO_VALUE`]) and the reason.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Cause {
+    pub key: &'static str,
+    pub reason: String,
+}
+
+impl Cause {
+    /// `unevaluated `f` in <leg>`: the side `leg` applies the function `function`, so it states no
+    /// value the other could be compared with.
+    #[must_use]
+    pub fn unevaluated(function: &str, leg: &str) -> Self {
+        Self {
+            key: UNEVALUATED,
+            reason: format!("unevaluated `{function}` in {leg}"),
+        }
+    }
+
+    /// `no value: `c` shares `e` in <leg>`: the side `leg` holds the concatenation `c` of
+    /// `no_value`, two of whose operands share `e` (`shared`, printed), so it has no value
+    /// (kk:t35-set-concat-overlap for an element, kk:t36-map-concat for a key; [`NoValue`]).
+    #[must_use]
+    pub fn no_value(no_value: &NoValue, shared: &str, leg: &str) -> Self {
+        Self {
+            key: NO_VALUE,
+            reason: format!(
+                "no value: `{}` shares `{shared}` in {leg}",
+                no_value.concatenation
+            ),
+        }
+    }
+
+    /// Writes the reason into `difference` under its key.
+    pub fn record(&self, difference: &mut serde_json::Value) {
+        difference[self.key] = json!(self.reason);
     }
 }
 
@@ -769,8 +913,9 @@ impl EndMatcher {
 
     /// The comparison of a ground pattern with an end, cell by cell (module documentation,
     /// "Ground ends"): a function in a compared cell of either side, the pattern's first, makes
-    /// them different ([`Matched::Unevaluated`]); else they match exactly where each pair of
-    /// contents has one canonical form ([`Searcher::canonical`]).
+    /// them different ([`Matched::Unevaluated`]); else so does a concatenation of either side,
+    /// the pattern's first, that has no value ([`Matched::NoValue`]); else they match exactly
+    /// where each pair of contents has one canonical form ([`Searcher::canonical`]).
     fn compare_ground(&self, cells: &GroundCells<'_, '_>) -> Matched {
         for side in [Side::Pattern, Side::End] {
             if let Some(function) = cells
@@ -785,6 +930,18 @@ impl EndMatcher {
                     function: function_name(&function),
                     side,
                 };
+            }
+        }
+        for side in [Side::Pattern, Side::End] {
+            if let Some(no_value) = cells
+                .iter()
+                .flat_map(|(pattern, end)| match side {
+                    Side::Pattern => pattern.iter(),
+                    Side::End => end.iter(),
+                })
+                .find_map(|term| self.overlap(term))
+            {
+                return Matched::NoValue { no_value, side };
             }
         }
         let one = cells.iter().all(|(pattern, end)| {
@@ -806,6 +963,16 @@ impl EndMatcher {
                 "kink-flow: warning: a compared ground cell applies the function `{function}`, \
                  unevaluated, where the backend's matcher matches the two sides; the comparison \
                  evaluates nothing (it is different)"
+            );
+            return;
+        }
+        if let Matched::NoValue { no_value, .. } = matched {
+            eprintln!(
+                "kink-flow: warning: a compared ground cell holds `{}` with two operands that \
+                 share `{}`, which has no value, where the backend's matcher matches the two \
+                 sides; a term with no value is no value of a cell (the comparison is different)",
+                no_value.concatenation,
+                Printer::compact().print_pattern(&no_value.shared)
             );
             return;
         }
@@ -1031,6 +1198,16 @@ impl EndMatcher {
         self.searcher
             .unevaluated(term)
             .map(|function| function_name(&function))
+    }
+
+    /// A concatenation of `term` that certainly has no value, its symbol as a K label where it
+    /// decodes (`Searcher::overlap`). `None` proves nothing.
+    #[must_use]
+    pub fn overlap(&self, term: &Pattern) -> Option<NoValue> {
+        self.searcher.overlap(term).map(|overlap| NoValue {
+            concatenation: function_name(&overlap.concatenation),
+            shared: overlap.shared,
+        })
     }
 
     /// The match of a reading ([`Self::read_cell`], [`Self::read_reason`]) against `end`, a

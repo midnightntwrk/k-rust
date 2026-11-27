@@ -48,7 +48,7 @@ def verdict (path : String) (edit : String → String := id) : IO String := do
 info: read; pgm Pgm; configLoc 11:17; unaccounted or uninduced 0; functionInPattern 0; coreOK true
 read; pgm Pgm; configLoc 11:21; unaccounted or uninduced 0; functionInPattern 0; coreOK true
 generatedEquation LblinitPCell: the initial value of the cell p is not one the definition holds: LblinitPCell(_) = Lbl'-LT-'p'-GT-'(Lblproject'Coln'Pgm(kseq(LblMap'Coln'lookup(…, …), dotk)))
-pgmSort no cell initializer projects $PGM
+illSortedApplication Lbl'-LT-'T'-GT-': argument 0 of sort SortK{}, declared SortPgm{}
 -/
 #guard_msgs in
 #eval show IO Unit from do
@@ -63,7 +63,8 @@ pgmSort no cell initializer projects $PGM
 def steps : IO String := do
   let .ok k := Kore.parseDefinition (← IO.FS.readFile "f2-examples/pgmt.kompile.kore") | return "KORE read error"
   let .ok d := Parse.parse k | return "refused"
-  let c := d.sem
+  let ready ← IO.ofExcept (CExec.ready? d.sem)
+  let c := ready.val
   let sym := fun (n : String) => ((List.range (nRegSyms + c.symNames.length)).find? (c.symName · == n)).getD 0
   let cfg := fun (t : GroundTerm) => GroundTerm.ctor topLabel
     [.ctor (sym "Lbl'-LT-'T'-GT-'") [t], .ctor counterLabel [.dv Srt.int (.int 0)]]

@@ -29,7 +29,9 @@
 //! the way
 //! out, the labels each `[stop]` name selects (`stop.krs.items`), the labels and cells each
 //! `[observe]` name reads as (`observe.krs`), the compared cells by Rust path
-//! (`result.krs`), to every rule a document names, the KRS item and the Rust position the
+//! (`result.krs`), each compare summary's views not compared at several ends
+//! (`summary.krs.several_ends`, which `--output text` adds as a line where there are some), to
+//! every rule a document names, the KRS item and the Rust position the
 //! sentence was emitted from (`annotate`), the syntax family's productions by Rust path and its
 //! templates' field values with their encodings (`syntax`), and next steps spelled as `krs kink`
 //! commands (`spelling`).
@@ -1018,6 +1020,7 @@ fn run_flow(
     // `report` prints what the run printed; both parts are idempotent.
     let annotate = |document: &mut Value| {
         annotator.annotate(document);
+        implementations::count_several_ends(document);
         document["definition"] = definition.clone();
         shown_lock(document, &lock);
         shown_lists(document, &lock);
@@ -1948,7 +1951,8 @@ fn finish(
     match output {
         OutputFormat::Json => outcome.json(document, status),
         OutputFormat::Text => match kink_flow::cli::text(document) {
-            Ok(text) => {
+            Ok(mut text) => {
+                text.extend(implementations::several_ends_line(document));
                 outcome.stdout = text.into_bytes();
                 outcome.status = status;
                 outcome

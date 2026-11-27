@@ -87,6 +87,7 @@ use std::{
 
 use rustc_hash::FxHashMap;
 
+use k_rust_kore::kore::silence::Silence;
 use k_rust_kore::measure::{self, Algorithm, Counter};
 
 use crate::{
@@ -94,8 +95,8 @@ use crate::{
     instance_normal::InstanceNormal,
     substitution::{Substitution, substitute},
     term::{
-        HeadRole, Items, ListDefinition, MapDefinition, Name, Sort, SortNode, Sorts, SymbolType,
-        Term, TermKind, Variable,
+        HeadRole, Items, ListDefinition, MapDefinition, Name, Sort, SortNode, Sorts, Term,
+        TermKind, Variable,
         head::{
             Fixed, FixedRoot, Head, HeadClash, NormalEvidence, NormalForms, Open, PatternReading,
             RecordedPatterns, ReleasedRoots, RigidCycle, RootComparison, Shape, classify_pattern,
@@ -280,6 +281,55 @@ pub enum UndecidedReason {
     /// (a)), or it binds a variable twice to one term holding such a literal (at most one
     /// element), and the scope stopped there or withholds the point (`crate::hookless`).
     HooklessLiteral,
+    /// The match needs a fact of a symbol that no sentence of the definition states: the named
+    /// silence [`Silence::UNSTATED_SYMBOL_FACT`] ([`MissingFact::silence`]). The theory decides
+    /// neither the fact nor its negation, so the match is neither established nor refuted.
+    UnstatedFact(MissingFact),
+}
+
+/// A fact of a plain symbol ([`crate::term::SymbolAttributes::is_plain`]) that a decision needs
+/// and no sentence of the definition states (`k_rust_kore::kore::stated_facts`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MissingFact {
+    /// The symbol has at most one value at every argument (form F1 states exactly one). A
+    /// variable written twice in a pattern binds one element, so the subject must give one
+    /// element at both places: two occurrences of one term `t` give one element only where `t`
+    /// denotes at most one, since `f(t, t)` is the union of `f(a, b)` over every `a` and `b` of
+    /// `t`, `a` and `b` chosen independently.
+    OneValue(Name),
+}
+
+impl MissingFact {
+    /// The named silence a step meets where it needs this fact.
+    #[must_use]
+    pub fn silence(&self) -> Silence {
+        match self {
+            Self::OneValue(_) => Silence::UNSTATED_SYMBOL_FACT,
+        }
+    }
+}
+
+/// The first plain application in `term`, in pre-order, whose symbol has no stated bound of one
+/// value ([`crate::term::SymbolAttributes::at_most_one_value`]): the fact a decision that needs
+/// `term` to denote at most one element is missing. A term whose definedness owes nothing
+/// ([`crate::term::TermAttributes::ceil_free`]) holds none, since every application in it has
+/// exactly one value.
+fn missing_one_value(term: &Term) -> Option<MissingFact> {
+    if term.attributes().ceil_free() {
+        return None;
+    }
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if let TermKind::Application { symbol, .. } = term.kind()
+            && symbol.attributes.is_plain()
+            && !symbol.attributes.at_most_one_value()
+        {
+            return Some(MissingFact::OneValue(symbol.name.clone()));
+        }
+        let children = crate::term::immediate_children(term.kind());
+        pending.extend(children.into_iter().rev());
+    }
+    None
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1340,7 +1390,10 @@ impl SubjectNormalForms<'_> {
                         self.instance_normal.insert(argument.clone(), subterm);
                     }
                 }
-                HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {}
+                HeadRole::Function { .. }
+                | HeadRole::Uninterpreted
+                | HeadRole::Plain
+                | HeadRole::Residual => {}
             },
             TermKind::Injection { term, .. } => {
                 self.instance_normal.insert(term.clone(), subterm);
@@ -1830,9 +1883,7 @@ impl<'a> Matcher<'a> {
                 None => self.undecided(UndecidedReason::OpenSorts(pattern, subject)),
             };
         }
-        if pattern_is_subsort
-            && (is_function(subject_term) || matches!(subject_term.kind(), TermKind::Variable(_)))
-        {
+        if pattern_is_subsort && self.may_be_injected_from(subject_term, pattern_source) {
             let pattern_term =
                 Term::injection(*pattern_source, *subject_source, pattern_term.clone());
             debug_assert_eq!(pattern_term.sort(), subject_term.sort());
@@ -1856,7 +1907,7 @@ impl<'a> Matcher<'a> {
                     Term::injection(*subject_source, *pattern_source, subject_term.clone()),
                 );
             }
-            if is_function(pattern_term) {
+            if self.may_be_injected_from(pattern_term, subject_source) {
                 let subject_term =
                     Term::injection(*subject_source, *pattern_source, subject_term.clone());
                 debug_assert_eq!(pattern_term.sort(), subject_term.sort());
@@ -1933,7 +1984,10 @@ impl<'a> Matcher<'a> {
 
         // A lower production would replace this root with one whose arguments can
         // be compared. An uninterpreted application supplies no such decomposition.
-        if symbol.attributes.head_role() == HeadRole::Uninterpreted {
+        if matches!(
+            symbol.attributes.head_role(),
+            HeadRole::Uninterpreted | HeadRole::Plain
+        ) {
             return OverloadLowering::Indeterminate;
         }
 
@@ -2062,9 +2116,13 @@ impl<'a> Matcher<'a> {
         }
         // Lifting to a common free head must not give an uninterpreted application
         // argument bindings that its own role forbids.
-        if pattern_symbol.attributes.head_role() == HeadRole::Uninterpreted
-            || subject_symbol.attributes.head_role() == HeadRole::Uninterpreted
-        {
+        if matches!(
+            pattern_symbol.attributes.head_role(),
+            HeadRole::Uninterpreted | HeadRole::Plain
+        ) || matches!(
+            subject_symbol.attributes.head_role(),
+            HeadRole::Uninterpreted | HeadRole::Plain
+        ) {
             return None;
         }
         let pattern_view = OverloadView::new(pattern)?;
@@ -2472,12 +2530,25 @@ impl<'a> Matcher<'a> {
                 Term::set_of_items(definition, subject_elements.clone(), subject_rest),
             );
         }
-        if let Err(reason) = check_duplicate_elements(&definition, &pattern_elements, &pattern_rest)
+        if let Err(repeat) = check_duplicate_elements(&definition, &pattern_elements, &pattern_rest)
             .and_then(|()| {
                 check_stored_duplicate_elements(&definition, subject_elements, &subject_rest)
             })
         {
-            return self.repeated_key(reason);
+            // The repeat refutes the match where the set's sort makes a repeated element
+            // `\bottom` ([`repeat_matches_nothing`]), and there only where the repeated element
+            // is one element: at a hookless literal, that rests on sentence (b)
+            // ([`Self::repeated_key`]).
+            if repeat_matches_nothing(&definition) {
+                return self.repeated_key(repeat);
+            }
+            // The collection solver claims no solution for a set holding an element twice
+            // (`collections::solve_set_pair`): the pair stays undecided.
+            let pattern_elements = self.unalias_elements(pattern_elements)?;
+            return self.defer(
+                Term::set(definition.clone(), pattern_elements, pattern_rest),
+                Term::set_of_items(definition, subject_elements.clone(), subject_rest),
+            );
         }
         // The pattern's elements are pairwise different now, so sorting them gives the set's
         // order, in which the subject's are stored.
@@ -2756,7 +2827,7 @@ impl<'a> Matcher<'a> {
                 self.bind(variable, subject)
             }
             Ok(false)
-                if (is_function(&subject) || matches!(subject.kind(), TermKind::Variable(_)))
+                if self.may_be_injected_from(&subject, &variable.sort)
                     && self.sorts.overlap(&subject_sort, &variable.sort) =>
             {
                 self.defer(pattern, subject)
@@ -2801,9 +2872,14 @@ impl<'a> Matcher<'a> {
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), FailReason> {
         if let Some(old) = self.substitution.get(&variable) {
             if *old == term {
-                // One element at both bindings only where the literals denote at most one.
+                // The variable binds one element at both places only where the term denotes at
+                // most one: where its literals do ([`crate::hookless`]), and where each plain
+                // application in it has at most one value ([`MissingFact::OneValue`]).
                 self.hookless_shared |= term.holds_hookless_literal();
-                return Ok(());
+                return match missing_one_value(&term) {
+                    Some(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
+                    None => Ok(()),
+                };
             }
             let old = old.clone();
             if old.attributes().constructor_like && term.attributes().constructor_like {
@@ -2855,6 +2931,57 @@ impl<'a> Matcher<'a> {
 
     fn enqueue(&mut self, pattern: Term, subject: Term) {
         self.queue.0.push_back((pattern, subject));
+    }
+
+    /// Whether `term` may denote the injection of a value of `lower`, a sort below or beside its
+    /// own, so that a subsort arm defers it rather than refuting it. A domain value denotes a
+    /// value of its own sort only: it is no such injection. A variable, and an application of
+    /// any head other than a free constructor (a function, an `anywhere` head, a plain or
+    /// uninterpreted symbol, a macro), may denote one, since no fact read of its head excludes
+    /// it. Injections and collections are refuted as before, by their own sorts and kind.
+    ///
+    /// A free constructor builds a value of its own sort distinct from every injection into it,
+    /// except as its `symbol-overload` axioms state: each equates an application of the greater
+    /// symbol with the injection of an application of a lesser one, `f(inj(x)) = inj(g(x))`,
+    /// and the relation is closed transitively. An application of `f` is therefore an injection
+    /// from `lower` only through a lesser overload `g` whose result sort is at or below `lower`
+    /// (were it above or beside `lower`, `g(x)` would itself have to be an injection from below,
+    /// which again only a lesser overload of `g`, also one of `f`, provides). A constructor that
+    /// is only ever the lesser side, or whose lesser overloads all have sorts outside `lower`, is
+    /// refuted. A lesser overload whose sort cannot be computed, or whose order with `lower` is
+    /// undecided, keeps the pair open.
+    fn may_be_injected_from(&self, term: &Term, lower: &Sort) -> bool {
+        match term.kind() {
+            TermKind::Variable(_) => true,
+            TermKind::Application {
+                symbol,
+                sort_arguments,
+                ..
+            } => {
+                if term.shape() != Shape::Application(HeadRole::FreeConstructor) {
+                    return true;
+                }
+                let Some(definition) = self.definition else {
+                    return false;
+                };
+                definition
+                    .overloads()
+                    .overloaded_by(&symbol.name)
+                    .iter()
+                    .any(|lesser| {
+                        let Some(result) = definition
+                            .symbols()
+                            .get(lesser)
+                            .and_then(|lesser| instantiated_symbol_sort(lesser, sort_arguments))
+                        else {
+                            return true;
+                        };
+                        &result == lower
+                            || !matches!(self.sorts.check_subsort(&result, lower), Ok(false))
+                    })
+            }
+            _ => false,
+        }
     }
 
     fn defer(&mut self, pattern: Term, subject: Term) -> Result<(), FailReason> {
@@ -3537,10 +3664,36 @@ fn check_stored_duplicate_keys(
     ))
 }
 
-/// A set that holds an element twice is `\bottom` (set concatenation is nilpotent, `Term::set`),
-/// so it matches nothing and nothing matches it. The pattern's elements are checked after the
-/// substitution so far, which can make two of them equal. The failure reuses
-/// `FailReason::DuplicateKeys`: a set's elements are its keys.
+/// Whether a set of `definition`'s sort that holds an element twice matches nothing and is
+/// matched by nothing, so that the repeat refutes the match.
+///
+/// At the library's Set sort such a set is `\bottom` (kk:t35-set-concat-overlap: the
+/// concatenation of sets with an element in common has no value), whatever the reading mode. At
+/// any other `SET.Set` sort that is the reading `hook-carries` of hook-at-declared-sort
+/// (`SetSortKind`); under `dedup` the set is the one holding the element once, which may match.
+/// So the refutation is made only where a step takes `hook-carries`, a default-mode run, which
+/// records it, or an Explore scope assigning it (`open_point::answer_readings`). A strict run
+/// stops there, the `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
+/// `open_point::stopped_since`), as a match has no opaque atom to carry the split; an Explore
+/// scope that assigns nothing records the point as needed; one that assigns `dedup` or `rest`
+/// records a gap, since the matcher computes nothing of theirs; work that takes no reading
+/// leaves the match undecided.
+fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
+    let Some(point) = definition.set_kind.repeat_open_point() else {
+        return true;
+    };
+    let reading = crate::open_point::chosen_reading(point, false);
+    if reading != Some(crate::open_point::HOOK_CARRIES) {
+        crate::open_point::note_unanswered(point);
+        return false;
+    }
+    crate::open_point::answer_readings(point, &[reading]) == crate::open_point::Answer::Read
+}
+
+/// A set that holds an element twice: at the library's Set sort it is `\bottom`, so it matches
+/// nothing and nothing matches it ([`repeat_matches_nothing`] says where it is so at other
+/// sorts). The pattern's elements are checked after the substitution so far, which can make two
+/// of them equal. The failure reuses `FailReason::DuplicateKeys`: a set's elements are its keys.
 fn check_duplicate_elements(
     definition: &Arc<crate::term::SetDefinition>,
     elements: &[Term],
@@ -3587,12 +3740,12 @@ fn check_stored_duplicate_elements(
 /// Whether `term` is an application of a function-typed symbol (`SymbolType::Function`). This is
 /// a declaration read, not a role: it covers equation heads and function-typed macros and
 /// aliases as well as functions, which is what the matcher's `Evaluate` comparison of two
-/// function-typed applications and its subsort arms test.
+/// function-typed applications tests.
 fn is_function(term: &Term) -> bool {
     matches!(
         term.kind(),
         TermKind::Application { symbol, .. }
-            if matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+            if symbol.attributes.is_computed()
     )
 }
 
@@ -3703,7 +3856,7 @@ mod tests {
     /// `is_constructor` of the transcribed commit.
     fn head_is_constructor(flags: Flags, term: &Term) -> bool {
         symbol(term).is_some_and(|symbol| match flags {
-            Flags::Declared => symbol.attributes.symbol_type == SymbolType::Constructor,
+            Flags::Declared => symbol.attributes.is_constructed(),
             Flags::Roles => symbol.attributes.head_role() == HeadRole::FreeConstructor,
         })
     }
@@ -3713,7 +3866,7 @@ mod tests {
         matches!(
             term.kind(),
             TermKind::Application { symbol, .. }
-                if matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+                if symbol.attributes.is_computed()
         )
     }
 
@@ -3753,8 +3906,7 @@ mod tests {
                 | TermKind::Set { .. }
         ) || symbol(term).is_some_and(|symbol| match flags {
             Flags::Declared => {
-                symbol.attributes.symbol_type == SymbolType::Constructor
-                    || symbol.attributes.macro_or_alias
+                symbol.attributes.is_constructed() || symbol.attributes.macro_or_alias
             }
             Flags::Roles => matches!(
                 symbol.attributes.head_role(),
@@ -3998,15 +4150,17 @@ mod tests {
     fn changed_role(term: &Term) -> bool {
         symbol(term).is_some_and(|symbol| {
             let declared = symbol.attributes.declaration();
-            symbol.attributes.head_role() == HeadRole::Uninterpreted
-                || declared.macro_or_alias
+            matches!(
+                symbol.attributes.head_role(),
+                HeadRole::Uninterpreted | HeadRole::Plain
+            ) || declared.macro_or_alias
                 || (declared.anywhere
                     && !declared.declared_function
-                    && declared.symbol_type == SymbolType::Constructor)
+                    && declared.symbol_type == crate::term::SymbolType::Constructor)
                 || (declared.anywhere
                     && declared.declared_function
                     && declared.injective
-                    && matches!(declared.symbol_type, SymbolType::Function(_)))
+                    && symbol.attributes.is_computed())
         })
     }
 
@@ -4078,7 +4232,10 @@ mod tests {
                     let arm = policy_arm(mode, &pattern, &subject, fixed, &overloaded);
                     let uninterpreted = |term: &Term| {
                         symbol(term).is_some_and(|symbol| {
-                            symbol.attributes.head_role() == HeadRole::Uninterpreted
+                            matches!(
+                                symbol.attributes.head_role(),
+                                HeadRole::Uninterpreted | HeadRole::Plain
+                            )
                         })
                     };
                     let reading = if uninterpreted(&pattern) || uninterpreted(&subject) {

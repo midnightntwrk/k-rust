@@ -23,5 +23,5 @@ The readings give the ends {b}, {c} and no model, which differ, so the end is t4
 open("kk:t409-priority-not-numeral") (../SCHEMA.md 2.3, `open`).
 '''
 
-[end]
+[[end]]
 open = "kk:t409-priority-not-numeral"

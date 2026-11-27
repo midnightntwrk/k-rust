@@ -25,5 +25,5 @@ The two readings give the ends {} and {Lbld{}()}, which differ, so the end is t0
 open("kk:t03-applied-rule-blocks") (../SCHEMA.md 2.3, `open`).
 '''
 
-[end]
+[[end]]
 open = "kk:t03-applied-rule-blocks"

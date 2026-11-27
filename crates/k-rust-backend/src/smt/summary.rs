@@ -43,10 +43,7 @@ use crate::{
     },
     stop::{self, Stoppable},
     substitution::substitute,
-    term::{
-        DomainKind, FunctionType, HeadRole, Name, Sort, SymbolType, Term, TermKind, Variable,
-        VariableKind,
-    },
+    term::{DomainKind, HeadRole, Name, Sort, Term, TermKind, Variable, VariableKind},
 };
 
 mod emission;
@@ -81,7 +78,7 @@ pub(super) fn reading<'a>(
     };
     if symbol.attributes.hook.is_some()
         || symbol.attributes.smt.is_some()
-        || !matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+        || !symbol.attributes.is_computed()
     {
         return None;
     }
@@ -374,7 +371,7 @@ impl<'d> Catalog<'d> {
         let eligible = matches!(
             symbol.attributes.head_role(),
             HeadRole::Function { declared: true, .. }
-        ) && matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+        ) && symbol.attributes.is_computed()
             && symbol.attributes.hook.is_none()
             && symbol.attributes.smt.is_none()
             && !symbol.attributes.binder
@@ -550,7 +547,7 @@ impl<'d> Catalog<'d> {
             return Ok(Err(Rejected::Unsupported));
         }
         let declared_total = matches!(formal.kind(), TermKind::Application { symbol, .. }
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total));
+            if symbol.attributes.is_total_function());
         let mut domains = BTreeMap::new();
         let mut rows = Vec::new();
         let mut source_rules = Vec::new();
@@ -744,8 +741,7 @@ impl<'d> Catalog<'d> {
                     TermKind::Application { symbol, .. }
                         if data_sort(term.sort())
                             && symbol.attributes.hook.is_none()
-                            && matches!(symbol.attributes.symbol_type, SymbolType::Function(_)) => {
-                    }
+                            && symbol.attributes.is_computed() => {}
                     TermKind::Application { .. }
                     | TermKind::Injection { .. }
                     | TermKind::And(..)
@@ -785,7 +781,7 @@ impl<'d> Catalog<'d> {
                         // stand for, a scalar argument or a hole of a static one, are checked here.
                         pending.extend(parameter_arguments(arguments));
                     } else {
-                        if !matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+                        if !symbol.attributes.is_computed()
                             || !arguments.iter().all(|a| scalar(a.sort()))
                         {
                             return Ok(Err(Rejected::Unsupported));
@@ -795,9 +791,7 @@ impl<'d> Catalog<'d> {
                         // call-site assumption supplies global totality here.
                         let obligations = if allow_partial {
                             Ok(Vec::new())
-                        } else if symbol.attributes.symbol_type
-                            == SymbolType::Function(FunctionType::Total)
-                        {
+                        } else if symbol.attributes.is_total_function() {
                             // Strict children are checked separately below. A full ceil walk
                             // here would lose a child's source-derived globally true domain.
                             Ok(Vec::new())

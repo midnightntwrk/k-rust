@@ -1870,6 +1870,7 @@ fn a_mutation_waiver_names_a_mutation_the_list_holds_that_states_no_expectation(
             cites: "kk:t1-a".to_owned(),
             reason: "r".to_owned(),
             ticket: Some("T".to_owned()),
+            while_waived: Vec::new(),
         }]
     );
     assert_error(
@@ -1891,6 +1892,46 @@ fn a_mutation_waiver_names_a_mutation_the_list_holds_that_states_no_expectation(
         ),
         "waiver[0].program",
         "is no key of a waiver of `mutation`",
+    );
+    // `while_waived`: a nonempty array of nonblank program ids, none twice, as written; whether
+    // each has an expectation waiver is `run`'s to judge, so decode takes any id.
+    let while_waived = |value: &str| {
+        format!(
+            "{SPEC}[[waiver]]\ncheck = \"mutation\"\nmutation = \"m\"\ncites = \"c\"\n\
+             reason = \"r\"\nwhile_waived = {value}\n"
+        )
+    };
+    assert_eq!(
+        decode(&while_waived("[\"b\", \"a\"]"))
+            .unwrap()
+            .mutation_waivers[0]
+            .while_waived,
+        ["b", "a"]
+    );
+    for (value, key, message) in [
+        ("[]", "waiver[0].while_waived", "names no program"),
+        (
+            "\"p\"",
+            "waiver[0].while_waived",
+            "expected a nonempty array",
+        ),
+        ("[\"p\", \" \"]", "waiver[0].while_waived[1]", "is blank"),
+        (
+            "[\"p\", \"p\"]",
+            "waiver[0].while_waived[1]",
+            "names `p` twice",
+        ),
+        ("[1]", "waiver[0].while_waived[0]", "expected a string"),
+    ] {
+        assert_error(&while_waived(value), key, message);
+    }
+    assert_error(
+        &format!(
+            "{SPEC}[[waiver]]\ncheck = \"view\"\nimplementation = \"cli\"\nprogram = \"p\"\n\
+             view = \"v\"\ncites = \"c\"\nreason = \"r\"\nwhile_waived = [\"p\"]\n"
+        ),
+        "waiver[0].while_waived",
+        "is no key of a waiver of `view`",
     );
     let edit = "\n  [[mutation.edit]]\n  rule = \"r\"\n  find = \"a\"\n  replace = \"b\"\n";
     let list = kink_flow::MutationList::decode(&format!(

@@ -123,7 +123,7 @@ Reversal for Reading I: a sentence of the text giving another value at a special
 
 `neverSilent` = `[mapUnit, mapElem, mapConcat]` ++ `[setUnit, setElem, setConcat, listUnit, listElem, listConcat]` ++ `[kIte, boolAnd, boolOr, boolNot, kEq, kNe, intLt, intLe, intGt, intGe, intEq, intNe, mapUpdate]` (HK:514-516, FS:687-697). None of the 28 keys is among them (checked name by name), so `silentKey_fixed` (`decide +kernel`) still holds with `neverSilent` unedited. The brief must name `neverSilent` as not to be edited (N3).
 
-Other symbols proofs need off the table (grep of `silentKey`): `intSub`, `intTDiv` (SP-0 §5.2: `int2_val_inv`, `ModelUndefRhsWitness`), the pairs of `Semantics.intCompl` (FnExclusive:222-226, by `silentKey_of_mem`), the three symbols of each `builtinColl` (ModelDen:308-311). None is a key. Three lemmas take `silentKey f = false := by decide +kernel` as an auto-param (DecreasingL:621, FnExclusive:175, AgreeInst:533): a caller that instantiates `f` at a key fails to build at that site. Suspected none does (their statements are about Bool-valued comparisons); the build settles it.
+Other symbols proofs need off the table (grep of `silentKey`): `intSub`, `intTDiv` (SP-0 §5.2: `int2_val_inv`, `test/KcoreTests/ModelUndefRhsWitness.lean`), the pairs of `Semantics.intCompl` (FnExclusive:222-226, by `silentKey_of_mem`), the three symbols of each `builtinColl` (ModelDen:308-311). None is a key. Three lemmas take `silentKey f = false := by decide +kernel` as an auto-param (DecreasingL:621, FnExclusive:175, AgreeInst:533): a caller that instantiates `f` at a key fails to build at that site. Suspected none does (their statements are about Bool-valued comparisons); the build settles it.
 
 ### 2.2 N2: is name uniqueness of `hookSigs` needed
 

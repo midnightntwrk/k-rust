@@ -561,7 +561,7 @@ fn bitwidth_declared(totality: FunctionType, width: Sort, argument: Term) -> Ter
 
 fn hooked_function(hook: &str, totality: FunctionType) -> SymbolAttributes {
     let mut attributes = SymbolAttributes::constructor().with_declared_function(true);
-    attributes.symbol_type = SymbolType::Function(totality);
+    attributes.set_symbol_type(SymbolType::Function(totality));
     attributes.hook = Some(hook.into());
     attributes
 }

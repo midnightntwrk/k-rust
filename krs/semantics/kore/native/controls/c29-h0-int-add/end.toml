@@ -27,5 +27,5 @@ sign for a non-negative integer and no leading zero (domains.md:1822-1823; READM
 interface", (c)). No unsettled entry bears: the end is the same in every model.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortN{}}("42"))''']

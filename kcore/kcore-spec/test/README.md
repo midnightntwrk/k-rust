@@ -3,6 +3,10 @@
 Beside the release run (`test/release.sh`, section "The release run"). The judge, the L1 packages,
 syn30/syn100 and the ties of every example package but peano are retired (section "Retired").
 
+**Release evidence at `80348a7d09` (2026-11-27).** A covers the standard library and executable builds, closure, the proofs in `Guards.lean` and its pointer checks, and the five stage 2 tests, fixture hashes and registry checks listed in DONE-0's land amendment. The remaining live integration and release rows are L. Each timing or verdict below belongs to the run named with it. For the full historical suite, L, last green at `d2d6130146` (FINAL3). For an individual check with no identified green revision here or in DONE-0, L, last green: unknown.
+
+The C9 cells are **L, not checked on land; last green at c93a7f5ad4** (INTEG2). The C10 cells are **L, not checked on land; last green at cc8e2b5c93** (KKPIN phase 2). C10.4 and C10.2 are red at this base. The retirement notices apply throughout the tables, including the example ties, encoded comparison and mutation records.
+
 | What | File | Run (from kcore-spec, library and `kcore` built) | Time |
 |---|---|---|---|
 | The headline statements restated in full (`SoundC`, `CompleteC`, `ExactC`, `OutIs`, `OutFn`, `Outcome.pat`, `famEx`, `famOpen`, `Unblocked`, `StepDecided`, `FnHyp`, `OpenDecided`, `OpenLaws`, the conditions' `needsWitness`, `Witnessed`, `condK`, `Refuted`, `CondDecided`, `Γc`, `Γcl`, `Semantics.plain`, `SoundC₀`, `CompleteC₀`, `Consistent`, `StepIs`, `StepFn`, `Semantics.coreOK` and the old texts by `rfl` against their bodies, `StepBy` by its fields; every root of the review cone (v) (test/roots.toml) by `rfl` against its body, a structure by its constructor; `sound_hyp`, `complete_hyp`, `exact_hyp`, `sound_at`, `complete_at`, `consistent_of`, `has_model_choice`, `famEx_values`, `famOpen_values` and the lemmas that relate the plain texts by their proof terms at the written types) and the axioms of every theorem pinned, exactly `propext`, `Classical.choice`, `Quot.sound` (`#guard_msgs`) | `test/Pins.lean` | `lake env lean test/Pins.lean` | 1 s |
@@ -18,7 +22,7 @@ syn30/syn100 and the ties of every example package but peano are retired (sectio
 | A missing place refuses no sentence (KCORE-LOCATION): KRS's native KORE of peano and of source_comments.rs (`Source`, no `Location`; test/place/), each with a `Location` beside each `Source` (nested), one `Location` repeated, no place at all (KResult's sort among them), a `Location` and no `Source`, and a sort with two `Location`s; per variant the round trip's verdict, the account's parse line and its refusals, against `test/place/expected.txt` (peano: `exact`, `wf true`, no refusal, but the twice-placed sort refused `location`) | `test/place-optional.sh`, `test/place/variants.py` | `test/place-optional.sh` | 2 s |
 | The cells' initial values (CELLS): KRS's native KORE of source_comments.rs with its `raw_k!` sentence (`<k> $PGM ~> go(seed(0)) </k>`: the initializer is read as a function with the text's equation and written back; `exact` without the text's claim), of shared-memory (`<k>` under `<core>*`; `#unboxKConfigValue` a function with the text's equation: `wf true`) and of native-claims (the clause of `project:Int`'s selector-domain axiom leaves no named fact), and sources-raw with `$PGM` renamed (a cell value the definition holds no term for: refused `generatedEquation`); per text the round trip's verdict, the account's parse line and refusals, and the facts `kcore gen --wf` leaves named, against `test/cells/expected.txt` | `test/cells.sh`, `test/cells/` | `test/cells.sh` | 3 s |
 | The sentences a definition carries as written (`Presentation.carried`, `CarriedForm`, KcoreSpec/Carried.lean): a claim, a lemma `emit` does not write from its own data (by its content, whatever its place), a macro symbol's declaration and its `functional` axiom, which no part of Γ reads and `emit` writes back unchanged; on test/place/peano.kore with them added (`carried`): the round trip `exact`, `wf true`, the account's carried line, `kcore gen --tie`'s precheck passed; the lemma without a `Source` (`unplaced`) or with a K installation's (`kinst`): the same; with a second copy of a selector-inverse lemma of the text (`extra`, written by `emit` from its own data and not carried: every emitted sentence is in the text, one of the text's is not emitted): `kcore gen --tie` refuses, naming the text's sentence (its precheck compares both directions); with a macro's `functional` axiom whose result sort has no value (`valueless`): `wf` fails at the presentation; against `test/carried/expected.txt` | `test/carried.sh`, `test/carried/variants.py` | `test/carried.sh` | 10 s |
-| A place decides nothing: every text below read as it is, with its user module's places stripped, swapped for places of another kind (none, a user's file, a K installation's builtin file, krust's library) with every line moved, and written as a K installation's `domains.md` everywhere, gives the same account (but for what names a place: origin labels, places in messages, printed sentences) and the same reading (`kcore sem-fields`); the texts: KRS's native KORE (peano, sources, and krs-4d4d6ab53's imp, native-claims, shared-memory, sources-raw, peano, sources), ref-kk, ref-kimp, and the f2-examples texts and kompiled fixtures of `test/place/flip-texts.txt`; one line a text against `test/place/flip-expected.txt` | `test/place-flip.sh`, `test/place/flip.py`, `test/place/flipnorm.py` | `test/place-flip.sh` | about 10 min |
+| A place decides nothing: every text below read as it is, with its user module's places stripped, swapped for places of another kind (none, a user's file, a K installation's builtin file, krust's library) with every line moved, and written as a K installation's `domains.md` everywhere, gives the same account (but for what names a place: origin labels, places in messages, printed sentences) and the same reading (`kcore sem-fields`); the texts: KRS's native KORE (peano, sources, and krs-4d4d6ab53's imp, native-claims, shared-memory, sources-raw, peano, sources), ref-kk, ref-kimp, and the f2-examples texts and kompiled fixtures of `test/place/flip-texts.txt`; one line a text against `test/place/flip-expected.txt` | `test/place-flip.sh`, `test/place/flip.mts`, `test/place/flipnorm.py` | `test/place-flip.sh` | about 10 min |
 
 A verdict records what the reader and `emit` do, not that it is right. Known-wrong in part (2026-11-24): `differs examples/proj-hook/ProjHook/definition.kore`. Of its differences, `emit` not printing `functional`/`total` on the hooked symbol `add` (sentences 117 and 228, both read) is what the round trip need not keep, `emit` not being Γ; sentence 227, `add`'s `[assoc]` law, read `inert collectionLaw`, is a defect: it constrains the interpretation of the project hook `TOY.add` (ticket READER.hooked-assoc-not-inert).
 
@@ -37,10 +41,34 @@ rsn) and imp-programs.kore, which is not a definition. Of those, ens-owise and p
 now and are `differs`; the other four are still `cannot`. No text was or is `modulo`: each text
 with a `readAs` or `unread` sentence also differs elsewhere.
 
-A pin fails on a change of meaning: checked by mutating the restated body (swapping the step's
+The one-off negative controls recorded in the INT-A0 snapshot (`63412cf2ad`) mutated the restated body (swapping the step's
 configurations, dropping a conjunct of `coreOK`, dropping a hypothesis of `sound_hyp`, dropping an
-axiom from the expected list); each mutation makes the file fail. What the restated bodies mention
+axiom from the expected list). Each made the pin file fail in that experiment. The four mutations have no recurring check. What the restated bodies mention
 (`Γ`, `Γstep`, `den`, `Step`, `Eval`, `coreOK`'s conjuncts) is pinned by the review cone (v), not here.
+
+## Model and signature regressions
+
+From `kcore/kcore-spec`, `lake test` builds the `KcoreTests` target.
+The imports in `test/KcoreTests.lean` list the eight specification, constructor and collection example sections and the six theory-form witnesses.
+The undefined-right-side and junk model-existence proofs live with their respective cores.
+The names-apart counterexample's `not_hypModel` lives with its retained core in `ModelNamesWitness.lean`.
+
+DONE-0 C8 part 2 names the witness registry and the function hypotheses (`../designs/DONE-0-definition-of-done.md`, lines 172–173).
+The following modules remain under `KcoreSpec/`. Each row lists the keys from `test/witnesses.toml` in module order.
+Module names in the table are the middle of `Model…Witness.lean`.
+
+| Retained modules | C8.2 witness keys |
+|---|---|
+| ExShadow, RawBound | sortedOK.5, sortedOK.6 |
+| LibInt, CollUnit, Names, Lits, Sorts, Kinds | faithCoreOK.2, .4, .6, .7, .8, .9 |
+| DupCtor, FnCtor | faithCoreOK.10, .11. The cone declarations `ctorsOnce` and `fnsApart` also cite these modules (`KcoreSpec/FaithOK.lean`, lines 316 and 323). |
+| InstArity, InstInj, InstConst | itesApart.2, .3, .4 |
+| PredTwice, OvlTwice | predsApart.1, idsOK.2 |
+| OvlLibCtor, OvlIncoh, OvlClosed | overloadsOK.1, .7, .8 |
+| FnDet, FnSolves | FnDet, FnSolves |
+
+`KcoreSpec/WitnessCells.lean` supplies cell declarations used by the retained witnesses.
+`KcoreSpec/ClauseEquationAt.lean` supplies the generic `PrioTextWitness.clause_eq_ax` used by the predicates-apart witness and tests.
 
 ## The integration run: `test/integration.sh`
 
@@ -60,6 +88,7 @@ added after that run gives the time of one run of its command alone.
 | Row | Kind | What | Expected values | Seconds |
 |---|---|---|---|---|
 | library | required | `test/lake-serial.sh` (every KcoreSpec module) | builds | 71 |
+| regressions | required | `test/lake-serial.sh KcoreTests` | builds the signature and model regressions | — |
 | kcore | required | `lake build kcore` | builds | 1 |
 | pins | required | `test/Pins.lean` | compiles | 2 |
 | pins-peano | required | `test/pins-peano.sh` | compiles | 55 |
@@ -67,7 +96,7 @@ added after that run gives the time of one run of its command alone.
 | axioms | required | `test/Axioms.lean`: every declaration of every `KcoreSpec.*` module (42,571 at f3d5e6a58) depends on no axiom but `propext`, `Classical.choice`, `Quot.sound` (so no `sorry`, no `axiom`, no `native_decide`), by `#axioms_modules KcoreSpec` (`KcoreSpec/AxiomsCheck.lean`) | none other | 3 |
 | axioms-tests | required | after the test/X rows: each row's elaboration succeeded (its `.res` verdict `ok`, rc 0; without a `.res`, no `error` line in its log) and its log holds the verdict of the `#axioms_here` its run appended (the file's own declarations, `test/Guards.lean` and the fixture modules among them); a file that does not elaborate, or a run killed or timed out before the verdict, fails the row, which names it. `test/integration.sh --regrade-axioms-tests DIR` grades an existing run's logs under `DIR/.lake/integration` without re-running. An `example` leaves no declaration, so its proof is not seen (release's tripwire covers it) | every file's line | 1 |
 | axioms-packages | required | each row package (`ROWPKGS`: `ref-kimp` and `ref-kk`), after the user row built it: every module of its `modules.txt` (checked to list every module of its library) and of `User/` imported, `#axioms_modules` over the library and `User`; a package of `ROWPKGS` that is missing, not built, or not listed whole in its `modules.txt` fails the row | none other (1,419 declarations of RefKimp and User, 5,919 of RefKk and User, at f3d5e6a58) | 10 |
-| witnesses | required | `test/Witnesses.lean`: the witness modules (every module `KcoreSpec.Model*Witness` it imports, collected by name: the 26 files `KcoreSpec/Model*Witness.lean`, 26 in the q-final2 run's log), each with its theorems (all within the three axioms) and its negative ones named | every module has theorems; `test/witnesses.toml` has a row for every leaf conjunct of `coreOK` and for each hypothesis (computed from the definitions), each naming a collected module, a witness test file or `none` with its ruling: 39 rows (35 leaf conjuncts of `coreOK`; `FnDet`, `FnSolves`, `ClausePreDecided`, `ClausePostDecided`), 20 naming a witness module, 1 a test file, 18 `none` | 1 |
+| witnesses | required | `test/Witnesses.lean`: the witness modules (the 20 DONE-0 C8.2 modules under `KcoreSpec/` and the six theory-form witnesses under `test/KcoreTests/`, collected by module name), each with its theorems (all within the three axioms) and its negative ones named | every module has theorems; `test/witnesses.toml` has a row for every leaf conjunct of `coreOK` and for each hypothesis (computed from the definitions), each naming a collected module, a witness test file or `none` with its ruling: 39 rows (35 leaf conjuncts of `coreOK`; `FnDet`, `FnSolves`, `ClausePreDecided`, `ClausePostDecided`), 20 naming a witness module, 1 a test file, 18 `none` | 1 |
 | cone | required | `test/ConeV.lean` writes cone (v) to `.lake/cone-v.txt`; `test/cone-row.sh` runs `test/cone.py`, which compares its declaration names, line count, each declaration's own line count and each declaration's text with `../core-cone.txt` (or `$KCORE_CONE`), whose texts are read at the revision its `# computed at git REV` line names, printing what was added, removed, resized or changed; never rewrites it (`test/cone-freeze.sh` writes it) | the committed cone | 2 |
 | silent-keys | required | `python3 -I test/constructs/silentkeys.py`: `core-manifest.toml`'s rows and key counts for `silentTable` are the table's keys, read from the sources (the registry hook or KORE name of each) | exits 0 | 0 |
 | kk-ids | required | `test/kk-ids.sh`: `test/KkIds.lean --run` prints every catalogue id KCore emits (refusal tickets and open/invalid kinds, every key of `ReadingId`, `HookReadingId`, `ConvReading`, `DomainCondition`, `heldOpen`, `errata`, `clashKeys` over its examples, `unreadKeys`, `setVarKeys`); `test/kkids.py` (TOML and the printed list only, no KORE) checks those and every `kk:` id in KCore's Lean sources and `kcore/open-points.toml` against `krs/semantics/kore/{texts,cases}/<dir>/entry.toml` and its `[[reading]]` names, and the registry against its header's checks | the findings exactly `test/kk-ids.expected`'s (26 at L18a) | 3 |
@@ -246,6 +275,8 @@ large.
 
 ## The `kk_step` artifact: `kk/`
 
+*Amended 2026-11-27.* The catalogue deleted its encoded `krs/semantics/kore/kore.k`. KCore pins its copy in `kk/kk.k` (`kk/PIN.toml`) and checks the committed kompiled text in `examples/ref-kk` against `test/kk-kompile.toml`.
+
 `kk/kk.k` is the K text the statement `kk_step` is about: `krs/semantics/kore/kore.k` (the Kore-in-K
 catalogue's interpreter) at the commit its first line names, with that line added. The catalogue may
 change its `kore.k`; `kk.k` changes only by a ticket of its own. `kk/PIN.toml` records `kk.k`'s
@@ -255,6 +286,8 @@ directory kompile runs in.
 `kk/COVERAGE.toml` holds the rows of what `kk.k` reads of KCore's `Clause`, `Rule`, `Term`, `Lit` and
 of the KORE `Pattern` (53 rows); the rows of the attributes the catalogue's encoder reads stay in the
 catalogue. The catalogue reads nothing of `kk/`.
+
+The following describes the comparison retired at `253223ff2f`. The last recorded catalogue comparison used `cc8e2b5c93` (61 cases, `kk/PIN.toml`).
 
 `python3 -I kk/compare.py CATALOGUE` (CATALOGUE `krs/semantics/kore` of a k-rust checkout; `KRUST`,
 and `kcore` built) makes two comparisons over the catalogue's cases (its docstring says how):
@@ -272,7 +305,9 @@ its `kore.k` reaches by a route the text excludes). `catalogue-differences.toml`
 
 ## The kore-in-k corpus: `kk/agree-kore-in-k.jsonl`
 
-Retired on 2026-11-24 (`test/RETIRED.toml`): `kk/agree-kore-in-k.py`, which built this file through the corpus's Python encoder, is deleted; the committed file is the record of its last build.
+Retired on 2026-11-24 (`test/RETIRED.toml`): `kk/agree-kore-in-k.py`, which built this file through the corpus's Python encoder, is deleted; the committed file and `.expected` preserve the encoded input and verdicts. The historical commands and results below apply to that flow. Job 20261124-043611-q-fbland at `c85d7dc98` reproduced the case-file bytes. KKPIN phase 2 recorded the expected verdicts.
+
+*Amended 2026-11-27.* The catalogue also deleted `tools/case.py` and `tools/korek.py`. The case file and verdicts below survive as records of that run.
 
 An external case file: the 52 cases of the kore-in-k corpus (`krs/semantics/kore` on the kore-in-k
 branch, its README), each a small K definition chosen by mutation testing of a KORE interpreter to
@@ -1389,6 +1424,8 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
 
 ## Retired (2026-11-14): what each removed thing checked, and what checks it now
 
+The 2026-11-14 results below survive in the INT-A0 snapshot (`63412cf2ad`). The twelve `NS.tied` witnesses, the syn30/syn100 builds and the L1 judge have no current release verdict.
+
 Removed in one commit (so it can be reverted alone), decided by the project's orchestrator after the
 last full run above measured them; everything removed is in the tree of that commit's parent. The
 test system is now `test/integration.sh` per merged batch and `test/release.sh` for a release.
@@ -1646,7 +1683,7 @@ table above, on the tree before String and Bytes). Not investigated here.
   `silentTable`; 1.9 GiB, 2 s). Peaks are the process's maximum RSS. Each file runs from a copy in
   .lake/axioms-tests with `#axioms_here` appended: every declaration of the file within `propext`,
   `Classical.choice`, `Quot.sound`, and a run without that verdict fails.
-- `test/kk-tie.toml`, `test/kk-tie.sh`: row KORE in K's tie, per class of the account of kore.k's
+- Historical KKPIN evidence for the old kore.k (915 sentences at `ec0f3f0eba`, per-text proofs retired at `253223ff2f`). `test/kk-tie.toml`, `test/kk-tie.sh` recorded row KORE in K's tie, per class of the account of kore.k's
   user module (test/TieKk.lean): the count, the direction, how many are kernel-checked in it on
   kore.k's pinned text (proved, at values, under a named condition on H, refuted, without
   direction) with the theorems, and the remainder with its reason (none); `Consistent` at

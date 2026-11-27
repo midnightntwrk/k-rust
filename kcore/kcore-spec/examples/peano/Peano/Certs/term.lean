@@ -41,7 +41,9 @@ def term_steps : List (Nat × GroundTerm) := [
   (0, (.ctor KCore.topLabel [(.ctor Peano.Sym.«<k>» [(.ctor KCore.kseq [(.inj Peano.Srt.«State» KCore.Srt.kitem (.ctor Peano.Sym.«run» [(.ctor Peano.Sym.«z» [])])), (.ctor KCore.dotk [])])]), (.ctor KCore.counterLabel [(.dv KCore.Srt.int (.int (0)))])])),
   (1, (.ctor KCore.topLabel [(.ctor Peano.Sym.«<k>» [(.ctor KCore.kseq [(.inj Peano.Srt.«State» KCore.Srt.kitem (.ctor Peano.Sym.«done» [(.inj Peano.Srt.«Nat» Peano.Srt.«Val» (.ctor Peano.Sym.«z» []))])), (.ctor KCore.dotk [])])]), (.ctor KCore.counterLabel [(.dv KCore.Srt.int (.int (0)))])]))]
 
-theorem term_run : checkRun c 100 term_start term_steps term_final = true := by decide +kernel
+theorem term_run : checkRun c 100 term_start term_steps term_final = true := by
+  have : CExec.execReady c = true := by decide +kernel
+  decide +kernel
 
 /-- krust's run is a run of `Step`, for every interpretation of the parameters. -/
 theorem term_reaches (H : HookParams) : ∃ (hs : (c.withHooks H).sortOf term_start = some topCellSort)
@@ -49,7 +51,9 @@ theorem term_reaches (H : HookParams) : ∃ (hs : (c.withHooks H).sortOf term_st
     Reach (Step (c.withHooks H)) ⟨_, hs⟩ ⟨_, hf⟩ :=
   checkRun_sound ok srReady matchReady term_run H
 
-theorem term_stuck : stuckCheck c 100 term_final = true := by decide +kernel
+theorem term_stuck : stuckCheck c 100 term_final = true := by
+  have : CExec.execReady c = true := by decide +kernel
+  decide +kernel
 
 /-- The run's last configuration has no successor, for every interpretation of the parameters. -/
 theorem term_ends (H : HookParams) (hf : (c.withHooks H).sortOf term_final = some topCellSort) :

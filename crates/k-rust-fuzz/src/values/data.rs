@@ -52,9 +52,7 @@ use std::collections::BTreeMap;
 use k_rust::{
     k_rust_backend::{
         definition::BackendDefinition,
-        term::{
-            DomainKind, HeadRole, MIntWidth, Sort as BackendSort, SortNode, Symbol, SymbolType,
-        },
+        term::{DomainKind, HeadRole, MIntWidth, Sort as BackendSort, SortNode, Symbol},
     },
     names::{BuiltinSort, MINT_SORT, WellKnownSymbol},
 };
@@ -295,7 +293,7 @@ fn same_values(left: &ArgumentSort, right: &ArgumentSort) -> bool {
 /// Whether `symbol` may head a generated data value (see the module documentation).
 fn admissible(symbol: &Symbol) -> bool {
     let attributes = &symbol.attributes;
-    attributes.symbol_type == SymbolType::Constructor
+    attributes.is_constructed()
         && matches!(
             attributes.head_role(),
             HeadRole::FreeConstructor | HeadRole::EquationHead

@@ -1,0 +1,1055 @@
+//! The row set krust shares with KCore: every row of KCore's registry (`kcore/open-points.toml`,
+//! mirrored by [`PARAMETERS`]) and every row of the READROWS set that has not landed there yet
+//! ([`PENDING_ROWS`]); krust's typed disposition at each ([`DISPOSITIONS`]); the row each
+//! reading krust records names ([`chosen_row`]); and the rows a refusal names
+//! ([`refusal_rows`]).
+//!
+//! A reading krust records is a parameter reading (`open_point::ParameterReading`, which names
+//! its parameter, a registry row) or an implementation-chosen value (`builtin::ChosenValue`,
+//! its hook and class): [`chosen_row`] names the row of each of the latter. A pending row has no
+//! entry and no readings yet: it is no [`open_point::Parameter`], no step reads it as one, and a
+//! run's parameter readings never name it ([`readings_tsv_problems`]).
+
+use crate::builtin::{ChosenClass, UnsupportedHookReason};
+use crate::open_point::{PARAMETERS, Parameter};
+
+/// A row of the READROWS set that KCore's registry does not carry yet: it lands there with
+/// KCore's batch, with its entry (KRS's) and its default. Its name is provisional until then;
+/// this table is the one place krust spells it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PendingRow {
+    /// The row's name, in the registry's form (no `kk:`, no `t<digits>` id).
+    pub name: &'static str,
+    /// The point the row is about, in one line.
+    pub point: &'static str,
+}
+
+/// `STRING.substr` off `0 <= start <= end <= length`, or at an empty range strictly inside.
+pub const SUBSTR_OFF_RANGE: &str = "substr-off-range";
+/// `STRING.find` and `STRING.rfind` from a start outside `[0, length]`.
+pub const FIND_START_OFF_RANGE: &str = "find-start-off-range";
+/// `STRING.findChar` and `STRING.rfindChar` from a start outside `[0, length]`.
+pub const FIND_CHAR_OFF_RANGE: &str = "find-char-off-range";
+/// `STRING.countAllOccurrences` and `STRING.replaceAll` at an empty needle.
+pub const EMPTY_NEEDLE: &str = "empty-needle";
+/// `STRING.string2int` of a text off `INT`'s syntax.
+pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
+/// `STRING.string2base` and `STRING.base2string` at a radix outside 2..36, or of a text off the
+/// radix's digit syntax.
+pub const RADIX_CONVERSION_OFF_DOMAIN: &str = "radix-conversion-off-domain";
+/// `STRING.string2token` of a text that names no element of the sort.
+pub const STRING_TO_TOKEN_NO_ELEMENT: &str = "string-to-token-no-element";
+/// `STRING.chr` at a surrogate code point.
+pub const CHR_SURROGATE: &str = "chr-surrogate";
+/// `BYTES.decodeBytes` of a byte sequence its encoding does not decode.
+pub const DECODE_BYTES_UNDECODABLE: &str = "decode-bytes-undecodable";
+/// `BYTES.string2bytes` of a string holding a code point above 255.
+pub const STRING_TO_BYTES_WIDE_CHAR: &str = "string-to-bytes-wide-char";
+/// `BYTES.int2bytes` at a negative length.
+pub const INT_TO_BYTES_NEGATIVE_LENGTH: &str = "int-to-bytes-negative-length";
+/// `FLOAT.root` at a degree of 0 or below, or an even degree of a negative value or `-0.0`.
+pub const FLOAT_ROOT_OFF_DOMAIN: &str = "float-root-off-domain";
+/// `FLOAT.float2int` of a NaN or an infinity.
+pub const FLOAT_TO_INT_NON_FINITE: &str = "float-to-int-non-finite";
+/// `FLOAT.abs` of `+0.0`.
+pub const FLOAT_ABS_ZERO: &str = "float-abs-zero";
+/// `FLOAT.rem` where the text gives no value.
+pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
+/// `FLOAT.minValue` where the text gives no value.
+pub const FLOAT_MIN_VALUE_OFF_DOMAIN: &str = "float-min-value-off-domain";
+/// `LIST.fill` at a negative length alone.
+pub const LIST_FILL_NEGATIVE_LENGTH: &str = "list-fill-negative-length";
+/// `RANGEMAP.elementRng`, `updateRng`, `removeRng` and `removeAll` at an improper range.
+pub const RANGEMAP_IMPROPER_RANGE: &str = "rangemap-improper-range";
+/// `KRYPTO.ecdsaPubKey` and `KRYPTO.ecdsaRecover` outside their documented inputs.
+pub const ECDSA_OFF_DOMAIN: &str = "ecdsa-off-domain";
+/// `KRYPTO.bn128add`, `bn128mul` and `bn128ate` at an argument that is no point.
+pub const BN128_OFF_DOMAIN: &str = "bn128-off-domain";
+/// A `MINT` hook at a sort `MInt{..}` that names no width.
+pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
+/// The chosen class `float-destination`.
+pub const FLOAT_DESTINATION: &str = "float-destination";
+/// The chosen class `nan-sign`.
+pub const NAN_SIGN: &str = "nan-sign";
+/// The chosen class `letter-case`.
+pub const LETTER_CASE: &str = "letter-case";
+/// The chosen class `signed-zero`.
+pub const SIGNED_ZERO: &str = "signed-zero";
+/// The chosen class `fresh-name`.
+pub const FRESH_NAME: &str = "fresh-name";
+/// The chosen class `effect-order`.
+pub const EFFECT_ORDER: &str = "effect-order";
+/// The chosen class `fresh-association`.
+pub const FRESH_ASSOCIATION: &str = "fresh-association";
+/// The chosen class `float-rounding`.
+pub const FLOAT_ROUNDING: &str = "float-rounding";
+
+/// The READROWS rows KCore's registry does not carry yet. A row leaves this list in the commit
+/// that adds it to [`PARAMETERS`] (the registry mirror), and never comes back: a test fails while
+/// a name is both pending and in the registry, so the list only shrinks as KCore's batch lands.
+pub const PENDING_ROWS: &[PendingRow] = &[
+    PendingRow {
+        name: SUBSTR_OFF_RANGE,
+        point: "substrString off 0 <= start <= end <= length, or an empty range strictly inside",
+    },
+    PendingRow {
+        name: FIND_START_OFF_RANGE,
+        point: "findString and rfindString from a start outside [0, length]",
+    },
+    PendingRow {
+        name: FIND_CHAR_OFF_RANGE,
+        point: "findChar and rfindChar from a start outside [0, length]",
+    },
+    PendingRow {
+        name: EMPTY_NEEDLE,
+        point: "countAllOccurrences and replaceAll at an empty needle",
+    },
+    PendingRow {
+        name: STRING_TO_INT_OFF_SYNTAX,
+        point: "String2Int of a text off INT's syntax",
+    },
+    PendingRow {
+        name: RADIX_CONVERSION_OFF_DOMAIN,
+        point: "String2Base and Base2String at a radix outside 2..36, or digits off the radix's syntax",
+    },
+    PendingRow {
+        name: STRING_TO_TOKEN_NO_ELEMENT,
+        point: "String2Token of a text that names no element of the sort",
+    },
+    PendingRow {
+        name: CHR_SURROGATE,
+        point: "chrChar at a surrogate code point U+D800..U+DFFF",
+    },
+    PendingRow {
+        name: DECODE_BYTES_UNDECODABLE,
+        point: "decodeBytes of a byte sequence its encoding does not decode",
+    },
+    PendingRow {
+        name: STRING_TO_BYTES_WIDE_CHAR,
+        point: "String2Bytes of a string holding a code point above 255",
+    },
+    PendingRow {
+        name: INT_TO_BYTES_NEGATIVE_LENGTH,
+        point: "Int2Bytes at a negative length",
+    },
+    PendingRow {
+        name: FLOAT_ROOT_OFF_DOMAIN,
+        point: "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0",
+    },
+    PendingRow {
+        name: FLOAT_TO_INT_NON_FINITE,
+        point: "Float2Int of a NaN or an infinity",
+    },
+    PendingRow {
+        name: FLOAT_ABS_ZERO,
+        point: "absFloat of +0.0",
+    },
+    PendingRow {
+        name: FLOAT_REM_OFF_DOMAIN,
+        point: "%Float where the text gives no value",
+    },
+    PendingRow {
+        name: FLOAT_MIN_VALUE_OFF_DOMAIN,
+        point: "minValueFloat where the text gives no value",
+    },
+    PendingRow {
+        name: LIST_FILL_NEGATIVE_LENGTH,
+        point: "fillList at a negative length alone",
+    },
+    PendingRow {
+        name: RANGEMAP_IMPROPER_RANGE,
+        point: "RangeMap's elementRng, updateRng, removeRng and removeAll at an improper range",
+    },
+    PendingRow {
+        name: ECDSA_OFF_DOMAIN,
+        point: "ECDSAPubKey and ECDSARecover outside their documented inputs",
+    },
+    PendingRow {
+        name: BN128_OFF_DOMAIN,
+        point: "BN128Add, BN128Mul and BN128AtePairing at an argument that is no point",
+    },
+    PendingRow {
+        name: MINT_SORT_WITHOUT_WIDTH,
+        point: "a MINT hook at a sort MInt{..} that names no width",
+    },
+    PendingRow {
+        name: FLOAT_DESTINATION,
+        point: "the result format of a Float operation over a binary32 and a binary64 operand",
+    },
+    PendingRow {
+        name: NAN_SIGN,
+        point: "the sign bit signFloat gives of a NaN",
+    },
+    PendingRow {
+        name: LETTER_CASE,
+        point: "the case of Base2String's letter digits",
+    },
+    PendingRow {
+        name: SIGNED_ZERO,
+        point: "minFloat and maxFloat of +0.0 and -0.0",
+    },
+    PendingRow {
+        name: FRESH_NAME,
+        point: "the names of the binders substOne traverses",
+    },
+    PendingRow {
+        name: EFFECT_ORDER,
+        point: "whether a decided andBool, orBool, impliesBool or #if performs its irrelevant operand's effects",
+    },
+    PendingRow {
+        name: FRESH_ASSOCIATION,
+        point: "which of a rule's two or more ! names gets which offset from the generated counter",
+    },
+    PendingRow {
+        name: FLOAT_ROUNDING,
+        point: "Float2Int at a tie",
+    },
+];
+
+/// The pending row named `name`.
+pub fn pending(name: &str) -> Option<&'static PendingRow> {
+    PENDING_ROWS.iter().find(|row| row.name == name)
+}
+
+/// Every row of the shared set: the registry's ([`PARAMETERS`]), in its order, then the
+/// pending ones ([`PENDING_ROWS`]).
+pub fn known_rows() -> impl Iterator<Item = &'static str> {
+    PARAMETERS
+        .iter()
+        .map(|parameter| parameter.name)
+        .chain(PENDING_ROWS.iter().map(|row| row.name))
+}
+
+/// Whether `name` is a row of the shared set.
+pub fn is_known_row(name: &str) -> bool {
+    known_rows().any(|known| known == name)
+}
+
+/// krust's disposition at a row, in the form of the registry's typed `krust` field.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Disposition {
+    /// krust answers the row's point as its decided reading (or its policy's pick), or, at an
+    /// undecided row, takes no reading there in any mode.
+    Follows,
+    /// krust refuses the step at the row's point, and the refusal names the row
+    /// ([`refusal_rows`]).
+    Refuses,
+    /// krust answers the point in fewer cases than a reading would, contradicting none: it
+    /// leaves the application unevaluated, withholds it outside an execution, or takes one
+    /// admitted value only in an execution and marks the leaf with the row ([`chosen_row`]).
+    Weaker,
+    /// krust meets no instance of the point.
+    NotApplicable,
+}
+
+/// Why a disposition token is not one.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum DispositionTokenError {
+    /// `differs`, which the shared set rejects: krust may answer a point less than a reading
+    /// does, never otherwise.
+    Differs,
+    /// Some other token.
+    Unknown(String),
+}
+
+impl Disposition {
+    /// The disposition `token` spells: `follows`, `refuses`, `weaker` or `n/a`.
+    pub fn parse(token: &str) -> Result<Self, DispositionTokenError> {
+        match token {
+            "follows" => Ok(Self::Follows),
+            "refuses" => Ok(Self::Refuses),
+            "weaker" => Ok(Self::Weaker),
+            "n/a" => Ok(Self::NotApplicable),
+            "differs" => Err(DispositionTokenError::Differs),
+            other => Err(DispositionTokenError::Unknown(other.to_owned())),
+        }
+    }
+
+    /// The token that spells this disposition.
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Follows => "follows",
+            Self::Refuses => "refuses",
+            Self::Weaker => "weaker",
+            Self::NotApplicable => "n/a",
+        }
+    }
+}
+
+/// krust's disposition at one row: the row's name, the disposition's token
+/// ([`Disposition::parse`]) and a one-line reason naming the code it rests on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RowDisposition {
+    pub row: &'static str,
+    pub krust: &'static str,
+    pub reason: &'static str,
+}
+
+const fn row(row: &'static str, krust: &'static str, reason: &'static str) -> RowDisposition {
+    RowDisposition { row, krust, reason }
+}
+
+/// The reason shared by the chosen classes' rows: what an execution and every other route do.
+const MARKED: &str = "an execution takes one admitted value and marks the leaf ImplementationChosenValue naming this row (builtin::chosen_value, registry_rows::chosen_row); every other route leaves the application unevaluated";
+
+/// krust's disposition at every row of the shared set ([`known_rows`]), one entry each. Checked
+/// against the registry file and [`PENDING_ROWS`] by `tests/backend/open_points.rs`.
+pub const DISPOSITIONS: &[RowDisposition] = &[
+    // The registry's rows, in its order.
+    row(
+        "rule-blocks-with-undefined-result",
+        "follows",
+        "rewrite::step reads applied-blocks and records it (OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)",
+    ),
+    row(
+        "hook-at-declared-sort",
+        "follows",
+        "builtin::set reads hook-carries at an overlap and records it (OpenPoint::HOOK_AT_DECLARED_SORT)",
+    ),
+    row(
+        "constructor-attribute-meaning",
+        "follows",
+        "the matcher and rewrite::step's clash walk build constructors-for-sort's no confusion in, recording nothing (no step depends on another reading's successors)",
+    ),
+    row(
+        "functional-attribute-meaning",
+        "follows",
+        "definition.rs reads functional{}() as exactly one value per argument (functional-axiom)",
+    ),
+    row(
+        "constructor-term-value-count",
+        "follows",
+        "term.rs SymbolAttributes::exactly_one_value is true at every constructor (one-value), built in on every route and recorded nowhere",
+    ),
+    row(
+        "rule-with-two-priorities",
+        "follows",
+        "rule_order reads priority-smaller and records it (OpenPoint::RULE_WITH_TWO_PRIORITIES)",
+    ),
+    row(
+        "rule-owise-beside-priority",
+        "follows",
+        "rule_order reads least-candidate's pick and records it (OpenPoint::RULE_OWISE_BESIDE_PRIORITY)",
+    ),
+    row(
+        EQUATION_OWISE_BESIDE_PRIORITY,
+        "refuses",
+        "rule::classify_axiom refuses an equation of several numbers at load (AxiomError::EquationSeveralNumbers), naming this row where owise is one of them",
+    ),
+    row(
+        "mint-literal-out-of-range",
+        "follows",
+        "literal.rs reads residue and records it (OpenPoint::MINT_LITERAL_OUT_OF_RANGE)",
+    ),
+    row(
+        PRIORITY_NOT_A_NUMERAL,
+        "refuses",
+        "rule::RuleAttributes::parse refuses at load every axiom whose priority attribute states no decimal numeral of digits only (empty, another string, sort parameters, no argument or several, no string literal), naming this row (AxiomError::PriorityNotANumeral; following unstated is ticket krust-priority-unstated-follows)",
+    ),
+    row(
+        "rewrite-free-set-variable",
+        "follows",
+        "a step through a rewrite rule whose left side holds a set variable reads model-condition and records it (OpenPoint::REWRITE_FREE_SET_VARIABLE, apply::set_variable_answer): it gives the diagonal successors beside an undecided remainder naming the point (step::with_set_variable_alternative), so stuck, final, no-path and exact-successor answers past it are withheld; a left side that matches only with a set variable at several elements gives only that open point, and one refuted with each set-variable occurrence read as its own element variable gives no step",
+    ),
+    row(
+        "equation-nonexecutable-beside-owise",
+        "follows",
+        "undecided: simplify::scan stops at open(equation-nonexecutable-beside-owise) in every mode (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)",
+    ),
+    row(
+        "function-application-without-equation",
+        "follows",
+        "undecided: a partial application with no equation keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), taking no reading; a cycle stops with EvaluationCycle",
+    ),
+    row(
+        "start-counter",
+        "follows",
+        "a run from a program starts at LblinitGeneratedTopCell(..) (k-rust kompile::initial_configuration::top_cell_initializer, by the symbol's spelling, which the kompiled text marks topCellInitializer), which the backend evaluates by the written equations, initGeneratedCounterCell's value included (initializer-value)",
+    ),
+    row(
+        "int-pow-negative",
+        "follows",
+        "builtin::int_pow reads stated-value-else-none's pick and records it (OpenPoint::INT_POW_NEGATIVE)",
+    ),
+    row(
+        "int-powmod-negative",
+        "follows",
+        "builtin::int_powmod reads stated-value-else-none's pick and records it (OpenPoint::INT_POWMOD_NEGATIVE)",
+    ),
+    row(
+        "replace-negative-count",
+        "refuses",
+        "STRING.replace has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming this row",
+    ),
+    row(
+        "memset-bounds",
+        "refuses",
+        "BYTES.memset has no evaluator: on values the step is the unsupported-hook refusal, naming this row",
+    ),
+    row(
+        "memset-value-range",
+        "refuses",
+        "BYTES.memset has no evaluator: on values the step is the unsupported-hook refusal, naming this row",
+    ),
+    row(
+        "bytes-negative-start",
+        "follows",
+        "undecided: builtin::bytes stops at open(bytes-negative-start) at replaceAtBytes in every mode; memsetBytes is the unsupported-hook refusal naming this row, which takes no reading either",
+    ),
+    row(
+        "replaceat-empty-off-range",
+        "follows",
+        "undecided: builtin::bytes stops at open(replaceat-empty-off-range) in every mode (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE)",
+    ),
+    row(
+        "rangemap-off-domain",
+        "refuses",
+        "RANGEMAP has no evaluator: on values lookup, find_range and concat (or the RangeMap value's own hook, refused first) are the unsupported-hook refusal, and every RANGEMAP refusal names this row",
+    ),
+    row(
+        "list-off-range",
+        "weaker",
+        "builtin::list reads no-value at get, make, range, update and updateAll and records it (OpenPoint::LIST_OFF_RANGE); fillList has no evaluator and is the unsupported-hook refusal naming this row",
+    ),
+    row(
+        "chr-ord-off-range",
+        "follows",
+        "builtin::string reads no-value and records it (OpenPoint::CHR_ORD_OFF_RANGE)",
+    ),
+    row(
+        "collection-order-and-choice",
+        "follows",
+        "builtin::map and builtin::set read empty-no-value at an empty choice and record it (OpenPoint::COLLECTION_ORDER_AND_CHOICE)",
+    ),
+    row(
+        "collection-member-order",
+        "weaker",
+        "an execution reads value-order and records it (builtin::member_order, OpenPoint::COLLECTION_MEMBER_ORDER); a proof route withholds the application as class order or item, naming this row (chosen_row)",
+    ),
+    row(
+        "mint-division-by-zero",
+        "follows",
+        "builtin::mint reads stated-value-else-none's pick and records it (OpenPoint::MINT_DIVISION_BY_ZERO)",
+    ),
+    row(
+        "float-format-nonpositive-field",
+        "follows",
+        "builtin::float reads no-value and records it (OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD)",
+    ),
+    row(
+        "int-to-bytes-unsigned-negative",
+        "weaker",
+        "Int2BytesNoLen has no evaluator and no domains.md equation covers Unsigned at I < 0: the application stays unevaluated, claiming no length (no value is computed under either reading)",
+    ),
+    row(
+        "bytes-to-int-empty",
+        "follows",
+        "builtin::bytes reads zero and records it (OpenPoint::BYTES_TO_INT_EMPTY)",
+    ),
+    row(
+        "hookless-token-literal",
+        "follows",
+        "the matcher and rewrite::step's clash walk build distinct-elements in, recording nothing (the t443 sites are lane krust-hookless-token-check's)",
+    ),
+    row(
+        "replaceat-end-bound",
+        "follows",
+        "builtin::bytes reads description and records it (OpenPoint::REPLACEAT_END_BOUND)",
+    ),
+    // The pending rows, in PENDING_ROWS' order.
+    row(
+        SUBSTR_OFF_RANGE,
+        "weaker",
+        "an empty range strictly inside is marked outside-domain in an execution (string::takes_an_empty_range, chosen_row); off 0 <= start <= end <= length it is withheld on every route (string.rs Unspecified)",
+    ),
+    row(
+        FIND_START_OFF_RANGE,
+        "weaker",
+        "marked outside-domain in an execution, naming this row (string::starts_outside_the_haystack, chosen_row); withheld on every other route",
+    ),
+    row(
+        FIND_CHAR_OFF_RANGE,
+        "weaker",
+        "findChar and rfindChar have no evaluator; the definition's equations reach findString and rfindString, marked under find-start-off-range",
+    ),
+    row(
+        EMPTY_NEEDLE,
+        "weaker",
+        "withheld on every route: left unevaluated, Unspecified (string::empty_needle)",
+    ),
+    row(
+        STRING_TO_INT_OFF_SYNTAX,
+        "weaker",
+        "an execution takes the evaluator's bottom (Undescribed) and marks it outside-domain naming this row; withheld on every other route",
+    ),
+    row(
+        RADIX_CONVERSION_OFF_DOMAIN,
+        "weaker",
+        "an execution takes the evaluator's bottom (Undescribed) and marks it outside-domain naming this row; withheld on every other route",
+    ),
+    row(
+        STRING_TO_TOKEN_NO_ELEMENT,
+        "weaker",
+        "an execution takes the evaluator's bottom (Undescribed) and marks it outside-domain naming this row; withheld elsewhere, and on every route at a total symbol",
+    ),
+    row(
+        CHR_SURROGATE,
+        "weaker",
+        "withheld on every route: left unevaluated, Unspecified (string.rs, the surrogate check)",
+    ),
+    row(
+        DECODE_BYTES_UNDECODABLE,
+        "weaker",
+        "an execution takes the evaluator's bottom (Undescribed) and marks it outside-domain naming this row; withheld on every other route",
+    ),
+    row(
+        STRING_TO_BYTES_WIDE_CHAR,
+        "weaker",
+        "withheld on every route: left unevaluated, Unspecified (bytes.rs, string2bytes)",
+    ),
+    row(
+        INT_TO_BYTES_NEGATIVE_LENGTH,
+        "weaker",
+        "withheld on every route: left unevaluated, Unspecified (bytes.rs, int2bytes)",
+    ),
+    row(
+        FLOAT_ROOT_OFF_DOMAIN,
+        "weaker",
+        "marked outside-domain in an execution, naming this row (float::root_outside_domain, chosen_row); withheld on every other route",
+    ),
+    row(
+        FLOAT_TO_INT_NON_FINITE,
+        "weaker",
+        "withheld on every route: left unevaluated, Unspecified (float.rs, float2int)",
+    ),
+    row(
+        FLOAT_REM_OFF_DOMAIN,
+        "refuses",
+        "FLOAT.rem has no evaluator: on values the step is the unsupported-hook refusal, naming this row",
+    ),
+    row(
+        FLOAT_MIN_VALUE_OFF_DOMAIN,
+        "refuses",
+        "FLOAT.minValue has no evaluator: on values the step is the unsupported-hook refusal, naming this row",
+    ),
+    row(
+        LIST_FILL_NEGATIVE_LENGTH,
+        "refuses",
+        "LIST.fill has no evaluator: on values the step is the unsupported-hook refusal, naming this row",
+    ),
+    row(
+        RANGEMAP_IMPROPER_RANGE,
+        "refuses",
+        "RANGEMAP has no evaluator: on values elementRng, updateRng, removeRng and removeAll are the unsupported-hook refusal, and every RANGEMAP refusal names this row",
+    ),
+    row(
+        ECDSA_OFF_DOMAIN,
+        "weaker",
+        "the KRYPTO provider's outcome is served as outside-domain: marked in an execution naming this row (hook_table, chosen_row); withheld on every other route",
+    ),
+    row(
+        BN128_OFF_DOMAIN,
+        "weaker",
+        "the KRYPTO provider's outcome is served as outside-domain: marked in an execution naming this row (hook_table, chosen_row); withheld on every other route",
+    ),
+    row(
+        MINT_SORT_WITHOUT_WIDTH,
+        "weaker",
+        "withheld on every route: left unevaluated, Unspecified (mint.rs, no_width)",
+    ),
+    row(FLOAT_DESTINATION, "weaker", MARKED),
+    row(NAN_SIGN, "weaker", MARKED),
+    row(LETTER_CASE, "weaker", MARKED),
+    row(SIGNED_ZERO, "weaker", MARKED),
+    row(FRESH_NAME, "weaker", MARKED),
+    row(
+        EFFECT_ORDER,
+        "weaker",
+        "an execution with a console attached performs the decided operator's effects in order and marks the leaf naming this row (simplify::note_effect_order, chosen_row)",
+    ),
+    row(
+        FRESH_ASSOCIATION,
+        "weaker",
+        "an execution builds an association-open rule's candidate and marks the leaf naming this row (rewrite::apply::note_fresh_association, chosen_row)",
+    ),
+    row(FLOAT_ROUNDING, "weaker", MARKED),
+];
+
+/// A row where krust takes, silently, a reading other than the row's decided one, or
+/// some reading of an undecided row: no disposition fits (`differs` is rejected), so the row
+/// waits here, with the code behind the verdict, until krust's behaviour is changed to conform
+/// to a ruling. This list may only shrink.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BlockedRow {
+    pub row: &'static str,
+    /// What krust does instead, in one line, naming the code.
+    pub problem: &'static str,
+}
+
+/// The rows no disposition fits yet ([`BlockedRow`]).
+pub const BLOCKED: &[BlockedRow] = &[
+    BlockedRow {
+        row: "overload-uncovered-arguments",
+        problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
+    },
+    BlockedRow {
+        row: "cell-below-its-collection",
+        problem: "apart, not the default one-cell-collection, unrecorded: inj{XCell, XCellSet}(c) stays an injection; a rule's collection pattern is refuted against it by term::head::compare_roots (DifferentSymbols) and, under inj into KItem, by Matcher::may_be_injected_from (DifferentSorts)",
+    },
+    BlockedRow {
+        row: FLOAT_ABS_ZERO,
+        problem: "float.rs evaluates absFloat of +0.0 and -0.0 to +0.0 (KFloat::abs clears the sign bit) at binary32 and binary64, and builtin::chosen_value has no FLOAT.abs arm, so it is unmarked in every mode where the pending row has no reading; at any other format it is the ArgumentOutOfRange refusal",
+    },
+];
+
+/// The disposition krust states at `row`, if the table has one.
+pub fn disposition(row: &str) -> Option<&'static RowDisposition> {
+    DISPOSITIONS.iter().find(|entry| entry.row == row)
+}
+
+/// What is wrong with a disposition table against a row set.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum DispositionProblem {
+    /// A row of the set with no disposition.
+    Missing(String),
+    /// A disposition naming no row of the set.
+    UnknownRow(String),
+    /// A row with two or more dispositions.
+    Duplicate(String),
+    /// A disposition whose token is `differs`.
+    Differs(String),
+    /// A disposition whose token is none of the four.
+    UnknownToken { row: String, token: String },
+    /// A disposition whose reason is empty or longer than one line.
+    Reason(String),
+    /// A `refuses` row that no refusal names ([`refusal_rows`]).
+    RefusalNamesNoRow(String),
+}
+
+/// The problems of `table` against the row set `rows`: every row of `rows` has exactly one
+/// disposition, every disposition names a row of `rows`, its token is one of `follows`,
+/// `refuses`, `weaker`, `n/a` (never `differs`), its reason is one non-empty line, and a
+/// `refuses` row is named by some refusal ([`refusal_rows`]).
+///
+/// A row of `blocked` stands in for a disposition: it counts as the row's one entry, must name a
+/// row of `rows`, and must state its problem in one line.
+pub fn disposition_problems(
+    rows: &[&str],
+    table: &[RowDisposition],
+    blocked: &[BlockedRow],
+) -> Vec<DispositionProblem> {
+    let mut problems = Vec::new();
+    for row in rows {
+        let entries = table.iter().filter(|entry| entry.row == *row).count()
+            + blocked.iter().filter(|entry| entry.row == *row).count();
+        match entries {
+            0 => problems.push(DispositionProblem::Missing((*row).to_owned())),
+            1 => {}
+            _ => problems.push(DispositionProblem::Duplicate((*row).to_owned())),
+        }
+    }
+    for entry in blocked {
+        if !rows.contains(&entry.row) {
+            problems.push(DispositionProblem::UnknownRow(entry.row.to_owned()));
+        }
+        if entry.problem.trim().is_empty() || entry.problem.contains('\n') {
+            problems.push(DispositionProblem::Reason(entry.row.to_owned()));
+        }
+    }
+    for entry in table {
+        if !rows.contains(&entry.row) {
+            problems.push(DispositionProblem::UnknownRow(entry.row.to_owned()));
+        }
+        match Disposition::parse(entry.krust) {
+            Ok(Disposition::Refuses)
+                if !REFUSALS.iter().any(|(_, named)| named.contains(&entry.row))
+                    && !LOAD_REFUSALS.contains(&entry.row) =>
+            {
+                problems.push(DispositionProblem::RefusalNamesNoRow(entry.row.to_owned()));
+            }
+            Ok(_) => {}
+            Err(DispositionTokenError::Differs) => {
+                problems.push(DispositionProblem::Differs(entry.row.to_owned()));
+            }
+            Err(DispositionTokenError::Unknown(token)) => {
+                problems.push(DispositionProblem::UnknownToken {
+                    row: entry.row.to_owned(),
+                    token,
+                });
+            }
+        }
+        if entry.reason.trim().is_empty() || entry.reason.contains('\n') {
+            problems.push(DispositionProblem::Reason(entry.row.to_owned()));
+        }
+    }
+    problems
+}
+
+/// The row a recorded implementation-chosen value of class `class` at `hook` names: a class
+/// names its own row, except `order` and `item` (collection-member-order) and `outside-domain`,
+/// whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
+/// row for: a hook a definition's own table serves outside krust's default table.
+pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
+    Some(match class {
+        ChosenClass::Order | ChosenClass::Item => "collection-member-order",
+        ChosenClass::FloatDestination => FLOAT_DESTINATION,
+        ChosenClass::NanSign => NAN_SIGN,
+        ChosenClass::LetterCase => LETTER_CASE,
+        ChosenClass::SignedZero => SIGNED_ZERO,
+        ChosenClass::FreshName => FRESH_NAME,
+        ChosenClass::EffectOrder => EFFECT_ORDER,
+        ChosenClass::FreshAssociation => FRESH_ASSOCIATION,
+        ChosenClass::FloatRounding => FLOAT_ROUNDING,
+        ChosenClass::OutsideDomain => return outside_domain_row(hook),
+    })
+}
+
+/// The row of an `outside-domain` value of `hook` (`builtin::chosen_value`'s sites and the
+/// default table's entries that declare the class).
+fn outside_domain_row(hook: &str) -> Option<&'static str> {
+    Some(match hook {
+        "STRING.substr" => SUBSTR_OFF_RANGE,
+        "STRING.find" | "STRING.rfind" => FIND_START_OFF_RANGE,
+        "STRING.string2int" => STRING_TO_INT_OFF_SYNTAX,
+        "STRING.string2base" | "STRING.base2string" => RADIX_CONVERSION_OFF_DOMAIN,
+        "STRING.string2token" => STRING_TO_TOKEN_NO_ELEMENT,
+        "BYTES.decodeBytes" => DECODE_BYTES_UNDECODABLE,
+        "FLOAT.root" => FLOAT_ROOT_OFF_DOMAIN,
+        "KRYPTO.ecdsaPubKey" | "KRYPTO.ecdsaRecover" | "SECP256K1.ecdsaRecover" => ECDSA_OFF_DOMAIN,
+        "KRYPTO.bn128add" | "KRYPTO.bn128mul" | "KRYPTO.bn128ate" => BN128_OFF_DOMAIN,
+        _ => return None,
+    })
+}
+
+/// The hooks without an evaluator whose refusal on values names rows, and the rows: each row's
+/// point is an application of the hook (or, for a namespace `NS.`, of a hook of the namespace)
+/// off its described arguments. The refusal itself is no reading of the rows, and krust refuses
+/// the in-domain applications too, for want of an evaluator. A `RangeMap` value is itself an
+/// application of a `RANGEMAP` hook, and which one a step refuses first depends on the value's
+/// shape (`rangeLookup(.RangeMap, K)` is refused at `RANGEMAP.unit`), so every `RANGEMAP`
+/// refusal names both of the namespace's rows.
+const REFUSALS: &[(&str, &[&str])] = &[
+    ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
+    ("STRING.replace", &["replace-negative-count"]),
+    (
+        "BYTES.memset",
+        &[
+            "memset-bounds",
+            "memset-value-range",
+            "bytes-negative-start",
+        ],
+    ),
+    ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
+    ("FLOAT.minValue", &[FLOAT_MIN_VALUE_OFF_DOMAIN]),
+    (
+        "RANGEMAP.",
+        &["rangemap-off-domain", RANGEMAP_IMPROPER_RANGE],
+    ),
+];
+
+/// The registry row of an equation whose marks state `owise` beside another number.
+pub const EQUATION_OWISE_BESIDE_PRIORITY: &str = "equation-owise-beside-priority";
+
+/// The registry row of an axiom whose priority attribute states no decimal numeral of digits
+/// only.
+pub const PRIORITY_NOT_A_NUMERAL: &str = "priority-not-a-numeral";
+
+/// The rows a load refusal names, outside the hooks: an equation whose marks state `owise`
+/// beside another number is refused at load naming [`EQUATION_OWISE_BESIDE_PRIORITY`]
+/// (`rule::AxiomError::EquationSeveralNumbers`), and an axiom whose priority attribute states no
+/// decimal numeral of digits only naming [`PRIORITY_NOT_A_NUMERAL`]
+/// (`rule::AxiomError::PriorityNotANumeral`).
+const LOAD_REFUSALS: &[&str] = &[EQUATION_OWISE_BESIDE_PRIORITY, PRIORITY_NOT_A_NUMERAL];
+
+/// The rows the unsupported-hook refusal of `hook` names ([`REFUSALS`]); empty for a hook whose
+/// refusal is about capability alone.
+pub fn refusal_rows(hook: &str) -> &'static [&'static str] {
+    REFUSALS
+        .iter()
+        .find(|(refused, _)| {
+            *refused == hook || (refused.ends_with('.') && hook.starts_with(refused))
+        })
+        .map_or(&[], |(_, rows)| rows)
+}
+
+/// The text of the unsupported-hook refusal of `hook` for `reason`: the reason's own text, and,
+/// for a hook without an evaluator whose off-domain points are rows, those rows, which the
+/// refusal takes no reading of.
+pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
+    let rows = refusal_rows(hook);
+    match reason {
+        UnsupportedHookReason::NotImplemented if !rows.is_empty() => format!(
+            "{reason}; krust refuses rather than reads the registry row {}, whose points are such applications off their described arguments",
+            rows.join(", ")
+        ),
+        _ => reason.to_string(),
+    }
+}
+
+/// The problems of a conformance run's `readings.tsv` (`scripts/conformance-ratchet.sh`):
+/// `<log>\t<parameter>\t<reading>` lines, one per distinct pair a krust run warned it took.
+/// Each line must have three fields, its parameter must be a registry row ([`PARAMETERS`]; a
+/// pending row is none, since it has no readings yet) and its reading one of that row's
+/// entry's readings. Empty lines are allowed; nothing else.
+pub fn readings_tsv_problems(text: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let number = index + 1;
+        if line.is_empty() {
+            continue;
+        }
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [_, parameter, reading] = fields.as_slice() else {
+            problems.push(format!(
+                "line {number}: expected 3 tab-separated fields, found {}",
+                fields.len()
+            ));
+            continue;
+        };
+        match Parameter::named(parameter) {
+            None if pending(parameter).is_some() => problems.push(format!(
+                "line {number}: {parameter} is a pending row, which no run reads"
+            )),
+            None => problems.push(format!("line {number}: {parameter} names no registry row")),
+            Some(named) if !named.readings.contains(reading) => problems.push(format!(
+                "line {number}: {reading} is no reading of {parameter} ({})",
+                named.entry
+            )),
+            Some(_) => {}
+        }
+    }
+    problems
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rows() -> Vec<&'static str> {
+        known_rows().collect()
+    }
+
+    #[test]
+    fn the_table_states_a_disposition_at_every_known_row_and_no_other() {
+        assert_eq!(
+            disposition_problems(&rows(), DISPOSITIONS, BLOCKED),
+            Vec::new()
+        );
+    }
+
+    /// Each mutant of the table fails for its own cause; the real table is the contrast above.
+    #[test]
+    fn a_missing_unknown_or_differing_disposition_is_a_problem_naming_its_cause() {
+        let known = rows();
+        let without: Vec<RowDisposition> = DISPOSITIONS
+            .iter()
+            .copied()
+            .filter(|entry| entry.row != NAN_SIGN)
+            .collect();
+        assert_eq!(
+            disposition_problems(&known, &without, BLOCKED),
+            vec![DispositionProblem::Missing(NAN_SIGN.to_owned())]
+        );
+
+        let mut unknown = DISPOSITIONS.to_vec();
+        unknown.push(row("no-such-row", "follows", "a reason"));
+        assert_eq!(
+            disposition_problems(&known, &unknown, BLOCKED),
+            vec![DispositionProblem::UnknownRow("no-such-row".to_owned())]
+        );
+
+        let differs: Vec<RowDisposition> = DISPOSITIONS
+            .iter()
+            .map(|entry| {
+                if entry.row == NAN_SIGN {
+                    row(NAN_SIGN, "differs", entry.reason)
+                } else {
+                    *entry
+                }
+            })
+            .collect();
+        assert_eq!(
+            disposition_problems(&known, &differs, BLOCKED),
+            vec![DispositionProblem::Differs(NAN_SIGN.to_owned())]
+        );
+
+        let unread: Vec<RowDisposition> = DISPOSITIONS
+            .iter()
+            .map(|entry| {
+                if entry.row == NAN_SIGN {
+                    row(NAN_SIGN, "refuses", entry.reason)
+                } else {
+                    *entry
+                }
+            })
+            .collect();
+        assert_eq!(
+            disposition_problems(&known, &unread, BLOCKED),
+            vec![DispositionProblem::RefusalNamesNoRow(NAN_SIGN.to_owned())]
+        );
+
+        // A blocked row stands in for its disposition: without it the row is missing, and
+        // beside a disposition it is a duplicate.
+        let blocked = BLOCKED[0].row;
+        assert_eq!(
+            disposition_problems(&known, DISPOSITIONS, &BLOCKED[1..]),
+            vec![DispositionProblem::Missing(blocked.to_owned())]
+        );
+        let mut both = DISPOSITIONS.to_vec();
+        both.push(row(blocked, "follows", "a reason"));
+        assert_eq!(
+            disposition_problems(&known, &both, BLOCKED),
+            vec![DispositionProblem::Duplicate(blocked.to_owned())]
+        );
+    }
+
+    #[test]
+    fn every_class_but_outside_domain_names_a_known_row_whatever_the_hook() {
+        for class in [
+            ChosenClass::Order,
+            ChosenClass::Item,
+            ChosenClass::FloatDestination,
+            ChosenClass::NanSign,
+            ChosenClass::LetterCase,
+            ChosenClass::SignedZero,
+            ChosenClass::FreshName,
+            ChosenClass::EffectOrder,
+            ChosenClass::FreshAssociation,
+            ChosenClass::FloatRounding,
+        ] {
+            let named = chosen_row("ANY.hook", class).expect("a class names its row");
+            assert!(is_known_row(named), "{class:?}: {named}");
+            // A class of its own row is spelled as the row, so a warning naming the class
+            // names the row.
+            if !matches!(class, ChosenClass::Order | ChosenClass::Item) {
+                assert_eq!(named, class.name(), "{class:?}");
+            }
+        }
+        assert_eq!(
+            chosen_row("MAP.keys_list", ChosenClass::Order),
+            Some("collection-member-order")
+        );
+        assert_eq!(
+            chosen_row("SET.choice", ChosenClass::Item),
+            Some("collection-member-order")
+        );
+    }
+
+    /// Every hook `builtin::chosen_value` classifies outside-domain names its row; a hook no
+    /// site classifies so names none.
+    #[test]
+    fn an_outside_domain_value_names_its_hooks_row() {
+        for (hook, expected) in [
+            ("STRING.substr", SUBSTR_OFF_RANGE),
+            ("STRING.find", FIND_START_OFF_RANGE),
+            ("STRING.rfind", FIND_START_OFF_RANGE),
+            ("STRING.string2int", STRING_TO_INT_OFF_SYNTAX),
+            ("STRING.string2base", RADIX_CONVERSION_OFF_DOMAIN),
+            ("STRING.base2string", RADIX_CONVERSION_OFF_DOMAIN),
+            ("STRING.string2token", STRING_TO_TOKEN_NO_ELEMENT),
+            ("BYTES.decodeBytes", DECODE_BYTES_UNDECODABLE),
+            ("FLOAT.root", FLOAT_ROOT_OFF_DOMAIN),
+        ] {
+            assert_eq!(
+                chosen_row(hook, ChosenClass::OutsideDomain),
+                Some(expected),
+                "{hook}"
+            );
+        }
+        // base2string's letter digits are its own row, told apart by class.
+        assert_eq!(
+            chosen_row("STRING.base2string", ChosenClass::LetterCase),
+            Some(LETTER_CASE)
+        );
+        assert_eq!(
+            chosen_row("STRING.length", ChosenClass::OutsideDomain),
+            None
+        );
+    }
+
+    /// Every entry of the default table that declares a chosen class names a row.
+    #[test]
+    fn every_default_table_hook_with_a_chosen_class_names_a_known_row() {
+        let table = crate::hook_table::default_table();
+        let mut declared = Vec::new();
+        for name in crate::hook_table::default_table_names() {
+            let served = table.lookup(name).expect("a default table name is served");
+            if served.entry().chosen_classes.is_empty() {
+                continue;
+            }
+            declared.push(name);
+            let named = chosen_row(name, ChosenClass::OutsideDomain)
+                .unwrap_or_else(|| panic!("{name} declares a chosen class and names no row"));
+            assert!(is_known_row(named), "{name}: {named}");
+        }
+        #[cfg(feature = "krypto")]
+        assert!(declared.contains(&"KRYPTO.bn128add"), "{declared:?}");
+    }
+
+    #[test]
+    fn a_refusal_names_its_rows_only_for_a_hook_without_an_evaluator_that_has_them() {
+        let refusal = refusal_text("LIST.fill", &UnsupportedHookReason::NotImplemented);
+        assert!(
+            refusal.contains("list-off-range, list-fill-negative-length"),
+            "{refusal}"
+        );
+        // A hook without an evaluator whose refusal is about capability alone.
+        let capability = refusal_text("LIST.push", &UnsupportedHookReason::NotImplemented);
+        assert_eq!(
+            capability,
+            UnsupportedHookReason::NotImplemented.to_string()
+        );
+        // Another reason at a hook with rows names none: the rows are about the missing
+        // evaluator's points only.
+        let other = UnsupportedHookReason::ArgumentOutOfRange {
+            detail: "a detail".to_owned(),
+        };
+        assert_eq!(refusal_text("LIST.fill", &other), "a detail");
+        assert_eq!(refusal_rows("FLOAT.rem"), &[FLOAT_REM_OFF_DOMAIN]);
+        assert_eq!(
+            refusal_rows("FLOAT.minValue"),
+            &[FLOAT_MIN_VALUE_OFF_DOMAIN]
+        );
+        // Every RANGEMAP hook, the unit a value's shape may make refused first included.
+        for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.lookup"] {
+            assert_eq!(
+                refusal_rows(hook),
+                &["rangemap-off-domain", RANGEMAP_IMPROPER_RANGE],
+                "{hook}"
+            );
+        }
+        // A namespace key matches no other namespace's hook.
+        assert!(refusal_rows("RANGEMAPX.unit").is_empty());
+        assert!(refusal_rows("FLOAT.add").is_empty());
+        for (hook, named) in REFUSALS {
+            for name in *named {
+                assert!(is_known_row(name), "{hook}: {name}");
+            }
+        }
+    }
+
+    #[test]
+    fn readings_tsv_lines_name_registry_rows_and_their_readings() {
+        let good = "a/b.krust.log\tlist-off-range\tno-value\n\nc.krust.stderr\tint-pow-negative\tinteger-power\n";
+        assert_eq!(readings_tsv_problems(good), Vec::<String>::new());
+        assert_eq!(
+            readings_tsv_problems("x\tno-such-row\tno-value\n"),
+            vec!["line 1: no-such-row names no registry row".to_owned()]
+        );
+        assert_eq!(
+            readings_tsv_problems("x\tnan-sign\tsome-value\n"),
+            vec!["line 1: nan-sign is a pending row, which no run reads".to_owned()]
+        );
+        assert_eq!(
+            readings_tsv_problems("x\tlist-off-range\tresidue\n"),
+            vec![
+                "line 1: residue is no reading of list-off-range (kk:t356-list-off-range)"
+                    .to_owned()
+            ]
+        );
+        assert_eq!(
+            readings_tsv_problems("x\tlist-off-range\n"),
+            vec!["line 1: expected 3 tab-separated fields, found 2".to_owned()]
+        );
+    }
+}

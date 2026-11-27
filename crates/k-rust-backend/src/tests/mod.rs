@@ -11,6 +11,7 @@ mod domain_values;
 mod externalize;
 pub(crate) mod generators;
 mod guards;
+mod left_out_errata;
 mod matching;
 mod matching_oracle;
 mod parametric_subsorts;

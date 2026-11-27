@@ -1561,22 +1561,26 @@ fn end_line(semantics: &Semantics, report: &RunReport) -> Result<EndLine, Failur
 ///
 /// A run that ended at a declared end is named by the end's class, `finished` or `refused`, in
 /// place of `stuck`, with the end's item and a refused end's reason; one that ended where no rule
-/// applies and no declared end holds stays `stuck`, at no declared end.
+/// applies and no declared end holds stays `stuck`, at no declared end. Where several refused
+/// ends hold, each is a refusal of its own (its end and its reason), so the clause names every
+/// one, in the definition's order ([`RunReport::refusals`]), and not the first alone.
 /// Every other run, and every run of a definition that declares no end, keeps its halt word and
 /// has no clause.
 fn declared_end_words(report: &RunReport) -> (&'static str, String) {
     declared_end_clause(
         report.halt,
         report.end.as_ref(),
+        &report.refusals,
         report.end_undecided.as_ref(),
     )
 }
 
-/// [`declared_end_words`] of a run that ended `halt`, at the declared end `end` or with
-/// `undecided` left undecided.
+/// [`declared_end_words`] of a run that ended `halt`, at the declared end `end` (or at each of
+/// `refusals`, where two or more refused ends hold) or with `undecided` left undecided.
 pub(super) fn declared_end_clause(
     halt: Halt,
     end: Option<&krs_exec::RunEnd>,
+    refusals: &[krs_exec::RunEnd],
     undecided: Option<&krs_exec::EndUndecided>,
 ) -> (&'static str, String) {
     if let Some(undecided) = undecided {
@@ -1592,6 +1596,23 @@ pub(super) fn declared_end_clause(
                     "a larger --view-budget does not decide it"
                 }
             ),
+        );
+    }
+    if refusals.len() > 1 {
+        let each = refusals
+            .iter()
+            .map(|refusal| {
+                let item = refusal.item.as_deref().unwrap_or_default();
+                match &refusal.reason {
+                    Some(reason) => format!("`{item}`: `{}`", reason.text),
+                    None => format!("`{item}`"),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        return (
+            DeclaredClass::Refused.as_str(),
+            format!(", at several refused ends, each its own refusal: {each}"),
         );
     }
     let Some(end) = end else {
@@ -2271,6 +2292,21 @@ pub(super) fn write_difference(output: &mut String, head: &str, difference: &Dif
                 }
                 if let Some(reason) = &declared.reason {
                     let _ = write!(text, ", reason `{}`", reason.text);
+                }
+                // Several refusals, each stated, in the definition's order.
+                if !declared.refusals.is_empty() {
+                    let each = declared
+                        .refusals
+                        .iter()
+                        .map(|refusal| match (&refusal.end, &refusal.reason) {
+                            (Some(item), Some(reason)) => format!("`{item}` `{}`", reason.text),
+                            (Some(item), None) => format!("`{item}`"),
+                            (None, Some(reason)) => format!("`{}`", reason.text),
+                            (None, None) => "a refusal".to_owned(),
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let _ = write!(text, ", refusals {each}");
                 }
             }
             text

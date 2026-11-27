@@ -1115,7 +1115,9 @@ fn rejects_malformed_concrete_bn128_pairing_arguments() {
 
 fn function_symbol(name: &str, argument_sorts: Vec<Sort>, result_sort: &str) -> Arc<Symbol> {
     let mut symbol = Symbol::constructor(name, argument_sorts, Sort::simple(result_sort));
-    symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+    symbol
+        .attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Partial));
     Arc::new(symbol)
 }
 

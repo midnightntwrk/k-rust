@@ -712,13 +712,11 @@ impl Definition {
             let attributes = match symbol.kind {
                 Kind::Constructor => "constructor{}(), functional{}(), injective{}()".to_owned(),
                 Kind::Head {
-                    value_production,
-                    total,
+                    value_production, ..
                 } => {
+                    // `anywhere{}()` states no fact: a total head's one value is the written
+                    // sentence emitted after its declaration.
                     let mut attributes = "anywhere{}()".to_owned();
-                    if total {
-                        attributes.push_str(", total{}()");
-                    }
                     if value_production {
                         attributes.push_str(", value-production{}()");
                     }
@@ -756,6 +754,24 @@ impl Definition {
                 sort_kore(&symbol.result)
             )
             .unwrap();
+            if let Kind::Head { total: true, .. } = symbol.kind {
+                // Every application of a total head has exactly one value: the one-value
+                // sentence at the head's sorts.
+                let result = sort_kore(&symbol.result);
+                writeln!(
+                    source,
+                    "axiom{{R}} \\exists{{R}}(Val:{result}, \\equals{{{result}, R}}({}{{}}({}), Val:{result})) []",
+                    symbol.name,
+                    symbol
+                        .arguments
+                        .iter()
+                        .enumerate()
+                        .map(|(index, sort)| format!("X{index}:{}", sort_kore(sort)))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                )
+                .unwrap();
+            }
         }
         for (index, equation) in self.equations.iter().enumerate() {
             source.push_str(&self.equation_kore(index, equation));

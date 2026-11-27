@@ -11,7 +11,7 @@
 # checks that each row is refused with exactly its text.
 
 [renamed."FLOW.toml"]
-"implementation.protocol" = "removed: kink speaks one protocol, `kink-implementation/5`; remove the key"
+"implementation.protocol" = "removed: kink speaks one protocol, `kink-implementation/6`; remove the key"
 "implementation.difference" = "is `[[waiver]]` with `check = \"view\"`, `implementation`, `program`, `view`, `cites` and `reason`"
 "coverage.argued" = "is `[[waiver]]` with `check = \"obligation\"`, `item`, `invariant`, `cites` and `reason` (was `argument`)"
 "spec.gap" = "is `[[waiver]]` with `check = \"expectation\"`, `program`, `reaches` (the expectation keys), `cites` and `reason`"
@@ -34,7 +34,7 @@ main_module = "CALC"
 file = "FLOW.toml"
 path = "waiver[]"
 meaning = "A waiver: a recorded, reasoned acceptance of one determination of `check` that does not hold, with what it cites; each check takes its own keys."
-keys = ["check", "program", "reaches", "item", "invariant", "implementation", "view", "mutation", "apart", "cites", "reason", "ticket"]
+keys = ["check", "program", "reaches", "item", "invariant", "implementation", "view", "mutation", "while_waived", "apart", "cites", "reason", "ticket"]
 refused_at = "waiver[0].zz_unknown"
 probe = '''
 [spec]

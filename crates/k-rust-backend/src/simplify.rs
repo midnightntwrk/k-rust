@@ -175,7 +175,7 @@ use crate::{
     stop::{self, Layered, Stoppable, Unwind},
     substitution::{Substitution, compose, substitute, substitution_binding},
     term::{
-        DomainKind, FunctionType, Symbol, SymbolType, Term, TermKind, Variable, VariableKind,
+        DomainKind, Symbol, Term, TermKind, Variable, VariableKind,
         head::{
             CertifiedOnly, Head, NormalFormCertificate, RootComparison, classify_value,
             compare_roots,
@@ -342,7 +342,7 @@ fn is_total_application(term: &Term) -> bool {
     matches!(
         term.kind(),
         TermKind::Application { symbol, .. }
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+            if symbol.attributes.is_total_function()
     )
 }
 
@@ -825,10 +825,7 @@ fn occurs_under_total_context(term: &Term, subject: &Term) -> bool {
     match term.kind() {
         TermKind::Application {
             symbol, arguments, ..
-        } => {
-            symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
-                && arguments.iter().any(occurs)
-        }
+        } => !symbol.attributes.owes_definedness() && arguments.iter().any(occurs),
         TermKind::Injection { term, .. } => occurs(term),
         TermKind::And(left, right) => occurs(left) || occurs(right),
         TermKind::Map { entries, rest, .. } => {
@@ -5022,7 +5019,7 @@ fn defers_uncomputed(
 ) -> bool {
     !definition.is_impure(&symbol.name)
         && !hook.starts_with("IO.")
-        && (symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+        && (symbol.attributes.is_total_function()
             || matches!(reason, UnsupportedHookReason::NotImplemented))
 }
 
@@ -5102,7 +5099,7 @@ fn uncomputed_refusal(
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
     matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
         || matches!(term.kind(), TermKind::Application { symbol, .. }
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total))
+            if symbol.attributes.is_total_function())
 }
 
 /// What a run reads of a term that a condition or a state carries: its value, or only its
@@ -5213,7 +5210,7 @@ fn push_predicate_terms(
     match predicate {
         Predicate::Ceil(term) => {
             let total = matches!(term.kind(), TermKind::Application { symbol, .. }
-                if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total));
+                if symbol.attributes.is_total_function());
             if !total
                 && crate::builtin::evaluated_definedness(definition, term)?
                     .map_err(SimplificationError::of_builtin)?
@@ -6528,7 +6525,8 @@ fn match_predicate(
         MatchResult::Undecided(
             UndecidedReason::Subsorting(_)
             | UndecidedReason::OpenSorts(..)
-            | UndecidedReason::HooklessLiteral,
+            | UndecidedReason::HooklessLiteral
+            | UndecidedReason::UnstatedFact(_),
         )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,
     }
@@ -14473,6 +14471,11 @@ mod tests {
     /// left as the membership.
     #[test]
     fn membership_in_a_set_of_written_elements_is_equality_with_one_of_them() {
+        // `SortSet` declares its element at `SortInt`, not `KItem`, so it is no library Set
+        // (`SetSortKind::Other`): the definedness of `S` (its elements pairwise different) is
+        // the reading `hook-carries` of hook-at-declared-sort, which a default-mode scope takes,
+        // recording it (`definedness::repeat_reading_stated`).
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let source = r#"[]
             module MAIN
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -14551,6 +14554,13 @@ mod tests {
         assert_eq!(
             membership(k, &open, true),
             vec![Predicate::Term(open_membership)]
+        );
+        assert_eq!(
+            scope.readings(),
+            vec![crate::open_point::ParameterReading::of(
+                crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+                crate::open_point::HOOK_CARRIES,
+            )]
         );
     }
 
@@ -15579,6 +15589,7 @@ mod condition_memo_tests {
                     label: None,
                     origin: None,
                     claims_defined_result: false,
+                    binds_set_variable: false,
                 }),
                 Dependence::default(),
             ))

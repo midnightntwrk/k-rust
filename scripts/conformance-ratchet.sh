@@ -372,10 +372,13 @@ driver_args=(
   "${previous_results_args[@]}"
   --cases "${selected[@]}"
 )
-# Every krust run and proof the driver spawns reads KCore's parameters strictly: it stops at a step
-# depending on one, taking no reading of it (krust reads KRUST_READING_MODE when no
-# --strict-readings is given; the driver passes the environment on).
-export KRUST_READING_MODE=strict
+# Gates compare decided answers: every krust run and proof the driver spawns reads KCore's
+# parameters in the default mode, so a step depending on a decided parameter takes its default
+# reading and krust warns which one, and a step depending on an undecided one still stops there,
+# naming open(<parameter>) (krust reads KRUST_READING_MODE when no --strict-readings is given; the
+# driver passes the environment on). Exported so that an inherited KRUST_READING_MODE=strict does
+# not make the gate strict again. The readings taken are recorded below from the driver's logs.
+export KRUST_READING_MODE=default
 driver_command=("$driver")
 if [[ "$driver" == *.py ]]; then
   driver_command=(python3 "$driver")
@@ -398,6 +401,38 @@ fi
 [[ -f "$results" ]] || die "conformance driver did not produce results: $results"
 
 python3 "$summarize" "$results" "$run_dir/summary.md"
+
+# The readings the run's krust executions took, recorded from krust's own warnings in the driver's
+# step logs and standard-error files ("the run took the reading R of the open parameter P, its
+# default; ...", and kprove's "the proof of claim C took the reading R of ..."), one
+# `<log>\t<parameter>\t<reading>` line per distinct pair. It reads krust's diagnostic text, which
+# names registry identifiers only; nothing of K or KORE is read. A failure here only loses the
+# record, never the run.
+python3 - "$logs" "$run_dir/readings.tsv" <<'PY' || echo "warning: the readings of this run were not recorded" >&2
+import pathlib, re, sys
+logs, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+warning = re.compile(
+    r"^warning: .*? took the reading ([a-z0-9-]+) of the open parameter ([a-z0-9-]+)[,;]", re.M
+)
+rows = set()
+if logs.is_dir():
+    for path in sorted(p for p in logs.rglob("*.krust*") if p.is_file() and p.suffix in (".log", ".stderr")):
+        for reading, parameter in warning.findall(path.read_text(errors="replace")):
+            rows.add((str(path.relative_to(logs)), parameter, reading))
+out.write_text("".join(f"{log}\t{parameter}\t{reading}\n" for log, parameter, reading in sorted(rows)))
+counts = {}
+for _, parameter, reading in rows:
+    counts[f"{parameter}={reading}"] = counts.get(f"{parameter}={reading}", 0) + 1
+summary = ", ".join(f"{pair} ({count})" for pair, count in sorted(counts.items())) or "none"
+print(f"[conformance] readings taken (per step log, {out}): {summary}")
+PY
+# Every reading recorded names a registry row and one of its readings
+# (k_rust_backend::registry_rows::readings_tsv_problems); a reading that names none fails the
+# ratchet after the log is appended, as the critical-pair gate does.
+readings_status=0
+if [[ -f "$run_dir/readings.tsv" ]]; then
+  "$krust" check-readings "$run_dir/readings.tsv" || readings_status=$?
+fi
 wall_seconds=$(sed -n 's/^wall_seconds = //p' "$run_dir/driver.meta.toml")
 peak_rss_mib=$(sed -n 's/^peak_rss_mib = //p' "$run_dir/driver.meta.toml")
 [[ "$wall_seconds" =~ ^[0-9]+([.][0-9]+)?$ ]] || die "measurement has no wall_seconds"
@@ -445,5 +480,9 @@ if ((${#value_contract_cases[@]})); then
 fi
 if ((append_status != 0)); then
   exit "$append_status"
+fi
+if ((readings_status != 0)); then
+  echo "error: a reading in $run_dir/readings.tsv names no registry row or no reading of its row" >&2
+  exit "$readings_status"
 fi
 exit "$value_contract_status"

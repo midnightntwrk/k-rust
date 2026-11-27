@@ -453,7 +453,10 @@ impl Signature {
             Arc::new(symbol)
         };
         let mut g = Symbol::constructor("g", vec![exp_sort()], int_sort());
-        g.attributes.symbol_type = SymbolType::Function(crate::term::FunctionType::Total);
+        g.attributes
+            .set_symbol_type(crate::term::SymbolType::Function(
+                crate::term::FunctionType::Total,
+            ));
         let mut graph = SortGraph::default();
         for sort in [
             "SortKVar", "SortVal", "SortInt", "SortMap", "SortList", "SortSet",

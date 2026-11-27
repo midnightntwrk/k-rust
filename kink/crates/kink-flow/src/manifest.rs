@@ -904,6 +904,14 @@ pub struct SpecGap {
 /// it nothing to accept; a row with no verdict leaves it not-waived, with the row's own status.
 /// It is the opposite claim of a mutation's `expect = "survive"`, a control no corpus should
 /// kill, so a mutation that states `expect` takes no waiver.
+///
+/// A waiver that names programs in `while_waived` rests on their waived expectations: a waived
+/// program counts towards no kill (`crate::expect::refutes`), so the case that would kill the
+/// mutant cannot until its expectation is restored. Such a waiver accepts a survival only while
+/// each of them still has a `[[waiver]] check = "expectation"` in the flow; otherwise a survivor
+/// would stay waived after the ground it was waived on is gone, unseen. So a `survived` row whose
+/// waiver names a program without one makes the waiver lapse (status 1, `expectation-restored`),
+/// and the survivor is unaccounted again ([`crate::report::implied_expectation`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MutationWaiver {
     /// `mutation`: the row id `run` gives the mutation (`<stem>/<id>` for a list directory).
@@ -916,6 +924,31 @@ pub struct MutationWaiver {
     /// `ticket`: the work that would make the waiver lapse, one whole name kink never parses,
     /// or `None`.
     pub ticket: Option<String>,
+    /// `while_waived`: the programs whose waived expectations the survival rests on, each as an
+    /// expectation waiver writes its `program` (a program id), in the order written; empty when
+    /// the key is not written. `run` reads them against the flow's expectation waivers on every
+    /// run, so they are no state: a waiver whose program has none lapses, whether the
+    /// expectation waiver was removed or the id names no program at all.
+    pub while_waived: Vec<String>,
+}
+
+impl MutationWaiver {
+    /// The programs of `while_waived` that have no `[[waiver]] check = "expectation"` among
+    /// `programs` (a flow's, [`FlowManifest::programs`]), in the order written: each matched as
+    /// the expectation waiver matches its `program`, by the program's id. Nonempty, the waiver
+    /// accepts no survival ([`crate::report::implied_expectation`]).
+    #[must_use]
+    pub fn restored<'w>(&'w self, programs: &[Program]) -> Vec<&'w str> {
+        self.while_waived
+            .iter()
+            .filter(|named| {
+                !programs
+                    .iter()
+                    .any(|program| program.id == **named && program.expect_for.gap.is_some())
+            })
+            .map(String::as_str)
+            .collect()
+    }
 }
 
 /// A case's `provenance`, `{ found_by, reason }`: which tool or person found the case, and why it

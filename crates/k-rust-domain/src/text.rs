@@ -218,8 +218,10 @@ impl<'a> MIntLiteral<'a> {
 /// (`domains.md`, "MInt"), gives an element to every value the width holds, read as unsigned or
 /// as two's complement (`-1p8` and `255p8` are one pattern), and none to a value it cannot hold
 /// (`256p8`, `-129p8`, `0377p8`, leading zeros being a decimal's): which pattern such a literal
-/// names is open (class `literal`, the backend's `builtin::ChosenClass::Literal`); k-rust's is the residue modulo `2^W`. `false`
-/// for a text that is no literal of a width the backend computes, which the load refuses or
+/// names is open: the registry row mint-literal-out-of-range (kk:t427-mint-literal-width,
+/// the backend's `open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE`), whose default reading
+/// `residue` (modulo `2^W`) a default-mode run takes and records, and at which a strict run stops.
+/// `false` for a text that is no literal of a width the backend computes, which the load refuses or
 /// which names no element (a width beyond `u64`, which every literal's value fits, included).
 pub fn mint_literal_open(text: &str, width: MIntWidth) -> bool {
     let MIntWidth::Bits(bits) = width else {

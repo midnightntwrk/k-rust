@@ -10,7 +10,9 @@
 //! - `view`: `implementation`, `program` and `view`, a view's verdict on one program;
 //! - `mutation`: `mutation`, the row id `run` gives a mutation the corpus does not kill yet. The
 //!   list is `run`'s, not the flow's, so `run` checks the id against it
-//!   ([`crate::mutation::MutationList::check_waivers`]);
+//!   ([`crate::mutation::MutationList::check_waivers`]); and optionally `while_waived`, the
+//!   programs whose waived expectations the survival rests on, which `run` reads against the
+//!   flow's expectation waivers on every run ([`super::MutationWaiver::while_waived`]);
 //! - the name of a `[[check]]` of the flow: `program`, a program of the flow, and `apart`, the
 //!   check's implementation subjects that give one value there while its other subjects give
 //!   another: one two-class partition, its one spelling the side without the specification, which
@@ -48,8 +50,9 @@ use toml::{Table, Value};
 pub enum WaiverOutcome {
     /// `waived`: the check does not hold, as the waiver states. Status 0.
     Waived,
-    /// `lapsed`: the waiver accepts nothing (the check holds, or the item is no obligation), so it
-    /// should go. Status 1, whether or not the check is required.
+    /// `lapsed`: the waiver accepts nothing (the check holds, or the item is no obligation, or a
+    /// mutation waiver's `while_waived` names a program whose expectation the flow no longer
+    /// waives), so it should go. Status 1, whether or not the check is required.
     Lapsed,
     /// `not-waived`: the check does not hold otherwise than the waiver states, or is
     /// inconclusive. The check's own status.
@@ -124,7 +127,7 @@ const CHECKS: &[(&str, &[&str])] = &[
     ("expectation", &["program", "reaches"]),
     ("obligation", &["item", "invariant"]),
     ("view", &["implementation", "program", "view"]),
-    ("mutation", &["mutation"]),
+    ("mutation", &["mutation", "while_waived"]),
 ];
 
 /// The keys of a waiver of a `[[check]]` of the flow.
@@ -241,6 +244,7 @@ pub(super) fn distribute(
                 "implementation",
                 "view",
                 "mutation",
+                "while_waived",
                 "apart",
                 "cites",
                 "reason",
@@ -634,13 +638,57 @@ fn mutation(
             format!("`{id}` is waived twice"),
         ));
     }
+    let while_waived = match entry.get("while_waived") {
+        None => Vec::new(),
+        Some(value) => while_waived(value, &join(prefix, "while_waived"))?,
+    };
     mutations.push(MutationWaiver {
         mutation: id,
         cites: cites.into_iter().next().unwrap_or_default(),
         reason,
         ticket,
+        while_waived,
     });
     Ok(())
+}
+
+/// A mutation waiver's `while_waived`, at `at`: a nonempty array of nonblank program ids, none
+/// twice, as written. Its shape alone is checked here: whether each names a program whose
+/// expectation the flow waives is `run`'s to judge on every run ([`MutationWaiver::while_waived`]),
+/// so that a waiver whose program has lost its expectation waiver, or never had one, lapses
+/// rather than refusing the manifest.
+fn while_waived(value: &Value, at: &str) -> Result<Vec<String>, ManifestError> {
+    let Value::Array(entries) = value else {
+        return Err(ManifestError::new(
+            at,
+            "expected a nonempty array of program ids",
+        ));
+    };
+    if entries.is_empty() {
+        return Err(ManifestError::new(
+            at,
+            "names no program: name the programs whose waived expectations the waiver rests on, \
+             or drop the key",
+        ));
+    }
+    let mut programs = Vec::<String>::new();
+    for (index, entry) in entries.iter().enumerate() {
+        let key = format!("{at}[{index}]");
+        let Value::String(program) = entry else {
+            return Err(ManifestError::new(key, "expected a string"));
+        };
+        if program.trim().is_empty() {
+            return Err(ManifestError::new(
+                key,
+                "is blank: name a program whose expectation the flow waives",
+            ));
+        }
+        if programs.contains(program) {
+            return Err(ManifestError::new(key, format!("names `{program}` twice")));
+        }
+        programs.push(program.clone());
+    }
+    Ok(programs)
 }
 
 #[cfg(test)]

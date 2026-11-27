@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c103-kerr-t100-parametric (README.md, "Controls";
+# KERR): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C103-KERR-T100-PARAMETRIC"
+argument = '''
+The text: c98-kerr-t100-unit-step's, with kk:t100-ctor-unit's (4)(b) sentence (kore.txt:26) written
+axiom{R} in place of axiom{}, its pattern unchanged. The start is plus(x, .E).
+The parametric variant. kk:t100-ctor-unit [ruling.kore] (4): "Each axiom carries no sort parameters
+(axiom{}, as written above) ... A parametric variant (an axiom with sort parameters, such as axiom{R},
+...) is outside the form: it is not this erratum, the form is never extended to it by analogy, and
+where a text holds one, its entry names it as a point on which this entry is silent." So the sentence
+is not left out by t100's id, and t100 is silent on it. No other entry rules it: it is no sentence
+of t35's or t446's form.
+The end. What the theory holds at plus with this sentence is a point no entry rules; reading it as
+written (a fact, plus's no confusion with itself) would decide it, and with t100 (2)'s law it would
+leave the text no model by t100 (3)'s steps. a8's ruling of 2026-11-27 (KERR-3) names the silence:
+kore.k answers unsupported("KK-ERRATUM-PARAMETRIC") (TICKETS.toml), whatever the start. The other
+sentences are c98's: :18 and :28 are (a)'s errata, left out; :20 a fact.
+What this control tells. Read as a fact, the parametric sentence gives c98's end {.E}; left out as an
+erratum, the same; so either misreading of the variant is told from the named silence.
+'''
+
+[[end]]
+unsupported = "KK-ERRATUM-PARAMETRIC"

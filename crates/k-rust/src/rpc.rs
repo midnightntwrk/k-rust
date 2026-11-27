@@ -47,6 +47,7 @@ use k_rust::backend::{
 };
 use k_rust::kore::{
     ast::Pattern as KorePattern, codec as kore_codec, json as kore_json, parser::parse_module,
+    validity::Violation,
 };
 use k_rust::names::WellKnownSymbol;
 use k_rust_backend::{
@@ -63,8 +64,8 @@ use k_rust_backend::{
     model::model_of,
     nesting,
     rewrite::{
-        AppliedRule, ExecutionBranchMode, ExecutionMode, ExecutionOptions, HaltReason, Pattern,
-        TraceKind, substitute_predicates,
+        AppliedRule, ExecutionBranchMode, ExecutionMode, ExecutionOptions, HaltReason,
+        IndeterminateReason, Pattern, TraceKind, UndecidedStep, substitute_predicates,
     },
     rule::{Predicate, RulePatternError, SentenceKey},
     session::{SessionError, module_id},
@@ -883,15 +884,42 @@ impl RpcService {
                     },
                     solver,
                 );
-                // Stopping at branches follows one path. The only other leaves are the `Trivial`
-                // leaves of instances a step on that path left without a defined successor, each
-                // pushed when its step is taken, so the path's own leaf is the last one. The
-                // protocol answers with one state and cannot express the undefined instances.
-                let leaf = result
-                    .leaves
-                    .into_iter()
-                    .next_back()
+                // Stopping at branches follows one path. The only other leaves are pushed when a
+                // step on that path is taken, so the path's own leaf is the last one: the
+                // `Trivial` leaves of instances the step left without a defined successor, which
+                // the protocol answers with one state cannot express, and the undecided leaves of
+                // an open alternative beside the step's candidates (further successors of the
+                // same instances the step does not name), which the answer lists.
+                let mut leaves = result.leaves;
+                let leaf = leaves
+                    .pop()
                     .ok_or_else(|| RpcFault::runtime("execution produced no result", None))?;
+                // k-rust extension: each open alternative a step on the path left beside the
+                // candidate it went on with, as the state it stands at with the answer an
+                // `aborted` leaf gives (`open-point`, `rule-id`, `readings`). Its presence says
+                // the path is not every path from the state: the answer claims no complete
+                // successor set.
+                let open_alternatives = leaves
+                    .iter()
+                    .filter_map(|side| {
+                        let undecided = match &side.halt_reason {
+                            HaltReason::Indeterminate(reason) => {
+                                UndecidedStep::Indeterminate(reason.clone())
+                            }
+                            HaltReason::Simplification(error) => {
+                                UndecidedStep::Simplification(error.clone())
+                            }
+                            _ => return None,
+                        };
+                        Some(
+                            execute_state(definition, &side.pattern, &configuration_variables).map(
+                                |state| {
+                                    with_undecided_answer(state, &undecided, &side.readings(), true)
+                                },
+                            ),
+                        )
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
                 let mut output = BTreeMap::new();
                 let (reason, next_states, rule) = match &leaf.halt_reason {
                     HaltReason::Stopped(cause) => (execute_stop_reason(cause)?, None, None),
@@ -920,11 +948,24 @@ impl RpcService {
                             })
                             .collect::<Result<Vec<_>, _>>()?;
                         if let Some(remainder) = remainder {
-                            next_states.push(execute_state(
+                            let state = execute_state(
                                 definition,
                                 &remainder.pattern,
                                 &configuration_variables,
-                            )?);
+                            )?;
+                            // k-rust extension: a remainder whose successors the step left
+                            // undecided carries that answer, as an `aborted` leaf does.
+                            next_states.push(match &remainder.indeterminate {
+                                Some(undecided) => with_undecided_answer(
+                                    state,
+                                    undecided,
+                                    &k_rust_backend::diagnostic::parameter_readings(
+                                        &remainder.diagnostics,
+                                    ),
+                                    false,
+                                ),
+                                None => state,
+                            });
                         }
                         ("branching", Some(next_states), None)
                     }
@@ -996,6 +1037,12 @@ impl RpcService {
                 );
                 if let Some(next_states) = next_states {
                     output.insert("next-states".into(), RpcValue::Array(next_states));
+                }
+                if !open_alternatives.is_empty() {
+                    output.insert(
+                        "open-alternatives".into(),
+                        RpcValue::Array(open_alternatives),
+                    );
                 }
                 if log_successful_rewrites || log_failed_rewrites {
                     let mut logs = leaf
@@ -1211,10 +1258,9 @@ impl RpcService {
             .backend
             .add_parsed_module(&source, module, name_as_id)
             .map_err(|error| match error {
-                SessionError::Definition(DefinitionError::NoSuchModule(module)) => {
-                    RpcFault::invalid_module(ErrorDetail::message(format!(
-                        "Module {module} not found."
-                    )))
+                SessionError::Definition(error) => added_module_fault(&error, None, &error_module),
+                SessionError::InvalidText { error, violation } => {
+                    added_module_fault(&error, Some(&violation), &error_module)
                 }
                 SessionError::DuplicateModuleName(module) => {
                     RpcFault::duplicate_module_name(module)
@@ -1230,9 +1276,6 @@ impl RpcService {
                         "Module introduces new symbols: {}",
                         symbols.join(", ")
                     )))
-                }
-                SessionError::Definition(error) => {
-                    RpcFault::invalid_module(module_verification_detail(&error, &error_module))
                 }
             })?;
         Ok(json!({ "module": id }))
@@ -1663,6 +1706,38 @@ fn verification_detail(error: &DefinitionError, pattern: &KorePattern) -> ErrorD
     }
 }
 
+/// The `Invalid module` fault of an `add-module` whose load failed with `error`: the protocol's
+/// code, message and detail (`error`, and `term` where the error is located in `module`), which
+/// are the executor's contract and stay as they are whether or not the extended text is valid.
+/// Where it is not, the detail also carries the k-rust extension member `validity`, the `entry`
+/// and `citation` of the first condition the text breaks (`violation`), which a whole-text load
+/// would refuse it with; a valid text's detail has no such member. A module refused before the
+/// load (one that does not parse, or declares sorts or symbols, or repeats a name) is refused
+/// before the extended text exists, and its detail carries no entry.
+fn added_module_fault(
+    error: &DefinitionError,
+    violation: Option<&Violation>,
+    module: &k_rust::kore::ast::Module,
+) -> RpcFault {
+    let detail = match error {
+        DefinitionError::NoSuchModule(missing) => {
+            ErrorDetail::message(format!("Module {missing} not found."))
+        }
+        error => module_verification_detail(error, module),
+    };
+    let mut data = serde_json::to_value(detail).expect("error details are serializable");
+    if let (Some(violation), Value::Object(members)) = (violation, &mut data) {
+        members.insert(
+            "validity".into(),
+            json!({
+                "entry": violation.condition.entry(),
+                "citation": violation.condition.citation(),
+            }),
+        );
+    }
+    RpcFault::backend_error(BackendErrorKind::InvalidModule, data)
+}
+
 #[deny(clippy::wildcard_enum_match_arm)]
 fn module_verification_detail(
     error: &DefinitionError,
@@ -2016,6 +2091,10 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
             ),
             k_rust_backend::rewrite::IndeterminateReason::OpenPoint { rule_id, .. } => (
                 "A rule stopped at a step depending on a parameter, taking no reading of it",
+                Some(rule_id),
+            ),
+            k_rust_backend::rewrite::IndeterminateReason::UnstatedFact { rule_id, .. } => (
+                "A rule's match needs a fact of a symbol that no sentence states",
                 Some(rule_id),
             ),
         },
@@ -2480,6 +2559,49 @@ fn readings_value(readings: &[k_rust_backend::open_point::ParameterReading]) -> 
         )
         .into()
     })
+}
+
+/// `state`, an `execute` state object, with the answer of a state whose successors a step left
+/// undecided (`undecided`), as an `aborted` leaf of `execute` gives it (k-rust extensions):
+/// `reason` `aborted`; at an open point, its parameter (`open-point`) and, when `with_rule`, the
+/// rule whose attempt met it (`rule-id`); and the readings its path took (`readings`), absent
+/// when none. A next state's `rule-id` names the rule that produced it, so a remainder among
+/// next states, which no rule produced, is given no rule.
+fn with_undecided_answer(
+    mut state: RpcValue,
+    undecided: &UndecidedStep,
+    readings: &[k_rust_backend::open_point::ParameterReading],
+    with_rule: bool,
+) -> RpcValue {
+    let RpcValue::Object(object) = &mut state else {
+        unreachable!("execute_state always returns an object")
+    };
+    object.insert("reason".into(), Value::String("aborted".into()).into());
+    let (point, rule) = match undecided {
+        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+        | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint { rule_id, point }) => {
+            (Some(point.parameter), Some(rule_id))
+        }
+        UndecidedStep::Simplification(SimplificationError::OpenPoint { point, .. }) => {
+            (Some(point.parameter), None)
+        }
+        UndecidedStep::Indeterminate(_)
+        | UndecidedStep::Incomplete(_)
+        | UndecidedStep::Simplification(_) => (None, None),
+    };
+    if let Some(parameter) = point {
+        object.insert(
+            "open-point".into(),
+            Value::String(parameter.to_owned()).into(),
+        );
+    }
+    if let Some(rule) = rule.filter(|_| with_rule) {
+        object.insert("rule-id".into(), Value::String(rule.clone()).into());
+    }
+    if let Some(readings) = readings_value(readings) {
+        object.insert("readings".into(), readings);
+    }
+    state
 }
 
 fn execute_applied_state(
@@ -6335,6 +6457,58 @@ endmodule
         );
     }
 
+    /// An added module arrives as KORE text inside the request's JSON, so the string literal
+    /// grammar holds of it (`kore-syntax.md`:17-29): a literal that writes U+00E9 as itself makes
+    /// it no KORE text, refused as an invalid module naming the entry, the sentence and the
+    /// character. The contrast is the same module with the code point written as an escape, which
+    /// is added. The two differ in that literal alone, so the refusal is the literal's.
+    #[test]
+    fn add_module_refuses_a_raw_non_ascii_literal_and_adds_its_escape() {
+        let module = |label: &str| {
+            format!(
+                r#"module RAW-LABEL
+                    import TEST []
+                    axiom{{}} \rewrites{{SortState{{}}}}(
+                        \and{{SortState{{}}}}(state{{}}(), \top{{SortState{{}}}}()),
+                        \and{{SortState{{}}}}(next{{}}(), \top{{SortState{{}}}}())
+                    ) [label{{}}("{label}")]
+                endmodule []"#
+            )
+        };
+        let mut service = service();
+
+        let raw = request(
+            &mut service,
+            0,
+            "add-module",
+            json!({ "module": module(&format!("caf{}", '\u{e9}')) }),
+        );
+        assert_eq!(raw["error"]["code"], 8, "{raw:#}");
+        assert_eq!(raw["error"]["message"], "Invalid module", "{raw:#}");
+        let error = raw["error"]["data"]["error"]
+            .as_str()
+            .unwrap_or_else(|| panic!("the refusal names its cause: {raw:#}"));
+        assert!(
+            error.starts_with("invalid KORE (kk:t492-raw-non-ascii-literal): module 'm"),
+            "{error}"
+        );
+        for part in [
+            ", sentence 1: ",
+            "U+00E9",
+            "(kore-syntax.md:17-29, String literals)",
+        ] {
+            assert!(error.contains(part), "{error:?} does not contain {part:?}");
+        }
+
+        let escaped = request(
+            &mut service,
+            1,
+            "add-module",
+            json!({ "module": module(r"caf\xe9") }),
+        );
+        assert!(escaped["result"]["module"].is_string(), "{escaped:#}");
+    }
+
     #[test]
     fn add_module_reports_invalid_and_duplicate_modules_with_their_error_codes() {
         let mut service = service();
@@ -6360,12 +6534,21 @@ endmodule
             "add-module",
             json!({ "module": "module EXTRA import MISSING [] endmodule []" }),
         );
+        // The extended text imports a module it does not define, so it is invalid (an import
+        // names an earlier module): the protocol's code, message and error stand, and the detail
+        // carries the condition's entry and citation beside them.
         assert_eq!(
             unknown_import["error"],
             json!({
                 "code": 8,
                 "message": "Invalid module",
-                "data": { "error": "Module MISSING not found." },
+                "data": {
+                    "error": "Module MISSING not found.",
+                    "validity": {
+                        "entry": "kk:t415-import-order",
+                        "citation": "kore-syntax.md Validity, definition 6a",
+                    },
+                },
             })
         );
 
@@ -6458,6 +6641,62 @@ endmodule
         assert!(
             unknown_symbol["error"]["data"]["term"].is_object(),
             "{unknown_symbol:#}"
+        );
+        // The axiom applies a symbol no module in its scope declares: invalid, the use of an
+        // undeclared head.
+        assert_eq!(
+            unknown_symbol["error"]["data"]["validity"],
+            json!({
+                "entry": "kk:t417-undeclared-use",
+                "citation": "kore-syntax.md Validity, pattern 3",
+            }),
+            "{unknown_symbol:#}"
+        );
+
+        // Contrast: a valid text whose load fails. A rewrite rule whose right side holds a set
+        // variable its left side does not bind is valid KORE, and the load refuses it (a step
+        // would put a free set variable in the state); the detail is the load's error alone.
+        let unbound_set_variable = request(
+            &mut service,
+            7,
+            "add-module",
+            json!({
+                "module": r#"module UNBOUND-SET-VARIABLE
+                    import TEST []
+                    axiom{} \rewrites{SortState{}}(
+                        \and{SortState{}}(next{}(), \top{SortState{}}()),
+                        @Y:SortState{}
+                    ) [label{}("unbound-set-variable")]
+                endmodule []"#,
+            }),
+        );
+        assert_eq!(
+            unbound_set_variable["error"]["code"], 8,
+            "{unbound_set_variable:#}"
+        );
+        assert_eq!(
+            unbound_set_variable["error"]["message"], "Invalid module",
+            "{unbound_set_variable:#}"
+        );
+        assert_eq!(
+            unbound_set_variable["error"]["data"]["error"],
+            "Invalid pattern: the rewrite rule unbound-set-variable holds the set variable `@Y`, \
+             which its left-hand side does not bind; a step would put it in the state free, where \
+             it may denote several elements or none, while the backend reads each term as \
+             denoting at most one element; use an element variable",
+            "{unbound_set_variable:#}"
+        );
+        // The detail is the load's error located at its rule, and nothing beside it.
+        assert_eq!(
+            unbound_set_variable["error"]["data"]
+                .as_object()
+                .map(|data| data.keys().map(String::as_str).collect::<Vec<_>>()),
+            Some(vec!["error", "term"]),
+            "{unbound_set_variable:#}"
+        );
+        assert_eq!(
+            unbound_set_variable["error"]["data"]["term"]["term"]["tag"], "Rewrites",
+            "{unbound_set_variable:#}"
         );
     }
 
@@ -6768,6 +7007,180 @@ endmodule
         assert_eq!(
             to_b["readings"],
             json!([{ "parameter": "rule-with-two-priorities", "reading": "priority-smaller" }]),
+            "{response:#}"
+        );
+    }
+
+    /// A service whose one rule is `a(V) => b(V)`, `V` spelled `variable` (`@X`, a set
+    /// variable, or `X`, an element variable), with unique id `set-step`.
+    fn set_variable_service(variable: &str) -> RpcService {
+        let text = format!(
+            r#"[]
+            module TEST
+              sort SortS{{}} []
+              symbol a{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+              symbol b{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+              symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+              axiom{{}} \rewrites{{SortS{{}}}}(\and{{SortS{{}}}}(a{{}}({variable}:SortS{{}}), \top{{SortS{{}}}}()), \and{{SortS{{}}}}(b{{}}({variable}:SortS{{}}), \top{{SortS{{}}}}())) [UNIQUE'Unds'ID{{}}("set-step")]
+            endmodule []"#
+        );
+        RpcService::new(BackendSession::new(
+            parse_definition(&text).unwrap(),
+            "TEST",
+        ))
+    }
+
+    /// The pattern of the KORE JSON term `term`, an answer's.
+    fn answered_pattern(term: &Value) -> KorePattern {
+        serde_json::from_value::<KoreJson>(term.clone())
+            .unwrap_or_else(|error| panic!("{error}: {term:#}"))
+            .0
+    }
+
+    /// rewrite-free-set-variable (decided, default `model-condition`): from `a(c())` through
+    /// `a(@X) => b(@X)` the diagonal step to `b(c())` is in every model, and other models add
+    /// cross edges the step does not name. `execute`, which stops at branches, takes the step
+    /// and goes on to `b(c())`, recording the reading; the open alternative is no next state and
+    /// does not make `a(c())` a branch point: the answer lists it under `open-alternatives`,
+    /// standing at `a(c())`, `aborted` at the open point, so it claims no complete successor
+    /// set. A strict server takes no reading and stops at `a(c())`. Contrast: through
+    /// `a(X) => b(X)`, an element variable, the step is a plain step with nothing open and
+    /// nothing recorded.
+    #[test]
+    fn execute_takes_a_set_variable_step_and_lists_its_open_alternative() {
+        let state = encode_kore(&parse_pattern("a{}(c{}())").unwrap()).unwrap();
+        let initial = parse_pattern("a{}(c{}())").unwrap();
+        let diagonal = parse_pattern("b{}(c{}())").unwrap();
+        let model_condition =
+            json!([{ "parameter": "rewrite-free-set-variable", "reading": "model-condition" }]);
+        let mut sets = set_variable_service("@X");
+        let response = request(&mut sets, 1, "execute", json!({ "state": state }));
+        let result = &response["result"];
+        assert_eq!(result["reason"], "stuck", "{response:#}");
+        assert_eq!(result["depth"], 1, "{response:#}");
+        assert_eq!(
+            answered_pattern(&result["state"]["term"]),
+            diagonal,
+            "{response:#}"
+        );
+        assert!(result.get("next-states").is_none(), "{response:#}");
+        assert_eq!(result["readings"], model_condition, "{response:#}");
+        let open = result["open-alternatives"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{response:#}"));
+        let [open] = open.as_slice() else {
+            panic!("one open alternative: {response:#}");
+        };
+        assert_eq!(answered_pattern(&open["term"]), initial, "{response:#}");
+        assert_eq!(open["reason"], "aborted", "{response:#}");
+        assert_eq!(
+            open["open-point"], "rewrite-free-set-variable",
+            "{response:#}"
+        );
+        assert_eq!(open["rule-id"], "set-step", "{response:#}");
+        assert_eq!(open["readings"], model_condition, "{response:#}");
+
+        let mut strict =
+            set_variable_service("@X").with_reading_mode(k_rust::backend::ReadingModeArg::Strict);
+        let response = request(&mut strict, 2, "execute", json!({ "state": state }));
+        let result = &response["result"];
+        assert_eq!(result["reason"], "aborted", "{response:#}");
+        assert_eq!(
+            result["open-point"], "rewrite-free-set-variable",
+            "{response:#}"
+        );
+        assert_eq!(
+            answered_pattern(&result["state"]["term"]),
+            initial,
+            "{response:#}"
+        );
+        assert!(result.get("readings").is_none(), "{response:#}");
+        assert!(result.get("open-alternatives").is_none(), "{response:#}");
+
+        let mut elements = set_variable_service("X");
+        let response = request(&mut elements, 3, "execute", json!({ "state": state }));
+        let result = &response["result"];
+        assert_eq!(result["reason"], "stuck", "{response:#}");
+        assert_eq!(result["depth"], 1, "{response:#}");
+        assert_eq!(
+            answered_pattern(&result["state"]["term"]),
+            diagonal,
+            "{response:#}"
+        );
+        assert!(result.get("readings").is_none(), "{response:#}");
+        assert!(result.get("open-alternatives").is_none(), "{response:#}");
+    }
+
+    /// A set-variable candidate whose `requires` may fail: from `w(c(), N)` through
+    /// `w(@X, N) => b(@X) requires 0 < N`, the diagonal candidate covers the instances with
+    /// `0 < N`, and the step's remainder holds those with `N <= 0`, which no candidate covers.
+    /// That remainder is the one slot the open point takes, as undecided instances
+    /// (`UndecidedStep::Indeterminate`), not as withheld completeness: the step branches over
+    /// it. The remainder is a next state of the `branching` answer, carrying `reason`
+    /// `aborted`, `open-point` and `readings` but no `rule-id`, and nothing is listed under
+    /// `open-alternatives`.
+    #[test]
+    fn execute_branches_at_a_set_variable_candidate_whose_requires_may_fail() {
+        let mut service = RpcService::new(BackendSession::new(
+            parse_definition(
+                r#"[]
+                module TEST
+                  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                  sort SortS{} []
+                  symbol w{}(SortS{}, SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                  symbol b{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                  symbol c{}() : SortS{} [constructor{}(), functional{}()]
+                  symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), smt-hook{}("<")]
+                  axiom{} \rewrites{SortS{}}(
+                    \and{SortS{}}(
+                      w{}(@X:SortS{}, N:SortInt{}),
+                      \equals{SortBool{}, SortS{}}(
+                        lt{}(\dv{SortInt{}}("0"), N:SortInt{}),
+                        \dv{SortBool{}}("true")
+                      )
+                    ),
+                    \and{SortS{}}(b{}(@X:SortS{}), \top{SortS{}}())
+                  ) [UNIQUE'Unds'ID{}("guarded")]
+                endmodule []"#,
+            )
+            .unwrap(),
+            "TEST",
+        ));
+        let state = encode_kore(&parse_pattern("w{}(c{}(), N:SortInt{})").unwrap()).unwrap();
+        let response = request(
+            &mut service,
+            1,
+            "execute",
+            json!({ "state": state, "max-depth": 1 }),
+        );
+        let result = &response["result"];
+        assert_eq!(result["reason"], "branching", "{response:#}");
+        assert_eq!(result["depth"], 0, "{response:#}");
+        assert!(result.get("open-alternatives").is_none(), "{response:#}");
+        let next_states = result["next-states"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{response:#}"));
+        let [candidate, remainder] = next_states.as_slice() else {
+            panic!("the candidate and the remainder: {response:#}");
+        };
+        assert_eq!(candidate["rule-id"], "guarded", "{response:#}");
+        assert_eq!(
+            answered_pattern(&candidate["term"]),
+            parse_pattern("b{}(c{}())").unwrap(),
+            "{response:#}"
+        );
+        assert!(remainder.get("rule-id").is_none(), "{response:#}");
+        assert!(remainder.get("predicate").is_some(), "{response:#}");
+        assert_eq!(remainder["reason"], "aborted", "{response:#}");
+        assert_eq!(
+            remainder["open-point"], "rewrite-free-set-variable",
+            "{response:#}"
+        );
+        assert_eq!(
+            remainder["readings"],
+            json!([{ "parameter": "rewrite-free-set-variable", "reading": "model-condition" }]),
             "{response:#}"
         );
     }

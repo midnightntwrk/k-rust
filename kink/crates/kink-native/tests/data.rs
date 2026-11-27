@@ -28,7 +28,7 @@ use kink_native::data::{DataEnds, DataFacts, FindingVerdict, data_ends};
 
 /// The name of `kbf/listrow.k`'s precondition row (k-rust-fuzz's `tests/kink_names.rs` pins it
 /// too): an unlabelled rule, so `id:` and its `UNIQUE_ID`.
-const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#65ce51470d5cc619971b3c995cffa2ca";
+const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#506f6d3f46a3f384519a0a16f1f8522c";
 
 fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()
@@ -584,7 +584,8 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// discharges a `\ceil` there. Before, a strict run's scope answered such a point `open`, an
 /// error that the walk also answers false; a default-mode scope could read it, a `\top` the
 /// walk no longer has. So no route to `\top` is added and the walks stay one-sided; under the
-/// strict scope kink asks for, their answers are the ones they were. The four pins are
+/// withholding scope the walks run in, whatever mode kink's runs read in (default since
+/// KDEFRUN), their answers are the ones they were. The four pins are
 /// re-pinned; the rest is byte-identical.
 ///
 /// Contradicted ceil equations (k-rust `72a908b0b`, ticket `krust-ceil-claim-contradicted`):
@@ -622,6 +623,52 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// and `ground_defined` stays one-sided. The four are re-pinned, and the helpers whose condition
 /// a wrong `\top` could come from are pinned: `power_region`, whose `stated` is the owed
 /// condition, `power_domain_in_every_reading`, and `length_bound`. The rest is byte-identical.
+///
+/// Set definedness at hook-at-declared-sort (k-rust `7108c2a01e`, ticket
+/// `krust-set-nilpotence-silent-strict`; re-pinned on its land head, which the lane's own checks
+/// did not run): in `ceil_term_node`'s set arm, where the walk would state the disequalities of
+/// the set's elements and their absences from its rest (`after` not empty) at a sort whose
+/// repeated element is the open point hook-at-declared-sort (any `SET.Set` sort but the
+/// library's Set), and `repeat_reading_stated` does not take the reading `hook-carries`, the
+/// walk now pushes the set's own `\ceil` onto `before` and returns no atoms, in place of
+/// returning those atoms. `repeat_reading_stated` takes `hook-carries` only in a default-mode
+/// scope or an Explore scope that assigns it, so under the walk's withholding scope
+/// (`reading_free`) it never does. The change owes an opaque `\ceil` where it owed atoms: no
+/// route to `\top` is added, and where the atoms would have been decided true the set is now
+/// still owed. At the library's Set, and where `after` is empty, the walk is unchanged. So
+/// `ground_defined` stays one-sided; it answers yes at fewer sets of other `SET.Set` sorts.
+/// `ceil_term_node` is re-pinned, and `repeat_reading_stated` is pinned: kink's reading of the
+/// set arm rests on it answering false under `reading_free`, and a change there could restore
+/// the atoms without moving `ceil_term_node`. The rest is byte-identical.
+///
+/// Plain symbols (k-rust KPLAIN, branch `krust-plain-symbols`; re-pinned on its merge head,
+/// which the lane's own checks did not run): `SymbolAttributes::symbol_type` is private, and
+/// `application_owes_nothing`, `ceil_term_node`, `data_head_names`, `built_from_data`,
+/// `power_region` and `selector_checked` read it through the accessors that name each property
+/// (`exactly_one_value`, `owes_definedness`, `is_computed`, `is_total_function`,
+/// `is_partial_function`, `is_constructed`) and `head_role`'s new `HeadRole::Plain`, which
+/// `built_from_data` answers as not data. On the old types (Constructor, Total, Partial) each
+/// accessor gives the old comparison's answer. The change is in `symbol_attributes`, which
+/// reclassifies five classes of symbol: (A) `total` alone, without `function`, was Total and is
+/// Plain; (B) `anywhere` without `function` or `total` was Partial and is Plain (an equation
+/// head still); (C) `anywhere` with `total`, without `function`, was Total and is Plain; (D) a
+/// symbol with no attribute, or with `injective` alone, was refused at load and loads as Plain;
+/// (E) `total` with `macro` or `alias`, without `function`, was Total and is Partial. A Plain
+/// symbol has exactly one value only where a written sentence states it (form F1,
+/// `\exists V. V = f(X1, ..., Xn)`), so B and C widen only on a written sentence: B with F1 now
+/// owes nothing in `application_owes_nothing` and `ceil_term_node` and passes H2 in
+/// `data_head_names`, which is what F1 states; C is admitted by `selector_checked` only beside
+/// the compiler's written domain, forward and inverse equations, on which that route's `\top`
+/// rests. Each such sentence holds in every model of the definition. The stated facts are
+/// computed per loaded definition, so a mutant that deletes the F1 sentence loses the widening
+/// on its own side. Everything else is the same or fewer defined, free or data: A and C without
+/// F1 owe a definedness they did not owe, D (no definition with one loaded before) is defined
+/// only with F1, E owes more, B without F1 owes what it owed, and `power_region`'s candidates
+/// differ only among symbols that carry the `INT.ge` hook and SMT `>=`, which denote one
+/// relation. So `ground_defined` and the data heads stay one-sided. The six are re-pinned, and
+/// the term.rs accessors, `head_role` and `symbol_attributes` are pinned, so that the
+/// reclassification cannot drift unseen behind spans that only call them. The rest is
+/// byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -634,6 +681,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
         include_str!("../../../../crates/k-rust-backend/src/observation/products.rs");
     const MAPS: &str = include_str!("../../../../crates/k-rust-backend/src/observation/maps.rs");
     const LISTS: &str = include_str!("../../../../crates/k-rust-backend/src/observation/lists.rs");
+    const TERM: &str = include_str!("../../../../crates/k-rust-backend/src/term.rs");
     let between = |source: &'static str, from: &str, to: &str| {
         let start = source.find(from).unwrap_or_else(|| panic!("no {from:?}"));
         let end = source[start..]
@@ -820,6 +868,35 @@ fn the_data_judgement_kink_reads_is_pinned() {
             between(LISTS, "\nfn length_bound(", "\n}\n"),
             "length_bound",
         ),
+        (
+            between(DEFINEDNESS, "\nfn repeat_reading_stated(", "\n}\n"),
+            "repeat_reading_stated",
+        ),
+        (
+            method(TERM, "pub ", "exactly_one_value"),
+            "exactly_one_value",
+        ),
+        (method(TERM, "pub ", "owes_definedness"), "owes_definedness"),
+        (
+            method(TERM, "pub ", "at_most_one_value"),
+            "at_most_one_value",
+        ),
+        (method(TERM, "pub ", "is_computed"), "is_computed"),
+        (
+            method(TERM, "pub ", "is_total_function"),
+            "is_total_function",
+        ),
+        (
+            method(TERM, "pub ", "is_partial_function"),
+            "is_partial_function",
+        ),
+        (method(TERM, "pub ", "is_constructed"), "is_constructed"),
+        (method(TERM, "pub ", "is_plain"), "is_plain"),
+        (method(TERM, "pub ", "head_role"), "head_role"),
+        (
+            between(DEFINITION, "\nfn symbol_attributes(", "\n}\n"),
+            "symbol_attributes",
+        ),
     ]
     .map(|(text, name)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -835,7 +912,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "data_head_names",
-                "e27f9610e700f28a3d70453f63f3b11eb489b4e722535525790dcfb24b0d4bb0"
+                "382cbcd02a3cd93fb778272e71e6247ea327970f4064ab4df1c976007fbf3641"
             ),
             (
                 "canonical_overload_equation",
@@ -847,7 +924,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "built_from_data",
-                "0c171d308ef0252e0f9e27fa63119c381c8944843dbfc0b93ea576a42ff53e02"
+                "75c7ebf2fa6e73060c26f8344b59679f2c818572d9bc336b5a33330f45ef86f1"
             ),
             (
                 "instance_normal_doc",
@@ -879,7 +956,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "application_owes_nothing",
-                "bace1c55cf8c83dad8e15b612036157dffb41d6344169cc5abcb501d75ebb95c"
+                "79de5eeb2c720e8a9f5bb9c65cfa5a5f0f8dc86fadac47c2d0cc517c50437b8f"
             ),
             (
                 "ceil_term",
@@ -891,7 +968,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_node",
-                "4e6f05e62e2155e0962c128dff45bfb6a4f8723edcb0db393e975110ee0a34d8"
+                "fcd4ea77d21d48b0d35d7fb02e85548ca6851d851b70e8fa84151603fd871b74"
             ),
             (
                 "apply_ceil_equation",
@@ -923,7 +1000,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "selector_checked",
-                "201dcb6d5ae0f7e08e02a891ddd0cdaf12b575c7ca14a2f6266fa5fd72358156"
+                "30e1a086c958382b5f78be1bf3b2bed0f5ae1ef83e211720195efeb585be2f11"
             ),
             (
                 "map_lookup_domain",
@@ -987,7 +1064,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "power_region",
-                "6ef1a96e42276001a98c93d898896ead86ee06f2da2ceba21375344c2499bec9"
+                "28e0829f0e03ed7aee513b23a5023e731c1c8a8a7bb715c11ae1250c1d984abb"
             ),
             (
                 "power_domain_in_every_reading",
@@ -996,6 +1073,50 @@ fn the_data_judgement_kink_reads_is_pinned() {
             (
                 "length_bound",
                 "5b6536339e77a24ca227ad728a6cd97ec349ea69dd9c6d3628c932611c14a8a9"
+            ),
+            (
+                "repeat_reading_stated",
+                "28ebdd14cb93ca55946b6bee18da90132c2c04325e57f83507f96d81242f1313"
+            ),
+            (
+                "exactly_one_value",
+                "cb8640280f72339bea59b08793d6e71d1c1b5cac3a6e67c46e85c47c5c27ef4c"
+            ),
+            (
+                "owes_definedness",
+                "4c5f1cedf4b5f29711a68102809bd2a489b05452af3f5fad2147ae21492316e5"
+            ),
+            (
+                "at_most_one_value",
+                "7abbc30fec1970ac553a9bbd6e16c4818b919d88aa630fd4526422e7c93ec03c"
+            ),
+            (
+                "is_computed",
+                "fdcf6eeebb05689290597d902e990ac5404e082de9d94c2b63aabbedeb8383f0"
+            ),
+            (
+                "is_total_function",
+                "4aa4b6a66acf17e63fdee5db95134a09de3fa062f43c40beb4cff72be93c0421"
+            ),
+            (
+                "is_partial_function",
+                "ab9aab8f9c522e7b859253ea3aa18824466ef8828fa3b43dda5f31c8a0c9a8b8"
+            ),
+            (
+                "is_constructed",
+                "bfd376e3fd38aa469fde7d03475f4195e341e7ef0b4a652619096c62d6f0c747"
+            ),
+            (
+                "is_plain",
+                "c4254c372ee76589d048a1829f800341e9a27464f2951749e52be09d8eb5775e"
+            ),
+            (
+                "head_role",
+                "41af9f4cd5be39d6d57971d19f164b7948709bcdd0bb55b561d53da4ad7c96b6"
+            ),
+            (
+                "symbol_attributes",
+                "e80a7c3144dfc4bb86c601e4514c960f5d0e232b2be077fe7221ba059176eb2a"
             ),
         ]
         .map(|(name, digest)| (name, digest.to_owned()))

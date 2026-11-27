@@ -168,6 +168,7 @@ pub(crate) fn run_session(
                     .map_or(Value::Null, |lock| lock.not_written("refused")),
                 list: &list.mutations,
                 waivers: &manifest.mutation_waivers,
+                programs: &manifest.programs,
                 ..Accounting::NONE
             },
         ));
@@ -584,6 +585,7 @@ pub(crate) fn run_session(
                     coverage: Some(&stop_coverage),
                     list: &list.mutations,
                     waivers: &manifest.mutation_waivers,
+                    programs: &manifest.programs,
                 },
             ));
             match store.write_json(&report_path, &document) {
@@ -638,6 +640,7 @@ pub(crate) fn run_session(
             coverage: Some(&stop_coverage),
             list: &list.mutations,
             waivers: &manifest.mutation_waivers,
+            programs: &manifest.programs,
         },
     );
     // FB45-KINK: the work budget the verdicts were decided under (`[budget] work_factor`), which

@@ -23,11 +23,11 @@ import KcoreSpec
 open KCore
 
 /-- The core of a KORE text. -/
-def coreOf (path : String) : IO Semantics := do
+def coreOf (path : String) : IO CExec.Ready := do
   match Kore.parseDefinition (← IO.FS.readFile path) with
   | .error e => throw (IO.userError s!"{path}: KORE read error {e}")
   | .ok k => match Parse.parse k with
-    | .ok d => pure d.sem
+    | .ok d => IO.ofExcept (CExec.ready? d.sem)
     | .error r => throw (IO.userError s!"{path}: refused {r.toText}")
 
 /-- A configuration of `test/collexec/`. -/
@@ -117,7 +117,7 @@ kimp-lookup-none: 0
 lists the same successors on kimp. -/
 def agreesWithExec (path : String) (names : List String) : IO Unit := do
   let c ← coreOf path
-  IO.println s!"ok {c.ok}"
+  IO.println s!"ok {c.val.ok}"
   for n in names do
     let x ← cfgOf c n
     let a := CExec.successors c x

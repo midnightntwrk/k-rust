@@ -1,0 +1,12 @@
+[]
+module C85-KPLAIN-APART-UNSTATED
+  sort SortS{} []
+  // no symbol carries an attribute
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // a and b denote exactly one element each; no sentence states whether they are one element or two
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // b steps to a
+  axiom{} \rewrites{SortS{}} (Lblb{}(), Lbla{}()) []
+endmodule []

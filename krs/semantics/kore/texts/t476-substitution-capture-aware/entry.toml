@@ -1,0 +1,130 @@
+id = "t476-substitution-capture-aware"
+kind = "text"
+subject = '''T[A / B] and T[M] (hook(SUBSTITUTION.substOne), hook(SUBSTITUTION.substMany); sort-parametric, function, not total, impure), which substitution.md describes as capture-aware substitution over the sort KVar and the attribute binder: what K's text states of their values, here, in a text declaring the file's own binder production syntax Val ::= "lambda" KVar "." Exp [binder] (70) with KVar and Val subsorts of Exp, at x[y / x], (lambda x . x)[y / x], (lambda y . x)[y / x] and x[x |-> y y |-> z]; which argument of T[A / B] is the KVar, which no sentence says; and an argument the description does not cover.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t14-total-no-equation"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/substitution.md:95-96 (K 7.1.337)", quote = '''syntax {Sort} Sort ::= Sort "[" KItem "/" KItem "]"  [function, hook(SUBSTITUTION.substOne), impure] syntax {Sort} Sort ::= Sort "[" Map "]"      [function, hook(SUBSTITUTION.substMany), impure]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of substitution.md; "manual" is user_manual.md.
+What is stated, under every reading.
+(1) The declarations. Both productions are sort-parametric, function and not total, and carry impure (95-96): T[A / B], T of a sort Sort and A and B of sort KItem, with hook(SUBSTITUTION.substOne), and T[M], M of sort Map, with hook(SUBSTITUTION.substMany), each of sort Sort. Each has at most one value at each argument (manual:540-544). The hooks give each production the operation as K's text states it, at the arguments at which K's text states its value, and nothing else (kk:t405-hook-attribute A).
+(2) What the file says the operation is. The file describes "a substitution operator which is aware of the difference between free variables and bound variables and prevents variable capture" (13-15), implemented in K by "The `KVar` sort, and the `binder` attribute" (17-18). The substitution operator "understands" KVar "in a particular way" (23-24), and a KVar "is simply an identifier with special meaning during substitution" (30). A production with the attribute binder has as its first nonterminal one of sort KVar, which "contains the bound variable", and as its last one that "contains the term that is bound" (65-68); the manual's attribute index gives binder "No reference yet." (manual:3039), so these lines are the attribute's one description in the text read. Of the hooked operation: "the first substitutes a single `KVar` for a single `KItem`. The second takes a `Map` with `KVar` keys and `KItem` values, and substitutes each element in the map atomically" (76-78). So the first's value at a term T, a KVar X and a KItem V is T with X replaced by V, and the second's at a map whose keys are KVars is T with each key replaced by its value, all at once, so that a KVar a value brings in is not replaced again: x[x |-> y y |-> z] is y. Which occurrences are replaced, the free/bound distinction of 13-15 with binder's account (65-68) gives: an occurrence of X inside the bound term of a binder whose bound variable is X is bound and stays, the others are free and are replaced, and nothing else of T changes; where V has a free KVar that a binder of T would bind at a replaced occurrence, the operation prevents that capture. So (lambda x . x)[y / x] is lambda x . x under every reading of (6): at the reading that makes x the KVar, x is bound there; at the one that makes y the KVar, y does not occur. The file defines none of the words free, bound, capture and atomically, and says not how a capture is prevented; this step rests on the words' ordinary sense, not on a sentence that defines them ((5)). The naming of beta-reduction and the lambda calculus in the file's opening (8-13) names no K operation and no value, and is no reference of SCHEMA.md 2.2's kind ("The generic naming of a standard in a section's opening, which names no operation and no value, is not a reference of this kind"); no step here rests on it.
+(3) A prevented capture. Where (2) states a value at an argument at which a capture threatens, the file says that it is prevented and not how, and names no name any variable of the result gets. So the value there is one term, by (1) and (5)(a), which no sentence names (kk:t14-total-no-equation's shape; SCHEMA.md 2.2, "A value the text leaves open"): each candidate term is a hypothesis, not a reading. At the reading of (6) that makes x the KVar, (lambda y . x)[y / x] is such a term: the substitution of y for the free x, with no capture of that y, and no sentence saying which term that is.
+(4) Recorded, stating nothing. The attribute impure: neither the manual's attribute index nor its internal attribute index (manual:3024-3123) lists it, and the file writes it with no word on it; it states no value, and no reading is added for it. The clause on where the operation is "currently only implemented" (75-76) is a remark on support and names no value. The paragraph 80-88 says by its first words how one implementation works internally, and of the names that implementation assigns when a run finishes, which "might be different" when the run halts earlier; it describes runs, states no value of the theory, and no step here rests on it.
+(5) Steps resting on the words' sense. (a) Existence: (2) reads the description of 76-78 as stating a value at the arguments it describes, one KVar with one KItem, and a map whose keys are KVars; the productions are not total. Reversed, the value is unstated there too, with readings of (7)'s kind. (b) The ordinary sense of free, bound, capture and atomically ((2)). Reversed, which occurrences are replaced and whether a key a value brings in is replaced again are unstated, and (2)'s instance values with them. (c) The direction, this entry's own reading: (2) reads "substitutes a single `KVar` for a single `KItem`" (76-77) as naming the KVar replaced and the KItem put in its place, the KVar being what the operator "understands in a particular way" (23-24), the identifier "with special meaning during substitution" (30), and binder's bound variable (65-67). Argument considered: the idiom's strict sense, A substituted for B putting A in B's place, would put the KVar in the KItem's place. This entry sets it aside on those sentences, which give the KVar, not the KItem, the variable's part; no sentence sets it aside in words. Reversed, the first variant's value is unstated. Under each reversal the entry stays unsettled, by (6).
+What the text does not determine.
+(6) Which argument of T[A / B] is the KVar. The production writes two arguments, both of sort KItem (95), and 76-77 names the first variant's one KVar and one KItem without saying which position holds which; no sentence read ties the order of its words to the production's positions. Each reading below takes (5)(c)'s direction, the entry's own reading. The point is open, with readings variable-last (B is the KVar replaced, A the KItem put in its place), variable-first (A is the KVar, B the KItem) and position-rest (as each interpretation gives). x[y / x] is y under variable-last and x under variable-first (x holds no free y). (lambda y . x)[y / x] is (3)'s unnamed term under variable-last, and lambda y . x under variable-first (y is bound there and stays). (lambda x . x)[y / x] is lambda x . x under each ((2)).
+(7) An argument the description does not cover: T[A / B] where the position (6) makes the KVar's holds a KItem that is no KVar, and T[M] where a key of M is no KVar. The description names KVars there (76-78), names no value at any other argument, and writes no absence. So K's text says nothing there (kk:t405-hook-attribute B's third kind). The point is open, with readings uncovered-no-value (no value at such an argument, the candidate no sentence states) and uncovered-rest (a term of T's sort or none at each, as each interpretation gives).
+(8) Not ruled. A binder production with more than two nonterminals, whose nonterminals between the first and the last 65-68 does not place. A replacement whose sort makes the result no term of T's sort. Whether two terms that differ only in a binder's variable are one element: binder's description (65-68) says neither. Which sentences kompile writes for either production. The KORE level: the entry has no [ruling.kore].
+Coverage: read substitution.md whole (1-98); manual 540-544 and 3024-3125 (both attribute indexes). Located by file name only, over K's builtin directory, docs/ and k-distribution/k-tutorial/: substOne in substitution.md alone; KVar as a whole word in substitution.md alone (kast.md and unification.k match it only inside longer words); binder in docs/ in user_manual.md alone, whose attribute index line 3039 is quoted (the rest of that file not searched for it). "No sentence" is of the text read.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:8-15 (K 7.1.337)"
+quote = '''One of the traditional ways in which functional languages are given operational
+semantics is via substitution. In particular, you can view a function as
+declaring a particular bound variable, the parameter of the function, as well
+as the body of the function, within which both bound and free variables can
+occur, and implement the process of beta-reduction (one of the axioms of the
+lambda calculus) by means of a substitution operator which is aware of the
+difference between free variables and bound variables and prevents variable
+capture.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:17-18 (K 7.1.337)"
+quote = '''In K this is implemented using two mechanisms: The `KVar` sort, and the
+`binder` attribute.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:23-24 (K 7.1.337)"
+quote = '''K introduces a new hooked sort, `KVar`, which the substitution operator
+(defined below) understands in a particular way.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:30 (K 7.1.337)"
+quote = "A `KVar` is simply an identifier with special meaning during substitution."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:65-70 (K 7.1.337)"
+quote = '''A production can be given the attribute `binder`. Such a production must have
+at least two nonterminals. The first nonterminal from left to right must be of
+sort `KVar`, and contains the bound variable. The last nonterminal from left
+to right contains the term that is bound. For example, I could describe lambdas
+in the lambda calculus with the production
+`syntax Val ::= "lambda" KVar "." Exp [binder]`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:75-78 (K 7.1.337)"
+quote = '''K provides a hooked implementation of substitution, currently only implemented
+on the Java and LLVM backends. Two variants exist: the first substitutes
+a single `KVar` for a single `KItem`. The second takes a `Map` with `KVar`
+keys and `KItem` values, and substitutes each element in the map atomically.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:80-88 (K 7.1.337)"
+quote = '''Internally, this is implemented in the LLVM backend by a combination of
+`de Bruijn` indices for bound variables and names for free variables. Free
+variables are also sometimes given a unique numeric identifier in order to
+prevent capture, and the rewriter will automatically assign unique names to
+such identifiers when rewriting finishes. The names assigned will always begin
+with the original name of the variable and be followed by a unique integer
+suffix. However, the names assigned after rewriting finishes might be different
+from the names that would be assigned if rewriting were to halt prematurely,
+for example due to `krun --depth`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:95-96 (K 7.1.337)"
+quote = '''  syntax {Sort} Sort ::= Sort "[" KItem "/" KItem "]"  [function, hook(SUBSTITUTION.substOne), impure]
+  syntax {Sort} Sort ::= Sort "[" Map "]"      [function, hook(SUBSTITUTION.substMany), impure]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3039 (K 7.1.337)"
+quote = "| `binder` | prod | all | No reference yet. |"
+
+[[reading]]
+name = "variable-last"
+statement = "Of (6) only: in T[A / B] the argument after the slash, B, is the KVar replaced, and A the KItem put in its place. (7) is as its readings take it."
+answer = "x[y / x] is y; (lambda y . x)[y / x] is one term no sentence names, the substitution of y for the free x with no capture of that y (reason (3)); (lambda x . x)[y / x] is lambda x . x and x[x |-> y y |-> z] is y, as under every reading."
+consequence = "Strict mode answers open here. Under this reading, a consumer replaces the free occurrences of B in T by A, naming this reading; where a capture threatens, the result is a term the text does not name."
+
+[[reading]]
+name = "variable-first"
+statement = "Of (6) only: in T[A / B] the argument before the slash, A, is the KVar replaced, and B the KItem put in its place. (7) is as its readings take it."
+answer = "x[y / x] is x (x holds no free y); (lambda y . x)[y / x] is lambda y . x (y is bound there); (lambda x . x)[y / x] is lambda x . x and x[x |-> y y |-> z] is y, as under every reading."
+consequence = "Strict mode answers open here. Under this reading, a consumer replaces the free occurrences of A in T by B, naming this reading."
+
+[[reading]]
+name = "position-rest"
+statement = "Of (6) only: the text does not choose: each interpretation takes one of the two arguments of T[A / B] as the KVar and the other as the KItem, as it gives (76-77 names one of each). The text holds of these only what holds under every choice. (7) is as its readings take it."
+answer = "x[y / x] and (lambda y . x)[y / x] are what each interpretation gives; (lambda x . x)[y / x] is lambda x . x and x[x |-> y y |-> z] is y, as under every reading."
+consequence = "Strict mode answers open here. A consumer may compute T[M] at a map whose keys are KVars, up to reason (3)'s unnamed term; any value it computes for T[A / B] is one interpretation's."
+
+[[reading]]
+name = "uncovered-no-value"
+statement = "Of (7) only: T[A / B] has no value where the position (6) makes the KVar's holds a KItem that is no KVar, nor T[M] at a map with a key that is no KVar. No sentence states it. (6) is as its readings take it."
+answer = "Under variable-last, (lambda y . x)[y / lambda y . y] denotes nothing, and x[lambda y . y |-> y] denotes nothing; x[x |-> y y |-> z] is y, as under every reading."
+consequence = "Strict mode answers open here. Under this reading, a rule whose right side applies either operation at such an argument gives no successor there, naming this reading."
+
+[[reading]]
+name = "uncovered-rest"
+statement = "Of (7) only: the text does not choose: at each argument the description does not cover, each interpretation gives a term of T's sort or none. The text holds of these only what holds under every choice. (6) is as its readings take it."
+answer = "Under variable-last, (lambda y . x)[y / lambda y . y] and x[lambda y . y |-> y] are what each interpretation gives: a term or none; x[x |-> y y |-> z] is y, as under every reading."
+consequence = "Strict mode answers open here. A consumer may compute either operation only at the arguments the description covers; any value it computes at another argument is one interpretation's."

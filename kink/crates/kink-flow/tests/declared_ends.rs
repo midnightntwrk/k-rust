@@ -416,22 +416,22 @@ fn compare_runs_on_a_k_flow_by_acceptance_alone() {
             "agrees",
             "inputs",
             ACCEPTS,
-            r#"{"end": "final"}"#,
-            r#"{"end": "rejected", "refused": {"end": "failed"}, "message": "fails"}"#,
+            r#"{"end": "final", "readings": []}"#,
+            r#"{"end": "rejected", "readings": [], "refused": {"end": "failed"}, "message": "fails"}"#,
         ),
         implementation(
             "lenient",
             "inputs",
             ACCEPTS,
-            r#"{"end": "final"}"#,
-            r#"{"end": "final", "cells": {}}"#,
+            r#"{"end": "final", "readings": []}"#,
+            r#"{"end": "final", "readings": [], "cells": {}}"#,
         ),
         implementation(
             "misnames",
             "inputs",
             ACCEPTS,
-            r#"{"end": "final"}"#,
-            r#"{"end": "rejected", "refused": {"end": "done"}}"#,
+            r#"{"end": "final", "readings": []}"#,
+            r#"{"end": "rejected", "readings": [], "refused": {"end": "done"}}"#,
         ),
     ]
     .concat();
@@ -470,7 +470,7 @@ fn compare_runs_on_a_k_flow_by_acceptance_alone() {
     let request: Value = serde_json::from_str(requests.lines().next().unwrap()).unwrap();
     assert_eq!(
         request,
-        json!({"protocol": "kink-implementation/5",
+        json!({"protocol": "kink-implementation/6",
                "inputs": {"PGM": {"$text": "print 3 ;"}}}),
         "{requests}"
     );
@@ -484,8 +484,8 @@ fn compare_runs_on_a_k_flow_by_acceptance_alone() {
                 "ends",
                 "inputs",
                 "{ name = \"end\", required = true }",
-                r#"{"end": "final", "cells": {}}"#,
-                r#"{"end": "final", "cells": {}}"#,
+                r#"{"end": "final", "readings": [], "cells": {}}"#,
+                r#"{"end": "final", "readings": [], "cells": {}}"#,
             ),
             implementation("starts", "start", ACCEPTS, "{}", "{}"),
         ),
@@ -528,8 +528,8 @@ fn accept_writes_an_acceptance_snapshot_on_a_k_flow() {
                 "diag",
                 "inputs",
                 "{ projection = \"msg\" }",
-                r#"{"end": "final"}"#,
-                r#"{"end": "rejected", "message": "fails"}"#,
+                r#"{"end": "final", "readings": []}"#,
+                r#"{"end": "rejected", "readings": [], "message": "fails"}"#,
             )
         ),
     );
@@ -600,10 +600,10 @@ fn declared_ends_and_k_pattern_expectations_read_one_flow() {
 /// program); `unavailable`, that it is not set up on this host; `crash`, exit 1 on `fail`.
 const MODED: &str = r#"req=$(cat); mode=$(cat mode)
 case "$mode:$req" in
-  unavailable:*) echo '{"end": "unavailable", "reason": "no toolchain\non this host"}' ;;
+  unavailable:*) echo '{"end": "unavailable", "readings": [], "reason": "no toolchain\non this host"}' ;;
   crash:*'"$text":"fail 4"'*) exit 1 ;;
-  *'"$text":"print 3 ;"'*) echo '{"end": "final"}' ;;
-  *) echo '{"end": "rejected", "refused": {"end": "failed"}, "message": "fails"}' ;;
+  *'"$text":"print 3 ;"'*) echo '{"end": "final", "readings": []}' ;;
+  *) echo '{"end": "rejected", "readings": [], "refused": {"end": "failed"}, "message": "fails"}' ;;
 esac"#;
 
 /// An implementation of `ENDS_K`, the script `<name>.sh` beside the flow: its request appended
@@ -695,7 +695,7 @@ fn answering(dir: &Path, name: &str, views: &str, answers: &[(&str, &str)]) -> S
         &dir.join(&script),
         &format!(
             "req=$(cat); printf '%s\\n' \"$req\" >> requests.log\ncase \"$req\" in\n{cases}  \
-             *) printf '%s\\n' '{{\"end\": \"final\"}}' ;;\nesac\n"
+             *) printf '%s\\n' '{{\"end\": \"final\", \"readings\": []}}' ;;\nesac\n"
         ),
     );
     format!(
@@ -708,10 +708,10 @@ fn answering(dir: &Path, name: &str, views: &str, answers: &[(&str, &str)]) -> S
 fn rejection(end: &str, reason: Option<&str>) -> String {
     match reason {
         Some(reason) => format!(
-            r#"{{"end": "rejected", "refused": {{"end": "{end}", "reason": {}}}}}"#,
+            r#"{{"end": "rejected", "readings": [], "refused": {{"end": "{end}", "reason": {}}}}}"#,
             Value::String(reason.to_owned())
         ),
-        None => format!(r#"{{"end": "rejected", "refused": {{"end": "{end}"}}}}"#),
+        None => format!(r#"{{"end": "rejected", "readings": [], "refused": {{"end": "{end}"}}}}"#),
     }
 }
 
@@ -1001,10 +1001,11 @@ fn an_incomplete_end_covers_nothing() {
 #[test]
 fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     const OUT: &str = "{ name = \"out\", compare = [\"out\"], required = true }";
-    const REJECTS: &str = r#"{"end": "rejected", "refused": {"end": "failed"}}"#;
+    const REJECTS: &str = r#"{"end": "rejected", "readings": [], "refused": {"end": "failed"}}"#;
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
     let dir = scratch("k-cells");
-    let cells = |out: &str| format!(r#"{{"end": "final", "cells": {{"out": {out}}}}}"#);
+    let cells =
+        |out: &str| format!(r#"{{"end": "final", "readings": [], "cells": {{"out": {out}}}}}"#);
     let implementations = [
         scripted(&dir, "agrees", OUT, &cells("\"3\""), REJECTS),
         scripted(&dir, "differs", OUT, &cells("\"4\""), REJECTS),
@@ -1021,14 +1022,14 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
             &dir,
             "unstated",
             OUT,
-            r#"{"end": "final", "cells": {}}"#,
+            r#"{"end": "final", "readings": [], "cells": {}}"#,
             REJECTS,
         ),
         scripted(
             &dir,
             "inline",
             "{ name = \"end\", required = true }",
-            r#"{"end": "final", "cells": {"out": "3", "k": ".K"}}"#,
+            r#"{"end": "final", "readings": [], "cells": {"out": "3", "k": ".K"}}"#,
             REJECTS,
         ),
     ]
@@ -1105,7 +1106,7 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     let requests = fs::read_to_string(dir.join("requests.log")).unwrap();
     let request: Value = serde_json::from_str(requests.lines().next().unwrap()).unwrap();
     assert!(request.get("program").is_none(), "{requests}");
-    assert_eq!(request["protocol"], "kink-implementation/5", "{requests}");
+    assert_eq!(request["protocol"], "kink-implementation/6", "{requests}");
 
     // Of a snapshot projection, an end view is still refused.
     let (name, declaration) = (
@@ -1170,7 +1171,9 @@ fn an_answer_cell_spelled_as_a_token_is_malformed_naming_both_readings() {
     let lbla = r#"#token(\"Lbla\", \"Name\")"#;
     let other = r#"#token(\"Other\", \"Name\")"#;
     let cells = |out: &str, log: &str| {
-        format!(r#"{{"end": "final", "cells": {{"out": "{out}", "log": "{log}"}}}}"#)
+        format!(
+            r#"{{"end": "final", "readings": [], "cells": {{"out": "{out}", "log": "{log}"}}}}"#
+        )
     };
     let implementations = [
         ("bare", cells("Other", lbla)),
@@ -1244,9 +1247,9 @@ fn an_exhausted_answer_is_cached_and_decides_nothing() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
     let dir = scratch("exhausted");
     let script = "req=$(cat); mode=$(cat mode)\ncase \"$mode:$req\" in\n  \
-                  exhausted:*) printf '%s\\n' '{\"end\": \"exhausted\", \"reason\": \"out of \
+                  exhausted:*) printf '%s\\n' '{\"end\": \"exhausted\", \"readings\": [], \"reason\": \"out of \
                   fuel\"}' ;;\n  *'\"$text\":\"print 3 ;\"'*) printf '%s\\n' '{\"end\": \
-                  \"final\"}' ;;\n  *) printf '%s\\n' '{\"end\": \"rejected\", \"message\": \
+                  \"final\", \"readings\": []}' ;;\n  *) printf '%s\\n' '{\"end\": \"rejected\", \"readings\": [], \"message\": \
                   \"fails\"}' ;;\nesac\n";
     write(&dir.join("impl.sh"), script);
     write(&dir.join("ends.k"), ENDS_K);
@@ -1374,7 +1377,9 @@ endmodule
     let dir = scratch("k-cells-set");
     write(&dir.join("sets.k"), SETS_K);
     let view = "{ name = \"seen\", compare = [\"seen\"], required = true }";
-    let answer = |seen: &str| format!(r#"{{"end": "final", "cells": {{"seen": "{seen}"}}}}"#);
+    let answer = |seen: &str| {
+        format!(r#"{{"end": "final", "readings": [], "cells": {{"seen": "{seen}"}}}}"#)
+    };
     let implementations = [
         ("reordered", "SetItem(2) SetItem(1)"),
         ("ordered", "SetItem(1) SetItem(2)"),
@@ -1421,7 +1426,9 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
     let dir = scratch("k-reasons");
     let rejects = |reason: &str| {
-        format!(r#"{{"end": "rejected", "refused": {{"end": "failed", "reason": {reason}}}}}"#)
+        format!(
+            r#"{{"end": "rejected", "readings": [], "refused": {{"end": "failed", "reason": {reason}}}}}"#
+        )
     };
     let implementations = [
         ("same", r#""\"fail 4\"""#),
@@ -1429,7 +1436,15 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
         ("other", r#""\"fail 5\"""#),
         ("sorted", r#""4""#),
     ]
-    .map(|(name, reason)| scripted(&dir, name, ACCEPTS, r#"{"end": "final"}"#, &rejects(reason)))
+    .map(|(name, reason)| {
+        scripted(
+            &dir,
+            name,
+            ACCEPTS,
+            r#"{"end": "final", "readings": []}"#,
+            &rejects(reason),
+        )
+    })
     .concat();
     write(&dir.join("ends.k"), ENDS_K);
     write(
@@ -1511,7 +1526,7 @@ endmodule
             &dir.join(&script),
             &format!(
                 "req=$(cat)\ncase \"$req\" in\n  *'\"$text\":\"put 3\"'*) printf '%s\\n' '{put}' \
-                 ;;\n  *) printf '%s\\n' '{{\"end\": \"final\", \"cells\": {{\"out\": \"1\", \
+                 ;;\n  *) printf '%s\\n' '{{\"end\": \"final\", \"readings\": [], \"cells\": {{\"out\": \"1\", \
                  \"seen\": \"0\", \"item\": \"0\"}}}}' ;;\nesac\n"
             ),
         );
@@ -1523,11 +1538,11 @@ endmodule
     let implementations = [
         implementation(
             "right",
-            r#"{"end": "final", "cells": {"out": "3", "seen": "3", "item": "0"}}"#,
+            r#"{"end": "final", "readings": [], "cells": {"out": "3", "seen": "3", "item": "0"}}"#,
         ),
         implementation(
             "wrong",
-            r#"{"end": "final", "cells": {"out": "4", "seen": "3", "item": "0"}}"#,
+            r#"{"end": "final", "readings": [], "cells": {"out": "4", "seen": "3", "item": "0"}}"#,
         ),
     ]
     .concat();
@@ -1611,7 +1626,7 @@ endmodule
     write(&dir.join("seen.k"), SEEN_K);
     write(
         &dir.join("impl.sh"),
-        "cat > /dev/null; printf '%s\\n' '{\"end\": \"rejected\", \"refused\": {\"end\": \
+        "cat > /dev/null; printf '%s\\n' '{\"end\": \"rejected\", \"readings\": [], \"refused\": {\"end\": \
          \"failed\", \"reason\": \"\\\"seen 8\\\"\"}}'\n",
     );
     write(
@@ -1654,8 +1669,8 @@ fn an_end_view_naming_an_undeclared_cell_is_refused() {
         &dir,
         "typo",
         "{ name = \"out\", compare = [\"outt\"], required = true }",
-        r#"{"end": "final", "cells": {"outt": "3"}}"#,
-        r#"{"end": "final", "cells": {"outt": "3"}}"#,
+        r#"{"end": "final", "readings": [], "cells": {"outt": "3"}}"#,
+        r#"{"end": "final", "readings": [], "cells": {"outt": "3"}}"#,
     );
     write(&dir.join("ends.k"), ENDS_K);
     write(
@@ -1691,9 +1706,9 @@ fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
             &dir,
             "diag",
             "{ projection = \"msg\" }",
-            r#"{"end": "final"}"#,
+            r#"{"end": "final", "readings": []}"#,
             &format!(
-                r#"{{"end": "rejected", "refused": {{"end": "failed", "reason": {reason}}}}}"#
+                r#"{{"end": "rejected", "readings": [], "refused": {{"end": "failed", "reason": {reason}}}}}"#
             ),
         )
     };
@@ -1810,9 +1825,9 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
     write(&dir.join("several.k"), SEVERAL_K);
     let rejects = |end: &str, reason: Option<&str>| match reason {
         Some(reason) => format!(
-            r#"{{"end": "rejected", "refused": {{"end": "{end}", "reason": "\"{reason}\""}}}}"#
+            r#"{{"end": "rejected", "readings": [], "refused": {{"end": "{end}", "reason": "\"{reason}\""}}}}"#
         ),
-        None => format!(r#"{{"end": "rejected", "refused": {{"end": "{end}"}}}}"#),
+        None => format!(r#"{{"end": "rejected", "readings": [], "refused": {{"end": "{end}"}}}}"#),
     };
     let fail = rejects("failed", Some("fail 4"));
     let subjects = [

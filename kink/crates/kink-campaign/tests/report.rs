@@ -1340,6 +1340,7 @@ fn a_deep_end_is_written_as_kore_text_and_read_back() {
             undefined_steps: false,
             one_sided_ends: Default::default(),
             stop_ends: Default::default(),
+            end_readings: Default::default(),
             payloads: Default::default(),
         };
         CampaignReport::baseline_row(&evidence)

@@ -865,7 +865,7 @@ fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undeci
             (leaf.depth, &leaf.outcome),
             (
                 0,
-                &ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Emptiness {
+                &ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::EmptinessOpenPoint {
                     point: POINT
                 })
             ),

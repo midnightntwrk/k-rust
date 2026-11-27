@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c106-kerr-t100-b-swapped (README.md, "Controls";
+# KERR-4): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C106-KERR-T100-B-SWAPPED"
+argument = '''
+The text: c99-kerr-t100-unit-unruled's (c98's sentences, no symbol carrying constructor{}(), the
+rewrite axiom x => .E), with kk:t100-ctor-unit's (4)(b) sentence (kore.txt:26) written with both inner
+pairs exchanged: plus(X0, X1) and plus(Y0, Y1) imply plus(Y0 and X0, Y1 and X1). The start is
+plus(x, x).
+Not the erratum. t100 [ruling.kore] (4)(b) takes the inner pairs "strictly in the order written", and
+"A sentence that exchanges the two operands of any inner pair is not of the form"; exchanging them
+without the premise's conjuncts is no renaming of the written form. It is no sentence of t35's or
+t446's form either. So it stays in the theory.
+Its meaning. A conjunction commutes (introduction-to-matching-logic.tex:732-736: the intersection), so
+it states what (b) states, plus's no confusion with itself. With (2)'s unit law, the steps of t100 (3)
+apply: .E and x are one element each (:16, :30) and different (:20); plus(x, .E) and plus(.E, x) are
+both x, so their conjunction is x, while the sentence puts it within plus(.E and x, x and .E), a
+symbol applied to the empty set, which is empty. t100 (4): "A sentence of another form that states the
+negation of the law ... stays in the theory, and the text has no model there by (3)'s principle."
+The end. The theory has no model, so no start has a final configuration in a model of it. The no
+model is ruled by kk:t100-ctor-unit ((3), (4)), a settled entry: the end is
+nomodel("kk:t100-ctor-unit") (README.md, "Controls": an end is argued from the entries; a8's ruling
+of 2026-11-27 on KERR-3's question).
+What kore.k reaches today is stated apart, as this program's expectation waiver in native/FLOW.toml:
+kore.k decides no model only at an application the run evaluates (section 7), and reads the sentence
+as a one-way fact of plus (section 3), which no verdict at this start uses. At plus(x, x) against the
+left side x it meets c99's missing apart fact and answers its interim KK-WAVE0-L3-UNSTATED; the ticket
+of the work that closes the waiver is KK-NOMODEL-UNIT-FACT (TICKETS.toml).
+'''
+
+[[end]]
+nomodel = "kk:t100-ctor-unit"
