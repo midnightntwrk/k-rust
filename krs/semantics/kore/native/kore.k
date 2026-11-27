@@ -4341,7 +4341,7 @@ module KORE-NATIVE
   // substrString at an empty range (kk:t171-substr-empty-range's point).
   syntax HVal ::= hStr(String)     [symbol(hStr)]
   syntax DvLit ::= dvLitStr(String) [symbol(dvLitStr)]
-  syntax HDom ::= h2Str(String)    [symbol(h2Str)]   // the value a reading states at a point (the -taken mutations)
+  syntax HDom ::= h2Str(String)    [symbol(h2Str)]   // a value stated off the described domain (t171's edges; the -taken mutations)
   rule litArg(dvLitStr(T), hargs(L)) => hargs(ListItem(hStr(T)) L)
   rule encodeH(R:KoreSort, hStr(T)) => vals(ListItem(strDv(R, T)))
   rule dvValue(dvLitStr(T), S:KoreSort, _) => vals(ListItem(strDv(S, T)))
@@ -4488,11 +4488,20 @@ module KORE-NATIVE
   rule ordDom(_) => h2In [owise]
   // substrString(S, B, E): described at 0 <= B < E <= the length (domains.md:1751-1755). At B > E,
   // kk:t170-substr-invalid-indices's point (readings empty-string, rest; undecided): ticketSubstrReversed.
-  // At B = E, kk:t171-substr-empty-range's (empty-range, rest; undecided): ticketSubstrEmpty. At
-  // 0 <= B < E beyond the length a silent point (t170 (5)): one string no sentence names,
-  // ticketSubstrPast. At B < 0 < E no entry rules: ticketSubstrNeg.
+  // At B = E, kk:t171-substr-empty-range's (empty-range, rest; undecided): ticketSubstrEmpty, but
+  // at the edges. At (0, 0) and (n, n) of a non-empty S of length n, t171's reason derives "" under
+  // every reading (its "edge empty ranges", decided 2026-11-26): replaceFirst(S, S, "c") is "c" by
+  // its description, and its equation (domains.md:1901-1903) makes it substrString(S, 0, 0) +String
+  // "c" +String substrString(S, n, n), each one string; so both are "", no reading's choice and no
+  // default (substrEdge, h2Str("")). At the empty S, (0, 0) is no edge of that derivation
+  // (findString("", "", 0) is at no index of "", kk:t172-find-out-of-range's point), and stays
+  // the ticket. At 0 <= B < E beyond the length a silent point (t170 (5)): one string no sentence
+  // names, ticketSubstrPast. At B < 0 < E no entry rules: ticketSubstrNeg.
+  syntax Bool ::= substrEdge(String, Int) [function, total, symbol(substrEdge)]   // the string, B = E
+  rule substrEdge(S, B) => lengthString(S) >Int 0 andBool (B ==Int 0 orBool B ==Int lengthString(S))
   rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrReversed()) requires B >Int E
-  rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrEmpty()) requires B ==Int E
+  rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrEmpty()) requires B ==Int E andBool notBool substrEdge(S, B)
+  rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool substrEdge(S, B)
   rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrNeg()) requires B <Int E andBool B <Int 0
   rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrPast())
     requires B <Int E andBool B >=Int 0 andBool E >Int lengthString(S)
