@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c273-strslice-replacefirst-empty-needle.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c264-strslice-t176-replaceall-empty's, with rpf declared with hook{}("STRING.replaceFirst")
+#   at (T, T, T) : T, function{}() and total{}(), in rpa's place, and the rewrite axiom
+#   go => c(rpf("ab", "", "x")). rpf passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the sorts
+#   K's text states STRING.replaceFirst at, (String, String, String) : String (domains.md:1854).
+#   The value of rpf("ab", "", "x"). replaceFirst replaces the first occurrence of the needle
+#   (1843-1845), and its equations (1901-1905) take the prefix before findString(S, T, 0) and the rest
+#   after it. At the empty needle that is findString("ab", "", 0), at an index of "ab", whose value no
+#   sentence of K's text states and no settled entry rules: kk:t176-count-empty-needle's reason asserts
+#   findString(S, "", 0) = 0 from its occurrence premise, which would make the value "xab", but t176 is
+#   unsettled and rules countAllOccurrences alone, so that is not read here. replaceFirst is total, so
+#   the value is one string, and which one is the empty needle's point: kore.k answers its ticket,
+#   KK-WAVE0-S2-STR-EMPTY-NEEDLE, as at findString's empty needle (kore.k section 11, STRSLICE,
+#   replaceFirstDom).
+#   What this control tells. Reading t176's premise gives {c("xab")}; the equations' prefix taken at a
+#   not-found -1 gives {c("ab")}; neither is the ticket.
+
+[inputs]
+DEF = { "$file" = "c273-strslice-replacefirst-empty-needle.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C273-STRSLICE-REPLACEFIRST-EMPTY-NEEDLE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STR-EMPTY-NEEDLE\\\"\",\"String\"))" } }]

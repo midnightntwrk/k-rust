@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c267-strslice-t172-findchar-past.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); fch
+#   declared with hook{}("STRING.findChar") at (T, T, N) : N, function{}() and no total{}(); constants
+#   go and c of one argument at N; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0))); and the one rewrite axiom go => c(fch("ab", "b", 2)). The run starts at go.
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
+#   by their sort hooks, and fch passes t405 (2)'s test at the sorts K's text states STRING.findChar at,
+#   (String, String, Int) : Int (domains.md:1779).
+#   The value of fch("ab", "b", 2). The search string is not empty, so 1892 (-1 at the empty one) does
+#   not apply, and findChar's equation (1891) is findString("ab", "b", 2) and findChar("ab", "", 2)
+#   combined. 2 is the length of "ab", no index of it: kk:t172-find-out-of-range's point, whose reason
+#   names findChar's as its own ("findChar and rfindChar ... take the same readings"). Its readings are
+#   not-found (every index at or past the end gives -1, so the value is -1) and rest (in each
+#   interpretation some value or none). They give different ends at go's step: {c(-1)}, and under rest
+#   no one end in every interpretation. So the point is open, and no registry row decides it: kore.k
+#   answers the point's ticket, KK-WAVE0-S2-FIND-PAST, as at c206-strslice-t172-find-past (kore.k section
+#   11, STRSLICE, findCharDom through findDom).
+#   What this control tells. Under not-found (t172-not-found-taken) the end is {c(-1)}, which is not the
+#   point's ticket. Under rest kore.k answers the ticket too (native/UNMUTATED.toml,
+#   kk:t172-find-out-of-range#rest).
+
+[inputs]
+DEF = { "$file" = "c267-strslice-t172-findchar-past.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C267-STRSLICE-T172-FINDCHAR-PAST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FIND-PAST\\\"\",\"String\"))" } }]
