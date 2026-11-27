@@ -3192,82 +3192,6 @@ fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
     assert_eq!(statuses(&verified), statuses(&document), "{verified:#}");
 }
 
-/// Feedback round 2, R2-1: a complete request is the same whatever narrower stop set it ran
-/// under, which is what lets a complete record serve every request. `note-offset` differs only
-/// on `notes` (its `<scratch>`); with `out` listed the program's stop set is empty, with only the
-/// trace `t` of `emits` beside `default` it is `{emits}`: either way `notes` is latched and the
-/// request runs to its end, and the two caches hold the same record but for the writer's memory
-/// allowance. With every channel (`default` alone) the difference on `notes` ends the request,
-/// whose record is `cut`. `--verify` re-proves each cache.
-#[test]
-fn a_complete_request_is_the_same_under_every_narrower_stop_set() {
-    let traced = |runs: &str| {
-        plain_projected(&format!(
-            "[[observe.point]]\nname = \"emits\"\nafter = [\"UNOBS.emit\"]\ncells = [\"out\"]\n\
-             stutter = \"count\"\n\n\
-             [[observe.point]]\nname = \"notes\"\nafter = [\"UNOBS.note\"]\ncells = [\"scratch\"]\n\
-             stutter = \"count\"\n\n\
-             [[projection]]\nname = \"default\"\nchannels = [\"emits\", \"notes\"]\n\n\
-             [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
-             [[projection]]\nname = \"t\"\nkind = \"trace\"\nchannels = [\"emits\"]\n\n{runs}"
-        ))
-    };
-    let dir = fixture(
-        "complete-under-every-set",
-        &[
-            ("empty", &traced("")),
-            (
-                "emits",
-                &traced("[run]\nprojections = [\"default\", \"t\"]\n\n"),
-            ),
-            ("every", &traced("[run]\nprojections = [\"default\"]\n\n")),
-        ],
-    );
-    let list = dir.join("NOTE-OFFSET.toml");
-    fs::write(
-        &list,
-        "[[mutation]]\nid = \"note-offset\"\n\
-         misunderstanding = \"note records its argument plus one\"\n\n  [[mutation.edit]]\n  \
-         rule = \"note\"\n  find = \"_ => I </scratch>\"\n  replace = \"_ => I +Int 1 </scratch>\"\n",
-    )
-    .unwrap();
-    let records = |name: &str| {
-        let cache = dir.join(format!("cache-{name}"));
-        let options = RunOptions {
-            cache: Some(cache.clone()),
-            ..RunOptions::default()
-        };
-        let manifest = FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap();
-        let list = MutationList::read(&list).unwrap();
-        let (document, _) = run(&manifest, &list, &options);
-        assert_eq!(
-            statuses(&document),
-            pairs(&[("note-offset", "killed")]),
-            "{document:#}"
-        );
-        let (verified, ok) = kink_flow::search::run_with(
-            &manifest,
-            &list,
-            &options,
-            kink_flow::search::RunMode::Verify,
-        );
-        assert!(ok, "{name}: {verified:#}");
-        assert_eq!(verified["mismatches"], json!([]), "{name}: {verified:#}");
-        let mut found = outcome_records_in(&cache.join("outcomes"));
-        for record in &mut found {
-            record.as_object_mut().unwrap().remove("allowance_bytes");
-        }
-        found
-    };
-    let empty = records("empty");
-    assert_eq!(empty.len(), 1, "{empty:#?}");
-    assert_eq!(empty[0]["extent"], "complete", "{empty:#?}");
-    assert_eq!(records("emits"), empty);
-    let every = records("every");
-    assert_eq!(every[0]["extent"], "cut", "{every:#?}");
-    assert_eq!(every[0].get("request"), None, "{every:#?}");
-}
-
 /// Foldiboy round 2, R2-1 step 4b: a request under a narrower stop set that a difference on a
 /// channel of the set ends is recorded `cut` under a key that names the set, and serves exactly
 /// that set. `emit-doubles` differs on `emits` first. With `default` and the trace `t` of
@@ -4898,5 +4822,82 @@ mod kink_tier {
             killed["slots"]["cells"]["outcome"], "distinguish",
             "{killed:#}"
         );
+    }
+
+    /// Feedback round 2, R2-1: a complete request is the same whatever narrower stop set it ran
+    /// under, which is what lets a complete record serve every request. `note-offset` differs only
+    /// on `notes` (its `<scratch>`); with `out` listed the program's stop set is empty, with only the
+    /// trace `t` of `emits` beside `default` it is `{emits}`: either way `notes` is latched and the
+    /// request runs to its end, and the two caches hold the same record but for the writer's memory
+    /// allowance. With every channel (`default` alone) the difference on `notes` ends the request,
+    /// whose record is `cut`. `--verify` re-proves each cache.
+    #[test]
+    #[ignore = "kink"]
+    fn a_complete_request_is_the_same_under_every_narrower_stop_set() {
+        let traced = |runs: &str| {
+            plain_projected(&format!(
+                "[[observe.point]]\nname = \"emits\"\nafter = [\"UNOBS.emit\"]\ncells = [\"out\"]\n\
+                 stutter = \"count\"\n\n\
+                 [[observe.point]]\nname = \"notes\"\nafter = [\"UNOBS.note\"]\ncells = [\"scratch\"]\n\
+                 stutter = \"count\"\n\n\
+                 [[projection]]\nname = \"default\"\nchannels = [\"emits\", \"notes\"]\n\n\
+                 [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+                 [[projection]]\nname = \"t\"\nkind = \"trace\"\nchannels = [\"emits\"]\n\n{runs}"
+            ))
+        };
+        let dir = fixture(
+            "complete-under-every-set",
+            &[
+                ("empty", &traced("")),
+                (
+                    "emits",
+                    &traced("[run]\nprojections = [\"default\", \"t\"]\n\n"),
+                ),
+                ("every", &traced("[run]\nprojections = [\"default\"]\n\n")),
+            ],
+        );
+        let list = dir.join("NOTE-OFFSET.toml");
+        fs::write(
+            &list,
+            "[[mutation]]\nid = \"note-offset\"\n\
+             misunderstanding = \"note records its argument plus one\"\n\n  [[mutation.edit]]\n  \
+             rule = \"note\"\n  find = \"_ => I </scratch>\"\n  replace = \"_ => I +Int 1 </scratch>\"\n",
+        )
+        .unwrap();
+        let records = |name: &str| {
+            let cache = dir.join(format!("cache-{name}"));
+            let options = RunOptions {
+                cache: Some(cache.clone()),
+                ..RunOptions::default()
+            };
+            let manifest = FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap();
+            let list = MutationList::read(&list).unwrap();
+            let (document, _) = run(&manifest, &list, &options);
+            assert_eq!(
+                statuses(&document),
+                pairs(&[("note-offset", "killed")]),
+                "{document:#}"
+            );
+            let (verified, ok) = kink_flow::search::run_with(
+                &manifest,
+                &list,
+                &options,
+                kink_flow::search::RunMode::Verify,
+            );
+            assert!(ok, "{name}: {verified:#}");
+            assert_eq!(verified["mismatches"], json!([]), "{name}: {verified:#}");
+            let mut found = outcome_records_in(&cache.join("outcomes"));
+            for record in &mut found {
+                record.as_object_mut().unwrap().remove("allowance_bytes");
+            }
+            found
+        };
+        let empty = records("empty");
+        assert_eq!(empty.len(), 1, "{empty:#?}");
+        assert_eq!(empty[0]["extent"], "complete", "{empty:#?}");
+        assert_eq!(records("emits"), empty);
+        let every = records("every");
+        assert_eq!(every[0]["extent"], "cut", "{every:#?}");
+        assert_eq!(every[0].get("request"), None, "{every:#?}");
     }
 }
