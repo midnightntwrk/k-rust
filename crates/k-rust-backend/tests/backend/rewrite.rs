@@ -1674,16 +1674,18 @@ fn non_evaluable_function_rewrite_definition() -> BackendDefinition {
         r#"[]
             module MAIN
                 sort SortS{} [hasDomainValues{}()]
-                symbol wrap{}(SortS{}) : SortS{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
-                symbol foo{}(SortS{}) : SortS{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
-                symbol f{}(SortS{}) : SortS{}
+                sort SortF{} []
+                sort SortC{} []
+                symbol wrap{}(SortF{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol foo{}(SortS{}) : SortF{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol f{}(SortS{}) : SortF{}
                     [function{}(), total{}(), no-evaluators{}()]
-                axiom{} \rewrites{SortS{}}(
-                    \and{SortS{}}(
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(
                         wrap{}(foo{}(X:SortS{})),
-                        \top{SortS{}}()
+                        \top{SortC{}}()
                     ),
                     wrap{}(f{}(X:SortS{}))
                 ) [label{}("to-non-evaluable")]
@@ -5054,8 +5056,8 @@ fn any_mode_uses_declaration_order_within_a_priority() {
         "#;
 
     // Equal priority: rules are tried in declaration order. Declared first, lookup consumes
-    // the whole subject and heat is never tried; declared second, it only reaches the
-    // remainder of heat's indeterminate application.
+    // the whole subject and heat is never tried; declared second, it is never reached,
+    // because heat is tried first and its application is indeterminate.
     let solver = FixedSolver {
         satisfiability: Ok(Satisfiability::Sat),
         validity: Ok(Validity::Contingent),
@@ -5087,15 +5089,27 @@ fn any_mode_uses_declaration_order_within_a_priority() {
         &mut fresh,
         &solver,
     );
-    let RewriteResult::Branch { branches, .. } = &result else {
-        panic!("heat is tried first and its indeterminate application branches: {result:?}");
+    // t493 unique-output: a declared function's injective licenses no decomposition. Matching
+    // `injectiveFunction(X)` against `"value"` therefore binds no `X`, so heat, tried first,
+    // cannot be instantiated and the step is indeterminate before lookup is reached.
+    let RewriteResult::Indeterminate {
+        reason:
+            IndeterminateReason::Instantiation {
+                rule_id,
+                missing_variables,
+            },
+        ..
+    } = &result
+    else {
+        panic!("heat is tried first and leaves its X unbound: {result:?}");
     };
+    assert_eq!(rule_id, "heat");
     assert_eq!(
-        branches
+        missing_variables
             .iter()
-            .map(|branch| branch.label.as_deref().unwrap())
+            .map(|variable| variable.name.as_ref())
             .collect::<Vec<_>>(),
-        ["heat", "lookup"]
+        ["Rule#X"]
     );
 }
 
@@ -13644,7 +13658,7 @@ fn sequential_remainders_retain_the_initial_antecedent() {
 }
 
 #[test]
-fn rewrites_through_matching_injective_function_heads() {
+fn matching_injective_function_heads_is_indeterminate_in_rewriting() {
     let definition = definition(
         r#"
             axiom{} \rewrites{SortC{}}(
@@ -13666,15 +13680,25 @@ fn rewrites_through_matching_injective_function_heads() {
     };
     let mut fresh = FreshCounter::default();
 
-    let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
-        panic!("injective heads should decompose during rewrite matching");
+    // t493 unique-output: a declared function's injective licenses no decomposition.
+    // `injectiveFunction(X)` against `injectiveFunction("value")` is not reduced to
+    // `X = "value"`, so whether the rule applies is a question for the solver, which this step
+    // does not have.
+    let result = rewrite_step(&definition, &subject, &mut fresh);
+    let RewriteResult::Indeterminate {
+        pattern,
+        reason:
+            IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            },
+        ..
+    } = &result
+    else {
+        panic!("injective function heads should not decompose in rewrite matching: {result:?}");
     };
-
-    assert_eq!(
-        applied.pattern.term,
-        internal_term(&definition, &format!("wrap{{}}({value})"))
-    );
-    assert!(applied.pattern.constraints.is_empty());
+    assert_eq!(rule_id, "injective-match");
+    assert_eq!(pattern, &subject);
 }
 
 #[test]
