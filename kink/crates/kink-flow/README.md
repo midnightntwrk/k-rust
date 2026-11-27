@@ -1070,6 +1070,7 @@ Until k-rust's ticket `krust-plain-one-value-assumptions` removes them, kink dra
 - a claim-free mutant that declares such a symbol (a KORE edit that drops `function` and keeps `total`, say) is `not-admitted` with reason `plain-one-value`, before kink's consistency gate reads its equations: outside the score, never killed or survived, as an `inconsistent-mutant` is. Its row carries the reason only; the symbols are not named in the row.
 
 A plain symbol whose one value a written sentence states is admitted (KRS's `.kore` texts state it of their constants), and so is every constructor and function: their one-value reading is the attribute's, not the reading at issue.
+An equation head kompile emits, an `anywhere` head included, is declared `function{}()` and is not plain, so the class comes from hand-written KORE.
 The refusal goes when `krust-plain-one-value-assumptions` lands and k-rust confirms its plain closed-world audit; after that, symbols whose reading is decided are compared under it, and those under an unrecorded reading (kk:t464 `total` alone, kk:t493 `injective` alone) get universal answers only until their registry rows land.
 
 ### Other flows on the corpus root
