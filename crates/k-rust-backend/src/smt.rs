@@ -2876,6 +2876,18 @@ fn holds_unhooked_builtin_sort<'a>(
     None
 }
 
+/// The first term of `predicate` that holds a hookless literal (`Term::holds_hookless_literal`).
+#[cfg(feature = "z3")]
+fn first_hookless_term(predicate: &Predicate) -> Option<Term> {
+    let mut found = None;
+    predicate.visit_terms(&mut |term| {
+        if found.is_none() && term.holds_hookless_literal() {
+            found = Some(term.clone());
+        }
+    });
+    found
+}
+
 /// The sorts of the variables the quantifiers of `predicate` bind.
 fn collect_binders(predicate: &Predicate, sorts: &mut Vec<Sort>) {
     match predicate {
@@ -3095,6 +3107,34 @@ impl SmtPrelude {
         // hook are abstracted (`TranslationState::opaque_predicates`), and the preparations,
         // which read terms of those names as SMT-LIB's `Int` and `Bool`, see only the others.
         let readable = self.readable_part(known, substitution, checked);
+        // A hookless literal in an abstracted predicate is a hookless literal first: the
+        // abstraction gives the predicate an opaque value, but its answer is read as a query's
+        // (a `Sat` or `Contingent` keeps a branch), and in the readings where two hookless values
+        // are apart the predicate may be refuted while its opaque Boolean is not, which would
+        // keep a branch only those readings lack. So the query answers the point first, as
+        // `translate_term_node` does for a literal it translates (`hookless::decides`): a
+        // default-mode query reads and records it, a strict run stops, and work that withholds
+        // the point does not pose the query. A predicate at such a sort that holds no hookless
+        // literal is abstracted with no reading.
+        let abstracted_literal = readable.as_ref().and_then(|readable| {
+            let bindings = substitution
+                .iter()
+                .map(|(variable, term)| {
+                    Predicate::Equals(Term::variable(variable.clone()), term.clone())
+                })
+                .collect::<Vec<_>>();
+            known
+                .iter()
+                .chain(checked)
+                .chain(&bindings)
+                .filter(|predicate| readable.opaque.contains(*predicate))
+                .find_map(first_hookless_term)
+        });
+        if let Some(literal) = abstracted_literal
+            && crate::hookless::decides().is_none()
+        {
+            return Ok(Err(TranslationError::MayDenoteSeveral(literal)));
+        }
         let (known_read, substitution_read, checked_read) = match &readable {
             Some(readable) => {
                 translation.opaque_predicates = readable.opaque.clone();
