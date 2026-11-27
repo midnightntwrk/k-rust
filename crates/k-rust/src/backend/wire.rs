@@ -2654,7 +2654,10 @@ fn state_matches_output<K: WireKore>(
             .collect::<Result<_, BackendError>>()?,
         matched: found.matched,
         refuted: found.refuted,
-        refuted_readings: readings_output(found.refuted_readings),
+        count_readings: super::CountReadingsOutput {
+            refuted: readings_output(found.count_readings.refuted),
+            dirty_reaches: readings_output(found.count_readings.dirty_reaches),
+        },
         smt_unknowns: found.smt_unknowns,
         stack_stops: found.stack_stops,
         chain: found.chain.map(chain_matches_output).transpose()?,

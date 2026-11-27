@@ -1356,7 +1356,7 @@ fn clean_reach() -> crate::exec::AnyStateRun {
             undecided: Vec::new(),
             matched: 2,
             refuted: 1,
-            refuted_readings: Vec::new(),
+            count_readings: k_rust::backend::CountReadingsOutput::default(),
             smt_unknowns: 0,
             stack_stops: 0,
             chain: None,

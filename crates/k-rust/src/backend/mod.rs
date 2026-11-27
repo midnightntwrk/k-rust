@@ -1467,15 +1467,10 @@ pub struct StateMatchesOutput<K = Value> {
     pub matched: u64,
     /// The states every required mode refuted.
     pub refuted: u64,
-    /// The readings of open parameters the refutations counted in `refuted` rest on
-    /// ([`wire::ReadingOutput`]), sorted, each once: those their own matches took, which read in
-    /// the run's reading mode (a default run's match takes a decided parameter's default, an
-    /// Explore run's its assignment's). A strict run's match takes none, and a state whose
-    /// refutation would rest on a reading is `undecided-match` there instead, so a strict run
-    /// lists none. The readings the refuted states' paths took are the run's own. Omitted when
-    /// none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub refuted_readings: Vec<wire::ReadingOutput>,
+    /// For each count of states that have no entry of their own, the readings their matches
+    /// took ([`CountReadingsOutput`]). Omitted when no count lists one.
+    #[serde(default, skip_serializing_if = "CountReadingsOutput::is_empty")]
+    pub count_readings: CountReadingsOutput,
     /// The undecided answers the solver gave the matcher; the run's `smtUnknowns` leaves them
     /// out. Absent when zero.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -1617,6 +1612,37 @@ pub struct StateMatchOutput<K = Value> {
     /// The state's term holds a term-level `\and` (present only when true).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub term_conjunction: bool,
+}
+
+/// The readings each count of [`StateMatchesOutput`] rests on, keyed by the count's name, for
+/// the counts whose states have no entry of their own: each key lists the readings of open
+/// parameters ([`wire::ReadingOutput`]) those states' own matches took, sorted, each once, and
+/// is omitted when it lists none. A match reads in the run's reading mode (a default run's
+/// match takes a decided parameter's default, an Explore run's its assignment's). A strict run's
+/// match takes none, and a state whose verdict would rest on a reading is `undecided-match`
+/// there instead, so a strict run lists none. The readings the states' paths took are the run's
+/// own.
+///
+/// `matched` has no key, since it counts every matched state whatever its verdict, nor have
+/// `smtUnknowns` and `stackStops`, which count answers and stops, not states. Clean reaches
+/// have no count; the count of an `undecided` entry has no key here.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct CountReadingsOutput {
+    /// Those of the refuted states (`refuted`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refuted: Vec<wire::ReadingOutput>,
+    /// Those of the dirty reaches after the first (`dirtyReaches`); `firstDirtyReach` lists its
+    /// own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dirty_reaches: Vec<wire::ReadingOutput>,
+}
+
+impl CountReadingsOutput {
+    /// Whether no count lists a reading.
+    pub fn is_empty(&self) -> bool {
+        self.refuted.is_empty() && self.dirty_reaches.is_empty()
+    }
 }
 
 /// The first matched state left undecided for one reason, and how many were.

@@ -63,8 +63,9 @@
 //!
 //! The summary keeps at most five matched states (the first clean reach, the first dirty
 //! reach, and the first undecided state of each of the four reasons), each with a copy of its
-//! path's diagnostics up to it, and the readings the refutations took, each once; nothing else
-//! grows with the run.
+//! path's diagnostics up to it, and, for each count of states without an entry of their own,
+//! the readings their matches took, each once ([`CountReadings`]); nothing else grows with the
+//! run.
 //!
 //! A state's match (its normalization and its match) is part of the run's answer, so it reads
 //! the registry's open parameters in the run's reading mode, as the run's steps do
@@ -73,12 +74,15 @@
 //! strict run's none, its match being left undecided where it would rest on one. It reads apart
 //! from the run (`open_point::read_apart`): a point it takes no reading of leaves the match
 //! undecided and never stops the run, and the readings it took are the state's own
-//! ([`StateMatch::readings`]), never the run's. A refuted state is not kept, so the readings
-//! the refutations took are kept together ([`StateMatches::refuted_readings`]): a refutation
-//! holds under the readings it took, and none is left unlisted. A strict run's match takes none,
-//! so it refutes no state where the refutation would rest on one: a matcher asks a parameter only
-//! where its answer depends on it, and a match that takes no reading there is left undecided
-//! (`undecided-match`). A chain's match takes no reading (a completion
+//! ([`StateMatch::readings`]), never the run's. A count is an answer too, and it holds under the
+//! readings the matches of the states it counts took. A state with an entry (the first clean
+//! reach, the first dirty reach, the first undecided state of a reason) lists its own; a
+//! refuted state, and a dirty reach after the first, has none, so the readings of those are kept
+//! with their count ([`StateMatches::count_readings`]). (An undecided state after its reason's
+//! first, and a clean reach not kept, have neither an entry nor a list.) A strict
+//! run's match takes none, so it decides no state where the verdict would rest on one: a matcher
+//! asks a parameter only where its answer depends on it, and a match that takes no reading there
+//! is left undecided (`undecided-match`). A chain's match takes no reading (a completion
 //! would rest on the readings of every step and unless that made it): it is withheld undecided
 //! where it would rest on one, in every mode.
 //!
@@ -213,12 +217,9 @@ pub struct StateMatches {
     pub matched: u64,
     /// The states every required mode refuted.
     pub refuted: u64,
-    /// The readings of open parameters the refutations' own matches took (each a default or
-    /// Explore run's, in the run's reading mode; module documentation), sorted, each once: a
-    /// refutation holds under the readings it took, and no refuted state is listed otherwise.
-    /// Those the refuted states' paths took are the run's own. Empty in strict mode, where a
-    /// refutation that would rest on a reading is undecided instead.
-    pub refuted_readings: Vec<ParameterReading>,
+    /// For each count of states that have no entry of their own, the readings their matches
+    /// took (module documentation).
+    pub count_readings: CountReadings,
     /// The undecided answers the solver gave the matcher, which the run's own count leaves out.
     pub smt_unknowns: usize,
     /// The matcher's stops for lack of native stack, which the run's own count leaves out. A
@@ -228,6 +229,40 @@ pub struct StateMatches {
     /// The summary of the chain's matching, exactly when the request asked for a chain
     /// ([`StateMatchOptions::chain`]).
     pub chain: Option<ChainMatches>,
+}
+
+/// For each count of [`StateMatches`] whose states have no entry of their own, the readings of
+/// open parameters those states' own matches took (each a default or Explore run's, in the run's
+/// reading mode; module documentation), sorted, each once: a count holds under the readings its
+/// states' verdicts took. Those their paths took are the run's own. Every list is empty in strict
+/// mode, where a verdict that would rest on a reading is undecided instead.
+///
+/// The other counts need no list: `matched` counts every matched state whatever its verdict,
+/// and `smt_unknowns` and `stack_stops` count answers and stops, not states. Clean reaches have no
+/// count, and the per-reason count of undecided states has no list here.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CountReadings {
+    /// Those of the refuted states (`refuted`).
+    pub refuted: Vec<ParameterReading>,
+    /// Those of the dirty reaches after the first (`dirty_reaches`); the first lists its own
+    /// ([`StateMatch::readings`]).
+    pub dirty_reaches: Vec<ParameterReading>,
+}
+
+impl CountReadings {
+    /// Whether no count lists a reading.
+    pub fn is_empty(&self) -> bool {
+        self.refuted.is_empty() && self.dirty_reaches.is_empty()
+    }
+}
+
+/// Add `readings` to the sorted `list`, each once.
+fn add_readings(list: &mut Vec<ParameterReading>, readings: &[ParameterReading]) {
+    for reading in readings {
+        if let Err(index) = list.binary_search(reading) {
+            list.insert(index, *reading);
+        }
+    }
 }
 
 /// What the merge table keeps of a recorded state's verdict: whether it reaches, so that an
@@ -437,6 +472,8 @@ impl<'a> StateMatcher<'a> {
                     self.found.dirty_reaches += 1;
                     if self.found.first_dirty_reach.is_none() {
                         self.found.first_dirty_reach = Some(state(term_conjunction));
+                    } else {
+                        add_readings(&mut self.found.count_readings.dirty_reaches, &readings);
                     }
                 }
                 MatchMark::Reach {
@@ -446,11 +483,7 @@ impl<'a> StateMatcher<'a> {
             }
             Verdict::Refuted => {
                 self.found.refuted += 1;
-                for reading in readings {
-                    if let Err(index) = self.found.refuted_readings.binary_search(&reading) {
-                        self.found.refuted_readings.insert(index, reading);
-                    }
-                }
+                add_readings(&mut self.found.count_readings.refuted, &readings);
                 MatchMark::Other
             }
             Verdict::Undecided(reason) => {
