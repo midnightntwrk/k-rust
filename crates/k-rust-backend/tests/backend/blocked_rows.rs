@@ -1,4 +1,4 @@
-//! The silent readings behind three rows of `registry_rows::BLOCKED`, each shown on a small
+//! The silent readings behind rows of `registry_rows::BLOCKED`, each shown on a small
 //! text: what krust answers at the row's point, and that it records nothing there. A row leaves
 //! `BLOCKED` when krust's behaviour is changed to conform to a ruling; the test of that row
 //! changes with it.
@@ -51,9 +51,9 @@ fn leaves(
 
 /// rewrite-free-set-variable (kk:t411-rewrite-free-set-variable): the rule `a(@X) => b(@X)`
 /// loads, and the match binds `@X` to the one subterm `c()`, so `a(c())` has the one successor
-/// `b(c())` and the run ends there, in both modes, recording nothing. Under outside-step the
-/// axiom gives no step; under model-condition `b(c())` is a successor and `b(m)` for other `m`
-/// is not excluded. krust's answer is model-condition's stated successor, read as the only one.
+/// `b(c())` and the run ends there, in both modes, recording nothing. Under the decided default
+/// model-condition `b(c())` is a successor and `b(m)` for other `m` is not excluded, so the
+/// diagonal step is right and the one-leaf end, read as every end, is not.
 #[test]
 fn a_left_side_set_variable_is_matched_as_one_element_recording_nothing() {
     let definition = load(
