@@ -1,5 +1,6 @@
 id = "t452-int-bitwise-twos-complement"
 kind = "text"
+family = "integers"
 subject = "The values of ~Int, &Int, xorInt and |Int (INT.not, INT.and, INT.xor, INT.or), which the INT module describes as bitwise operations in twos-complement on arbitrary-precision integers, at negative arguments: whether a word width enters."
 rests_on = ["kk:t31-int-division", "kk:t200-int-shift-log2", "kk:t201-int-bitrange"]
 

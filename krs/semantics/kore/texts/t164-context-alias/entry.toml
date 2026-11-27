@@ -1,5 +1,6 @@
 id = "t164-context-alias"
 kind = "text"
+family = "frontend"
 subject = "strict(c) on a production, with the default context alias [c]: <k> HERE:K ... </k>: whether naming the alias changes the text."
 retro = ["S3"]
 origin = "kcore-spec fixture c3-strict-alias"

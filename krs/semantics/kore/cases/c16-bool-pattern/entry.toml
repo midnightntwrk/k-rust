@@ -1,5 +1,6 @@
 id = "c16-bool-pattern"
 kind = "case"
+family = "steps"
 subject = "A Bool domain value in a left side matches only itself."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

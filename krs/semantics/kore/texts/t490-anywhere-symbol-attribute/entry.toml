@@ -1,5 +1,6 @@
 id = "t490-anywhere-symbol-attribute"
 kind = "text"
+family = "attributes"
 subject = "The attribute anywhere{}() on a KORE symbol declaration, with no sentence of the text behind it: a symbol that carries anywhere{}() alone, and one that carries anywhere{}() and total{}() (no function{}(), no functional{}(), no axiom), and a symbol h that carries anywhere{}() alone and heads the left side of a rewrite axiom with no attribute, run from a start c(h(a)) at another sort, where only the nested position could match. Whether the attribute states anything of the symbol, whether it changes what total{}() states beside it, and whether it makes the rewrite axioms headed by the symbol apply at a nested position."
 rests_on = ["kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute", "kk:t221-anywhere-rule-rejected", "kk:t464-total-attribute-alone", "kk:t02-step-successors", "kk:t06-final-configuration"]
 

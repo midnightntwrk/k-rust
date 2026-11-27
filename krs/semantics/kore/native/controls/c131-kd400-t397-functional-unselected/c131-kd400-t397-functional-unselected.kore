@@ -1,0 +1,16 @@
+[]
+module C131-KD400-T397-FUNCTIONAL-UNSELECTED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // k carries functional{}() and anywhere{}(): no constructor{}(), no injective{}(), no axiom of its
+  // value; anywhere{}() leaves k out of kk:t400-ctor-functional's reader's test
+  symbol Lblk{}(SortS{}) : SortS{} [anywhere{}(), functional{}()]
+  // a and b each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no element is both a and a k-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblk{}(K0:SortS{}))) []
+  // a steps to k(b)
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblk{}(Lblb{}())) []
+endmodule []

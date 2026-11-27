@@ -3,8 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The strict block: c12's end, open("kk:t03-applied-rule-blocks"), argued in c12's end.toml (the
-#   text is c12's, byte for byte). The second block:
+#   The strict block: c12's end, {} (t03's decided default applied-blocks, KDEFAULTS), argued in
+#   c12's end.toml (the text is c12's, byte for byte). The second block:
 #   The text is c12-t03-false-ensures's, byte for byte, with its start d. Its `readings` name both of
 #   kk:t03-applied-rule-blocks's [[reading]]s, which native/READINGS.toml gives the one open point
 #   t03-applied-rule-blocks. An assignment holds at most one reading per open point (a8 with KCore,
@@ -21,4 +21,4 @@ MODULE = "C12-T03-FALSE-ENSURES"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

@@ -1,5 +1,6 @@
 id = "t469-rangemap-element-choice-writings"
 kind = "text"
+family = "collections"
 subject = '''RANGEMAP points the prose leaves: r|-> (RANGEMAP.elementRng, function, injective, not total) at an empty or reversed range, here [3, 3) r|-> 1 and [5, 3) r|-> 1, and what its attribute injective states; choice(RangeMap) (RANGEMAP.choice, not total), whether its "key" is a range or a key in a range, which one at two or more, and its value at .RangeMap; and whether a contiguous split writing of one value, ([0, 1) r|-> 1) ([1, 2) r|-> 1), is the range map [0, 2) r|-> 1, which keys, size and find_range would tell apart. Keys are Int keys here.'''
 rests_on = ["kk:t405-hook-attribute", "kk:t355-rangemap-off-domain", "kk:t451-collection-member-order", "kk:t206-collection-order-choice", "kk:t467-rangemap-inclusion"]
 

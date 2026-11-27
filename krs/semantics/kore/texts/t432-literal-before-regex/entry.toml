@@ -1,5 +1,6 @@
 id = "t432-literal-before-regex"
 kind = "text"
+family = "tokens"
 subject = '''A literal that writes no prec attribute beside a regular expression of higher precedence that matches it at its whole length: the keyword of Kw ::= "abc" and the literal token Lit ::= "xyz" [token], each beside Name ::= r"[a-cx-z]+" [token, prec(2)], in a module whose program sort Pgm ::= kw(Kw) | lit(Lit) | name(Name) observes how each lexes: whether such a literal is taken ahead of an equal-length regular expression whatever the regular expression's precedence. A literal token production that writes its own prec is kk:t433-literal-own-prec-before-regex's point.'''
 rests_on = ["kk:t428-token-two-prec"]
 

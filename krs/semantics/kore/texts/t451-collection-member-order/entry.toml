@@ -1,5 +1,6 @@
 id = "t451-collection-member-order"
 kind = "text"
+family = "collections"
 subject = "The order of Set2List, keys_list and values, the member Map:choice and Set:choice give at a collection of two or more, and whether values lists a value two keys share once or once per key: what the MAP, SET and COLLECTIONS modules state."
 rests_on = ["kk:t34-collection-values"]
 
@@ -62,36 +63,42 @@ name = "value-order"
 statement = "There is one total order on KItem, which the interpretation fixes once, for every collection. choice gives a collection's least member (a map's least key); Set2List and keys_list list the members in increasing order, each once; values lists each key's value in keys_list's order, once per key. choice of an empty collection is kk:t206-collection-order-choice's point."
 answer = "choice(SetItem(1) SetItem(2)) is whichever of 1 and 2 the order puts first, and Set2List(SetItem(1) SetItem(2)) lists that one first; values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)."
 consequence = "A consumer computes it with a total order on KItem of its own and names that order; a value it computes is one interpretation's, not the text's."
+value = "some"
 
 [[reading]]
 name = "least-first"
 statement = "choice of a collection of integers gives its least member, and Set2List lists the integers in increasing order: the natural ordering 1055-1059 names as one the conversion may generate. The order of keys_list and values, choice and Set2List at members that are not all integers, and the multiplicity of values are as rest leaves them."
 answer = "choice(SetItem(1) SetItem(2)) is 1; Set2List(SetItem(1) SetItem(2)) is ListItem(1) ListItem(2)."
 consequence = "A consumer that lists and chooses by the integers' order computes this reading, which is one interpretation's and not the text's."
+value = "some"
 
 [[reading]]
 name = "greatest-first"
 statement = "choice of a collection of integers gives its greatest member, and Set2List lists the integers in decreasing order. The order of keys_list and values, choice and Set2List at members that are not all integers, and the multiplicity of values are as rest leaves them."
 answer = "choice(SetItem(1) SetItem(2)) is 2; Set2List(SetItem(1) SetItem(2)) is ListItem(2) ListItem(1)."
 consequence = "A consumer that lists and chooses against the integers' order computes this reading, which is one interpretation's and not the text's."
+value = "some"
 
 [[reading]]
 name = "values-per-key"
 statement = "values(M) lists the value of each key: a value two keys share is listed once per key. The order of Set2List, keys_list and values and the member choice gives are as rest leaves them."
 answer = "values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)."
 consequence = "The size of values(M) is the number of keys of M."
+value = "some"
 
 [[reading]]
 name = "values-once"
 statement = "values(M) lists each value of M once, however many keys share it. The order of Set2List, keys_list and values and the member choice gives are as rest leaves them."
 answer = "values((1 |-> 5) (2 |-> 5)) is ListItem(5)."
 consequence = "The size of values(M) is the number of distinct values of M."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose at any point of this entry: in each interpretation choice of a collection with two or more members is one of its members, the same at every occurrence; Set2List, keys_list and values list in an order the interpretation gives, keys_list listing a key once or more; values lists a shared value once or once per key; and the text holds of these only what holds under every choice."
 answer = "choice(SetItem(1) SetItem(2)) is 1 or 2, the same at every occurrence; Set2List(SetItem(1) SetItem(2)) is ListItem(1) ListItem(2) or ListItem(2) ListItem(1); values((1 |-> 5) (2 |-> 5)) is ListItem(5) or ListItem(5) ListItem(5). In each interpretation each is the one that interpretation gives; the text names none of them."
 consequence = "A consumer may rely only on what (1) of the reason states: membership, the stability of choice per collection, Set2List's set, its value at every set and its equality at equal sets. An order, the member choice gives at two or more, or a count of a shared value it computes is one interpretation's, not the text's."
+value = "some"
 
 [default]
 parameter = "collection-member-order"

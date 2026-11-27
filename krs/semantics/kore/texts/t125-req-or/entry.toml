@@ -1,5 +1,6 @@
 id = "t125-req-or"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose requires is X >Int 0 #Or X <Int -5, a matching-logic disjunction of two Bool terms; kompile writes it conjoined with a free Bool variable _Gen0 that the K text does not hold."
 retro = ["M5"]
 origin = "kcore-spec fixture e3-ml-req-or"

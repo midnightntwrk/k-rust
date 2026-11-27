@@ -18,7 +18,14 @@ conditioned end is due, which no executor carries before its normal form is rule
 The end, an interim. The shared rule of KCore and k-rust-a8 (NORTH-STAR): where whether the
 readings' end sets differ cannot be decided, the answer is unsupported, never open. kore.k's
 ticket for it is KK-EQ-ENDS-UNDECIDED, which retires with the conditioned ends.
+The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
+equation-owise-beside-priority, policy least-candidate. e's candidates are 40 and 200, so the
+strict run takes 40 (priority-attribute's pick, N < 200) and makes no fork: e restricts e' at a,
+f(a) = b, and d steps to b. b has no successor: the one rewrite axiom's left side is d, and d and
+b are apart (stated). So no two ends are compared, the unstated fact of b and c is never asked,
+and the end is {b}: {Lblb{}()}. This text no longer reaches KK-EQ-ENDS-UNDECIDED in the strict
+run.
 '''
 
 [[end]]
-unsupported = "KK-EQ-ENDS-UNDECIDED"
+finals = ["Lblb{}()"]

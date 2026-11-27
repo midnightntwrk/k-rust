@@ -1,5 +1,6 @@
 id = "t19-token-sort-pred"
 kind = "text"
+family = "tokens"
 subject = "A token sort Id (syntax Id ::= r\"[a-z]+\" [token]) below Exp, and the sort predicates isId and isExp that kompile generates: what a token denotes, and of which terms each predicate holds."
 rests_on = ["kk:t16-match-inj", "kk:t32-keq-ite", "kk:t231-generated-symbol-definition", "kk:t399-inj-coherence-convention", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute"]
 

@@ -1,5 +1,6 @@
 id = "c42-total-no-equation"
 kind = "case"
+family = "equations"
 subject = "A function declared total that no equation applies to, used in a requires: the definition states that even(3) has a value but not which, and the rule whose requires it is applies or not as that value is true or false."
 retro = ["F2"]
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t06-final-configuration", "kk:t11-eq-applies", "kk:t14-total-no-equation", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]

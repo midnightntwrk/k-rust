@@ -1,5 +1,6 @@
 id = "c04-subsort"
 kind = "case"
+family = "sorts"
 subject = "Subsorts Int < Num < Val < Exp and Bool < Val: a variable of sort Val matches an Int injected into Exp only through the closure of the stated subsorts; injections built by functions' results compose."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t16-match-inj", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

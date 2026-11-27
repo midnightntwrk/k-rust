@@ -1,5 +1,6 @@
 id = "t191-eq-rhs-unbound-var"
 kind = "text"
+family = "connectives"
 subject = "A function equation whose right side holds a variable no argument binds, allowed by unboundVariables, under a constructor: f() => c(Y:Int) [unboundVariables(Y)]. What the equation states of f()."
 retro = ["F4"]
 origin = "kcore-spec fixture e2-clause-rhs-int"
