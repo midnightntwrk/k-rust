@@ -9430,56 +9430,65 @@ fn an_unhooked_sort_bytes_stores_its_texts_one_byte_per_code_point_and_refuses_l
     }
 }
 
-/// A sort named `SortString` that carries another builtin's hook, `INT.Int`, is the integers by
-/// that hook, not the strings by its name: its literal `07` is `7`, and neither the integer readers (which stand at `SortInt`) nor the string
-/// readers (whose kind the sort does not have) read it, so `STRING.concat` over it is left as it
-/// is. The contrast is `SortString` hooked `STRING.String`, where `07` and `7` are two strings
-/// and the concatenation of `1` and `2` is `12`.
+/// The definition of the one sort declaration `declaration`, or the load's refusal of it.
+fn load_sort_declaration(declaration: &str) -> Result<BackendDefinition, DefinitionError> {
+    let source = format!("[] module MAIN {declaration} endmodule []");
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN")
+}
+
+/// A sort declared under a builtin's KORE name with a hook other than that builtin's (another
+/// builtin's, or one the backend does not know) is refused at load, naming the sort and its
+/// hook: the hook states the sort's domain, while the readers that work without the definition
+/// (the truth of a Boolean term, the integer, string and byte readers, the SMT translation, the
+/// literal storage) take a value of a sort of that name for the builtin, and nothing on the
+/// value says otherwise; `\dv{SortBool{}}("false")` of a `SortBool` hooked `STRING.String` would
+/// be the Boolean `false`. The contrasts load: the same name with its builtin's hook, the same
+/// name with no hook (a sort with no hook, whose values are marked), and the same hook under
+/// another name (read by no reader by name).
 #[test]
-fn a_sort_named_sort_string_with_the_int_hook_is_the_integers_and_no_string() {
-    use k_rust_backend::term::DomainKind;
-    for hook in ["STRING.String", "INT.Int"] {
-        let strings = hook == "STRING.String";
-        let definition = one_hooked_sort_definition("SortString", hook, "STRING.concat");
-        let sort = Sort::simple("SortString");
+fn a_builtin_named_sort_with_another_hook_is_refused_at_load() {
+    for (name, parameters, hook, own_hook) in [
+        ("SortBool", "", "STRING.String", "BOOL.Bool"),
+        ("SortBool", "", "UNKNOWN.Bool", "BOOL.Bool"),
+        ("SortInt", "", "STRING.String", "INT.Int"),
+        ("SortInt", "", "UNKNOWN.Int", "INT.Int"),
+        ("SortString", "", "INT.Int", "STRING.String"),
+        ("SortBytes", "", "STRING.String", "BYTES.Bytes"),
+        ("SortFloat", "", "INT.Int", "FLOAT.Float"),
+        ("SortMInt", "S", "INT.Int", "MINT.MInt"),
+    ] {
+        let declare = |sort: &str, hook: Option<&str>| match hook {
+            Some(hook) => format!(
+                r#"hooked-sort {sort}{{{parameters}}} [hook{{}}("{hook}"), hasDomainValues{{}}()]"#
+            ),
+            None => format!("sort {sort}{{{parameters}}} [hasDomainValues{{}}()]"),
+        };
+        let refused = load_sort_declaration(&declare(name, Some(hook)))
+            .expect_err("a builtin's name with another hook is refused");
         assert_eq!(
-            definition.domain_kind(&sort),
-            Some(if strings {
-                DomainKind::String
-            } else {
-                DomainKind::Int
-            }),
-            "{hook}"
+            refused,
+            DefinitionError::BuiltinNameWithOtherHook {
+                sort: name.to_owned(),
+                hook: hook.to_owned(),
+            },
+            "{name} {hook}"
         );
-        assert_eq!(
-            definition.reads_as(&sort, DomainKind::String),
-            strings,
-            "{hook}"
+        let message = refused.to_string();
+        assert!(message.starts_with("unsupported: "), "{message}");
+        assert!(
+            message.contains("krust-foreign-hook-bool-by-name"),
+            "{message}"
         );
-        assert!(!definition.reads_as(&sort, DomainKind::Int), "{hook}");
-        assert_eq!(
-            term(&definition, r#"\dv{SortString{}}("07")"#)
-                == term(&definition, r#"\dv{SortString{}}("7")"#),
-            !strings,
-            "{hook}"
-        );
-        let concatenation = term(
-            &definition,
-            r#"operation{}(\dv{SortString{}}("1"), \dv{SortString{}}("2"))"#,
-        );
-        let result = simplify(
-            &definition,
-            &concatenation,
-            SimplificationOptions::default(),
-        )
-        .unwrap();
-        if strings {
-            assert_eq!(result.term, term(&definition, r#"\dv{SortString{}}("12")"#));
-        } else {
-            assert_eq!(
-                result.term, concatenation,
-                "no STRING hook reads an integer"
-            );
+        for (sort, hook) in [
+            (name, Some(own_hook)),
+            (name, None),
+            ("SortOther", Some(hook)),
+        ] {
+            let declaration = declare(sort, hook);
+            if let Err(error) = load_sort_declaration(&declaration) {
+                panic!("{declaration} should load: {error}");
+            }
         }
     }
 }

@@ -909,3 +909,49 @@ fn a_hookless_sort_bool_literal_as_a_conjunct_is_no_boolean() {
         }
     }
 }
+
+/// The truth of a `SortBool` term as a predicate reads the sort's name, with the mark of a sort
+/// with no hook as the only sign that a value is no Boolean. At a `SortBool` hooked `BOOL.Bool`,
+/// `false` as a predicate is `False` and `true` is `True`; at one with no hook both are
+/// undecided (texts of a sort with no hook). A `SortBool` hooked otherwise (`STRING.String`, or
+/// a hook the backend does not know) would give unmarked values read as the Booleans: the load
+/// refuses it, naming the sort and the hook, rather than answer about strings as Booleans.
+#[test]
+fn a_builtin_named_sort_bool_is_a_boolean_by_its_hook_or_refused() {
+    use crate::rewrite::{Truth, predicate_truth};
+    for (bool, truths) in [
+        (HOOKED_BOOL, Some((Truth::False, Truth::True))),
+        (UNHOOKED_BOOL, Some((Truth::Unknown, Truth::Unknown))),
+        (
+            r#"hooked-sort SortBool{} [hook{}("STRING.String"), hasDomainValues{}()]"#,
+            None,
+        ),
+        (
+            r#"hooked-sort SortBool{} [hook{}("UNKNOWN.Bool"), hasDomainValues{}()]"#,
+            None,
+        ),
+    ] {
+        let loaded = load_with(bool, "");
+        let Some((false_truth, true_truth)) = truths else {
+            let refusal = loaded.as_ref().err();
+            let Some(DefinitionError::BuiltinNameWithOtherHook { sort, hook }) = refusal else {
+                panic!("{bool}: {refusal:?}");
+            };
+            assert_eq!(sort, "SortBool", "{bool}");
+            assert!(bool.contains(&format!(r#"("{hook}")"#)), "{bool}: {hook}");
+            assert_ne!(hook, "BOOL.Bool");
+            continue;
+        };
+        let definition = loaded.expect("the definition loads");
+        assert_eq!(
+            predicate_truth(&Predicate::Term(term_of(&definition, FALSE))),
+            false_truth,
+            "{bool}"
+        );
+        assert_eq!(
+            predicate_truth(&Predicate::Term(term_of(&definition, TRUE))),
+            true_truth,
+            "{bool}"
+        );
+    }
+}

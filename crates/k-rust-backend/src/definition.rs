@@ -1687,6 +1687,19 @@ pub enum DefinitionError {
     /// hook evaluates a computed symbol, so the backend does not run this one (ticket
     /// `hooked-symbol-without-function-role`). Valid KORE, not a text without meaning.
     HookedSymbolWithoutFunctionRole(String),
+    /// A sort declared under the KORE name of a builtin (`SortInt`, `SortBool`, `SortString`,
+    /// `SortBytes`, `SortFloat`, `SortMInt`) with a hook other than that builtin's
+    /// (`reject_builtin_names_with_other_hooks`). The hook states the sort's domain, but the
+    /// backend's readers, its SMT translation and its literal storage take a value for the
+    /// builtin by the sort's name where no definition is at hand, and no mark on the value says
+    /// otherwise: they would read `\dv{SortBool{}}("false")` of a sort hooked `STRING.String`
+    /// as the Boolean `false`. The text is valid KORE; the backend does not run it until its
+    /// values carry their kind (ticket `krust-foreign-hook-bool-by-name`). A sort of that name
+    /// declared with no hook is not refused: it is a sort with no hook, read as one.
+    BuiltinNameWithOtherHook {
+        sort: String,
+        hook: String,
+    },
     /// The text breaks a condition of `kore-syntax.md`'s validity
     /// (`k_rust_kore::kore::validity`): it names no theory, so it is refused before anything is
     /// read from it.
@@ -1967,6 +1980,10 @@ impl fmt::Display for DefinitionError {
             Self::HookedSymbolWithoutFunctionRole(symbol) => write!(
                 formatter,
                 "unsupported: symbol '{symbol}' carries a hook but neither `function` nor `anywhere`, and the backend runs the hook of a computed symbol only (ticket hooked-symbol-without-function-role); the text is valid KORE, which this backend does not run"
+            ),
+            Self::BuiltinNameWithOtherHook { sort, hook } => write!(
+                formatter,
+                "unsupported: sort '{sort}' is declared with the hook '{hook}', while the backend's readers take a value of a sort of that name for its builtin by the name, with no mark of the hook's domain on the value; admitting it is the work of ticket krust-foreign-hook-bool-by-name; the text is valid KORE, which this backend does not run"
             ),
             Self::Invalid(violation) => {
                 write!(
@@ -3014,7 +3031,9 @@ impl BackendDefinition {
         // A load that an RPC `add-module` extended (`added` not empty) keeps the load's own
         // errors, which are the RPC protocol's answers for the module the request writes
         // ("Module M not found.", "Unknown symbol 'f'" located at its term), naming the module
-        // as the request names it; there validity first decides only the plain-symbol refusal.
+        // as the request names it; there validity first decides only the refusals of a valid
+        // text the backend does not run (a plain hooked symbol, a builtin's name with another
+        // hook).
         let invalid = || {
             k_rust_kore::kore::validity::first_violation(definition)
                 .map(|violation| DefinitionError::Invalid(Box::new(violation)))
@@ -3022,9 +3041,10 @@ impl BackendDefinition {
         let loaded = match loaded {
             Ok(loaded) => invalid().map_or(Ok(loaded), Err),
             Err(error) if added.is_empty() => Err(invalid().unwrap_or(error)),
-            Err(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)) => {
-                Err(invalid().unwrap_or(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)))
-            }
+            Err(
+                error @ (DefinitionError::HookedSymbolWithoutFunctionRole(_)
+                | DefinitionError::BuiltinNameWithOtherHook { .. }),
+            ) => Err(invalid().unwrap_or(error)),
             Err(error) => Err(error),
         };
         loaded.map(|mut loaded| {
@@ -3146,6 +3166,7 @@ impl BackendDefinition {
                 }
             }
         }
+        reject_builtin_names_with_other_hooks(&sorts)?;
         validate_alias_declarations(ordered, &sorts)?;
 
         // The compiler errata are out of the theory before anything reads a sentence: no fact,
@@ -5050,6 +5071,46 @@ fn flatten_or<'a>(pattern: &'a kore::Pattern, output: &mut Vec<&'a kore::Pattern
     } else {
         output.push(pattern);
     }
+}
+
+/// Refuses a sort declared under the KORE name of a builtin with a hook other than that
+/// builtin's ([`DefinitionError::BuiltinNameWithOtherHook`]).
+///
+/// The hook decides which domain a sort is ([`BackendDefinition::domain_kind`]), but the
+/// readers that work without the definition at hand (the truth of a Boolean term, the integer,
+/// string and byte readers, the SMT translation, the literal storage of
+/// `LiteralEncoding::of_domain_value`) take a value of `SortInt`, `SortBool`, `SortString`,
+/// `SortBytes`, `SortFloat` or `SortMInt{W}` for that builtin by the sort's name. A value is
+/// marked only where its sort has no hook ([`DomainKind::Token`]), so at a sort of such a name
+/// hooked otherwise (another builtin's hook, or one the backend does not know) nothing on the
+/// value tells those readers apart from the builtin: `\dv{SortBool{}}("false")` of a `SortBool`
+/// hooked `STRING.String` would be read as the Boolean `false`, an answer about a string. Such
+/// a definition is refused at load rather than run on that reading.
+///
+/// Not refused: a sort of such a name with no hook (its values carry the mark of a sort with no
+/// hook), one with its builtin's own hook, and a sort hooked like a builtin under another name
+/// (no reader reads it by name, [`BackendDefinition::reads_as`]).
+fn reject_builtin_names_with_other_hooks(
+    sorts: &BTreeMap<Name, SortInfo>,
+) -> Result<(), DefinitionError> {
+    for (name, info) in sorts {
+        let Some(hook) = info.hook.as_deref() else {
+            continue;
+        };
+        let Some(builtin_hook) = name
+            .strip_prefix("Sort")
+            .and_then(|k_name| k_rust_domain::prelude_hook(k_name, info.parameters.len()))
+        else {
+            continue;
+        };
+        if hook != builtin_hook {
+            return Err(DefinitionError::BuiltinNameWithOtherHook {
+                sort: name.to_string(),
+                hook: hook.to_owned(),
+            });
+        }
+    }
+    Ok(())
 }
 
 fn validate_alias_declarations(

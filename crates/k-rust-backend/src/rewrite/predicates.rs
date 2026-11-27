@@ -838,7 +838,10 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
 /// kk:t440-hookless-token-dv that nothing states.
 ///
 /// The mark is set only for the kind `Token`; a `SortBool` declared with another builtin's hook
-/// or an unknown one gives values with no mark, which this still reads by the sort's name.
+/// or an unknown one would give values with no mark, which this would read by the sort's name,
+/// so the load refuses such a definition
+/// ([`DefinitionError::BuiltinNameWithOtherHook`](crate::definition::DefinitionError::BuiltinNameWithOtherHook)):
+/// an unmarked value of `SortBool` is a Boolean.
 fn bool_term_truth(term: &Term) -> Truth {
     match term.kind() {
         TermKind::DomainValue { sort, value }
