@@ -1331,19 +1331,38 @@ pub(crate) fn holds_in_every_reading() {
 }
 
 /// The points of an application at which every reading of the parameter's entry gives the
-/// application a value, as each reading's statement says ([`some_reading_gives_no_value`]):
+/// application a value, as each reading's statement says ([`some_reading_gives_no_value`]).
+/// Each entry cites the readings of its point in the catalogue
+/// (`krs/semantics/kore/texts/<entry>/entry.toml`) and the sentence that makes each valued.
 ///
-/// - collection-member-order (kk:t451-collection-member-order): a collection of two or more
-///   items has a member and a listing in every reading; they differ only in which.
-/// - float-abs-zero and float-neg-zero (kk:t143-float-special-operands, points abs-zero and
-///   neg-zero): each zero reading names a zero, and `rest` gives each such point "some value"
-///   (only `/Float`, no point of these, may take none).
-/// - bytes-to-int-empty (kk:t445-bytes2int-empty): `zero` names 0, and `rest` says
-///   `Bytes2Int` is total, so `Bytes2Int(.Bytes, E, S)` is "some integer".
+/// The list is kept by hand. Its replacement is the catalogue's closed `value` field on each
+/// reading at a hook's point (node READVALUE): a reading states that the application has a value
+/// there, that it has none, or neither. A mirror test will then check this list against that
+/// field for each krust [`OpenPoint`]: a point belongs here exactly where no reading of it at
+/// the hook's point leaves the application without a value.
 const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
+    // t451-collection-member-order/entry.toml: `value-order` (:60-62) gives the least member
+    // and the increasing listing; `least-first` and `greatest-first` (:66-68, :72-74) and
+    // `values-per-key` and `values-once` (:78-80, :84-86) name a member, an order or a
+    // multiplicity and leave the rest "as rest leaves them"; `rest` (:90-92): "in each
+    // interpretation choice of a collection with two or more members is one of its members,
+    // the same at every occurrence; Set2List, keys_list and values list in an order the
+    // interpretation gives". A collection of two or more items has a member and a listing in
+    // every reading; they differ only in which.
     OpenPoint::COLLECTION_MEMBER_ORDER,
+    // t143-float-special-operands/entry.toml, point abs-zero: `abs-positive-zero` (:121-124)
+    // gives "the positive zero of the operand's format", `keeps-zero` (:128-131) "each zero
+    // itself", and `rest` (:114-117, points abs-zero among them): "in each interpretation each
+    // such point takes some value, or for /Float none" (no point of absFloat is /Float's).
     OpenPoint::FLOAT_ABS_ZERO,
+    // t143-float-special-operands/entry.toml, point neg-zero: `neg-flip-zero` (:149-152) gives
+    // "the zero of the other sign", `neg-keeps-zero` (:156-159) "the zero itself", and `rest`
+    // (:114-117, points neg-zero among them): "in each interpretation each such point takes
+    // some value, or for /Float none".
     OpenPoint::FLOAT_NEG_ZERO,
+    // t445-bytes2int-empty/entry.toml: `zero` (:69-71) "an array of no byte represents 0", and
+    // `rest` (:75-77): "Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S)
+    // is some integer".
     OpenPoint::BYTES_TO_INT_EMPTY,
 ];
 
