@@ -421,10 +421,6 @@ private def eqText (axs : List Kore.Sentence) : Kore.Definition :=
     sym1 "c" [] S [ap "constructor"], sym1 "f" [S] S [ap "function"]] ++ axs, []⟩]⟩
 private def eqSents (k : Kore.Definition) : List (Option Kore.Pattern) :=
   (eqns k).map fun e => (eqAxiom? (eqns k) e).map (·.pattern)
-private def eqWhy (k : Kore.Definition) : List (Option OpenWhy) :=
-  (eqns k).map fun e => match eqState (eqns k) e with
-    | .error w => some w
-    | .ok _ => none
 /-- A sibling with the same premise applies at `X0` under some matching. -/
 private def sib : Kore.Pattern := .exist S (evarK "X0'''" S) (.and S [isA X0r, .in S S X0 X0r])
 private def restricted (rhs : String) (sibs : Kore.Pattern) : Kore.Pattern :=
@@ -435,13 +431,15 @@ which is unchanged. -/
 example : eqSents (eqText [eqn "b" [p "250"], eqn "c" [ap "owise"]]) =
     [some (restricted "b" sib), some (written "c")] := by decide +kernel
 
-/-- kk:t425-eq-owise-beside-another-priority's shape: owise and `priority{}("40")` on e, beside e'
-of 50. Both sentences are open, e by its two numbers. -/
-example : eqSents (eqText [eqn "b" [ap "owise", p "40"], eqn "c" [p "50"]]) = [none, none] ∧
-    (eqWhy (eqText [eqn "b" [ap "owise", p "40"], eqn "c" [p "50"]])).head? =
-      some (some (.clash [40] true)) ∧
-    eqClashKeys [40] true = ["kk:t425-eq-owise-beside-another-priority#priority-attribute",
-      "kk:t425-eq-owise-beside-another-priority#priority-owise"] := by decide +kernel
+/-- Each named reading of a doubly marked equation keeps its own premise and restricts
+exactly the larger-numbered sibling. -/
+example :
+    let k := eqText [eqn "b" [ap "owise", p "40"], eqn "c" [p "50"]]
+    (eqNumberReading k (Num.equationReading false)).map (·.2.pattern) =
+      [written "b", restricted "c" sib] ∧
+    (eqNumberReading k (Num.equationReading true)).map (·.2.pattern) =
+      [restricted "b" sib, written "c"] ∧
+    eqNumberReading k Num.equationPolicy = eqNumberReading k (Num.equationReading false) := by decide +kernel
 
 /-- Numbers 40, 50 and 200 (kk:t12-eq-priority-owise's order): the first as written, the second
 restricted by the first, the owise one by both. -/
@@ -482,11 +480,12 @@ example :
     (droppedAxioms k).map (·.2) = ["kk:t12-eq-priority-owise", "kk:t12-eq-priority-owise"] := by
   decide +kernel
 
-/-- kk:t425-eq-owise-beside-another-priority's shape: both sentences open, under its readings. -/
+/-- In one text the policy selects the attribute at 40 and owise at 250.
+The equation at 40 keeps its premise. Its sibling at 200 is restricted by that premise. -/
 example :
-    let k := eqText [eqn "b" [ap "owise", p "40"], eqn "c" [p "50"]]
-    eqSpec k = [] ∧ eqOpen k = [.state 1 (.clash [40] true), .state 2 (.dependsOn 1)] ∧
-    (eqOpen k).map (·.keys k) = List.replicate 2 (eqClashKeys [40] true) := by decide +kernel
+    let k := eqText [eqn "b" [ap "owise", p "40"], eqn "c" [p "250", ap "owise"], eqn "a" [p "200"]]
+    (eqSpec k).map (·.2.pattern) = [written "b", restricted "c" sib, restricted "a" sib] ∧
+    eqOpen k = [] := by decide +kernel
 
 /-- A bare `\equals` with `priority{}("40")` is no equation axiom: it is not ranked, and the
 equation of 50 beside it is as written. A simplification axiom likewise. -/
