@@ -37,12 +37,12 @@ pub(crate) use execute::{
     simplify_result_pattern, successor_undefinedness,
 };
 pub use predicates::substitute_predicates;
-use predicates::{StateNames, extend_unique, pattern_variable_names};
 pub(crate) use predicates::{
-    alpha_normal, check_concreteness, conjunctively_contains_alpha_equivalent,
+    Refutation, alpha_normal, check_concreteness, conjunctively_contains_alpha_equivalent,
     free_variables_by_first_occurrence, predicate_root_truth, predicate_truth, predicates_truth,
-    quantify_introduced_variables, violates_finite_constructor_domain,
+    quantify_introduced_variables, solver_refutation, violates_finite_constructor_domain,
 };
+use predicates::{StateNames, extend_unique, pattern_variable_names};
 pub use probe::{
     CellHandle, MarkFacts, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbeMark,
     ProbePath, ProbeRules, ProbeState,
@@ -454,15 +454,17 @@ impl TrivialApplication {
     /// the defined sub-cases, and it is empty whenever they cover the rule's applicability, for
     /// example when an `ensures ?X >Int 0` always has a witness. An empty set holds no instance,
     /// so a caller reports nothing for it; a set not shown empty (satisfiable or undecided) is
-    /// kept. A failed or stopped simplification only loses precision, so the unsimplified
-    /// constraints are kept then; a stop of the emptiness query itself is returned, since
-    /// keeping the set would then report an undefined step from a missing answer.
+    /// kept, with the emptiness query's answer ([`predicates::Refutation`]: a query the solver
+    /// did not decide is `Undecided`, and the caller's leaf ends undecided with that answer,
+    /// never a `Trivial` final). A failed or stopped simplification only loses precision, so the
+    /// unsimplified constraints are kept then; a stop of the emptiness query itself is returned,
+    /// since keeping the set would then report an undefined step from a missing answer.
     pub(crate) fn decided_undefined_instances(
         &self,
         definition: &BackendDefinition,
         max_simplification_iterations: usize,
         solver: &dyn SmtSolver,
-    ) -> Stoppable<Option<Pattern>> {
+    ) -> Stoppable<Option<(Pattern, predicates::Refutation)>> {
         let Some(mut pattern) = self.undefined_instances() else {
             return Ok(None);
         };
@@ -481,12 +483,11 @@ impl TrivialApplication {
             // own.
             Err(stop) => stop.forgo_refinement(),
         }
-        let empty = predicates_truth(&pattern.constraints) == Truth::False
-            || matches!(
-                solver.is_sat(&pattern.constraints, &Substitution::new())?,
-                Ok(Satisfiability::Unsat)
-            );
-        Ok((!empty).then_some(pattern))
+        if predicates_truth(&pattern.constraints) == Truth::False {
+            return Ok(None);
+        }
+        let emptiness = predicates::solver_refutation(solver, &pattern.constraints)?;
+        Ok((!emptiness.refuted()).then_some((pattern, emptiness)))
     }
 }
 
@@ -1387,7 +1388,10 @@ pub(crate) enum InitialDefinedness {
     /// when its constraints establish its definedness.
     Where(Vec<Predicate>),
     /// Its definedness depends on an impure application in an operand a conditional never
-    /// evaluates (`crate::deferred`): the unsupported-hook outcome.
+    /// evaluates (`crate::deferred`): the unsupported-hook outcome. Also, where the solver does
+    /// not decide whether an instance satisfying the constraints and the open obligations
+    /// exists, the failure of their simplification or the refusal of a `\ceil` of an
+    /// application the backend does not compute among them: that is why they are open.
     Unsupported(crate::simplify::SimplificationError),
 }
 
@@ -1432,41 +1436,63 @@ pub(crate) fn initial_definedness(
         Ok(simplified) if predicates_truth(&simplified) == Truth::False => {
             return Ok(InitialDefinedness::Undefined);
         }
-        Ok(simplified) => simplified
-            .into_iter()
-            .filter(|obligation| {
-                obligation != &Predicate::True && !pattern.constraints.contains(obligation)
-            })
-            .collect::<Vec<_>>(),
-        Err(_failure) => obligations,
+        Ok(simplified) => (
+            simplified
+                .into_iter()
+                .filter(|obligation| {
+                    obligation != &Predicate::True && !pattern.constraints.contains(obligation)
+                })
+                .collect::<Vec<_>>(),
+            None,
+        ),
+        Err(failure) => (obligations, Some(failure)),
     };
+    let (open, failure) = open;
     if open.is_empty() {
         return Ok(InitialDefinedness::Where(open));
     }
     // The simplification decides each obligation alone; the solver decides them together under
     // `φ`. No instance where they all hold: the configuration has no instance. No instance where
     // one fails: `φ` establishes the definedness, so there is nothing to restrict or to name.
-    let mut defined = pattern.constraints.clone();
-    defined.extend(open.iter().cloned());
-    if matches!(
-        solver.is_sat(&defined, &Substitution::new())?,
-        Ok(Satisfiability::Unsat)
-    ) {
-        return Ok(InitialDefinedness::Undefined);
-    }
     let all_hold = match open.as_slice() {
         [obligation] => obligation.clone(),
         _ => Predicate::And(open.clone().into()),
     };
+    let mut defined = pattern.constraints.clone();
+    defined.extend(open.iter().cloned());
+    match solver_refutation(solver, &defined)? {
+        Refutation::Refuted => return Ok(InitialDefinedness::Undefined),
+        Refutation::NotRefuted => {}
+        // Whether a defined instance exists is not decided, so the configuration is neither read
+        // as empty nor stepped as defined: it is stepped on its instances where the obligations
+        // hold, carried as the condition of every answer it reaches (`Where(open)` below). With
+        // no such instance each of those answers holds vacuously; the Vacuous leaf a refutation
+        // would give is never claimed. Where the obligations' simplification failed, or an
+        // obligation is the `\ceil` of an application the backend does not compute
+        // (`refuse_uncomputed_applications`), that is why they are open, and it is the run's
+        // halt instead.
+        Refutation::Undecided(_) => {
+            if let Some(failure) = failure {
+                return Ok(InitialDefinedness::Unsupported(failure));
+            }
+            if let Err(refusal) =
+                crate::simplify::refuse_uncomputed_applications(definition, None, &open)?
+            {
+                return Ok(InitialDefinedness::Unsupported(refusal));
+            }
+        }
+    }
     let mut undefined = pattern.constraints.clone();
     undefined.push(Predicate::Not(Arc::new(all_hold)));
-    if matches!(
-        solver.is_sat(&undefined, &Substitution::new())?,
-        Ok(Satisfiability::Unsat)
-    ) {
-        return Ok(InitialDefinedness::Where(Vec::new()));
+    match solver_refutation(solver, &undefined)? {
+        // `φ` entails the obligations, so the configuration is defined on each of its instances
+        // and the condition adds nothing, whether or not the first query was decided.
+        Refutation::Refuted => Ok(InitialDefinedness::Where(Vec::new())),
+        // Where `φ` already establishes the obligations, restricting the configuration to them
+        // keeps exactly its instances, so the restriction stands whether or not the solver
+        // decides that they fail somewhere.
+        Refutation::NotRefuted | Refutation::Undecided(_) => Ok(InitialDefinedness::Where(open)),
     }
-    Ok(InitialDefinedness::Where(open))
 }
 
 pub fn execute(
