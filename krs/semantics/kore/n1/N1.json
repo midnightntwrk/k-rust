@@ -34,17 +34,17 @@
    "hook: open": 296,
    "declaration: open": 37
   },
-  "entries": 349,
+  "entries": 350,
   "entryClasses": {
    "case kompiled": 67,
    "case no-row": 1,
    "text kompiled": 134,
    "text rejected": 31,
-   "text declaration": 88,
+   "text declaration": 89,
    "text kore-text": 28
   },
   "entriesTied": 245,
-  "entriesWithNoRow": 104,
+  "entriesWithNoRow": 105,
   "rowsTied": 206,
   "rowsWithNoEntry": 237,
   "rowsWithNoEntryByGroup": {
@@ -451,6 +451,10 @@
    },
    {
     "id": "t184-find-negative-index",
+    "class": "declaration"
+   },
+   {
+    "id": "t186-replace-empty-needle",
     "class": "declaration"
    },
    {
@@ -1428,6 +1432,7 @@
   {"id":"t183-substr-negative-start","kind":"text","class":"declaration","rows":[]},
   {"id":"t184-find-negative-index","kind":"text","class":"declaration","rows":[]},
   {"id":"t185-find-empty-needle","kind":"text","class":"declaration","rows":["h:STRING.find"]},
+  {"id":"t186-replace-empty-needle","kind":"text","class":"declaration","rows":[]},
   {"id":"t19-token-sort-pred","kind":"text","class":"kompiled","sentences":32,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","DV","EVar","Equals","Exists","Implies","In","Not","Or","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","hasDomainValues","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","subsort","symbol'Kywd'","total"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor"],"rows":["g-pattern-element-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-equals","g-pattern-in","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:hasDomainValues","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:subsort","a:symbol'Kywd'","a:total","h:BOOL.and","h:BOOL.andThen","h:BOOL.eq","h:BOOL.implies","h:BOOL.ne","h:BOOL.not","h:BOOL.or","h:BOOL.orElse","h:BOOL.xor"]},
   {"id":"t190-eq-ens-total","kind":"text","class":"kompiled","sentences":33,"separated":true,"kinds":["Axiom","Symbol"],"tags":["And","App","Ceil","DV","EVar","Equals","Exists","Implies","In","SVar","SortApp","SortVar","Top"],"attributeTags":["App","String"],"attributeKeys":["UNIQUE'Unds'ID","function","functional","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","simplification","symbol'Kywd'","total"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor","INT.abs","INT.add","INT.and","INT.eq","INT.ge","INT.gt","INT.le","INT.lt","INT.max","INT.min","INT.mul","INT.ne","INT.not","INT.or","INT.sub","INT.xor","KEQUAL.eq","KEQUAL.ite","KEQUAL.ne","MAP.concat","MAP.element","MAP.in_keys"],"rows":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-and","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:function","a:functional","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:simplification","a:symbol'Kywd'","a:total","h:BOOL.and","h:BOOL.andThen","h:BOOL.eq","h:BOOL.implies","h:BOOL.ne","h:BOOL.not","h:BOOL.or","h:BOOL.orElse","h:BOOL.xor","h:INT.abs","h:INT.add","h:INT.and","h:INT.eq","h:INT.ge","h:INT.gt","h:INT.le","h:INT.lt","h:INT.max","h:INT.min","h:INT.mul","h:INT.ne","h:INT.not","h:INT.or","h:INT.sub","h:INT.xor","h:KEQUAL.eq","h:KEQUAL.ite","h:KEQUAL.ne","h:MAP.concat","h:MAP.element","h:MAP.in_keys"]},
   {"id":"t191-eq-rhs-unbound-var","kind":"text","class":"kompiled","sentences":45,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","In","Not","Or","SVar","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","simplification","subsort","symbol'Kywd'","total"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor","INT.abs","INT.add","INT.and","INT.eq","INT.ge","INT.gt","INT.le","INT.lt","INT.max","INT.min","INT.mul","INT.ne","INT.not","INT.or","INT.sub","INT.xor","KEQUAL.eq","KEQUAL.ite","KEQUAL.ne","MAP.concat","MAP.element","MAP.in_keys"],"rows":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:simplification","a:subsort","a:symbol'Kywd'","a:total","h:BOOL.and","h:BOOL.andThen","h:BOOL.eq","h:BOOL.implies","h:BOOL.ne","h:BOOL.not","h:BOOL.or","h:BOOL.orElse","h:BOOL.xor","h:INT.abs","h:INT.add","h:INT.and","h:INT.eq","h:INT.ge","h:INT.gt","h:INT.le","h:INT.lt","h:INT.max","h:INT.min","h:INT.mul","h:INT.ne","h:INT.not","h:INT.or","h:INT.sub","h:INT.xor","h:KEQUAL.eq","h:KEQUAL.ite","h:KEQUAL.ne","h:MAP.concat","h:MAP.element","h:MAP.in_keys"]},
