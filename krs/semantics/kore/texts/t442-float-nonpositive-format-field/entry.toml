@@ -113,30 +113,35 @@ name = "productions"
 statement = "As kk:t90-float-literal-forms reads productions: a suffix with a zero field is a literal's, so a zero field names a format of the literal syntax, with an infinite and a NaN literal and no finite datum any sentence states. The value at a zero field, and at a negative field, is as rest leaves it."
 answer = "roundFloat(1.0, 0, 11) and Int2Float(1, 53, 0) are to be data of p0x11 and p53x0, and are what each interpretation gives: such a datum, or none; maxValueFloat(-1, 11) and minValueFloat(53, -1) are as under rest."
 consequence = "A zero field names a format, and no value of the four at it is the text's."
+value = "some-or-none"
 
 [[reading]]
 name = "prose-form"
 statement = "As kk:t90-float-literal-forms reads prose-form: N and M are positive, so a zero field names no format, as a negative field names none. The value at either is as rest leaves it."
 answer = "roundFloat(1.0, 0, 11), Int2Float(1, 53, 0), maxValueFloat(-1, 11) and minValueFloat(53, -1) name no format, and are what each interpretation gives: a Float, or none."
 consequence = "A zero field is the negative field's point."
+value = "some-or-none"
 
 [[reading]]
 name = "no-value"
 statement = "None of the four has a value at a precision or an exponent width that is not positive, zero or negative, under either reading of kk:t90-float-literal-forms. No sentence states it, FLOAT writing no #False; it is the candidate that reads each operation's sentence as holding of every value, so that none is left where the sentence names no datum."
 answer = "roundFloat(1.0, 0, 11), Int2Float(1, 53, 0), maxValueFloat(-1, 11) and minValueFloat(53, -1) denote nothing."
 consequence = "A rule whose right side holds one of them has no successor there, and an equation whose requires holds one does not apply."
+value = "none"
 
 [[reading]]
 name = "some-value"
 statement = "Each of the four has some value at a precision or an exponent width that is not positive, a Float the text does not name."
 answer = "roundFloat(1.0, 0, 11), Int2Float(1, 53, 0), maxValueFloat(-1, 11) and minValueFloat(53, -1) are each some Float; which is not stated."
 consequence = "No sentence excludes a value; a consumer that gives one must name the value it chose."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: in each interpretation each of the four at a field that is not positive takes some value of Float or none (none of them is total), and whether a zero field names a format is kk:t90-float-literal-forms's point; the text holds of these only what holds under every choice."
 answer = "roundFloat(1.0, 0, 11), Int2Float(1, 53, 0), maxValueFloat(-1, 11) and minValueFloat(53, -1) are what each interpretation gives: a Float, or none."
 consequence = "A consumer may compute the four only at positive fields; at a field that is not positive a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
 
 [default]
 parameter = "float-format-nonpositive-field"
