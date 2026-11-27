@@ -4766,8 +4766,14 @@ module KORE-NATIVE
   // sort with no parameter declared with the sort hook SET.Set, MAP.Map or LIST.List (domainSort,
   // section 11) whose element{}() attribute names a symbol declared at (SortKItem{}) : S, or
   // (SortKItem{}, SortKItem{}) : S for MAP.Map (t405 [ruling.kore] (2) names SortKItem{} itself; nfKindOf).
-  // A cell collection's sort (t405 [ruling.kore] (5)) is not read here, and a symbol whose K
-  // production says assoc or comm is no collection here (kompile writes no comm{}(): SCHEMA 2.3).
+  // Or S is a cell collection's sort hooked SET.Set or MAP.Map, by kk:t405-hook-attribute
+  // [ruling.kore] (5)'s reader's test, its one statement (SCHEMA 2.3 cites it): the predicate c1Sym
+  // reads there (cellSort, section 12), so an end writes a cell collection in the form c1Sym's
+  // values have; (5) states the values of S as the finite collections of its instances, a Set's or
+  // a Map's (kk:t34-collection-values at S), whose elements have no order of their own either. A
+  // List cell collection is kk:t207-hook-result-sort's open point, not (5)'s, and is not read here.
+  // A symbol whose K production says assoc or comm is no collection here (kompile writes no
+  // comm{}(): SCHEMA 2.3).
   //
   // The normal form, inside out, every child first (canonP):
   //   - at all three, a nest of F is flattened, the operands that are S's unit (an application of a
@@ -4824,15 +4830,18 @@ module KORE-NATIVE
   rule nfKindBy(Sy, At, H, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), R:KoreSort, _))
     => nfKindAt(A ==K R andBool B ==K R, H, Sy, At, R)
   rule nfKindBy(_, _, _, _) => nfNone [owise]
-  rule nfKindAt(true, H, Sy, At, R:KoreSort) => nfKindIf(nfSort(Sy, At, R, "SET.Set", 1), nfComm("SET.unit", R)) requires H ==String "SET.concat"
-  rule nfKindAt(true, H, Sy, At, R:KoreSort) => nfKindIf(nfSort(Sy, At, R, "MAP.Map", 2), nfComm("MAP.unit", R)) requires H ==String "MAP.concat"
+  rule nfKindAt(true, H, Sy, At, R:KoreSort)
+    => nfKindIf(nfSort(Sy, At, R, "SET.Set", 1) orBool cellSort(Sy, At, R, collSet), nfComm("SET.unit", R)) requires H ==String "SET.concat"
+  rule nfKindAt(true, H, Sy, At, R:KoreSort)
+    => nfKindIf(nfSort(Sy, At, R, "MAP.Map", 2) orBool cellSort(Sy, At, R, collMap), nfComm("MAP.unit", R)) requires H ==String "MAP.concat"
   rule nfKindAt(true, H, Sy, At, R:KoreSort) => nfKindIf(nfSort(Sy, At, R, "LIST.List", 1), nfSeq("LIST.unit", R)) requires H ==String "LIST.concat"
   rule nfKindAt(_, _, _, _, _) => nfNone [owise]
   rule nfKindIf(true, K:NfKind) => K
   rule nfKindIf(false, _) => nfNone
 
   // S is a collection sort of the library's signature: no parameter, the sort hook D, and its
-  // element{}() attribute naming a symbol declared at N arguments of SortKItem{}, of result S.
+  // element{}() attribute naming a symbol declared at N arguments of SortKItem{}, of result S. A cell
+  // collection's sort fails it and is read by cellSort instead (nfKindAt, above).
   syntax NfElem ::= nfElemSym(KoreSymbolId) [symbol(nfElemSym)]
                     | "nfNoElem"              [symbol(nfNoElem)]
   syntax NfElem ::= nfElemOf(Map, KoreId) [function, total, symbol(nfElemOf)]
