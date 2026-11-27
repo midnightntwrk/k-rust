@@ -315,11 +315,11 @@ trigger = "kore.k gaining RANGEMAP's concatenation with an end for overlapping m
 
 [[edge]]
 id = "k1b-x86-rangemap-remove-absent"
-subject = "M [ R <- undef ] and removeAll(M, S) at a range no part of which is in the map: the map unchanged, no value, or the interpretation's choice."
+subject = "M [ R <- undef ] and removeAll(M, S) at a range no part of which is in the map: the map unchanged, as the entry is settled (2026-11-28)."
 found = "K1b decisions X86 (k-semantics-core findings/work/k1b-decisions.md; TICKETS-2026-11-11.toml:430, F2)"
 ruling = "kk:t359-rangemap-remove-absent"
 reason = "A hook entry with no K text of its own; a text applying either removal is refused by the encoder at the hook, RANGEMAP.removeRng and RANGEMAP.removeAll being outside its list (tools/korek.py:182-187, 379-380), and kore.k has no RANGEMAP hook."
-trigger = "kore.k gaining RANGEMAP's removals with an end at an absent range, and the encoder listing the hooks; then an unsettled case whose readings unchanged and no-value give different finals."
+trigger = "kore.k gaining RANGEMAP's removals with an end at an absent range, and the encoder listing the hooks; then a settled case whose end is the map unchanged, which also kills the probe mutant no-value (the entry's kore.k note)."
 
 [[edge]]
 id = "k1b-x132-list-off-range"
