@@ -132,6 +132,19 @@ cites = "kk:t06-final-configuration"
 ticket = "KK-WAVE0-S2-DV"
 reason = "a configuration no rule applies to is final: the start, a \\dv of a sort with no hook and no rule, ends as written; kore.k's gate answers the \\dv's construct ticket"
 
+# A survivor that rests on the expectation waiver above alone (kink-flow's README, "Every survivor
+# is accounted for"): h1-domain-sort-by-name reads a sort named SortInt as INT.Int's domain, and
+# c80 is the one program of the corpus that declares a sort of that name. c80's expectation does
+# not hold while KK-WAVE0-S2-DV stands, so it counts towards no kill. This waiver stands and falls
+# with c80's: drop both together when KK-WAVE0-S2-DV is built. kink ties them by nothing but the
+# auto-lapse: once c80's expectation holds, c80 kills the mutant and this waiver lapses (status 1).
+[[waiver]]
+check = "mutation"
+mutation = "h1-domain-sort-by-name"
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-S2-DV"
+reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAVE0-S2-DV) and expires with it: c80, the one program with a sort named SortInt, kills the mutant once its expectation holds, and until then counts towards no kill; by t405 [ruling.kore] (1) to (3) a sort is a hook's domain by its sort hook, never its name"
+
 # The order controls c67-c69 and c83 had expectation waivers here (INTEG-G, ticket KK-GUARDED-FACT):
 # dropped by GUARD, which builds the guarded fact (kore.k section 12, headValueWhy), so they hold
 # their ordered finals.
