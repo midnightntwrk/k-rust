@@ -422,6 +422,17 @@ fn a_cell_injected_into_its_map_collection_is_the_binding_of_its_key() {
             "{mode:?}"
         );
     }
+    // A pattern instance whose key no constructor shows still matches a concrete cell under
+    // `KItem`, at the instance of which the subject is the one-instance map.
+    let under_kitem = rewrite_match(
+        &definition,
+        "inj{SortAcctCell{}, SortKItem{}}(A:SortAcctCell{})",
+        &format!("inj{{SortAcctCell{{}}, SortKItem{{}}}}({instance})"),
+    );
+    assert_eq!(
+        bindings(&under_kitem),
+        vec![("A".to_owned(), internal_term(&definition, instance))]
+    );
     let opaque = internal_term(
         &definition,
         "inj{SortAcctCell{}, SortAcctCellMap{}}(A:SortAcctCell{})",

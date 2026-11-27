@@ -4867,6 +4867,31 @@ impl BackendDefinition {
         }
     }
 
+    /// The instance `c` of which `collection`, a term of the cell collection's sort
+    /// `collection_sort`, is the one-instance collection ([`Self::one_instance_collection`]),
+    /// where it is one: a rest-free collection of one element (Set) or one binding (Map) that
+    /// the instance builds back.
+    pub(crate) fn sole_instance(&self, collection_sort: &Sort, collection: &Term) -> Option<Term> {
+        let instance = match collection.kind() {
+            TermKind::Set {
+                elements,
+                rest: None,
+                ..
+            } if elements.iter().count() == 1 => elements.iter().next()?.clone(),
+            TermKind::Map {
+                entries,
+                rest: None,
+                ..
+            } if entries.iter().count() == 1 => entries.iter().next()?.1.clone(),
+            _ => return None,
+        };
+        (self
+            .one_instance_collection(collection_sort, &instance)
+            .as_ref()
+            == Some(collection))
+        .then_some(instance)
+    }
+
     /// `inj{source, target}(term)` in the one form the registry row `cell-below-its-collection`
     /// (decided `one-cell-collection`) leaves it, so that a cell's injection and the collection
     /// of that one cell never coexist:

@@ -1825,7 +1825,16 @@ impl<'a> Matcher<'a> {
                         self.enqueue(lifted, subject_term.clone());
                         Ok(())
                     }
-                    None => self.defer(pattern, subject),
+                    // The pattern's instance builds no collection (a Map instance whose key no
+                    // constructor shows): it matches a subject that is the one-instance
+                    // collection of some instance at that instance.
+                    None => match definition.sole_instance(subject_source, subject_term) {
+                        Some(instance) => {
+                            self.enqueue(pattern_term.clone(), instance);
+                            Ok(())
+                        }
+                        None => self.defer(pattern, subject),
+                    },
                 };
             }
             if subject_is_subsort
