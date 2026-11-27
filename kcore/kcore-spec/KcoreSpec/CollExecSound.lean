@@ -41,8 +41,8 @@ theorem sameL_iff : ∀ {ws vs : List GroundTerm}, sameL ws vs = true ↔ ws = v
 
 mutual
   /-- A pattern read as a value under σ denotes it. -/
-  theorem patEval_sound {σ : Subst} : ∀ {p : Term} {v : GroundTerm},
-      patEval c σ p = some v → PatVal c σ p v
+  theorem patEval_sound {σ : Subst} {rows : List CellCollection.Row} : ∀ {p : Term} {v : GroundTerm},
+      patEval c σ p rows = some v → PatValAt c rows σ p v
     | .var i, v, h => .var (by simpa [patEval] using h)
     | .dv s l, v, h => by
       simp only [patEval, Option.some.injEq] at h
@@ -91,8 +91,8 @@ mutual
                 simp only [ho', Bool.false_eq_true, ↓reduceIte] at h
                 cases h
   termination_by structural p => p
-  theorem patEvals_sound {σ : Subst} : ∀ {ps : List Term} {vs : List GroundTerm},
-      patEvals c σ ps = some vs → PatVals c σ ps vs
+  theorem patEvals_sound {σ : Subst} {rows : List CellCollection.Row} : ∀ {ps : List Term} {vs : List GroundTerm},
+      patEvals c σ ps rows = some vs → PatValsAt c rows σ ps vs
     | [], vs, h => by
       simp only [patEvals, Option.some.injEq] at h
       subst h

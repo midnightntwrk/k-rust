@@ -208,7 +208,7 @@ theorem ovlArgs_complete (H : OvlLaws.OvlHyp c) {f : Sym} {o : OvlSig} (ho : c.l
   unfold ovlArgs
   rw [ho, hraw]
   unfold OvlLaws.KnownSig at hkh
-  simp only [hkh, Option.map_some, hv]
+  simpa [hkh] using hv.symm
 
 /-- A symbol with a role denotes, at its arguments' values, what its role builds. -/
 theorem roleVal (hc : MatchCtxO c) {σ : Subst} {g : Sym} {ps : List Term} {v : GroundTerm}
@@ -869,7 +869,7 @@ mutual
         | zero => simp [readyP] at hr
         | succ m' => exact ⟨m', rfl⟩
       simp only [readyP] at hr
-      obtain ⟨-, ht', rfl⟩ := sortOfTerm_inj.mp ht
+      obtain ⟨hab, ht', rfl⟩ := sortOfTerm_inj.mp ht
       have hn' : 8 * termSize p ≤ n := by simp [termSize] at hn; omega
       cases hp with
       | inj hw =>
@@ -877,16 +877,7 @@ mutual
         obtain ⟨σ', hm, hx', hx'', hb⟩ := cmatchP_complete hc hτ n m' hn' hr hw ht' hx
         have hsw := Det.patVal_sortedAllO hc hτ hw ht'
         refine ⟨σ', ?_, hx', hx'', by simpa [varOccs] using hb⟩
-        cases w with
-        | inj a' y u =>
-          obtain ⟨-, -, -, rfl⟩ := sortOf_inj.mp hsw
-          simp only [cmatchP, injNormal, beq_self_eq_true, ↓reduceIte]
-          split <;> simp [hm]
-        | ctor _ _ => simp [cmatchP, injNormal, hm]
-        | dv _ _ => simp [cmatchP, injNormal, hm]
-        | map _ _ => simp [cmatchP, injNormal, hm]
-        | set _ _ => simp [cmatchP, injNormal, hm]
-        | list _ _ => simp [cmatchP, injNormal, hm]
+        simpa [cmatchP, CellCollection.inject, projectPattern_nil_injNormal hc.irrefl hab hsw] using hm
     | n + 1, m, σ, .as p i, v, s, hn, hr, hp, ht, hx => by
       obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := by
         cases m with
@@ -1189,7 +1180,7 @@ theorem cmatch_complete (hc : MatchCtxO c) {vars : List Srt} {τ : Subst} {ps : 
   refine ⟨σ', ?_, fun i hi => hag i (hcov i hi)⟩
   unfold cmatch
   refine List.mem_filter.mpr ⟨hm, ?_⟩
-  rw [wellSorted_iff.mpr (wellSorted_of_below hτ hx' hb' hcov), patEvals_congr ps hag,
+  rw [← wellSorted, wellSorted_iff.mpr (wellSorted_of_below hτ hx' hb' hcov), patEvals_congr ps hag,
     patEvals_complete hc hpv]
   simp [sameL_iff]
 
