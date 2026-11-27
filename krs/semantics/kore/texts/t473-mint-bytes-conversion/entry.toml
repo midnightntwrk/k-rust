@@ -1,7 +1,7 @@
 id = "t473-mint-bytes-conversion"
 kind = "text"
 subject = '''MInt2Bytes(MInt{Width}) and Bytes2MInt(Bytes) (MINT.MInt2bytes, MINT.bytes2MInt, both total, at every width): what K's text states of their values. Here MInt2Bytes(1p256), MInt2Bytes(258p256), MInt2Bytes(1p64), and Bytes2MInt of the one byte 0x01 at MInt{256}. The one sentence on them, "Currently we only support converting `MInt`s of width 256 to `Bytes` in a Big Endian format", states the value at width 256 by its format clause, or is a remark on what implementations compute.'''
-rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t454-sort-parametric-hook-signature"]
+rests_on = ["kk:t140-float-ieee-references", "kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t454-sort-parametric-hook-signature"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2933-2934 (K 7.1.337)", quote = "syntax {Width} Bytes ::= MInt2Bytes(MInt{Width}) [function, total, hook(MINT.MInt2bytes)] syntax {Width} MInt{Width} ::= Bytes2MInt(Bytes) [function, total, hook(MINT.bytes2MInt)]" }
