@@ -24147,20 +24147,26 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
     // builds it applies with an undefined result (its `\ceil` is refuted), and the run ends with
     // no successor, warning that it took the reading
     // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The undefined step is
-    // reported at the depth it would reach. A strict run halts at the state of the first step
-    // that depends on the point: for `pos-two.pgm` and `pos2-two.pgm` that is the undefined
-    // step's, one depth earlier; for `two.pgm` an earlier step, at depth 7, already depends on
-    // it, which the default run also answers by `hook-carries`.
+    // reported at the depth it would reach. Before that, the map's keys are domain values of a
+    // sort with no hook, and a step that tells two of them apart answers the open point
+    // hookless-token-literal (kk:t440-hookless-token-dv): the default run takes its default
+    // reading `distinct-elements` there and records it too. A strict run takes neither reading,
+    // so it halts at the state of the first step that depends on either point, which is that
+    // earlier key comparison (rule 34b6a3bb51, at depth 3, or 4 for `two.pgm`). Its strict halt
+    // at hook-at-declared-sort itself is the contrast of
+    // `krun_completes_star_cell_heating_with_one_or_two_cells`, whose run meets no hookless key.
     for (program, depth, strict_depth) in [
-        ("pos-two.pgm", 11, 10),
-        ("pos2-two.pgm", 11, 10),
-        ("two.pgm", 12, 7),
+        ("pos-two.pgm", 11, 3),
+        ("pos2-two.pgm", 11, 3),
+        ("two.pgm", 12, 4),
     ] {
         let output = run(program);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{program}: {stderr}");
         assert!(
             stderr.contains(
+                "the run took the reading distinct-elements of the open parameter hookless-token-literal"
+            ) && stderr.contains(
                 "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
             ) && stderr.contains(&format!(
                 "execution ended with no successor at depth {depth}"
@@ -24168,15 +24174,15 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
                 && stderr.contains(r"\ceil{SortTaskCellSet{}"),
             "{program}: {stderr}"
         );
-        // The contrast: a strict run takes no reading there, so it halts at that step, naming
-        // the parameter, and gives no configuration.
+        // The contrast: a strict run takes no reading, so it halts at the first step that
+        // depends on a point, naming the parameter, and gives no configuration.
         let output = run_with(program, &["--strict-readings"]);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "strict {program}: {stderr}");
         assert!(
             stderr.contains(&format!("halted at depth {strict_depth}"))
                 && stderr.contains(
-                    "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
+                    "stopped at a step depending on hookless-token-literal, taking no reading of it"
                 )
                 && !stderr.contains("took the reading"),
             "strict {program}: {stderr}"
