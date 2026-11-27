@@ -2430,6 +2430,64 @@ mod tests {
         assert_eq!(queries, [Unknown, Unknown]);
     }
 
+    /// Two plain symbols, one with `anywhere{}()`, beside a constructor of the same signature:
+    /// neither plain declaration carries a role attribute, and no sentence states a value of
+    /// either.
+    const PLAIN: &str = r"[]
+        module MAIN
+            sort SortNat{} []
+            symbol Lblz{}() : SortNat{} [constructor{}()]
+            symbol Lbls{}(SortNat{}) : SortNat{} [constructor{}()]
+            symbol Lblplain{}(SortNat{}) : SortNat{} []
+            symbol Lblplainanywhere{}(SortNat{}) : SortNat{} [anywhere{}()]
+            symbol Lblcons{}(SortNat{}) : SortNat{} [constructor{}()]
+        endmodule []";
+
+    /// A plain head has no freeness to decompose on, `anywhere` or not: an application of it
+    /// does not decompose freely even where its arguments do. The cause is the head alone: the
+    /// same arguments under a free constructor decompose freely.
+    #[test]
+    fn plain_heads_do_not_decompose_freely() {
+        let definition =
+            BackendDefinition::internalize(&parse_definition(PLAIN).expect("KORE"), "MAIN")
+                .expect("definition");
+        let term = |pattern: &Pattern| {
+            definition
+                .admit_unverified(pattern, &[])
+                .internalize_pattern()
+                .expect("pattern internalizes")
+                .term
+        };
+        let head = |name: &str| {
+            definition
+                .symbols()
+                .get(name)
+                .unwrap_or_else(|| panic!("{name} is declared"))
+                .clone()
+        };
+        for argument in [nat("X"), s(z())] {
+            assert!(
+                decomposes_freely(&term(&argument)),
+                "the argument alone decomposes freely: {argument:?}"
+            );
+            let constructor = head("Lblcons");
+            assert!(constructor.attributes.is_constructed() && free_constructor(&constructor));
+            assert!(
+                decomposes_freely(&term(&support::app("Lblcons", vec![argument.clone()]))),
+                "a free constructor over {argument:?} decomposes freely"
+            );
+            for (name, anywhere) in [("Lblplain", false), ("Lblplainanywhere", true)] {
+                let plain = head(name);
+                assert!(plain.attributes.is_plain(), "{name} is plain");
+                assert_eq!(plain.attributes.is_computed(), anywhere, "{name}: anywhere");
+                assert!(
+                    !decomposes_freely(&term(&support::app(name, vec![argument.clone()]))),
+                    "{name} over {argument:?} does not decompose freely"
+                );
+            }
+        }
+    }
+
     /// Before variable identity, a definition whose rewrite rules introduce existential
     /// variables could reuse a variable name for two values on one path, so every comparison
     /// involving a variable was undecided (`[Indeterminate, Indeterminate, Unequal]`). Under the

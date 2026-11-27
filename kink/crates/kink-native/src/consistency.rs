@@ -251,7 +251,8 @@ pub struct CompiledEquations {
     equations: Vec<AuthoredEquation>,
     /// The K labels of the side's source productions, KORE-encoded.
     source_labels: BTreeSet<String>,
-    /// The compiled symbols declared `total`.
+    /// The compiled symbols with exactly one value at every argument (a `total` or `functional`
+    /// attribute, or a written sentence that states one value).
     total: BTreeSet<String>,
 }
 
