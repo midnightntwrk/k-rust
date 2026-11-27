@@ -404,7 +404,7 @@ misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken
   replace = "rule [t409-unstated-rule]: orderNums(_) => ListItem(50)"
 
 [[mutation]]
-id = "t409-rule-refuses-when-agree-taken"
+id = "t409-rule-refuses-when-agree"
 misunderstanding = "at a rewrite axiom of kk:t409-priority-not-numeral's form beside another at the start's sort, under the registry's decided default unstated, the request is refused naming kk:t409 whenever every class of the rule's number reaches finals, whether or not their ends agree: the run's classes are taken as an open point's readings, so that the number's varying alone leaves the end without an answer. Against it, the classes are one reading's interpretations, and where every class ends alike that end is the same in every model and is the end (orderEnds; KDRULESITE, k-rust-a8's ruling; ../SCHEMA.md 2.3, refused). The edit is orderBy's cmpSame rule, given the cmpDiffer rule's refusal, so that \"the classes' ends differ\" is no longer the condition of refused: the sufficiency check of that condition (k-rust-a8), which c185-t409-rule-orders-differ, refused under both, cannot make. native/controls/c186-t409-rule-orders-agree kills it (r = a => b with priority{}(\"-1\") beside q = a => c and s = c => b at 50: every class ends {b}, and the end is {b}; mutated, refused naming kk:t409)"
   [[mutation.edit]]
   file = "kore.k"
