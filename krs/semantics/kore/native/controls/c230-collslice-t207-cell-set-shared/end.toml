@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c230-collslice-t207-cell-set-shared (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C230-COLLSLICE-T207-CELL-SET-SHARED"
+argument = '''
+HOOK-PLAN.md section 5 (e), slice C3 (node COLLSLICE): two Set cell collections with an instance in
+common, kk:t207-hook-result-sort (5)'s point, at the registry's decided default hook-carries.
+The text: I declared with hook{}("INT.Int"); XS with hook{}("SET.Set"), its element{}() attribute
+naming xitem; x at (I) : XCell and xs at (XS) : S, each declared with cell{}(), constructor{}(),
+functional{}() and injective{}(); xunit, xitem and xconcat with hook{}("SET.unit"), ("SET.element")
+and ("SET.concat") at () : XS, (XCell) : XS and (XS, XS) : XS, xconcat also carrying idem{}(); no
+axiom. The start is xs(xconcat(xitem(x(1)), xitem(x(01)))).
+The signatures. XS fails kk:t405-hook-attribute [ruling.kore] (2)'s test, its element xitem being
+declared at (XCell), not (SortKItem{}). It passes (5)'s reader's test: (a) XS is the argument sort of
+xs, declared with cell{}(); (b) xitem is declared at (XCell), XCell the result sort of x, declared
+with cell{}(). So XS is a cell collection's sort, and xunit, xitem and xconcat, the symbols at XS
+hooked SET.unit, SET.element and SET.concat, are its unit, element and concatenation ((5), "The
+convention at a sort S that passes"): xitem at an instance c is the collection of c alone, and the
+values of XS are the finite collections of instances (kk:t34-collection-values at XS).
+The literals. \dv{I}("1") and \dv{I}("01") are two literals of one integer, 1, and so one element
+(kk:t405-hook-attribute reason (11), [ruling.kore] (3)). x(1) and x(01) are then one element: x
+denotes one element at each argument by functional{}() (kk:t397-functional-attribute-alone's decided
+default functional-axiom), at one argument.
+The value. xitem(x(1)) and xitem(x(01)) are the collection of the one instance x(1), twice. Two Set
+collections with an instance in common is kk:t207-hook-result-sort (5)'s point, which (5) of
+kk:t405-hook-attribute leaves to it ("Not stated here"). The entry is unsettled; the registry decides
+it (parameter hook-at-declared-sort, default hook-carries, native/DEFAULTS.toml), and the strict run
+takes that default and forks on none. Under hook-carries the Set sort's nilpotence is carried to the
+collection's sort: the concatenation of two collections sharing an instance has no value
+(t207 [ruling.kore] (2): \not(\ceil(f(v1, v2)))). The idem{}() attribute states no value there
+(kk:t35-set-concat-overlap reason (3), at the library; no axiom of the text states one either). xs at
+an argument with no value has none (kk:t10-fn-innermost (2)): the start denotes nothing.
+The end: done of the empty set (kk:t07-undefined-initial-term). Under dedup the start would be
+xs(xitem(x(1))), one final; under rest kore.k could run no end. Both are the decided default's
+alternatives, taken by the mutations t207-dedup-taken and t207-rest-taken, which this control kills.
+'''
+
+[[end]]
+finals = []

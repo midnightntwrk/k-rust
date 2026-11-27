@@ -23,35 +23,42 @@ kk:t396-ctor-attribute-alone's, c carrying constructor{}().
 Under t396's registry default constructors-for-sort (parameter constructor-attribute-meaning) the
 attribute states that no confusion at every symbol that carries it, whatever sentences stand, a
 symbol with unit{}() among them (t396 [ruling.kore] (4), "The readings do reach the symbol"). So no
-rule applies at c(x, x), which is final (kk:t06-final-configuration): the end is the finals c(x, x),
-in every model of the theory under the default.
-The theory has such a model. Where e carries no constructor{}(), t396 [ruling.kore] (4) finds models
-of the default with the unit law only where e() denotes every element of S. Then the law puts c(a, b)
-inside c(a, e()), which is a, and inside c(e(), b), which is b, while t396 reason (5) gives c(a, b) at
-least one element at all elements a and b: so S has one element. The model S = {0}, e = x = {0},
-c(0, 0) = {0} and r empty (the apart axiom, x being {0}) satisfies every sentence and the default: the
-one values of x and of each c-term, the apart axiom, the unit law, c's injectivity and its value at
-every argument; the rule's left side c(r, x) is empty there.
-The strict run. kore.k computes the decided default in every run (KDEFAULTS): ctorOneWay gives c one
-way (kore.k section 3, rule t396-one-way), and the written apart axiom makes r and x apart. The end is
-the finals c(x, x).
+rule would apply at c(x, x), which would be final (kk:t06-final-configuration), were there a model.
+The theory has no model under the decided defaults (NOMODEL, 2026-11-28; this control's end was the
+finals c(x, x) before). Where e carries no constructor{}(), t396 [ruling.kore] (4) finds models of
+the default with the unit law only where e() denotes every element of S: an element a is in c(a, u1)
+and in c(u2, a) for some u1, u2 of e(), so by c's injectivity in c(a and u2, u1 and a), which is
+empty unless a is u2. e, x and r carry none of the attributes kk:t400-ctor-functional's reader's
+test excludes, so under its registry default one-value (parameter constructor-term-value-count) each
+is one element; so S is e(), one element. r and x are then that one element, which the written apart
+axiom denies: no model (kk:t100-ctor-unit [ruling.kore] (3)'s steps: x is in c(x, e) and c(e, x), and
+the injectivity puts it in c(x and e, e and x), empty where x and e are two elements). The argument
+before NOMODEL gave the model S = {0} with r empty, which t400's default (KD-T400, after this control
+was written) takes away. The no model is ruled by kk:t100-ctor-unit, a settled entry ((3), and (5)
+under t396's constructors-for-sort): the end is nomodel("kk:t100-ctor-unit").
+The strict run. kore.k computes the decided defaults in every run (KDEFAULTS): ctorOneWay gives c one
+way (kore.k section 3, rule t396-one-way), oneValueWhy gives e, x and r one value each (rule
+t400-constructor-term-value-count), and the written apart axiom makes r and x apart: section 3's
+"no model under the unit law", case (c), answers nomodel("kk:t100-ctor-unit") before any step.
 Under the hypothesis kk:t396-ctor-attribute-alone#constructors-for-sort the run is the same, and the
-end is the finals c(x, x).
+end is the same.
 Under stated-laws-only (no hypothesis kore.k reads; the mutation t396-stated-laws-only-taken) the
 unit law equates c's terms with others of S, and the attribute states no no confusion of c (t396
 [reading] stated-laws-only). c's injectivity is then silent: in the model S = {0, 1}, e = r = {0},
 x = {1}, c(1, 1) = {0} and the law's values elsewhere, c(r, x) is {1} and c(x, x) is {0}, final; with
 c(1, 1) = {1} instead, c(x, x) is c(r, x)'s element and steps. The ends differ by models, and kore.k
-answers unsupported("KK-WAVE0-L3-UNSTATED"), which is not the finals c(x, x). This control kills the
-mutation, whose one edit is at rule t396-one-way (stated-laws-only at the apart fact, rule
-t396-apart, is the mutation t396-stated-laws-only-taken-apart, which no program kills yet: FLOW.toml
-waives it, ticket NOMODEL; c's apart fact against another symbol is never asked here, c being the
-one symbol of S that carries constructor{}()).
+answers unsupported("KK-WAVE0-L3-UNSTATED") (no case of the no-model check holds without c's one-way
+fact), which is not nomodel("kk:t100-ctor-unit"). This control kills the mutation, whose one edit is
+at rule t396-one-way (stated-laws-only at the apart fact, rule t396-apart, is the mutation
+t396-stated-laws-only-taken-apart, which native/controls/c170-nomodel-t396-unit-ctor kills; c's apart
+fact against another symbol is never asked here, c being the one symbol of S that carries
+constructor{}()).
 '''
 
 [[end]]
-finals = ['''Lblc{}(Lblx{}(), Lblx{}())''']
+nomodel = "kk:t100-ctor-unit"
+defaults = {constructor-attribute-meaning = "constructors-for-sort"}
 
 [[end]]
 readings = ["kk:t396-ctor-attribute-alone#constructors-for-sort"]
-finals = ['''Lblc{}(Lblx{}(), Lblx{}())''']
+nomodel = "kk:t100-ctor-unit"

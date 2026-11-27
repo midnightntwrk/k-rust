@@ -37,4 +37,5 @@ mutation t425-priority-owise-taken (owise's 200 at every N) gives f(a) = c here 
 '''
 
 [[end]]
+defaults = {equation-owise-beside-priority = "priority-attribute"}
 finals = ["Lblb{}()"]
