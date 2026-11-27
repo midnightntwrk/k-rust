@@ -358,6 +358,52 @@ fn a_pending_row_is_in_neither_the_registry_nor_its_mirror() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// `registry-pending-rows.json`, `PENDING_ROWS` as data for readers that do not read Rust (KRS's
+/// `check.py`), is exactly `PENDING_ROWS`: the same names and points, in the same order.
+#[test]
+fn the_pending_rows_file_is_exactly_pending_rows() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("registry-pending-rows.json");
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let value: serde_json::Value =
+        serde_json::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let entries = value
+        .as_array()
+        .unwrap_or_else(|| panic!("{} is a JSON array", path.display()));
+    let file: Vec<(String, String)> = entries
+        .iter()
+        .map(|entry| {
+            let object = entry
+                .as_object()
+                .unwrap_or_else(|| panic!("{} holds objects: {entry}", path.display()));
+            assert_eq!(
+                object.len(),
+                2,
+                "{}: an entry has exactly the keys name and point: {entry}",
+                path.display()
+            );
+            let field = |key: &str| {
+                object
+                    .get(key)
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_else(|| panic!("{}: {key} is a string: {entry}", path.display()))
+                    .to_owned()
+            };
+            (field("name"), field("point"))
+        })
+        .collect();
+    let expected: Vec<(String, String)> = PENDING_ROWS
+        .iter()
+        .map(|pending| (pending.name.to_owned(), pending.point.to_owned()))
+        .collect();
+    assert_eq!(
+        file,
+        expected,
+        "{} differs from registry_rows::PENDING_ROWS: regenerate the file from PENDING_ROWS (an array of {{\"name\", \"point\"}} objects in PENDING_ROWS' order)",
+        path.display()
+    );
+}
+
 /// krust's disposition table (`registry_rows::DISPOSITIONS`) covers the shared set, the registry
 /// file's rows and the pending ones, exactly: a row without a disposition, a disposition naming
 /// no row, and a `differs` each fail (`registry_rows`' unit tests give each cause its mutant).
@@ -384,8 +430,9 @@ fn every_row_of_the_registry_and_the_pending_set_has_one_krust_disposition() {
     );
 }
 
-/// The rows no disposition fits yet (`registry_rows::BLOCKED`), pinned: the list may only
-/// shrink, as krust's behaviour is changed to conform to a ruling, so a new entry needs this
+/// The rows no disposition fits yet (`registry_rows::BLOCKED`), pinned: the list shrinks as
+/// krust's behaviour is changed to conform to a ruling, and never grows for new behaviour; an
+/// entry recording behaviour already on main names its fixing branch. A new entry needs this
 /// test changed too.
 #[test]
 fn the_blocked_rows_are_exactly_the_known_ones() {
@@ -396,6 +443,19 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "overload-uncovered-arguments",
             "cell-below-its-collection",
             "float-abs-zero",
+            // Removed by krust-plain-t491-recorded's land commit, together with their
+            // PENDING_ROWS lines.
+            "total-attribute-meaning",
+            "injective-attribute-meaning",
+            "anywhere-production-value",
+            // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
+            "constructor-term-value-count",
+            // Recorded nowhere on main, found by the follows audit; the first two share ticket
+            // krust-ctor-value-count-load-reading, the last is krust-start-counter-reading
+            // (hookless-token-literal, found the same way, is recorded per site on this branch).
+            "constructor-attribute-meaning",
+            "functional-attribute-meaning",
+            "start-counter",
         ]
     );
 }

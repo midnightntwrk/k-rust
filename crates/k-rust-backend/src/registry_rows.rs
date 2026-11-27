@@ -83,10 +83,21 @@ pub const EFFECT_ORDER: &str = "effect-order";
 pub const FRESH_ASSOCIATION: &str = "fresh-association";
 /// The chosen class `float-rounding`.
 pub const FLOAT_ROUNDING: &str = "float-rounding";
+/// A symbol declared `total{}()` without `function{}()` or `functional{}()`.
+pub const TOTAL_ATTRIBUTE_MEANING: &str = "total-attribute-meaning";
+/// What `injective{}()` states of a symbol.
+pub const INJECTIVE_ATTRIBUTE_MEANING: &str = "injective-attribute-meaning";
+/// An application of a non-function production under an `anywhere` rule.
+pub const ANYWHERE_PRODUCTION_VALUE: &str = "anywhere-production-value";
 
 /// The READROWS rows KCore's registry does not carry yet. A row leaves this list in the commit
 /// that adds it to [`PARAMETERS`] (the registry mirror), and never comes back: a test fails while
 /// a name is both pending and in the registry, so the list only shrinks as KCore's batch lands.
+///
+/// `crates/k-rust-backend/registry-pending-rows.json` is this list as data, an array of
+/// `{"name", "point"}` objects in this order, for readers that do not read Rust (KRS's
+/// `check.py`). It is kept in sync by hand when the list changes; a test
+/// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
 pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: SUBSTR_OFF_RANGE,
@@ -204,6 +215,18 @@ pub const PENDING_ROWS: &[PendingRow] = &[
         name: FLOAT_ROUNDING,
         point: "Float2Int at a tie",
     },
+    PendingRow {
+        name: TOTAL_ATTRIBUTE_MEANING,
+        point: "a symbol declared total{}() without function{}() or functional{}() facts that give it a value",
+    },
+    PendingRow {
+        name: INJECTIVE_ATTRIBUTE_MEANING,
+        point: "what injective{}() alone states of a symbol: one value at every argument, or distinct values at distinct arguments",
+    },
+    PendingRow {
+        name: ANYWHERE_PRODUCTION_VALUE,
+        point: "an application of a non-function production under an anywhere rule, at arguments with values",
+    },
 ];
 
 /// The pending row named `name`.
@@ -307,21 +330,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::set reads hook-carries at an overlap and records it (OpenPoint::HOOK_AT_DECLARED_SORT)",
     ),
     row(
-        "constructor-attribute-meaning",
-        "follows",
-        "the matcher and rewrite::step's clash walk build constructors-for-sort's no confusion in, recording nothing (no step depends on another reading's successors)",
-    ),
-    row(
-        "functional-attribute-meaning",
-        "follows",
-        "definition.rs reads functional{}() as exactly one value per argument (functional-axiom)",
-    ),
-    row(
-        "constructor-term-value-count",
-        "follows",
-        "term.rs SymbolAttributes::exactly_one_value is true at every constructor (one-value), built in on every route and recorded nowhere",
-    ),
-    row(
         "rule-with-two-priorities",
         "follows",
         "rule_order reads priority-smaller and records it (OpenPoint::RULE_WITH_TWO_PRIORITIES)",
@@ -360,11 +368,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "function-application-without-equation",
         "follows",
         "undecided: a partial application with no equation keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), taking no reading; a cycle stops with EvaluationCycle",
-    ),
-    row(
-        "start-counter",
-        "follows",
-        "krun starts a run from a program at its admitted start (k-rust kompile::initial_configuration, KompiledStart::admit): the constructor pattern the written initializer equations give, the <generatedCounter> content initGeneratedCounterCell's equation states (initializer-value), recorded on the AdmittedStart and read by no run yet; kink, krs-exec, krust fuzz and the napi binding run the assembled LblinitGeneratedTopCell(..) application, which the backend evaluates by the same equations",
     ),
     row(
         "int-pow-negative",
@@ -578,7 +581,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
 /// A row where krust takes, silently, a reading other than the row's decided one, or
 /// some reading of an undecided row: no disposition fits (`differs` is rejected), so the row
 /// waits here, with the code behind the verdict, until krust's behaviour is changed to conform
-/// to a ruling. This list may only shrink.
+/// to a ruling. This list never grows for new behaviour: an entry is added only to record
+/// behaviour already on main that a row newly shared exposes, naming the branch that fixes it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BlockedRow {
     pub row: &'static str,
@@ -599,6 +603,39 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: FLOAT_ABS_ZERO,
         problem: "float.rs evaluates absFloat of +0.0 and -0.0 to +0.0 (KFloat::abs clears the sign bit) at binary32 and binary64, and builtin::chosen_value has no FLOAT.abs arm, so it is unmarked in every mode where the pending row has no reading; at any other format it is the ArgumentOutOfRange refusal",
+    },
+    // The next three are removed by krust-plain-t491-recorded's land commit, together with their
+    // PENDING_ROWS lines.
+    BlockedRow {
+        row: TOTAL_ATTRIBUTE_MEANING,
+        problem: "states-nothing, not the default at-least-one, unrecorded: definition.rs symbol_attributes reads exactly one value only from functional{}() or from function{}() beside total{}() and makes a symbol with total{}() and no function{}() SymbolType::Plain (a macro or alias one Function(Partial)), so term.rs SymbolAttributes::owes_definedness keeps its \\ceil owed unless a written sentence states one value (StatedSymbolFacts); nothing discharges definedness from total{}() and no open point records it; fixed on krust-plain-t491-recorded",
+    },
+    BlockedRow {
+        row: INJECTIVE_ATTRIBUTE_MEANING,
+        problem: "injectivity-axiom, not the default unique-output, unrecorded: term.rs SymbolAttributes::head_role gives a declared function with injective{}() (no anywhere, no assoc/comm/idem) and a functional{}() injective{}() symbol without function{}() HeadRole::Function { injective: true }, so unification.rs unification_root_policy decomposes f(a) = f(b) into a = b (Decomposition::InjectiveFunction) and matching/mod.rs compares_applications compares them by arguments (is_injective_function); on a plain symbol the attribute reads nothing (SymbolType::Plain), one value is never read from it, and no open point records it; fixed on krust-plain-t491-recorded",
+    },
+    BlockedRow {
+        row: ANYWHERE_PRODUCTION_VALUE,
+        problem: "is-value, the default, but silent and in every reading mode: kompile writes such a production function{}() beside value-production{}() without functional{}() (module_to_kore.rs partial_value_production), definition.rs symbol_attributes makes it partial and no declared function (term.rs head_role: HeadRole::EquationHead), and definedness.rs apply_ceil_equation discharges its \\ceil by BackendDefinition::irreducible_application_is_defined (then value_production_ceil_equations) wherever the simplifier's certificate or instance normality shows no equation reduces it (data_term.rs H2 admits it as a data head on the same marker), elsewhere keeping the \\ceil owed; no open point records it and strict mode does not halt there; fixed on krust-plain-t491-recorded",
+    },
+    // Pre-existing behaviour found on main: the default is taken but recorded nowhere, the
+    // silent-decision defect, so no disposition fits.
+    BlockedRow {
+        row: "constructor-term-value-count",
+        problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+    },
+    // The follows audit: the same defect at four more rows the table listed as follows.
+    BlockedRow {
+        row: "constructor-attribute-meaning",
+        problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+    },
+    BlockedRow {
+        row: "functional-attribute-meaning",
+        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function (SymbolType::Function(Total)), so term.rs SymbolAttributes::exactly_one_value is true and owes_definedness false at every application of a functional symbol, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+    },
+    BlockedRow {
+        row: "start-counter",
+        problem: "initializer-value, the default, but silent and in every reading mode: krun starts a run from a program at its admitted start (k-rust kompile::initial_configuration, KompiledStart::admit), whose <generatedCounter> content initGeneratedCounterCell's equation states and which notes initializer-value on the AdmittedStart, but no run's readings carry it; kink, krs-exec, krust fuzz and the napi binding start at the assembled LblinitGeneratedTopCell(..) application, which the backend evaluates by the same equations, and no open point records it there either, so a strict run does not stop where its end depends on the counter; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded on every run from such a start (ticket krust-start-counter-reading)",
     },
 ];
 
