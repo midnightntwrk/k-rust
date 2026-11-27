@@ -24,15 +24,11 @@ pub struct PendingRow {
     pub point: &'static str,
 }
 
-/// `STRING.substr` at `start <= end` off `0 <= start <= end <= length`: `end` past the length or
-/// a negative `start` (`start > end` is substr-start-after-end, an empty range strictly inside
-/// substr-empty-range-inside, both registry rows).
-pub const SUBSTR_OFF_RANGE: &str = "substr-off-range";
-/// `STRING.find` from a negative start, and `STRING.rfind` from a start outside `[0, length]`
-/// (`STRING.find` past the length is the registry row find-past-end).
+/// `STRING.rfind` from a start outside `[0, length]` (`STRING.find` past the length and from a
+/// negative start are the registry rows find-past-end and find-negative-index).
 pub const FIND_START_OFF_RANGE: &str = "find-start-off-range";
-/// `STRING.findChar` from a negative start, and `STRING.rfindChar` from a start outside
-/// `[0, length]` (`findChar` past the length follows find-past-end by its equations).
+/// `STRING.rfindChar` from a start outside `[0, length]` (`findChar` past the length and from a
+/// negative start follows find-past-end and find-negative-index by its equations).
 pub const FIND_CHAR_OFF_RANGE: &str = "find-char-off-range";
 /// `STRING.countAllOccurrences` and `STRING.replaceAll` at an empty needle.
 pub const EMPTY_NEEDLE: &str = "empty-needle";
@@ -121,16 +117,12 @@ pub const ANYWHERE_PRODUCTION_VALUE: &str = "anywhere-production-value";
 /// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
 pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
-        name: SUBSTR_OFF_RANGE,
-        point: "substrString at start <= end with end past the length or a negative start",
-    },
-    PendingRow {
         name: FIND_START_OFF_RANGE,
-        point: "findString from a negative start, and rfindString from a start outside [0, length]",
+        point: "rfindString from a start outside [0, length]",
     },
     PendingRow {
         name: FIND_CHAR_OFF_RANGE,
-        point: "findChar from a negative start, and rfindChar from a start outside [0, length]",
+        point: "rfindChar from a start outside [0, length]",
     },
     PendingRow {
         name: EMPTY_NEEDLE,
@@ -524,28 +516,38 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "substr-empty-range-inside",
         "follows",
-        "builtin::string reads empty-range at substrString of an empty range strictly inside its string, gives \"\" and records it (OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE, string::empty_range_inside)",
+        "builtin::string reads empty-range at substrString of every empty range but those at 0 and the length, inside the string, below 0 or past the length, gives \"\" and records it (OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE, string::empty_range_inside)",
     ),
     row(
         "find-past-end",
         "follows",
-        "builtin::string reads not-found at findString from a start past the length, gives -1 and records it (OpenPoint::FIND_PAST_END, string::past_end); findChar has no evaluator and reaches it through its domains.md equations",
+        "builtin::string reads rest at findString from a start past the length, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::FIND_PAST_END, string::past_end); findChar has no evaluator and reaches it through its domains.md equations",
+    ),
+    row(
+        "substr-end-past-length",
+        "follows",
+        "builtin::string reads characters-in-range at substrString with 0 <= startIndex < endIndex and endIndex past the length, gives the code points from startIndex to the end (\"\" at startIndex >= length) and records it (OpenPoint::SUBSTR_END_PAST_LENGTH, string::characters_in_range)",
+    ),
+    row(
+        "substr-negative-start",
+        "follows",
+        "builtin::string reads characters-in-range at substrString with startIndex < 0 and startIndex < endIndex, gives the code points at the indices of [startIndex..endIndex) that exist and records it (OpenPoint::SUBSTR_NEGATIVE_START, string::characters_in_range)",
+    ),
+    row(
+        "find-negative-index",
+        "follows",
+        "builtin::string reads rest at findString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::FIND_NEGATIVE_INDEX, string::negative_index); findChar has no evaluator and reaches it through its domains.md equation",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(
-        SUBSTR_OFF_RANGE,
-        "weaker",
-        "withheld on every route: left unevaluated, Unspecified (string.rs, substring)",
-    ),
-    row(
         FIND_START_OFF_RANGE,
         "weaker",
-        "marked outside-domain in an execution, naming this row (string::starts_outside_the_haystack, chosen_row); withheld on every other route",
+        "marked outside-domain at rfindString in an execution, naming this row (string::starts_outside_the_haystack, chosen_row); withheld on every other route",
     ),
     row(
         FIND_CHAR_OFF_RANGE,
         "weaker",
-        "findChar and rfindChar have no evaluator; the definition's equations reach findString and rfindString, marked under find-start-off-range",
+        "rfindChar has no evaluator; the definition's equations reach rfindString, marked under find-start-off-range",
     ),
     row(
         EMPTY_NEEDLE,
@@ -826,7 +828,7 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
 /// default table's entries that declare the class).
 fn outside_domain_row(hook: &str) -> Option<&'static str> {
     Some(match hook {
-        "STRING.find" | "STRING.rfind" => FIND_START_OFF_RANGE,
+        "STRING.rfind" => FIND_START_OFF_RANGE,
         "STRING.string2int" => STRING_TO_INT_OFF_SYNTAX,
         "STRING.string2base" | "STRING.base2string" => RADIX_CONVERSION_OFF_DOMAIN,
         "STRING.string2token" => STRING_TO_TOKEN_NO_ELEMENT,
@@ -1063,8 +1065,10 @@ mod tests {
         // Moved: STRING.substr is classified outside-domain nowhere since its empty range strictly
         // inside became the registry row substr-empty-range-inside (asserted below).
         assert_eq!(chosen_row("STRING.substr", ChosenClass::OutsideDomain), None);
+        // Moved: STRING.find is classified outside-domain nowhere since its negative start became
+        // the registry row find-negative-index; rfind alone keeps find-start-off-range.
+        assert_eq!(chosen_row("STRING.find", ChosenClass::OutsideDomain), None);
         for (hook, expected) in [
-            ("STRING.find", FIND_START_OFF_RANGE),
             ("STRING.rfind", FIND_START_OFF_RANGE),
             ("STRING.string2int", STRING_TO_INT_OFF_SYNTAX),
             ("STRING.string2base", RADIX_CONVERSION_OFF_DOMAIN),

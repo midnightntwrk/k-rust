@@ -432,7 +432,31 @@ lean = "A differ, weaker than the default: KStr.substrString gives none at 0 < a
 [[parameter]]
 name = "find-past-end"
 entry = "kk:t172-find-out-of-range"
-default = "not-found"
-reason = "Common-value: not-found gives -1 at a start index past the end, and rest gives each interpretation's integer or none, -1 among them; -1 is the one outcome both allow. A search from beyond the string finds no occurrence, and the sentence (domains.md:1763-1765) gives -1 where the substring is not found. findChar takes the same answer through its equations (1891-1892)."
+default = "rest"
+reason = "Scope: a start index I past the length n, I > n; at I = n the point is search-at-length (kk:t245-rfind-direction). Model check: every reading has a model, no-value included, since findString is not declared total (domains.md:1768), with the prelude's note that a function off its domain behaves undefined (14-16); the same sentences ground no-value at kk:t184-find-negative-index and kk:t494-rfind-out-of-range, and no sentence sets an index past the length apart. Common-value: not-found gives -1, no-value none; no outcome is allowed by both, so the default is rest, as at find-negative-index and rfind-out-of-range: each interpretation gives its own value or none. the reading kk:t172-find-out-of-range#not-found becomes a mutant, killed by a case at I > n that ends in a residual. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "A differ, weaker than the default: KStr.find gives none unless the index is a position of the string (StringDomain.lean:48-51, isPos :31), silent (Hooks.lean:978). Fix: find gives -1 at every index past the length, not silent there; findChar follows by its equations."
+lean = "A differ, stronger than the default until DECIDESTRL lands: on main KStr.find gives none at I > length (StringDomain.lean:48-51, isPos :31) and follows the default; the DECIDESTRL branch gives -1 there (the earlier not-found default), to be reverted to none, silent there (Hooks.lean:978). findChar follows by its equations (domains.md:1891-1892)."
+
+[[parameter]]
+name = "substr-end-past-length"
+entry = "kk:t182-substr-past-length"
+default = "characters-in-range"
+reason = "Model check: both readings have models, and neither gives substrString no value; it is declared total (domains.md:1758). Common-value: characters-in-range gives the characters of the string at the interval's indices, which is substrString(S, B, n) where B < n and \"\" where B >= n, and rest gives each interpretation's string, that one among them. So it is the one value both allow. The range sentence (1751-1752) names the interval; indices at which the string has no character give none."
+status = "decided"
+lean = "A differ, weaker than the default: KStr.substrString gives none at 0 <= a < b with b beyond the length (StringDomain.lean:37, substr's b <= length), and STRING.substr is silent there (Hooks.lean:977), so under the parsed default (HookParams.none) KCore gives no value, which no model of the text has. Fix: an endIndex beyond the length acts as the length, not silent there."
+
+[[parameter]]
+name = "substr-negative-start"
+entry = "kk:t183-substr-negative-start"
+default = "characters-in-range"
+reason = "Model check: both readings have models, and substrString is total (domains.md:1758). Common-value: characters-in-range gives the characters at the interval's indices, so a negative startIndex acts as 0 (substrString(S, 0, E) where 0 < E <= n, \"\" where E <= 0, S where E > n), and rest gives each interpretation's string, that one among them. So it is the one value both allow. No sentence counts an index from the end of a string, so a negative index names no character."
+status = "decided"
+lean = "A differ, weaker than the default: KStr.substrString gives none at a < 0 (StringDomain.lean:37, substr's 0 <= a), and STRING.substr is silent there (Hooks.lean:977), so under HookParams.none KCore gives no value, which no model of the text has. Fix: a negative startIndex acts as 0, not silent there. With substr-start-after-end, substr-empty-range-inside and substr-end-past-length, substrString then has no silent point: the characters of S at the indices in [startIndex..endIndex)."
+
+[[parameter]]
+name = "find-negative-index"
+entry = "kk:t184-find-negative-index"
+default = "rest"
+reason = "Model check: every reading has a model, no-value included, since findString is not declared total (domains.md:1768). Common-value: from-start gives the first occurrence from 0 (a value), no-value gives none, some-value gives an unnamed integer, and rest gives a value or none. No outcome is allowed by from-start and no-value together, so the default is rest: each interpretation gives its own value or none. The prelude's note that a function off its domain behaves undefined (domains.md:14-16) names neither."
+status = "decided"
+lean = "KCore follows the default: KStr.find gives none at a negative index and STRING.find is silent there (Hooks.lean:978), so the value is the interpretation's, and ⊥ at HookParams.none is one of the outcomes rest allows for a symbol that is not total. findChar takes the same answer through its equation (domains.md:1891)."

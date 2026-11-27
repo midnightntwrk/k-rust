@@ -706,11 +706,11 @@ impl<'a> HookOutcome<'a> {
 ///   one code point and `chrChar` of a number that is no code point are no class: they are the
 ///   parameters list-off-range and chr-ord-off-range, `list::off_range` and
 ///   `string::off_the_characters`); and the value the evaluator
-///   gives where the description gives none: `findString` from a negative start and
-///   `rfindString` from a start that is no position of the haystack
-///   (`string::starts_outside_the_haystack`; `substrString` at `startIndex > endIndex` and at an
-///   empty range strictly inside, and `findString` past the length, are no class: they are the
-///   parameters substr-start-after-end, substr-empty-range-inside and find-past-end); and the
+///   gives where the description gives none: `rfindString` from a start that is no position of
+///   the haystack (`string::starts_outside_the_haystack`; `substrString` off the valid indices,
+///   and `findString` past the length or from a negative start, are no class: they are the
+///   parameters substr-start-after-end, substr-empty-range-inside, substr-negative-start,
+///   substr-end-past-length, find-past-end and find-negative-index); and the
 ///   IEEE 754 values the evaluator gives at the
 ///   points of kk:t143-float-special-operands where the description states none: `absFloat`,
 ///   `--Float` and `floorFloat` of an infinity and `/Float` at a zero divisor
@@ -753,13 +753,9 @@ pub fn chosen_value(
         }
         // Every other `\bottom` is the application's value in every model.
         _ if matches!(outcome, HookOutcome::Bottom(_)) => None,
-        "STRING.find" => fires(
-            ChosenClass::OutsideDomain,
-            string::starts_outside_the_haystack(arguments, false),
-        ),
         "STRING.rfind" => fires(
             ChosenClass::OutsideDomain,
-            string::starts_outside_the_haystack(arguments, true),
+            string::starts_outside_the_haystack(arguments),
         ),
         "MAP.keys_list" | "MAP.values" => {
             fires(ChosenClass::Order, map::lists_several_items(arguments))
@@ -6600,19 +6596,22 @@ mod tests {
         }
     }
 
-    /// GAP K2 fix round 2: `findString` from a negative start and `rfindString` from a start that
-    /// is no position of the haystack are k-rust's values, `outside-domain`, of open definedness
-    /// at the partial searches; a start at the length is no class.
+    /// GAP K2 fix round 2: `rfindString` from a start that is no position of the haystack is
+    /// k-rust's value, `outside-domain`, of open definedness at the partial search; a start at
+    /// the length is no class.
     ///
     /// Moved: `substrString` of an empty range strictly inside its string and `findString` past
     /// the length were `outside-domain` here; they are the registry rows
     /// substr-empty-range-inside and find-past-end, read as open points by the evaluator
-    /// (`string::empty_range_inside`, `string::past_end`), and no class.
+    /// (`string::empty_range_inside`, `string::past_end`), and no class. Moved again:
+    /// `findString` from a negative start was `outside-domain` too; it is the registry row
+    /// find-negative-index (`string::negative_index`), no class, and `substrString` off the valid
+    /// indices at `START < END` is substr-negative-start or substr-end-past-length.
     #[test]
     fn a_string_value_outside_its_description_is_outside_domain() {
         let empty = Term::string("");
         let substr = |start: i64, end: i64| [Term::string("abc"), Term::int(start), Term::int(end)];
-        for (start, end) in [(1, 1), (2, 2), (0, 0), (3, 3), (1, 2)] {
+        for (start, end) in [(1, 1), (2, 2), (0, 0), (3, 3), (1, 2), (-1, 2), (0, 5)] {
             let chosen = chosen_value(
                 "STRING.substr",
                 &substr(start, end),
@@ -6628,7 +6627,7 @@ mod tests {
         let found = Term::int(0);
         for hook in ["STRING.find", "STRING.rfind"] {
             for (start, open) in [
-                (-1, true),
+                (-1, hook == "STRING.rfind"),
                 (4, hook == "STRING.rfind"),
                 (3, false),
                 (0, false),

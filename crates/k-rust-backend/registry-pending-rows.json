@@ -1,15 +1,11 @@
 [
   {
-    "name": "substr-off-range",
-    "point": "substrString at start <= end with end past the length or a negative start"
-  },
-  {
     "name": "find-start-off-range",
-    "point": "findString from a negative start, and rfindString from a start outside [0, length]"
+    "point": "rfindString from a start outside [0, length]"
   },
   {
     "name": "find-char-off-range",
-    "point": "findChar from a negative start, and rfindChar from a start outside [0, length]"
+    "point": "rfindChar from a start outside [0, length]"
   },
   {
     "name": "empty-needle",

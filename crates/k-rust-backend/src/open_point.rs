@@ -198,9 +198,11 @@ impl OpenPoint {
         parameter: "substr-start-after-end",
     };
 
-    /// kk:t171-substr-empty-range: `substrString(S, I, I)` at `0 < I < lengthString(S)`, an empty
-    /// range strictly inside the string; at `0` and at the length the value is `""` in every
-    /// reading (`builtin::string`).
+    /// kk:t171-substr-empty-range: `substrString(S, I, I)` at every `I` but `0` and
+    /// `lengthString(S)`: an empty range strictly inside the string, and one below 0 or past the
+    /// length, which kk:t182-substr-past-length and kk:t183-substr-negative-start leave to this
+    /// entry (both take `START < END`), its reading `empty-range` speaking of every empty range.
+    /// At `0` and at the length the value is `""` in every reading (`builtin::string`).
     pub const SUBSTR_EMPTY_RANGE_INSIDE: Self = Self {
         parameter: "substr-empty-range-inside",
     };
@@ -209,6 +211,25 @@ impl OpenPoint {
     /// end; `findChar` reaches it through its equations (`builtin::string`).
     pub const FIND_PAST_END: Self = Self {
         parameter: "find-past-end",
+    };
+
+    /// kk:t182-substr-past-length: `substrString(S, START, END)` at `0 <= START < END` with
+    /// `END > lengthString(S)` (`builtin::string`).
+    pub const SUBSTR_END_PAST_LENGTH: Self = Self {
+        parameter: "substr-end-past-length",
+    };
+
+    /// kk:t183-substr-negative-start: `substrString(S, START, END)` at `START < 0` and
+    /// `START < END`, whatever `END` is (`builtin::string`). Its pairs and
+    /// [`Self::SUBSTR_END_PAST_LENGTH`]'s are disjoint, so an instance meets one of the two.
+    pub const SUBSTR_NEGATIVE_START: Self = Self {
+        parameter: "substr-negative-start",
+    };
+
+    /// kk:t184-find-negative-index: `findString(S, N, I)` at `I < 0`; `findChar` reaches it
+    /// through its equations (`builtin::string`).
+    pub const FIND_NEGATIVE_INDEX: Self = Self {
+        parameter: "find-negative-index",
     };
 
     /// The registry's parameter this point names.
@@ -320,8 +341,9 @@ pub(crate) const MODEL_CONDITION: &str = "model-condition";
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
-/// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range and
-/// kk:t442-float-nonpositive-format-field: the application has no value at the point.
+/// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range,
+/// kk:t442-float-nonpositive-format-field, kk:t184-find-negative-index and
+/// kk:t172-find-out-of-range: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
 /// The reading `rest` of an entry (kk:t170-substr-invalid-indices, among others): the text does
 /// not choose, each interpretation gives its own value or none, and only what holds under every
@@ -331,12 +353,20 @@ pub(crate) const REST: &str = "rest";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";
-/// kk:t171-substr-empty-range's reading `empty-range`: an empty range strictly inside the string
-/// is `""`.
+/// kk:t171-substr-empty-range's reading `empty-range`: every empty range is `""`, strictly
+/// inside the string or off it.
 pub(crate) const EMPTY_RANGE: &str = "empty-range";
 /// kk:t172-find-out-of-range's reading `not-found`: `findString` from a start past the end finds
 /// nothing, and is -1.
 pub(crate) const NOT_FOUND: &str = "not-found";
+/// The reading `characters-in-range` of kk:t182-substr-past-length and
+/// kk:t183-substr-negative-start: `substrString(S, START, END)` is the code points of `S` whose
+/// indices fall in `[START..END)`, in their order; an index below 0 or at or past the length
+/// names no code point and gives none.
+pub(crate) const CHARACTERS_IN_RANGE: &str = "characters-in-range";
+/// kk:t184-find-negative-index's reading `from-start`: the index bounds the search from below,
+/// so at a negative one `findString` is the first occurrence from 0, or -1.
+pub(crate) const FROM_START: &str = "from-start";
 /// kk:t356-list-off-range's reading `from-back-update`: one from-end count holds for every
 /// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
 /// replaced length) replaces from the end; of the other points the reading states nothing.
@@ -771,8 +801,29 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "find-past-end",
         entry: "kk:t172-find-out-of-range",
         point: None,
-        readings: &[NOT_FOUND, REST],
-        choice: Choice::Default(NOT_FOUND),
+        readings: &[NOT_FOUND, NO_VALUE, REST],
+        choice: Choice::Default(REST),
+    },
+    Parameter {
+        name: "substr-end-past-length",
+        entry: "kk:t182-substr-past-length",
+        point: None,
+        readings: &[CHARACTERS_IN_RANGE, REST],
+        choice: Choice::Default(CHARACTERS_IN_RANGE),
+    },
+    Parameter {
+        name: "substr-negative-start",
+        entry: "kk:t183-substr-negative-start",
+        point: None,
+        readings: &[CHARACTERS_IN_RANGE, REST],
+        choice: Choice::Default(CHARACTERS_IN_RANGE),
+    },
+    Parameter {
+        name: "find-negative-index",
+        entry: "kk:t184-find-negative-index",
+        point: None,
+        readings: &[FROM_START, NO_VALUE, "some-value", REST],
+        choice: Choice::Default(REST),
     },
 ];
 

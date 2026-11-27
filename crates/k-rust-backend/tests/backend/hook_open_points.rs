@@ -527,6 +527,43 @@ fn assert_reads_beside(
     );
 }
 
+/// The run of `go() => wrap(application)` from `go()` in the definition that also declares
+/// `declarations`, `application` at the open point `point` of a partial symbol whose reading
+/// `reading` (the registry's choice there) names no value: a strict run stops before the step,
+/// taking no reading; a default-mode run takes `reading` and records it, and computes nothing,
+/// so the application's definedness is unknown and the step splits on it, as at an application
+/// whose value is not computed: the successor `wrap(application)`, the application left as
+/// written (under its `\ceil`), and the start `go()` (under its negation), each carrying the
+/// reading.
+fn assert_residual_beside(
+    declarations: &str,
+    wrap: &str,
+    application: &str,
+    point: OpenPoint,
+    reading: &'static str,
+) {
+    let definition = definition(&format!(
+        "{declarations}\n{}",
+        go("go{}()", wrap, application)
+    ));
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    let start = printed("go{}()");
+    assert_eq!(
+        leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
+        [(start.clone(), vec![], Some(point))],
+        "{application}: strict"
+    );
+    let recorded = vec![(point.parameter, reading)];
+    assert_eq!(
+        leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+        [
+            (start, recorded.clone(), None),
+            (printed(&format!("{wrap}{{}}({application})")), recorded, None),
+        ],
+        "{application}: default"
+    );
+}
+
 fn pow(base: i64, exponent: i64) -> String {
     format!("pow{{}}({}, {})", int(base), int(exponent))
 }
@@ -1031,24 +1068,141 @@ fn an_empty_range_inside_a_string_is_the_point_substr_empty_range_inside() {
     }
 }
 
-/// kk:t172-find-out-of-range: `findString` from a start past the end is the open point
-/// find-past-end, whose default `not-found` a default-mode run takes and records, giving -1; a
-/// strict run stops there.
+/// kk:t172-find-out-of-range: `findString` from a start past the end, `I > n`, is the open point
+/// find-past-end, whose default `rest` names no value: a default-mode run takes and records it,
+/// and the application stays unevaluated, its definedness unknown, so the step splits on it
+/// ([`assert_residual_beside`]); a strict run stops there. This residual is the case that kills
+/// the mutant kk:t172-find-out-of-range#not-found (KCore's row find-past-end), which would end in
+/// `doneI(-1)`: the Explore run assigning `not-found` gives that end, the contrast.
+///
+/// Moved: a default-mode run read `not-found` here and gave `doneI(-1)` (cause: KCore's row
+/// find-past-end, default now `rest`).
 #[test]
 fn a_search_from_past_the_end_is_the_point_find_past_end() {
     let point = OpenPoint::FIND_PAST_END;
     assert_eq!(
-        point.parameter().reading_id("not-found"),
-        "kk:t172-find-out-of-range#not-found"
+        point.parameter().reading_id("rest"),
+        "kk:t172-find-out-of-range#rest"
     );
     for (needle, start) in [("c", 5), ("", 4)] {
-        assert_reads_beside(
-            STRINGS,
-            "doneI",
-            &find("abc", needle, start),
+        let application = find("abc", needle, start);
+        assert_residual_beside(STRINGS, "doneI", &application, point, "rest");
+        let definition =
+            definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        assert_eq!(
+            explored(&definition, "go{}()", &[(point.parameter, "not-found")]),
+            (
+                vec![(
+                    printed(&format!("doneI{{}}({})", int(-1))),
+                    vec![(point.parameter, "not-found")],
+                    None
+                )],
+                None,
+                vec![]
+            ),
+            "{application}: not-found"
+        );
+    }
+}
+
+/// kk:t183-substr-negative-start and kk:t182-substr-past-length: `substrString` at `START <
+/// END` with a negative `START` is the open point substr-negative-start, and at `0 <= START <
+/// END` with `END` past the length substr-end-past-length. The default of each,
+/// `characters-in-range`, a default-mode run takes and records, giving the code points at the
+/// indices of `[START..END)` that exist; a strict run stops there (`substrString` is total: when
+/// it simplifies the step's result). The two sets of pairs are disjoint: `(-1, 5)` has a negative
+/// start and an end past the length, and reads substr-negative-start alone, one reading
+/// recorded. An empty range below 0 or past the length (`(-1, -1)`, `(4, 4)`) is neither
+/// entry's, both taking `START < END`: it reads `empty-range` of substr-empty-range-inside
+/// (kk:t171-substr-empty-range, whose reading speaks of every empty range).
+#[test]
+fn substr_reads_its_open_points() {
+    let negative = OpenPoint::SUBSTR_NEGATIVE_START;
+    let past = OpenPoint::SUBSTR_END_PAST_LENGTH;
+    assert_eq!(
+        negative.parameter().reading_id("characters-in-range"),
+        "kk:t183-substr-negative-start#characters-in-range"
+    );
+    assert_eq!(
+        past.parameter().reading_id("characters-in-range"),
+        "kk:t182-substr-past-length#characters-in-range"
+    );
+    for (start, end, point, value) in [
+        (-1, 2, negative, "ab"),
+        (-3, -1, negative, ""),
+        (-1, 5, negative, "abc"),
+        (0, 5, past, "abc"),
+        (1, 5, past, "bc"),
+        (4, 5, past, ""),
+    ] {
+        assert_reads_total(
+            "doneS",
+            &substr("abc", start, end),
             point,
-            "not-found",
-            Pick::Value(int(-1)),
+            "characters-in-range",
+            Pick::Value(text(value)),
+        );
+    }
+    for index in [-1, 4] {
+        assert_reads_total(
+            "doneS",
+            &substr("abc", index, index),
+            OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE,
+            "empty-range",
+            Pick::Value(text("")),
+        );
+    }
+}
+
+/// kk:t184-find-negative-index: `findString` from a negative start is the open point
+/// find-negative-index. Its default `rest` names no value: a default-mode run takes and records
+/// it, and the application stays unevaluated, its definedness unknown, so the step splits on it
+/// ([`assert_residual_beside`]); a strict run stops before the step. The contrast is the Explore
+/// run: `from-start` gives the first occurrence from 0 (`2`), `no-value` gives none (the one
+/// leaf `go()`, no gap), and `rest` and `some-value` compute nothing there, a gap whose cause is
+/// that they name no value, so the default's outcome is not `no-value`'s computed `\bottom`.
+#[test]
+fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
+    let point = OpenPoint::FIND_NEGATIVE_INDEX;
+    assert_eq!(
+        point.parameter().reading_id("rest"),
+        "kk:t184-find-negative-index#rest"
+    );
+    let application = find("abc", "c", -1);
+    assert_residual_beside(STRINGS, "doneI", &application, point, "rest");
+    let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    let start = printed("go{}()");
+    let parameter = point.parameter;
+    assert_eq!(
+        explored(&definition, "go{}()", &[(parameter, "from-start")]),
+        (
+            vec![(
+                printed(&format!("doneI{{}}({})", int(2))),
+                vec![(parameter, "from-start")],
+                None
+            )],
+            None,
+            vec![]
+        ),
+        "from-start"
+    );
+    assert_eq!(
+        explored(&definition, "go{}()", &[(parameter, "no-value")]),
+        (
+            vec![(start.clone(), vec![(parameter, "no-value")], None)],
+            None,
+            vec![]
+        ),
+        "no-value"
+    );
+    for reading in ["rest", "some-value"] {
+        let (_, needed, gaps) = explored(&definition, "go{}()", &[(parameter, reading)]);
+        assert_eq!(
+            (needed, gaps),
+            (None, vec![(point, reading, GapCause::NamesNoValue)]),
+            "{reading}"
         );
     }
 }
