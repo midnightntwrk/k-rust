@@ -4,6 +4,8 @@ An entry is one point of K's or KORE's meaning: a K text, the ruling on it, the 
 The ruling is derived from the K and KORE texts. Every implementation (kompile, a backend, `kore.k` as krust runs it, KCore) is evidence, and none of them is the ruling.
 `tools/check.py` checks that an entry's record is consistent with itself (section 5).
 
+The catalogue is the text column (NORTH-STAR.md, `draft-personal/k-semantics-core-2026-11/`, section "Evidence columns and the decision"). Each source of evidence on a point is a column: the implementations, which are run, and the text, which is read: K's manual, tutorials and `domains.md`, kompile's output read as a document, and the specifications they name, at the versions and editions read. An entry records what the text says, where it is silent and where it contradicts itself, and a settled entry records that the text column is settled on what the text read says, not that the semantics is decided. The decision is KORE-in-K's (`kore.k`, with KCore's parameter registry for defaults): it weighs this column beside the implementations', and says why wherever it departs from either. An entry is reopened only by a better reading of the text, never by what an implementation does.
+
 ## 1. Layout
 
 Two kinds, one schema.
