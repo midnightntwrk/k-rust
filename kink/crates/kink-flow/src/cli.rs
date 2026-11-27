@@ -2291,11 +2291,11 @@ fn mismatch_status(document: &Value) -> u8 {
 /// `invalid-mutation` and `not-admitted` name a mutation its author must fix before it is judged
 /// ([`EXIT_UNASKED`]), except `not-admitted` with reason [`CONSISTENCY_OPEN`], which has none
 /// ([`EXIT_UNANSWERED`]): k-rust's consistency check could not decide a pair of the mutant's
-/// equations, a limit of the check, not an error of the author, so the mutation is unjudged as a
-/// `timeout` is ([`run_status`] gives a waived one [`EXIT_UNASKED`]); `error` is a finding ([`EXIT_NO`]) when it reports a stored record
-/// `--verify` found different from the live one (`outcome-mismatch`, `resolution-mismatch`), and
-/// otherwise a failure that left the mutation unjudged ([`EXIT_UNASKED`]: a corpus error, no
-/// comparable program, a failed run).
+/// equations, a limit of the check, not shown to be the author's error, so it is unjudged as a
+/// `timeout` is ([`run_status`] gives a waived one [`EXIT_UNASKED`]); `error` is a finding
+/// ([`EXIT_NO`]) when it reports a stored record `--verify` found different from the live one
+/// (`outcome-mismatch`, `resolution-mismatch`), and otherwise a failure that left the mutation
+/// unjudged ([`EXIT_UNASKED`]: a corpus error, no comparable program, a failed run).
 #[must_use]
 pub fn mutation_exit_status(status: &str, reason: Option<&str>) -> u8 {
     if status == "error"
@@ -2313,7 +2313,8 @@ pub fn mutation_exit_status(status: &str, reason: Option<&str>) -> u8 {
 
 /// The reason of a `not-admitted` mutation whose pairs k-rust's consistency check could not
 /// decide (kink-campaign `MutantScopeFailure::ConsistencyOpen`): no pair is shown to differ, so
-/// the refusal is a limit of the check, not the author's error ([`mutation_exit_status`]).
+/// the refusal is a limit of the check, not shown to be the author's error
+/// ([`mutation_exit_status`]).
 pub const CONSISTENCY_OPEN: &str = "consistency-open";
 
 /// Whether a run document's row is a `not-admitted` mutation that a mutation waiver names: the
