@@ -291,3 +291,61 @@ entry = "kk:t451-collection-member-order"
 parameter = "collection-member-order"
 reading = "kk:t451-collection-member-order#value-order"
 labels = ["KORE-NATIVE.t451-choice-value-order"]
+
+# KDSTRLAG's STRING search points (kore.k section 11, STRSLICE), each answered by one labelled rule
+# that every hook meeting the point shares. The controls are read in each control's end argument.
+
+# rfindDir: rfindString and rfindChar at an index I >= 0 give the last occurrence at a position at
+# most I. Alternative at-or-after: t245-direction-at-or-after-taken (c260-strslice-t245-rfind-direction,
+# c263-strslice-t172-rfind-past, c270-strslice-t172-rfindchar-past, c275-strslice-t245-rfindchar-length,
+# each {c(-1)} taken). Controls that meet the rule:
+#   c260: rfnd("abab", "ab", 3), 2;
+#   c263: rfnd("abc", "c", 5), past the length, 2;
+#   c270: rfch("ab", "b", 3), past the length, 1;
+#   c275: rfch("ab", "b", 2), at the length, 1;
+#   c274: rfnd("abc", "d", 3), -1, and c261-strslice-search-values: three values both directions
+#         give (the last occurrence at the index, or none), which kill nothing.
+[[default]]
+entry = "kk:t245-rfind-direction"
+parameter = "rfind-direction"
+point = "direction"
+reading = "kk:t245-rfind-direction/direction#at-or-before"
+labels = ["KORE-NATIVE.t245-direction-at-or-before"]
+
+# searchAtLength: whether the empty string occurs at index n, n the length, one choice for
+# findString(S, "", n) and rfindString(S, "", I) at I >= n (findAtLength, rfindAtLength), decided
+# rest: each application stays a residual. The entry writes no [[reading]] of the point; its
+# alternatives are the registry row's departing columns, each one edit of the rule:
+# occurs-at-length, t245-length-occurs-at-length-taken; not-at-length,
+# t245-length-not-at-length-taken; un-rebased-offset, t245-length-un-rebased-offset-taken. Control:
+# c279-strslice-search-at-length, fnd("ab", "", 2) and rfnd("ab", "", 5), the two residuals, which
+# kills all three. c274 and c275 stand at the length with a needle not empty, where the point is
+# not met.
+[[default]]
+entry = "kk:t245-rfind-direction"
+parameter = "search-at-length"
+point = "length"
+reading = "kk:t245-rfind-direction/length#rest"
+labels = ["KORE-NATIVE.t245-search-at-length-rest"]
+
+# rfindBelowZero: rfindString and rfindChar at I < 0, decided rest (the registry row departs from the
+# text's -1 under at-or-before), the application staying a residual. Alternatives: the readings
+# bound-at-or-before (-1; the edit of the text column's mutant, t494-below-zero-below-zero-not-found-taken)
+# and bound-at-or-after, t494-below-zero-bound-at-or-after-taken (the last occurrence in S); the
+# LLVM column, t494-below-zero-below-zero-no-value-taken. Controls, each killing all three:
+#   c269-strslice-rfind-neg:     rfnd("ab", "b", -1), the residual;
+#   c271-strslice-rfindchar-neg: rfch("ab", "b", -1), the residual.
+[[default]]
+entry = "kk:t494-rfind-out-of-range"
+parameter = "rfind-below-zero"
+point = "below-zero"
+reading = "kk:t494-rfind-out-of-range/below-zero#rest"
+labels = ["KORE-NATIVE.t494-below-zero-rest"]
+
+# find-negative-index has no row yet. Its rule is KORE-NATIVE.t184-find-negative-rest (findDom, and
+# findChar through findCharDom, at I < 0, decided rest: the application stays a residual); its
+# alternatives are the registry row's departing columns, from-start (t184-from-start-taken) and
+# no-value (t184-no-value-taken), both killed by c268-strslice-findchar-neg (fch("ab", "b", -1), the
+# residual). kk:t184-find-negative-index is settled and carries no [default], the registry row
+# deciding it by a departure, and tools/check.py's row check requires the entry's [default]: the row
+# waits until that check admits a settled departure, as open_point_faults does.
