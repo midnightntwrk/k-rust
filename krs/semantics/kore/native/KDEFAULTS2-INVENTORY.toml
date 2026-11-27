@@ -36,8 +36,21 @@
 # `alternatives_without_mutant`: the non-default readings (for a policy, the readings no pick takes
 # at an instance) no such mutant takes.
 #
-# Method. Files read with the Read tool; entry ids located in kore.k by fixed-string search; registry,
-# READINGS and MUTATIONS rows listed with Python over the TOML. No run was made (no kink-flow, no krun).
+# `entry_default_agrees`: the entry's [default] names the same parameter and the same reading (or
+# policy and picks) as the registry row; the reason texts were not compared word for word (t202's and
+# t208's are worded differently and say the same).
+#
+# Scope of the gate kinds: they hold for the start and for the rule sides at the start's sort, which
+# the gate reads. In an equation's premise or right side a hooked symbol or a \dv answers KK-EQ-S1
+# instead (kore.k:2187-2193, 3334-3335).
+#
+# Method. kore.k, the entry files and the docs were read with the Read tool. kore.k was searched by
+# fixed string for entry ids and parameter names, and for three rule names (fnSym, ctorSym, numNeed)
+# to locate their rules. Fixed-string grep/cut pipelines were also run over entry.toml files (to find
+# the [default] header lines and list the [[reading]] names) and over native/README.md, FLOW.toml,
+# HOOK-PLAN.md and TICKETS.toml (to find the t439/t440 lines); none touched KORE or K text. Registry,
+# READINGS and MUTATIONS rows were listed with Python over the TOML. Bases taken from a comment whose
+# rule was not read are marked "(comment, rule not read)". No run was made (no kink-flow, no krun).
 
 [[row]]
 entry = "kk:t03-applied-rule-blocks"
@@ -51,6 +64,7 @@ korek_rules = [
   "2151-2152 pBlocks true (applied-blocks): T dropped, no successor, not final",
   "2153-2155 pBlocks false (undefined-rhs-does-not-block): rules of I dropped, next number tried",
   "4746-4759 hypotheses read: kk:t03#applied-blocks fixes pBlocks |-> true",
+  "3109-3124 endsOf: open only where the readings' ends differ (comment, rule not read)",
 ]
 verdict = "answers-open"
 answer_kind = "fork-open"
@@ -97,7 +111,7 @@ korek_rules = [
   "1209-1213 comment: an apart or one-way fact from constructor{}() alone is t396's open point",
   "1771-1773 apartWhy: both symbols constructor{}(), no written apart fact: why(openAt(SetItem(\"kk:t396-ctor-attribute-alone\")))",
   "1781-1782 oneWayWhy: constructor{}(), no written injectivity: the same openAt",
-  "2266-2278 partialAnswer: such a named silence is answered unsupported(\"KK-EQ-OPEN-SET-PARTIAL\")",
+  "2277-2278 partialAnswer = unsupported(\"KK-EQ-OPEN-SET-PARTIAL\"); that openAt(..) reaches it (outAnswer) is from 1213 and 2266-2276 (comment, rule not read)",
 ]
 verdict = "answers-open"
 answer_kind = "point-open"
@@ -107,7 +121,7 @@ readings_row = false
 alternatives = ["stated-laws-only", "no-confusion"]
 taken_mutants = []
 alternatives_without_mutant = ["stated-laws-only", "no-confusion"]
-notes = "No-junk (the sort's coverage) is not read anywhere; an uncovered application is t13's point."
+notes = "No rule read here states no-junk (the sort's coverage); an uncovered application is t13's point (2203, 2266-2276)."
 
 [[row]]
 entry = "kk:t397-functional-attribute-alone"
@@ -120,7 +134,7 @@ korek_rules = [
   "1214-1215 comment: a one-value fact from functional{}() alone is t397's open point",
   "1764 oneValueWhy: a written one-value sentence: noWhy",
   "1765-1766 oneValueWhy: functional{}() and no written sentence: why(openAt(SetItem(\"kk:t397-functional-attribute-alone\")))",
-  "2266-2278 partialAnswer: answered unsupported(\"KK-EQ-OPEN-SET-PARTIAL\")",
+  "2277-2278 partialAnswer = unsupported(\"KK-EQ-OPEN-SET-PARTIAL\"); the route from openAt (comment, rule not read)",
 ]
 verdict = "answers-open"
 answer_kind = "point-open"
@@ -145,7 +159,7 @@ korek_rules = [
   "903-963 erratumOf: no t400 form, so a written functional axiom is always kept (as one-value has it)",
 ]
 verdict = "answers-open"
-answer_kind = "point-ticket"
+answer_kind = "point-open or point-ticket: openAt(t397) where functional{}() stands, else KK-WAVE0-L3-UNSTATED"
 readings_route = "none: no t400 hypothesis is read"
 reason = "t400 [ruling.kore] (3)-(4) give a reader's test over the written text (a symbol sentence, result not SortK, none of function, sortInjection, anywhere, macro, alias) and state one-value's sentence at every symbol it selects, written or not. kore.k implements no such test: at a selected symbol without a written sentence it answers openAt(t397) or KK-WAVE0-L3-UNSTATED, never one value. Where kompile writes the axiom, kore.k reads it as a fact, which coincides with one-value."
 readings_row = false
@@ -218,7 +232,7 @@ korek_rules = [
   "2442-2445, 2455-2463 anyEqOpen/numOpen/numEntryOf/numParam: an equation stating two numbers (owise's 200 among them) has an open number pNum(I, t425)",
   "2709-2727 applyEqs/numNeed/numNeedBy: f applied with such an equation and no reading in Sg: evNeeds(pNum, numReadings) (fork); two open equations at once: KK-EQ-S1",
   "3154-3177 numReadings/candList: the readings are the stated numbers, 200 beside owise{}()",
-  "3109-3124 endsOf: open only where the readings' ends differ",
+  "3109-3124 endsOf: open only where the readings' ends differ (comment, rule not read)",
   "2452-2454 eqNumber: orDefault leastOf(spanOf) = min(N, 200), not reached at an open number (numNeed forks first)",
 ]
 verdict = "answers-open"
@@ -286,12 +300,12 @@ korek_rules = ["no rule: kore.k cites no t439 and reads no object-level initiali
 verdict = "not-a-kore.k-point"
 answer_kind = ""
 readings_route = "none"
-reason = "kore.k starts from $PGM as given (native/README.md:40, 225, 278); the object start, its generatedCounter included, is whatever the document's writer puts in $PGM (for a kompiled case, the encoder that unfolds initGeneratedTopCell, ../README.md:98). native/README.md:160 lists t439's start-counter as a hypothesis discharged where an input is written, not in slice 1."
+reason = "kore.k starts from $PGM as given (native/README.md:40, 225, 278); $PGM is the case's start.kore (native/README.md:46), so the object start, its generatedCounter included, is whatever that file holds. native/README.md:160 lists t439's start-counter as a hypothesis discharged where an input is written, not in slice 1."
 readings_row = false
 alternatives = ["counter-unstated"]
 taken_mutants = []
 alternatives_without_mutant = ["counter-unstated"]
-notes = "Which writer builds native documents' $PGM for kompiled cases, and whether it writes <generatedCounter>(0), was not checked (outside kore.k)."
+notes = "The writer of a kompiled case's start.kore for the native flow is not identified here: a fixed-string search for initGeneratedTopCell found nothing under native/tools or native/adapters. ../README.md:98 describes the other pipeline (kore.pgm, tools/expect.py), not native's start($DEF, $PGM, $MODULE). Whether a native start holds <generatedCounter>(0) was not checked."
 
 [[row]]
 entry = "kk:t202-int-pow-negative"
