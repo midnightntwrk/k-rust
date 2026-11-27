@@ -1,5 +1,6 @@
 id = "t101-fn-unit-no-assoc"
 kind = "text"
+family = "validity"
 subject = "A total function production with unit(zero) and no assoc: whether the frontend delivers a KORE text."
 retro = ["A1"]
 origin = "kcore-spec fixture e2-fn-unit"

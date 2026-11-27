@@ -25,6 +25,12 @@ private def plainFlag : Kore.Sentence := .sort ⟨⟨⟨"SortFlag"⟩⟩, [], []
     [] 0 (.bottom (srt "Flag")) == some (dv "Flag" "false")
 #guard (Parse.eqnPlaceholder (names [plainFlag]) [] 0 (.bottom (srt "Flag"))).isNone
 
+-- Shadowing the spelling Bool supplies no literal. A hook still identifies its
+-- carrier even when the text owns the carrier's spelling.
+#guard (Parse.litValue? { Parse.Names.empty with sorts := ["Bool"] } "Bool").isNone
+#guard Parse.litValue? { Parse.Names.empty with sorts := ["Bool", "Flag"],
+    carriers := [("Flag", "Bool")] } "Flag" == some (dv "Flag" "false")
+
 private def predicate := symbolDecl "LblisFlag" ["K"] "Bool" [attr "function"]
 
 -- The same declaration belongs to the user when Flag is absent, and to the

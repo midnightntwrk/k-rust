@@ -13,6 +13,7 @@ use k_rust_backend::{
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     fresh::FreshCounter,
+    matching::MissingFact,
     rewrite::*,
     rule::{Predicate, RuleOrigin, Theory},
     search::{
@@ -27,7 +28,7 @@ use k_rust_backend::{
     stop::{CancellationToken, Stop, StopCause, Stoppable},
     substitution::Substitution,
     term::{
-        Sort, Term, TermKind, Variable,
+        HeadRole, Sort, Term, TermKind, Variable,
         names::{VariableProvenance, encode_variable_name},
     },
     timeout::StepTimeoutMode,
@@ -103,6 +104,9 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         | "passed_stops: [],"
                         | "short_circuit_readings: [],"
                         | "marks: [],"
+                        // `SymbolAttributes::cell_collection_instance`, added later: these pins'
+                        // definitions have no cell collection, so it is false at every symbol.
+                        | "cell_collection_instance: false,"
                 )
         })
         .collect::<Vec<_>>()
@@ -148,7 +152,12 @@ fn definition(axioms: &str) -> BackendDefinition {
         r#"[]
             module MAIN
                 sort SortS{{}} [hasDomainValues{{}}()]
-                symbol wrap{{}}(SortS{{}}) : SortS{{}}
+                sort SortC{{}} []
+                symbol wrap{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol done{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol link{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}()]
@@ -473,11 +482,15 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
 
 /// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
 /// assignment. With nothing assigned it stops at hook-at-declared-sort and the run needs the
-/// point. With `dedup` or `rest` assigned it stops too and records a gap: krust computes no
-/// value of the repeated cell under `dedup` (only `hook-carries`, under which the set has none),
-/// and `rest` names none. With `hook-carries` assigned the step takes that reading and applies
-/// with an undefined result. Outside Explore
-/// (the strict contrast) the step stops and records neither.
+/// point. With `dedup` assigned it stops too and records a gap: krust computes no value of the
+/// repeated cell under `dedup` (only `hook-carries`, under which the set has none). With `rest`
+/// assigned, under which the set is "an element of the declared sort the interpretation
+/// chooses, or nothing" (kk:t207-hook-result-sort), the set is left unevaluated, its
+/// definedness the opaque `\ceil`, which is `rest`'s answer: the step branches on it, applying
+/// where the set has a value and trivially where it has none, records `rest`, and notes no gap
+/// (moved: a stop and a `NamesNoValue` gap). With `hook-carries` assigned the step takes that
+/// reading and applies with an undefined result. Outside Explore (the strict contrast) the step
+/// stops and records neither.
 #[test]
 fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
     use k_rust_backend::open_point::{
@@ -535,17 +548,32 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
     let rest = Assignment::empty()
         .with(point.parameter, "rest")
         .expect("a reading of kk:t207-hook-result-sort");
-    assert_eq!(
-        stopped(ReadingMode::explore(rest)),
-        (
-            None,
-            vec![ExploreGap {
-                point,
-                reading: "rest",
-                cause: GapCause::NamesNoValue,
-            }]
-        )
-    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::explore(rest));
+        let result =
+            rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
+        assert!(
+            matches!(
+                &result,
+                RewriteResult::Branch { branches, trivial, .. }
+                    if !branches.is_empty() && !trivial.is_empty()
+            ),
+            "rest: {result:#?}"
+        );
+        assert_eq!(
+            (
+                scope.needed(),
+                scope.gaps(),
+                scope
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect::<Vec<_>>()
+            ),
+            (None, vec![], vec![(point.parameter, "rest")]),
+            "rest"
+        );
+    }
     let carries = Assignment::empty()
         .with(point.parameter, "hook-carries")
         .expect("a reading of kk:t207-hook-result-sort");
@@ -740,11 +768,75 @@ fn rewrite_coverage_definition() -> BackendDefinition {
         .expect("coverage fixture should internalize")
 }
 
+/// The anywhere heads of the coverage fixtures, each declared `[anywhere{}(), injective{}()]`
+/// beside its one-value sentence: `box` and `overloadedList` in `rewrite-coverage.kore`, `heat`
+/// in the cell-map and cell-set ones.
+const REWRITE_COVERAGE_HEADS: [&str; 2] = ["box", "overloadedList"];
+const CELL_COVERAGE_HEADS: [&str; 1] = ["heat"];
+
+/// The rigid contrast of a coverage fixture: `source` with each head it declares
+/// `[anywhere{}(), injective{}()]` declared with `functional{}()` beside those attributes, and
+/// nothing else changed.
+///
+/// The fixtures' heads are plain (neither `function` nor `functional`), and `anywhere{}()` adds
+/// no sentence (`kk:t490`), so under the never-rigid ruling their normal forms are not rigid: a
+/// rule's pattern rooted at one is neither refuted by another root nor decomposed, and the
+/// heating rule (priority 40) stays open on every cell, ahead of the rules below it. With
+/// `functional{}()` beside `anywhere{}()` the head is the rigid equation head, whose readings
+/// the heating and lookup tests are about; the fixture modules themselves stay as they are,
+/// since other tests read them.
+fn rigid_coverage_definition(source: &str, module: &str, heads: &[&str]) -> BackendDefinition {
+    let source = source.replace(
+        "[anywhere{}(), injective{}()]",
+        "[functional{}(), anywhere{}(), injective{}()]",
+    );
+    let syntax = parse_definition(&source).expect("rigid coverage definition should parse");
+    let definition = BackendDefinition::internalize(&syntax, module)
+        .expect("rigid coverage definition should internalize");
+    assert_rigid_heads(&definition, heads, true);
+    definition
+}
+
+/// Asserts that each of `heads` has rigid normal forms exactly when `rigid`.
+fn assert_rigid_heads(definition: &BackendDefinition, heads: &[&str], rigid: bool) {
+    for head in heads {
+        let attributes = &definition.symbols()[*head].attributes;
+        assert_eq!(attributes.head_role(), HeadRole::EquationHead, "{head}");
+        assert_eq!(attributes.has_rigid_normal_forms(), rigid, "{head}");
+    }
+}
+
+/// Whether `result` is the step left open at the plain-head heating rule: the rule's pattern
+/// `heat(HOLE, K1)` (or `box(E)`) is not refuted against a cell's head, and the equality it
+/// leaves is a condition only a solver could decide, which `NoSolver` does not.
+fn left_open_at(result: &RewriteResult, rule: &str) -> bool {
+    matches!(
+        result,
+        RewriteResult::Indeterminate {
+            reason: IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            },
+            ..
+        } if rule_id == rule
+    )
+}
+
 fn cell_map_coverage_definition() -> BackendDefinition {
     let syntax = parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
         .expect("cell-map coverage fixture should parse");
-    BackendDefinition::internalize(&syntax, "CELL-MAP-COVERAGE")
-        .expect("cell-map coverage fixture should internalize")
+    let definition = BackendDefinition::internalize(&syntax, "CELL-MAP-COVERAGE")
+        .expect("cell-map coverage fixture should internalize");
+    assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
+    definition
+}
+
+fn rigid_cell_map_coverage_definition() -> BackendDefinition {
+    rigid_coverage_definition(
+        include_str!("../fixtures/cell-map-coverage.kore"),
+        "CELL-MAP-COVERAGE",
+        &CELL_COVERAGE_HEADS,
+    )
 }
 
 fn cell_map_thread(definition: &BackendDefinition, key: &str, head: &str) -> Term {
@@ -781,8 +873,18 @@ fn cell_map_state(definition: &BackendDefinition, entries: &[Term]) -> Pattern {
 fn cell_set_coverage_definition() -> BackendDefinition {
     let syntax = parse_definition(include_str!("../fixtures/cell-set-coverage.kore"))
         .expect("cell-set coverage fixture should parse");
-    BackendDefinition::internalize(&syntax, "CELL-SET-COVERAGE")
-        .expect("cell-set coverage fixture should internalize")
+    let definition = BackendDefinition::internalize(&syntax, "CELL-SET-COVERAGE")
+        .expect("cell-set coverage fixture should internalize");
+    assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
+    definition
+}
+
+fn rigid_cell_set_coverage_definition() -> BackendDefinition {
+    rigid_coverage_definition(
+        include_str!("../fixtures/cell-set-coverage.kore"),
+        "CELL-SET-COVERAGE",
+        &CELL_COVERAGE_HEADS,
+    )
 }
 
 fn cell_set_task(definition: &BackendDefinition, head: &str) -> Term {
@@ -814,20 +916,28 @@ fn cell_set_state(definition: &BackendDefinition, entries: &[Term]) -> Pattern {
     }
 }
 
+/// The heating rule's pattern `heat(HOLE, K1)` against a thread whose head is an injected
+/// integer or statement: with the rigid `heat` (`functional{}()` beside `anywhere{}()`) the
+/// match is impossible and the fallback applies. Re-expected for the fixture's plain `heat`
+/// under the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`): `heat(HOLE, K1)`
+/// is not refuted against `inj(0)`, so the heating rule stays open ahead of the fallback.
 #[test]
 fn cell_map_heating_rejects_rigid_heads_and_allows_a_lower_priority_rule() {
-    let definition = cell_map_coverage_definition();
     let int_head = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#;
     let stmt_head = "inj{SortStmt{}, SortKItem{}}(stmt{}())";
+    let states = |definition: &BackendDefinition| {
+        [
+            vec![cell_map_thread(definition, "first", int_head)],
+            vec![
+                cell_map_thread(definition, "first", int_head),
+                cell_map_thread(definition, "second", stmt_head),
+            ],
+        ]
+        .map(|entries| cell_map_state(definition, &entries))
+    };
 
-    for entries in [
-        vec![cell_map_thread(&definition, "first", int_head)],
-        vec![
-            cell_map_thread(&definition, "first", int_head),
-            cell_map_thread(&definition, "second", stmt_head),
-        ],
-    ] {
-        let subject = cell_map_state(&definition, &entries);
+    let definition = rigid_cell_map_coverage_definition();
+    for subject in states(&definition) {
         let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
         let RewriteResult::Finished(applied) = result else {
             panic!("an impossible heating match must not block the fallback: {result:?}");
@@ -839,23 +949,39 @@ fn cell_map_heating_rejects_rigid_heads_and_allows_a_lower_priority_rule() {
         );
         assert!(applied.pattern.constraints.is_empty());
     }
+
+    let definition = cell_map_coverage_definition();
+    for subject in states(&definition) {
+        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        assert!(left_open_at(&result, "heat"), "{result:?}");
+    }
 }
 
+/// With the rigid `heat`, the literal `heat(expA, expB)` selects its thread, and the other
+/// thread's injected integer is refuted. Re-expected for the fixture's plain `heat` under the
+/// never-rigid ruling (`kk:t490`): the injected integer is not refuted against
+/// `heat(HOLE, K1)`, so the step stays open at the heating rule.
 #[test]
 fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
-    let definition = cell_map_coverage_definition();
-    let other = cell_map_thread(
-        &definition,
-        "first",
-        r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
-    );
-    let matching = cell_map_thread(
-        &definition,
-        "second",
-        "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
-    );
-    let subject = cell_map_state(&definition, &[other.clone(), matching]);
+    let state = |definition: &BackendDefinition| {
+        let other = cell_map_thread(
+            definition,
+            "first",
+            r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
+        );
+        let matching = cell_map_thread(
+            definition,
+            "second",
+            "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
+        );
+        (
+            cell_map_state(definition, &[other.clone(), matching]),
+            other,
+        )
+    };
 
+    let definition = rigid_cell_map_coverage_definition();
+    let (subject, other) = state(&definition);
     let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one cell: {result:?}");
@@ -875,36 +1001,62 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
         )
     );
     assert!(applied.pattern.constraints.is_empty());
+
+    let definition = cell_map_coverage_definition();
+    let (subject, _) = state(&definition);
+    let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    assert!(left_open_at(&result, "heat"), "{result:?}");
 }
 
+/// The Set-cell form of the two cell-map tests above: with the rigid `heat`, injected integer and
+/// statement heads are refuted (the fallback applies) and the literal head selects its element.
+/// Re-expected for the fixture's plain `heat` under the never-rigid ruling (`kk:t490`): neither
+/// the integer head nor the constructor `expA` is refuted against `heat(HOLE, K1)`, so every
+/// state stays open at the heating rule.
 #[test]
 fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() {
-    let definition = cell_set_coverage_definition();
     let int_head = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#;
     let stmt_head = "inj{SortStmt{}, SortKItem{}}(stmt{}())";
-    for entries in [
-        vec![cell_set_task(&definition, int_head)],
-        vec![
-            cell_set_task(&definition, int_head),
-            cell_set_task(&definition, stmt_head),
-        ],
-    ] {
-        let subject = cell_set_state(&definition, &entries);
-        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    let impossible = |definition: &BackendDefinition| {
+        [
+            vec![cell_set_task(definition, int_head)],
+            vec![
+                cell_set_task(definition, int_head),
+                cell_set_task(definition, stmt_head),
+            ],
+        ]
+        .map(|entries| cell_set_state(definition, &entries))
+    };
+    let literal = |definition: &BackendDefinition| {
+        let other = cell_set_task(definition, "inj{SortExp{}, SortKItem{}}(expA{}())");
+        let matching = cell_set_task(
+            definition,
+            "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
+        );
+        (
+            cell_set_state(definition, &[other.clone(), matching]),
+            other,
+        )
+    };
+
+    let definition = rigid_cell_set_coverage_definition();
+    for subject in impossible(&definition) {
+        // No task the heating pattern takes is among the subject's, but the pattern's task stands
+        // beside the collection's frame, which may hold it again: under the reading `rest` of
+        // hook-at-declared-sort that overlap's value is the interpretation's, so the refutation
+        // reads the point (`matching::collections::element_held_by_no_subject_element`).
+        let result = taking_hook_carries(|| {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        });
         let RewriteResult::Finished(applied) = result else {
             panic!("an impossible Set-cell heating match must allow the fallback: {result:?}");
         };
         assert_eq!(applied.unique_id, "fallback");
         assert!(applied.pattern.constraints.is_empty());
     }
-
-    let other = cell_set_task(&definition, "inj{SortExp{}, SortKItem{}}(expA{}())");
-    let matching = cell_set_task(
-        &definition,
-        "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
-    );
-    let subject = cell_set_state(&definition, &[other.clone(), matching]);
-    let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    let (subject, other) = literal(&definition);
+    let result =
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one Set element: {result:?}");
     };
@@ -922,39 +1074,84 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         )
     );
     assert!(applied.pattern.constraints.is_empty());
+
+    let definition = cell_set_coverage_definition();
+    for subject in impossible(&definition)
+        .into_iter()
+        .chain([literal(&definition).0])
+    {
+        // The heating pattern's task beside the frame reads hook-at-declared-sort here too (work
+        // taking no reading leaves the match undecided there, at the point); a default-mode step
+        // takes `hook-carries` and is then left open at `heat`'s plain head.
+        let result = taking_hook_carries(|| {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        });
+        assert!(left_open_at(&result, "heat"), "{result:?}");
+    }
 }
 
+/// Two Set elements whose heads are literal `heat` applications, each a candidate of the heating
+/// rule: all mode keeps both, any mode one. The candidates are told apart from each other only
+/// with the rigid `heat` (`functional{}()` beside `anywhere{}()`), so that is the definition the
+/// modes are compared on. Re-expected for the fixture's plain `heat` under the never-rigid ruling
+/// (`anywhere{}()` adds no sentence, `kk:t490`): matching `heat(HOLE, K1)` against either
+/// element is not decomposed, so each mode leaves the step open at the heating rule.
 #[test]
 fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
-    let definition = cell_set_coverage_definition();
-    let subject = cell_set_state(
-        &definition,
-        &[
-            cell_set_task(
+    let state = |definition: &BackendDefinition| {
+        cell_set_state(
+            definition,
+            &[
+                cell_set_task(
+                    definition,
+                    "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
+                ),
+                cell_set_task(
+                    definition,
+                    "inj{SortExp{}, SortKItem{}}(heat{}(expB{}(), expA{}()))",
+                ),
+            ],
+        )
+    };
+    {
+        let definition = cell_set_coverage_definition();
+        let subject = state(&definition);
+        // The heating pattern's task beside the frame reads hook-at-declared-sort, so each mode
+        // steps in a default-mode scope, which takes `hook-carries`, and is then left open at
+        // `heat`'s plain head.
+        let all =
+            taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
+        let any = taking_hook_carries(|| {
+            rewrite_step_sequential_with_solver(
                 &definition,
-                "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
-            ),
-            cell_set_task(
-                &definition,
-                "inj{SortExp{}, SortKItem{}}(heat{}(expB{}(), expA{}()))",
-            ),
-        ],
-    );
+                &subject,
+                &mut FreshCounter::default(),
+                &NoSolver,
+            )
+        });
+        for result in [&all, &any] {
+            assert!(left_open_at(result, "heat"), "{result:?}");
+        }
+    }
+    let definition = rigid_cell_set_coverage_definition();
+    let subject = state(&definition);
 
     let RewriteResult::Branch { branches, .. } =
-        rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()))
     else {
         panic!("all mode must retain both Set candidates");
     };
     assert_eq!(branches.len(), 2);
 
     let before = snapshot();
-    let result = rewrite_step_sequential_with_solver(
-        &definition,
-        &subject,
-        &mut FreshCounter::default(),
-        &NoSolver,
-    );
+    let result = taking_hook_carries(|| {
+        rewrite_step_sequential_with_solver(
+            &definition,
+            &subject,
+            &mut FreshCounter::default(),
+            &NoSolver,
+        )
+    });
     let delta = snapshot().delta(&before);
     let RewriteResult::Finished(applied) = result else {
         panic!("any mode must retain one Set candidate: {result:?}");
@@ -964,34 +1161,60 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     assert_eq!(delta.get(Counter::RewriteRulesApplied), 1);
 }
 
-fn ground_anywhere_defense_definition() -> BackendDefinition {
-    let source = include_str!("../fixtures/rewrite-coverage.kore").replace(
+fn ground_anywhere_defense_source() -> String {
+    include_str!("../fixtures/rewrite-coverage.kore").replace(
         "endmodule []",
         r#"axiom{} \rewrites{SortS{}}(
     \and{SortS{}}(state{}(ordinaryFunction{}(E:SortS{})), \top{SortS{}}()),
     heated{}(E:SortS{})
   ) [label{}("ground-defense"), priority{}("41")]
 endmodule []"#,
-    );
-    let syntax = parse_definition(&source).expect("ground defense definition should parse");
+    )
+}
+
+fn ground_anywhere_defense_definition() -> BackendDefinition {
+    let syntax = parse_definition(&ground_anywhere_defense_source())
+        .expect("ground defense definition should parse");
     BackendDefinition::internalize(&syntax, "REWRITE-COVERAGE")
         .expect("ground defense definition should internalize")
 }
 
+fn rigid_rewrite_coverage_definition() -> BackendDefinition {
+    rigid_coverage_definition(
+        include_str!("../fixtures/rewrite-coverage.kore"),
+        "REWRITE-COVERAGE",
+        &REWRITE_COVERAGE_HEADS,
+    )
+}
+
+/// The constructor `id()` under `state` against the heating rule's `state(box(E))`: with the
+/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, so the heating rule
+/// does not block the lookup. Re-expected for the fixture's plain `box` under the never-rigid
+/// ruling (`anywhere{}()` adds no sentence, `kk:t490`): `box(E)` is not refuted against `id()`,
+/// so the step stays open at the heating rule.
 #[test]
 fn concrete_anywhere_head_rejects_a_different_rigid_head() {
-    let definition = rewrite_coverage_definition();
-    let subject = Pattern {
-        term: internal_term(&definition, "state{}(id{}())"),
+    let subject = |definition: &BackendDefinition| Pattern {
+        term: internal_term(definition, "state{}(id{}())"),
         constraints: Vec::new(),
     };
-    assert!(subject.term.attributes().constructor_like);
+
+    let definition = rigid_rewrite_coverage_definition();
+    let rigid_subject = subject(&definition);
+    assert!(rigid_subject.term.attributes().constructor_like);
     let mut fresh = FreshCounter::default();
-    let result = rewrite_step(&definition, &subject, &mut fresh);
+    let result = rewrite_step(&definition, &rigid_subject, &mut fresh);
     let RewriteResult::Finished(applied) = result else {
         panic!("a different anywhere head must not block the applicable lookup: {result:?}");
     };
     assert_eq!(applied.unique_id, "lookup");
+    assert_eq!(fresh.next_index(), 0);
+
+    let definition = rewrite_coverage_definition();
+    assert_rigid_heads(&definition, &REWRITE_COVERAGE_HEADS, false);
+    let mut fresh = FreshCounter::default();
+    let result = rewrite_step(&definition, &subject(&definition), &mut fresh);
+    assert!(left_open_at(&result, "heat"), "{result:?}");
     assert_eq!(fresh.next_index(), 0);
 }
 
@@ -1049,6 +1272,12 @@ fn concrete_instantiation_coverage_is_checked_after_requires() {
     }
 }
 
+/// The anywhere equation `box(X) = value() requires X in value()` normalizes `box(value())`, and
+/// with the rigid `box` (`functional{}()` beside `anywhere{}()`) the ground `state(box(id()))`
+/// is a covered instance of the heating rule's `state(box(E))`. Re-expected for the fixture's
+/// plain `box` under the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`): the
+/// equation still fires, but `box(E)` against `box(id())` is not decomposed, so the step stays
+/// open at the heating rule.
 #[test]
 fn anywhere_normalization_and_covered_matching_remain_available() {
     let definition = rewrite_coverage_definition();
@@ -1060,14 +1289,22 @@ fn anywhere_normalization_and_covered_matching_remain_available() {
         normalized.term,
         internal_term(&definition, "state{}(value{}())")
     );
-    let subject = Pattern {
-        term: internal_term(&definition, "state{}(box{}(id{}()))"),
+    let subject = |definition: &BackendDefinition| Pattern {
+        term: internal_term(definition, "state{}(box{}(id{}()))"),
         constraints: Vec::new(),
     };
-    assert!(!subject.term.attributes().constructor_like);
-    assert!(subject.term.attributes().variables.is_empty());
     let mut fresh = FreshCounter::default();
-    let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
+    let result = rewrite_step(&definition, &subject(&definition), &mut fresh);
+    assert!(left_open_at(&result, "heat"), "{result:?}");
+    assert_eq!(fresh.next_index(), 0);
+
+    let definition = rigid_rewrite_coverage_definition();
+    let rigid_subject = subject(&definition);
+    assert!(!rigid_subject.term.attributes().constructor_like);
+    assert!(rigid_subject.term.attributes().variables.is_empty());
+    let mut fresh = FreshCounter::default();
+    let RewriteResult::Finished(applied) = rewrite_step(&definition, &rigid_subject, &mut fresh)
+    else {
         panic!("a covered anywhere match must still apply");
     };
     assert_eq!(
@@ -1077,19 +1314,57 @@ fn anywhere_normalization_and_covered_matching_remain_available() {
     assert_eq!(fresh.next_index(), 0);
 }
 
+/// A ground configuration is not narrowed to instantiate a rule's free variable: with the rigid
+/// `box` and `overloadedList` (`functional{}()` beside `anywhere{}()`) the heating rule is
+/// refuted and the step stops at `ground-defense`'s uninstantiated `E`. Re-expected for the
+/// fixture's plain heads under the never-rigid ruling (`kk:t490`): the step stops at the heating
+/// rule's `E` instead, still without narrowing.
 #[test]
 fn ground_anywhere_fragments_do_not_enable_narrowing() {
-    let definition = ground_anywhere_defense_definition();
-    let subject = Pattern {
-        term: internal_term(&definition, "state{}(overloadedList{}(id{}()))"),
+    let subject = |definition: &BackendDefinition| Pattern {
+        term: internal_term(definition, "state{}(overloadedList{}(id{}()))"),
         constraints: Vec::new(),
     };
-    assert!(!subject.term.attributes().constructor_like);
-    assert!(subject.term.concrete_after_normalization());
     let solver = FixedSolver {
         satisfiability: Ok(Satisfiability::Sat),
         validity: Ok(Validity::Contingent),
     };
+    // The plain heads: `box(E)` is not refuted against `overloadedList(id())`, so the heating
+    // rule is reached first and its `E` is the variable the ground configuration does not
+    // instantiate; it is still not narrowed.
+    {
+        let definition = ground_anywhere_defense_definition();
+        assert_rigid_heads(&definition, &REWRITE_COVERAGE_HEADS, false);
+        let mut fresh = FreshCounter::default();
+        let result =
+            rewrite_step_with_solver(&definition, &subject(&definition), &mut fresh, &solver);
+        assert!(
+            matches!(
+                result,
+                RewriteResult::Indeterminate {
+                    reason: IndeterminateReason::Instantiation {
+                        ref rule_id,
+                        ref missing_variables,
+                    },
+                    ..
+                } if rule_id == "heat" && missing_variables.len() == 1
+            ),
+            "{result:?}"
+        );
+        assert_eq!(
+            fresh.next_index(),
+            0,
+            "a ground configuration must not be narrowed"
+        );
+    }
+    let definition = rigid_coverage_definition(
+        &ground_anywhere_defense_source(),
+        "REWRITE-COVERAGE",
+        &REWRITE_COVERAGE_HEADS,
+    );
+    let subject = subject(&definition);
+    assert!(!subject.term.attributes().constructor_like);
+    assert!(subject.term.concrete_after_normalization());
     let mut fresh = FreshCounter::default();
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
     assert!(matches!(
@@ -1442,16 +1717,18 @@ fn non_evaluable_function_rewrite_definition() -> BackendDefinition {
         r#"[]
             module MAIN
                 sort SortS{} [hasDomainValues{}()]
-                symbol wrap{}(SortS{}) : SortS{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
-                symbol foo{}(SortS{}) : SortS{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
-                symbol f{}(SortS{}) : SortS{}
+                sort SortF{} []
+                sort SortC{} []
+                symbol wrap{}(SortF{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol foo{}(SortS{}) : SortF{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol f{}(SortS{}) : SortF{}
                     [function{}(), total{}(), no-evaluators{}()]
-                axiom{} \rewrites{SortS{}}(
-                    \and{SortS{}}(
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(
                         wrap{}(foo{}(X:SortS{})),
-                        \top{SortS{}}()
+                        \top{SortC{}}()
                     ),
                     wrap{}(f{}(X:SortS{}))
                 ) [label{}("to-non-evaluable")]
@@ -1539,9 +1816,9 @@ fn subject(definition: &BackendDefinition, value: &str) -> Pattern {
 fn assert_constrained_rewrite_applies(attribute: &str, subject: &str) {
     let definition = definition(&format!(
         r#"
-            axiom{{}} \rewrites{{SortS{{}}}}(
-                \and{{SortS{{}}}}(wrap{{}}(X:SortS{{}}), \top{{SortS{{}}}}()),
-                \dv{{SortS{{}}}}("done")
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(wrap{{}}(X:SortS{{}}), \top{{SortC{{}}}}()),
+                done{{}}(\dv{{SortS{{}}}}("done"))
             ) [{attribute}, label{{}}("constrained-rewrite")]
             "#,
     ));
@@ -1556,7 +1833,7 @@ fn assert_constrained_rewrite_applies(attribute: &str, subject: &str) {
     };
     assert_eq!(
         applied.pattern.term,
-        internal_term(&definition, r#"\dv{SortS{}}("done")"#)
+        internal_term(&definition, r#"done{}(\dv{SortS{}}("done"))"#)
     );
 }
 
@@ -1580,8 +1857,8 @@ fn treats_an_undefined_matched_subterm_as_trivial() {
     let definition = definition(
         r#"
             symbol partial{}() : SortS{} [function{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("done"))
             ) [label{}("unwrap")]
             "#,
@@ -1638,10 +1915,10 @@ fn rejects_a_symbolic_occurs_check_during_rewriting() {
 fn internalizes_a_nested_bottom_rewrite_rhs_as_trivial() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(\dv{SortS{}}("start")),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
                 wrap{}(\bottom{SortS{}}())
             ) [label{}("bottom")]
@@ -1838,13 +2115,13 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
 fn a_trivial_rule_shadows_lower_priority_rules() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \and{SortS{}}(\dv{SortS{}}("discarded"), \bottom{SortS{}}())
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                \and{SortC{}}(done{}(\dv{SortS{}}("discarded")), \bottom{SortC{}}())
             ) [label{}("trivial"), priority{}("50")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("fallback")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("fallback"))
             ) [label{}("fallback"), owise{}()]
             "#,
     );
@@ -1899,9 +2176,9 @@ fn a_trivial_rule_shadows_lower_priority_rules() {
 fn symbolic_trivial_definition(include_fallback: bool) -> BackendDefinition {
     let fallback = if include_fallback {
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("20")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("20"))
             ) [label{}("fallback"), priority{}("50")]
             "#
     } else {
@@ -1909,17 +2186,17 @@ fn symbolic_trivial_definition(include_fallback: bool) -> BackendDefinition {
     };
     symbolic_remainder_definition(&format!(
         r#"
-            axiom{{}} \rewrites{{SortInt{{}}}}(
-                \and{{SortInt{{}}}}(
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(
                     wrap{{}}(X:SortInt{{}}),
-                    \equals{{SortBool{{}}, SortInt{{}}}}(
+                    \equals{{SortBool{{}}, SortC{{}}}}(
                         lt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("0")),
                         \dv{{SortBool{{}}}}("true")
                     )
                 ),
-                \and{{SortInt{{}}}}(
-                    \dv{{SortInt{{}}}}("discarded"),
-                    \bottom{{SortInt{{}}}}()
+                \and{{SortC{{}}}}(
+                    done{{}}(\dv{{SortInt{{}}}}("discarded")),
+                    \bottom{{SortC{{}}}}()
                 )
             ) [label{{}}("trivial"), priority{{}}("10")]
             {fallback}
@@ -1997,10 +2274,7 @@ fn a_trivial_rule_joins_the_group_remainder_symbolically() {
         vec![trivial.undefined.clone()]
     );
     assert!(matches!(leaf.halt_reason, HaltReason::Stuck));
-    assert!(matches!(
-        leaf.pattern.term.kind(),
-        TermKind::DomainValue { value, .. } if value == "20"
-    ));
+    assert_eq!(written_value(&leaf.pattern.term), Some("20"));
     assert!(
         leaf.pattern
             .constraints
@@ -2170,13 +2444,13 @@ fn a_successor_beside_the_leaf_of_its_steps_undefined_instances_is_two_followed_
 fn a_mixed_group_keeps_its_trivial_sub_case_visible() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \and{SortS{}}(\dv{SortS{}}("discarded"), \bottom{SortS{}}())
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                \and{SortC{}}(done{}(\dv{SortS{}}("discarded")), \bottom{SortC{}}())
             ) [label{}("trivial")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("survivor")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("survivor"))
             ) [label{}("survivor")]
             "#,
     );
@@ -2206,10 +2480,7 @@ fn a_mixed_group_keeps_its_trivial_sub_case_visible() {
     let [leaf] = execution.leaves.as_slice() else {
         panic!("the survivor covers the trivial sub-case: {execution:#?}");
     };
-    assert!(matches!(
-        leaf.pattern.term.kind(),
-        TermKind::DomainValue { value, .. } if value == "survivor"
-    ));
+    assert_eq!(written_value(&leaf.pattern.term), Some("survivor"));
 }
 
 #[test]
@@ -2237,10 +2508,7 @@ fn sequential_mode_narrows_by_trivial_rules() {
     let [branch] = branches.as_slice() else {
         panic!("the fallback should cover only the trivial rule's complement");
     };
-    assert!(matches!(
-        branch.pattern.term.kind(),
-        TermKind::DomainValue { value, .. } if value == "20"
-    ));
+    assert_eq!(written_value(&branch.pattern.term), Some("20"));
     // The trivial rule is alone in its priority, so its undefined instances are its whole
     // sub-case, and the fallback is offered exactly their complement.
     assert!(
@@ -2400,10 +2668,13 @@ fn symbolic_remainder_definition(rules: &str) -> BackendDefinition {
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-                symbol wrap{}(SortInt{}) : SortInt{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
-                symbol pair{}(SortInt{}, SortInt{}) : SortInt{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
+                sort SortC{} []
+                symbol wrap{}(SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol pair{}(SortInt{}, SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
                 symbol partial{}(SortInt{}) : SortInt{} [function{}()]
                 symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
                     [function{}(), total{}(), smt-hook{}("<")]
@@ -2428,33 +2699,33 @@ fn symbolic_subject(definition: &BackendDefinition) -> Pattern {
 fn be08_s0_definition() -> BackendDefinition {
     symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(\dv{SortInt{}}("0"), X:SortInt{}),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("1")
+                done{}(\dv{SortInt{}}("1"))
             ) [label{}("positive"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("2")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("2"))
             ) [label{}("zero-a"), priority{}("50")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("3")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("3"))
             ) [label{}("zero-b"), priority{}("50")]
             "#,
     )
@@ -2466,15 +2737,15 @@ fn be08_s1_definition() -> BackendDefinition {
     for index in 0..8 {
         rules.push_str(&format!(
             r#"
-            axiom{{}} \rewrites{{SortInt{{}}}}(
-                \and{{SortInt{{}}}}(
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(
                     wrap{{}}(X:SortInt{{}}),
-                    \equals{{SortBool{{}}, SortInt{{}}}}(
+                    \equals{{SortBool{{}}, SortC{{}}}}(
                         lt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{index}")),
                         \dv{{SortBool{{}}}}("true")
                     )
                 ),
-                \dv{{SortInt{{}}}}("{}")
+                done{{}}(\dv{{SortInt{{}}}}("{}"))
             ) [label{{}}("be08-symbolic-{index}"), priority{{}}("{}")]
             "#,
             100 + index,
@@ -2483,13 +2754,13 @@ fn be08_s1_definition() -> BackendDefinition {
     }
     rules.push_str(
         r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("200")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("200"))
         ) [label{}("be08-fallback-a"), priority{}("90")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("201")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("201"))
         ) [label{}("be08-fallback-b"), priority{}("90")]
         "#,
     );
@@ -2569,27 +2840,41 @@ fn be08_indeterminate_solver(sat_answers: usize, validity_answers: usize) -> Scr
     )
 }
 
+/// The domain value `term` is, bare or under a fixture's unary constructor `done`.
+fn written_value(term: &Term) -> Option<&str> {
+    let term = match term.kind() {
+        TermKind::Application {
+            symbol, arguments, ..
+        } if symbol.name.as_ref() == "done" && arguments.len() == 1 => &arguments[0],
+        _ => term,
+    };
+    match term.kind() {
+        TermKind::DomainValue { value, .. } => value.as_utf8().ok(),
+        _ => None,
+    }
+}
+
 fn rewritten_value(result: RewriteResult) -> String {
     let RewriteResult::Finished(applied) = result else {
         panic!("expected finished rewrite, found {result:?}");
     };
-    let TermKind::DomainValue { value, .. } = applied.pattern.term.kind() else {
+    let Some(value) = written_value(&applied.pattern.term) else {
         panic!("expected domain value, found {:?}", applied.pattern.term);
     };
-    value.as_utf8().unwrap().to_owned()
+    value.to_owned()
 }
 
 #[test]
 fn tries_priority_groups_in_ascending_numeric_order() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("zero")), \top{SortS{}}()),
-                \dv{SortS{}}("high")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("zero")), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("high"))
             ) [label{}("high"), priority{}("10")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("low")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("low"))
             ) [label{}("low"), priority{}("50")]
             "#,
     );
@@ -2617,12 +2902,12 @@ fn tries_priority_groups_in_ascending_numeric_order() {
 fn applies_rules_with_top_level_alias_binders() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
-                    \and{SortS{}}(wrap{}(X:SortS{}), Whole:SortS{}),
-                    \top{SortS{}}()
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortS{}), Whole:SortC{}),
+                    \top{SortC{}}()
                 ),
-                \dv{SortS{}}("done")
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("aliased")]
             "#,
     );
@@ -2650,12 +2935,12 @@ fn retries_function_pattern_remainders_after_simplification() {
                     \and{SortS{}}(X:SortS{}, \top{SortS{}}())
                 )
             ) [label{}("identity"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(identity{}(X:SortS{})),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortS{}}("done")
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("function-pattern")]
             "#,
     );
@@ -2675,8 +2960,8 @@ fn retries_function_pattern_remainders_after_simplification() {
 fn simplifies_configuration_functions_after_partial_matching() {
     let definition = definition(
         r#"
-            symbol pair{}(SortS{}, SortS{}) : SortS{}
-                [function{}(), total{}(), injective{}(), no-evaluators{}()]
+            symbol pair{}(SortS{}, SortS{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
             symbol identity{}(SortS{}) : SortS{} [function{}(), total{}()]
             axiom{R} \implies{R}(
                 \top{R}(),
@@ -2685,12 +2970,12 @@ fn simplifies_configuration_functions_after_partial_matching() {
                     \and{SortS{}}(X:SortS{}, \top{SortS{}}())
                 )
             ) [label{}("identity"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     pair{}(X:SortS{}, X:SortS{}),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortS{}}("done")
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("repeated-variable")]
             "#,
     );
@@ -2718,13 +3003,13 @@ fn narrows_configuration_variables_from_repeated_rule_variables() {
             sort SortTerm{} []
             symbol pair{}(SortTerm{}, SortTerm{}) : SortTerm{} [constructor{}()]
             symbol arrow{}(SortTerm{}, SortTerm{}) : SortTerm{} [constructor{}()]
-            symbol done{}() : SortTerm{} [constructor{}()]
+            symbol finished{}() : SortTerm{} [constructor{}()]
             axiom{} \rewrites{SortTerm{}}(
                 \and{SortTerm{}}(
                     pair{}(T:SortTerm{}, T:SortTerm{}),
                     \top{SortTerm{}}()
                 ),
-                done{}()
+                finished{}()
             ) [label{}("repeated-variable")]
             "#,
     );
@@ -2750,7 +3035,7 @@ fn narrows_configuration_variables_from_repeated_rule_variables() {
     };
     assert!(matches!(
         applied.pattern.term.kind(),
-        TermKind::Application { symbol, .. } if symbol.name.as_ref() == "done"
+        TermKind::Application { symbol, .. } if symbol.name.as_ref() == "finished"
     ));
     assert!(
         applied
@@ -2768,7 +3053,7 @@ fn retains_conditions_from_configuration_function_simplification() {
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
             sort SortPair{} []
             symbol pair{}(SortS{}, SortS{}) : SortPair{} [constructor{}()]
-            symbol done{}() : SortPair{} [constructor{}()]
+            symbol finished{}() : SortPair{} [constructor{}()]
             symbol constrained{}(SortS{}) : SortS{} [function{}(), total{}()]
             symbol predicate{}(SortS{}) : SortBool{} [function{}(), total{}()]
             axiom{R} \implies{R}(
@@ -2789,7 +3074,7 @@ fn retains_conditions_from_configuration_function_simplification() {
                     pair{}(X:SortS{}, X:SortS{}),
                     \top{SortPair{}}()
                 ),
-                done{}()
+                finished{}()
             ) [label{}("repeated-variable")]
             "#,
     );
@@ -2815,7 +3100,10 @@ fn retains_conditions_from_configuration_function_simplification() {
     let [branch] = branches.as_slice() else {
         panic!("expected one constrained rewrite branch, found {branches:?}");
     };
-    assert_eq!(branch.pattern.term, internal_term(&definition, "done{}()"));
+    assert_eq!(
+        branch.pattern.term,
+        internal_term(&definition, "finished{}()")
+    );
     assert!(matches!(
         branch.pattern.constraints.as_slice(),
         [Predicate::Term(..)]
@@ -2944,11 +3232,7 @@ fn retains_unresolved_function_equality_as_a_branch_condition() {
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
 
-    let RewriteResult::Branch {
-        branches,
-        remainder: Some(remainder),
-        ..
-    } = rewrite_step_with_solver(
+    let result = rewrite_step_with_solver(
         &definition,
         &Pattern {
             term,
@@ -2956,20 +3240,30 @@ fn retains_unresolved_function_equality_as_a_branch_condition() {
         },
         &mut fresh,
         &solver,
-    )
+    );
+    let RewriteResult::Branch {
+        branches,
+        remainder: Some(remainder),
+        ..
+    } = result
     else {
-        panic!("functional equality should produce applied and complementary branches");
+        panic!("functional equality should produce applied and complementary branches: {result:?}");
     };
     let [branch] = branches.as_slice() else {
         panic!("expected one conditional function match, found {branches:?}");
     };
-    let [condition @ Predicate::Term(term)] = branch.pattern.constraints.as_slice() else {
-        panic!("expected one functional Boolean condition");
+    // t493 unique-output: a declared function's injective licenses no decomposition, so the
+    // equality through wrap is kept unsplit.
+    let [condition @ Predicate::Equals(left, right)] = branch.pattern.constraints.as_slice() else {
+        panic!(
+            "expected one unsplit function equality, found {:?}; remainder {:?}",
+            branch.pattern.constraints, remainder.pattern.constraints
+        );
     };
-    assert!(matches!(
-        term.kind(),
-        TermKind::Application { symbol, .. } if symbol.name.as_ref() == "not"
-    ));
+    assert_eq!(
+        right,
+        &internal_term(&definition, r#"wrap{}(\dv{SortBool{}}("true"))"#)
+    );
     let fresh_variables = condition.free_variables();
     let mut fresh_variables = fresh_variables.iter();
     let fresh_variable = fresh_variables
@@ -2977,6 +3271,26 @@ fn retains_unresolved_function_equality_as_a_branch_condition() {
         .expect("the unbound rule argument should be freshened");
     assert!(fresh_variables.next().is_none());
     assert!(fresh_variable.name.starts_with("Ex#X"));
+    let TermKind::Application {
+        symbol: wrap,
+        arguments: wrapped,
+        ..
+    } = left.kind()
+    else {
+        panic!("expected wrap(not(..)) on the left, found {left:?}");
+    };
+    assert_eq!(wrap.name.as_ref(), "wrap");
+    let [negated] = &wrapped[..] else {
+        panic!("wrap takes one argument, found {wrapped:?}");
+    };
+    assert!(matches!(
+        negated.kind(),
+        TermKind::Application { symbol, arguments, .. }
+            if symbol.name.as_ref() == "not"
+                && matches!(&arguments[..], [argument]
+                    if matches!(argument.kind(), TermKind::Variable(variable)
+                        if variable == fresh_variable))
+    ));
     assert!(matches!(
         remainder.pattern.constraints.as_slice(),
         [Predicate::Not(inner)]
@@ -3011,19 +3325,19 @@ fn simplifies_rule_conditions_with_backend_equations_before_rewriting() {
                     )
                 )
             ) [label{}("one-is-not-zero"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \equals{SortBool{}, SortS{}}(
+                    \equals{SortBool{}, SortC{}}(
                         isZero{}(X:SortS{}),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortS{}}("high")
+                done{}(\dv{SortS{}}("high"))
             ) [label{}("conditional"), priority{}("10")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("fallback")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("fallback"))
             ) [label{}("fallback"), priority{}("50")]
             "#,
     );
@@ -3051,16 +3365,16 @@ fn simplifies_rule_conditions_with_backend_equations_before_rewriting() {
 fn aborts_before_lower_priorities_when_requires_are_unknown() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("zero"))
+                    \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("zero"))
                 ),
-                \dv{SortS{}}("conditional")
+                done{}(\dv{SortS{}}("conditional"))
             ) [label{}("conditional"), priority{}("10")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("fallback")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("fallback"))
             ) [label{}("fallback"), priority{}("50")]
             "#,
     );
@@ -3172,10 +3486,10 @@ fn element_variable_bindings_to_set_patterns_do_not_rewrite() {
     // variable `@Y` is not justified, so the step is indeterminate rather than a rewrite.
     let definition = definition(
         r#"
-            symbol pair{}(SortS{}, SortS{}) : SortS{}
-                [function{}(), total{}(), injective{}(), no-evaluators{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(I:SortS{}), \top{SortS{}}()),
+            symbol pair{}(SortS{}, SortS{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(I:SortS{}), \top{SortC{}}()),
                 pair{}(I:SortS{}, I:SortS{})
             ) [label{}("duplicate")]
             "#,
@@ -3223,16 +3537,16 @@ fn untranslatable_requires_is_an_smt_indeterminate_leaf() {
     // so the attempt is indeterminate and the leaf names the encoding limit, not a failure.
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("zero"))
+                    \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("zero"))
                 ),
-                \dv{SortS{}}("conditional")
+                done{}(\dv{SortS{}}("conditional"))
             ) [label{}("conditional"), priority{}("10")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("fallback")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("fallback"))
             ) [label{}("fallback"), priority{}("50")]
             "#,
     );
@@ -3353,8 +3667,8 @@ fn rhs_definedness_obligation_verdicts_are_mapped_per_site() {
     let definition = definition(
         r#"
             symbol partial{}(SortS{}) : SortS{} [function{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
                 wrap{}(partial{}(X:SortS{}))
             ) [label{}("partialize")]
             "#,
@@ -3407,11 +3721,11 @@ fn ensures_verdicts_are_mapped_per_site_in_the_rewriter() {
     // was asked and did not answer, or could not pose the query, is an indeterminate leaf.
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \and{SortS{}}(
-                    \dv{SortS{}}("done"),
-                    \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("expected"))
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                \and{SortC{}}(
+                    done{}(\dv{SortS{}}("done")),
+                    \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("expected"))
                 )
             ) [label{}("ensured")]
             "#,
@@ -3460,12 +3774,12 @@ fn ensures_verdicts_are_mapped_per_site_in_the_rewriter() {
 fn false_requires_prune_a_rule_even_when_matching_is_indeterminate() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \bottom{SortS{}}()
+                    \bottom{SortC{}}()
                 ),
-                \dv{SortS{}}("unreachable")
+                done{}(\dv{SortS{}}("unreachable"))
             ) [label{}("false-requires")]
             "#,
     );
@@ -3496,23 +3810,26 @@ fn z3_proves_or_refutes_symbolic_requires_before_priority_fallback() {
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-                symbol wrap{}(SortInt{}) : SortInt{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
+                sort SortC{} []
+                symbol wrap{}(SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortInt{}) : SortC{}
+                    [constructor{}(), functional{}(), injective{}()]
                 symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
                     [function{}(), total{}(), smt-hook{}("<")]
-                axiom{} \rewrites{SortInt{}}(
-                    \and{SortInt{}}(
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(
                         wrap{}(X:SortInt{}),
-                        \equals{SortBool{}, SortInt{}}(
+                        \equals{SortBool{}, SortC{}}(
                             lt{}(X:SortInt{}, \dv{SortInt{}}("10")),
                             \dv{SortBool{}}("true")
                         )
                     ),
-                    \dv{SortInt{}}("10")
+                    done{}(\dv{SortInt{}}("10"))
                 ) [label{}("high"), priority{}("10")]
-                axiom{} \rewrites{SortInt{}}(
-                    \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                    \dv{SortInt{}}("20")
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                    done{}(\dv{SortInt{}}("20"))
                 ) [label{}("fallback"), priority{}("50")]
             endmodule []"#,
     )
@@ -3552,15 +3869,15 @@ fn z3_proves_or_refutes_symbolic_requires_before_priority_fallback() {
 fn preserves_a_satisfiable_remainder_from_one_symbolic_rule() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative")]
             "#,
     );
@@ -3594,15 +3911,15 @@ fn preserves_a_satisfiable_remainder_from_one_symbolic_rule() {
 fn stopping_at_a_symbolic_branch_preserves_its_remainder() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative")]
             "#,
     );
@@ -3644,33 +3961,33 @@ fn stopping_at_a_symbolic_branch_preserves_its_remainder() {
 fn stopping_at_a_branch_expands_remainders_through_lower_priorities() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(\dv{SortInt{}}("0"), X:SortInt{}),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("1")
+                done{}(\dv{SortInt{}}("1"))
             ) [label{}("positive"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("2")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("2"))
             ) [label{}("zero-a"), priority{}("50")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("3")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("3"))
             ) [label{}("zero-b"), priority{}("50")]
             "#,
     );
@@ -3755,7 +4072,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "5e6e831d09feb01540a900f964b5be52cd7d58c54f353a006a1d54b4531847a7",
+        "2331704a96428a63f45685000914a3118188f621b92d37d3b1bc13d3c554b5fb",
     );
 }
 
@@ -3796,7 +4113,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "a9023501d57213e0aa5f578f5f60dce3c5735bf8cd0c3bdfea5af7209b8731de",
+        "70dd57e27e2bb9447dbb54de337f145d6beb340ff0b2135a9d150e61e28306bb",
     );
 }
 
@@ -3806,19 +4123,19 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
 fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \bottom{SortInt{}}()),
-                \dv{SortInt{}}("50")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \bottom{SortC{}}()),
+                done{}(\dv{SortInt{}}("50"))
             ) [label{}("lower-stuck"), priority{}("50")]
             "#,
     );
@@ -3853,7 +4170,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "8c0dcacd8a8cdaf6fd8725d8016eda1eb5df510f42822717bf6f3a825e364bce",
+        "25fa7c5b60e489644cd1cd02cd47684371441fb250ba09073f9142b89419b6ee",
     );
 }
 
@@ -3863,15 +4180,15 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
 fn any_mode_stopped_branch_uses_the_steps_remainder() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("10")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("100")
+                done{}(\dv{SortInt{}}("100"))
             ) [label{}("conditional"), priority{}("10")]
             "#,
     );
@@ -3914,7 +4231,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "908772f1a7600466981b2069bead1fca9f34981f3959564fec491fa7b812227c",
+        "25f99b4ce5893dc59f80a6c700eb5c04b3157ea7a29c5bd465b2436d62dc1fb5",
     );
 }
 
@@ -3987,7 +4304,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "cb1f920314851bd56eae1655a1531a67bcfb57de1f2816e3c811d830586fbbf6",
+        "099d5c57e13deeaa1862243c4740520677816c313ef48f8dae7eeaca840bf72d",
     );
 }
 
@@ -4057,7 +4374,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "c58eb30281578c2fc9df618d435293597f6b310dda61f25aef53eb974f01be31",
+        "2cacf3dd6b5df12c3217922d4416ffaa90717aed6e6fc1c28d8dce00ba28057e",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -4207,7 +4524,7 @@ fn lower_group_budget_exhaustion_keeps_partial_successors_under_diagnostic_colle
     assert_be08_capture(
         "T12 result, diagnostics, and solver transcript",
         &(&result, &diagnostics, &transcript),
-        "acdb91b2491a585c83229facebc92005782dce335b90029a90d09af794ad485d",
+        "7e813ce93385640f9ba8f5f525609dd3b436825212367efd4aaddcf183eca0e3",
     );
 }
 
@@ -4271,7 +4588,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "ba89f72b73f5b46f5895e2ac94be4a1cf17f859011bd49688a02a01d4fa83a76",
+        "f6143c486b8defccfa722edcd20f1add157668e575dbaf2780fbdcef76b46461",
     );
 }
 
@@ -4333,7 +4650,7 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
     assert_be08_capture(
         "T14 result and solver transcript",
         &(&result, &transcript),
-        "409a9fc591a632e71e16f11ebda163618d0c76768738f5f7feca87b15f1626a8",
+        "8199a116b46c9af966ab829cbd5bb0ac47fcc645555a72b00f3a6c758fdd4c7c",
     );
 }
 
@@ -4396,7 +4713,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "5309fe23b4342952c87c7995a240e564a39b6ebcf31faa9e03a280a7be75fdd5",
+        "21426cd80e3df24f2ac2b418dd2756a22c4b51a6e32c2ab67c23cb58c07b51c6",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
@@ -4443,19 +4760,19 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
 fn carries_a_symbolic_remainder_to_lower_priority_rules() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative"), priority{}("10")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("20")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("20"))
             ) [label{}("fallback"), priority{}("50")]
             "#,
     );
@@ -4475,13 +4792,13 @@ fn carries_a_symbolic_remainder_to_lower_priority_rules() {
         .leaves
         .iter()
         .map(|leaf| {
-            let TermKind::DomainValue { value, .. } = leaf.pattern.term.kind() else {
+            let Some(value) = written_value(&leaf.pattern.term) else {
                 panic!(
                     "expected rewritten domain value, found {:?}",
                     leaf.pattern.term
                 );
             };
-            value.as_utf8().unwrap().to_owned()
+            value.to_owned()
         })
         .collect::<Vec<_>>();
     values.sort();
@@ -4498,12 +4815,12 @@ fn carries_a_symbolic_remainder_to_lower_priority_rules() {
 fn narrows_a_ground_rule_fragment_over_a_symbolic_configuration() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(\dv{SortInt{}}("0")),
-                    \top{SortInt{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortInt{}}("0")
+                done{}(\dv{SortInt{}}("0"))
             ) [label{}("zero")]
             "#,
     );
@@ -4643,12 +4960,12 @@ fn narrows_a_constructor_pattern_with_fresh_rule_variables() {
 fn narrows_a_function_pattern_with_a_definedness_condition() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(partial{}(X:SortInt{})),
-                    \top{SortInt{}}()
+                    \top{SortC{}}()
                 ),
-                X:SortInt{}
+                done{}(X:SortInt{})
             ) [label{}("partial-destructure")]
             "#,
     );
@@ -4668,7 +4985,14 @@ fn narrows_a_function_pattern_with_a_definedness_condition() {
     let [branch] = branches.as_slice() else {
         panic!("expected one applied branch, found {branches:?}");
     };
-    let TermKind::Variable(result_variable) = branch.pattern.term.kind() else {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = branch.pattern.term.kind()
+    else {
+        panic!("expected done(..), found {:?}", branch.pattern.term);
+    };
+    assert_eq!(symbol.name.as_ref(), "done");
+    let TermKind::Variable(result_variable) = arguments[0].kind() else {
         panic!(
             "expected a fresh function argument, found {:?}",
             branch.pattern.term
@@ -4712,25 +5036,25 @@ fn narrows_a_function_pattern_with_a_definedness_condition() {
 fn branches_only_after_complementary_rules_make_the_remainder_unsatisfiable() {
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative")]
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("false")
                     )
                 ),
-                \dv{SortInt{}}("1")
+                done{}(\dv{SortInt{}}("1"))
             ) [label{}("nonnegative")]
             "#,
     );
@@ -4763,13 +5087,13 @@ fn branches_only_after_complementary_rules_make_the_remainder_unsatisfiable() {
 fn branches_when_multiple_rules_in_one_priority_apply() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("left")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("left"))
             ) [label{}("left")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("right")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("right"))
             ) [label{}("right")]
             "#,
     );
@@ -4792,27 +5116,27 @@ fn branches_when_multiple_rules_in_one_priority_apply() {
 #[test]
 fn any_mode_uses_declaration_order_within_a_priority() {
     let heat = r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(injectiveFunction{}(X:SortS{})),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortS{}}("heat")
+                done{}(\dv{SortS{}}("heat"))
             ) [label{}("heat")]
         "#;
     let lookup = r#"
-             axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+             axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(\dv{SortS{}}("value")),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortS{}}("lookup")
+                done{}(\dv{SortS{}}("lookup"))
             ) [label{}("lookup")]
         "#;
 
     // Equal priority: rules are tried in declaration order. Declared first, lookup consumes
-    // the whole subject and heat is never tried; declared second, it only reaches the
-    // remainder of heat's indeterminate application.
+    // the whole subject and heat is never tried; declared second, it is never reached,
+    // because heat is tried first and its application is indeterminate.
     let solver = FixedSolver {
         satisfiability: Ok(Satisfiability::Sat),
         validity: Ok(Validity::Contingent),
@@ -4833,7 +5157,7 @@ fn any_mode_uses_declaration_order_within_a_priority() {
     assert!(application.pattern.constraints.is_empty());
     assert_eq!(
         application.pattern.term,
-        internal_term(&lookup_first, r#"\dv{SortS{}}("lookup")"#)
+        internal_term(&lookup_first, r#"done{}(\dv{SortS{}}("lookup"))"#)
     );
 
     let heat_first = definition(&format!("{heat}{lookup}"));
@@ -4844,15 +5168,27 @@ fn any_mode_uses_declaration_order_within_a_priority() {
         &mut fresh,
         &solver,
     );
-    let RewriteResult::Branch { branches, .. } = &result else {
-        panic!("heat is tried first and its indeterminate application branches: {result:?}");
+    // t493 unique-output: a declared function's injective licenses no decomposition. Matching
+    // `injectiveFunction(X)` against `"value"` therefore binds no `X`, so heat, tried first,
+    // cannot be instantiated and the step is indeterminate before lookup is reached.
+    let RewriteResult::Indeterminate {
+        reason:
+            IndeterminateReason::Instantiation {
+                rule_id,
+                missing_variables,
+            },
+        ..
+    } = &result
+    else {
+        panic!("heat is tried first and leaves its X unbound: {result:?}");
     };
+    assert_eq!(rule_id, "heat");
     assert_eq!(
-        branches
+        missing_variables
             .iter()
-            .map(|branch| branch.label.as_deref().unwrap())
+            .map(|variable| variable.name.as_ref())
             .collect::<Vec<_>>(),
-        ["heat", "lookup"]
+        ["Rule#X"]
     );
 }
 
@@ -4914,9 +5250,9 @@ fn explicit_rewrite_order_precedes_a_trivial_fallback() {
 fn no_name_is_reused_on_a_path() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \exists{SortS{}}(Y:SortS{}, wrap{}(Y:SortS{}))
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                \exists{SortC{}}(Y:SortS{}, wrap{}(Y:SortS{}))
             ) [label{}("fresh")]
             "#,
     );
@@ -5564,13 +5900,13 @@ fn boolean_rewrite_definition(lhs: &str) -> BackendDefinition {
 fn executes_to_a_stuck_normal_form_and_records_the_trace() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("zero")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("zero")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("one"))
             ) [label{}("first")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("one")), \top{SortS{}}()),
-                \dv{SortS{}}("done")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("one")), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("second")]
             "#,
     );
@@ -5591,10 +5927,7 @@ fn executes_to_a_stuck_normal_form_and_records_the_trace() {
             .collect::<Vec<_>>(),
         vec![(1, "first"), (2, "second")]
     );
-    assert!(matches!(
-        leaf.pattern.term.kind(),
-        TermKind::DomainValue { value, .. } if value == "done"
-    ));
+    assert_eq!(written_value(&leaf.pattern.term), Some("done"));
 
     let compact = execute(
         &definition,
@@ -5653,15 +5986,15 @@ fn long_requires_chain() -> String {
                     \and{SortS{}}(\dv{SortS{}}("done"), \top{SortS{}}())
                 )
             ) [label{}("chain-done"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \equals{SortS{}, SortS{}}(
+                    \equals{SortS{}, SortC{}}(
                         chain0{}(),
                         \dv{SortS{}}("done")
                     )
                 ),
-                \dv{SortS{}}("rewritten")
+                done{}(\dv{SortS{}}("rewritten"))
             ) [label{}("conditional")]
             "#,
     );
@@ -5684,8 +6017,8 @@ fn deep_concrete_recursion_definition() -> BackendDefinition {
             hooked-symbol intAdd{}(SortInt{}, SortInt{}) : SortInt{}
                 [function{}(), total{}(), hook{}("INT.add")]
             symbol size{}(SortList{}) : SortInt{} [function{}()]
-            symbol stackState{}(SortList{}) : SortS{}
-                [function{}(), total{}(), injective{}(), no-evaluators{}()]
+            symbol stackState{}(SortList{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
             axiom{R} \implies{R}(
                 \top{R}(),
                 \equals{SortInt{}, R}(
@@ -5714,15 +6047,15 @@ fn deep_concrete_recursion_definition() -> BackendDefinition {
                     )
                 )
             ) [label{}("size-cons"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     stackState{}(Stack:SortList{}),
-                    \equals{SortInt{}, SortS{}}(
+                    \equals{SortInt{}, SortC{}}(
                         size{}(Stack:SortList{}),
                         \dv{SortInt{}}("1024")
                     )
                 ),
-                \dv{SortS{}}("done")
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("conditional")]
             "#,
     )
@@ -6881,10 +7214,7 @@ fn deep_concrete_recursion_has_bounded_linear_productive_work_inner() {
     };
     assert_eq!(leaf.depth, 1);
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
-    assert!(matches!(
-        leaf.pattern.term.kind(),
-        TermKind::DomainValue { value, .. } if value == "done"
-    ));
+    assert_eq!(written_value(&leaf.pattern.term), Some("done"));
 }
 
 /// Two ground function definitions whose evaluation never reaches a value and never runs
@@ -6904,12 +7234,12 @@ fn stack_exhaustion_definition() -> BackendDefinition {
                 [function{}(), total{}(), hook{}("INT.eq")]
             symbol down{}(SortInt{}) : SortInt{} [function{}()]
             symbol h{}(SortInt{}) : SortInt{} [function{}()]
-            symbol startNest{}(SortInt{}) : SortS{}
-                [function{}(), total{}(), injective{}(), no-evaluators{}()]
-            symbol startDown{}(SortInt{}) : SortS{}
-                [function{}(), total{}(), injective{}(), no-evaluators{}()]
-            symbol kbox{}(SortInt{}) : SortS{}
-                [function{}(), total{}(), injective{}(), no-evaluators{}()]
+            symbol startNest{}(SortInt{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
+            symbol startDown{}(SortInt{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
+            symbol kbox{}(SortInt{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
             axiom{R} \implies{R}(
                 \and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, N:SortInt{}), \top{R}())),
                 \equals{SortInt{}, R}(
@@ -6936,12 +7266,12 @@ fn stack_exhaustion_definition() -> BackendDefinition {
                     \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}())
                 )
             ) [label{}("h-nest")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(startNest{}(N:SortInt{}), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(startNest{}(N:SortInt{}), \top{SortC{}}()),
                 kbox{}(h{}(N:SortInt{}))
             ) [label{}("go-nest")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(startDown{}(N:SortInt{}), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(startDown{}(N:SortInt{}), \top{SortC{}}()),
                 kbox{}(down{}(N:SortInt{}))
             ) [label{}("go-down")]
             "#,
@@ -7089,15 +7419,15 @@ fn rule_requires_budget_exhaustion_is_not_a_simplification_error() {
                     )
                 )
             ) [label{}("expand"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \equals{SortS{}, SortS{}}(
+                    \equals{SortS{}, SortC{}}(
                         expand{}(X:SortS{}),
                         X:SortS{}
                     )
                 ),
-                \dv{SortS{}}("done")
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("conditional")]
             "#,
     );
@@ -7209,8 +7539,8 @@ fn equation_requires_budget_definition(size: SizeEquations) -> BackendDefinition
             hooked-symbol intLt{}(SortInt{}, SortInt{}) : SortBool{}
                 [function{}(), total{}(), hook{}("INT.lt")]
             symbol size{}(SortStack{}) : SortInt{} [function{}(), total{}()]
-            symbol prepare{}(SortStack{}) : SortS{} [function{}()]
-            symbol stackState{}(SortStack{}) : SortS{} [function{}(), total{}(), injective{}(), no-evaluators{}()]
+            symbol prepare{}(SortStack{}) : SortC{} [function{}()]
+            symbol stackState{}(SortStack{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
             SIZE_EQUATIONS
             axiom{R} \implies{R}(
                 \and{R}(
@@ -7220,9 +7550,9 @@ fn equation_requires_budget_definition(size: SizeEquations) -> BackendDefinition
                     ),
                     \and{R}(\in{SortStack{}, R}(X0:SortStack{}, S:SortStack{}), \top{R}())
                 ),
-                \equals{SortS{}, R}(
+                \equals{SortC{}, R}(
                     prepare{}(X0:SortStack{}),
-                    \and{SortS{}}(\dv{SortS{}}("overflow"), \top{SortS{}}())
+                    \and{SortC{}}(done{}(\dv{SortS{}}("overflow")), \top{SortC{}}())
                 )
             ) [label{}("prepare-overflow")]
             axiom{R} \implies{R}(
@@ -7233,13 +7563,13 @@ fn equation_requires_budget_definition(size: SizeEquations) -> BackendDefinition
                     ),
                     \and{R}(\in{SortStack{}, R}(X0:SortStack{}, S:SortStack{}), \top{R}())
                 ),
-                \equals{SortS{}, R}(
+                \equals{SortC{}, R}(
                     prepare{}(X0:SortStack{}),
-                    \and{SortS{}}(\dv{SortS{}}("ok"), \top{SortS{}}())
+                    \and{SortC{}}(done{}(\dv{SortS{}}("ok")), \top{SortC{}}())
                 )
             ) [label{}("prepare-ok")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(stackState{}(S:SortStack{}), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(stackState{}(S:SortStack{}), \top{SortC{}}()),
                 prepare{}(S:SortStack{})
             ) [label{}("dispatch")]
             "#
@@ -7454,7 +7784,7 @@ fn assert_prepare_evaluates_to(result: &ExecutionResult, expected: &str) {
     assert_eq!(leaf.depth, 1);
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
     assert!(
-        matches!(leaf.pattern.term.kind(), TermKind::DomainValue { value, .. } if value == expected),
+        written_value(&leaf.pattern.term) == Some(expected),
         "expected prepare to evaluate to {expected}, found {:?}",
         leaf.pattern.term
     );
@@ -7524,9 +7854,9 @@ fn terminal_rule_keeps_a_partial_result_after_budget_exhaustion() {
                     )
                 )
             ) [label{}("expand"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                expand{}(X:SortS{})
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(expand{}(X:SortS{}))
             ) [label{}("stop")]
             "#,
     );
@@ -7578,17 +7908,17 @@ fn stopped_branch_keeps_partial_successors_after_budget_exhaustion() {
                     )
                 )
             ) [label{}("expand"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("left")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("left"))
             ) [label{}("left")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                expand{}(X:SortS{})
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(expand{}(X:SortS{}))
             ) [label{}("middle")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("right")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("right"))
             ) [label{}("right")]
             "#,
     );
@@ -8056,11 +8386,11 @@ fn spin_definition(equations: &str) -> BackendDefinition {
             symbol b{{}}() : SortT{{}} [constructor{{}}(), total{{}}()]
             symbol s{{}}(SortT{{}}) : SortT{{}} [constructor{{}}(), total{{}}()]
             symbol spin{{}}(SortT{{}}) : SortInt{{}} [function{{}}()]
-            symbol start{{}}(SortT{{}}) : SortS{{}} [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
-            symbol kbox{{}}(SortInt{{}}) : SortS{{}} [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
+            symbol start{{}}(SortT{{}}) : SortC{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol kbox{{}}(SortInt{{}}) : SortC{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
             {equations}
-            axiom{{}} \rewrites{{SortS{{}}}}(
-                \and{{SortS{{}}}}(start{{}}(T:SortT{{}}), \top{{SortS{{}}}}()),
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(start{{}}(T:SortT{{}}), \top{{SortC{{}}}}()),
                 kbox{{}}(spin{{}}(T:SortT{{}}))
             ) [label{{}}("go")]
             "#
@@ -8247,8 +8577,8 @@ fn execution_stops_before_work_when_the_request_is_cancelled() {
 fn stops_exactly_at_the_requested_depth_bound() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
                 wrap{}(X:SortS{})
             ) [label{}("loop")]
             "#,
@@ -8272,16 +8602,16 @@ fn stops_exactly_at_the_requested_depth_bound() {
 fn stuck_branch_and_depth_bounded_branch_are_both_results() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("start")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("start")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("loop"))
             ) [label{}("start-loop")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("start")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("start")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("done"))
             ) [label{}("start-done")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("loop")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("loop")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("loop"))
             ) [label{}("loop")]
             "#,
@@ -8318,19 +8648,19 @@ fn stuck_branch_and_depth_bounded_branch_are_both_results() {
 fn stop_rule_definition() -> BackendDefinition {
     definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(\dv{SortS{}}("start")),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
                 wrap{}(\dv{SortS{}}("middle"))
             ) [label{}("first")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(\dv{SortS{}}("middle")),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortS{}}("done")
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("stop")]
             "#,
     )
@@ -8361,7 +8691,7 @@ fn stops_before_applying_a_cut_point_rule() {
     assert_eq!(next_states.len(), 1);
     assert_eq!(
         next_states[0].pattern.term,
-        internal_term(&definition, r#"\dv{SortS{}}("done")"#)
+        internal_term(&definition, r#"done{}(\dv{SortS{}}("done"))"#)
     );
 }
 
@@ -8383,7 +8713,7 @@ fn stops_after_applying_a_terminal_rule() {
     assert_eq!(leaf.depth, 2);
     assert_eq!(
         leaf.pattern.term,
-        internal_term(&definition, r#"\dv{SortS{}}("done")"#)
+        internal_term(&definition, r#"done{}(\dv{SortS{}}("done"))"#)
     );
     assert_eq!(leaf.trace.len(), 2);
     assert_eq!(
@@ -8397,13 +8727,13 @@ fn stops_after_applying_a_terminal_rule() {
 fn unconditional_branch_definition() -> BackendDefinition {
     definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("left")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("left"))
             ) [label{}("left")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("right")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("right"))
             ) [label{}("right")]
             "#,
     )
@@ -8412,20 +8742,20 @@ fn unconditional_branch_definition() -> BackendDefinition {
 fn converging_execution_definition() -> BackendDefinition {
     definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("initial")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("initial")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("left"))
             ) [label{}("initial-left")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("initial")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("initial")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("right"))
             ) [label{}("initial-right")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("left")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("left")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("merged"))
             ) [label{}("left-merged")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("right")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("right")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("merged"))
             ) [label{}("right-merged")]
             "#,
@@ -8524,8 +8854,8 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
     let rule = |label: &str, from: &str, to: &str| {
         format!(
             r#"
-            axiom{{}} \rewrites{{SortS{{}}}}(
-                \and{{SortS{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortS{{}}}}()),
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortC{{}}}}()),
                 wrap{{}}(\dv{{SortS{{}}}}("{to}"))
             ) [label{{}}("{label}")]"#
         )
@@ -8901,9 +9231,9 @@ fn a_terminal_leaf_is_absorbed_only_by_a_leaf_final_in_its_own_right() {
 fn bottom_leaves_are_not_merged() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("a")), \top{SortS{}}()),
-                \bottom{SortS{}}()
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("a")), \top{SortC{}}()),
+                \bottom{SortC{}}()
             ) [label{}("bottom")]
             "#,
     );
@@ -8929,12 +9259,12 @@ fn bottom_leaves_are_not_merged() {
 fn breadth_bound_frontier_is_merged() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("a")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("a")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("merged"))
             ) [label{}("first")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("a")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("a")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("merged"))
             ) [label{}("second")]
             "#,
@@ -9076,13 +9406,13 @@ fn observation_filter_accepts_definedness_identity() {
             axiom{R} \implies{R}(
                 \top{R}(),
                 \equals{R, R}(
-                    \ceil{SortS{}, R}(wrap{}(X:SortS{})),
+                    \ceil{SortS{}, R}(link{}(X:SortS{})),
                     \top{R}()
                 )
-            ) [label{}("defined-wrap")]
+            ) [label{}("defined-link")]
             "#,
     );
-    assert!(ObservationOptions::with_rules(&definition, ["defined-wrap"]).is_ok());
+    assert!(ObservationOptions::with_rules(&definition, ["defined-link"]).is_ok());
 }
 
 /// A leaf's observation stream without payloads.
@@ -9149,13 +9479,13 @@ fn evaluating_branch_definition() -> BackendDefinition {
                     \and{SortS{}}(\dv{SortS{}}("value"), \top{SortS{}}())
                 )
             ) [label{}("value")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                value{}()
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(value{}())
             ) [label{}("left")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("right")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("right"))
             ) [label{}("right")]
             "#,
     )
@@ -9173,9 +9503,9 @@ fn successor_function_equation_is_an_evaluation_anchored_after_its_rewrite() {
                     \and{SortS{}}(\dv{SortS{}}("value"), \top{SortS{}}())
                 )
             ) [label{}("value")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                value{}()
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(value{}())
             ) [label{}("step")]
             "#,
     );
@@ -9263,8 +9593,8 @@ fn evaluating_loop_definition() -> BackendDefinition {
                     \and{SortS{}}(\dv{SortS{}}("value"), \top{SortS{}}())
                 )
             ) [label{}("value")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
                 wrap{}(value{}())
             ) [label{}("step")]
             "#,
@@ -9286,13 +9616,13 @@ fn cut_point_leaf_observes_only_the_transitions_that_produced_its_state() {
                     \and{SortS{}}(\dv{SortS{}}("value"), \top{SortS{}}())
                 )
             ) [label{}("value")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("start")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("start")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("middle"))
             ) [label{}("first")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("middle")), \top{SortS{}}()),
-                value{}()
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("middle")), \top{SortC{}}()),
+                done{}(value{}())
             ) [label{}("stop")]
             "#,
     );
@@ -9355,9 +9685,9 @@ fn a_bottom_cut_point_successor_leaf_observes_the_rule_that_produced_it() {
                     \and{SortS{}}(\dv{SortS{}}("dead"), \bottom{SortS{}}())
                 )
             ) [label{}("dead"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                dead{}(\dv{SortS{}}("left"))
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(dead{}(\dv{SortS{}}("left")))
             ) [label{}("stop")]
             "#,
     );
@@ -9671,13 +10001,13 @@ fn a_single_surviving_branch_candidate_keeps_its_normalization_evaluations() {
                     \and{SortS{}}(\dv{SortS{}}("value"), \top{SortS{}}())
                 )
             ) [label{}("value")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                dead{}(\dv{SortS{}}("left"))
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(dead{}(\dv{SortS{}}("left")))
             ) [label{}("left")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                value{}()
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(value{}())
             ) [label{}("right")]
             "#,
     );
@@ -9921,13 +10251,13 @@ fn merged_equal_leaves_keep_only_the_survivors_events() {
                     \and{SortS{}}(\dv{SortS{}}("value"), \top{SortS{}}())
                 )
             ) [label{}("value")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                value{}()
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(value{}())
             ) [label{}("left")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("value")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("value"))
             ) [label{}("right")]
             "#,
     );
@@ -9988,9 +10318,9 @@ impl SmtSolver for KnowledgeDecidesSolver {
 fn remainder_evaluation_definition(fallback: bool) -> BackendDefinition {
     let fallback = if fallback {
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(pair{}(X:SortS{}, S:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("fallback")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(pair{}(X:SortS{}, S:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("fallback"))
             ) [label{}("fallback"), priority{}("50")]
         "#
     } else {
@@ -9999,8 +10329,8 @@ fn remainder_evaluation_definition(fallback: bool) -> BackendDefinition {
     definition(&format!(
         r#"
             hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
-            symbol pair{{}}(SortS{{}}, SortS{{}}) : SortS{{}}
-                [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
+            symbol pair{{}}(SortS{{}}, SortS{{}}) : SortC{{}}
+                [constructor{{}}(), functional{{}}(), injective{{}}()]
             symbol cond{{}}(SortS{{}}) : SortBool{{}}
                 [function{{}}(), total{{}}(), no-evaluators{{}}()]
             symbol sign{{}}(SortS{{}}) : SortS{{}} [function{{}}(), total{{}}()]
@@ -10011,12 +10341,12 @@ fn remainder_evaluation_definition(fallback: bool) -> BackendDefinition {
                     \and{{SortS{{}}}}(\dv{{SortS{{}}}}("signed"), \top{{SortS{{}}}}())
                 )
             ) [label{{}}("sign"), simplification{{}}()]
-            axiom{{}} \rewrites{{SortS{{}}}}(
-                \and{{SortS{{}}}}(
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(
                     pair{{}}(X:SortS{{}}, S:SortS{{}}),
-                    \equals{{SortBool{{}}, SortS{{}}}}(cond{{}}(X:SortS{{}}), \dv{{SortBool{{}}}}("true"))
+                    \equals{{SortBool{{}}, SortC{{}}}}(cond{{}}(X:SortS{{}}), \dv{{SortBool{{}}}}("true"))
                 ),
-                \dv{{SortS{{}}}}("matched")
+                done{{}}(\dv{{SortS{{}}}}("matched"))
             ) [label{{}}("matched"), priority{{}}("10")]
             {fallback}
         "#
@@ -10275,8 +10605,8 @@ fn x_to_y_definition(copies: &[(&str, &str)]) -> BackendDefinition {
                 format!(r#"label{{}}("{label}"), "#)
             };
             format!(
-                r#"axiom{{}} \rewrites{{SortS{{}}}}(
-                    \and{{SortS{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("x")), \top{{SortS{{}}}}()),
+                r#"axiom{{}} \rewrites{{SortC{{}}}}(
+                    \and{{SortC{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("x")), \top{{SortC{{}}}}()),
                     wrap{{}}(\dv{{SortS{{}}}}("y"))
                 ) [{label}UNIQUE'Unds'ID{{}}("x-to-y"),
                    org'Stop'kframework'Stop'attributes'Stop'Location{{}}("{location}"),
@@ -10404,7 +10734,7 @@ fn axioms_sharing_an_identity_but_not_a_label_stay_ambiguous() {
 
 /// Simplifications and definedness (`\ceil`) axioms are compared like rewrite axioms: one
 /// renaming of the variables over the side condition, the left-hand side and the result at
-/// once. `wrap(A) = R if C = "a"` is written as `(A, C, R)`; `(X, X, Y)` and `(P, P, Q)` are one
+/// once. `link(A) = R if C = "a"` is written as `(A, C, R)`; `(X, X, Y)` and `(P, P, Q)` are one
 /// equation and store one rule with both origins, while `(X, Y, Y)` (the condition on the result,
 /// equal to `(X, X, Y)` if the condition were renamed on its own) and `(X, X, X)` (`Z` would be
 /// the image of both `X` and `Y`) have other instances and stay rules of their own.
@@ -10420,7 +10750,7 @@ fn equal_simplification_and_ceil_axioms_are_one_rule_that_lists_every_origin() {
             r#"axiom{{R}} \implies{{R}}(
                 \equals{{SortS{{}}, R}}({condition}:SortS{{}}, \dv{{SortS{{}}}}("a")),
                 \equals{{SortS{{}}, R}}(
-                    wrap{{}}({argument}:SortS{{}}),
+                    link{{}}({argument}:SortS{{}}),
                     \and{{SortS{{}}}}({result}:SortS{{}}, \top{{SortS{{}}}}())
                 )
             ) [simplification{{}}(), {}]"#,
@@ -10432,7 +10762,7 @@ fn equal_simplification_and_ceil_axioms_are_one_rule_that_lists_every_origin() {
             r#"axiom{{R}} \implies{{R}}(
                 \equals{{SortS{{}}, R}}({condition}:SortS{{}}, \dv{{SortS{{}}}}("a")),
                 \equals{{R, R}}(
-                    \ceil{{SortS{{}}, R}}(wrap{{}}({argument}:SortS{{}})),
+                    \ceil{{SortS{{}}, R}}(link{{}}({argument}:SortS{{}})),
                     \and{{R}}(\ceil{{SortS{{}}, R}}(injectiveFunction{{}}({result}:SortS{{}})), \top{{R}}())
                 )
             ) [simplification{{}}(), {}]"#,
@@ -10496,9 +10826,9 @@ fn equal_simplification_and_ceil_axioms_are_one_rule_that_lists_every_origin() {
 fn rewrite_rule_applies_to_a_subject_that_mentions_its_variable_names() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                injectiveFunction{}(X:SortS{})
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(injectiveFunction{}(X:SortS{}))
             ) [label{}("unwrap")]
             "#,
     );
@@ -10528,7 +10858,7 @@ fn rewrite_rule_applies_to_a_subject_that_mentions_its_variable_names() {
         )
     };
     let subject = Pattern {
-        term: instantiate("wrap{}(wrap{}(Y:SortS{}))"),
+        term: instantiate("wrap{}(link{}(Y:SortS{}))"),
         constraints: Vec::new(),
     };
 
@@ -10545,10 +10875,10 @@ fn rewrite_rule_applies_to_a_subject_that_mentions_its_variable_names() {
         panic!("expected one successor: {:?}", result.leaves);
     };
     assert_eq!(leaf.depth, 1);
-    // The rule's `X` is bound to the subject's `wrap(V)`; the subject's `V` is not captured.
+    // The rule's `X` is bound to the subject's `link(V)`; the subject's `V` is not captured.
     assert_eq!(
         leaf.pattern.term,
-        instantiate("injectiveFunction{}(wrap{}(Y:SortS{}))")
+        instantiate("done{}(injectiveFunction{}(link{}(Y:SortS{})))")
     );
 }
 
@@ -10556,9 +10886,9 @@ fn rewrite_rule_applies_to_a_subject_that_mentions_its_variable_names() {
 fn identical_executions_rename_a_clashing_rule_variable_identically() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                injectiveFunction{}(X:SortS{})
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(injectiveFunction{}(X:SortS{}))
             ) [label{}("unwrap")]
             "#,
     );
@@ -10567,7 +10897,7 @@ fn identical_executions_rename_a_clashing_rule_variable_identically() {
         term: k_rust_backend::substitution::substitute(
             &definition
                 .admit_unverified(
-                    &parse_pattern("wrap{}(wrap{}(Y:SortS{}))").expect("term should parse"),
+                    &parse_pattern("wrap{}(link{}(Y:SortS{}))").expect("term should parse"),
                     &[],
                 )
                 .internalize_term()
@@ -10619,9 +10949,9 @@ fn identical_executions_rename_a_clashing_rule_variable_identically() {
 fn single_rewrite_emits_one_committed_observation() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("done")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("step")]
             "#,
     );
@@ -10657,9 +10987,9 @@ fn single_rewrite_emits_one_committed_observation() {
 fn failed_side_condition_emits_no_committed_observation() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \bottom{SortS{}}()),
-                \dv{SortS{}}("unreachable")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \bottom{SortC{}}()),
+                done{}(\dv{SortS{}}("unreachable"))
             ) [label{}("failed")]
             "#,
     );
@@ -10708,9 +11038,9 @@ fn sibling_branches_own_independent_ordered_streams() {
 fn observation_on_preserves_non_observation_outputs() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("done")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("step")]
             "#,
     );
@@ -10755,12 +11085,12 @@ fn solver_observation_definition() -> BackendDefinition {
                     \and{SortS{}}(X:SortS{}, \top{SortS{}}())
                 )
             ) [label{}("checked")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("expected"))
+                    \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("expected"))
                 ),
-                checked{}(X:SortS{})
+                done{}(checked{}(X:SortS{}))
             ) [label{}("guarded")]
             "#,
     )
@@ -11025,9 +11355,9 @@ fn initial_state_function_equation_is_an_evaluation_at_anchor_zero() {
                     )
                 )
             ) [label{}("value")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("done")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("step")]
             "#,
     );
@@ -11064,9 +11394,9 @@ fn terminal_result_simplification_is_observed_in_order() {
                     \and{SortS{}}(X:SortS{}, \top{SortS{}}())
                 )
             ) [label{}("identity"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                identity{}(\dv{SortS{}}("done"))
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(identity{}(\dv{SortS{}}("done")))
             ) [label{}("stop")]
             "#,
     );
@@ -11228,15 +11558,15 @@ fn symbolic_remainder_emits_a_distinct_observation_class() {
 
     let definition = symbolic_remainder_definition(
         r#"
-            axiom{} \rewrites{SortInt{}}(
-                \and{SortInt{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortInt{}),
-                    \equals{SortBool{}, SortInt{}}(
+                    \equals{SortBool{}, SortC{}}(
                         lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                         \dv{SortBool{}}("true")
                     )
                 ),
-                \dv{SortInt{}}("-1")
+                done{}(\dv{SortInt{}}("-1"))
             ) [label{}("negative")]
             "#,
     );
@@ -11457,13 +11787,13 @@ fn normalizes_branch_payloads_before_reporting_branching() {
                     \and{SortS{}}(X:SortS{}, \top{SortS{}}())
                 )
             ) [label{}("identity"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                identity{}(\dv{SortS{}}("left"))
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(identity{}(\dv{SortS{}}("left")))
             ) [label{}("left")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                identity{}(\dv{SortS{}}("right"))
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(identity{}(\dv{SortS{}}("right")))
             ) [label{}("right")]
             "#,
     );
@@ -11483,9 +11813,12 @@ fn normalizes_branch_payloads_before_reporting_branching() {
     assert_eq!(
         branches
             .iter()
-            .map(|branch| match branch.pattern.term.kind() {
-                TermKind::DomainValue { value, .. } => value.as_utf8().unwrap(),
-                other => panic!("branch payload was not normalized: {other:?}"),
+            .map(|branch| match written_value(&branch.pattern.term) {
+                Some(value) => value,
+                None => panic!(
+                    "branch payload was not normalized: {:?}",
+                    branch.pattern.term
+                ),
             })
             .collect::<Vec<_>>(),
         vec!["left", "right"]
@@ -11507,13 +11840,13 @@ fn continues_after_result_simplification_prunes_to_one_branch() {
                     )
                 )
             ) [label{}("dead"), simplification{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                dead{}(\dv{SortS{}}("left"))
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(dead{}(\dv{SortS{}}("left")))
             ) [label{}("left")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                \dv{SortS{}}("right")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("right"))
             ) [label{}("right")]
             "#,
     );
@@ -11534,7 +11867,7 @@ fn continues_after_result_simplification_prunes_to_one_branch() {
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
     assert_eq!(
         leaf.pattern.term,
-        internal_term(&definition, r#"\dv{SortS{}}("right")"#)
+        internal_term(&definition, r#"done{}(\dv{SortS{}}("right"))"#)
     );
 }
 
@@ -12263,12 +12596,12 @@ fn search_reports_a_cancellation_observed_by_a_hook_as_cancelled() {
 fn guarded_search_definition() -> BackendDefinition {
     definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("expected"))
+                    \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("expected"))
                 ),
-                \dv{SortS{}}("done")
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("guarded")]
             "#,
     )
@@ -13013,9 +13346,9 @@ fn breadth_bound_returns_the_live_execution_frontier() {
         result
             .leaves
             .iter()
-            .map(|leaf| match leaf.pattern.term.kind() {
-                TermKind::DomainValue { value, .. } => value.as_utf8().unwrap(),
-                other => panic!("expected a domain value, found {other:?}"),
+            .map(|leaf| match written_value(&leaf.pattern.term) {
+                Some(value) => value,
+                None => panic!("expected a domain value, found {:?}", leaf.pattern.term),
             })
             .collect::<Vec<_>>(),
         vec!["left", "right"]
@@ -13026,25 +13359,25 @@ fn breadth_bound_returns_the_live_execution_frontier() {
 fn breadth_bound_keeps_leaves_finished_before_the_frontier_exceeds_the_bound() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("start")), \top{SortS{}}()),
-                \dv{SortS{}}("s1")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("start")), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("s1"))
             ) [label{}("start-s1")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("start")), \top{SortS{}}()),
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("start")), \top{SortC{}}()),
                 wrap{}(\dv{SortS{}}("s2"))
             ) [label{}("start-s2")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("s2")), \top{SortS{}}()),
-                \dv{SortS{}}("x")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("s2")), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("x"))
             ) [label{}("s2-x")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("s2")), \top{SortS{}}()),
-                \dv{SortS{}}("y")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("s2")), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("y"))
             ) [label{}("s2-y")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(\dv{SortS{}}("s2")), \top{SortS{}}()),
-                \dv{SortS{}}("z")
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(\dv{SortS{}}("s2")), \top{SortC{}}()),
+                done{}(\dv{SortS{}}("z"))
             ) [label{}("s2-z")]
             "#,
     );
@@ -13067,7 +13400,10 @@ fn breadth_bound_keeps_leaves_finished_before_the_frontier_exceeds_the_bound() {
     ]) {
         assert_eq!(
             leaf.pattern.term,
-            internal_term(&definition, &format!(r#"\dv{{SortS{{}}}}("{value}")"#))
+            internal_term(
+                &definition,
+                &format!(r#"done{{}}(\dv{{SortS{{}}}}("{value}"))"#)
+            )
         );
         assert_eq!(leaf.halt_reason, reason);
         assert_eq!(leaf.depth, depth);
@@ -13096,8 +13432,8 @@ fn explore_all_covers_the_distinct_final_states_of_generated_reachability_graphs
             for (edge, to) in destinations.iter().enumerate() {
                 write!(
                     axioms,
-                    r#"axiom{{}} \rewrites{{SortS{{}}}}(
-                        \and{{SortS{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortS{{}}}}()),
+                    r#"axiom{{}} \rewrites{{SortC{{}}}}(
+                        \and{{SortC{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortC{{}}}}()),
                         wrap{{}}(\dv{{SortS{{}}}}("{to}"))
                     ) [label{{}}("{from}-{edge}")]
                     "#
@@ -13248,10 +13584,7 @@ fn any_mode_uses_the_first_applicable_rule() {
     // Equal priority: the first applicable rule in declaration order wins.
     assert_eq!(result.leaves.len(), 1);
     assert_eq!(result.leaves[0].depth, 1);
-    assert!(matches!(
-        result.leaves[0].pattern.term.kind(),
-        TermKind::DomainValue { value, .. } if value == "left"
-    ));
+    assert_eq!(written_value(&result.leaves[0].pattern.term), Some("left"));
     assert_eq!(result.leaves[0].trace[0].label.as_deref(), Some("left"));
 }
 
@@ -13262,19 +13595,19 @@ fn any_mode_passes_only_the_first_rules_remainder_to_later_rules() {
         r#"
             symbol fallback{}(SortS{}) : SortS{}
                 [function{}(), total{}(), injective{}(), no-evaluators{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(\dv{SortS{}}("a")),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortS{}}("first")
+                done{}(\dv{SortS{}}("first"))
             ) [label{}("specific")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(fallback{}(X:SortS{})),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                fallback{}(X:SortS{})
+                done{}(fallback{}(X:SortS{}))
             ) [label{}("fallback")]
             "#,
     );
@@ -13297,12 +13630,7 @@ fn any_mode_passes_only_the_first_rules_remainder_to_later_rules() {
     let specific = result
         .leaves
         .iter()
-        .find(|leaf| {
-            matches!(
-                leaf.pattern.term.kind(),
-                TermKind::DomainValue { value, .. } if value == "first"
-            )
-        })
+        .find(|leaf| written_value(&leaf.pattern.term) == Some("first"))
         .expect("the first rule should own its matching branch");
     let fallback = result
         .leaves
@@ -13310,7 +13638,13 @@ fn any_mode_passes_only_the_first_rules_remainder_to_later_rules() {
         .find(|leaf| {
             matches!(
                 leaf.pattern.term.kind(),
-                TermKind::Application { symbol, .. } if symbol.name.as_ref() == "fallback"
+                TermKind::Application { symbol, arguments, .. }
+                    if symbol.name.as_ref() == "done"
+                        && matches!(
+                            arguments[0].kind(),
+                            TermKind::Application { symbol, .. }
+                                if symbol.name.as_ref() == "fallback"
+                        )
             )
         })
         .expect("the later rule should receive the first rule's remainder");
@@ -13346,27 +13680,27 @@ fn sequential_remainders_retain_the_initial_antecedent() {
     // way round, `first` covers the whole antecedent and no remainder is ever formed.
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \or{SortS{}}(
-                        \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("1")),
-                        \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("2")),
-                        \bottom{SortS{}}()
+                    \or{SortC{}}(
+                        \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("1")),
+                        \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("2")),
+                        \bottom{SortC{}}()
                     )
                 ),
-                \dv{SortS{}}("second")
+                done{}(\dv{SortS{}}("second"))
             ) [label{}("second")]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \or{SortS{}}(
-                        \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("0")),
-                        \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("1")),
-                        \bottom{SortS{}}()
+                    \or{SortC{}}(
+                        \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("0")),
+                        \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("1")),
+                        \bottom{SortC{}}()
                     )
                 ),
-                \dv{SortS{}}("first")
+                done{}(\dv{SortS{}}("first"))
             ) [label{}("first")]
             "#,
     );
@@ -13409,13 +13743,13 @@ fn sequential_remainders_retain_the_initial_antecedent() {
 }
 
 #[test]
-fn rewrites_through_matching_injective_function_heads() {
+fn matching_injective_function_heads_is_indeterminate_in_rewriting() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(injectiveFunction{}(X:SortS{})),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
                 wrap{}(X:SortS{})
             ) [label{}("injective-match")]
@@ -13431,15 +13765,40 @@ fn rewrites_through_matching_injective_function_heads() {
     };
     let mut fresh = FreshCounter::default();
 
-    let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
-        panic!("injective heads should decompose during rewrite matching");
+    // t493 unique-output: a declared function's injective licenses no decomposition, so
+    // `injectiveFunction(X)` against `injectiveFunction("value")` is not reduced to the only
+    // binding `X = "value"`. a8 option 3: that binding is an instance of the rule all the same,
+    // so the step takes it to `wrap("value")`; other arguments with the same value may match too,
+    // so beside it an `Incomplete` remainder withholds the completeness of the step, naming the
+    // head's injectivity as the missing fact.
+    let result = rewrite_step(&definition, &subject, &mut fresh);
+    let RewriteResult::Branch {
+        branches,
+        remainder: Some(remainder),
+        ..
+    } = &result
+    else {
+        panic!("the step applies by one instance beside an open alternative: {result:?}");
     };
-
+    let [applied] = branches.as_slice() else {
+        panic!("one candidate: {result:?}");
+    };
+    assert_eq!(applied.unique_id, "injective-match");
     assert_eq!(
         applied.pattern.term,
         internal_term(&definition, &format!("wrap{{}}({value})"))
     );
-    assert!(applied.pattern.constraints.is_empty());
+    assert_eq!(remainder.pattern, subject);
+    assert!(
+        matches!(
+            &remainder.indeterminate,
+            Some(UndecidedStep::Incomplete(IndeterminateReason::UnstatedFact {
+                rule_id,
+                fact: MissingFact::Injectivity(head),
+            })) if rule_id == "injective-match" && head.to_string() == "injectiveFunction"
+        ),
+        "{result:?}"
+    );
 }
 
 #[test]
@@ -13855,6 +14214,28 @@ fn recursively_splits_nested_symbolic_if_then_else() {
     );
 }
 
+/// `step` run in a default-mode scope, which takes the reading `hook-carries` of
+/// hook-at-declared-sort, asserting that it took that reading and no other. A fixture's Set sort
+/// whose element is declared at a sort other than `KItem`, or a cell collection's, is no library
+/// Set: a set match there that pairs a pattern element and a frame with the subject's elements,
+/// cancels common parts, or refutes by item counts reads the elements as distinct, which is
+/// that reading (`matching::elements_read_distinct`); under `dedup` a frame may hold an element
+/// the pattern matched again. Taking no reading, such a match is undecided.
+fn taking_hook_carries<T>(step: impl FnOnce() -> T) -> T {
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
+    let result = step();
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            reading: "hook-carries",
+        }]
+    );
+    result
+}
+
 #[test]
 fn branches_for_every_concrete_set_element_selection() {
     let definition = set_selection_definition();
@@ -13873,7 +14254,7 @@ fn branches_for_every_concrete_set_element_selection() {
         branches,
         remainder: None,
         ..
-    } = rewrite_step(&definition, &subject, &mut fresh)
+    } = taking_hook_carries(|| rewrite_step(&definition, &subject, &mut fresh))
     else {
         panic!("set selection should produce one exhaustive branch per element");
     };
@@ -13920,7 +14301,9 @@ fn narrows_a_closed_set_pattern_into_an_empty_subject_frame() {
         branches,
         remainder: Some(remainder),
         ..
-    } = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    } = taking_hook_carries(|| {
+        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    })
     else {
         panic!("closed Set matching should produce applied and complementary branches");
     };
@@ -14190,7 +14573,9 @@ fn rewrites_after_cancelling_common_opaque_set_chunks() {
         branches,
         remainder: Some(_),
         ..
-    } = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    } = taking_hook_carries(|| {
+        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    })
     else {
         panic!("common opaque chunks should cancel before Set frame narrowing");
     };
@@ -15357,12 +15742,12 @@ fn an_indeterminate_leaf_is_externalised_in_the_simplifier_normal_form() {
     // normal form and the reason is kept.
     let definition = leaf_normal_form_definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \equals{SortS{}, SortS{}}(X:SortS{}, \dv{SortS{}}("zero"))
+                    \equals{SortS{}, SortC{}}(X:SortS{}, \dv{SortS{}}("zero"))
                 ),
-                \dv{SortS{}}("conditional")
+                done{}(\dv{SortS{}}("conditional"))
             ) [label{}("conditional")]
             "#,
     );
@@ -15435,9 +15820,7 @@ fn an_untaken_partial_branch_splits_execution_into_a_guarded_leaf_and_a_trivial_
     let definition = definition(
         r#"
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-            sort SortC{} []
             symbol go{}() : SortC{} [constructor{}()]
-            symbol done{}(SortS{}) : SortC{} [constructor{}()]
             symbol undef{}() : SortS{} [function{}()]
             hooked-symbol ite{}(SortBool{}, SortS{}, SortS{}) : SortS{}
                 [function{}(), total{}(), hook{}("KEQUAL.ite")]
@@ -15509,7 +15892,6 @@ fn branch_then_discard_definition(second_rule: bool) -> BackendDefinition {
     };
     definition(&format!(
         r#"
-            sort SortC{{}} []
             symbol top{{}}(SortS{{}}) : SortC{{}} [constructor{{}}()]
             symbol pack{{}}(SortS{{}}) : SortC{{}} [constructor{{}}()]
             symbol partial{{}}(SortS{{}}) : SortS{{}} [function{{}}()]
@@ -15637,7 +16019,6 @@ fn consumed_boolean_definition() -> BackendDefinition {
         r#"
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-            sort SortC{} []
             hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
                 [function{}(), total{}(), hook{}("BOOL.and")]
             hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
@@ -15805,4 +16186,528 @@ fn a_successor_states_the_definedness_of_a_partial_subterm_its_step_consumed() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The text of the instance-step tests (kk:t493 + a8 option 3): `f` a declared function, `u` a
+/// symbol neither constructor nor function (an uninterpreted head, as a kompile overload
+/// production), `g` a constructor; `rules` one rewrite axiom per entry, `(left, requires,
+/// right, attributes)`, `requires` a predicate of sort `SortS` or `None`.
+fn instance_step_definition(rules: &[(&str, Option<&str>, &str, &str)]) -> BackendDefinition {
+    let mut sentences = String::from(
+        r#"
+            sort SortS{} []
+            symbol a{}() : SortS{} [constructor{}(), functional{}()]
+            symbol c{}() : SortS{} [constructor{}(), functional{}()]
+            symbol d{}() : SortS{} [constructor{}(), functional{}()]
+            symbol b{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol f{}(SortS{}) : SortS{} [function{}(), functional{}(), no-evaluators{}()]
+            symbol u{}(SortS{}) : SortS{} [functional{}(), injective{}()]
+"#,
+    );
+    for (left, requires, right, attributes) in rules {
+        let requires = requires.unwrap_or(r"\top{SortS{}}()");
+        sentences.push_str(&format!(
+            "            axiom{{}} \\rewrites{{SortS{{}}}}(\\and{{SortS{{}}}}({left}, {requires}), {right}) [{attributes}]\n"
+        ));
+    }
+    let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// The leaves of an execution of `definition` from `initial`, exploring every path or stopping
+/// at branches.
+fn instance_step_leaves(
+    definition: &BackendDefinition,
+    initial: &str,
+    branch_mode: ExecutionBranchMode,
+) -> Vec<ExecutionLeaf> {
+    crate::support::execute_checking_explore(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            branch_mode,
+            ..ExecutionOptions::default()
+        },
+        &NoSolver,
+    )
+    .leaves
+}
+
+/// Whether `leaf` ends undecided naming the missing injectivity of `head` for `rule_id`.
+fn names_missing_injectivity(leaf: &ExecutionLeaf, rule_id: &str, head: &str) -> bool {
+    matches!(
+        &leaf.halt_reason,
+        HaltReason::Indeterminate(IndeterminateReason::UnstatedFact {
+            rule_id: named,
+            fact: MissingFact::Injectivity(symbol),
+        }) if named == rule_id && symbol.to_string() == head
+    )
+}
+
+/// kk:t493 + a8 option 3: `f(X) => b(X)` from `f(a)`, `f` a declared function or an uninterpreted
+/// head, applies by the instance `X = a`, which is a step whatever `f` is, so the run reaches
+/// `b(a)`. Without `f`'s injectivity other arguments may give `f(a)` too, so `b(a)` is not shown
+/// to be every successor: beside it the run ends `f(a)` as an `Indeterminate` leaf naming the
+/// missing fact (`MissingFact::Injectivity(f)`). Contrast: through the constructor-rooted
+/// `g(X) => b(X)` from `g(a)`, `X = a` is the only binding, and `b(a)` is the one leaf, with
+/// nothing open.
+#[test]
+fn a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative() {
+    for head in ["f", "u"] {
+        let definition = instance_step_definition(&[(
+            &format!("{head}{{}}(X:SortS{{}})"),
+            None,
+            "b{}(X:SortS{})",
+            r#"UNIQUE'Unds'ID{}("instance-step")"#,
+        )]);
+        let initial = format!("{head}{{}}(a{{}}())");
+        let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+        assert_eq!(leaves.len(), 2, "{head}: {leaves:#?}");
+        let successor = leaves
+            .iter()
+            .find(|leaf| leaf.pattern.term == internal_term(&definition, "b{}(a{}())"))
+            .unwrap_or_else(|| panic!("{head}: the instance's successor is a leaf: {leaves:#?}"));
+        assert!(
+            matches!(successor.halt_reason, HaltReason::Stuck),
+            "{head}: {successor:#?}"
+        );
+        let open = leaves
+            .iter()
+            .find(|leaf| leaf.pattern.term == internal_term(&definition, &initial))
+            .unwrap_or_else(|| panic!("{head}: the open alternative is a leaf: {leaves:#?}"));
+        assert!(
+            names_missing_injectivity(open, "instance-step", head),
+            "{head}: {open:#?}"
+        );
+    }
+
+    let definition = instance_step_definition(&[(
+        "g{}(X:SortS{})",
+        None,
+        "b{}(X:SortS{})",
+        r#"UNIQUE'Unds'ID{}("constructor-step")"#,
+    )]);
+    let exact = instance_step_leaves(&definition, "g{}(a{}())", ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            exact.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "b{}(a{}())")
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+        ),
+        "{exact:#?}"
+    );
+}
+
+/// An instance at a non-free head differs from another only in the variables of its pattern that
+/// another instance may bind otherwise. `f(X) => d()` reads no such variable: every instance from
+/// `f(a)` gives `d()`, so `d()` is every successor, and the run ends there with nothing open, at a
+/// declared function and at an uninterpreted head alike. `f(\and(a, X)) => b(X)` binds `X` to
+/// `a` at every instance (one binding it otherwise gives the conjunction no value), so `b(a)` is
+/// every successor too. Contrast: `f(X) => b(X)` reads `X`, and leaves `f(a)` open
+/// (`a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative`). Such an
+/// instance also refutes: a `requires` reading no variable another instance binds otherwise,
+/// false at it, hands the subject to a lower priority.
+#[test]
+fn an_instance_step_reading_no_variable_another_instance_binds_is_every_successor() {
+    for head in ["f", "u"] {
+        for (left, right, successor) in [
+            (format!("{head}{{}}(X:SortS{{}})"), "d{}()", "d{}()"),
+            (
+                format!("{head}{{}}(\\and{{SortS{{}}}}(a{{}}(), X:SortS{{}}))"),
+                "b{}(X:SortS{})",
+                "b{}(a{}())",
+            ),
+        ] {
+            let definition = instance_step_definition(&[(
+                &left,
+                None,
+                right,
+                r#"UNIQUE'Unds'ID{}("exact-instance-step")"#,
+            )]);
+            let initial = format!("{head}{{}}(a{{}}())");
+            let leaves =
+                instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == internal_term(&definition, successor)
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                ),
+                "{left}: {leaves:#?}"
+            );
+        }
+        // A `requires` that reads no such variable is false at every instance once it is false
+        // at this one: the higher rule `f(\and(a, X)) => b(X) requires X = c` is refuted at
+        // `f(a)`, as every instance binds `X` to `a`, so the lower `f(Y) => d()` takes it, and
+        // `d()` is the one leaf. Contrast: `a_requires_false_at_an_instance_decides_no_priority`,
+        // whose `requires` reads an `X` another instance may bind otherwise.
+        let definition = instance_step_definition(&[
+            (
+                &format!("{head}{{}}(\\and{{SortS{{}}}}(a{{}}(), X:SortS{{}}))"),
+                Some(r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())"),
+                "b{}(X:SortS{})",
+                r#"UNIQUE'Unds'ID{}("exact-instance-high"), priority{}("40")"#,
+            ),
+            (
+                &format!("{head}{{}}(Y:SortS{{}})"),
+                None,
+                "d{}()",
+                r#"UNIQUE'Unds'ID{}("exact-instance-low"), priority{}("60")"#,
+            ),
+        ]);
+        let initial = format!("{head}{{}}(a{{}}())");
+        let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == internal_term(&definition, "d{}()")
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+            ),
+            "{head}: {leaves:#?}"
+        );
+    }
+}
+
+/// kk:t493 + a8 option 3: `f(X) => b(X) requires X = c` from `f(a)`: the instance `X = a` fails
+/// the `requires`, but that refutes this instance only; another argument with `f`'s value at `a`
+/// may satisfy it. So `f(a)` is not stuck: the run ends it undecided, naming `f`'s injectivity.
+/// Contrast: the constructor-rooted `g(X) => b(X) requires X = c` leaves `g(a)` stuck.
+#[test]
+fn a_requires_false_at_an_instance_refutes_nothing() {
+    let requires = r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())";
+    let definition = instance_step_definition(&[(
+        "f{}(X:SortS{})",
+        Some(requires),
+        "b{}(X:SortS{})",
+        r#"UNIQUE'Unds'ID{}("instance-requires")"#,
+    )]);
+    let leaves = instance_step_leaves(&definition, "f{}(a{}())", ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "f{}(a{}())")
+                && names_missing_injectivity(leaf, "instance-requires", "f")
+        ),
+        "{leaves:#?}"
+    );
+
+    let definition = instance_step_definition(&[(
+        "g{}(X:SortS{})",
+        Some(requires),
+        "b{}(X:SortS{})",
+        r#"UNIQUE'Unds'ID{}("constructor-requires")"#,
+    )]);
+    let stuck = instance_step_leaves(&definition, "g{}(a{}())", ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            stuck.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "g{}(a{}())")
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+        ),
+        "{stuck:#?}"
+    );
+}
+
+/// kk:t493 + a8 option 3, a priority decision: `f(X) => b(X) requires X = c` above
+/// `f(Y) => d()`. The higher rule's instance `X = a` fails its `requires`, which does not show
+/// that no instance of it applies at `f(a)`, so the lower rule is not reached as decided: `d()`
+/// is no successor, and the run ends `f(a)` undecided.
+#[test]
+fn a_requires_false_at_an_instance_decides_no_priority() {
+    let definition = instance_step_definition(&[
+        (
+            "f{}(X:SortS{})",
+            Some(r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())"),
+            "b{}(X:SortS{})",
+            r#"UNIQUE'Unds'ID{}("instance-high"), priority{}("40")"#,
+        ),
+        (
+            "f{}(Y:SortS{})",
+            None,
+            "d{}()",
+            r#"UNIQUE'Unds'ID{}("instance-low"), priority{}("60")"#,
+        ),
+    ]);
+    let leaves = instance_step_leaves(&definition, "f{}(a{}())", ExecutionBranchMode::ExploreAll);
+    assert!(
+        leaves
+            .iter()
+            .all(|leaf| leaf.pattern.term != internal_term(&definition, "d{}()")),
+        "{leaves:#?}"
+    );
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "f{}(a{}())")
+                && names_missing_injectivity(leaf, "instance-high", "f")
+        ),
+        "{leaves:#?}"
+    );
+}
+
+/// Stopping at branches, the step from `f(a)` through `f(X) => b(X)` is no branch point: its
+/// open alternative stands for further successors of the same subject, so the run goes on to
+/// `b(a)` and ends the alternative as the `Indeterminate` leaf an exploring run ends it with,
+/// as a step through a left-side set variable does (rewrite-free-set-variable).
+#[test]
+fn stopping_at_branches_an_instance_step_goes_on_beside_its_open_alternative() {
+    let definition = instance_step_definition(&[(
+        "f{}(X:SortS{})",
+        None,
+        "b{}(X:SortS{})",
+        r#"UNIQUE'Unds'ID{}("instance-step")"#,
+    )]);
+    let stopping =
+        instance_step_leaves(&definition, "f{}(a{}())", ExecutionBranchMode::StopAtBranch);
+    let [open, path] = stopping.as_slice() else {
+        panic!("an open leaf and the path's leaf: {stopping:#?}");
+    };
+    assert_eq!(
+        open.pattern.term,
+        internal_term(&definition, "f{}(a{}())"),
+        "{stopping:#?}"
+    );
+    assert!(
+        names_missing_injectivity(open, "instance-step", "f"),
+        "{open:#?}"
+    );
+    assert_eq!(
+        path.pattern.term,
+        internal_term(&definition, "b{}(a{}())"),
+        "{stopping:#?}"
+    );
+    assert!(matches!(path.halt_reason, HaltReason::Stuck), "{path:#?}");
+}
+
+/// kk:t493 + a8 option 3, a priority decision under a satisfiable `requires`: `h(X) => b(X)
+/// requires X = c` (priority 40) above `h(Y) => d()` (priority 60), from the symbolic `h(Z)`,
+/// by the all-successors step and the sequential one. At the constructor `g` the higher rule's
+/// match `X = Z` is the only one, so where `Z = c` fails no instance of it applies, and the
+/// lower rule takes exactly that remainder: `d()` is a successor, and nothing is left open. At
+/// the declared function `f` the match is one instance: where `Z = c` fails, another argument
+/// with `f`'s value at `Z` may satisfy the `requires`, and the higher rule then blocks the lower
+/// one there. So the remainder is not shown to be the lower rule's: `d()` is no successor, and
+/// the remainder `f(Z)` is undecided, naming `f`'s missing injectivity.
+#[test]
+fn an_instance_group_hands_no_remainder_to_a_lower_priority() {
+    let solver = FixedSolver {
+        satisfiability: Ok(Satisfiability::Sat),
+        validity: Ok(Validity::Contingent),
+    };
+    let requires = r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())";
+    for head in ["g", "f"] {
+        let definition = instance_step_definition(&[
+            (
+                &format!("{head}{{}}(X:SortS{{}})"),
+                Some(requires),
+                "b{}(X:SortS{})",
+                r#"UNIQUE'Unds'ID{}("instance-high"), priority{}("40")"#,
+            ),
+            (
+                &format!("{head}{{}}(Y:SortS{{}})"),
+                None,
+                "d{}()",
+                r#"UNIQUE'Unds'ID{}("instance-low"), priority{}("60")"#,
+            ),
+        ]);
+        let subject = Pattern {
+            term: internal_term(&definition, &format!("{head}{{}}(Z:SortS{{}})")),
+            constraints: Vec::new(),
+        };
+        let lower = internal_term(&definition, "d{}()");
+        for (mode, result) in [
+            (
+                "all",
+                rewrite_step_with_solver(
+                    &definition,
+                    &subject,
+                    &mut FreshCounter::default(),
+                    &solver,
+                ),
+            ),
+            (
+                "sequential",
+                rewrite_step_sequential_with_solver(
+                    &definition,
+                    &subject,
+                    &mut FreshCounter::default(),
+                    &solver,
+                ),
+            ),
+        ] {
+            let RewriteResult::Branch {
+                branches,
+                remainder,
+                ..
+            } = &result
+            else {
+                panic!("{head}, {mode}: the step branches: {result:#?}");
+            };
+            assert!(
+                branches
+                    .iter()
+                    .any(|applied| applied.unique_id == "instance-high"),
+                "{head}, {mode}: {result:#?}"
+            );
+            let reaches_lower = branches.iter().any(|applied| applied.pattern.term == lower);
+            if head == "g" {
+                assert!(reaches_lower, "{head}, {mode}: {result:#?}");
+                assert!(
+                    remainder
+                        .as_ref()
+                        .is_none_or(|remainder| remainder.indeterminate.is_none()),
+                    "{head}, {mode}: {result:#?}"
+                );
+            } else {
+                assert!(!reaches_lower, "{head}, {mode}: {result:#?}");
+                let remainder = remainder
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("{head}, {mode}: a remainder: {result:#?}"));
+                assert_eq!(remainder.pattern.term, subject.term, "{head}, {mode}");
+                assert!(
+                    matches!(
+                        &remainder.indeterminate,
+                        Some(UndecidedStep::Indeterminate(IndeterminateReason::UnstatedFact {
+                            rule_id,
+                            fact: MissingFact::Injectivity(symbol),
+                        })) if rule_id == "instance-high" && symbol.to_string() == "f"
+                    ),
+                    "{head}, {mode}: {result:#?}"
+                );
+            }
+        }
+    }
+}
+
+/// The text of the collection instance tests: a map of `SortKey` keys to `SortS` values, `f` a
+/// declared function and `g` a constructor, and the one rewrite axiom
+/// `mapState(K |-> head(X) REST) => picked(X)`, `requires` a predicate of sort `SortState` or
+/// `None`. The left-hand side's key is a variable, so against a map of two entries the matcher
+/// leaves the pair to the collection solver, which tries each entry.
+fn instance_map_definition(head: &str, requires: Option<&str>) -> BackendDefinition {
+    let requires = requires.unwrap_or(r"\top{SortState{}}()");
+    let source = format!(
+        r#"[]
+        module MAIN
+            sort SortKey{{}} [hasDomainValues{{}}()]
+            sort SortS{{}} []
+            hooked-sort SortMap{{}}
+                [hook{{}}("MAP.Map"), unit{{}}(mapUnit{{}}()), element{{}}(mapItem{{}}()), concat{{}}(mapConcat{{}}())]
+            sort SortState{{}} []
+            hooked-symbol mapUnit{{}}() : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.unit")]
+            hooked-symbol mapItem{{}}(SortKey{{}}, SortS{{}}) : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.element")]
+            hooked-symbol mapConcat{{}}(SortMap{{}}, SortMap{{}}) : SortMap{{}} [function{{}}(), hook{{}}("MAP.concat"), assoc{{}}(), comm{{}}()]
+            symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+            symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+            symbol d{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+            symbol g{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol f{{}}(SortS{{}}) : SortS{{}} [function{{}}(), functional{{}}(), no-evaluators{{}}()]
+            symbol mapState{{}}(SortMap{{}}) : SortState{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol picked{{}}(SortS{{}}) : SortState{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            axiom{{}} \rewrites{{SortState{{}}}}(
+                \and{{SortState{{}}}}(
+                    mapState{{}}(mapConcat{{}}(mapItem{{}}(K:SortKey{{}}, {head}{{}}(X:SortS{{}})), REST:SortMap{{}})),
+                    {requires}
+                ),
+                picked{{}}(X:SortS{{}})
+            ) [UNIQUE'Unds'ID{{}}("map-instance")]
+        endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// The map `k1 |-> head(a) k2 |-> head(c)` in `mapState`.
+fn instance_map_subject(head: &str) -> String {
+    format!(
+        r#"mapState{{}}(mapConcat{{}}(mapItem{{}}(\dv{{SortKey{{}}}}("k1"), {head}{{}}(a{{}}())), mapItem{{}}(\dv{{SortKey{{}}}}("k2"), {head}{{}}(c{{}}()))))"#
+    )
+}
+
+/// Whether `leaf` ends undecided because the solver could not decide a condition of `rule_id`.
+fn undecided_by_the_solver(leaf: &ExecutionLeaf, rule_id: &str) -> bool {
+    matches!(
+        &leaf.halt_reason,
+        HaltReason::Indeterminate(IndeterminateReason::Smt { rule_id: named, .. })
+            if named == rule_id
+    )
+}
+
+/// Rule application narrows its collection pairs, and narrowing answers a pair at a non-free
+/// head exactly, so no instance is taken: the rule `mapState(K |-> f(X) REST) => picked(X)`
+/// against `k1 |-> f(a) k2 |-> f(c)` keeps each entry's `f(X) = f(a)` and `f(X) = f(c)` as the
+/// condition of its solution, `X` unbound, a condition equivalent to the pair that decomposes
+/// nothing and so needs no injectivity. The step rests on that condition, which without a solver
+/// is undecided: the run ends the subject as one leaf undecided by the solver, reaching no
+/// `picked(a)` by an instance and naming no missing injectivity. Contrast: through the
+/// constructor `g`, `X = a` and `X = c` are forced, and `picked(a)` and `picked(c)` are the only
+/// leaves, with nothing open.
+#[test]
+fn a_collection_pair_at_a_non_free_head_keeps_its_exact_condition_under_narrowing() {
+    let definition = instance_map_definition("f", None);
+    let initial = instance_map_subject("f");
+    let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &initial)
+                && undecided_by_the_solver(leaf, "map-instance")
+        ),
+        "{leaves:#?}"
+    );
+
+    let definition = instance_map_definition("g", None);
+    let exact = instance_step_leaves(
+        &definition,
+        &instance_map_subject("g"),
+        ExecutionBranchMode::ExploreAll,
+    );
+    assert_eq!(exact.len(), 2, "{exact:#?}");
+    for successor in ["picked{}(a{}())", "picked{}(c{}())"] {
+        assert!(
+            exact.iter().any(|leaf| {
+                leaf.pattern.term == internal_term(&definition, successor)
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+            }),
+            "{successor}: {exact:#?}"
+        );
+    }
+}
+
+/// `mapState(K |-> f(X) REST) => picked(X) requires X = d` against `k1 |-> f(a) k2 |-> f(c)`:
+/// narrowing keeps each entry's `f(X) = f(a)` as an exact condition with `X` unbound, and
+/// `X = d` beside it is refuted only where `f(d)` differs from `f(a)` and from `f(c)`, which
+/// nothing states, so the subject is not stuck: the run ends it undecided by the solver. Contrast:
+/// through the constructor `g` no entry's value can equal `g(d)`, and the subject is stuck.
+#[test]
+fn a_requires_false_at_every_collection_instance_refutes_nothing() {
+    let requires = r"\equals{SortS{}, SortState{}}(X:SortS{}, d{}())";
+    let definition = instance_map_definition("f", Some(requires));
+    let initial = instance_map_subject("f");
+    let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &initial)
+                && undecided_by_the_solver(leaf, "map-instance")
+        ),
+        "{leaves:#?}"
+    );
+
+    let definition = instance_map_definition("g", Some(requires));
+    let initial = instance_map_subject("g");
+    let stuck = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            stuck.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &initial)
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+        ),
+        "{stuck:#?}"
+    );
 }

@@ -1,5 +1,6 @@
 id = "t212-eq-owise-prio40"
 kind = "text"
+family = "priority"
 subject = "An equation with both owise and priority(40), f(_) => 0 [owise, priority(40)], beside f(X) => X requires X >Int 0 of the default priority: which priority the first has, and so what f(5) is."
 retro = ["P4"]
 origin = "kcore-spec fixture c3-eq-owise-prio40-sib"
@@ -16,7 +17,8 @@ reason = """
 What every reading shares:
 (1) f(X) => X requires X >Int 0 has priority 50 (user_manual.md:1748-1749) and applies exactly at x > 0 (kk:t11-eq-applies; domains.md:1324-1325). f(_) => 0 matches every integer and has no requires.
 What the text does not determine:
-(2) owise sets the priority of a rule to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732). The one equation carries both, and no sentence says which holds. At 40 the second equation is tried first and applies everywhere: f(x) = 0. At 200 it is tried only where the first has been shown not to apply: f(x) = x for x > 0 and 0 elsewhere (kk:t12-eq-priority-owise). With priority(200) the two marks would state one number; here they state two."""
+(2) owise sets the priority of a rule to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732). The one equation carries both, and no sentence says which holds. At 40 the second equation is tried first and applies everywhere: f(x) = 0. At 200 it is tried only where the first has been shown not to apply: f(x) = x for x > 0 and 0 elsewhere (kk:t12-eq-priority-owise). With priority(200) the two marks would state one number; here they state two.
+(3) The two readings are one decision with kk:t425-eq-owise-beside-another-priority's, whose N = 40 instance this equation is, and are its readings by alias (same_as): priority-40 is its priority-attribute (the priority attribute's number holds, 40), and owise-200 its priority-owise (owise's 200 holds). Under priority-40, f(5) = 0 and f(x) = 0 at every integer x, the equation of priority 50 stating nothing; under owise-200, f(5) = 5, f(x) = x for x > 0 and 0 for x <= 0, the equation of priority 50 giving the value wherever its requires is true."""
 
 [[ruling.basis]]
 source = "manual"
@@ -40,15 +42,11 @@ quote = "You can compute whether two integers are less than or equal to, less th
 
 [[reading]]
 name = "priority-40"
-statement = "priority(40) holds: the equation f(_) => 0 is tried first."
-answer = "f(5) = 0; f(x) = 0 at every integer x."
-consequence = "The equation of priority 50 states nothing."
+same_as = "kk:t425-eq-owise-beside-another-priority#priority-attribute"
 
 [[reading]]
 name = "owise-200"
-statement = "owise holds: the equation f(_) => 0 has priority 200."
-answer = "f(5) = 5; f(x) = x for x > 0 and f(x) = 0 for x <= 0."
-consequence = "The equation of priority 50 gives the value wherever its requires is true."
+same_as = "kk:t425-eq-owise-beside-another-priority#priority-owise"
 
 [ruling.kore]
 statement = "kompile keeps both attributes on the second equation's axiom (kore.txt:118) and writes its premise as the negation of the first equation's pattern and requires (kore.txt:83-117): it states f(x) = 0 at x <= 0 only, and the first axiom f(x) = x at x > 0. The written sentences follow the reading owise-200; the attribute priority 40 has no part in them."

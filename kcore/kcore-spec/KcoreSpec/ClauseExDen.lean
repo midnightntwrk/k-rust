@@ -227,7 +227,7 @@ def clauseExBinders (c : Semantics) (cl : Clause) : List Kore.EVar :=
 the last where `post` is `\top`. -/
 def clauseRhsBody (c : Semantics) (fn : Fn) (cl : Clause) : Kore.Pattern :=
   .and (srtOf c fn.result) ([Term.kore c (canonVars c cl.vars) cl.rhs,
-    reqPat (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))] ++
+    reqPat c (srtOf c fn.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))] ++
     Cond.conj c (canonVars c cl.vars) (srtOf c fn.result) cl.post)
 
 /-- The right side of the equation of a clause with existential variables, as `equationAx` writes
@@ -235,12 +235,12 @@ it from `clauseRhs`: `(∃ē. (rhs ∧ ens ∧ post)) ∧ ⊤`. -/
 def clauseRightEx (c : Semantics) (fn : Fn) (cl : Clause) : Kore.Pattern :=
   .and (KoreAML.srt (c.sortName fn.result))
     [KoreAML.existsAll (srtOf c fn.result) (clauseExBinders c cl) (clauseRhsBody c fn cl),
-      reqPat (srtOf c fn.result) none]
+      reqPat c (srtOf c fn.result) none]
 
 /-- The pair `clauseRhs` gives for a clause with existential variables in scope. -/
 theorem clauseRhs_eqEx {fn : Fn} {cl : Clause} (hne : cl.exs ≠ []) (hlt : ∀ i ∈ cl.exs, i < cl.vars.length) :
     clauseRhs c fn cl = (KoreAML.existsAll (srtOf c fn.result) (clauseExBinders c cl) (clauseRhsBody c fn cl),
-      reqPat (srtOf c fn.result) none) := by
+      reqPat c (srtOf c fn.result) none) := by
   unfold clauseRhs clauseExBinders clauseRhsBody KoreAML.existsAll
   dsimp only
   simp only [List.isEmpty_iff, hne, ↓reduceIte]
@@ -390,7 +390,7 @@ theorem clauseRightEx_read {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵ
   obtain ⟨σr, hσr1, hσr2⟩ := sortSing hI (hnn.2.2 fn hfnm fn.result (List.mem_cons_self ..))
   have hS : ∀ b, (KoreAML.trSort tbl (srtOf c fn.result)).interpret I e b ↔ b = σr := by
     unfold srtOf; rw [trSort_srt]; exact hσr1
-  have htop : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c fn.result) none)).interpret I e m := by
+  have htop : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c fn.result) none)).interpret I e m := by
     simp only [reqPat]
     rw [KoreAML.tr, KoreAML.interp_sTop hD (by unfold srtOf; rw [trSort_srt]; rfl), KoreAML.interp_inhOf_of hS]
     exact (KoreAML.interp_inhOf_of (S := KoreAML.sym _) (e := e) hσr1).mp ((inS_iff e).mpr hm)

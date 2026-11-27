@@ -8,7 +8,10 @@
 # Fields of each [[parameter]]:
 #   name     a stable descriptive name: the Rust identifier, error code and wire value. Never a catalogue id.
 #   entry    the catalogue entry's full id, kk:<dir> (krs/semantics/kore/texts/<dir>/entry.toml).
-#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided.
+#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. On a
+#            departure (kind = "depart") it may also be "rest", the decision's reserved outcome, with no
+#            [[reading]] of that name: where the text gives a value and the decision is rest (a8, 2026-11-28).
+#            Strict mode answers open there, and default mode rest.
 #   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
 #            lists every reading it can pick. The run records the reading picked at each instance.
 #   reason   KCore's one-line reason for the default.
@@ -34,7 +37,7 @@
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
 # The check (with the full-id checker, L18a):
 #   - every entry exists;
-#   - a decided default, and every policy pick, is one of the entry's [[reading]] names;
+#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or rest on a departure;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
 #   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
@@ -85,9 +88,9 @@ lean = "names one-value and at-least-one"
 name = "rule-with-two-priorities"
 entry = "kk:t410-two-priority-attributes"
 default = "priority-smaller"
-reason = "KCore's choice: the rule then runs at its least stated number everywhere, which is also the number it runs at where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter."
+reason = "KCore's choice: a rewrite or equation axiom whose marks state two numbers is read at its least stated number everywhere, which is also the number it has where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter. An equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled), so one choice serves both, as equation-owise-beside-priority follows rule-owise-beside-priority."
 status = "decided"
-lean = "Spec.numOf gives Num.clash ns false; Spec.below holds a pair open where t410's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, the least stated number (Spec.settled_lt_iff)."
+lean = "Rewrite axioms: Spec.numOf gives Num.clash ns false; Spec.below holds a pair open where t410's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, the least stated number (Spec.settled_lt_iff). Equation axioms: a gap. Parse.eqnPrio (Parse.lean:3208) reads the first priority attribute (attrStr?), so the number depends on attribute order; it should read Spec.numOf's least, or refuse priorityConflict where the order matters, as rewrite axioms do."
 
 [[parameter]]
 name = "rule-owise-beside-priority"
@@ -105,7 +108,7 @@ policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
 reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. kk:t212-eq-owise-prio40 is its N = 40 instance and folds in here."
 status = "decided"
-lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
+lean = "Parse.eqnPrio, the tie's AttrsAgree.prioOf and Spec.eqState use Num.equationPolicy. Owise beside one explicit number N gives min N 200. Spec.eqSpec contributes the equation restricted by smaller-numbered siblings to Spec.specFull. Parse.withWrittenExclusion retains the written exclusion when rank alone does not express it."
 
 [[parameter]]
 name = "mint-literal-out-of-range"
@@ -152,16 +155,34 @@ lean = "Today the subsort is dropped (droppedSubsorts) and a cell collection's i
 [[parameter]]
 name = "equation-nonexecutable-beside-owise"
 entry = "kk:t214-eq-nonexec-owise"
-reason = "Undecided until KCore's Lean agrees (L18b); KCore's choice is to be in-order. non-executable is an attribute about a backend's use, and no ruling gives it meaning. kk:t12-eq-priority-owise's restriction then applies by number to every equation, so outside-order would let an attribute reorder the theory. outside-order is also a reading under which the text can have no model."
-status = "undecided"
-lean = "Parse.nonExec, Clause.aside: today a non-executable equation is a clause no [owise] premise negates, so it blocks no clause, which is outside-order, not this default"
+default = "in-order"
+reason = "The model check decides it. Under outside-order the [owise] equation's premise skips the non-executable equation, so at choose(b,a) both it and the [owise] equation apply with values a and b, which the text states distinct: the text has no model (kk:t214-eq-nonexec-owise [ruling.kore]). in-order has one (choose(b,a) = a, choose(x,y) = y elsewhere). non-executable is an attribute about a backend's use and no sentence gives it meaning in the theory, so kk:t12-eq-priority-owise's restriction applies to every equation by number."
+status = "decided"
+lean = "A differ: Parse.nonExec / Clause.aside (Parse.lean:3008, 4930) omit a non-executable equation from the [owise] premise, which is outside-order, and Γ then has no model (test/NonExecOwiseTie.lean:30). Until the premise excludes every earlier match, KCore refuses a text whose [owise] equation stands beside a non-executable one, naming this row. Distinguish an explicit non-executable equation from an overload equation, which share the parser flag."
+kind = "depart"
+columns = [
+  { source = "text", relation = "unsettled", outcome = "unsettled", evidence = "krs/semantics/kore/texts/t214-eq-nonexec-owise/entry.toml:14" },
+  { source = "kompile", relation = "departs", outcome = "outside-order", mutant = "outside-order", evidence = "krs/semantics/kore/texts/t214-eq-nonexec-owise/entry.toml:40" },
+  { source = "haskell", outcome = "unmeasured" },
+  { source = "llvm", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
 
 [[parameter]]
 name = "function-application-without-equation"
 entry = "kk:t13-fn-no-equation"
-reason = "Undecided. Leaning closure-none (a function's graph is exactly its equations, like kk:t02-step-successors's step closure), weighed against any-member, which matches K's runs (the application stays as an unnamed value)."
-status = "undecided"
-lean = "not checked at L18a; Parse reads a function with no equation and no total or functional as a parameter symbol"
+default = "rest"
+reason = "Common-value: closure-none gives an uncovered application no value, any-member gives it one unnamed element, and no outcome is allowed by both, so the default is rest: each interpretation gives its own element or none. KORE writes no sentence closing a function's graph to its equations (no analogue of kk:t02-step-successors's step closure), so closure-none would add a sentence the text does not state, and any-member would assert a value no sentence gives. rest states only what the equations state."
+status = "decided"
+lean = "KCore follows the default: a clauseless partial symbol takes paramVal (Parse.lean:7904, CollExec.lean:355) and a function whose clauses all fail takes fnRest (CollExec.lean:373, Evaluation.lean:169, 186), the interpretation's value, ⊥ at HookParams.none; the theorems hold for every interpretation (withHooks). An applying self-equation gives no value and evaluation may run out of fuel there, which proves nothing."
+kind = "depart"
+columns = [
+  { source = "text", relation = "unsettled", outcome = "unsettled", evidence = "krs/semantics/kore/texts/t13-fn-no-equation/entry.toml:13" },
+  { source = "kompile", relation = "agrees", outcome = "the emitted equations leave the uncovered application's value open", evidence = "krs/semantics/kore/texts/t13-fn-no-equation/entry.toml:105" },
+  { source = "haskell", relation = "agrees", outcome = "on c11, b(half(3)) if half(3) is defined", evidence = "krs/semantics/kore/cases/c11-fn-no-equation/entry.toml:107" },
+  { source = "llvm", relation = "departs", outcome = "abort-on-uncovered", mutant = "abort-on-uncovered", evidence = "krs/semantics/kore/cases/c11-fn-no-equation/entry.toml:112" },
+  { source = "krust", outcome = "unmeasured" },
+]
 
 [[parameter]]
 name = "start-counter"
@@ -217,16 +238,18 @@ lean = "KCore's frozen BYTES layer gives memsetBytes no value at v outside -128 
 [[parameter]]
 name = "bytes-negative-start"
 entry = "kk:t447-replaceat-memset-negative-start"
-reason = "Undecided: kk:t447-replaceat-memset-negative-start is unsettled, between no-value and rest. At replaceAtBytes(dest, index, src) and memsetBytes(dest, index, count, v) with index < 0 and the end (index + N, N the length of src, or index + count) a valid index of dest, memsetBytes at any v, no sentence states a value and none settles its absence (the entry's reason (2)-(4)). The name covers both hooks, since the entry does."
-status = "undecided"
-lean = "KCore's frozen BYTES layer takes a reading at both hooks: replaceAtBytes gives no value at index < 0 (StringDomain.lean:246-247, KBytes.replaceAt; not silent, Hooks.lean:664-667), no-value's answer; memsetBytes gives no value there too (StringDomain.lean:252-255), but the point is silent (Hooks.lean:983), so the value is the interpretation's (Evaluation.lean:79, hookRes), rest's answer, and ⊥ under the parsed HookParams.none (Core.lean:234, Faithful.lean:757-762). Held on the SchemaDomains audit until the entry settles"
+default = "no-value"
+reason = "Common-value: no-value gives no result and rest allows any Bytes or none, so no value is the one outcome both allow. A nonempty run starting below zero names a byte that does not exist (kk:t447-replaceat-memset-negative-start (1)-(3)); clipping or wrapping would write another run, which no sentence states. The row covers replaceAtBytes and memsetBytes, at every memset value, as the entry does."
+status = "decided"
+lean = "replaceAtBytes follows the default (StringDomain.lean:246-247, not silent, Hooks.lean:664-667). memsetBytes is weaker: the point is silent (Hooks.lean:983), so its value is the interpretation's (Evaluation.lean:79, hookRes), ⊥ only at HookParams.none; it should be made non-silent at index < 0 so that KCore claims no-value there."
 
 [[parameter]]
 name = "replaceat-empty-off-range"
 entry = "kk:t448-replaceat-empty-off-range"
-reason = "Undecided: kk:t448-replaceat-empty-off-range is unsettled, between letter, description and rest. At replaceAtBytes(dest, index, src) with src empty (N = 0) and index < 0 or index > the length of dest, the #False sentence gives no value and the description, where it names dest, gives dest: two sentences of K's text in conflict, which leave the point open (the entry's reason (3)). At N = 0 and index = the length of dest the point is kk:t178-replaceat-end-bound's (row replaceat-end-bound)."
-status = "undecided"
-lean = "KCore's frozen BYTES layer gives replaceAtBytes no value there (StringDomain.lean:246-247: 0 <= index and index + N <= the length of dest; not silent, Hooks.lean:664-667), letter's answer. Held on the SchemaDomains audit until the entry settles"
+default = "rest"
+reason = "Common-value: letter gives no value (the #False sentence), description gives dest (the vacuous replacement), and no outcome is allowed by both: two sentences of K's text conflict at the point (kk:t448-replaceat-empty-off-range (3)), and no meaning of their words makes both hold there, so the text states nothing and each interpretation gives its own value or none. At index = the length of dest the point is kk:t178-replaceat-end-bound's (row replaceat-end-bound)."
+status = "decided"
+lean = "A differ, stronger than the default: replaceAtBytes gives no value at an empty src off range (StringDomain.lean:246: 0 <= index and index + N <= the length of dest; not silent, Hooks.lean:664-667), letter's answer. Until the point is made silent, with rest's quantified treatment as SILENTFIX-C gives the Float points, KCore refuses a text that reaches it, naming this row."
 
 [[parameter]]
 name = "rangemap-off-domain"
@@ -251,6 +274,15 @@ default = "no-value"
 reason = "chrChar and ordChar are declared function and not total, and at a number that is no code point and a string that is not one code point the text states neither a value nor that there is none; no-value chooses no string or integer no sentence names. A default names a hypothesis; it discharges nothing."
 status = "decided"
 lean = "Hooks.stringChr and stringOrd give a value only at a code point 0..0x10ffff and at a string of one code point; silentTable marks both silent (Hooks.lean:977), and under the parsed default (HookParams.none) ΓFallback states the application is ⊥ there (Faithful.lean:757-762)"
+
+[[parameter]]
+name = "base2string-letter-case"
+entry = "kk:t466-string-int-conversions-off-syntax"
+point = "base2string-letter-case"
+reason = "Evidence (owner's evidence ruling via a8, 2026-11-28: a reading needs a K sentence or an implementation's behaviour; an LLVM throw counts as no-value; krust is no evidence where it picks for itself; a measured result outranks source). Base2String(255, 16) is \"ff\" on both backends of K 7.1.337 [measured: HOOKPROBE case 05, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*], as their sources state (Haskell's showWithBase writes digit + 87; LLVM's mpz_get_str at a positive base). The owner: take the case the tools use, lowercase if they differ. The text's readings are lowercase and uppercase: domains.md:1829-1831 name both and leave the choice to the backend, so kore.k picks one (standing decisions, \"Readings need evidence\"), and uppercase, every letter uppercase and consistently, is the reading mutant. rest is no reading here: \"the backend will consistently choose one or the other\" means never neither (a8, 2026-11-28). The consistency clause holds under lowercase. A default names a hypothesis; it discharges nothing."
+default = "lowercase"
+status = "decided"
+lean = "KCore follows the default: Base2String is a library parameter (Hooks.lean:22). It states no case, and states the consistency clause nowhere, which is weaker than rest; no consumer computes a letter either way."
 
 [[parameter]]
 name = "collection-order-and-choice"
@@ -320,6 +352,30 @@ default = "description"
 reason = "At 0 <= index with index + N the length of dest, the description (domains.md:2143-2144) names a value whose N replaced positions are each a valid index, and the letter of the #False sentence (2147) excludes it (kk:t178-replaceat-end-bound). description reads the #False sentence of the replaced positions, where it keeps content of its own: no value where a replaced position lies past dest's end. letter would deny by one position the value the defining sentence describes. The default is the reading under which the sentence that defines the operation states the value at the point. Both readings have models, and every model of description is one of rest. Under description a consumer computes dest with its last N bytes replaced; under letter and rest it computes no value there. A default names a hypothesis; it discharges nothing."
 status = "decided"
 lean = "KCore's frozen BYTES layer computes replaceAtBytes wherever 0 <= index and index + N <= the length of dest, the end included (StringDomain.lean:242-246, KBytes.replaceAt; Hooks.lean:925-929), and Γ's domains are hook's graph (Faithful.lean:353, ΓDomains), so the SchemaDomains hypothesis takes description at the point; under letter it would state a value where the text states none"
+
+[[parameter]]
+name = "total-attribute-meaning"
+entry = "kk:t464-total-attribute-alone"
+default = "at-least-one"
+reason = '''K's text defines total without condition: a total symbol's application "cannot be equal to bottom" (user_manual.md:546-548), and :551-552 restates that meaning in its own parenthesis while speaking of what tools implement. At-least-one is the sentence that definition states (definedness at every argument). Exactly one is not a reading of the text for total alone; with function{}() it is kk:t465-total-with-function's settled case. States-nothing is the weakest reading and stays the invariant baseline: it claims nothing the default does not.'''
+status = "decided"
+lean = "No Lean reading yet: Γ states no sentence for total alone, so KCore is weaker than the default (states-nothing). The named reading kk:t464-total-attribute-alone#at-least-one (definedness of the application at every argument) is to be added. kompile writes total only with function in the census corpus (expected +0 by id)."
+
+[[parameter]]
+name = "injective-attribute-meaning"
+entry = "kk:t493-injective-attribute-alone"
+default = "unique-output"
+reason = '''The manual glosses injective as "unique output for each input" (user_manual.md:3120). That gloss is ambiguous: read as one output for each input it states the functional pattern for the symbol (exactly one value at every argument, introduction-to-matching-logic.tex:960-964), which is what the default takes; read as distinct inputs having distinct outputs it states injectivity, which is the injectivity-axiom alternative. kompile writes the attribute on constructors and anywhere productions, where exactly one value is what holds of every term; injectivity there fails whenever an anywhere rule equates two applications (kk:t491's case f(a)=f(b)=a), which is supporting evidence only. Attribute-only claims nothing and is the weakest reading.'''
+status = "decided"
+lean = "KCore reads the attribute only (ParseAttr), so KCore is weaker than the default (attribute-only). A named ReadingId keyed kk:t493-injective-attribute-alone#unique-output, stating the functional pattern (exactly one value at every argument), is to be added. Expected +0 by id."
+
+[[parameter]]
+name = "anywhere-production-value"
+entry = "kk:t491-anywhere-production-value"
+default = "is-value"
+reason = '''A production with no function attribute under an anywhere rule is still a constructor production (user_manual.md:1338-1340), and what K's text states of constructor terms holds of its terms: at arguments with values, its application has a value (kk:t400-ctor-functional (2); exactly one under constructor-term-value-count). The anywhere attribute adds no sentence (kk:t490-anywhere-symbol-attribute, settled). "Distinct unless an equation equates them" is not a reading: it is not a set of sentences but a choice of one model, so it is no alternative here. The sentence-level "still a constructor" (no-confusion and no-junk with the head) has no model whenever an anywhere rule equates the head's term to another constructor term (t491's case).'''
+status = "decided"
+lean = "A K-to-KORE translation point. KCore reads kompiled KORE, where kompile writes the default's sentences itself (the functional axiom and the generator disjunct, no no-confusion), so no Lean reading is selected."
 
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
@@ -412,3 +468,11 @@ default = "rest"
 reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''
 status = "decided"
 lean = "FLOAT.floor at either infinity has no fixed value. The model supplies its graph subject to the symbol's totality."
+
+[[parameter]]
+name = "literal-equal-prec-regex"
+entry = "kk:t434-literal-equal-prec-regex"
+default = "literal-first"
+reason = "Common-value: literal-first lexes abc as Kw, and prec-order leaves the lexer an arbitrary choice between Kw and Name at equal precedence, Kw among them. So Kw is the one lexing both allow, and kw(abc) parses under the default. Both readings accept the text, and every other string of a, b and c is Name under both. It holds whatever kk:t433-literal-own-prec-before-regex decides, since at equal precedence both of that entry's readings allow Kw."
+status = "decided"
+lean = "No Lean: KCore reads KORE, and lexing is a frontend matter that leaves the text's KORE unchanged. krs (the frontend) is the implementation the row binds."

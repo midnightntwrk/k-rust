@@ -81,18 +81,18 @@ variable {c : Semantics} (h : c.coreOK = true) (ad : KoreAML.AxiomDecl)
 include h hsv
 
 theorem rmUnitR_ev (hs : c.shapesOK = true)
-    (hp : ad.ax.pattern = (lawUnitR rmConcat rmUnit Srt.rangeMap).patR) :
+    (hp : ad.ax.pattern = (lawUnitR rmConcat rmUnit Srt.rangeMap).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (rmUnitR_holds hs) ad hp hsv
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (rmUnitR_holds hs) ad hp hsv
 theorem rmUnitL_ev (hs : c.shapesOK = true)
-    (hp : ad.ax.pattern = (lawUnitL rmConcat rmUnit Srt.rangeMap).patR) :
+    (hp : ad.ax.pattern = (lawUnitL rmConcat rmUnit Srt.rangeMap).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (rmUnitL_holds hs) ad hp hsv
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (rmUnitL_holds hs) ad hp hsv
 /-- Associativity, entailed at values under every interpretation meeting `rangeMapAssocEq`. -/
 theorem rmAssoc_ev (hA : c.rangeMapAssocEq)
-    (hp : ad.ax.pattern = (lawAssoc rmConcat Srt.rangeMap).patR) :
+    (hp : ad.ax.pattern = (lawAssoc rmConcat Srt.rangeMap).patR c.registryNames) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Law.entailed_reg h _ (by decide) (by rfl) (rmAssoc_holds hA) ad hp hsv
+  Law.entailed_reg h _ (by decide_registry c) (by rfl) (rmAssoc_holds hA) ad hp hsv
 
 end
 

@@ -203,7 +203,7 @@ pub const TRUSTED_CLAIMS: &[TrustedClaim] = &[
     TrustedClaim {
         claim: "injective",
         removal: ClaimRemoval::Attribute,
-        citation: "compatibility.md \"Anywhere rules\" (a user-written injective is an axiom)",
+        citation: "compatibility.md \"Anywhere rules\" (a user-written injective states one value per application under the decided reading `unique-output`, which k-rust reads weaker, as no law)",
     },
     TrustedClaim {
         claim: "smt-hook",

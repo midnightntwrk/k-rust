@@ -13,7 +13,7 @@ Kinds:
   no-entry       no catalogue directory is named <dir> or starts with it
   no-reading     the entry defines no [[reading]] of that name
   reg-entry      a registry parameter's entry is no full id of an entry
-  reg-default    a decided default (or a policy pick) is no [[reading]] of the entry
+  reg-default    a decided default (or a policy pick) is no [[reading]] of the entry, other than rest on a departure row
   reg-status     status and default/policy disagree (decided without either, undecided with one)
   reg-name       a parameter name repeats, or contains "kk:" or a t<digits> id
   reg-unlisted   a reading id KCore's Lean emits whose entry has no parameter
@@ -241,7 +241,9 @@ for p in reg.get("parameter", []):
     if status not in ("decided", "undecided"):
         findings.add(("reg-status", entry, where))
     for x in picks:
-        if x not in readings(d):
+        # rest is the decision's reserved outcome (a8, 2026-11-28): a departure row may name it with no
+        # [[reading]] of that name, where the text gives a value and the decision is rest.
+        if x not in readings(d) and not (x == "rest" and p.get("kind") == "depart"):
             findings.add(("reg-default", f"{entry}#{x}", where))
     if "point" in p:
         pt = p["point"]

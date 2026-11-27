@@ -1,5 +1,6 @@
 id = "t435-literal-rule-view"
 kind = "text"
+family = "tokens"
 subject = '''A literal token production that writes its own precedence, Kw ::= "abc" [token, prec(1)], written in a rule, rule <k> kw(abc) => .K </k>, in a module whose program sort Pgm ::= kw(Kw) observes how abc lexes in a program: whether K's own lexemes, #LowerId and #UpperId at prec(2), KLabel's regular expression and #KVariable's at prec(1), are in view at the literal in the rule parser and in the configuration parser, and, where they are, which of the rule and the program parse under the readings of kk:t433-literal-own-prec-before-regex. A literal that writes no prec attribute in a rule is kk:t432-literal-before-regex's case.'''
 rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex", "kk:t433-literal-own-prec-before-regex", "kk:t434-literal-equal-prec-regex", "kk:t437-lexemes-in-rule-view"]
 
@@ -175,6 +176,12 @@ name = "prec-order"
 statement = '''As kk:t433-literal-own-prec-before-regex's prec-order: a literal token production that writes prec(N) is ordered by N against a regular expression of equal length, K's lexemes in the rule parser and the configuration parser among them. #LowerId's r"[a-z][a-zA-Z0-9]*" at 2 is above Kw's 1 and is tried first.'''
 answer = '''In the rule parser, as in the configuration parser, abc is lexed as a token of sort #LowerId, which cannot stand as kw's argument: the rule <k> kw(abc) => .K </k> does not parse, and the text is a parser error at the rule's abc. In the program parser, where no regular expression matches abc, abc is a token of sort Kw, and the program kw(abc) would parse.'''
 consequence = "A consumer refuses the text with a parse error at the rule's abc, and lexes abc as Kw in programs only. A literal token production that writes prec(p) is lexed in a rule or a configuration by K's regular expression wherever one above p matches its string at its whole length, and arbitrarily where one at p does and none above."
+
+[[reading]]
+name = "rest"
+statement = '''No sentence chooses between literal-first and prec-order (point (4)), and the two part on the text's validity: under literal-first the rule parses and the text is valid, under prec-order the rule does not parse and the text is a parser error. The text holds what both readings hold, and its validity is not among it.'''
+answer = '''The text states no definition: whether the rule <k> kw(abc) => .K </k> parses, and so whether the text is valid, depends on the reading. No program of it has a stated run.'''
+consequence = "A consumer refuses the text, naming kk:t435-literal-rule-view, as a text whose validity the readings part on."
 
 [[observe]]
 file = "kompile.txt"

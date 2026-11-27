@@ -1,0 +1,11 @@
+[]
+module T412-ILL-SORTED-APPLICATION
+  sort SortA{} []
+  sort SortB{} []
+  sort SortC{} []
+  symbol Lblf{}(SortA{}) : SortB{} []
+  symbol Lblb{}() : SortB{} []
+  symbol Lblc{}() : SortC{} []
+  // f's argument is c(), of sort C, where f's declaration asks for an argument of sort A
+  axiom{} \rewrites{SortB{}} (Lblb{}(), Lblf{}(Lblc{}())) []
+endmodule []

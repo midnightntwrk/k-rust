@@ -195,7 +195,7 @@ impl ExplorationMerge {
             recorded
                 .iter()
                 .find(|recorded| arrival.absorbed_by(recorded, names))
-                .map(|recorded| (recorded.mark, recorded.forward.clone()))
+                .map(|recorded| (recorded.mark.clone(), recorded.forward.clone()))
         })
     }
 

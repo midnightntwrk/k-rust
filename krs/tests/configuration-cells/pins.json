@@ -87,14 +87,14 @@
     "krs-configuration-cells-threads": "950fe699f2d28429dd62ccd98a0ba4974b65ced8a7aa5d4d1299c77556cdad1b",
     "krs-configuration-cells-group-small": "2e90fa45186b3e93b39615f2375f4064c3f57725b692bdadb8782117e24ce428",
     "krs-configuration-cells-group-board": "3715d7a06942a4befadc73f56b13e46a5a3dc962affe1dd19f9488c6dc4eea1b",
-    "krs-configuration-cells-group-harts-smp": "6c4e912f54d88a7e18ffede691df59f735817e1e006bc9846dd528a45038afff",
-    "krs-configuration-cells-group-harts-nested": "0a5968396c65bea2ff443f25c897617de6add477f091d561aecad5132f67246d",
-    "krs-configuration-cells-group-harts-opt": "d392076ea60cff51e41e2e72c635bd8bd6556f3091db8d7a688d90333ff723bd",
-    "krs-configuration-cells-shared-memory": "f4a02b3393a1059a4a70a024f18cac967ab4523c82f637347ae7573eb876a1f8",
+    "krs-configuration-cells-group-harts-smp": "f496aab65aa9f73bd404aecf15d392eb103daa50846990b3716dc9523aec95af",
+    "krs-configuration-cells-group-harts-nested": "e135a06b3dc182f2e52939327add0baaa4af0eb8b67f13a8a471305f5c08bf69",
+    "krs-configuration-cells-group-harts-opt": "5d9b7a3b96f821b8d7f9d8f0fbd31cc3c03716dbef94516894e79864b86e149e",
+    "krs-configuration-cells-shared-memory": "592767537ea89a1d906091d56b957ff72c991c2783f3d26381ffb475faeb703d",
     "krs-configuration-cells-group-boot-board": "fd0022c9fe6b82b0a84d33a6892f8c22f2eefed0a02f8474f20643e3a729d975",
     "krs-configuration-cells-group-slot": "7a748a86f11621cfd33af4cf0657bcf54d9ca71cd0e01d613b9d34ccc464ef80",
-    "krs-configuration-cells-end-small": "289e19b51c5e62ad5f940b9aaa05abbddcf0edc597600f14b21f9b979656c84c",
-    "krs-configuration-cells-end-board": "c31251dbf5cbd9dcaa8be3dad9ba48644b7e6c95ade0086a1ccfaeb4493a6fd9"
+    "krs-configuration-cells-end-small": "23f44b4342f6415ea16830c037f43779a2eb116803d803a6225c2d159cebae52",
+    "krs-configuration-cells-end-board": "803c9265757050354d24755832ca3245b0a73719b092c075994ce1ed553b80f9"
   },
   "outcomes": {
     "krs-configuration-cells-framing": {

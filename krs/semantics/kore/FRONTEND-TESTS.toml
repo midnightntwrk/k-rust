@@ -1,0 +1,145 @@
+# The krs tests of the frontend ids (k-rust-a8, FRONTCOV, graph v104; corrected 2026-11-28): the
+# reading ids of the entries every text of which kompile rejects, which have no KORE, so kore.k
+# cannot speak to them (tools/check.py, "the readings coverage"). Membership is by this index: every
+# reading id of an entry a row names is a frontend id, counted on check.py's own line and out of
+# kore.k's counts and of native/UNMUTATED.toml; check.py faults an entry whose kompile evidence
+# (evidence.json, kompile.exit) records an accepted text. A row records no decision.
+#
+# [[family]] (a8, FRONTCOV-4, 2026-11-28): `reading`, a reading whose open choice is one of its
+# `members`', its behaviours exactly theirs, each member one behaviour; `argument`, why; `test`,
+# which checks over the tabulated inputs that the reading's outcomes are its members' and the
+# members' pairwise distinct. A family's hypotheses are its members,
+# kk:<entry>#<reading>[<member>] (`[`, since `/` names a point), and its status is theirs:
+# distinguishing-control where each member has a control, else uncovered.
+#
+# [[control]]: `reading`, its full reading id (check.py --reading-ids), with `member` where the
+# hypothesis is a member of the reading's family, and `test`, as
+# `<path from the checkout's root>.rs::<test name>`, a test that shows an input whose outcome under
+# the hypothesis is no other hypothesis's, and asserts krs's outcomes there, the readings krs
+# records, and KCore's registry's rows for the entry (none, or the decided row the test states).
+# Its status is distinguishing-control: it covers nothing. A reading is covered only where the
+# registry decides it and a test asserts that krs computes its outcome on the control. One point is
+# decided, kk:t434-literal-equal-prec-regex at literal-first (the member prec-order[kw]), and
+# t434_prec_order_kw asserts that krs computes it and records the reading; no row form records
+# that coverage yet, so its row stands here as a control.
+#
+# [[not_distinguishable]]: a relation, no status of its own: `reading` is the `member` of the
+# `family` (a family's reading id of the same entry), their behaviours the same, so the two are one
+# hypothesis, the member, and the reading has the member's control and status. `test` checks that
+# their outcomes are the same over the tabulated inputs and `argument` closes the rest. The
+# hypotheses are compared with the reading left out, since the member has no outcome of its own
+# against it; a control names the member, never the reading.
+#
+# [[evidence]]: `mutant`, an evidence mutant <tNNN>-<what>-evidence of a settled frontend entry (an
+# alternative a tool's behaviour supports that is no reading of the text, so no reading id), with
+# `kompile_exit`, the exit evidence.json records for the entry's text, `test` and `argument`. Its
+# test asserts what krs does on the input that tells the mutant from the ruling. kore.k's mutants
+# are native/MUTATIONS.toml's, kink's edits of kore.k, which has no KORE of the text to edit, so a
+# frontend evidence mutant stands here. It is killed where its test asserts that krs computes the
+# ruling's outcome there, as t112's does; no row form records that yet.
+#
+# The test `the_index_names_exactly_the_tests_here` of krs/crates/krs-exec/tests/frontend_readings.rs
+# checks that these rows are exactly the tests there, with their members.
+
+[[family]]
+reading = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
+members = ["keyword", "token"]
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_arbitrary_is_a_family"
+argument = '''The readings part only where abc is lexed. In the program parser the strings matched at their whole length are the keyword abc and Foo's literal abc, the terminals exp, foo and the parentheses, and DEFAULT-LAYOUT's comments and whitespace (the entry's point (1)); no regular expression matches abc, the text holds no rule, and its configuration does not write abc. So every reading lexes every input as every other does except at abc. Pgm ::= exp(Exp) | foo(Foo), Exp's one constructor is abc and Foo has no constructor and no token but abc, so up to layout the programs any reading parses are exp(abc) and foo(abc). per-production-arbitrary's choice is one for its consumer's lexer, which does not consult the parse (user_manual.md:673-677), and its consequence has exactly one of the two programs parse. So a consumer that takes it behaves at every input as one of two: the member keyword, abc lexed as the keyword at every input (exp(abc) parses, foo(abc) does not), or the member token, abc lexed as Foo's token at every input (foo(abc) parses, exp(abc) does not). Its behaviours are exactly its members', and exp(abc) and foo(abc) tell the members apart.'''
+
+[[family]]
+reading = "kk:t434-literal-equal-prec-regex#prec-order"
+members = ["kw", "name"]
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_prec_order_is_a_family"
+argument = '''In the program parser the strings matched at their whole length are Kw's literal abc, Name's r"[a-c]+", the terminals kw, name and the parentheses, whose first letters are outside [a-c], and DEFAULT-LAYOUT's comments and whitespace (the entry's point (1)); the text holds no rule, and its configuration does not write abc. The lexer prefers the longer token (user_manual.md:681-686), so a run of a, b and c other than abc itself is one token of sort Name under every reading, abcabc among them. Pgm ::= kw(Kw) | name(Name), and Kw and Name have no constructor, so up to layout the programs any reading parses are kw(abc) and name(s), s a string of a, b and c. prec-order lexes a token that is exactly abc as Kw or as Name, a choice fixed for its consumer's lexer, which does not consult the parse (user_manual.md:673-677; the reading's consequence). So a consumer that takes it behaves at every input as one of two: the member kw, abc lexed as Kw at every input (kw(abc) parses, name(abc) does not), or the member name, abc lexed as Name at every input (name(abc) parses, kw(abc) does not), name(s) parsing for every other s under both. Its behaviours are exactly its members', and kw(abc) and name(abc) tell the members apart.'''
+
+[[control]]
+reading = "kk:t430-literal-two-prec#per-production"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_per_production"
+
+[[control]]
+reading = "kk:t430-literal-two-prec#one-terminal"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_one_terminal"
+
+[[control]]
+reading = "kk:t430-literal-two-prec#rest"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_rest"
+
+[[control]]
+reading = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
+member = "keyword"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_arbitrary_keyword"
+
+[[control]]
+reading = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
+member = "token"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_arbitrary_token"
+
+[[control]]
+reading = "kk:t431-literal-keyword-and-token#one-terminal"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_one_terminal"
+
+[[control]]
+reading = "kk:t431-literal-keyword-and-token#rest"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_rest"
+
+[[control]]
+reading = "kk:t433-literal-own-prec-before-regex#literal-first"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_literal_first"
+
+[[control]]
+reading = "kk:t433-literal-own-prec-before-regex#prec-order"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_prec_order"
+
+[[control]]
+reading = "kk:t433-literal-own-prec-before-regex#rest"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_rest"
+
+[[control]]
+reading = "kk:t434-literal-equal-prec-regex#prec-order"
+member = "kw"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_prec_order_kw"
+
+[[control]]
+reading = "kk:t434-literal-equal-prec-regex#prec-order"
+member = "name"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_prec_order_name"
+
+[[control]]
+reading = "kk:t435-literal-rule-view#literal-first"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_literal_first"
+
+[[control]]
+reading = "kk:t435-literal-rule-view#prec-order"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_prec_order"
+
+[[control]]
+reading = "kk:t435-literal-rule-view#rest"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_rest"
+
+[[evidence]]
+mutant = "t112-not-a-definition-evidence"
+kompile_exit = 113
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t112_not_a_definition_evidence"
+argument = '''kk:t112-prio-owise-written-rejected is settled: the K text is a definition, its two rules as written. kompile 7.1.337 writes a definition and then refuses it (exit 113, kompile.txt), and no sentence of K's text supports reading that refusal as the text having no meaning (k-rust-a8, 2026-11-28), so not-a-definition is no reading of the text: it is this evidence mutant, a consumer that refuses the text as kompile does. The text, compiled, is the one input: the ruling compiles it, the mutant refuses it. krs's frontend compiles it, the ruling's outcome, so its test kills the mutant; check.py has no row form that records the kill yet, and reports it uncovered.'''
+
+[[not_distinguishable]]
+reading = "kk:t431-literal-keyword-and-token#per-production-keyword"
+family = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
+member = "keyword"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_keyword_is_the_member_keyword"
+argument = '''Up to layout the programs any reading parses are exp(abc) and foo(abc), and the readings part only at abc (the family's argument). per-production-keyword's one behaviour is abc lexed as the keyword at every input: exp(abc) parses and foo(abc) does not, which is the member keyword's one behaviour, at every input. The two admit the same behaviours, so they are one hypothesis: no input separates them, and the member's control, exp(abc) parsing with foo(abc) not, is per-production-keyword's.'''
+
+[[not_distinguishable]]
+reading = "kk:t431-literal-keyword-and-token#per-production-token"
+family = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
+member = "token"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_token_is_the_member_token"
+argument = '''As for per-production-keyword, with Foo's token in place of the keyword: per-production-token's one behaviour, abc lexed as a token of sort Foo at every input (foo(abc) parses, exp(abc) does not), is the member token's one behaviour, so the two are one hypothesis and the member's control is per-production-token's.'''
+
+[[not_distinguishable]]
+reading = "kk:t434-literal-equal-prec-regex#literal-first"
+family = "kk:t434-literal-equal-prec-regex#prec-order"
+member = "kw"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_literal_first_is_the_member_kw"
+argument = '''Up to layout the programs either reading parses are kw(abc) and name(s), s a string of a, b and c, and a run of a, b and c other than abc is one token of sort Name under both (the family's argument). literal-first lexes a token that is exactly abc as Kw at every input: kw(abc) parses, name(abc) does not, and name(s) parses for every other s. That is the member kw's one behaviour, at every input, so the two are one hypothesis: no input separates them, and the member's control, kw(abc) parsing with name(abc) not, is literal-first's. name(abc) parsing tells the member name apart from both.'''

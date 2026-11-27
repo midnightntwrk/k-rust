@@ -1,5 +1,6 @@
 id = "t233-rule-conn-cut"
 kind = "text"
+family = "connectives"
 subject = "Matching-logic connectives at a term position of a rewrite rule's side, under symbol applications: #Top and #Or on a right side (go => #Top, go2 => a() #Or b()), #Not and #Implies under a constructor on a left side (c(#Not(a())) => done, e(a() #Implies b()) => done). What each rule states, and that a pattern P of sort S (a connective among them) at a position under applications C denotes what #Exists Z:S. C[Z] #And (Z in P) denotes."
 origin = "kcore-spec fixtures e3-ml-rule-rhs-top (its rule), e3-ml-rule-rhs-or and e3-ml-rule-lhs-not-other (their rules, renamed), and a rule with #Implies"
 rests_on = ["kk:t02-step-successors", "kk:t10-fn-innermost", "kk:t120-rule-rhs-exists", "kk:t124-rule-lhs-top", "kk:t126-rule-lhs-not"]

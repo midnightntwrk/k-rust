@@ -15,6 +15,7 @@ use k_rust_backend::{
     rule::Predicate,
     simplify::SimplificationOptions,
     smt::NoSolver,
+    term::HeadRole,
 };
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -969,45 +970,53 @@ fn review_1_f4_a_cancelled_request_gets_the_same_verdict() {
     assert_confluent(&cancelled);
 }
 
-/// A total injective function into a builtin carrier cannot be interpreted on new elements (it
-/// would need a fresh literal for each), so the heads its argument sort can hold are withdrawn.
+/// A total function into a builtin carrier declared `injective` pins nothing: under the decided
+/// unique-output reading of kk:t493 the attribute states one value per application, which
+/// totality already gives, so the model may collapse `toInt` onto one literal, and the heads
+/// its argument sort can hold keep their claims, exactly as without the attribute. (Under the
+/// injectivity-axiom reading `toInt` needed a fresh literal for each new element, was reported
+/// as pinned, and withdrew `v`.)
 #[test]
-fn a_total_injective_function_into_a_builtin_sort_pins_what_its_arguments_hold() {
-    let declarations = r"
-        sort SortB{} []
-        symbol v{}(SortInt{}) : SortB{} [anywhere{}(), value-production{}()]
-        symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}(), injective{}()]
-        symbol w{}(SortInt{}) : SortS{} [anywhere{}(), value-production{}()]
-    ";
-    let definition = definition(
-        declarations,
-        &[anywhere(
-            "w",
-            &["SortInt{}"],
-            "SortS{}",
-            &["VarX:SortInt{}"],
-            "mk{}(VarX:SortInt{})",
-        )],
-    );
-    let claims = definition.value_claims();
-    assert!(
-        claims.violations().iter().any(|violation| matches!(
-            &violation.kind,
-            k_rust_backend::confluence::ViolationKind::PinnedByInjectiveTotal(symbol)
-                if symbol.as_ref() == "toInt"
-        )),
-        "{:?}",
-        claims.violations()
-    );
-    let tainted = claims.tainted_symbols();
-    assert!(
-        tainted.iter().any(|symbol| symbol.as_ref() == "v"),
-        "{tainted:?}"
-    );
-    assert!(
-        !tainted.iter().any(|symbol| symbol.as_ref() == "w"),
-        "{tainted:?}"
-    );
+fn a_total_injective_function_into_a_builtin_sort_pins_nothing() {
+    for to_int in [
+        "symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}(), injective{}()]",
+        "symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}()]",
+    ] {
+        let declarations = format!(
+            r"
+            sort SortB{{}} []
+            symbol v{{}}(SortInt{{}}) : SortB{{}} [anywhere{{}}(), value-production{{}}()]
+            {to_int}
+            symbol w{{}}(SortInt{{}}) : SortS{{}} [anywhere{{}}(), value-production{{}}()]
+        "
+        );
+        let definition = definition(
+            &declarations,
+            &[anywhere(
+                "w",
+                &["SortInt{}"],
+                "SortS{}",
+                &["VarX:SortInt{}"],
+                "mk{}(VarX:SortInt{})",
+            )],
+        );
+        let claims = definition.value_claims();
+        assert!(
+            !claims.violations().iter().any(|violation| matches!(
+                &violation.kind,
+                k_rust_backend::confluence::ViolationKind::PinnedByInjectiveTotal(_)
+            )),
+            "{to_int}: {:?}",
+            claims.violations()
+        );
+        let tainted = claims.tainted_symbols();
+        assert!(
+            !tainted
+                .iter()
+                .any(|symbol| symbol.as_ref() == "v" || symbol.as_ref() == "w"),
+            "{to_int}: {tainted:?}"
+        );
+    }
 }
 
 /// Review 2 of the check: a hooked `Map` of `Int` keys and `B` values and a `Set` of `B`, where
@@ -1616,10 +1625,17 @@ fn an_equation_on_a_hooked_symbol_agrees_with_the_hook_where_claims_are_kept() {
 // does. Whether two ground normal forms the backend certifies are one value or two is a symmetric
 // relation, so it cannot depend on which of them an equation writes and which the query holds;
 // and reading a pattern up to equations is the identity on a certified normal form.
+//
+// The heads these tests read are written twice. `RIGID_GROUND_VALUES` declares them
+// `functional{}()` beside `anywhere{}()`, the rigid equation head, whose irreducible applications
+// are values distinct from every other: the readings the tests are about. `GROUND_VALUES`
+// declares them plain (`anywhere{}()` and `value-production{}()`, neither `function` nor
+// `functional`). Re-expected under the never-rigid ruling: `anywhere{}()` adds no sentence
+// (`kk:t490`), so no normal form of a plain head is a value apart from another one, and every
+// verdict that needs `h(1)` apart from `k()`, `h(2)` or `j(1)` is left open there.
 
-/// `k` and `k2` constructors of `A`; `h` and `j` `anywhere` value productions of `A` with no
-/// equation, so every application of either on an integer is a normal form of `A`, distinct from
-/// every other.
+/// `k` and `k2` constructors of `A`; `h` and `j` plain `anywhere` value productions of `A` with
+/// no equation.
 const GROUND_VALUES: &str = r"
     sort SortA{} []
     symbol k{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
@@ -1628,6 +1644,40 @@ const GROUND_VALUES: &str = r"
     symbol j{}(SortInt{}) : SortA{} [anywhere{}(), value-production{}()]
     symbol f{}(SortA{}) : SortS{} [function{}()]
 ";
+
+/// [`GROUND_VALUES`] with `h` and `j` rigid equation heads (`functional{}()` beside
+/// `anywhere{}()`), so every application of either on an integer that no equation reduces is a
+/// normal form of `A`, distinct from every other.
+const RIGID_GROUND_VALUES: &str = r"
+    sort SortA{} []
+    symbol k{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+    symbol k2{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+    symbol h{}(SortInt{}) : SortA{} [functional{}(), anywhere{}(), value-production{}()]
+    symbol j{}(SortInt{}) : SortA{} [functional{}(), anywhere{}(), value-production{}()]
+    symbol f{}(SortA{}) : SortS{} [function{}()]
+";
+
+/// The two declarations of the heads, each with whether its heads are rigid.
+const GROUND_VALUE_DECLARATIONS: [(&str, bool); 2] =
+    [(RIGID_GROUND_VALUES, true), (GROUND_VALUES, false)];
+
+/// Asserts that each of `heads` has rigid normal forms exactly when `rigid`.
+fn assert_rigid_heads(definition: &BackendDefinition, heads: &[&str], rigid: bool) {
+    for head in heads {
+        let attributes = &definition.symbols()[*head].attributes;
+        assert_eq!(attributes.head_role(), HeadRole::EquationHead, "{head}");
+        assert_eq!(attributes.has_rigid_normal_forms(), rigid, "{head}");
+    }
+}
+
+/// The ground term `term` as written, printed as [`simplified`] prints a result with no
+/// conditions: what the simplifier returns for a term no equation reduces.
+fn unevaluated(definition: &BackendDefinition, term: &str) -> String {
+    let printed = k_rust_kore::kore::printer::Printer::compact().print_pattern(
+        &k_rust_backend::externalize::term(&crate::support::internal_term(definition, term)),
+    );
+    format!("{printed} with []")
+}
 
 /// `f(pattern) = mk(1)` beside `f(X) = mk(2) [owise]`, with `extra` axioms first.
 fn first_or_owise(declarations: &str, extra: &[String], pattern: &str) -> BackendDefinition {
@@ -1655,9 +1705,12 @@ fn first_or_owise(declarations: &str, extra: &[String], pattern: &str) -> Backen
 
 /// Invariant 1 of K12, metamorphic: for two distinct ground normal forms `a` and `b`,
 /// `f(a) = mk(1)` beside `f(X) = mk(2) [owise]` queried at `f(b)`, and the same definition with
-/// `a` and `b` exchanged, give one answer. Invariant 2 decides which: both are normal forms the
-/// backend certifies, so they are two values, the first equation fails and the `owise` one gives
-/// `mk(2)` (losing precision on both sides would keep the answers equal, and fails here).
+/// `a` and `b` exchanged, give one answer. Invariant 2 decides which: with the rigid heads both
+/// are normal forms the backend certifies, so they are two values, the first equation fails and
+/// the `owise` one gives `mk(2)` (losing precision on both sides would keep the answers equal,
+/// and fails here). With the plain heads only the pair of constructors is two values; at every
+/// pair holding an `h` or `j` application the first equation's match stays open in both
+/// directions, so neither equation applies and `f(b)` is returned as written.
 #[test]
 fn exchanging_the_ground_value_of_a_pattern_and_of_the_query_changes_no_answer() {
     let h = |value: i64| format!("h{{}}({})", int(value));
@@ -1668,24 +1721,37 @@ fn exchanging_the_ground_value_of_a_pattern_and_of_the_query_changes_no_answer()
         (h(1), format!("j{{}}({})", int(1))),
     ];
     let mut failures = Vec::new();
-    for (left, right) in &pairs {
-        let forward = first_or_owise(GROUND_VALUES, &[], left);
-        let backward = first_or_owise(GROUND_VALUES, &[], right);
-        for definition in [&forward, &backward] {
-            assert!(
-                definition.value_claims().unjoined().is_empty()
-                    && definition.value_claims().violations().is_empty(),
-                "the definition keeps every claim"
-            );
-        }
-        let expected = simplified(&forward, &format!("mk{{}}({})", int(2)));
-        let one = simplified(&forward, &format!("f{{}}({right})"));
-        let other = simplified(&backward, &format!("f{{}}({left})"));
-        if one != expected || other != expected {
-            failures.push(format!(
-                "pattern {left}, query {right}: {one}\npattern {right}, query {left}: {other}\n\
-                 expected {expected}"
-            ));
+    for (declarations, rigid) in GROUND_VALUE_DECLARATIONS {
+        for (left, right) in &pairs {
+            let forward = first_or_owise(declarations, &[], left);
+            let backward = first_or_owise(declarations, &[], right);
+            assert_rigid_heads(&forward, &["h", "j"], rigid);
+            for definition in [&forward, &backward] {
+                assert!(
+                    definition.value_claims().unjoined().is_empty()
+                        && definition.value_claims().violations().is_empty(),
+                    "the definition keeps every claim"
+                );
+            }
+            let constructors = left.starts_with('k') && right.starts_with('k');
+            let (expected_one, expected_other) = if rigid || constructors {
+                let mk2 = simplified(&forward, &format!("mk{{}}({})", int(2)));
+                (mk2.clone(), mk2)
+            } else {
+                (
+                    unevaluated(&forward, &format!("f{{}}({right})")),
+                    unevaluated(&backward, &format!("f{{}}({left})")),
+                )
+            };
+            let one = simplified(&forward, &format!("f{{}}({right})"));
+            let other = simplified(&backward, &format!("f{{}}({left})"));
+            if one != expected_one || other != expected_other {
+                failures.push(format!(
+                    "rigid {rigid}: pattern {left}, query {right}: {one} (expected \
+                     {expected_one})\npattern {right}, query {left}: {other} (expected \
+                     {expected_other})"
+                ));
+            }
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
@@ -1694,94 +1760,142 @@ fn exchanging_the_ground_value_of_a_pattern_and_of_the_query_changes_no_answer()
 /// The reproducer of the item (FOLLOWUPS 2.2 "Value-claim precision limits", second bullet):
 /// `f(h(1)) = mk(1)` beside `f(X) = mk(2) [owise]`, where `h(1)` is a normal form other than
 /// `k()`, so `f(k())` fails the first equation and the `owise` one applies. The control writes
-/// the constructor `k2()` in the pattern.
+/// the constructor `k2()` in the pattern. With the plain `h` the pattern `h(1)` is not refuted
+/// against `k()`, so `f(k())` is returned as written; the control is unchanged.
 #[test]
 fn an_equation_head_pattern_against_a_constructor_fails_to_match() {
-    let control = first_or_owise(GROUND_VALUES, &[], "k2{}()");
     let mk2 = format!("mk{{}}({})", int(2));
-    assert_eq!(
-        simplified(&control, "f{}(k{}())"),
-        simplified(&control, &mk2)
-    );
-    let definition = first_or_owise(GROUND_VALUES, &[], &format!("h{{}}({})", int(1)));
-    assert!(
-        definition
-            .value_claims()
-            .unjoined()
-            .iter()
-            .all(|pair| !pair.relevant()),
-        "the definition has no relevant pair"
-    );
-    assert_eq!(
-        simplified(&definition, "f{}(k{}())"),
-        simplified(&definition, &mk2),
-        "f(k()) is not evaluated by its owise equation"
-    );
+    for (declarations, rigid) in GROUND_VALUE_DECLARATIONS {
+        let control = first_or_owise(declarations, &[], "k2{}()");
+        assert_eq!(
+            simplified(&control, "f{}(k{}())"),
+            simplified(&control, &mk2)
+        );
+        let definition = first_or_owise(declarations, &[], &format!("h{{}}({})", int(1)));
+        assert_rigid_heads(&definition, &["h"], rigid);
+        assert!(
+            definition
+                .value_claims()
+                .unjoined()
+                .iter()
+                .all(|pair| !pair.relevant()),
+            "the definition has no relevant pair"
+        );
+        let expected = if rigid {
+            simplified(&definition, &mk2)
+        } else {
+            unevaluated(&definition, "f{}(k{}())")
+        };
+        assert_eq!(
+            simplified(&definition, "f{}(k{}())"),
+            expected,
+            "rigid {rigid}: f(k())"
+        );
+    }
 }
 
 /// A left-hand side may name a ground subterm with a variable to reuse it on its right-hand side,
-/// `f(h(\and(1, G))) = mk(G)`: an instance of the conjunction is an instance of `1`, so the
-/// pattern denotes the one normal form `h(1)` and reads as it does written ground.
+/// `f(h(\and(1, G))) = mk(G)`: an instance of the conjunction is an instance of `1`, so with the
+/// rigid `h` the pattern denotes the one normal form `h(1)` and reads as it does written ground.
+/// With the plain `h` the pattern is neither refuted against `k()` nor decomposed against
+/// `h(1)`, so both queries are returned as written.
 #[test]
 fn a_pattern_that_names_a_ground_subterm_reads_as_its_value() {
     let pattern = format!(r"h{{}}(\and{{SortInt{{}}}}({}, VarG:SortInt{{}}))", int(1));
-    let definition = definition(
-        GROUND_VALUES,
-        &[
-            equation(
-                "f",
-                &["SortA{}"],
-                "SortS{}",
-                &[&pattern],
-                "mk{}(VarG:SortInt{})",
-                r"\top{R}()",
-                "",
-            ),
-            equation(
-                "f",
-                &["SortA{}"],
-                "SortS{}",
-                &["VarX:SortA{}"],
-                &format!("mk{{}}({})", int(2)),
-                r"\top{R}()",
-                "owise{}()",
-            ),
-        ],
-    );
-    for (query, value) in [("k{}()".to_owned(), 2), (format!("h{{}}({})", int(1)), 1)] {
-        assert_eq!(
-            simplified(&definition, &format!("f{{}}({query})")),
-            simplified(&definition, &format!("mk{{}}({})", int(value))),
-            "f({query})"
+    for (declarations, rigid) in GROUND_VALUE_DECLARATIONS {
+        let definition = definition(
+            declarations,
+            &[
+                equation(
+                    "f",
+                    &["SortA{}"],
+                    "SortS{}",
+                    &[&pattern],
+                    "mk{}(VarG:SortInt{})",
+                    r"\top{R}()",
+                    "",
+                ),
+                equation(
+                    "f",
+                    &["SortA{}"],
+                    "SortS{}",
+                    &["VarX:SortA{}"],
+                    &format!("mk{{}}({})", int(2)),
+                    r"\top{R}()",
+                    "owise{}()",
+                ),
+            ],
         );
+        assert_rigid_heads(&definition, &["h"], rigid);
+        for (query, value) in [("k{}()".to_owned(), 2), (format!("h{{}}({})", int(1)), 1)] {
+            let query = format!("f{{}}({query})");
+            let expected = if rigid {
+                simplified(&definition, &format!("mk{{}}({})", int(value)))
+            } else {
+                unevaluated(&definition, &query)
+            };
+            assert_eq!(
+                simplified(&definition, &query),
+                expected,
+                "rigid {rigid}: {query}"
+            );
+        }
     }
 }
 
 /// A ground left-hand-side application whose normality the scan shows only through another
 /// recorded one. `b1` a constructor of `B`, `g` an `anywhere` value production of `B` with no
 /// equation, and the lemma `h(g(2)) = k()`: the scan of `h(b1())` meets the pattern `g(2)` against
-/// `b1()`, which only `g(2)`'s own token refutes. So `h(b1())` is recorded in a round after
-/// `g(2)`, and `f(h(b1())) = mk(1)` fails on `f(k())` as the exchanged definition does.
+/// `b1()`, which only `g(2)`'s own token refutes. So with the rigid heads `h(b1())` is recorded in
+/// a round after `g(2)`, and `f(h(b1())) = mk(1)` fails on `f(k())` as the exchanged definition
+/// does. With the plain heads neither `hb(b1())` against `k()` nor `k()` against `hb(b1())` is
+/// refuted, so both queries are returned as written.
 #[test]
 fn a_ground_pattern_normal_through_another_recorded_pattern_reads_as_its_value() {
-    let declarations = format!(
-        r"{GROUND_VALUES}
-        sort SortB{{}} []
-        symbol b1{{}}() : SortB{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
-        symbol g{{}}(SortInt{{}}) : SortB{{}} [anywhere{{}}(), value-production{{}}()]
-        symbol hb{{}}(SortB{{}}) : SortA{{}} [anywhere{{}}(), value-production{{}}()]
-    "
-    );
-    let lemma = format!(
-        r"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortA{{}}, R}}(hb{{}}(g{{}}({})), \and{{SortA{{}}}}(k{{}}(), \top{{SortA{{}}}}()))) [simplification{{}}()]",
-        int(2)
-    );
-    let normal = "hb{}(b1{}())";
-    let forward = first_or_owise(&declarations, std::slice::from_ref(&lemma), normal);
-    let backward = first_or_owise(&declarations, std::slice::from_ref(&lemma), "k{}()");
-    let expected = simplified(&forward, &format!("mk{{}}({})", int(2)));
-    assert_eq!(simplified(&forward, "f{}(k{}())"), expected);
-    assert_eq!(simplified(&backward, &format!("f{{}}({normal})")), expected);
+    for (ground_values, rigid) in GROUND_VALUE_DECLARATIONS {
+        let attributes = if rigid {
+            "functional{}(), anywhere{}(), value-production{}()"
+        } else {
+            "anywhere{}(), value-production{}()"
+        };
+        let declarations = format!(
+            r"{ground_values}
+            sort SortB{{}} []
+            symbol b1{{}}() : SortB{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol g{{}}(SortInt{{}}) : SortB{{}} [{attributes}]
+            symbol hb{{}}(SortB{{}}) : SortA{{}} [{attributes}]
+        "
+        );
+        let lemma = format!(
+            r"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortA{{}}, R}}(hb{{}}(g{{}}({})), \and{{SortA{{}}}}(k{{}}(), \top{{SortA{{}}}}()))) [simplification{{}}()]",
+            int(2)
+        );
+        let normal = "hb{}(b1{}())";
+        let forward = first_or_owise(&declarations, std::slice::from_ref(&lemma), normal);
+        let backward = first_or_owise(&declarations, std::slice::from_ref(&lemma), "k{}()");
+        assert_rigid_heads(&forward, &["g", "hb"], rigid);
+        let forward_query = "f{}(k{}())";
+        let backward_query = format!("f{{}}({normal})");
+        let (expected_forward, expected_backward) = if rigid {
+            let mk2 = simplified(&forward, &format!("mk{{}}({})", int(2)));
+            (mk2.clone(), mk2)
+        } else {
+            (
+                unevaluated(&forward, forward_query),
+                unevaluated(&backward, &backward_query),
+            )
+        };
+        assert_eq!(
+            simplified(&forward, forward_query),
+            expected_forward,
+            "rigid {rigid}"
+        );
+        assert_eq!(
+            simplified(&backward, &backward_query),
+            expected_backward,
+            "rigid {rigid}"
+        );
+    }
 }
 
 /// A predicate simplification lemma matches the terms of its left-hand side against the terms
@@ -1789,29 +1903,16 @@ fn a_ground_pattern_normal_through_another_recorded_pattern_reads_as_its_value()
 /// side, so a ground normal form written there is read as its value too. `\equals(fp(a), X)` is
 /// rewritten to `\top` by the first lemma and to `\bottom` by the second one, at a lower
 /// priority, which applies only where the first one fails to match; `fp` is a partial function
-/// with no equation. For two distinct ground normal forms `a` and `b`, the predicate
-/// `\equals(fp(b), Z)` under the lemma written with `a`, and the exchanged pair, both reach the
-/// second lemma.
+/// with no equation. For two distinct ground normal forms `a` and `b` of the rigid heads, the
+/// predicate `\equals(fp(b), Z)` under the lemma written with `a`, and the exchanged pair, both
+/// reach the second lemma. With the plain heads the first lemma's match stays open, so neither
+/// lemma applies and neither direction is `\bottom`.
 #[test]
 fn a_predicate_lemma_reads_a_ground_normal_form_in_its_terms_as_its_value() {
-    let declarations = format!(
-        r"{GROUND_VALUES}
-        symbol fp{{}}(SortA{{}}) : SortS{{}} [function{{}}()]
-    "
-    );
     let lemma = |pattern: &str, result: &str, priority: u32| {
         format!(
             r#"axiom{{R, Q}} \implies{{R}}(\top{{R}}(), \equals{{Q, R}}(\equals{{SortS{{}}, Q}}(fp{{}}({pattern}), VarX:SortS{{}}), \and{{Q}}({result}, \top{{Q}}()))) [simplification{{}}("{priority}")]"#
         )
-    };
-    let definition = |pattern: &str| {
-        let axioms = [
-            lemma(pattern, r"\top{Q}()", 40),
-            lemma("VarY:SortA{}", r"\bottom{Q}()", 60),
-        ];
-        let definition = definition(&declarations, &axioms);
-        assert_eq!(definition.predicate_simplification_theory().len(), 2);
-        definition
     };
     let query = |definition: &BackendDefinition, value: &str| {
         let query = format!(r"\equals{{SortS{{}}, SortS{{}}}}(fp{{}}({value}), VarZ:SortS{{}})");
@@ -1836,13 +1937,40 @@ fn a_predicate_lemma_reads_a_ground_normal_form_in_its_terms_as_its_value() {
         (h(1), format!("j{{}}({})", int(1))),
     ];
     let mut failures = Vec::new();
-    for (left, right) in &pairs {
-        let one = query(&definition(left), right);
-        let other = query(&definition(right), left);
-        if one != Predicate::False || other != Predicate::False {
-            failures.push(format!(
-                "lemma {left}, query {right}: {one:?}\nlemma {right}, query {left}: {other:?}"
-            ));
+    for (ground_values, rigid) in GROUND_VALUE_DECLARATIONS {
+        let declarations = format!(
+            r"{ground_values}
+            symbol fp{{}}(SortA{{}}) : SortS{{}} [function{{}}()]
+        "
+        );
+        let definition = |pattern: &str| {
+            let axioms = [
+                lemma(pattern, r"\top{Q}()", 40),
+                lemma("VarY:SortA{}", r"\bottom{Q}()", 60),
+            ];
+            let definition = definition(&declarations, &axioms);
+            assert_eq!(definition.predicate_simplification_theory().len(), 2);
+            assert_rigid_heads(&definition, &["h", "j"], rigid);
+            definition
+        };
+        for (left, right) in &pairs {
+            let one = query(&definition(left), right);
+            let other = query(&definition(right), left);
+            // Rigid: both directions reach the second lemma. Plain: no lemma applies, and the
+            // equality is kept.
+            let expected = |answer: &Predicate| {
+                if rigid {
+                    *answer == Predicate::False
+                } else {
+                    matches!(answer, Predicate::Equals(..))
+                }
+            };
+            if !(expected(&one) && expected(&other)) {
+                failures.push(format!(
+                    "rigid {rigid}: lemma {left}, query {right}: {one:?}\nlemma {right}, query \
+                     {left}: {other:?}"
+                ));
+            }
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
@@ -1854,23 +1982,16 @@ fn a_predicate_lemma_reads_a_ground_normal_form_in_its_terms_as_its_value() {
 /// and to `\bottom` by the second one, at a lower priority, which applies only where the first one
 /// fails to match. For two distinct ground normal forms `a` and `b`, the predicate
 /// `\equals(b, Z)` under the lemma written with `a`, and the exchanged pair, both reach the second
-/// lemma: `k()` is a constructor, and `h(1)` and `j(1)` are certified normal forms of two
-/// equation heads, so each pair is two distinct values.
+/// lemma: `k()` is a constructor, and with the rigid heads `h(1)` and `j(1)` are certified normal
+/// forms of two equation heads, so each pair is two distinct values. With the plain heads each
+/// pair holds a plain-head application, whose first-lemma match stays open, so neither direction
+/// is `\bottom`.
 #[test]
 fn a_predicate_lemma_term_that_is_a_ground_normal_form_is_read_as_its_value() {
     let lemma = |pattern: &str, result: &str, priority: u32| {
         format!(
             r#"axiom{{R, Q}} \implies{{R}}(\top{{R}}(), \equals{{Q, R}}(\equals{{SortA{{}}, Q}}({pattern}, VarX:SortA{{}}), \and{{Q}}({result}, \top{{Q}}()))) [simplification{{}}("{priority}")]"#
         )
-    };
-    let definition = |pattern: &str| {
-        let axioms = [
-            lemma(pattern, r"\top{Q}()", 40),
-            lemma("VarY:SortA{}", r"\bottom{Q}()", 60),
-        ];
-        let definition = definition(GROUND_VALUES, &axioms);
-        assert_eq!(definition.predicate_simplification_theory().len(), 2);
-        definition
     };
     let query = |definition: &BackendDefinition, value: &str| {
         let query = format!(r"\equals{{SortA{{}}, SortS{{}}}}({value}, VarZ:SortA{{}})");
@@ -1894,13 +2015,35 @@ fn a_predicate_lemma_term_that_is_a_ground_normal_form_is_read_as_its_value() {
         (h(1), format!("j{{}}({})", int(1))),
     ];
     let mut failures = Vec::new();
-    for (left, right) in &pairs {
-        let one = query(&definition(left), right);
-        let other = query(&definition(right), left);
-        if one != Predicate::False || other != Predicate::False {
-            failures.push(format!(
-                "lemma {left}, query {right}: {one:?}\nlemma {right}, query {left}: {other:?}"
-            ));
+    for (declarations, rigid) in GROUND_VALUE_DECLARATIONS {
+        let definition = |pattern: &str| {
+            let axioms = [
+                lemma(pattern, r"\top{Q}()", 40),
+                lemma("VarY:SortA{}", r"\bottom{Q}()", 60),
+            ];
+            let definition = definition(declarations, &axioms);
+            assert_eq!(definition.predicate_simplification_theory().len(), 2);
+            assert_rigid_heads(&definition, &["h", "j"], rigid);
+            definition
+        };
+        for (left, right) in &pairs {
+            let one = query(&definition(left), right);
+            let other = query(&definition(right), left);
+            // Rigid: both directions reach the second lemma. Plain: no lemma applies, and the
+            // equality is kept.
+            let expected = |answer: &Predicate| {
+                if rigid {
+                    *answer == Predicate::False
+                } else {
+                    matches!(answer, Predicate::Equals(..))
+                }
+            };
+            if !(expected(&one) && expected(&other)) {
+                failures.push(format!(
+                    "rigid {rigid}: lemma {left}, query {right}: {one:?}\nlemma {right}, query \
+                     {left}: {other:?}"
+                ));
+            }
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));

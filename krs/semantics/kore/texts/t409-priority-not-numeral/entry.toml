@@ -1,5 +1,6 @@
 id = "t409-priority-not-numeral"
 kind = "text"
+family = "priority"
 subject = "A rule whose priority attribute's argument is no non-negative decimal numeral, here priority(-1), beside a rule with no priority attribute: what number the rule has, and so which rule steps a(n). The point kk:t02-step-successors [ruling.kore] (1) leaves open for every priority{}(\"N\") whose N is not digits only (\"-1\", \"+5\", \"x1\", \"\"), and for a priority attribute with no argument, several, or one that is no string literal. Since 2026-11-25 the form covers equation axioms too, whose number kk:t12-eq-priority-owise [ruling.kore] reads as kk:t02-step-successors [ruling.kore] (1) reads a rule's (reason (6))."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
 
@@ -84,18 +85,21 @@ name = "unread-is-50"
 statement = "An attribute that states no number indicates no priority: the first rule has 50."
 answer = "Both rules have 50 and apply at a(n): a(n) has the successors b(n) and c(n)."
 consequence = "A malformed priority is a rule of the default number; a text cannot lower a rule's number below 0 by writing one."
+value = "not-a-value"
 
 [[reading]]
 name = "unstated"
 statement = "The first rule has a number the text does not name; each interpretation fixes it."
 answer = "Per interpretation: where its number is below 50, a(n) steps to b(n) alone; at 50, to b(n) and c(n); above 50, to c(n) alone."
 consequence = "No ground answer: a(n)'s successors are one of three sets, which the text does not choose."
+value = "not-a-value"
 
 [[reading]]
 name = "as-integer"
 statement = "An integer numeral with a sign is that integer: the first rule has -1, tried before 0."
 answer = "-1 is below 50: the first rule blocks the second, and a(n) steps to b(n) alone."
 consequence = "K's order of trying rules, from zero up, is extended below zero; \"+5\" is 5; a form that is no integer stays open."
+value = "not-a-value"
 
 [[note]]
 implementation = "kompile"

@@ -1,5 +1,6 @@
 id = "t341-hook-eq-owise"
 kind = "text"
+family = "equations"
 subject = "A function of the text hooked to INT.add with two equations of its own, plus(X, 0) => X and plus(X, Y) => X +Int Y [owise]: what the two equations state beside the hook, and whether what the [owise] premise excludes changes it."
 origin = "kcore-spec fixture c3-hook-eq-owise"
 rests_on = ["kk:t193-hook-eq-user", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]

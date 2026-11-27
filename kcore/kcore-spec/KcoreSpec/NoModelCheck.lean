@@ -1,12 +1,8 @@
 import KcoreSpec.ClosedEntail
 import KcoreSpec.ConsEntail
-import KcoreSpec.SpecConv
+import KcoreSpec.TopFunctionConflict
 
 set_option autoImplicit false
-
-/-- A declared nullary sort with the reader's sort name. -/
-def KCore.NoModelCheck.declared (k : Kore.Definition) (n : String) : Bool :=
-  k.sortDecls.any fun d => d.name == "Sort" ++ n && d.params.isEmpty
 
 namespace KCore.HookEquationConflict
 open ML KoreAML
@@ -186,4 +182,4 @@ end KCore.IdempotentHookConflict
 /-- Each alternative checks the theory sentences witnessing a contradiction. -/
 def KCore.NoModelCheck.contradiction (k : Kore.Definition) : Bool :=
   TotalEnsuresConflict.check k || ConstructorEquationConflict.check k ||
-    HookEquationConflict.check k || IdempotentHookConflict.check k
+    HookEquationConflict.check k || IdempotentHookConflict.check k || TopFunctionConflict.check k

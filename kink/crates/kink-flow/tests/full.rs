@@ -883,7 +883,8 @@ mod kink_tier {
     /// it kills, warm and cold, so prepending another killer moves nothing, and a full row names
     /// the same killer although it is not the first of `killed_by`; without a lock the killer is
     /// the first killing program in the search's order. `killed_by` stays full-only because
-    /// first-kill establishes one killer.
+    /// first-kill establishes one killer: the full run's write adds the sorted set to the lock,
+    /// and changes nothing else.
     #[test]
     #[ignore = "kink"]
     fn the_first_kill_killer_follows_the_record() {
@@ -930,7 +931,17 @@ mod kink_tier {
             (full_killer, killed_by),
             (json!("nested"), json!(["add", "nested", "inline"]))
         );
-        assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
+        let written = fs::read_to_string(&lock).unwrap();
+        let set = "killed_by = [\n  \"add\",\n  \"inline\",\n  \"nested\",\n]\n";
+        assert!(
+            written.contains(&format!("killer = \"nested\"\n{set}")),
+            "{written}"
+        );
+        let legend = kink_flow::verdicts::KILLED_BY_LEGEND
+            .iter()
+            .map(|line| format!("# {line}\n"))
+            .collect::<String>();
+        assert_eq!(written.replace(set, "").replace(&legend, ""), recorded);
         // Cold, with the same lock: the recorded killer runs alone and kills.
         let cold = fixture("calc", "history-cold");
         let cold_three = subset_manifest(&cold, "FLOW-three.toml", &["add", "nested", "inline"]);

@@ -1,5 +1,6 @@
 id = "t06-final-configuration"
 kind = "text"
+family = "steps"
 subject = "A final configuration: one to which no rule can be applied; the final configurations of a run are those reachable by every choice of rule."
 
 rests_on = ["kk:t01-rule-applies"]

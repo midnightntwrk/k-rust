@@ -1,5 +1,6 @@
 id = "t177-bytes-valid-index"
 kind = "text"
+family = "strings"
 subject = "What a valid index of a Bytes is, as BYTES defines it and later sentences use it."
 retro = ["BY1"]
 

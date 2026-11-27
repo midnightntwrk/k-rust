@@ -308,6 +308,9 @@ The source positional and `--definition DIR` select mutually exclusive input mod
 The compiled-directory mode takes its module identities and parser data from the artifact and performs no source loading or compiler transforms.
 
 `-c NAME=VALUE` binds the configuration variable `$NAME` to `VALUE` parsed at its declared sort.
+`--config-file NAME=PATH` binds it to the file's whole contents, which must be UTF-8, read byte for byte with nothing trimmed, and parsed as a `-c` value is; it carries a value longer than Linux's 128 KiB limit on one command-line argument.
+Both flags may be repeated, and a name bound more than once, by either flag, is an error.
+`-c` takes no `@PATH` form: a value may begin with `@`.
 In the Rust API, `kompile::ConfigurationAssembler` builds the same `initGeneratedTopCell` pattern from a frontend definition, its main and syntax modules, and the declared variable sorts, without the CLI (it is available in the portable build).
 It parses the program with the syntax module.
 It parses a variable with its cell's `parser` module, or without one, with `STRING-SYNTAX` for a `String` `$IO` or `$STDIN`; any other variable is input as a program is, so it is parsed with the syntax module first wherever that module has the variable's sort (or the sort is `K` or `KItem`), then with the main module, and with the main module alone otherwise ([Configuration variable text](docs/compatibility.md#configuration-variable-text)).

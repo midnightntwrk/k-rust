@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c206-strslice-t172-find-past (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C206-STRSLICE-T172-FIND-PAST"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); fnd
+declared with hook{}("STRING.find") at (T, T, N) : N, function{}() and no total{}(); constants go
+and c of one argument at N; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(X0))); and the one rewrite axiom go => c(fnd("abc", "c", 5)). The run starts at go.
+No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
+by their sort hooks, and fnd passes t405 (2)'s test at the sorts K's text states STRING.find at,
+(String, String, Int) : Int (domains.md:1768).
+The value of fnd("abc", "c", 5). Index 5 is past the length of "abc", 3: kk:t172-find-out-of-range,
+settled. The sentence speaks at every index, and "c" occurs in "abc" only at 2 (the occurrences of a
+needle are at indices from 0 to the length, kk:t185-find-empty-needle (2)), so no occurrence is at or
+after 5, the substring is not found, and the value is -1 (domains.md:1763-1765). So go steps to
+c(-1), a c-term, which no rule rewrites: the end is that one final (kk:t06-final-configuration).
+What this control tells. A reader that answers a ticket past the length, as kore.k did while t172
+was open (KK-WAVE0-S2-FIND-PAST, now retired), or that gives findString no value there, does not
+end at {c(-1)}.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("-1"))']

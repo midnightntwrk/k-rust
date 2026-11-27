@@ -1,0 +1,13 @@
+[]
+module C135-KD400-ONE-VALUE-UNSELECTED
+  sort SortS{} []
+  symbol Lblgo{}() : SortS{} []
+  // d carries anywhere{}() alone, which leaves it out of kk:t400-ctor-functional's reader's test
+  symbol Lbld{}() : SortS{} [anywhere{}()]
+  // go denotes exactly one element; no sentence states how many elements d denotes
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  // no element is both go and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []

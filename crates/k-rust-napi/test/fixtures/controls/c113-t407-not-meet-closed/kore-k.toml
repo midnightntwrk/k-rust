@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c113-t407-not-meet-closed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at SortExp{}, an overload family whose members are the arguments of the two
+#   symbol-overload{}() attributes, Q at (SortExp{}, SortExp{}), L at (SortI{}, SortExp{}) and R at
+#   (SortExp{}, SortI{}) (kk:t407-overload-uncovered [ruling.kore] (2)); the overload axioms
+#   Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1), so L and R each cover Q at the
+#   arguments their left sides inject; the subsort SortI{} < SortExp{}; a one-value fact for one, c,
+#   Q, L, R and inj; c apart from every Q-term; and one rewrite axiom r = Q(inj(one), inj(one)) => c,
+#   alone at SortExp{}. No symbol stands at (SortI{}, SortI{}). No sentence states distinctness among
+#   Q, L and R, or between their terms and inj.
+#   The family is not closed under meets: L's argument sorts and R's share the lower bound
+#   (SortI{}, SortI{}), and no member stands there. It is the shape KCore's reason for the
+#   registry's overload-uncovered-arguments names as having no model under overload-equal.
+#   Under every reading of kk:t407-overload-uncovered whose theory has a model the end is {c}: the
+#   start denotes one element (the one-value facts of Q, inj and one); r stands alone at SortExp{},
+#   so its guard is \bottom (kk:t02-step-successors [ruling.kore] (1)), its left side is the start
+#   itself, and by r and the closure (2) the start's successors are c's one element, which the result
+#   restriction (3) keeps. c is not in r's left side (c apart from every Q-term), so it is final
+#   (kk:t06-final-configuration).
+#   The readings:
+#   - overload-equal: L is a member at (one, inj(one)), which no overload more specific than L
+#     covers (none is), and R at (inj(one), one) likewise, so L(one, inj(one)) and R(inj(one), one)
+#     share no element (L is not R). The two overload axioms make both equal to Q(inj(one),
+#     inj(one)), which has one value. The theory has no model.
+#   - overload-equal-covered-only: the written sentences only. They have a model: SortI{} = {1},
+#     SortExp{} = {e, d}, one = 1, inj(1) = e, Q, L and R constantly e, c = d, the step e to d.
+#     The end is {c}.
+#   - distinct: the overload axioms are dropped and the members are distinct constructors, apart
+#     from inj and c; the term algebra is a model. The end is {c}.
+#   - as-written: the written sentences, the model above. The end is {c}.
+#   The readings give no model and {c}, which differ, so the end is t407's open point,
+#   open("kk:t407-overload-uncovered") (../SCHEMA.md 2.3, `open`).
+#   In default mode, overload-uncovered-arguments' policy meet-closed-family picks
+#   overload-equal-covered-only here, since the family is not meet-closed, and the end is {c}; were
+#   the policy to pick overload-equal regardless of meets, the theory would have no model. The
+#   read-table (READINGS.toml) holds no t407 hypothesis, so that block is not stated here.
+
+[inputs]
+DEF = { "$file" = "c113-t407-not-meet-closed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C113-T407-NOT-MEET-CLOSED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]

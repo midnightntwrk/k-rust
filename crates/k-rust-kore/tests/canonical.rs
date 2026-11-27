@@ -1,14 +1,16 @@
 //! `kore::canonical`'s operations on one sentence: leaving out attributes (KB-1), renumbering
-//! generated variables (KB-2), and equality modulo both (KB-3).
+//! generated variables (KB-2), and equality modulo both (KB-3); and the canonical order of a
+//! module's sentences, which keeps its imports first.
 
-use k_rust_kore::kore::ast::Sentence;
+use k_rust_kore::kore::ast::{Definition, Sentence};
 use k_rust_kore::kore::canonical::{
     alpha_normalize_generated_variables, alpha_normalize_sentence, drop_attributes, equal_modulo,
-    normalize_sort_variables, order_connective_operands, renumber_generated_variables,
+    normalize_sort_variables, order_connective_operands, order_module_sentences,
+    renumber_generated_variables,
 };
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use k_rust_kore::kore::printer::Printer;
-use k_rust_kore::kore::validity::violations;
+use k_rust_kore::kore::validity::{Condition, violations};
 
 fn sentences() -> Vec<Sentence> {
     let definition = parse_definition(include_str!("fixtures/canonical-generated.kore")).unwrap();
@@ -184,4 +186,137 @@ fn the_written_form_of_an_equation_axiom_is_kept() {
         alpha_normalize_sentence(&mut renamed);
         renamed
     });
+}
+
+/// A valid definition whose module `C` imports two earlier modules after declaring a symbol and
+/// before stating an axiom; module `A` imports nothing.
+const IMPORTING: &str = r"
+[]
+module A
+  sort SortS{} []
+  symbol a{}() : SortS{} []
+  axiom{R} \top{R}() []
+endmodule []
+module B
+  sort SortT{} []
+endmodule []
+module C
+  import B []
+  import A []
+  symbol c{}() : SortS{} []
+  axiom{R} \bottom{R}() []
+endmodule []
+";
+
+/// Each sentence keyed by its pretty print at width 100, the key `krs-gate kore-canonicalize`
+/// orders by when no normalization separates two sentences.
+fn printed_keys(sentences: Vec<Sentence>) -> Vec<(String, Sentence)> {
+    let printer = Printer::pretty(100);
+    sentences
+        .into_iter()
+        .map(|sentence| (printer.print_sentence(&sentence), sentence))
+        .collect()
+}
+
+/// Every module of `definition` with its sentences ordered by `order`.
+fn reordered(
+    definition: &Definition,
+    order: impl Fn(Vec<(String, Sentence)>) -> Vec<Sentence>,
+) -> Definition {
+    let mut definition = definition.clone();
+    for module in &mut definition.modules {
+        module.sentences = order(printed_keys(std::mem::take(&mut module.sentences)));
+    }
+    definition
+}
+
+/// Sentences ordered by key alone, as the canonical order was before imports were kept first.
+fn by_key_alone(mut keyed: Vec<(String, Sentence)>) -> Vec<Sentence> {
+    keyed.sort_by(|left, right| left.0.cmp(&right.0));
+    keyed.into_iter().map(|(_, sentence)| sentence).collect()
+}
+
+fn is_import(sentence: &Sentence) -> bool {
+    matches!(sentence, Sentence::Import { .. })
+}
+
+/// An order by printed form alone puts an `axiom` before an `import`, which makes the text
+/// invalid (kk:t415-import-order); the canonical order puts each module's imports first, in
+/// their own order by key, and the text it writes is valid.
+#[test]
+fn the_canonical_sentence_order_keeps_imports_first() {
+    let definition = parse_definition(IMPORTING).unwrap();
+    assert_eq!(violations(&definition), []);
+
+    let keyed_alone = reordered(&definition, by_key_alone);
+    assert!(
+        violations(&keyed_alone)
+            .iter()
+            .any(|violation| violation.condition == Condition::ImportAfterDeclaration),
+        "an order by printed form alone puts an axiom before an import"
+    );
+
+    let canonical = reordered(&definition, order_module_sentences);
+    assert_eq!(violations(&canonical), []);
+    let module = &canonical.modules[2];
+    let imports = module
+        .sentences
+        .iter()
+        .take_while(|sentence| is_import(sentence))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        imports,
+        [
+            &Sentence::Import {
+                module: "A".to_owned(),
+                attributes: Default::default(),
+            },
+            &Sentence::Import {
+                module: "B".to_owned(),
+                attributes: Default::default(),
+            },
+        ]
+    );
+    // After the imports, the other sentences stand as the order by key alone puts them.
+    let others = |definition: &Definition| {
+        definition.modules[2]
+            .sentences
+            .iter()
+            .filter(|sentence| !is_import(sentence))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(others(&canonical), others(&keyed_alone));
+
+    // The canonical text reads back as the same definition, and is valid as read.
+    let printed = Printer::pretty(100).print_definition(&canonical);
+    let read_back = parse_definition(&printed).unwrap();
+    assert_eq!(violations(&read_back), []);
+    assert_eq!(read_back, canonical);
+}
+
+/// Ordering the canonical form again changes nothing, in the definition or in its print.
+#[test]
+fn the_canonical_sentence_order_is_idempotent() {
+    let definition = parse_definition(IMPORTING).unwrap();
+    let once = reordered(&definition, order_module_sentences);
+    let twice = reordered(&once, order_module_sentences);
+    assert_eq!(twice, once);
+    let printer = Printer::compact();
+    assert_eq!(
+        printer.print_definition(&twice),
+        printer.print_definition(&once)
+    );
+}
+
+/// A module that imports nothing is ordered as an order by key alone orders it.
+#[test]
+fn a_module_without_imports_is_ordered_by_key_alone() {
+    let definition = parse_definition(IMPORTING).unwrap();
+    let canonical = reordered(&definition, order_module_sentences);
+    let keyed_alone = reordered(&definition, by_key_alone);
+    for position in [0, 1] {
+        assert!(!definition.modules[position].sentences.iter().any(is_import));
+        assert_eq!(canonical.modules[position], keyed_alone.modules[position]);
+    }
 }

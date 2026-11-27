@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c134-kd400-t464-total-unselected (README.md,
+# "Controls"; KD-T400, k-rust-a8's ruling (A) of 2026-11-27): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C134-KD400-T464-TOTAL-UNSELECTED"
+argument = '''
+The text: c115's, with f also carrying anywhere{}(). One sort S; constants a and b, each denoting
+exactly one element (their one-value axioms) and not the same one (the apart axiom); f of S to S
+carrying total{}() and anywhere{}(), with no function{}(), no functional{}() and no axiom of its
+own; g, a function symbol of no argument, whose one equation axiom is g() = b where \ceil(f(a));
+and the rewrite axiom a => g().
+The point. Whether \ceil(f(a)) holds is whether something states that f(a) is not empty.
+kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) leaves f out, its attributes holding
+anywhere{}(), so t400's default one-value states nothing of f; f carries neither functional{}() nor
+injective{}(). What remains is total{}() on f: kk:t464-total-attribute-alone's open point, which
+the registry decides at its default at-least-one (parameter total-attribute-meaning). Under
+at-least-one the attribute states \ceil(f(X)) at every element X ("as though written", the
+reading's statement), so f(a) is not empty, a being one element: the premise holds (\ceil holds iff
+its operand's set is not empty, introduction-to-matching-logic.tex:840-845).
+The strict run. kore.k computes the decided defaults in every run (KDEFAULTS): g()'s equation
+applies (kk:t11-eq-applies; its premise holds), g() = b, and a steps to b (kk:t02-step-successors).
+b has no successor: a => g()'s left side a and b are apart by the written axiom. The end is {b}.
+Under states-nothing (no hypothesis kore.k reads; the mutation t464-states-nothing-taken) the
+premise rests on f(a)'s existence, which nothing then states, and the end differs by models (g() = b,
+or g() uncovered at a function symbol with no one-value fact): kore.k answers the missing fact's
+ticket, unsupported("KK-WAVE0-L3-UNSTATED"), which is not {b}.
+c115's f, which carries total{}() alone, is a symbol t400's test selects: there t400's default
+makes f(a) one element, so not empty, under either reading of t464, and this text, not c115's,
+tells the two apart.
+'''
+
+[[end]]
+defaults = {total-attribute-meaning = "at-least-one"}
+finals = ["Lblb{}()"]

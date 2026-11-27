@@ -1,5 +1,6 @@
 id = "t165-heat-req"
 kind = "text"
+family = "frontend"
 subject = "A rule written by the author with [heat] and a requires, and no variable named HOLE: a(X) => b(X) requires X >Int 0 [heat]."
 retro = ["S4"]
 origin = "kcore-spec fixture c3-rule-heat-req"

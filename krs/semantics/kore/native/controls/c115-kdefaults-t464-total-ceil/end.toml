@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c115-kdefaults-t464-total-ceil (README.md,
+# "Controls"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27): the module whose theory is read, the
+# ends, and the argument for them from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml and kore-k.t464-total-attribute-alone.at-least-one.toml
+# beside it from this file.
+module = "C115-KDEFAULTS-T464-TOTAL-CEIL"
+argument = '''
+The text: one sort S; constants a and b, each denoting exactly one element (their one-value axioms)
+and not the same one (the apart axiom); f of S to S carrying total{}() alone, with no function{}(),
+no functional{}() and no axiom of its own, kk:t464-total-attribute-alone's form; g, a function
+symbol of no argument, whose one equation axiom is g() = b where \ceil(f(a)); and the rewrite axiom
+a => g().
+The point. Whether \ceil(f(a)) holds is whether total{}() on f states anything: t464's open point,
+which the registry decides at its default at-least-one (parameter total-attribute-meaning). Under
+at-least-one the attribute states \ceil(f(X)) at every element X ("as though written", the
+reading's statement), so f(a) is not empty, a being one element: the premise holds (\ceil holds iff
+its operand's set is not empty, introduction-to-matching-logic.tex:840-845). Under states-nothing
+f(a) is any subset of S's carrier, the empty set included, and the premise holds in some models and
+fails in others.
+The strict run. kore.k computes the decided default in every run (KDEFAULTS): g()'s equation applies
+(kk:t11-eq-applies; its premise holds), g() = b, and a steps to b (kk:t02-step-successors). b has no
+successor: a => g()'s left side a and b are apart by the written axiom. The end is {b}. Nothing here
+reads f(a) as one element, which at-least-one does not state (its consequence: defined, not one
+value).
+Under the hypothesis kk:t464-total-attribute-alone#at-least-one the run is the same, and the end is
+{b}.
+Since KD-T400 f is also a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3):
+a symbol sentence, result sort S, none of the excluded attributes; total{}() is not among them), and
+t400's decided default one-value (parameter constructor-term-value-count) makes f(a) one element, so
+not empty, whatever t464's reading.
+Under states-nothing (no hypothesis kore.k reads; the mutation t464-states-nothing-taken) total{}()
+states nothing, but t400's default gives f(a) its one value, so the premise holds and the end stays
+{b}: this text no longer tells t464's readings apart, and
+native/controls/c134-kd400-t464-total-unselected, this text with f also carrying anywhere{}(), which
+t400's test leaves out, is the mutation's killer. Before KD-T400 kore.k answered the missing fact's
+ticket here under states-nothing.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]
+
+[[end]]
+readings = ["kk:t464-total-attribute-alone#at-least-one"]
+finals = ["Lblb{}()"]

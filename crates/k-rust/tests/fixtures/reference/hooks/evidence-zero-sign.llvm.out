@@ -1,0 +1,12 @@
+<k>
+  ListItem ( zeroResult ( -0.00000000000000000e0 , true ) )
+  ListItem ( zeroResult ( 0.00000000000000000e0 , false ) )
+  ListItem ( zeroResult ( -0.00000000000000000e0 , true ) )
+  ListItem ( zeroResult ( 0.00000000000000000e0 , false ) )
+  ListItem ( zeroResult ( 0.00000000000000000e0 , false ) )
+  ListItem ( zeroResult ( 0.00000000000000000e0 , false ) )
+  ListItem ( zeroResult ( 0.00000000000000000e0 , false ) )
+  ListItem ( zeroResult ( 0.00000000000000000e0 , false ) )
+  ListItem ( zeroResult ( -0.000000000e0f , true ) )
+  ListItem ( zeroResult ( 0.000000000e0f , false ) ) ~> .K
+</k>

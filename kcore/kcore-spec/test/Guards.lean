@@ -177,7 +177,7 @@
     (`inertIteFunctional_everyH`: at the instance, the text's sentence being over a sort variable,
     which no value has for its sort); a rewrite axiom whose left side is empty is entailed
     (`inertVacuousLeft_everyH`). G4 for `vacuousLeftAtBool`, for every semantics with `coreOK` and
-    every H: a rewrite axiom whose left side holds `\floor{SortBool{}, SortBool{}}(x)` of an element
+    every H: a rewrite axiom whose left side holds `\floor{B, B}(x)` at the registry Bool sort B of an element
     variable is entailed by Γ, from Bool's two literals (`inertVacuousLeftAtBool_everyH`). The
     fixture sentences are in test/InertEvFixtures.lean.
   - `existentialClause` (`CeGuard`), for every semantics with `coreOK` and every H: an item of
@@ -730,12 +730,13 @@ selector-domain axiom decides with its `ensures` false. -/
 theorem projInt_none_off (H : HookParams) (K : GroundTerm) (hK : c.sortOf K = some Srt.k)
     (hoff : ∀ v, K ≠ .ctor kseq [injNormal Srt.int Srt.kitem v, .ctor dotk []]) :
     Eval (c.withHooks H) projInt [K] none := by
+  rw [← Semantics.sortOf_withHooks c H noRaw] at hK
   have hfnH : (c.withHooks H).lookupFn projInt = some fn := by rw [Semantics.lookupFn_withHooks]; exact hfn
   refine Eval.ensFails (cl := domCl) (σ := [(0, K)]) hfnH (by rw [fn_clauses]; simp) ?_ ?_
     (fun t ht => nomatch ht) .top ?_ rfl rfl .dv (by decide)
   · intro i s hs
     cases i with
-    | zero => cases hs; exact ⟨K, rfl, by rw [Semantics.sortOf_withHooks _ _ noRaw]; exact hK⟩
+    | zero => cases hs; exact ⟨K, rfl, hK⟩
     | succ i => simp [domCl] at hs
   · exact .cons (.var rfl) .nil
   · intro cl' hcl' _ hlt
@@ -765,6 +766,7 @@ theorem projInt_off_gamma (H : HookParams) (K : GroundTerm) (hK : c.sortOf K = s
 theorem inverse_holds (H : HookParams) (K v : GroundTerm) (hK : c.sortOf K = some Srt.k)
     (hE : Eval (c.withHooks H) projInt [K] (some v)) :
     K = .ctor kseq [injNormal Srt.int Srt.kitem v, .ctor dotk []] := by
+  rw [← Semantics.sortOf_withHooks c H noRaw] at hK
   have hfnH : (c.withHooks H).lookupFn projInt = some fn := by rw [Semantics.lookupFn_withHooks]; exact hfn
   generalize hr : (some v : Option GroundTerm) = r at hE
   cases hE with
@@ -785,7 +787,7 @@ theorem inverse_holds (H : HookParams) (K v : GroundTerm) (hK : c.sortOf K = som
     | intro h =>
       cases h [(0, K)] (fun i _ s hs => by
           cases i with
-          | zero => cases hs; exact ⟨K, rfl, by rw [Semantics.sortOf_withHooks _ _ noRaw]; exact hK⟩
+          | zero => cases hs; exact ⟨K, rfl, hK⟩
           | succ i => simp [domCl] at hs)
         (.cons (.var rfl) .nil) with
       | intro ht => cases ht
@@ -828,12 +830,8 @@ theorem fnRest_nil_eq_paramVal (c : Semantics) (fn : Fn) (k : ParamSig) (hn : k.
     (ha : k.sig.args = fn.args) (hr : k.sig.result = fn.result) (hi : k.impl = none) (hraw : k.raw = false)
     (hk : c.lookupParam fn.label = some k) (vs : List GroundTerm) (hvs : c.sortsOf vs = some fn.args) :
     c.fnRest fn vs = c.paramVal fn.label vs := by
-  unfold Semantics.fnRest Semantics.paramVal
-  rw [hk]
-  simp only [hi, hraw, Bool.false_eq_true, ↓reduceIte]
-  cases hH : c.hooks.app fn.label vs with
-  | none => rfl
-  | some v => simp [Option.filter, hvs, hr, hn]
+  simp [Semantics.fnRest, CellCollection.valueSorts, CellCollection.valueSort, hvs,
+    Semantics.paramVal, hk, hi, hraw, hr]
 
 /-- **G6, for every interpretation**: under each H, a function with no clause and a parameter symbol
 of its signature (no registry hook, no open generator) have one value at every argument list of
@@ -852,8 +850,7 @@ no clause and one holding a parameter of its name, can be compared through it
 (`paramVal_eq_hooks`). -/
 theorem fnRest_eq_hooks (c : Semantics) (fn : Fn) (vs : List GroundTerm) (hvs : c.sortsOf vs = some fn.args) :
     c.fnRest fn vs = (c.hooks.app fn.label vs).filter (c.sortOf · == some fn.result) := by
-  unfold Semantics.fnRest
-  simp only [hvs, beq_self_eq_true, Bool.true_and]
+  simp [Semantics.fnRest, CellCollection.valueSorts, CellCollection.valueSort, hvs]
 
 /-- **A parameter's value, as an expression in the interpretation**: for a parameter that no registry
 hook interprets and that is no open generator, its value at every argument list is the
@@ -1196,7 +1193,7 @@ def textRuleKAll (c : Semantics) (r : Rule) : Kore.Pattern :=
   let C := srtOf c topCellSort
   let vs := canonVars c r.vars
   let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies c r' (canonRulePres r')
-  let left := [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre
+  let left := [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre
   if comps.isEmpty then .rewrites C (.and C left) (ruleRight c r)
   else .rewrites C (.and C (left ++ [.not C (anyOfC C comps)])) (ruleRight c r)
 
@@ -2985,20 +2982,22 @@ end DevExCases
 -- `<k> go => wrap(#configuration) ... </k>` with K-REFLECTION imported (the construct fixture
 -- e6-configuration).
 namespace DevRefl
+noncomputable section
 
 definition_of defn from "f2-examples/e6cfg.kompile.kore"
 noncomputable abbrev c : Semantics := defn.sem
 theorem noRaw : ∀ k ∈ c.params, k.raw = false := by decide +kernel
-def cfgSym : Sym := 389
-def go : Sym := 386
-def wrap : Sym := 387
-def expS : Srt := 32
+private def ownSym (name : String) : Sym := nRegSyms + c.symNames.idxOf name
+def cfgSym : Sym := ownSym "Lbl'Hash'configuration'Unds'K-REFLECTION'Unds'K"
+def go : Sym := ownSym "Lblgo"
+def wrap : Sym := ownSym "Lblwrap"
+def expS : Srt := nRegSorts + c.sortNames.idxOf "Exp"
 theorem names_ok : c.symName cfgSym = "Lbl'Hash'configuration'Unds'K-REFLECTION'Unds'K" ∧
     c.symName go = "Lblgo" ∧ c.symName wrap = "Lblwrap" ∧ c.sortName expS = "Exp" := by decide +kernel
 private theorem hok : c.ok = true := by decide +kernel
 private theorem hsr : c.srReady = true := by decide +kernel
 private theorem hmr : c.matchReady = true := by decide +kernel
-def cfg (e : GroundTerm) : GroundTerm := cfgOf 383 (.inj expS Srt.kitem e)
+def cfg (e : GroundTerm) : GroundTerm := cfgOf (ownSym "Lbl'-LT-'k'-GT-'") (.inj expS Srt.kitem e)
 def Go : Config c := ⟨cfg (.ctor go []), by decide +kernel⟩
 def WrapK : Config c := ⟨cfg (.ctor wrap [.ctor dotk []]), by decide +kernel⟩
 
@@ -3034,6 +3033,7 @@ neither. -/
 theorem go_step_Hk : Step (c.withHooks Hk) (cfgH noRaw Go Hk) (cfgH noRaw WrapK Hk) :=
   step_atH hok hsr hmr noRaw Hk (n := 50) (by decide +kernel)
 
+end
 end DevRefl
 
 /-! ### `keyFunctionAsMember`: a function applied as a map key in a left side -/
@@ -3349,7 +3349,7 @@ whose pattern is the associativity, the right unit or the left unit of `_List_`.
 on lists and has no silent point: the value of each side is `hook`'s, whatever H. -/
 theorem inertListLaw_everyH (c : Semantics) (hcore : c.coreOK = true) (hs : c.shapesOK = true) (H : HookParams)
     {E : InertEv.LawEqn} (hE : E = InertEv.listAssoc ∨ E = InertEv.listUnitRight ∨ E = InertEv.listUnitLeft)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues (c.withHooks H) ad (KoreAML.trAxiom [] [] ad).pat :=
   InertEv.listLaw_ev (c := c.withHooks H) ((Semantics.coreOK_withHooks c H).trans hcore) hs hE ad hp hsv
 
@@ -3386,7 +3386,7 @@ semantics meeting `coreOK`. The proof reads definedness, `⌈_⌉`'s definition 
 theorem inertVacuousLeftAtBool_everyH (c : Semantics) (hcore : c.coreOK = true) (H : HookParams)
     {a : Kore.Axiom}
     (hv : (match a.pattern with
-      | .rewrites _ (.and _ [l, _]) _ => Parse.vacuousAtBool l
+      | .rewrites _ (.and _ [l, _]) _ => Parse.vacuousAtBool (srtOf c Srt.bool) l
       | _ => false) = true)
     (decls : List KoreAML.SymbolDecl) (i : Nat) (mod : String) :
     Γ (c.withHooks H) ⊧ (KoreAML.trAxiom decls [] ⟨i, mod, a⟩).pat :=
@@ -4146,7 +4146,7 @@ theorem hookedFunctional_everyH (c : Semantics) (H : HookParams) (h : c.coreOK =
     (hs : (c.withHooks H).shapesOK = true) {k : CtorSig} (hk : k ∈ hookSigs)
     (hkind : partialHooks.contains k.name = false ∨ (k.name ∈ totalSilentKeys ∧ (c.withHooks H).silentTotal) ∨
       (k.name ∈ floatLitTotal ∧ (c.withHooks H).floatShapeOK = true))
-    (hr : funReg k = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = funPatR k)
+    (hr : funReg c.registryNames k = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = funPatR c.registryNames k)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues (c.withHooks H) ad (KoreAML.trAxiom [] [] ad).pat :=
   functional_ev ((Semantics.coreOK_withHooks c H).trans h) hs hk hkind hr ad hp hsv
@@ -4168,10 +4168,10 @@ false`-shaped over set variables fails in every model of `Γ (c.withHooks H)` at
 each set variable to a set of values, where `f(p, q)` has a value and `g(z, 0)` is `false`
 (`LibEv.ceilInt_refuted_at` at `c.withHooks H`). -/
 theorem setVarLemma_everyH (c : Semantics) (H : HookParams) (h : c.coreOK = true) (f g : Sym)
-    (hr : (ceilIntEqn f g).regular = true) (ht : (ceilIntEqn f g).typed (c.withHooks H) = true) (p q z : Int)
+    (hr : (ceilIntEqn f g).regular c.registryNames = true) (ht : (ceilIntEqn f g).typed (c.withHooks H) = true) (p q z : Int)
     (hf : ∃ r, (c.withHooks H).hv f [int p, int q] = some r)
     (hg : (c.withHooks H).hv g [int z, int 0] = some (bool false)) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (ceilIntEqn f g).patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
+    (hp : ad.ax.pattern = (ceilIntEqn f g).patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ (c.withHooks H)) :
     ∃ e : Valuation M, AtValues (c.withHooks H) I e ad.ax ∧ SetVarsAtValues (c.withHooks H) I e ad.ax ∧
       ¬ (KoreAML.trAxiom [] [] ad).pat.interpret I e default :=
@@ -4598,7 +4598,7 @@ def inertReason : InertReason → GuardEntry
       guard := [.decl ``KCore.Guards.inertVacuousLeftAtBool_everyH, .test "test/InertEvFixtures.lean" "vacuous_lhs_floor",
         .test "test/Connectives.lean" "vacuousLeftAtBool"],
       invariant := [``KCore.Parse.vacuousAtBool, ``KCore.Faithful.ΓDomains],
-      note := "for every semantics with coreOK and every H, Γ entails a rewrite axiom whose left side Parse.vacuousAtBool accepts (\\floor{SortBool{}, SortBool{}}(x) of an element variable under applications and conjunctions): Bool is one sort with the two elements true and false in every model of ΓSig and ΓDomains (TieReqBool.boolTwo, its den hypotheses for every semantics by InertEv.den_boolLit), so the \\floor is empty (InertEv.floorVar_none) and with it the left side (InertEv.vacuousAtBool_none). Entailed by Γ, not valid: a model of matching logic with one element of Bool makes the left side non-empty, and a text that does not state the two literals apart may have such a model. The fixture is the rule of e3-ml-rule-lhs-floor (vacuous_lhs_floor). No companion (DONE-0 C6, amended 2026-11-21): the reading is that the sentence is not read, Γ already giving it for every H, so no unguarded reading has a value that an H could separate and there is no point a companion could show reached; that the guard is not vacuous is carried by the fixture sentences this entry names and by Consistent of that fixture (C14 closure (a))" }
+      note := "for every semantics with coreOK and every H, Γ entails a rewrite axiom whose left side Parse.vacuousAtBool accepts (a floor of an element variable at the registry Bool sort, under applications and conjunctions): registry Bool is one sort with the two elements true and false in every model of ΓSig and ΓDomains (TieReqBool.boolTwoAt, its den hypotheses for every semantics by InertEv.den_boolLit), so the \\floor is empty (InertEv.floorVar_none) and with it the left side (InertEv.vacuousAtBool_none). Entailed by Γ, not valid: a model of matching logic with one element of Bool makes the left side non-empty, and a text that does not state the two literals apart may have such a model. The fixture is the rule of e3-ml-rule-lhs-floor (vacuous_lhs_floor). No companion (DONE-0 C6, amended 2026-11-21): the reading is that the sentence is not read, Γ already giving it for every H, so no unguarded reading has a value that an H could separate and there is no point a companion could show reached; that the guard is not vacuous is carried by the fixture sentences this entry names and by Consistent of that fixture (C14 closure (a))" }
 
 def unreadReason : UnreadReason → GuardEntry
   | .erratum .cellCollectionNoJunk =>

@@ -1,0 +1,15 @@
+case 33
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [gs]: Arg too large for int64_t
+case 34
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [gs]: Arg too large for int64_t
+case 35
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [get_ui_named]: Integer overflow from hook_BYTES_replaceAt: -1
+case 36
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [get_ui_named]: Integer overflow from hook_BYTES_memset: -1
+case 37
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_string2base_long]: Not a valid integer: 

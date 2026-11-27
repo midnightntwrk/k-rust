@@ -399,23 +399,67 @@ theorem Eqn.entailed {c : Semantics} (h : c.coreOK = true) (E : Eqn) (ht : E.typ
     rw [KoreAML.interp_sTop hD (by rw [trSort_srtOf_twoT]; rfl), KoreAML.interp_inhOf_of (hτ t e)]
     exact ⟨fun h' => ⟨h', hb⟩, And.left⟩
 
-/-! ## Terms over the registry's names
+/-! ## Rendering a library certificate
 
-A term whose symbols and sorts are the registry's is the same pattern in every semantics: the
-registry's names are the semantics' names for them. -/
+The certificate stores registry slot numbers. Its KORE pattern uses the names of those slots
+in the target semantics, including the private name of a displaced slot. -/
+
+/-- Sort and symbol spellings for the registry slots of a library certificate. -/
+structure RegistryNames where
+  sortName : Srt → String
+  symName : Sym → String
+
+/-- The KORE sort of a registry slot under these spellings. -/
+def RegistryNames.srt (names : RegistryNames) (s : Srt) : Kore.KSort :=
+  KoreAML.srt (names.sortName s)
+
+/-- A singleton K sequence uses the registry's sequence constructor and unit. -/
+def RegistryNames.kseq1 (names : RegistryNames) (x : Kore.Pattern) : Kore.Pattern :=
+  KoreAML.ap (names.symName kseq) [x, KoreAML.ap (names.symName dotk) []]
+
+/-- The spellings assigned to registry slots by the target semantics. Only the
+two declaration-name lists affect certificate rendering, including under `withHooks`. -/
+def _root_.KCore.Semantics.registryNames (c : Semantics) : RegistryNames :=
+  ⟨fun s => registrySpelling c.sortNames (regSortNames.getD s ""),
+   fun f => registrySpelling c.symNames (regSymNames.getD f "")⟩
+
+/-- Changing hook values preserves the names used to render certificates. -/
+theorem _root_.KCore.Semantics.registryNames_withHooks (c : Semantics) (H : HookParams) :
+    (c.withHooks H).registryNames = c.registryNames := rfl
+
+/-- Decide a fixture's rendered pattern or regularity check at arbitrary hook values. -/
+macro "decide_text_names" : tactic => `(tactic| (
+  rw [Semantics.registryNames_withHooks] <;> decide +kernel))
+
+/-- Compare variable names before their rendered sorts when checking a certificate
+with symbolic registry spellings. Identical sorts compare by reflexivity. -/
+@[cbv_eval] theorem evarKey_beq (x y : String) (s t : Kore.KSort) :
+    (KoreAML.VarKey.evar x s == .evar y t) = ((x == y) && decide (s = t)) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq, KoreAML.VarKey.evar.injEq]
+
+@[cbv_eval] theorem svarKey_beq (x y : String) (s t : Kore.KSort) :
+    (KoreAML.VarKey.svar x s == .svar y t) = ((x == y) && decide (s = t)) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq, KoreAML.VarKey.svar.injEq]
+
+/-- Check a concrete certificate for arbitrary spellings of its registry slots. -/
+macro "decide_registry " c:term:max : tactic => `(tactic| (
+  generalize Semantics.registryNames $c = names
+  cbv))
 
 mutual
   /-- `kore` with the registry's names, for a term over registry symbols and sorts. -/
-  def koreR (vars : Vars) : Term → Kore.Pattern
-    | .var i => .var (.evar (KoreAML.evar (vars.getD i ("", 0)).1 (regSrtK (vars.getD i ("", 0)).2)))
-    | .app f ts => .app ⟨⟨regSymNames.getD f ""⟩⟩ [] (koreRList vars ts)
-    | .dv s lit => .dv (regSrtK s) lit.text
-    | .inj _ _ t => koreR vars t
-    | .as t _ => koreR vars t
+  def koreR (names : RegistryNames) (vars : Vars) : Term → Kore.Pattern
+    | .var i => .var (.evar (KoreAML.evar (vars.getD i ("", 0)).1 (names.srt (vars.getD i ("", 0)).2)))
+    | .app f ts => .app ⟨⟨names.symName f⟩⟩ [] (koreRList names vars ts)
+    | .dv s lit => .dv (names.srt s) lit.text
+    | .inj _ _ t => koreR names vars t
+    | .as t _ => koreR names vars t
     termination_by structural t => t
-  def koreRList (vars : Vars) : List Term → List Kore.Pattern
+  def koreRList (names : RegistryNames) (vars : Vars) : List Term → List Kore.Pattern
     | [] => []
-    | t :: ts => koreR vars t :: koreRList vars ts
+    | t :: ts => koreR names vars t :: koreRList names vars ts
     termination_by structural ts => ts
 end
 
@@ -435,13 +479,18 @@ mutual
     termination_by structural ts => ts
 end
 
-theorem srtOf_reg (c : Semantics) {s : Srt} (hs : s < nRegSorts) : srtOf c s = regSrtK s := by
-  unfold srtOf regSrtK Semantics.sortName
-  simp only [hs, ↓reduceIte]
+theorem srtOf_reg (c : Semantics) {s : Srt} (hs : s < nRegSorts) :
+    srtOf c s = c.registryNames.srt s := by
+  simp only [srtOf, Semantics.sortName, if_pos hs, Semantics.registryNames, RegistryNames.srt]
 
-theorem symName_reg (c : Semantics) {f : Sym} (hf : f < nRegSyms) : c.symName f = regSymNames.getD f "" := by
-  unfold Semantics.symName
-  simp only [hf, ↓reduceIte]
+theorem symName_reg (c : Semantics) {f : Sym} (hf : f < nRegSyms) :
+    c.symName f = c.registryNames.symName f := by
+  simp only [Semantics.symName, if_pos hf, Semantics.registryNames]
+
+/-- The rendered head of a registry slot takes no sort parameters, including after displacement. -/
+theorem registry_noInst (c : Semantics) {f : Sym} (hf : f < nRegSyms) :
+    instDecode? (c.symName f) = none :=
+  Faithful.noInst_reg_irs hf (Faithful.regSym_noInst_irs hf)
 
 theorem getD_reg {vars : Vars} (hv : ∀ p ∈ vars, p.2 < nRegSorts) (i : Nat) :
     (vars.getD i ("", 0)).2 < nRegSorts := by
@@ -452,12 +501,12 @@ theorem getD_reg {vars : Vars} (hv : ∀ p ∈ vars, p.2 < nRegSorts) (i : Nat) 
 
 mutual
   theorem kore_reg (c : Semantics) {vars : Vars} (hv : ∀ p ∈ vars, p.2 < nRegSorts) :
-      ∀ t : Term, reg t = true → kore c vars t = koreR vars t
+      ∀ t : Term, reg t = true → kore c vars t = koreR c.registryNames vars t
     | .var i, _ => by rw [kore, koreR, srtOf_reg c (getD_reg hv i)]
     | .app f ts, ht => by
       simp only [reg, Bool.and_eq_true, decide_eq_true_eq] at ht
       rw [kore, koreR, koreList_reg c hv ts ht.2,
-        symApp_noInst (by rw [symName_reg c ht.1]; exact Faithful.regSym_noInst_irs ht.1), symName_reg c ht.1]
+        symApp_noInst (registry_noInst c ht.1), symName_reg c ht.1]
     | .dv s lit, ht => by
       simp only [reg, decide_eq_true_eq] at ht
       rw [kore, koreR, srtOf_reg c ht]
@@ -465,7 +514,7 @@ mutual
     | .as _ _, ht => by simp [reg] at ht
   termination_by structural t => t
   theorem koreList_reg (c : Semantics) {vars : Vars} (hv : ∀ p ∈ vars, p.2 < nRegSorts) :
-      ∀ ts : List Term, regList ts = true → koreList c vars ts = koreRList vars ts
+      ∀ ts : List Term, regList ts = true → koreList c vars ts = koreRList c.registryNames vars ts
     | [], _ => by rw [koreList, koreRList]
     | t :: ts, ht => by
       simp only [regList, Bool.and_eq_true] at ht
@@ -476,22 +525,22 @@ end
 namespace Eqn
 
 /-- `pattern` with the registry's names. -/
-def patR (E : Eqn) : Kore.Pattern :=
+def patR (E : Eqn) (names : RegistryNames) : Kore.Pattern :=
   .implies KoreAML.R
     (match E.req with
       | none => .top KoreAML.R
-      | some q => .equals (regSrtK Srt.bool) KoreAML.R (koreR E.vars q) (.dv (regSrtK Srt.bool) "true"))
-    (.equals (regSrtK E.s) KoreAML.R (koreR E.vars E.lhs)
-      (.and (regSrtK E.s) [koreR E.vars E.rhs, .top (regSrtK E.s)]))
+      | some q => .equals (names.srt Srt.bool) KoreAML.R (koreR names E.vars q) (.dv (names.srt Srt.bool) "true"))
+    (.equals (names.srt E.s) KoreAML.R (koreR names E.vars E.lhs)
+      (.and (names.srt E.s) [koreR names E.vars E.rhs, .top (names.srt E.s)]))
 
 /-- The equation is over the registry's symbols and sorts, and each of its variables is free in
 its pattern. -/
-def regular (E : Eqn) : Bool :=
+def regular (E : Eqn) (names : RegistryNames) : Bool :=
   decide (E.s < nRegSorts) && E.vars.all (fun p => decide (p.2 < nRegSorts)) &&
   reg E.lhs && reg E.rhs && (match E.req with | none => true | some q => reg q) &&
-  E.vars.all (fun p => (KoreAML.freeOf [] E.patR).contains (.evar p.1 (regSrtK p.2)))
+  E.vars.all (fun p => (KoreAML.freeOf [] (E.patR names)).contains (.evar p.1 (names.srt p.2)))
 
-theorem pattern_reg (c : Semantics) {E : Eqn} (hr : E.regular = true) : E.pattern c = E.patR := by
+theorem pattern_reg (c : Semantics) {E : Eqn} (hr : E.regular c.registryNames = true) : E.pattern c = E.patR c.registryNames := by
   simp only [regular, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hr
   obtain ⟨⟨⟨⟨⟨hs, hv⟩, hl⟩, hrr⟩, hq⟩, -⟩ := hr
   unfold pattern patR premise
@@ -506,9 +555,9 @@ theorem pattern_reg (c : Semantics) {E : Eqn} (hr : E.regular = true) : E.patter
 end Eqn
 
 /-- `Eqn.entailed` for an equation over the registry's names: the axiom's pattern is compared
-with a pattern that does not depend on the semantics. -/
-theorem Eqn.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : Eqn) (hr : E.regular = true)
-    (ht : E.typed c = true) (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR)
+with the registry slots rendered in the target semantics. -/
+theorem Eqn.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : Eqn) (hr : E.regular c.registryNames = true)
+    (ht : E.typed c = true) (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   refine Eqn.entailed h E ht hE ad (hp.trans (Eqn.pattern_reg c hr).symm) hsv (fun i hi => ?_)
   have hr' := hr

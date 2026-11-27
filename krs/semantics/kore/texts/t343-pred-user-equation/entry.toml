@@ -1,5 +1,6 @@
 id = "t343-pred-user-equation"
 kind = "text"
+family = "sorts"
 subject = "A rule of the text for the predicate K generates for its sort Foo, isFoo(pair(_, _)) => true, with Foo ::= \"a\" | pair(Foo, Foo): what the rule states beside the generated equations, and whether the text has a model."
 origin = "kcore-spec fixture rdr-pred-rule"
 rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t280-user-is-predicate"]
