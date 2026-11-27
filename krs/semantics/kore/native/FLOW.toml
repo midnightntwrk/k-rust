@@ -162,6 +162,20 @@ cites = "kk:t440-hookless-token-dv"
 ticket = "KK-WAVE0-S2-DV"
 reason = "whether two hookless literals of different strings are different elements is t440's open point, so the guard does not hold on its own and the strict end is open on t440; kore.k's gate answers the \\dv's construct ticket first"
 
+# The malformed program n16-map-two-frames's point, carried by a control: a rewrite axiom whose left
+# side is a Map pattern of two frame variables, a(concat(M1, M2)) => b(M1), at the map 1 |-> 2,
+# 3 |-> 4. The text is valid and its end is the four finals over every split of the map
+# (kk:t38-collection-patterns [ruling.kore] (3)); kore.k's gate answers the construct ticket of a
+# hooked symbol in a left side (TICKETS.toml, KK-WAVE0-S2-HOOK-LHS) at concat, a run's answer when
+# written.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c270-n16-map-two-frames/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LHS\\\"\",\"String\"))" } }] }
+cites = "kk:t38-collection-patterns"
+ticket = "KK-WAVE0-S2-HOOK-LHS"
+reason = "statement (3) of the ruling.kore: a Map pattern of two frames is a valid pattern and denotes every split of the map into two disjoint maps, so a(1 |-> 2 3 |-> 4) has four final successors b(.Map), b(1 |-> 2), b(3 |-> 4) and b(1 |-> 2 3 |-> 4); by (4) an executor that does not match several frames answers unsupported, never refused; kore.k answers the ticket of a hooked symbol in a left side at concat"
+
 # t35's idempotency axiom under \implies{R}(\top{R}(), ..) (KERR): not of the erratum's form, so it
 # stays, and the theory has no model by kk:t35-set-concat-overlap (3) and (4). kore.k answers the
 # interim ticket of a collection hook a sentence applies at the start's application of cat
