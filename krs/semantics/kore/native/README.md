@@ -303,6 +303,7 @@ From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`,
   - **One way:** a symbol is injective.
 
   A fact holds where the text writes its sentence, in the kompiled forms the entries quote (t397 basis kore.txt:47; t396 basis kore.txt:16-17, 23). These sentences are facts, never rules. A sentence states what it states whatever the attributes carry (t396 reason (3)).
+  Beside the written sentences, two attributes state a fact by the registry's decided defaults (KDEFAULTS, (d) "The decided defaults"; kore.k section 3): `injective{}()` gives its symbol one value and no one-way fact (`kk:t493-injective-attribute-alone`'s unique-output: `injectiveOneValue`, `injectiveOneWay` false), and `total{}()` on a symbol without `function{}()` gives each application at least one value, read only where `\ceil` or an empty side asks existence, never as one value (`kk:t464-total-attribute-alone`'s at-least-one: `totalAtLeastOne`).
   Where a needed fact is not written:
   - symbols carrying `constructor{}()` meet `kk:t396-ctor-attribute-alone`'s point (apart, one way);
   - a symbol carrying `functional{}()` meets `kk:t397-functional-attribute-alone`'s point (one value);
