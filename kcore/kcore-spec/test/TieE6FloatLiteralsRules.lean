@@ -279,7 +279,8 @@ theorem rules_from_text_infinity (H : HookParams) :
   simp only [Option.any_eq_true, beq_iff_eq] at h
   obtain ⟨v, hl, hr⟩ := h
   exact rule_from_text_of_denotes H row (List.mem_filter.mp hm).1 ad ha it hi hT
-    (InfinityLiteral.same_denotation hI (s := "SortFloat") (by decide +kernel) (by decide +kernel) hl hr)
+    (InfinityLiteral.same_denotation hI (s := "SortFloat") (by decide +kernel)
+      (ClosureEntail.memD_iff.mp (by decide +kernel)) hl hr)
 
 -- Check the executable certificate on the rule items built by the reader.
 #eval show IO Unit from do
