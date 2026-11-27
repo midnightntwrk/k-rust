@@ -376,10 +376,11 @@ theorem appE_symP {n : String} {k : CtorSig} {P : List Elem}
 
 /-! ## `ite` at a sort -/
 
-theorem kIte_name : c.symName kIte = "Lblite" := by
+theorem kIte_name (h : "Lblite" ∉ c.symNames) : c.symName kIte = "Lblite" := by
   unfold Semantics.symName
   rw [if_pos (by decide)]
-  decide
+  change registrySpelling c.symNames "Lblite" = "Lblite"
+  simp [registrySpelling, h]
 
 /-- Where no symbol of `kernelSyms` is an instance at the head `n`, `n` applied to a sort resolves
 to none. -/

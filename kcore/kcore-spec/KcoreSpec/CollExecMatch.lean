@@ -36,6 +36,16 @@ open KCore Exec GroundTerm
 
 variable {c : Semantics}
 
+/-- Both syntactic routes to a singleton pass the same child and incoming
+bindings to the recursive collection matcher. -/
+theorem cmatchP_inject {rows : List CellCollection.Row} {a b : Srt} {w : GroundTerm}
+    (H : CellCollection.Admitted c rows) (tr : CellCollection.Trans c)
+    (ab : (a,b) ∈ c.subsorts) (hw : CellCollection.sortOf c rows w = some a)
+    (vars : List Srt) (n : Nat) (σ : Subst) (p : Term) :
+    cmatchP c vars (n+1) σ (.inj a b p) (CellCollection.inject c rows a b w) rows =
+      cmatchP c vars n σ p w rows := by
+  simp only [cmatchP, projectPattern_inject H tr ab hw]
+
 /-! ## What a collection pattern symbol builds -/
 
 /-- The library's collection symbol of each kind and role. -/
@@ -208,7 +218,7 @@ theorem ovlArgs_complete (H : OvlLaws.OvlHyp c) {f : Sym} {o : OvlSig} (ho : c.l
   unfold ovlArgs
   rw [ho, hraw]
   unfold OvlLaws.KnownSig at hkh
-  simp only [hkh, Option.map_some, hv]
+  simpa [hkh] using hv.symm
 
 /-- A symbol with a role denotes, at its arguments' values, what its role builds. -/
 theorem roleVal (hc : MatchCtxO c) {σ : Subst} {g : Sym} {ps : List Term} {v : GroundTerm}
@@ -869,7 +879,7 @@ mutual
         | zero => simp [readyP] at hr
         | succ m' => exact ⟨m', rfl⟩
       simp only [readyP] at hr
-      obtain ⟨-, ht', rfl⟩ := sortOfTerm_inj.mp ht
+      obtain ⟨hab, ht', rfl⟩ := sortOfTerm_inj.mp ht
       have hn' : 8 * termSize p ≤ n := by simp [termSize] at hn; omega
       cases hp with
       | inj hw =>
@@ -877,16 +887,7 @@ mutual
         obtain ⟨σ', hm, hx', hx'', hb⟩ := cmatchP_complete hc hτ n m' hn' hr hw ht' hx
         have hsw := Det.patVal_sortedAllO hc hτ hw ht'
         refine ⟨σ', ?_, hx', hx'', by simpa [varOccs] using hb⟩
-        cases w with
-        | inj a' y u =>
-          obtain ⟨-, -, -, rfl⟩ := sortOf_inj.mp hsw
-          simp only [cmatchP, injNormal, beq_self_eq_true, ↓reduceIte]
-          split <;> simp [hm]
-        | ctor _ _ => simp [cmatchP, injNormal, hm]
-        | dv _ _ => simp [cmatchP, injNormal, hm]
-        | map _ _ => simp [cmatchP, injNormal, hm]
-        | set _ _ => simp [cmatchP, injNormal, hm]
-        | list _ _ => simp [cmatchP, injNormal, hm]
+        simpa [cmatchP, CellCollection.inject, projectPattern_nil_injNormal hc.irrefl hab hsw] using hm
     | n + 1, m, σ, .as p i, v, s, hn, hr, hp, ht, hx => by
       obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := by
         cases m with
@@ -1189,7 +1190,7 @@ theorem cmatch_complete (hc : MatchCtxO c) {vars : List Srt} {τ : Subst} {ps : 
   refine ⟨σ', ?_, fun i hi => hag i (hcov i hi)⟩
   unfold cmatch
   refine List.mem_filter.mpr ⟨hm, ?_⟩
-  rw [wellSorted_iff.mpr (wellSorted_of_below hτ hx' hb' hcov), patEvals_congr ps hag,
+  rw [← wellSorted, wellSorted_iff.mpr (wellSorted_of_below hτ hx' hb' hcov), patEvals_congr ps hag,
     patEvals_complete hc hpv]
   simp [sameL_iff]
 

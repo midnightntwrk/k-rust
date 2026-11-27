@@ -358,10 +358,18 @@ include F
 
 omit [Inhabited M] in
 theorem boolDen_of_sig : BoolDen I := by
+  obtain ⟨s, hs, hn⟩ := numbered_named_bool (c := c)
+  obtain ⟨β, hβ, hβd⟩ := F.sort hs
+  refine ⟨β, hβ, fun e a => ?_⟩
+  have := hβd [] e a
+  rwa [srtOf, hn, Faithful.trSort_srt] at this
+
+omit [Inhabited M] in
+theorem regBoolDen_of_sig : BoolDen I (regBoolP c) := by
   obtain ⟨β, hβ, hβd⟩ := F.sort (Faithful.bool_numbered (c := c))
   refine ⟨β, hβ, fun e a => ?_⟩
   have := hβd [] e a
-  rwa [srtOf, Faithful.sortName_bool, Faithful.trSort_srt] at this
+  rwa [srtOf, Faithful.trSort_srt] at this
 
 omit [Inhabited M] in
 /-- A conjunction of conditions, at an element of the sort variable's sort, holds where each does. -/
@@ -391,12 +399,13 @@ theorem condKore_ceil_sig {s : Srt} {σ : M} {t : Term}
 /-- `b = true` at an element of the sort variable's sort: b agrees with `true` on Bool. -/
 theorem condKore_isTrue_sig {b : Term} (hr : IsSort I (e.evalEvar (tbl.ev (sortVarKey Rv))))
     (hm : Inh I (e.evalEvar (tbl.ev (sortVarKey Rv))) m) :
-    (tr ⟨tbl, []⟩ (Cond.kore c vs R (Parse.isTrueC b))).interpret I e m ↔ EqTrue I e (tr ⟨tbl, []⟩ (Term.kore c vs b)) := by
-  obtain ⟨β, hβ, hβd⟩ := boolDen_of_sig F
+    (tr ⟨tbl, []⟩ (Cond.kore c vs R (Parse.isTrueC b))).interpret I e m ↔ EqTrue I e (tr ⟨tbl, []⟩ (Term.kore c vs b)) (regBoolP c) := by
+  obtain ⟨β, hβ, hβd⟩ := regBoolDen_of_sig F
   have hT : tr ⟨tbl, []⟩ (Cond.kore c vs R (Parse.isTrueC b)) =
-      sEquals boolP (.evar (tbl.ev (sortVarKey Rv))) (tr ⟨tbl, []⟩ (Term.kore c vs b)) trueP := by
+      sEquals (regBoolP c) (.evar (tbl.ev (sortVarKey Rv))) (tr ⟨tbl, []⟩ (Term.kore c vs b))
+        (sym (.dv "true") ⬝ regBoolP c) := by
     rw [Parse.isTrueC, Cond.kore, tr, ← TieFRRead.trSort_R, tr_boolT]
-    simp only [srtOf, Faithful.sortName_bool, Faithful.trSort_srt]
+    simp only [srtOf, Faithful.trSort_srt]
     rfl
   rw [hT, interp_sEquals F.defOK F.ceilDef (hβd e) (fun _ => interp_evar) hβ hr]
   unfold EqTrue
@@ -546,7 +555,7 @@ include F
 its sort σ where its Bool terms agree with `true` (`ens_reading`); and the pairing of the
 alternatives with the kept ones decided on the literal (`altsTrOK`, `all2_of_altsTrOK`). What is
 left is `TightSem` (`tightSem_of_ops`) and that the alternatives lie in σ (`inSort_of_terms_sig`). -/
-theorem readings_of_frT_sig {N : Parse.Names} {eq : Parse.RawEqn} {z : List Clause × List KoreAML.Var}
+theorem readings_of_frT_sig (hn : c.sortName Srt.bool = "Bool") {N : Parse.Names} {eq : Parse.RawEqn} {z : List Clause × List KoreAML.Var}
     {al : List String} {tbl tblT : VarTable} {vs : List KoreAML.Var} {s : Srt} {xs : List (Term × List Term)}
     {ws : List KoreAML.P} {σ : M} {prem : KoreAML.P} {en : Kore.Pattern} {bs : List Kore.Pattern}
     (hrd : Parse.frRead N eq = .ok (some z))
@@ -565,7 +574,7 @@ theorem readings_of_frT_sig {N : Parse.Names} {eq : Parse.RawEqn} {z : List Clau
   rw [tr_aliasFree tblT al _ hal, tr_aliasFree tblT al _ hal']
   exact readings_of_fr_sig F (Ens := fun e => ∀ b ∈ bs, EqTrue I e (tr ⟨tblT, []⟩ b)) hrd hr hσ hσS hin hT
     (fun e _ _ a ha => ens_reading F.defOK F.ceilDef (boolDen_of_sig F) hE hES hσS e a ha)
-    (all2_of_altsTrOK hok)
+    (all2_of_altsTrOK hn hok)
 
 end
 

@@ -212,7 +212,13 @@ class Points(unittest.TestCase):
         self.assertEqual(check.readings_of_point(e, 'third'), [])
 
     def test_tagged_entry_passes(self):
-        self.assertEqual(check.points_faults(pointed(OWN, [FIRST, SECOND], extra=['joint'])), [])
+        self.assertEqual(check.points_faults(pointed(OWN, [FIRST, SECOND])), [])
+
+    def test_reading_of_no_point_is_a_fault(self):
+        # every reading of an entry of several points names its points (k-rust-a8, 2026-11-28)
+        faults = check.points_faults(pointed(OWN, [FIRST, SECOND], extra=['joint']))
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn('reading[5] has no points at an entry of several points', faults[0])
 
     def test_plain_reading_default_of_its_point(self):
         tables = [single('first-special', 'first-a', 'first'), single('second-special', 'rest', 'second')]

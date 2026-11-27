@@ -983,12 +983,18 @@ fn search_graph_using(
 /// The reading of a request's own out-of-range literals (`SearchOptions::request_literals`,
 /// `crate::literal`), noted for the run's record, as the diagnostics every initial state starts
 /// with: every path reads them. `None` in strict mode, where every initial state answers
-/// `open(mint-literal-out-of-range)` instead ([`open_initial_state`]).
+/// `open(mint-literal-out-of-range)` instead ([`open_initial_state`]). The readings `definition`'s
+/// load rests on (`BackendDefinition::load_readings`) are noted with them, so every path carries
+/// those too; a strict search takes none of them here and still explores, stopping only at a
+/// step that rests on one (`open_point::rests_on_load_reading`).
 fn request_literal_readings(
+    definition: &BackendDefinition,
     literals: &[std::sync::Arc<str>],
 ) -> Option<Vec<crate::diagnostic::BackendDiagnostic>> {
-    let (read, facts) =
-        crate::path_facts::collect(|| crate::literal::note_request_literals(literals));
+    let (read, facts) = crate::path_facts::collect(|| {
+        crate::open_point::note_load_readings(definition.load_readings());
+        crate::literal::note_request_literals(literals)
+    });
     read.then(|| crate::path_facts::diagnostics(&facts.all()))
 }
 
@@ -1066,7 +1072,7 @@ fn search_graph_collecting(
     let initial_count = initial.len();
     let mut initial_without_instance = 0;
     let mut pending = SearchFrontier::with_capacity(initial.len());
-    let request_readings = request_literal_readings(&options.request_literals);
+    let request_readings = request_literal_readings(definition, &options.request_literals);
     // Invariant: `pending` holds, in input order, the initial states without a surviving macro or
     // alias symbol, and `incomplete` one entry per other initial state.
     for pattern in initial {
@@ -2288,7 +2294,7 @@ fn search_paths_collecting(
 
     // The state keys this search has met, numbered: a path's `visited` holds the numbers.
     let mut state_keys = StateKeyIds::default();
-    let request_readings = request_literal_readings(&options.request_literals);
+    let request_readings = request_literal_readings(definition, &options.request_literals);
     let mut initial = PathSearchState {
         state: SearchState {
             pattern: initial,

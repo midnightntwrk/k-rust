@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c172-nomodel-t409-pair (README.md, "Controls";
+# NOMODEL, k-rust-a8's ruling (3) of 2026-11-28): the module whose theory is read, the end, and the
+# argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C172-NOMODEL-T409-PAIR"
+argument = '''
+The text: native/controls/c170-nomodel-t396-unit-ctor's, one sort S, e of no argument carrying
+constructor{}(), c of (S, S) to S carrying constructor{}() and unit{}(e()); and two rewrite axioms
+at S, r1: e => e with priority{}("-1"), and r2: e => e with no priority mark. The start is c(e, e).
+No model. c170's argument holds word for word: under kk:t396-ctor-attribute-alone's registry
+default constructors-for-sort no element is both a c-term's and e()'s, while the unit law of
+kk:t100-ctor-unit [ruling.kore] (2) puts every element u of e() in c(u, u1) for some u1 of e() (t100
+[ruling.kore] (3)'s steps). That argument reads no rewrite axiom, and a theory with more sentences
+than one that has no model has none either: the two rules give the theory no model. The no model is
+ruled by kk:t100-ctor-unit, a settled entry: the end is nomodel("kk:t100-ctor-unit").
+Why t409 does not bear. kk:t409-priority-not-numeral's readings give r1 different numbers, which
+change the priority order of r1 and r2 and so which rule the step at S tries first (t409
+[ruling.kore], "Where it bears"); each reading adds its hypothesis to a theory that has no model,
+and each such theory has none. Two assignments differing at t409 then give the same end (../SCHEMA.md
+2.3, "Where a point bears": both fix no list of patterns in no model, and nomodel is ruled under
+every reading), so the end names no open point.
+What kore.k reads. The no-model check (kore.k section 3, "no model under the unit law", case (a))
+reads the facts and the attributes, never the rules, and runs before prepare (NOMODEL, ruling (3)):
+nomodel("kk:t100-ctor-unit"). Before ruling (3) prepare ran first, met the t409 pair at S (badBears)
+and answered open(t409), which this control refuses.
+'''
+
+[[end]]
+defaults = {constructor-attribute-meaning = "constructors-for-sort"}
+nomodel = "kk:t100-ctor-unit"

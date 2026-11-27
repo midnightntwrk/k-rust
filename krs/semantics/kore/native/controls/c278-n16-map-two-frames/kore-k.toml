@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c278-n16-map-two-frames.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: KItem declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem
+#   declared at (KItem, KItem); unit, elem and concat by their MAP hooks at the library's signature, as in
+#   c64-c1-map-lookup-disjoint; constants a and b of one argument at M, of sort S; the one-value axioms of
+#   every a-term and every b-term; a's no-confusion axiom a(X) /\ a(Y) -> a(X /\ Y); the apart axiom
+#   \not(\and(a(X0), b(Y0))); and the rewrite axiom a(concat(M1, M2)) => b(M1), M1 and M2 element
+#   variables of M. The start is a(concat(elem(1, 2), elem(3, 4))).
+#   The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c64; \dv{KItem}("1") to
+#   ("4") are the integers 1 to 4, one element each, pairwise apart (kk:t405-hook-attribute [ruling.kore]
+#   (3)).
+#   The start. elem(1, 2) and elem(3, 4) are the maps of the pairs 1 |-> 2 and 3 |-> 4
+#   (kk:t34-collection-values); their keys 1 and 3 are apart, so concat gives m, the map of both pairs
+#   (kk:t36-map-concat [ruling.kore] (3)), and the start is a(m), one element by a's one-value axiom.
+#   The text is valid: concat(M1, M2) is an application of concat to two patterns of its argument sort M
+#   (kore-syntax.md:325-327), and no condition of validity bounds the frame variables of a pattern. So
+#   no entry gives it a refused end.
+#   The match. The rewrite axiom holds at every valuation of M1 and M2, and at each it gives every element
+#   its left side denotes a successor among those its right side denotes (kk:t38-collection-patterns
+#   [ruling] reason (2)). By a's no-confusion axiom, a(concat(M1, M2)) denotes a(m) exactly where
+#   concat(M1, M2) denotes m. By kk:t38-collection-patterns [ruling.kore] (3), which rests on
+#   kk:t34-collection-values [ruling.kore] (3) and kk:t36-map-concat [ruling.kore] (2) and (3), that is
+#   exactly where M1 is a sub-map of m and M2 the rest: every split of m into two disjoint maps, 2^2 = 4
+#   of them, M1 = .Map, 1 |-> 2, 3 |-> 4, or m. Where M1 and M2 have a key in common the left side
+#   denotes nothing and the axiom states nothing there.
+#   The step. a(m) has the successors b(.Map), b(1 |-> 2), b(3 |-> 4) and b(m), each one element by b's
+#   one-value axiom, and no other (kk:t02-step-successors [ruling.kore] (2) and (3)). The four are four
+#   elements: four different maps (kk:t34-collection-values [ruling.kore] (3)) under b, though no
+#   sentence needs it, since an end is a list of patterns compared by meaning. No b-term is an a-term by
+#   the apart axiom, so no rule applies to any of them, and each is final (kk:t06-final-configuration).
+#   The end: the finals b(.Map), b(1 |-> 2), b(3 |-> 4) and b(m), each in ../SCHEMA.md 2.3's normal form
+#   of a library collection (a convention, not a ruling): .Map stands as unit, and m as
+#   concat(elem(1, 2), elem(3, 4)), its operands in the order of their first difference, the code
+#   points of the keys' \dv strings, "1" before "3". No unsettled entry bears: unit and elem are one
+#   element each by their hooks (kk:t405-hook-attribute [ruling] (A)), a and b by their written
+#   sentences, a's injectivity by its written sentence, and every right side has a value, so
+#   kk:t03-applied-rule-blocks's point is not met. The end is the same in every model.
+#   kore.k answers unsupported("KK-WAVE0-S2-HOOK-LHS") here today, at concat in the rewrite axiom's left
+#   side: it does not match a Map pattern. That is stated apart, as this program's expectation waiver in
+#   native/FLOW.toml, not here. The malformed program n16 expected refused(colFrames) of the same
+#   pattern; nothing makes the text invalid, so an executor that does not match several frames answers
+#   unsupported with a ticket, never refused (kk:t38-collection-patterns [ruling.kore] (4)).
+
+[inputs]
+DEF = { "$file" = "c278-n16-map-two-frames.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C278-N16-MAP-TWO-FRAMES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblunit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`_Set_`(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`_Set_`(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

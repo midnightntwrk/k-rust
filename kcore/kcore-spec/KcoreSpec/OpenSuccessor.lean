@@ -178,13 +178,12 @@ end
 theorem tr_reqPat_congr [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {vs : List KoreAML.Var} {tbl tbl' : VarTable}
     {e e' : Valuation M} {t : Term}
     (h : ∀ i ∈ varOccs t, e.evalEvar (tbl.ev (keyAt vs i)) = e'.evalEvar (tbl'.ev (keyAt vs i))) (m : M) :
-    (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (some (Term.kore c vs t)))).interpret I e m ↔
-      (KoreAML.tr ⟨tbl', []⟩ (reqPat (srtOf c topCellSort) (some (Term.kore c vs t)))).interpret I e' m := by
+    (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (some (Term.kore c vs t)))).interpret I e m ↔
+      (KoreAML.tr ⟨tbl', []⟩ (reqPat c (srtOf c topCellSort) (some (Term.kore c vs t)))).interpret I e' m := by
   have hD := defOK hI
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
   obtain ⟨σC, hσC1, hσC2⟩ := sortSing hI (top_numbered (c := c))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   simp only [reqPat]
   rw [KoreAML.tr, KoreAML.tr,
     KoreAML.interp_sEquals hD hc (by rw [trSort_srt]; exact hσB1) (by unfold srtOf; rw [trSort_srt]; exact hσC1)
@@ -292,7 +291,7 @@ theorem cond_not_refuted_at (h : c.coreOK = true) (hI : I ⊧ᴵP Γc c) {r : Ru
     (hin : ∀ i < r.vars.length, i ∈ r.condVars → InS I (c.sortName (r.vars.getD i 0))
       (e.evalEvar (tbl.ev (keyAt (canonVars c r.vars) i))))
     {t : Term} (ht : r.req = some t) {m : M}
-    (hm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (some (Term.kore c (canonVars c r.vars) t)))).interpret
+    (hm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (some (Term.kore c (canonVars c r.vars) t)))).interpret
       I e m) :
     ¬ r.Refuted c := by
   intro href
@@ -312,7 +311,7 @@ theorem cond_not_refuted_at (h : c.coreOK = true) (hI : I ⊧ᴵP Γc c) {r : Ru
   have hbs : l.filterMap (vs[·]?) = l.map (vs.getD · default) :=
     filterMap_getElem?_of_lt vs l (fun i hi => by rw [canonVars_length]; exact hl i hi)
   have hK : r.condK c = KoreAML.existsAll C ((l.map (vs.getD · default)).map KoreAML.Var.kore)
-      (.and C [reqPat C (some (Term.kore c vs t))]) := by
+      (.and C [reqPat c C (some (Term.kore c vs t))]) := by
     unfold Rule.condK
     rw [← hbs]
     simp [ht, hpre, Cond.conj, Cond.isTop, vs, l, C]
@@ -348,7 +347,7 @@ theorem cond_not_refuted_at (h : c.coreOK = true) (hI : I ⊧ᴵP Γc c) {r : Ru
     show InS I _ (e'.evalEvar (tbl2.ev (canonKey c r.vars i)))
     rw [moveV_at hkeys2 (hl i hil) hil]
     exact hin i (hl i hil) (by simpa using (List.mem_filter.mp hil).2)
-  · show (KoreAML.tr ⟨tbl2, []⟩ (.and C [reqPat C (some (Term.kore c vs t))])).interpret I e' m
+  · show (KoreAML.tr ⟨tbl2, []⟩ (.and C [reqPat c C (some (Term.kore c vs t))])).interpret I e' m
     rw [KoreAML.tr]
     simp only [KoreAML.trAndList]
     exact (tr_reqPat_congr hIΓ (fun i hi => moveV_at hkeys2 (hlt i hi)
@@ -360,7 +359,7 @@ theorem cond_not_refuted (h : c.coreOK = true) (hI : I ⊧ᴵP Γc c) {r : Rule}
     (hin : ∀ i < r.vars.length, InS I (c.sortName (r.vars.getD i 0))
       (e.evalEvar (tbl.ev (keyAt (canonVars c r.vars) i))))
     {t : Term} (ht : r.req = some t) {m : M}
-    (hm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (some (Term.kore c (canonVars c r.vars) t)))).interpret
+    (hm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (some (Term.kore c (canonVars c r.vars) t)))).interpret
       I e m) :
     ¬ r.Refuted c :=
   cond_not_refuted_at h hI hs hpre (fun i hi _ => hin i hi) ht hm

@@ -1,0 +1,132 @@
+kore-exec: [100150] Debug (DebugAppliedLabeledRewriteRule):
+    The rule with label [  ] at location: /artifacts/worktrees/k-rust-q-hookprobe/crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.k:89:8-89:105 was applied
+    on configuration:
+      \and{SortGeneratedTopCell{}}(
+          /* term: */
+          Lbl'-LT-'generatedTop'-GT-'{}(
+              Lbl'-LT-'k'-GT-'{}(
+                  kseq{}(
+                      /* Inj: */ inj{SortPgm{}, SortKItem{}}(
+                          Lblpc'Unds'EVIDENCE-PROBES-SYNTAX'Unds'Pgm{}()
+                      ),
+                      dotk{}()
+                  )
+              ),
+              Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+          ),
+      \and{SortGeneratedTopCell{}}(
+          /* predicate: */
+          \top{SortGeneratedTopCell{}}(),
+          /* substitution: */
+          \top{SortGeneratedTopCell{}}()
+      ))
+kore-exec: [106455] Debug (DebugAppliedLabeledRewriteRule):
+    The rule with label [ EVIDENCE-PROBES-HASKELL.remaining-cases ] at location: /artifacts/worktrees/k-rust-q-hookprobe/crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.k:91:27-91:115 was applied
+    on configuration:
+      \and{SortGeneratedTopCell{}}(
+          /* term: */
+          Lbl'-LT-'generatedTop'-GT-'{}(
+              Lbl'-LT-'k'-GT-'{}(
+                  kseq{}(
+                      /* Inj: */ inj{SortList{}, SortKItem{}}(
+                          /* InternalList: */ Lbl'Unds'List'Unds'{}(
+                              LblListItem{}(
+                                  /* Inj: */ inj{SortInt{}, SortKItem{}}(
+                                      \dv{SortInt{}}("-1")
+                                  )
+                              ),
+                          Lbl'Unds'List'Unds'{}(
+                              LblListItem{}(
+                                  /* Inj: */ inj{SortInt{}, SortKItem{}}(
+                                      \dv{SortInt{}}("0")
+                                  )
+                              ),
+                          Lbl'Unds'List'Unds'{}(
+                              LblListItem{}(
+                                  /* Inj: */ inj{SortInt{}, SortKItem{}}(
+                                      \dv{SortInt{}}("0")
+                                  )
+                              ),
+                          Lbl'Unds'List'Unds'{}(
+                              LblListItem{}(
+                                  /* Inj: */ inj{SortString{}, SortKItem{}}(
+                                      \dv{SortString{}}("-101")
+                                  )
+                              ),
+                          Lbl'Unds'List'Unds'{}(
+                              LblListItem{}(
+                                  /* Inj: */ inj{SortString{}, SortKItem{}}(
+                                      \dv{SortString{}}("ff")
+                                  )
+                              ),
+                          Lbl'Unds'List'Unds'{}(
+                              LblListItem{}(
+                                  /* Inj: */ inj{SortInt{}, SortKItem{}}(
+                                      \dv{SortInt{}}("-2")
+                                  )
+                              ),
+                          Lbl'Unds'List'Unds'{}(
+                              LblListItem{}(
+                                  /* Inj: */ inj{SortInt{}, SortKItem{}}(
+                                      \dv{SortInt{}}("2")
+                                  )
+                              ),
+                          Lbl'Unds'List'Unds'{}(
+                              LblListItem{}(
+                                  LblnoValue'LParUndsRParUnds'EVIDENCE-PROBES-HASKELL'Unds'KItem'Unds'Int{}(
+                                      \dv{SortInt{}}("35")
+                                  )
+                              ),
+                              LblListItem{}(
+                                  LblnoValue'LParUndsRParUnds'EVIDENCE-PROBES-HASKELL'Unds'KItem'Unds'Int{}(
+                                      \dv{SortInt{}}("37")
+                                  )
+                              )
+                          ))))))))
+                      ),
+                      kseq{}(
+                          LblcheckRemaining'Unds'EVIDENCE-PROBES-HASKELL'Unds'KItem{}(),
+                          dotk{}()
+                      )
+                  )
+              ),
+              Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+          ),
+      \and{SortGeneratedTopCell{}}(
+          /* predicate: */
+          \top{SortGeneratedTopCell{}}(),
+          /* substitution: */
+          \top{SortGeneratedTopCell{}}()
+      ))
+kore-exec: [113027] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblrfindString'LParUndsCommUndsCommUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String'Unds'String'Unds'Int{}
+    declared with attribute
+        hook{}("STRING.rfind")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblrfindString'LParUndsCommUndsCommUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String'Unds'String'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblrfindString'LParUndsCommUndsCommUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String'Unds'String'Unds'Int{}
+declared with attribute
+    hook{}("STRING.rfind")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblrfindString'LParUndsCommUndsCommUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String'Unds'String'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec 
+/tmp/q-hookprobe.Ji5otu8S/evidence-probes-haskell/haskellDefinition.bin 
+--module EVIDENCE-PROBES --pattern 
+/tmp/.krun-2026-11-28-04-57-10-P4bKa6vUYF/tmp.in.E08O4Ot2bx --output 
+/tmp/.krun-2026-11-28-04-57-10-P4bKa6vUYF/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1

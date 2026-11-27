@@ -153,6 +153,9 @@ pub(crate) struct Switches {
     /// Conditions: refute a conjunction when one case of its disjunctions is contradictory,
     /// instead of every case.
     pub(crate) misread_disjunction: bool,
+    /// Conditions: do not read the conditions as written, before simplification, for
+    /// complementary guards.
+    pub(crate) drop_guards_as_written: bool,
     /// Conditions: read `INT.min` as at least its operands and `INT.max` as at most them.
     pub(crate) misread_min_max: bool,
     /// Conditions: give each member of an equality class the literal of another class.
@@ -250,6 +253,7 @@ thread_local! {
             misread_range_fact: false,
             defer_without_refutation: false,
             misread_disjunction: false,
+            drop_guards_as_written: false,
             misread_min_max: false,
             misplace_class_literal: false,
             misread_equals_definedness: false,

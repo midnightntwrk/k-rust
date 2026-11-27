@@ -103,9 +103,9 @@ theorem fnBitRange_holds {c : Semantics} (hs : c.shapesOK = true) : fnBitRange.H
     Int.one_mul, hv_intEMod (c := c) (brv_pow_ne l.toNat), bitRangeVal]
 
 theorem fnBitRange_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnBitRange.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnBitRange.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnBitRange (by decide) (by rfl) (fnBitRange_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnBitRange (by decide_registry c) (by rfl) (fnBitRange_holds hs) ad hp hsv
 
 /-! ## 1440: `signExtendBitRangeInt(I, IDX, LEN) => (bitRangeInt(I, IDX, LEN) +Int (1 <<Int (LEN -Int 1)))
 modInt (1 <<Int LEN) -Int (1 <<Int (LEN -Int 1))` -/
@@ -142,9 +142,9 @@ theorem fnSignExt_holds {c : Semantics} (hs : c.shapesOK = true) : fnSignExt.Hol
     Int.one_mul, hv_intAdd, hv_intEMod (c := c) (brv_pow_ne l.toNat), signExtVal]
 
 theorem fnSignExt_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnSignExt.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnSignExt.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnSignExt (by decide) (by rfl) (fnSignExt_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnSignExt (by decide_registry c) (by rfl) (fnSignExt_holds hs) ad hp hsv
 
 end LibEv
 

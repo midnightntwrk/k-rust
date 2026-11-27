@@ -11,7 +11,7 @@
   sides below agree there and both have none elsewhere.
 
   Each is stated once, over the registry's names: `X_ev` takes any axiom declaration of a text
-  whose pattern is `X.patR`. A rule written with `_` has the variable `_Gen0` in the text; a
+  whose pattern is `X.patR c.registryNames`. A rule written with `_` has the variable `_Gen0` in the text; a
   `comm` rule is the two sentences of its two argument orders.
   - `msUpdConcat` (417): `(K |-> _ M:Map) [ K <- V ] => (K |-> V M)`.
   - `msUpdFresh` (418): `M:Map [ K <- V ] => (K |-> V M) requires notBool (K in_keys(M))`.
@@ -157,9 +157,9 @@ theorem msUpdConcat_holds {c : Semantics} (hs : c.shapesOK = true) : msUpdConcat
   cases hkm : hasKey k m <;> simp [csHv_mapUpdate, cs_insertE_insertE]
 
 theorem msUpdConcat_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msUpdConcat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msUpdConcat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h msUpdConcat (by decide) (by rfl) (msUpdConcat_holds hs) ad hp hsv
+  Eqn.entailed_reg h msUpdConcat (by decide_registry c) (by rfl) (msUpdConcat_holds hs) ad hp hsv
 
 /-! ## 418: `M:Map [ K <- V ] => (K |-> V M) requires notBool (K in_keys(M))` -/
 
@@ -181,9 +181,9 @@ theorem msUpdFresh_holds {c : Semantics} (hs : c.shapesOK = true) : msUpdFresh.H
   · simp [hkm, bool] at hq
 
 theorem msUpdFresh_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msUpdFresh.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msUpdFresh.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h msUpdFresh (by decide) (by rfl) (msUpdFresh_holds hs) ad hp hsv
+  Eqn.entailed_reg h msUpdFresh (by decide_registry c) (by rfl) (msUpdFresh_holds hs) ad hp hsv
 
 /-! ## 419: `M:Map [ K <- _ ] [ K <- V ] => M [ K <- V ]` -/
 
@@ -201,9 +201,9 @@ theorem msUpdUpd_holds {c : Semantics} (hs : c.shapesOK = true) : msUpdUpd.Holds
   cs_eval [hk, hv0, hm, hv, cs_insertE_insertE]
 
 theorem msUpdUpd_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msUpdUpd.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msUpdUpd.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h msUpdUpd (by decide) (by rfl) (msUpdUpd_holds hs) ad hp hsv
+  Eqn.entailed_reg h msUpdUpd (by decide_registry c) (by rfl) (msUpdUpd_holds hs) ad hp hsv
 
 /-! ## 426: `M:Map [ K <- undef ] => M requires notBool (K in_keys(M))` -/
 
@@ -223,9 +223,9 @@ theorem msRemFresh_holds {c : Semantics} (hs : c.shapesOK = true) : msRemFresh.H
   · simp [hkm, bool] at hq
 
 theorem msRemFresh_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msRemFresh.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msRemFresh.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h msRemFresh (by decide) (by rfl) (msRemFresh_holds hs) ad hp hsv
+  Eqn.entailed_reg h msRemFresh (by decide_registry c) (by rfl) (msRemFresh_holds hs) ad hp hsv
 
 /-! ## 434: `(_MAP:Map [ K <- V1 ]) [ K ] => V1` -/
 
@@ -242,9 +242,9 @@ theorem msLookupUpd_holds {c : Semantics} (hs : c.shapesOK = true) : msLookupUpd
   cs_eval [hk, hm, hv, Map.find_insert_self]
 
 theorem msLookupUpd_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msLookupUpd.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msLookupUpd.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h msLookupUpd (by decide) (by rfl) (msLookupUpd_holds hs) ad hp hsv
+  Eqn.entailed_reg h msLookupUpd (by decide_registry c) (by rfl) (msLookupUpd_holds hs) ad hp hsv
 
 /-! ## 439: `(_MAP:Map [ K <- V1 ]) [ K ] orDefault _ => V1` -/
 
@@ -262,9 +262,9 @@ theorem msLookupDefUpd_holds {c : Semantics} (hs : c.shapesOK = true) : msLookup
   cs_eval [hk, hm, hv, hd, Map.find_insert_self, Option.getD_some]
 
 theorem msLookupDefUpd_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msLookupDefUpd.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msLookupDefUpd.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h msLookupDefUpd (by decide) (by rfl) (msLookupDefUpd_holds hs) ad hp hsv
+  Eqn.entailed_reg h msLookupDefUpd (by decide_registry c) (by rfl) (msLookupDefUpd_holds hs) ad hp hsv
 
 /-! ## 441: `.Map [ _ ] orDefault D => D` -/
 
@@ -280,9 +280,9 @@ theorem msLookupDefUnit_holds {c : Semantics} : msLookupDefUnit.Holds c := by
   cs_eval [hk, hd, Map.find_nil, Option.getD_none]
 
 theorem msLookupDefUnit_ev {c : Semantics} (h : c.coreOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msLookupDefUnit.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msLookupDefUnit.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h msLookupDefUnit (by decide) (by rfl) msLookupDefUnit_holds ad hp hsv
+  Eqn.entailed_reg h msLookupDefUnit (by decide_registry c) (by rfl) msLookupDefUnit_holds ad hp hsv
 
 /-! ## 444: `K in_keys(_M [ K <- undef ]) => false` -/
 
@@ -299,9 +299,9 @@ theorem msInKeysRem_holds {c : Semantics} (hs : c.shapesOK = true) : msInKeysRem
   rfl
 
 theorem msInKeysRem_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msInKeysRem.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msInKeysRem.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h msInKeysRem (by decide) (by rfl) (msInKeysRem_holds hs) ad hp hsv
+  Eqn.entailed_reg h msInKeysRem (by decide_registry c) (by rfl) (msInKeysRem_holds hs) ad hp hsv
 
 /-! ## 445: `K in_keys(_M [ K <- _ ]) => true` -/
 
@@ -319,9 +319,9 @@ theorem msInKeysUpd_holds {c : Semantics} (hs : c.shapesOK = true) : msInKeysUpd
   rfl
 
 theorem msInKeysUpd_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msInKeysUpd.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msInKeysUpd.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h msInKeysUpd (by decide) (by rfl) (msInKeysUpd_holds hs) ad hp hsv
+  Eqn.entailed_reg h msInKeysUpd (by decide_registry c) (by rfl) (msInKeysUpd_holds hs) ad hp hsv
 
 /-! ## 835, 836: `S -Set .Set => S`, `.Set -Set _ => .Set` -/
 
@@ -335,9 +335,9 @@ theorem ssDiffUnit_holds {c : Semantics} (hs : c.shapesOK = true) : ssDiffUnit.H
   cs_eval [ha, cs_filter_not_memS_nil]
 
 theorem ssDiffUnit_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssDiffUnit.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssDiffUnit.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h ssDiffUnit (by decide) (by rfl) (ssDiffUnit_holds hs) ad hp hsv
+  Eqn.entailed_reg h ssDiffUnit (by decide_registry c) (by rfl) (ssDiffUnit_holds hs) ad hp hsv
 
 def ssUnitDiff : Eqn :=
   ⟨[("Var'Unds'Gen0", Srt.set)], Srt.set, none, .app setDifference [.app setUnit [], .var 0], .app setUnit []⟩
@@ -349,9 +349,9 @@ theorem ssUnitDiff_holds {c : Semantics} (hs : c.shapesOK = true) : ssUnitDiff.H
   cs_eval [ha, List.filter_nil]
 
 theorem ssUnitDiff_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssUnitDiff.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssUnitDiff.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h ssUnitDiff (by decide) (by rfl) (ssUnitDiff_holds hs) ad hp hsv
+  Eqn.entailed_reg h ssUnitDiff (by decide_registry c) (by rfl) (ssUnitDiff_holds hs) ad hp hsv
 
 /-! ## 854 (`comm`), 855: `S |Set .Set => S`, `.Set |Set S => S`, `S |Set S => S` -/
 
@@ -365,9 +365,9 @@ theorem ssUnionUnit_holds {c : Semantics} (hs : c.shapesOK = true) : ssUnionUnit
   cs_eval [ha, cs_unionS_nil hca]
 
 theorem ssUnionUnit_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssUnionUnit.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssUnionUnit.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h ssUnionUnit (by decide) (by rfl) (ssUnionUnit_holds hs) ad hp hsv
+  Eqn.entailed_reg h ssUnionUnit (by decide_registry c) (by rfl) (ssUnionUnit_holds hs) ad hp hsv
 
 def ssUnitUnion : Eqn :=
   ⟨[("VarS", Srt.set)], Srt.set, none, .app setUnion [.app setUnit [], .var 0], .var 0⟩
@@ -380,9 +380,9 @@ theorem ssUnitUnion_holds {c : Semantics} (hs : c.shapesOK = true) : ssUnitUnion
   rfl
 
 theorem ssUnitUnion_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssUnitUnion.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssUnitUnion.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h ssUnitUnion (by decide) (by rfl) (ssUnitUnion_holds hs) ad hp hsv
+  Eqn.entailed_reg h ssUnitUnion (by decide_registry c) (by rfl) (ssUnitUnion_holds hs) ad hp hsv
 
 def ssUnionSelf : Eqn :=
   ⟨[("VarS", Srt.set)], Srt.set, none, .app setUnion [.var 0, .var 0], .var 0⟩
@@ -394,9 +394,9 @@ theorem ssUnionSelf_holds {c : Semantics} (hs : c.shapesOK = true) : ssUnionSelf
   cs_eval [ha, cs_unionS_self hca]
 
 theorem ssUnionSelf_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssUnionSelf.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssUnionSelf.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h ssUnionSelf (by decide) (by rfl) (ssUnionSelf_holds hs) ad hp hsv
+  Eqn.entailed_reg h ssUnionSelf (by decide_registry c) (by rfl) (ssUnionSelf_holds hs) ad hp hsv
 
 /-! ## 864 (`comm`), 865: `intersectSet(_, .Set) => .Set`, the flip, `intersectSet(S, S) => S` -/
 
@@ -410,9 +410,9 @@ theorem ssInterUnit_holds {c : Semantics} (hs : c.shapesOK = true) : ssInterUnit
   cs_eval [ha, cs_filter_memS_nil]
 
 theorem ssInterUnit_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssInterUnit.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssInterUnit.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h ssInterUnit (by decide) (by rfl) (ssInterUnit_holds hs) ad hp hsv
+  Eqn.entailed_reg h ssInterUnit (by decide_registry c) (by rfl) (ssInterUnit_holds hs) ad hp hsv
 
 def ssUnitInter : Eqn :=
   ⟨[("Var'Unds'Gen0", Srt.set)], Srt.set, none, .app setIntersect [.app setUnit [], .var 0], .app setUnit []⟩
@@ -424,9 +424,9 @@ theorem ssUnitInter_holds {c : Semantics} (hs : c.shapesOK = true) : ssUnitInter
   cs_eval [ha, List.filter_nil]
 
 theorem ssUnitInter_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssUnitInter.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssUnitInter.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h ssUnitInter (by decide) (by rfl) (ssUnitInter_holds hs) ad hp hsv
+  Eqn.entailed_reg h ssUnitInter (by decide_registry c) (by rfl) (ssUnitInter_holds hs) ad hp hsv
 
 def ssInterSelf : Eqn :=
   ⟨[("VarS", Srt.set)], Srt.set, none, .app setIntersect [.var 0, .var 0], .var 0⟩
@@ -438,9 +438,9 @@ theorem ssInterSelf_holds {c : Semantics} (hs : c.shapesOK = true) : ssInterSelf
   cs_eval [ha, cs_filter_memS_self]
 
 theorem ssInterSelf_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssInterSelf.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssInterSelf.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h ssInterSelf (by decide) (by rfl) (ssInterSelf_holds hs) ad hp hsv
+  Eqn.entailed_reg h ssInterSelf (by decide_registry c) (by rfl) (ssInterSelf_holds hs) ad hp hsv
 
 /-! ## 876: `_E in .Set => false` -/
 
@@ -454,9 +454,9 @@ theorem ssInUnit_holds {c : Semantics} : ssInUnit.Holds c := by
   cs_eval [hk, cs_memS_nil]
 
 theorem ssInUnit_ev {c : Semantics} (h : c.coreOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssInUnit.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssInUnit.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  Eqn.entailed_reg h ssInUnit (by decide) (by rfl) ssInUnit_holds ad hp hsv
+  Eqn.entailed_reg h ssInUnit (by decide_registry c) (by rfl) ssInUnit_holds ad hp hsv
 
 /-! ## An equation with an `ensures`
 
@@ -495,20 +495,20 @@ def Holds (c : Semantics) (E : EqnE) : Prop :=
     val c σ E.lhs = if val c σ E.ens = some (bool true) then val c σ E.rhs else none
 
 /-- `pattern` with the registry's names. -/
-def patR (E : EqnE) : Kore.Pattern :=
+def patR (E : EqnE) (names : RegistryNames) : Kore.Pattern :=
   .implies KoreAML.R (.top KoreAML.R)
-    (.equals (regSrtK E.s) KoreAML.R (koreR E.vars E.lhs)
-      (.and (regSrtK E.s) [koreR E.vars E.rhs,
-        .equals (regSrtK Srt.bool) (regSrtK E.s) (koreR E.vars E.ens) (.dv (regSrtK Srt.bool) "true")]))
+    (.equals (names.srt E.s) KoreAML.R (koreR names E.vars E.lhs)
+      (.and (names.srt E.s) [koreR names E.vars E.rhs,
+        .equals (names.srt Srt.bool) (names.srt E.s) (koreR names E.vars E.ens) (.dv (names.srt Srt.bool) "true")]))
 
 /-- The equation is over the registry's symbols and sorts, and each of its variables is free in
 its pattern. -/
-def regular (E : EqnE) : Bool :=
+def regular (E : EqnE) (names : RegistryNames) : Bool :=
   decide (E.s < nRegSorts) && E.vars.all (fun p => decide (p.2 < nRegSorts)) &&
   reg E.lhs && reg E.rhs && reg E.ens &&
-  E.vars.all (fun p => (KoreAML.freeOf [] E.patR).contains (.evar p.1 (regSrtK p.2)))
+  E.vars.all (fun p => (KoreAML.freeOf [] (E.patR names)).contains (.evar p.1 (names.srt p.2)))
 
-theorem pattern_reg (c : Semantics) {E : EqnE} (hr : E.regular = true) : E.pattern c = E.patR := by
+theorem pattern_reg (c : Semantics) {E : EqnE} (hr : E.regular c.registryNames = true) : E.pattern c = E.patR c.registryNames := by
   simp only [regular, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hr
   obtain ⟨⟨⟨⟨⟨hs, hv⟩, hl⟩, hrr⟩, he⟩, -⟩ := hr
   unfold pattern patR
@@ -617,8 +617,8 @@ theorem EqnE.entailed {c : Semantics} (h : c.coreOK = true) (E : EqnE) (ht : E.t
       exact ⟨fun h' => h'.elim, fun h' => absurd h'.2.2 hv⟩
 
 /-- `EqnE.entailed` for an equation over the registry's names. -/
-theorem EqnE.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : EqnE) (hr : E.regular = true)
-    (ht : E.typed c = true) (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR)
+theorem EqnE.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : EqnE) (hr : E.regular c.registryNames = true)
+    (ht : E.typed c = true) (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   refine EqnE.entailed h E ht hE ad (hp.trans (EqnE.pattern_reg c hr).symm) hsv (fun i hi => ?_)
   have hr' := hr
@@ -725,9 +725,9 @@ theorem msRemConcat_holds {c : Semantics} (hs : c.shapesOK = true) : msRemConcat
   · simp [bool]
 
 theorem msRemConcat_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msRemConcat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msRemConcat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h msRemConcat (by decide) (by rfl) (msRemConcat_holds hs) ad hp hsv
+  EqnE.entailed_reg h msRemConcat (by decide_registry c) (by rfl) (msRemConcat_holds hs) ad hp hsv
 
 /-! ## 432: `(K |-> V M:Map) [ K ] => V ensures notBool (K in_keys(M))` -/
 
@@ -748,9 +748,9 @@ theorem msLookupConcat_holds {c : Semantics} (hs : c.shapesOK = true) : msLookup
   · simp [bool]
 
 theorem msLookupConcat_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msLookupConcat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = msLookupConcat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h msLookupConcat (by decide) (by rfl) (msLookupConcat_holds hs) ad hp hsv
+  EqnE.entailed_reg h msLookupConcat (by decide_registry c) (by rfl) (msLookupConcat_holds hs) ad hp hsv
 
 /-! ## 437: `(K |-> V M:Map) [ K ] orDefault _ => V ensures notBool (K in_keys(M))` -/
 
@@ -772,9 +772,9 @@ theorem msLookupDefConcat_holds {c : Semantics} (hs : c.shapesOK = true) : msLoo
   · simp [bool]
 
 theorem msLookupDefConcat_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = msLookupDefConcat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = msLookupDefConcat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h msLookupDefConcat (by decide) (by rfl) (msLookupDefConcat_holds hs) ad hp hsv
+  EqnE.entailed_reg h msLookupDefConcat (by decide_registry c) (by rfl) (msLookupDefConcat_holds hs) ad hp hsv
 
 /-! ## The SET equations with `ensures notBool (X in S)`
 
@@ -798,9 +798,9 @@ theorem ssItemDiffConcat_holds {c : Semantics} (hs : c.shapesOK = true) : ssItem
   · simp [bool]
 
 theorem ssItemDiffConcat_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssItemDiffConcat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssItemDiffConcat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssItemDiffConcat (by decide) (by rfl) (ssItemDiffConcat_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssItemDiffConcat (by decide_registry c) (by rfl) (ssItemDiffConcat_holds hs) ad hp hsv
 
 /-- 839: `S -Set (S SetItem(X)) => .Set ensures notBool (X in S)`. -/
 def ssDiffConcat : EqnE :=
@@ -822,9 +822,9 @@ theorem ssDiffConcat_holds {c : Semantics} (hs : c.shapesOK = true) : ssDiffConc
   · simp [bool]
 
 theorem ssDiffConcat_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssDiffConcat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssDiffConcat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssDiffConcat (by decide) (by rfl) (ssDiffConcat_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssDiffConcat (by decide_registry c) (by rfl) (ssDiffConcat_holds hs) ad hp hsv
 
 /-- 841: `(S SetItem(X)) -Set S => SetItem(X) ensures notBool (X in S)`. -/
 def ssConcatDiff : EqnE :=
@@ -850,9 +850,9 @@ theorem ssConcatDiff_holds {c : Semantics} (hs : c.shapesOK = true) : ssConcatDi
   · simp [bool]
 
 theorem ssConcatDiff_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssConcatDiff.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssConcatDiff.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssConcatDiff (by decide) (by rfl) (ssConcatDiff_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssConcatDiff (by decide_registry c) (by rfl) (ssConcatDiff_holds hs) ad hp hsv
 
 /-- 843: `(S SetItem(X)) -Set SetItem(X) => S ensures notBool (X in S)`. -/
 def ssConcatDiffItem : EqnE :=
@@ -878,9 +878,9 @@ theorem ssConcatDiffItem_holds {c : Semantics} (hs : c.shapesOK = true) : ssConc
   · simp [bool]
 
 theorem ssConcatDiffItem_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssConcatDiffItem.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssConcatDiffItem.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssConcatDiffItem (by decide) (by rfl) (ssConcatDiffItem_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssConcatDiffItem (by decide_registry c) (by rfl) (ssConcatDiffItem_holds hs) ad hp hsv
 
 /-- 857 (`comm`): `SetItem(X) |Set (S SetItem(X)) => S SetItem(X) ensures notBool (X in S)`. -/
 def ssItemUnionConcat : EqnE :=
@@ -906,9 +906,9 @@ theorem ssItemUnionConcat_holds {c : Semantics} (hs : c.shapesOK = true) : ssIte
   · simp [bool]
 
 theorem ssItemUnionConcat_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ssItemUnionConcat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ssItemUnionConcat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssItemUnionConcat (by decide) (by rfl) (ssItemUnionConcat_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssItemUnionConcat (by decide_registry c) (by rfl) (ssItemUnionConcat_holds hs) ad hp hsv
 
 /-- 857: `(S SetItem(X)) |Set SetItem(X) => S SetItem(X) ensures notBool (X in S)`. -/
 def ssConcatUnionItem : EqnE :=
@@ -933,9 +933,9 @@ theorem ssConcatUnionItem_holds {c : Semantics} (hs : c.shapesOK = true) : ssCon
   · simp [bool]
 
 theorem ssConcatUnionItem_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ssConcatUnionItem.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ssConcatUnionItem.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssConcatUnionItem (by decide) (by rfl) (ssConcatUnionItem_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssConcatUnionItem (by decide_registry c) (by rfl) (ssConcatUnionItem_holds hs) ad hp hsv
 
 /-- 867 (`comm`): `intersectSet(SetItem(X), S SetItem(X)) => SetItem(X) ensures notBool (X in S)`. -/
 def ssItemInterConcat : EqnE :=
@@ -954,9 +954,9 @@ theorem ssItemInterConcat_holds {c : Semantics} (hs : c.shapesOK = true) : ssIte
   · simp [bool]
 
 theorem ssItemInterConcat_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ssItemInterConcat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ssItemInterConcat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssItemInterConcat (by decide) (by rfl) (ssItemInterConcat_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssItemInterConcat (by decide_registry c) (by rfl) (ssItemInterConcat_holds hs) ad hp hsv
 
 /-- 867: `intersectSet(S SetItem(X), SetItem(X)) => SetItem(X) ensures notBool (X in S)`. -/
 def ssConcatInterItem : EqnE :=
@@ -981,9 +981,9 @@ theorem ssConcatInterItem_holds {c : Semantics} (hs : c.shapesOK = true) : ssCon
   · simp [bool]
 
 theorem ssConcatInterItem_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ssConcatInterItem.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ssConcatInterItem.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssConcatInterItem (by decide) (by rfl) (ssConcatInterItem_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssConcatInterItem (by decide_registry c) (by rfl) (ssConcatInterItem_holds hs) ad hp hsv
 
 /-- 877: `E in (S SetItem(E)) => true ensures notBool (E in S)`. -/
 def ssInConcat : EqnE :=
@@ -1002,9 +1002,9 @@ theorem ssInConcat_holds {c : Semantics} (hs : c.shapesOK = true) : ssInConcat.H
   · simp [bool]
 
 theorem ssInConcat_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssInConcat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssInConcat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssInConcat (by decide) (by rfl) (ssInConcat_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssInConcat (by decide_registry c) (by rfl) (ssInConcat_holds hs) ad hp hsv
 
 /-- 871: `intersectSet(S1 SetItem(X), S2 SetItem(X)) => intersectSet(S1, S2) SetItem(X)
 ensures notBool (X in S1) andBool notBool (X in S2)`. -/
@@ -1046,9 +1046,9 @@ theorem ssInterConcat2_holds {c : Semantics} (hs : c.shapesOK = true) : ssInterC
   · simp [bool]
 
 theorem ssInterConcat2_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssInterConcat2.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssInterConcat2.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssInterConcat2 (by decide) (by rfl) (ssInterConcat2_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssInterConcat2 (by decide_registry c) (by rfl) (ssInterConcat2_holds hs) ad hp hsv
 
 /-- 886: `X in ((SetItem(X) S) |Set _) => true ensures notBool (X in S)`. -/
 def ssInUnionL : EqnE :=
@@ -1068,9 +1068,9 @@ theorem ssInUnionL_holds {c : Semantics} (hs : c.shapesOK = true) : ssInUnionL.H
   · simp [bool]
 
 theorem ssInUnionL_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssInUnionL.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssInUnionL.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssInUnionL (by decide) (by rfl) (ssInUnionL_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssInUnionL (by decide_registry c) (by rfl) (ssInUnionL_holds hs) ad hp hsv
 
 /-- 888: `X in (_ |Set (SetItem(X) S)) => true ensures notBool (X in S)`. -/
 def ssInUnionR : EqnE :=
@@ -1090,9 +1090,9 @@ theorem ssInUnionR_holds {c : Semantics} (hs : c.shapesOK = true) : ssInUnionR.H
   · simp [bool]
 
 theorem ssInUnionR_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssInUnionR.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = ssInUnionR.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  EqnE.entailed_reg h ssInUnionR (by decide) (by rfl) (ssInUnionR_holds hs) ad hp hsv
+  EqnE.entailed_reg h ssInUnionR (by decide_registry c) (by rfl) (ssInUnionR_holds hs) ad hp hsv
 
 /-! ## 449, 450: `{false #Equals @Key in_keys(.Map)} => #Ceil(@Key)` and the flip
 
@@ -1132,9 +1132,9 @@ theorem msInKeysUnitSv_holds {c : Semantics} (flip : Bool) : (msInKeysUnitSv fli
     simp [svVals, boolT, bool]
 
 theorem msInKeysUnitSv_ev {c : Semantics} (h : c.coreOK = true) (flip : Bool) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (msInKeysUnitSv flip).patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
+    (hp : ad.ax.pattern = (msInKeysUnitSv flip).patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
     EntailsAtSetValues c ad (KoreAML.trAxiom [] [] ad).pat := by
-  have hr : (msInKeysUnitSv flip).regular = true := by cases flip <;> decide +kernel
+  have hr : (msInKeysUnitSv flip).regular c.registryNames = true := by cases flip <;> decide_registry c
   have ht : (msInKeysUnitSv flip).typed c = true := by cases flip <;> rfl
   exact SvEqn.entailed h _ hr ht (msInKeysUnitSv_apart h flip) (msInKeysUnitSv_holds flip) ad hp hsv
 
@@ -1185,12 +1185,12 @@ end
 /-- **411 is refuted at values**: in every model of `Γ c`, at `@K = {k}` and `@M` the maps `m0`
 without the key `k` and `m1` with it, the left side holds (`m1 [ k ]` has a value) and
 `@K in_keys(@M)` denotes `false`, which is not `true`. -/
-theorem msLookupCeilSv_refuted_at {c : Semantics} (h : c.coreOK = true) (hr : msLookupCeilSv.regular = true)
+theorem msLookupCeilSv_refuted_at {c : Semantics} (h : c.coreOK = true) (hr : msLookupCeilSv.regular c.registryNames = true)
     (ht : msLookupCeilSv.typed c = true) (k v : GroundTerm) (m0 m1 : Entries)
     (hk : c.sortOf k = some Srt.kitem)
     (hm0 : c.sortOf (.map Srt.map m0) = some Srt.map) (hm1 : c.sortOf (.map Srt.map m1) = some Srt.map)
     (h0 : hasKey k m0 = false) (h1 : Map.find m1 k = some v) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msLookupCeilSv.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
+    (hp : ad.ax.pattern = msLookupCeilSv.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) :
     ∃ e : Valuation M, AtValues c I e ad.ax ∧ SetVarsAtValues c I e ad.ax ∧
       ¬ (KoreAML.trAxiom [] [] ad).pat.interpret I e default := by
@@ -1223,9 +1223,9 @@ theorem msLookupCeilSv_refuted_at {c : Semantics} (h : c.coreOK = true) (hr : ms
 /-- **The companion of 411**: at sets of at most one value the sentence holds, in every semantics
 whose Map values are maps (`shapesOK`). -/
 theorem msLookupCeilSv_one {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true)
-    (hr : msLookupCeilSv.regular = true) (ht : msLookupCeilSv.typed c = true)
+    (hr : msLookupCeilSv.regular c.registryNames = true) (ht : msLookupCeilSv.typed c = true)
     (hkap : apartSort c Srt.map = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = msLookupCeilSv.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
+    (hp : ad.ax.pattern = msLookupCeilSv.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
     SvAtMostOne c ad (KoreAML.trAxiom [] [] ad).pat := by
   haveI : OvlOK c := ovlOK_of_core h
   have hki : apartSort c Srt.kitem = true := by simp [apartSort]
@@ -1266,12 +1266,12 @@ theorem msLookupCeilSv_one {c : Semantics} (h : c.coreOK = true) (hs : c.shapesO
 /-- **830 is refuted at values**: in every model of `Γ c`, at `@E = {e}` and `@S` the sets `s0`
 without `e` and `s1` with it, the left side holds (`s0 SetItem(e)` has a value) and `@E in @S`
 denotes `true`, which is not `false`. -/
-theorem ssConcatCeilSv_refuted_at {c : Semantics} (h : c.coreOK = true) (hr : ssConcatCeilSv.regular = true)
+theorem ssConcatCeilSv_refuted_at {c : Semantics} (h : c.coreOK = true) (hr : ssConcatCeilSv.regular c.registryNames = true)
     (ht : ssConcatCeilSv.typed c = true) (e : GroundTerm) (s0 s1 : List GroundTerm)
     (he : c.sortOf e = some Srt.kitem)
     (hs0 : c.sortOf (.set Srt.set s0) = some Srt.set) (hs1 : c.sortOf (.set Srt.set s1) = some Srt.set)
     (h0 : memS e s0 = false) (h1 : memS e s1 = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssConcatCeilSv.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
+    (hp : ad.ax.pattern = ssConcatCeilSv.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) :
     ∃ e : Valuation M, AtValues c I e ad.ax ∧ SetVarsAtValues c I e ad.ax ∧
       ¬ (KoreAML.trAxiom [] [] ad).pat.interpret I e default := by
@@ -1307,9 +1307,9 @@ theorem ssConcatCeilSv_refuted_at {c : Semantics} (h : c.coreOK = true) (hr : ss
 /-- **The companion of 830**: at sets of at most one value the sentence holds, in every semantics
 whose Set values are sets (`shapesOK`). -/
 theorem ssConcatCeilSv_one {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true)
-    (hr : ssConcatCeilSv.regular = true) (ht : ssConcatCeilSv.typed c = true)
+    (hr : ssConcatCeilSv.regular c.registryNames = true) (ht : ssConcatCeilSv.typed c = true)
     (hsap : apartSort c Srt.set = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ssConcatCeilSv.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
+    (hp : ad.ax.pattern = ssConcatCeilSv.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
     SvAtMostOne c ad (KoreAML.trAxiom [] [] ad).pat := by
   haveI : OvlOK c := ovlOK_of_core h
   have hki : apartSort c Srt.kitem = true := by simp [apartSort]

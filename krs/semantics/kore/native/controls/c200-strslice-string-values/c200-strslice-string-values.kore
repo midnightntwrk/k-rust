@@ -1,0 +1,19 @@
+[]
+module C200-STRSLICE-STRING-VALUES
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}, SortN{}) : SortS{} []
+  // cat is STRING.concat and len STRING.length, by their hooks
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.concat")]
+  hooked-symbol Lbllen{}(SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.length")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortN{}))) []
+  // go steps to c of the concatenation of two literals and the length of a third
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblcat{}(\dv{SortT{}}("a\x41\n"), \dv{SortT{}}("\"\\\xE9")), Lbllen{}(\dv{SortT{}}("\t\x7f")))) []
+endmodule []

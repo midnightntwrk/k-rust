@@ -54,11 +54,11 @@ def consSorts (c : Semantics) : List Srt :=
 
 /-- `Semantics.sortName` with the semantics' own names read from an array. -/
 def sortNameArrCs (a : Array String) (s : Srt) : String :=
-  if s < nRegSorts then regSortNames.getD s "" else a.getD (s - nRegSorts) ""
+  if s < nRegSorts then registrySpelling a.toList (regSortNames.getD s "") else a.getD (s - nRegSorts) ""
 
 theorem sortNameArrCs_toArray (c : Semantics) : sortNameArrCs c.sortNames.toArray = c.sortName := by
   funext s
-  simp only [sortNameArrCs, Semantics.sortName, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
+  simp only [sortNameArrCs, Semantics.sortName, List.toList_toArray, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
     List.getD_eq_getElem?_getD]
 
 /-- Inserting by a key is inserting the element paired with its key by the pair's first component. -/

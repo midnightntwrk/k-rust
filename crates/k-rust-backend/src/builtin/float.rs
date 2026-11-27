@@ -781,7 +781,9 @@ fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<Buil
             KEEPS_ZERO | NEG_KEEPS_ZERO => value,
             _ => return None,
         };
-        Some(BuiltinResult::Value(float_term(answer)))
+        Some(super::Stated::Answer(BuiltinResult::Value(float_term(
+            answer,
+        ))))
     })
 }
 
@@ -891,15 +893,34 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// field. None of the three is `total`, and at a zero or a negative field K's text states neither
 /// a value nor that there is none, whatever the other arguments are; the reading `no-value`
 /// gives none, which a default-mode run takes and records (`super::absent_at_open_point`).
+///
+/// `prose-form` states nothing here: "The value at either is as rest leaves it"
+/// (t442-float-nonpositive-format-field/entry.toml:118). `productions` states nothing where a
+/// field is negative, which no literal's suffix writes, so no format is named ("The value at a
+/// zero field, and at a negative field, is as rest leaves it", :112). With no field negative, a
+/// zero field names a format of the literal syntax under `productions`, and the application is
+/// "to be data of p0x11" (:113): a value of a format krust has no datum of, which the
+/// application left unevaluated does not state, so that reading computes nothing here (a gap
+/// under Explore). `some-value` states a value it does not name (:130), a gap as well.
 fn nonpositive_field(precision: &Term, exponent_bits: &Term) -> HookResult<BuiltinResult> {
+    use crate::open_point::{PRODUCTIONS, PROSE_FORM};
     let at = if read_int(precision).is_some_and(|field| !field.is_positive()) {
         precision
     } else {
         exponent_bits
     };
+    let negative = [precision, exponent_bits]
+        .into_iter()
+        .any(|field| read_int(field).is_some_and(|field| field.is_negative()));
+    let nothing: &[&'static str] = if negative {
+        &[PRODUCTIONS, PROSE_FORM]
+    } else {
+        &[PROSE_FORM]
+    };
     super::absent_at_open_point(
         crate::open_point::OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         crate::open_point::NO_VALUE,
+        nothing,
         at,
     )
 }
@@ -971,6 +992,7 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let no_nearest_integer = || {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             defined: false,
+            defined_at_defined_arguments: false,
             detail: "Float2Int of NaN or an infinity, which has no nearest integer".into(),
             point: None,
         })

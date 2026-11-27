@@ -1,5 +1,6 @@
 id = "t470-string2float-off-syntax"
 kind = "text"
+family = "float"
 subject = '''String2Float, declared function and not total, at a string that is a string of Float's syntax under neither of kk:t90-float-literal-forms's readings: here String2Float("abc"), String2Float(""), String2Float(" 1.0"), String2Float("1,5"), String2Float("+NaN"), String2Float("1.0p24"), String2Float("inf") and String2Float("nan"). Strings in the syntax of one of t90's readings only ("+.5", "1e3") are t90's point, not this entry's.'''
 rests_on = ["kk:t405-hook-attribute", "kk:t471-float2string-spelling"]
 

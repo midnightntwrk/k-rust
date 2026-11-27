@@ -1,5 +1,6 @@
 id = "t205-set-inclusion-equal"
 kind = "text"
+family = "collections"
 subject = "<=Set at two equal sets: what the SET module states of S <=Set S."
 retro = ["H6"]
 

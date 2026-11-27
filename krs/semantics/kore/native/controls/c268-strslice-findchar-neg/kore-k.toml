@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c268-strslice-findchar-neg.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c267-strslice-t172-findchar-past's, with the rewrite axiom go => c(fch("ab", "b", -1)).
+#   fch is STRING.findChar at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test,
+#   as in c267.
+#   The value of fch("ab", "b", -1). The search string is not empty, so 1892 does not apply, and
+#   findChar's equation (domains.md:1891) is findString("ab", "b", -1) and findChar("ab", "", -1)
+#   combined. findString is described at an index of its first argument (1763-1765), and -1 is none.
+#   kk:t172-find-out-of-range's point is an index at or past the end, and its readings (not-found:
+#   every index past the end gives -1; rest) state nothing below 0; no other entry rules an index below
+#   0. So K's text names no value here and no reading of an entry supplies one: a point of its own, which
+#   kore.k answers by its ticket, KK-WAVE0-S2-FIND-NEG (kore.k section 11, STRSLICE, findCharDom
+#   through findDom; TICKETS.toml).
+#   What this control tells. A findChar that took -1 below 0 (as t172's not-found does past the end), or
+#   searched from 0, would end at {c(-1)} or {c(1)}; neither is the ticket.
+
+[inputs]
+DEF = { "$file" = "c268-strslice-findchar-neg.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C268-STRSLICE-FINDCHAR-NEG"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FIND-NEG\\\"\",\"String\"))" } }]

@@ -1,5 +1,6 @@
 id = "t178-replaceat-end-bound"
 kind = "text"
+family = "strings"
 subject = 'replaceAtBytes(dest, index, src) where index + N equals the length of dest, N the length of src: here replaceAtBytes(b"abcd", 2, b"XY").'
 retro = ["BY2"]
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]
@@ -36,18 +37,21 @@ name = "letter"
 statement = "The #False sentence holds by its letter."
 answer = 'replaceAtBytes(b"abcd", 2, b"XY") has no value'
 consequence = "Every replacement that reaches the last byte of dest has no value, replaceAtBytes(B, 0, B) included."
+value = "none"
 
 [[reading]]
 name = "description"
 statement = "The description holds where each replaced position is a valid index; the #False sentence is read of the positions."
 answer = 'replaceAtBytes(b"abcd", 2, b"XY") = b"abXY"'
 consequence = "The #False sentence then excludes only an end past the bytes."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose between its two sentences: in each interpretation replaceAtBytes where index + N is the length of dest takes some value or none (replaceAtBytes is not total), and the text holds of it only what holds under every choice."
 answer = 'replaceAtBytes(b"abcd", 2, b"XY") is what each interpretation gives: b"abXY", another Bytes, or none.'
 consequence = "A consumer may compute replaceAtBytes only where index + N is below the length; at the end bound a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
 
 [[note]]
 implementation = "kevm"

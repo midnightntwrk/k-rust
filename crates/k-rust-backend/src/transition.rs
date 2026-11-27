@@ -1107,8 +1107,9 @@ mod tests {
             r#"[]
             module MAIN
                 sort SortS{} [hasDomainValues{}()]
-                symbol wrap{}(SortS{}) : SortS{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
+                sort SortC{} []
+                symbol wrap{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
                 symbol value{}() : SortS{} [function{}(), total{}()]
                 axiom{R} \implies{R}(
                     \and{R}(\top{R}(), \top{R}()),
@@ -1117,9 +1118,9 @@ mod tests {
                         \and{SortS{}}(\dv{SortS{}}("value"), \top{SortS{}}())
                     )
                 ) [label{}("value")]
-                axiom{} \rewrites{SortS{}}(
-                    \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                    value{}()
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                    done{}(value{}())
                 ) [label{}("step")]
             endmodule []"#,
         )

@@ -1,0 +1,18 @@
+[]
+module C208-STRSLICE-T171-SUBSTR-EDGES
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}, SortT{}) : SortS{} []
+  // sub is STRING.substr, by its hook: function and total, as K's text declares it (domains.md:1758)
+  hooked-symbol Lblsub{}(SortT{}, SortN{}, SortN{}) : SortT{} [function{}(), total{}(), hook{}("STRING.substr")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortT{}))) []
+  // go steps to c of the substrings at the two edge empty ranges of "abc", (0, 0) and (3, 3)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsub{}(\dv{SortT{}}("abc"), \dv{SortN{}}("0"), \dv{SortN{}}("0")), Lblsub{}(\dv{SortT{}}("abc"), \dv{SortN{}}("3"), \dv{SortN{}}("3")))) []
+endmodule []

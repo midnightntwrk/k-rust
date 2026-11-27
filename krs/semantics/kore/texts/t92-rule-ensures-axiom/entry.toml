@@ -1,5 +1,6 @@
 id = "t92-rule-ensures-axiom"
 kind = "text"
+family = "steps"
 subject = "A rewrite rule with a requires and an ensures clause: what the sentence the K text gives states, and where each of the two conditions stands in it."
 retro = ["R3"]
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t05-rule-ensures-result"]

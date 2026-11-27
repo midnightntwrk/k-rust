@@ -81,7 +81,7 @@ theorem step_successor_at (hpreTop : c.clausesPreTop = true) (h : HypSoundCore c
   obtain ⟨L, hPL, hLfree, hLvars, hLcomp, hLread⟩ := rule_parts (I := I) hok hb htop hr
   let C := srtOf c topCellSort
   let vs := canonVars c r.vars
-  let R : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))]
+  let R : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))]
   have hfreeP : ∀ k ∈ KoreAML.freeOf [] (.rewrites C L R), ∃ i < r.vars.length, k = canonKey c r.vars i :=
     fun k hk => Model.freeOf_prio_of_sorted hok hb htop hr (by rw [hPL]; exact hk)
   rw [hPL] at hφm hoff
@@ -130,7 +130,7 @@ theorem step_successor_at (hpreTop : c.clausesPreTop = true) (h : HypSoundCore c
   rw [interpret_conj] at hbody
   obtain ⟨hL, hRm⟩ := hbody
   rw [KoreAML.interp_member hD, he2y] at hRm
-  change (KoreAML.tr ⟨tbl, []⟩ (.and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))])).interpret
+  change (KoreAML.tr ⟨tbl, []⟩ (.and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))])).interpret
     I e2 b at hRm
   rw [tr_and2, KoreAML.interp_sAnd] at hRm
   obtain ⟨hl, hreq, hcomp⟩ := hLread tbl e2 _ hL

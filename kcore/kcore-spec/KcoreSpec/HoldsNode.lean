@@ -771,7 +771,7 @@ theorem holdsAt_exMatchB (F : NodeFacts c I) (G : BinderFacts c I) {bd : Nat →
           (by rw [List.getElem?_eq_getElem (by omega), List.getD_eq_getElem?_getD,
             List.getElem?_eq_getElem (by omega)]; rfl)
         rw [show vars.length + (i - vars.length) = i by omega] at hw
-        exact ⟨w, hw, by rw [hsw, Model.getD_appendR_stdI _ _ _ h1]⟩
+        exact ⟨w, hw, by rw [Model.getD_appendR_stdI _ _ _ h1]; exact hsw⟩
       have hel : ∀ i, ∃ a0 : M, vars.length ≤ i → i < vars.length + ys.length →
           (∀ m', (den c ((σ'.lookup i).getD (.ctor 0 []))).interpret I e m' ↔ m' = a0) ∧
             InS I (c.sortName ((vars ++ ys).getD i 0)) a0 := by

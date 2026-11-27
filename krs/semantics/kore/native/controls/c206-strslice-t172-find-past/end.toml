@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c206-strslice-t172-find-past (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C206-STRSLICE-T172-FIND-PAST"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); fnd
+declared with hook{}("STRING.find") at (T, T, N) : N, function{}() and no total{}(); constants go
+and c of one argument at N; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(X0))); and the one rewrite axiom go => c(fnd("abc", "c", 5)). The run starts at go.
+No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
+by their sort hooks, and fnd passes t405 (2)'s test at the sorts K's text states STRING.find at,
+(String, String, Int) : Int (domains.md:1768).
+The value of fnd("abc", "c", 5). Index 5 is past the end of "abc": kk:t172-find-out-of-range's
+point, unsettled, its readings not-found (the search finds nothing, and the value is -1) and rest
+(the sentence speaks of a search from an index of the string, so in each interpretation some value
+or none). They give different ends at go's step: {c(-1)} under not-found; under rest the end is not
+one list in every interpretation (a value, another integer, or none, with kk:t03-applied-rule-blocks's
+decided default applied-blocks giving {} where there is none). So the point is open, and no
+registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-FIND-PAST, the interim of
+that open end (kore.k section 11, STRSLICE).
+What this control tells. Under not-found the end is {c(-1)}, which is not the point's ticket. Under
+rest kore.k answers the ticket too, since rest runs to no one end (native/UNMUTATED.toml,
+kk:t172-find-out-of-range#rest).
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-FIND-PAST"

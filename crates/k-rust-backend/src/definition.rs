@@ -1187,6 +1187,80 @@ pub struct DischargeCounts {
     pub stack_stops: usize,
 }
 
+/// The readings of KCore's open parameters a definition's theory rests on, read off its
+/// signature ([`BackendDefinition::load_readings`]): `is-value` of `anywhere-production-value`
+/// (kk:t491-anywhere-production-value) where some symbol of `value_productions` is a head whose
+/// definedness no written sentence states (`owes_definedness`: neither a constructor, nor a total
+/// function, nor a plain symbol a sentence states one value of), the heads at which
+/// [`BackendDefinition::irreducible_application_is_defined`] decides a definedness that only
+/// that reading gives. A head that states its own definedness gets the same answer from the
+/// sentence, so it rests on nothing; a definition without such heads records nothing.
+///
+/// The reading's source is the catalogue entry `kk:t491-anywhere-production-value`, whose
+/// registry row decides it as the default. Such heads arise from krust's own from-source
+/// translation, which emits `value-production` without a functional axiom where kompile writes
+/// `functional` and the axiom; that gap is a translation mutant (KK-ANYWHERE-VALUE in
+/// `native/TICKETS.toml`, krust's ticket krust-frontend-value-production-follows-t491), not the
+/// ruled translation. The record covers how this backend reads what krust emits.
+///
+/// This reads the signature, not whether the discharge ever fired: the route answers at run time
+/// too (`definedness::apply_ceil_equation`), so every run over such a definition may rest on it.
+///
+/// Beside it, two readings weaker than their rows' defaults, which krust takes wherever the
+/// attribute is read alone (`symbol_attributes`), recorded where the signature has such a symbol
+/// whose answers they could change:
+///
+/// - `kk:t464-total-attribute-alone#states-nothing` where some symbol of `totals` (declared
+///   `total{}()`) owes definedness: with `function{}()`, `functional{}()` or `constructor{}()`
+///   beside it the symbol has exactly one value at every argument, and a written sentence that
+///   states one value states its definedness too, so neither rests on what `total{}()` alone
+///   means.
+/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol declared
+///   `injective{}()` is not known to have exactly one value at every argument
+///   (`term::SymbolAttributes::exactly_one_value`). The default `unique-output` reads
+///   `injective{}()` as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
+///   argument; krust's attribute-only states nothing. Exactly one value is known of a
+///   constructor (the built-in one-value reading of kk:t400-ctor-functional), of a symbol
+///   declared `functional{}()` or `function{}()` beside `total{}()`, and of a plain symbol a
+///   written sentence states one of (F1); for those the default adds nothing, so no answer
+///   depends on the reading. Every other injective symbol records it: a plain symbol with no
+///   such sentence, and a partial function, whose role gives at most one value but no
+///   definedness, which the default would state and attribute-only does not. Beside a function
+///   role krust does not read `injective{}()` as injectivity either
+///   (`term::SymbolAttributes::head_role`), so the row's `injectivity-axiom` reading is taken
+///   nowhere.
+///
+/// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
+/// and no run stops at it.
+fn load_readings(
+    value_productions: &BTreeSet<Name>,
+    totals: &BTreeSet<Name>,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> Vec<crate::open_point::ParameterReading> {
+    let owes_definedness = |name: &Name| {
+        symbols
+            .get(name)
+            .is_some_and(|symbol| symbol.attributes.owes_definedness())
+    };
+    let mut readings = Vec::new();
+    if value_productions.iter().any(owes_definedness) {
+        readings.push(crate::open_point::ParameterReading::of(
+            crate::open_point::OpenPoint::ANYWHERE_PRODUCTION_VALUE,
+            crate::open_point::IS_VALUE,
+        ));
+    }
+    if totals.iter().any(owes_definedness) {
+        readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
+    }
+    if symbols.values().any(|symbol| {
+        symbol.attributes.declaration().injective && !symbol.attributes.exactly_one_value()
+    }) {
+        readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
+    }
+    readings.sort();
+    readings
+}
+
 /// A validated immutable semantic snapshot of a selected KORE module closure.
 ///
 /// Its signature, source sentences, executable theories, constructor-domain facts and lazy
@@ -1432,6 +1506,9 @@ pub struct BackendDefinition {
     /// application no equation reduces is a value of its sort; read by
     /// [`Self::irreducible_application_is_defined`].
     value_productions: BTreeSet<Name>,
+    /// The readings of KCore's open parameters that this definition's theory, as loaded, rests
+    /// on, sorted, each once ([`Self::load_readings`]); set by `internalize` from the signature.
+    load_readings: Vec<crate::open_point::ParameterReading>,
     /// The symbols declared with the KORE `impure` attribute, K's mark of an operation with an
     /// effect; read by [`Self::is_impure`].
     impure_symbols: BTreeSet<Name>,
@@ -2597,7 +2674,7 @@ impl BackendDefinition {
                             // The equations the discharge applies or decides are what a run of
                             // the rule relies on in place of the obligations it removes
                             // (`crate::coverage`).
-                            let answered = crate::open_point::answered();
+                            let answered = crate::open_point::rested_mark();
                             let ((is_defined, coverage), stops) =
                                 crate::confluence::budgeted(|| {
                                     crate::coverage::collect(|| {
@@ -2608,7 +2685,12 @@ impl BackendDefinition {
                             // no reading, `crate::open_point`): whether the rule's terms are
                             // defined may rest on the point's reading, so it keeps its
                             // obligation, as a rule holding an open literal does.
-                            let withheld = crate::open_point::answered() != answered;
+                            let withheld = answered.answered_otherwise();
+                            // One that rested on a reading of the load itself
+                            // (`Self::load_readings`) stands, under that reading: the rule is
+                            // marked, and a run that does not take the reading stops at, or
+                            // needs, each step by it (`open_point::rests_on_load_reading`).
+                            let rested = answered.rested();
                             counts.budget_stops += usize::from(stops.budget_exhausted);
                             counts.stack_stops += usize::from(stops.stack_exhausted);
                             // A rule declared `preserves-definedness` had its obligation cleared
@@ -2625,6 +2707,7 @@ impl BackendDefinition {
                                 position,
                                 is_defined && !stops.any() && !declared && !open && !withheld,
                                 coverage,
+                                rested,
                             ));
                         }
                     }
@@ -2633,7 +2716,7 @@ impl BackendDefinition {
         }
         self.discharge_counts = counts;
 
-        for (index, priority, position, is_defined, coverage) in discharged {
+        for (index, priority, position, is_defined, coverage, rested) in discharged {
             if !is_defined {
                 continue;
             }
@@ -2650,6 +2733,7 @@ impl BackendDefinition {
             // keeps the coverage of that discharge.
             if !rule.computed_attributes.undefined_symbols.is_empty() {
                 rule.computed_attributes.discharged_by = Arc::new(coverage);
+                rule.computed_attributes.discharge_rests_on_production_value = rested;
             }
             // The declared attribute stays the author's claim; the discharge is recorded apart.
             rule.computed_attributes.definedness_discharged = true;
@@ -2807,24 +2891,66 @@ impl BackendDefinition {
     /// arguments are.
     ///
     /// `value-production` states that an application no equation reduces is a value of its
-    /// sort. Evidence that no equation reduces the application is either the simplifier's
-    /// certificate on a ground normal form (`term::head::certified_ground_normal_form`) or
-    /// instance normality (`instance_normal`): every equation equation selection could offer the
-    /// application or one of its instances fails to unify with it or to match it. Both are
-    /// minted only at an index the load-time critical-pair check leaves untainted
-    /// (`confluence::ValueClaims::admit`), where the definition's normal-form model is a model of
-    /// it, so the application is an element there. Either holds for every valuation, so the
-    /// answer does not depend on a path condition. Without the marker an equation head claims
-    /// nothing about its irreducible applications, and a conditional equation whose left-hand
-    /// side reaches the application withholds both kinds of evidence, so the answer is `false`
-    /// there (`docs/compatibility.md`, "Anywhere rules").
+    /// sort: it is defined. The authority for that reading is `kk:t491`'s row, which keeps the
+    /// marker's *defined* claim and not a *free* one: the application need not be a value apart
+    /// from the others, so the discharge reads no rigidity, and it holds at a plain
+    /// `value-production` head (`anywhere` without `function` or `functional`, whose normal
+    /// forms are never rigid, `kk:t490`) as at a rigid one. If that row lands with a default
+    /// weaker than existence, this discharge changes to follow it.
+    ///
+    /// Evidence that no equation reduces the application is either the simplifier's certificate
+    /// on a ground normal form (`term::head::certified_ground_normal_form`, at a rigid head) or
+    /// the instance-normality scan: every equation equation selection could offer the
+    /// application or one of its instances fails to unify with it or to match it. At an
+    /// equation head, rigid or not, the scan is read as `irreducible_on_every_instance`, which
+    /// states only that no equation applies and mints no instance-normal token; at any other
+    /// head as `instance_normal`. Each is given only at an index the load-time critical-pair
+    /// check leaves untainted (`confluence::ValueClaims::admit`), where the definition's
+    /// normal-form model is a model of it, so the application is an element there. Either holds
+    /// for every valuation, so the answer does not depend on a path condition. Without the
+    /// marker an equation head claims nothing about its irreducible applications, and a
+    /// conditional equation whose left-hand side reaches the application withholds both kinds
+    /// of evidence, so the answer is `false` there (`docs/compatibility.md`, "Anywhere rules").
+    ///
+    /// At a head whose definedness no written sentence states (no `functional` axiom, no
+    /// constructor; `term::SymbolAttributes::owes_definedness`) the answer rests on the reading
+    /// `kk:t491-anywhere-production-value#is-value` and nothing else; the entry's mutant
+    /// `#may-denote-nothing` withholds it. `is-value` is the registry's decided default. The
+    /// answer is reached at load (the discharge of rewrite-rule definedness) and at run time
+    /// alike, so the reading is recorded once, on the definition ([`Self::load_readings`]), and
+    /// every default-mode run over it takes it. Where it is reached is asked of
+    /// `open_point::rests_on_load_reading`: the load answers by it and marks each rule whose
+    /// discharge rested on it (`ComputedRuleAttributes::discharge_rests_on_production_value`),
+    /// which does not withhold the discharge as another open point would; a strict run stops
+    /// there, naming the parameter, and an Explore run that does not assign it needs it.
+    ///
+    /// Such heads come from krust's from-source frontend, which emits `value-production` without
+    /// a functional axiom where kompile writes `functional` and the axiom: a translation mutant
+    /// (KK-ANYWHERE-VALUE), not the ruled translation. When krust's frontend writes the
+    /// functional sentence (krust-frontend-value-production-follows-t491), such a head states its
+    /// own definedness, this route no longer decides anything there, and the recording goes
+    /// away with it.
     pub(crate) fn irreducible_application_is_defined(&self, term: &Term) -> bool {
         let TermKind::Application { symbol, .. } = term.kind() else {
             return false;
         };
+        // kk:t491: an irreducible `value-production` application with defined arguments, at an
+        // untainted index, is defined; no freeness and no rigidity is read. A weaker default on
+        // that row changes this discharge to follow it.
         self.is_value_production(&symbol.name)
             && (crate::term::head::certified_ground_normal_form(term)
-                || self.instance_normal(term).is_some())
+                || if symbol.attributes.head_role() == HeadRole::EquationHead {
+                    self.irreducible_on_every_instance(term)
+                } else {
+                    self.instance_normal(term).is_some()
+                })
+            // At a head whose definedness no written sentence states, the answer is the reading
+            // kk:t491-anywhere-production-value#is-value: given where the work takes it, a stop
+            // or a need where it does not.
+            && (!symbol.attributes.owes_definedness()
+                || crate::open_point::rests_on_load_reading(
+                    crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
+                ))
     }
 
     /// Whether the definition declares `symbol` a `value-production`: an application of it that
@@ -3328,10 +3454,10 @@ impl BackendDefinition {
         // consequences of the definition, whatever scope the caller loads it in
         // (`crate::evaluation`). The load reads no reading mode: it takes no reading of a
         // parameter of KCore's registry, whatever scope the caller loads it in
-        // (`crate::open_point`).
+        // (`crate::open_point`), and answers a load reading as with no run around it.
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
-        let _withholding = crate::open_point::ReadingScope::withholding();
+        let _withholding = crate::open_point::ReadingScope::withholding_outside_runs();
         let mut axioms = Vec::new();
         let mut claims = Vec::new();
         let mut subsorts = Vec::new();
@@ -3473,6 +3599,11 @@ impl BackendDefinition {
                 .collect()
         };
         let value_productions = declared_with(KoreAttribute::ValueProduction);
+        let load_readings = load_readings(
+            &value_productions,
+            &declared_with(KoreAttribute::Total),
+            &symbols,
+        );
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
@@ -3510,6 +3641,7 @@ impl BackendDefinition {
             predicate_simplification_theory: PredicateTheory::new(),
             predicate_theory_by_connective: FxHashMap::default(),
             ceil_theory: Theory::new(),
+            load_readings,
             value_productions,
             impure_symbols,
             console_reach: crate::deferred::ConsoleReach::default(),
@@ -3778,6 +3910,33 @@ impl BackendDefinition {
         &self.load_provided_hooks
     }
 
+    /// The readings of KCore's open parameters (`crate::open_point`) that this definition's
+    /// theory, as loaded, rests on, sorted, each once: the definition's own record of them,
+    /// which every run over it takes before its first step (an execution's and a search's
+    /// leaves, a proof's and a request's readings; `open_point::take_load_readings`), since any
+    /// of its answers may rest on a verdict decided under them. Empty where the theory rests on
+    /// none.
+    ///
+    /// Two such readings are `kk:t464-total-attribute-alone#states-nothing` and
+    /// `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings of their rows,
+    /// recorded where the signature has a symbol whose answers they could change (`total{}()` on
+    /// a symbol that owes definedness; `injective{}()` on a plain symbol without a stated one
+    /// value): krust is weaker than those rows' defaults there, and the record says so. Every
+    /// mode shows them here; no run stops at them (`open_point::load_reading_withholds_only`).
+    ///
+    /// Beside them is `is-value` of `anywhere-production-value`
+    /// (kk:t491-anywhere-production-value#is-value), recorded where the signature has a
+    /// `value-production` head whose definedness no written sentence states
+    /// ([`Self::irreducible_application_is_defined`]). Its source is the catalogue entry
+    /// `kk:t491-anywhere-production-value`, whose registry row decides it as the default.
+    /// It covers how this backend reads what krust's frontend emits, `value-production` without
+    /// a functional axiom, which is a translation mutant of kompile's (KK-ANYWHERE-VALUE), not
+    /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text
+    /// and is recorded nowhere.
+    pub fn load_readings(&self) -> &[crate::open_point::ParameterReading] {
+        &self.load_readings
+    }
+
     /// The verdict of the load-time critical-pair check: which term indexes may carry value
     /// claims, and the pairs that withdrew the others (`confluence`).
     pub fn value_claims(&self) -> &crate::confluence::ValueClaims {
@@ -3838,7 +3997,7 @@ impl BackendDefinition {
     ) -> crate::confluence::ValueClaims {
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
-        let _withholding = crate::open_point::ReadingScope::withholding();
+        let _withholding = crate::open_point::ReadingScope::withholding_outside_runs();
         let mut copy = self.clone();
         copy.value_claims = crate::confluence::ValueClaims::withheld();
         crate::confluence::check(&copy, scope, memo)
@@ -5344,9 +5503,11 @@ fn symbol_attributes(
     // functional-axiom, kk:t397-functional-attribute-alone) or from `function{}()` and
     // `total{}()` together. `total{}()` alone states no more than that an application has at
     // least one element, or nothing, under its readings; exactly one holds under none, so it
-    // gives no one-value fact here, and with no other role attribute the symbol is plain
-    // (provisional: the states-nothing reading of kk:t464-total-attribute-alone, pending
-    // KCore's row).
+    // gives no one-value fact here, and with no other role attribute the symbol is plain. This
+    // is the reading states-nothing of the row total-attribute-meaning
+    // (kk:t464-total-attribute-alone), weaker than its default at-least-one (definedness at
+    // every argument), which krust does not take yet (ticket krust-total-alone-at-least-one);
+    // the load records it (`load_readings`, `open_point::TOTAL_ALONE_STATES_NOTHING`).
     let total = attributes.has(KoreAttribute::Functional)
         || (function && attributes.has(KoreAttribute::Total));
     // `anywhere{}()` on a symbol adds no sentence (kk:t490), so it states no fact of it: no
@@ -5355,9 +5516,13 @@ fn symbol_attributes(
     // other role attribute the symbol is plain, settled by kk:t490, as a symbol with no
     // attribute is (a symbol under no axiom is any relation, kk:t490). With `total{}()` and no
     // `function{}()` it is the `total{}()`-alone case above, as `anywhere{}()` adds nothing
-    // (kk:t490 (6)): plain, provisional on the same kk:t464 reading. With `injective{}()` alone
-    // it is plain too (provisional: Plain, pending KCore's row for kk:t493, proposed default
-    // unique-output).
+    // (kk:t490 (6)): plain, under the same states-nothing reading of kk:t464. With
+    // `injective{}()` alone it is plain too, with no injectivity and no one value: the reading
+    // attribute-only of the row injective-attribute-meaning (kk:t493-injective-attribute-alone),
+    // weaker than its default unique-output (the functional pattern, exactly one value at every
+    // argument). The load records it for every injective symbol with no exactly-one-value fact,
+    // a partial function among them (`load_readings`,
+    // `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
     let evaluated_by_preprocessing = [
         KoreAttribute::Macro,
         KoreAttribute::MacroRec,
@@ -5374,8 +5539,8 @@ fn symbol_attributes(
         // A symbol evaluated by its equations without a totality claim is partial:
         // its applications carry definedness obligations. A macro or alias with `total{}()`
         // and no `function{}()` is one: `total{}()` without `function{}()` states nothing
-        // (provisional: the states-nothing reading of kk:t464-total-attribute-alone, pending
-        // KCore's row), so a symbol evaluated by preprocessing is partial.
+        // (the reading states-nothing of kk:t464-total-attribute-alone, as above), so a symbol
+        // evaluated by preprocessing is partial.
         SymbolType::Function(FunctionType::Partial)
     } else {
         // A relation: its applications have a value, one value or a root apart from another
@@ -6414,19 +6579,11 @@ mod tests {
                 "",
                 HeadRole::Function {
                     declared: true,
-                    injective: false,
                     refutable_arguments: false,
                 },
             ),
-            (
-                "functional{}(), injective{}()",
-                "",
-                HeadRole::Function {
-                    declared: false,
-                    injective: true,
-                    refutable_arguments: true,
-                },
-            ),
+            // `injective` adds nothing to `functional` (kk:t493 unique-output).
+            ("functional{}(), injective{}()", "", HeadRole::Uninterpreted),
             ("functional{}()", "", HeadRole::Uninterpreted),
         ] {
             let definition = algebraic_symbol_definition(attributes, axiom)
@@ -7734,24 +7891,26 @@ mod tests {
     fn preserves_injective_symbol_metadata() {
         let definition = definition();
 
-        assert_eq!(
-            definition.symbols["injectiveFunction"]
+        // The declaration keeps `injective` as written, and the role does not read it (kk:t493
+        // unique-output): it is that of `item`, a declared function without the attribute.
+        let injective = &definition.symbols["injectiveFunction"].attributes;
+        assert!(injective.declaration().injective);
+        assert!(
+            !definition.symbols["item"]
                 .attributes
-                .head_role(),
+                .declaration()
+                .injective
+        );
+        assert_eq!(
+            injective.head_role(),
             HeadRole::Function {
                 declared: true,
-                injective: true,
                 refutable_arguments: true
             }
         );
-        // Negative control: a declared function without `injective` stays non-injective.
         assert_eq!(
             definition.symbols["item"].attributes.head_role(),
-            HeadRole::Function {
-                declared: true,
-                injective: false,
-                refutable_arguments: true
-            }
+            injective.head_role()
         );
         assert_eq!(
             definition.symbols["wrap"].attributes.head_role(),

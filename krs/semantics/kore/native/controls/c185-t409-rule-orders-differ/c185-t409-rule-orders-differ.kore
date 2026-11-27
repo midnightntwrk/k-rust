@@ -1,0 +1,19 @@
+[]
+module C185-T409-RULE-ORDERS-DIFFER
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  // r: a => b with priority{}("-1"), a priority attribute that states no number
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) [priority{}("-1")]
+  // q: a => c, no priority attribute: 50
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblc{}()) []
+endmodule []

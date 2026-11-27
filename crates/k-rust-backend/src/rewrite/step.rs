@@ -1208,6 +1208,111 @@ fn with_set_variable_alternative(
     })
 }
 
+/// `result`, a step from `pattern`, with the withheld completeness of a step through a rule whose
+/// left-hand side matched by one instance at a non-free head (kk:t493, `apply::by_instance`).
+///
+/// A rule written `f(X) => r` matched against `f(t)`, `f` a function or another symbol no
+/// sentence states injective, binds `X = t`: an instance of the rule, so its step is a step.
+/// But equal applications of `f` need not have equal arguments, so other bindings may match the
+/// same subject and give other successors, which the step does not name: its successor set is
+/// not shown complete. As in [`with_set_variable_alternative`], the step keeps its candidates
+/// and gains a remainder of the kind `UndecidedStep::Incomplete` standing for those unnamed
+/// successors, its pattern the step's subject, naming the missing fact (the head's injectivity,
+/// `MissingFact::Injectivity`, the named silence unstated-symbol-fact). A remainder the step
+/// already has holds instances no candidate covers (where a candidate's `requires` fails at the
+/// instance): it is left undecided with the fact as `UndecidedStep::Indeterminate`, unless it is
+/// undecided already.
+fn with_instance_alternative(
+    pattern: &Pattern,
+    result: Stoppable<RewriteResult>,
+) -> Stoppable<RewriteResult> {
+    let (original, branches, remainder, trivial) = match result? {
+        RewriteResult::Finished(applied) if applied.instance_head.is_some() => {
+            (pattern.clone(), vec![applied], None, Vec::new())
+        }
+        RewriteResult::Branch {
+            original,
+            branches,
+            remainder,
+            trivial,
+        } if branches
+            .iter()
+            .any(|applied| applied.instance_head.is_some())
+            || trivial.iter().any(|entry| entry.instance_head.is_some()) =>
+        {
+            (original, branches, remainder, trivial)
+        }
+        RewriteResult::Trivial(original, trivial)
+            if trivial.iter().any(|entry| entry.instance_head.is_some()) =>
+        {
+            (original, Vec::new(), None, trivial)
+        }
+        other => return Ok(other),
+    };
+    let (rule_ids, open) =
+        instance_cause(&branches, &trivial).expect("a rule matched by one instance applied");
+    let remainder = match remainder {
+        // Instances no candidate covers, left undecided: the step branches over them.
+        Some(mut remainder) => {
+            if remainder.indeterminate.is_none() {
+                remainder.indeterminate = Some(UndecidedStep::Indeterminate(open));
+            }
+            remainder
+        }
+        // Every instance is covered: the remainder withholds only the completeness of the
+        // candidates' successors.
+        None => RemainderBranch {
+            pattern: original.clone(),
+            rule_ids,
+            effects: Vec::new(),
+            simplifications: Vec::new(),
+            indeterminate: Some(UndecidedStep::Incomplete(open)),
+            diagnostics: Vec::new(),
+            observations: Vec::new(),
+        },
+    };
+    Ok(RewriteResult::Branch {
+        original,
+        branches,
+        remainder: Some(remainder),
+        trivial,
+    })
+}
+
+/// Where some of `branches` and `trivial` matched by one instance at a non-free head
+/// (`apply::by_instance`): the rules of those, in order and each once, and the cause their step
+/// withholds its exactness under, the first one's head's injectivity
+/// (`MissingFact::Injectivity`) naming the first one's rule. `None` where every match among them
+/// is forced.
+fn instance_cause(
+    branches: &[AppliedRule],
+    trivial: &[TrivialApplication],
+) -> Option<(Vec<String>, IndeterminateReason)> {
+    let mut rule_ids = Vec::<String>::new();
+    let mut first_head = None;
+    for (rule_id, head) in branches
+        .iter()
+        .map(|applied| (&applied.unique_id, &applied.instance_head))
+        .chain(
+            trivial
+                .iter()
+                .map(|entry| (&entry.rule_id, &entry.instance_head)),
+        )
+    {
+        if let Some(head) = head {
+            if !rule_ids.contains(rule_id) {
+                rule_ids.push(rule_id.clone());
+            }
+            first_head.get_or_insert_with(|| head.clone());
+        }
+    }
+    let open = IndeterminateReason::UnstatedFact {
+        rule_id: rule_ids.first()?.clone(),
+        fact: crate::matching::MissingFact::Injectivity(first_head?),
+    };
+    Some((rule_ids, open))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn rewrite_step_all(
     definition: &BackendDefinition,
@@ -1233,6 +1338,7 @@ pub(super) fn rewrite_step_all(
     );
     let result = with_blocking_reading(result, took_blocking);
     let result = with_set_variable_alternative(pattern, result);
+    let result = with_instance_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
 }
 
@@ -1427,7 +1533,9 @@ struct LowerGroups {
 ///
 /// A failure leaves the remainder undecided (`RemainderBranch::indeterminate`) beside the
 /// decided candidates. A stop is returned instead: the remainder's successors, and so the step's
-/// successor set, have no answer.
+/// successor set, have no answer. A visited group that applied by one instance at a non-free
+/// head leaves its remainder undecided too ([`instance_cause`]): it is not shown to be the
+/// instances no rule of that group applies to.
 #[allow(clippy::too_many_arguments)]
 fn fold_lower_priority_groups(
     definition: &BackendDefinition,
@@ -1512,6 +1620,26 @@ fn fold_lower_priority_groups(
                 lower.selected_for = keys;
                 continue;
             }
+        }
+        // A group that applied by one instance at a non-free head (kk:t493) leaves a remainder
+        // that is not shown to be the instances no rule of it applies to: another instance of
+        // its left-hand side may match the same subject where this one's conditions fail, and
+        // such a rule then blocks the lower priorities there. So no lower rule, owise included,
+        // is taken as the remainder's exact complement: the remainder is left undecided, naming
+        // the head's missing injectivity, and the lower groups are never tried on it.
+        if let Some((_, reason)) = instance_cause(branches, trivial) {
+            let current = remainder
+                .as_mut()
+                .expect("the current remainder is present");
+            offer_all(
+                by_priority(&lower.groups),
+                every,
+                rule_probe(definition, &current.pattern),
+            );
+            current
+                .indeterminate
+                .get_or_insert(UndecidedStep::Indeterminate(reason));
+            return Ok(());
         }
         let (priority, rules) = lower
             .groups
@@ -1963,6 +2091,7 @@ pub(super) fn rewrite_step_any(
     );
     let result = with_blocking_reading(result, took_blocking);
     let result = with_set_variable_alternative(pattern, result);
+    let result = with_instance_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
 }
 
@@ -2072,6 +2201,15 @@ fn rewrite_step_any_ranked(
     let mut group_guards: Option<SequentialGuards<'_>> = None;
     for (priority, rule, last_of_priority) in rules {
         if remaining.priority() != Some(priority) {
+            // A priority that applied by one instance at a non-free head (kk:t493) does not
+            // show which instances none of its rules applies to (`fold_lower_priority_groups`),
+            // so no lower rule, owise included, is offered what it leaves: the step ends here,
+            // and what is left is an undecided remainder naming the head's missing injectivity
+            // (`with_instance_alternative`).
+            if remaining.priority().is_some() && instance_cause(&applied, &trivial).is_some() {
+                selection.give_back();
+                break;
+            }
             if let Some(guards) = group_guards.take() {
                 guards.enter(definition, simplification_options);
             }

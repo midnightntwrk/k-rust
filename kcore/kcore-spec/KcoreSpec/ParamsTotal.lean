@@ -170,7 +170,8 @@ theorem fnRest_of_restTotal {c : Semantics} {H : HookParams} (h : RestTotal c H)
   unfold Semantics.fnRest
   show (H.app fn.label vs).filter _ = some v
   rw [hv]
-  simp [Option.filter, Semantics.sortsOf_withHooks c H hr, Semantics.sortOf_withHooks c H hr, hvs, hs]
+  simp [Option.filter, CellCollection.valueSorts, Semantics.sortsOf_withHooks c H hr,
+    Semantics.sortOf_withHooks c H hr, hvs, hs]
 
 /-- **Under `RestTotal`, a function declared total has a value wherever every clause fails**, where
 no parameter is an open generator. -/

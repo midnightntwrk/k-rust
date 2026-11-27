@@ -82,6 +82,7 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: "String2Bytes of a string holding a code point above 255".into(),
                 point: None,
             },
@@ -213,10 +214,10 @@ enum Replacement {
     /// with `INDEX + N = L`.
     NoValue,
     /// `N >= 1`, `INDEX < 0` and `0 <= INDEX + N < L`: the open point bytes-negative-start
-    /// (kk:t447-replaceat-memset-negative-start), undecided.
+    /// (kk:t447-replaceat-memset-negative-start), default `no-value`.
     NegativeStart,
     /// `N = 0` and `INDEX < 0` or `INDEX > L`: the open point replaceat-empty-off-range
-    /// (kk:t448-replaceat-empty-off-range), undecided.
+    /// (kk:t448-replaceat-empty-off-range), default `rest`.
     EmptyOffRange,
 }
 
@@ -253,15 +254,14 @@ impl Replacement {
 /// - At `N >= 1`, `INDEX < 0` with `0 <= INDEX + N < L`: `INDEX + N` is a valid index and the
 ///   description names no element at a negative start; no sentence rules it. That is the open
 ///   point bytes-negative-start (kk:t447-replaceat-memset-negative-start, unsettled between
-///   `no-value` and `rest`).
+///   `no-value` and `rest`), whose default `no-value` a default-mode run takes and records: the
+///   application has no value ([`negative_start`]).
 /// - At `N = 0`, `INDEX < 0` or `INDEX > L`: the `#False` sentence gives no value, and the
 ///   description, where it names `DEST`, gives `DEST`. That is the open point
 ///   replaceat-empty-off-range (kk:t448-replaceat-empty-off-range, unsettled between `letter`,
-///   `description` and `rest`).
-///
-/// Both of the last two parameters are undecided in KCore's registry, so no reading of them is
-/// taken ([`undecided`]): a run stops at a step that depends on the application, in both modes,
-/// and work no run answers with leaves it unevaluated, its definedness unknown.
+///   `description` and `rest`), whose default `rest` names no value: a default-mode run takes
+///   it, records it, and leaves the application unevaluated, its definedness unknown, computing
+///   nothing ([`empty_off_range`]); a strict run stops at a step that depends on it.
 fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.replaceAt", arguments, 3)?;
     let Some(mut bytes) = read_bytes(&arguments[0]) else {
@@ -282,15 +282,27 @@ fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
         Replacement::Within(start) => Ok(replaced(start)),
         Replacement::EndBound(start) => end_bound(&arguments[1], || replaced(start)),
         Replacement::NoValue => Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
-        Replacement::NegativeStart => undecided(
-            crate::open_point::OpenPoint::BYTES_NEGATIVE_START,
-            &arguments[1],
-        ),
-        Replacement::EmptyOffRange => undecided(
-            crate::open_point::OpenPoint::REPLACEAT_EMPTY_OFF_RANGE,
-            &arguments[1],
-        ),
+        Replacement::NegativeStart => negative_start(&arguments[1]),
+        Replacement::EmptyOffRange => empty_off_range(&arguments[1]),
     }
+}
+
+/// `replaceAtBytes` at a nonempty `SRC` with `INDEX < 0` and `0 <= INDEX + N < L` (`at` the
+/// index): the open point bytes-negative-start (kk:t447-replaceat-memset-negative-start). Its
+/// default `no-value` gives the application no value: the run of `N` bytes from `INDEX` names a
+/// byte below 0, which `DEST` does not have, and no sentence states a value. The reading the
+/// parameter's default takes is read as `super::at_open_point` says: a default-mode run takes it
+/// and records it, a strict run stops, and at a symbol declared `total` the declaration
+/// excludes it.
+fn negative_start(at: &Term) -> HookResult<BuiltinResult> {
+    // Its readings are `no-value` and `rest` only
+    // (t447-replaceat-memset-negative-start/entry.toml:72-80): none states nothing but `rest`.
+    super::absent_at_open_point(
+        crate::open_point::OpenPoint::BYTES_NEGATIVE_START,
+        crate::open_point::NO_VALUE,
+        &[],
+        at,
+    )
 }
 
 /// `replaceAtBytes` at `0 <= INDEX` with `INDEX + N` the length of `DEST` (`at` the index): the
@@ -300,18 +312,28 @@ fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
 fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<BuiltinResult> {
     let point = crate::open_point::OpenPoint::REPLACEAT_END_BOUND;
     let reading = crate::open_point::chosen_reading(point, false);
+    // `letter` states that the application has no value
+    // (t178-replaceat-end-bound/entry.toml:36), which krust does not compute here (`None`, a gap
+    // under Explore).
     super::at_open_point(point, &[reading], at, || {
-        (reading? == crate::open_point::DESCRIPTION).then(replaced)
+        (reading? == crate::open_point::DESCRIPTION).then(|| super::Stated::Answer(replaced()))
     })
 }
 
-/// `replaceAtBytes` at the open point `point` (bytes-negative-start, replaceat-empty-off-range;
-/// `at` the index), whose parameter KCore's registry leaves undecided: the choice takes no
-/// reading there, so `super::at_open_point` answers with none. A run stops at the application,
-/// in both modes; work no run answers with (no scope, or a withholding one) leaves it
-/// unevaluated, its definedness unknown. krust states no reading's answer here, since no step
-/// reads one; a decided row would need its reading's answer stated first.
-fn undecided(point: crate::open_point::OpenPoint, at: &Term) -> HookResult<BuiltinResult> {
+/// `replaceAtBytes` at an empty `SRC` with `INDEX < 0` or `INDEX > L` (`at` the index): the open
+/// point replaceat-empty-off-range (kk:t448-replaceat-empty-off-range), whose default is `rest`.
+/// Two sentences conflict there (the `#False` gives no value, the description gives `DEST`), so
+/// the text states nothing and each interpretation gives its own value or none. `rest` names no
+/// value, so krust computes none here: what `rest` lets work conclude is only what holds under
+/// every interpretation, the application left unevaluated with its definedness unknown, and
+/// that is what `super::at_open_point` gives where the reading taken states nothing (`None`).
+/// The reading the parameter's choice takes is read as `super::at_open_point` says: a
+/// default-mode run takes `rest` and records it (`kk:t448-replaceat-empty-off-range#rest`),
+/// leaving the application so; a strict run stops; work no run answers with leaves it so taking
+/// no reading. Under an Explore assignment the assigned reading is taken and, computing nothing
+/// here, is a gap of the run.
+fn empty_off_range(at: &Term) -> HookResult<BuiltinResult> {
+    let point = crate::open_point::OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || None)
 }
@@ -413,6 +435,7 @@ fn int_to_bytes(arguments: &[Term], allowance: &Allowance) -> HookResult<Builtin
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: format!(
                     "Int2Bytes with the negative length {}",
                     describe_int(&length)
@@ -494,7 +517,7 @@ fn empty_bytes_to_int(at: &Term) -> HookResult<BuiltinResult> {
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
         (reading? == crate::open_point::ZERO)
-            .then(|| BuiltinResult::Value(int_term(BigInt::zero())))
+            .then(|| super::Stated::Answer(BuiltinResult::Value(int_term(BigInt::zero()))))
     })
 }
 
@@ -839,21 +862,26 @@ mod tests {
     ///   replaceat-empty-off-range (`(4, "")`, `(100, "")` and `(-1, "")` were stated).
     ///
     /// Moved: the last two regions were refused as unsupported (`ArgumentOutOfRange`) while
-    /// their entries had no registry row. KCore's registry now names their parameters, both
-    /// undecided, so a run's scope stops there in both modes, taking no reading, and outside a
-    /// scope the application is left unevaluated, its definedness unknown.
+    /// their entries had no registry row, then stopped in both modes while their parameters were
+    /// undecided. KCore decided them (DECIDE4): at bytes-negative-start a default-mode run takes
+    /// `no-value`, records it, and gives no value, while a strict run stops. At
+    /// replaceat-empty-off-range a default-mode run takes `rest`, records it, and leaves the
+    /// application unevaluated, its definedness unknown, while a strict run stops (moved: it
+    /// stopped in default mode too, taking no reading, after DECIDE4 first landed; rest:
+    /// recorded). Outside a scope either application is left unevaluated, its definedness
+    /// unknown.
     #[test]
     fn replace_at_answers_by_region() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{OpenPoint, ReadingMode};
+        use crate::open_point::{NO_VALUE, OpenPoint, ParameterReading, REST, ReadingMode};
         let replace = |index: i64, source: &[u8]| {
             replace_at(&[bytes_term(b"abc"), integer(index), bytes_term(source)])
         };
         let stated = || Some(BuiltinResult::Bottom(Undefinedness::Stated));
         let value = |bytes: &[u8]| Some(BuiltinResult::Value(bytes_term(bytes)));
-        let negative_start = || Err(OpenPoint::BYTES_NEGATIVE_START);
-        let empty_off_range = || Err(OpenPoint::REPLACEAT_EMPTY_OFF_RANGE);
-        type Expected = Result<Option<BuiltinResult>, OpenPoint>;
+        let negative_start = || Err((OpenPoint::BYTES_NEGATIVE_START, NO_VALUE));
+        let empty_off_range = || Err((OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, REST));
+        type Expected = Result<Option<BuiltinResult>, (OpenPoint, &'static str)>;
         let cases: [(i64, &[u8], Expected); 14] = [
             (1, b"", Ok(value(b"abc"))),
             (0, b"", Ok(value(b"abc"))),
@@ -874,12 +902,38 @@ mod tests {
             let case = format!("replaceAtBytes(abc, {index}, {source:?})");
             match expected {
                 Ok(result) => assert_eq!(replace(index, source).ok(), result, "{case}"),
-                Err(point) => {
-                    for mode in [ReadingMode::Strict, ReadingMode::Default] {
+                Err((point, reading)) => {
+                    assert_eq!(
+                        in_mode(ReadingMode::Strict, || replace(index, source)),
+                        Err(point),
+                        "{case} strict"
+                    );
+                    let Ok((result, readings)) =
+                        in_mode(ReadingMode::Default, || replace(index, source))
+                    else {
+                        panic!("{case} default: stopped");
+                    };
+                    assert_eq!(
+                        readings,
+                        [ParameterReading::of(point, reading)],
+                        "{case} default"
+                    );
+                    if reading == NO_VALUE {
                         assert_eq!(
-                            in_mode(mode, || replace(index, source)),
-                            Err(point),
-                            "{case} {mode:?}"
+                            result,
+                            BuiltinResult::Bottom(Undefinedness::Stated),
+                            "{case} default"
+                        );
+                    } else {
+                        assert!(
+                            matches!(
+                                result,
+                                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                    defined: false,
+                                    ..
+                                })
+                            ),
+                            "{case} default: {result:?}"
                         );
                     }
                     // Withheld, the application names the point it is left at, which keeps it
@@ -1345,6 +1399,53 @@ mod tests {
                     "{order} {signedness}"
                 );
             }
+        }
+    }
+
+    /// `Bytes2Int(.Bytes, E, S)` left unevaluated, under an Explore assignment of `rest` (the
+    /// reading recorded, no gap) and in work outside a run's scope (withheld): at a symbol
+    /// declared `total`, as domains.md declares `Bytes2Int`, the application is defined, since
+    /// the declaration states a value in every model ("Bytes2Int is total, so in each
+    /// interpretation Bytes2Int(.Bytes, E, S) is some integer",
+    /// t445-bytes2int-empty/entry.toml:77). The contrast: without the declaration its
+    /// definedness is unknown. Moved: a `total` application left so was `defined: false`.
+    #[test]
+    fn bytes_to_int_of_no_byte_left_unevaluated_is_defined_where_declared_total() {
+        use crate::builtin::Application;
+        use crate::open_point::{
+            Assignment, OpenPoint, ParameterReading, REST, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::BYTES_TO_INT_EMPTY;
+        let arguments = [
+            bytes_term(&[]),
+            constructor("LbllittleEndianBytes", "SortEndianness"),
+            constructor("LblunsignedBytes", "SortSignedness"),
+        ];
+        let left_unevaluated = |defined: bool| {
+            matches!(
+                bytes_to_int(&arguments),
+                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: left_defined,
+                    ..
+                })) if left_defined == defined
+            )
+        };
+        for total in [true, false] {
+            let _application = Application::enter(total, &arguments);
+            {
+                let scope = ReadingScope::enter(ReadingMode::explore(
+                    Assignment::empty()
+                        .with(point.parameter, REST)
+                        .expect("a reading of bytes-to-int-empty"),
+                ));
+                assert!(left_unevaluated(total), "rest, total {total}");
+                assert_eq!(
+                    (scope.readings(), scope.gaps()),
+                    (vec![ParameterReading::of(point, REST)], vec![]),
+                    "rest, total {total}"
+                );
+            }
+            assert!(left_unevaluated(total), "withheld, total {total}");
         }
     }
 

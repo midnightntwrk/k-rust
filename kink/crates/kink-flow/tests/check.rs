@@ -3180,20 +3180,28 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
     });
 }
 
-/// A refused baseline's cause names each open point a leaf of its run stopped at, as a mutant's
-/// executed cause does (kink-flow `report::open_point_clause`). `replaceAtBytes(b"abc", -1, b"xy")`
-/// is a nonempty replacement at a negative index whose end, 1, is below the length 3: the point
-/// `bytes-negative-start` (`kk:t447-replaceat-memset-negative-start`), undecided in KCore's
-/// registry, so a run in kink's default mode stops there, taking no reading, as a strict run
-/// does. The start is admitted in default mode (its depth-0 run is one open-point leaf, no
-/// vacuity), and the program's baseline run gives no end: it is `unknown`, and its cause names
-/// the point beside the reason no path ended.
+/// `replaceAtBytes(b"abc", -1, b"xy")` is a nonempty replacement at a negative index whose end, 1,
+/// is below the length 3: the point `bytes-negative-start`
+/// (`kk:t447-replaceat-memset-negative-start`), decided `no-value` in KCore's registry since
+/// k-rust's DECIDE4. In default mode, kink's, the depth-0 run takes that reading and records it,
+/// the start has no value under it, and the case is refused (`initial-undefined`), as
+/// `a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only` refuses its
+/// power. In strict mode the run stops at the point, taking no reading: one `Indeterminate` leaf
+/// whose cause is the typed `OpenPoint` naming the parameter.
+///
+/// Until DECIDE4 the parameter was undecided, so the default-mode start was admitted and the
+/// program's baseline run stopped at the point: it was `unknown`, its cause naming the point
+/// (kink-flow `results.rs`, `report::open_point_clause`). No default-mode run stops at a registry
+/// point now, and no flow run takes another mode, so that cause is pinned on a synthetic census
+/// at kink-flow `report::tests::a_census_names_each_open_point_its_leaves_stopped_at`; how a
+/// refused baseline's cause composes the clause is not pinned until a registry row is undecided
+/// again.
 #[test]
-fn a_refused_baselines_cause_names_the_open_point_its_run_stopped_at() {
-    use k_rust::backend::SearchFailureOutput;
+fn a_start_with_no_value_under_the_decided_no_value_is_refused_and_stops_a_strict_run() {
+    use k_rust::backend::{ReadingModeArg, SearchFailureOutput};
     use kink_native::execution::HaltClass;
     let dir = cases_flow(
-        "undecided-reading-start",
+        "decided-negative-start",
         r#"
 [[program]]
 id = "negative-start"
@@ -3206,12 +3214,27 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
         let (record, admitted) = kink_flow::admit::admit_spec(&manifest);
         assert!(record.refusal.is_none(), "{}", record.text());
         let (spec, mut inputs) = admitted.unwrap();
-        let mut session = inputs.session(&spec);
-        let test = session
+
+        let refused = inputs
+            .session(&spec)
             .admit(&program)
             .outcome
-            .expect("default mode admits a start that stops at an undecided point");
-        let run = session.initial_run(&test.initial_state).unwrap();
+            .expect_err("default mode refuses the start");
+        assert_eq!(
+            (refused.stage.as_str(), refused.reason.as_str()),
+            ("inputs", "initial-undefined"),
+            "{}",
+            refused.detail
+        );
+
+        let mut strict = inputs
+            .session(&spec)
+            .with_reading_mode(ReadingModeArg::Strict);
+        let test = strict
+            .admit(&program)
+            .outcome
+            .expect("strict mode admits the start");
+        let run = strict.initial_run(&test.initial_state).unwrap();
         let [leaf] = run.leaves() else {
             panic!("one leaf: {:?}", run.leaves())
         };
@@ -3227,23 +3250,17 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
             leaf.cause
         );
 
-        let (results, _) = kink_flow::coverage::coverage(
-            &manifest,
-            &kink_flow::coverage::CoverageOptions {
-                verify: false,
-                cache: None,
-                ..kink_flow::coverage::CoverageOptions::default()
-            },
-        );
-        let program = &results["programs"][0];
-        assert_eq!(program["class"], "unknown", "{results:#}");
-        let cause = program["cause"].as_str().unwrap_or_default();
+        // The same start in default mode: every leaf records the decided reading.
+        let run = inputs
+            .session(&spec)
+            .initial_run(&test.initial_state)
+            .unwrap();
         assert!(
-            cause.contains(
-                "a path did not end; 1 leaf stopped at a step depending on bytes-negative-start, \
-                 taking no reading of it; leaves: indeterminate at depth"
-            ),
-            "{results:#}"
+            !run.leaves().is_empty()
+                && run.leaves().iter().all(|leaf| leaf.cause.is_none()
+                    && leaf.readings == ["kk:t447-replaceat-memset-negative-start#no-value"]),
+            "{:?}",
+            run.leaves()
         );
     });
 }
@@ -4402,11 +4419,21 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 "{name}: {:#}",
                 locked["lock"]
             );
+            // A first-kill lock attests no `killed_by` set, which a full run compares under
+            // `--locked`: a full run writes the sets, and then both schedules find the lock
+            // unchanged (a first-kill run checks only that its killer is one of the set).
+            full_run(&projected, &projected_mutations, Some(&lock), false);
             let full = full_run(&projected, &projected_mutations, Some(&lock), true);
             assert_eq!(
                 full["lock"]["status"], "unchanged",
                 "{name}: {:#}",
                 full["lock"]
+            );
+            let (locked, _) = locked_run(&projected, &projected_mutations, &lock, true);
+            assert_eq!(
+                locked["lock"]["status"], "unchanged",
+                "{name}: {:#}",
+                locked["lock"]
             );
             if name == "alone" {
                 // The recorded killer is the stated case, run first; the full row still runs `mul`.
@@ -4600,11 +4627,20 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
             expected,
             "{locked:#}"
         );
+        // The first-kill lock attests no `killed_by` set, which a full run compares under
+        // `--locked`: a full run writes the set, and then both schedules find it unchanged.
+        full_run(&manifest, &mutations, Some(&lock), false);
         let full = full_run(&manifest, &mutations, Some(&lock), true);
         assert_eq!(full["lock"]["status"], "unchanged", "{:#}", full["lock"]);
         let cells = row(&full, "plus-literal");
         assert_eq!(projected_as(cells), expected, "{cells:#}");
         assert_eq!(cells["killed_by"], json!(["add", "bad"]), "{cells:#}");
+        let (locked, _) = locked_run(&manifest, &mutations, &lock, true);
+        assert_eq!(
+            locked["lock"]["status"], "unchanged",
+            "{:#}",
+            locked["lock"]
+        );
     }
 
     /// PJ-34 (U34c3): a case stating that the specification rejects it at parse, which a grammar
