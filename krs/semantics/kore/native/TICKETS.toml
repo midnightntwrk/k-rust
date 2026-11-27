@@ -373,3 +373,13 @@ family = "KK-ANYWHERE-VALUE"
 construct = "anywhere-production value"
 function = "none: not a kore.k point"
 prose = "kk:t491-anywhere-production-value (KCore's registry row anywhere-production-irreducible-is-value): an application of a K production that carries no function attribute and has anywhere rules, which no equation reduces, is a value of its sort. The row rules the K-level point, how such a production is translated to KORE. At the KORE level the point is decided by a written sentence: kompile writes functional{}() with its explicit functional axiom for the symbol (t491 kompile.txt, [ruling.kore] (2)), so kore.k has no choice rule here, and a kore.k mutation making the application not defined would ignore a written sentence; it is no kore.k candidate (a8, 2026-11-27). The mutant t491-anywhere-value-not-defined is a mutant of the K-to-KORE translation: a frontend that emits no functional axiom for such a production. It is caught by comparing krust-from-source with kompile on t491's run, not by a MUTATIONS.toml row, so MUTCHECK does not look for it in kore.k. Noted for KCore's row: krust's frontend today emits function{}() and a value production for such a symbol where kompile emits functional{}() and injective{}(); the row explains that difference. No kore.k function produces this ticket."
+
+# A work ticket (KCORE-LEG, a8's ruling of 2026-11-27): written before it is built. No run answers
+# its name, and no function of kore.k produces it: it names work on the root flow's KCore leg.
+
+[[ticket]]
+ticket = "KCORE-LEG-6"
+family = "KCORE-LEG"
+construct = "KCore's leg in the root flow at kink-implementation/6"
+function = "none: not a kore.k point"
+prose = "NOT BUILT; no run answers this name. KCore's adapter tools/kcore.py speaks kink-implementation/5 and answers without readings, so under /6 every answer would be malformed. a8's ruling (2026-11-27): the leg must name the readings KCore's run assumed, taken from KCore's own output, never [] (an empty list claims the answer holds under every reading). That is KCore's fix plus KPYPORT (TS over the binding), or a plumbing-only pass-through of readings KCore emits. kink has no leg-level incomplete (an [[implementation]] takes no incomplete key; incomplete is a property of a refused [[end]] only), so the leg, with the projection kore-text that only its view named, is removed from the root FLOW (../FLOW.toml) until then. Restore it when KCore says so. tools/test_expect.py:101 builds a /5 request; it is blob-pinned, so PYPORT ports it. Whether kink adds leg-level incomplete is kink's call."
