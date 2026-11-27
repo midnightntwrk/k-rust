@@ -448,6 +448,14 @@ pub struct ComputedRuleAttributes {
     /// show; for a rule that keeps a run-time obligation (`undefined_symbols` not empty); and for
     /// every other rule. The load sets it once: a second discharge keeps it.
     pub definedness_discharged: bool,
+    /// For a rewrite rule whose definedness the definition's load discharged
+    /// ([`Self::definedness_discharged`]), whether that discharge rested on the reading
+    /// `kk:t491-anywhere-production-value#is-value`: it showed an irreducible `value-production`
+    /// application at a head whose definedness no written sentence states defined
+    /// (`BackendDefinition::irreducible_application_is_defined`). A step by such a rule rests on
+    /// the reading, so a strict run stops there and an Explore run that does not assign it needs
+    /// it (`open_point::rests_on_load_reading`, `rewrite::apply`). False for every other rule.
+    pub discharge_rests_on_production_value: bool,
     /// The rule's shared identity, built at its first use (`path_facts::RuleIdentity::of`).
     pub identity: crate::path_facts::RuleIdentityCell,
     /// For a rewrite rule, whether it is association-open ([`association_open`]): its
@@ -5126,6 +5134,7 @@ where
             unread_variables: rename_set(&computed.unread_variables),
             discharged_by: computed.discharged_by.clone(),
             definedness_discharged: computed.definedness_discharged,
+            discharge_rests_on_production_value: computed.discharge_rests_on_production_value,
             // A renaming of variables keeps the rule's id, label, origin and claim.
             identity: computed.identity.sharing(),
             association_open: computed.association_open,

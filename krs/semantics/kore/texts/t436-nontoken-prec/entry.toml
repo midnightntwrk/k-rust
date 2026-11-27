@@ -1,5 +1,6 @@
 id = "t436-nontoken-prec"
 kind = "text"
+family = "tokens"
 subject = '''An ordinary production, not a token production, that writes a prec attribute of negative value, Bar ::= "ab" "!" [prec(-1)], beside Name ::= r"[ab]+" [token, prec(1)], which matches the keyword ab at its whole length, in a module whose program sort Pgm ::= key(Bar) | name(Name) observes how ab lexes: what prec means on a production without the token attribute, and whether that production's keywords are literals that write no prec attribute, kk:t432-literal-before-regex's case.'''
 rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex"]
 

@@ -514,8 +514,82 @@ fn closed_overloaded_application_caches_an_inapplicable_equation_scan() {
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("the normalized overloaded head should reach a fixed point");
 
+    // t493 + a8 option 3: no refutation under a non-free head; BLOCKED5 row 1's overload policy
+    // (meet-closed-family) may restore it. `greater(inj(X))` against `greater(topValue())` would
+    // be refuted only by `inj(X)` against `topValue()` under `greater`, which no sentence states
+    // injective, so the equation is undecided there: the term is left as it is, and the scan is
+    // not cached as a normal form, so a second simplification scans again and is still undecided.
     assert_eq!(result.term, input);
-    assert!(result.term.attributes().evaluated);
+    assert!(!result.term.attributes().evaluated);
+    assert!(result.applied_rules.is_empty());
+
+    let second = simplify(&definition, &result.term, SimplificationOptions::default())
+        .expect("the uncached application should simplify again");
+    assert_eq!(second.term, input);
+    assert!(!second.term.attributes().evaluated);
+    assert!(second.applied_rules.is_empty());
+}
+
+fn instance_equation_definition() -> BackendDefinition {
+    let syntax = parse_definition(
+        r#"[]
+            module MAIN
+                sort SortS{} []
+                symbol a{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+                symbol b{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+                symbol f{}(SortS{}) : SortS{}
+                    [function{}(), functional{}(), injective{}(), no-evaluators{}()]
+                symbol h{}(SortS{}) : SortS{} [functional{}(), injective{}()]
+                symbol k{}(SortS{}) : SortS{} [functional{}(), injective{}()]
+                symbol g{}(SortS{}) : SortS{} [function{}(), functional{}(), no-evaluators{}()]
+                axiom{R} \implies{R}(\top{R}(),
+                    \equals{SortS{}, R}(f{}(X:SortS{}), \and{SortS{}}(g{}(X:SortS{}), \top{SortS{}}())))
+                    [label{}("f-instance"), simplification{}()]
+                axiom{R} \implies{R}(\top{R}(),
+                    \equals{SortS{}, R}(h{}(X:SortS{}), \and{SortS{}}(g{}(X:SortS{}), \top{SortS{}}())))
+                    [label{}("h-instance"), simplification{}()]
+                axiom{R} \implies{R}(\top{R}(),
+                    \equals{SortS{}, R}(k{}(a{}()), \and{SortS{}}(a{}(), \top{SortS{}}())))
+                    [label{}("k-at-a"), simplification{}()]
+            endmodule []"#,
+    )
+    .expect("instance equation definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN")
+        .expect("instance equation definition should internalize")
+}
+
+/// An equation holds at every instance of its left-hand side, so binding `X = b` applies
+/// `f(X) = g(X)` to `f(b)` whatever `f` is: no injectivity is needed. Cause: `h`, declared
+/// `functional` and `injective` without `function` (as kompile declares an overload
+/// production), is an uninterpreted head (kk:t493 unique-output), and its equation applies by
+/// that instance as `f`'s does. Contrast: `f`, a declared function, was compared by its
+/// arguments already.
+#[test]
+fn an_equation_applies_by_one_instance_at_a_non_free_head() {
+    let definition = instance_equation_definition();
+    for (head, label) in [("f", "f-instance"), ("h", "h-instance")] {
+        let input = term(&definition, &format!("{head}{{}}(b{{}}())"));
+        let result = simplify(&definition, &input, SimplificationOptions::default())
+            .expect("the instance should apply");
+        assert_eq!(result.term, term(&definition, "g{}(b{}())"), "{head}");
+        assert_eq!(result.applied_rules, [label], "{head}");
+    }
+}
+
+/// `k(a)` against `k(b)` is never refuted at the uninterpreted head `k`: equal applications of
+/// `k` need not have equal arguments (kk:t493 unique-output), so the clash of `a` with `b`
+/// under the instance binds nothing and refutes nothing. The equation `k(a) = a` is left
+/// undecided at `k(b)`, so the scan is not cached as inapplicable. Contrast: before kk:t493
+/// unique-output read `injective{}()` as injectivity, the same clash at an overload production
+/// was a refutation (`closed_overloaded_application_caches_an_inapplicable_equation_scan`).
+#[test]
+fn an_equation_at_a_non_free_head_is_not_refuted_by_an_argument_clash() {
+    let definition = instance_equation_definition();
+    let input = term(&definition, "k{}(b{}())");
+    let result = simplify(&definition, &input, SimplificationOptions::default())
+        .expect("the undecided equation should leave the subject");
+    assert_eq!(result.term, input);
+    assert!(!result.term.attributes().evaluated);
     assert!(result.applied_rules.is_empty());
 }
 

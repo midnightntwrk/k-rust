@@ -36,7 +36,7 @@ one element of Bool. -/
 structure LitFacts (c : Semantics) {M : Type} (I : Interpretation KoreAML.Sym M) : Prop where
   sig : SigFacts c I
   lit : ∀ (b : Bool) (e : Valuation M),
-    ∃ y, (∀ m, (den c (bool b)).interpret I e m ↔ m = y) ∧ (inhOf boolP).interpret I e y
+    ∃ y, (∀ m, (den c (bool b)).interpret I e m ↔ m = y) ∧ (inhOf (regBoolP c)).interpret I e y
 
 /-- `NodeFacts` holds them. -/
 theorem litFacts_of_node {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
@@ -45,7 +45,7 @@ theorem litFacts_of_node {c : Semantics} {M : Type} {I : Interpretation KoreAML.
 /-- Each literal of Bool is one element of Bool. -/
 theorem bool_lit_lit {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M} (F : LitFacts c I)
     (b : Bool) (e : Valuation M) :
-    ∃ y, (∀ m, (den c (bool b)).interpret I e m ↔ m = y) ∧ (inhOf boolP).interpret I e y := F.lit b e
+    ∃ y, (∀ m, (den c (bool b)).interpret I e m ↔ m = y) ∧ (inhOf (regBoolP c)).interpret I e y := F.lit b e
 
 /-! ## The lemmas of KcoreSpec/TieEX.lean that give the items from the sentence, with `LitFacts` -/
 
@@ -57,20 +57,20 @@ include F
 
 /-- Bool's elements at any valuation are those at another: `inhOf boolP` is closed. -/
 theorem inBool_iff_lit (e e' : Valuation M) (y : M) :
-    (inhOf boolP).interpret I e y ↔ (inhOf boolP).interpret I e' y := by
-  obtain ⟨β, -, hβd⟩ := boolDen_of_sig F.sig
+    (inhOf (regBoolP c)).interpret I e y ↔ (inhOf (regBoolP c)).interpret I e' y := by
+  obtain ⟨β, -, hβd⟩ := regBoolDen_of_sig F.sig
   rw [interp_inhOf_of (hβd e), interp_inhOf_of (hβd e')]
 
 /-- **`∃B:Bool. φ` at a literal**: where φ holds at m with B sent to the element of a literal, the
 existential holds at m. -/
 theorem exists_of_lit_lit {x : EVar} {φ : KoreAML.P} {e : Valuation M} {m : M} {b : Bool} {y : M}
     (hb : (den c (bool b)).interpret I e y) (hφ : φ.interpret I (updX e x y) m) :
-    (sExists x boolP φ).interpret I e m := by
+    (sExists x (regBoolP c) φ).interpret I e m := by
   rw [interp_sExists]
   refine ⟨y, ?_, hφ⟩
   rw [interp_member F.sig.defOK]
   obtain ⟨y', hy', hin⟩ := bool_lit_lit F b e
-  show (inhOf boolP).interpret I (updX e x y) (Function.update e.evalEvar x y x)
+  show (inhOf (regBoolP c)).interpret I (updX e x y) (Function.update e.evalEvar x y x)
   rw [Function.update_same, (hy' y).mp hb]
   exact (inBool_iff_lit F e _ y').mp hin
 
@@ -145,15 +145,15 @@ theorem lastBQC_iff_lit {s : Srt} {ws : List KoreAML.P} {σ : M} {prem : KoreAML
     (hσ : ∀ (e : Valuation M) a, (trSort tbl (srtOf c s)).interpret I e a ↔ a = σ) (hσS : IsSort I σ)
     (hxr : tbl.ev (evarKey (binderB c vs).kore) ≠ tbl.ev (sortVarKey Rv))
     {e : Valuation M} {m : M} (hat : At I ws (tbl.ev (sortVarKey Rv)) e m)
-    (hinB : ∀ y, (inhOf boolP).interpret I e y → ∀ x ∈ bs, ∀ a,
+    (hinB : ∀ y, (inhOf (regBoolP c)).interpret I e y → ∀ x ∈ bs, ∀ a,
       (altPC c tbl (vs ++ [binderB c vs]) x).interpret I (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) a →
         Inh I σ a)
-    (hcondB : ∀ y, (inhOf boolP).interpret I e y → ∀ x ∈ bs, ∀ p ∈ x.2,
+    (hcondB : ∀ y, (inhOf (regBoolP c)).interpret I e y → ∀ x ∈ bs, ∀ p ∈ x.2,
       ((tr ⟨tbl, []⟩ (Cond.kore c (vs ++ [binderB c vs]) R p)).interpret I
           (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) m ↔
         CGB p (updX e (tbl.ev (evarKey (binderB c vs).kore)) y))) :
     (lastBQC c tbl vs s prem bs).interpret I e m ↔
-      prem.interpret I e m ∧ ∀ y, (inhOf boolP).interpret I e y → ∀ x ∈ bs,
+      prem.interpret I e m ∧ ∀ y, (inhOf (regBoolP c)).interpret I e y → ∀ x ∈ bs,
         ¬ ((∃ b, (altPC c tbl (vs ++ [binderB c vs]) x).interpret I
               (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) b) ∧
            altGC CGB x (updX e (tbl.ev (evarKey (binderB c vs).kore)) y)) := by
@@ -164,7 +164,7 @@ theorem lastBQC_iff_lit {s : Srt} {ws : List KoreAML.P} {σ : M} {prem : KoreAML
   -- at the valuation with the binder sent to y, the sort variable holds what it holds at e
   have hrU : ∀ y, (updX e (tbl.ev (evarKey (binderB c vs).kore)) y).evalEvar (tbl.ev (sortVarKey Rv)) =
       e.evalEvar (tbl.ev (sortVarKey Rv)) := fun y => Function.update_noteq (Ne.symm hxr) _ _
-  have hdisj : ∀ y, (inhOf boolP).interpret I e y →
+  have hdisj : ∀ y, (inhOf (regBoolP c)).interpret I e y →
       ((tr ⟨tbl, []⟩ (Cond.kore c (vs ++ [binderB c vs]) R (Parse.disjC (bs.map (preOfC s))))).interpret I
           (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) m ↔
         ∃ x ∈ bs, (∃ b, (altPC c tbl (vs ++ [binderB c vs]) x).interpret I
@@ -185,11 +185,11 @@ theorem lastBQC_iff_lit {s : Srt} {ws : List KoreAML.P} {σ : M} {prem : KoreAML
       exact ⟨x, hxm, (hx x hxm).mp h⟩
     · rintro ⟨x, hxm, h⟩
       exact ⟨_, List.mem_map.mpr ⟨x, hxm, rfl⟩, (hx x hxm).mpr h⟩
-  have hmem : ∀ y, (tbl.ev (evarKey (binderB c vs).kore) ∈∈ inhOf boolP : KoreAML.P).interpret I
-      (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) m ↔ (inhOf boolP).interpret I e y := by
+  have hmem : ∀ y, (tbl.ev (evarKey (binderB c vs).kore) ∈∈ inhOf (regBoolP c) : KoreAML.P).interpret I
+      (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) m ↔ (inhOf (regBoolP c)).interpret I e y := by
     intro y
     rw [interp_member F.sig.defOK]
-    show (inhOf boolP).interpret I _ (Function.update e.evalEvar _ y _) ↔ _
+    show (inhOf (regBoolP c)).interpret I _ (Function.update e.evalEvar _ y _) ↔ _
     rw [Function.update_same]
     exact inBool_iff_lit F _ e y
   constructor
@@ -211,8 +211,8 @@ theorem rhs_of_alt_lit {ws : List KoreAML.P} {r xB : EVar} {σ : M} {body ensT :
       (body.interpret I (updX e xB y) a ∧ ensT.interpret I e a ↔ ∃ x ∈ xsOf b, (A x).interpret I e a ∧ G x e))
     {e : Valuation M} {m : M} (hat : At I ws r e m) {x : α} (hx : x ∈ xsOf true ++ xsOf false)
     {a : M} (ha : Inh I σ a) (hxa : (A x).interpret I e a) (hgx : G x e) :
-    (sAnd (sExists xB boolP body) ensT).interpret I e a := by
-  have hgo : ∀ b, x ∈ xsOf b → (sAnd (sExists xB boolP body) ensT).interpret I e a := by
+    (sAnd (sExists xB (regBoolP c) body) ensT).interpret I e a := by
+  have hgo : ∀ b, x ∈ xsOf b → (sAnd (sExists xB (regBoolP c) body) ensT).interpret I e a := by
     intro b hxb
     obtain ⟨y, hy, -⟩ := bool_lit_lit F b e
     have := (hbody e m hat b y ((hy y).mpr rfl) a ha).mpr ⟨x, hxb, hxa, hgx⟩
@@ -239,7 +239,7 @@ theorem ex_clause_of_text_lit {s : Srt} {xsOf : Bool → List (Term × List Cond
       (den c (bool b)).interpret I e y → ∀ a, Inh I σ a →
       (body.interpret I (updX e xB y) a ∧ ensT.interpret I e a ↔
         ∃ x ∈ xsOf b, (altPC c tbl vs x).interpret I e a ∧ altGC CG x e))
-    (hT : I ⊧ᴵ eqnPat ws (tbl.ev (sortVarKey Rv)) prem S Fp (sAnd (sExists xB boolP body) ensT))
+    (hT : I ⊧ᴵ eqnPat ws (tbl.ev (sortVarKey Rv)) prem S Fp (sAnd (sExists xB (regBoolP c) body) ensT))
     (hone : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m →
       ∃ y, Inh I σ y ∧ ∀ a, Inh I σ a → (Fp.interpret I e a ↔ a = y))
     {x : Term × List Cond} (hx : x ∈ xsOf true ++ xsOf false) :
@@ -269,19 +269,19 @@ theorem ex_last_of_text_lit {s : Srt} {bs : List (Term × List Cond)}
     (hr : sortGuard (tbl.ev (sortVarKey Rv)) ∈ ws)
     (hσ : ∀ (e : Valuation M) a, (trSort tbl (srtOf c s)).interpret I e a ↔ a = σ)
     (hxr : tbl.ev (evarKey (binderB c vs).kore) ≠ tbl.ev (sortVarKey Rv))
-    (hinB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf boolP).interpret I e y → ∀ x ∈ bs, ∀ a,
+    (hinB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf (regBoolP c)).interpret I e y → ∀ x ∈ bs, ∀ a,
       (altPC c tbl (vs ++ [binderB c vs]) x).interpret I (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) a →
         Inh I σ a)
-    (hcondB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf boolP).interpret I e y → ∀ x ∈ bs,
+    (hcondB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf (regBoolP c)).interpret I e y → ∀ x ∈ bs,
       ∀ p ∈ x.2, ((tr ⟨tbl, []⟩ (Cond.kore c (vs ++ [binderB c vs]) R p)).interpret I
           (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) m ↔
         CGB p (updX e (tbl.ev (evarKey (binderB c vs).kore)) y)))
-    (hbodyB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf boolP).interpret I e y → ∀ a, Inh I σ a →
+    (hbodyB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf (regBoolP c)).interpret I e y → ∀ a, Inh I σ a →
       (body.interpret I (updX e xB y) a ∧ ensT.interpret I e a ↔
         ∃ x ∈ bs, (altPC c tbl (vs ++ [binderB c vs]) x).interpret I
             (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) a ∧
           altGC CGB x (updX e (tbl.ev (evarKey (binderB c vs).kore)) y)))
-    (hT : I ⊧ᴵ eqnPat ws (tbl.ev (sortVarKey Rv)) prem S Fp (sAnd (sExists xB boolP body) ensT))
+    (hT : I ⊧ᴵ eqnPat ws (tbl.ev (sortVarKey Rv)) prem S Fp (sAnd (sExists xB (regBoolP c) body) ensT))
     (hone : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m →
       ∃ y, Inh I σ y ∧ ∀ a, Inh I σ a → (Fp.interpret I e a ↔ a = y))
     (BN : KoreAML.P) :
@@ -293,9 +293,9 @@ theorem ex_last_of_text_lit {s : Srt} {bs : List (Term × List Cond)}
   have hrhs := (hT' y hyσ).mp ((hy y hyσ).mpr rfl)
   rw [interp_sAnd, interp_sExists] at hrhs
   obtain ⟨⟨z, hzB, hzb⟩, hens⟩ := hrhs
-  have hz : (inhOf boolP).interpret I e z := by
+  have hz : (inhOf (regBoolP c)).interpret I e z := by
     rw [interp_member F.sig.defOK] at hzB
-    change (inhOf boolP).interpret I _ (Function.update e.evalEvar xB z xB) at hzB
+    change (inhOf (regBoolP c)).interpret I _ (Function.update e.evalEvar xB z xB) at hzB
     rw [Function.update_same] at hzB
     exact (inBool_iff_lit F _ e z).mp hzB
   obtain ⟨x, hx, hxa, hxg⟩ := (hbodyB e m hat z hz y hyσ).mp ⟨hzb, hens⟩
@@ -322,7 +322,7 @@ theorem binder_core_lit {ok : Term → Bool} {N : Parse.Names} {c : Semantics} (
     (hσ : ∀ (e : Valuation M) a, (trSort tbl (srtOf c s)).interpret I e a ↔ a = σ)
     (hTab : tablesB c tbl tblT vars vsF Bv = true) (hBody : bodyB N c tbl tblT vars vsF Bv s bodyK j = true)
     {e : Valuation M} {m : M} (hat : At I ws (tbl.ev (sortVarKey Rv)) e m) {y : M}
-    (hy : (inhOf boolP).interpret I e y) :
+    (hy : (inhOf (regBoolP c)).interpret I e y) :
     (∀ a, (tr ⟨tblT, []⟩ bodyK).interpret I (updX e (tblT.ev (evarKey Bv.kore)) y) a ↔
       (altPC c tbl (vsBof c vars) j).interpret I (updX e (tblT.ev (evarKey Bv.kore)) y) a ∧
         ∀ z ∈ TieEXReadB.condPats c tbl (vsBof c vars) j.2, ∀ m', Inh I (e.evalEvar (tbl.ev (sortVarKey Rv))) m' →
@@ -412,7 +412,7 @@ theorem exFacts_of_exB_lit {ok : Term → Bool} {N : Parse.Names} {c : Semantics
   simp only [exReadB, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨hTab, hBody⟩, hEns⟩, hIT⟩, hIF⟩ := h
   have core := fun {e : Valuation M} {m : M} (hat : At I ws (tbl.ev (sortVarKey Rv)) e m) {y : M}
-      (hy : (inhOf boolP).interpret I e y) =>
+      (hy : (inhOf (regBoolP c)).interpret I e y) =>
     binder_core_lit F hTS hsy hso (s := s) (bodyK := bodyK) (j := j) hNI hnj hvars hg hr hσ hTab hBody hat hy
   have hTab' := hTab
   simp only [tablesB, Bool.and_eq_true, decide_eq_true_eq] at hTab'
@@ -432,7 +432,7 @@ theorem exFacts_of_exB_lit {ok : Term → Bool} {N : Parse.Names} {c : Semantics
     · exact hIF
     · exact hIT
   have hlit : ∀ (e : Valuation M) (b : Bool) (y : M), (den c (bool b)).interpret I e y →
-      (inhOf boolP).interpret I e y ∧ ∀ (φ : P) (e' : Valuation M) (m : M),
+      (inhOf (regBoolP c)).interpret I e y ∧ ∀ (φ : P) (e' : Valuation M) (m : M),
         (φ.substEvar (tblT.ev (evarKey Bv.kore)) (den c (bool b))).interpret I e' m ↔
           φ.interpret I (updX e' (tblT.ev (evarKey Bv.kore)) y) m := by
     intro e b y hy

@@ -191,25 +191,26 @@ pub(crate) fn capture<T>(action: impl FnOnce() -> T) -> (T, ProvidedHooks) {
 pub(crate) struct Evaluation<'a> {
     host: &'a HookHost,
     hook: &'a str,
-    total: bool,
+    declared_defined: bool,
     recorded: bool,
 }
 
 impl<'a> Evaluation<'a> {
-    /// The evaluation of an application of `hook`, at a symbol declared `total` or not, by the
-    /// host that serves it (`host`).
-    pub(crate) fn enter(host: &'a HookHost, hook: &'a str, total: bool) -> Self {
+    /// The evaluation of an application of `hook` by the host that serves it (`host`), which
+    /// its declaration alone states defined exactly when `declared_defined` holds: its symbol is
+    /// declared `total` and every argument is defined by its own construction ([`records`]).
+    pub(crate) fn enter(host: &'a HookHost, hook: &'a str, declared_defined: bool) -> Self {
         Self {
             host,
             hook,
-            total,
+            declared_defined,
             recorded: true,
         }
     }
 
     /// `result`, the result the evaluation returns, recorded unless [`records`] exempts it.
     pub(crate) fn exit(mut self, result: HookResult<BuiltinResult>) -> HookResult<BuiltinResult> {
-        self.recorded = records(&result, self.total);
+        self.recorded = records(&result, self.declared_defined);
         result
     }
 }
@@ -225,32 +226,41 @@ impl Drop for Evaluation<'_> {
     }
 }
 
-/// Whether `result`, the composition's result of an application of a served hook at a symbol
-/// declared `total` or not (`total`), is recorded: every result but two.
+/// Whether `result`, the composition's result of an application of a served hook, is recorded:
+/// every result but two. `declared_defined` is the definedness the application's declaration
+/// alone states: its symbol is declared `total`, which gives a value at arguments that have
+/// values, and every argument is defined by its own construction (`builtin::arguments_defined`).
+/// Application is pointwise, so a `total` declaration states nothing of an application over an
+/// argument of unknown definedness: `declared_defined` is `false` there.
 ///
 /// - `NotApplicable`: the application is left as written, an uninterpreted function of its
 ///   arguments, which holds of every provider.
-/// - An unspecified result whose `defined` is the declaration's `total` (the composition's
-///   withheld chosen value, and its undescribed `\bottom` at a `total` symbol): it leaves the
+/// - An unspecified result whose `defined` is `declared_defined` (the composition's withheld
+///   chosen value, and its undescribed `\bottom` at a `total` symbol): it leaves the
 ///   application unevaluated too. Its readers take it as defined exactly where `defined` is set
 ///   (`builtin::evaluated_definedness`, `deferred::defined_without_value`), so with `defined`
-///   equal to `total` they read only the symbol's declaration: defined at a `total` symbol, which
-///   every admissible provider is, and of unknown definedness at a partial one.
+///   equal to `declared_defined` they read only the symbol's declaration and the arguments'
+///   construction: defined at a `total` symbol over defined arguments, which every admissible
+///   provider is, and of unknown definedness elsewhere.
 ///
 /// Recorded, so: a value and a `\bottom`, the provider's or the entry's declared mismatch
-/// outcome; a failure or a stop of the evaluation; an unspecified result defined at a partial
-/// symbol, a definedness learned from the provider; and every other unsupported result, which a
-/// reader may take as defined (`ResultTooLarge`) or which the table does not give today. An
-/// argument of an unhooked sort (`ArgumentSortUnhooked`) is refused from the declarations before
-/// any provider is consulted, so it reads nothing of one and is not recorded.
-pub(crate) fn records(result: &HookResult<BuiltinResult>, total: bool) -> bool {
+/// outcome; a failure or a stop of the evaluation; an unspecified result defined where the
+/// declaration does not state it (at a partial symbol), a definedness learned from the provider;
+/// an unspecified result of unknown definedness where the declaration states it defined, which
+/// is not the declaration's statement either (recording it over-reports, which is sound); and
+/// every other
+/// unsupported result, which a reader may take as defined (`ResultTooLarge`) or which the table
+/// does not give today. An argument of an unhooked sort (`ArgumentSortUnhooked`) is refused from
+/// the declarations before any provider is consulted, so it reads nothing of one and is not
+/// recorded.
+pub(crate) fn records(result: &HookResult<BuiltinResult>, declared_defined: bool) -> bool {
     match result {
         Ok(
             BuiltinResult::NotApplicable
             | BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentSortUnhooked { .. }),
         ) => false,
         Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { defined, .. })) => {
-            *defined != total
+            *defined != declared_defined
         }
         _ => true,
     }
@@ -391,10 +401,13 @@ mod tests {
                 UnsupportedHookReason::Unspecified {
                     detail: String::new(),
                     defined,
+                    defined_at_defined_arguments: defined,
                     point: None,
                 },
             ))
         };
+        // `total`: the definedness the declaration states (`declared_defined`), at a `total`
+        // symbol over defined arguments or elsewhere.
         for total in [false, true] {
             assert!(!records(&Ok(BuiltinResult::NotApplicable), total));
             assert!(!records(&unspecified(total), total), "{total}");

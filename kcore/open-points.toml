@@ -85,9 +85,9 @@ lean = "names one-value and at-least-one"
 name = "rule-with-two-priorities"
 entry = "kk:t410-two-priority-attributes"
 default = "priority-smaller"
-reason = "KCore's choice: the rule then runs at its least stated number everywhere, which is also the number it runs at where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter."
+reason = "KCore's choice: a rewrite or equation axiom whose marks state two numbers is read at its least stated number everywhere, which is also the number it has where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter. An equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled), so one choice serves both, as equation-owise-beside-priority follows rule-owise-beside-priority."
 status = "decided"
-lean = "Spec.numOf gives Num.clash ns false; Spec.below holds a pair open where t410's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, the least stated number (Spec.settled_lt_iff)."
+lean = "Rewrite axioms: Spec.numOf gives Num.clash ns false; Spec.below holds a pair open where t410's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, the least stated number (Spec.settled_lt_iff). Equation axioms: a gap. Parse.eqnPrio (Parse.lean:3208) reads the first priority attribute (attrStr?), so the number depends on attribute order; it should read Spec.numOf's least, or refuse priorityConflict where the order matters, as rewrite axioms do."
 
 [[parameter]]
 name = "rule-owise-beside-priority"
@@ -105,7 +105,7 @@ policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
 reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. kk:t212-eq-owise-prio40 is its N = 40 instance and folds in here."
 status = "decided"
-lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
+lean = "Parse.eqnPrio, the tie's AttrsAgree.prioOf and Spec.eqState use Num.equationPolicy. Owise beside one explicit number N gives min N 200. Spec.eqSpec contributes the equation restricted by smaller-numbered siblings to Spec.specFull. Parse.withWrittenExclusion retains the written exclusion when rank alone does not express it."
 
 [[parameter]]
 name = "mint-literal-out-of-range"
@@ -341,6 +341,30 @@ reason = "At 0 <= index with index + N the length of dest, the description (doma
 status = "decided"
 lean = "KCore's frozen BYTES layer computes replaceAtBytes wherever 0 <= index and index + N <= the length of dest, the end included (StringDomain.lean:242-246, KBytes.replaceAt; Hooks.lean:925-929), and Γ's domains are hook's graph (Faithful.lean:353, ΓDomains), so the SchemaDomains hypothesis takes description at the point; under letter it would state a value where the text states none"
 
+[[parameter]]
+name = "total-attribute-meaning"
+entry = "kk:t464-total-attribute-alone"
+default = "at-least-one"
+reason = '''K's text defines total without condition: a total symbol's application "cannot be equal to bottom" (user_manual.md:546-548), and :551-552 restates that meaning in its own parenthesis while speaking of what tools implement. At-least-one is the sentence that definition states (definedness at every argument). Exactly one is not a reading of the text for total alone; with function{}() it is kk:t465-total-with-function's settled case. States-nothing is the weakest reading and stays the invariant baseline: it claims nothing the default does not.'''
+status = "decided"
+lean = "No Lean reading yet: Γ states no sentence for total alone, so KCore is weaker than the default (states-nothing). The named reading kk:t464-total-attribute-alone#at-least-one (definedness of the application at every argument) is to be added. kompile writes total only with function in the census corpus (expected +0 by id)."
+
+[[parameter]]
+name = "injective-attribute-meaning"
+entry = "kk:t493-injective-attribute-alone"
+default = "unique-output"
+reason = '''The manual glosses injective as "unique output for each input" (user_manual.md:3120). That gloss is ambiguous: read as one output for each input it states the functional pattern for the symbol (exactly one value at every argument, introduction-to-matching-logic.tex:960-964), which is what the default takes; read as distinct inputs having distinct outputs it states injectivity, which is the injectivity-axiom alternative. kompile writes the attribute on constructors and anywhere productions, where exactly one value is what holds of every term; injectivity there fails whenever an anywhere rule equates two applications (kk:t491's case f(a)=f(b)=a), which is supporting evidence only. Attribute-only claims nothing and is the weakest reading.'''
+status = "decided"
+lean = "KCore reads the attribute only (ParseAttr), so KCore is weaker than the default (attribute-only). A named ReadingId keyed kk:t493-injective-attribute-alone#unique-output, stating the functional pattern (exactly one value at every argument), is to be added. Expected +0 by id."
+
+[[parameter]]
+name = "anywhere-production-value"
+entry = "kk:t491-anywhere-production-value"
+default = "is-value"
+reason = '''A production with no function attribute under an anywhere rule is still a constructor production (user_manual.md:1338-1340), and what K's text states of constructor terms holds of its terms: at arguments with values, its application has a value (kk:t400-ctor-functional (2); exactly one under constructor-term-value-count). The anywhere attribute adds no sentence (kk:t490-anywhere-symbol-attribute, settled). "Distinct unless an equation equates them" is not a reading: it is not a set of sentences but a choice of one model, so it is no alternative here. The sentence-level "still a constructor" (no-confusion and no-junk with the head) has no model whenever an anywhere rule equates the head's term to another constructor term (t491's case).'''
+status = "decided"
+lean = "A K-to-KORE translation point. KCore reads kompiled KORE, where kompile writes the default's sentences itself (the functional axiom and the generator disjunct, no no-confusion), so no Lean reading is selected."
+
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
 # - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
@@ -432,3 +456,11 @@ default = "rest"
 reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''
 status = "decided"
 lean = "FLOAT.floor at either infinity has no fixed value. The model supplies its graph subject to the symbol's totality."
+
+[[parameter]]
+name = "literal-equal-prec-regex"
+entry = "kk:t434-literal-equal-prec-regex"
+default = "literal-first"
+reason = "Common-value: literal-first lexes abc as Kw, and prec-order leaves the lexer an arbitrary choice between Kw and Name at equal precedence, Kw among them. So Kw is the one lexing both allow, and kw(abc) parses under the default. Both readings accept the text, and every other string of a, b and c is Name under both. It holds whatever kk:t433-literal-own-prec-before-regex decides, since at equal precedence both of that entry's readings allow Kw."
+status = "decided"
+lean = "No Lean: KCore reads KORE, and lexing is a frontend matter that leaves the text's KORE unchanged. krs (the frontend) is the implementation the row binds."

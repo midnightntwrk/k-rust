@@ -2460,7 +2460,7 @@ fn a_set_names_its_forms_and_their_ids_are_kept_by_an_edit_elsewhere() {
 /// for `syntax Exp ::= Exp Exp [symbol(juxt)]` include their `initStdinCell` and
 /// `initStdoutCell`, which the compiled definition does not declare. They head no compiled
 /// equation, so kink-native's admission leaves them out of the checked heads instead of
-/// refusing the mutant (`not-admitted`, `inconsistent-mutant`).
+/// refusing the mutant (`not-admitted`, `inconsistent-mutant` or `consistency-open`).
 #[test]
 fn a_written_insertion_over_the_prelude_reaches_a_verdict() {
     let dir = calc_copy("grammar-insertion");
@@ -2488,6 +2488,7 @@ fn a_written_insertion_over_the_prelude_reaches_a_verdict() {
         "{juxt:#}"
     );
     assert_ne!(juxt["reason"], "inconsistent-mutant", "{juxt:#}");
+    assert_ne!(juxt["reason"], "consistency-open", "{juxt:#}");
 }
 
 /// PJ-34 (FX2): a written deletion of a production a rule still applies leaves the rule's term
@@ -4418,11 +4419,21 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 "{name}: {:#}",
                 locked["lock"]
             );
+            // A first-kill lock attests no `killed_by` set, which a full run compares under
+            // `--locked`: a full run writes the sets, and then both schedules find the lock
+            // unchanged (a first-kill run checks only that its killer is one of the set).
+            full_run(&projected, &projected_mutations, Some(&lock), false);
             let full = full_run(&projected, &projected_mutations, Some(&lock), true);
             assert_eq!(
                 full["lock"]["status"], "unchanged",
                 "{name}: {:#}",
                 full["lock"]
+            );
+            let (locked, _) = locked_run(&projected, &projected_mutations, &lock, true);
+            assert_eq!(
+                locked["lock"]["status"], "unchanged",
+                "{name}: {:#}",
+                locked["lock"]
             );
             if name == "alone" {
                 // The recorded killer is the stated case, run first; the full row still runs `mul`.
@@ -4616,11 +4627,20 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
             expected,
             "{locked:#}"
         );
+        // The first-kill lock attests no `killed_by` set, which a full run compares under
+        // `--locked`: a full run writes the set, and then both schedules find it unchanged.
+        full_run(&manifest, &mutations, Some(&lock), false);
         let full = full_run(&manifest, &mutations, Some(&lock), true);
         assert_eq!(full["lock"]["status"], "unchanged", "{:#}", full["lock"]);
         let cells = row(&full, "plus-literal");
         assert_eq!(projected_as(cells), expected, "{cells:#}");
         assert_eq!(cells["killed_by"], json!(["add", "bad"]), "{cells:#}");
+        let (locked, _) = locked_run(&manifest, &mutations, &lock, true);
+        assert_eq!(
+            locked["lock"]["status"], "unchanged",
+            "{:#}",
+            locked["lock"]
+        );
     }
 
     /// PJ-34 (U34c3): a case stating that the specification rejects it at parse, which a grammar

@@ -1,0 +1,42 @@
+ListItem ( -1 )
+ListItem ( -1 )
+ListItem ( -1 )
+ListItem ( "-101" )
+ListItem ( "ff" )
+ListItem ( -2 )
+ListItem ( 2 )
+ListItem ( 1 )
+ListItem ( -1 )
+ListItem ( 1 )
+ListItem ( Infinity )
+ListItem ( Infinity )
+ListItem ( Infinity )
+ListItem ( NaN )
+ListItem ( true )
+ListItem ( -Infinity )
+ListItem ( Infinity )
+ListItem ( NaN )
+ListItem ( true )
+ListItem ( zeroResult ( 0.00000000000000000e0 , false ) )
+ListItem ( zeroResult ( 0.00000000000000000e0 , false ) )
+ListItem ( zeroResult ( 0.00000000000000000e0 , false ) )
+ListItem ( Infinity )
+ListItem ( -Infinity )
+ListItem ( NaN )
+ListItem ( NaN )
+ListItem ( -Infinity )
+ListItem ( Infinity )
+ListItem ( NaN )
+ListItem ( NaN )
+ListItem ( Infinity )
+ListItem ( -Infinity )
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [gs]: Arg too large for int64_t
+/nix/store/18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2475820 Aborted                 (core dumped) "$@"
+[Error] krun: /tmp/q-hookprobe.Ji5otu8S/evidence-probes-llvm/interpreter 
+/tmp/.krun-2026-11-28-04-56-39-i46937GlpQ/tmp.in.a6LJhbGSNE -1 
+/tmp/.krun-2026-11-28-04-56-39-i46937GlpQ/result.kore
+Syntax error at /tmp/.krun-2026-11-28-04-56-39-i46937GlpQ/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition 
+/tmp/q-hookprobe.Ji5otu8S/evidence-probes-llvm --output pretty 
+/tmp/.krun-2026-11-28-04-56-39-i46937GlpQ/result.kore --color off

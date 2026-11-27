@@ -857,6 +857,9 @@ pub(super) struct Accounting<'m> {
     /// The mutations of the run's list, whose expectations without a row the document lists as
     /// unchecked (`crate::report::check_expectations`); empty where no list decoded.
     pub(super) list: &'m [Mutation],
+    /// The list's `pending` markers ([`crate::mutation::PendingMarker`]), which each row's
+    /// expectation reads (`crate::report::check_expectations`).
+    pub(super) pending: &'m [crate::mutation::PendingMarker],
     /// The flow's mutation waivers ([`FlowManifest::mutation_waivers`]), which each row's
     /// expectation reads (`crate::report::check_expectations`).
     pub(super) waivers: &'m [crate::manifest::MutationWaiver],
@@ -883,6 +886,7 @@ impl Accounting<'_> {
         lock: Value::Null,
         coverage: None,
         list: &[],
+        pending: &[],
         waivers: &[],
         programs: &[],
     };

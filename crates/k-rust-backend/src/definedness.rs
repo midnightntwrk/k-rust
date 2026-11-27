@@ -805,13 +805,23 @@ fn ceil_term_node<'a>(
 /// disequalities of its elements and their absence from its rest, under which a set whose
 /// elements denote one element has no value. A symbolic decider computed from the reading
 /// ([`crate::open_point::decides_by_reading`]): a default-mode scope takes it and records it;
-/// an Explore scope that assigns `hook-carries` takes it; one that assigns `dedup` or `rest`
-/// records a gap, since the walk states nothing of theirs; strict work, work that takes no
+/// an Explore scope that assigns `hook-carries` takes it; strict work, work that takes no
 /// reading, and an Explore scope that assigns nothing take none.
+///
+/// Under `rest` the set's value at such an instance is "an element of the declared sort the
+/// interpretation chooses, or nothing" (kk:t207-hook-result-sort): its definedness is whatever
+/// the interpretation gives, so the set's own `\ceil` left opaque, which states only what holds
+/// under every interpretation, is `rest`'s answer. The reading is taken and recorded, as
+/// default mode records a `rest`, and no gap is noted; the walk states nothing more. Under
+/// `dedup` the set is defined there, the union of its elements, which the walk does not state:
+/// a gap ([`crate::open_point::note_unanswered`]).
 fn repeat_reading_stated(point: crate::open_point::OpenPoint) -> bool {
     let reading = crate::open_point::chosen_reading(point, false);
     if reading == Some(crate::open_point::HOOK_CARRIES) {
         crate::open_point::decides_by_reading(point, &[reading])
+    } else if reading == Some(crate::open_point::REST) {
+        crate::open_point::decides_by_reading(point, &[reading]);
+        false
     } else {
         crate::open_point::note_unanswered(point);
         crate::open_point::holds_in_every_reading();
@@ -1270,9 +1280,15 @@ pub(crate) struct OpenRegion {
     pub(crate) stated: Predicate,
     /// The open region, where the application's definedness is the point's.
     pub(crate) open: Predicate,
-    /// The definedness the parameter's choice gives, `None` where the reading it takes states
-    /// nothing in the open region.
+    /// The definedness the parameter's choice gives, `None` where the decider states none of the
+    /// reading it takes in the open region.
     pub(crate) picked: Option<Predicate>,
+    /// Whether the reading taken states nothing anywhere in the open region, so that the
+    /// application's definedness there is whatever each interpretation gives: the application's
+    /// `\ceil` left opaque, which states only what holds under every interpretation, is then that
+    /// reading's answer (`rest`, and a reading that leaves the region as `rest` does), and not a
+    /// statement the decider fails to make.
+    pub(crate) unstated: bool,
 }
 
 /// The open region of `term`, a symbolic application at an open point: an application of `^Int`
@@ -1382,12 +1398,18 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
             .into(),
         )
     });
+    // `rest` states nothing at any negative exponent. `integer-power` states the unit bases'
+    // power, a value, which the opaque `\ceil` does not say: that is a gap, not its answer.
+    let unstated = [true, false]
+        .into_iter()
+        .all(|unit| chosen_reading(point, unit) == Some(crate::open_point::REST));
     Some(OpenRegion {
         point,
         readings,
         stated,
         open,
         picked,
+        unstated,
     })
 }
 
@@ -2724,7 +2746,7 @@ mod tests {
     /// The definedness walk keeps its pending subterms on the heap, so it finds the obligations
     /// of a term of any height on a small stack: here chains of 20,000 applications on a
     /// 256 KiB thread, where a recursion per level overflowed in every build. `partial` emits
-    /// its ceil at every level, in pre-order; `wrap` is total, so its chain is `ceil_free`, which
+    /// its ceil at every level, in pre-order; `link` is total, so its chain is `ceil_free`, which
     /// `ceil_term` skips (in debug builds after `check_ceil_free` walked it) and the walk without
     /// the shortcut walks to the end. The chains are built and dropped on a larger thread, since
     /// dropping a term recurses over it.
@@ -2758,7 +2780,7 @@ mod tests {
                     })
                 };
                 let partial = chain("partial");
-                let wrap = chain("wrap");
+                let wrap = chain("link");
                 assert!(!partial.attributes().ceil_free());
                 assert!(wrap.attributes().ceil_free());
                 let mut expected = Vec::with_capacity(LEVELS);
@@ -2802,10 +2824,10 @@ mod tests {
         let definition = definition("");
         let wrap = |term: Term| {
             definition
-                .internalize_term(&parse_pattern("wrap{}(X:SortS{})").unwrap(), &[])
+                .internalize_term(&parse_pattern("link{}(X:SortS{})").unwrap(), &[])
                 .map(|application| {
                     let TermKind::Application { symbol, .. } = application.kind() else {
-                        panic!("wrap should be an application");
+                        panic!("link should be an application");
                     };
                     Term::application(symbol.clone(), Vec::new(), vec![term])
                 })
@@ -2828,12 +2850,15 @@ mod tests {
         let source = r#"[]
             module MAIN
                 sort SortS{} [hasDomainValues{}()]
-                symbol wrap{}(SortS{}) : SortS{}
+                sort SortC{} []
+                symbol wrap{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+                symbol link{}(SortS{}) : SortS{}
                     [function{}(), total{}(), injective{}(), no-evaluators{}()]
                 symbol partial{}(SortS{}) : SortS{} [function{}()]
-                axiom{} \rewrites{SortS{}}(
-                    \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                    partial{}(X:SortS{})
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                    done{}(partial{}(X:SortS{}))
                 ) [label{}("uses-partial")]
                 $EXTRA
             endmodule []"#
@@ -3671,7 +3696,12 @@ mod tests {
         };
         assert_eq!(
             applied.pattern.term,
-            Term::raw_domain_value(Sort::simple("SortS"), "value")
+            definition
+                .internalize_term(
+                    &parse_pattern(r#"done{}(\dv{SortS{}}("value"))"#).unwrap(),
+                    &[]
+                )
+                .unwrap()
         );
     }
 

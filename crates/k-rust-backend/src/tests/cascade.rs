@@ -108,8 +108,11 @@ fn definition_source(rules: &str) -> String {
         module MAIN
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-            symbol wrap{}(SortInt{}) : SortInt{}
-                [function{}(), total{}(), injective{}(), no-evaluators{}()]
+            sort SortC{} []
+            symbol wrap{}(SortInt{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
+            symbol done{}(SortInt{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
             symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
                 [function{}(), total{}(), smt-hook{}("<")]
             symbol le{}(SortInt{}, SortInt{}) : SortBool{}
@@ -292,29 +295,29 @@ fn compare(
 #[cfg(feature = "z3")]
 fn fixture_rules() -> Vec<(&'static str, String, bool)> {
     let s0 = r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(lt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))),
-            \dv{SortInt{}}("-1")) [label{}("negative"), priority{}("10")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(lt{}(\dv{SortInt{}}("0"), X:SortInt{}), \dv{SortBool{}}("true"))),
-            \dv{SortInt{}}("1")) [label{}("positive"), priority{}("10")]
-        axiom{} \rewrites{SortInt{}}(\and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("2")) [label{}("zero-a"), priority{}("50")]
-        axiom{} \rewrites{SortInt{}}(\and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("3")) [label{}("zero-b"), priority{}("50")]
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}),
+                \equals{SortBool{}, SortC{}}(lt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))),
+            done{}(\dv{SortInt{}}("-1"))) [label{}("negative"), priority{}("10")]
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}),
+                \equals{SortBool{}, SortC{}}(lt{}(\dv{SortInt{}}("0"), X:SortInt{}), \dv{SortBool{}}("true"))),
+            done{}(\dv{SortInt{}}("1"))) [label{}("positive"), priority{}("10")]
+        axiom{} \rewrites{SortC{}}(\and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("2"))) [label{}("zero-a"), priority{}("50")]
+        axiom{} \rewrites{SortC{}}(\and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("3"))) [label{}("zero-b"), priority{}("50")]
     "#;
     let mut s1 = String::new();
     for index in 0..8 {
         s1.push_str(
             &r#"
-                axiom{} \rewrites{SortInt{}}(
-                    \and{SortInt{}}(wrap{}(X:SortInt{}),
-                        \equals{SortBool{}, SortInt{}}(
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortInt{}),
+                        \equals{SortBool{}, SortC{}}(
                             lt{}(X:SortInt{}, \dv{SortInt{}}("$INDEX")),
                             \dv{SortBool{}}("true"))),
-                    \dv{SortInt{}}("$VALUE"))
+                    done{}(\dv{SortInt{}}("$VALUE")))
                     [label{}("be08-symbolic-$INDEX"), priority{}("$PRIORITY")]
             "#
             .replace("$INDEX", &index.to_string())
@@ -324,29 +327,29 @@ fn fixture_rules() -> Vec<(&'static str, String, bool)> {
     }
     s1.push_str(
         r#"
-            axiom{} \rewrites{SortInt{}}(\and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("200")) [label{}("be08-fallback-a"), priority{}("90")]
-            axiom{} \rewrites{SortInt{}}(\and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-                \dv{SortInt{}}("201")) [label{}("be08-fallback-b"), priority{}("90")]
+            axiom{} \rewrites{SortC{}}(\and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("200"))) [label{}("be08-fallback-a"), priority{}("90")]
+            axiom{} \rewrites{SortC{}}(\and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+                done{}(\dv{SortInt{}}("201"))) [label{}("be08-fallback-b"), priority{}("90")]
         "#,
     );
     let lower = r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(lt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))),
-            \dv{SortInt{}}("-1")) [label{}("negative"), priority{}("10")]
-        axiom{} \rewrites{SortInt{}}(\and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("20")) [label{}("fallback"), priority{}("50")]
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}),
+                \equals{SortBool{}, SortC{}}(lt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))),
+            done{}(\dv{SortInt{}}("-1"))) [label{}("negative"), priority{}("10")]
+        axiom{} \rewrites{SortC{}}(\and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("20"))) [label{}("fallback"), priority{}("50")]
     "#;
     let complete = r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(lt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))),
-            \dv{SortInt{}}("-1")) [label{}("negative"), priority{}("10")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(lt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("false"))),
-            \dv{SortInt{}}("1")) [label{}("nonnegative"), priority{}("10")]
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}),
+                \equals{SortBool{}, SortC{}}(lt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))),
+            done{}(\dv{SortInt{}}("-1"))) [label{}("negative"), priority{}("10")]
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}),
+                \equals{SortBool{}, SortC{}}(lt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("false"))),
+            done{}(\dv{SortInt{}}("1"))) [label{}("nonnegative"), priority{}("10")]
     "#;
     vec![
         ("S0", s0.into(), true),
@@ -884,15 +887,15 @@ fn generated_cases() -> impl Strategy<Value = GeneratedCase> {
 #[cfg(feature = "z3")]
 fn condition_source(condition: Condition) -> String {
     match condition {
-        Condition::True => r#"\top{SortInt{}}()"#.into(),
+        Condition::True => r#"\top{SortC{}}()"#.into(),
         Condition::Less(value) => format!(
-            r#"\equals{{SortBool{{}}, SortInt{{}}}}(lt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{value}")), \dv{{SortBool{{}}}}("true"))"#
+            r#"\equals{{SortBool{{}}, SortC{{}}}}(lt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{value}")), \dv{{SortBool{{}}}}("true"))"#
         ),
         Condition::Greater(value) => format!(
-            r#"\equals{{SortBool{{}}, SortInt{{}}}}(lt{{}}(\dv{{SortInt{{}}}}("{value}"), X:SortInt{{}}), \dv{{SortBool{{}}}}("true"))"#
+            r#"\equals{{SortBool{{}}, SortC{{}}}}(lt{{}}(\dv{{SortInt{{}}}}("{value}"), X:SortInt{{}}), \dv{{SortBool{{}}}}("true"))"#
         ),
         Condition::Equal(value) => format!(
-            r#"\equals{{SortInt{{}}, SortInt{{}}}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{value}"))"#
+            r#"\equals{{SortInt{{}}, SortC{{}}}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{value}"))"#
         ),
     }
 }
@@ -905,15 +908,15 @@ fn generated_definition(groups: &[Vec<GeneratedRule>]) -> (BackendDefinition, St
             let result = 100 + group_index * 10 + rule_index;
             let rhs = if rule.trivial {
                 format!(
-                    r#"\and{{SortInt{{}}}}(\dv{{SortInt{{}}}}("{result}"), \equals{{SortBool{{}}, SortInt{{}}}}(\dv{{SortBool{{}}}}("true"), \dv{{SortBool{{}}}}("false")))"#
+                    r#"\and{{SortC{{}}}}(done{{}}(\dv{{SortInt{{}}}}("{result}")), \equals{{SortBool{{}}, SortC{{}}}}(\dv{{SortBool{{}}}}("true"), \dv{{SortBool{{}}}}("false")))"#
                 )
             } else {
-                format!(r#"\dv{{SortInt{{}}}}("{result}")"#)
+                format!(r#"done{{}}(\dv{{SortInt{{}}}}("{result}"))"#)
             };
             rules.push_str(
                 &r#"
-                    axiom{} \rewrites{SortInt{}}(
-                        \and{SortInt{}}(wrap{}(X:SortInt{}), $CONDITION),
+                    axiom{} \rewrites{SortC{}}(
+                        \and{SortC{}}(wrap{}(X:SortInt{}), $CONDITION),
                         $RESULT)
                         [label{}("generated-$GROUP-$RULE"), priority{}("$PRIORITY")]
                 "#

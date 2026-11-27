@@ -264,6 +264,30 @@ impl NormalEvidence {
         Self(Source::ScannedPattern)
     }
 
+    /// Whether this evidence fixes the root of the equation-head `application`. At a head with
+    /// rigid normal forms (`SymbolAttributes::has_rigid_normal_forms`) every source does. At a
+    /// head without them (a plain `anywhere` symbol) a normal form's root is not the root of a
+    /// value apart from the others, so only the sources that name the root an equation is tried
+    /// on, which fire or pair its equations and claim nothing of a value, fix it: the
+    /// application an equation is tried on (`Given`), the instance-normal scan's subject
+    /// (`ScannedSubject`), and the critical-pair join's settled root (`Settled`). Every source
+    /// read as a value or as a pattern's root against values (`Certified`, `InstanceNormal`,
+    /// `AsWritten`, `ScannedPattern`) leaves it open, as a plain application is.
+    #[must_use]
+    fn fixes(self, application: &Term) -> bool {
+        let TermKind::Application { symbol, .. } = application.kind() else {
+            unreachable!("an equation-head root is an application");
+        };
+        symbol.attributes.has_rigid_normal_forms()
+            || match self.0 {
+                Source::Given | Source::ScannedSubject | Source::Settled => true,
+                Source::AsWritten
+                | Source::Certified
+                | Source::InstanceNormal
+                | Source::ScannedPattern => false,
+            }
+    }
+
     /// Whether this is evidence about the value the application denotes: every source but a
     /// left-hand side read as written or by its root in the instance-normal scan.
     #[must_use]
@@ -503,10 +527,11 @@ pub(crate) enum FixedRoot {
 pub(crate) enum Open {
     Variable,
     And,
-    /// A function application; `injective` is the role's declared injectivity (never set for a
-    /// symbol with `anywhere` equations).
+    /// A function application. Equal applications need not have equal arguments: a declared
+    /// `injective{}()` states only that each application has exactly one value (the decided
+    /// unique-output reading of `injective-attribute-meaning`, kk:t493), so it never makes two
+    /// applications comparable by their arguments.
     Function {
-        injective: bool,
         refutable_arguments: bool,
     },
     /// An equation head read up to equations, or read as a value without evidence.
@@ -576,15 +601,13 @@ fn classify(term: &Term, equation_head: impl FnOnce() -> Option<NormalEvidence>)
         Shape::Application(role) => match role {
             HeadRole::FreeConstructor => fixed(FixedRoot::FreeConstructor),
             HeadRole::EquationHead => match equation_head() {
-                Some(evidence) => fixed(FixedRoot::EquationHead(evidence)),
-                None => Head::Open(Open::EquationHead),
+                Some(evidence) if evidence.fixes(term) => fixed(FixedRoot::EquationHead(evidence)),
+                Some(_) | None => Head::Open(Open::EquationHead),
             },
             HeadRole::Function {
-                injective,
                 refutable_arguments,
                 ..
             } => Head::Open(Open::Function {
-                injective,
                 refutable_arguments,
             }),
             HeadRole::Residual => Head::Residual,
@@ -1307,7 +1330,10 @@ mod tests {
             "Fixed(Injection)",
             "Fixed(FreeConstructor)",
             "Open(Uninterpreted)",
-            "Open(Function { injective: true, refutable_arguments: true })",
+            // `functional` and `injective` without `function`: the attribute adds nothing to the
+            // one value `functional` states (kk:t493 unique-output), so the root is as open as
+            // `functional` alone.
+            "Open(Uninterpreted)",
             "Residual",
         ];
         let describe = |head: Head<'_>| match head {

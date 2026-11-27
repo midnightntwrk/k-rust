@@ -81,8 +81,8 @@ theorem lem_class : Parse.classifyShape (.axiom lemAx.ax) = .inert .simplificati
 
 /-- **The sentence is `plusTwoMinusTwo`'s pattern**, over the one sort variable `R`, and translated
 without the text's declarations. -/
-theorem lem_text : lemAx.ax.pattern = plusTwoMinusTwo.patR ∧ lemAx.ax.sortVars = [Rv] ∧
-    plusTwoMinusTwo.regular = true ∧ plusTwoMinusTwo.typed c = true ∧
+theorem lem_text : lemAx.ax.pattern = plusTwoMinusTwo.patR c.registryNames ∧ lemAx.ax.sortVars = [Rv] ∧
+    plusTwoMinusTwo.regular c.registryNames = true ∧ plusTwoMinusTwo.typed c = true ∧
     (trS lemAx).pat = (trAxiom [] [] lemAx).pat := by
   decide +kernel
 

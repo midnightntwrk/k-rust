@@ -55,8 +55,9 @@
     four (:382), Int's `\mu` at each INT.add or INT.sub symbol (:381), and at each library
     collection (`collAts`) kk:t34-collection-values `[ruling.kore]` (2)(a)-(b), kk:t36-map-concat `[ruling.kore]` (2)-(3) and
     t405 (4)'s union at disjoint sets. At cell collections (5) states these at the declared element sorts. What (3) leaves as a hypothesis or open is
-    `DomainCondition`, with no sentence. Not written yet: Float's literal sentences (no reader of
-    Float's token syntax in the Lean surface).
+    `DomainCondition`, with no sentence.
+  - D at a sort hooked FLOAT.Float (:384) supplies all three literal sentences for signed
+    infinities of positive precision and exponent width (`dvInfinitySentences`).
   - t34 (2)(c), distinct collections, a schema over n and m at each collection of `collAts`
     (`collDistinctSentences`, entry.toml:53). It is proved in the standard interpretation at a
     collection of the semantics, a `CollSig` (`CollDistinctModel.collDistinctModel`), and is not
@@ -752,6 +753,48 @@ def dvStringSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
     φ = (readingItem k "kk:t405-hook-attribute" (dvOneAx S L)).pat ∨
     (L ≠ M ∧ φ = (readingItem k "kk:t405-hook-attribute" (dvApartAx S L M)).pat)
 
+/-- The sign and format distinguish the infinities named by FLOAT-SYNTAX. -/
+structure InfinityValue where
+  negative : Bool
+  precision : Nat
+  exponentWidth : Nat
+  deriving DecidableEq, Repr
+
+/-- The explicit-format spelling of the same signed infinity. -/
+def InfinityValue.text (v : InfinityValue) : String :=
+  (if v.negative then "-Infinityp" else "Infinityp") ++
+    Nat.repr v.precision ++ "x" ++ Nat.repr v.exponentWidth
+
+/-- kk:t90-float-literal-forms (2)–(3), entry.toml:14–17 and :30–32.
+Both readings name the infinity of this sign and format when both format fields are positive. -/
+def infinityValue? (lit : String) : Option InfinityValue := do
+  let (neg, body) := match lit.toList with
+    | '-' :: cs => (true, cs)
+    | '+' :: cs => (false, cs)
+    | cs => (false, cs)
+  let 'I' :: 'n' :: 'f' :: 'i' :: 'n' :: 'i' :: 't' :: 'y' :: suffix := body | none
+  match suffix with
+  | [] | ['d'] | ['D'] => return ⟨neg, 53, 11⟩
+  | ['f'] | ['F'] => return ⟨neg, 24, 8⟩
+  | 'p' :: fields | 'P' :: fields =>
+    let p ← digitsVal (fields.takeWhile Char.isDigit) 0
+    let x :: exp := fields.dropWhile Char.isDigit | none
+    guard (x == 'x' || x == 'X')
+    let e ← digitsVal exp 0
+    guard (p > 0 && e > 0)
+    return ⟨neg, p, e⟩
+  | _ => none
+
+/-- kk:t405-hook-attribute [ruling.kore] (3), entry.toml:384.
+Each infinity denotes one element of its hooked sort.
+Two spellings denote equal or disjoint elements according to their signs and formats. -/
+def dvInfinitySentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
+  ∃ S ∈ hookedSorts k "FLOAT.Float", ∃ n m i j,
+    infinityValue? n = some i ∧ infinityValue? m = some j ∧
+    (φ = (readingItem k "kk:t405-hook-attribute" (dvOneAx S n)).pat ∨
+     (i ≠ j ∧ φ = (readingItem k "kk:t405-hook-attribute" (dvApartAx S n m)).pat) ∨
+     (i = j ∧ n ≠ m ∧ φ = (readingItem k "kk:t405-hook-attribute" (dvSameAx S n m)).pat))
+
 /-! ### kk:t34-collection-values `[ruling.kore]` (2)(c): different collections, different elements
 
 A schema over `n` and `m` (entry.toml:50, 53; the ruling's words are in
@@ -886,12 +929,12 @@ def iteSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   ∃ d ∈ symDecls k, ∃ B, iteCondition? k d = some B ∧ ∃ b, φ = iteBranch d.name B b
 
 /-- The additions to `spec` that are schemas. t405's: A and B at the hooks in reach, SET.concat's
-nilpotence, the sorted conditional's branches, and D's literal sentences at Int and String. t34 (2)(c)'s: different collections,
+  nilpotence, the sorted conditional's branches, and D's literal sentences at Int, String and Float infinities. t34 (2)(c)'s: different collections,
 different elements, at every collection of the text (`collDistinctSentences`). The finite ones are
 `domainSentences`, in `SpecConv.lean`'s `convSentences`. -/
 def hookSpec (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   hookSentences k .spec "kk:t405-hook-attribute" φ ∨ dvIntSentences k φ ∨ dvStringSentences k φ ∨
-    (collDistinctSentences k φ ∨ iteSentences k φ)
+    (collDistinctSentences k φ ∨ iteSentences k φ ∨ dvInfinitySentences k φ)
 
 /-- The text's kept written sentences alone, as premises. The text's theory is `SpecConv.specFull`:
 these, the conventions' sentences, and t405's additions (`hookSpec`, an infinite schema). -/

@@ -1,5 +1,6 @@
 id = "t111-user-generated-counter"
 kind = "text"
+family = "validity"
 subject = "A rule that names the cell <generatedCounter> beside a rule with a fresh variable !X: whether the frontend delivers a KORE text."
 retro = ["T4"]
 origin = "kcore-spec fixture e3-counter"

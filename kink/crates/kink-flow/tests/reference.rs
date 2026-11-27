@@ -280,6 +280,7 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
         }
     }
     listed("expectation", kink_flow::expect::WAIVED);
+    listed("mutation-expectation", kink_flow::report::PENDING);
     listed("obligation", kink_flow::coverage::WAIVED);
     listed("flip", kink_flow::coverage::WAIVED);
     for word in ["hit", "no", "unknown", "invalid-pattern", "error"] {

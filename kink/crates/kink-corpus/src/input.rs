@@ -463,6 +463,8 @@ mod tests {
             start_sort: Sort::new("Exp"),
             error: Box::new(error),
             item_attempt: item_attempt.map(Box::new),
+            // These failures are ordinary parse failures under no registry reading.
+            readings: Vec::new(),
         }
     }
 

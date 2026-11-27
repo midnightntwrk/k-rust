@@ -7,7 +7,8 @@ open [ruling.kore].end and no default_end, it reports the entry as pending (defa
 and of a default_end it checks which reading or picks it claims to restate: each parameter of its
 readings is the [default] of the entry or of one it rests on, with that default's reading or one of
 its policy's picks. That default_end equals the end of the reading it restates is compared by
-native/tools/expect.ts through the binding (DEFAULT_END_RESTATES), never here. The entries are
+native/tools/expect.ts through the binding (DEFAULT_END_RESTATES), never here; that the reading
+it restates states that end, [reading.kore.end], is checked here (reading_end_faults). The entries are
 built as dicts, the tables an entry.toml parses to; no file is read, and the one end form used is
 refused, which names an entry and needs no start, so that no test here holds KORE or K text."""
 import os
@@ -125,6 +126,168 @@ class Restates(unittest.TestCase):
         e = entry({'refused': f'kk:{SETTLED}'}, under(**{'two-numbers': 'smaller'}), SINGLE)
         faults = check.default_end_faults(e, '/nonexistent/texts/' + OWN, INDEX)
         self.assertTrue(any('beside an open ruling.kore.end only' in f for f in faults), faults)
+
+
+# The default-mode refused case (SCHEMA.md 2.3, the refused row's last case; k-rust-a8's ruling,
+# KDRULESITE): an entry whose decided default leaves the request with no end the same in every
+# model, its interpretations' classes ending apart, is refused naming that entry, which is unsettled.
+# UNSTATED is such an entry, its own strict end open, its default-mode end refused naming itself
+# under its default; OTHER is an unsettled entry with no default (its entry.toml is read from the
+# package and is absent here, so it has none).
+OTHER = 't97-undecided'
+INDEX_OTHER = dict(INDEX, **{OTHER: 'unsettled'})
+UNSTATED = entry(OPEN, {'refused': f'kk:{OWN}', 'readings': {'two-numbers': 'smaller'}}, SINGLE)
+
+
+class RefusedByDefault(unittest.TestCase):
+    """Whether a default-mode refused end may name an unsettled entry (end_form_faults, refuse_at):
+    exactly an id of the open strict end whose entry has a default the end is read under."""
+
+    def faults(self, e, index=INDEX):
+        return check.default_end_faults(e, '/nonexistent/texts/' + OWN, index)
+
+    def test_the_fixture_names_its_own_decided_entry(self):
+        # the case: unsettled, in the open end, its default read; no self-naming fault either
+        self.assertEqual(self.faults(UNSTATED), [])
+
+    def test_the_rule_runs_on_default_end(self):
+        # the settledness rule of refused is applied to default_end: an unsettled entry that is no
+        # id of the open end is refused as at the strict end
+        e = entry(OPEN, {'refused': f'kk:{OTHER}', 'readings': {'two-numbers': 'smaller'}}, SINGLE)
+        faults = self.faults(e, INDEX_OTHER)
+        self.assertTrue(any(f'kk:{OTHER} is not settled, nor an id of ruling.kore.end' in f
+                            for f in faults), faults)
+
+    def test_an_id_of_the_open_end_with_no_default(self):
+        e = entry({'open': [f'kk:{OWN}', f'kk:{OTHER}']},
+                  {'refused': f'kk:{OTHER}', 'readings': {'two-numbers': 'smaller'}}, SINGLE)
+        e['rests_on'].append(f'kk:{OTHER}')
+        faults = self.faults(e, INDEX_OTHER)
+        self.assertTrue(any(f'kk:{OTHER} is not settled' in f for f in faults), faults)
+
+    def test_a_decided_entry_outside_the_open_end(self):
+        # the entry decides a default, but the strict end is open on another id only: its point
+        # parts no end here, so the default-mode end may not be refused naming it
+        e = entry({'open': f'kk:{OTHER}'},
+                  {'refused': f'kk:{OWN}', 'readings': {'two-numbers': 'smaller'}}, SINGLE)
+        e['rests_on'].append(f'kk:{OTHER}')
+        faults = self.faults(e, INDEX_OTHER)
+        self.assertTrue(any(f'kk:{OWN} is not settled' in f for f in faults), faults)
+
+    def test_the_fixture_needs_its_default_decided_by_the_registry(self):
+        # the registry half: the parameter the end is read under is a decided registry row
+        faults = check.default_end_registry_faults(UNSTATED, [])
+        self.assertTrue(any('the registry decides no parameter two-numbers' in f for f in faults), faults)
+        row = {'name': 'two-numbers', 'entry': f'kk:{OWN}', 'default': 'smaller', 'status': 'decided'}
+        self.assertEqual(check.default_end_registry_faults(UNSTATED, [row]), [])
+
+    def test_never_at_the_strict_end(self):
+        e = entry({'refused': f'kk:{OWN}'}, dflt=SINGLE)
+        faults = check.end_faults(e, '/nonexistent/texts/' + OWN, INDEX)
+        self.assertEqual(faults, [f'ruling.kore.end.refused: kk:{OWN} is not settled'])
+
+
+REFUSED = {'refused': f'kk:{SETTLED}'}
+
+
+def with_reading_ends(e, **ends):
+    """The entry with [reading.kore.end] set on the readings named: name = end table."""
+    for r in e['reading']:
+        if r['name'] in ends:
+            r['kore'] = {'end': ends[r['name']]}
+    return e
+
+
+class ReadingEnd(unittest.TestCase):
+    """[reading.kore.end] (SCHEMA.md 2.3, "The end under a reading"; reading_end_faults)."""
+
+    def faults(self, e):
+        return check.reading_end_faults(e, '/nonexistent/texts/' + OWN, INDEX)
+
+    def test_restated_reading_with_an_end(self):
+        e = with_reading_ends(entry(OPEN, under(**{'two-numbers': 'smaller'}), SINGLE), smaller=REFUSED)
+        self.assertEqual(self.faults(e), [])
+
+    def test_restated_reading_without_an_end(self):
+        # expect.ts's DEFAULT_END_RESTATES would answer unchecked: a fault
+        faults = self.faults(entry(OPEN, under(**{'two-numbers': 'smaller'}), SINGLE))
+        self.assertTrue(any('reading smaller, which ruling.kore.default_end restates, has no '
+                            '[reading.kore.end]' in f for f in faults), faults)
+
+    def test_only_the_restated_reading_is_required(self):
+        e = with_reading_ends(entry(OPEN, under(**{'two-numbers': 'larger'}), POLICY), larger=REFUSED)
+        self.assertEqual(self.faults(e), [])
+
+    def test_the_policy_pick_without_an_end(self):
+        e = with_reading_ends(entry(OPEN, under(**{'two-numbers': 'larger'}), POLICY), smaller=REFUSED)
+        faults = self.faults(e)
+        self.assertTrue(any('reading larger, which' in f for f in faults), faults)
+
+    def test_no_own_default_requires_none(self):
+        # a case's default_end under the defaults of entries it rests on restates no reading of its own
+        self.assertEqual(self.faults(entry(OPEN, under(**{'two-numbers': 'smaller'}))), [])
+
+    def test_under_several_readings_requires_none(self):
+        e = entry(OPEN, under(**{'two-numbers': 'smaller', 'other-numbers': 'larger'}), SINGLE)
+        self.assertEqual(check.restated_readings(e), [])
+        self.assertEqual(self.faults(e), [])
+
+    def test_no_default_end_requires_none(self):
+        self.assertEqual(self.faults(entry(OPEN, dflt=SINGLE)), [])
+
+    def test_kore_holds_end_alone(self):
+        e = entry(OPEN, dflt=SINGLE)
+        e['reading'][0]['kore'] = {'end': REFUSED, 'statement': 'x'}
+        self.assertTrue(any('a table holding end alone' in f for f in self.faults(e)))
+        e['reading'][0]['kore'] = REFUSED
+        self.assertTrue(any('a table holding end alone' in f for f in self.faults(e)))
+
+    def test_beside_an_exact_strict_end(self):
+        e = with_reading_ends(entry(REFUSED, dflt=SINGLE), smaller=REFUSED)
+        self.assertTrue(any('beside an open ruling.kore.end that names the entry only' in f
+                            for f in self.faults(e)))
+
+    def test_beside_no_strict_end(self):
+        e = with_reading_ends(entry(dflt=SINGLE), smaller=REFUSED)
+        self.assertTrue(any('beside an open ruling.kore.end' in f for f in self.faults(e)))
+
+    def test_open_on_the_entry_itself(self):
+        # the reading fixes the entry's own point, so its end is not open on it
+        e = with_reading_ends(entry(OPEN, dflt=SINGLE), smaller=OPEN)
+        self.assertTrue(any('is not an id of ruling.kore.end other than the entry' in f
+                            for f in self.faults(e)))
+
+    def test_one_end_key(self):
+        e = with_reading_ends(entry(OPEN, dflt=SINGLE), smaller={'refused': f'kk:{SETTLED}', 'open': f'kk:{OWN}'})
+        self.assertTrue(any('has exactly one of' in f for f in self.faults(e)))
+
+    def test_refused_names_a_settled_entry(self):
+        e = with_reading_ends(entry(OPEN, dflt=SINGLE), smaller={'refused': f'kk:{OWN}'})
+        self.assertTrue(any('is not settled' in f for f in self.faults(e)))
+
+    def test_a_reading_key(self):
+        self.assertIn('kore', check.READING_KEYS)
+
+
+class RulingHash(unittest.TestCase):
+    """[reading.kore.end] is inside the ruling hash, as the whole [[reading]] is; [default] is not."""
+
+    def test_the_reading_end_moves_the_ruling_hash(self):
+        a = with_reading_ends(entry(OPEN, under(**{'two-numbers': 'smaller'}), SINGLE), smaller=REFUSED)
+        b = with_reading_ends(entry(OPEN, under(**{'two-numbers': 'smaller'}), SINGLE),
+                              smaller={'refused': f'kk:{OWN}'})
+        c = entry(OPEN, under(**{'two-numbers': 'smaller'}), SINGLE)
+        self.assertNotEqual(check.ruling_hash(a), check.ruling_hash(b))
+        self.assertNotEqual(check.ruling_hash(a), check.ruling_hash(c))
+
+    def test_the_reading_end_leaves_the_answer_hash(self):
+        a = with_reading_ends(entry(OPEN, dflt=SINGLE), smaller=REFUSED)
+        self.assertEqual(check.answer_hash(a), check.answer_hash(entry(OPEN, dflt=SINGLE)))
+
+    def test_the_default_leaves_the_ruling_hash(self):
+        a = with_reading_ends(entry(OPEN, dflt=SINGLE), smaller=REFUSED)
+        b = with_reading_ends(entry(OPEN, dflt=POLICY), smaller=REFUSED)
+        self.assertEqual(check.ruling_hash(a), check.ruling_hash(b))
 
 
 if __name__ == '__main__':

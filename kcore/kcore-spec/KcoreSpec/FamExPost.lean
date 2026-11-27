@@ -33,7 +33,7 @@ theorem famEx_eqPP {r : Rule} (hex : r.exs = []) (σ : Subst) :
       ((canonVars c r.vars).map KoreAML.Var.kore)
       (.and (srtOf c topCellSort) (fixK c r σ (List.range r.vars.length) ++
         [.and (srtOf c topCellSort) ([Term.kore c (canonVars c r.vars) r.rhs,
-          reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))] ++
+          reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))] ++
           Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.post)]))) := by
   have hv := filterMap_range_getElem? (canonVars c r.vars)
   rw [canonVars_length] at hv

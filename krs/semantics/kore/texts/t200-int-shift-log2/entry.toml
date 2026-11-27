@@ -1,5 +1,6 @@
 id = "t200-int-shift-log2"
 kind = "text"
+family = "integers"
 subject = "The shifts <<Int and >>Int by a negative amount, and log2Int of a number not above 0: what the INT module states of their values."
 retro = ["H4"]
 

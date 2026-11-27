@@ -19,7 +19,8 @@
 //! (kink-campaign `claim_free_mutant`, admitted with the campaign's module and the flow's
 //! `[spec] assume_joined`), converted with the baseline's source table: a mutant shares the
 //! baseline's sources, and its provenance indexes them. A mutation kink would refuse
-//! (`invalid-mutation`, `equivalent`, an invalid or inconsistent mutant, unsupported claims) ends
+//! (`invalid-mutation`, `equivalent`, an invalid mutant, one refused for consistency as
+//! `inconsistent-mutant` or `consistency-open`, unsupported claims) ends
 //! the command with kink's status and reason, and nothing is fuzzed. So does a mutation kink
 //! decides from its edit alone (kink-patch `ClaimSupport::weakening`, on a baseline without an
 //! unassumed finding, as `run` decides it): `unkillable` (reason `weakening`) or `equivalent`
@@ -2195,6 +2196,7 @@ pub fn fuzz_derived(
             let list = MutationList {
                 mutations: entry.mutation().into_iter().collect(),
                 grammar_sets: Vec::new(),
+                pending: Vec::new(),
             };
             fuzz_front(
                 manifest,
@@ -4156,6 +4158,12 @@ fn confirm(
                     .cloned()
                     .collect(),
                 grammar_sets: Vec::new(),
+                pending: list
+                    .pending
+                    .iter()
+                    .filter(|marker| marker.mutation == mutation)
+                    .cloned()
+                    .collect(),
             };
             let (run, _) = crate::search::run_with(
                 &overlay,

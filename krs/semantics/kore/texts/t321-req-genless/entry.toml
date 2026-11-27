@@ -1,5 +1,6 @@
 id = "t321-req-genless"
 kind = "text"
+family = "connectives"
 subject = "Function equations f(_) => 1 requires isC(H:S) [unboundVariables(H)] beside f(_) => 0 [owise], where S ::= a | c(Empty) and Empty has no constructor, so that no closed term satisfies the requires; and the same for fw over T ::= b | e(Empty) | d, where the constant d satisfies it. What the text states of f(0) and fw(0)."
 origin = "kcore-spec fixtures e2-clause-genless-arg and e2-clause-genless-wit (the second's S renamed T, its functions fw and isE)"
 rests_on = ["kk:t192-sort-no-constructor", "kk:t228-ctor-distinct", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]

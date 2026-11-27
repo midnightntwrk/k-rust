@@ -196,9 +196,11 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     Ok(match (entries.len(), rest) {
         (0, None) => {
+            // As at `choice(.Set)`: no reading states nothing here.
             return super::absent_at_open_point(
                 crate::open_point::OpenPoint::COLLECTION_ORDER_AND_CHOICE,
                 crate::open_point::EMPTY_NO_VALUE,
+                &[],
                 &arguments[0],
             );
         }
@@ -1935,6 +1937,91 @@ mod tests {
                 Ok((BuiltinResult::Value(key("5")), vec![])),
                 "{mode:?}"
             );
+        }
+    }
+
+    /// `choice` of a map of two bindings at a key sort that is not `KItem`, through the
+    /// composition, which enters the application's scope with its arguments: an execution
+    /// leaves it unevaluated at collection-member-order (no reading gives krust's member there;
+    /// `super::super::member_order`), in a default-mode run and in work that withholds, and a
+    /// proof leaves it unevaluated as the class `item` (the withheld chosen value). Over a value
+    /// that is defined by its own construction (an element variable) each is defined; over a
+    /// residual value, an application of a partial function nothing evaluates, each is of
+    /// unknown definedness: application is pointwise, so the map, and its `choice`, denote
+    /// nothing wherever that value does, whichever member a reading takes. Only the value
+    /// differs between the case and its contrast. Moved: over the residual value each was
+    /// `defined: true`.
+    #[test]
+    fn choice_over_a_residual_value_left_unevaluated_has_unknown_definedness() {
+        use crate::evaluation::EvaluationMode;
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        let point = OpenPoint::COLLECTION_MEMBER_ORDER;
+        let value_sort = Sort::simple("SortValue");
+        let mut partial = crate::term::Symbol::constructor("partial", vec![value_sort], value_sort);
+        partial
+            .attributes
+            .set_symbol_type(crate::term::SymbolType::Function(
+                crate::term::FunctionType::Partial,
+            ));
+        let residual = Term::application(Arc::new(partial), Vec::new(), vec![value("a")]);
+        assert!(!residual.attributes().ceil_free());
+        let ground = Term::variable(Variable::new("V", value_sort));
+        assert!(ground.attributes().ceil_free());
+        let choice = |bound: &Term, mode: EvaluationMode| {
+            let map = Term::map(
+                definition("SortMap"),
+                vec![(key("1"), value("10")), (key("2"), bound.clone())],
+                None,
+            );
+            super::super::evaluate_composed(
+                "MAP.choice",
+                &[map],
+                &Sort::simple("SortKey"),
+                false,
+                None,
+                super::super::Loaded::default(),
+                Some(mode),
+                &mut None,
+            )
+        };
+        // The point the application is left at, the definedness it is left with, and why.
+        let left = |result: HookResult<BuiltinResult>| match result {
+            // Every arm gives a value at defined arguments, over the residual value too: its
+            // unknown definedness is the value's (`defined_at_defined_arguments`).
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined,
+                defined_at_defined_arguments: true,
+                point,
+                detail,
+            })) => Some((point, defined, detail)),
+            _ => None,
+        };
+        for (bound, defined) in [(ground, true), (residual, false)] {
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                let (at, left_defined, _) = left(choice(&bound, EvaluationMode::Execution))
+                    .unwrap_or_else(|| panic!("default: {bound:?}"));
+                assert_eq!(
+                    (at, left_defined),
+                    (Some(point), defined),
+                    "default: {bound:?}"
+                );
+                assert_eq!(scope.readings(), vec![], "default: {bound:?}");
+            }
+            {
+                let _withholding = ReadingScope::withholding();
+                let (at, left_defined, _) = left(choice(&bound, EvaluationMode::Execution))
+                    .unwrap_or_else(|| panic!("withheld: {bound:?}"));
+                assert_eq!(
+                    (at, left_defined),
+                    (Some(point), defined),
+                    "withheld: {bound:?}"
+                );
+            }
+            let (at, left_defined, detail) = left(choice(&bound, EvaluationMode::Proof))
+                .unwrap_or_else(|| panic!("proof: {bound:?}"));
+            assert_eq!((at, left_defined), (None, defined), "proof: {bound:?}");
+            assert!(detail.contains("gives one of them"), "proof: {detail}");
         }
     }
 

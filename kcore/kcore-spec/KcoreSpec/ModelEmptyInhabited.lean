@@ -37,6 +37,7 @@
   `hfails_of_noFail` (the sort predicates by `sortPreds_noFail`).
 -/
 import KcoreSpec.Sound
+import KcoreSpec.NameCodes
 
 set_option autoImplicit false
 
@@ -77,7 +78,14 @@ theorem getD_append_empty (l : List String) (i : Nat) : (l ++ [""]).getD i "" = 
 theorem symName_plus (f : Sym) : (plus c E).symName f = c.symName f := by
   unfold Semantics.symName
   split
-  · rfl
+  · rename_i hf
+    have hi : f < regSymNames.length := by simpa only [regSymNames_length] using hf
+    have hn : regSymNames.getD f "" ≠ "" := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
+      intro he
+      exact (by decide +kernel : "" ∉ regSymNames) (he ▸ List.getElem_mem hi)
+    generalize regSymNames.getD f "" = n at hn ⊢
+    simp [plus, registrySpelling, hn, List.foldr_append]
   · exact getD_append_empty c.symNames _
 
 theorem symName_plus_fun : (plus c E).symName = c.symName := funext symName_plus
@@ -577,7 +585,7 @@ theorem premises_split (hovl : c.ovls = []) (hfresh : ∀ k ∈ c.ctorSigs, k.na
 and the formal arguments are the values' elements. -/
 def fallbackPrem (d : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Pattern :=
   .and KoreAML.R [.not KoreAML.R (KoreAML.anyOf (fn.clauses.map fun cl => exclusion d fn cl (canonClausePres cl))),
-    premise (fn.args.map d.sortName) none (GroundTerm.koreList d vs)]
+    premise d (fn.args.map d.sortName) none (GroundTerm.koreList d vs)]
 
 /-- The implication of a function's guarded fallback equation (`fallbackEquation`):
 `fallbackPrem → f(X̄) = rest`. -/
@@ -585,7 +593,7 @@ def fallbackAx (d : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Pattern :
   .implies KoreAML.R (fallbackPrem d fn vs)
     (.equals (KoreAML.srt (d.sortName fn.result)) KoreAML.R
       (symApp d fn.label (KoreAML.vars (KoreAML.numbered "X" 0 (fn.args.map d.sortName))))
-      (.and (KoreAML.srt (d.sortName fn.result)) [restRhs d fn vs, reqPat (srtOf d fn.result) none]))
+      (.and (KoreAML.srt (d.sortName fn.result)) [restRhs d fn vs, reqPat d (srtOf d fn.result) none]))
 
 /-- **A guarded fallback item whose guard is false holds vacuously**: in an interpretation that
 interprets `\equals` (`DefOK`), where the premise of `fallbackEquation d fn vs` holds at no element
@@ -618,7 +626,7 @@ theorem fallbackItems_vacuous {d : Semantics} {fn : Fn} {vs : List GroundTerm}
       KoreAML.sImp (KoreAML.trSort tbl KoreAML.R) (KoreAML.tr ⟨tbl, []⟩ (fallbackPrem d fn vs))
         (KoreAML.tr ⟨tbl, []⟩ (.equals (KoreAML.srt (d.sortName fn.result)) KoreAML.R
           (symApp d fn.label (KoreAML.vars (KoreAML.numbered "X" 0 (fn.args.map d.sortName))))
-          (.and (KoreAML.srt (d.sortName fn.result)) [restRhs d fn vs, reqPat (srtOf d fn.result) none]))) := by
+          (.and (KoreAML.srt (d.sortName fn.result)) [restRhs d fn vs, reqPat d (srtOf d fn.result) none]))) := by
     intro tbl; unfold fallbackAx; rw [KoreAML.tr]
   rw [hPtr, KoreAML.interp_sImp]
   exact ⟨fun h' => h'.1, fun ha => ⟨ha, fun hp => (hfalse e m a hguard hp).elim⟩⟩

@@ -243,7 +243,8 @@ impl Backend {
     /// request that is no run in reading mode `mode` (`open_point::read_request`), as the RPC
     /// `simplify` method answers one: in default mode the simplification takes a decided
     /// parameter's default (or its policy's pick) where a step depends on one, and the answer
-    /// lists the readings it took; where it takes no reading of a parameter a step depends on
+    /// lists the readings it took, those the definition's load rests on included
+    /// (`BackendDefinition::load_readings`); where it takes no reading of a parameter a step depends on
     /// (strict mode, or an undecided parameter) the answer is that open point, whatever the
     /// simplification produced. The out-of-range machine-integer literals `syntax` holds as
     /// written are read as a run's request reads them ([`request_literals`]).
@@ -263,7 +264,7 @@ impl Backend {
         self.with_solver_on(definition, &[&associated], |definition, solver| {
             // The reading scope opens where the work runs, on the operation's stack.
             let literals = request_literals(definition, &[&associated], &[]);
-            match open_point::read_request(mode, &literals, || {
+            match open_point::read_request(mode, definition, &literals, || {
                 simplify_admitted(definition, &associated, admission, solver)
             }) {
                 RequestAnswer::Open(point) => Ok(RequestAnswer::Open(point)),
