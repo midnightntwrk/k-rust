@@ -4161,7 +4161,7 @@ module KORE-NATIVE
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
-    => domainSort(At, R, D) andBool sortsAre(At, As, Ds)
+    => sigSort(At, R, D) andBool sortsAre(At, As, Ds)
   rule sigPasses(_, _, _) => false [owise]
   // The gate (fnTerm): an H1 hook at a passing signature, its arguments read as fnTerm reads any (a
   // \dv of a domain read, a variable on a rule's side, an application the gate reads). A \dv's sort
@@ -4457,7 +4457,7 @@ module KORE-NATIVE
   rule hookSig(_) => noSig [owise]
   syntax Bool ::= sortsAre(Map, KoreSorts, List) [function, total, symbol(sortsAre)]   // the argument sorts, their sort hooks
   rule sortsAre(_, .KoreSorts, .List) => true
-  rule sortsAre(At, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), ListItem(D:String) Ds) => domainSort(At, S, D) andBool sortsAre(At, Ss, Ds)
+  rule sortsAre(At, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), ListItem(D:String) Ds) => sigSort(At, S, D) andBool sortsAre(At, Ss, Ds)
   rule sortsAre(_, _, _) => false [owise]
 
   // A hook's value at the values of its arguments, each the operation domains.md's prose states:
@@ -6825,5 +6825,97 @@ module KORE-NATIVE
   rule freeNamesAt(notVar, P:KorePattern, B) => freeNamesAll(subPatterns(P), B)
   rule freeNamesAll(.List, _) => .Set
   rule freeNamesAll(ListItem(P:KorePattern) L, B) => freeNames(P, B) |Set freeNamesAll(L, B)
+
+  // ---------------------------------------------------------------- TOKENSLICE: hookless tokens and the token hooks
+  //
+  // native/HOOK-PLAN.md section 6.1 (b), the rows STRING.token2string and STRING.string2token, and
+  // the token sorts with no hook (kk:t19-token-sort-pred, kk:t440-hookless-token-dv). Increment 1.
+  //
+  // The sort. A sort declared with the attribute hasDomainValues{}() and with no hook{}(), with no
+  // sort parameter, whichever keyword declares it (tokenSort), is the written form of a token sort
+  // with no hook: the token attribute tells the KORE generator that the sort is inhabited by domain
+  // values (user_manual.md:610-611), and every reading of t440 is keyed on that attribute alone, the
+  // written text holding no regular expression and no token production (t440 [ruling.kore] (3)). A
+  // sort that carries hook{}() is outside it under every reading: its domain values are t405 D's.
+  //
+  // The value. A token of such a sort is given by its sort and its text (t19 (4)), and it is written
+  // as a domain value of its sort whose string literal holds the text (t19 [ruling]; user_manual.md:
+  // 2925). KORE decodes the literal's escapes, so every reading speaks of a \dv by its decoded string
+  // (t440 (1)): the text is decoded by STRSLICE's decodeLit, and a value is written by strDv in the
+  // one spelling the canonical form of a pattern gives, as a String's is (HOOK-PLAN 6.1 (c)). Two \dv
+  // of one sort and one decoded string are one pattern under every reading (t440 (1), second bullet).
+  //
+  // What such a \dv denotes is t440's open point. The registry decides it (kcore/open-points.toml,
+  // parameter hookless-token-literal), default distinct-elements: each \dv of the sort is one
+  // element, at every string literal (t440 (4) (b)), and two of different decoded strings are
+  // different elements ((4) (a)). The choice rule t440-distinct-elements states the two facts as
+  // tokLit's two flags, the one-element fact first, the apart fact second. The alternatives, each a
+  // -taken mutation of those flags (MUTATIONS.toml): unconstrained (neither fact), distinct-texts
+  // (the apart fact alone) and every-string-one-element (the one-element fact alone). A fact a
+  // reading does not state is the missing fact's answer, KK-WAVE0-L3-UNSTATED ("The step",
+  // Matching): the one-element fact at litWhy, as at any \dv with no literal; the apart fact at
+  // tokMatch, as at two constants no sentence sets apart (c85-kplain-apart-unstated). Under a reading
+  // with the apart fact, two \dv of different decoded strings share no element, so a match of one
+  // against the other fails whether or not either denotes an element (t440 (4): (a) alone states
+  // nothing at a \dv that denotes none, and its conjunction is empty there).
+  //
+  // The token hooks. t405 (A) gives STRING.token2string and STRING.string2token at any token sort,
+  // which the manual names (user_manual.md:620-631; t405 reason (1)): token2string converts a token
+  // to a String holding its text (Id2String, "a String containing its name", domains.md:2274), and
+  // string2token a String to the token of the sort with that text, with no parsing or validation
+  // (user_manual.md:634-635; domains.md:2275), so at every string (t443 (3)). Both are total
+  // (domains.md:2295-2296). Their signature is read as t405 (2)'s test reads any hook's
+  // (sigPasses), each argument and result sort by its domain, the token side being a token sort
+  // with no hook (tokenDomain in place of a sort hook, sigSort): at a sort with a hook two texts can
+  // write one element (Int's 7 and 07), and a token's text is not a function of its element there
+  // (t19 (6), second bullet), so this increment reads the token hooks at hookless sorts alone. The
+  // token of a text is written as the \dv of that text, which denotes it where the one-element fact
+  // holds; under a reading without that fact a \dv argument has no literal (litArg) and the hook
+  // answers its literal ticket. Which texts a K sort has tokens of beyond those its productions parse
+  // is t443's point, of K's #token term; it adds no sentence to a written KORE text (t443 (6)).
+  syntax Bool ::= tokenSort(Map, KoreSort)          [function, total, symbol(tokenSort)]
+                | tokAttrs(List, Bool, Bool)        [function, total, symbol(tokAttrs)]   // the attributes, hasDomainValues seen, a hook seen
+                | sigSort(Map, KoreSort, String)    [function, total, symbol(sigSort)]    // a signature's sort at its row's domain
+  rule tokenSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => tokAttrs({At[N]}:>List, false, false) requires N in_keys(At)
+  rule tokenSort(_, _) => false [owise]
+  rule tokAttrs(.List, D, H) => D andBool notBool H
+  rule tokAttrs(ListItem(A:KoreApp) L, D, H)
+    => tokAttrs(L, D orBool attrNamed(A, #token("hasDomainValues", "KoreId")), H orBool attrNamed(A, #token("hook", "KoreId")))
+  rule tokAttrs(ListItem(_) L, D, H) => tokAttrs(L, D, H) [owise]
+  // The token side of a token hook's row: no sort hook names it, so the row names it by this string,
+  // which sigSort alone reads and domainSort never sees.
+  syntax String ::= tokenDomain() [function, total, symbol(tokenDomain)]
+  rule tokenDomain() => "hasDomainValues"
+  rule sigSort(At, S:KoreSort, D) => tokenSort(At, S) requires D ==String tokenDomain()
+  rule sigSort(At, S:KoreSort, D) => domainSort(At, S, D) requires D =/=String tokenDomain()
+
+  // The \dv read (dvRead, litOf: these are tried before H1's rules, as STRSLICE's are).
+  syntax DvLit ::= dvLitTok(Bool, Bool, String)  [symbol(dvLitTok)]                     // one element stated, apart stated, the decoded text
+                 | tokLit(Bool, Bool, DecLit)    [function, total, symbol(tokLit)]
+  rule dvRead(At, S:KoreSort) => true requires tokenSort(At, S) [priority(40)]
+  // kk:t440-hookless-token-dv, parameter hookless-token-literal, decided default distinct-elements.
+  rule [t440-distinct-elements]: litOf(At, S:KoreSort, L:KoreString) => tokLit(true, true, decodeLit(unquote(kstring(L))))
+    requires tokenSort(At, S) [priority(40)]
+  rule tokLit(O, A, decOk(T)) => dvLitTok(O, A, T)
+  rule tokLit(_, _, decBad) => dvLitEsc   // reached by no lexed text, as at strLit
+  rule litWhy(dvLitTok(true, _, _)) => noWhy
+  rule litWhy(dvLitTok(false, _, _)) => why(unsupported(ticketUnstated()))
+  rule dvValue(dvLitTok(true, _, T), S:KoreSort, _) => vals(ListItem(strDv(S, T)))
+  // Two \dv of one token sort matched, of different written texts (dvMatch): one decoded string is
+  // one pattern; two are apart where the apart fact is stated, else the fact is missing.
+  syntax Match ::= tokMatch(Bool, Bool) [function, total, symbol(tokMatch)]   // one decoded string, apart stated by both
+  rule dvMatchBy(false, dvLitTok(_, A1, T1), dvLitTok(_, A2, T2)) => tokMatch(T1 ==String T2, A1 andBool A2) [priority(40)]
+  rule tokMatch(true, _) => matched(.Map)
+  rule tokMatch(false, true) => apart
+  rule tokMatch(false, false) => undecided(unsupported(ticketUnstated()))
+
+  // The token hooks (hookSig, hookValue, encodeH): a token's value is its text (hTok).
+  syntax HVal ::= hTok(String) [symbol(hTok)]
+  rule litArg(dvLitTok(true, _, T), hargs(L)) => hargs(ListItem(hTok(T)) L)
+  rule hookSig("STRING.token2string") => hsig(ListItem(tokenDomain()), "STRING.String")
+  rule hookSig("STRING.string2token") => hsig(ListItem("STRING.String"), tokenDomain())
+  rule hookValue("STRING.token2string", ListItem(hTok(T))) => hStr(T)
+  rule hookValue("STRING.string2token", ListItem(hStr(T))) => hTok(T)
+  rule encodeH(R:KoreSort, hTok(T)) => vals(ListItem(strDv(R, T)))
 
 endmodule

@@ -253,3 +253,15 @@ entry = "kk:t356-list-off-range"
 parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
 labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]
+
+# TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
+# with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
+# string. Alternatives: unconstrained, t440-unconstrained-taken (c360-tokslice-hookless-value,
+# c361-tokslice-hookless-apart, c362-tokslice-token-hooks); distinct-texts,
+# t440-distinct-texts-taken (c360, c362); every-string-one-element,
+# t440-every-string-one-element-taken (c361).
+[[default]]
+entry = "kk:t440-hookless-token-dv"
+parameter = "hookless-token-literal"
+reading = "kk:t440-hookless-token-dv#distinct-elements"
+labels = ["KORE-NATIVE.t440-distinct-elements"]

@@ -1318,3 +1318,27 @@ misunderstanding = "L[I] at a non-negative index counts from 1, the first item a
   file = "kore.k"
   find = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I])) requires 0 <=Int I andBool I <Int size(Es)'''
   replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I -Int 1])) requires 0 <=Int I andBool I <Int size(Es)'''
+
+[[mutation]]
+id = "t440-unconstrained-taken"
+misunderstanding = "kk:t440-hookless-token-dv's reading unconstrained is taken: hasDomainValues{}() at a sort with no hook{}() adds no sentence, so a \\dv of such a sort is stated neither one element nor apart from another of a different decoded string (against the registry's decided default, parameter hookless-token-literal, default distinct-elements). The edit clears both flags of the choice rule t440-distinct-elements (kore.k, TOKENSLICE). native/controls/c360-tokslice-hookless-value kills it: under the default go => c(\\dv{K}(\"k1\"), \\dv{K}(\"\\x6b2\")) ends c(k1, k2); taken, the final's one value is not stated, KK-WAVE0-L3-UNSTATED. c361-tokslice-hookless-apart and c362-tokslice-token-hooks kill it too (whether k1 and k2 are one element, KK-WAVE0-L3-UNSTATED; the token hooks' arguments, KK-WAVE0-S2-HOOK-LIT)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> tokLit(true, true, decodeLit(unquote(kstring(L))))'''
+  replace = '''=> tokLit(false, false, decodeLit(unquote(kstring(L))))'''
+
+[[mutation]]
+id = "t440-distinct-texts-taken"
+misunderstanding = "kk:t440-hookless-token-dv's reading distinct-texts is taken: two \\dv of a hookless token sort of different decoded strings share no element, but no \\dv is stated to be one element (against the registry's decided default, parameter hookless-token-literal, default distinct-elements). The edit clears the one-element flag of the choice rule t440-distinct-elements (kore.k, TOKENSLICE). native/controls/c360-tokslice-hookless-value kills it: under the default the end is c(k1, k2); taken, the final's one value is not stated, KK-WAVE0-L3-UNSTATED. c362-tokslice-token-hooks kills it too: a \\dv argument of K with no one-element fact is no token the hooks read, KK-WAVE0-S2-HOOK-LIT. c361-tokslice-hookless-apart does not: the rule at k1 does not apply at k2 under either reading (apart), and kore.k reads no one-value fact of a start that takes no step"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> tokLit(true, true, decodeLit(unquote(kstring(L))))'''
+  replace = '''=> tokLit(false, true, decodeLit(unquote(kstring(L))))'''
+
+[[mutation]]
+id = "t440-every-string-one-element-taken"
+misunderstanding = "kk:t440-hookless-token-dv's reading every-string-one-element is taken: each \\dv of a hookless token sort is one element, at every string literal, but two of different decoded strings are not stated apart (against the registry's decided default, parameter hookless-token-literal, default distinct-elements). The edit clears the apart flag of the choice rule t440-distinct-elements (kore.k, TOKENSLICE). native/controls/c361-tokslice-hookless-apart kills it: under the default the rule \\dv{K}(\"k1\") => \\dv{K}(\"k3\") does not apply at the start \\dv{K}(\"k2\"), which is final; taken, whether k1 and k2 are one element is not stated, KK-WAVE0-L3-UNSTATED. c360 and c362 do not kill it: their ends need the one-element fact alone"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> tokLit(true, true, decodeLit(unquote(kstring(L))))'''
+  replace = '''=> tokLit(true, false, decodeLit(unquote(kstring(L))))'''
