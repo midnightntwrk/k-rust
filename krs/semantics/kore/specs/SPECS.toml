@@ -68,7 +68,7 @@ upstream = "IETF RFC 8259, The JavaScript Object Notation (JSON) Data Interchang
 names_version = "lines 8-9 and 14: Request for Comments: 8259, Obsoletes: 7159, December 2017, The JavaScript Object Notation (JSON) Data Interchange Format"
 sha256 = "61a5378f4255c720beb2a4b4a63b29540147c140f36988bf086291989b4cd2d7"
 taken_from = "https://www.rfc-editor.org/rfc/rfc8259.txt, fetched 2026-11-27 with curl (HTTP 200, 28360 bytes, text/plain, no redirect), on a8's ruling of 2026-11-27 that json.md's \"the actual syntax of JSON\" is a reference and that public standards are fetched and read for it"
-edition = "the IETF's current JSON specification at the fetch; RFC 4627 and RFC 7159, the earlier IETF texts, are unread (its lines 251-253 say earlier specifications constrained a JSON text to an object or an array)"
+edition = "RFC 8259 obsoletes RFC 7159 (its line 9), which obsoleted RFC 4627 (its lines 194-196); RFC 4627, RFC 7158 and RFC 7159 are unread (its lines 251-253 say earlier specifications constrained a JSON text to an object or an array; Appendix A, lines 847-870, lists its changes from RFC 7159)"
 regenerate = [
   "curl -L -o specs/local/rfc8259/rfc8259.txt https://www.rfc-editor.org/rfc/rfc8259.txt, then check sha256 against this row; a different hash means the lines the entries quote must be read again.",
 ]
@@ -81,7 +81,7 @@ path = "specs/local/ecma-404-2nd/ECMA-404_2nd_edition_december_2017.pdf"
 upstream = "Ecma International, Standard ECMA-404, The JSON Data Interchange Syntax, 2nd Edition, December 2017 (its cover), as ecma-international.org publishes it"
 sha256 = "760a6f77c38172f4de333412292eaed092f33852592ca0cce9b7535a6e415fcf"
 taken_from = "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf, fetched 2026-11-27 with curl (HTTP 200, 639695 bytes, application/pdf, 16 PDF pages, no redirect), on a8's ruling of 2026-11-27 that json.md's \"the actual syntax of JSON\" is a reference and that public standards are fetched and read for it"
-edition = "the 2nd edition; the 1st edition (2013) is unread. Part of its grammar is given only in railroad figures (Figures 1-5); a quote is of its prose, and a point read from a figure says so"
+edition = "the 2nd Edition, December 2017 (its cover); the 1st edition (the cover's \"2nd Edition\" implies one; not named in the copy) is unread, as are the earlier definitions its Introduction (printed iii) names: JSON.org's, RFC 4627's and ECMA-262 5th edition's JSON grammar. Part of its grammar is given only in railroad figures (Figures 1-5); a quote is of its prose, and a point read from a figure says so"
 regenerate = [
   "curl -L -o specs/local/ecma-404-2nd/ECMA-404_2nd_edition_december_2017.pdf https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
 ]
