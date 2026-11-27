@@ -195,3 +195,10 @@ family = "KK-WAVE0-S2"
 construct = "no construct"
 function = "ticketUnbuilt"
 prose = "A case no rule builds, kept so each function stays total: two different reasons of one rank (worse), an undecided match with no reason (argsDone, undecidedOf, whyAnswer), the gate's walk finding nothing where the gate read a construct out (gateTicket, symGate). No program reaches it."
+
+[[ticket]]
+ticket = "KK-ANYWHERE-VALUE"
+family = "KK-ANYWHERE-VALUE"
+construct = "anywhere-production value"
+function = "none: no choice rule yet"
+prose = "kk:t491-anywhere-production-value (KCore's registry row anywhere-production-irreducible-is-value): an application of a symbol that carries anywhere{}() and no function{}(), which no equation reduces, is a value of its sort. kore.k has no choice rule for this point: it takes a symbol's one-value fact from a written functional axiom (README.md, 'Matching') and reads nothing from anywhere{}() on a declaration, so no mutation of kore.k states the mutant yet. Mutant for the MUTCHECK lane: t491-anywhere-value-not-defined, the application of such a symbol not defined (its one-value fact not taken where the symbol carries anywhere{}()), against kk:t491-anywhere-production-value [ruling.kore] (2) and its reading is-value. No kore.k function produces this ticket; the row is the request for the choice rule and its MUTATIONS.toml and PREMISES.toml rows."
