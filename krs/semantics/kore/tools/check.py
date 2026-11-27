@@ -322,9 +322,14 @@ OPEN_POINT_STATUSES = ('decided', 'undecided')
 # a departure row (kind = "depart", a8, 2026-11-28): the decision departs from the text, and rest,
 # the decision's reserved outcome, may be its default or a pick with no [[reading]] of that name.
 # Its columns are the registry's form, checked by KCore's kkids (reg-columns, reg-source,
-# reg-relation, reg-mutant and the rest), not here.
+# reg-relation, reg-mutant and the rest), not here. At a settled entry the decided row stands with
+# no [default] (a8, 2026-11-28): the row carries the decision, and its text column cites the
+# entry's settled [ruling]; that the column's evidence is this entry's entry.toml is checked here
+# (settled_depart_faults), what its line holds by no tool.
 DEPART = 'depart'
 REST = 'rest'
+TEXT_SOURCE = 'text'
+ENTRY_FILE = 'entry.toml'
 
 
 def sha(path):
@@ -1171,8 +1176,11 @@ def open_point_faults(entry, rows, pending=None):
     a [[default]] table is paired with the row of this entry whose point is the table's. A row
     paired so gives the parameter's name, its point, its default (the reading) or its policy and
     picks; only a decided row gives a default, and every decided row of this entry is paired with
-    a table of the entry. A table that no row pairs with is no fault where its parameter waits on a
-    pending row (pending_parameters; `pending` is krust's PENDING_ROWS names, None where not read)."""
+    a table of the entry, but a departure row at a settled entry with no default: there the row
+    carries the decision, departing from the settled text, which its text column cites
+    (settled_depart_faults; a8, 2026-11-28). A table that no row pairs with is no fault where its
+    parameter waits on a pending row (pending_parameters; `pending` is krust's PENDING_ROWS names,
+    None where not read)."""
     own = f'kk:{entry.get("id")}'
     mine = [r for r in rows if r.get('entry') == own]
     value = entry.get('default')
@@ -1195,6 +1203,8 @@ def open_point_faults(entry, rows, pending=None):
         return f'[[default]] table of point {key}' if key is not None else '[default]'
 
     out = []
+    ruling = entry.get('ruling')
+    settled = isinstance(ruling, dict) and ruling.get('status') == 'settled'
     waiting = set(pending_parameters(entry, rows, pending))
     names = {r.get('name') for r in rows if is_text(r.get('name'))}
     keys_of_tables = []
@@ -1226,7 +1236,9 @@ def open_point_faults(entry, rows, pending=None):
         row = at[0]
         if row.get('status') != 'decided' or key in keys_of_tables:
             continue
-        if not tables:
+        if not tables and row.get('kind') == DEPART and settled:
+            out += settled_depart_faults(entry, row)
+        elif not tables:
             out.append(f'the registry decides parameter {row.get("name")}{of(key)} of this entry, '
                        'which has no default')
         elif several and key is None:
@@ -1251,6 +1263,26 @@ def open_point_faults(entry, rows, pending=None):
                 out.append(f'reading[{i}].{POINTS} names {p!r}, the point of no [[default]] table and '
                            'of no registry row of this entry')
     return out
+
+
+def settled_depart_faults(entry, row):
+    """The faults of a decided departure row at a settled entry with no default (a8, 2026-11-28):
+    the row carries the decision, which departs from the entry's settled [ruling], and its text
+    column cites that ruling, so the evidence of its column of source "text" is this entry's
+    entry.toml (`<id>/entry.toml`, a :line aside). What the cited line holds, the settled statement,
+    no tool checks; the columns' form is kkids'."""
+    columns = row.get('columns')
+    texts = [c for c in (columns if isinstance(columns, list) else [])
+             if isinstance(c, dict) and c.get('source') == TEXT_SOURCE]
+    own = f'{entry.get("id")}/{ENTRY_FILE}'
+    for column in texts:
+        evidence = column.get('evidence')
+        path = evidence.split(':', 1)[0] if is_text(evidence) else ''
+        if path == own or path.endswith('/' + own):
+            return []
+    return [f'the registry\'s departure {row.get("name")} decides this settled entry with no default, '
+            f'and its {TEXT_SOURCE} column cites no settled ruling of it: the evidence of a column of '
+            f'source {TEXT_SOURCE!r} is this entry\'s {own}']
 
 
 def default_end_registry_faults(entry, rows, pending=None):
