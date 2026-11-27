@@ -133,6 +133,18 @@ cites = "kk:t06-final-configuration"
 ticket = "KK-WAVE0-S2-DV"
 reason = "a configuration no rule applies to is final: the start, a \\dv of a sort with no hook and no rule, ends as written; kore.k's gate answers the \\dv's construct ticket"
 
+# t35's idempotency axiom under \implies{R}(\top{R}(), ..) (KERR): not of the erratum's form, so it
+# stays, and the theory has no model by kk:t35-set-concat-overlap (3) and (4). kore.k answers the
+# interim ticket of a collection hook a sentence applies at the start's application of cat
+# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; a8's ruling of 2026-11-27 on KERR-2's question).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c102-kerr-t35-implies-kept/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t35-set-concat-overlap"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "statements (3) and (4) of the ruling: the idempotency equality under a premise is not the erratum's form and stays, and the theory has no model; kore.k answers its interim hook-equation ticket at the start's application of cat"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

@@ -669,7 +669,7 @@ c97 to c102 (KERR) hold the errata forms kore.k leaves out (section "errata": `e
 | `c99-kerr-t100-unit-unruled` | c98, start plus(x, x) | `unsupported("KK-WAVE0-L3-UNSTATED")`, the interim (whether plus(x, x) is x is stated by no sentence once :28 is left out, t100 (5); errata read, the end is {plus(x, x)}) |
 | `c100-kerr-t100-no-unit` | c98 with `unit{}()` removed from plus | {plus(x, .E)} (no symbol carries `unit{}()`: every sentence stays a fact, and no law; a8's Q1 ruling) |
 | `c101-kerr-t35-left-out` | c83-style library Set with t35 (4)'s idempotency axiom, no rule; start r(cat(el(a), el(b))) | {r(cat(el(a), el(b)))} (the axiom left out by `kk:t35-set-concat-overlap`'s id) |
-| `c102-kerr-t35-implies-kept` | c101 with the equality under `\implies{R}(\top{R}(), ..)` | `unsupported("KK-WAVE0-S2-HOOK-EQ")`, the interim (not t35's unconditional form: it stays, and a sentence applies the hooked cat; its meaning is no model, t35 (3)) |
+| `c102-kerr-t35-implies-kept` | c101 with the equality under `\implies{R}(\top{R}(), ..)` | `nomodel("kk:t35-set-concat-overlap")` (not t35's unconditional form: it stays, and the theory has no model, t35 (3), (4)); kore.k reaches the interim `unsupported("KK-WAVE0-S2-HOOK-EQ")`, a sentence applying the hooked cat, stated as this program's waiver in FLOW.toml |
 
 Killers, by argument and not yet confirmed by a run: `kerr-errata-read` is killed by c99 and c101 (in c97, c98 the law decides and :20 is no erratum; c100 and c102 hold no erratum), `kerr-unit-law-unread` by c97 and c98. The shape half of t100's form (an exchanged inner pair of (b), a sort parameter) is covered by no control: a8 asked for unit tests of `erratumOf`, and no mechanism of the flow evaluates one kore.k function (KERR progress log, KERR-2).
 
