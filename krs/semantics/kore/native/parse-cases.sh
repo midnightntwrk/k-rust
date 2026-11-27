@@ -3,9 +3,6 @@
 #
 #   KRUST=…/krust ./parse-cases.sh
 #
-# The native-documents gate (check-documents.sh, scripts/gates.toml's kore-native-documents) runs it
-# with the debug krust it builds, and reads only its exit status.
-#
 # Two `krust kast` runs, one frontend session each, at module KORE-NATIVE-SYNTAX:
 # 1. one-construct KORE texts, each of which must parse (`--batch-case`);
 # 2. texts KORE does not admit, each of which must be refused (`--batch-reject-case`).
