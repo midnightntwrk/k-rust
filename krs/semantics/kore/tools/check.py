@@ -15,8 +15,9 @@
                                          kk:<entry>/<point>#<reading> -> <tNNN>-<point>-<reading>-taken);
                                          exit 1 for an id that is no reading id of the catalogue
   check.py --readings-report             print, as JSON, the coverage of every reading id: its status
-                                         covered-by-default, covered-by-mutant(<names>) or
-                                         uncovered(<why>), an uncovered id's family (its entry's
+                                         covered-by-default, covered-by-mutant(<names>),
+                                         recorded-no-mutation or uncovered(<why>), an uncovered
+                                         id's family (its entry's
                                          `family`, else unclassified) and its premise families (of
                                          native/PREMISES.toml, of the mutants at its point, else
                                          unclassified), the counts per family and per premise
@@ -60,7 +61,15 @@ every reading of its point the policy never picks has such a killed mutant, and 
 least one control the row names (`controls`, pick -> native/controls dirs, which must exist) where
 the pick's condition holds; a pick with none leaves it uncovered(pick-without-control). Neither a
 default nor a pick is covered by a mutant of its own. Any other reading id is covered-by-mutant
-where such a killed mutant takes it; else it is uncovered, with why. A mutant takes a reading
+where such a killed mutant takes it; else it is uncovered, with why. A mutant that a FLOW.toml
+`[[waiver]] check = "mutation"` carries kills nothing, whatever kink.lock records: the reading it
+takes stays uncovered, its why `waived (ticket <the waiver's ticket>)` (a8). A reading that no
+in-place edit of kore.k can express is recorded-no-mutation, neither covered nor uncovered, where a
+row of native/UNMUTATED.toml records it (`reading`, its full reading id; `argument`, why no edit
+expresses it; `reopens_if`, what would make one): a record whose reading is no reading id of the
+catalogue, is recorded twice, is its point's default or a policy pick, or is taken by a mutant is a
+fault, and fails the run. A recorded reading discharges no default whose alternative it is. A
+mutant takes a reading
 where its id is the reading's mutant name (--mutant-name) or where the prose route reads a claim
 in its misunderstanding
 (`<kk:entry or tNNN>'s reading <name> taken as the ruling` or `... is taken`); an evidence mutant
@@ -73,8 +82,11 @@ apart, covered iff killed. A READINGS.toml row covers nothing.
              evidence mutant's), an uncovered one with the node of the goal graph it waits on. A
              covered id that is uncovered now, and an uncovered id the baseline does not hold or
              holds with no node, are faults; they fail the run only where the baseline's `strict`
-             is true, and are printed otherwise. --readings-baseline rewrites the file, keeping
-             `strict` and every node.
+             is true, and are printed otherwise. recorded-no-mutation is a status class of its own:
+             a change to it or from it (or a recorded id the baseline does not hold) is a fault.
+             --readings-baseline rewrites the file, keeping `strict` and every node.
+  unmutated  a row of native/UNMUTATED.toml of the wrong form, or naming no reading it may record,
+             fails the run.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -1226,7 +1238,15 @@ TAKEN = '-taken'
 COVERED_BY_DEFAULT = 'covered-by-default'
 COVERED_BY_MUTANT = 'covered-by-mutant'
 UNCOVERED = 'uncovered'
-STATUS_CLASSES = (COVERED_BY_DEFAULT, COVERED_BY_MUTANT, UNCOVERED)
+# a reading no in-place edit of kore.k can express, recorded with its argument in native/UNMUTATED.toml
+# (a8): neither covered nor uncovered
+RECORDED_NO_MUTATION = 'recorded-no-mutation'
+STATUS_CLASSES = (COVERED_BY_DEFAULT, COVERED_BY_MUTANT, RECORDED_NO_MUTATION, UNCOVERED)
+# native/UNMUTATED.toml, a file of its own: kink-flow refuses any top-level key of MUTATIONS.toml
+# but `mutation` (kink-flow's mutation.rs, MutationList::decode), so the records cannot stand there
+UNMUTATED_FILE = 'UNMUTATED.toml'
+UNMUTATED_KEYS = ('reading', 'argument', 'reopens_if')
+FLOW_FILE = 'FLOW.toml'
 DEFAULTS_FILE = 'DEFAULTS.toml'
 DEFAULTS_ROW_KEYS = {'entry', 'parameter', POINT, 'reading', 'policy', 'picks', 'labels', 'controls'}
 # a policy row's table of the controls that exercise each pick (a8, graph v79): pick -> control dirs
@@ -1302,6 +1322,72 @@ def killers(package):
     run = data.get('run') if isinstance(data.get('run'), dict) else {}
     return {m.get('id'): m.get('killer') for m in run.get('mutation', [])
             if isinstance(m, dict) and m.get('status') == 'killed' and is_text(m.get('killer'))}
+
+
+def mutation_waivers(package):
+    """mutant id -> its ticket (None where it names none), for each `[[waiver]] check = "mutation"`
+    of native/FLOW.toml. A waived mutant kills nothing (a8): the waiver accepts a survivor, so no
+    reading is covered by it, whatever kink.lock records."""
+    data = load_toml_or_none(os.path.join(package, NATIVE, FLOW_FILE)) or {}
+    rows = data.get('waiver') if isinstance(data.get('waiver'), list) else []
+    return {w['mutation']: (w['ticket'] if is_text(w.get('ticket')) else None) for w in rows
+            if isinstance(w, dict) and w.get('check') == 'mutation' and is_text(w.get('mutation'))}
+
+
+def waived_why(ticket):
+    """The why of an uncovered reading whose mutant a waiver carries."""
+    return f'waived (ticket {ticket})' if ticket else 'waived (no ticket)'
+
+
+def unmutated_rows(package):
+    """(rows, fault): native/UNMUTATED.toml's [[unmutated]] rows, [] where there is no file; a file
+    that does not parse, holds another top-level key, or whose `unmutated` is no array of tables, is
+    the fault."""
+    path = os.path.join(package, NATIVE, UNMUTATED_FILE)
+    try:
+        data = load_toml_or_none(path)
+    except tomllib.TOMLDecodeError as err:
+        return [], f'{UNMUTATED_FILE} does not parse: {err}'
+    data = data or {}
+    other = sorted(set(data) - {'unmutated'})
+    if other:
+        return [], f'{UNMUTATED_FILE}: unknown key {", ".join(other)}'
+    rows = data.get('unmutated', [])
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        return [], f'{UNMUTATED_FILE}: unmutated is not an array of tables'
+    return rows, None
+
+
+def unmutated_check(rows, ids):
+    """(records, faults) of UNMUTATED.toml's rows against the report's `ids`: records, reading id ->
+    its row, of the rows without a fault. A row's keys are UNMUTATED_KEYS, each a non-empty string;
+    its reading is a reading id of the catalogue, recorded once, neither its point's default nor a
+    policy pick (a choice rule covers those, never a mutant, so no record applies), and taken by no
+    mutant (one that takes it is an in-place edit that expresses it, the record's claim refuted)."""
+    by_id = {r['id']: r for r in ids}
+    records, faults, seen = {}, [], {}
+    for i, row in enumerate(rows):
+        where = f'{UNMUTATED_FILE} [[unmutated]] {i + 1}'
+        own = [f'unknown key {k}' for k in sorted(set(row) - set(UNMUTATED_KEYS))]
+        own += [f'{k} is no non-empty string' for k in UNMUTATED_KEYS if not is_text(row.get(k))]
+        if not own:
+            hid = row['reading']
+            r = by_id.get(hid)
+            if r is None:
+                own.append(f'{hid} is no reading id of the catalogue (check.py --reading-ids)')
+            elif hid in seen:
+                own.append(f'another record ({seen[hid]}) records {hid}')
+            elif r['default'] or r['policy_pick']:
+                own.append(f'{hid} is its point\'s ' + ('default' if r['default'] else 'policy pick')
+                           + ', covered by a choice rule, never by a mutant')
+            elif r['mutants']:
+                own.append(f'{hid} is taken by a mutant: {", ".join(r["mutants"])}')
+            seen.setdefault(hid, i + 1)
+        if own:
+            faults += [f'{where}: {f}' for f in own]
+        else:
+            records[row['reading']] = row
+    return records, faults
 
 
 def premise_families(package):
@@ -1598,15 +1684,21 @@ def loaded_entries(package):
 
 def reading_coverage(package, registry=None):
     """The readings report: per reading id of every entry, its status (covered-by-default,
-    covered-by-mutant(<names>) or uncovered(<why>)); the evidence mutants; PREMCHECK's result; and
-    the names that break the mechanical rule. `registry` is the registry's rows (None: read
-    open_points_path, or none where it is absent). Nothing here fails a run but PREMCHECK's faults."""
+    covered-by-mutant(<names>), recorded-no-mutation or uncovered(<why>)); the evidence mutants;
+    PREMCHECK's result; UNMUTATED.toml's records and faults; and the names that break the mechanical
+    rule. `registry` is the registry's rows (None: read open_points_path, or none where it is
+    absent). Nothing here fails a run but PREMCHECK's and UNMUTATED.toml's faults."""
     if registry is None:
         registry, _ = load_open_points(open_points_path(package))
     rows = readings_rows(package)
     blocks = control_blocks(package)
     mutations = native_mutations(package)
-    killed = killers(package)
+    # a waived mutant kills nothing (a8): it is out of `killed`, whatever kink.lock records, so no
+    # path below (a mutant's own reading, a default's alternatives, a policy's unpicked readings, an
+    # evidence mutant) counts it
+    waived = mutation_waivers(package)
+    killed = {m: k for m, k in killers(package).items() if m not in waived}
+    unmutated, unmutated_fault = unmutated_rows(package)
     loaded = loaded_entries(package)
     prem = premcheck(package, loaded, registry)
     numbers = {}
@@ -1643,8 +1735,21 @@ def reading_coverage(package, registry=None):
     for row in ids:
         row['mutants'] = [m for m, _ in mutations if m in takers.get(row['id'], [])]
         row['killed'] = [m for m in row['mutants'] if m in killed]
+    records, record_faults = unmutated_check(unmutated, ids)
+    if unmutated_fault:
+        record_faults.insert(0, unmutated_fault)
+
+    def without_kill(r):
+        """A reading id with no killed mutant, named as a default's or a policy's why lists it."""
+        return f'{r["id"]} ({RECORDED_NO_MUTATION})' if r['id'] in records else r['id']
+
     for row in ids:
         why = []
+        if row['id'] in records:
+            row['status'] = RECORDED_NO_MUTATION
+            row['argument'] = records[row['id']]['argument']
+            row['reopens_if'] = records[row['id']]['reopens_if']
+            continue
         if row['policy_pick']:
             # a policy default (a8, graph v79): its picks are covered together, by the row that cites
             # the policy, a killed mutant of every reading it never picks, and a control per pick;
@@ -1652,7 +1757,7 @@ def reading_coverage(package, registry=None):
             policy = prem['policies'].get(row['point'])
             if policy is None:
                 why.append('no citing rule (native/DEFAULTS.toml)')
-            never = [r['id'] for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
+            never = [without_kill(r) for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
                      and not r['policy_pick'] and not r['killed']]
             if never:
                 why.append(f'readings the policy never picks without a killed mutant: {", ".join(never)}')
@@ -1672,7 +1777,7 @@ def reading_coverage(package, registry=None):
                 row['labels'] = prem['cites'][row['id']]
             else:
                 why.append('no citing rule (native/DEFAULTS.toml)')
-            bare = [r['id'] for r in alternatives if not r['killed']]
+            bare = [without_kill(r) for r in alternatives if not r['killed']]
             if bare:
                 why.append(f'alternatives without a killed mutant: {", ".join(bare)}')
             if not why:
@@ -1683,7 +1788,14 @@ def reading_coverage(package, registry=None):
             row['killers'] = {m: killed[m] for m in row['killed']}
             continue
         elif row['mutants']:
-            why.append(f'mutant without killer: {", ".join(row["mutants"])}')
+            held = {m: waived[m] for m in row['mutants'] if m in waived}
+            if held:
+                row['waived'] = held
+            for ticket in dict.fromkeys(held.values()):
+                why.append(f'{waived_why(ticket)}: {", ".join(m for m, t in held.items() if t == ticket)}')
+            rest = [m for m in row['mutants'] if m not in held]
+            if rest:
+                why.append(f'mutant without killer: {", ".join(rest)}')
         else:
             why.append('no-mutant')
         row['status'] = f'{UNCOVERED}({"; ".join(why)})'
@@ -1720,7 +1832,8 @@ def reading_coverage(package, registry=None):
             families[family] = families.get(family, 0) + 1
             premise_families[row['premise_families']] = premise_families.get(row['premise_families'], 0) + 1
     evidence_rows = {mid: {'entry': evidence[mid], 'killed': mid in killed,
-                           'status': 'covered' if mid in killed else UNCOVERED}
+                           'status': 'covered' if mid in killed else UNCOVERED,
+                           **({'waived': waived_why(waived[mid])} if mid in waived else {})}
                      for mid, _ in mutations if mid in evidence}
     hypothesis_ids = sorted(blocks)
     return {'counts': counts, 'ids': ids,
@@ -1728,6 +1841,7 @@ def reading_coverage(package, registry=None):
             'premise_families': dict(sorted(premise_families.items(), key=lambda kv: (-kv[1], kv[0]))),
             'evidence_mutants': evidence_rows,
             'premcheck': prem,
+            'unmutated': {'records': sorted(records), 'faults': record_faults},
             'hypotheses_without_readings_row': [h for h in hypothesis_ids if h not in rows],
             'mismatched_taken_names': mismatched,
             'claimers_without_taken_suffix': other_claimers,
@@ -1736,7 +1850,8 @@ def reading_coverage(package, registry=None):
 
 
 def status_class(status):
-    """covered-by-default, covered-by-mutant or uncovered: a status without its parenthesis."""
+    """covered-by-default, covered-by-mutant, recorded-no-mutation or uncovered: a status without
+    its parenthesis."""
     return status.split('(', 1)[0]
 
 
@@ -1746,7 +1861,9 @@ def status_class(status):
 # report: a covered id (or evidence mutant) that is now uncovered is a fault; an uncovered one the
 # baseline does not hold, or holds with no node, is a fault. An id the baseline holds that the
 # catalogue no longer has, an id now covered that the baseline holds uncovered, and a covered id it
-# does not hold are stale rows, never faults. The faults fail the run only where the baseline's
+# does not hold are stale rows, never faults. recorded-no-mutation is a class of its own (a8): a
+# change to it or from it, and a recorded id the baseline does not hold, is a fault, since a record
+# takes an id out of the uncovered count by hand. The faults fail the run only where the baseline's
 # `strict` is true (a8 sets it once the KD slices finish); otherwise each is printed and the run
 # goes on.
 
@@ -1767,11 +1884,13 @@ def baseline_text(report, old, waits_on=None):
         '# The ratchet of the readings coverage (MUTCHECK-2, k-rust-a8, graph v75), written by',
         '# `python3 -I tools/check.py --readings-baseline [--waits-on NODE]` and compared by every run',
         '# of check.py (tools/check.py, "the ratchet"). [reading] maps each reading id to its status',
-        '# class (covered-by-default, covered-by-mutant, uncovered) and, for an uncovered id, the node',
-        '# of the goal graph it waits on; [evidence] maps each evidence mutant to covered (killed) or',
-        '# uncovered. A covered id that becomes uncovered fails, and so does an uncovered id this file',
-        f'# does not hold or holds with no node ({UNASSIGNED}). The run fails for these only where',
-        '# strict is true; until then each is printed. A node is edited by hand; the writer keeps it.',
+        '# class (covered-by-default, covered-by-mutant, recorded-no-mutation, uncovered) and, for an',
+        '# uncovered id, the node of the goal graph it waits on; [evidence] maps each evidence mutant',
+        '# to covered (killed) or uncovered. A covered id that becomes uncovered fails, a change to or',
+        '# from recorded-no-mutation (native/UNMUTATED.toml) fails, and so does an uncovered id this',
+        f'# file does not hold or holds with no node ({UNASSIGNED}). The run fails for these only',
+        '# where strict is true; until then each is printed. A node is edited by hand; the writer',
+        '# keeps it.',
         f'strict = {"true" if strict else "false"}',
         '',
         '[reading]',
@@ -1819,6 +1938,9 @@ def ratchet(report, baseline):
                 faults.append(f'{i}: {was} in the baseline, uncovered now')
             elif not is_text(old.get('waits_on')) or old['waits_on'] == UNASSIGNED:
                 faults.append(f'{i}: {NO_NODE}')
+        elif RECORDED_NO_MUTATION in (cls, was) and was != cls:
+            faults.append(f'{i}: {cls} and not in the baseline' if was is None
+                          else f'{i}: {was} in the baseline, {cls} now')
         elif was != cls:
             stale.append(f'{i}: {was or "not in the baseline"}, {cls} now')
     stale += [f'{i}: in the baseline, no reading id of the catalogue' for i in sorted(set(held) - set(now))]
@@ -1837,8 +1959,10 @@ def ratchet(report, baseline):
 
 
 def readings_fail(report, verdict):
-    """Whether the readings fail the run: a PREMCHECK fault, or a ratchet fault under `strict`."""
-    return bool(report['premcheck']['faults']) or (verdict['strict'] and bool(verdict['faults']))
+    """Whether the readings fail the run: a PREMCHECK fault, an UNMUTATED.toml fault, or a ratchet
+    fault under `strict`."""
+    return (bool(report['premcheck']['faults']) or bool(report['unmutated']['faults'])
+            or (verdict['strict'] and bool(verdict['faults'])))
 
 
 def readings_lines(report, verdict):
@@ -1847,7 +1971,8 @@ def readings_lines(report, verdict):
     mode = 'strict' if verdict['strict'] else 'report only'
     prem = report['premcheck']
     lines = [f'readings: {len(report["ids"])} reading ids, {c[COVERED_BY_DEFAULT]} covered-by-default, '
-             f'{c[COVERED_BY_MUTANT]} covered-by-mutant, {c[UNCOVERED]} uncovered; '
+             f'{c[COVERED_BY_MUTANT]} covered-by-mutant, {c[RECORDED_NO_MUTATION]} recorded-no-mutation, '
+             f'{c[UNCOVERED]} uncovered; '
              f'{len(report["evidence_mutants"])} evidence mutants; '
              f'{len(report["mismatched_taken_names"])} -taken mutant names off the rule '
              '(check.py --readings-report)']
@@ -1862,6 +1987,10 @@ def readings_lines(report, verdict):
                  'cited by a kore.k choice rule '
                  f'(native/{DEFAULTS_FILE}), {len(prem["decided_without_row"])} decided registry rows '
                  f'with no citation, {len(prem["faults"])} faults')
+    unmutated = report['unmutated']
+    lines += [f'unmutated: FAIL {f}' for f in unmutated['faults']]
+    lines.append(f'unmutated: {len(unmutated["records"])} readings recorded with no mutation '
+                 f'(native/{UNMUTATED_FILE}), {len(unmutated["faults"])} faults')
     word = 'FAIL' if verdict['strict'] else 'would fail'
     # report only, an uncovered id with no node is counted, not listed (--readings-report lists it)
     nodeless = [f for f in verdict['faults'] if f.endswith(NO_NODE)]

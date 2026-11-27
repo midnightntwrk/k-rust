@@ -6,8 +6,9 @@ Each test writes a package of TOML files only: texts/<id>/entry.toml (an entry's
 default), native/READINGS.toml, native/controls/<c>/end.toml (blocks and the hypotheses they name),
 native/MUTATIONS.toml (a mutant's id and misunderstanding), native/kink.lock (its verdict),
 native/DEFAULTS.toml (the choice rules' citations, a policy row's controls per pick),
-native/READINGS-BASELINE.toml (the ratchet), native/PREMISES.toml (premise families) and a registry
-(open-points.toml). No file here holds KORE or K text: a block's end is a placeholder
+native/READINGS-BASELINE.toml (the ratchet), native/PREMISES.toml (premise families),
+native/FLOW.toml (its mutation waivers alone), native/UNMUTATED.toml (the readings recorded with no
+mutation) and a registry (open-points.toml). No file here holds KORE or K text: a block's end is a placeholder
 string and a rule label an opaque string, never read."""
 import contextlib
 import io
@@ -153,7 +154,7 @@ KILL_ALTERNATIVES = (mutation('t91-second-taken', 'x') + mutation('t91-third-tak
 
 class Package:
     def __init__(self, entries, readings='', controls=None, mutations='', lock='', defaults=None,
-                 registry=REGISTRY, baseline=None, premises=None):
+                 registry=REGISTRY, baseline=None, premises=None, flow=None, unmutated=None):
         self.root = tempfile.mkdtemp()
         weakref.finalize(self, shutil.rmtree, self.root, True)
         for text in entries:
@@ -172,6 +173,10 @@ class Package:
             self.write('native/READINGS-BASELINE.toml', baseline)
         if premises is not None:
             self.write('native/PREMISES.toml', premises)
+        if flow is not None:
+            self.write('native/FLOW.toml', flow)
+        if unmutated is not None:
+            self.write('native/UNMUTATED.toml', unmutated)
         self.env = mock.patch.dict(os.environ, {check.OPEN_POINTS_ENV: os.path.join(self.root, 'open-points.toml')})
 
     def write(self, rel, text):
@@ -612,7 +617,8 @@ class Mutant(unittest.TestCase):
         with open(os.path.join(path, 'entry.toml'), 'w') as f:
             f.write(ONE)
         report = check.reading_coverage(tmp.name, registry=[])
-        self.assertEqual(report['counts'], {'covered-by-default': 0, 'covered-by-mutant': 0, 'uncovered': 3})
+        self.assertEqual(report['counts'], {'covered-by-default': 0, 'covered-by-mutant': 0,
+                                            'recorded-no-mutation': 0, 'uncovered': 3})
 
 
 class ProseRoute(unittest.TestCase):
@@ -757,12 +763,202 @@ class Report(unittest.TestCase):
         code, out = p.main(['--readings-report'])
         self.assertEqual(code, 0)
         report = json.loads(out)
-        self.assertEqual(report['counts'], {'covered-by-default': 1, 'covered-by-mutant': 2, 'uncovered': 3})
+        self.assertEqual(report['counts'], {'covered-by-default': 1, 'covered-by-mutant': 2,
+                                            'recorded-no-mutation': 0, 'uncovered': 3})
         self.assertEqual(len(report['ids']), 6)
         self.assertEqual(report['ratchet']['stale'], ['no baseline: native/READINGS-BASELINE.toml'])
         lines = check.readings_lines(report, report['ratchet'])
         self.assertTrue(lines[0].startswith('readings: 6 reading ids, 1 covered-by-default, '
-                                            '2 covered-by-mutant, 3 uncovered; 0 evidence mutants'), lines[0])
+                                            '2 covered-by-mutant, 0 recorded-no-mutation, 3 uncovered; '
+                                            '0 evidence mutants'), lines[0])
+
+
+
+def waiver(mid, ticket='NOMODEL'):
+    """A FLOW.toml mutation waiver; check.py reads its check, mutation and ticket alone."""
+    out = f'[[waiver]]\ncheck = "mutation"\nmutation = "{mid}"\ncites = "kk:t91-one-point"\nreason = "r"\n'
+    return out + (f'ticket = "{ticket}"\n' if ticket else '')
+
+
+def record(reading, argument='no in-place edit expresses it', reopens_if='a rule of its own'):
+    return f'[[unmutated]]\nreading = "{reading}"\nargument = "{argument}"\nreopens_if = "{reopens_if}"\n'
+
+
+class Waived(unittest.TestCase):
+    """A mutant a FLOW.toml mutation waiver carries kills nothing (a8)."""
+    ID = 'kk:t91-one-point#second'
+
+    def test_waived_survivor_and_waived_kill_stay_uncovered(self):
+        for lock in (verdict('t91-second-taken', status='survived', killer=None), verdict('t91-second-taken')):
+            p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=lock,
+                        flow=waiver('t91-second-taken'))
+            report = p.report()
+            mine = {r['id']: r for r in report['ids']}[self.ID]
+            self.assertEqual(mine['status'], 'uncovered(waived (ticket NOMODEL): t91-second-taken)')
+            self.assertEqual(mine['killed'], [])
+            self.assertEqual(mine['waived'], {'t91-second-taken': 'NOMODEL'})
+            self.assertEqual(report['counts']['covered-by-mutant'], 0)
+
+    def test_waiver_without_ticket(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                    flow=waiver('t91-second-taken', ticket=None))
+        self.assertEqual(p.status(self.ID), 'uncovered(waived (no ticket): t91-second-taken)')
+
+    def test_other_waivers_waive_no_mutant(self):
+        flow = '[[waiver]]\ncheck = "expectation"\nprogram = "t91-second-taken"\nticket = "T"\n'
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'), flow=flow)
+        self.assertEqual(p.status(self.ID), 'covered-by-mutant(t91-second-taken)')
+
+    def test_unwaived_survivor_keeps_its_why(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'),
+                    lock=verdict('t91-second-taken', status='survived', killer=None), flow=waiver('t91-other'))
+        self.assertEqual(p.status(self.ID), 'uncovered(mutant without killer: t91-second-taken)')
+
+    def test_a_default_whose_alternative_is_waived(self):
+        p = Package([ONE], mutations=KILL_ALTERNATIVES[0], lock=KILL_ALTERNATIVES[1],
+                    defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
+                    flow=waiver('t91-third-taken'))
+        self.assertEqual(p.status('kk:t91-one-point#first'),
+                         'uncovered(alternatives without a killed mutant: kk:t91-one-point#third)')
+
+    def test_a_policy_whose_unpicked_reading_is_waived(self):
+        p = Package([POLICY_REST], mutations=mutation('t94-rest-taken', 'x'), lock=verdict('t94-rest-taken'),
+                    controls={'c1-low': '', 'c2-high': ''},
+                    defaults=cite_policy('kk:t94-policy-rest', 'pick-rest-meaning', 'least-candidate',
+                                         ['low', 'high'], {'low': ['c1-low'], 'high': ['c2-high']}),
+                    flow=waiver('t94-rest-taken'))
+        self.assertEqual(p.status('kk:t94-policy-rest#low'),
+                         'uncovered(readings the policy never picks without a killed mutant: kk:t94-policy-rest#rest)')
+        p.write('native/FLOW.toml', '')
+        self.assertEqual(p.status('kk:t94-policy-rest#low'), 'covered-by-default')
+
+    def test_waived_evidence_mutant_is_uncovered(self):
+        p = Package([ONE], mutations=mutation('t91-library-taken', Evidence.TEXT), lock=verdict('t91-library-taken'),
+                    flow=waiver('t91-library-taken'))
+        self.assertEqual(p.report()['evidence_mutants']['t91-library-taken'],
+                         {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered',
+                          'waived': 'waived (ticket NOMODEL)'})
+
+
+class Unmutated(unittest.TestCase):
+    """native/UNMUTATED.toml: a reading no in-place edit of kore.k expresses (a8)."""
+    ID = 'kk:t91-one-point#second'
+
+    def test_recorded_is_a_status_of_its_own(self):
+        p = Package([ONE], unmutated=record(self.ID, 'arg', 'reopen'))
+        report = p.report()
+        mine = {r['id']: r for r in report['ids']}[self.ID]
+        self.assertEqual(mine['status'], 'recorded-no-mutation')
+        self.assertEqual((mine['argument'], mine['reopens_if']), ('arg', 'reopen'))
+        self.assertNotIn('family', mine)
+        self.assertEqual(report['counts'], {'covered-by-default': 0, 'covered-by-mutant': 0,
+                                            'recorded-no-mutation': 1, 'uncovered': 2})
+        self.assertEqual(report['unmutated'], {'records': [self.ID], 'faults': []})
+        lines = check.readings_lines(report, check.ratchet(report, None))
+        self.assertIn('0 covered-by-mutant, 1 recorded-no-mutation, 2 uncovered;', lines[0])
+        self.assertIn('unmutated: 1 readings recorded with no mutation (native/UNMUTATED.toml), 0 faults', lines)
+
+    def test_header_only_file_and_no_file(self):
+        for unmutated in (None, '# a header and no rows\n'):
+            report = Package([ONE], unmutated=unmutated).report()
+            self.assertEqual(report['unmutated'], {'records': [], 'faults': []})
+
+    def test_a_recorded_alternative_discharges_no_default(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                    defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
+                    unmutated=record('kk:t91-one-point#third'))
+        self.assertEqual(p.status('kk:t91-one-point#first'),
+                         'uncovered(alternatives without a killed mutant: '
+                         'kk:t91-one-point#third (recorded-no-mutation))')
+
+    def faults(self, unmutated, **kw):
+        report = Package([ONE, POLICY], unmutated=unmutated, **kw).report()
+        return report, report['unmutated']['faults']
+
+    def test_faults(self):
+        where = 'UNMUTATED.toml [[unmutated]] 1: '
+        cases = [
+            (record('kk:t91-gone#x'), f'{where}kk:t91-gone#x is no reading id of the catalogue '
+                                          '(check.py --reading-ids)'),
+            (record('kk:t91-one-point#first'), f"{where}kk:t91-one-point#first is its point's default, "
+                                                   'covered by a choice rule, never by a mutant'),
+            (record('kk:t93-policy#low'), f"{where}kk:t93-policy#low is its point's policy pick, "
+                                              'covered by a choice rule, never by a mutant'),
+            (record(self.ID, argument=''), f'{where}argument is no non-empty string'),
+            ('[[unmutated]]\nreading = "kk:t91-one-point#second"\nargument = "a"\n',
+             f'{where}reopens_if is no non-empty string'),
+            (record(self.ID) + 'why = "x"\n', f'{where}unknown key why'),
+            ('unmutated = 3\n', 'UNMUTATED.toml: unmutated is not an array of tables'),
+            ('[other]\n', 'UNMUTATED.toml: unknown key other'),
+        ]
+        for text, fault in cases:
+            report, faults = self.faults(text)
+            self.assertEqual(faults, [fault], text)
+            self.assertEqual(report['counts']['recorded-no-mutation'], 0)
+        _, faults = self.faults('[[unmutated]\n')
+        self.assertEqual(len(faults), 1)
+        self.assertTrue(faults[0].startswith('UNMUTATED.toml does not parse'))
+
+    def test_recorded_twice(self):
+        report, faults = self.faults(record(self.ID) + record(self.ID))
+        self.assertEqual(faults, [f'UNMUTATED.toml [[unmutated]] 2: another record (1) records {self.ID}'])
+        self.assertEqual(report['counts']['recorded-no-mutation'], 1)
+
+    def test_taken_by_a_mutant(self):
+        # its -taken mutant, killed, survived or waived, and a claimer by the prose route
+        claim = "kk:t91-one-point's reading second is taken"
+        for mutations, lock, flow, mid in (
+                (mutation('t91-second-taken', 'x'), verdict('t91-second-taken'), None, 't91-second-taken'),
+                (mutation('t91-second-taken', 'x'), '', None, 't91-second-taken'),
+                (mutation('t91-second-taken', 'x'), verdict('t91-second-taken'), waiver('t91-second-taken'),
+                 't91-second-taken'),
+                (mutation('second-wins', claim), '', None, 'second-wins')):
+            report, faults = self.faults(record(self.ID), mutations=mutations, lock=lock, flow=flow)
+            self.assertEqual(faults, [f'UNMUTATED.toml [[unmutated]] 1: {self.ID} is taken by a mutant: {mid}'])
+            self.assertNotEqual({r['id']: r['status'] for r in report['ids']}[self.ID], 'recorded-no-mutation')
+
+    def test_a_fault_fails_the_run(self):
+        p = Package([ONE], unmutated=record('kk:t91-gone#x'))
+        report, seen = p.verdict()
+        self.assertTrue(check.readings_fail(report, seen))
+        self.assertIn('unmutated: FAIL UNMUTATED.toml [[unmutated]] 1: kk:t91-gone#x is no reading id of the '
+                      'catalogue (check.py --reading-ids)', check.readings_lines(report, seen))
+        self.assertFalse(check.readings_fail(*Package([ONE], unmutated=record(self.ID)).verdict()))
+
+
+class RatchetRecorded(unittest.TestCase):
+    """The ratchet holds recorded-no-mutation as a class of its own: a change to or from it is a fault."""
+    ID = 'kk:t91-one-point#second'
+    REST = ('"kk:t91-one-point#first" = { status = "uncovered", waits_on = "H24" }\n'
+            '"kk:t91-one-point#third" = { status = "uncovered", waits_on = "H24" }\n')
+
+    def baseline(self, second):
+        return f'strict = false\n[reading]\n{self.REST}{second}[evidence]\n'
+
+    def test_written_and_held(self):
+        p = Package([ONE], unmutated=record(self.ID), baseline=self.baseline(''))
+        p.main(['--readings-baseline'])
+        self.assertEqual(check.load_baseline(p.root)['reading'][self.ID], {'status': 'recorded-no-mutation'})
+        self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
+
+    def test_changes_to_and_from(self):
+        held = f'"{self.ID}" = {{ status = "recorded-no-mutation" }}\n'
+        cases = [
+            # recorded now
+            (dict(unmutated=record(self.ID)), '', f'{self.ID}: recorded-no-mutation and not in the baseline'),
+            (dict(unmutated=record(self.ID)), f'"{self.ID}" = {{ status = "uncovered", waits_on = "H24" }}\n',
+             f'{self.ID}: uncovered in the baseline, recorded-no-mutation now'),
+            (dict(unmutated=record(self.ID)), f'"{self.ID}" = {{ status = "covered-by-mutant" }}\n',
+             f'{self.ID}: covered-by-mutant in the baseline, recorded-no-mutation now'),
+            # recorded in the baseline
+            ({}, held, f'{self.ID}: recorded-no-mutation in the baseline, uncovered now'),
+            (dict(mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken')), held,
+             f'{self.ID}: recorded-no-mutation in the baseline, covered-by-mutant now'),
+        ]
+        for kw, second, fault in cases:
+            _, seen = Package([ONE], baseline=self.baseline(second), **kw).verdict()
+            self.assertEqual(seen['faults'], [fault], fault)
+            self.assertEqual(seen['stale'], [], fault)
 
 
 if __name__ == '__main__':

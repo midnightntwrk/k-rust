@@ -1,11 +1,13 @@
 # The ratchet of the readings coverage (MUTCHECK-2, k-rust-a8, graph v75), written by
 # `python3 -I tools/check.py --readings-baseline [--waits-on NODE]` and compared by every run
 # of check.py (tools/check.py, "the ratchet"). [reading] maps each reading id to its status
-# class (covered-by-default, covered-by-mutant, uncovered) and, for an uncovered id, the node
-# of the goal graph it waits on; [evidence] maps each evidence mutant to covered (killed) or
-# uncovered. A covered id that becomes uncovered fails, and so does an uncovered id this file
-# does not hold or holds with no node (UNASSIGNED). The run fails for these only where
-# strict is true; until then each is printed. A node is edited by hand; the writer keeps it.
+# class (covered-by-default, covered-by-mutant, recorded-no-mutation, uncovered) and, for an
+# uncovered id, the node of the goal graph it waits on; [evidence] maps each evidence mutant
+# to covered (killed) or uncovered. A covered id that becomes uncovered fails, a change to or
+# from recorded-no-mutation (native/UNMUTATED.toml) fails, and so does an uncovered id this
+# file does not hold or holds with no node (UNASSIGNED). The run fails for these only
+# where strict is true; until then each is printed. A node is edited by hand; the writer
+# keeps it.
 strict = false
 
 [reading]
