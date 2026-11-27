@@ -430,10 +430,7 @@ fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
 #[test]
 fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
     let definition = ground_cell_set_definition();
-    // A functional nullary value, not a hookless literal: the rule uses its `X` twice, which over
-    // a hookless literal rests on that literal denoting at most one element, a point met before
-    // the entry's.
-    let value = "v{}()";
+    let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
         term: internal_term(
             &definition,
@@ -460,6 +457,113 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
         ),
         "the duplicate set rule must reach open(hook-at-declared-sort): {result:#?}"
     );
+}
+
+/// The spawning rule of `ground_cell_set_definition` over its hooked value sort, beside a total
+/// function `h` into that sort declared with `h_attributes`.
+fn pinned_value_sort_definition(h_attributes: &str) -> BackendDefinition {
+    let source = format!(
+        r#"[]
+            module MAIN
+                hooked-sort SortValue{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
+                sort SortCell{{}} []
+                hooked-sort SortCellSet{{}}
+                    [hook{{}}("SET.Set"), unit{{}}(setUnit{{}}()), element{{}}(setItem{{}}()), concat{{}}(setConcat{{}}())]
+                sort SortState{{}} []
+                symbol f{{}}(SortValue{{}}) : SortValue{{}}
+                    [anywhere{{}}(), functional{{}}(), injective{{}}(), no-evaluators{{}}()]
+                symbol g{{}}(SortValue{{}}) : SortValue{{}}
+                    [anywhere{{}}(), functional{{}}(), injective{{}}(), no-evaluators{{}}()]
+                symbol h{{}}(SortValue{{}}) : SortValue{{}} [{h_attributes}]
+                symbol cell{{}}(SortValue{{}}) : SortCell{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
+                hooked-symbol setUnit{{}}() : SortCellSet{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("SET.unit")]
+                hooked-symbol setItem{{}}(SortCell{{}}) : SortCellSet{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("SET.element")]
+                hooked-symbol setConcat{{}}(SortCellSet{{}}, SortCellSet{{}}) : SortCellSet{{}}
+                    [function{{}}(), hook{{}}("SET.concat"), assoc{{}}(), comm{{}}(), idem{{}}()]
+                symbol spawnDistinct{{}}(SortCellSet{{}}) : SortState{{}} [constructor{{}}()]
+                axiom{{}} \rewrites{{SortState{{}}}}(
+                    \and{{SortState{{}}}}(
+                        spawnDistinct{{}}(setItem{{}}(cell{{}}(f{{}}(X:SortValue{{}})))),
+                        \top{{SortState{{}}}}()
+                    ),
+                    spawnDistinct{{}}(
+                        setConcat{{}}(
+                            setItem{{}}(cell{{}}(f{{}}(X:SortValue{{}}))),
+                            setItem{{}}(cell{{}}(g{{}}(X:SortValue{{}})))
+                        )
+                    )
+                ) [label{{}}("spawn-distinct")]
+            endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// `X = "a"` matches `f(X)` to `f("a")` as written, but a step must take every match, and `f(b)`
+/// is another one wherever it denotes the value `f("a")` does. Only a claim that `f`'s
+/// applications are distinct normal forms rules that out (the backend does not read `injective`
+/// on an `anywhere` symbol). A total injective `h` into the hooked sort that holds `f`'s and
+/// `g`'s applications withdraws that claim at load (precondition row "pinned by injective
+/// total"), so the step cannot say `X = "a"` is the only instance, and stops on `X` rather than
+/// drop a successor. The same definition with `h` not injective keeps the claim and spawns the
+/// cell. This holds before the hookless-literal reading too: the sort is hooked.
+#[test]
+fn spawning_under_a_withdrawn_claim_on_the_cell_value_head_leaves_its_variable_unbound() {
+    let subject_text = r#"spawnDistinct{}(setItem{}(cell{}(f{}(\dv{SortValue{}}("a")))))"#;
+    let solver = FixedSolver {
+        satisfiability: Ok(Satisfiability::Sat),
+        validity: Ok(Validity::Contingent),
+    };
+    let step = |definition: &BackendDefinition| {
+        let subject = Pattern {
+            term: internal_term(definition, subject_text),
+            constraints: Vec::new(),
+        };
+        rewrite_step_with_solver(definition, &subject, &mut FreshCounter::default(), &solver)
+    };
+
+    let pinned = pinned_value_sort_definition(
+        "function{}(), functional{}(), injective{}(), no-evaluators{}()",
+    );
+    let claims = pinned.value_claims();
+    assert!(
+        claims.violations().iter().any(|violation| violation.kind
+            == k_rust_backend::confluence::ViolationKind::PinnedByInjectiveTotal("h".into())),
+        "a total injective `h` into the hooked value sort is a precondition row: {:?}",
+        claims.violations()
+    );
+    let tainted = claims.tainted_symbols();
+    assert!(
+        tainted.iter().any(|symbol| &**symbol == "f")
+            && tainted.iter().any(|symbol| &**symbol == "g"),
+        "the row withdraws the claims on `f` and `g`: {tainted:?}"
+    );
+    let result = step(&pinned);
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::Instantiation { rule_id, missing_variables },
+                ..
+            } if rule_id == "spawn-distinct"
+                && missing_variables.len() == 1
+                && missing_variables.iter().all(|variable| variable.name.ends_with('X'))
+        ),
+        "without the claim the step stops on `X`: {result:#?}"
+    );
+
+    let free = pinned_value_sort_definition("function{}(), functional{}(), no-evaluators{}()");
+    assert!(free.value_claims().violations().is_empty());
+    assert!(free.value_claims().tainted_symbols().is_empty());
+    let result = step(&free);
+    let RewriteResult::Finished(applied) = result else {
+        panic!("with the claim the rule spawns the cell: {result:#?}");
+    };
+    assert_eq!(applied.unique_id, "spawn-distinct");
+    assert!(applied.pattern.constraints.is_empty());
 }
 
 #[test]

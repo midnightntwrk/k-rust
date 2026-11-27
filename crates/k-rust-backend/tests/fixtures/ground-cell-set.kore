@@ -1,18 +1,17 @@
 []
 module GROUND-CELL-SET
-    sort SortValue{} [hasDomainValues{}()]
+    hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
     sort SortCell{} []
     hooked-sort SortCellSet{}
         [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
     sort SortState{} []
 
-    symbol v{}() : SortValue{} [functional{}(), no-evaluators{}()]
     symbol f{}(SortValue{}) : SortValue{}
         [anywhere{}(), functional{}(), injective{}(), no-evaluators{}()]
     symbol g{}(SortValue{}) : SortValue{}
         [anywhere{}(), functional{}(), injective{}(), no-evaluators{}()]
     symbol h{}(SortValue{}) : SortValue{}
-        [function{}(), functional{}(), injective{}(), no-evaluators{}()]
+        [function{}(), functional{}(), no-evaluators{}()]
     symbol cell{}(SortValue{}) : SortCell{}
         [constructor{}(), functional{}(), injective{}()]
     hooked-symbol setUnit{}() : SortCellSet{}
