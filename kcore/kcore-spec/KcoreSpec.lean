@@ -17,6 +17,10 @@ import KcoreSpec.Account
 import KcoreSpec.Builtins
 import KcoreSpec.BuiltinData
 import KcoreSpec.BuiltinNames
+import KcoreSpec.LibParamLaws
+import KcoreSpec.LibParamLawsBytes
+import KcoreSpec.CollectionParamGraph
+import KcoreSpec.CollectionParamSound
 import KcoreSpec.Band
 import KcoreSpec.Candidates
 import KcoreSpec.Cert
