@@ -40,7 +40,34 @@
 # native/tools/defaults.ts checks, through the napi binding, that every label is the label of a
 # sentence of kore.k as compiled; labels are compared whole, never read apart.
 #
-# No row yet: at this commit no choice rule of kore.k carries a label. Each KDEFAULTS slice that
-# writes a decided default into kore.k labels its choice rule(s) (`rule [<label>]: ...`) and adds
-# its row here in the same commit (kdefaults1's injectiveOneValue and totalAtLeastOne, section 3,
-# are the design example: they cite their rows in comments only).
+# Each KDEFAULTS slice that writes a decided default into kore.k labels its choice rule(s)
+# (`rule [<label>]: ...`) and adds its row here. The rows below cite choice rules labelled in an
+# earlier commit (KD-POW); a decided registry row that no row here cites is reported by the
+# premcheck line as uncited.
+
+# KD-POW: kore.k H2, "the decided defaults at INT.pow and INT.powmod" (powNeg, powmodNeg). Each
+# pick is one labelled rule. At t202 integer-power is the pick at |A| = 1 and no-value at |A| > 1
+# and A = 0; at t208 the pick is int-pow-negative's at the same A and B, read by powmodNeg.
+# Controls, by what each text applies (read in its .kore):
+#   c118: pow(1, -3), pow(-1, -3), pow(-1, -2), pm(-1, -3, 5) and pm(1, -2, 1), all at |A| = 1;
+#   c52:  pow(2, -1), at |A| > 1;
+#   c119: pm(2, -1, 5) and pm(0, -1, 5), at |A| > 1 and A = 0, C not 0.
+[[default]]
+entry = "kk:t202-int-pow-negative"
+parameter = "int-pow-negative"
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+labels = ["KORE-NATIVE.t202-pow-negative-integer-power", "KORE-NATIVE.t202-pow-negative-no-value"]
+[default.controls]
+integer-power = ["c118-kdefaults-t202-unit-base"]
+no-value = ["c52-h2-int-pow-negative"]
+
+[[default]]
+entry = "kk:t208-int-powmod-negative"
+parameter = "int-powmod-negative"
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+labels = ["KORE-NATIVE.t208-powmod-negative-integer-power", "KORE-NATIVE.t208-powmod-negative-no-value"]
+[default.controls]
+integer-power = ["c118-kdefaults-t202-unit-base"]
+no-value = ["c119-kdefaults-t208-no-value"]
