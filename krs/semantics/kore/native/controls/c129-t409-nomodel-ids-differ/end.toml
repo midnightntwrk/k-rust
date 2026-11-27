@@ -14,9 +14,12 @@ The point. e1's priority attribute's string is not one or more digits only:
 kk:t409-priority-not-numeral's form, which covers equation axioms of a function symbol
 ([ruling.kore], "The exact form of the point"). e2 has 50 (kk:t12-eq-priority-owise
 [ruling.kore]: neither mark, 50), and its premise holds with e1's at a, which the run reads at d's
-one step: "Where it bears on an equation axiom r of f" is met. The registry decides no default for
-t409, so the strict run takes its readings: unread-is-50 (e1 has 50), as-integer (e1 has -1), and
-unstated (e1 has a number no sentence names: below 50, at 50, above 50). q is no equation axiom
+one step: "Where it bears on an equation axiom r of f" is met. The registry decides t409's point
+(parameter priority-not-a-numeral, default unstated; KDROWS3, k-rust-a8's ruling (A)): e1 has a
+natural number no sentence names, fixed by each interpretation, and the run takes one number of
+each class of its order against e2's 50: below 50, at 50, above 50. (Before KDROWS3 the run forked
+on the three readings, unread-is-50's 50 and as-integer's -1 beside unstated's classes; their ends
+are the classes' ends at 50 and below.) q is no equation axiom
 (t12 [ruling.kore], 2nd bullet): neither restricted nor a competitor, a sentence of the theory as
 written (3rd bullet), f(a) and c one set under every reading.
 Below 50 (as-integer's -1, unstated below). e1 restricts e2 at a, so the equation axioms state
@@ -35,8 +38,8 @@ states its right side there (kk:t11-eq-applies), g(a) = a and g(a) = e, two elem
 whose [owise] equations disagree where both apply has no model there" (kk:t210-eq-several-owise
 [ruling], settled). The run reaches g(a) at c: no model, ruled by kk:t210-eq-several-owise. f(a)
 has a model's value c here, so t12's bullet does not bear at the point this run reaches.
-The end. Every reading ends in no model, one end (../SCHEMA.md 2.3, `nomodel`), so t409's point is
-not open (../SCHEMA.md 2.3, `open`). The readings reach no model under two different ids,
+The end. Every class ends in no model, so no interpretation of any number is a model, and the text
+has none there (rule t409-unstated-ends). The classes reach no model under two different ids,
 kk:t12-eq-priority-owise below 50 and kk:t210-eq-several-owise above it, whatever names the tie's,
 so no one id is the text's: by k-rust-a8's ruling (a), 2026-11-25, case 2 (the ids differ, or
 some reading's no model is named by no settled id), the answer is the interim ticket,

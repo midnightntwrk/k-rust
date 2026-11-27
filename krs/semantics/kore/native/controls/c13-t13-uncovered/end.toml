@@ -20,24 +20,29 @@ open id. Under rest f(c) is, in each interpretation, none or one element. Where 
 rule's right side has no value at d (kk:t02-step-successors [ruling.kore] (3)), d is no final
 under t03's decided default applied-blocks, and there is no final configuration; where it is one
 element, d steps to it, and whether d => f(c) applies to it again asks whether that element is
-d's, which no sentence states (c14-t14-silent's step). Rest computes nothing at f(c): the
-application stays in the state as written, a residual that denotes, per interpretation, none or
-one element. Where it is an element other than d's, that state is final; where it is d's, d steps
-to d again and no state is final; where it is none, there is no final configuration (above). So
-the default's end is the residual under the condition that it is not d's, the one conditioned
-pattern \and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}())) (the form of
-kk:t423-unstated-fact-conditional-end's first pattern; ../SCHEMA.md 2.3, "The patterns"), one
-list in every model while the element it denotes varies. kore.k does not write that end yet: rule
-t13-rest answers unsupported("KK-EQ-SILENT") at t13's point, and the [[end]] below states that
-answer, what kore.k reaches today, which is a ticket and not the default's end (k-rust-a8,
-2026-11-28). The change that moves it is a t13-rest that leaves the residual, with a step that
-writes the \not of the left side the residual meets. (Before KD-DECIDE4 the point was a named silence whose open set was
-known only from below, unsupported("KK-EQ-OPEN-SET-PARTIAL").)
+d's, which no sentence states (c14-t14-silent's step). Rest computes nothing at f(c) (k-rust-a8,
+KDROWS3): the application stays in the state as written, a residual that denotes, per
+interpretation, none or one element. Where it is an element other than d's, that state is final;
+where it is d's, d steps to d again and no state is final; where it is none, there is no final
+configuration (above). So the end is the residual under the condition that it is not d's, the one
+conditioned pattern \and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}())) (the form of
+kk:t423-unstated-fact-conditional-end's first pattern): the writing
+convention W1 of ../SCHEMA.md 2.3's conditioned normal form (CONDNF, k-rust-a8's ruling of
+2026-11-28; a match the theory leaves undecided, not taken: the state cut by the left side it may
+meet), its definedness not written (absorption). One list in every model, while the element it
+denotes varies. kore.k does not write that end yet: its matcher answers silentAnswer(),
+unsupported("KK-EQ-SILENT"), where the residual meets d's left side, and the document waits
+under native/tools/expect.ts's CONDITIONED_END_WAITS until the binding has the form. (Before
+KD-DECIDE4 the point was a named silence whose open set was known only from below,
+unsupported("KK-EQ-OPEN-SET-PARTIAL"); from KD-DECIDE4 to KDROWS3 rule t13-rest answered
+KK-EQ-SILENT at the point itself.)
 The alternatives part from it: under closure-none f(c) denotes nothing and the end is finals []
 (mutation t13-closure-none-taken); under any-member d steps to the unnamed application f(c), and
-the next step's match against it, with no one-value fact written, answers another ticket
-(mutation t13-any-member-taken: KK-WAVE0-L3-UNSTATED).
+the step's check that the successor rests on a one-value fact of f, which no sentence writes,
+answers another ticket (mutation t13-any-member-taken: KK-WAVE0-L3-UNSTATED). Neither is killed
+here while the document waits; c136-kd4-t13-uninspected and c182-t13-residual-in-successor kill
+them.
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+finals = ['\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()))']

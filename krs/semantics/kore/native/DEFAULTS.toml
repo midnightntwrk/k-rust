@@ -180,3 +180,13 @@ entry = "kk:t13-fn-no-equation"
 parameter = "function-application-without-equation"
 reading = "kk:t13-fn-no-equation#rest"
 labels = ["KORE-NATIVE.t13-rest"]
+
+# KDROWS3: t409's unstated, at an equation axiom's number (numReadings's classes and their ends'
+# combination). At a rewrite axiom kore.k still answers open(kk:t409-priority-not-numeral) where
+# another rule stands at the start's sort (prepareAt, badBears): no fork runs unstated's classes
+# of a rule's number there yet (README.md, "The decided defaults of KDROWS3").
+[[default]]
+entry = "kk:t409-priority-not-numeral"
+parameter = "priority-not-a-numeral"
+reading = "kk:t409-priority-not-numeral#unstated"
+labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends"]
