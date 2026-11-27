@@ -7,4 +7,4 @@ messages:
   T491-ANYWHERE-PRODUCTION-VALUE-SYNTAX in definition.  Use --syntax-module to
   specify one. Using T491-ANYWHERE-PRODUCTION-VALUE as default.
 
-kore.txt: written by tools/excerpt.ts from the cached definition.kore (kompiled.toml row t491-anywhere-production-value, excerpt = "tools/excerpt.ts"). The empty module it is taken against is kompiled with --backend haskell, so the excerpt also holds the builtin sentences the llvm target writes and the haskell one does not. The haskell target refuses this K text (kk:t221-anywhere-rule-rejected), so the llvm one is recorded.
+kore.txt: written by tools/excerpt.ts from the cached definition.kore (kompiled.toml row t491-anywhere-production-value, excerpt = "tools/excerpt.ts"). The empty module it is taken against is kompiled with --backend haskell; the excerpt also holds functional axioms of builtin Int and Bool symbols, why was not checked. The haskell target refuses this K text (kk:t221-anywhere-rule-rejected), so the llvm one is recorded.
