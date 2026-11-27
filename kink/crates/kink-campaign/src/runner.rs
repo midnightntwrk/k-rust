@@ -1069,21 +1069,24 @@ pub const ONE_SIDED_VERSION: &str = "kink-campaign/one-sided/v9";
 /// distinguishes only two complete sides.
 ///
 /// With [`OneSided::NoCrashClassifier`], a state slot whose mutant run ended at its work budget
-/// ([`WorkBudget`], a bound of polls) or stopped at open points (k-rust's strict mode: a step
-/// whose successors depend on a parameter it reads takes no reading; since v8) distinguishes when
+/// ([`WorkBudget`], a bound of polls) or stopped at open points (since v8; kink's runs read in
+/// k-rust's default mode, kink-native `execution::READING_MODE`: a step whose successors depend
+/// on an undecided parameter takes no reading of it and stops, and one on a decided parameter
+/// takes the registry's default or policy pick and records it on the path) distinguishes when
 /// the run's explored part holds a final configuration whose projection the baseline's complete
-/// set lacks. Every completion of the mutant run has that configuration among its finals, under
-/// every reading of the parameters the run stopped at, so the mutant's projected set differs from
-/// the baseline's whatever the unexplored part holds (kink `trust.md`, "The readings of K's open
-/// points a verdict holds under"). Exactly when (every condition required):
+/// set lacks. Under the decided readings the two runs took, every completion of the mutant run
+/// has that configuration among its finals, under every reading of the parameters the run
+/// stopped at, so the mutant's projected set differs from the baseline's whatever the unexplored
+/// part holds (kink `trust.md`, "What every verdict holds under"). Exactly when (every condition
+/// required):
 /// - the baseline side of the slot is a value (`OracleSide::Normal`): a complete run, free of
 ///   every exclusion, all of whose terminals are ground values;
 /// - the test is ground (its initial state has no free variable);
 /// - the mutant run was judged into sides (it is not an error, not timed out, and no exclusion
 ///   applies to it), and its only incompleteness is its last, `poll-bound` leaf, open-point
 ///   leaves anywhere, or both ([`kink_native::bridge::work_bound_stuck_terminals`]: no stack
-///   stop, no diagnostic on any leaf, every other leaf stuck, trivial or vacuous, no trivial leaf
-///   beside an open-point one, every other path complete, no crash);
+///   stop, no diagnostic on any leaf, every other leaf stuck, trivial or vacuous, no contradicted
+///   claim in a run with an open-point leaf, every other path complete, no crash);
 /// - a leaf of it is `Stuck`, clean, with a decided ground value (one term, no path predicate, no
 ///   free variable, definition-independent on the mutant's definition), and the slot's
 ///   projection of it is not in the baseline's projected set;

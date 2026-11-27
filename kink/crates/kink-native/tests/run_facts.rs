@@ -91,9 +91,18 @@ fn call(symbol: &str, argument: i64) -> Pattern {
     support::app(&format!("Lbl{symbol}"), vec![support::int(argument)])
 }
 
-/// One default result run (a state set) of `program`.
+/// One default result run (a state set) of `program`, in kink's reading mode
+/// (`execution::READING_MODE`).
 fn run(side: &ValidatedDefinition, module: &str, program: Pattern) -> AdaptedExecution {
     ExecutionAdapter::with_profile(SolverProfile::BUILD)
+        .execute(&mut backend(side, module), &state(program), budget())
+        .unwrap()
+}
+
+/// [`run`] in strict mode, which takes no reading of any parameter it reads.
+fn strict_run(side: &ValidatedDefinition, module: &str, program: Pattern) -> AdaptedExecution {
+    ExecutionAdapter::with_profile(SolverProfile::BUILD)
+        .with_reading_mode(k_rust::backend::ReadingModeArg::Strict)
         .execute(&mut backend(side, module), &state(program), budget())
         .unwrap()
 }
@@ -1114,15 +1123,16 @@ mod kink_tier {
     /// collection-member-order (k-rust `58cf0652cf`, `kk:t451-collection-member-order`): `order`
     /// and `item` are no longer classes an execution marks. The member `choice` gives of two or
     /// more items, and the order `keys_list`, `values` and `Set2List` list them in, are that open
-    /// point, which a strict run, as kink's are, stops at, taking no reading (compatibility.md, its
-    /// registry bullet: before the step at the partial `choice`, `keys_list` and `values`, and when
-    /// it simplifies the step's result at the `total` `Set2List`). So `keys`, `vals`, `s2l`,
-    /// `choiceMap` and `choiceSet` at 1 list no mark and are not excluded by the list, and each
-    /// ends in one open-point leaf naming `collection-member-order`, which no verdict reads as an
-    /// end (kink `trust.md`, one-sided v8); before, each listed its class and was
-    /// `implementation-chosen-value`. Their one-item controls are unchanged. A default-mode run
-    /// would take `value-order` there and record it; kink asks for no default-mode run, so that
-    /// reading is not checked here.
+    /// point, decided `value-order` (compatibility.md, its registry bullet: before the step at the
+    /// partial `choice`, `keys_list` and `values`, and when it simplifies the step's result at the
+    /// `total` `Set2List`). So `keys`, `vals`, `s2l`, `choiceMap` and `choiceSet` at 1 list no
+    /// mark and are not excluded by the list; before, each listed its class and was
+    /// `implementation-chosen-value`. In kink's default mode (KDEFRUN) each takes `value-order`
+    /// and records it on every leaf, none of which is an open-point leaf, so its ends hold under
+    /// that decided reading (kink `trust.md`, "What every verdict holds under"); a strict run, as
+    /// kink's were (v10), ends in one open-point leaf naming `collection-member-order`, which no
+    /// verdict reads as an end (one-sided v8), and lists no mark either. Their one-item controls
+    /// are unchanged.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -1189,11 +1199,36 @@ mod kink_tier {
                 let execution = run(&side, &module, call(symbol, argument));
                 judge(format!("{symbol}({argument})"), &execution, mark);
             }
-            // collection-member-order: no mark, no list exclusion, one open-point leaf naming it.
+            // collection-member-order: no mark and no list exclusion in either mode; in default
+            // mode every leaf records `value-order` and none is open, and a strict run ends in one
+            // open-point leaf naming the point.
             let mut stop_failures = Vec::new();
             for symbol in ["keys", "vals", "s2l", "choiceMap", "choiceSet"] {
                 let execution = run(&side, &module, call(symbol, 1));
                 judge(format!("{symbol}(1)"), &execution, None);
+                let read = execution
+                    .leaves()
+                    .iter()
+                    .map(|leaf| {
+                        (
+                            kink_native::bridge::open_point_leaf(leaf),
+                            leaf.readings.clone(),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                eprintln!("{symbol}(1) default: {read:?}");
+                if read.is_empty()
+                    || read.iter().any(|(open, readings)| {
+                        *open
+                            || !readings
+                                .iter()
+                                .any(|id| id == "kk:t451-collection-member-order#value-order")
+                    })
+                {
+                    stop_failures.push(format!("{symbol}(1) default: {read:?} {execution:?}"));
+                }
+                let execution = strict_run(&side, &module, call(symbol, 1));
+                judge(format!("{symbol}(1) strict"), &execution, None);
                 let stops = execution
                     .leaves()
                     .iter()

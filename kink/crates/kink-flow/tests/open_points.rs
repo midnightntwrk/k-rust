@@ -1,6 +1,7 @@
-//! A run that stops at an open point (k-rust's reading modes). kink asks for strict readings on
-//! every request (kink-native `execution::request`). A step whose successors depend on a
-//! parameter of KCore's registry that K's text leaves open then takes no reading of it, and its
+//! A run that stops at an open point (k-rust's reading modes). kink reads every request in
+//! k-rust's default mode (kink-native `execution::READING_MODE`): a step whose successors depend
+//! on a decided parameter of KCore's registry takes its default or policy pick and records it,
+//! and one whose successors depend on an undecided parameter takes no reading of it, and its
 //! leaf is `Indeterminate`, so the path is incomplete.
 //!
 //! - A mutant whose end is open is no kill on that program: the row is `unknown`, and the
@@ -9,23 +10,25 @@
 //!   channel's element, as any incomplete run's observed prefix does
 //!   (`a_difference_settled_before_the_open_point_still_kills`).
 //! - A final configuration settled on another path kills one-sidedly (kink-campaign `OneSided`,
-//!   v8): every step strict mode took is the same under every reading, so the settled end is an
-//!   end of the mutant under every reading, and an open path can only add ends
-//!   (`a_settled_end_beside_open_paths_kills_one_sidedly`). It does not when another path is
-//!   cut by a bound the rule does not read, when the would-be killing value is itself open, or
-//!   when the other path reaches an open literal through a right-hand side. It does beside a
-//!   `Trivial` leaf: strict mode stops at `rule-blocks-with-undefined-result` wherever a rule of
-//!   a larger priority number may take an undefined step's instances, so an undefined step it
-//!   still gives has no successor under either reading (kink `trust.md`, "The readings of K's
-//!   open points a verdict holds under"); one a lower rule may take is that open point
-//!   (`an_undefined_step_a_lower_rule_may_take_stops_at_its_open_point`).
+//!   v8): every step the run took is the same under every reading of the parameter it stopped
+//!   at, so the settled end is an end of the mutant under every such reading, and an open path
+//!   can only add ends (`a_settled_end_beside_open_paths_kills_one_sidedly`). It does not when
+//!   another path is cut by a bound the rule does not read, when the would-be killing value is
+//!   itself open, or when the other path reaches the open point through a right-hand side. It
+//!   does beside a `Trivial` leaf no rule of a larger priority number may take.
+//! - An undefined step a lower rule may take reads `rule-blocks-with-undefined-result` at its
+//!   decided default `applied-blocks` (a strict run stopped there, v10), so the step has no
+//!   successor and its pre-step configuration is an end the mutant settled
+//!   (`an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks`).
 //!
-//! The fixture's open point is `mint-literal-out-of-range` (kk:t427). The rules on `mid` test
-//! `511p8 ==K 255p8`: 511 is outside an 8-bit machine integer's range, so whether the literal
-//! denotes its residue 255 is open, and strict mode tries neither rule. The machine-integer sort
-//! `MInt{8}` is parametric, so the K front end needs Z3's sort inference: the tests run under
-//! the Z3 profile.
-#![cfg(feature = "z3")]
+//! The fixture's open point is `bytes-negative-start` (`kk:t447-replaceat-memset-negative-start`),
+//! undecided in the registry, so a default-mode run stops at it as a strict one does. `mid(I)`
+//! steps to `lengthBytes(replaceAtBytes(b"abc", I -Int 7, b"xy"))`, at `I = 5` (and 6) a nonempty
+//! replacement at the negative index -2 (-1) whose end, 0 (1), is below the length 3, so what the
+//! application denotes is open, and the successor's normalization stops there. (Before KDEFRUN
+//! the point was `mint-literal-out-of-range`, guarding `mid`'s two rules with `511p8 ==K 255p8`;
+//! default mode decides it as `residue`, and the fixture needed Z3's sort inference for `MInt{8}`.
+//! It reads no machine integer now, so it runs in every profile.)
 
 use kink_flow::{
     FlowManifest, MutationList,
@@ -34,10 +37,25 @@ use kink_flow::{
 use serde_json::Value;
 use std::{fs, path::Path, path::PathBuf};
 
-/// `mid(I)`'s two rules, each guarded by the open literal: no step from `mid(I)` is decided.
-const OPEN_RULES: &str = "  rule [a]: <k> mid(I:Int) => I ...</k> requires 511p8 ==K 255p8\n  \
-                          rule [b]: <k> mid(_:Int) => 0 ...</k> requires notBool (511p8 ==K \
-                          255p8)\n";
+/// The open application over the variable `var`: `replaceAtBytes` at the index `var - 7`, which
+/// at 5 and at 6 (`forks`) is negative with the end in range, the undecided point
+/// `bytes-negative-start`. The index is the rule's
+/// variable, not a literal: the definition's load evaluates no instance of it, so only a run meets
+/// the point (a ground application in a rule is evaluated at load, where no run answers it, and
+/// left unevaluated as an unsupported hook, which excludes every mutant's run).
+fn open(var: &str) -> String {
+    format!("lengthBytes(replaceAtBytes(b\"abc\", {var} -Int 7, b\"xy\"))")
+}
+
+/// `mid(I)`'s one rule, whose right-hand side is the open application: the successor of `mid(5)`
+/// stops in its normalization at the point, so `mid(5)` has no end. (Not a rule guarded by the
+/// open application: k-rust re-simplifies a `requires` that stopped taking no reading, which
+/// leaves the application unevaluated as an unsupported hook, and kink excludes such a run
+/// before it reads the stop.)
+fn open_rules() -> String {
+    let open = open("I");
+    format!("  rule [a]: <k> mid(I:Int) => {open} ...</k>\n")
+}
 
 /// `go(5)` steps to `keep(5)` and ends in 5. Each mutation of `mutations` replaces `keep(I)` in
 /// rule `go` by its text, one of the specification's other terms:
@@ -45,32 +63,29 @@ const OPEN_RULES: &str = "  rule [a]: <k> mid(I:Int) => I ...</k> requires 511p8
 /// - `fork(I)`, which ends in 9 on one path and steps to `mid(5)` on the other;
 /// - `forks(I)`, which ends in 9 and steps to `mid(5)` and to `mid(6)`;
 /// - `deep(I)`, which is `fork(I)` with a third path that climbs past `[budget] max_depth`;
-/// - `calc(I)`, which steps to `mid(5)` and to `f(5)`, a function whose equation holds the open
-///   literal beside an `owise` one, so the value of `f(5)` is open (only with `with_f`: that
-///   equation makes the baseline's critical-pair check undecided, so the flow names its finding
-///   in `[spec] assume_joined`);
-/// - `lit(I)`, which steps to `mid(5)` and to `wide`, whose rule's right-hand side is the MInt
-///   literal `300p8`, outside an 8-bit machine integer's range;
+/// - `calc(I)`, which steps to `mid(5)` and to `f(5)`, a function whose one equation gives the
+///   open application, so the value of `f(5)` is open (only with `with_f`);
+/// - `lit(I)`, which steps to `mid(5)` and to `wide(5)`, whose rule's right-hand side is the
+///   open application itself;
 /// - `undef(I)`, which is `fork(I)` with a third path to `zap(5)`, whose one step's result is
 ///   undefined (`I /Int 0`), a `Trivial` leaf (an undefined candidate beside a defined one of the
 ///   same step is rolled back, and leaves none);
 /// - `zop(I)`, whose rule's result is undefined beside an `owise` rule that would apply, so its
-///   step depends on `rule-blocks-with-undefined-result`;
+///   step depends on `rule-blocks-with-undefined-result`, which is decided;
 /// - `lg(I)`, whose rule's result `g(I)` a false ceil lemma states defined (`g(I) = I /Int 0`
 ///   beside `#Ceil(g(_)) => #Top`), beside an `owise` rule that gives `I`;
 /// - `lh(I)`, the same with `I %Int 0`, which a false ceil lemma over the hooked `%Int` states
 ///   defined.
 fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
-    let assumed = if with_f { F_FINDING } else { "" };
     let flow = format!(
         "[spec]\nentry = \"open.k\"\nmain_module = \"OPEN\"\nsyntax_module = \
-                \"OPEN-SYNTAX\"\n{assumed}\n[budget]\nmax_depth = 4\n\n[[program]]\nid = \
+                \"OPEN-SYNTAX\"\n\n[budget]\nmax_depth = 4\n\n[[program]]\nid = \
                 \"five\"\nfile = \"programs/five.open\"\n"
     );
-    let function = if with_f { F_RULES } else { "" };
+    let function = if with_f { f_rules() } else { String::new() };
     let specification = format!(
         "{}  syntax Exp ::= keep(Int) | mid(Int) | fork(Int) | forks(Int) | deep(Int) | \
-         climb(Int) | calc(Int) | lit(Int) | \"wide\" | undef(Int) | zap(Int) | zop(Int) | lg(Int) \
+         climb(Int) | calc(Int) | lit(Int) | wide(Int) | undef(Int) | zap(Int) | zop(Int) | lg(Int) \
          | lh(Int)\n  rule [go]: <k> go(I:Int) => keep(I) ...</k>\n  rule [keep]: <k> \
          keep(I:Int) => I ...</k>\n  rule [fork-mid]: <k> fork(I:Int) => mid(I) ...</k>\n  rule \
          [fork-nine]: <k> fork(_:Int) => 9 ...</k>\n  rule [forks-mid]: <k> forks(I:Int) => \
@@ -79,12 +94,14 @@ fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
          fork(I) ...</k>\n  rule [deep-climb]: <k> deep(_:Int) => climb(0) ...</k>\n  rule \
          [climb]: <k> climb(N:Int) => climb(N +Int 1) ...</k>\n  rule [calc-mid]: <k> \
          calc(I:Int) => mid(I) ...</k>\n{function}  rule [lit-mid]: <k> lit(I:Int) => mid(I) ...</k>\n  rule [lit-wide]: <k> \
-         lit(_:Int) => wide ...</k>\n  rule [wide]: <k> wide => 300p8 ...</k>\n  rule \
+         lit(I:Int) => wide(I) ...</k>\n  rule [wide]: <k> wide(I:Int) => {wide} ...</k>\n  rule \
          [undef-fork]: <k> undef(I:Int) => fork(I) ...</k>\n  rule [undef-zap]: <k> \
          undef(I:Int) => zap(I) ...</k>\n  rule [zap]: <k> zap(I:Int) => I /Int 0 ...</k>\n  rule [zop]: <k> zop(I:Int) => I /Int 0 \
          ...</k>\n  rule [zop-owise]: <k> zop(_:Int) => 7 ...</k> [owise]\n\
-         {LATE_RULES}{OPEN_RULES}endmodule\n",
-        header("")
+         {LATE_RULES}{open_rules}endmodule\n",
+        header(""),
+        open_rules = open_rules(),
+        wide = open("I")
     );
     let mutations = mutations
         .iter()
@@ -110,16 +127,17 @@ const LATE_RULES: &str = "  syntax Int ::= g(Int) [function]\n  rule [g]: g(I:In
                           #Top [simplification(10)]\n  rule [lh]: <k> lh(I:Int) => I %Int 0 \
                           ...</k>\n  rule [lh-owise]: <k> lh(I:Int) => I ...</k> [owise]\n";
 
-/// `f`, `calc`'s step to it, and `f`'s equations: one holds the open literal, beside an `owise`
-/// one.
-const F_RULES: &str = "  syntax Int ::= f(Int) [function]\n  rule [calc-f]: <k> calc(I:Int) => f(I) \
-                       ...</k>\n  rule [f-open]: f(I:Int) => I requires 511p8 ==K 255p8\n  rule \
-                       [f-owise]: f(_:Int) => 0 [owise]\n";
-
-/// The baseline's finding at `f-open`, named as a premise: strict mode decides no overlap on the
-/// open literal.
-const F_FINDING: &str =
-    "assume_joined = [\"equation:OPEN.f-open#3c12de720f1df179d69c3701299fbdf3\"]\n";
+/// `f`, `calc`'s step to it, and `f`'s one equation, which gives the open application. (Until
+/// KDEFRUN the equation was guarded by the open literal beside an `owise` one, which made the
+/// critical-pair check undecided, so the flow named that finding in `[spec] assume_joined`; an
+/// unconditional equation overlaps none.)
+fn f_rules() -> String {
+    format!(
+        "  syntax Int ::= f(Int) [function]\n  rule [calc-f]: <k> calc(I:Int) => f(I) ...</k>\n  \
+         rule [f-open]: f(I:Int) => {open}\n",
+        open = open("I")
+    )
+}
 
 /// `go(5)` appends 5 to the observed log `out`, passes the point `said` and ends in 5.
 /// `say-louder` makes it append 6, pass `said` and step to `mid(5)`, whose end is open.
@@ -134,8 +152,9 @@ fn channel() -> (String, String, String) {
          [go]: <k> go(I:Int) => say(I) ...</k>\n  rule [say]: <k> say(I:Int) => keep(I) ...</k> \
          <out> L => L ListItem(I) </out>\n  rule [loud]: <k> loud(I:Int) => settle(I) ...</k> \
          <out> L => L ListItem(I +Int 1) </out>\n  rule [keep]: <k> keep(I:Int) => I ...</k>\n  \
-         rule [settle]: <k> settle(I:Int) => mid(I) ...</k>\n{OPEN_RULES}endmodule\n",
-        header(" <out> .List </out>")
+         rule [settle]: <k> settle(I:Int) => mid(I) ...</k>\n{open_rules}endmodule\n",
+        header(" <out> .List </out>"),
+        open_rules = open_rules()
     );
     let mutations = "[[mutation]]\nid = \"say-louder\"\nmisunderstanding = \"a test \
                      mutation\"\n  [[mutation.edit]]\n  rule = \"go\"\n  find = \"say(I)\"\n  \
@@ -148,8 +167,8 @@ fn header(cells: &str) -> String {
     format!(
         "module OPEN-SYNTAX\n  imports INT-SYNTAX\n  syntax Exp ::= Int | \"go\" \"(\" Int \
          \")\"\nendmodule\n\nmodule OPEN\n  imports OPEN-SYNTAX\n  imports INT\n  imports LIST\n  \
-         imports MINT\n  imports BOOL\n  imports K-EQUAL\n  configuration <k> $PGM:Exp \
-         </k>{cells}\n  syntax KResult ::= Int\n  syntax MInt{{8}}\n"
+         imports BYTES\n  imports BOOL\n  imports K-EQUAL\n  configuration <k> $PGM:Exp \
+         </k>{cells}\n  syntax KResult ::= Int\n"
     )
 }
 
@@ -213,8 +232,8 @@ fn cause(row: &Value) -> &str {
     executed[0]["cause"].as_str().unwrap_or_default()
 }
 
-const STOPPED: &str = "1 leaf stopped at a step depending on mint-literal-out-of-range, taking \
-                       no reading of it";
+const STOPPED: &str = "1 leaf stopped at a step depending on bytes-negative-start, taking no \
+                       reading of it";
 
 #[test]
 fn a_mutant_whose_end_is_open_is_no_kill_and_its_cause_names_the_open_point() {
@@ -281,20 +300,22 @@ fn an_open_path_beside_a_path_cut_by_depth_is_no_one_sided_kill() {
 
 #[test]
 fn an_open_value_beside_an_open_path_is_no_kill() {
-    // strict mode withholds `f-open` and so leaves `f-owise` untried: a kill on 0 would rest on
-    // a reading of the literal.
+    // `f(5)`'s evaluation stops at the undecided point: a kill on its value would rest on a
+    // reading of `bytes-negative-start`.
     let rows = rows("calc", ends(&[("to-calc", "calc(I)")], true));
     let calc = row(&rows, "to-calc");
     assert_eq!(calc["status"], "unknown", "{calc:#}");
     assert_eq!(calc["killer"], Value::Null, "{calc:#}");
+    assert!(cause(calc).contains("bytes-negative-start"), "{calc:#}");
 }
 
 #[test]
-fn an_open_literal_through_a_right_hand_side_is_no_kill() {
+fn an_open_value_through_a_right_hand_side_is_no_kill() {
     let rows = rows("lit", ends(&[("to-lit", "lit(I)")], false));
     let lit = row(&rows, "to-lit");
     assert_eq!(lit["status"], "unknown", "{lit:#}");
     assert_eq!(lit["killer"], Value::Null, "{lit:#}");
+    assert!(cause(lit).contains("bytes-negative-start"), "{lit:#}");
 }
 
 /// `zap(5)`'s one rule has an undefined result and no rule of a larger priority number stands
@@ -313,26 +334,31 @@ fn a_settled_end_beside_an_open_path_and_an_undefined_step_kills_one_sidedly() {
 
 /// `zop(5)`'s rule has an undefined result and its `owise` rule would apply there: under
 /// `applied-blocks` the step has no successor, under `undefined-rhs-does-not-block` it steps to
-/// 7. Strict mode stops there, so the mutant's end is open.
+/// 7. `rule-blocks-with-undefined-result` is decided, `applied-blocks` its registry default, so
+/// kink's default-mode run takes it and records it on the step's undefined sub-case (k-rust-backend
+/// `rewrite/step.rs` `with_blocking_reading`): the mutant's run is complete, its one end the
+/// `Trivial` leaf's pre-step configuration `zop(5)`, which the baseline's 5 does not match, so the
+/// mutation is killed under that decided reading (kink `trust.md`, "What every verdict holds
+/// under"). A strict run, kink's until KDEFRUN (v10), stopped there instead, taking no reading,
+/// and the row was `unknown` naming the point.
 #[test]
-fn an_undefined_step_a_lower_rule_may_take_stops_at_its_open_point() {
+fn an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks() {
     let rows = rows("zop", ends(&[("to-zop", "zop(I)")], false));
     let zop = row(&rows, "to-zop");
-    assert_eq!(zop["status"], "unknown", "{zop:#}");
-    assert_eq!(zop["killer"], Value::Null, "{zop:#}");
+    assert_eq!(zop["status"], "killed", "{zop:#}");
+    assert_eq!(zop["killer"], "five", "{zop:#}");
+    let slot = whole_term(zop);
+    assert_eq!(slot["outcome"], "distinguish", "{zop:#}");
     assert!(
-        cause(zop).contains(
-            "1 leaf stopped at a step depending on rule-blocks-with-undefined-result, taking no \
-             reading of it"
-        ),
+        !cause(zop).contains("rule-blocks-with-undefined-result"),
         "{zop:#}"
     );
 }
 
-/// `lg(5)` commits its step to `g(5)` on `g`'s false lemma and blocks `lg-owise`, so strict mode
-/// takes no reading of `rule-blocks-with-undefined-result` there, and `g(5)`'s normalization
-/// finds `5 /Int 0` undefined. Under `undefined-rhs-does-not-block` `lg-owise` gives 5, the
-/// baseline's end. k-rust records the lemma's contradiction (`ceil-equation`, k-rust
+/// `lg(5)` commits its step to `g(5)` on `g`'s false lemma and blocks `lg-owise`, so the step
+/// has no undefined sub-case and reads no `rule-blocks-with-undefined-result`, and `g(5)`'s
+/// normalization finds `5 /Int 0` undefined. Under `undefined-rhs-does-not-block` `lg-owise`
+/// gives 5, the baseline's end. k-rust records the lemma's contradiction (`ceil-equation`, k-rust
 /// `317798eb2`), so the mutant's run is excluded and the mutation is no kill.
 #[test]
 fn a_late_bottom_through_a_false_ceil_lemma_is_no_kill() {
