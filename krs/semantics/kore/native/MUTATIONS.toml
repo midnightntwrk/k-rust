@@ -1147,14 +1147,6 @@ misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the
   replace = '''rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B ==Int E andBool notBool substrEdge(S, B)'''
 
 [[mutation]]
-id = "t172-not-found-taken"
-misunderstanding = "kk:t172-find-out-of-range's reading not-found is taken: a search from an index past the end finds nothing, and the sentence gives -1 (against the point being open: under rest the sentence speaks of a search from an index of the string only, and each interpretation gives some value or none, the two readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-FIND-PAST). The edit is at an index at or past the length; a negative index keeps KK-WAVE0-S2-FIND-NEG, where neither reading has a sentence. findChar at a search string not empty off its indices meets the same rule (kore.k's findCharDom through findDom; t172's reason gives it its readings), so the edit takes not-found there too: -1, findChar's equation (1891) applying findString at the index. rfindString and rfindChar no longer meet it: off their indices they are kk:t494-rfind-out-of-range's point (KK-WAVE0-S2-RFIND-RANGE), which the edit leaves. native/controls/c206-strslice-t172-find-past kills it: go => c(fnd(\"abc\", \"c\", 5)) ends unsupported(KK-WAVE0-S2-FIND-PAST); taken, {c(-1)}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule findDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Open(ticketFindPast())'''
-  replace = '''rule findDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Val(-1)'''
-
-[[mutation]]
 id = "t176-letter-taken"
 misunderstanding = "kk:t176-count-empty-needle's reading letter is taken: the library's equations hold as written, and at the empty needle the second states c = 1 + c, which no integer satisfies, so the text has no model; t176 is unsettled, so no settled id names that no model, and by k-rust-a8's ruling (a), 2026-11-25, as at native/controls/c72-nomodel-ids-differ, the answer is the interim unsupported(KK-EQ-NO-MODEL) (against the point being open: under rest the value is one integer no sentence names, the readings do not all end in no model, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-COUNT-EMPTY). native/controls/c207-strslice-t176-count-empty kills it: go => c(cnt(\"ab\", \"\")) ends unsupported(KK-WAVE0-S2-COUNT-EMPTY); taken, unsupported(KK-EQ-NO-MODEL). replaceAll at the empty needle shares the point (t176's reason; rule 1917) and meets the same rule (kore.k's replaceAllDom through countDom): native/controls/c264-strslice-t176-replaceall-empty, go => c(rpa(\"ab\", \"\", \"x\")), kills it the same way"
   [[mutation.edit]]

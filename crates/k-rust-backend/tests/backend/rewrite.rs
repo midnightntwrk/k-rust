@@ -1041,7 +1041,13 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
 
     let definition = rigid_cell_set_coverage_definition();
     for subject in impossible(&definition) {
-        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        // No task the heating pattern takes is among the subject's, but the pattern's task stands
+        // beside the collection's frame, which may hold it again: under the reading `rest` of
+        // hook-at-declared-sort that overlap's value is the interpretation's, so the refutation
+        // reads the point (`matching::collections::element_held_by_no_subject_element`).
+        let result = taking_hook_carries(|| {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        });
         let RewriteResult::Finished(applied) = result else {
             panic!("an impossible Set-cell heating match must allow the fallback: {result:?}");
         };
@@ -1049,7 +1055,8 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         assert!(applied.pattern.constraints.is_empty());
     }
     let (subject, other) = literal(&definition);
-    let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    let result =
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one Set element: {result:?}");
     };
@@ -1073,7 +1080,12 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         .into_iter()
         .chain([literal(&definition).0])
     {
-        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        // The heating pattern's task beside the frame reads hook-at-declared-sort here too (work
+        // taking no reading leaves the match undecided there, at the point); a default-mode step
+        // takes `hook-carries` and is then left open at `heat`'s plain head.
+        let result = taking_hook_carries(|| {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        });
         assert!(left_open_at(&result, "heat"), "{result:?}");
     }
 }
@@ -1104,13 +1116,19 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     {
         let definition = cell_set_coverage_definition();
         let subject = state(&definition);
-        let all = rewrite_step(&definition, &subject, &mut FreshCounter::default());
-        let any = rewrite_step_sequential_with_solver(
-            &definition,
-            &subject,
-            &mut FreshCounter::default(),
-            &NoSolver,
-        );
+        // The heating pattern's task beside the frame reads hook-at-declared-sort, so each mode
+        // steps in a default-mode scope, which takes `hook-carries`, and is then left open at
+        // `heat`'s plain head.
+        let all =
+            taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
+        let any = taking_hook_carries(|| {
+            rewrite_step_sequential_with_solver(
+                &definition,
+                &subject,
+                &mut FreshCounter::default(),
+                &NoSolver,
+            )
+        });
         for result in [&all, &any] {
             assert!(left_open_at(result, "heat"), "{result:?}");
         }
@@ -1119,19 +1137,21 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     let subject = state(&definition);
 
     let RewriteResult::Branch { branches, .. } =
-        rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()))
     else {
         panic!("all mode must retain both Set candidates");
     };
     assert_eq!(branches.len(), 2);
 
     let before = snapshot();
-    let result = rewrite_step_sequential_with_solver(
-        &definition,
-        &subject,
-        &mut FreshCounter::default(),
-        &NoSolver,
-    );
+    let result = taking_hook_carries(|| {
+        rewrite_step_sequential_with_solver(
+            &definition,
+            &subject,
+            &mut FreshCounter::default(),
+            &NoSolver,
+        )
+    });
     let delta = snapshot().delta(&before);
     let RewriteResult::Finished(applied) = result else {
         panic!("any mode must retain one Set candidate: {result:?}");
@@ -14194,6 +14214,28 @@ fn recursively_splits_nested_symbolic_if_then_else() {
     );
 }
 
+/// `step` run in a default-mode scope, which takes the reading `hook-carries` of
+/// hook-at-declared-sort, asserting that it took that reading and no other. A fixture's Set sort
+/// whose element is declared at a sort other than `KItem`, or a cell collection's, is no library
+/// Set: a set match there that pairs a pattern element and a frame with the subject's elements,
+/// cancels common parts, or refutes by item counts reads the elements as distinct, which is
+/// that reading (`matching::elements_read_distinct`); under `dedup` a frame may hold an element
+/// the pattern matched again. Taking no reading, such a match is undecided.
+fn taking_hook_carries<T>(step: impl FnOnce() -> T) -> T {
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
+    let result = step();
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            reading: "hook-carries",
+        }]
+    );
+    result
+}
+
 #[test]
 fn branches_for_every_concrete_set_element_selection() {
     let definition = set_selection_definition();
@@ -14212,7 +14254,7 @@ fn branches_for_every_concrete_set_element_selection() {
         branches,
         remainder: None,
         ..
-    } = rewrite_step(&definition, &subject, &mut fresh)
+    } = taking_hook_carries(|| rewrite_step(&definition, &subject, &mut fresh))
     else {
         panic!("set selection should produce one exhaustive branch per element");
     };
@@ -14259,7 +14301,9 @@ fn narrows_a_closed_set_pattern_into_an_empty_subject_frame() {
         branches,
         remainder: Some(remainder),
         ..
-    } = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    } = taking_hook_carries(|| {
+        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    })
     else {
         panic!("closed Set matching should produce applied and complementary branches");
     };
@@ -14529,7 +14573,9 @@ fn rewrites_after_cancelling_common_opaque_set_chunks() {
         branches,
         remainder: Some(_),
         ..
-    } = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    } = taking_hook_carries(|| {
+        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    })
     else {
         panic!("common opaque chunks should cancel before Set frame narrowing");
     };
@@ -16255,6 +16301,76 @@ fn a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative() 
         ),
         "{exact:#?}"
     );
+}
+
+/// An instance at a non-free head differs from another only in the variables of its pattern that
+/// another instance may bind otherwise. `f(X) => d()` reads no such variable: every instance from
+/// `f(a)` gives `d()`, so `d()` is every successor, and the run ends there with nothing open, at a
+/// declared function and at an uninterpreted head alike. `f(\and(a, X)) => b(X)` binds `X` to
+/// `a` at every instance (one binding it otherwise gives the conjunction no value), so `b(a)` is
+/// every successor too. Contrast: `f(X) => b(X)` reads `X`, and leaves `f(a)` open
+/// (`a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative`). Such an
+/// instance also refutes: a `requires` reading no variable another instance binds otherwise,
+/// false at it, hands the subject to a lower priority.
+#[test]
+fn an_instance_step_reading_no_variable_another_instance_binds_is_every_successor() {
+    for head in ["f", "u"] {
+        for (left, right, successor) in [
+            (format!("{head}{{}}(X:SortS{{}})"), "d{}()", "d{}()"),
+            (
+                format!("{head}{{}}(\\and{{SortS{{}}}}(a{{}}(), X:SortS{{}}))"),
+                "b{}(X:SortS{})",
+                "b{}(a{}())",
+            ),
+        ] {
+            let definition = instance_step_definition(&[(
+                &left,
+                None,
+                right,
+                r#"UNIQUE'Unds'ID{}("exact-instance-step")"#,
+            )]);
+            let initial = format!("{head}{{}}(a{{}}())");
+            let leaves =
+                instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == internal_term(&definition, successor)
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                ),
+                "{left}: {leaves:#?}"
+            );
+        }
+        // A `requires` that reads no such variable is false at every instance once it is false
+        // at this one: the higher rule `f(\and(a, X)) => b(X) requires X = c` is refuted at
+        // `f(a)`, as every instance binds `X` to `a`, so the lower `f(Y) => d()` takes it, and
+        // `d()` is the one leaf. Contrast: `a_requires_false_at_an_instance_decides_no_priority`,
+        // whose `requires` reads an `X` another instance may bind otherwise.
+        let definition = instance_step_definition(&[
+            (
+                &format!("{head}{{}}(\\and{{SortS{{}}}}(a{{}}(), X:SortS{{}}))"),
+                Some(r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())"),
+                "b{}(X:SortS{})",
+                r#"UNIQUE'Unds'ID{}("exact-instance-high"), priority{}("40")"#,
+            ),
+            (
+                &format!("{head}{{}}(Y:SortS{{}})"),
+                None,
+                "d{}()",
+                r#"UNIQUE'Unds'ID{}("exact-instance-low"), priority{}("60")"#,
+            ),
+        ]);
+        let initial = format!("{head}{{}}(a{{}}())");
+        let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == internal_term(&definition, "d{}()")
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+            ),
+            "{head}: {leaves:#?}"
+        );
+    }
 }
 
 /// kk:t493 + a8 option 3: `f(X) => b(X) requires X = c` from `f(a)`: the instance `X = a` fails
