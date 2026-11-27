@@ -55,7 +55,6 @@ kcore/kcore-spec/test/constructs/e4e5.py PY.port-kcore-constructs 7f956f92a40ea8
 kcore/kcore-spec/test/constructs/e6map.py PY.port-kcore-constructs 7e9d729765c38bce95f7971aedf5d7ca7aeda47f
 kcore/kcore-spec/test/constructs/extract.py PY.port-kcore-constructs 1f0f5c2c4768aac48af9893b49746303406aa783
 kcore/kcore-spec/test/constructs/kfix.py PY.port-kcore-constructs d4c1832413c057f455cea9eafc6ecd09fe1400fc
-kcore/kcore-spec/test/constructs/nodirgen.py PY.port-kcore-constructs 77ee7414f6cb480a73a69ba17327924fbf9792be
 kcore/kcore-spec/test/constructs/rest.py PY.port-kcore-constructs 5ac6ddc71d8832c43b2c56b0ebd7915790a18ef8
 kcore/kcore-spec/test/constructs/tiegen.py PY.port-kcore-constructs ce5b9005aa657229eb58786e6b0ae098ca8dec15
 kcore/kcore-spec/test/place/flipnorm.py kcore cd6155a9721bc0b7ed5cc8ea362382a32ffce167
