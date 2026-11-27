@@ -97,9 +97,10 @@
 //!
 //! An end some path of whose run took readings of KCore's open parameters also lists them,
 //! `readings`: the ids (`<entry>#<reading>`, kink-native `reading_id`) of the readings of every
-//! leaf whose path reached the end, sorted, each once. A run that took none, every strict-mode
-//! run kink requests, gives no end the member, so its summaries are as they were before readings
-//! existed. Evidence for a reader, never compared: `compare` states them as the definition's side
+//! leaf whose path reached the end, sorted, each once. A run that took none gives no end the
+//! member, so its summaries are as they were before readings existed; kink's runs read in default
+//! mode (kink-native `execution::READING_MODE`), so an end reached by a step on a decided
+//! parameter lists the reading it took. Evidence for a reader, never compared: `compare` states them as the definition's side
 //! of a difference whose implementation's answer lists others.
 //!
 //! # Declared ends

@@ -39,8 +39,8 @@ use kink_flow::{
     results::{execution_budget, fixed_oracles},
 };
 use kink_native::execution::{
-    AdaptedExecution, ExecutionAdapter, ExecutionBudget, HaltClass, ResultModality, ResultRun,
-    SolverProfile,
+    AdaptedExecution, ExecutionAdapter, ExecutionBudget, HaltClass, READING_MODE, ResultModality,
+    ResultRun, SolverProfile,
 };
 use kink_patch::ClaimSupport;
 
@@ -106,7 +106,8 @@ fn single_path(backend: &mut Backend, state: &Pattern, budget: ExecutionBudget) 
             match_states: None,
             collect_committed: false,
             collect_windows: None,
-            reading_mode: k_rust::backend::ReadingModeArg::Strict,
+            // The mode kink's own runs read in, so the path is one of the run kink judged.
+            reading_mode: READING_MODE,
             schema_version: BACKEND_SCHEMA_VERSION,
         })
         .unwrap();
