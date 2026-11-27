@@ -107,6 +107,12 @@ statement = '''abc, written in Exp's production and in Foo's, is one terminal of
 answer = '''In the program parser abc is lexed as the one terminal abc. The program exp(abc) parses, to the constant abc of sort Exp, and the program foo(abc) parses, abc a token of sort Foo. The text is valid.'''
 consequence = "A consumer accepts the text and both programs; a context that admits both an Exp and a Foo at abc would be an ambiguous parse, which no program of this text has."
 
+[[reading]]
+name = "rest"
+statement = '''No sentence chooses among per-production-keyword, per-production-token, per-production-arbitrary and one-terminal (point (3)). The text holds what every reading holds: it is valid under each, and a program has a parse where every reading gives it the same one, and no stated parse where they differ.'''
+answer = '''The text is valid. The program exp(abc) parses under per-production-keyword and one-terminal and not under per-production-token; the program foo(abc) parses under per-production-token and one-terminal and not under per-production-keyword; per-production-arbitrary parses one of the two. The text states a parse of neither program.'''
+consequence = "A consumer accepts the text; it refuses exp(abc) and foo(abc), naming kk:t431-literal-keyword-and-token, as programs whose parse the text does not state."
+
 [[observe]]
 file = "kompile.txt"
 contains = "Inconsistent token precedence detected"
