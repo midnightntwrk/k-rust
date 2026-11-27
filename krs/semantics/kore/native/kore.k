@@ -2932,8 +2932,9 @@ module KORE-NATIVE
   //   - In order (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder): the walk
   //     over every equation, a non-executable one numbered as any. Outside the order (t214's
   //     outside-order, which only the mutation t214-outside-order-taken reaches): the walk over the
-  //     executable ones, and each non-executable equation whose premise holds adds its right
-  //     side's value, neither restricted nor restricting. Without a non-executable equation the
+  //     executable ones, and each non-executable equation whose premise holds states its right
+  //     side's value beside the walk's, neither restricted nor restricting; an axiom like any, it
+  //     is taken together with them as the members of one number are (meetEv, below). Without a non-executable equation the
   //     two are one walk.
   //   - The terms once each, one at most (oneOf).
   //   - The equalities of f that apply at Vs, each a sentence as written: the value they state
@@ -2968,7 +2969,7 @@ module KORE-NATIVE
     => outside(Cx, Sg, Stk, Vs, nonExecOnly(Es), walk(Cx, Sg, Stk, F, Vs, execOnly(Es), noLeast))
   rule outside(_, _, _, _, .List, R) => R
   rule outside(Cx, Sg, Stk, Vs:KorePatterns, ListItem(E:EqAx) Es, R)
-    => outside(Cx, Sg, Stk, Vs, Es, unionEv(R, eqValue(Cx, Sg, Stk, E, jdgEq(Cx, Sg, Stk, E, Vs))))
+    => outside(Cx, Sg, Stk, Vs, Es, meetEv(Cx, R, eqValue(Cx, Sg, Stk, E, jdgEq(Cx, Sg, Stk, E, Vs))))
   syntax EvRes ::= eqValue(Ctx, Map, List, EqAx, EqJd) [function, total, symbol(eqValue)]
   rule eqValue(Cx, Sg, Stk, eqn(_, _, _, _, Q:KorePattern, _), eqHolds(Th)) => memberVals(Cx, Sg, Stk, ListItem(mem(Th, Q)))
   rule eqValue(_, _, _, _, eqFails) => evNoMember
@@ -3075,7 +3076,16 @@ module KORE-NATIVE
   rule eqOf(pj(_, jFails)) => eqFails
   rule eqOf(pj(_, jStop(E))) => eqStop(E)
 
-  // The value at Vs: the union of the members' right-side values at their valuations.
+  // The value at Vs: the members' right-side values at their valuations, taken together (meetEv).
+  // Each member is an axiom of its own, f(Vs) = Qi under its premise, and the axioms of a theory
+  // conjoin: where the premises of members Qi and Qj hold at Vs, every model has f(Vs) denote Qi's
+  // value set and Qj's, so the two sets are one set in it (k-rust-a8's ruling, KDROWS3). Two
+  // empty sets are one; an empty set beside a term that denotes an element is no model, as
+  // twoValues answers two apart elements (sameSets reads that term's existence, someIn); two
+  // non-empty sets are put together and read once each by oneOf below, where the bound of
+  // function{}() and the conjunction ask the same: one element, the same in both. Before KDROWS3
+  // memberVals took the union, under which an empty member beside a valued one gave the valued
+  // one's value.
   // A member whose right side is exactly an application being evaluated (Stk), as f(a) = f(a) or
   // the cycle f(a) = g(a), g(a) = f(a), applies (kk:t11-eq-applies) and restricts its siblings, as
   // every member does, but fixes no value: it states an equality of the application with one
@@ -3096,7 +3106,27 @@ module KORE-NATIVE
                  | onlyValue(Ctx, List)                        [function, total, symbol(onlyValue)]
                  | twoValues(Why, Match)                       [function, total, symbol(twoValues)]
   rule memberVals(_, _, _, .List) => evNoMember
-  rule memberVals(Cx, Sg, Stk, ListItem(mem(Th, Q:KorePattern)) Ms) => unionEv(memberVal(Cx, Sg, Stk, Th, Q), memberVals(Cx, Sg, Stk, Ms))
+  rule memberVals(Cx, Sg, Stk, ListItem(mem(Th, Q:KorePattern)) Ms) => meetEv(Cx, memberVal(Cx, Sg, Stk, Th, Q), memberVals(Cx, Sg, Stk, Ms))
+  // Two members' values together. evNoMember (a member that fixes no value) adds nothing; an
+  // answer that is no value stands as in a union (unionEv), the operands' order changing nothing.
+  syntax EvRes ::= meetEv(Ctx, EvRes, EvRes) [function, total, symbol(meetEv)]
+                 | meetJd(Jd)                [function, total, symbol(meetJd)]
+  rule meetEv(_, evNoMember, E) => E
+  rule meetEv(_, E, evNoMember) => E requires E =/=K evNoMember
+  rule meetEv(_, vals(.List), vals(.List)) => vals(.List)
+  rule meetEv(_, vals(L1), vals(L2)) => vals(L1 L2) requires L1 =/=K .List andBool L2 =/=K .List
+  rule meetEv(Cx, vals(.List), vals(L)) => meetJd(sameSets(cxFa(Cx), vals(.List), vals(L))) requires L =/=K .List
+  rule meetEv(Cx, vals(L), vals(.List)) => meetJd(sameSets(cxFa(Cx), vals(.List), vals(L))) requires L =/=K .List
+  rule meetEv(_, E1, E2) => worseEv(E1, E2)
+    requires notBool isValue(E1) andBool notBool isValue(E2) andBool E1 =/=K evNoMember andBool E2 =/=K evNoMember
+  rule meetEv(_, E1, E2) => E1 requires notBool isValue(E1) andBool isValue(E2) andBool E1 =/=K evNoMember
+  rule meetEv(_, E1, E2) => E2 requires isValue(E1) andBool notBool isValue(E2) andBool E2 =/=K evNoMember
+  // The empty set against the other member's: equal, the value is empty; apart, no model; not
+  // told, the missing fact's answer.
+  rule meetJd(jHolds) => vals(.List)
+  rule meetJd(jFails) => evNoModel
+  rule meetJd(jStop(E)) => E
+  rule meetJd(_) => evStop(unsupported(ticketEqS1())) [owise]
   rule memberVal(Cx, Sg, Stk, Th, Q:KorePattern)
     => memberValBy(selfRef(Cx, Stk, bareRhs(Q), evArgsOf(Cx, Sg, Stk, Th, bareRhs(Q))), Cx, Sg, Stk, Th, Q)
   // Dispatch by rule, not #if: a branch holding the context is never left for a backend to skip.
