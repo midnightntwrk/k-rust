@@ -79,8 +79,8 @@
 //! reach, the first dirty reach, the first undecided state of a reason) lists its own; a
 //! refuted state, a dirty reach after the first, and a clean reach not kept as the first have
 //! none, so the readings of those are kept with each count that counts them
-//! ([`StateMatches::count_readings`]: `refuted`, `dirty_reaches`, and `matched` for every reach
-//! without an entry). An undecided state after its reason's first is no answer and is not
+//! ([`StateMatches::count_readings`]: `refuted`, `dirty_reaches`, and `matched` for every refuted
+//! state or reach without an entry). An undecided state after its reason's first is no answer and is not
 //! listed. A strict
 //! run's match takes none, so it decides no state where the verdict would rest on one: a matcher
 //! asks a parameter only where its answer depends on it, and a match that takes no reading there
@@ -248,10 +248,10 @@ pub struct CountReadings {
     /// Those of the dirty reaches after the first (`dirty_reaches`); the first lists its own
     /// ([`StateMatch::readings`]).
     pub dirty_reaches: Vec<ParameterReading>,
-    /// Those of the reaches, clean or dirty, counted in `matched` and left without an entry: a
+    /// Those of the states counted in `matched` and left without an entry: a refuted state, a
     /// clean reach the first clean reach replaced or never kept, and a dirty reach after the
-    /// first (so these overlap `dirty_reaches`, each list being what its own count rests on).
-    /// Undecided states are no answer and are not listed.
+    /// first (so these overlap `refuted` and `dirty_reaches`, each list being what its own count
+    /// rests on). Undecided states are no answer and are not listed.
     pub matched: Vec<ParameterReading>,
 }
 
@@ -505,6 +505,7 @@ impl<'a> StateMatcher<'a> {
             Verdict::Refuted => {
                 self.found.refuted += 1;
                 add_readings(&mut self.found.count_readings.refuted, &readings);
+                add_readings(&mut self.found.count_readings.matched, &readings);
                 MatchMark::Other
             }
             Verdict::Undecided(reason) => {

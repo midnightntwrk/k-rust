@@ -1635,9 +1635,10 @@ pub struct CountReadingsOutput {
     /// own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dirty_reaches: Vec<wire::ReadingOutput>,
-    /// Those of the reaches, clean or dirty, counted in `matched` and left without an entry: a
+    /// Those of the states counted in `matched` and left without an entry: a refuted state, a
     /// clean reach `firstCleanReach` replaced or never kept, and a dirty reach after the first
-    /// (so this overlaps `dirtyReaches`, each key listing what its own count rests on).
+    /// (so this overlaps `refuted` and `dirtyReaches`, each key listing what its own count rests
+    /// on).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub matched: Vec<wire::ReadingOutput>,
 }

@@ -4087,6 +4087,7 @@ mod set_overlap_readings {
             assert_eq!((found.matched, found.refuted), (1, 1), "{found:?}");
             assert!(found.undecided.is_empty(), "{found:?}");
             assert_eq!(found.count_readings.dirty_reaches, []);
+            assert_eq!(found.count_readings.matched, found.count_readings.refuted);
             found
                 .count_readings
                 .refuted
@@ -4150,14 +4151,14 @@ mod set_overlap_readings {
     ///   depth zero took none, so `refuted` lists nothing.
     /// - With the pattern `builtI({7} R)` each state at depth one is refuted under
     ///   `hook-carries` (an instance whose `R` holds `7` concatenates two sets with an element in
-    ///   common), so `refuted` lists it, once, over four refutations, and with no dirty reach
-    ///   `dirtyReaches` lists nothing.
+    ///   common), so `refuted` and `matched` list it, once, over four refutations, and with no
+    ///   dirty reach `dirtyReaches` lists nothing.
     /// - The contrast `builtI(R)` reaches each state at depth one with no reading of its own
     ///   (the path's `hook-carries` is the run's), so no count lists one.
     ///
     /// Over `dropI({1, 2})` with the pattern `builtI({1} R)` the one dirty reach,
     /// `builtI({1})`, lists `hook-carries` on its entry and none under `dirtyReaches`, and the
-    /// refutation of `builtI({2})` lists it under `refuted`. In every case every other field of
+    /// refutation of `builtI({2})` lists it under `refuted` and `matched`. In every case every other field of
     /// the result is the field of the run without `matchStates`.
     #[test]
     fn a_state_match_count_lists_the_readings_of_the_states_it_counts_without_an_entry() {
@@ -4246,6 +4247,7 @@ mod set_overlap_readings {
             );
             assert!(found.first_dirty_reach.is_none() && found.undecided.is_empty());
             assert_eq!(listed(&found.count_readings.refuted), [CARRIES]);
+            assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
             assert_eq!(found.count_readings.dirty_reaches, []);
 
             let found = matched(&[1, 2, 3], clash, proof_agreement);
@@ -4266,7 +4268,7 @@ mod set_overlap_readings {
             let first = found.first_dirty_reach.as_ref().expect("a dirty reach");
             assert_eq!(listed(&first.readings), [CARRIES]);
             assert_eq!(found.count_readings.dirty_reaches, []);
-            assert_eq!(found.count_readings.matched, []);
+            assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
             assert_eq!(listed(&found.count_readings.refuted), [CARRIES]);
         }
     }

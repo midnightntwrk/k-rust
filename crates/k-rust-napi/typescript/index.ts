@@ -810,7 +810,7 @@ export interface CountReadings {
   /** Those of the dirty reaches after the first (`dirtyReaches`); `firstDirtyReach` lists its own. */
   dirtyReaches?: ParameterReading[]
   /**
-   * Those of the reaches, clean or dirty, counted in `matched` and left without an entry: a clean
+   * Those of the states counted in `matched` and left without an entry: a refuted state, a clean
    * reach `firstCleanReach` replaced or never kept, and a dirty reach after the first.
    */
   matched?: ParameterReading[]

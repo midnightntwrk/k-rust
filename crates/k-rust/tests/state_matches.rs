@@ -1387,7 +1387,7 @@ fn a_state_match_reads_in_the_run_s_mode_and_lists_its_readings_on_the_verdict()
 /// concatenates two sets with an element in common, whose value the reading `rest` of
 /// hook-at-declared-sort leaves to the interpretation, possibly the state's set. So in default
 /// mode the match refutes the state under `hook-carries`, and `countReadings` lists it under
-/// `refuted`, with no `dirtyReaches` key; in strict mode the match takes no reading and the state
+/// `refuted` and `matched`, with no `dirtyReaches` key; in strict mode the match takes no reading and the state
 /// is `undecided-match`, with no `refuted` count and no `countReadings`. The contrast: the
 /// pattern `builtI(R)` clashes with the state's constructor, which no reading changes, so it
 /// refutes the state in both modes and `countReadings` is omitted. In every case the result
@@ -1437,7 +1437,7 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
         (&found["refuted"], &found["countReadings"]),
         (
             &serde_json::json!(1),
-            &serde_json::json!({ "refuted": carries })
+            &serde_json::json!({ "refuted": carries, "matched": carries })
         ),
         "{found}"
     );
