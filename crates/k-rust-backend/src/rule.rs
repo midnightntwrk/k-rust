@@ -5464,7 +5464,11 @@ impl RuleAttributes {
     /// its name, as they share its attributes.
     pub fn diagnostic_name(&self, symbol: impl Fn(&str) -> String) -> String {
         self.written_name(symbol).unwrap_or_else(|| {
-            match self.origins.first().and_then(|origin| origin.sentence.as_ref()) {
+            match self
+                .origins
+                .first()
+                .and_then(|origin| origin.sentence.as_ref())
+            {
                 Some(sentence) => sentence_location(sentence),
                 None => "with no name, position or sentence index".to_owned(),
             }
