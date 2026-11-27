@@ -1,0 +1,25 @@
+# The decided defaults the native kore.k implements (PREMCHECK, k-rust-a8, graph v75): one row per
+# decided point, naming the kore.k choice rule(s) that compute the registry's default.
+#
+#   [[default]]
+#   entry     = "kk:<id>"              the catalogue entry, as the registry row writes it
+#   parameter = "<name>"               the registry row (kcore/open-points.toml [[parameter]] name)
+#   point     = "<point>"              only at an entry of several points
+#   reading   = "kk:<id>#<reading>"    the reading id the rule implements (kk:<id>/<point>#<reading>
+#                                      at an entry of several points)
+#   labels    = ["KORE-NATIVE.<label>", ...]
+#                                      the KORE `label` attribute of each choice rule, as kore.k's
+#                                      `rule [<label>]: ...` compiles in module KORE-NATIVE
+#
+# tools/check.py reads this file as TOML alone (PREMCHECK): the reading must be the reading id the
+# entry, the point and the registry row's default compose, and the entry's [default] there; a row of
+# the wrong form, or one that disagrees, fails the run. A row cites its default for condition (i) of
+# the coverage rule (check.py, "the readings"); a decided registry row that no row cites is
+# reported, and its default stays uncovered.
+# native/tools/defaults.ts checks, through the napi binding, that every label is the label of a
+# sentence of kore.k as compiled; labels are compared whole, never read apart.
+#
+# No row yet: at this commit no choice rule of kore.k carries a label. Each KDEFAULTS slice that
+# writes a decided default into kore.k labels its choice rule(s) (`rule [<label>]: ...`) and adds
+# its row here in the same commit (kdefaults1's injectiveOneValue and totalAtLeastOne, section 3,
+# are the design example: they cite their rows in comments only).
