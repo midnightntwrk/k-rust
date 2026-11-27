@@ -136,10 +136,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
         point: "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0",
     },
     PendingRow {
-        name: FLOAT_TO_INT_NON_FINITE,
-        point: "Float2Int of a NaN or an infinity",
-    },
-    PendingRow {
         name: FLOAT_REM_OFF_DOMAIN,
         point: "%Float where the text gives no value",
     },
@@ -235,10 +231,22 @@ pub const LITERAL_OWN_PREC_BELOW_REGEX: &str = "literal-own-prec-below-regex";
 /// matching it, in the view of a rule, a context, a claim or a configuration.
 pub const LITERAL_OWN_PREC_IN_RULE_VIEW: &str = "literal-own-prec-in-rule-view";
 
+/// The registry row of `kk:t230-claim-reading`, point claim-modality: the claim type of a claim
+/// written with neither one-path nor all-path. The frontend writes the claim's KORE, its type
+/// included, so no backend step reads the point.
+pub const CLAIM_WITHOUT_PATH_ATTRIBUTE: &str = "claim-without-path-attribute";
+
+/// The registry row of `kk:t230-claim-reading`, point unmentioned-counter: a cell a claim does
+/// not mention, the generated counter, on the claim's right side. The frontend writes the
+/// claim's KORE, the right side's cells included, so no backend step reads the point.
+pub const CLAIM_UNMENTIONED_COUNTER: &str = "claim-unmentioned-counter";
+
 /// The registry rows krust's frontend answers ([`FrontendRow`]), in the registry's order: an
 /// explicit list, never a name pattern. Its source is KRS's frontend index,
 /// `krs/semantics/kore/FRONTEND-TESTS.toml` (branch `kdfrontcov`, not on main yet), whose
-/// entries are the lexer points kompile rejects the texts of, which have no KORE; the
+/// entries are the lexer points kompile rejects the texts of, which have no KORE (the two claim
+/// rows of `kk:t230-claim-reading` join them: kompile rejects that text, and the claim's KORE is
+/// the frontend's writing); the
 /// cross-check of this list against that index waits until the index is on main. Until then
 /// `tests/backend/open_points.rs` checks each row here against the registry file and the
 /// catalogue: a registry row with this entry, whose text kompile rejects (`[text] kompile =
@@ -264,6 +272,14 @@ pub const FRONTEND_ROWS: &[FrontendRow] = &[
     FrontendRow {
         name: LITERAL_OWN_PREC_IN_RULE_VIEW,
         entry: "kk:t435-literal-rule-view",
+    },
+    FrontendRow {
+        name: CLAIM_WITHOUT_PATH_ATTRIBUTE,
+        entry: "kk:t230-claim-reading",
+    },
+    FrontendRow {
+        name: CLAIM_UNMENTIONED_COUNTER,
+        entry: "kk:t230-claim-reading",
     },
 ];
 
@@ -654,14 +670,84 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "STRING.string2float has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken at any string",
     ),
     row(
-        "bytes2int-added-enum-constructor",
-        "weaker",
-        "builtin::bytes bytes_to_int reads only littleEndianBytes, bigEndianBytes, signedBytes and unsignedBytes (read_endianness, read_signedness; bytes.rs:618-647), so at a foreign constructor the application is NotApplicable and left unevaluated on every route",
-    ),
-    row(
         "bytes-conversion-added-enum-constructor",
         "weaker",
         "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:618-647), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
+    ),
+    row(
+        "floatformat-input-precision",
+        "weaker",
+        "STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED; string.rs's dispatch has no arm): on values the step is the unsupported-hook refusal, naming no row, so no digit count is taken at any format",
+    ),
+    row(
+        "floatformat-exponent-digits",
+        "follows",
+        "undecided, and no reading is taken: STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED), so on values the step is the unsupported-hook refusal and no exponent digit count is chosen",
+    ),
+    row(
+        "floatformat-negative-zero-sign",
+        "follows",
+        "undecided, and no reading is taken: STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED), so on values the step is the unsupported-hook refusal and no sign of a zero is chosen",
+    ),
+    row(
+        "substitution-uncovered-argument",
+        "weaker",
+        "builtin::substitution subst_one computes only where the description covers the arguments: a third argument that is no KVar, or a subterm it cannot decide, is NotApplicable and left unevaluated on every route, recording no rest (substitution.rs:303-305, 232-236); substMany has no evaluator (NOT_EVALUATED), the unsupported-hook refusal naming no row",
+    ),
+    row(
+        "recursive-alias-application",
+        "weaker",
+        "alias.rs measure_aliases refuses a definition with a recursive alias at load (DefinitionError::AliasCycle), the text undefined's reading rules valid with its theory unchanged: krust answers no such text, naming no row",
+    ),
+    row(
+        "float-inexact-conversion",
+        "follows",
+        "nearest-even at every inexact conversion: roundFloat's round_to (an as-f32 cast), Int2Float's correctly rounded to_f32/to_f64 and a literal's correctly rounded str::parse (builtin/float.rs:628-642, 956-982; k-rust-domain float.rs parse_f32, parse_f64); no reading is recorded, ChosenClass::FloatRounding marking only Float2Int's tie (float-rounding)",
+    ),
+    row(
+        "random-and-uuid-results",
+        "weaker",
+        "INT.rand, INT.srand and STRING.uuid have no evaluator (builtin/evaluated.rs NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no draw is taken",
+    ),
+    row(
+        "rangemap-empty-range-element",
+        "weaker",
+        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): elementRng at an empty or reversed range is the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row",
+    ),
+    row(
+        "rangemap-element-injective",
+        "weaker",
+        "injective{}() on r|-> is read by no algorithm (term.rs SymbolAttributes::head_role; injective-attribute-meaning's attribute-only), and r|-> is a hooked function no RANGEMAP evaluator serves, so no two applications are decomposed or refuted by their arguments: neither injective-word nor injective-gloss is taken",
+    ),
+    row(
+        "rangemap-choice-key-or-range",
+        "weaker",
+        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): RANGEMAP.choice is the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row, so neither a key nor a range is taken",
+    ),
+    row(
+        "rangemap-choice-empty",
+        "weaker",
+        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): RANGEMAP.choice of .RangeMap is the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row",
+    ),
+    row(
+        "rangemap-contiguous-split-writing",
+        "weaker",
+        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): concatenation and size of range maps are the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row, so no writing is taken",
+    ),
+    row(
+        "string2json-invalid-json",
+        "weaker",
+        "JSON is outside hook_table HOST_NAMESPACES and reserved (k-rust-hook-validate namespaces.rs), so String2JSON has no evaluator: on values the step is the unsupported-hook refusal, naming no row, so no value is taken at any string",
+    ),
+    row(
+        "float-literal-forms",
+        "weaker",
+        "k-rust-domain float.rs is_float_syntax accepts the productions' forms (1e3 included) and refuses a sign before a bare point, +.5 and -.5, prose-form's value (InvalidFloatToken at a step, NotALiteral at load), naming no row: krust answers fewer literals than the policy, contradicting none",
+    ),
+    row(
+        "float-inexact-arithmetic-rounding",
+        "follows",
+        "nearest-even at every inexact result of one format's +Float, -Float, *Float and /Float, native f32 and f64 arithmetic (builtin/float.rs:566-603); no reading is recorded; operands of two formats are marked float-destination",
     ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
@@ -866,15 +952,36 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     BlockedRow {
         row: "overloading-constructor-in-left-side",
-        problem: "undecided, but no open point stops a run: krust's resolve_overloads answer at run(dblExp(V)) is not yet established (Matcher::resolve_overloads, matching/mod.rs:2486), and whatever it takes is unrecorded (ticket krust-overload-resolve)",
-    },
-    BlockedRow {
-        row: "sequence-functional-under-user-predicate-equation",
-        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function whatever the user's predicate equations state, so term.rs SymbolAttributes::exactly_one_value holds at every application, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
+        problem: "rest, the default, but no open point records it or stops a run: whatever krust's resolve_overloads takes at run(dblExp(V)) is a value taken silently (Matcher::resolve_overloads, matching/mod.rs:2486; ticket krust-overload-resolve)",
     },
     BlockedRow {
         row: "bytes-pad-added-length",
         problem: "fewest, the default, but silent and in every reading mode: builtin::bytes pad returns the input where the length is at most its own and otherwise adds the missing bytes only (bytes.rs:350-375), and no open point records it (ticket krust-bytes-pad-fewest)",
+    },
+    // KK-REG releases 6, 7 and 8: the same, exposed by rows newly shared.
+    BlockedRow {
+        row: "substitution-variable-position",
+        problem: "variable-last, the default, but silent and in every reading mode: builtin::substitution subst_one reads substOne(body, replacement, variable), the KVar the argument after the slash (substitution.rs:299-305), and no open point records it (ticket krust-substitution-variable-position)",
+    },
+    BlockedRow {
+        row: "claim-without-path-attribute",
+        problem: "claim-all-path, the default, but silent: with no one-path or all-path attribute a claim takes the module's, else the default_claims_to_all_path option, true for kprove and --for-proving, and is written weakAlwaysFinally (k-rust kompile/module_to_kore.rs:919-922), and no reading is recorded (ticket krust-claim-without-path-attribute)",
+    },
+    BlockedRow {
+        row: "claim-unmentioned-counter",
+        problem: "counter-any, the default, but silent: a claim that does not mention the generated counter gets <generatedCounter> _GenN => ?_GenM, an existential on the right side (k-rust kompile/passes/resolve_fresh_constants.rs:385-395), and no reading is recorded (ticket krust-claim-unmentioned-counter)",
+    },
+    BlockedRow {
+        row: "requires-of-several-values-or",
+        problem: "can-evaluate-to-true, the default, but silent and in every reading mode: a requires the solver finds contingent (ImplicationIndeterminate) is added to the branch's applicability and the rule applies (rewrite/apply.rs:2180-2190, 2244-2247), and no open point records it (ticket krust-requires-of-several-values-or)",
+    },
+    BlockedRow {
+        row: "requires-predicate-at-bool",
+        problem: "can-evaluate-to-true, the default, but silent and in every reading mode: the requires {true #Equals P} is read as the term equality or as P (rule.rs:3912-3926), and where the solver finds it contingent it is added to the branch's applicability and the rule applies (rewrite/apply.rs:2180-2190, 2244-2247), and no open point records it (ticket krust-requires-predicate-at-bool)",
+    },
+    BlockedRow {
+        row: "float-literal-above-range",
+        problem: "overflow-to-infinity, a value where the default is rest, silent and in every reading mode: k-rust-domain float.rs parse_f32 and parse_f64 read a decimal above the format's range by str::parse, which gives the infinity of its sign, and no open point records it (ticket krust-float-literal-above-range)",
     },
 ];
 

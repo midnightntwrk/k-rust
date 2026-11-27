@@ -891,14 +891,20 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "k-sequence-freeness",
             // Ticket krust-hookless-dv-reading.
             "hookless-token-beyond-regex",
-            // Ticket krust-overload-resolve; the last row is undecided.
+            // Ticket krust-overload-resolve; the last row's default is rest.
             "overload-covered-arguments",
             "constructor-overloading-function",
             "overloading-constructor-in-left-side",
-            // Ticket krust-ctor-value-count-load-reading.
-            "sequence-functional-under-user-predicate-equation",
             // Ticket krust-bytes-pad-fewest.
             "bytes-pad-added-length",
+            // Recorded nowhere on main, exposed by KK-REG releases 6, 7 and 8; each its own
+            // ticket, krust-<row>.
+            "substitution-variable-position",
+            "claim-without-path-attribute",
+            "claim-unmentioned-counter",
+            "requires-of-several-values-or",
+            "requires-predicate-at-bool",
+            "float-literal-above-range",
         ]
     );
 }
