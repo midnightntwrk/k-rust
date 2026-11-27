@@ -888,7 +888,7 @@ theorem ceilPad_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true
     (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   haveI : OvlOK c := ovlOK_of_core h
   exact CeilEqn.entailed h (ceilPad (if left then bytesPadLeft else bytesPadRight)) (by
-    cases left <;> unfold CeilEqn.typed <;> apply Bool.and_eq_true.mpr <;>
+    cases left <;> unfold CeilEqn.typed <;> apply Bool.and_eq_true_iff.mpr <;>
       exact ⟨by rfl, by decide_registry c⟩)
     (apart_of_distinct bool_distinct)
     (ceilPad_holds hs _ (ceilPad_graph left)) ad hp hsv
