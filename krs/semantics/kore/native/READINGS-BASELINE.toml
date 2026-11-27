@@ -165,10 +165,10 @@ strict = false
 "kk:t410-two-priority-attributes#priority-smaller" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t411-rewrite-free-set-variable#model-condition" = { status = "uncovered", waits_on = "ROWS3KK" }
 "kk:t411-rewrite-free-set-variable#outside-step" = { status = "uncovered", waits_on = "ROWS3KK" }
-"kk:t424-rewrite-owise-beside-another-priority#priority-attribute" = { status = "covered-by-mutant" }
-"kk:t424-rewrite-owise-beside-another-priority#priority-owise" = { status = "covered-by-mutant" }
-"kk:t425-eq-owise-beside-another-priority#priority-attribute" = { status = "covered-by-mutant" }
-"kk:t425-eq-owise-beside-another-priority#priority-owise" = { status = "covered-by-mutant" }
+"kk:t424-rewrite-owise-beside-another-priority#priority-attribute" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t424-rewrite-owise-beside-another-priority#priority-owise" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t425-eq-owise-beside-another-priority#priority-attribute" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t425-eq-owise-beside-another-priority#priority-owise" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t427-mint-literal-width#no-value" = { status = "uncovered", waits_on = "S2" }
 "kk:t427-mint-literal-width#residue" = { status = "uncovered", waits_on = "S2" }
 "kk:t427-mint-literal-width#rest" = { status = "uncovered", waits_on = "S2" }
