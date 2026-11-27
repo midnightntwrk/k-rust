@@ -82,7 +82,7 @@ private theorem trans_le (T : Trans c) {a b d} (h : c.le a b = true) (j : c.le b
   · exact OvlLaws.le_of_mem h
   exact OvlLaws.le_of_mem (T _ _ _ h j)
 
-private theorem strict (H : Admitted c es) {a b} (h : (a,b) ∈ c.subsorts) : a ≠ b := by
+theorem strict (H : Admitted c es) {a b} (h : (a,b) ∈ c.subsorts) : a ≠ b := by
   have hg := H.generators
   simp only [genWf, Bool.and_eq_true, List.all_eq_true, bne_iff_ne] at hg
   exact (hg.1.1.1.2 _ h).2

@@ -36,6 +36,16 @@ open KCore Exec GroundTerm
 
 variable {c : Semantics}
 
+/-- Both syntactic routes to a singleton pass the same child and incoming
+bindings to the recursive collection matcher. -/
+theorem cmatchP_inject {rows : List CellCollection.Row} {a b : Srt} {w : GroundTerm}
+    (H : CellCollection.Admitted c rows) (tr : CellCollection.Trans c)
+    (ab : (a,b) ∈ c.subsorts) (hw : CellCollection.sortOf c rows w = some a)
+    (vars : List Srt) (n : Nat) (σ : Subst) (p : Term) :
+    cmatchP c vars (n+1) σ (.inj a b p) (CellCollection.inject c rows a b w) rows =
+      cmatchP c vars n σ p w rows := by
+  simp only [cmatchP, projectPattern_inject H tr ab hw]
+
 /-! ## What a collection pattern symbol builds -/
 
 /-- The library's collection symbol of each kind and role. -/

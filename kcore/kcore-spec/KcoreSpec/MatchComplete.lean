@@ -18,6 +18,7 @@
 import KcoreSpec.MatchSound
 import KcoreSpec.SubjectReduction
 import KcoreSpec.EvalLemmas
+import KcoreSpec.CanonValue
 
 set_option autoImplicit false
 
@@ -107,6 +108,40 @@ theorem projectPattern_nil_injNormal {a b w} (hir : ∀ s, (s,s) ∉ c.subsorts)
       OvlLaws.le_of_mem hd, strip, hda]
   | _ => simp [projectPattern, hne, injNormal, CellCollection.projectSorted, Semantics.lies,
       Semantics.le, strip]
+
+/-- The tag checks in the matcher agree with the checked inverse at a sorted
+subject. The target of an ordinary tag is read from its head. -/
+theorem projectPattern_eq {rows : List CellCollection.Row} {a b : Srt} {v : GroundTerm}
+    (H : CellCollection.Admitted c rows) (tr : CellCollection.Trans c)
+    (ab : (a,b) ∈ c.subsorts) (hv : CellCollection.sortOf c rows v = some b) :
+    projectPattern c rows a b v = CellCollection.project c rows a b v := by
+  rw [← CellCollection.projectSorted_eq H tr (OvlLaws.le_of_mem ab) hv]
+  have ne := CellCollection.strict H ab
+  cases v with
+  | inj d target w =>
+    obtain ⟨_, _, _, _, _, rfl⟩ := CellCollection.inj_iff.mp hv
+    simp [projectPattern, ne]
+  | _ =>
+    cases rows <;> simp [projectPattern, CellCollection.projectSorted, Semantics.lies, ne]
+
+/-- Re-embedding a sorted child recovers the substitution's actual value at
+every injection match, including a repeated variable under a second spelling. -/
+theorem projectPattern_inject {rows : List CellCollection.Row} {a b : Srt} {w : GroundTerm}
+    (H : CellCollection.Admitted c rows) (tr : CellCollection.Trans c)
+    (ab : (a,b) ∈ c.subsorts) (hw : CellCollection.sortOf c rows w = some a) :
+    projectPattern c rows a b (CellCollection.inject c rows a b w) = some w := by
+  rw [CellCollection.inject_eq_embed H ab]
+  have hl := OvlLaws.le_of_mem ab
+  have hv := CellCollection.sortOf_embed H tr hw hl
+  rw [projectPattern_eq H tr ab hv, CellCollection.project_iff H tr hl hv]
+  exact ⟨hw,rfl⟩
+
+theorem matchP_inject {rows : List CellCollection.Row} {a b : Srt} {w : GroundTerm}
+    (H : CellCollection.Admitted c rows) (tr : CellCollection.Trans c)
+    (ab : (a,b) ∈ c.subsorts) (hw : CellCollection.sortOf c rows w = some a)
+    (n : Nat) (σ : Subst) (p : Term) :
+    matchP c (n+1) σ (.inj a b p) (CellCollection.inject c rows a b w) rows = matchP c n σ p w rows := by
+  simp only [matchP, projectPattern_inject H tr ab hw]
 
 /-! ## Binding a variable below τ -/
 
