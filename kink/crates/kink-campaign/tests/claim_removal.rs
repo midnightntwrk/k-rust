@@ -13,6 +13,7 @@
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::Duration;
 
@@ -340,14 +341,17 @@ mod kink_tier {
     /// `val(td(0))` is undefined and k-rust drops it beside its sibling's successor `no()`, where
     /// the baseline gives `val(10)`; before, it was killed on the inconsistent mutant.
     ///
-    /// `pr(0)` (`td` in the right-hand side of the higher-priority rule `prhi`) is `unknown`
-    /// since k-rust's G1 fix (a0bcb81f5): the mutant's step from `pr(0)` is undefined at
-    /// priority 10, and `prlo` (priority 20) applies there, so its successors depend on
+    /// `pr(0)` (`td` in the right-hand side of the higher-priority rule `prhi`) is killed too, on
+    /// the reading it takes: the mutant's step from `pr(0)` is undefined at priority 10, and
+    /// `prlo` (priority 20) applies there, so its successors depend on
     /// `rule-blocks-with-undefined-result` (none under `applied-blocks`, `no()` under
-    /// `undefined-rhs-does-not-block`), and a strict run stops there, taking no reading. Each
-    /// reading alone would kill (no end, or `no()`, against `val(10)`), but kink compares only
-    /// ends a strict run settled. Before G1 it was killed as an undefined step, which held under
-    /// `applied-blocks` alone; before R0c-fix-2 it was `Failed(ContradictedClaim)`.
+    /// `undefined-rhs-does-not-block`). That parameter is decided (`applied-blocks`, KCore's
+    /// registry), and kink runs in default mode (kink-native `execution::READING_MODE`), so the
+    /// step takes `applied-blocks`, which blocks `prlo`, and its leaf records the reading; the
+    /// run's end differs from the baseline's `val(10)`. From k-rust's G1 fix (a0bcb81f5) to
+    /// KDEFRUN it was `unknown`: a strict run stopped there, taking no reading. Before G1 it was
+    /// killed as an undefined step without a reading; before R0c-fix-2 it was
+    /// `Failed(ContradictedClaim)`.
     #[test]
     #[ignore = "kink"]
     fn a_condition_through_a_claim_the_edit_falsified_kills_on_the_claim_free_mutant() {
@@ -404,18 +408,31 @@ mod kink_tier {
                 );
                 assert!(
                     matches!(&mutant.plan.tests[0].run, TestRun::Compared(outcomes)
-                        if outcomes.iter().all(|outcome| *outcome == OracleOutcome::Unknown)),
+                        if outcomes.contains(&OracleOutcome::Distinguish)),
                     "pr0 {schedule:?}: {:?}",
                     mutant.plan.tests
                 );
                 assert_eq!(
                     mutant.report.status,
-                    MutantStatus::Unknown,
+                    MutantStatus::Killed,
                     "pr0 {schedule:?}"
                 );
-                assert!(
-                    mutant.report.killing_test_ids.is_empty(),
-                    "pr0 {schedule:?}"
+                assert_eq!(mutant.report.killing_test_ids, vec!["pr0".to_owned()]);
+                assert_clean(&run, mutant, "pr0");
+                // The kill rests on the decided reading the mutant's step took, recorded on its
+                // leaf and so on the end the leaf reached.
+                let evidence = mutant
+                    .evidence
+                    .iter()
+                    .find(|evidence| evidence.test_id == "pr0")
+                    .unwrap_or_else(|| panic!("pr0 {schedule:?}: no evidence"));
+                assert_eq!(
+                    evidence.end_readings.values().cloned().collect::<Vec<_>>(),
+                    [BTreeSet::from([
+                        "kk:t03-applied-rule-blocks#applied-blocks".to_owned()
+                    ])],
+                    "pr0 {schedule:?}: {:?}",
+                    evidence.end_readings
                 );
             }
         });
