@@ -1,5 +1,6 @@
 import KcoreSpec.RhsEntail
-import KcoreSpec.RuleInclusion
+import KcoreSpec.RuleMembership
+import KcoreSpec.RuleRequirement
 
 /-! Forward certificates for guarded rewrite sentences. -/
 namespace KCore.RuleEntail
@@ -98,35 +99,48 @@ private def reindex (env : List (EVar × EVar)) (base : Nat) : P → P
 private def reindexed (r : Rewrite) (env : List (EVar × EVar)) (base : Nat) : Rewrite :=
   ⟨reindex env base r.guards, reindex env base r.sort, reindex env base r.lhs, reindex env base r.rhs⟩
 
-private def strongerLeft (s t : Rewrite) :=
+private def strongerLeft (k : Kore.Definition) (s t : Rewrite) :=
   s.sort == t.sort && s.rhs == t.rhs && (s.guards == (⊤ : P) || renLe acFuel [] [] t.guards s.guards) &&
-    RuleInclusion.included acFuel (RuleInclusion.facts t.guards ++ RuleInclusion.facts t.lhs) t.lhs s.lhs
+    (let gs := RuleInclusion.facts t.guards
+     let fs := gs ++ RuleInclusion.facts t.lhs ++ RuleMembership.cuts k t.sort gs t.lhs
+     (conjOps acFuel s.lhs).all fun q =>
+       RuleInclusion.included acFuel fs t.lhs q || RuleRequirement.follows k t.lhs q)
 
-private theorem strongerLeft_sound {M : Type} {I : Interpretation KoreAML.Sym M} (hd : DefOK I)
-    {s t : Rewrite} (h : strongerLeft s t = true) (hs : I ⊧ᴵ s.pat) : I ⊧ᴵ t.pat := by
-  simp only [strongerLeft, Bool.and_eq_true, beq_iff_eq] at h
+private theorem strongerLeft_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {s t : Rewrite}
+    (h : strongerLeft k s t = true) (hs : I ⊧ᴵ s.pat) : I ⊧ᴵ t.pat := by
+  have hd := RhsEntail.definedLaw hI
+  simp only [strongerLeft, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true] at h
   obtain ⟨⟨⟨hS,hr⟩,hg⟩,hl⟩ := h
   intro e m hguards
   have hsg : s.guards.interpret I e m := by
-    rcases Bool.or_eq_true_iff.mp hg with hg | hg
-    · simp [beq_iff_eq.mp hg]
+    rcases hg with hg | hg
+    · simp [hg]
     · exact renLe_interp acFuel hg (agree_nil _) (agree_nil _) m hguards
   have ax := (interp_equal hd).mp (hs e m hsg)
   apply (interp_equal hd).mpr
   intro v
   refine interp_sImp.trans ⟨And.left, fun hv => ⟨hv, fun hleft => ?_⟩⟩
-  have lhs := RuleInclusion.included_sound (fs := _) (e := e) (fun a b hm =>
-    (List.mem_append.mp hm).elim (fun ha => RuleInclusion.facts_sound hd hguards a b ha)
-      (fun ha => RuleInclusion.facts_sound hd hleft a b ha)) _ hl v hleft
+  have gs := RuleInclusion.facts_sound hd hguards
+  have lhs : s.lhs.interpret I e v := by
+    apply (conjOps_interp v _ _).mpr
+    intro q hq
+    rcases hl q hq with hinc | hreq
+    · apply RuleInclusion.included_sound (fs := _) (e := e) _ _ hinc v hleft
+      intro a b hm
+      rcases List.mem_append.mp hm with hmem | hcut
+      · exact (List.mem_append.mp hmem).elim (gs a b ·) (RuleInclusion.facts_sound hd hleft a b ·)
+      · exact RuleMembership.cuts_sound hI gs hv hleft a b hcut
+    · exact RuleRequirement.follows_sound hI hreq e v hleft
   rw [← hr]
   exact (interp_sImp.mp ((ax v).mpr (hS ▸ hv))).2 lhs
 
-private def sourceMatch (s t : Rewrite) : Bool :=
+private def sourceMatch (k : Kore.Definition) (s t : Rewrite) : Bool :=
   let vs := sortedVars t
   let base := vs.foldl (fun n v => max n (v.1.val + 1)) 1
   (assignments vs (sortedVars s)).any fun env =>
     let r := reindexed s env base
-    strongerLeft r t && renEqB s.pat r.pat
+    strongerLeft k r t && renEqB s.pat r.pat
 
 private def sourceItem (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t02-step-successors", ax⟩
@@ -134,9 +148,9 @@ private def sourceItem (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item 
 private def writtenRule (k : Kore.Definition) (t : Rewrite) : Bool :=
   let rs := Spec.rules k
   rs.any fun r => Spec.noCompetitor rs r && (Spec.ruleAxiom? rs .appliedBlocks r).any fun ax =>
-    (rewrite? (sourceItem k r.ad.index ax).pat).any (sourceMatch · t)
+    (rewrite? (sourceItem k r.ad.index ax).pat).any (sourceMatch k · t)
 
-private theorem writtenRule_sound {M : Type} {I : Interpretation KoreAML.Sym M}
+private theorem writtenRule_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {t : Rewrite}
     (h : writtenRule k t = true) : I ⊧ᴵ t.pat := by
   simp only [writtenRule, List.any_eq_true, Bool.and_eq_true, Option.any_eq_true, sourceMatch] at h
@@ -148,7 +162,7 @@ private theorem writtenRule_sound {M : Type} {I : Interpretation KoreAML.Sym M}
     exact .inl (.inl (.inl (.inl (.inl (.inl (List.mem_map.mpr ⟨_, hmem, rfl⟩))))))
   have hsrc : I ⊧ᴵ s.pat := rewrite?_pat hs ▸
     hI _ (.inl (.inl ⟨_, List.mem_append_right _ hc, rfl⟩))
-  exact strongerLeft_sound (defOK_of fun x => hI _ (.inl (.inr ⟨x,rfl⟩))) hm ((renEqB_sat he).mp hsrc)
+  exact strongerLeft_sound hI hm ((renEqB_sat he).mp hsrc)
 
 /-- Certify an impossible guard or a strengthening of a settled rule’s left side. -/
 def ruleEntailed (k : Kore.Definition) (it : Item) : Bool :=

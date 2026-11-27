@@ -76,7 +76,7 @@ section Models
 variable {k : Kore.Definition} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
 omit [Inhabited M] in
-private theorem definedLaw (hI : I ⊧ᴵP Spec.specFull k) : DefOK I :=
+theorem definedLaw (hI : I ⊧ᴵP Spec.specFull k) : DefOK I :=
   defOK_of fun x => hI _ (.inl (.inr ⟨x, rfl⟩))
 
 omit [Inhabited M] in
@@ -85,12 +85,12 @@ private theorem signatureLaw (hI : I ⊧ᴵP Spec.specFull k) {it : Item}
   hI _ (.inl (.inl ⟨_, List.mem_append_left _ (List.mem_append_left _ h), rfl⟩))
 
 omit [Inhabited M] in
-private theorem ceilLaw (hI : I ⊧ᴵP Spec.specFull k) : I ⊧ᴵ ceilDefItem.pat := by
+theorem ceilLaw (hI : I ⊧ᴵP Spec.specFull k) : I ⊧ᴵ ceilDefItem.pat := by
   apply signatureLaw hI
   simp only [Theory.ofDefinition, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
   exact .inl (.inl (.inr (.inr trivial)))
 
-private theorem carrier (hI : I ⊧ᴵP Spec.specFull k) {s : String} (h : declared k s = true) :
+theorem carrier (hI : I ⊧ᴵP Spec.specFull k) {s : String} (h : declared k s = true) :
     ∃ σ, IsSort I σ ∧ (∀ a, I.evalSymb (.sort s) a ↔ a = σ) ∧ ∃ n, Inh I σ n := by
   obtain ⟨d, hd, hn⟩ := List.any_eq_true.mp h
   simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hn
@@ -105,7 +105,7 @@ private theorem carrier (hI : I ⊧ᴵP Spec.specFull k) {s : String} (h : decla
   exact ⟨σ, hσ, hS, n, (interp_inhOf_of hS).mp hi⟩
 
 omit [Inhabited M] in
-private theorem boolLaw (hI : I ⊧ᴵP Spec.specFull k) {s : String} (hb : hookedBool k s = true)
+theorem boolLaw (hI : I ⊧ᴵP Spec.specFull k) {s : String} (hb : hookedBool k s = true)
     {ax : Kore.Axiom} (ha : ax ∈ Spec.boolAxioms (Spec.namedSort s)) :
     I ⊧ᴵ (Spec.readingItem k "kk:t405-hook-attribute" ax).pat := by
   apply hI _ (.inl (.inl ⟨_, List.mem_append_right _ (List.mem_append_left _
