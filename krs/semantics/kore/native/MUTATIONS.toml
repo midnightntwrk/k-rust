@@ -1192,7 +1192,7 @@ misunderstanding = "kk:t176-count-empty-needle's reading rest is taken: the equa
 # no mutant.
 
 [[mutation]]
-id = "t245-at-or-after-taken"
+id = "t245-direction-at-or-after-taken"
 misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the decided default at-or-before, KCore's staged row rfind-direction: the last at a position at most the index). L is the last position in the haystack, so the last at or after I is L where L >= I, else none. One rule serves rfindString and rfindChar, at every index from 0, past the length included. native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends {c(2)}; taken, {c(-1)}. c263 (rfnd(\"abc\", \"c\", 5), {c(2)}), c270 (rfch(\"ab\", \"b\", 3), {c(1)}) and c275 (rfch(\"ab\", \"b\", 2), {c(1)}) kill it the same way, each taken {c(-1)}"
   [[mutation.edit]]
   file = "kore.k"
@@ -1254,6 +1254,18 @@ misunderstanding = "kk:t494-rfind-out-of-range's reading below-zero-no-value is 
   file = "kore.k"
   find = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2Rest'''
   replace = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2None'''
+
+[[mutation]]
+id = "t494-below-zero-bound-at-or-after-taken"
+misunderstanding = "kk:t494-rfind-out-of-range's reading bound-at-or-after is taken at its point below-zero: the index bounds the search from below, so below 0 every position of the haystack is at or after it, and rfindString and rfindChar give the last occurrence in S of a needle not empty, -1 where there is none (against the decided default rest, KCore's staged row rfind-below-zero: the application stays a residual). The labelled rule [t494-below-zero-rest] takes no argument, so the edits are at the two rules that reach it below 0, rfindDom's and rfindCharDom's: each gives the last position in S, by lastUpTo and charLastUpTo as rfindDir's L is computed. native/controls/c269-strslice-rfind-neg kills it: go => c(rfnd(\"ab\", \"b\", -1)) ends at the residual; taken, \"b\" last at 1, {c(1)}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar: rfch(\"ab\", \"b\", -1), taken {c(1)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule rfindDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => rfindBelowZero() requires I <Int 0'''
+  replace = '''rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(lastUpTo(S, T, lengthString(S))) requires I <Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule rfindCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(I))) => rfindBelowZero()'''
+  replace = '''rule rfindCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(charLastUpTo(S, T, lengthString(S) -Int 1))'''
 
 [[mutation]]
 id = "t207-dedup-taken"
