@@ -2,7 +2,7 @@
 # "A value stated by reference", the pin). No copy is committed. Each [[spec]] names a local copy
 # at `path` (relative to krs/semantics/kore, gitignored), the upstream file it holds, and the
 # SHA-256 of the copy as it was read. Entries quote the passages they rely on in
-# [[ruling.external_quote]] tables (inside the ruling hash) whose `pin` is a row's `name`, and cite
+# [[ruling.external_quote]] tables (inside the ruling hash, but for `verified`) whose `pin` is a row's `name`, and cite
 # them from `reason` or a reading (SCHEMA.md 2.2, "External quotes"). A table's `locator` is the
 # line numbers of the copy's text, or, for a PDF, the printed page and paragraph (SCHEMA.md 2.2,
 # "PDF locators"; such quotes are transcribed, `verified = false`), never with the pin's name. A row

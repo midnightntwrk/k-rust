@@ -95,11 +95,12 @@ UNSUPPORTED = 'unsupported'
 TOP_KEYS = {'id', 'kind', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling', 'reading',
             'default', 'disposition', 'observe', 'note'}
 # [[ruling.external_quote]], a passage of a pinned specification an entry relies on (SCHEMA.md 2.2,
-# "A value stated by reference"), inside [ruling] and so inside the ruling hash: every key is
-# required; `verified` is a bool, the other three are text
+# "A value stated by reference"), inside [ruling] and so inside the ruling hash, but for `verified`,
+# which records a tool's check (ruling_hash): every key is required; `verified` is a bool, the other
+# three are text
 EXTERNAL_QUOTE_KEYS = ('pin', 'locator', 'text', 'verified')
-# a citation of one in [ruling].reason, [ruling.kore].statement or a [[reading]]'s statement, answer
-# or consequence, by its index in the array from 0
+# a citation of one in [ruling].reason, [ruling].statement, [ruling.kore].statement or a [[reading]]'s
+# statement, answer or consequence, by its index in the array from 0
 EXTERNAL_QUOTE_CITE = re.compile(r'external_quote\[(\d+)\]')
 # the manifest of the pins, relative to the package: check.py reads the names of its [[spec]] rows,
 # and never a pinned copy
@@ -154,8 +155,16 @@ def ruling_hash(entry):
     """The SHA-256 of an entry's ruling (SCHEMA.md, "The ruling hash"): its [ruling] table, which
     holds [ruling.kore], [[ruling.basis]] and [[ruling.external_quote]], and its [[reading]] blocks,
     serialized as answer_hash serializes the answer. Dispositions, notes, observe pointers and the
-    other fields are outside it, so a row that cites the entry stays current when only they change."""
-    ruling = {'ruling': entry.get('ruling', {}), 'reading': entry.get('reading', [])}
+    other fields are outside it, so a row that cites the entry stays current when only they change.
+    So is each external quote's `verified`: it records a tool's check of the quote, not the ruling.
+    The entry is not changed: the hash is taken of a copy."""
+    ruling = entry.get('ruling', {})
+    quotes = ruling.get('external_quote') if isinstance(ruling, dict) else None
+    if isinstance(quotes, list):
+        ruling = dict(ruling)
+        ruling['external_quote'] = [{k: v for k, v in q.items() if k != 'verified'}
+                                    if isinstance(q, dict) else q for q in quotes]
+    ruling = {'ruling': ruling, 'reading': entry.get('reading', [])}
     text = json.dumps(ruling, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -452,9 +461,9 @@ def spec_names(package):
 def external_quote_faults(entry, package):
     """The faults of the entry's [[ruling.external_quote]] tables (SCHEMA.md 2.2, "A value stated
     by reference"): their keys and types, each pin a [[spec]] name of specs/SPECS.toml, and each
-    citation external_quote[N] in [ruling].reason, [ruling.kore].statement or a [[reading]]'s
-    statement, answer or consequence an index of the array. A quote's text is not compared with its
-    pin: no pinned copy is read."""
+    citation external_quote[N] in [ruling].reason, [ruling].statement (a settled text entry's),
+    [ruling.kore].statement or a [[reading]]'s statement, answer or consequence an index of the
+    array. A quote's text is not compared with its pin: no pinned copy is read."""
     ruling = entry.get('ruling', {})
     quotes = ruling.get('external_quote', [])
     if not isinstance(quotes, list) or not all(isinstance(q, dict) for q in quotes):
@@ -479,7 +488,7 @@ def external_quote_faults(entry, package):
             if names is not None and is_text(q.get('pin')) and q['pin'] not in names:
                 out.append(f'{where}.pin {q["pin"]} names no [[spec]] of {SPECS}')
     kore = ruling.get('kore')
-    cited = [('ruling.reason', ruling.get('reason'))]
+    cited = [('ruling.reason', ruling.get('reason')), ('ruling.statement', ruling.get('statement'))]
     if isinstance(kore, dict):
         cited.append(('ruling.kore.statement', kore.get('statement')))
     readings = entry.get('reading', [])
