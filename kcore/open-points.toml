@@ -11,7 +11,10 @@
 #   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. On a
 #            departure (kind = "depart") it may also be "rest", the decision's reserved outcome, with no
 #            [[reading]] of that name: where the text gives a value and the decision is rest (a8, 2026-11-28).
-#            Strict mode answers open there, and default mode rest.
+#            Strict mode answers open there, and default mode rest. A departure may also name an
+#            alternative that only an implementation shows, with no [[reading]] of that name, when a
+#            measured kompile, haskell or llvm column shows it and agrees (a8, 2026-11-28; kk:t142-float-inexact-rounding's
+#            nearest-even): such alternatives live here, and the catalogue holds them as a [[note]].
 #   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
 #            lists every reading it can pick. The run records the reading picked at each instance.
 #   reason   KCore's one-line reason for the default.
@@ -37,7 +40,8 @@
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
 # The check (with the full-id checker, L18a):
 #   - every entry exists;
-#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or rest on a departure;
+#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or, on a departure,
+#     rest or an alternative a measured kompile, haskell or llvm column shows and agrees with;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
 #   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
