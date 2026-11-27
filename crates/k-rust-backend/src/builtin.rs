@@ -5504,7 +5504,8 @@ mod tests {
     /// A format argument names a format when both its fields are positive: binary32 and
     /// binary64 are computed, and every other one, a field of 1 or a field beyond 32 bits
     /// included, is the unsupported-hook outcome naming it. A field of zero or below is the open
-    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float` and `maxValueFloat`,
+    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float`, `maxValueFloat` and
+    /// `minValueFloat`,
     /// whatever the value, even a symbolic one or one of a format the backend does not compute.
     #[test]
     fn float_format_arguments_name_a_format_or_none() {
@@ -5555,6 +5556,8 @@ mod tests {
             ("FLOAT.int2float", vec![int(1), int(11), int(5)], "p11x5"),
             ("FLOAT.maxValue", vec![int(113), int(15)], "p113x15"),
             ("FLOAT.maxValue", vec![int(1), int(1)], "p1x1"),
+            ("FLOAT.minValue", vec![int(113), int(15)], "p113x15"),
+            ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
         ];
         for (hook, arguments, format) in uncomputed {
             assert_uncomputed_format(
@@ -5584,6 +5587,9 @@ mod tests {
             ),
             ("FLOAT.maxValue", vec![int(0), int(0)]),
             ("FLOAT.maxValue", vec![int(-24), int(8)]),
+            ("FLOAT.minValue", vec![int(0), int(0)]),
+            ("FLOAT.minValue", vec![int(53), int(-1)]),
+            ("FLOAT.minValue", vec![symbolic_int.clone(), int(0)]),
         ];
         // Moved by float-format-nonpositive-field (kk:t442-float-nonpositive-format-field): no
         // longer a silent `\bottom`, but the open point, whose default `no-value` a default-mode
@@ -5639,7 +5645,8 @@ mod tests {
                 "FLOAT.int2float",
                 vec![symbolic_int.clone(), int(53), int(11)],
             ),
-            ("FLOAT.maxValue", vec![symbolic_int, int(11)]),
+            ("FLOAT.maxValue", vec![symbolic_int.clone(), int(11)]),
+            ("FLOAT.minValue", vec![int(24), symbolic_int]),
         ];
         for (hook, arguments) in not_applicable {
             assert_eq!(

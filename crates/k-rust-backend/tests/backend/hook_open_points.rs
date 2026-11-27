@@ -2020,10 +2020,9 @@ fn a_choice_of_one_item_is_determined() {
 }
 
 /// kk:t442-float-nonpositive-format-field's instances: `roundFloat(1.0, 0, 11)`,
-/// `Int2Float(1, 53, 0)`, `maxValueFloat(-1, 11)` and a negative exponent width, each the open
-/// point float-format-nonpositive-field, whose default `no-value` a default-mode run takes; a
-/// strict run stops there. `minValueFloat` has no evaluator, and is refused on values in both
-/// modes, taking no reading.
+/// `Int2Float(1, 53, 0)`, `maxValueFloat(-1, 11)`, `minValueFloat(53, -1)` and a negative
+/// exponent width, each the open point float-format-nonpositive-field, whose default `no-value` a
+/// default-mode run takes; a strict run stops there.
 #[test]
 fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositive_field() {
     let point = OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD;
@@ -2033,6 +2032,7 @@ fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositi
         format!("roundFloat{{}}({one}, {}, {})", int(53), int(-1)),
         format!("int2Float{{}}({}, {}, {})", int(1), int(53), int(0)),
         format!("maxValueFloat{{}}({}, {})", int(-1), int(11)),
+        format!("minValueFloat{{}}({}, {})", int(53), int(-1)),
     ] {
         assert_reads_beside(
             SCALARS,
@@ -2043,32 +2043,67 @@ fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositi
             Pick::NoValue,
         );
     }
-    let definition = definition(&format!(
-        "{SCALARS}\n{}",
-        go(
-            "go{}()",
-            "doneF",
-            &format!("minValueFloat{{}}({}, {})", int(53), int(-1))
-        )
-    ));
-    for mode in MODES {
-        let result = run(&definition, "go{}()", mode);
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("minValueFloat {mode:?}: {:#?}", result.leaves);
-        };
-        assert!(
-            matches!(
-                &leaf.halt_reason,
+}
+
+/// `minValueFloat` at positive fields, in both modes and taking no reading: binary32 and binary64
+/// step (to the least subnormal, the smallest positive finite value); `p1x1`, whose finite values
+/// are the two zeros, so the text gives no value, is the refusal naming the registry row
+/// float-min-value-off-domain; `p113x15`, which has a value the backend does not compute, is the
+/// refusal naming no row.
+#[test]
+fn min_value_float_names_its_off_domain_row_only_off_the_domain() {
+    let refusal = |precision: i64, exponent_bits: i64| {
+        let definition = definition(&format!(
+            "{SCALARS}\n{}",
+            go(
+                "go{}()",
+                "doneF",
+                &format!(
+                    "minValueFloat{{}}({}, {})",
+                    int(precision),
+                    int(exponent_bits)
+                )
+            )
+        ));
+        MODES.map(|mode| {
+            let result = run(&definition, "go{}()", mode);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("minValueFloat {mode:?}: {:#?}", result.leaves);
+            };
+            assert!(leaf.readings().is_empty(), "minValueFloat {mode:?}");
+            let detail = match &leaf.halt_reason {
                 HaltReason::Simplification(SimplificationError::UnsupportedHook {
                     hook,
-                    reason: UnsupportedHookReason::NotImplemented,
+                    reason: UnsupportedHookReason::ArgumentOutOfRange { detail },
                     ..
-                }) if hook == "FLOAT.minValue"
-            ),
-            "minValueFloat {mode:?}: {:#?}",
-            leaf.halt_reason
-        );
-        assert!(leaf.readings().is_empty(), "minValueFloat {mode:?}");
+                }) if hook == "FLOAT.minValue" => Some(detail.clone()),
+                HaltReason::Simplification(error) => {
+                    panic!("minValueFloat {mode:?}: another error: {error}")
+                }
+                _ => None,
+            };
+            (leaf.depth, detail)
+        })
+    };
+    for [precision, exponent_bits] in [[24, 8], [53, 11]] {
+        for outcome in refusal(precision, exponent_bits) {
+            assert_eq!(
+                outcome,
+                (1, None),
+                "minValueFloat({precision}, {exponent_bits})"
+            );
+        }
+    }
+    for (depth, detail) in refusal(1, 1) {
+        let detail = detail.expect("minValueFloat(1, 1) is refused");
+        assert_eq!(depth, 0, "{detail}");
+        assert!(detail.contains("float-min-value-off-domain"), "{detail}");
+    }
+    for (depth, detail) in refusal(113, 15) {
+        let detail = detail.expect("minValueFloat(113, 15) is refused");
+        assert_eq!(depth, 0, "{detail}");
+        assert!(!detail.contains("float-min-value-off-domain"), "{detail}");
+        assert!(detail.contains("p113x15"), "{detail}");
     }
 }
 

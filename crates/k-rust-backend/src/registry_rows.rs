@@ -72,7 +72,8 @@ pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
 pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
 /// `FLOAT.rem` where the text gives no value.
 pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
-/// `FLOAT.minValue` where the text gives no value.
+/// `FLOAT.minValue` where the text gives no value: at positive fields, the format `p1x1`, whose
+/// finite values are the two zeros (`builtin::float`, `minimum_value`).
 pub const FLOAT_MIN_VALUE_OFF_DOMAIN: &str = "float-min-value-off-domain";
 /// `LIST.fill` at a negative length alone.
 pub const LIST_FILL_NEGATIVE_LENGTH: &str = "list-fill-negative-length";
@@ -638,7 +639,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         FLOAT_MIN_VALUE_OFF_DOMAIN,
         "refuses",
-        "FLOAT.minValue has no evaluator: on values the step is the unsupported-hook refusal, naming this row",
+        "FLOAT.minValue evaluates binary32 and binary64 to the least subnormal; at p1x1, which has no positive finite value, the step is the ArgumentOutOfRange refusal naming this row (float::minimum_value); another format's refusal names no row",
     ),
     row(
         LIST_FILL_NEGATIVE_LENGTH,
@@ -788,7 +789,8 @@ pub fn disposition_problems(
         match Disposition::parse(entry.krust) {
             Ok(Disposition::Refuses)
                 if !REFUSALS.iter().any(|(_, named)| named.contains(&entry.row))
-                    && !LOAD_REFUSALS.contains(&entry.row) =>
+                    && !LOAD_REFUSALS.contains(&entry.row)
+                    && !EVALUATOR_REFUSALS.contains(&entry.row) =>
             {
                 problems.push(DispositionProblem::RefusalNamesNoRow(entry.row.to_owned()));
             }
@@ -878,7 +880,6 @@ const REFUSALS: &[(&str, &[&str])] = &[
         ],
     ),
     ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
-    ("FLOAT.minValue", &[FLOAT_MIN_VALUE_OFF_DOMAIN]),
     (
         "RANGEMAP.",
         &["rangemap-off-domain", RANGEMAP_IMPROPER_RANGE],
@@ -898,6 +899,12 @@ pub const PRIORITY_NOT_A_NUMERAL: &str = "priority-not-a-numeral";
 /// decimal numeral of digits only naming [`PRIORITY_NOT_A_NUMERAL`]
 /// (`rule::AxiomError::PriorityNotANumeral`).
 const LOAD_REFUSALS: &[&str] = &[EQUATION_OWISE_BESIDE_PRIORITY, PRIORITY_NOT_A_NUMERAL];
+
+/// The rows an evaluator's own refusal names, at the off-domain point alone: `minValueFloat` at
+/// `p1x1`, which has no positive finite value, is the `ArgumentOutOfRange` refusal naming
+/// [`FLOAT_MIN_VALUE_OFF_DOMAIN`] (`builtin::float`, `minimum_value`). Unlike [`REFUSALS`], the
+/// refusal at an in-domain argument (a format the backend does not compute) names no row.
+const EVALUATOR_REFUSALS: &[&str] = &[FLOAT_MIN_VALUE_OFF_DOMAIN];
 
 /// The rows the unsupported-hook refusal of `hook` names ([`REFUSALS`]); empty for a hook whose
 /// refusal is about capability alone.
@@ -1151,10 +1158,16 @@ mod tests {
         };
         assert_eq!(refusal_text("LIST.fill", &other), "a detail");
         assert_eq!(refusal_rows("FLOAT.rem"), &[FLOAT_REM_OFF_DOMAIN]);
-        assert_eq!(
-            refusal_rows("FLOAT.minValue"),
-            &[FLOAT_MIN_VALUE_OFF_DOMAIN]
-        );
+        // `minValueFloat` has an evaluator, whose refusal names its row only at the off-domain
+        // point (`EVALUATOR_REFUSALS`), never through the missing-evaluator text.
+        assert!(refusal_rows("FLOAT.minValue").is_empty());
+        let format = UnsupportedHookReason::ArgumentOutOfRange {
+            detail: "this backend does not evaluate FLOAT.minValue to the format p113x15".into(),
+        };
+        assert!(!refusal_text("FLOAT.minValue", &format).contains(FLOAT_MIN_VALUE_OFF_DOMAIN));
+        for name in EVALUATOR_REFUSALS {
+            assert!(is_known_row(name), "{name}");
+        }
         // Every RANGEMAP hook, the unit a value's shape may make refused first included.
         for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.lookup"] {
             assert_eq!(
