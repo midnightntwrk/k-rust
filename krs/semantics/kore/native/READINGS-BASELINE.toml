@@ -90,6 +90,7 @@ strict = false
 "kk:t172-find-out-of-range#no-value" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t172-find-out-of-range#not-found" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t172-find-out-of-range#rest" = { status = "recorded-no-mutation" }
+"kk:t172-find-out-of-range#some-value" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t173-string2base-sign#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t173-string2base-sign#signed" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t174-chr-off-range#no-value" = { status = "uncovered", waits_on = "H24" }
@@ -100,6 +101,7 @@ strict = false
 "kk:t175-replace-negative-count#some-value" = { status = "uncovered", waits_on = "H24" }
 "kk:t176-count-empty-needle#description" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t176-count-empty-needle#letter" = { status = "uncovered", waits_on = "STRSLICE" }
+"kk:t176-count-empty-needle#no-value" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t176-count-empty-needle#rest" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t178-replaceat-end-bound#description" = { status = "uncovered", waits_on = "H24" }
 "kk:t178-replaceat-end-bound#letter" = { status = "uncovered", waits_on = "H24" }
