@@ -1,0 +1,3 @@
+\and{SortGeneratedTopCell{}}(
+  \ceil{SortInt{}, SortGeneratedTopCell{}}(VarX:SortInt{}),
+  \not{SortGeneratedTopCell{}}(\equals{SortInt{}, SortGeneratedTopCell{}}(VarX:SortInt{}, \dv{SortInt{}}("0"))))

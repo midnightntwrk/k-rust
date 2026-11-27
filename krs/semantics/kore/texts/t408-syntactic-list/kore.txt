@@ -1,30 +1,531 @@
-//@ definition.kore:81
-  sort SortIs{} []
-//@ definition.kore:161
-  symbol LblisCons{}(SortInt{}, SortIs{}) : SortIs{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,17,3,74)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/tmp/claude-1000/-home-sebastiengllmt-git-workspaces-starstream-fv-inspirations-midnightntwrk-k-rust/036db84a-195c-4e48-aad9-f84ba6f4a2be/scratchpad/k3/lst.k)"), symbol'Kywd'{}("isCons")]
-//@ definition.kore:175
-  symbol LblisNil{}() : SortIs{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,17,3,74)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/tmp/claude-1000/-home-sebastiengllmt-git-workspaces-starstream-fv-inspirations-midnightntwrk-k-rust/036db84a-195c-4e48-aad9-f84ba6f4a2be/scratchpad/k3/lst.k)"), symbol'Kywd'{}("isNil")]
-//@ definition.kore:206
-  symbol Lbls{}(SortInt{}) : SortSs{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(4,22,4,40)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/tmp/claude-1000/-home-sebastiengllmt-git-workspaces-starstream-fv-inspirations-midnightntwrk-k-rust/036db84a-195c-4e48-aad9-f84ba6f4a2be/scratchpad/k3/lst.k)"), symbol'Kywd'{}("s")]
-//@ definition.kore:221
-  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortIs{}, SortKItem{}} (From:SortIs{}))) [subsort{SortIs{}, SortKItem{}}()] // subsort
-//@ definition.kore:230
-  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortSs{}, SortKItem{}} (From:SortSs{}))) [subsort{SortSs{}, SortKItem{}}()] // subsort
-//@ definition.kore:234
-  axiom{R} \exists{R} (Val:SortSs{}, \equals{SortSs{}, R} (Val:SortSs{}, inj{SortIs{}, SortSs{}} (From:SortIs{}))) [subsort{SortIs{}, SortSs{}}()] // subsort
-//@ definition.kore:299
-  axiom{R} \exists{R} (Val:SortIs{}, \equals{SortIs{}, R} (Val:SortIs{}, LblisCons{}(K0:SortInt{}, K1:SortIs{}))) [functional{}()] // functional
-//@ definition.kore:300
-  axiom{}\implies{SortIs{}} (\and{SortIs{}} (LblisCons{}(X0:SortInt{}, X1:SortIs{}), LblisCons{}(Y0:SortInt{}, Y1:SortIs{})), LblisCons{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}), \and{SortIs{}} (X1:SortIs{}, Y1:SortIs{}))) [constructor{}()] // no confusion same constructor
-//@ definition.kore:301
-  axiom{}\not{SortIs{}} (\and{SortIs{}} (LblisCons{}(X0:SortInt{}, X1:SortIs{}), LblisNil{}())) [constructor{}()] // no confusion different constructors
-//@ definition.kore:315
-  axiom{R} \exists{R} (Val:SortIs{}, \equals{SortIs{}, R} (Val:SortIs{}, LblisNil{}())) [functional{}()] // functional
-//@ definition.kore:327
-  axiom{R} \exists{R} (Val:SortSs{}, \equals{SortSs{}, R} (Val:SortSs{}, Lbls{}(K0:SortInt{}))) [functional{}()] // functional
-//@ definition.kore:328
-  axiom{}\implies{SortSs{}} (\and{SortSs{}} (Lbls{}(X0:SortInt{}), Lbls{}(Y0:SortInt{})), Lbls{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
-//@ definition.kore:340
-  axiom{} \or{SortIs{}} (\exists{SortIs{}} (X0:SortInt{}, \exists{SortIs{}} (X1:SortIs{}, LblisCons{}(X0:SortInt{}, X1:SortIs{}))), LblisNil{}(), \bottom{SortIs{}}()) [constructor{}()] // no junk
-//@ definition.kore:345
-  axiom{} \or{SortSs{}} (\exists{SortSs{}} (X0:SortInt{}, Lbls{}(X0:SortInt{})), \exists{SortSs{}} (Val:SortIs{}, inj{SortIs{}, SortSs{}} (Val:SortIs{})), \bottom{SortSs{}}()) [constructor{}()] // no junk
+//@ 3
+sort SortSs{} []
+//@ 12
+sort SortIs{} []
+//@ 90
+symbol LblisCons{}(SortInt{}, SortIs{}) : SortIs{}
+[constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("isCons")]
+//@ 96
+symbol LblisIs{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 104
+symbol LblisNil{}() : SortIs{}
+[constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("isNil")]
+//@ 106
+symbol LblisSs{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 123
+symbol Lblproject'Coln'Is{}(SortK{}) : SortIs{} [function{}()]
+//@ 131
+symbol Lblproject'Coln'Ss{}(SortK{}) : SortSs{} [function{}()]
+//@ 135
+symbol Lbls{}(SortInt{}) : SortSs{}
+[constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("s")]
+//@ 148
+axiom{R}
+  \exists{R}(
+    Val:SortKItem{},
+    \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortIs{}, SortKItem{}}(From:SortIs{}))
+  )
+  [subsort{SortIs{}, SortKItem{}}()]
+//@ 157
+axiom{R}
+  \exists{R}(
+    Val:SortKItem{},
+    \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortSs{}, SortKItem{}}(From:SortSs{}))
+  )
+  [subsort{SortSs{}, SortKItem{}}()]
+//@ 161
+axiom{R}
+  \exists{R}(
+    Val:SortSs{},
+    \equals{SortSs{}, R}(Val:SortSs{}, inj{SortIs{}, SortSs{}}(From:SortIs{}))
+  )
+  [subsort{SortIs{}, SortSs{}}()]
+//@ 180
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(Val:SortInt{}, Lbl'UndsAnd-'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 181
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(Val:SortInt{}, Lbl'UndsStar'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 182
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(Val:SortInt{}, Lbl'UndsPlus'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 183
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(Val:SortInt{}, Lbl'Unds'-Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 185
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'Unds-LT-Eqls'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 188
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'Unds-LT-'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 189
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(
+      Val:SortBool{},
+      Lbl'UndsEqlsSlshEqls'Bool'Unds'{}(K0:SortBool{}, K1:SortBool{})
+    )
+  )
+  [functional{}()]
+//@ 190
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(
+      Val:SortBool{},
+      Lbl'UndsEqlsSlshEqls'Int'Unds'{}(K0:SortInt{}, K1:SortInt{})
+    )
+  )
+  [functional{}()]
+//@ 191
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'UndsEqlsSlshEqls'K'Unds'{}(K0:SortK{}, K1:SortK{}))
+  )
+  [functional{}()]
+//@ 192
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(
+      Val:SortBool{},
+      Lbl'UndsEqlsEqls'Bool'Unds'{}(K0:SortBool{}, K1:SortBool{})
+    )
+  )
+  [functional{}()]
+//@ 193
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'UndsEqlsEqls'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 194
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'UndsEqlsEqls'K'Unds'{}(K0:SortK{}, K1:SortK{}))
+  )
+  [functional{}()]
+//@ 195
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'Unds-GT-Eqls'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 196
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'Unds-GT-'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 209
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'Unds'andBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))
+  )
+  [functional{}()]
+//@ 210
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(
+      Val:SortBool{},
+      Lbl'Unds'andThenBool'Unds'{}(K0:SortBool{}, K1:SortBool{})
+    )
+  )
+  [functional{}()]
+//@ 211
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(
+      Val:SortBool{},
+      Lbl'Unds'impliesBool'Unds'{}(K0:SortBool{}, K1:SortBool{})
+    )
+  )
+  [functional{}()]
+//@ 214
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'Unds'orBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))
+  )
+  [functional{}()]
+//@ 215
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(
+      Val:SortBool{},
+      Lbl'Unds'orElseBool'Unds'{}(K0:SortBool{}, K1:SortBool{})
+    )
+  )
+  [functional{}()]
+//@ 216
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, Lbl'Unds'xorBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))
+  )
+  [functional{}()]
+//@ 217
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(Val:SortInt{}, Lbl'Unds'xorInt'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 219
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(Val:SortInt{}, Lbl'UndsPipe'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))
+  )
+  [functional{}()]
+//@ 221
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(
+      Val:SortInt{},
+      LblabsInt'LParUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int{}(K0:SortInt{})
+    )
+  )
+  [functional{}()]
+//@ 222
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(
+      Val:SortInt{},
+      LblfreshInt'LParUndsRParUnds'INT'Unds'Int'Unds'Int{}(K0:SortInt{})
+    )
+  )
+  [functional{}()]
+//@ 226
+axiom{R}
+  \exists{R}(
+    Val:SortIs{},
+    \equals{SortIs{}, R}(Val:SortIs{}, LblisCons{}(K0:SortInt{}, K1:SortIs{}))
+  )
+  [functional{}()]
+//@ 227
+axiom{}
+  \implies{SortIs{}}(
+    \and{SortIs{}}(LblisCons{}(X0:SortInt{}, X1:SortIs{}), LblisCons{}(Y0:SortInt{}, Y1:SortIs{})),
+    LblisCons{}(
+      \and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}),
+      \and{SortIs{}}(X1:SortIs{}, Y1:SortIs{})
+    )
+  )
+  [constructor{}()]
+//@ 228
+axiom{}
+  \not{SortIs{}}(\and{SortIs{}}(LblisCons{}(X0:SortInt{}, X1:SortIs{}), LblisNil{}()))
+  [constructor{}()]
+//@ 234
+axiom{R}
+  \exists{R}(Val:SortBool{}, \equals{SortBool{}, R}(Val:SortBool{}, LblisIs{}(K0:SortK{})))
+  [functional{}()]
+//@ 242
+axiom{R} \exists{R}(Val:SortIs{}, \equals{SortIs{}, R}(Val:SortIs{}, LblisNil{}())) [functional{}()]
+//@ 244
+axiom{R}
+  \exists{R}(Val:SortBool{}, \equals{SortBool{}, R}(Val:SortBool{}, LblisSs{}(K0:SortK{})))
+  [functional{}()]
+//@ 245
+axiom{R, SortSort}
+  \exists{R}(
+    Val:SortSort,
+    \equals{SortSort, R}(Val:SortSort, Lblite{SortSort}(K0:SortBool{}, K1:SortSort, K2:SortSort))
+  )
+  [functional{}()]
+//@ 247
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(
+      Val:SortInt{},
+      LblmaxInt'LParUndsCommUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int'Unds'Int{}(
+        K0:SortInt{},
+        K1:SortInt{}
+      )
+    )
+  )
+  [functional{}()]
+//@ 248
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(
+      Val:SortInt{},
+      LblminInt'LParUndsCommUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int'Unds'Int{}(
+        K0:SortInt{},
+        K1:SortInt{}
+      )
+    )
+  )
+  [functional{}()]
+//@ 251
+axiom{R}
+  \exists{R}(
+    Val:SortBool{},
+    \equals{SortBool{}, R}(Val:SortBool{}, LblnotBool'Unds'{}(K0:SortBool{}))
+  )
+  [functional{}()]
+//@ 254
+axiom{R}
+  \exists{R}(Val:SortSs{}, \equals{SortSs{}, R}(Val:SortSs{}, Lbls{}(K0:SortInt{})))
+  [functional{}()]
+//@ 255
+axiom{}
+  \implies{SortSs{}}(
+    \and{SortSs{}}(Lbls{}(X0:SortInt{}), Lbls{}(Y0:SortInt{})),
+    Lbls{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))
+  )
+  [constructor{}()]
+//@ 260
+axiom{R}
+  \exists{R}(
+    Val:SortInt{},
+    \equals{SortInt{}, R}(Val:SortInt{}, Lbl'Tild'Int'Unds'{}(K0:SortInt{}))
+  )
+  [functional{}()]
+//@ 267
+axiom{}
+  \or{SortIs{}}(
+    \exists{SortIs{}}(
+      X0:SortInt{},
+      \exists{SortIs{}}(X1:SortIs{}, LblisCons{}(X0:SortInt{}, X1:SortIs{}))
+    ),
+    LblisNil{}(),
+    \bottom{SortIs{}}()
+  )
+  [constructor{}()]
+//@ 271
+axiom{}
+  \or{SortKItem{}}(
+    \exists{SortKItem{}}(Val:SortBool{}, inj{SortBool{}, SortKItem{}}(Val:SortBool{})),
+    \exists{SortKItem{}}(
+      Val:SortGeneratedCounterCell{},
+      inj{SortGeneratedCounterCell{}, SortKItem{}}(Val:SortGeneratedCounterCell{})
+    ),
+    \exists{SortKItem{}}(
+      Val:SortGeneratedCounterCellOpt{},
+      inj{SortGeneratedCounterCellOpt{}, SortKItem{}}(Val:SortGeneratedCounterCellOpt{})
+    ),
+    \exists{SortKItem{}}(
+      Val:SortGeneratedTopCell{},
+      inj{SortGeneratedTopCell{}, SortKItem{}}(Val:SortGeneratedTopCell{})
+    ),
+    \exists{SortKItem{}}(
+      Val:SortGeneratedTopCellFragment{},
+      inj{SortGeneratedTopCellFragment{}, SortKItem{}}(Val:SortGeneratedTopCellFragment{})
+    ),
+    \exists{SortKItem{}}(Val:SortInt{}, inj{SortInt{}, SortKItem{}}(Val:SortInt{})),
+    \exists{SortKItem{}}(Val:SortIs{}, inj{SortIs{}, SortKItem{}}(Val:SortIs{})),
+    \exists{SortKItem{}}(Val:SortKCell{}, inj{SortKCell{}, SortKItem{}}(Val:SortKCell{})),
+    \exists{SortKItem{}}(Val:SortKCellOpt{}, inj{SortKCellOpt{}, SortKItem{}}(Val:SortKCellOpt{})),
+    \exists{SortKItem{}}(
+      Val:SortKConfigVar{},
+      inj{SortKConfigVar{}, SortKItem{}}(Val:SortKConfigVar{})
+    ),
+    \exists{SortKItem{}}(Val:SortList{}, inj{SortList{}, SortKItem{}}(Val:SortList{})),
+    \exists{SortKItem{}}(Val:SortMap{}, inj{SortMap{}, SortKItem{}}(Val:SortMap{})),
+    \exists{SortKItem{}}(Val:SortSet{}, inj{SortSet{}, SortKItem{}}(Val:SortSet{})),
+    \exists{SortKItem{}}(Val:SortSs{}, inj{SortSs{}, SortKItem{}}(Val:SortSs{})),
+    \bottom{SortKItem{}}()
+  )
+  [constructor{}()]
+//@ 272
+axiom{}
+  \or{SortSs{}}(
+    \exists{SortSs{}}(X0:SortInt{}, Lbls{}(X0:SortInt{})),
+    \exists{SortSs{}}(Val:SortIs{}, inj{SortIs{}, SortSs{}}(Val:SortIs{})),
+    \bottom{SortSs{}}()
+  )
+  [constructor{}()]
+//@ 372
+axiom{R}
+  \implies{R}(
+    \and{R}(
+      \not{R}(
+        \or{R}(
+          \exists{R}(
+            Var'Unds'Gen0:SortIs{},
+            \and{R}(
+              \top{R}(),
+              \and{R}(
+                \in{SortK{}, R}(
+                  X0:SortK{},
+                  kseq{}(inj{SortIs{}, SortKItem{}}(Var'Unds'Gen0:SortIs{}), dotk{}())
+                ),
+                \top{R}()
+              )
+            )
+          ),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(\top{R}(), \and{R}(\in{SortK{}, R}(X0:SortK{}, VarK:SortK{}), \top{R}()))
+    ),
+    \equals{SortBool{}, R}(
+      LblisIs{}(X0:SortK{}),
+      \and{SortBool{}}(\dv{SortBool{}}("false"), \top{SortBool{}}())
+    )
+  )
+  [UNIQUE'Unds'ID{}("97cc4739801225adc006afb3a83265f8a72f06e14e6c0745bb04e74a59c55b66"), owise{}()]
+//@ 373
+axiom{R}
+  \implies{R}(
+    \and{R}(
+      \top{R}(),
+      \and{R}(
+        \in{SortK{}, R}(X0:SortK{}, kseq{}(inj{SortIs{}, SortKItem{}}(VarIs:SortIs{}), dotk{}())),
+        \top{R}()
+      )
+    ),
+    \equals{SortBool{}, R}(
+      LblisIs{}(X0:SortK{}),
+      \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}())
+    )
+  )
+  [UNIQUE'Unds'ID{}("4a6db68a73e7b9a524770319f2aad37eb79a2064bcf4eaa5057d995b403deab3")]
+//@ 389
+axiom{R}
+  \implies{R}(
+    \and{R}(
+      \not{R}(
+        \or{R}(
+          \exists{R}(
+            Var'Unds'Gen0:SortSs{},
+            \and{R}(
+              \top{R}(),
+              \and{R}(
+                \in{SortK{}, R}(
+                  X0:SortK{},
+                  kseq{}(inj{SortSs{}, SortKItem{}}(Var'Unds'Gen0:SortSs{}), dotk{}())
+                ),
+                \top{R}()
+              )
+            )
+          ),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(\top{R}(), \and{R}(\in{SortK{}, R}(X0:SortK{}, VarK:SortK{}), \top{R}()))
+    ),
+    \equals{SortBool{}, R}(
+      LblisSs{}(X0:SortK{}),
+      \and{SortBool{}}(\dv{SortBool{}}("false"), \top{SortBool{}}())
+    )
+  )
+  [UNIQUE'Unds'ID{}("ef9e2485cc33f213660f139761831fe9c264922301ce6db9a660df4a3b37dbe6"), owise{}()]
+//@ 390
+axiom{R}
+  \implies{R}(
+    \and{R}(
+      \top{R}(),
+      \and{R}(
+        \in{SortK{}, R}(X0:SortK{}, kseq{}(inj{SortSs{}, SortKItem{}}(VarSs:SortSs{}), dotk{}())),
+        \top{R}()
+      )
+    ),
+    \equals{SortBool{}, R}(
+      LblisSs{}(X0:SortK{}),
+      \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}())
+    )
+  )
+  [UNIQUE'Unds'ID{}("6f329fdcdc4797c89d7408e72bb918f18bb7928069c6457cddd2e860c08e4145")]
+//@ 403
+axiom{R}
+  \implies{R}(
+    \and{R}(
+      \top{R}(),
+      \and{R}(
+        \in{SortK{}, R}(X0:SortK{}, kseq{}(inj{SortIs{}, SortKItem{}}(VarK:SortIs{}), dotk{}())),
+        \top{R}()
+      )
+    ),
+    \equals{SortIs{}, R}(
+      Lblproject'Coln'Is{}(X0:SortK{}),
+      \and{SortIs{}}(VarK:SortIs{}, \top{SortIs{}}())
+    )
+  )
+  [UNIQUE'Unds'ID{}("6354aeb66d66127ae1d90f11ae1a979cee6b5f9cba2d5e72a0ce52e00199d782")]
+//@ 411
+axiom{R}
+  \implies{R}(
+    \and{R}(
+      \top{R}(),
+      \and{R}(
+        \in{SortK{}, R}(X0:SortK{}, kseq{}(inj{SortSs{}, SortKItem{}}(VarK:SortSs{}), dotk{}())),
+        \top{R}()
+      )
+    ),
+    \equals{SortSs{}, R}(
+      Lblproject'Coln'Ss{}(X0:SortK{}),
+      \and{SortSs{}}(VarK:SortSs{}, \top{SortSs{}}())
+    )
+  )
+  [UNIQUE'Unds'ID{}("a781187980547eb80cc2c3ba599a1c954f175ecfe7af45461ec6d7fb5ca48dec")]
+//@ 414
+axiom{R, Q0}
+  \implies{R}(
+    \top{R}(),
+    \equals{Q0, R}(
+      \ceil{SortMap{}, Q0}(
+        Lbl'Unds'Map'Unds'{}(
+          Lbl'UndsPipe'-'-GT-Unds'{}(@VarK0:SortKItem{}, @VarK1:SortKItem{}),
+          @VarRest:SortMap{}
+        )
+      ),
+      \and{Q0}(
+        \and{Q0}(
+          \equals{SortBool{}, Q0}(
+            Lbl'Unds'in'Unds'keys'LParUndsRParUnds'MAP'Unds'Bool'Unds'KItem'Unds'Map{}(
+              @VarK0:SortKItem{},
+              @VarRest:SortMap{}
+            ),
+            \dv{SortBool{}}("false")
+          ),
+          \and{Q0}(\top{Q0}(), \ceil{SortKItem{}, Q0}(@VarK1:SortKItem{}))
+        ),
+        \top{Q0}()
+      )
+    )
+  )
+  [
+    UNIQUE'Unds'ID{}("c3ef047673d1123119fa107febfbe8f250dbfbcfa1df4d2f44d28ce4e740e233"),
+    simplification{}("")
+  ]

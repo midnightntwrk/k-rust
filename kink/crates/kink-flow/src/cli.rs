@@ -896,7 +896,7 @@ const ADMIT_OPTIONS: &[VerbOption] = &[
     option(
         "--compare",
         "also run every [[implementation]] of the flow on each admitted candidate, as compare runs \
-         it on a case: its rows and pair verdicts; a difference is an answer, not a finding",
+         it on a case: its rows and check rows; a difference is an answer, not a finding",
     ),
     option(
         "--progress",
@@ -3602,8 +3602,9 @@ pub fn check_mutations_document(
 }
 
 /// `check`'s `document` and `status` with the flow's `implementations`, each `ok` or refused as
-/// `compare` refuses it ([`crate::check::implementations_checked`]), a refused one joining the
-/// status as a question that cannot be asked; a flow that declares none gives them unchanged.
+/// `compare` refuses it ([`crate::check::implementations_checked`]), and its `checks` likewise
+/// ([`crate::check::checks_checked`]), a refused one joining the status as a question that cannot
+/// be asked; a flow that declares neither gives them unchanged.
 fn with_implementations(
     manifest: &FlowManifest,
     front: &FrontEnd<'_>,
@@ -3612,11 +3613,16 @@ fn with_implementations(
     let vocabulary = front
         .implementations
         .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary);
-    let Some(entries) = crate::check::implementations_checked(manifest, vocabulary) else {
-        return (document, status);
-    };
-    let status = exit_join(status, crate::check::implementations_status(Some(&entries)));
-    document["implementations"] = entries;
+    let mut status = status;
+    if let Some(entries) = crate::check::implementations_checked(manifest, vocabulary) {
+        status = exit_join(status, crate::check::implementations_status(Some(&entries)));
+        document["implementations"] = entries;
+    }
+    // Each `[[check]]`, `ok` or refused as `compare` refuses it (stage `check`).
+    if let Some(entries) = crate::check::checks_checked(manifest, vocabulary) {
+        status = exit_join(status, crate::check::implementations_status(Some(&entries)));
+        document["checks"] = entries;
+    }
     (document, status)
 }
 

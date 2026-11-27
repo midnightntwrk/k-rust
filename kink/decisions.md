@@ -194,7 +194,7 @@ A proposal to change an entry must answer the entry's reasons and meet its reope
      A matcher answers a wider question, whether some instance of a pattern is the end modulo the definition's equations, and answering it needs search, solver answers and a definition-wide premise list; for two ground terms none of that is asked.
   2. *An answer states a value.*
      A comparison that evaluated an answer's function before comparing would credit an implementation for a term it did not compute: `1 +Int 2` is not the answer `3`.
-     Evaluating only one side also made the comparison depend on which side was the pattern, which a pair had to repair by asking both orders.
+     Evaluating only one side also made the comparison depend on which side was the pattern, which the comparison of two answers had to repair by asking both orders.
   3. *One canonical form.* A second form written in kink could disagree with k-rust's, and every kink comparison would then rest on two.
   Measured before the change (k-rust `9a2f08c0a8`, kink-flow's portable profile, the `--locked` runs reproducing their locks): on every committed K-flow corpus 178 ground comparisons and 39 reason judgements gave the same verdict canonically as by the matcher, one of them only because `order_collections` orders a SET the two legs wrote in different orders; 0 verdicts moved.
   Rejected: comparing ground terms with raw `==` (that SET comparison would have moved); keeping the matcher for ground ends (reason 1); a function in an answer as `undecided` (reason 2).

@@ -61,13 +61,14 @@
 //! entry, the lock and an `accepts` snapshot hold, has the answer's term in its canonical form as
 //! kink prints it.
 //!
-//! # Pairs
+//! # Two answers
 //!
-//! Two implementations a pair compares (`agrees_with`, `crate::compare::claims`) are compared by
+//! Two implementations a check compares (`[[check]]`, `crate::compare::claims`) are compared by
 //! the same readings. A compared cell's two texts are each read as above, and the two ground
 //! contents compared by their canonical forms ([`EndMatcher::match_reading`]), neither evaluated:
 //! one where the canonical forms are one term, different where they are not or where either
-//! applies a function (`unevaluated`, naming the leg). The comparison does not depend on which
+//! applies a function (`unevaluated`, naming the answer, the first or the second, as the
+//! difference's `first` and `second` do). The comparison does not depend on which
 //! answer is first. A view without `compare` compares the cells both answers state. Two refusals
 //! agree where they name one refused end and, where both state a reason, the two reasons, each
 //! read as above, have one canonical form; they differ where the ends differ, the reasons are two
@@ -83,8 +84,8 @@ use serde_json::{Map, Value, json};
 
 use crate::admit::{AdmittedSpec, InputFiles};
 use crate::compare::{
-    AnswerRefusals, AnswersQuestion, Distance, EndsJudged, EndsQuestion, Judged, NotCompared,
-    PAIR_DIFFERENCE_FORMAT, Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion,
+    ANSWERS_DIFFERENCE_FORMAT, AnswerRefusals, AnswersQuestion, Distance, EndsJudged, EndsQuestion,
+    Judged, NotCompared, Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion,
     UNSUPPORTED_FRONT_END, Vocabulary,
 };
 use crate::declared_ends::{KEnds, ReasonReading};
@@ -334,8 +335,8 @@ impl<'m> OwnVocabulary<'m> {
     /// Two reasons compared as ground terms (module documentation, "Refusals"): a function
     /// either applies makes them two, `unevaluated f in <leg>` (`legs` names the left's leg and
     /// the right's); else they are one where their canonical forms ([`EndMatcher::canonical`])
-    /// are one term, and two, each printed, where they are not. The definition's refusal and a
-    /// pair's two refusals are judged by it alike.
+    /// are one term, and two, each printed, where they are not. The definition's refusal and two
+    /// answers' refusals are judged by it alike.
     fn judge_reasons(
         &self,
         left: &Pattern,
@@ -644,8 +645,8 @@ impl Vocabulary for OwnVocabulary<'_> {
     }
 
     /// The view's cells of two answers, each answer's text read as [`Self::compare`] reads it,
-    /// the first's reading matched against the second's content as against an end
-    /// ([`EndMatcher::match_reading`]; module documentation, "Pairs"). A view without
+    /// and the two ground readings compared by their canonical forms, neither evaluated
+    /// ([`EndMatcher::match_reading`]; module documentation, "Two answers"). A view without
     /// `compare` compares the cells both answers state.
     fn compare_answers(&self, question: &AnswersQuestion<'_>) -> Result<Judged, String> {
         let object = |cells: &Value| {
@@ -690,8 +691,8 @@ impl Vocabulary for OwnVocabulary<'_> {
                         *cell,
                         texts,
                         matched.unevaluated_reason(|side| match side {
-                            Side::Pattern => "the implementation's answer",
-                            Side::End => "the `agrees_with` answer",
+                            Side::Pattern => "the first answer",
+                            Side::End => "the second answer",
                         }),
                     )),
                     Matched::Undecided(cause) => {
@@ -711,11 +712,11 @@ impl Vocabulary for OwnVocabulary<'_> {
                 (Some((cell, [first, second], unevaluated)), _) => Judged::Different {
                     difference: {
                         let mut difference = json!({
-                            "format": PAIR_DIFFERENCE_FORMAT,
+                            "format": ANSWERS_DIFFERENCE_FORMAT,
                             "at": "cell",
                             "cell": cell,
-                            "implementation": one_line(first),
-                            "agrees_with": one_line(second),
+                            "first": one_line(first),
+                            "second": one_line(second),
                         });
                         if let Some(reason) = unevaluated {
                             difference["unevaluated"] = json!(reason);
@@ -745,10 +746,10 @@ impl Vocabulary for OwnVocabulary<'_> {
         let end = first["end"].as_str().unwrap_or_default();
         if first["end"] != second["end"] {
             return Ok(RefusalJudged::Different(json!({
-                "format": PAIR_DIFFERENCE_FORMAT,
+                "format": ANSWERS_DIFFERENCE_FORMAT,
                 "at": "refused",
-                "implementation": first,
-                "agrees_with": second,
+                "first": first,
+                "second": second,
             })));
         }
         fn reason(refused: &Value) -> Option<&str> {
@@ -764,18 +765,14 @@ impl Vocabulary for OwnVocabulary<'_> {
         };
         let (left, right) = (term(left)?, term(right)?);
         Ok(
-            match self.judge_reasons(
-                &left,
-                &right,
-                ["the implementation's answer", "the `agrees_with` answer"],
-            )? {
+            match self.judge_reasons(&left, &right, ["the first answer", "the second answer"])? {
                 Reasons::One => RefusalJudged::Agree,
                 Reasons::Two(first, second, unevaluated) => {
                     let mut difference = json!({
-                        "format": PAIR_DIFFERENCE_FORMAT,
+                        "format": ANSWERS_DIFFERENCE_FORMAT,
                         "at": "refused",
-                        "implementation": {"end": end, "reason": first},
-                        "agrees_with": {"end": end, "reason": second},
+                        "first": {"end": end, "reason": first},
+                        "second": {"end": end, "reason": second},
                     });
                     if let Some(reason) = unevaluated {
                         difference["unevaluated"] = json!(reason);
