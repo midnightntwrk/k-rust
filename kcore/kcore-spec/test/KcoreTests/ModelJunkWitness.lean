@@ -14,6 +14,7 @@
   model whose sorts hold the values. The decidable facts are kernel decisions.
 -/
 import KcoreSpec.FaithfulSound
+import KcoreSpec.ModelHas
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -188,6 +189,20 @@ theorem hyp : Hyp c := by
     · refine (matchIndependent_iff_noExs rfl).mpr ?_
       intro vs σ σ' _ _ _ _ _ _ _
       exact .inl ⟨rfl, rfl, rfl, rfl, fun i hi => (by simp [cl2, varOccs] at hi), fun t ht => (by simp [cl2] at ht)⟩
+
+section
+
+set_option maxHeartbeats 1000000
+
+theorem hypModel : Model.HypModel c :=
+  ⟨hyp, ⟨okAll, srReady, namesNumbered, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, inferInstance⟩, by decide +kernel, by decide +kernel, idsOK, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+
+theorem has_model : ∃ (M : Type) (_ : Inhabited M) (I : ML.Interpretation KoreAML.Sym M), I ⊧ᴵP (Γ c ∪ Γstep c) :=
+  Model.has_model hypModel (Semantics.rulesTop_of_isTop (by decide +kernel)) (openLaws_of_plain (by decide +kernel))
+
+end
 
 end JunkWitness
 

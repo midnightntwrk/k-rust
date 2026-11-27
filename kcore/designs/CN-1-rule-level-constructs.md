@@ -56,7 +56,7 @@ Stated explicitly, as the brief asks. With `Γ` holding the text's sentence, no 
 1. Old `SoundC`, second conjunct: `∀ x y, Step c x y → Γ c ⊧ (den x ⇒ •den y)`. Text `rule c() => d(?Z:Bool)`. `Step x d(true)` and `Step x d(false)`. The value model with the transition "c to d(true) only" satisfies `Γ ∪ Γstep` (the sentence asks for one successor in `∃Z. d(Z)`); in it `den c ⇒ •den d(false)` fails. If `Step` instead gave no successor, old `CompleteC` (`den x ⇒ ◦⊥`) fails in every model.
 2. Old `CompleteC`: `den x ⇒ ◦ ⋁_{y ∈ ref x} den y`. Text `rule c() => d(?Z:Int) ensures ?Z ==Int 3`. `Step`'s successors are `[d(3)]`, `StepIs c ref` holds with that list. A model of `Γ ∪ Γstep` with one more element j in `⟦Int⟧`, `j ==Int 3` true (the graph of `==Int` is stated at values only), and successor `d(j)` satisfies the sentence and the closure; `den x ⇒ ◦ den d(3)` fails. Without an `ensures` and at an infinite sort the old text is true only because `StepIs` has no finite `ref`: vacuous.
 
-To run (two witness files in the manner of `ModelPrioTextWitness.lean`): `theorem old_sound_false : ∃ c, c.coreOK = true ∧ FnHyp c ∧ ∃ x y, Step c x y ∧ ¬ (Γ c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))` on the first text; the second needs a non-standard model, so it is the costlier witness and may be left as the argument above if the first is kernel-checked.
+To run (two witness files in the manner of `test/KcoreTests/ModelPrioTextWitness.lean`): `theorem old_sound_false : ∃ c, c.coreOK = true ∧ FnHyp c ∧ ∃ x y, Step c x y ∧ ¬ (Γ c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))` on the first text; the second needs a non-standard model, so it is the costlier witness and may be left as the argument above if the first is kernel-checked.
 
 ### 1.4 Lean change
 

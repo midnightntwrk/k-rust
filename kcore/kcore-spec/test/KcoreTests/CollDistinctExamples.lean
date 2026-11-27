@@ -1,3 +1,5 @@
+import KcoreSpec.Spec
+
 /-
   kk:t34-collection-values `[ruling.kore]` (2)(c), written as a schema over n and m (lane L23).
 
@@ -7,7 +9,7 @@
   collection of the semantics, a `CollSig` (`CollDistinctModel.collDistinctModel`, with the image
   `CollDistinctImage.collDistinctImage`). It is not yet linked to `collAts`: no lemma says that a
   `CollAt` of the text is read as a `CollSig` (ticket coll-text-link, which is open for (a) and
-  (b) alike). This file keeps the ruling's words and the tests of the forms.
+  (b) alike). This file checks the forms.
 
   The ruling's words (krs/semantics/kore/texts/t34-collection-values/entry.toml:50, 53):
   "Write T0 for UNIT{}(), and Tn(E1, ..., En) for CONCAT{}(ELEM{}(E1:SortKItem{}), T(n-1)(E2, ...,
@@ -26,8 +28,6 @@
   often written. P is a predicate, so the sentence states that the two terms have no element in
   common unless they are one collection. An infinite schema, one sentence for each n and m".
 -/
-import KcoreSpec.Spec
-
 set_option autoImplicit false
 
 namespace KCore.Spec

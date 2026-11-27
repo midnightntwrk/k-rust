@@ -12,7 +12,7 @@
   else of `coreOK` reads it. The decidable facts are kernel decisions.
 -/
 import KcoreSpec.Sound
-import KcoreSpec.ModelUndefRhsWitness
+import KcoreSpec.WitnessCells
 
 set_option autoImplicit false
 set_option maxRecDepth 100000

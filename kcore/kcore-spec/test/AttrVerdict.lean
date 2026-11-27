@@ -148,7 +148,8 @@ example : AttrKeyE2.ofName? "symbol'Kywd'" = some .symbol := by decide +kernel
 example : AttrKeyE2.ofName? "symbol" = none := by decide +kernel
 example : AttrKeyE2.ofName? "subsort" = none := by decide +kernel
 
--- a key at a class with no row: the row at class `any`, else refused
+-- The heating and cooling rules copy the production attributes (c3-strict-result/kore.txt:283, format).
+-- A key at a class with no row: the row at class `any`, else refused
 example : attrVerdict .rule .uniqueId = .read := rfl
 example : attrVerdict .rule .format = .inert printedForm := rfl
 example : attrVerdict .rule .uniqueId = .read ∧ attrVerdict .equation .symbolOverload = .read := ⟨rfl, rfl⟩
@@ -184,6 +185,7 @@ theorem equation_refusals : AttrKeyE2.all.all (fun k => !isRefused (attrVerdict 
 theorem rule_read : verdictKeys .rule isRead =
     ["label", "org'Stop'kframework'Stop'attributes'Stop'Location", "org'Stop'kframework'Stop'attributes'Stop'Source",
      "owise", "priority", "UNIQUE'Unds'ID"] := by decide +kernel
+-- kompile writes preserves-definedness on the rule axiom (e2-rule/kore.txt:193-199).
 theorem rule_inert : verdictKeys .rule isInert =
     ["colors", "comm", "concrete", "cool", "cool-like", "format", "preserves-definedness", "symbol'Kywd'", "symbolic"] := by
   decide +kernel
@@ -260,7 +262,8 @@ example : (attrFault? .simplification .outsideE2 [KoreAML.attrStr "simplificatio
     attrFault? .simplification .outsideE2 [KoreAML.attrStr "simplification" "", KoreAML.attr "concrete",
       KoreAML.attrStr "label" "l"] = none := by decide +kernel
 
--- a symbol declaration (`symAttrFault?`): `assoc` and `comm` on a function's declaration are
+-- Function declarations in e2-fn-assoc/kore.txt:4, 62 and c3-fn-comm/kore.txt:4 carry neither law key.
+-- A symbol declaration (`symAttrFault?`): `assoc` and `comm` on a function's declaration are
 -- refused attrOutsideE2 (kompile writes neither there), on another symbol's openGenerator as the
 -- verdict gives; the other keys as `attrFault?` at class symbol
 example : (symAttrFault? [KoreAML.attr "function", KoreAML.attr "assoc"]).map (·.1) = some .attrOutsideE2 ∧
