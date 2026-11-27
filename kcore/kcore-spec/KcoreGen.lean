@@ -4150,6 +4150,12 @@ private partial def startData (c : Semantics) : Term → Except String GroundTer
     throw s!"the start requires the non-constructor {c.symName f}"
   | _ => throw "the start is not a ground constructor pattern"
 
+private def startValue (c : Semantics) (p : Kore.Pattern) : Except String (GroundTerm × Srt) := do
+  let (t, _) ← (Parse.term (namesOf c) [] p).mapError fun f => s!"{f.reason.name} ({f.detail})"
+  let v ← startData c t
+  let some sort := c.sortOf v | throw "ill-sorted data in the start"
+  return (v, sort)
+
 private def initializerEq (eqs : List Parse.RawEqn) (name : String) : Except String Parse.RawEqn := do
   let equations := eqs.filter (·.fn == name)
   let [e] := equations | throw s!"initializer {name} has {equations.length} equations"
@@ -4191,6 +4197,11 @@ private partial def unfoldStart (c : Semantics) (inits : List String) (eqs : Lis
     let e ← initializerEq eqs name
     let some xs := Parse.distinctEVars? e.pats | throw s!"initializer {name} needs distinct variable arguments"
     unless ss.isEmpty && xs.length == args.length do throw s!"initializer {name} argument mismatch"
+    -- Even a formal that does not occur in the RHS ranges over elements of its sort.
+    -- Discarding an argument whose value would require evaluation could invent a start.
+    for (x, arg) in xs.zip args do
+      let (_, s) ← startValue c arg
+      unless decide (srtOf c s = x.sort) do throw s!"ill-sorted argument of initializer {name}"
     unfoldStart c inits eqs map pgm sort canProject (xs.zip args) (name :: stack) e.rhs
   | _ => throw "unsupported pattern in an initializer"
 
@@ -4237,8 +4248,7 @@ private def programStart (k : Kore.Definition) (d : Definition) (pgm : Kore.Patt
     | _, _ => false
   let p ← unfoldStart c sc.initializers sc.eqs map pgm sort (selector && (!hasKconfig c || unbox))
     [(KoreAML.evar "VarInit" (KoreAML.srt "Map"), map)] [] (KoreAML.ap top args)
-  let (t, _) ← (Parse.term (namesOf c) [] p).mapError fun f => s!"{f.reason.name} ({f.detail})"
-  startData c t
+  return (← startValue c p).1
 
 /-- CExec and the legacy reader do not trace individual open points. Report the whole mode:
 all defaults, all possible per-instance policy picks, and the reader and fixed-graph choices
