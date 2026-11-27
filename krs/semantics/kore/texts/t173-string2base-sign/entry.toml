@@ -73,7 +73,7 @@ parameter = "string2base-with-sign"
 point = "string2base-sign"
 reading = "signed"
 decided_by = "KCore"
-reason = "Evidence (owner's evidence ruling via a8, 2026-11-28: a reading needs a K sentence or an implementation's behaviour; LLVM's throw counts as no-value; krust is no evidence where it picks for itself; a measured defect is a divergence, not a reading; source cells stand until the HOOKPROBE batch measures them): String2Base(\"-10\", 2) is -2 in Haskell (readWithBase reads a sign) and LLVM (mpz_set_str reads a sign) [source]. signed is the one reading with evidence and has a model; no-value and some-value are probe mutants. A default names a hypothesis; it discharges nothing."
+reason = "Evidence (owner's evidence ruling via a8, 2026-11-28: a reading needs a K sentence or an implementation's behaviour; an LLVM throw counts as no-value; krust is no evidence where it picks for itself; a measured result outranks source). String2Base(\"-10\", 2) is -2 on both backends of K 7.1.337 [measured: HOOKPROBE case 06, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*], as their sources state (Haskell's readWithBase reads a sign; LLVM's mpz_set_str reads one). signed is the one reading with evidence and has a model; no-value and some-value are probe mutants. A default names a hypothesis; it discharges nothing."
 
 [[default]]
 parameter = "string2base-radix-off-range"

@@ -248,7 +248,7 @@ strict = false
 "kk:t464-total-attribute-alone#at-least-one" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t464-total-attribute-alone#states-nothing" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#uppercase" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-negative#signed" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-radix-off-range#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-radix-off-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
