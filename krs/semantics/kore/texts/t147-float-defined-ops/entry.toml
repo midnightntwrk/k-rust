@@ -11,6 +11,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["FLOAT.root"]
 reason = '''
 What is stated, under every reading.
 (1) The three are declared with function and no hook (domains.md:1545, 1624, 1646), so no hook gives them a value.
