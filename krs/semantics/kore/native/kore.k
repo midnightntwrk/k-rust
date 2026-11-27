@@ -4090,7 +4090,9 @@ module KORE-NATIVE
                 | h1Sym(Map, Map, KoreSymbolId)                        [function, total, symbol(h1Sym)]
                 | sigPasses(Map, SymDecl, HookSig)                     [function, total, symbol(sigPasses)]
                 | hookTerm(Map, Map, KoreSymbolId, KorePatterns, Bool) [function, total, symbol(hookTerm)]
-  rule domainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => hookIs(At, N, D)
+  rule domainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => hookIs(At, N, D) requires D =/=String "MINT.MInt"
+  rule domainSort(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts)), D) => hookIs(At, N, D)   // MINTSLICE: MInt{W}, one parameter
+    requires D ==String "MINT.MInt"
   rule domainSort(_, _, _) => false [owise]
   rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy[F]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F)   // C1's hooks too (section 12)
     requires F in_keys(Sy)
@@ -4472,6 +4474,7 @@ module KORE-NATIVE
   // lexes as a KoreString decodes, so decBad (dvLitEsc) is kept for totality and reached by none.
   rule litOf(At, S:KoreSort, L:KoreString)
     => litDec(decodeLit(unquote(kstring(L))), domainSort(At, S, "INT.Int"), domainSort(At, S, "BOOL.Bool"))
+    requires notBool domainSort(At, S, "MINT.MInt")   // an MInt literal: mintDec (MINTSLICE, below)
   rule litDec(decOk(T), I, B) => litText(I, B, T)
   rule litDec(decBad, _, _) => dvLitEsc
   rule litText(true, _, T) => litOfInt(intLit(T))
@@ -4498,7 +4501,7 @@ module KORE-NATIVE
   // The gate's \dv (fnTerm's other forms, section 6; rhsGate, section 10): a \dv of a domain read.
   syntax Bool ::= dvRead(Map, KoreSort)     [function, total, symbol(dvRead)]
                 | dvTerm(Map, KorePattern)  [function, total, symbol(dvTerm)]
-  rule dvRead(At, S:KoreSort) => domainSort(At, S, "INT.Int") orBool domainSort(At, S, "BOOL.Bool")
+  rule dvRead(At, S:KoreSort) => domainSort(At, S, "INT.Int") orBool domainSort(At, S, "BOOL.Bool") orBool domainSort(At, S, "MINT.MInt")
   rule dvTerm(At, \dv { S:KoreSort } ( _:KoreString )) => dvRead(At, S)
   rule dvTerm(_, _) => false [owise]
   syntax Gate ::= dvGate(Bool) [function, total, symbol(dvGate)]
@@ -4530,7 +4533,8 @@ module KORE-NATIVE
   rule dvMatchBy(true, _, _) => matched(.Map)
   rule dvMatchBy(false, X:DvLit, Y:DvLit) => litMatch(worse(litWhy(X), litWhy(Y)), X, Y)
   rule litMatch(why(A:Answer), _, _) => undecided(A)
-  rule litMatch(noWhy, X:DvLit, Y:DvLit) => #if X ==K Y #then matched(.Map) #else apart #fi
+  rule litMatch(noWhy, X:DvLit, Y:DvLit) => #if X ==K Y #then matched(.Map) #else apart #fi requires notBool widthsPart(X, Y)
+  rule litMatch(noWhy, X:DvLit, Y:DvLit) => undecided(unsupported(ticketMIntWidth())) requires widthsPart(X, Y)   // MINTSLICE
 
   // ---------------------------------------------------------------- H2: partial INT hooks
   //
@@ -4710,6 +4714,202 @@ module KORE-NATIVE
                   | ticketPowmodNeg() [function, total, symbol(ticketPowmodNeg)]   // INT.powmod at B < 0, C not 0 (kk:t208-int-powmod-negative)
   rule ticketPowNeg()    => "KK-WAVE0-S2-POW-NEG"
   rule ticketPowmodNeg() => "KK-WAVE0-S2-POWMOD-NEG"
+
+  // ---------------------------------------------------------------- MINTSLICE: machine integers, MInt{W}
+  //
+  // native/HOOK-PLAN.md section 6.2, MINT. The sort: a sort application with one argument whose sort
+  // is declared with hook{}("MINT.MInt") is MInt at that instance (domainSort, above; t405 [ruling.kore]
+  // (1), the key is the attribute; kk:t454-sort-parametric-hook-signature, MInt{N} the sort of width
+  // N, the test per instance). Which width a KORE sort argument writes is not ruled (t454 (6),
+  // kk:t427-mint-literal-width (4)), so no width is read from the sort: a value's width is its
+  // literal's suffix (t427 (4)).
+  //
+  // The values (t427 (1)): MInt{N}'s values are the machine integers of N bits, each read as one
+  // unsigned and one signed integer (MInt2Unsigned, MInt2Signed; domains.md:2911-2915). A value is held
+  // as dvLitMInt(N, U): N the width, U its unsigned reading, 0 <= U < 2^N; its signed reading is U
+  // where 2U < 2^N, else U - 2^N (2's complement, domains.md:2886-2887; mintSigned).
+  //
+  // The literals (t427 (2), (3)): a \dv's decoded string is read as MInt's token, an Int literal V
+  // (an optional sign and decimal digits, read as intLit reads one: t405 reason (11)) then p or P
+  // then the width's decimal digits N (domains.md:2878-2882, 2890-2891). Any other string is no
+  // literal (dvLitNone, as at Int). Where 0 <= V and 2V < 2^N the signed and the unsigned reading
+  // both give V (t427 (2)), so the literal is the machine integer whose unsigned reading is V under
+  // every reading. Elsewhere (V < 0, or 2V >= 2^N) the literal is out of range under at least one
+  // account of "value": kk:t427-mint-literal-width's point, decided by the registry (parameter
+  // mint-literal-out-of-range, default residue): the machine integer whose unsigned reading is V
+  // modulo 2^N. Under the account under which a half-range literal (-1p8, 255p8) is in range, its
+  // machine integer is that residue too, so one rule serves the whole point.
+  // The facts (t427 (2): each literal one machine integer): a literal is one element; two literals of
+  // one width are one element where their residues agree and apart where they differ (dvMatch,
+  // litMatch). Two literals of different widths at one sort are t427 (4)'s unruled point (a \dv whose
+  // suffix differs from its sort's width): ticketMIntWidth (widthsPart).
+  // The way back writes one spelling per value: "<U>p<N>", U's decimal numeral and a lowercase p
+  // (mintDv); any spelling of the value is a literal of it.
+  syntax DvLit ::= dvLitMInt(Int, Int)  [symbol(dvLitMInt)]    // the width N, the unsigned reading U
+                 | dvLitTicket(String)  [symbol(dvLitTicket)]  // a literal whose point answers a ticket
+  syntax DvLit ::= mintDec(DecLit)                  [function, total, symbol(mintDec)]
+                 | mintLit(String)                  [function, total, symbol(mintLit)]
+                 | mintLitAt(Int, String)           [function, total, symbol(mintLitAt)]   // the suffix's index, the text
+                 | mintLitOf(IntLit, String)        [function, total, symbol(mintLitOf)]   // V read, the width's digits
+                 | mintIn(Int, Int)                 [function, total, symbol(mintIn)]      // the width N, V
+  rule litOf(At, S:KoreSort, L:KoreString) => mintDec(decodeLit(unquote(kstring(L)))) requires domainSort(At, S, "MINT.MInt")
+  rule mintDec(decOk(T)) => mintLit(T)
+  rule mintDec(decBad) => dvLitEsc
+  rule mintLit(T) => dvLitNone requires T ==String ""   // tested before findString at index 0 (H0b)
+  rule mintLit(T) => mintLitAt(#if findString(T, "p", 0) >=Int 0 #then findString(T, "p", 0) #else findString(T, "P", 0) #fi, T)
+    requires T =/=String ""
+  rule mintLitAt(K, _) => dvLitNone requires K <Int 0
+  rule mintLitAt(K, T) => mintLitOf(intLit(substrString(T, 0, K)), substrString(T, K +Int 1, lengthString(T))) requires K >=Int 0
+  rule mintLitOf(intVal(V), D) => mintIn(String2Int(D), V) requires D =/=String "" andBool digitsOnly(D)
+  rule mintLitOf(_, _) => dvLitNone [owise]
+  // In range under both readings of "value" (t427 (2)): the machine integer whose unsigned reading is V.
+  rule mintIn(N, V) => dvLitMInt(N, V) requires V >=Int 0 andBool 2 *Int V <Int 2 ^Int N
+  // mint-literal-out-of-range's pick, out of range under some reading: kk:t427-mint-literal-width#residue.
+  rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N)) requires notBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
+  syntax Int ::= mintSigned(Int, Int) [function, total, symbol(mintSigned)]   // the width, the unsigned reading
+  rule mintSigned(N, U) => U requires 2 *Int U <Int 2 ^Int N
+  rule mintSigned(N, U) => U -Int (2 ^Int N) requires notBool 2 *Int U <Int 2 ^Int N
+  syntax KorePattern ::= mintDv(KoreSort, Int, Int) [function, total, symbol(mintDv)]
+  rule mintDv(R:KoreSort, N, U) => \dv { R } ( koreString("\"" +String Int2String(U) +String "p" +String Int2String(N) +String "\"") )
+  syntax Bool ::= widthsPart(DvLit, DvLit) [function, total, symbol(widthsPart)]
+  rule widthsPart(dvLitMInt(N, _), dvLitMInt(M, _)) => N =/=Int M
+  rule widthsPart(_, _) => false [owise]
+  rule litWhy(dvLitMInt(_, _)) => noWhy
+  rule litWhy(dvLitTicket(T)) => why(unsupported(T))
+  rule dvValue(dvLitMInt(N, U), S:KoreSort, _) => vals(ListItem(mintDv(S, N, U)))
+  rule litArg(dvLitMInt(N, U), hargs(L)) => hargs(ListItem(hMInt(N, U)) L)
+  syntax HVal ::= hMInt(Int, Int) [symbol(hMInt)]   // the width, the unsigned reading
+  rule encodeH(R:KoreSort, hMInt(N, U)) => vals(ListItem(mintDv(R, N, U)))
+
+  // The hooks' signatures (t454): each MINT hook at {Width} is stated at every instance, so a
+  // declaration passes where its sorts are an instance of the library's (domains.md:2906-3041): each
+  // place the library writes MInt{Width} a sort hooked MINT.MInt with one argument, all of them one
+  // sort (one instance, t454 (4)), each other place by its sort hook (msig, mintOne). A declaration
+  // with sort parameters, or an application written with them, is not read here (the gate's
+  // ticketParam).
+  syntax HookSig ::= msig(List, String) [symbol(msig)]
+  rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), msig(Ds, D))
+    => domainSort(At, R, D) andBool sortsAre(At, As, Ds) andBool size(mintSorts(At, `kore'Sorts`(R, As))) <=Int 1
+  syntax Set ::= mintSorts(Map, KoreSorts) [function, total, symbol(mintSorts)]
+  rule mintSorts(_, .KoreSorts) => .Set
+  rule mintSorts(At, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => SetItem(S) mintSorts(At, Ss) requires domainSort(At, S, "MINT.MInt") andBool notBool S in mintSorts(At, Ss)
+  rule mintSorts(At, `kore'Sorts`(_:KoreSort, Ss:KoreSorts)) => mintSorts(At, Ss) [owise]
+  rule hookSig("MINT.bitwidth") => msig(ListItem("MINT.MInt"), "INT.Int")
+  rule hookSig("MINT.svalue")   => msig(ListItem("MINT.MInt"), "INT.Int")
+  rule hookSig("MINT.uvalue")   => msig(ListItem("MINT.MInt"), "INT.Int")
+  rule hookSig("MINT.and")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookSig("MINT.xor")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookSig("MINT.or")       => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookSig("MINT.udiv")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookSig("MINT.urem")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookSig("MINT.sdiv")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookSig("MINT.srem")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookSig("MINT.eq")       => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+  rule hookSig("MINT.ne")       => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+  rule hookSig("MINT.ult")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+  rule hookSig("MINT.ule")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+  rule hookSig("MINT.ugt")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+  rule hookSig("MINT.uge")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+  rule hookSig("MINT.slt")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+  rule hookSig("MINT.sle")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+  rule hookSig("MINT.sgt")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+  rule hookSig("MINT.sge")      => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "BOOL.Bool")
+
+  // The values (domains.md:2903-2915, 2975-2997, 3024-3041), each from the operation's own sentence:
+  // bitwidthMInt the width; MInt2Unsigned and MInt2Signed the two readings; &MInt, xorMInt and |MInt
+  // bitwise over the N bits (of the unsigned readings, which are those bits); ==MInt and =/=MInt whether
+  // the two are one machine integer (one width, so one N bits); the u comparisons by the unsigned
+  // readings, the s ones by the signed. /uMInt and %uMInt are the quotient and modulus of the unsigned
+  // readings (2984-2986): at a divisor not 0 the floor quotient and its remainder, each below 2^N.
+  // /sMInt and %sMInt (2982-2983) at a divisor not 0 where both signed readings are at least 0 are
+  // those of the unsigned readings, which then agree; at a negative operand the rounding and the sign
+  // are kk:t441-mint-division-by-zero's "not ruled here" (ticketMIntSignedNeg). Two values of
+  // different widths at one sort are t427 (4)'s point (ticketMIntWidth). The four at a zero divisor
+  // are t441's point (below).
+  // +MInt, -MInt, *MInt, ~MInt, --MInt, ^MInt, the shifts, the min/max, Int2MInt, roundMInt,
+  // signExtendMInt and the Bytes conversions are not read yet (MINTSLICE increment 2): they answer
+  // the gate's ticketHook.
+  rule hookValue("MINT.bitwidth", ListItem(hMInt(N, _))) => hInt(N)
+  rule hookValue("MINT.uvalue", ListItem(hMInt(_, U))) => hInt(U)
+  rule hookValue("MINT.svalue", ListItem(hMInt(N, U))) => hInt(mintSigned(N, U))
+  rule hookValue("MINT.and", L) => mintBin("MINT.and", L)
+  rule hookValue("MINT.xor", L) => mintBin("MINT.xor", L)
+  rule hookValue("MINT.or", L)  => mintBin("MINT.or", L)
+  rule hookValue("MINT.udiv", L) => mintBin("MINT.udiv", L)
+  rule hookValue("MINT.urem", L) => mintBin("MINT.urem", L)
+  rule hookValue("MINT.sdiv", L) => mintBin("MINT.sdiv", L)
+  rule hookValue("MINT.srem", L) => mintBin("MINT.srem", L)
+  rule hookValue("MINT.eq", L)  => mintBin("MINT.eq", L)
+  rule hookValue("MINT.ne", L)  => mintBin("MINT.ne", L)
+  rule hookValue("MINT.ult", L) => mintBin("MINT.ult", L)
+  rule hookValue("MINT.ule", L) => mintBin("MINT.ule", L)
+  rule hookValue("MINT.ugt", L) => mintBin("MINT.ugt", L)
+  rule hookValue("MINT.uge", L) => mintBin("MINT.uge", L)
+  rule hookValue("MINT.slt", L) => mintBin("MINT.slt", L)
+  rule hookValue("MINT.sle", L) => mintBin("MINT.sle", L)
+  rule hookValue("MINT.sgt", L) => mintBin("MINT.sgt", L)
+  rule hookValue("MINT.sge", L) => mintBin("MINT.sge", L)
+  syntax HVal ::= mintBin(String, List)          [function, total, symbol(mintBin)]
+                | mintOp(String, Int, Int, Int)  [function, total, symbol(mintOp)]   // the hook, the width, the two unsigned readings
+                | mintDiv(String, Int, Int, Int) [function, total, symbol(mintDiv)]  // the same, at a divisor not 0
+  rule mintBin(H, ListItem(hMInt(N, X)) ListItem(hMInt(M, Y))) => mintOp(H, N, X, Y) requires N ==Int M
+  rule mintBin(_, ListItem(hMInt(N, _)) ListItem(hMInt(M, _))) => hTicket(ticketMIntWidth()) requires N =/=Int M
+  rule mintBin(_, _) => hNone [owise]
+  rule mintOp("MINT.and", N, X, Y) => hMInt(N, X &Int Y)
+  rule mintOp("MINT.xor", N, X, Y) => hMInt(N, X xorInt Y)
+  rule mintOp("MINT.or", N, X, Y)  => hMInt(N, X |Int Y)
+  rule mintOp("MINT.eq", _, X, Y)  => hBool(X ==Int Y)
+  rule mintOp("MINT.ne", _, X, Y)  => hBool(X =/=Int Y)
+  rule mintOp("MINT.ult", _, X, Y) => hBool(X <Int Y)
+  rule mintOp("MINT.ule", _, X, Y) => hBool(X <=Int Y)
+  rule mintOp("MINT.ugt", _, X, Y) => hBool(X >Int Y)
+  rule mintOp("MINT.uge", _, X, Y) => hBool(X >=Int Y)
+  rule mintOp("MINT.slt", N, X, Y) => hBool(mintSigned(N, X) <Int mintSigned(N, Y))
+  rule mintOp("MINT.sle", N, X, Y) => hBool(mintSigned(N, X) <=Int mintSigned(N, Y))
+  rule mintOp("MINT.sgt", N, X, Y) => hBool(mintSigned(N, X) >Int mintSigned(N, Y))
+  rule mintOp("MINT.sge", N, X, Y) => hBool(mintSigned(N, X) >=Int mintSigned(N, Y))
+  rule mintOp(H, N, X, Y) => mintDiv(H, N, X, Y) requires isMintDiv(H) andBool Y =/=Int 0
+  rule mintOp(H, N, X, Y) => mintDivZero(H, N, X) requires isMintDiv(H) andBool Y ==Int 0
+  rule mintOp(_, _, _, _) => hNone [owise]
+  syntax Bool ::= isMintDiv(String) [function, total, symbol(isMintDiv)]
+  rule isMintDiv(H) => H ==String "MINT.udiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.srem"
+  rule mintDiv("MINT.udiv", N, X, Y) => hMInt(N, X /Int Y)
+  rule mintDiv("MINT.urem", N, X, Y) => hMInt(N, X %Int Y)
+  rule mintDiv(H, N, X, Y) => hMInt(N, X /Int Y)
+    requires H ==String "MINT.sdiv" andBool 2 *Int X <Int 2 ^Int N andBool 2 *Int Y <Int 2 ^Int N
+  rule mintDiv(H, N, X, Y) => hMInt(N, X %Int Y)
+    requires H ==String "MINT.srem" andBool 2 *Int X <Int 2 ^Int N andBool 2 *Int Y <Int 2 ^Int N
+  rule mintDiv(_, _, _, _) => hTicket(ticketMIntSignedNeg()) [owise]   // /sMInt or %sMInt at a negative operand
+
+  // ---- the decided default at a zero divisor (kk:t441-mint-division-by-zero, unsettled in the text)
+  //
+  // Parameter mint-division-by-zero, policy stated-value-else-none, picks modulus-dividend at %sMInt
+  // and %uMInt and no-value at /sMInt and /uMInt. At %sMInt and %uMInt the modulus by 0, taken as the
+  // residue modulo 0, is the dividend: its own N bits (t441 (6)). At /sMInt and /uMInt no integer is
+  // a quotient by 0, and the pick names no MInt no sentence names (the four are function and not
+  // total): the application denotes nothing (hNoValue). The alternatives, each a "-taken" mutation:
+  // rest (t441-rest-taken: all four answer ticketMIntDivZero), some-value (t441-some-value-taken: all
+  // four have a value no sentence names, ticketMIntUnnamed), no-value at the moduli too
+  // (t441-no-value-taken), modulus-dividend at the quotients, which leaves them as rest does
+  // (t441-modulus-dividend-taken: ticketMIntDivZero).
+  syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
+  // mint-division-by-zero's pick at %sMInt and %uMInt: kk:t441-mint-division-by-zero#modulus-dividend.
+  rule [t441-mint-rem-zero-dividend]: mintDivZero(H, N, X) => hMInt(N, X) requires H ==String "MINT.urem" orBool H ==String "MINT.srem"
+  // mint-division-by-zero's pick at /sMInt and /uMInt: kk:t441-mint-division-by-zero#no-value.
+  rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValue requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv"
+  rule mintDivZero(_, _, _) => hNone [owise]
+
+  // The tickets of MINTSLICE's points (native/TICKETS.toml).
+  syntax String ::= ticketMIntWidth()     [function, total, symbol(ticketMIntWidth)]      // two widths at one sort (t427 (4))
+                  | ticketMIntSignedNeg() [function, total, symbol(ticketMIntSignedNeg)]  // /sMInt, %sMInt at a negative operand (t441, not ruled)
+                  | ticketMIntLitRange()  [function, total, symbol(ticketMIntLitRange)]   // t427's point under rest (t427-rest-taken)
+                  | ticketMIntDivZero()   [function, total, symbol(ticketMIntDivZero)]    // t441's point under rest (t441-rest-taken)
+                  | ticketMIntUnnamed()   [function, total, symbol(ticketMIntUnnamed)]    // t441's point under some-value (t441-some-value-taken)
+  rule ticketMIntWidth()     => "KK-WAVE0-S2-MINT-WIDTH"
+  rule ticketMIntSignedNeg() => "KK-WAVE0-S2-MINT-SIGNED-NEG"
+  rule ticketMIntLitRange()  => "KK-WAVE0-S2-MINT-LIT-RANGE"
+  rule ticketMIntDivZero()   => "KK-WAVE0-S2-MINT-DIV-ZERO"
+  rule ticketMIntUnnamed()   => "KK-WAVE0-S2-MINT-UNNAMED"
 
   // ---------------------------------------------------------------- H3: KEQUAL and left-side literals
   //
