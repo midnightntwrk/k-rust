@@ -1,0 +1,192 @@
+101 p24x8 none
+102 p24x8 none
+103 p24x8 none
+104 p24x8 none
+105 p24x8 none
+106 p24x8 none
+107 p24x8 none
+108 p24x8 none
+201 p24x8 0x1
+202 p24x8 0x7fffff
+203 p24x8 0x1
+204 p24x8 0x7fffff
+205 p24x8 0x2
+206 p24x8 none
+207 p24x8 0x1
+301 p24x8 none  sign none
+302 p24x8 none  sign none
+303 p24x8 none  sign none
+304 p24x8 none  sign none
+305 p24x8 none  sign none
+306 p24x8 none  sign none
+401 p24x8 unary none
+401 p24x8 %.0RNe none
+401 p24x8 %.1Rf none
+401 p24x8 readBack none
+402 p24x8 unary none
+402 p24x8 %.0RNe none
+402 p24x8 %.1Rf none
+402 p24x8 readBack none
+403 p24x8 unary none
+403 p24x8 %.0RNe none
+403 p24x8 %.1Rf none
+403 p24x8 readBack none
+404 p24x8 unary none
+404 p24x8 %.0RNe none
+404 p24x8 %.1Rf none
+404 p24x8 readBack none
+405 p24x8 unary none
+405 p24x8 %.0RNe none
+405 p24x8 %.1Rf none
+405 p24x8 readBack none
+406 p24x8 unary none
+406 p24x8 %.0RNe none
+406 p24x8 %.1Rf none
+406 p24x8 readBack none
+407 p24x8 unary none
+407 p24x8 %.0RNe none
+407 p24x8 %.1Rf none
+407 p24x8 readBack none
+408 p24x8 unary none
+408 p24x8 %.0RNe none
+408 p24x8 %.1Rf none
+408 p24x8 readBack none
+409 p24x8 unary none
+409 p24x8 %.0RNe none
+409 p24x8 %.1Rf none
+409 p24x8 readBack none
+410 p24x8 unary none
+410 p24x8 %.0RNe none
+410 p24x8 %.1Rf none
+410 p24x8 readBack none
+411 p24x8 unary none
+411 p24x8 %.0RNe none
+411 p24x8 %.1Rf none
+411 p24x8 readBack none
+412 p24x8 unary none
+412 p24x8 %.0RNe none
+412 p24x8 %.1Rf none
+412 p24x8 readBack none
+501 p24x8 none  literal 0x7f7fffff
+502 p24x8 none  literal none
+503 p24x8 none  literal none
+504 p24x8 none  literal 0x1
+505 p24x8 none  literal none
+506 p24x8 0x7f7fffff
+507 p24x8 none
+508 p24x8 none
+509 p24x8 none
+510 p24x8 none
+511 p24x8 none
+512 p24x8 none
+513 p24x8 none
+514 p24x8 none
+515 p24x8 none
+516 p24x8 0x5f000000
+517 p24x8 0x5f800000
+518 p24x8 none  literal 0x5f000000
+519 p24x8 none  literal 0x5f800000
+520 p24x8 none
+521 p24x8 none, none
+522 p24x8 none
+523 p24x8 none, none
+524 p24x8 none
+525 p24x8 none
+526 p24x8 none
+527 p24x8 none
+101 p53x11 none
+102 p53x11 none
+103 p53x11 none
+104 p53x11 none
+105 p53x11 none
+106 p53x11 none
+107 p53x11 none
+108 p53x11 none
+201 p53x11 0x1
+202 p53x11 0xfffffffffffff
+203 p53x11 0x1
+204 p53x11 0xfffffffffffff
+205 p53x11 0x2
+206 p53x11 none
+207 p53x11 0x1
+301 p53x11 none  sign none
+302 p53x11 none  sign none
+303 p53x11 none  sign none
+304 p53x11 none  sign none
+305 p53x11 none  sign none
+306 p53x11 none  sign none
+401 p53x11 unary none
+401 p53x11 %.0RNe none
+401 p53x11 %.1Rf none
+401 p53x11 readBack none
+402 p53x11 unary none
+402 p53x11 %.0RNe none
+402 p53x11 %.1Rf none
+402 p53x11 readBack none
+403 p53x11 unary none
+403 p53x11 %.0RNe none
+403 p53x11 %.1Rf none
+403 p53x11 readBack none
+404 p53x11 unary none
+404 p53x11 %.0RNe none
+404 p53x11 %.1Rf none
+404 p53x11 readBack none
+405 p53x11 unary none
+405 p53x11 %.0RNe none
+405 p53x11 %.1Rf none
+405 p53x11 readBack none
+406 p53x11 unary none
+406 p53x11 %.0RNe none
+406 p53x11 %.1Rf none
+406 p53x11 readBack none
+407 p53x11 unary none
+407 p53x11 %.0RNe none
+407 p53x11 %.1Rf none
+407 p53x11 readBack none
+408 p53x11 unary none
+408 p53x11 %.0RNe none
+408 p53x11 %.1Rf none
+408 p53x11 readBack none
+409 p53x11 unary none
+409 p53x11 %.0RNe none
+409 p53x11 %.1Rf none
+409 p53x11 readBack none
+410 p53x11 unary none
+410 p53x11 %.0RNe none
+410 p53x11 %.1Rf none
+410 p53x11 readBack none
+411 p53x11 unary none
+411 p53x11 %.0RNe none
+411 p53x11 %.1Rf none
+411 p53x11 readBack none
+412 p53x11 unary none
+412 p53x11 %.0RNe none
+412 p53x11 %.1Rf none
+412 p53x11 readBack none
+501 p53x11 none  literal 0x7fefffffffffffff
+502 p53x11 none  literal none
+503 p53x11 none  literal none
+504 p53x11 none  literal 0x1
+505 p53x11 none  literal none
+506 p53x11 0x7fefffffffffffff
+507 p53x11 none
+508 p53x11 none
+509 p53x11 none
+510 p53x11 none
+511 p53x11 none
+512 p53x11 none
+513 p53x11 none
+514 p53x11 none
+515 p53x11 none
+516 p53x11 0x43e0000000000000
+517 p53x11 0x43f0000000000000
+518 p53x11 none  literal 0x43e0000000000000
+519 p53x11 none  literal 0x43f0000000000000
+520 p53x11 none
+521 p53x11 none, none
+522 p53x11 none
+523 p53x11 none, none
+524 p53x11 none
+525 p53x11 none
+526 p53x11 none
+527 p53x11 none
