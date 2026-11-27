@@ -1069,39 +1069,26 @@ fn an_empty_range_inside_a_string_is_the_point_substr_empty_range_inside() {
 }
 
 /// kk:t172-find-out-of-range: `findString` from a start past the end, `I > n`, is the open point
-/// find-past-end, whose default `rest` names no value: a default-mode run takes and records it,
-/// and the application stays unevaluated, its definedness unknown, so the step splits on it
-/// ([`assert_residual_beside`]); a strict run stops there. This residual is the case that kills
-/// the mutant kk:t172-find-out-of-range#not-found (KCore's row find-past-end), which would end in
-/// `doneI(-1)`: the Explore run assigning `not-found` gives that end, the contrast.
+/// find-past-end, whose default `not-found` a default-mode run takes and records, giving -1, at
+/// a nonempty and at the empty needle alike: one leaf, `doneI(-1)`; a strict run stops there.
 ///
-/// Moved: a default-mode run read `not-found` here and gave `doneI(-1)` (cause: KCore's row
-/// find-past-end, default now `rest`).
+/// Moved back: the default `rest` left a residual here (cause: KCore's final row find-past-end,
+/// default `not-found` again).
 #[test]
 fn a_search_from_past_the_end_is_the_point_find_past_end() {
     let point = OpenPoint::FIND_PAST_END;
     assert_eq!(
-        point.parameter().reading_id("rest"),
-        "kk:t172-find-out-of-range#rest"
+        point.parameter().reading_id("not-found"),
+        "kk:t172-find-out-of-range#not-found"
     );
     for (needle, start) in [("c", 5), ("", 4)] {
-        let application = find("abc", needle, start);
-        assert_residual_beside(STRINGS, "doneI", &application, point, "rest");
-        let definition =
-            definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
-        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-        assert_eq!(
-            explored(&definition, "go{}()", &[(point.parameter, "not-found")]),
-            (
-                vec![(
-                    printed(&format!("doneI{{}}({})", int(-1))),
-                    vec![(point.parameter, "not-found")],
-                    None
-                )],
-                None,
-                vec![]
-            ),
-            "{application}: not-found"
+        assert_reads_beside(
+            STRINGS,
+            "doneI",
+            &find("abc", needle, start),
+            point,
+            "not-found",
+            Pick::Value(int(-1)),
         );
     }
 }

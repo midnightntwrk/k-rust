@@ -802,7 +802,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t172-find-out-of-range",
         point: None,
         readings: &[NOT_FOUND, NO_VALUE, REST],
-        choice: Choice::Default(REST),
+        choice: Choice::Default(NOT_FOUND),
     },
     Parameter {
         name: "substr-end-past-length",

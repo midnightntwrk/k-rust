@@ -706,12 +706,15 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         // The first occurrence at or after `index` (`find`), or the last at or before it
         // (`rfind`), in code points; -1 if there is none. The index is a position
         // `0..=length` of the haystack. `find` past the length is the open point find-past-end,
-        // and from a negative start find-negative-index, whose default `rest`, which the models'
-        // default-mode scope takes, names no value, so the hook leaves the application
-        // unevaluated; from a start outside the haystack `rfind` is not described, and its value
-        // there is of class `outside-domain`.
+        // whose default `not-found`, which the models' default-mode scope takes, gives -1; from
+        // a negative start it is find-negative-index, whose default `rest` names no value, so
+        // the hook leaves the application unevaluated; from a start outside the haystack
+        // `rfind` is not described, and its value there is of class `outside-domain`.
         ("STRING.find" | "STRING.rfind", [Str(haystack), Str(needle), Int(start)]) => {
             let units = units(haystack);
+            if hook == "STRING.find" && *start > BigInt::from(units.len()) {
+                return Spec::value(Val::int(-1));
+            }
             if start.is_negative() || *start > BigInt::from(units.len()) {
                 return Spec::open();
             }

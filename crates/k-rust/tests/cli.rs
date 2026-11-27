@@ -15019,11 +15019,14 @@ fn claim_report(output: &str, spec: &str, claim: &str) -> Vec<String> {
 /// evaluate and so withholds nothing from (`f2i-symbolic`), print no such line, and every
 /// verdict is the one the proof gives without the names. `findString` past its haystack
 /// (`fnd-past`) is no class but the open point find-past-end (KCore's row of
-/// kk:t172-find-out-of-range, default `rest`): not proven, and no open-value line.
+/// kk:t172-find-out-of-range, default `not-found`): a default-mode proof takes -1 and proves
+/// it, and prints no open-value line.
 ///
 /// Moved: `fnd-outside`, `findString("abc", "b", 5)`, was the `outside-domain` case here; past
 /// the length it is find-past-end, no class, so `rfnd-outside` takes its place and `fnd-past`
-/// keeps the application as a contrast.
+/// keeps the application as a contrast. Moved: `fnd-past` was not proven while find-past-end's
+/// default was `rest`, which names no value; it is proven (cause: KCore's final row
+/// find-past-end, default `not-found`, which gives -1).
 #[test]
 fn kprove_names_the_open_values_a_not_proven_leaf_holds() {
     let source = r#"
@@ -15107,9 +15110,15 @@ endmodule
             "{claim}: {occurrence:?} in {output}"
         );
     }
-    assert_eq!(
-        claim_verdict(&verdicts, "f2i-near", &output),
-        "proven",
+    for claim in ["f2i-near", "fnd-past"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
+    }
+    assert!(
+        output.contains("took the reading not-found of the open parameter find-past-end"),
         "{output}"
     );
     assert_eq!(
@@ -15117,7 +15126,7 @@ endmodule
         "disproved",
         "{output}"
     );
-    for claim in ["fnd-wrong", "f2i-symbolic", "fnd-past"] {
+    for claim in ["fnd-wrong", "f2i-symbolic"] {
         assert_ne!(
             claim_verdict(&verdicts, claim, &output),
             "proven",
@@ -15159,10 +15168,15 @@ endmodule
 /// `yes` claim (`ss-empty`) and disproves the `owise` one (`ss-other`); a strict one decides
 /// neither. That some result is reached is proven (`ss-some`); the empty range at the length,
 /// which `domains.md`'s `replaceFirst` rule fixes, is `""` (`ss-end`).
-/// `findString` and `rfindString` from a start below 0 or past the length, and `findChar`
-/// through `findString`, have a value of unknown definedness (`fnd-*`, `rfnd-*`,
-/// `fch-negative`); from a start in `0..=length` they are determined (`*-end`, `*-in-range`).
-/// The vacuous forms (`vac-ss`, `vac-fnd`, `vac-rfnd`) are undecided; `vac-fnd-end` is proven.
+/// `findString` and `rfindString` from a start below 0, `rfindString` past the length, and
+/// `findChar` through `findString`, have a value of unknown definedness (`fnd-negative`,
+/// `rfnd-*`, `fch-negative`); from a start in `0..=length` they are determined (`*-end`,
+/// `*-in-range`). `findString` past the length is the open point find-past-end
+/// (kk:t172-find-out-of-range): a default-mode proof takes its `not-found`, -1, and proves
+/// `fnd-past`; a strict one does not (moved: `fnd-past` was undecided while find-past-end's
+/// default was `rest`, which names no value; cause: KCore's final row find-past-end, default
+/// `not-found`). The vacuous forms (`vac-ss`, `vac-fnd`, `vac-rfnd`) are undecided;
+/// `vac-fnd-end` is proven.
 ///
 /// GAP A1 re-pin: `replaceAtBytes` up to the end of its `Bytes` (`rpl-tail-*`, from index 1) was
 /// `#False` under one reading of "valid index" and a value under the other, and undecided from
@@ -15226,7 +15240,8 @@ endmodule
     // `ordChar("ab")` and `chrChar(-1)` are likewise the open point chr-ord-off-range
     // (kk:t174-chr-off-range), and `replaceAtBytes` at the end bound replaceat-end-bound
     // (kk:t178-replaceat-end-bound), and `substrString("abc", 1, 1)` substr-empty-range-inside
-    // (kk:t171-substr-empty-range). Moved: `ord-owise` was undecided (`outside-domain`),
+    // (kk:t171-substr-empty-range), and `findString("abc", "a", 4)` find-past-end
+    // (kk:t172-find-out-of-range). Moved: `ord-owise` was undecided (`outside-domain`),
     // `chr-owise` proven from a silent `\bottom` in both modes, `rpl-tail-*` decided by AM-7 in
     // both modes; `ss-empty` and `ss-other` were undecided and are proven and disproved in the
     // default mode (cause: KCore's row substr-empty-range-inside, default `empty-range`, `""`).
@@ -15240,6 +15255,7 @@ endmodule
         "chr-owise",
         "rpl-tail-yes",
         "ss-empty",
+        "fnd-past",
     ];
     for claim in read_in_default_mode {
         assert_eq!(
@@ -15253,6 +15269,7 @@ endmodule
         ("chr-ord-off-range", "no-value"),
         ("replaceat-end-bound", "description"),
         ("substr-empty-range-inside", "empty-range"),
+        ("find-past-end", "not-found"),
     ] {
         assert!(
             output.contains(&format!(
@@ -15278,7 +15295,6 @@ endmodule
         "tok-owise",
         "rpl-negative",
         "fnd-negative",
-        "fnd-past",
         "rfnd-negative",
         "rfnd-past",
         "fch-negative",

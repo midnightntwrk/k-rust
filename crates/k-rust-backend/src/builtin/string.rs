@@ -354,8 +354,8 @@ fn empty_needle(operation: &str, needle: &Term) -> Option<BuiltinResult> {
 /// included. No value of `substrString` rests on this reading: `substrString("", 0, 0)` is the
 /// empty string's one empty range, read at substr-empty-range-inside ([`substring`]).
 /// `findString` from an `I` past the length is the open point find-past-end
-/// (kk:t172-find-out-of-range), whose default `rest` names no value ([`past_end`]). `findString` from a negative `I` is the open
-/// point find-negative-index (kk:t184-find-negative-index), whose default `rest` names no
+/// (kk:t172-find-out-of-range), whose default `not-found` gives -1 ([`past_end`]).
+/// `findString` from a negative `I` is the open point find-negative-index (kk:t184-find-negative-index), whose default `rest` names no
 /// value: the application stays unevaluated, its definedness unknown ([`negative_index`]).
 /// `rfindString` from an `I` below 0 or past the length is no position of the haystack, and
 /// the text does not say what a search from it is: no value is excluded, and neither is
@@ -448,9 +448,10 @@ fn search(haystack: &str, needle: &str, start: &BigInt, reverse: bool) -> HookRe
 }
 
 /// `findString(S, N, I)` at `I > lengthString(S)` (`at` the start index): the open point
-/// find-past-end (kk:t172-find-out-of-range). `not-found` gives -1, `no-value` `\bottom`, and
-/// `rest`, the default, names no value, so a default-mode run records `rest` and leaves the
-/// application unevaluated, its definedness unknown. Read as `super::at_open_point` says: a
+/// find-past-end (kk:t172-find-out-of-range). `not-found`, the default, gives -1, at a nonempty
+/// and at the empty needle alike, so a default-mode run records `not-found` and gives -1;
+/// `no-value` gives `\bottom`, and `rest` names no value, each read only under an Explore
+/// assignment. Read as `super::at_open_point` says: a
 /// strict run stops; work that must hold in every reading leaves the application unevaluated.
 fn past_end(at: &Term) -> HookResult<BuiltinResult> {
     use crate::open_point::{NO_VALUE, NOT_FOUND, OpenPoint};
@@ -1254,14 +1255,15 @@ mod tests {
     /// substr-empty-range-inside; at `start < end`
     /// with a negative start or an end past the length, `characters-in-range` of
     /// substr-negative-start or substr-end-past-length; `findString` past the length reads
-    /// `rest` of find-past-end, and from a negative start `rest` of find-negative-index, each of
-    /// which computes nothing. The contrasts take no reading: a valid range, the empty ranges at
+    /// `not-found` of find-past-end, -1, and from a negative start `rest` of
+    /// find-negative-index, which computes nothing. The contrasts take no reading: a valid range, the empty ranges at
     /// the edges of a non-empty string, and `findString` at the length and `rfindString` past it.
     #[test]
     fn substr_and_find_read_their_open_points() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
         use crate::open_point::{
-            CHARACTERS_IN_RANGE, EMPTY_RANGE, EMPTY_STRING, OpenPoint, REST, ReadingMode,
+            CHARACTERS_IN_RANGE, EMPTY_RANGE, EMPTY_STRING, NOT_FOUND, OpenPoint, REST,
+            ReadingMode,
         };
         let substr = |start: i64, end: i64| {
             move || {
@@ -1339,14 +1341,20 @@ mod tests {
                 )
             }
         };
-        // find-past-end's and find-negative-index's default `rest` names no value: recorded, and
-        // the application left unevaluated at the point, its definedness unknown. Moved: past
-        // the end read `not-found` and gave -1 (cause: KCore's row find-past-end, default now
-        // `rest`; `not-found` is a mutant this residual kills).
-        for (point, starts) in [
-            (OpenPoint::FIND_PAST_END, [4, 5, 100]),
-            (OpenPoint::FIND_NEGATIVE_INDEX, [-1, -2, -100]),
-        ] {
+        // find-past-end's default `not-found` gives -1, recorded. Moved back: past the end
+        // recorded `rest` and left the application unevaluated (cause: KCore's final row
+        // find-past-end, default `not-found` again).
+        for start in [4, 5, 100] {
+            assert_reads(
+                OpenPoint::FIND_PAST_END,
+                NOT_FOUND,
+                &BuiltinResult::Value(int_term(BigInt::from(-1))),
+                find("STRING.find", start),
+            );
+        }
+        // find-negative-index's default `rest` names no value: recorded, and the application
+        // left unevaluated at the point, its definedness unknown.
+        for (point, starts) in [(OpenPoint::FIND_NEGATIVE_INDEX, [-1, -2, -100])] {
             for start in starts {
                 assert_reads(
                     point,

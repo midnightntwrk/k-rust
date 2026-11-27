@@ -792,9 +792,10 @@ endmodule
 /// by `domains.md`'s own `replaceFirst` rule (STRING-COMMON) (`sub(0, 0)`, `sub(3, 3)`), a
 /// nonempty range inside the string is described (`sub(1, 2)`), and every other pair is an open
 /// point of KCore's registry, read and recorded, no class (`sub(1, 1)`, `sub(2, 2)`, `sub(2,
-/// 1)`, `sub(-1, 2)`, `sub(0, 5)`). Nor is `findString` off the haystack: past the end and below
-/// 0 it is find-past-end or find-negative-index, both of default `rest`, left unevaluated
-/// (`fnd("a", 4)`, `fnd("a", -1)`). `findChar` has no evaluator: its prelude equations search
+/// 1)`, `sub(-1, 2)`, `sub(0, 5)`). Nor is `findString` off the haystack: past the end it is
+/// find-past-end, whose default `not-found` gives -1, recorded (`fnd("a", 4)`), and below 0
+/// find-negative-index, of default `rest`, left unevaluated (`fnd("a", -1)`). `findChar` has
+/// no evaluator: its prelude equations search
 /// each needle with `findString` from the same start, so a negative start reaches
 /// find-negative-index there (`fch("a", -1)`), and go on with `substrString(NEEDLES, 1,
 /// lengthString(NEEDLES))`, the empty range at the length for the last needle, which is fixed
@@ -803,7 +804,8 @@ endmodule
 /// Moved: `sub(1, 1)` and `sub(2, 2)` were k-rust's `""`, marked `outside-domain` (cause: KCore's
 /// row substr-empty-range-inside, kk:t171-substr-empty-range, default `empty-range`, a reading
 /// recorded); `fnd("a", 4)` was marked (cause: KCore's row find-past-end,
-/// kk:t172-find-out-of-range, default `rest`); `fnd("a", -1)` and `fch("a", -1)` were marked at
+/// kk:t172-find-out-of-range, a reading recorded; its default, `rest` for a while, is
+/// `not-found` again, which marks nothing either); `fnd("a", -1)` and `fch("a", -1)` were marked at
 /// `STRING.find` (cause: KCore's row find-negative-index, kk:t184-find-negative-index, default
 /// `rest`).
 #[test]

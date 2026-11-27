@@ -521,7 +521,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "find-past-end",
         "follows",
-        "builtin::string reads rest at findString from a start past the length, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::FIND_PAST_END, string::past_end); findChar has no evaluator and reaches it through its domains.md equations",
+        "builtin::string reads not-found at findString from a start past the length, at every needle, gives -1 and records it (OpenPoint::FIND_PAST_END, string::past_end); findChar has no evaluator and reaches it through its domains.md equations",
     ),
     row(
         "substr-end-past-length",

@@ -432,10 +432,10 @@ lean = "A differ, weaker than the default: KStr.substrString gives none at 0 < a
 [[parameter]]
 name = "find-past-end"
 entry = "kk:t172-find-out-of-range"
-default = "rest"
-reason = "Scope: a start index I past the length n, I > n; at I = n the point is search-at-length (kk:t245-rfind-direction). Model check: every reading has a model, no-value included, since findString is not declared total (domains.md:1768), with the prelude's note that a function off its domain behaves undefined (14-16); the same sentences ground no-value at kk:t184-find-negative-index and kk:t494-rfind-out-of-range, and no sentence sets an index past the length apart. Common-value: not-found gives -1, no-value none; no outcome is allowed by both, so the default is rest, as at find-negative-index and rfind-out-of-range: each interpretation gives its own value or none. the reading kk:t172-find-out-of-range#not-found becomes a mutant, killed by a case at I > n that ends in a residual. A default names a hypothesis; it discharges nothing."
+default = "not-found"
+reason = "Scope: a start index I past the length n, I > n; I = n is search-at-length. Evidence (owner's evidence ruling via a8, 2026-11-28: a reading needs a K sentence or an implementation's behaviour; LLVM's throw counts as no-value; krust is no evidence where it picks for itself; a measured defect is a divergence, not a reading; source cells stand until the HOOKPROBE batch measures them): LLVM's hook_STRING_find gives -1 at every index >= the length (llvm-backend runtime/strings/strings.cpp:105-111, v0.1.140) [source]; Haskell's evalFind gives -1 at a nonempty needle past the end (kore/src/Kore/Builtin/String.hs:285-302: drop past the end leaves no tail it matches) [source]; Haskell's 0 at the empty needle comes from its un-rebased offset, a recorded divergence (docs/compatibility.md), and is not counted. not-found is the one reading with evidence; no-value and some-value have none and are probe mutants. Model check: not-found has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "A differ, stronger than the default until DECIDESTRL lands: on main KStr.find gives none at I > length (StringDomain.lean:48-51, isPos :31) and follows the default; the DECIDESTRL branch gives -1 there (the earlier not-found default), to be reverted to none, silent there (Hooks.lean:978). findChar follows by its equations (domains.md:1891-1892)."
+lean = "A differ, weaker than the default on main: KStr.find gives none at I > length (StringDomain.lean:48-51), silent (Hooks.lean:978). DECIDESTRL (q-decidestrl) must give -1 there again, not silent."
 
 [[parameter]]
 name = "substr-end-past-length"
