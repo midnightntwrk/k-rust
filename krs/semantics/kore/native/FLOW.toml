@@ -214,6 +214,25 @@ identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kor
 answers = "answers/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
+# L2, reference K run directly (adapters/reference-k-direct.mts): a case's kompiled definition.kore
+# run by the pinned Haskell backend from the reference's own initialization of PGM, no kore.k in
+# between, its finals written as kore.k's answer cell (adapters/finals-answer.mts). Its identity is
+# the two adapter files, the pin, and kore-syntax.k, whose grammar reads each final at KorePattern
+# (through KORE_K_KRUST_DEFINITION), so the answer's text is a function of it; kore.k's own
+# sentences do not enter the answer. time_ms is above [budget]'s 60000: a reference run of a kompiled
+# case takes minutes. The adapter reads DEF as a path to the definition.kore; a case document binds
+# DEF by `$file` (tools/expect.ts), whose text kink hands every subject, so on such a document this
+# leg answers unavailable until the L2 cases' DEF route is settled. The pair claim with
+# reference-k-kore-k is a [[check]] (kink-flow's README, "Checks between subjects"), not written yet.
+[[implementation]]
+name = "reference-k-direct"
+command = ["bun", "adapters/reference-k-direct.mts"]
+given = "inputs"
+time_ms = 300000
+identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
+answers = "answers-l2/"
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
 # KCore reports acceptance under its own reading IDs. Run the configured oracle
 # for each request since its build and mode can vary between hosts.
 [[implementation]]
