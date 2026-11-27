@@ -4,6 +4,7 @@
 #
 # required (the exit status is 1 when one of these is not ok):
 #   library     the KcoreSpec modules, built one at a time (test/lake-serial.sh)
+#   regressions the test target, including the model and signature regressions
 #   kcore       the native executable (`lake build kcore`)
 #   pins        test/Pins.lean: the headline statements restated, their axioms
 #   pins-peano  test/pins-peano.sh: the statements a generated package states, on peano
@@ -321,12 +322,13 @@ table() {
   return $fail
 }
 
-order="library kcore silent-keys kk-ids"
+order="library regressions kcore silent-keys kk-ids"
 check library required test/lake-serial.sh
+check regressions required test/lake-serial.sh KcoreTests
 check kcore required cap 1800 lake build kcore
 check silent-keys required python3 -I test/constructs/silentkeys.py
 check kk-ids required test/kk-ids.sh
-if grep -q '|FAIL|' "$R/library.res" "$R/kcore.res"; then
+if grep -q '|FAIL|' "$R/library.res" "$R/regressions.res" "$R/kcore.res"; then
   table "$order" > "$R/table.txt"; cat "$R/table.txt"; exit 1
 fi
 LP=$(lake env printenv LEAN_PATH)

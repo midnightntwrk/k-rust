@@ -860,6 +860,9 @@ pub(super) struct Accounting<'m> {
     /// The flow's mutation waivers ([`FlowManifest::mutation_waivers`]), which each row's
     /// expectation reads (`crate::report::check_expectations`).
     pub(super) waivers: &'m [crate::manifest::MutationWaiver],
+    /// The flow's programs ([`FlowManifest::programs`]), whose expectation waivers each mutation
+    /// waiver's `while_waived` is read against (`crate::report::check_expectations`).
+    pub(super) programs: &'m [crate::manifest::Program],
 }
 
 impl Accounting<'_> {
@@ -881,5 +884,6 @@ impl Accounting<'_> {
         coverage: None,
         list: &[],
         waivers: &[],
+        programs: &[],
     };
 }

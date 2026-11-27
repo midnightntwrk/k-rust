@@ -14019,7 +14019,22 @@ fn branches_for_set_elements_while_preserving_an_open_subject_frame() {
     let mut fresh = FreshCounter::default();
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
 
+    // `SortSet`'s element is declared at `SortElement`, not `KItem`, so it is no library Set:
+    // the frame branch's disequalities and absences, which state its set's elements pairwise
+    // different, are the reading `hook-carries` of hook-at-declared-sort, which a default-mode
+    // scope takes, recording it.
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            reading: "hook-carries",
+        }]
+    );
+    drop(scope);
     let RewriteResult::Branch {
         branches,
         remainder,

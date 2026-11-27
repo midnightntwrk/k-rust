@@ -80,7 +80,9 @@ stdout = "success"
 [[program]]
 name = "simple/f64-cs"
 exit = 0
-stderr = ""
+stderr = """
+warning: a path to a result read a value of FLOAT.float2int the definition leaves open (float-rounding); in another model of the definition such a result may differ or be absent
+"""
 stdout = "success"
 
 [[program]]

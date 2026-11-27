@@ -2390,8 +2390,22 @@ impl<'a> Matcher<'a> {
                 Term::set_of_items(definition, subject_elements.clone(), subject_rest),
             );
         }
-        check_duplicate_elements(&definition, &pattern_elements, &pattern_rest)?;
-        check_stored_duplicate_elements(&definition, subject_elements, &subject_rest)?;
+        if let Err(repeat) = check_duplicate_elements(&definition, &pattern_elements, &pattern_rest)
+            .and_then(|()| {
+                check_stored_duplicate_elements(&definition, subject_elements, &subject_rest)
+            })
+        {
+            if repeat_matches_nothing(&definition) {
+                return Err(repeat);
+            }
+            // The collection solver claims no solution for a set holding an element twice
+            // (`collections::solve_set_pair`): the pair stays undecided.
+            let pattern_elements = self.unalias_elements(pattern_elements)?;
+            return self.defer(
+                Term::set(definition.clone(), pattern_elements, pattern_rest),
+                Term::set_of_items(definition, subject_elements.clone(), subject_rest),
+            );
+        }
         // The pattern's elements are pairwise different now, so sorting them gives the set's
         // order, in which the subject's are stored.
         pattern_elements.sort();
@@ -3404,10 +3418,36 @@ fn check_stored_duplicate_keys(
     ))
 }
 
-/// A set that holds an element twice is `\bottom` (set concatenation is nilpotent, `Term::set`),
-/// so it matches nothing and nothing matches it. The pattern's elements are checked after the
-/// substitution so far, which can make two of them equal. The failure reuses
-/// `FailReason::DuplicateKeys`: a set's elements are its keys.
+/// Whether a set of `definition`'s sort that holds an element twice matches nothing and is
+/// matched by nothing, so that the repeat refutes the match.
+///
+/// At the library's Set sort such a set is `\bottom` (kk:t35-set-concat-overlap: the
+/// concatenation of sets with an element in common has no value), whatever the reading mode. At
+/// any other `SET.Set` sort that is the reading `hook-carries` of hook-at-declared-sort
+/// (`SetSortKind`); under `dedup` the set is the one holding the element once, which may match.
+/// So the refutation is made only where a step takes `hook-carries`, a default-mode run, which
+/// records it, or an Explore scope assigning it (`open_point::answer_readings`). A strict run
+/// stops there, the `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
+/// `open_point::stopped_since`), as a match has no opaque atom to carry the split; an Explore
+/// scope that assigns nothing records the point as needed; one that assigns `dedup` or `rest`
+/// records a gap, since the matcher computes nothing of theirs; work that takes no reading
+/// leaves the match undecided.
+fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
+    let Some(point) = definition.set_kind.repeat_open_point() else {
+        return true;
+    };
+    let reading = crate::open_point::chosen_reading(point, false);
+    if reading != Some(crate::open_point::HOOK_CARRIES) {
+        crate::open_point::note_unanswered(point);
+        return false;
+    }
+    crate::open_point::answer_readings(point, &[reading]) == crate::open_point::Answer::Read
+}
+
+/// A set that holds an element twice: at the library's Set sort it is `\bottom`, so it matches
+/// nothing and nothing matches it ([`repeat_matches_nothing`] says where it is so at other
+/// sorts). The pattern's elements are checked after the substitution so far, which can make two
+/// of them equal. The failure reuses `FailReason::DuplicateKeys`: a set's elements are its keys.
 fn check_duplicate_elements(
     definition: &Arc<crate::term::SetDefinition>,
     elements: &[Term],

@@ -26,11 +26,6 @@ import KcoreSpec.OpenCompete
 import KcoreSpec.ExPlain
 import KcoreSpec.PredPlain
 import KcoreSpec.ModelFns
-import KcoreSpec.ModelUndefRhsWitness
-import KcoreSpec.ModelJunkWitness
-import KcoreSpec.ModelNamesWitness
-import KcoreSpec.ModelDupCtorWitness
-import KcoreSpec.ModelFnCtorWitness
 
 set_option autoImplicit false
 

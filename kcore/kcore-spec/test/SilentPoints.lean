@@ -351,7 +351,7 @@ theorem bytes2Int_extra : ∀ p ∈ ptsB,
 
 /-- A semantics with the Range constructor (`Range` of two KItems, so that Range has values), Int
 and Range below KItem, the configuration `<k> K </k>` with the generated counter, and no function
-(the cells as in ModelItesWitness.lean). -/
+(the cells as in test/KcoreTests/ModelItesWitness.lean). -/
 def c3 : Semantics :=
   { lib := { sortsBelowKItem := [Srt.int, Srt.range], ctors := [⟨rangeCtor, [Srt.kitem, Srt.kitem], Srt.range⟩] }
     sortNames := ["KCell", "KCellOpt"]

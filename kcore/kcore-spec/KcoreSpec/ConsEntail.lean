@@ -20,7 +20,7 @@
 
   Each premise pattern is written in AML with the indices `trAxiom` gives the variables of the
   text's sentence (sort variables first, then the free variables in order of occurrence), so that
-  family 1 (`certify1`, a renaming check) certifies it from the text's image. The tests at the end
+  family 1 (`certify1`, a renaming check) certifies it from the text's image. The tests in test/KcoreTests/ConsEntailExamples.lean
   check that on each form the rulings give (`Spec.oneValueAx`, `Spec.functionalAxiom`,
   `Spec.noConfusionSelf`, `Spec.noConfusionPair`, `Spec.injectiveAx`, `Spec.injApartAx`,
   `Spec.ctorApartAx`, `Spec.triangleAx`) and on the signature's items.
@@ -118,43 +118,6 @@ def distPremises (N : String) (g g' : KoreAML.Gen) (swap : Bool) : List KoreAML.
 
 def cohPremises (A B C : String) : List KoreAML.P :=
   [KoreAML.ceilDefItem.pat, sortConstPat A, sortConstPat B, sortConstPat C, injArityPat, cohPrem A B C]
-
-/-! ## Shape tests: each premise is the image of the ruled sentence up to renaming -/
-
-section Tests
-
-private def ks (n : String) : Kore.KSort := .ctor ⟨⟨"Sort" ++ n⟩⟩ []
-private def img (ax : Kore.Axiom) : KoreAML.P := (KoreAML.trAxiom [] [] ⟨0, "t", ax⟩).pat
-private def dC : Spec.SymDecl := ⟨"c", [], [ks "A", ks "B"], ks "N", false, []⟩
-private def dD : Spec.SymDecl := ⟨"d", [], [ks "B"], ks "N", false, []⟩
-private def d0 : Spec.SymDecl := ⟨"z", [], [], ks "N", false, []⟩
-private def gC : KoreAML.Gen := .ctor ⟨"c", ["A", "B"], "N"⟩
-private def gD : KoreAML.Gen := .ctor ⟨"d", ["B"], "N"⟩
-private def g0 : KoreAML.Gen := .ctor ⟨"z", [], "N"⟩
-
-example : Rename.renEqB (img (Spec.oneValueAx dC)) (funPrem "N" gC) = true := by decide
-example : Rename.renEqB (img (Spec.oneValueAx d0)) (funPrem "N" g0) = true := by decide
-example : Rename.renEqB (img (Spec.functionalAxiom dC)) (funPrem "N" gC) = true := by decide
-/-- The written `[subsort]` one-value sentence of an injection (`KoreAML.subsortAx`). -/
-example : (match KoreAML.subsortAx "A" "N" with
-      | .axiom ax => Rename.renEqB (img ax) (funPrem "N" (.inj "A"))
-      | _ => false) = true := by decide
-example : Rename.renEqB (img (Spec.noConfusionSelf dC)) (injPrem "N" gC) = true := by decide
-example : Rename.renEqB (img (Spec.noConfusionPair dC dD)) (distPrem "N" gC gD) = true := by decide
-example : Rename.renEqB (img (Spec.injectiveAx "inj" (ks "A") (ks "N"))) (injPrem "N" (.inj "A")) = true := by
-  decide
-example : Rename.renEqB (img (Spec.injApartAx "inj" (ks "A") (ks "B") (ks "N")))
-    (distPrem "N" (.inj "A") (.inj "B")) = true := by decide
-example : Rename.renEqB (img (Spec.ctorApartAx "inj" dC (ks "B") (ks "N"))) (distPrem "N" gC (.inj "B")) = true := by
-  decide
-example : Rename.renEqB (img (Spec.triangleAx "inj" (ks "A") (ks "B") (ks "C"))) (cohPrem "A" "B" "C") = true := by
-  decide
-example : Rename.renEqB (KoreAML.arityItem ⟨"inj", [⟨⟨⟨"From"⟩⟩⟩, ⟨⟨⟨"To"⟩⟩⟩],
-    [.var ⟨⟨⟨"From"⟩⟩⟩], .var ⟨⟨⟨"To"⟩⟩⟩, false, []⟩).pat injArityPat = true := by decide
-example : Rename.renEqB (KoreAML.arityItem ⟨"c", [], [ks "A", ks "B"], ks "N", false, []⟩).pat (arityPat "N" gC) = true := by
-  decide
-
-end Tests
 
 /-! ## The entailments -/
 

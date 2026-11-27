@@ -18,7 +18,8 @@
 -/
 import KcoreSpec.Sound
 import KcoreSpec.FaithfulNeg
-import KcoreSpec.ModelPrioTextWitness
+import KcoreSpec.ClauseEquationAt
+import KcoreSpec.WitnessCells
 import KcoreSpec.CoreDecide
 
 set_option autoImplicit false
@@ -44,8 +45,17 @@ def predFnTw (l : Sym) (b : Bool) : Fn :=
 def fnT : Fn := predFnTw nRegSyms true
 def fnF : Fn := predFnTw nRegSyms false
 
+open UndefRhsWitness (cellSorts cellCtors cellSubsorts) in
 def c : Semantics :=
-  { PrioTextWitness.c with fns := [fnT, fnF], symNames := ["LblisKCell", "LblisKCellOpt", "Lbl'-LT-'k'-GT-'", "LblnoKCell"] }
+  { lib := { sortsBelowKItem := [Srt.int] }
+    sortNames := ["KCell", "KCellOpt"]
+    symNames := ["LblisKCell", "LblisKCellOpt", "Lbl'-LT-'k'-GT-'", "LblnoKCell"]
+    userSorts := cellSorts
+    ctors := cellCtors
+    fns := [fnT, fnF]
+    userSubsorts := cellSubsorts
+    pgmSort := Srt.k
+    rules := [] }
 
 /-- `predsApart` refuses `c`: `allFns` lists the label twice. -/
 theorem not_predsApart : c.predsApart = false := by decide +kernel

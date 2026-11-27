@@ -9,7 +9,10 @@
   - `readings`: the finite readings `tieCheck` is run under, `Spec.lean`'s (`ReadingId`) and the
     conventions' (`ConvReading`). Default: `kk:t396-ctor-attribute-alone#no-confusion`, `kk:t397-functional-attribute-alone#functional-axiom`,
     `kk:t03-applied-rule-blocks#applied-blocks`, `kk:t396-ctor-attribute-alone#constructors-for-sort` (no placeholder, and one of the two t03
-    alternatives). `--readings=` with no key runs under none.
+    alternatives), and `kk:t440-hookless-token-dv#distinct-elements`. `--readings=` with no key
+    runs under none. TIECOUNT_READINGS supplies the same comma-separated selection to an indexed census.
+  - `domain_readings`: the token reading needed by the domain premises and the SCHEMADOM fixed
+    graph readings witnessed by a sorted, own equation, including at unwritten argument tuples.
   - `detachedB`: the detached names' check, at `detSorts`/`detSyms` (their counts in `detached`).
   - `sources`: the number of sentences of each source of `textSentences` (`TieCheck.groups`).
   - `parts`: for each finite part of `Γc c ∪ Γstep c` (`TieCheck.parts`): its items, those naming a
@@ -118,7 +121,7 @@ inductive Key where
   | hook (H : Spec.HookReadingId)
 
 def allKeys : List Key :=
-  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .ctorsForSort, .spec .cellSetDedup,
+  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .ctorsForSort, .spec .cellSetDedup, .spec .tokenDistinctElements,
    .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock,
    .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
    .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten,
@@ -133,7 +136,7 @@ def Key.key : Key → String
 def keyOf? (s : String) : Option Key := allKeys.find? (·.key == s)
 
 def defaultKeys : List Key :=
-  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .ctorsForSort, .conv .appliedRuleBlocks]
+  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .ctorsForSort, .conv .appliedRuleBlocks, .spec .tokenDistinctElements]
 
 def specOf : Key → Option Spec.ReadingId
   | .spec R => some R
@@ -372,6 +375,39 @@ private def reverseJson (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     ("spec_readings", toJson (Rs.map (·.key))), ("convention_readings", toJson (Cs.map (·.key))),
     ("hook_readings", toJson (Hs.map (·.key))), ("finite", coverageJson (rows ++ fixed)),
     ("parameterized_generators", coverageJson parameterized), ("dropped_axioms", toJson dropped)]
+/-- A disputed fixed graph, with its reading and a tuple that distinguishes it. -/
+private structure GraphPoint where
+  key : String
+  head : Sym
+  args : List GroundTerm
+  result : Option GroundTerm
+
+private def bytes (s : String) := bytesV s.toList
+
+private def graphPoints : List GraphPoint :=
+  [⟨"kk:t173-string2base-sign#signed", string2Base, [strV "-10".toList, int 2], some (int (-2))⟩,
+   ⟨"kk:t445-bytes2int-empty#zero", bytes2Int, [bytes "", .ctor bigEndianBytes [], .ctor signedBytes []], some (int 0)⟩,
+   ⟨"kk:t178-replaceat-end-bound#description", bytesReplaceAt, [bytes "ab", int 1, bytes "x"], some (bytes "ax")⟩,
+   ⟨"kk:t447-replaceat-memset-negative-start#no-value", bytesReplaceAt, [bytes "abc", int (-1), bytes "xy"], none⟩,
+   ⟨"kk:t448-replaceat-empty-off-range#letter", bytesReplaceAt, [bytes "a", int 2, bytes ""], none⟩,
+   ⟨"kk:t181-pad-at-least#fewest", bytesPadLeft, [bytes "a", int 2, int 120], some (bytes "xa")⟩,
+   ⟨"kk:t181-pad-at-least#fewest", bytesPadRight, [bytes "a", int 2, int 120], some (bytes "ax")⟩]
+
+open ML in
+/-- The readings witnessed by sorted, own equations of the fixed hook graph. -/
+def fixedGraphReadings (c : Semantics) (isOwn : KoreAML.P → Bool) : List String :=
+  (graphPoints.filterMap fun p => do
+    let sig ← lookupSig hookSigs p.head
+    guard (c.sortsOf p.args == some sig.args)
+    let answer ← hook p.head p.args
+    let agrees : Bool := match answer, p.result with
+      | some v, some w => GroundTerm.cmp v w == .eq
+      | none, none => !silent p.head p.args
+      | _, _ => false
+    guard agrees
+    let rhs := answer.elim (⊥ : KoreAML.P) (KCore.den c)
+    guard (isOwn (KoreAML.den (Faithful.symApp c p.head (GroundTerm.koreList c p.args)) ≡ rhs))
+    return p.key).eraseDups
 
 def run (Ks : List Key) (file : String) : IO Json := do
   let t0 ← IO.monoMsNow
@@ -423,11 +459,18 @@ def run (Ks : List Key) (file : String) : IO Json := do
         | .reading C => ("reading", "no model under " ++ C.key)
         | .specReading R => ("reading", "no model under " ++ R.key)
       Json.mkObj [("part", toJson part), ("kind", toJson Parse.RefusalKind.unsupported.name), ("what", toJson what)]
-    let accS := !conflict && det && firstS.isNone
+    let tokens := claimedTokenSorts k c
+    let tokenOK := tokenReadingOK Rs k c
+    let needed := Spec.ReadingId.tokenDistinctElements.key
+    let domainReadings := (if tokens.isEmpty then [] else [needed]) ++ fixedGraphReadings c isOwn
+    let reject (bad : Option (String × KoreAML.Item)) :=
+      if !tokenOK then Json.mkObj [("part", toJson "SchemaDomains"), ("what", toJson ("needs reading " ++ needed))]
+      else if conflict then conflictJ else rejectJson why bad
+    let accS := tokenOK && !conflict && det && firstS.isNone
     -- `tieCheckComplete`, by `closurePass_eq_witness`: and the closure's item, if own, has one
     let accC := accS && (psC.findSome? (·.2.2.2)).isNone
     -- `tieCheck Rs Cs k c`, by `tieCheck_eq_witness`: every own item has a witness
-    let acc := !conflict && det && first.isNone
+    let acc := accC
     let fbEmpty := c.allFns.isEmpty && hookSigs.all fun h => ks.contains h.name
     let firstJ : Json := match first with
       | some (n, it) => Json.mkObj [("part", toJson n), ("rule", toJson it.rule),
@@ -458,8 +501,9 @@ def run (Ks : List Key) (file : String) : IO Json := do
           let conv := I.groupAt 1
           let it := patItem "bool-closed" "Bool-Closed" (Faithful.boolClosed c)
           toJson (certifyGIdx conv (kp it.pat) || (consWitnessIdx conv X it).isSome) else Json.null),
-      ("sound", verdictJson accS (unc psS) (if accS then Json.null else if conflict then conflictJ else rejectJson why firstS)),
-      ("complete", verdictJson accC (unc ps) (if accC then Json.null else if conflict then conflictJ else rejectJson why first)),
+      ("sound", verdictJson accS (unc psS) (if accS then Json.null else reject firstS)),
+      ("complete", verdictJson accC (unc ps) (if accC then Json.null else reject first)),
+      ("domain_readings", toJson domainReadings),
       ("accepted", toJson acc),
       ("reverse", reverseJson Rs Cs (Ks.filterMap hookOf) k c),
       ("unsupported", Json.arr (((droppedSubsorts k c).map fun ((t, a, b) : String × String × String) =>
@@ -486,7 +530,9 @@ end TieCount
 def main (argv : List String) : IO UInt32 := do
   let (flags, files) := argv.partition (·.startsWith "--readings=")
   let mut Ks := TieCount.defaultKeys
-  for f in flags do
+  let envKeys ← IO.getEnv "TIECOUNT_READINGS"
+  let selections := if flags.isEmpty then envKeys.toList.map ("--readings=" ++ ·) else flags
+  for f in selections do
     let keys := ((f.drop "--readings=".length).toString.splitOn ",").filter (· ≠ "")
     match keys.mapM TieCount.keyOf? with
     | some ks => Ks := ks
