@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c401-setvar-lhs-near-miss (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C401-SETVAR-LHS-NEAR-MISS"
+argument = '''
+The text: at the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
+element, no two sharing one; one rewrite axiom r = \and(c, @X) => b, the set variable @X free in
+its left side alone, with no priority attribute. The start is a. The near miss of
+c187-setvar-rule: the left side's other conjunct is not the start.
+The point. r is of kk:t411-rewrite-free-set-variable's form, and KCore's registry decides it
+(parameter rewrite-free-set-variable, default model-condition; KDROWS3, k-rust-a8's ruling (A)): r
+is a rule of the step, a step an instance of it at some valuation, @X included.
+The step. r's left side at @X = V is c's element met with V, never more than c's set, whatever V
+holds: no valuation's left side holds a's element, a and c being stated apart. So a has no step,
+and a is final (kk:t06-final-configuration).
+The end: {Lbla{}()}. A reading that let the set variable widen the left side (the conjunction read
+as its set variable alone, which at the whole carrier holds every element) would step a to b and
+end {b}.
+'''
+
+[[end]]
+finals = ["Lbla{}()"]
