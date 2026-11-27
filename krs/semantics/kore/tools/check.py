@@ -92,6 +92,15 @@ apart, covered iff killed. A READINGS.toml row covers nothing.
              --readings-baseline rewrites the file, keeping `strict` and every node.
   unmutated  a row of native/UNMUTATED.toml of the wrong form, or naming no reading it may record,
              fails the run.
+  behind-ticket
+             a reading kore.k never reaches, a construct ticket answering before its point is met
+             (a8, 2026-11-28), is uncovered, counted apart inside the uncovered ids by its node
+             (`N uncovered, of which M behind NODE`). Its baseline row carries `behind_ticket`, the
+             ticket names, and `reason` beside status "uncovered" and `waits_on`, the node; the
+             writer keeps both. It is covered only as any reading is, by a killed mutant or a
+             covered default: a native/UNMUTATED.toml record of it is a fault, and an alternative
+             behind a ticket counts as no recorded one at a default. A behind-ticket row of another
+             form, or naming no reading id, fails the run.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -1364,6 +1373,49 @@ UNCLASSIFIED = 'unclassified'
 # --waits-on): written visibly, and a ratchet fault until a node replaces it
 UNASSIGNED = 'UNASSIGNED'
 NO_NODE = 'uncovered with no node in the baseline'
+# a reading kore.k never reaches, because a construct ticket answers before its point is met (a8,
+# 2026-11-28): uncovered, and counted apart inside the uncovered ids by the node it waits on. Its
+# baseline row carries `behind_ticket` (the ticket names) and `reason` beside status "uncovered"
+# and `waits_on` (the node). It is covered only as any reading is, by a killed mutant or a covered
+# default, never by a record of native/UNMUTATED.toml (a record says kore.k reaches the reading and
+# cannot tell it apart, which a ticketed construct refutes).
+BEHIND_TICKET = 'behind_ticket'
+BEHIND_KEYS = ('status', 'waits_on', BEHIND_TICKET, 'reason')
+
+
+def behind_text(b):
+    """`<node>: <ticket>, ...` of a behind-ticket row."""
+    return f'{b["node"]}: {", ".join(b["tickets"])}'
+
+
+def behind_rows(baseline):
+    """(behind, faults): the baseline's well-formed behind-ticket rows, reading id -> {'node',
+    'tickets', 'reason'}, and a fault per row that carries `behind_ticket` or `reason` in another
+    form: `behind_ticket` a non-empty list of distinct non-empty strings, `reason` a non-empty
+    string, status "uncovered", `waits_on` a node (not UNASSIGNED), and no other key."""
+    held = (baseline or {}).get('reading')
+    behind, faults = {}, []
+    if not isinstance(held, dict):
+        return behind, faults
+    for hid, v in sorted(held.items()):
+        if not isinstance(v, dict) or not (BEHIND_TICKET in v or 'reason' in v):
+            continue
+        own = [f'unknown key {k}' for k in sorted(set(v) - set(BEHIND_KEYS))]
+        tickets = v.get(BEHIND_TICKET)
+        if not (isinstance(tickets, list) and tickets and all(is_text(t) for t in tickets)
+                and len(set(tickets)) == len(tickets)):
+            own.append(f'{BEHIND_TICKET} is no non-empty list of distinct ticket names')
+        if not is_text(v.get('reason')):
+            own.append('reason is no non-empty string')
+        if v.get('status') != UNCOVERED:
+            own.append(f'status is not {UNCOVERED}: a reading behind a ticket is uncovered')
+        if not is_text(v.get('waits_on')) or v['waits_on'] == UNASSIGNED:
+            own.append('waits_on names no node')
+        if own:
+            faults += [f'{hid}: behind-ticket row: {f}' for f in own]
+        else:
+            behind[hid] = {'node': v['waits_on'], 'tickets': list(tickets), 'reason': v['reason']}
+    return behind, faults
 
 
 def number_of(eid):
@@ -1460,12 +1512,15 @@ def unmutated_rows(package):
     return rows, None
 
 
-def unmutated_check(rows, ids):
+def unmutated_check(rows, ids, behind=None):
     """(records, faults) of UNMUTATED.toml's rows against the report's `ids`: records, reading id ->
     its row, of the rows without a fault. A row's keys are UNMUTATED_KEYS, each a non-empty string;
     its reading is a reading id of the catalogue, recorded once, neither its point's default nor a
-    policy pick (a choice rule covers those, never a mutant, so no record applies), and taken by no
-    mutant (one that takes it is an in-place edit that expresses it, the record's claim refuted)."""
+    policy pick (a choice rule covers those, never a mutant, so no record applies), taken by no
+    mutant (one that takes it is an in-place edit that expresses it, the record's claim refuted), and
+    not behind a ticket (`behind`, reading id -> its behind-ticket row of the baseline: kore.k never
+    reaches it, so no record says kore.k cannot tell it apart; a8)."""
+    behind = behind or {}
     by_id = {r['id']: r for r in ids}
     records, faults, seen = {}, [], {}
     for i, row in enumerate(rows):
@@ -1484,6 +1539,10 @@ def unmutated_check(rows, ids):
                            + ', covered by a choice rule, never by a mutant')
             elif r['mutants']:
                 own.append(f'{hid} is taken by a mutant: {", ".join(r["mutants"])}')
+            elif hid in behind:
+                own.append(f'{hid} is behind a ticket ({behind_text(behind[hid])}, native/{BASELINE_FILE}): '
+                           'kore.k never reaches it, so it is covered by a killed mutant or a covered '
+                           'default, never by a record')
             seen.setdefault(hid, i + 1)
         if own:
             faults += [f'{where}: {f}' for f in own]
@@ -1837,7 +1896,10 @@ def reading_coverage(package, registry=None):
     for row in ids:
         row['mutants'] = [m for m, _ in mutations if m in takers.get(row['id'], [])]
         row['killed'] = [m for m in row['mutants'] if m in killed]
-    records, record_faults = unmutated_check(unmutated, ids)
+    behind, behind_faults = behind_rows(load_baseline(package))
+    behind_faults += [f'{hid}: behind-ticket row: no reading id of the catalogue'
+                      for hid in sorted(set(behind) - {r['id'] for r in ids})]
+    records, record_faults = unmutated_check(unmutated, ids, behind)
     if unmutated_fault:
         record_faults.insert(0, unmutated_fault)
 
@@ -1906,6 +1968,9 @@ def reading_coverage(package, registry=None):
                 why.append(f'mutant without killer: {", ".join(rest)}')
         else:
             why.append('no-mutant')
+        if row['id'] in behind:
+            row[BEHIND_TICKET] = behind[row['id']]
+            why.insert(0, f'behind-ticket {behind_text(behind[row["id"]])}')
         row['status'] = f'{UNCOVERED}({"; ".join(why)})'
     expected = {r['id']: r['mutant_name'] for r in ids}
     # each mutant's taken ids (by name or by prose), in the ids' order
@@ -1928,6 +1993,12 @@ def reading_coverage(package, registry=None):
     counts = dict.fromkeys(STATUS_CLASSES, 0)
     for row in ids:
         counts[status_class(row['status'])] += 1
+    # inside the uncovered count, the ids behind a ticket, by the node each waits on
+    behind_nodes = {}
+    for row in ids:
+        if BEHIND_TICKET in row:
+            node = row[BEHIND_TICKET]['node']
+            behind_nodes[node] = behind_nodes.get(node, 0) + 1
     # the family of an uncovered id is its entry's `family` (UNCLASSIFIED where it has none); its
     # premise families, by the mutants at its point, are a secondary detail
     premise_of = premise_families_of(ids, package)
@@ -1950,6 +2021,8 @@ def reading_coverage(package, registry=None):
             'evidence_mutants': evidence_rows,
             'premcheck': prem,
             'unmutated': {'records': sorted(records), 'faults': record_faults},
+            'behind_ticket': {'count': sum(behind_nodes.values()), 'nodes': dict(sorted(behind_nodes.items())),
+                              'faults': behind_faults},
             'hypotheses_without_readings_row': [h for h in hypothesis_ids if h not in rows],
             'mismatched_taken_names': mismatched,
             'claimers_without_taken_suffix': other_claimers,
@@ -1995,7 +2068,9 @@ def baseline_text(report, old, waits_on=None):
         '# `python3 -I tools/check.py --readings-baseline [--waits-on NODE]` and compared by every run',
         '# of check.py (tools/check.py, "the ratchet"). [reading] maps each reading id to its status',
         '# class (covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation,',
-        '# uncovered) and, for an uncovered id, the node of the goal graph it waits on; [evidence] maps',
+        '# uncovered) and, for an uncovered id, the node of the goal graph it waits on; an uncovered',
+        '# id kore.k never reaches, a construct ticket answering first, also carries behind_ticket',
+        '# (the tickets) and reason, and is counted apart inside the uncovered ids; [evidence] maps',
         '# each evidence mutant to covered (killed) or uncovered. A covered id that becomes uncovered',
         '# fails, a change to recorded-no-mutation (native/UNMUTATED.toml), or from it to anything but',
         '# covered-by-mutant, fails, and so does an uncovered id this',
@@ -2009,7 +2084,12 @@ def baseline_text(report, old, waits_on=None):
     for row in sorted(report['ids'], key=lambda r: r['id']):
         cls = status_class(row['status'])
         value = f'status = {json.dumps(cls)}'
-        if cls == UNCOVERED:
+        if cls == UNCOVERED and BEHIND_TICKET in row:
+            # a behind-ticket row keeps its node, its tickets and its reason
+            b = row[BEHIND_TICKET]
+            value += (f', waits_on = {json.dumps(b["node"])}, {BEHIND_TICKET} = '
+                      f'[{", ".join(json.dumps(t) for t in b["tickets"])}], reason = {json.dumps(b["reason"])}')
+        elif cls == UNCOVERED:
             value += f', waits_on = {json.dumps(nodes.get(row["id"]) or waits_on or UNASSIGNED)}'
         lines.append(f'{json.dumps(row["id"])} = {{ {value} }}')
     lines += ['', '[evidence]']
@@ -2079,6 +2159,7 @@ def readings_fail(report, verdict):
     """Whether the readings fail the run: a PREMCHECK fault, an UNMUTATED.toml fault, or a ratchet
     fault under `strict`."""
     return (bool(report['premcheck']['faults']) or bool(report['unmutated']['faults'])
+            or bool(report['behind_ticket']['faults'])
             or (verdict['strict'] and bool(verdict['faults'])))
 
 
@@ -2087,10 +2168,12 @@ def readings_lines(report, verdict):
     c = report['counts']
     mode = 'strict' if verdict['strict'] else 'report only'
     prem = report['premcheck']
+    behind = report['behind_ticket']
+    of_which = ''.join(f', of which {n} behind {node}' for node, n in behind['nodes'].items())
     lines = [f'readings: {len(report["ids"])} reading ids, {c[COVERED_BY_DEFAULT]} covered-by-default, '
              f'{c[COVERED_WITH_RECORDED]} covered-with-recorded, '
              f'{c[COVERED_BY_MUTANT]} covered-by-mutant, {c[RECORDED_NO_MUTATION]} recorded-no-mutation, '
-             f'{c[UNCOVERED]} uncovered; '
+             f'{c[UNCOVERED]} uncovered{of_which}; '
              f'{len(report["evidence_mutants"])} evidence mutants; '
              f'{len(report["mismatched_taken_names"])} -taken mutant names off the rule '
              '(check.py --readings-report)']
@@ -2109,6 +2192,10 @@ def readings_lines(report, verdict):
     lines += [f'unmutated: FAIL {f}' for f in unmutated['faults']]
     lines.append(f'unmutated: {len(unmutated["records"])} readings recorded with no mutation '
                  f'(native/{UNMUTATED_FILE}), {len(unmutated["faults"])} faults')
+    lines += [f'behind-ticket: FAIL {f}' for f in behind['faults']]
+    lines.append(f'behind-ticket: {behind["count"]} uncovered readings behind a ticket'
+                 + ''.join(f', {n} behind {node}' for node, n in behind['nodes'].items())
+                 + f' (native/{BASELINE_FILE}), {len(behind["faults"])} faults')
     word = 'FAIL' if verdict['strict'] else 'would fail'
     # report only, an uncovered id with no node is counted, not listed (--readings-report lists it)
     nodeless = [f for f in verdict['faults'] if f.endswith(NO_NODE)]
