@@ -283,6 +283,13 @@ import KcoreSpec.ModelChoiceHeld
 import KcoreSpec.HeldBackAll
 import KcoreSpec.HoldsModelFixed
 import KcoreSpec.TieCons
+import KcoreSpec.ReverseCertificate
+import KcoreSpec.ReverseIndex
+import KcoreSpec.ReverseSchema
+import KcoreSpec.ReverseGuarded
+import KcoreSpec.ReverseRuleGuard
+import KcoreSpec.ReverseSplit
+import KcoreSpec.ReverseEquations
 import KcoreSpec.TieRename
 import KcoreSpec.LibEvFn
 import KcoreSpec.LibEvFnLib
