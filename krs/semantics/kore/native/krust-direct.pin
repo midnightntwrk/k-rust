@@ -1,0 +1,19 @@
+# The krust build the L3 leg runs (FLOW.toml, implementation krust-direct): the k-rust napi binding
+# (crates/k-rust-napi) that KORE_K_BINDING names, its k-rust.linux-x64-gnu.node, in which krust's
+# parser, validity check and backend run (krustDirectAnswerNative). This file is in the
+# implementation's identity, so kink keys the leg's cached answers by the build named here, as
+# reference-k.pin names the reference legs' K. `sha256` is the .node file's digest, which
+# adapters/krust-direct.mts checks on every run: a binding with another digest answers
+# `unavailable`, never an answer under this pin. The other keys describe that same file, for a
+# reader: a debug build of k-rust-napi with `--no-default-features --features z3-inference`
+# (k-rust's `z3-inference`, not `z3-inference-gh-release`), linking the machine's hash-pinned static
+# Z3 5.3.3 (`with-z3-static-5.3.3`, the store path below). A rebuilt binding is another build:
+# write its digest here, and the leg's answers are asked again.
+sha256 = "b7ee32b7b40e5f8dd08e64d0b79f1c8ce56c5a762f78d38504d21b6140c9c54b"
+crate = "k-rust-napi"
+profile = "debug"
+features = ["z3-inference"]
+default_features = false
+z3 = "5.3.3"
+z3_link = "static"
+z3_store = "/nix/store/wbnq1hwnn74ar8jsz1did2yp8bakv49a-z3-static-5.3.3"
