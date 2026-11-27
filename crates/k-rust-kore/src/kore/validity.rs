@@ -18,6 +18,10 @@
 //! and `\right-assoc{}` are the folds of the binary `f` they denote, each application of which
 //! must satisfy the conditions.
 //!
+//! A pattern that is no sentence of the text, such as a start configuration built elsewhere, is
+//! read against the declarations one module sees by [`read_pattern`], under the same pattern
+//! conditions.
+//!
 //! Every walk over a pattern keeps its own stack, so a pattern of any depth is checked on the
 //! caller's stack.
 
@@ -203,7 +207,8 @@ pub struct Violation {
     pub module: String,
     pub module_position: usize,
     /// The sentence's position among its module's sentences, or `None` for a violation of the
-    /// module itself (a module name declared twice).
+    /// module itself (a module name declared twice) or of a pattern read alone against the
+    /// module ([`read_pattern`]).
     pub sentence: Option<usize>,
     /// What is wrong, naming the symbol, sort or connective.
     pub message: String,
@@ -221,6 +226,43 @@ pub fn violations(definition: &Definition) -> Vec<Violation> {
     let mut found = Vec::new();
     duplicate_names(definition, &mut found);
     let declared = Declarations::of(definition);
+    let scopes = import_scopes(definition, &mut found);
+    for (position, (module, scope)) in definition.modules.iter().zip(&scopes).enumerate() {
+        let scope_view = Scope {
+            declared: &declared,
+            modules: scope,
+        };
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let mut checker = SentenceChecker {
+                scope: &scope_view,
+                module,
+                position,
+                index: Some(index),
+                found: &mut found,
+            };
+            checker.sentence(sentence);
+        }
+    }
+    found.sort_by_key(choice_key);
+    found
+}
+
+/// The key a first violation is chosen by: the rank of the condition's entry, the conditions
+/// without a meaning before those with a definite theory, then the order of the text.
+fn choice_key(violation: &Violation) -> (usize, bool, usize, usize, usize) {
+    (
+        violation.condition.rank(),
+        violation.condition.definite(),
+        violation.module_position,
+        violation.sentence.map_or(0, |index| index + 1),
+        violation.node,
+    )
+}
+
+/// Each module's scope, by position: the module itself and, transitively, the earlier modules
+/// its imports name (definition 6a). Reports each import that names no module, the module itself
+/// or a later one, and each import after a declaration of its module (6b).
+fn import_scopes(definition: &Definition, found: &mut Vec<Violation>) -> Vec<BTreeSet<usize>> {
     let mut scopes: Vec<BTreeSet<usize>> = Vec::with_capacity(definition.modules.len());
     let positions = definition
         .modules
@@ -269,32 +311,148 @@ pub fn violations(definition: &Definition) -> Vec<Violation> {
                 )),
             }
         }
-        let scope_view = Scope {
-            declared: &declared,
-            modules: &scope,
-        };
-        for (index, sentence) in module.sentences.iter().enumerate() {
-            let mut checker = SentenceChecker {
-                scope: &scope_view,
-                module,
-                position,
-                index,
-                found: &mut found,
-            };
-            checker.sentence(sentence);
-        }
         scopes.push(scope);
     }
-    found.sort_by_key(|violation| {
+    scopes
+}
+
+/// One pattern read against the signature a module of a definition sees ([`read_pattern`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PatternReading {
+    /// The pattern's sort, where it can be known: `None` where its root's sort cannot be (an
+    /// undeclared head at the root, an ill-formed sort). A sort is reported beside a violation
+    /// below the root as well (an argument of another sort leaves the root's result sort known),
+    /// so a pattern reads only where `violation` is `None`, whatever `sort` is.
+    pub sort: Option<Sort>,
+    /// The pattern's first violation in the order of [`violations`], or `None` where it reads.
+    /// Its `sentence` is `None`: the pattern is no sentence of the text.
+    pub violation: Option<Violation>,
+}
+
+/// Why a pattern cannot be read against a module.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ReadPatternError {
+    /// The definition declares no module of the name.
+    UnknownModule(String),
+    /// The definition declares several modules of the name (definition 5): which one's scope the
+    /// pattern would be read in is not determined.
+    AmbiguousModule(String),
+}
+
+impl std::fmt::Display for ReadPatternError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownModule(name) => {
+                write!(formatter, "the definition declares no module {name}")
+            }
+            Self::AmbiguousModule(name) => write!(
+                formatter,
+                "the definition declares the module {name} more than once, so its scope is not determined"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ReadPatternError {}
+
+/// `pattern` read against the declarations the module `module` of `definition` sees (its own and
+/// those of the earlier modules it imports, transitively): the conditions of `kore-syntax.md`,
+/// "Validity", on patterns (1 to 5), which a sentence's pattern must meet, the pattern read as one
+/// with no sort variables in scope, as an `axiom{}` declares none. Only the pattern is checked:
+/// whether the definition itself is valid is [`first_violation`]'s question, which a caller that
+/// relies on its declarations asks first (a name declared twice is read at its first declaration
+/// here, as [`violations`] reads it).
+///
+/// # Errors
+///
+/// Where `definition` declares no module named `module`, or several.
+pub fn read_pattern(
+    definition: &Definition,
+    module: &str,
+    pattern: &Pattern,
+) -> Result<PatternReading, ReadPatternError> {
+    let mut named = definition
+        .modules
+        .iter()
+        .enumerate()
+        .filter(|(_, candidate)| candidate.name == module);
+    let Some((position, target)) = named.next() else {
+        return Err(ReadPatternError::UnknownModule(module.to_owned()));
+    };
+    if named.next().is_some() {
+        return Err(ReadPatternError::AmbiguousModule(module.to_owned()));
+    }
+    let declared = Declarations::of(definition);
+    // The import violations are the text's, not the pattern's: `first_violation` reports them.
+    let scopes = import_scopes(definition, &mut Vec::new());
+    let scope = Scope {
+        declared: &declared,
+        modules: &scopes[position],
+    };
+    let mut found = Vec::new();
+    let sort = SentenceChecker {
+        scope: &scope,
+        module: target,
+        position,
+        index: None,
+        found: &mut found,
+    }
+    .pattern(pattern, &[]);
+    found.sort_by_key(choice_key);
+    Ok(PatternReading {
+        sort,
+        violation: found.into_iter().next(),
+    })
+}
+
+impl PatternReading {
+    /// Whether the pattern's sort is known and is `expected`, compared structurally (name and
+    /// arguments). A sort that cannot be known matches nothing. This says nothing of whether the
+    /// pattern reads, which is `violation`'s question.
+    #[must_use]
+    pub fn sort_matches(&self, expected: &Sort) -> bool {
+        self.sort.as_ref() == Some(expected)
+    }
+}
+
+/// A sort as KORE JSON v1 writes one (a pattern's `sort` member, and [`pattern_reading_node`]'s
+/// `sort`): `{"tag": "SortApp", "name", "args"}` or `{"tag": "SortVar", "name"}`.
+///
+/// # Errors
+///
+/// Where `input` is no JSON, or no sort of that form.
+pub fn read_sort_json(input: &str) -> Result<Sort, super::json::Error> {
+    super::json::build_sort(crate::json_tree::parse(input)?)
+}
+
+/// The JSON of a reading: `sort`, the KORE JSON v1 sort (as a pattern's `sort` member writes one)
+/// or `null`; `violation`, its [`violation_node`] (without `sentence`) or `null`; and
+/// `sortMatches`, [`PatternReading::sort_matches`] of `expected`, or `null` where no sort is
+/// expected. A mismatch is no violation: `violation` is a condition of validity alone.
+#[must_use]
+pub fn pattern_reading_node(reading: &PatternReading, expected: Option<&Sort>) -> Node {
+    Node::Object(vec![
         (
-            violation.condition.rank(),
-            violation.condition.definite(),
-            violation.module_position,
-            violation.sentence.map_or(0, |index| index + 1),
-            violation.node,
-        )
-    });
-    found
+            "sortMatches".to_owned(),
+            expected.map_or(Node::Null, |expected| {
+                Node::Bool(reading.sort_matches(expected))
+            }),
+        ),
+        (
+            "sort".to_owned(),
+            reading
+                .sort
+                .as_ref()
+                .map_or(Node::Null, super::json::sort_node),
+        ),
+        (
+            "violation".to_owned(),
+            reading
+                .violation
+                .as_ref()
+                .map_or(Node::Null, violation_node),
+        ),
+    ])
 }
 
 /// The first violation of `definition` in the order of [`violations`], or `None` when the text
@@ -721,12 +879,13 @@ enum Place {
     Pattern,
 }
 
-/// The checks of one sentence.
+/// The checks of one sentence, or of one pattern read alone.
 struct SentenceChecker<'s, 'a> {
     scope: &'s Scope<'a>,
     module: &'s Module,
     position: usize,
-    index: usize,
+    /// The sentence's position, or `None` for a pattern read alone ([`read_pattern`]).
+    index: Option<usize>,
     found: &'s mut Vec<Violation>,
 }
 
@@ -743,7 +902,7 @@ impl SentenceChecker<'_, '_> {
             condition,
             self.module,
             self.position,
-            Some(self.index),
+            self.index,
             node,
             message,
         ));

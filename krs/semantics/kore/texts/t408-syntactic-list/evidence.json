@@ -7,7 +7,7 @@
  "kompile": {
   "command": "kompile --backend haskell lst.k -o out  (cwd: a directory holding lst.k alone, the RULINGS-CONS lane's scratch kompile)",
   "exit": 0,
-  "kore.txt": "ec4f80fa73c63108abed4eff6a8ce9ffe244d2223ed0c126076fdf6fc169f517",
+  "kore.txt": "681a443309dc8c244e4c0cae3f6ecda1873f3ace2540e9fa4aa1b9a15e168e91",
   "message": null,
   "release": "K v7.1.337"
  }

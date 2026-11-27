@@ -29,6 +29,7 @@ mod declared_differences;
 mod errata;
 mod freezer_labels;
 mod lambda_labels;
+mod source_root;
 mod store_paths;
 
 /// Compare the requested module using the command-line arguments after `kore-compare`.
@@ -125,19 +126,36 @@ pub fn run(
 
 /// Write [`canonicalize_definition`] of one KORE definition file.
 ///
-/// The arguments after `kore-canonicalize` are an optional `--compact`, then the input and output paths.
+/// The arguments after `kore-canonicalize` are the options `--compact` and `--source-root DIR`, in either order, then the input and output paths.
 /// The output is printed pretty at width 100, or with `--compact` one sentence per line.
+/// `--source-root DIR` names the directory the definition was compiled in, whose path [`canonicalize_definition`] replaces in `Source` attributes.
 ///
 /// # Errors
 ///
-/// Returns an error for invalid arguments, unreadable or malformed KORE, or lambda symbols that [`canonicalize_definition`] cannot number.
+/// Returns an error for invalid arguments, unreadable or malformed KORE, a `Source` path that names neither the source root, a Nix store object, nor a krust embedded file `krust-builtin://NAME` (with `--source-root`), or lambda symbols that [`canonicalize_definition`] cannot number.
 pub fn run_canonicalize(
     arguments: impl Iterator<Item = OsString>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut arguments = arguments.peekable();
-    let compact = arguments
-        .next_if(|argument| argument == "--compact")
-        .is_some();
+    let mut compact = false;
+    let mut source_root = None;
+    while let Some(option) = arguments.next_if(|argument| {
+        argument
+            .to_str()
+            .is_some_and(|argument| argument.starts_with("--"))
+    }) {
+        let option = utf8_argument(option, "option")?;
+        if option == "--compact" && !compact {
+            compact = true;
+        } else if option == "--source-root" && source_root.is_none() {
+            source_root = Some(utf8_argument(
+                arguments.next().ok_or("--source-root needs DIR")?,
+                "source root",
+            )?);
+        } else {
+            return Err(format!("unknown or repeated option {option:?}").into());
+        }
+    }
     let input = PathBuf::from(arguments.next().ok_or("missing input KORE path")?);
     let output = PathBuf::from(arguments.next().ok_or("missing output KORE path")?);
     if let Some(argument) = arguments.next() {
@@ -150,7 +168,7 @@ pub fn run_canonicalize(
     };
     fs::write(
         output,
-        canonicalize_definition(&fs::read_to_string(input)?, printer)?,
+        canonicalize_definition(&fs::read_to_string(input)?, source_root.as_deref(), printer)?,
     )?;
     Ok(())
 }
@@ -158,6 +176,7 @@ pub fn run_canonicalize(
 /// Rewrite a KORE definition a K tool wrote into a form that does not depend on the order in which the tool met its sentences, on the names it gave the variables it generated, or on where K is installed.
 ///
 /// Each Nix store object path in an attribute string becomes `NIX-STORE` (`store_paths`).
+/// Given `source_root`, the directory the tool compiled the definition in, each `Source` attribute path at or below it becomes `SOURCE-ROOT` followed by the path below it, and any `Source` path left that begins with neither `NIX-STORE` nor `SOURCE-ROOT` is an error naming it (`source_root`), so that the result names no host path; without it, `Source` paths other than store paths are kept as written.
 /// In each sentence, the generated variables (`Var'Unds'Gen<n>`) are renamed in order of first occurrence, as the comparator's per-sentence alpha normalization names them.
 /// Within each module, the generated lambda symbols of each `#lambda<hint1>_<hint2>_` family are renumbered by content, as the comparator pairs them, and the sentences are ordered by their printed form.
 /// The comparator drops source attributes, reads a module as a sentence multiset of alpha-normalized sentences, and names lambdas by content, so it reads the result as it reads the input.
@@ -169,11 +188,18 @@ pub fn run_canonicalize(
 ///
 /// # Errors
 ///
-/// Returns an error when the definition is malformed or two lambda symbols cannot be numbered by content.
-pub fn canonicalize_definition(source: &str, output: Printer) -> Result<String, CompareError> {
+/// Returns an error when the definition is malformed, two lambda symbols cannot be numbered by content, or, given `source_root`, a `Source` path names neither it, a Nix store object, nor a krust embedded file.
+pub fn canonicalize_definition(
+    source: &str,
+    source_root: Option<&str>,
+    output: Printer,
+) -> Result<String, CompareError> {
     let mut definition = parse_definition(source)
         .map_err(|error| CompareError::new(format!("cannot parse KORE: {error}")))?;
     store_paths::replace_store_paths(&mut definition);
+    if let Some(root) = source_root {
+        source_root::replace_source_root(&mut definition, root)?;
+    }
     let printer = Printer::pretty(100);
     for module in &mut definition.modules {
         for sentence in &mut module.sentences {
@@ -879,8 +905,10 @@ mod tests {
                 "VarE:SortExp{}))) [UNIQUE'Unds'ID{}(\"run-dependent\")]",
             )
         };
-        let first = canonicalize_definition(&with_ids("", "2"), Printer::pretty(100)).unwrap();
-        let second = canonicalize_definition(&with_ids("2", ""), Printer::pretty(100)).unwrap();
+        let first =
+            canonicalize_definition(&with_ids("", "2"), None, Printer::pretty(100)).unwrap();
+        let second =
+            canonicalize_definition(&with_ids("2", ""), None, Printer::pretty(100)).unwrap();
         assert_eq!(first, second);
         assert!(!first.contains("UNIQUE'Unds'ID"));
         assert!(first.contains("Lbl'Hash'lambdaE'Unds'pair'Unds'2"));
@@ -890,7 +918,7 @@ mod tests {
     }
 
     fn compact_canonical(source: &str) -> String {
-        canonicalize_definition(source, Printer::compact()).unwrap()
+        canonicalize_definition(source, None, Printer::compact()).unwrap()
     }
 
     #[test]
@@ -903,8 +931,8 @@ mod tests {
         let other = module(&["import B []", a, "import Z []", b]);
         assert_eq!(compact_canonical(&written), compact_canonical(&other));
         assert_eq!(
-            canonicalize_definition(&written, Printer::pretty(100)).unwrap(),
-            canonicalize_definition(&other, Printer::pretty(100)).unwrap()
+            canonicalize_definition(&written, None, Printer::pretty(100)).unwrap(),
+            canonicalize_definition(&other, None, Printer::pretty(100)).unwrap()
         );
     }
 
@@ -963,11 +991,105 @@ mod tests {
         );
     }
 
+    /// A module of one axiom whose `Source` attribute names `path`.
+    fn sourced_module(path: &str) -> String {
+        format!(
+            "[] module M axiom{{}} \\top{{SortK{{}}}}() \
+             [org'Stop'kframework'Stop'attributes'Stop'Source{{}}(\"Source({path})\")] endmodule []"
+        )
+    }
+
+    fn source_rooted(source: &str, root: &str) -> Result<String, CompareError> {
+        canonicalize_definition(source, Some(root), Printer::compact())
+    }
+
+    #[test]
+    fn a_source_path_under_the_source_root_names_the_placeholder() {
+        let canonical = source_rooted(&sourced_module("/work/run/def.k"), "/work/run/").unwrap();
+        assert!(
+            canonical.contains("Source{}(\"Source(SOURCE-ROOT/def.k)\")"),
+            "{canonical}"
+        );
+        assert!(!canonical.contains("/work/run"), "{canonical}");
+        // Without a source root the path is kept as written.
+        assert!(
+            compact_canonical(&sourced_module("/work/run/def.k"))
+                .contains("Source(/work/run/def.k)")
+        );
+    }
+
+    #[test]
+    fn a_store_path_is_replaced_as_without_a_source_root() {
+        let object = format!("/nix/store/{}-k-7.1.337-4a46d123", "a".repeat(32));
+        let source = sourced_module(&format!("{object}/include/kframework/builtin/domains.md"));
+        let canonical = source_rooted(&source, "/work/run").unwrap();
+        assert_eq!(canonical, compact_canonical(&source));
+        assert!(
+            canonical.contains("Source(NIX-STORE/include/kframework/builtin/domains.md)"),
+            "{canonical}"
+        );
+    }
+
+    #[test]
+    fn a_source_path_neither_under_the_root_nor_in_the_store_is_an_error() {
+        for stray in [
+            "/work/run-old/def.k",
+            "/elsewhere/def.k",
+            "/nix/store/short/def.k",
+            "def.k",
+            "krust-builtin:/domains.md",
+        ] {
+            let error = source_rooted(&sourced_module(stray), "/work/run").unwrap_err();
+            assert!(
+                error.to_string().contains(&format!("Source({stray})")),
+                "{stray}: {error}"
+            );
+        }
+        let error = source_rooted(&sourced_module("/work/run/def.k"), "/").unwrap_err();
+        assert!(error.to_string().contains("absolute directory"), "{error}");
+    }
+
+    #[test]
+    fn a_krust_embedded_file_is_kept_as_written() {
+        let source = sourced_module("krust-builtin://domains.md");
+        let canonical = source_rooted(&source, "/work/run").unwrap();
+        assert_eq!(canonical, compact_canonical(&source));
+        assert!(
+            canonical.contains("Source(krust-builtin://domains.md)"),
+            "{canonical}"
+        );
+    }
+
+    #[test]
+    fn canonicalizing_with_a_source_root_twice_changes_nothing() {
+        let object = format!("/nix/store/{}-k-7.1.337-4a46d123", "a".repeat(32));
+        let source = format!(
+            "[] module M axiom{{}} \\top{{SortK{{}}}}() \
+             [org'Stop'kframework'Stop'attributes'Stop'Source{{}}(\"Source(/work/run/def.k)\")] \
+             axiom{{}} \\bottom{{SortK{{}}}}() \
+             [org'Stop'kframework'Stop'attributes'Stop'Source{{}}(\"Source({object}/include/kframework/builtin/domains.md)\")] \
+             endmodule []"
+        );
+        for compact in [true, false] {
+            let printer = || {
+                if compact {
+                    Printer::compact()
+                } else {
+                    Printer::pretty(100)
+                }
+            };
+            let once = canonicalize_definition(&source, Some("/work/run"), printer()).unwrap();
+            let twice = canonicalize_definition(&once, Some("/work/run"), printer()).unwrap();
+            assert_eq!(once, twice);
+            assert!(once.contains("Source(SOURCE-ROOT/def.k)"), "{once}");
+        }
+    }
+
     #[test]
     fn the_compact_canonical_print_holds_one_sentence_per_line() {
         let source = lambda_module("", "2");
         let compact = compact_canonical(&source);
-        let pretty = canonicalize_definition(&source, Printer::pretty(100)).unwrap();
+        let pretty = canonicalize_definition(&source, None, Printer::pretty(100)).unwrap();
         assert_eq!(compact.lines().count(), 1 + 1 + 6 + 1, "{compact}");
         assert_eq!(
             parse_definition(&compact).unwrap(),

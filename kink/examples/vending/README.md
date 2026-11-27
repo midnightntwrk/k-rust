@@ -561,10 +561,10 @@ vending-sh till (reported): 3 of 3 programs compared agree
 ```
 
 `vending.sh` agrees with the definition on every case, so the flow declares nothing more of its verdicts.
-A view waiver and one more key of an `[[implementation]]` state what the flow claims of them ([kink-flow's README](../../crates/kink-flow/README.md), "Waived views and pairs").
+A view waiver and a `[[check]]` state what the flow claims of them ([kink-flow's README](../../crates/kink-flow/README.md), "Waived views", "Checks between subjects").
 A `[[waiver]]` with `check = "view"` (`implementation`, `program`, `view`, `cites`, `reason`) would say that its answer on one case differs from the definition under one view for a known reason: that `different` would then pass (`different (waived)`, status 0) while the lock still pins its first difference, and once `vending.sh` agreed there the waiver would have `lapsed`, a finding (status 1).
-`agrees_with = "<other>"` would say that a second implementation of the machine computes the same function as `vending.sh` (a port of the interpreter to another language, say): under `session` and `till`, the views both declare, `compare` would then compare their two answers on each case with each other, as each is compared with the definition, and a case on which both agree while both differ from the definition (`both-differ-from-definition`) would point at `vending.k` rather than at either interpreter.
-The example has one interpreter, so it declares no pair.
+A `[[check]]` naming the specification, `vending.sh` and a second implementation of the machine (a port of the interpreter to another language, say) under one projection would say that all three give one value there: `compare` would then partition them on each case by the value they give, and a case on which the two interpreters agree while the specification stands alone (`specification_apart`) would point at `vending.k` rather than at either interpreter.
+The example has one interpreter, so it declares no check.
 
 ## 8. `accept`: the metric's baselines, then `stayed`
 

@@ -29,13 +29,14 @@ open KoreAML (DefOK Inh IsSort Closed KGround)
 items; a value of a sort of `O` is one element of it; distinct values of a sort of `O` among
 `distinctSorts` share no element; both sorts of a subsort pair and the argument sorts of a
 constructor and of an overloading symbol are in `O`. -/
-structure OwnVals (c : Semantics) {M : Type} (I : Interpretation KoreAML.Sym M) (O : Srt → Prop) : Prop where
+structure OwnVals (c : Semantics) {M : Type} (I : Interpretation KoreAML.Sym M) (O : Srt → Prop)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Prop where
   defOK : DefOK I
   cons : ∀ it ∈ consItemsK c, I ⊧ᴵ it.pat
-  single : ∀ {v : GroundTerm} {s : Srt}, c.sortOf v = some s → O s →
+  single : ∀ {v : GroundTerm} {s : Srt}, valueSort v = some s → O s →
     I ⊧ᴵ KoreAML.sExists ⟨1⟩ (sortP (c.sortName s)) (den c v ≡ .evar ⟨1⟩)
   apart : ∀ {v w : GroundTerm} {s : Srt}, (distinctSorts c).contains s = true → O s →
-    c.sortOf v = some s → c.sortOf w = some s → GroundTerm.cmp v w ≠ .eq → I ⊧ᴵ ∼(den c v ⋀ den c w)
+    valueSort v = some s → valueSort w = some s → GroundTerm.cmp v w ≠ .eq → I ⊧ᴵ ∼(den c v ⋀ den c w)
   sub : ∀ {a b : Srt}, (a, b) ∈ c.subsorts → O a ∧ O b
   sig : ∀ k ∈ c.ctorSigs ++ c.ovlSigs, ∀ s ∈ k.args, O s
 
@@ -71,9 +72,10 @@ theorem ownVals_of_decided {c : Semantics} {ss : List Srt} {ks : List Sym} (hd :
 
 section
 variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {O : Srt → Prop}
+  {valueSort : GroundTerm → Option Srt}
 
 /-- A value of a sort of `O` denotes one element, and that element is in the sort. -/
-theorem den_single_own (hI : OwnVals c I O) {v : GroundTerm} {s : Srt} (h : c.sortOf v = some s) (hO : O s)
+theorem den_single_own (hI : OwnVals c I O valueSort) {v : GroundTerm} {s : Srt} (h : valueSort v = some s) (hO : O s)
     (e : Valuation M) :
     ∃ a, (∀ m, (den c v).interpret I e m ↔ m = a) ∧ (KoreAML.inhOf (sortP (c.sortName s))).interpret I e a := by
   have hD := hI.defOK
@@ -89,7 +91,7 @@ theorem den_single_own (hI : OwnVals c I O) {v : GroundTerm} {s : Srt} (h : c.so
     simp only [Function.update_same]
   · exact (((Closed.sym _).app (Closed.sym _)).interp _ e a).mp h1
 
-theorem elemOf_spec_own (hI : OwnVals c I O) {v : GroundTerm} {s : Srt} (h : c.sortOf v = some s) (hO : O s)
+theorem elemOf_spec_own (hI : OwnVals c I O valueSort) {v : GroundTerm} {s : Srt} (h : valueSort v = some s) (hO : O s)
     (e : Valuation M) :
     (∀ m, (den c v).interpret I e m ↔ m = elemOf c I v) ∧
       (KoreAML.inhOf (sortP (c.sortName s))).interpret I e (elemOf c I v) := by
@@ -108,7 +110,7 @@ end
 
 section
 variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {O : Srt → Prop}
-  (hI : OwnVals c I O) [OvlOK c]
+  {valueSort : GroundTerm → Option Srt} (hI : OwnVals c I O valueSort) [OvlOK c]
 include hI
 
 
@@ -136,6 +138,14 @@ theorem coh_at_own {a' a b : Srt} (h1 : (a', a) ∈ c.subsorts) (h2 : (a, b) ∈
     rw [hX, KoreAML.interp_evar]; simp [e']
   rw [injApp_congr (injApp_congr hXe) m, injApp_congr hXe m]
   exact hb m
+
+end
+
+section
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {O : Srt → Prop}
+  (hI : OwnVals c I O) [OvlOK c]
+include hI
+
 
 theorem elems_all2_own (e : Valuation M) : ∀ {ws : List GroundTerm} {ss : List Srt}, c.sortsOf ws = some ss →
     (∀ s ∈ ss, O s) → All2 (fun φ x => ∀ m, φ.interpret I e m ↔ m = x) (ws.map (den c)) (ws.map (elemOf c I))
@@ -179,8 +189,16 @@ theorem den_sig_gs_own {f : Sym} {ws : List GroundTerm} {k : CtorSig} (hn : k.na
   simp only [Gen.toK, toK, genHead, hn]
   rfl
 
+end
+
+section
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {O : Srt → Prop}
+  {valueSort : GroundTerm → Option Srt} (hI : OwnVals c I O valueSort) [OvlOK c]
+include hI
+
+
 /-- The element of an injection value is the one the injection builds from its argument's. -/
-theorem den_inj_gs_own {a b : Srt} {w : GroundTerm} (hw : c.sortOf w = some a) (hO : O a) (e : Valuation M) (m : M) :
+theorem den_inj_gs_own {a b : Srt} {w : GroundTerm} (hw : valueSort w = some a) (hO : O a) (e : Valuation M) (m : M) :
     (den c (.inj a b w)).interpret I e m ↔ GS I (c.sortName b) (.inj (c.sortName a)) [elemOf c I w] m := by
   rw [den_inj, interp_injApp]
   constructor
