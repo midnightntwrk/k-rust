@@ -786,12 +786,19 @@ pub fn entry_ruling_status_native(entry_dir: String) -> Result<Option<String>> {
 }
 
 /// The end the native control in `control_dir` states in its `end.toml`
-/// (`krs/semantics/kore/native/README.md`, "Controls"), read by the reader of
-/// `entry_expected_ends_native`, as a JSON record: `hypotheses`, the ids of its `readings` key in
-/// written order (`null` where it has none), and its `[end]`'s `kind`, `ids` and `finals`.
+/// (`krs/semantics/kore/native/README.md`, "Controls") under the set of hypotheses `readings`
+/// (none, the strict run, where absent), read by the reader of `entry_expected_ends_native`: the
+/// one `[[end]]` block whose `readings` are that set, compared as sets, as a JSON record:
+/// `hypotheses`, the block's `readings` in written order (`null` where it has none), and its
+/// end's `kind`, `ids` and `finals`. A set no block names is an error naming the control and the
+/// set.
 #[napi]
-pub fn control_expected_end_native(control_dir: String) -> Result<String> {
-    expected_ends::read_control_dir(Path::new(&control_dir)).map_err(napi_error)
+pub fn control_expected_end_native(
+    control_dir: String,
+    readings: Option<Vec<String>>,
+) -> Result<String> {
+    expected_ends::read_control_dir(Path::new(&control_dir), &readings.unwrap_or_default())
+        .map_err(napi_error)
 }
 
 /// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,

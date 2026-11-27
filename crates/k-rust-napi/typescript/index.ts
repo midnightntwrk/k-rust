@@ -3201,15 +3201,16 @@ export function entryRulingStatus(entryDir: string): string | null {
 }
 
 /**
- * The end a native control states in its `end.toml` (`krs/semantics/kore/native/README.md`,
- * "Controls"): its `[end]`, of the forms of an entry's `[ruling.kore.end]`, under the hypotheses
- * of its optional `readings` key.
+ * One `[[end]]` block of a native control's `end.toml` (`krs/semantics/kore/native/README.md`,
+ * "Controls"): an end, of the forms of an entry's `[ruling.kore.end]`, under the hypotheses of the
+ * block's optional `readings` key. A block whose readings are inadmissible states
+ * `unsupported = "KK-…"`: `kind` `unsupported`, its ticket the one id.
  */
 export interface ControlEnd {
   /**
-   * The hypotheses of `readings` (`kk:<entry>#<reading>`), each whole, in written order; `null`
-   * where the key is absent. The native README reads both an absent key and `[]` as the strict
-   * run; the two are kept apart as written.
+   * The block's `readings`, each id whole (`kk:<entry>#<reading>` or a later form; never taken
+   * apart), in written order; `null` where the key is absent. An absent key and `[]` both name
+   * the strict run and are kept apart as written.
    */
   hypotheses: string[] | null
   kind: ExpectedEnd['kind']
@@ -3218,12 +3219,17 @@ export interface ControlEnd {
 }
 
 /**
- * The end the `end.toml` of the native control directory `controlDir` states, read by the reader
- * of `entryExpectedEnds`. Throws where the file is missing, states no `[end]`, holds a key other
- * than `module`, `argument`, `end` and `readings`, or its end or readings are malformed.
+ * The end the `end.toml` of the native control directory `controlDir` states under the set of
+ * hypotheses `readings` (default none, the strict run): the one `[[end]]` block whose `readings`
+ * are that set, compared as sets, read by the reader of `entryExpectedEnds`. Throws, naming the
+ * control, where the file is missing; where `end` is a plain `[end]` table or no block; where no
+ * block or two are strict, or two blocks name one set; where a key other than `module`,
+ * `argument`, `end` and `module_absent` stands; where an end or readings are malformed; where
+ * `readings` names an id twice; and where no block names the set
+ * (`… has no [[end]] block under the readings [...]`).
  */
-export function controlExpectedEnd(controlDir: string): ControlEnd {
-  return JSON.parse(controlExpectedEndNative(controlDir)) as ControlEnd
+export function controlExpectedEnd(controlDir: string, readings: readonly string[] = []): ControlEnd {
+  return JSON.parse(controlExpectedEndNative(controlDir, [...readings])) as ControlEnd
 }
 
 /**
