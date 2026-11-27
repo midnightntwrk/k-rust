@@ -3864,7 +3864,8 @@ module KORE-NATIVE
   // decides t410, t425, t214, t03). Before KDRESID3 endsOf also combined the ends of several
   // readings (endsBy, constEnds, and their comparison by what the ends denote); no run reached it
   // once t409's fork was gone (KDROWS3c), and it was deleted; its Facts argument, which only that
-  // comparison read, went with branch's rule for a second reading (KDRESID4).
+  // comparison read, went with branch's rule for a second reading (KDRESID4). The classes of a t409
+  // rule's number are compared by a comparison of their own, local to orderEnds (section 5).
   // No model is an end (../SCHEMA.md 2.3, nomodel); the id a kept no model carries is the common
   // one of every class, else none (NOMODEL).
   syntax RunEnd ::= endsOf(Param, List)              [function, total, symbol(endsOf)]
