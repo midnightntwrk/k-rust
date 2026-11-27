@@ -1,5 +1,6 @@
 id = "t230-claim-reading"
 kind = "text"
+family = "frontend"
 subject = "The claim sum-spec of imp-semantics examples/specs/imp-sum-spec.k (module IMP-SUM-SPEC over IMP-VERIFICATION): its modality when it carries neither one-path nor all-path, whether $n + -1 holds the integer token -1 or unary minus over 1, what it states of a cell it does not mention (the generated counter), and the frame ... of its k cell."
 origin = "imp-semantics examples/specs/imp-sum-spec.k at commit 683a7734, with the four files it requires (src/kimp/kdist/imp-semantics: imp-verification.k, imp.k, calc.k, expr.k) written before it in the one file of the entry, their requires lines dropped and nothing else changed; the KORE text of its claims is kcore-spec fixture cs-sum-spec-kore (kcore-spec/examples/ref-kimp/claims/imp-sum-spec/spec.kore, the command in kprove.txt beside it)"
 rests_on = ["kk:t224-all-path-alias"]

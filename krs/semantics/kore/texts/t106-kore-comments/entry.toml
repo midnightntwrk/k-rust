@@ -1,5 +1,6 @@
 id = "t106-kore-comments"
 kind = "text"
+family = "validity"
 subject = "Comments in a KORE text, among them a // rule comment with no axiom after it: whether a comment states anything."
 retro = ["T1"]
 

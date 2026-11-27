@@ -1,5 +1,6 @@
 id = "c28-set-overlap"
 kind = "case"
+family = "collections"
 subject = "Set concatenation of sets with a common element: S SetItem(1) where S has the element 1, beside S SetItem(2), the union of disjoint sets, and S |Set SetItem(1), the union operation. K's SET module calls the concatenation nilpotent, #False on a common element, and its declaration carries idem."
 retro = ["A3"]
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t34-collection-values", "kk:t35-set-concat-overlap", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]

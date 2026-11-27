@@ -1,5 +1,6 @@
 id = "t261-cell-nojunk-finite"
 kind = "text"
+family = "collections"
 subject = "A cell <x> of multiplicity * and type Set whose content sort Cmd has the two constructors go and done. Whether the kompiled subsort sentence of XCell into XCellSet and the collection sort's no-junk sentence, with the text's other sentences and SET.Set's prose, have a model at any interpretation of inj{XCell, XCellSet}."
 rests_on = ["kk:t405-hook-attribute"]
 

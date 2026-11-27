@@ -17,9 +17,13 @@
 //! (k-rust-backend `builtin/evaluated.rs` `NOT_EVALUATED`): their equations are their meaning,
 //! and the check is that they evaluate; the LIST and STRING dispatch pins fail the day a builtin
 //! is added. `findChar` takes only strings, so no fresh value reaches it: it is in the list
-//! because its equation reaches `#if`, which is checked on fresh values. The prelude's equations
-//! and the hook code they are checked against are pinned (`PREMISE_PASSAGES`): a change of
-//! either fails here and must be read again.
+//! because its equation reaches `#if`, which is checked on fresh values. `==K`'s and `=/=K`'s
+//! builtin (`KEQUAL.eq`, `KEQUAL.ne`) is probed rather than pinned: both decide, as negations,
+//! the K pairs a fresh value of a user sort reaches, and where `==K` withholds (a fresh
+//! constructor at a Map cell collection's instance sort, `insertion/premise-cells.k`, against its
+//! collection) `=/=K`'s equation still agrees with the hook. The prelude's equations and the
+//! other hook code they are checked against are pinned (`PREMISE_PASSAGES`): a change of either
+//! fails here and must be read again.
 
 #[path = "../../../testdata/k/support.rs"]
 mod support;
@@ -46,13 +50,19 @@ fn baseline() -> Baseline {
 
 /// The patch that inserts the fresh constructor `fresh(Int)` of sort Val.
 fn fresh_constructor() -> Patch {
+    fresh_constructor_at(MAIN, "Val")
+}
+
+/// The patch that inserts the fresh constructor `fresh(Int)` of sort `sort` at the end of
+/// `module`.
+fn fresh_constructor_at(module: &str, sort: &str) -> Patch {
     Patch::new(vec![Edit::InsertSentence {
-        position: InsertPosition::ModuleEnd(MAIN.to_owned()),
+        position: InsertPosition::ModuleEnd(module.to_owned()),
         ordinal: 0,
         sentence: Sentence::Production {
             label: Some(Label::new("fresh")),
             parameters: Vec::new(),
-            sort: Sort::new("Val"),
+            sort: Sort::new(sort),
             items: vec![
                 ProductionItem::Terminal("fresh".to_owned()),
                 ProductionItem::Terminal("(".to_owned()),
@@ -126,23 +136,29 @@ impl Terms<'_> {
     }
 
     fn item(value: Pattern) -> Pattern {
-        kore_application(
-            "inj",
-            vec![kore_sort("SortVal"), kore_sort("SortKItem")],
-            vec![value],
-        )
+        Self::injection("SortVal", "SortKItem", value)
+    }
+
+    fn injection(from: &str, to: &str, value: Pattern) -> Pattern {
+        kore_application("inj", vec![kore_sort(from), kore_sort(to)], vec![value])
     }
 
     /// The one-item K sequence of a Val.
     fn k(value: Pattern) -> Pattern {
+        Self::k_of("SortVal", value)
+    }
+
+    /// The one-item K sequence of `value`, of sort `sort`.
+    fn k_of(sort: &str, value: Pattern) -> Pattern {
         kore_application(
             "kseq",
             Vec::new(),
-            vec![
-                Self::item(value),
-                kore_application("dotk", Vec::new(), Vec::new()),
-            ],
+            vec![Self::injection(sort, "SortKItem", value), Self::dotk()],
         )
+    }
+
+    fn dotk() -> Pattern {
+        kore_application("dotk", Vec::new(), Vec::new())
     }
 
     fn boolean(value: bool) -> Pattern {
@@ -231,26 +247,31 @@ fn simplify(backend: &mut Backend, pattern: &Pattern) -> Pattern {
         .unwrap_or_else(|error| panic!("{pattern:?} simplifies: {error:?}"))
 }
 
+/// The backend of the mutant `patch` makes of `baseline`, whose main module is `main`, after
+/// checking that claim removal keeps the prelude's claims for it (the premise applies to it).
+fn mutant_backend(baseline: &Baseline, patch: &Patch, main: &str) -> Backend {
+    let withdrawal = ClaimSupport::new(baseline)
+        .withdraw(baseline, patch)
+        .expect("the patch applies");
+    assert!(withdrawal.trusted(), "{:?}", withdrawal.unsupported);
+    let mutant = apply(baseline, patch).expect("the patch applies");
+    let compiled = support::compile(&mutant.to_loaded(baseline).expect("the mutant relinks"))
+        .expect("the mutant compiles");
+    Backend::new(
+        &compiled.definition_kore,
+        encode(main),
+        BackendOptions::DEFAULT,
+    )
+    .expect("backend")
+}
+
 /// On terms built with the fresh constructor, each blocking prelude equation's left-hand side,
 /// which the backend evaluates by its hook where it has a builtin, is the value the equation's
 /// right-hand side gives, and that value is the one expected.
 #[test]
 fn the_prelude_equations_agree_with_the_hooks_on_a_fresh_constructor() {
     let baseline = baseline();
-    let patch = fresh_constructor();
-    let withdrawal = ClaimSupport::new(&baseline)
-        .withdraw(&baseline, &patch)
-        .expect("the patch applies");
-    assert!(withdrawal.trusted(), "{:?}", withdrawal.unsupported);
-    let mutant = apply(&baseline, &patch).expect("the patch applies");
-    let compiled = support::compile(&mutant.to_loaded(&baseline).expect("the mutant relinks"))
-        .expect("the mutant compiles");
-    let mut backend = Backend::new(
-        &compiled.definition_kore,
-        encode(MAIN),
-        BackendOptions::DEFAULT,
-    )
-    .expect("backend");
+    let mut backend = mutant_backend(&baseline, &fresh_constructor(), MAIN);
     let terms = Terms {
         baseline: &baseline,
     };
@@ -326,6 +347,153 @@ fn assert_builtin_gives(
     }
 }
 
+/// The ground pairs of K operands `=/=K`'s equation is checked on, with whether they differ: the
+/// kinds of pair a fresh value of a user sort reaches. Two applications of the fresh constructor
+/// at different and at equal arguments, the fresh constructor against another constructor of its
+/// sort, a fresh item against an item of another sort (Int), and the empty sequence against a
+/// one-item sequence.
+fn kequal_pairs() -> Vec<(Pattern, Pattern, bool)> {
+    let (f1, f2) = (Terms::fresh(1), Terms::fresh(2));
+    vec![
+        (Terms::k(f1.clone()), Terms::k(f2), true),
+        (Terms::k(f1.clone()), Terms::k(f1.clone()), false),
+        (Terms::k(f1.clone()), Terms::k(Terms::z()), true),
+        (
+            Terms::k(f1.clone()),
+            Terms::k_of("SortInt", support::int(1)),
+            true,
+        ),
+        (Terms::dotk(), Terms::k(f1), true),
+    ]
+}
+
+/// `==K`'s builtin itself (`KEQUAL.eq`, applied to the normalized operands) decides each pair of
+/// [`kequal_pairs`], and `=/=K`'s (`KEQUAL.ne`) gives the negation: so the right-hand side
+/// `notBool (K1 ==K K2)` of `=/=K`'s equation is the builtin's value too, not a value the
+/// simplifier found some other way. This replaces the digest pin of `builtin.rs` `fn kequal(`
+/// (see [`the_premise_passages_are_pinned`]).
+#[test]
+fn kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees() {
+    let baseline = baseline();
+    let mut backend = mutant_backend(&baseline, &fresh_constructor(), MAIN);
+    let terms = Terms {
+        baseline: &baseline,
+    };
+    for (left, right, differ) in kequal_pairs() {
+        let operands = vec![left, right];
+        assert_builtin_gives(
+            &mut backend,
+            "==K",
+            "KEQUAL.eq",
+            &terms.hook("KEQUAL.eq", operands.clone()),
+            &Terms::boolean(!differ),
+        );
+        assert_builtin_gives(
+            &mut backend,
+            "=/=K",
+            "KEQUAL.ne",
+            &terms.hook("KEQUAL.ne", operands),
+            &Terms::boolean(differ),
+        );
+    }
+}
+
+const CELLS: &str = "PREMISE-CELLS";
+
+/// The one place `==K` withholds (k-rust `cell-below-its-collection`, `docs/compatibility.md`):
+/// an injected instance of a cell collection whose one-instance collection krust does not build
+/// against an injected collection of that cell sort. A fresh constructor reaches it when it is
+/// inserted at a Map cell collection's instance sort (`premise-cells.k`'s AcctCell): `fresh(1)`
+/// is no application of the cell the key equation projects, so no key is computed and its
+/// injection is kept. Claim removal keeps the prelude's claims for that insertion (checked in
+/// [`mutant_backend`]), so the premise meets the pair.
+///
+/// What the premise needs there is that `=/=K`'s equation is not contradicted by the hook. A
+/// hook that gives no value contradicts no equation, so it is enough that `KEQUAL.eq` and
+/// `KEQUAL.ne` decline together rather than one of them deciding: the assertions that neither
+/// simplified `==K` nor simplified `=/=K` is a Bool value show that. Once `KEQUAL.ne` declines,
+/// the simplifier is left to the equation, so the simplified `K1 =/=K K2` equalling the
+/// simplified `notBool (K1 ==K K2)` holds by construction; it is asserted only as a check of
+/// that. No claim kink-patch keeps is contradicted, and kink-patch reads no `==K` value itself
+/// (its `src/` names `==K` only in the catalogue's operator table). In contrast, `fresh(1)` against
+/// `fresh(2)` (both kept, one source) and against an Int item (sorts that share no value) are
+/// decided by the builtin, which a fresh value of a user sort meets everywhere else
+/// ([`kequal_pairs`]).
+#[test]
+fn kequal_withholds_together_at_a_fresh_cell_and_its_collection_and_the_equation_agrees() {
+    let baseline = support::load_path(
+        &Path::new(support::DIR).join("insertion/premise-cells.k"),
+        CELLS,
+    );
+    let mut backend = mutant_backend(&baseline, &fresh_constructor_at(CELLS, "AcctCell"), CELLS);
+    let terms = Terms {
+        baseline: &baseline,
+    };
+    let cell = |label: &str, argument: Pattern| {
+        kore_application(&encode_label(label), Vec::new(), vec![argument])
+    };
+    let account = kore_application(
+        &encode_label("<acct>"),
+        Vec::new(),
+        vec![
+            cell("<id>", support::int(1)),
+            cell("<bal>", support::int(0)),
+        ],
+    );
+    let kept = Terms::k_of("SortAcctCell", Terms::fresh(1));
+    // The collection of the one account, as krust builds it from the account's injection.
+    let collection = Terms::k_of(
+        "SortAcctCellMap",
+        Terms::injection("SortAcctCell", "SortAcctCellMap", account),
+    );
+    let bool_sort = kore_sort("SortBool");
+    let is_bool = |pattern: &Pattern| match pattern {
+        Pattern::DomainValue { sort, .. } => *sort == bool_sort,
+        _ => false,
+    };
+    for (left, right) in [
+        (kept.clone(), collection.clone()),
+        (collection, kept.clone()),
+    ] {
+        let operands = vec![left, right];
+        let by_hook = simplify(&mut backend, &terms.hook("KEQUAL.ne", operands.clone()));
+        let equal = simplify(&mut backend, &terms.hook("KEQUAL.eq", operands.clone()));
+        let by_equation = simplify(
+            &mut backend,
+            &terms.hook("BOOL.not", vec![terms.hook("KEQUAL.eq", operands)]),
+        );
+        assert_eq!(
+            by_hook, by_equation,
+            "=/=K: the hook and the equation disagree at a cell and its collection"
+        );
+        // The fixture reaches the withholding: neither `==K` nor `=/=K` is decided.
+        assert!(!is_bool(&by_hook), "=/=K decided: {by_hook:?}");
+        assert!(!is_bool(&equal), "==K decided: {equal:?}");
+    }
+    for (other, differ) in [
+        (Terms::k_of("SortAcctCell", Terms::fresh(2)), true),
+        (kept.clone(), false),
+        (Terms::k_of("SortInt", support::int(1)), true),
+    ] {
+        let operands = vec![kept.clone(), other];
+        assert_builtin_gives(
+            &mut backend,
+            "==K (cells)",
+            "KEQUAL.eq",
+            &terms.hook("KEQUAL.eq", operands.clone()),
+            &Terms::boolean(!differ),
+        );
+        let by_hook = simplify(&mut backend, &terms.hook("KEQUAL.ne", operands.clone()));
+        let by_equation = simplify(
+            &mut backend,
+            &terms.hook("BOOL.not", vec![terms.hook("KEQUAL.eq", operands)]),
+        );
+        assert_eq!(by_hook, by_equation, "=/=K (cells)");
+        let differ = simplify(&mut backend, &Terms::boolean(differ));
+        assert_eq!(by_hook, differ, "=/=K (cells)");
+    }
+}
+
 /// Each checked equation's instances: its name, its left-hand side, its right-hand side on the
 /// same terms, and the value expected of both.
 fn cases(terms: &Terms) -> Vec<(&'static str, Pattern, Pattern, Pattern)> {
@@ -333,12 +501,7 @@ fn cases(terms: &Terms) -> Vec<(&'static str, Pattern, Pattern, Pattern)> {
     let mut cases = Vec::new();
 
     // rule K1:K =/=K K2:K => notBool (K1 ==K K2)
-    for (left, right, differ) in [
-        (f1.clone(), f2.clone(), true),
-        (f1.clone(), f1.clone(), false),
-        (f1.clone(), Terms::z(), true),
-    ] {
-        let (left, right) = (Terms::k(left), Terms::k(right));
+    for (left, right, differ) in kequal_pairs() {
         cases.push((
             "=/=K",
             terms.hook("KEQUAL.ne", vec![left.clone(), right.clone()]),
@@ -420,8 +583,24 @@ fn cases(terms: &Terms) -> Vec<(&'static str, Pattern, Pattern, Pattern)> {
 }
 
 /// The k-rust passages the check rests on: the prelude's equations as written, and the backend's
-/// builtins of `==K`, `=/=K`, `#if` and `|Set` with their dispatch, and the LIST and STRING
-/// dispatches, where `LIST.push` and `STRING.findChar` have no builtin.
+/// builtins of `#if` and `|Set` and the KEQUAL and SET dispatches, `evaluate_equality`'s head,
+/// and the LIST and STRING dispatches, where `LIST.push` and `STRING.findChar` have no builtin.
+///
+/// Converted (pins are no evidence, owner, 2026-11-28: a digest of k-rust text is a change
+/// trigger, not evidence, and a function-body digest is dropped in favour of a probe of what kink
+/// derives from the function): the digest of `builtin.rs` `fn kequal(`, the builtin of both `==K`
+/// and `=/=K`, is dropped. It turned red at k-rust's `cell-below-its-collection` change (branch
+/// `krust-blocked-cell-collection`, `09870c3330`), which added the arm
+/// `InjectionEquality::Withheld => return Ok(None)`: `==K` now leaves unevaluated a pair of
+/// injections that meet at a cell collection where krust does not build the instance's
+/// one-instance collection. The premise needs only that `=/=K`'s equation agrees with the hook;
+/// the arm returns before `negate` is read, so `KEQUAL.eq` and `KEQUAL.ne` decline together and
+/// no kept claim is contradicted. What kink relies on is now probed instead:
+/// [`kequal_decides_the_pairs_a_fresh_value_reaches_and_its_negation_agrees`] (both builtins
+/// decide, as negations, the pairs a fresh value of a user sort reaches) and
+/// [`kequal_withholds_together_at_a_fresh_cell_and_its_collection_and_the_equation_agrees`] (the
+/// equation still agrees where the new arm withholds, which a fresh constructor at a cell
+/// collection's instance sort reaches). The other entries are unchanged.
 #[test]
 fn the_premise_passages_are_pinned() {
     passage::assert_pinned(&k_rust_tree(), &PREMISE_PASSAGES);
@@ -434,7 +613,7 @@ fn k_rust_tree() -> std::path::PathBuf {
 const DOMAINS: &str = "crates/k-rust/builtin/domains.md";
 const BUILTIN: &str = "crates/k-rust-backend/src/builtin.rs";
 
-const PREMISE_PASSAGES: [passage::Passage; 13] = [
+const PREMISE_PASSAGES: [passage::Passage; 12] = [
     passage::Passage {
         file: DOMAINS,
         anchor: "### Implementation of Bytes",
@@ -483,13 +662,6 @@ const PREMISE_PASSAGES: [passage::Passage; 13] = [
         opening: "fn kequal_ite(arguments",
         lines: 19,
         digest: "8a320e49f2ea377f2864ac0b8e54404a9dce48479b065f3e2ee0bdd2bdb58d0a",
-    },
-    passage::Passage {
-        file: BUILTIN,
-        anchor: "fn kequal(",
-        opening: "fn kequal(",
-        lines: 44,
-        digest: "e9c36adc91268074fd0b8b820f5260d5eaf27d7a4ce8090c8df02781f10c3a02",
     },
     passage::Passage {
         file: BUILTIN,

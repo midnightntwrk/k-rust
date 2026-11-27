@@ -1,5 +1,6 @@
 id = "t163-strict-result"
 kind = "text"
+family = "frontend"
 subject = "The attribute result(Val) on a strict production neg: which sort check its heating and cooling rules use."
 retro = ["S2"]
 origin = "kcore-spec fixture c3-strict-result"

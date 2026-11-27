@@ -1,0 +1,14 @@
+[]
+module C124-KDEFAULTS-T396-CTOR-FACTS
+  sort SortS{} []
+  // a, b and k carry constructor{}() alone: no sentence states that a and b are apart or that k is injective
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lblk{}(SortS{}) : SortS{} [constructor{}()]
+  // a, b and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortS{}))) []
+  // k(a) steps to a
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lbla{}()), Lbla{}()) []
+endmodule []

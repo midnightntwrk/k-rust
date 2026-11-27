@@ -1,5 +1,6 @@
 id = "t317-eq-rhs-term-and-pred"
 kind = "text"
+family = "connectives"
 subject = "Function equations whose right side is one term conjoined with a predicate that is not an equality of a Bool term with true: X #And #Ceil(g(X)), and X #And {g(X) #Equals 0} at sort Int, with g(X) => 0 -Int X requires X <Int 5. What each states."
 rests_on = ["kk:t11-eq-applies", "kk:t128-eq-rhs-bottom"]
 

@@ -1,5 +1,6 @@
 id = "t427-mint-literal-width"
 kind = "text"
+family = "integers"
 subject = "What \\dv{SortMInt{Sort64{}}}(\"…p64\") denotes when the integer its literal writes is the value of no machine integer of width 64, signed or unsigned: here 1180591620717411303424p64, the literal of 2^70, beside 0p64, the literal of its residue modulo 2^64. How the string of a \\dv of an MInt sort reads, and what K's text states of MInt's values and literals."
 rests_on = ["kk:t405-hook-attribute", "kk:t140-float-ieee-references", "kk:t02-step-successors"]
 
@@ -130,18 +131,21 @@ name = "residue"
 statement = "A literal of width N whose integer v is the value of no machine integer of N bits denotes the machine integer of N bits whose unsigned value is v modulo 2^N, v's low-order bits in 2's complement."
 answer = '\dv{SortMInt{Sort64{}}}("1180591620717411303424p64") and \dv{SortMInt{Sort64{}}}("0p64") denote one element, the machine integer of 64 zero bits; a(0p64) steps to b() and to c().'
 consequence = "Every MInt literal denotes one element, and literals of one residue at one width denote the same one: 1180591620717411303424p64, 18446744073709551616p64 and 0p64 are one element."
+value = "some"
 
 [[reading]]
 name = "no-value"
 statement = "A literal names the machine integer of its width and its value; where no machine integer of that width has that value, the \\dv denotes nothing."
 answer = '\dv{SortMInt{Sort64{}}}("1180591620717411303424p64") denotes the empty set; the axiom whose left side holds it gives no step, and a(0p64) steps to c() alone.'
 consequence = "A rule whose left side holds such a literal never applies, and one whose right side holds it gives no successor; a function's equation that returns one leaves the application with no value."
+value = "none"
 
 [[reading]]
 name = "rest"
 statement = "The text does not say what such a literal denotes: in each interpretation its \\dv denotes one element of the sort or none, and the text holds of it only what holds under every choice."
 answer = '\dv{SortMInt{Sort64{}}}("1180591620717411303424p64") is what each interpretation gives: the element of 0p64, another element of SortMInt{Sort64{}}, or nothing; whether a(0p64) steps to b() varies with the interpretation.'
 consequence = "No point that depends on an out-of-range literal's element is stated; a consumer that computes one computes one interpretation's, not the text's."
+value = "some-or-none"
 
 [[note]]
 implementation = "kompile"

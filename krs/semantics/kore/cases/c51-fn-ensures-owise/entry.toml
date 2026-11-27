@@ -1,5 +1,6 @@
 id = "c51-fn-ensures-owise"
 kind = "case"
+family = "equations"
 subject = "c50 with an [owise] equation half(_) => 0 beside the equation with an ensures: whether the [owise] equation applies where the ensures is false (half(-4)), and whether run(-4), whose rule's right side then has no value, is final."
 retro = ["F3", "R1"]
 rests_on = ["kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t12-eq-priority-owise", "kk:t15-eq-ensures", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]

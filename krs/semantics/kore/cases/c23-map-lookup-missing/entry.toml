@@ -1,5 +1,6 @@
 id = "c23-map-lookup-missing"
 kind = "case"
+family = "collections"
 subject = "A lookup of a missing key is undefined: the rule that builds a(M[5]) has no successor, and the rule of the same priority that looks up a present key gives the one final configuration."
 retro = ["H7"]
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t34-collection-values", "kk:t37-map-lookup-missing", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]

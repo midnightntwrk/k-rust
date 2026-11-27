@@ -1,5 +1,6 @@
 id = "c19-map-choice"
 kind = "case"
+family = "collections"
 subject = "A rule whose left side is K |-> V M, with M a frame variable, matches every entry of the map: one successor per entry, each with the rest of the map bound to M."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t16-match-inj", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t38-collection-patterns", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

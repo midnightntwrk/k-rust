@@ -534,13 +534,14 @@ mod kink_tier {
     /// kink27 R3-CENSUS-RUNLEVEL fix round 1 (review should-fix 1): a kill that rests on one NaN
     /// per format (kink's `trust.md`, premise P-F3, which `domains.md` fixes as k-rust's "Backend
     /// scope" states), through arithmetic on symbolic
-    /// operands. `a1/onenan.k`'s `go(1)` compares, by `==K`, the NaN of `0.0 /Float 0.0` with the
-    /// NaN of `Infinity -Float Infinity`; under P-F3 they are one term and the baseline ends in
+    /// operands. `a1/onenan.k`'s `go(1)` compares, by `==K`, the NaN of `0.0 *Float Infinity` with
+    /// the NaN of `Infinity -Float Infinity`; under P-F3 they are one term and the baseline ends in
     /// `done(7)`. The mutant respells `2.0` to `-2.0`, which turns the second argument into an
     /// infinity, and ends in `done(0)` in every model; in a model where two NaNs computed by
     /// different operations differ, the baseline ends in `done(0)` too and nothing distinguishes.
-    /// Neither run reads a k-rust class value (one format, no sign, min or max), so both lists are
-    /// empty, the census admits the definition, and the kill stands in both schedules. Before this
+    /// Neither run reads a k-rust class value (one format, no sign, min or max, no point of
+    /// `kk:t143-float-special-operands`), so both lists are empty, the census admits the
+    /// definition, and the kill stands in both schedules. Before this
     /// ticket the census refused the baseline (`implementation-chosen-hook`, for `FLOAT.div` and
     /// `FLOAT.sub`), so P-F3 carried no run-time kill. The reading is a stated determination now
     /// (kink27 GAP), so the kill is one of the definition. GAP K1: the zero each quotient divides
@@ -548,6 +549,17 @@ mod kink_tier {
     /// `Int2Float(0, 53, 11)` from `go(0)`, whose sign k-rust marked `float-rounding` until
     /// `docs/amendments.md` AM-5 fixed it as +0.0, so the baseline was refused; +0.0 is the
     /// element that conversion picked, so both runs compute the elements they did, in every model.
+    /// k-rust floatrows (`7d80343976`): that route read two marked points of
+    /// `kk:t143-float-special-operands`, `1.0 -Float 1.0` (zero-result-sign, class `signed-zero`:
+    /// a zero difference has the value 0, which both zeros have, and only binary64's
+    /// `0.0 -Float 0.0` is given a sign) and every quotient by it (zero-divisor, class
+    /// `outside-domain`), so the baseline was refused again (`BaselineOracleFailed`,
+    /// `implementation-chosen-value`). The point needs some NaN of each operation, not those
+    /// marked values, so `go` now computes everything by one-format `*Float` and `-Float`, which
+    /// `fp.mul` and `fp.sub` fix: the zero is `1.0 *Float 0.0` (+0.0), the infinity
+    /// `(1.0 *Float 1.0e200) *Float 1.0e200` (an overflow to `+Infinity`), the first NaN the zero
+    /// times the infinity, the second `(1.0 *Float Inf) -Float (2.0 *Float Inf)`, and the mutant's
+    /// infinity `Inf -Float -Inf`; each is the element the old route computed, so the kill stands.
     #[test]
     #[ignore = "kink"]
     fn a_kill_through_two_computed_nans_rests_on_one_nan_per_format() {

@@ -1,5 +1,6 @@
 id = "t05-rule-ensures-result"
 kind = "text"
+family = "steps"
 subject = "A rule's ensures is part of its result: where the ensures is false the rule has applied, gives no successor, and a rule of a larger priority number is not tried."
 retro = ["R3"]
 

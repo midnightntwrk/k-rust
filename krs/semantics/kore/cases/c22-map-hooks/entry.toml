@@ -1,5 +1,6 @@
 id = "c22-map-hooks"
 kind = "case"
+family = "collections"
 subject = "The Map hooks on a two-entry map: lookup, lookup with a default (present and missing key), update of a present key and of a new key between the two present ones, removal of a present and of a missing key, in_keys and size."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t37-map-lookup-missing", "kk:t91-set-variable-lemmas", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

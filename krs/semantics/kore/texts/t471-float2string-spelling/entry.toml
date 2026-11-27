@@ -1,5 +1,6 @@
 id = "t471-float2string-spelling"
 kind = "text"
+family = "float"
 subject = '''Float2String(Float) (STRING.float2string), declared function and total, whose prose says that the string is in the syntax of the Float sort, that which string is not the text's choice, and that converting it back gives the original Float: what the text states of Float2String(F), here at 1.5, 1.0f, -Infinity, the two zeros (0.0 -Float 0.0 and --Float 0.0) and a NaN; whether every Float has a string the three sentences admit.'''
 rests_on = ["kk:t14-total-no-equation", "kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t141-float-thin-formats"]
 

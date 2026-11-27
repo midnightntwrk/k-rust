@@ -1,5 +1,6 @@
 id = "c21-map-concat"
 kind = "case"
+family = "collections"
 subject = "Map concatenation is defined on maps with disjoint keys: M (1 |-> 3) where M has the key 1 is undefined, so that rule has no successor; M (2 |-> 3) is the union; M .Map is M."
 retro = ["A4"]
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]

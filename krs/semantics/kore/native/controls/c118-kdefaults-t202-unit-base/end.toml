@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c118-kdefaults-t202-unit-base (README.md,
+# "Controls"; KDEFAULTS, k-rust-a8's ruling (A) of 2026-11-27): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings and the registry's decided defaults.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C118-KDEFAULTS-T202-UNIT-BASE"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); a symbol pow declared with hook{}("INT.pow") at
+(N, N) : N and a symbol pm declared with hook{}("INT.powmod") at (N, N, N) : N, each function{}()
+and no total{}(); constants go and c of five arguments at N; the one-value axioms of go and of every
+c-term; the apart axiom \not(\and(go, c(X0, .., X4))); and the rewrite axiom
+go => c(pow(1, -3), pow(-1, -3), pow(-1, -2), pm(-1, -3, 5), pm(1, -2, 1)), each argument a \dv{N}.
+No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signatures. K's text states INT.pow at (Int, Int) : Int and INT.powmod at (Int, Int, Int) : Int
+(domains.md:1250-1251), and every sort of pow and pm is declared with INT.Int's sort hook, so both
+pass kk:t405-hook-attribute [ruling.kore] (2)'s test.
+The values of pow. kk:t202-int-pow-negative leaves A ^Int B at B < 0 open in the text (its reasons
+(3) to (6)); the registry decides it, parameter int-pow-negative, policy stated-value-else-none,
+which picks integer-power at |A| = 1 (the entry's [default]). integer-power states "A ^Int B at
+B < 0 is the power where it is an integer, at |A| = 1": the power of A at B is the inverse of A's
+power at -B, which at |A| = 1 is 1 or -1, its own inverse. So 1 ^Int -3 = 1, (-1) ^Int -3 = -1 and
+(-1) ^Int -2 = 1, the reading's own answer at the first two.
+The values of pm. kk:t208-int-powmod-negative: every reading keeps A ^%Int B C equal in value to
+(A ^Int B) %Int C (its (1)), at C not 0 the t-division remainder where the power has a value (its
+(2), kk:t31-int-division). The registry decides it, parameter int-powmod-negative, by
+int-pow-negative's pick at the same A and B: integer-power at |A| = 1. So (-1) ^%Int -3 5 =
+(-1) %Int 5 = -1, the remainder's sign the dividend's (a Euclidean remainder would be 4), and
+1 ^%Int -2 1 = 1 %Int 1 = 0. kk:t203-int-powmod's C = 0 point is not met.
+The step. go steps to c(1, -1, 1, -1, 0), one element by c's one-value axiom, and to no other
+(kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom,
+so it is final (kk:t06-final-configuration).
+The end: that finals pattern, each value in its one spelling, Int2String's (domains.md:1822-1823).
+kore.k computes the decided defaults in every run (KDEFAULTS), so this is the strict end; no other
+open point bears.
+Under the other readings, each taken at the whole point (the mutations of MUTATIONS.toml; no
+hypothesis kore.k reads): t202's or t208's no-value gives some argument no value, so the right side
+is empty, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default
+applied-blocks), and the end is {}, as at c46-h2-int-div-zero; t202's
+or t208's rest answers its ticket, KK-WAVE0-S2-POW-NEG or KK-WAVE0-S2-POWMOD-NEG. Neither is this
+end.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortN{}}("1"), \dv{SortN{}}("-1"), \dv{SortN{}}("1"), \dv{SortN{}}("-1"), \dv{SortN{}}("0"))''']

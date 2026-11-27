@@ -1,5 +1,6 @@
 id = "t235-req-not-term"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose requires is #Not(B), B a Bool term: go(X) => done requires #Not(X >Int 0). Where the condition holds, given that Bool's values are true and false."
 origin = "kcore-spec fixture e3-ml-req-not"
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t10-fn-innermost", "kk:t123-req-and"]
