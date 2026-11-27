@@ -482,6 +482,14 @@ reason = "A declaration entry with no K text of its own. A text applying either 
 trigger = "Native kore.k gaining MINT and BYTES (native/HOOK-PLAN.md 6.2, E4) and a ruled KORE width (t454 [ruling.kore] (4), t427 (4)); then a native control at lengthBytes(MInt2Bytes(1p256)), ending in 32, and one at MInt2Bytes(1p256)[31], ending in 1. No control at another width or at Bytes2MInt fixes a value: there the value is one the text does not name."
 
 [[edge]]
+id = "t474-stringbuffer-modules"
+subject = "StringBuffer's two modules, STRING-BUFFER-IN-K (symbolic, rules over String) and STRING-BUFFER-HOOKED (concrete, the four BUFFER hooks, .StringBuffer also impure): in a text holding either, StringBuffer2String(.StringBuffer +String \"a\" +String \"b\") = \"ab\" (the paragraph's content descriptions, and IN-K's rules), .StringBuffer one element at every occurrence (function, total; impure described by no sentence, states nothing, no reading), and two buffers of one content one element, the paragraph giving the sort axiomatically by the module over String (the step most open to reversal; reversed, unstated in a HOOKED text, still settled)."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G11; written by GGAP-11"
+ruling = "kk:t474-stringbuffer-modules"
+reason = "A declaration entry with no K text of its own. A text applying a BUFFER hook is refused by the encoder: the BUFFER hooks are outside its hook list (tools/korek.py, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k reading BUFFER with STRING (native/HOOK-PLAN.md 6.3 (e)); then a native control on a hand-written text declaring STRING-BUFFER-HOOKED's sort and symbols, at StringBuffer2String(.StringBuffer +String \"a\" +String \"b\"), ending in \"ab\", and one at (.StringBuffer +String \"ab\") ==K (.StringBuffer +String \"a\" +String \"b\"), ending in true (unstated if the entry's step (3) is reversed)."
+
+[[edge]]
 id = "t453-k-kitem-sort-hooks"
 subject = "The sort hooks K.K and K.KItem, and how t405 [ruling.kore] (2)'s test tells K and KItem: by the whole names SortK{} and SortKItem{}, the prelude's sorts, which carry no attribute (prelude.kore:2-3), whatever attributes a text writes on them; on K and KItem the hooks add no sentence, and a sort of another name declared with hook{}(\"K.K\") or hook{}(\"K.KItem\") is left unruled."
 found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 4(c)'s gap G2"
