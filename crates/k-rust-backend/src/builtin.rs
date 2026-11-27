@@ -26,6 +26,7 @@ mod string;
 mod substitution;
 mod symbolic;
 
+pub use evaluated::dispatches_by_default;
 #[cfg(test)]
 pub(crate) use evaluated::evaluates;
 pub(crate) use symbolic::reduce as reduce_symbolic;
@@ -2970,24 +2971,24 @@ fn int_powmod(arguments: &[Term]) -> HookResult<BuiltinResult> {
     else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    // `A ^%Int B C` is equal in value to `(A ^Int B) %Int C` (kk:t203-int-powmod (1)): the
+    // remainder of the t-division of the power by `C`, whose sign is that of the power, and
+    // none at `C = 0`, whatever `A` and `B` (kk:t203-int-powmod (3)-(4), kk:t31-int-division).
+    // `%` on `BigInt` is that remainder: it rounds the quotient towards zero, by `C` as signed.
     if modulus.is_zero() {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
-    let modulus = modulus.abs();
-    // `A ^%Int B C` is `(A ^Int B) mod C`. At a negative exponent the power is
-    // kk:t202-int-pow-negative's open question, and with it the remainder
-    // (kk:t208-int-powmod-negative): the open point int-powmod-negative, whose policy picks as
-    // int-pow-negative's does at the same base and exponent ([`negative_power`]). Where the
-    // reading taken states the power, the remainder is its remainder; where it states none,
-    // the remainder has no value under `no-value` and is left unevaluated otherwise.
+    // At a negative exponent the power is kk:t202-int-pow-negative's open question, and with it
+    // the remainder (kk:t208-int-powmod-negative): the open point int-powmod-negative, whose
+    // policy picks as int-pow-negative's does at the same base and exponent ([`negative_power`]).
+    // Where the reading taken states the power, the value is its remainder; where it states
+    // none, the remainder has no value under `no-value` and is left unevaluated otherwise.
     if exponent.sign() == Sign::Minus {
         let point = crate::open_point::OpenPoint::INT_POWMOD_NEGATIVE;
         let (reading, power) = negative_power(point, &base, &exponent);
         return at_open_point(point, &[reading], &arguments[1], || {
             Some(match power? {
-                Some(power) => BuiltinResult::Value(int_term(
-                    euclidean_modulus(power, modulus).expect("non-zero modulus"),
-                )),
+                Some(power) => BuiltinResult::Value(int_term(power % &modulus)),
                 None if reading == Some(crate::open_point::NO_VALUE) => {
                     BuiltinResult::Bottom(Undefinedness::Stated)
                 }
@@ -3013,11 +3014,15 @@ fn int_powmod(arguments: &[Term]) -> HookResult<BuiltinResult> {
     {
         return Ok(BuiltinResult::NotApplicable);
     }
-    let mut base = euclidean_modulus(base, modulus.clone()).expect("non-zero modulus");
-    let mut result = BigInt::one();
+    // Each reduction below is the t-division remainder by `C`: congruent to what it reduces
+    // modulo `C`, of magnitude below `|C|`, and of its sign or 0. So `result` stays congruent to
+    // the power it stands for and of that power's sign, or is 0 where `C` divides that power,
+    // and the last reduction is the one remainder with those properties: `(A ^Int B) %Int C`.
     // Invariant: after the step for bit `index`, `result` is `base^(exponent mod 2^(index+1))`
     // and `base` the original base to the power `2^(index+1)`, both reduced by the modulus; the
     // exponent is read by bit index, so a step costs no work proportional to its length.
+    let mut base = base % &modulus;
+    let mut result = BigInt::one();
     let bits = exponent.bits();
     for index in 0..bits {
         crate::stop::check()?;
@@ -3028,6 +3033,7 @@ fn int_powmod(arguments: &[Term]) -> HookResult<BuiltinResult> {
             base = (&base * &base) % &modulus;
         }
     }
+    // At `B = 0` the loop runs no step and the power is 1, whose remainder by `C = ±1` is 0.
     Ok(BuiltinResult::Value(int_term(result % modulus)))
 }
 
@@ -4043,11 +4049,13 @@ mod tests {
         );
     }
 
-    /// `A ^%Int B C` is `(mod (^ A B) C)` (its `smt-hook`, through which the backend states such
-    /// terms to the SMT solver): the Euclidean remainder, in [0, |C|) whatever the signs of the
-    /// power and of C. Zero C is undefined.
+    /// `A ^%Int B C` is `(A ^Int B) %Int C`, the remainder of the t-division of the power by `C`,
+    /// whose sign is that of the power whatever the sign of `C`, and has no value at `C = 0`
+    /// (kk:t203-int-powmod, krs/semantics/kore/texts/t203-int-powmod/entry.toml:15, its points
+    /// :17-21, reasons (3)-(4) :26-27). Not SMT-LIB's Euclidean `mod` its `smt-hook` names, which
+    /// is 2 at `(-2) ^%Int 3 5` (reason (5) :28).
     #[test]
-    fn powmod_is_the_euclidean_remainder_of_the_power() {
+    fn powmod_is_the_t_division_remainder_of_the_power() {
         let powmod = |base: i64, exponent: i64, modulus: i64| {
             evaluate_hook(
                 "INT.powmod",
@@ -4058,45 +4066,92 @@ mod tests {
                 ],
             )
         };
+        let value = |value: i64| Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(value)))));
         for (base, exponent, modulus, expected) in [
-            (-2, 3, 5, 2),
-            (-2, 3, -5, 2),
+            // t203's points (entry.toml:17-20).
+            (2, 3, 5, 3),
+            (-2, 3, 5, -3),
+            (-2, 3, -5, -3),
+            (-2, 2, 5, 4),
+            // The sign is the power's, never the modulus': a positive power by a negative
+            // modulus, a negative power that `C` divides (0, not `-0` or `|C|`), and the
+            // exponent 0, whose power 1 is divided by `C = ±1` to 0.
             (2, 3, -5, 3),
-            (-1, 1, 5, 4),
-            (-3, 2, 5, 4),
-            // A negative exponent: the open point int-powmod-negative, at which a default-mode
-            // run takes the policy's `integer-power` for the bases 1 and -1, reduced likewise.
-            (-1, -1, 5, 4),
-            (-1, -3, -7, 6),
-            (-1, -2, 7, 1),
-            (1, -5, 7, 1),
-            (1, -1, 1, 0),
+            (-1, 1, 5, -1),
+            (-3, 5, 7, -5),
+            (-2, 3, 8, 0),
+            (-2, 3, -4, 0),
+            (5, 0, 7, 1),
+            (-5, 0, 1, 0),
+            (0, 0, -1, 0),
+            (0, 3, 5, 0),
         ] {
-            let scope = (exponent < 0).then(|| {
-                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default)
-            });
             assert_eq!(
                 powmod(base, exponent, modulus),
-                Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(expected))))),
-                "{base} ^%Int {exponent} {modulus}"
-            );
-            assert_eq!(
-                scope.map(|scope| scope.readings()).unwrap_or_default(),
-                if exponent < 0 {
-                    vec![crate::open_point::ParameterReading {
-                        parameter: "int-powmod-negative",
-                        reading: "integer-power",
-                    }]
-                } else {
-                    Vec::new()
-                },
+                value(expected),
                 "{base} ^%Int {exponent} {modulus}"
             );
         }
-        assert_eq!(
-            powmod(2, 3, 0),
-            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated)))
-        );
+        // The square-and-multiply against the definition, the power reduced once, on a grid.
+        for base in -4i64..=4 {
+            for exponent in 0u32..=6 {
+                for modulus in (-6i64..=6).filter(|modulus| *modulus != 0) {
+                    let expected = BigInt::from(base).pow(exponent) % BigInt::from(modulus);
+                    assert_eq!(
+                        powmod(base, exponent.into(), modulus),
+                        Ok(Ok(BuiltinResult::Value(int_term(expected)))),
+                        "{base} ^%Int {exponent} {modulus}"
+                    );
+                }
+            }
+        }
+        // A negative exponent: the open point int-powmod-negative, at which a default-mode run
+        // takes the policy's `integer-power` for the bases 1 and -1 (kk:t208-int-powmod-negative,
+        // krs/semantics/kore/texts/t208-int-powmod-negative/entry.toml:34, `(-1) ^%Int -3 5 = -1`),
+        // and the value is that power's t-division remainder.
+        for (base, exponent, modulus, expected) in [
+            (-1, -3, 5, -1),
+            (-1, -1, 7, -1),
+            (-1, -3, -7, -1),
+            (-1, -2, 7, 1),
+            (1, -3, 5, 1),
+            (1, -5, -7, 1),
+            (1, -1, 1, 0),
+            (-1, -1, -1, 0),
+        ] {
+            let scope =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert_eq!(
+                powmod(base, exponent, modulus),
+                value(expected),
+                "{base} ^%Int {exponent} {modulus}"
+            );
+            assert_eq!(
+                scope.readings(),
+                vec![crate::open_point::ParameterReading {
+                    parameter: "int-powmod-negative",
+                    reading: "integer-power",
+                }],
+                "{base} ^%Int {exponent} {modulus}"
+            );
+        }
+        // `C = 0` has no value at every `A` and `B` (entry.toml:21, reason (4) :27), a negative
+        // `B` included, where no reading is taken: the zero divisor alone decides it, as the
+        // contrast at `C = 5` (a reading taken) shows.
+        for (base, exponent) in [(2, 3), (-2, 3), (0, 0), (1, -1), (-1, -3), (2, -1)] {
+            let scope =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert_eq!(
+                powmod(base, exponent, 0),
+                Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated))),
+                "{base} ^%Int {exponent} 0"
+            );
+            assert_eq!(scope.readings(), Vec::new(), "{base} ^%Int {exponent} 0");
+            if exponent < 0 {
+                let _ = powmod(base, exponent, 5);
+                assert_eq!(scope.readings().len(), 1, "{base} ^%Int {exponent} 5");
+            }
+        }
     }
 
     /// From one-word arguments, a result of exactly `MAX_INT_RESULT_BITS` bits is computed and
@@ -5362,7 +5417,7 @@ mod tests {
             ("INT.ediv", &[-5, -3][..], 2),
             ("INT.emod", &[-5, -3][..], 1),
             ("INT.pow", &[2, 10][..], 1_024),
-            ("INT.powmod", &[-1, 3, 7][..], 6),
+            ("INT.powmod", &[-1, 3, 7][..], -1),
             ("INT.log2", &[1_024][..], 10),
             ("INT.and", &[6, 3][..], 2),
             ("INT.or", &[4, 3][..], 7),

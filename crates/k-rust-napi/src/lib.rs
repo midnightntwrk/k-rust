@@ -4,8 +4,11 @@
 // library (this crate's Rust code has no test harness: it links against Node's symbols).
 #[path = "../../k-rust-wasm/src/campaign.rs"]
 mod campaign;
+pub mod direct_answer;
 mod expected_ends;
 pub mod fuzz;
+mod lexical_census;
+pub mod pattern_reading;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -13,6 +16,7 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
+use k_rust::canonical_term::TermCanonicalizer;
 use k_rust::definition::ResolvedDefinition;
 use k_rust::kast::{
     Term as KastTerm,
@@ -883,6 +887,8 @@ pub struct NativeRunnableDefinition {
     /// The sort hooks of `definition.kore` (`kast::convert::sort_hooks`), read on the first
     /// KORE term converted.
     sort_hooks: OnceLock<std::result::Result<HashMap<String, String>, String>>,
+    /// The canonical form of `definition.kore`'s terms, read on the first term canonicalized.
+    canonicalizer: OnceLock<std::result::Result<TermCanonicalizer, String>>,
 }
 
 #[napi]
@@ -1003,6 +1009,35 @@ impl NativeRunnableDefinition {
         })
     }
 
+    /// A KAST JSON v4 term of this definition in the one form k-rust compares terms in
+    /// (`k_rust::canonical_term`): read into the KORE pattern it denotes, its collections ordered
+    /// by `kore::canonical::order_collections` under the laws of `definition.kore`'s hook
+    /// attributes, and read back as KAST. Two terms are equal by the collection laws exactly where
+    /// their canonical texts are equal.
+    #[napi]
+    pub fn canonical_term(&self, kast: String, width: Option<u32>) -> Result<NativeCanonicalTerm> {
+        let canonicalizer = self
+            .canonicalizer
+            .get_or_init(|| {
+                parse_definition(&self.artifact.definition_kore)
+                    .map(|definition| TermCanonicalizer::of(&definition))
+                    .map_err(|error| error.to_string())
+            })
+            .as_ref()
+            .map_err(napi_error)?;
+        let term = kast_json::from_str(&kast).map_err(napi_error)?;
+        let (pattern, term) = canonicalizer
+            .canonical(self.grammar.resolved(), &self.artifact.main_module, &term)
+            .map_err(napi_error)?;
+        Ok(NativeCanonicalTerm {
+            text: KastPrinter::new()
+                .try_print_term(&term)
+                .map_err(napi_error)?,
+            json: kast_json::to_string(&term).map_err(napi_error)?,
+            kore: kore_printer(width).print_pattern(&pattern),
+        })
+    }
+
     /// The cells of a KAST JSON v4 term, in pre-order, as JSON `[{name, path, term}]`; with
     /// `name`, only that cell's. A cell is an application of a label the definition declares a
     /// cell.
@@ -1020,6 +1055,17 @@ impl NativeRunnableDefinition {
         }
         Ok(serde_json::Value::Array(answer).to_string())
     }
+}
+
+/// A term in canonical form (`NativeRunnableDefinition::canonical_term`).
+#[napi(object)]
+pub struct NativeCanonicalTerm {
+    /// The canonical term as textual KAST.
+    pub text: String,
+    /// The canonical term as KAST JSON v4.
+    pub json: String,
+    /// The KORE pattern the term denotes, its collections ordered, printed.
+    pub kore: String,
 }
 
 /// The source name a program read without one is given.
@@ -1040,6 +1086,7 @@ pub fn open_runnable_definition_native(directory: String) -> Result<NativeRunnab
         parser: OnceLock::new(),
         execution: OnceLock::new(),
         sort_hooks: OnceLock::new(),
+        canonicalizer: OnceLock::new(),
     })
 }
 
@@ -1238,4 +1285,33 @@ impl SourceResolver for VirtualResolver {
             format!("{required:?} was not provided in options.sources and is not a builtin")
         })
     }
+}
+
+/// A hook attribute's value split into its namespace and name, as krust's dispatch splits it,
+/// with whether the dispatch evaluates it (`k_rust::hook_parts`).
+#[napi(object)]
+pub struct NativeHookParts {
+    pub namespace: String,
+    pub name: String,
+    pub dispatched: bool,
+}
+
+/// The namespace and name of the hook string `hook` (`INT.add`), and whether krust's evaluator
+/// takes a step at it under the default hook table; `null` where krust's code names no namespace
+/// for it (`k_rust::hook_parts::hook_parts`).
+#[napi]
+pub fn hook_parts_native(hook: String) -> Option<NativeHookParts> {
+    k_rust::hook_parts::hook_parts(&hook).map(|parts| NativeHookParts {
+        namespace: parts.namespace.to_owned(),
+        name: parts.name.to_owned(),
+        dispatched: parts.dispatched,
+    })
+}
+
+/// The lexical census of the KORE text `text`, as JSON: each escape sequence's count in its string
+/// literals, and its line and block comments, counted by k-rust-kore's lexer
+/// (`lexical_census::census`).
+#[napi]
+pub fn kore_lexical_census_native(text: String) -> Result<String> {
+    lexical_census::census(&text).map_err(napi_error)
 }

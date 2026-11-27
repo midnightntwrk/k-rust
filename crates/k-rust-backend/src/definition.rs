@@ -66,6 +66,7 @@ use std::{
 
 pub use k_rust_domain::{DomainValueBound, InvalidDomainValueReason};
 use k_rust_kore::kore::ast as kore;
+use k_rust_kore::kore::errata::{self, Erratum};
 use k_rust_kore::kore::string as kore_string;
 use k_rust_kore::measure::{self, Algorithm};
 use k_rust_kore::names::{BuiltinSort, KoreAttribute, MalformedAttribute, WellKnownSymbol};
@@ -1107,6 +1108,19 @@ pub struct PendingAxiom {
     pub attributes: kore::Attributes,
 }
 
+/// An axiom of the loaded text that is a compiler erratum, left out of every theory the
+/// definition builds ([`BackendDefinition::left_out_errata`]): a written sentence the K text does
+/// not state, recognised by the exact form its entry rules (`k_rust_kore::kore::errata`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LeftOutErratum {
+    /// The module that writes the sentence.
+    pub module: Name,
+    /// The sentence's position among its module's sentences.
+    pub index: usize,
+    /// The erratum the sentence's form is; its `id()` names the entry that rules it.
+    pub erratum: Erratum,
+}
+
 /// The stops the load's discharge of rewrite-rule definedness met
 /// ([`BackendDefinition::discharge_counts`]), one per rule whose discharge met a stop. A rule
 /// whose discharge stopped stays undischarged: each application of it states the definedness of
@@ -1341,6 +1355,9 @@ pub struct BackendDefinition {
     sort_graph: SortGraph,
     overloads: OverloadGraph,
     axioms: Vec<PendingAxiom>,
+    /// The axioms of the loaded modules left out as compiler errata (`left_out_errata`), in the
+    /// order the load reads the modules.
+    left_out_errata: Vec<LeftOutErratum>,
     classified_axioms: Vec<ClassifiedAxiom>,
     /// The sorts at which the order of the rewrite axioms is an open point (`rule_order`), each
     /// with how a step from a term of the sort answers it.
@@ -2656,6 +2673,15 @@ impl BackendDefinition {
         &self.axioms
     }
 
+    /// The axioms of the loaded modules that the load left out as compiler errata, each with its
+    /// module, its position there and the erratum its form is: none of them is in
+    /// [`Self::axioms`] or in any theory. A left-out sentence is never silent: this names each one
+    /// by the entry that rules it.
+    #[inline]
+    pub fn left_out_errata(&self) -> &[LeftOutErratum] {
+        &self.left_out_errata
+    }
+
     /// The stored classified axioms of this semantic snapshot.
     #[inline]
     /// How a step from a term of `sort` answers where the order of the rules at `sort` is open
@@ -3141,6 +3167,7 @@ impl BackendDefinition {
             &crate::nesting::Aliases(alias_heights),
         )?;
         let deepest = declared.max(verified);
+        let left_out = left_out_errata(definition, preorder);
         crate::nesting::with_stack(deepest, || {
             Self::internalize_axioms(
                 preorder,
@@ -3152,6 +3179,7 @@ impl BackendDefinition {
                 aliases,
                 deepest,
                 hooks,
+                left_out,
             )
         })?
     }
@@ -3172,7 +3200,12 @@ impl BackendDefinition {
         aliases: BTreeMap<String, AliasDefinition>,
         deepest: usize,
         hooks: k_rust_hooks::HookTable,
+        left_out_errata: Vec<LeftOutErratum>,
     ) -> Result<Self, DefinitionError> {
+        let left_out = left_out_errata
+            .iter()
+            .map(|left_out| (left_out.module.clone(), left_out.index))
+            .collect::<BTreeSet<_>>();
         // Every analysis of the load (the critical-pair check behind the value claims, the
         // rewrite rules' definedness) computes facts that proofs read later, so it evaluates only
         // consequences of the definition, whatever scope the caller loads it in
@@ -3217,6 +3250,9 @@ impl BackendDefinition {
                 None => &mut given_unfolding,
             };
             for &index in &rule_orders[module.name.as_str()] {
+                if left_out.contains(&(Name::from(module.name.as_str()), index)) {
+                    continue;
+                }
                 let sentence = &module.sentences[index];
                 let (target, parameters, pattern, attributes, expand) = match sentence {
                     kore::Sentence::Axiom {
@@ -3335,6 +3371,7 @@ impl BackendDefinition {
             sort_graph,
             overloads,
             axioms,
+            left_out_errata,
             open_rule_orders,
             classified_axioms,
             claims,
@@ -4721,6 +4758,46 @@ fn inhabited_sorts(definition: &BackendDefinition) -> BTreeSet<ClosedSort> {
     }
 }
 
+/// The axioms of `modules` that the load leaves out as compiler errata: each whose form, read in
+/// the whole text `definition` (`errata::matching`, the function the frontend's emission and the
+/// comparison of KORE texts also call), is an erratum the backend excludes.
+///
+/// That is [`Erratum::T446`] (kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)): the
+/// one-step no-junk sentence at the sort of a `Set` or `Map` cell collection, which K's text does
+/// not state and which every implementation drops by that entry's id, scoped by
+/// kk:t405-hook-attribute [ruling.kore] (5), never silently. It is left out by its form, whoever
+/// wrote the text, before any theory reads it; [`BackendDefinition::left_out_errata`] names each.
+///
+/// [`Erratum::T35`]'s sentence is not left out here: what the backend does with it is unchanged
+/// (an equation tagged `idem` is dropped by its tag, `rule::algebraic_axiom_roots`).
+fn left_out_errata(
+    definition: &kore::Definition,
+    modules: &[&kore::Module],
+) -> Vec<LeftOutErratum> {
+    modules
+        .iter()
+        .flat_map(|module| {
+            module
+                .sentences
+                .iter()
+                .enumerate()
+                .filter(|(_, sentence)| matches!(sentence, kore::Sentence::Axiom { .. }))
+                .filter_map(|(index, sentence)| {
+                    let erratum = errata::matching(definition, sentence)?;
+                    let excluded = match erratum {
+                        Erratum::T446 => true,
+                        Erratum::T35 => false,
+                    };
+                    excluded.then(|| LeftOutErratum {
+                        module: Name::from(module.name.as_str()),
+                        index,
+                        erratum,
+                    })
+                })
+        })
+        .collect()
+}
+
 fn collect_finite_sort_constructors(
     definition: &BackendDefinition,
 ) -> Result<BTreeMap<Sort, FiniteConstructorDomain>, DefinitionError> {
@@ -5033,10 +5110,19 @@ fn symbol_attributes(
         .string(KoreAttribute::SmtHook)?
         .map(str::to_owned);
     let smtlib = attributes.string(KoreAttribute::Smtlib)?.map(str::to_owned);
-    let smt = if let Some(hook) = smt_hook {
-        Some(SmtType::Hook(SExpr::parse(&hook).map_err(|error| {
-            DefinitionError::MalformedAttribute(format!("invalid smt-hook {hook:?}: {error}"))
-        })?))
+    let hook = attributes.string(KoreAttribute::Hook)?;
+    let smt = if let Some(smt_hook) = smt_hook {
+        let template = SExpr::parse(&smt_hook).map_err(|error| {
+            DefinitionError::MalformedAttribute(format!("invalid smt-hook {smt_hook:?}: {error}"))
+        })?;
+        // The solver reads `^%Int` by its value, the t-division remainder of the power, not by
+        // the `smt-hook` written on it (`smt::power_remainder_encoding`): the hook names the
+        // operation, whatever template its declaration gives it.
+        Some(SmtType::Hook(if hook == Some("INT.powmod") {
+            crate::smt::power_remainder_encoding()
+        } else {
+            template
+        }))
     } else {
         smtlib.map(SmtType::Lib)
     };
@@ -5056,7 +5142,7 @@ fn symbol_attributes(
             || attributes.has(KoreAttribute::Alias),
         has_evaluators: !attributes.has(KoreAttribute::NoEvaluators),
         smt,
-        hook: attributes.string(KoreAttribute::Hook)?.map(Into::into),
+        hook: hook.map(Into::into),
         // Both are decided once every sort is known (`attach_collection_metadata`).
         collection: None,
         result_collection: None,
@@ -7851,6 +7937,10 @@ mod tests {
                     [function{}(), total{}(), smtlib{}("opaque_int")]
                 symbol hookWins{}(SortInt{}) : SortInt{}
                     [function{}(), total{}(), smt-hook{}("+"), smtlib{}("ignored")]
+                hooked-symbol powmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.powmod"), smt-hook{}("(mod (^ #1 #2) #3)")]
+                symbol euclideanPowmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), smt-hook{}("(mod (^ #1 #2) #3)")]
             endmodule []
         "#})
         .expect("definition should parse");
@@ -7870,6 +7960,22 @@ mod tests {
         assert_eq!(
             definition.symbols["hookWins"].attributes.smt,
             Some(SmtType::Hook(SExpr::atom("+")))
+        );
+        // `^%Int`'s hook is read by its value, the t-division remainder of the power, in place
+        // of `domains.md`'s `smt-hook`, SMT-LIB's Euclidean `mod` (kk:t203-int-powmod (5));
+        // the same template on a symbol without that hook is read as written.
+        assert_eq!(
+            definition.symbols["powmod"].attributes.smt,
+            Some(SmtType::Hook(crate::smt::power_remainder_encoding()))
+        );
+        assert_eq!(
+            crate::smt::power_remainder_encoding(),
+            SExpr::parse("(ite (>= (^ #1 #2) 0) (mod (^ #1 #2) #3) (- (mod (- (^ #1 #2)) #3)))")
+                .unwrap()
+        );
+        assert_eq!(
+            definition.symbols["euclideanPowmod"].attributes.smt,
+            Some(SmtType::Hook(SExpr::parse("(mod (^ #1 #2) #3)").unwrap()))
         );
     }
 

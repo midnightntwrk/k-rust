@@ -1,0 +1,15 @@
+{
+  "answer": {
+    "open": [
+      "kk:t03-applied-rule-blocks"
+    ]
+  },
+  "case": "open-one",
+  "cell_kore": "Lblopen{}(LblSetItem{}(inj{SortString{}, SortKItem{}}(\\dv{SortString{}}(\"kk:t03-applied-rule-blocks\"))))",
+  "cell_text": "open(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")))",
+  "end": "final",
+  "format": "kink-k9-answer/1",
+  "program": "native/controls/c12-t03-false-ensures/kore-k.toml",
+  "protocol": "kink-implementation/5",
+  "refused": null
+}

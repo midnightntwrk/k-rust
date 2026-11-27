@@ -418,20 +418,20 @@ pub trait Vocabulary {
         Err("this front end compares no ends under a projection".to_owned())
     }
 
-    /// Whether the front end compares two answers' cells ([`Self::compare_answers`]). A pair
-    /// of implementations (`agrees_with`) sharing an end view is a declaration `compare` refuses
-    /// before anything runs where it does not ([`front_end_compares`], stage `implementation`,
-    /// reason `unsupported-front-end`), so no pair is reported as compared where nothing was.
+    /// Whether the front end compares two answers' cells ([`Self::compare_answers`]). A check
+    /// with two implementation subjects under an `end` projection is a declaration `compare`
+    /// refuses before anything runs where it does not ([`checks_compare`], stage `check`, reason
+    /// `unsupported-front-end`), so no two answers are reported as compared where nothing was.
     /// False by default: a front end that compares an answer only with the definition's ends.
     fn compares_answer_cells(&self) -> bool {
         false
     }
 
-    /// Compare the cells of two implementations' answers under one view both declare
-    /// ([`AnswersQuestion`], "Pairs" in [`claims`]), as [`Self::compare`] compares an answer's
-    /// cells with the definition's end: equal, different with the first difference (its format
-    /// [`PAIR_DIFFERENCE_FORMAT`], `at = "cell"`, the sides named `implementation` and
-    /// `agrees_with`), or not compared. Asked only of a front end that
+    /// Compare the cells of two implementations' answers under their views of one projection
+    /// ([`AnswersQuestion`], "Checks between subjects" in [`claims`]), as [`Self::compare`]
+    /// compares an answer's cells with the definition's end: equal, different with the first
+    /// difference (its format [`ANSWERS_DIFFERENCE_FORMAT`], `at = "cell"`, the sides named
+    /// `first` and `second`), or not compared. Asked only of a front end that
     /// [`Self::compares_answer_cells`]; by default unsupported, an error.
     ///
     /// # Errors
@@ -460,10 +460,10 @@ pub trait Vocabulary {
         let [first, second] = question.canonical;
         if first["end"] != second["end"] {
             return Ok(RefusalJudged::Different(json!({
-                "format": PAIR_DIFFERENCE_FORMAT,
+                "format": ANSWERS_DIFFERENCE_FORMAT,
                 "at": "refused",
-                "implementation": first,
-                "agrees_with": second,
+                "first": first,
+                "second": second,
             })));
         }
         Ok(
@@ -491,18 +491,18 @@ pub trait Vocabulary {
     }
 }
 
-/// The format of a difference between the two answers of a pair ([`claims`]): `{format, at,
-/// implementation, agrees_with}`, `at` naming what differs (`accepts`, whether each accepts;
-/// `end`, the words of two ends; `refused`, two refusals; `cell`, with `cell`, a compared cell)
-/// and each side's part, `implementation` the pair's first and `agrees_with` its second.
-pub const PAIR_DIFFERENCE_FORMAT: &str = "kink-pair/1";
+/// The format of a difference between two implementations' answers ([`claims`]): `{format,
+/// at, first, second}`, `at` naming what differs (`accepts`, whether each accepts; `end`, the
+/// words of two ends; `refused`, two refusals; `cell`, with `cell`, a compared cell) and each
+/// side's part, `first` the subject first in the check's order and `second` the other.
+pub const ANSWERS_DIFFERENCE_FORMAT: &str = "kink-answers/1";
 
 /// One question to the front end ([`Vocabulary::compare_answers`]): the cells of two
-/// implementations' answers on one program, under one view both declare alike.
+/// implementations' answers on one program, under their views of one projection.
 pub struct AnswersQuestion<'a> {
-    /// The pair's two implementations, its first then its second.
+    /// The two implementations, the first in the check's order then the other.
     pub implementations: [&'a ImplementationSection; 2],
-    /// The view, the first's declaration of it.
+    /// The view, the first's view of the projection.
     pub view: &'a ViewSection,
     /// Each answer's `cells`, as its implementation wrote them; [`Vocabulary::read_answer`]
     /// accepted both.
@@ -514,7 +514,7 @@ pub struct AnswersQuestion<'a> {
 /// One question to the front end ([`Vocabulary::judge_answer_refusals`]): the refusals of two
 /// `rejected` answers on one program, each as written and as its canonical document.
 pub struct AnswerRefusals<'a> {
-    /// The pair's two implementations, its first then its second.
+    /// The two implementations, the first in the check's order then the other.
     pub implementations: [&'a ImplementationSection; 2],
     /// Each answer's `refused`, as written.
     pub written: [&'a Value; 2],

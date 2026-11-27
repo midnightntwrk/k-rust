@@ -2537,101 +2537,6 @@ mod latch {
         (plain, narrow)
     }
 
-    /// A kill at a mark is the kill the request without a stop set makes at the same point: on
-    /// every fixture of this file whose mutant differs at a point, the empty stop set (every
-    /// difference latches) gives the same verdict, killer and reason. Where the difference is at
-    /// a point the request goes on past it (a latch, its own evidence in the record, extent
-    /// complete); where it is read where the path ended or at a return, there is nothing to latch
-    /// and the request is the one without a set. A run that split with a leaf before the
-    /// difference does not latch (the third behaviour of `choice.k`, found after a path finished):
-    /// its request ends there, extent cut, as without a set.
-    #[test]
-    fn a_kill_at_a_mark_is_the_cut_kill() {
-        on_a_big_stack(|| {
-            let validator = validator();
-            let baseline = validator.baseline();
-            let console = [test("console")];
-            let long = campaign(&validator, &console, DEPTH);
-            let latched = |run: &CampaignRun| {
-                let outcome = outcome(run);
-                assert_eq!(outcome.extent, Extent::Complete, "{outcome:?}");
-                assert!(outcome.evidence.is_some(), "{outcome:?}");
-            };
-            let cut = |run: &CampaignRun| {
-                let outcome = outcome(run);
-                assert_eq!(outcome.extent, Extent::Cut, "{outcome:?}");
-                assert!(outcome.evidence.is_none(), "{outcome:?}");
-            };
-
-            // tick's count step 2: clock 1 of a prefix program.
-            let faster = replaced(baseline, TICK, "1", "2");
-            let collapsed = observe(vec![clock(Stutter::Collapse)], Vec::new());
-            let (plain, narrow) = both(&long, &faster, collapsed, &["console"]);
-            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
-            assert_eq!(verdict(&plain).position, position("clock", 1, false));
-            cut(&plain);
-            latched(&narrow);
-            // A stop set of every channel is no stop set: the requests are alike, evidence and all.
-            let every = run(
-                &long,
-                &faster,
-                stopping(collapsed, &["console"], &["clock"]),
-            );
-            assert_eq!(printed(&every.mutants), printed(&plain.mutants));
-
-            // tick's count step 0: clock 1 counted, out 0 by the log.
-            let idle = replaced(baseline, TICK, "1", "0");
-            let counted = observe(vec![clock(Stutter::Count)], Vec::new());
-            let (plain, narrow) = both(&long, &idle, counted, &["console"]);
-            assert_eq!(verdict(&plain).position, position("clock", 1, false));
-            latched(&narrow);
-            let logged = observe(vec![clock(Stutter::Collapse)], vec![out("clock")]);
-            let (plain, narrow) = both(&long, &idle, logged, &["console"]);
-            assert_eq!(verdict(&plain).position, position("out", 0, false));
-            latched(&narrow);
-
-            // tick's count step 2 then an undecided element: out 0 before the residue.
-            let emits = observe(vec![emitted()], vec![out("emitted")]);
-            let (plain, narrow) = both(&long, &faster, emits, &["console"]);
-            assert_eq!(verdict(&plain).position, position("out", 0, false));
-            latched(&narrow);
-
-            // Under a work budget with room for the request up to its difference only: the
-            // latched request goes on to the bound, and the kill at the mark stands.
-            let budget = RunOptions {
-                work: WorkBudget::Calibrated {
-                    factor: 0,
-                    floor: plain_polls(&long, &faster),
-                },
-                ..collapsed
-            };
-            let (plain, narrow) = both(&long, &faster, budget, &["console"]);
-            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
-            assert!(!plain.mutants[0].evidence[0].notes.poll_bound);
-            let request = outcome(&narrow).evidence.as_ref().unwrap();
-            assert!(request.notes.poll_bound, "{request:?}");
-
-            // halt's bound 2: END read where the path ended, nothing to latch.
-            let early = replaced(baseline, HALT, "1000000", "2");
-            let (plain, narrow) = both(&long, &early, collapsed, &["console"]);
-            assert_eq!(verdict(&plain).position, position("clock", 3, true));
-            assert_eq!(outcome(&narrow).extent, Extent::Complete);
-            assert!(outcome(&narrow).evidence.is_none());
-
-            // idle's -1000 becomes 3: the difference at a return, nothing to latch.
-            let returns = replaced(baseline, IDLE, "-1000", "3");
-            let (plain, narrow) = both(&long, &returns, collapsed, &["console"]);
-            assert_eq!(verdict(&plain).cycle, Some((5, 6)));
-            assert_eq!(outcome(&plain).extent, Extent::Complete);
-            assert!(outcome(&narrow).evidence.is_none());
-
-            // jump's -1 becomes 1: a difference of prefix sets on a path of a run that split.
-            let branching = replaced(baseline, "CONSOLE.jump", "-1", "1");
-            let (plain, _) = both(&long, &branching, counted, &["console"]);
-            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
-        });
-    }
-
     /// The polls of the request without a stop set of `generation`'s mutant under `clock`: the
     /// least work budget with room for it.
     fn plain_polls(campaign: &Campaign<'_>, generation: &CandidateGeneration<'_>) -> u64 {
@@ -2976,6 +2881,106 @@ mod latch {
                 "{request:?}"
             );
         });
+    }
+
+    mod kink_tier {
+        use super::*;
+
+        /// A kill at a mark is the kill the request without a stop set makes at the same point: on
+        /// every fixture of this file whose mutant differs at a point, the empty stop set (every
+        /// difference latches) gives the same verdict, killer and reason. Where the difference is at
+        /// a point the request goes on past it (a latch, its own evidence in the record, extent
+        /// complete); where it is read where the path ended or at a return, there is nothing to latch
+        /// and the request is the one without a set. A run that split with a leaf before the
+        /// difference does not latch (the third behaviour of `choice.k`, found after a path finished):
+        /// its request ends there, extent cut, as without a set.
+        #[test]
+        #[ignore = "kink"]
+        fn a_kill_at_a_mark_is_the_cut_kill() {
+            on_a_big_stack(|| {
+                let validator = validator();
+                let baseline = validator.baseline();
+                let console = [test("console")];
+                let long = campaign(&validator, &console, DEPTH);
+                let latched = |run: &CampaignRun| {
+                    let outcome = outcome(run);
+                    assert_eq!(outcome.extent, Extent::Complete, "{outcome:?}");
+                    assert!(outcome.evidence.is_some(), "{outcome:?}");
+                };
+                let cut = |run: &CampaignRun| {
+                    let outcome = outcome(run);
+                    assert_eq!(outcome.extent, Extent::Cut, "{outcome:?}");
+                    assert!(outcome.evidence.is_none(), "{outcome:?}");
+                };
+
+                // tick's count step 2: clock 1 of a prefix program.
+                let faster = replaced(baseline, TICK, "1", "2");
+                let collapsed = observe(vec![clock(Stutter::Collapse)], Vec::new());
+                let (plain, narrow) = both(&long, &faster, collapsed, &["console"]);
+                assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+                assert_eq!(verdict(&plain).position, position("clock", 1, false));
+                cut(&plain);
+                latched(&narrow);
+                // A stop set of every channel is no stop set: the requests are alike, evidence and all.
+                let every = run(
+                    &long,
+                    &faster,
+                    stopping(collapsed, &["console"], &["clock"]),
+                );
+                assert_eq!(printed(&every.mutants), printed(&plain.mutants));
+
+                // tick's count step 0: clock 1 counted, out 0 by the log.
+                let idle = replaced(baseline, TICK, "1", "0");
+                let counted = observe(vec![clock(Stutter::Count)], Vec::new());
+                let (plain, narrow) = both(&long, &idle, counted, &["console"]);
+                assert_eq!(verdict(&plain).position, position("clock", 1, false));
+                latched(&narrow);
+                let logged = observe(vec![clock(Stutter::Collapse)], vec![out("clock")]);
+                let (plain, narrow) = both(&long, &idle, logged, &["console"]);
+                assert_eq!(verdict(&plain).position, position("out", 0, false));
+                latched(&narrow);
+
+                // tick's count step 2 then an undecided element: out 0 before the residue.
+                let emits = observe(vec![emitted()], vec![out("emitted")]);
+                let (plain, narrow) = both(&long, &faster, emits, &["console"]);
+                assert_eq!(verdict(&plain).position, position("out", 0, false));
+                latched(&narrow);
+
+                // Under a work budget with room for the request up to its difference only: the
+                // latched request goes on to the bound, and the kill at the mark stands.
+                let budget = RunOptions {
+                    work: WorkBudget::Calibrated {
+                        factor: 0,
+                        floor: plain_polls(&long, &faster),
+                    },
+                    ..collapsed
+                };
+                let (plain, narrow) = both(&long, &faster, budget, &["console"]);
+                assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+                assert!(!plain.mutants[0].evidence[0].notes.poll_bound);
+                let request = outcome(&narrow).evidence.as_ref().unwrap();
+                assert!(request.notes.poll_bound, "{request:?}");
+
+                // halt's bound 2: END read where the path ended, nothing to latch.
+                let early = replaced(baseline, HALT, "1000000", "2");
+                let (plain, narrow) = both(&long, &early, collapsed, &["console"]);
+                assert_eq!(verdict(&plain).position, position("clock", 3, true));
+                assert_eq!(outcome(&narrow).extent, Extent::Complete);
+                assert!(outcome(&narrow).evidence.is_none());
+
+                // idle's -1000 becomes 3: the difference at a return, nothing to latch.
+                let returns = replaced(baseline, IDLE, "-1000", "3");
+                let (plain, narrow) = both(&long, &returns, collapsed, &["console"]);
+                assert_eq!(verdict(&plain).cycle, Some((5, 6)));
+                assert_eq!(outcome(&plain).extent, Extent::Complete);
+                assert!(outcome(&narrow).evidence.is_none());
+
+                // jump's -1 becomes 1: a difference of prefix sets on a path of a run that split.
+                let branching = replaced(baseline, "CONSOLE.jump", "-1", "1");
+                let (plain, _) = both(&long, &branching, counted, &["console"]);
+                assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+            });
+        }
     }
 }
 

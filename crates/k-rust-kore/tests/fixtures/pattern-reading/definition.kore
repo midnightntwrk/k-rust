@@ -1,0 +1,19 @@
+[]
+module PATTERN-READING
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  sort SortKItem{} []
+  sort SortK{} []
+  sort SortKCell{} []
+  sort SortGeneratedTopCell{} []
+  symbol inj{From, To}(From) : To []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  symbol Lbl'-LT-'k'-GT-'{}(SortK{}) : SortKCell{} [cell{}()]
+  symbol Lbl'-LT-'generatedTop'-GT-'{}(SortKCell{}) : SortGeneratedTopCell{} [cell{}(), topcell{}()]
+endmodule []
+module PATTERN-READING-MAIN
+  import PATTERN-READING []
+endmodule []
+module UNRELATED
+  sort SortUnrelated{} []
+endmodule []

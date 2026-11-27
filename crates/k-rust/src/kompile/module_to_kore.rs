@@ -210,22 +210,20 @@ impl DeclarationModules {
 /// ([`k_rust_kore::kore::errata::matching`]) in the theory of `module`'s declarations: a written
 /// sentence the K text does not state, recognised by the exact form its ruling gives. The same
 /// function decides what a comparison of KORE texts accepts as an erratum, so the two agree.
+///
+/// The theory is the emitted one: the module beside the KORE prelude it is emitted with
+/// ([`standard_kore_prelude`]), which declares `inj` with `sortInjection{}()`, the symbol
+/// kk:t446-cell-collection-nojunk-erratum's form names by that declaration.
 fn leave_out_errata(module: &mut Module, axioms: &mut Vec<KoreSentence>) {
     let placeholder = Module {
         name: String::new(),
         sentences: Vec::new(),
         attributes: Attributes::default(),
     };
-    let context = KoreDefinition {
-        attributes: Attributes::default(),
-        modules: vec![std::mem::replace(module, placeholder)],
-    };
+    let mut context = standard_kore_prelude();
+    context.modules.push(std::mem::replace(module, placeholder));
     axioms.retain(|axiom| k_rust_kore::kore::errata::matching(&context, axiom).is_none());
-    *module = context
-        .modules
-        .into_iter()
-        .next()
-        .expect("the context holds the module");
+    *module = context.modules.pop().expect("the context holds the module");
 }
 
 /// Parse the canonical textual KORE prelude embedded by `kompile`.

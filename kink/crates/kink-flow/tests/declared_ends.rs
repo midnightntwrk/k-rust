@@ -606,204 +606,6 @@ case "$mode:$req" in
   *) echo '{"end": "rejected", "refused": {"end": "failed"}, "message": "fails"}' ;;
 esac"#;
 
-/// R11 (kc2): an answer `unavailable` is a failure of the run, kind
-/// `unavailable` with its reason as the detail, and no verdict: on `fail`, which the definition
-/// rejects, it has no view where a crash is `different`. It is never cached (the next run on a
-/// host that is set up answers), and `compare --lock`, `--locked` and `accept` treat it as they
-/// treat a command that cannot be started (`spawn`): the recorded rows stay byte for byte,
-/// `lock.failed` names each run, `--locked` exits as it does for `spawn`, and `accept` leaves the
-/// snapshot and gives `not-accepted` with the failure's kind.
-#[test]
-fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
-    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
-    let declaration = |command: &str| {
-        format!(
-            "[[implementation]]\nname = \"moded\"\ngiven = \"inputs\"\n\
-             identity = {{ file = \"mode\" }}\ncommand = {command}\n\
-             views = [{{ name = \"accepts\", kind = \"accepts\", required = true }}, \
-             {{ projection = \"msg\" }}]\n"
-        )
-    };
-    let sh = format!(
-        "[\"sh\", \"-c\", {}]",
-        toml::Value::String(MODED.to_owned())
-    );
-    let manifest = |command: &str| {
-        format!(
-            "{ENDS}\n{programs}[[projection]]\nname = \"default\"\n\n\
-             [[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n{}",
-            declaration(command)
-        )
-    };
-    let dir = flow("unavailable", &manifest(&sh));
-    let mode = |mode: &str| write(&dir.join("mode"), mode);
-    let lock = dir.join("kink.lock");
-    let lock_arg = lock.to_str().unwrap().to_owned();
-    let compare = |args: &[&str]| command(&dir, "compare", CommandFiles::default(), args);
-    let row = |document: &Value, program: &str| {
-        document["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|row| row["program"] == program)
-            .unwrap_or_else(|| panic!("{program}: {document:#}"))
-            .clone()
-    };
-
-    mode("ok");
-    let (written, status) = compare(&["--lock", &lock_arg]);
-    assert_eq!(status, EXIT_YES, "{written:#}");
-    let (accepted, status) = command(
-        &dir,
-        "accept",
-        CommandFiles::default(),
-        &["--projection", "msg"],
-    );
-    assert_eq!(status, EXIT_YES, "{accepted:#}");
-    let recorded = fs::read(&lock).unwrap();
-    let snapshots = |dir: &Path| {
-        let mut files = Vec::new();
-        let mut pending = vec![dir.join("snapshots")];
-        while let Some(path) = pending.pop() {
-            for entry in fs::read_dir(&path).unwrap() {
-                let entry = entry.unwrap();
-                if entry.file_type().unwrap().is_dir() {
-                    pending.push(entry.path());
-                } else {
-                    files.push((entry.path(), fs::read(entry.path()).unwrap()));
-                }
-            }
-        }
-        files.sort();
-        files
-    };
-    let accepted_files = snapshots(&dir);
-    assert_eq!(accepted_files.len(), 2, "{accepted:#}");
-
-    // A crash on `fail` is `different` on the acceptance view.
-    mode("crash");
-    let (crashed, _) = compare(&[]);
-    let fail = row(&crashed, "fail");
-    assert_eq!(fail["failure"]["kind"], "exit", "{crashed:#}");
-    assert_eq!(fail["views"][0]["verdict"], "different", "{crashed:#}");
-
-    // `unavailable`: no verdict on either program, status 2, nothing cached.
-    mode("unavailable");
-    let (unavailable, status) = compare(&[]);
-    assert_eq!(status, EXIT_UNASKED, "{unavailable:#}");
-    for program in ["print", "fail"] {
-        let row = row(&unavailable, program);
-        assert_eq!(
-            row["failure"],
-            json!({"kind": "unavailable", "detail": "no toolchain\non this host",
-                   "exit_code": null, "stderr": null}),
-            "{unavailable:#}"
-        );
-        assert!(
-            row["views"].as_array().is_none_or(Vec::is_empty),
-            "{unavailable:#}"
-        );
-        assert_eq!(row["cached"], false, "{unavailable:#}");
-    }
-    assert_eq!(unavailable["summary"]["failures"], 2, "{unavailable:#}");
-    let text = kink_flow::compare::text(&unavailable).unwrap();
-    assert!(
-        text.contains("moded fail: failed (unavailable): no toolchain on this host\n"),
-        "{text}"
-    );
-
-    // The lock and accept, under `unavailable` and then under a command that cannot start.
-    let settled = |dir: &Path| {
-        let (document, status) = command(
-            dir,
-            "compare",
-            CommandFiles::default(),
-            &["--lock", &lock_arg],
-        );
-        assert_eq!(fs::read(&lock).unwrap(), recorded, "{document:#}");
-        // A second run of the same request on the same identity: no answer was cached.
-        for row in document["rows"].as_array().unwrap() {
-            assert_eq!(row["cached"], false, "{document:#}");
-        }
-        let (locked, locked_status) = command(
-            dir,
-            "compare",
-            CommandFiles::default(),
-            &["--lock", &lock_arg, "--locked"],
-        );
-        let (accept, accept_status) = command(
-            dir,
-            "accept",
-            CommandFiles::default(),
-            &["--projection", "msg"],
-        );
-        assert_eq!(snapshots(dir), accepted_files, "{accept:#}");
-        let reasons = accept["cases"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|case| json!([case["case"], case["outcome"], case["reason"]]))
-            .collect::<Vec<_>>();
-        (
-            [status, locked_status, accept_status],
-            [
-                document["lock"].clone(),
-                locked["lock"].clone(),
-                json!(reasons),
-            ],
-        )
-    };
-    let (statuses, values) = settled(&dir);
-    write(
-        &dir.join("FLOW.toml"),
-        &format!("{SPEC}\n{}", manifest("[\"./absent\"]")),
-    );
-    let (spawn_statuses, spawn_values) = settled(&dir);
-    assert_eq!(statuses, spawn_statuses, "{values:#?} {spawn_values:#?}");
-    // `--lock` and `--locked` exit 2 (a required view's run failed; under `--locked` the
-    // section is `undecided`, which the failure's status outranks), `accept` 3 (not accepted).
-    assert_eq!(
-        statuses,
-        [EXIT_UNASKED, EXIT_UNASKED, EXIT_UNANSWERED],
-        "{values:#?}"
-    );
-    assert_eq!(
-        (&values[0]["status"], &values[1]["status"]),
-        (&json!("unchanged"), &json!("undecided")),
-        "{values:#?}"
-    );
-    let failed = |kind: &str| {
-        json!([{"implementation": "moded", "program": "print", "failure": kind},
-               {"implementation": "moded", "program": "fail", "failure": kind}])
-    };
-    assert_eq!(values[0]["failed"], failed("unavailable"), "{values:#?}");
-    assert_eq!(
-        spawn_values[0]["failed"],
-        failed("spawn"),
-        "{spawn_values:#?}"
-    );
-    let without_failures = |value: &Value| {
-        let mut value = value.clone();
-        value["failed"] = Value::Null;
-        value
-    };
-    for index in 0..2 {
-        assert_eq!(
-            without_failures(&values[index]),
-            without_failures(&spawn_values[index]),
-            "{values:#?} {spawn_values:#?}"
-        );
-    }
-    let cases = |kind: &str| {
-        json!([
-            ["print", "not-accepted", kind],
-            ["fail", "not-accepted", kind]
-        ])
-    };
-    assert_eq!(values[2], cases("unavailable"), "{values:#?}");
-    assert_eq!(spawn_values[2], cases("spawn"), "{spawn_values:#?}");
-}
-
 /// An implementation of `ENDS_K`, the script `<name>.sh` beside the flow: its request appended
 /// to `requests.log`, then the answer for the program's text (a request names no program):
 /// `print` for `print 3 ;`, `fail` for any other.
@@ -1753,5 +1555,204 @@ mod kink_tier {
             "{document:#}"
         );
         assert_eq!(status, EXIT_YES, "{document:#}");
+    }
+
+    /// R11 (kc2): an answer `unavailable` is a failure of the run, kind
+    /// `unavailable` with its reason as the detail, and no verdict: on `fail`, which the definition
+    /// rejects, it has no view where a crash is `different`. It is never cached (the next run on a
+    /// host that is set up answers), and `compare --lock`, `--locked` and `accept` treat it as they
+    /// treat a command that cannot be started (`spawn`): the recorded rows stay byte for byte,
+    /// `lock.failed` names each run, `--locked` exits as it does for `spawn`, and `accept` leaves the
+    /// snapshot and gives `not-accepted` with the failure's kind.
+    #[test]
+    #[ignore = "kink"]
+    fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
+        let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+        let declaration = |command: &str| {
+            format!(
+                "[[implementation]]\nname = \"moded\"\ngiven = \"inputs\"\n\
+                 identity = {{ file = \"mode\" }}\ncommand = {command}\n\
+                 views = [{{ name = \"accepts\", kind = \"accepts\", required = true }}, \
+                 {{ projection = \"msg\" }}]\n"
+            )
+        };
+        let sh = format!(
+            "[\"sh\", \"-c\", {}]",
+            toml::Value::String(MODED.to_owned())
+        );
+        let manifest = |command: &str| {
+            format!(
+                "{ENDS}\n{programs}[[projection]]\nname = \"default\"\n\n\
+                 [[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n{}",
+                declaration(command)
+            )
+        };
+        let dir = flow("unavailable", &manifest(&sh));
+        let mode = |mode: &str| write(&dir.join("mode"), mode);
+        let lock = dir.join("kink.lock");
+        let lock_arg = lock.to_str().unwrap().to_owned();
+        let compare = |args: &[&str]| command(&dir, "compare", CommandFiles::default(), args);
+        let row = |document: &Value, program: &str| {
+            document["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["program"] == program)
+                .unwrap_or_else(|| panic!("{program}: {document:#}"))
+                .clone()
+        };
+
+        mode("ok");
+        let (written, status) = compare(&["--lock", &lock_arg]);
+        assert_eq!(status, EXIT_YES, "{written:#}");
+        let (accepted, status) = command(
+            &dir,
+            "accept",
+            CommandFiles::default(),
+            &["--projection", "msg"],
+        );
+        assert_eq!(status, EXIT_YES, "{accepted:#}");
+        let recorded = fs::read(&lock).unwrap();
+        let snapshots = |dir: &Path| {
+            let mut files = Vec::new();
+            let mut pending = vec![dir.join("snapshots")];
+            while let Some(path) = pending.pop() {
+                for entry in fs::read_dir(&path).unwrap() {
+                    let entry = entry.unwrap();
+                    if entry.file_type().unwrap().is_dir() {
+                        pending.push(entry.path());
+                    } else {
+                        files.push((entry.path(), fs::read(entry.path()).unwrap()));
+                    }
+                }
+            }
+            files.sort();
+            files
+        };
+        let accepted_files = snapshots(&dir);
+        assert_eq!(accepted_files.len(), 2, "{accepted:#}");
+
+        // A crash on `fail` is `different` on the acceptance view.
+        mode("crash");
+        let (crashed, _) = compare(&[]);
+        let fail = row(&crashed, "fail");
+        assert_eq!(fail["failure"]["kind"], "exit", "{crashed:#}");
+        assert_eq!(fail["views"][0]["verdict"], "different", "{crashed:#}");
+
+        // `unavailable`: no verdict on either program, status 2, nothing cached.
+        mode("unavailable");
+        let (unavailable, status) = compare(&[]);
+        assert_eq!(status, EXIT_UNASKED, "{unavailable:#}");
+        for program in ["print", "fail"] {
+            let row = row(&unavailable, program);
+            assert_eq!(
+                row["failure"],
+                json!({"kind": "unavailable", "detail": "no toolchain\non this host",
+                       "exit_code": null, "stderr": null}),
+                "{unavailable:#}"
+            );
+            assert!(
+                row["views"].as_array().is_none_or(Vec::is_empty),
+                "{unavailable:#}"
+            );
+            assert_eq!(row["cached"], false, "{unavailable:#}");
+        }
+        assert_eq!(unavailable["summary"]["failures"], 2, "{unavailable:#}");
+        let text = kink_flow::compare::text(&unavailable).unwrap();
+        assert!(
+            text.contains("moded fail: failed (unavailable): no toolchain on this host\n"),
+            "{text}"
+        );
+
+        // The lock and accept, under `unavailable` and then under a command that cannot start.
+        let settled = |dir: &Path| {
+            let (document, status) = command(
+                dir,
+                "compare",
+                CommandFiles::default(),
+                &["--lock", &lock_arg],
+            );
+            assert_eq!(fs::read(&lock).unwrap(), recorded, "{document:#}");
+            // A second run of the same request on the same identity: no answer was cached.
+            for row in document["rows"].as_array().unwrap() {
+                assert_eq!(row["cached"], false, "{document:#}");
+            }
+            let (locked, locked_status) = command(
+                dir,
+                "compare",
+                CommandFiles::default(),
+                &["--lock", &lock_arg, "--locked"],
+            );
+            let (accept, accept_status) = command(
+                dir,
+                "accept",
+                CommandFiles::default(),
+                &["--projection", "msg"],
+            );
+            assert_eq!(snapshots(dir), accepted_files, "{accept:#}");
+            let reasons = accept["cases"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|case| json!([case["case"], case["outcome"], case["reason"]]))
+                .collect::<Vec<_>>();
+            (
+                [status, locked_status, accept_status],
+                [
+                    document["lock"].clone(),
+                    locked["lock"].clone(),
+                    json!(reasons),
+                ],
+            )
+        };
+        let (statuses, values) = settled(&dir);
+        write(
+            &dir.join("FLOW.toml"),
+            &format!("{SPEC}\n{}", manifest("[\"./absent\"]")),
+        );
+        let (spawn_statuses, spawn_values) = settled(&dir);
+        assert_eq!(statuses, spawn_statuses, "{values:#?} {spawn_values:#?}");
+        // `--lock` and `--locked` exit 2 (a required view's run failed; under `--locked` the
+        // section is `undecided`, which the failure's status outranks), `accept` 3 (not accepted).
+        assert_eq!(
+            statuses,
+            [EXIT_UNASKED, EXIT_UNASKED, EXIT_UNANSWERED],
+            "{values:#?}"
+        );
+        assert_eq!(
+            (&values[0]["status"], &values[1]["status"]),
+            (&json!("unchanged"), &json!("undecided")),
+            "{values:#?}"
+        );
+        let failed = |kind: &str| {
+            json!([{"implementation": "moded", "program": "print", "failure": kind},
+                   {"implementation": "moded", "program": "fail", "failure": kind}])
+        };
+        assert_eq!(values[0]["failed"], failed("unavailable"), "{values:#?}");
+        assert_eq!(
+            spawn_values[0]["failed"],
+            failed("spawn"),
+            "{spawn_values:#?}"
+        );
+        let without_failures = |value: &Value| {
+            let mut value = value.clone();
+            value["failed"] = Value::Null;
+            value
+        };
+        for index in 0..2 {
+            assert_eq!(
+                without_failures(&values[index]),
+                without_failures(&spawn_values[index]),
+                "{values:#?} {spawn_values:#?}"
+            );
+        }
+        let cases = |kind: &str| {
+            json!([
+                ["print", "not-accepted", kind],
+                ["fail", "not-accepted", kind]
+            ])
+        };
+        assert_eq!(values[2], cases("unavailable"), "{values:#?}");
+        assert_eq!(spawn_values[2], cases("spawn"), "{spawn_values:#?}");
     }
 }
