@@ -3098,6 +3098,155 @@ fn cases_flow(name: &str, programs: &str) -> PathBuf {
     dir
 }
 
+/// The value check of a start reads it in the session's reading mode (kink-native
+/// `READING_MODE`, `InputSession::with_reading_mode`). `2 ^Int -1` has a value only under a reading
+/// of `int-pow-negative` that states one at `|A| = 1`; its policy `stated-value-else-none` picks
+/// `no-value` at `A = 2`. In default mode the depth-0 run takes that decided reading and records
+/// it, the start has no value under it, and the case is refused (`initial-undefined`), as before
+/// strict runs. In strict mode the run stops at the open point before the vacuity, taking no
+/// reading: the case is admitted, and the run is unknown (one `Indeterminate` leaf) and names the
+/// point (its cause `open-point`, parameter `int-pow-negative`).
+#[test]
+fn a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only() {
+    use k_rust::backend::{ReadingModeArg, SearchFailureOutput};
+    use kink_native::execution::HaltClass;
+    let dir = cases_flow(
+        "decided-reading-start",
+        r#"
+[[program]]
+id = "negative-power"
+variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
+"#,
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    on_stack(move || {
+        let program = manifest.programs[0].clone();
+        let (record, admitted) = kink_flow::admit::admit_spec(&manifest);
+        assert!(record.refusal.is_none(), "{}", record.text());
+        let (spec, mut inputs) = admitted.unwrap();
+
+        let refused = inputs
+            .session(&spec)
+            .admit(&program)
+            .outcome
+            .expect_err("default mode refuses the start");
+        assert_eq!(
+            (refused.stage.as_str(), refused.reason.as_str()),
+            ("inputs", "initial-undefined"),
+            "{}",
+            refused.detail
+        );
+
+        // The value check refuses the case before it gives a test case, so the start is
+        // assembled by the strict session, which admits it; the assembly reads no mode.
+        let mut strict = inputs
+            .session(&spec)
+            .with_reading_mode(ReadingModeArg::Strict);
+        let admitted = strict.admit(&program);
+        let test = admitted.outcome.expect("strict mode admits the start");
+        let run = strict.initial_run(&test.initial_state).unwrap();
+        let [leaf] = run.leaves() else {
+            panic!("one leaf: {:?}", run.leaves())
+        };
+        assert_eq!(leaf.halt, HaltClass::Indeterminate);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert!(
+            matches!(
+                &leaf.cause,
+                Some(SearchFailureOutput::OpenPoint { parameter, .. })
+                    if parameter == "int-pow-negative"
+            ),
+            "{:?}",
+            leaf.cause
+        );
+
+        // The same start in default mode: the power is read at `A = 2`, so the text parsed as a
+        // power at a negative exponent, and every leaf is vacuous under the recorded pick.
+        let run = inputs
+            .session(&spec)
+            .initial_run(&test.initial_state)
+            .unwrap();
+        assert!(
+            !run.leaves().is_empty()
+                && run
+                    .leaves()
+                    .iter()
+                    .all(|leaf| leaf.halt == HaltClass::Vacuous
+                        && leaf.readings == ["kk:t202-int-pow-negative#no-value"]),
+            "{:?}",
+            run.leaves()
+        );
+    });
+}
+
+/// A refused baseline's cause names each open point a leaf of its run stopped at, as a mutant's
+/// executed cause does (kink-flow `report::open_point_clause`). `replaceAtBytes(b"abc", -1, b"xy")`
+/// is a nonempty replacement at a negative index whose end, 1, is below the length 3: the point
+/// `bytes-negative-start` (`kk:t447-replaceat-memset-negative-start`), undecided in KCore's
+/// registry, so a run in kink's default mode stops there, taking no reading, as a strict run
+/// does. The start is admitted in default mode (its depth-0 run is one open-point leaf, no
+/// vacuity), and the program's baseline run gives no end: it is `unknown`, and its cause names
+/// the point beside the reason no path ended.
+#[test]
+fn a_refused_baselines_cause_names_the_open_point_its_run_stopped_at() {
+    use k_rust::backend::SearchFailureOutput;
+    use kink_native::execution::HaltClass;
+    let dir = cases_flow(
+        "undecided-reading-start",
+        r#"
+[[program]]
+id = "negative-start"
+variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))', ROM = 'b""' }
+"#,
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    on_stack(move || {
+        let program = manifest.programs[0].clone();
+        let (record, admitted) = kink_flow::admit::admit_spec(&manifest);
+        assert!(record.refusal.is_none(), "{}", record.text());
+        let (spec, mut inputs) = admitted.unwrap();
+        let mut session = inputs.session(&spec);
+        let test = session
+            .admit(&program)
+            .outcome
+            .expect("default mode admits a start that stops at an undecided point");
+        let run = session.initial_run(&test.initial_state).unwrap();
+        let [leaf] = run.leaves() else {
+            panic!("one leaf: {:?}", run.leaves())
+        };
+        assert_eq!(leaf.halt, HaltClass::Indeterminate);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert!(
+            matches!(
+                &leaf.cause,
+                Some(SearchFailureOutput::OpenPoint { parameter, .. })
+                    if parameter == "bytes-negative-start"
+            ),
+            "{:?}",
+            leaf.cause
+        );
+
+        let (results, _) = kink_flow::coverage::coverage(
+            &manifest,
+            &kink_flow::coverage::CoverageOptions {
+                verify: false,
+                cache: None,
+                ..kink_flow::coverage::CoverageOptions::default()
+            },
+        );
+        let program = &results["programs"][0];
+        assert_eq!(program["class"], "unknown", "{results:#}");
+        let cause = program["cause"].as_str().unwrap_or_default();
+        assert!(
+            cause.contains(
+                "a path did not end; 1 leaf stopped at a step depending on bytes-negative-start, \
+                 taking no reading of it; leaves: indeterminate at depth"
+            ),
+            "{results:#}"
+        );
+    });
+}
+
 #[track_caller]
 fn refusal_detail(admission: &FlowAdmission, id: &str) -> String {
     let program = admission.programs.iter().find(|p| p.id == id).unwrap();
