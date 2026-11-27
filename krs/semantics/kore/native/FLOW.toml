@@ -199,3 +199,12 @@ given = "inputs"
 identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kore.k", "kore-syntax.k"] }
 answers = "answers/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
+# KCore reports acceptance under its own reading IDs. Run the configured oracle
+# for each request since its build and mode can vary between hosts.
+[[implementation]]
+name = "kcore"
+command = ["bun", "../tools/kcore.mts"]
+given = "inputs"
+time_ms = 60000
+views = [{ projection = "kore-text", required = true }]
