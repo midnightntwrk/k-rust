@@ -640,8 +640,19 @@ pub enum IndeterminateReason {
     },
     /// The rule's match needs a fact of a symbol that no sentence of the definition states
     /// ([`crate::matching::UndecidedReason::UnstatedFact`]): the step meets the named silence
-    /// `fact.silence()`, so whether the rule applies is unsupported, and the step gives no
-    /// successors and names the silence.
+    /// `fact.silence()` and names it. What is withheld depends on the fact:
+    ///
+    /// - [`crate::matching::MissingFact::OneValue`]: whether the rule applies is unsupported,
+    ///   so the step gives no successors.
+    /// - [`crate::matching::MissingFact::Injectivity`]: the rule matched by one instance at a
+    ///   non-free head, which is a step, so the step gives that instance's successors; what is
+    ///   withheld is that they are all, and that the instances the step does not cover are
+    ///   refuted. The reason then stands beside the successors, as the cause of an undecided
+    ///   remainder: `UndecidedStep::Incomplete` where every instance is covered,
+    ///   `UndecidedStep::Indeterminate` over the instances left
+    ///   (`step::with_instance_alternative`). Only where a condition is false at the instance
+    ///   (refuting it, not the rule) is the attempt this reason alone, with no successor
+    ///   (`apply::by_instance`).
     UnstatedFact {
         rule_id: String,
         fact: crate::matching::MissingFact,
