@@ -51,7 +51,7 @@ main_module = "CALC"
 syntax_module = "CALC-SYNTAX" # optional
 include_dirs = ["."]          # optional
 md_selector = "k"             # optional
-assume_joined = ["root:CALC.add-one,CALC.add-two#752d82d62beba044ce8ec11b8e06014e"]   # optional; findings named as premises
+assume_joined = ["root:CALC.add-one,CALC.add-two#337aa3962ecb9eb79c8ff961bdb03f41"]   # optional; findings named as premises
 hook_modules = []             # optional; hook modules the definition runs with
 
 [corpus]                      # optional; the cases are in this file's directory when absent
