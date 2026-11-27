@@ -349,7 +349,11 @@ fn not_told_apart(point: &Point, reading: &str, by: &[&str]) {
         );
     }
     let krs = krs_outcomes(point);
-    assert!(krs.iter().all(|outcome| *outcome == Halt), "{}: {krs:?}", point.entry);
+    assert!(
+        krs.iter().all(|outcome| *outcome == Halt),
+        "{}: {krs:?}",
+        point.entry
+    );
     assert!(!vectors(point, reading).contains(&krs.as_slice()));
 }
 
