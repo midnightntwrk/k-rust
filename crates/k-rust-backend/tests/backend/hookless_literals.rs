@@ -598,52 +598,18 @@ fn nested_sets(depth: usize, text: &str) -> String {
 }
 
 /// `KEQUAL` of two one-element sets nested in one another, whose innermost elements are the
-/// hookless literals `k1` and `k2`, so that they differ only there. Eight levels are compared:
-/// a strict run stops, and a default-mode run gives `false` reading `distinct-elements`. Nine are
-/// past the levels the evaluator compares: in both modes the run leaves the application
-/// unevaluated, takes no reading and stops at no point, and its record lists the application as
-/// an unsupported hook whose reason names the gap's ticket.
+/// hookless literals `k1` and `k2`, so that they differ only there, at every depth: a strict run
+/// stops, and a default-mode run gives `false` reading `distinct-elements`.
 #[test]
-fn kequal_of_hookless_sets_nested_past_the_compared_levels_records_the_gap() {
+fn kequal_of_hookless_sets_nested_in_one_another_reads_their_innermost_literals() {
     let definition = definition(SETS);
-    let eq = |depth: usize| {
-        format!(
-            "eq{{}}({}, {})",
-            nested_sets(depth, "k1"),
-            nested_sets(depth, "k2")
-        )
-    };
-    let stopped = |depth: usize| {
-        format!(
-            "done{{}}(eqK{{}}({}, {}))",
-            nested_sets(depth, "k1"),
-            nested_sets(depth, "k2")
-        )
-    };
-    assert_reads(
-        &definition,
-        &eq(8),
-        &stopped(8),
-        r#"done{}(\dv{SortBool{}}("false"))"#,
-    );
-    for mode in [ReadingMode::Strict, ReadingMode::Default] {
-        let result = run(&definition, &eq(9), mode);
-        assert!(
-            leaves(&result)
-                .iter()
-                .all(|(_, readings, point)| readings.is_empty() && point.is_none()),
-            "{mode:?}: {result:#?}"
-        );
-        assert!(
-            result.unsupported_hooks.iter().any(|unevaluated| {
-                unevaluated.hook == "KEQUAL.eq"
-                    && unevaluated
-                        .reason
-                        .to_string()
-                        .contains("krust-nested-set-equality-depth")
-            }),
-            "{mode:?}: {:#?}",
-            result.unsupported_hooks
+    for depth in [8, 9, 64] {
+        let (left, right) = (nested_sets(depth, "k1"), nested_sets(depth, "k2"));
+        assert_reads(
+            &definition,
+            &format!("eq{{}}({left}, {right})"),
+            &format!("done{{}}(eqK{{}}({left}, {right}))"),
+            r#"done{}(\dv{SortBool{}}("false"))"#,
         );
     }
 }
