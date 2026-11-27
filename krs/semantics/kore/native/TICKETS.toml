@@ -615,6 +615,20 @@ construct = "MINT point"
 function = "ticketMIntUnnamed"
 prose = "No run of kore.k as written answers it. It is what the mutation t441-some-value-taken answers: the four MInt divisions at a zero divisor read under kk:t441-mint-division-by-zero's reading some-value, each a value of its sort no sentence names, which kore.k does not carry (as KK-WAVE0-S2-STR-UNNAMED at STRING)."
 
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-WIDTH"
+family = "KK-WAVE0-S2"
+construct = "a MINT hook applied at a width kore.k writes no host instance for"
+function = "ticketMIntHostWidth"
+prose = "kore.k applies the MINT hooks it reads on the host (imports MINT), inside one application (HOOK-PLAN section 1, rule 5). K writes an MInt's width as a sort, fixed where the K text is written, so the host is applied only at the widths kore.k writes an instance of (mi8, mi64, mi256 and the mintAt8, mintAt64, mintAt256 rows: 8, the width of domains.md's example at 2882, and 64 and 256, the widths its remarks name at 2931 and 2980). An application of bitwidth, uvalue, svalue, and, xor, or, a comparison or a division at another width (the width the literals' suffix writes, kk:t427-mint-literal-width (4)) answers this ticket, as does a bridge Int2MInt(U) whose MInt2Unsigned is not U (no run of krust gives one). A gap of kore.k's, not a point of the theory: K's text states the value at every width (kk:t454-sort-parametric-hook-signature). Answered width by width: one more instance and its rows; never by computing the operation in K or at a wider width (a8, 2026-11-28)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED"
+family = "KK-WAVE0-S2"
+construct = "a MINT hook krust's backend does not evaluate"
+function = "ticketMIntHostUnevaluated"
+prose = "e1's E4 inventory of krust's MINT hooks: pow, round, sext, smax, smin, umax, umin, MInt2bytes and bytes2MInt are not evaluated (an application of one stays unevaluated). Where krust is the host, such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K (a8, 2026-11-28). kore.k reads ^MInt, sMaxMInt, sMinMInt, uMaxMInt and uMinMInt at their one-width signature and answers this ticket past the width guard (mintGap; two widths at one sort answer KK-WAVE0-S2-MINT-WIDTH first). roundMInt and signExtendMInt (two widths, {Width1, Width2}) and MInt2Bytes and Bytes2MInt (a Bytes place) are not read at their signatures yet and answer the gate's KK-WAVE0-S2-HOOK; their gap is this ticket's when they are. Answered hook by hook when krust's backend evaluates it at the values K's text states."
+
 # A work ticket (k-rust-a8's ruling 3, 2026-11-28): written before it is built. No run answers its
 # name, and no function of kore.k produces it: it names a change to how kore.k combines the tickets of
 # checks it makes together.
