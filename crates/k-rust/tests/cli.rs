@@ -11840,8 +11840,119 @@ endmodule []
     fs::remove_dir_all(root).unwrap();
 }
 
+/// `--add-module` adds the rules `d -> e` and `e -> f` of module `NEW` to `MAIN`'s `a -> d`
+/// before execution, so `state("a")` runs to `state("f")`. `state` is a constructor over a
+/// domain-value sort: two of its applications at distinct values are distinct in every model, so
+/// each step is the one rule whose left side is the subject, and the run ends with no depth
+/// bound. It runs under the backend watchdog, so a run that does not end fails the test.
 #[test]
 fn kore_exec_adds_a_rule_module_before_execution() {
+    let (root, _) = fixture();
+    let definition = root.join("definition.kore");
+    let added_module = root.join("new-module.kore");
+    let program = root.join("program.kore");
+    fs::write(
+        &definition,
+        r#"[]
+module MAIN
+  sort SortValue{} [hasDomainValues{}()]
+  sort SortState{} []
+  symbol state{}(SortValue{}) : SortState{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortState{}}(
+    \and{SortState{}}(state{}(\dv{SortValue{}}("a")), \top{SortState{}}()),
+    \and{SortState{}}(state{}(\dv{SortValue{}}("d")), \top{SortState{}}())
+  ) [label{}("MAIN.AD")]
+endmodule []
+"#,
+    )
+    .unwrap();
+    fs::write(
+        &added_module,
+        r#"module NEW
+  import MAIN []
+  axiom{} \rewrites{SortState{}}(
+    \and{SortState{}}(state{}(\dv{SortValue{}}("d")), \top{SortState{}}()),
+    \and{SortState{}}(state{}(\dv{SortValue{}}("e")), \top{SortState{}}())
+  ) [label{}("NEW.DE")]
+  axiom{} \rewrites{SortState{}}(
+    \and{SortState{}}(state{}(\dv{SortValue{}}("e")), \top{SortState{}}()),
+    \and{SortState{}}(state{}(\dv{SortValue{}}("f")), \top{SortState{}}())
+  ) [label{}("NEW.EF")]
+endmodule []"#,
+    )
+    .unwrap();
+    fs::write(&program, r#"state{}(\dv{SortValue{}}("a"))"#).unwrap();
+
+    let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+    command.args([
+        "kore-exec",
+        definition.to_str().unwrap(),
+        "--module",
+        "NEW",
+        "--add-module",
+        added_module.to_str().unwrap(),
+        "--pattern",
+        program.to_str().unwrap(),
+    ]);
+    let output = watchdog::backend(command);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "state{}(\\dv{SortValue{}}(\"f\"))\n"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Under the decided `unique-output` reading of the registry row `injective-attribute-meaning`
+/// (kcore/open-points.toml, entry kk:t493-injective-attribute-alone), a `state` declared
+/// `function, injective, total` has one value per application, and nothing is said of its values
+/// at two distinct arguments. So `state("l") = state("x")` has models and is neither refuted nor
+/// decomposed, and each rule applies to `state("a")` under the equation of its left side with
+/// it. One step from `state("a")` over `a -> d`, `d -> e` and `e -> f` is therefore exactly three
+/// disjuncts, compared here as a set of configurations each with its set of conditions:
+/// `state("d")` with none, `state("e")` under `state("d") = state("a")`, and `state("f")` under
+/// `state("e") = state("a")`. No disjunct is `state("a")`: `a -> d` applies to it with no
+/// condition, so no model leaves it unrewritten.
+/// With no depth bound the same run need not end: in a model where `state("a") = state("d")` the
+/// program loops. So it runs at depth 1, under the backend watchdog and a 4 GiB address-space cap.
+///
+/// It kills the mutant `kk:t493-injective-attribute-alone#injectivity-axiom`. Under that reading
+/// distinct string literals make `state("d") = state("a")` and `state("e") = state("a")` ⊥, both
+/// conditional branches drop, and the step gives 1 disjunct (`state("d")`) against the 3 here.
+/// The contrast is `kore_exec_adds_a_rule_module_before_execution`: there `state` is a
+/// constructor, so no equation between its applications at distinct values has a model, and the
+/// same rules end at `state("f")` with no depth bound.
+#[test]
+fn kore_exec_applies_each_rule_under_an_unrefuted_function_equation_at_depth_one() {
+    /// The configuration of one disjunct and its conditions, each `\equals` with its sides in
+    /// one order (equality is symmetric), `\top` conjuncts dropped and the rest sorted.
+    fn configuration_and_conditions(disjunct: Pattern) -> (Pattern, Vec<Pattern>) {
+        let mut pending = vec![disjunct];
+        let mut configurations = Vec::new();
+        let mut conditions = Vec::new();
+        while let Some(mut pattern) = pending.pop() {
+            match &mut pattern {
+                Pattern::And { arguments, .. } => pending.extend(std::mem::take(arguments)),
+                Pattern::Top { .. } => {}
+                Pattern::Equals { left, right, .. } => {
+                    if left > right {
+                        std::mem::swap(left, right);
+                    }
+                    conditions.push(pattern);
+                }
+                _ => configurations.push(pattern),
+            }
+        }
+        assert_eq!(configurations.len(), 1, "{configurations:#?}");
+        conditions.sort();
+        (configurations.pop().unwrap(), conditions)
+    }
+
     let (root, _) = fixture();
     let definition = root.join("definition.kore");
     let added_module = root.join("new-module.kore");
@@ -11877,29 +11988,68 @@ endmodule []"#,
     .unwrap();
     fs::write(&program, r#"state{}(\dv{SortState{}}("a"))"#).unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args([
-            "kore-exec",
-            definition.to_str().unwrap(),
-            "--module",
-            "NEW",
-            "--add-module",
-            added_module.to_str().unwrap(),
-            "--pattern",
-            program.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    // `ulimit -v` caps the child's address space (KiB) before `exec`, so a run that grows
+    // without bound fails its allocation instead of taking the host's memory.
+    let mut command = Command::new("sh");
+    command.args([
+        "-c",
+        "ulimit -v 4194304 && exec \"$0\" \"$@\"",
+        env!("CARGO_BIN_EXE_krust"),
+        "kore-exec",
+        definition.to_str().unwrap(),
+        "--module",
+        "NEW",
+        "--add-module",
+        added_module.to_str().unwrap(),
+        "--pattern",
+        program.to_str().unwrap(),
+        "--depth",
+        "1",
+    ]);
+    let output = watchdog::backend(command);
 
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(
-        String::from_utf8(output.stdout).unwrap(),
-        "state{}(\\dv{SortState{}}(\"f\"))\n"
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let mut pending = vec![parse_pattern(&stdout).unwrap()];
+    let mut actual = Vec::new();
+    while let Some(mut pattern) = pending.pop() {
+        match &mut pattern {
+            Pattern::Or { arguments, .. } => pending.extend(std::mem::take(arguments)),
+            _ => actual.push(configuration_and_conditions(pattern)),
+        }
+    }
+    actual.sort();
+
+    let state = |value: &str| {
+        parse_pattern(&format!(r#"state{{}}(\dv{{SortState{{}}}}("{value}"))"#)).unwrap()
+    };
+    let under = |value: &str, left: &str, right: &str| {
+        configuration_and_conditions(
+            parse_pattern(&format!(
+                r#"\and{{SortState{{}}}}(state{{}}(\dv{{SortState{{}}}}("{value}")), \equals{{SortState{{}}, SortState{{}}}}(state{{}}(\dv{{SortState{{}}}}("{left}")), state{{}}(\dv{{SortState{{}}}}("{right}"))))"#
+            ))
+            .unwrap(),
+        )
+    };
+    let mut expected = vec![
+        (state("d"), Vec::new()),
+        under("e", "d", "a"),
+        under("f", "e", "a"),
+    ];
+    expected.sort();
+
+    assert_eq!(actual.len(), 3, "{stdout}");
+    assert!(
+        actual
+            .iter()
+            .all(|(configuration, _)| *configuration != state("a")),
+        "{stdout}"
     );
+    assert_eq!(actual, expected, "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
 

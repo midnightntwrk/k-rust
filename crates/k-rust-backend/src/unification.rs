@@ -494,6 +494,14 @@ fn unification_root_policy<'t>(left: Head<'t>, right: Head<'t>) -> UnifierStep<'
         // included: a declared `injective{}()` states one value per application (the decided
         // unique-output reading of kk:t493), not that equal values have equal arguments, so
         // `f(a) = f(b)` is no `a = b`, and `f(a)` against `f(b, c)` is no ill-formed pair either.
+        // This is the registry row `injective-attribute-meaning` (kcore/open-points.toml, entry
+        // kk:t493-injective-attribute-alone, default `unique-output`). One value per application
+        // says nothing of the values at two distinct arguments, so `state("l") = state("x")` with
+        // `"l"` and `"x"` distinct has models: those where `state` takes one value at both. The
+        // equation is then neither refuted nor decomposed, and a rule whose left side is
+        // `state("l")` applies to `state("x")` under it as a path condition, which is exact
+        // narrowing. An explore run need not end when such conditional steps cycle, since in some
+        // of those models the program loops.
         Head::Open(
             Open::Function { .. }
             | Open::Variable
