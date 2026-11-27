@@ -172,6 +172,26 @@ impl OpenPoint {
         parameter: "replaceat-empty-off-range",
     };
 
+    /// kk:t464-total-attribute-alone: what `total{}()` on a symbol without `function{}()`,
+    /// `functional{}()` or `constructor{}()` states of its applications. krust takes the weakest
+    /// reading, `states-nothing` (`definition::symbol_attributes`), which claims nothing the
+    /// default `at-least-one` does not; a definition with such a symbol records it once, at load
+    /// ([`crate::definition::BackendDefinition::load_readings`]). No step stops at it
+    /// ([`load_reading_withholds_only`]).
+    pub const TOTAL_ATTRIBUTE_MEANING: Self = Self {
+        parameter: "total-attribute-meaning",
+    };
+
+    /// kk:t493-injective-attribute-alone: what `injective{}()` on a symbol without a role that
+    /// gives one value or injectivity states of its applications. krust takes the weakest
+    /// reading, `attribute-only` (`term::SymbolAttributes::head_role`: a plain symbol's
+    /// `injective{}()` states nothing), which claims nothing the default `unique-output` does
+    /// not; a definition with such a symbol records it once, at load. No step stops at it
+    /// ([`load_reading_withholds_only`]).
+    pub const INJECTIVE_ATTRIBUTE_MEANING: Self = Self {
+        parameter: "injective-attribute-meaning",
+    };
+
     /// kk:t491-anywhere-production-value: whether an application of a `value-production`
     /// symbol that no equation reduces denotes a value of its sort (`is-value`) or may denote
     /// nothing (`may-denote-nothing`). The definedness discharge of such an application at a
@@ -311,6 +331,21 @@ pub(crate) const ANYWHERE_PRODUCTION_IS_VALUE: ParameterReading = ParameterReadi
     parameter: OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
     reading: IS_VALUE,
 };
+/// kk:t464-total-attribute-alone's reading `states-nothing`: `total{}()` without `function{}()`
+/// states nothing of a symbol's applications. It is not the registry's default (`at-least-one`);
+/// krust takes it because it is the weakest reading, common to every other.
+pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading = ParameterReading {
+    parameter: OpenPoint::TOTAL_ATTRIBUTE_MEANING.parameter,
+    reading: "states-nothing",
+};
+/// kk:t493-injective-attribute-alone's reading `attribute-only`: `injective{}()` alone states
+/// nothing of a symbol's applications, neither one value nor injectivity. It is not the
+/// registry's default (`unique-output`); krust takes it because it is the weakest reading, common
+/// to every other.
+pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
+    parameter: OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter,
+    reading: "attribute-only",
+};
 /// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t441-mint-division-by-zero):
 /// the reading that states a value where one of its picks states one at the instance, and
@@ -349,11 +384,13 @@ fn registry_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
 }
 
 /// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order (as of KCore's
-/// `q-reg-open` at c4159639b), and, last, `anywhere-production-value`
-/// (kk:t491-anywhere-production-value), whose row KCore lands with its post-integration batch.
-/// Its default `is-value` is pending that row, not decided by the registry: krust records it
-/// under the orchestrator's ruling (c) of 2026-11-27, and until the row lands the registry's
-/// equality tests fail on it alone.
+/// `q-reg-open` at c4159639b), then KCore's draft rows `total-attribute-meaning`
+/// (kk:t464-total-attribute-alone) and `injective-attribute-meaning`
+/// (kk:t493-injective-attribute-alone), and, last, `anywhere-production-value`
+/// (kk:t491-anywhere-production-value), whose rows KCore lands with its post-integration batch.
+/// `anywhere-production-value`'s default `is-value` is pending that row, not decided by the
+/// registry: krust records it under the orchestrator's ruling (c) of 2026-11-27. Until the three
+/// rows land, the registry's equality tests fail on them alone.
 pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
@@ -596,6 +633,22 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t178-replaceat-end-bound",
         readings: &["letter", "description", "rest"],
         choice: Choice::Default("description"),
+    },
+    Parameter {
+        name: "total-attribute-meaning",
+        entry: "kk:t464-total-attribute-alone",
+        readings: &["at-least-one", TOTAL_ALONE_STATES_NOTHING.reading],
+        choice: Choice::Default("at-least-one"),
+    },
+    Parameter {
+        name: "injective-attribute-meaning",
+        entry: "kk:t493-injective-attribute-alone",
+        readings: &[
+            INJECTIVE_ALONE_ATTRIBUTE_ONLY.reading,
+            "injectivity-axiom",
+            "unique-output",
+        ],
+        choice: Choice::Default("unique-output"),
     },
     Parameter {
         name: "anywhere-production-value",
@@ -944,9 +997,10 @@ pub(crate) fn reading_free<R>(action: impl FnOnce() -> R) -> R {
 /// before its first step, on every path, as it takes its request's own out-of-range literals.
 /// It is coarse: a run that never meets an application the reading decides still records it.
 ///
-/// - Default mode takes each (it is the mirror's default; for `anywhere-production-value` one
-///   pending KCore's registry row, recorded under the orchestrator's ruling (c) of 2026-11-27)
-///   and records it in the scope.
+/// - Default mode takes each and records it in the scope: the mirror's default (for
+///   `anywhere-production-value` one pending KCore's registry row, recorded under the
+///   orchestrator's ruling (c) of 2026-11-27), or a reading weaker than the default that only
+///   withholds ([`load_reading_withholds_only`]).
 /// - An Explore scope that assigns the reading takes it as default mode does; one that assigns
 ///   the parameter another reading records a gap ([`GapCause::NotComputed`]): the load computed
 ///   its verdicts under the default only, so the run's ends are not the assignment's.
@@ -973,7 +1027,9 @@ pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<Parameter
             };
             let takes = match record.mode {
                 ReadingMode::Default => {
-                    record.answers_open && point.parameter().choice.admits(reading.reading)
+                    record.answers_open
+                        && (point.parameter().choice.admits(reading.reading)
+                            || load_reading_withholds_only(*reading))
                 }
                 ReadingMode::Explore(assignment) => match assignment.reading(reading.parameter) {
                     Some(assigned) if assigned == reading.reading => true,
@@ -996,6 +1052,31 @@ pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<Parameter
         }
         taken
     })
+}
+
+/// Whether `reading`, a reading a definition's load records, only withholds: the weakest reading
+/// of its entry, common ground of every other, so no verdict of the load or step of a run is
+/// decided by it. These are `kk:t464-total-attribute-alone#states-nothing`
+/// ([`TOTAL_ALONE_STATES_NOTHING`]) and `kk:t493-injective-attribute-alone#attribute-only`
+/// ([`INJECTIVE_ALONE_ATTRIBUTE_ONLY`]), each weaker than its row's default.
+///
+/// This is the one place that decides how a run treats such a reading:
+///
+/// - A default-mode run takes it, though the registry's choice does not admit it, and records it
+///   on every answer ([`take_load_readings`]): krust's answers over the definition are those of
+///   the weakest reading, and the record says so.
+/// - A strict run takes none and halts nowhere for it (orchestrator ruling 2026-11-27): nothing
+///   is discharged by a reading that states nothing, so there is no site where a step rests on
+///   it, and [`rests_on_load_reading`] is never asked of it. The load still records it
+///   ([`crate::definition::BackendDefinition::load_readings`]), in every mode.
+/// - An Explore run that assigns it takes it; one that assigns another reading of the row
+///   records a gap; one that does not assign the row needs nothing, as in strict mode.
+///
+/// A stronger reading krust may take later (ticket krust-total-alone-at-least-one, which would
+/// read `total{}()` alone as `at-least-one`) discharges definedness by it, and so must bring its
+/// halts at the sites that use it, through [`rests_on_load_reading`], and leave this list.
+pub(crate) fn load_reading_withholds_only(reading: ParameterReading) -> bool {
+    reading == TOTAL_ALONE_STATES_NOTHING || reading == INJECTIVE_ALONE_ATTRIBUTE_ONLY
 }
 
 /// [`take_load_readings`], noting each reading taken as a fact of the paths
@@ -1040,6 +1121,10 @@ thread_local! {
 /// cache keeps work that rested on it and serves it to work the load would then not see rest
 /// on it; [`RestedMark::answered_otherwise`] tells those counts apart from other points'.
 pub(crate) fn rests_on_load_reading(reading: ParameterReading) -> bool {
+    debug_assert!(
+        !load_reading_withholds_only(reading),
+        "{reading:?} withholds only: no work rests on it"
+    );
     let point = OpenPoint {
         parameter: reading.parameter,
     };

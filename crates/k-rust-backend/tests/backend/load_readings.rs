@@ -5,7 +5,12 @@
 //! assign the parameter needs it, at each step that rests on the reading
 //! (`open_point::rests_on_load_reading`), and only there.
 //!
-//! The one such reading is `kk:t491-anywhere-production-value#is-value`: an irreducible
+//! Two of them only withhold: `kk:t464-total-attribute-alone#states-nothing` and
+//! `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings krust takes of
+//! `total{}()` and `injective{}()` read alone. They are recorded and folded into default runs,
+//! and no run stops at them (orchestrator ruling 2026-11-27); the tests at the end cover them.
+//!
+//! The reading a step rests on is `kk:t491-anywhere-production-value#is-value`: an irreducible
 //! application of a `value-production` head whose definedness no written sentence states is
 //! defined (`BackendDefinition::irreducible_application_is_defined`), which the load's discharge
 //! of rewrite-rule definedness and every run's `\ceil` decisions read. Its source is the
@@ -31,11 +36,12 @@ use k_rust_backend::{
         prove_claim,
     },
     rewrite::{ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern},
+    rule::Predicate,
     search::{IncompleteSearch, SearchOptions, search_graph},
     simplify::SimplificationOptions,
     smt::NoSolver,
 };
-use k_rust_kore::kore::parser::parse_definition;
+use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
 use crate::support::internal_term;
 
@@ -476,4 +482,216 @@ fn an_explore_run_assigning_the_mutant_records_a_gap() {
     let plain = definition(ANYWHERE_ONLY);
     let (result, needed, gaps) = explore(&plain, "may-denote-nothing");
     assert_eq!((needed, gaps), (None, vec![]), "{result:#?}");
+}
+
+/// `kk:t464-total-attribute-alone#states-nothing`, the reading krust takes of `total{}()` alone.
+const STATES_NOTHING: ParameterReading = ParameterReading {
+    parameter: "total-attribute-meaning",
+    reading: "states-nothing",
+};
+
+/// `kk:t493-injective-attribute-alone#attribute-only`, the reading krust takes of
+/// `injective{}()` alone.
+const ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
+    parameter: "injective-attribute-meaning",
+    reading: "attribute-only",
+};
+
+/// `t` declared with `t_attributes` and `j` with `j_attributes`, neither under any equation or
+/// written sentence. The rule `ask-t` rewrites `qt` to `m(z)` where `t(z)` is defined, at
+/// priority 40, and `else-t` rewrites `qt` to `m(s(z))` otherwise (`owise`); `ask-j` and
+/// `else-j` do the same at `qj` for `j(z)`. Whether `ask-t` (`ask-j`) applies is exactly whether
+/// `t(z)` (`j(z)`) is defined.
+fn attribute_definition(t_attributes: &str, j_attributes: &str) -> BackendDefinition {
+    let rule = |label: &str, subject: &str, requires: &str, result: &str, attributes: &str| {
+        format!(
+            r#"  axiom{{}} \rewrites{{SortS{{}}}}(
+    \and{{SortS{{}}}}({requires}, {subject}{{}}()),
+    \and{{SortS{{}}}}({result}, \top{{SortS{{}}}}())
+  ) [label{{}}("{label}"), {attributes}]
+"#
+        )
+    };
+    let ceil = |head: &str| format!(r"\ceil{{SortS{{}}, SortS{{}}}}({head}{{}}(z{{}}()))");
+    let top = r"\top{SortS{}}()";
+    let rules = [
+        rule(
+            "ask-t",
+            "qt",
+            &ceil("t"),
+            "m{}(z{}())",
+            r#"priority{}("40")"#,
+        ),
+        rule("else-t", "qt", top, "m{}(s{}(z{}()))", "owise{}()"),
+        rule(
+            "ask-j",
+            "qj",
+            &ceil("j"),
+            "m{}(z{}())",
+            r#"priority{}("40")"#,
+        ),
+        rule("else-j", "qj", top, "m{}(s{}(z{}()))", "owise{}()"),
+    ]
+    .concat();
+    let source = format!(
+        r#"[]
+module MAIN
+  sort SortNat{{}} []
+  sort SortS{{}} []
+  symbol z{{}}() : SortNat{{}} [constructor{{}}()]
+  symbol s{{}}(SortNat{{}}) : SortNat{{}} [constructor{{}}()]
+  symbol m{{}}(SortNat{{}}) : SortS{{}} [constructor{{}}()]
+  symbol qt{{}}() : SortS{{}} [constructor{{}}()]
+  symbol qj{{}}() : SortS{{}} [constructor{{}}()]
+  symbol t{{}}(SortNat{{}}) : SortS{{}} [{t_attributes}]
+  symbol j{{}}(SortNat{{}}) : SortS{{}} [{j_attributes}]
+{rules}endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("the fixture parses");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture internalizes")
+}
+
+/// `total{}()` alone and `injective{}()` alone.
+fn weakest() -> BackendDefinition {
+    attribute_definition("total{}()", "injective{}()")
+}
+
+/// The contrast: `t` a total function, `j` an injective constructor.
+fn stated() -> BackendDefinition {
+    attribute_definition("function{}(), total{}()", "constructor{}(), injective{}()")
+}
+
+/// The load of a definition with a symbol declared `total{}()` alone records
+/// `kk:t464-total-attribute-alone#states-nothing`, and one declared `injective{}()` alone records
+/// `kk:t493-injective-attribute-alone#attribute-only`; each is the row's weakest reading, weaker
+/// than its default. A default-mode run over it carries both on its leaves, whichever symbol it
+/// meets; a strict run carries neither and the load's record is the same. The contrast, where
+/// `total{}()` stands beside `function{}()` and `injective{}()` beside `constructor{}()`,
+/// records neither and its runs carry no reading.
+#[test]
+fn an_attribute_read_alone_is_recorded_on_the_load_and_its_contrast_is_not() {
+    let weakest = weakest();
+    assert_eq!(weakest.load_readings(), [ATTRIBUTE_ONLY, STATES_NOTHING]);
+    assert_eq!(
+        weakest.load_readings().iter().map(id).collect::<Vec<_>>(),
+        [
+            "kk:t493-injective-attribute-alone#attribute-only",
+            "kk:t464-total-attribute-alone#states-nothing",
+        ]
+    );
+    let only_total = attribute_definition("total{}()", "constructor{}(), injective{}()");
+    assert_eq!(only_total.load_readings(), [STATES_NOTHING]);
+    let only_injective = attribute_definition("function{}(), total{}()", "injective{}()");
+    assert_eq!(only_injective.load_readings(), [ATTRIBUTE_ONLY]);
+    let stated = stated();
+    assert_eq!(stated.load_readings(), []);
+
+    let default = leaves_from(&weakest, "qt{}()", ReadingMode::Default);
+    assert!(
+        !default.is_empty()
+            && default
+                .iter()
+                .all(|leaf| leaf.readings() == [ATTRIBUTE_ONLY, STATES_NOTHING]),
+        "{default:#?}"
+    );
+    let strict = leaves_from(&weakest, "qt{}()", ReadingMode::Strict);
+    assert!(
+        !strict.is_empty() && strict.iter().all(|leaf| leaf.readings().is_empty()),
+        "{strict:#?}"
+    );
+    let contrast = run_from(&stated, "qt{}()", ReadingMode::Default);
+    assert_eq!(contrast.readings(), [], "{contrast:#?}");
+}
+
+/// The definedness question `\ceil(head(z))` in a strict request over `definition`.
+fn strict_ceil(definition: &BackendDefinition, head: &str) -> RequestAnswer<Predicate> {
+    let source = format!(r"\ceil{{SortS{{}}, SortS{{}}}}({head}{{}}(z{{}}()))");
+    let syntax = parse_pattern(&source).expect("the question parses");
+    let (predicate, _) = definition
+        .admit_unverified(&syntax, &[])
+        .internalize_predicate()
+        .expect("the question internalizes");
+    read_request(ReadingMode::Strict, definition, &[], || {
+        crate::support::unstopped::simplify_predicate_with_solver(
+            definition,
+            &predicate,
+            &[],
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .expect("the question simplifies")
+    })
+}
+
+/// The strict definedness question and the strict run at `head` over [`weakest`], where `head`'s
+/// attribute is read alone: `\ceil(head(z))` stays the residual obligation itself, neither
+/// `\top` nor `\bottom`, and the request takes no reading. The run from `subject` halts on it,
+/// undecided, before any step: its one leaf is `subject`, halted on `ask`'s `requires`
+/// `\ceil(head(z))`, so neither `ask` nor the `owise` rule beside it fired. Over [`stated`] the
+/// question answers `\top` and the strict run steps by `ask` alone to `m(z)`, the `owise` rule
+/// blocked.
+fn strict_question_is_undecided(head: &str, subject: &str, ask: &str) {
+    let weakest = weakest();
+    let application = internal_term(&weakest, &format!("{head}{{}}(z{{}}())"));
+    assert_eq!(
+        strict_ceil(&weakest, head),
+        RequestAnswer::Answered {
+            value: Predicate::Ceil(application.clone()),
+            readings: vec![],
+        }
+    );
+    let leaf = run_from(&weakest, subject, ReadingMode::Strict);
+    assert_eq!(trace(&leaf), Vec::<&str>::new(), "{leaf:#?}");
+    assert_eq!(
+        leaf.pattern.term,
+        internal_term(&weakest, subject),
+        "{leaf:#?}"
+    );
+    assert!(
+        matches!(
+            &leaf.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Requires { rule_id, predicates })
+                if rule_id == ask && *predicates == [Predicate::Ceil(application.clone())]
+        ),
+        "{leaf:#?}"
+    );
+
+    let stated = stated();
+    assert_eq!(
+        strict_ceil(&stated, head),
+        RequestAnswer::Answered {
+            value: Predicate::True,
+            readings: vec![],
+        }
+    );
+    let leaves = leaves_from(&stated, subject, ReadingMode::Strict);
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if trace(leaf) == [ask]
+                && leaf.pattern.term == internal_term(&stated, "m{}(z{}())")
+                && leaf.pattern.constraints.is_empty()
+        ),
+        "{leaves:#?}"
+    );
+}
+
+/// In strict mode the definedness of `t(z)`, `t` declared `total{}()` alone, is not decided: the
+/// reading krust takes, `states-nothing`, states nothing, and no step halts at the row (orchestrator
+/// ruling 2026-11-27), so the question leaves a residual `\ceil` and the run from `qt` halts
+/// undecided on `ask-t`'s `requires`, with the `owise` rule `else-t` not fired. The contrast, `t`
+/// a total function, answers `\top` and steps by `ask-t`.
+#[test]
+fn a_strict_definedness_question_at_a_total_alone_head_is_not_decided() {
+    strict_question_is_undecided("t", "qt{}()", "ask-t");
+}
+
+/// In strict mode the definedness of `j(z)`, `j` declared `injective{}()` alone, is not decided:
+/// krust reads the attribute as stating nothing (`attribute-only`), and no step halts at the row
+/// (orchestrator ruling 2026-11-27), so the question leaves a residual `\ceil` and the run from
+/// `qj` halts undecided on `ask-j`'s `requires`, with the `owise` rule `else-j` not fired. The
+/// contrast, `j` an injective constructor, answers `\top` and steps by `ask-j`.
+#[test]
+fn a_strict_definedness_question_at_an_injective_alone_head_is_not_decided() {
+    strict_question_is_undecided("j", "qj{}()", "ask-j");
 }

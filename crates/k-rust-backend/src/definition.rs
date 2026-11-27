@@ -1153,23 +1153,52 @@ pub struct DischargeCounts {
 ///
 /// This reads the signature, not whether the discharge ever fired: the route answers at run time
 /// too (`definedness::apply_ceil_equation`), so every run over such a definition may rest on it.
+///
+/// Beside it, two readings weaker than their rows' defaults, which krust takes wherever the
+/// attribute is read alone (`symbol_attributes`), recorded where the signature has such a symbol
+/// whose answers they could change:
+///
+/// - `kk:t464-total-attribute-alone#states-nothing` where some symbol of `totals` (declared
+///   `total{}()`) owes definedness: with `function{}()`, `functional{}()` or `constructor{}()`
+///   beside it the symbol has exactly one value at every argument, and a written sentence that
+///   states one value states its definedness too, so neither rests on what `total{}()` alone
+///   means.
+/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol declared
+///   `injective{}()` is not known to have at most one value: a constructor or a function has at
+///   most one value by its role (`injective` beside a function role krust may read as
+///   injectivity, `term::SymbolAttributes::head_role`), and a plain symbol by a written sentence
+///   stating one. Only a plain symbol with no such sentence remains, whose `injective{}()` krust
+///   reads as stating nothing, where the default `unique-output` would state one value.
+///
+/// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
+/// and no run stops at it.
 fn load_readings(
     value_productions: &BTreeSet<Name>,
+    totals: &BTreeSet<Name>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
 ) -> Vec<crate::open_point::ParameterReading> {
-    let relies = value_productions.iter().any(|name| {
+    let owes_definedness = |name: &Name| {
         symbols
             .get(name)
             .is_some_and(|symbol| symbol.attributes.owes_definedness())
-    });
-    if relies {
-        vec![crate::open_point::ParameterReading::of(
+    };
+    let mut readings = Vec::new();
+    if value_productions.iter().any(owes_definedness) {
+        readings.push(crate::open_point::ParameterReading::of(
             crate::open_point::OpenPoint::ANYWHERE_PRODUCTION_VALUE,
             crate::open_point::IS_VALUE,
-        )]
-    } else {
-        Vec::new()
+        ));
     }
+    if totals.iter().any(owes_definedness) {
+        readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
+    }
+    if symbols.values().any(|symbol| {
+        symbol.attributes.declaration().injective && !symbol.attributes.at_most_one_value()
+    }) {
+        readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
+    }
+    readings.sort();
+    readings
 }
 
 /// A validated immutable semantic snapshot of a selected KORE module closure.
@@ -3502,7 +3531,11 @@ impl BackendDefinition {
                 .collect()
         };
         let value_productions = declared_with(KoreAttribute::ValueProduction);
-        let load_readings = load_readings(&value_productions, &symbols);
+        let load_readings = load_readings(
+            &value_productions,
+            &declared_with(KoreAttribute::Total),
+            &symbols,
+        );
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
@@ -3816,7 +3849,14 @@ impl BackendDefinition {
     /// of its answers may rest on a verdict decided under them. Empty where the theory rests on
     /// none.
     ///
-    /// The one such reading today is `is-value` of `anywhere-production-value`
+    /// Two such readings are `kk:t464-total-attribute-alone#states-nothing` and
+    /// `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings of their rows,
+    /// recorded where the signature has a symbol whose answers they could change (`total{}()` on
+    /// a symbol that owes definedness; `injective{}()` on a plain symbol without a stated one
+    /// value): krust is weaker than those rows' defaults there, and the record says so. Every
+    /// mode shows them here; no run stops at them (`open_point::load_reading_withholds_only`).
+    ///
+    /// Beside them is `is-value` of `anywhere-production-value`
     /// (kk:t491-anywhere-production-value#is-value), recorded where the signature has a
     /// `value-production` head whose definedness no written sentence states
     /// ([`Self::irreducible_application_is_defined`]). Its source is the catalogue entry
@@ -5231,9 +5271,11 @@ fn symbol_attributes(
     // functional-axiom, kk:t397-functional-attribute-alone) or from `function{}()` and
     // `total{}()` together. `total{}()` alone states no more than that an application has at
     // least one element, or nothing, under its readings; exactly one holds under none, so it
-    // gives no one-value fact here, and with no other role attribute the symbol is plain
-    // (provisional: the states-nothing reading of kk:t464-total-attribute-alone, pending
-    // KCore's row).
+    // gives no one-value fact here, and with no other role attribute the symbol is plain. This
+    // is the reading states-nothing of the row total-attribute-meaning
+    // (kk:t464-total-attribute-alone), weaker than its default at-least-one (definedness at
+    // every argument), which krust does not take yet (ticket krust-total-alone-at-least-one);
+    // the load records it (`load_readings`, `open_point::TOTAL_ALONE_STATES_NOTHING`).
     let total = attributes.has(KoreAttribute::Functional)
         || (function && attributes.has(KoreAttribute::Total));
     // `anywhere{}()` on a symbol adds no sentence (kk:t490), so it states no fact of it: no
@@ -5242,9 +5284,11 @@ fn symbol_attributes(
     // other role attribute the symbol is plain, settled by kk:t490, as a symbol with no
     // attribute is (a symbol under no axiom is any relation, kk:t490). With `total{}()` and no
     // `function{}()` it is the `total{}()`-alone case above, as `anywhere{}()` adds nothing
-    // (kk:t490 (6)): plain, provisional on the same kk:t464 reading. With `injective{}()` alone
-    // it is plain too (provisional: Plain, pending KCore's row for kk:t493, proposed default
-    // unique-output).
+    // (kk:t490 (6)): plain, under the same states-nothing reading of kk:t464. With
+    // `injective{}()` alone it is plain too, with no injectivity and no one value: the reading
+    // attribute-only of the row injective-attribute-meaning (kk:t493-injective-attribute-alone),
+    // weaker than its default unique-output (one value at every argument); the load records it
+    // (`load_readings`, `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
     let evaluated_by_preprocessing = [
         KoreAttribute::Macro,
         KoreAttribute::MacroRec,
@@ -5261,8 +5305,8 @@ fn symbol_attributes(
         // A symbol evaluated by its equations without a totality claim is partial:
         // its applications carry definedness obligations. A macro or alias with `total{}()`
         // and no `function{}()` is one: `total{}()` without `function{}()` states nothing
-        // (provisional: the states-nothing reading of kk:t464-total-attribute-alone, pending
-        // KCore's row), so a symbol evaluated by preprocessing is partial.
+        // (the reading states-nothing of kk:t464-total-attribute-alone, as above), so a symbol
+        // evaluated by preprocessing is partial.
         SymbolType::Function(FunctionType::Partial)
     } else {
         // A relation: its applications have a value, one value or a root apart from another
