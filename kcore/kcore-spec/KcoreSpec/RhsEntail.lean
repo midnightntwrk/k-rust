@@ -1,5 +1,5 @@
 import KcoreSpec.OwiseEntail
-import KcoreSpec.EquationBinders
+import KcoreSpec.EquationUnionWitness
 import KcoreSpec.TieRhs
 import KcoreSpec.TieInstArity
 
@@ -682,10 +682,10 @@ private theorem witnessMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs
 private def binderMatch (k : Kore.Definition) (q : Equation) (pre rhs : P) : Bool := Id.run do
   let some (p, _) := conjParts q.rhs | return false
   let some (t, _) := conjParts rhs | return false
-  let some f := EquationBinders.readForm p t | return false
-  return pre == q.premise && declared k (f.binderSort q.result) && f.valid &&
-    q.rhs == sAnd (f.written q.sort) (sTop q.sort) &&
-    rhs == sAnd (f.generated q.sort) (sTop q.sort)
+  return pre == q.premise && q.rhs == sAnd p (sTop q.sort) && rhs == sAnd t (sTop q.sort) &&
+    (((EquationBinders.readForm p t).any fun f => declared k (f.binderSort q.result) && f.valid &&
+        p == f.written q.sort && t == f.generated q.sort) ||
+      (declared k q.result && EquationUnionWitness.checks q.sort p t))
 
 private theorem binderMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs : P}
     (h : binderMatch k q pre rhs = true) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
@@ -695,14 +695,16 @@ private theorem binderMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs 
   dsimp only [Id.run, pure, Pure.pure] at h
   split at h <;> try contradiction
   split at h <;> try contradiction
-  split at h <;> try contradiction
-  rename_i f _
-  simp only [Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨rfl, decl⟩, valid⟩, form⟩, rfl⟩ := h
+  simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, Option.any_eq_true] at h
+  obtain ⟨⟨⟨rfl, form⟩, rfl⟩, check⟩ := h
   apply replaceRhs (definedLaw hI) src (fun _ _ hp => hp)
   intro e _ _ _ _ _ a ha
   rw [form, interp_sAnd, interp_sAnd]
-  exact and_congr_left fun _ => f.interp (definedLaw hI) (ceilLaw hI) q.result valid (carrier hI decl) e a ha
+  apply and_congr_left
+  intro _
+  rcases check with ⟨f, _, ⟨⟨decl, valid⟩, rfl⟩, rfl⟩ | ⟨decl, union⟩
+  · exact f.interp (definedLaw hI) (ceilLaw hI) q.result valid (carrier hI decl) e a ha
+  · exact EquationUnionWitness.checks_sound (definedLaw hI) (ceilLaw hI) (carrier hI decl) union e a ha
 
 private def equationMatch (k : Kore.Definition) (s t : Equation) : Bool :=
   ({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&

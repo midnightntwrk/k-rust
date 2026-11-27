@@ -49,4 +49,19 @@ private def binderText (written : Kore.Pattern) : Kore.Definition :=
   let bound := Kore.Pattern.exist S x (.and S [ev "x" S, .top S])
   unless rhsEntailed k (item (eqn args bound (.top S))) do throw (IO.userError "shadowed argument")
 
+#eval show IO Unit from do
+  let x := ev "x" S
+  let y := ev "y" S
+  let test := Kore.Pattern.equals S S x arg
+  let written := Kore.Pattern.or S [arg, .exist S (evar "x" S) (.and S [x, test])]
+  let k := binderText written
+  let left := Kore.Pattern.in S S y arg
+  let right := Kore.Pattern.and S [.in S S y x, test]
+  let ex := fun p => Kore.Pattern.exist S (evar "x" S) p
+  let witness := fun p => Kore.Pattern.exist S (evar "y" S) (.and S [y, .top S, p])
+  for rhs in [witness (.or S [left, ex right]), ex (witness (.or S [left, right]))] do
+    unless rhsEntailed k (item (eqn args rhs (.top S))) do throw (IO.userError "bound union alternative")
+  if rhsEntailed k (item (eqn args (witness (ex right)) (.top S))) then
+    throw (IO.userError "lost free alternative")
+
 end EquationFormsTest
