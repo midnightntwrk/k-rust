@@ -159,12 +159,14 @@ name = "no-value"
 statement = "memsetBytes has no value at these points. The exception sentence neither states nor excludes it: a candidate the text leaves open."
 answer = 'memsetBytes(b"abcd", 3, 2, 0) and memsetBytes(b"abcd", -1, 5, 0) denote nothing'
 consequence = "A rule whose right side holds such an application has no successor there."
+value = "none"
 
 [[reading]]
 name = "rest"
 statement = "The exception describes a run only: in each interpretation memsetBytes there takes some value or none, as the interpretation gives, and the text holds of it only what holds under every choice."
 answer = 'memsetBytes(b"abcd", 3, 2, 0) and memsetBytes(b"abcd", -1, 5, 0) are what each interpretation gives: a Bytes, or none'
 consequence = "Any Bytes, or none, is consistent with the text there."
+value = "some-or-none"
 
 [default]
 parameter = "memset-bounds"

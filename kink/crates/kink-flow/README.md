@@ -2901,7 +2901,7 @@ Each is a constant of the rendering's version, so it moves no line between runs.
 
 **What a section is.** A section is the lines from its `[run]`, `[coverage]`, `[compare]` or `[query]` line to the next such line or the end of the file, trailing blank lines aside: the command's verdicts rendering after the record's header ("Verdicts"; `kink_flow::verdicts::lock_section`), its tables under the command's (`[run.spec]`, `[[run.mutation]]`, `[coverage.rules]`, `[[coverage.flip]]`, `[[compare.verdict]]`, `[[query.pattern]]`).
 The record writes them in that order.
-So a record only one command has written is that command's `--output verdicts` (for `run`, without `killed_by`), and the record is the format of recorded outputs too.
+So a record only one command has written is that command's `--output verdicts` (for a first-kill `run`; a full run's section states each attested `killed_by` sorted, under its legend, where the rendering lists it in `FLOW.toml`'s order), and the record is the format of recorded outputs too.
 
 **Ownership.** Each command reads only its own section, compares only its own under `--locked`, and rewrites only its own, keeping the other sections' text byte for byte, a hand comment in them included.
 So `coverage --locked` is unaffected by a stale `[run]`, and the reverse.
@@ -2944,10 +2944,25 @@ Both are functions of the inputs: the witness set is computed from the compiled 
 So each killer is a function of the section before the run, the corpus, the definition, the mutation list, the budget, the solver profile and kink's build, never of the cache, the host's clock (a killer a stopped run could change is kept as recorded: "What decides a verdict") or the order work was done in: a cold run, a warm run, any `--compile-workers` and `--no-memo` give the same killer and the same section bytes.
 Rule 1 reads k's outcome, which is the same live or cached under a key that names every input; rule 2 reads the outcomes of the programs of C up to the first kill, each independent of the other programs of its call (step 3).
 A recorded killer that times out is not replaced: its kill is not proved, and neither is its absence, so the row's `killer_change` is `clock-stopped` while the section keeps the recorded entry, unverified ("What decides a verdict"); so does a recorded killer whose baseline the clock stopped.
-First-kill and `--full` write the same section: their statuses are equal ("The full matrix"), and both choose k when k's cell is a kill, else the first kill in C, from the same per-program outcomes.
+First-kill and `--full` write the same statuses and killers: their statuses are equal ("The full matrix"), and both choose k when k's cell is a kill, else the first kill in C, from the same per-program outcomes; their sections differ only in `killed_by` (below).
 
 **The `[run]` section.** There is one `killer` per `killed` mutation and none on any other status, in the list's order.
-It has no `killed_by` (a full run must write the first-kill run's section), no program digest (a renamed case is a corpus edit the diff should show) and no `schedule` (its content does not depend on it).
+It has no program digest (a renamed case is a corpus edit the diff should show) and no `schedule` (its content does not depend on it).
+
+**Every killer: `killed_by`.** A killed row may also state `killed_by`, the set of every program whose comparison distinguished the mutant (an executed entry `distinguish`, never `timeout` or `unknown`) in a run that compared every program of O on it, sorted by id and without a repeat: a `--full` row, whose `killed_by` is a complete row of the kill matrix ("The full matrix").
+The `killer` stays as the rule above gives it, the next run's first try, and is one of the set; a lock where it is not, or whose `killed_by` is not an array of strings, does not decode.
+A row without `killed_by` is not attested: the run that wrote it did not complete the row (the first-kill schedule establishes one killer), and the row says nothing of the other programs.
+A write never carries a set over from the file, so a first-kill run without `--locked` writes none: the sets stay only while `--full` runs write the section.
+A section some row of which states a set has a comment saying so before its first row (`KILLED_BY_LEGEND`); one with none has no such line, so a section first-kill runs wrote, and every lock written before the field, is the bytes it was.
+A lock without the field reads, each row not attested, so `schema` and the rendering's version are unchanged.
+Under `--locked` a `--full` run compares each row's set like every other value: a set that differs is a change named on its row (`kink.lock: m: killed_by [a, b] -> [a, c]`, `killed_by none -> [a, b]` over a lock a first-kill run wrote).
+A first-kill run cannot know a row's set, so `--locked` does not compare it; but where the lock states one, the run's killer must be one of it, and where it is not the lock is stale on that row (`killed_by [a, b] -> none (the killer c is not one of the recorded set: ...)`).
+So `run --full --locked` checks every set, and `run --locked` checks each killer against its set.
+The set depends on every run the clock stopped: a program whose run on the mutant, or whose baseline, timed out could have distinguished on a faster host.
+Where a full row has such a run, the clock rule of `killer` applies to the set ("What decides a verdict"): the recorded set is kept when it holds every program that distinguished here and each of its others is one the clock stopped here, named in `lock.kept` where it differs, and the stopped runs are named in `lock.clock_stopped`, so `--locked` is `undecided`; where no set is recorded, or a run that ended contradicts it, the row states none.
+A program whose run is `unknown` for a reason of the host (a native stack stop, a memory allowance refusal) is an `unknown` for the set as it is for the status and the killer.
+Entries under a projection keep only their `killer`: no run computes a set per projection.
+`Lock::killed_by` gives the recorded sets.
 `run` writes it when a lock is in use, the run is in search mode, it judged every mutation of the list (no `--only`, no corpus error stopped it, the specification was admitted) and `--locked` is not given; the run document's `lock.status` is `created`, `written` or `unchanged`.
 Otherwise it is left as it was (`not-written`, with `reason` `only`, `verify`, `stopped`, `refused` or `write-failed`): a partial write under `--only` would mix rows judged against the current inputs with rows that were not.
 `--only` and `--verify` still read it, so the recorded killers are tried first.
@@ -3072,7 +3087,7 @@ A corpus commits `kink.lock`, and a CI runs `run --locked` and `coverage --locke
 `coverage`, `run` and `compare` print, with `--output verdicts`, a TOML rendering of their document instead of the JSON, with the same exit status; `report --output verdicts` renders the stored run document.
 It holds what the specification, the corpus and the budget decide and nothing that depends on the host, kink's own build identity, the cache or the order the work was done in (it names the solver: the build's solver profile and, under Z3, the Z3 build, below),
 so an unchanged corpus renders the same bytes on a cold and on a warm cache.
-It is the record's header and the command's section ("The corpus record"): the format of recorded outputs and, without `killed_by`, of the section `run --lock` writes, and of the one `coverage --lock` writes, so that a moved verdict shows in review; a record only one command has written is that command's rendering.
+It is the record's header and the command's section ("The corpus record"): the format of recorded outputs and of the section `run --lock` writes (which states an attested `killed_by` sorted, under its legend), and of the one `coverage --lock` writes, so that a moved verdict shows in review; a record only one command has written is that command's rendering.
 
 ```toml
 # kink's verdicts of a corpus, one section per command: [run] (`run` on a mutation list),

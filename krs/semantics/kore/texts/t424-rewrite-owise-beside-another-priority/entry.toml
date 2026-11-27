@@ -90,12 +90,20 @@ name = "priority-attribute"
 statement = "The priority attribute's number holds, whatever owise states: the axiom has 40."
 answer = "a steps to b alone: the axiom of 40 blocks the axiom of 50."
 consequence = "Beside an axiom of a number between 40 and 200 that matches, the axiom blocks it."
+value = "not-a-value"
+
+[reading.kore.end]
+finals = ["Lblb{}()"]
 
 [[reading]]
 name = "priority-owise"
 statement = "owise's number holds, whatever the priority attribute states: the axiom has 200, the number owise alone states."
 answer = "a steps to c alone: the axiom of 50 blocks it."
 consequence = "Beside an axiom of a number between 40 and 200 that matches, that axiom blocks this one."
+value = "not-a-value"
+
+[reading.kore.end]
+finals = ["Lblc{}()"]
 
 [[note]]
 implementation = "kompile"
@@ -115,3 +123,11 @@ reason = "The same policy as rule-with-two-priorities, over the sources: priorit
 [[note]]
 implementation = "kore.k"
 text = "KD-PRIO (KDEFAULTS, k-rust-a8's ruling, 2026-11-27): the native kore.k computes this entry's default in every run, the strict run included: the policy least-candidate of parameter rule-owise-beside-priority, one rule per pick (kore.k section 2, ruleNum): an axiom of owise{}() beside a priority attribute of one number n runs at n where n < 200 (kk:t424-rewrite-owise-beside-another-priority#priority-attribute) and at 200 where n > 200 (kk:t424-rewrite-owise-beside-another-priority#priority-owise). Where the order at the start's sort differs between n and 200, kore.k answered open(\"kk:t424-rewrite-owise-beside-another-priority\") before (prepareAt); it now runs there (ruleNum), so this entry's text, owise and 40 beside 50, ends in {Lblb{}()}, the end of priority-attribute, where [ruling.kore.end] states the strict open end. Owise beside two or more numbers is kk:t410-two-priority-attributes's form and takes its default, the least candidate, 200 among them. No hypothesis of this entry is read (KK-READINGS-UNREAD). The other pick on each side of 200 is a mutation: t424-priority-owise-taken (n < 200 given 200), killed by native/controls/c38-t424-ends-differ; t424-priority-attribute-taken (n > 200 given n), killed by native/controls/c120-kdprio-t424-above-200."
+
+# The end in default mode (SCHEMA.md 2.3): the policy least-candidate takes priority-attribute here,
+# since r's one stated number, 40, is below owise's 200; r has 40, below r''s 50, so a steps to b
+# alone ([ruling.kore] statement, its priority-attribute bullet), the end [reading.kore.end] of
+# priority-attribute states.
+[ruling.kore.default_end]
+finals = ["Lblb{}()"]
+readings = { rule-owise-beside-priority = "priority-attribute" }

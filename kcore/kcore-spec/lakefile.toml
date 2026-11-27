@@ -11,8 +11,18 @@ path = "../aml-port"
 name = "koreParser"
 path = "../kore-lean"
 
+# Builtins.lean reads both prelude definitions during elaboration.
+[[input_file]]
+name = "builtinPlainText"
+path = "prelude/builtin.kore"
+
+[[input_file]]
+name = "builtinArgText"
+path = "prelude/builtin-arg.kore"
+
 [[lean_lib]]
 name = "KcoreSpec"
+needs = ["builtinPlainText", "builtinArgText"]
 # one thread per lean process, so the 12 GiB address-space cap (test/lake-serial.sh) leaves room
 moreLeanArgs = ["-j1"]
 
@@ -23,6 +33,12 @@ root = "GammaD"
 [[lean_exe]]
 name = "kcore"
 root = "KcoreGen"
+needs = ["oracleRegistry"]
+
+[[input_file]]
+name = "oracleRegistry"
+path = "../open-points.toml"
+text = true
 
 [[lean_exe]]
 name = "tiecount"

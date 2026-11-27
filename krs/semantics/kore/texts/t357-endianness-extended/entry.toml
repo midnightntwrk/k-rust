@@ -2,7 +2,7 @@ id = "t357-endianness-extended"
 kind = "text"
 family = "strings"
 subject = "Constructors added by the text to BYTES' Endianness and Signedness (ME and Biased), and Bytes2Int, declared total, applied at each: atME() => Bytes2Int(b\"ab\", ME, Unsigned) and atBiased() => Bytes2Int(b\"a\", BE, Biased). Whether kompile accepts the extension, and what the text states of the two values."
-rests_on = ["kk:t296-total-silent-hook", "kk:t11-eq-applies", "kk:t228-ctor-distinct"]
+rests_on = ["kk:t296-total-silent-hook", "kk:t11-eq-applies", "kk:t228-ctor-distinct", "kk:t495-bytes-foreign-enum-value"]
 
 [text]
 files = ["t357-endianness-extended.k"]
@@ -13,7 +13,7 @@ frontend = "as-ruled"
 status = "unsettled"
 reason = '''
 What is stated. The text's productions add the constructor ME to Endianness, whose constructors in BYTES are LE and BE (domains.md:2043-2044), and Biased to Signedness: the text's Endianness has the three constructors LE, BE and ME, and its Signedness Signed, Unsigned and Biased, each apart from the others (kk:t228-ctor-distinct). Each equation has no argument and no requires, so it states atME() and atBiased() equal to its right side (kk:t11-eq-applies). Bytes2Int is declared function and total (domains.md:2082): at every argument list, ME and Biased included, it has exactly one value (user_manual.md:546-551), and an interpretation that gives it none there is no interpretation of the text (kk:t296-total-silent-hook). So atME() and atBiased() are each an integer. The prose says that the resulting integer interprets the Bytes as a two's complement or an unsigned representation, in the specified byte order (domains.md:2059-2063), and that a byte array can be treated as little endian or big endian (domains.md:2038-2040), signed or unsigned (domains.md:2049-2050). It describes no byte order ME and no signedness Biased.
-Where the readings part. Which integer is not stated. The value a described order would give is a candidate: b"ab" holds the bytes 97 and 98, which read big endian unsigned are 24930 and little endian unsigned 25185; b"a" holds the one byte 97, which reads 97 as two's complement and as unsigned alike. No sentence names it, and no sentence excludes another integer. The readings below are candidates, not a choice between sentences, and the reading rest keeps the choice open per interpretation.'''
+Where the readings part. This entry's point is kk:t495-bytes-foreign-enum-value's, Bytes2Int being one of the three conversions that entry rules at a value BYTES does not declare, and this entry has no reading of its own: its readings are that entry's described, rest and closed-sort, restated at atME() and atBiased(), until they can be written as that entry's readings by name. Under described ME's byte order is BE's or LE's and Biased's signedness Signed's or Unsigned's: b"ab" holds the bytes 97 and 98, which read big endian unsigned are 24930 and little endian unsigned 25185, and b"a" holds the one byte 97, which reads 97 as two's complement and as unsigned alike. Under rest each is the integer an interpretation gives, a described one or another; under closed-sort the definition is outside the text.'''
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -47,21 +47,21 @@ quote = '''syntax Endianness ::= "LE" [symbol(littleEndianBytes)] | "BE" [symbol
 
 [[reading]]
 name = "described"
-statement = "Bytes2Int at an order or signedness the prose does not describe gives a value a described one gives."
+statement = "kk:t495-bytes-foreign-enum-value#described at Bytes2Int: the conversions treat each value of Endianness as one of LE and BE and each of Signedness as one of Signed and Unsigned, so Bytes2Int at ME reads in LE's or BE's order and at Biased as Signed or Unsigned does."
 answer = "atME() is 24930 or 25185 (b\"ab\" read big or little endian, unsigned); atBiased() is 97 (b\"a\" read as two's complement or unsigned, which agree)."
 consequence = "A consumer may compute atBiased() as 97, and atME() as one of two integers without knowing which."
 
 [[reading]]
-name = "other"
-statement = "The value is an integer no described order and signedness gives."
-answer = "atME() is an integer other than 24930 and 25185, or atBiased() one other than 97, not named."
-consequence = "No sentence excludes it; a consumer may not assume a described value."
-
-[[reading]]
 name = "rest"
-statement = "The text does not choose: Bytes2Int is total, so in each interpretation atME() and atBiased() are each some integer, and the text holds of them only what holds under every choice."
+statement = "kk:t495-bytes-foreign-enum-value#rest at Bytes2Int: the sorts are open and Bytes2Int is total, so in each interpretation atME() and atBiased() are each some integer, and the text holds of them only what holds under every choice."
 answer = "atME() and atBiased() are the integers each interpretation gives: a described value or another."
 consequence = "A consumer may compute Bytes2Int only at LE or BE and Signed or Unsigned; at a constructor the text adds, a value it computes is one interpretation's, not the text's."
+
+[[reading]]
+name = "closed-sort"
+statement = "kk:t495-bytes-foreign-enum-value#closed-sort at Bytes2Int: Endianness has the values LE and BE and Signedness Signed and Unsigned, and a definition that adds ME and Biased is outside the text."
+answer = "No value of atME() or atBiased(): the definition is refused, the refusal naming kk:t495-bytes-foreign-enum-value."
+consequence = "A consumer refuses the definition, naming kk:t495-bytes-foreign-enum-value, and computes Bytes2Int only at BYTES' four constructors."
 
 [ruling.kore]
 statement = "kompile declares ME and Biased as constructors of SortEndianness and SortSignedness (kore.txt:20, 10), writes their no-confusion axioms against BYTES' constructors (kore.txt:102, 104, 110, 130), and the two sorts' no-junk axioms with three constructors each (kore.txt:152, 156). The two equations are atBiased() = Bytes2Int(\\dv{SortBytes}(\"a\"), BE, Biased) and atME() = Bytes2Int(\\dv{SortBytes}(\"ab\"), ME, Unsigned) (kore.txt:160-171, 173-184). Bytes2Int's functional axiom, one Int element equal to Bytes2Int(K0, K1, K2) at every K0, K1 and K2, is among the sentences the text adds (kore.txt:42), BYTES not being imported by an empty module: at ME and at Biased it states that the application is one element, as [ruling] says. No written sentence states which: none applies Bytes2Int at a literal but the two equations."

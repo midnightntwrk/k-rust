@@ -1423,12 +1423,14 @@ mod kink_tier {
         assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
     }
 
-    /// `dir`'s definition with two more programs the definition gives no end: `splice -1 ;`, which
-    /// writes `lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))` to `<out>`, a nonempty replacement
-    /// at a negative index whose end is below the length, at which a run stops in either reading
-    /// mode (the undecided open point `bytes-negative-start`), and `spin ;`, which never ends, so
-    /// the clock (500 ms, the work budget too large to bind first) stops it on every host. Each
-    /// implementation here answers both as it answers `fail 4`.
+    /// `dir`'s definition with two more programs: `splice -1 ;`, which writes
+    /// `lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))` to `<out>`, a nonempty replacement at a
+    /// negative index whose end is below the length (the open point `bytes-negative-start`), and
+    /// `spin ;`, which never ends, so the clock (500 ms, the work budget too large to bind first)
+    /// stops it on every host. Each implementation here answers both as it answers `fail 4`.
+    /// A strict run stops at `splice`'s point; kink's default-mode run reads the decided
+    /// `no-value` (k-rust's DECIDE4) and records it, so `splice`'s rule has no successor and the
+    /// run ends where it began, a final configuration the definition rejects.
     fn no_end_head(dir: &Path) -> String {
         let k = CLAIMS_K
             .replace("  imports STRING\n", "  imports STRING\n  imports BYTES\n")
@@ -1451,16 +1453,29 @@ mod kink_tier {
         )
     }
 
-    /// Where a run of the definition stops at an open point (`unknown`) or the clock stops
-    /// it (`timeout`), the specification stands beside the classes (`no-end`, and `no-answer` for
-    /// the clock, which gave no answer on this host) and the implementations of a check with two
-    /// of them are compared. In the lock a row resting on a run that gave no answer (the
-    /// definition's under the clock, or an implementation's that failed) keeps its record, but
-    /// where the subjects that answered now split against it: that is decided whatever another
-    /// host's runs give, and the section is stale.
+    /// Where the clock stops a run of the definition (`timeout`), the specification stands
+    /// beside the classes (`no-answer`: the clock gave no answer on this host) and the
+    /// implementations of a check with two of them are compared. Where the definition's run ends
+    /// under a decided reading it records (`splice`, `comparable`: `bytes-negative-start` read at
+    /// `no-value`), the specification is a subject of the class as at any end, and a difference
+    /// against it carries the definition's reading. In the lock a row resting on a run that gave
+    /// no answer (the definition's under the clock, or an implementation's that failed) keeps its
+    /// record, but where the subjects that answered now split against it: that is decided
+    /// whatever another host's runs give, and the section is stale.
+    ///
+    /// Until DECIDE4 `splice`'s default-mode run stopped at the then undecided point, and the
+    /// specification stood beside the classes (`no-end`). That standing is the one every program
+    /// whose definition class is no end gets (`compare::claims::specification_standing` reads the
+    /// class, not its cause), and is pinned on a synthetic `unknown` class at kink-flow
+    /// `compare::claims::tests::a_definition_with_no_end_or_no_answer_stands_beside_the_classes`
+    /// (a `comparable-prefix` one on a run, `a_check_compares_its_implementations_where_the_definition_has_no_end`).
+    /// The open-point leaf a strict run gives is pinned at kink-native `tests/run_facts.rs`
+    /// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`, and the
+    /// clause a cause names the point by on a synthetic census at kink-flow
+    /// `report::tests::a_census_names_each_open_point_its_leaves_stopped_at`.
     #[test]
     #[ignore = "kink"]
-    fn a_check_where_a_run_stops_or_the_clock_does() {
+    fn a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one() {
         let dir = scratch("check-stops");
         let lock = dir.join("kink.lock");
         let lock_arg = lock.to_str().unwrap().to_owned();
@@ -1476,18 +1491,13 @@ mod kink_tier {
         let (document, _) = compare_flow(&dir, &head, &flow(RIGHT), &["--lock", &lock_arg]);
         assert_eq!(
             json!([class(&document, "splice"), class(&document, "spin")]),
-            json!(["unknown", "timeout"]),
+            json!(["comparable", "timeout"]),
             "{document:#}"
         );
         assert_eq!(
             check_row(&document, "legs", "splice"),
-            json!([
-                "holds",
-                [["a", "b"]],
-                [["specification", "no-end"]],
-                null,
-                0
-            ])
+            json!(["holds", [["specification", "a", "b"]], [], null, 0]),
+            "{document:#}"
         );
         assert_eq!(
             check_row(&document, "legs", "spin"),
@@ -1539,6 +1549,13 @@ mod kink_tier {
         assert_eq!(
             json!([spin["recorded"]["classes"], spin["now"]["classes"]]),
             json!([[["a", "b"]], [["a"], ["b"]]]),
+            "{moved:#}"
+        );
+        // On `splice` `b`'s end differs from the definition's, which rests on the reading the
+        // definition's run recorded.
+        assert_eq!(
+            entry(&moved, "b", "splice", "accepts")["difference"]["readings"],
+            json!({"definition": ["kk:t447-replaceat-memset-negative-start#no-value"], "implementation": []}),
             "{moved:#}"
         );
     }
