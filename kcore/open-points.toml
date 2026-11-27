@@ -13,7 +13,7 @@
 #            [[reading]] of that name: where the text gives a value and the decision is rest (a8, 2026-11-28).
 #            Strict mode answers open there, and default mode rest. A departure may also name an
 #            alternative that only an implementation shows, with no [[reading]] of that name, when a
-#            measured kompile, haskell or llvm column shows it and agrees (a8, 2026-11-28; kk:t142's
+#            measured kompile, haskell or llvm column shows it and agrees (a8, 2026-11-28; kk:t142-float-inexact-rounding's
 #            nearest-even): such alternatives live here, and the catalogue holds them as a [[note]].
 #   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
 #            lists every reading it can pick. The run records the reading picked at each instance.
