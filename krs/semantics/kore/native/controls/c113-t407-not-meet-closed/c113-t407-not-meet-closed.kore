@@ -1,0 +1,27 @@
+[]
+module C113-T407-NOT-MEET-CLOSED
+  sort SortI{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblone{}() : SortI{} []
+  symbol Lblc{}() : SortExp{} []
+  // the family: Q at (Exp, Exp), L at (I, Exp), R at (Exp, I), and no production at (I, I)
+  symbol LblQ{}(SortExp{}, SortExp{}) : SortExp{} []
+  symbol LblL{}(SortI{}, SortExp{}) : SortExp{} []
+  symbol LblR{}(SortExp{}, SortI{}) : SortExp{} []
+  // the subsort SortI < SortExp
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, inj{SortI{}, SortExp{}} (From:SortI{}))) [subsort{SortI{}, SortExp{}}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortI{}, \equals{SortI{}, R} (Val:SortI{}, Lblone{}())) []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, LblQ{}(X0:SortExp{}, X1:SortExp{}))) []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, LblL{}(X0:SortI{}, X1:SortExp{}))) []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, LblR{}(X0:SortExp{}, X1:SortI{}))) []
+  // c shares no element with any Q-term
+  axiom{} \not{SortExp{}} (\and{SortExp{}} (Lblc{}(), LblQ{}(X0:SortExp{}, X1:SortExp{}))) []
+  // the overload equations: L and R are each a more specific overload of Q
+  axiom{R} \equals{SortExp{}, R} (LblQ{}(inj{SortI{}, SortExp{}} (K0:SortI{}), K1:SortExp{}), LblL{}(K0:SortI{}, K1:SortExp{})) [symbol-overload{}(LblQ{}(), LblL{}())]
+  axiom{R} \equals{SortExp{}, R} (LblQ{}(K0:SortExp{}, inj{SortI{}, SortExp{}} (K1:SortI{})), LblR{}(K0:SortExp{}, K1:SortI{})) [symbol-overload{}(LblQ{}(), LblR{}())]
+  // r: Q(inj(one), inj(one)) => c, alone at SortExp{}
+  axiom{} \rewrites{SortExp{}} (LblQ{}(inj{SortI{}, SortExp{}} (Lblone{}()), inj{SortI{}, SortExp{}} (Lblone{}())), Lblc{}()) []
+endmodule []
