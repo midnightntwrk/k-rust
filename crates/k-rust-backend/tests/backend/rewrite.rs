@@ -16379,7 +16379,12 @@ fn an_instance_group_hands_no_remainder_to_a_lower_priority() {
         for (mode, result) in [
             (
                 "all",
-                rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver),
+                rewrite_step_with_solver(
+                    &definition,
+                    &subject,
+                    &mut FreshCounter::default(),
+                    &solver,
+                ),
             ),
             (
                 "sequential",
@@ -16405,9 +16410,7 @@ fn an_instance_group_hands_no_remainder_to_a_lower_priority() {
                     .any(|applied| applied.unique_id == "instance-high"),
                 "{head}, {mode}: {result:#?}"
             );
-            let reaches_lower = branches
-                .iter()
-                .any(|applied| applied.pattern.term == lower);
+            let reaches_lower = branches.iter().any(|applied| applied.pattern.term == lower);
             if head == "g" {
                 assert!(reaches_lower, "{head}, {mode}: {result:#?}");
                 assert!(
