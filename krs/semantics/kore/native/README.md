@@ -660,6 +660,19 @@ c37 and c38 (NOC) hold t425's and t424's own form, `owise{}()` beside one priori
 | `c37-t425-ends-differ` | e1 (owise, 40) f(a) = b; e2 (50) f(a) = c; d => f(a) (c8's text without b => e and c => e) | `open` of `kk:t425-eq-owise-beside-another-priority` ({b} under 40, {c} under 200) |
 | `c38-t424-ends-differ` | r = a => b (owise, 40), beside r' = a => c of 100 | `open` of `kk:t424-rewrite-owise-beside-another-priority` (100 in [40, 200]; {b} under 40, {c} under 200) |
 
+c97 to c102 (KERR) hold the errata forms kore.k leaves out (section "errata": `erratumOf`) and t100's unit law (`unitOf`, `evUnit`). c97 to c99 hold `kk:t100-ctor-unit`'s sentences (texts/t100-ctor-unit/kore.txt:2, 4, 8, 12, 16, 18, 20, 24, 26, 28, 30, 32), their declarations carrying plus's `unit{}()` alone, so that no symbol carries `constructor{}()` and `kk:t396-ctor-attribute-alone`'s point, which t100 (5) leaves open beside `unit{}()`, is met nowhere. c100 and c102 are the variants just outside a form, which stay in the theory.
+
+| control | the text | end |
+| --- | --- | --- |
+| `c97-kerr-t100-unit` | t100's sentences, no rule; start plus(x, .E) | {x} (t100 (4)'s errata :18, 26, 28 left out; (2)'s law at plus with .E) |
+| `c98-kerr-t100-unit-step` | c97 with x => .E | {.E} (plus(x, .E) is x, which steps to .E; .E and x apart by :20, a fact) |
+| `c99-kerr-t100-unit-unruled` | c98, start plus(x, x) | `unsupported("KK-WAVE0-L3-UNSTATED")`, the interim (whether plus(x, x) is x is stated by no sentence once :28 is left out, t100 (5); errata read, the end is {plus(x, x)}) |
+| `c100-kerr-t100-no-unit` | c98 with `unit{}()` removed from plus | {plus(x, .E)} (no symbol carries `unit{}()`: every sentence stays a fact, and no law; a8's Q1 ruling) |
+| `c101-kerr-t35-left-out` | c83-style library Set with t35 (4)'s idempotency axiom, no rule; start r(cat(el(a), el(b))) | {r(cat(el(a), el(b)))} (the axiom left out by `kk:t35-set-concat-overlap`'s id) |
+| `c102-kerr-t35-implies-kept` | c101 with the equality under `\implies{R}(\top{R}(), ..)` | `unsupported("KK-WAVE0-S2-HOOK-EQ")`, the interim (not t35's unconditional form: it stays, and a sentence applies the hooked cat; its meaning is no model, t35 (3)) |
+
+Killers: `kerr-errata-read` is killed by c99 and c101 (in c97, c98 the law decides and :20 is no erratum; c100 and c102 hold no erratum), `kerr-unit-law-unread` by c97 and c98. The shape half of t100's form (an exchanged inner pair of (b), a sort parameter) is covered by no control: a8 asked for unit tests of `erratumOf`, and no mechanism of the flow evaluates one kore.k function (KERR progress log, KERR-2).
+
 kore.k's answer meets each end.
 
 c5 cannot tell whether owise's 200 is a candidate beside two numbers: a number outside [40, 200] is also outside [40, 60]. c6 tells: without 200 the interval would be [40, 60], 100 outside it, and the end {b}, as c3's.

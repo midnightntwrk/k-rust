@@ -96,6 +96,13 @@
 #     open point: the run takes it there and does not fork on it; a point no hypothesis names
 #     forks as in the strict run, and no hypothesis gives the strict answer (kore.k section 14;
 #     README.md, "The interface", (a), (b) and (d); DD-S1)
+#   errata: a written sentence of an erratum entry's exact form is left out of the theory by that
+#     entry's id, whoever wrote the text, and nothing beyond the forms the entries state
+#     (kk:t100-ctor-unit [ruling.kore] (4), kk:t35-set-concat-overlap [ruling.kore] (4),
+#     kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)); at a symbol c : S, S -> S whose
+#     declaration carries exactly one unit{}(e{}()), e of no argument and result S, the theory holds
+#     c(K, e()) = K and c(e(), K) = K (kk:t100-ctor-unit [ruling.kore] (2); kore.k, "errata" and "the
+#     unit law"; KERR)
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -761,3 +768,21 @@ misunderstanding = "kk:t03-applied-rule-blocks's two readings are swapped: appli
   file = "kore.k"
   find = '''rule hypReading(T) => false requires T ==String hypRhsNoBlock()'''
   replace = '''rule hypReading(T) => true requires T ==String hypRhsNoBlock()'''
+
+# --- errata and the unit law (KERR) --------------------------------------------------------------
+
+[[mutation]]
+id = "kerr-errata-read"
+misunderstanding = "the written sentences of an erratum entry's form are read as facts, as any other sentence (against kk:t100-ctor-unit [ruling.kore] (4) and kk:t35-set-concat-overlap [ruling.kore] (4): each is a sentence the K text does not state, left out by the entry's id and form, and reading it is a mutation a case kills). native/controls/c99-kerr-t100-unit-unruled kills it (kore.txt:28 read makes x and plus(x, x) apart, the end {plus(x, x)}), and c101-kerr-t35-left-out (t35's idempotency axiom read applies the hooked cat, KK-WAVE0-S2-HOOK-EQ)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""'''
+  replace = '''rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""'''
+
+[[mutation]]
+id = "kerr-unit-law-unread"
+misunderstanding = "the attribute unit{}(e{}()) states nothing, so a constructor's application at e() is a term of its own (against kk:t100-ctor-unit [ruling.kore] (2): at c : S, S -> S with one unit{}(e{}()), e of no argument and result S, a convention keyed on the attribute adds c(K, e()) = K and c(e(), K) = K). native/controls/c97-kerr-t100-unit (the end {plus(x, .E)} where {x} is due) and c98-kerr-t100-unit-step (x => .E then meets plus(x, .E) with no apart fact) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule evApp(ctorKind, Cx, _, _, F:KoreSymbolId, A) => evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)'''
+  replace = '''rule evApp(ctorKind, _, _, _, F:KoreSymbolId, A) => evCtor(F, A)'''
