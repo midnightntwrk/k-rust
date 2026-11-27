@@ -97,7 +97,7 @@ ticket = "KK-WAVE0-S2-DV"
 family = "KK-WAVE0-S2"
 construct = "\\dv not read"
 function = "ticketDv"
-prose = "A \\dv in a rule's right side or the start of a sort not declared with the sort hook INT.Int or BOOL.Bool, or with sort parameters (the gate's walk, rhsGate, dvGate); since H1 also a \\dv of such a sort whose text holds a backslash, an escape no decoder reads, where its one-value or literal fact is needed (litWhy, from valuesIn and dvMatch); since D1 also where an end's canonical order reads the code points of such a \\dv against another token (ordTextBy, section 13). Before H1, any \\dv but as an argument of H0's INT.add. The ticket is the gate's interim answer, not the end: where such a \\dv stands in a start no rule applies to, the start is final as written (kk:t06-final-configuration), a \\dv of no domain that no fact is asked of, and native/controls/c80-h1-unhooked-sortint states that end, waived in FLOW.toml until the gate lets a \\dv of no domain stand unstepped (INTEG-D)."
+prose = "A \\dv in a rule's right side or the start of a sort not declared with the sort hook INT.Int or BOOL.Bool, or with sort parameters (the gate's walk, rhsGate, dvGate); since H1 also a \\dv of such a sort whose text is no escape of KORE's, where its one-value or literal fact is needed (litWhy, from valuesIn and dvMatch); since D1 also where an end's canonical order reads the code points of such a \\dv against another token (ordTextBy, section 13). Since STRSLICE a text with a backslash is read from the string it decodes to (decodeLit; litOf, and ordText since its fifth lane), so only a text that does not decode (decBad, dvLitEsc) answers this ticket there, and no program reaches one: kore-syntax.k's KoreString token admits exactly KORE's escapes. Before H1, any \\dv but as an argument of H0's INT.add. The ticket is the gate's interim answer, not the end: where such a \\dv stands in a start no rule applies to, the start is final as written (kk:t06-final-configuration), a \\dv of no domain that no fact is asked of, and native/controls/c80-h1-unhooked-sortint states that end, waived in FLOW.toml until the gate lets a \\dv of no domain stand unstepped (INTEG-D)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-DV-LHS"
@@ -195,7 +195,7 @@ ticket = "KK-WAVE0-S2-HOOK-LIT"
 family = "KK-WAVE0-S2"
 construct = "H1 hook at a text no literal"
 function = "ticketHookLit"
-prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-LIT) at a \\dv whose text holds a backslash (an escape, which no decoder reads yet) or is no literal of its domain (hookBy, litTicket). Since H2 also a partial INT hook there."
+prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-LIT) at a \\dv whose text is no escape of KORE's (decodeLit's decBad) or decodes to no literal of its domain (hookBy, litTicket). The first kind is reachable by no program: kore-syntax.k's KoreString token admits exactly KORE's escapes, so every lexed text decodes (kore.k, strLit). Since STRSLICE's decoder reads Int and Bool literals (litOf), an escape KORE writes is read, as at INT.add. Since H2 also a partial INT hook there, and since STRSLICE the STRING hooks."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-HOOK-ARG"
