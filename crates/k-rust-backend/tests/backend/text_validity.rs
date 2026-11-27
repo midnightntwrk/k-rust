@@ -53,7 +53,9 @@ endmodule []";
     assert!(
         matches!(
             loaded,
-            Err(DefinitionError::Axiom(k_rust_backend::rule::AxiomError::Unexpected))
+            Err(DefinitionError::Axiom(
+                k_rust_backend::rule::AxiomError::Unexpected
+            ))
         ),
         "{:?}",
         loaded.err()

@@ -223,11 +223,7 @@ endmodule []"#;
 /// parametric variant of t100's form beside them, which none of them leaves out.
 #[test]
 fn the_frontend_the_backend_and_erratum_sentences_leave_out_the_same_sentences() {
-    let main = parse_definition(ALL_FORMS)
-        .unwrap()
-        .modules
-        .pop()
-        .unwrap();
+    let main = parse_definition(ALL_FORMS).unwrap().modules.pop().unwrap();
     let mut definition = standard_kore_prelude();
     definition.modules.push(main.clone());
     assert_eq!(first_violation(&definition), None);

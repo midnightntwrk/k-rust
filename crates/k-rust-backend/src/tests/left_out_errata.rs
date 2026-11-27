@@ -66,7 +66,10 @@ fn load(text: &str) -> (BackendDefinition, Vec<kore::Sentence>) {
     assert_eq!(first_violation(&parsed), None, "{text}");
     let definition = BackendDefinition::internalize(&parsed, "MAIN")
         .unwrap_or_else(|error| panic!("{error}\n{text}"));
-    let main = parsed.modules.into_iter().find(|module| module.name == "MAIN");
+    let main = parsed
+        .modules
+        .into_iter()
+        .find(|module| module.name == "MAIN");
     (definition, main.unwrap().sentences)
 }
 
@@ -149,7 +152,8 @@ fn a_unit_symbols_no_confusion_is_left_out_as_its_erratum() {
     assert!(!stated.apart_from("x") && !stated.one_way());
     assert!(definition.passed_silences().is_empty());
 
-    let parametric = r"axiom{R} \not{SortS{}}(\and{SortS{}}(plus{}(X:SortS{}, Y:SortS{}), x{}())) []";
+    let parametric =
+        r"axiom{R} \not{SortS{}}(\and{SortS{}}(plus{}(X:SortS{}, Y:SortS{}), x{}())) []";
     let (definition, sentences) = load(&unit_text(&[parametric]));
     assert!(definition.left_out_errata().is_empty());
     assert_eq!(
