@@ -126,44 +126,20 @@ cites = "kk:t06-final-configuration"
 ticket = "KK-WAVE0-S2-DV"
 reason = "a configuration no rule applies to is final: the start, a \\dv of a sort with no hook and no rule, ends as written; kore.k's gate answers the \\dv's construct ticket"
 
-# The order controls with no written one-value sentence on the hooked concatenation (INTEG-G,
-# k-rust-a8's final ruling of 2026-11-27): the cat- or merge-term's one value at disjoint operands is
-# the hook's (kk:t35-set-concat-overlap, kk:t36-map-concat [ruling]; kk:t405-hook-attribute (A), (B),
-# [ruling.kore] (2)), which valuesIn does not read until KK-GUARDED-FACT is built (TICKETS.toml), so
-# kore.k answers KK-WAVE0-L3-UNSTATED there today, a recorded gap. While waived, these four kill no
-# mutant (kink-flow's README, "Waived expectations"): d1-comm-order-reversed and
-# ends-compared-before-order have no killer until the waivers close (MUTATIONS.toml).
+# The order controls c67-c69 and c83 had expectation waivers here (INTEG-G, ticket KK-GUARDED-FACT):
+# dropped by GUARD, which builds the guarded fact (kore.k section 12, headValueWhy), so they hold
+# their ordered finals.
+#
+# KK-GUARDED-FACT's unsettled control (GUARD): two hookless literals as set items, kk:t440's point;
+# the strict end is open on t440. kore.k's gate answers the construct ticket of a \dv of a sort not
+# hooked INT.Int or BOOL.Bool in the start (TICKETS.toml, KK-WAVE0-S2-DV) before any pair is crossed.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c67-d1-set-order/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t35-set-concat-overlap"
-ticket = "KK-GUARDED-FACT"
-reason = "SET.concat at two sets with no item in common is their union, one element, by the hook (t35 [ruling]; t405 (A), [ruling.kore] (2)); valuesIn reads one value only from a written sentence, and cat has none"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c68-d1-map-order/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t36-map-concat"
-ticket = "KK-GUARDED-FACT"
-reason = "MAP.concat at two maps with no key in common is the map of the pairs of both, one element, by the hook (t36 [ruling]; t405 (A), [ruling.kore] (2)); valuesIn reads one value only from a written sentence, and merge has none"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c69-d1-set-and-map/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-GUARDED-FACT"
-reason = "SET.concat and MAP.concat at disjoint operands have one value each, the union, by their hooks (t405 (A), [ruling.kore] (2); t35, t36 [ruling]); valuesIn reads one value only from a written sentence, and cat and merge have none"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c83-sameends-set-orders/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t35-set-concat-overlap"
-ticket = "KK-GUARDED-FACT"
-reason = "SET.concat at two sets with no item in common is their union, one element, by the hook (t35 [ruling]; t405 (A), [ruling.kore] (2)); valuesIn reads one value only from a written sentence, and cat has none"
+program = "native/controls/c111-guard-hookless-items/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
+cites = "kk:t440-hookless-token-dv"
+ticket = "KK-WAVE0-S2-DV"
+reason = "whether two hookless literals of different strings are different elements is t440's open point, so the guard does not hold on its own and the strict end is open on t440; kore.k's gate answers the \\dv's construct ticket first"
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell

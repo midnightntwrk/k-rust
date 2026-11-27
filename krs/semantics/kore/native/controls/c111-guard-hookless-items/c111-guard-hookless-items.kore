@@ -1,0 +1,17 @@
+[]
+module C111-GUARD-HOOKLESS-ITEMS
+  sort SortS{} []
+  // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements, has
+  // domain values and no hook: a token sort with no hook, kk:t440-hookless-token-dv's form
+  sort SortKItem{} [hasDomainValues{}()]
+  // T is Set's domain by its sort hook, its element symbol declared at (KItem); its name says nothing
+  hooked-sort SortT{} [concat{}(Lblsconcat{}()), element{}(Lblitem{}()), hook{}("SET.Set"), unit{}(Lblsunit{}())]
+  symbol Lblc{}(SortT{}) : SortS{} []
+  hooked-symbol Lblsunit{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblitem{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblsconcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  // every c-term and every item-term denotes exactly one element; sconcat has no written one-value sentence
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblitem{}(K0:SortKItem{}))) []
+  // no rewrite axiom: the start is c(SetItem(k1) SetItem(k2)), its items two hookless literals
+endmodule []

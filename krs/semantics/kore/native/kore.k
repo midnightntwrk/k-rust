@@ -1537,12 +1537,16 @@ module KORE-NATIVE
   // folds gave one answer whatever element was chosen first, the maximum over the set of symbols;
   // and the walk gives the same maximum, over the same symbols (symsOf's: the head of an
   // application and, through symsOfAll, those of its arguments; nothing below another pattern), a
-  // symbol the walk meets twice changing nothing.
+  // symbol the walk meets twice changing nothing. Since KK-GUARDED-FACT valuesIn's head Why may also
+  // be a key pair's (headValueWhy, section 12: the matcher's undecided answer, an openAt(..) or an
+  // unsupported(..)); worse on those is still commutative, so the walk's order changes nothing.
   rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(oneWayWhy(Fa, F), oneWayInAll(Fa, Ps))
   rule oneWayIn(_, _) => noWhy [owise]
   rule oneWayInAll(_, .KorePatterns) => noWhy
   rule oneWayInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(oneWayIn(Fa, P), oneWayInAll(Fa, Ps))
-  rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(oneValueWhy(Fa, F), valuesInAll(Fa, Ps))
+  // The head's one value: its written sentence (oneValueWhy), else, at a collection concatenation,
+  // the guarded fact of its hook (KK-GUARDED-FACT, section 12: headValueWhy).
+  rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(headValueWhy(Fa, F, Ps), valuesInAll(Fa, Ps))
   rule valuesIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]   // a \dv's literal facts (section 11); any other: noWhy
   rule valuesInAll(_, .KorePatterns) => noWhy
   rule valuesInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(valuesIn(Fa, P), valuesInAll(Fa, Ps))
@@ -4008,6 +4012,67 @@ module KORE-NATIVE
   rule keyOf(matched(_), why(A:Answer)) => kUndec(why(A))
   rule keyOf(apart, _) => kApart
   rule keyOf(undecided(A:Answer), _) => kUndec(why(A))
+
+  // The guarded fact (KK-GUARDED-FACT, k-rust-a8's ruling of 2026-11-27). A concatenation term
+  // F(A, B), F hooked SET.concat or MAP.concat at t405 [ruling.kore] (2)'s signature (c1Sym), has
+  // one value wherever A and B are collections with no item (key) in common: the union
+  // (kk:t35-set-concat-overlap [ruling], kk:t36-map-concat [ruling]; the hook gives F that value,
+  // one element, kk:t405-hook-attribute [ruling] (A), (B), [ruling.kore] (2) and (4)). It is no
+  // written sentence: where A and B share an item the hook gives F no value (t35, t36), so the fact
+  // holds only under its guard, and valuesIn asks it only where no written sentence states F's one
+  // value (headValueWhy). The guard is proved from the facts kore.k already reads, never from a
+  // spelling: the items of A and of B, read through their unit, element and concatenation terms by
+  // their hooks (collItems), are crossed pair by pair as a concatenation's are evaluated (crossAll,
+  // keyBy: the matcher's apart verdict, so a written apart or one-way fact, or H1's literals of
+  // different values, with each item's one value by valuesIn). Every pair apart: the guard holds,
+  // noWhy. An undecided pair: its own answer (an open point's openAt(..) or a missing fact's
+  // unsupported(..)), which is why the guard is not shown. A pair one item, the hook's no-value
+  // case, or an operand no collection term: the guard does not hold, and the head's Why stays
+  // oneValueWhy's (KK-WAVE0-L3-UNSTATED where F has no functional attribute). A cell collection's
+  // sort fails c1Sym, so no guard fires there (kk:t207-hook-result-sort (5)). A sentence that
+  // applies F is not tested here (plainHook needs the context, not the facts): every term valuesIn
+  // reads in a run is a value the evaluation built, and dec answers such a sentence's ticket before
+  // any concatenation term stands (decHead). The operands' own one value is valuesInAll's, beside.
+  syntax Why ::= headValueWhy(Facts, KoreSymbolId, KorePatterns)       [function, total, symbol(headValueWhy)]
+               | headGuard(Why, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(headGuard)]
+               | guardBy(Why, KeyV)                                     [function, total, symbol(guardBy)]
+  syntax Bool ::= concatGuarded(Facts, KoreSymbolId)                    [function, total, symbol(concatGuarded)]
+  rule concatGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId)
+    => c1Sym(Sy, At, F) andBool (hookOf(At, F) ==String "SET.concat" orBool hookOf(At, F) ==String "MAP.concat")
+  rule headValueWhy(Fa, F:KoreSymbolId, Ps:KorePatterns) => headGuard(oneValueWhy(Fa, F), concatGuarded(Fa, F), Fa, F, Ps)
+  rule headGuard(noWhy, _, _, _, _) => noWhy
+  rule headGuard(W, true, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => guardBy(W, crossItems(facts(Fu, Di, In, At, Sy), collItems(facts(Fu, Di, In, At, Sy), collKindOf(hookOf(At, F)), A),
+                                                      collItems(facts(Fu, Di, In, At, Sy), collKindOf(hookOf(At, F)), B)))
+    requires W =/=K noWhy
+  rule headGuard(W, _, _, _, _) => W [owise]
+  rule guardBy(_, kApart) => noWhy
+  rule guardBy(_, kUndec(W:Why)) => W
+  rule guardBy(W, _) => W [owise]   // kSame, the hook's no-value case; or kNoItems
+  // The items of a collection term (the keys of a map's pairs), read by the hooks of its unit,
+  // element and concatenation symbols at c1Sym's signature; itemsNone at any other pattern (a
+  // variable, an unnamed value, a symbol of another hook), where no item is known.
+  syntax ItemsOf ::= itemsOk(List) [symbol(itemsOk)]
+                   | "itemsNone"   [symbol(itemsNone)]
+  syntax ItemsOf ::= collItems(Facts, CollSort, KorePattern)            [function, total, symbol(collItems)]
+                   | itemsBy(Facts, CollSort, CollRole, KorePatterns)   [function, total, symbol(itemsBy)]
+                   | itemsJoin(ItemsOf, ItemsOf)                        [function, total, symbol(itemsJoin)]
+  syntax KeyV ::= "kNoItems" [symbol(kNoItems)]
+  syntax KeyV ::= crossItems(Facts, ItemsOf, ItemsOf) [function, total, symbol(crossItems)]
+  rule collItems(facts(Fu, Di, In, At, Sy), K, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => itemsBy(facts(Fu, Di, In, At, Sy), K, collRole(K, hookOf(At, G)), Ps)
+    requires c1Sym(Sy, At, G)
+  rule collItems(_, _, _) => itemsNone [owise]
+  rule itemsBy(_, _, roleUnit, .KorePatterns) => itemsOk(.List)
+  rule itemsBy(_, collSet, roleElem, `kore'Patterns`(E:KorePattern, .KorePatterns)) => itemsOk(ListItem(E))
+  rule itemsBy(_, collMap, roleElem, `kore'Patterns`(Kk:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns))) => itemsOk(ListItem(Kk))
+  rule itemsBy(Fa, K, roleConcat, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => itemsJoin(collItems(Fa, K, A), collItems(Fa, K, B))
+  rule itemsBy(_, _, _, _) => itemsNone [owise]
+  rule itemsJoin(itemsOk(L1), itemsOk(L2)) => itemsOk(L1 L2)
+  rule itemsJoin(_, _) => itemsNone [owise]
+  rule crossItems(Fa, itemsOk(L1), itemsOk(L2)) => crossAll(Fa, L1, L2)
+  rule crossItems(_, _, _) => kNoItems [owise]
 
   // M[K] (kk:t37-map-lookup-missing): the value of the pair whose key is one key with K; none where
   // every key is apart from K; an undecided pair's answer otherwise. R is the lookup's result sort.
