@@ -1,7 +1,7 @@
 id = "t451-collection-member-order"
 kind = "text"
 family = "collections"
-subject = "The order of Set2List, keys_list and values, the member Map:choice and Set:choice give at a collection of two or more, and whether values lists a value two keys share once or once per key: what the MAP, SET and COLLECTIONS modules state."
+subject = "The order of Set2List, keys_list and values, and the member Map:choice and Set:choice give at a collection of two or more: what the MAP, SET and COLLECTIONS modules state, with how many times keys_list lists a key and values a value two keys share."
 rests_on = ["kk:t34-collection-values"]
 
 [text]
@@ -12,11 +12,11 @@ kompile = "not-run"
 status = "unsettled"
 reason = """
 (1) What is stated. choice of a set or a map gives an arbitrarily chosen element or key of it, the same for the same collection, with no other guarantee (domains.md:799-801, 388-390). keys_list(M) holds all the keys of M and values(M) all its values (346, 362). Set2List(S) is a list whose set is S (1051-1053), in an arbitrary order, the same for equal sets (1055-1059), and has a value at every set (total, 1069). These are kk:t206-collection-order-choice's (1) and (2), restated here from the text. A Set or a Map is finite, and two terms of the same members (pairs) denote one collection, whatever the order they are written in (kk:t34-collection-values). So at a collection of one member, choice is that member.
-(2) The order. 1055-1059 says the conversion generates "some arbitrary ordering", which may be the natural ordering or may not, that two equal sets generate the same ordering, and that "no guarantee is otherwise provided"; 1059-1061 adds that adding an element "may" reorder those already in the set. No sentence orders keys_list or values, nor says how values is ordered against keys_list, nor whether keys_list repeats a key. No sentence says which member choice gives at a collection of two or more, nor ties it to a place in a list: (1) states only that it is a member, the same at every occurrence. So at Set2List(SetItem(1) SetItem(2)) the text admits ListItem(1) ListItem(2) and ListItem(2) ListItem(1) and names neither, and at choice(SetItem(1) SetItem(2)) it admits 1 and 2.
-(3) The multiplicity of values. "A List of all the values in a map" (362) does not say whether a value two keys share is listed once or once per key: at values((1 |-> 5) (2 |-> 5)) the text admits ListItem(5) and ListItem(5) ListItem(5) and names neither.
-(2) and (3) are kk:t206-collection-order-choice's (3) and (5), which that entry leaves to this one. choice of an empty collection is that entry's (4), and not this entry's point.
+(2) The order. 1055-1059 says the conversion generates "some arbitrary ordering", which may be the natural ordering or may not, that two equal sets generate the same ordering, and that "no guarantee is otherwise provided"; 1059-1061 adds that adding an element "may" reorder those already in the set. No sentence orders keys_list or values, nor says how values is ordered against keys_list. No sentence says which member choice gives at a collection of two or more, nor ties it to a place in a list: (1) states only that it is a member, the same at every occurrence. So at Set2List(SetItem(1) SetItem(2)) the text admits ListItem(1) ListItem(2) and ListItem(2) ListItem(1) and names neither, and at choice(SetItem(1) SetItem(2)) it admits 1 and 2.
+(3) The multiplicity, which the text fixes. A map is made of bindings: "Each key can be paired with an arbitrary value", and "Multiple bindings for the same key are not allowed" (223-225); size(M) is "the number of key/value pairs in a map" (370). keys_list(M) is a list of "all the keys in a Map" (346) and values(M) of "all the values in a map" (362), the keys and the values of its bindings. Each key has one binding, so keys_list lists each key once; each binding has its value, and two keys may be paired with one value, so values lists a value once per key that holds it, and its length is size(M): values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5), and (2) leaves only the order open, which here names one list. No sentence says that keys_list lists a key more than once, nor that values lists a value once however many keys hold it. That "all the values" does not by itself rule out a list of distinct values is no sentence that reads so, and a reading is admitted only where a K sentence reads that way or an implementation behaves that way (owner's rule, 2026-11-28; the behaviour is in the notes). So the readings values-once (each value once) and values-per-key (once per key, now every reading's claim) are struck, and rest no longer lists a key "once or more" or a shared value "once or once per key" (2026-11-28).
+(2) and (3) are kk:t206-collection-order-choice's (3) and (5), which that entry leaves to this one; (3) is answered here. choice of an empty collection is that entry's (4), and not this entry's point.
 (4) value-order. It takes as a hypothesis one total order on KItem, which the interpretation fixes once for every collection, and reads every point of (2) and (3) by it. It agrees with what is stated. The order depends on the members alone, and equal collections have the same members (kk:t34-collection-values), so choice gives the same member at the same collection and Set2List the same ordering at equal sets. keys_list lists every key, once, and values every key's value, so all the values. Set2List lists each member of S once, so its set is S. A finite set has an increasing listing, .List at .Set, so Set2List has a value at every set, as its total attribute asks, and a finite collection with a member has a least one, so choice has a member to give wherever (1) speaks. That adding an element "may" reorder the others (1059-1061) permits a reordering and asks for none; the increasing listing keeps the relative order of the others. "No guarantee is given that two different sets will return the same element" (799-801) withholds a promise and forbids no regularity: under value-order two sets with the same least member give the same element. It is a candidate the text leaves open: no sentence orders members, and 1055-1059 admits "the natural ordering you might assume" as one ordering the conversion may generate; value-order is such an ordering, taken for members of every sort and for every operation of (2) and (3) at once. No sentence excludes it either, since none asks two of the operations to disagree.
-(5) The other readings. least-first and greatest-first fix only choice and Set2List, at collections of integers: each holds under value-order where its order ranks the integers by their order, or by its reverse, and neither fixes keys_list, values or members that are not integers. values-per-key is value-order's answer at (3) alone, and values-once is the other candidate there. Each of these four fixes its points and leaves the others as rest leaves them; rest leaves every point of (2) and (3) open."""
+(5) The other readings. least-first and greatest-first fix only choice and Set2List, at collections of integers: each holds under value-order where its order ranks the integers by their order, or by its reverse, and neither fixes keys_list, values or members that are not integers. Each fixes its points and leaves the others as rest leaves them; rest leaves every point of (2) open, and reads 1055-1059's "no guarantee is otherwise provided" and 388-390's and 799-801's "arbitrarily chosen" as they are written. Every reading takes (3)'s multiplicity."""
 
 [[ruling.basis]]
 source = "domains"
@@ -50,6 +50,16 @@ quote = "You can get a `List` of all the values in a map in O(N) time."
 
 [[ruling.basis]]
 source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:223-225 (K 7.1.337)"
+quote = "The `Map` sort represents a generalized associative array. Each key can be paired with an arbitrary value, and can be used to reference its associated value. Multiple bindings for the same key are not allowed."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:370 (K 7.1.337)"
+quote = "You can get the number of key/value pairs in a map in O(1) time."
+
+[[ruling.basis]]
+source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1051-1053 (K 7.1.337)"
 quote = "Converting from a `Set` to a `List` and back will generate the same set."
 
@@ -67,38 +77,36 @@ value = "some"
 
 [[reading]]
 name = "least-first"
-statement = "choice of a collection of integers gives its least member, and Set2List lists the integers in increasing order: the natural ordering 1055-1059 names as one the conversion may generate. The order of keys_list and values, choice and Set2List at members that are not all integers, and the multiplicity of values are as rest leaves them."
+statement = "choice of a collection of integers gives its least member, and Set2List lists the integers in increasing order: the natural ordering 1055-1059 names as one the conversion may generate. The order of keys_list and values, and choice and Set2List at members that are not all integers, are as rest leaves them."
 answer = "choice(SetItem(1) SetItem(2)) is 1; Set2List(SetItem(1) SetItem(2)) is ListItem(1) ListItem(2)."
 consequence = "A consumer that lists and chooses by the integers' order computes this reading, which is one interpretation's and not the text's."
 value = "some"
 
 [[reading]]
 name = "greatest-first"
-statement = "choice of a collection of integers gives its greatest member, and Set2List lists the integers in decreasing order. The order of keys_list and values, choice and Set2List at members that are not all integers, and the multiplicity of values are as rest leaves them."
+statement = "choice of a collection of integers gives its greatest member, and Set2List lists the integers in decreasing order. The order of keys_list and values, and choice and Set2List at members that are not all integers, are as rest leaves them."
 answer = "choice(SetItem(1) SetItem(2)) is 2; Set2List(SetItem(1) SetItem(2)) is ListItem(2) ListItem(1)."
 consequence = "A consumer that lists and chooses against the integers' order computes this reading, which is one interpretation's and not the text's."
 value = "some"
 
 [[reading]]
-name = "values-per-key"
-statement = "values(M) lists the value of each key: a value two keys share is listed once per key. The order of Set2List, keys_list and values and the member choice gives are as rest leaves them."
-answer = "values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)."
-consequence = "The size of values(M) is the number of keys of M."
-value = "some"
-
-[[reading]]
-name = "values-once"
-statement = "values(M) lists each value of M once, however many keys share it. The order of Set2List, keys_list and values and the member choice gives are as rest leaves them."
-answer = "values((1 |-> 5) (2 |-> 5)) is ListItem(5)."
-consequence = "The size of values(M) is the number of distinct values of M."
-value = "some"
-
-[[reading]]
 name = "rest"
-statement = "The text does not choose at any point of this entry: in each interpretation choice of a collection with two or more members is one of its members, the same at every occurrence; Set2List, keys_list and values list in an order the interpretation gives, keys_list listing a key once or more; values lists a shared value once or once per key; and the text holds of these only what holds under every choice."
-answer = "choice(SetItem(1) SetItem(2)) is 1 or 2, the same at every occurrence; Set2List(SetItem(1) SetItem(2)) is ListItem(1) ListItem(2) or ListItem(2) ListItem(1); values((1 |-> 5) (2 |-> 5)) is ListItem(5) or ListItem(5) ListItem(5). In each interpretation each is the one that interpretation gives; the text names none of them."
-consequence = "A consumer may rely only on what (1) of the reason states: membership, the stability of choice per collection, Set2List's set, its value at every set and its equality at equal sets. An order, the member choice gives at two or more, or a count of a shared value it computes is one interpretation's, not the text's."
+statement = "The text does not choose at any point of (2): in each interpretation choice of a collection with two or more members is one of its members, the same at every occurrence; Set2List, keys_list and values list in an order the interpretation gives, keys_list each key once and values each key's value once, as (3) states; and the text holds of these only what holds under every choice."
+answer = "choice(SetItem(1) SetItem(2)) is 1 or 2, the same at every occurrence; Set2List(SetItem(1) SetItem(2)) is ListItem(1) ListItem(2) or ListItem(2) ListItem(1); values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5). In each interpretation each is the one that interpretation gives; the text names none of the orders."
+consequence = "A consumer may rely only on what (1) and (3) of the reason state: membership, the stability of choice per collection, Set2List's set, its value at every set and its equality at equal sets, and keys_list and values listing one entry per key. An order, or the member choice gives at two or more, it computes is one interpretation's, not the text's."
 value = "some"
+
+[[note]]
+implementation = "llvm"
+text = "K 7.1.337's runtime (llvm-backend runtime/collections/maps.cpp:96-114, hook_MAP_keys_list and hook_MAP_values) pushes, for each binding of the map in its iteration order, the key, or the value: one entry per key, a shared value once per key that holds it. No implementation read lists a value once however many keys hold it, nor a key twice."
+
+[[note]]
+implementation = "haskell"
+text = "K 7.1.337's Haskell backend lists one value per binding: booster/library/Booster/Builtin/MAP.hs:222-226 (mapValuesHook, map snd pairs) and kore/src/Kore/Builtin/Map.hs:497-502 (evalValues, HashMap.elems)."
+
+[[note]]
+implementation = "kore.k"
+text = "values-once, struck 2026-11-28 (no K sentence reads it, no implementation behaves so), is worth keeping only as a probe mutant of native/kore.k: a values that lists each distinct value once, killed by a control at values((1 |-> 5) (2 |-> 5)) whose end is ListItem(5) ListItem(5). It can be built once COLLSLICE gives kore.k a rule that computes MAP.values (today no hook of this entry passes h1Sym, native/READINGS-BASELINE.toml); it is no reading and takes no reading id."
 
 [default]
 parameter = "collection-member-order"

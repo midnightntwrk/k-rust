@@ -1399,12 +1399,21 @@ fn generalizations(
 /// argument replaced by its value, evaluates to itself where it gets an instance-normal token.
 /// The judged instance's own equation usually reaches that term, so a token on it is rare; where
 /// the scan mints one, the term must be a normal form. An undecided evaluation judges nothing.
+///
+/// The tokens judged are the ones a run mints, so the scan is asked in the default reading
+/// mode, the run's. Where an equation's left-hand side is told apart from such an instance only
+/// by `overload-equal`'s distinctness at uncovered arguments (`len(consE(E, L))` against
+/// `len(inj(nilN))`), the scan takes the policy's pick: `overload-equal` at a family closed
+/// under meets, which the oracle's model (the term model modulo the overload axioms) satisfies
+/// there, and nothing elsewhere. Outside a run the same separation withholds and the scan mints
+/// no token, so a token wrongly minted for another reason would go unjudged.
 fn valued_instance_tokens(
     label: &str,
     backend: &BackendDefinition,
     run: &Run,
     tally: &mut AxiomTally,
 ) {
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let mut seen = BTreeSet::new();
     for instance in &run.judged {
         let TermKind::Application {
