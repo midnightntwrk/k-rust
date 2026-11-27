@@ -1,5 +1,6 @@
 id = "t162-seqstrict-order"
 kind = "text"
+family = "frontend"
 subject = "The attribute seqstrict on +: the heating rule of a later argument requires the earlier ones to be results."
 retro = ["S2"]
 origin = "kcore-spec fixture c3-seqstrict-order"

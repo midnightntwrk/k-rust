@@ -1,5 +1,6 @@
 id = "t237-hook-eq-owed"
 kind = "text"
+family = "equations"
 subject = "Equations of the text's own for two symbols of the INT module whose values the module states: X +Int 0 => X with no attribute, and X *Int 1 => X [simplification]. What each states, whether the attribute changes it, and how the sentences stand against the values the module gives."
 origin = "kcore-spec fixture c3-hook-eq-lib (its rule), and a simplification rule"
 rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t91-set-variable-lemmas", "kk:t193-hook-eq-user", "kk:t217-simp-ens", "kk:t405-hook-attribute"]

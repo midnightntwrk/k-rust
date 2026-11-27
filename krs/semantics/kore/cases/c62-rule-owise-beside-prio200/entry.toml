@@ -1,5 +1,6 @@
 id = "c62-rule-owise-beside-prio200"
 kind = "case"
+family = "priority"
 subject = "An [owise] rewrite rule beside a rewrite rule of priority 200: the two are of one priority, so neither is tried first and a(1) has two successors."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t06-final-configuration", "kk:t248-owise-beside-prio200", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
 

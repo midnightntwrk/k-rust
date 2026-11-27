@@ -1,5 +1,6 @@
 id = "t315-eq-rhs-not-ceil-and"
 kind = "text"
+family = "connectives"
 subject = "A function equation whose right side is X #And #Not(#Ceil(f(X) #And g(X))), f and g partial (f(X) => X requires X >Int 0, g(X) => 0 -Int X requires X <Int 5): what it states of h."
 origin = "kcore-spec fixture e3-ml-eq-rhs-not-ceil-and"
 rests_on = ["kk:t11-eq-applies", "kk:t128-eq-rhs-bottom"]

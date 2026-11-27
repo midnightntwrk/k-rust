@@ -1,5 +1,6 @@
 id = "t422-two-priority-attributes-one-number"
 kind = "text"
+family = "priority"
 subject = "A hand-written KORE text whose rewrite axiom a => b carries two priority attributes that state one number, priority{}(\"40\") and priority{}(\"040\"), beside a => c with no priority attribute, over three constants each stated to denote one element, no two the same: the end of the run from a. The control of kk:t410-two-priority-attributes, whose text is this one with priority{}(\"60\") as the second attribute."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration"]
 

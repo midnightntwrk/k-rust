@@ -1,5 +1,6 @@
 id = "t360-rangemap-pattern-rejected"
 kind = "text"
+family = "validity"
 subject = "A RangeMap pattern that binds variables in a rewrite rule's left side, m(([A, B) r|-> V) Rest) => V: whether the K text has a KORE text."
 origin = "kcore-spec fixture e6-rangemap-pattern"
 

@@ -1,5 +1,6 @@
 id = "t129-setvar-owise"
 kind = "text"
+family = "connectives"
 subject = "A function equation over a set variable named twice, f(@S, @S) => one(), beside f(_, _) => two() [owise]: what the two sentences state."
 retro = ["M8"]
 origin = "kcore-spec fixture e3-setvar-owise"

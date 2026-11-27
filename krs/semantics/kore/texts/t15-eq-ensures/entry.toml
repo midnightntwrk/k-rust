@@ -1,5 +1,6 @@
 id = "t15-eq-ensures"
 kind = "text"
+family = "equations"
 subject = "An equation with an ensures, f(X) => X ensures X >Int 0, beside f(_) => 0 [owise]: what the ensures does to the equation's value, and whether the [owise] equation applies where the ensures is false."
 rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t05-rule-ensures-result"]
 

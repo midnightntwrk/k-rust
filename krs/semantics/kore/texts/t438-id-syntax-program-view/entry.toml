@@ -1,5 +1,6 @@
 id = "t438-id-syntax-program-view"
 kind = "text"
+family = "tokens"
 subject = '''Which of K's lexemes are in the program parser of a main syntax module whose imports reach ID-SYNTAX, whose sort Id declares no regular expression, directly or through DOMAINS-SYNTAX: whether the program parser holds ID-SYNTAX-PROGRAM-PARSING, and with it BUILTIN-ID-TOKENS's #LowerId and #UpperId at prec(2), though no module imports them. The text's main syntax module imports DOMAINS-SYNTAX and declares Name ::= r"[a-z]+" [token, prec(1)], and its program sort Pgm ::= id(Id) | name(Name) observes how the lower-case name abc lexes.'''
 rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex", "kk:t437-lexemes-in-rule-view"]
 

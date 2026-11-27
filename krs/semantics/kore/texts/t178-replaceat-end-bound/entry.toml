@@ -1,5 +1,6 @@
 id = "t178-replaceat-end-bound"
 kind = "text"
+family = "strings"
 subject = 'replaceAtBytes(dest, index, src) where index + N equals the length of dest, N the length of src: here replaceAtBytes(b"abcd", 2, b"XY").'
 retro = ["BY2"]
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]

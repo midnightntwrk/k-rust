@@ -1,5 +1,6 @@
 id = "t364-eq-rhs-question-var-rejected"
 kind = "text"
+family = "validity"
 subject = "A ? variable alone on a function equation's right side, named by the equation's ensures, h(X) => ?Z ensures ?Z *Int 2 ==Int X: whether the K text has a KORE text, and what the manual says the form means."
 origin = "kcore-spec fixture e3-eq-exists-int"
 

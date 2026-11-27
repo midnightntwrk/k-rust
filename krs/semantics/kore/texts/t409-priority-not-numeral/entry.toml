@@ -1,5 +1,6 @@
 id = "t409-priority-not-numeral"
 kind = "text"
+family = "priority"
 subject = "A rule whose priority attribute's argument is no non-negative decimal numeral, here priority(-1), beside a rule with no priority attribute: what number the rule has, and so which rule steps a(n). The point kk:t02-step-successors [ruling.kore] (1) leaves open for every priority{}(\"N\") whose N is not digits only (\"-1\", \"+5\", \"x1\", \"\"), and for a priority attribute with no argument, several, or one that is no string literal. Since 2026-11-25 the form covers equation axioms too, whose number kk:t12-eq-priority-owise [ruling.kore] reads as kk:t02-step-successors [ruling.kore] (1) reads a rule's (reason (6))."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
 

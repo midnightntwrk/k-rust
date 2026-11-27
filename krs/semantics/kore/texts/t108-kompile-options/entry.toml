@@ -1,5 +1,6 @@
 id = "t108-kompile-options"
 kind = "text"
+family = "frontend"
 subject = "kompile's options that change the KORE text it writes (--backend llvm, --hook-namespaces, --md-selector, --enable-kore-antileft): whether an option is part of what the K text states."
 retro = ["T3"]
 origin = "kcore-spec fixture e8-ref"

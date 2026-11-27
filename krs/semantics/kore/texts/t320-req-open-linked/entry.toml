@@ -1,5 +1,6 @@
 id = "t320-req-open-linked"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule a() => b(X) requires X ==Int 2 *Int H [unboundVariables(X, H)]: a variable of the requires that no side binds (H), linked by the requires to a variable of the right side that the left side does not bind (X). What the rule states of a()."
 origin = "kcore-spec fixture e2-open-linked"
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors"]

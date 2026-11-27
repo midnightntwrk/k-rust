@@ -1,5 +1,6 @@
 id = "t426-eq-owise-beside-numbered-sibling"
 kind = "text"
+family = "priority"
 subject = "An equation axiom with owise{}() beside an equation axiom of the same function with priority{}(\"250\"), each premise its argument pattern alone, so that both state a value of f(a): how the marks rank the two at the KORE level, and so the end of the run from d. Where an owise equation ranks against a numbered sibling is ruled at the K level (kk:t12-eq-priority-owise, kk:t248-owise-beside-prio200, kk:t211-eq-owise-prio250); this entry rules the KORE-level point beneath it, by kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations. The text is hand-written KORE."
 rests_on = ["kk:t02-step-successors", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t211-eq-owise-prio250", "kk:t216-simp-owise", "kk:t217-simp-ens", "kk:t248-owise-beside-prio200"]
 

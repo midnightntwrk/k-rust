@@ -1,5 +1,6 @@
 id = "t305-floor-forall-in-rules"
 kind = "text"
+family = "connectives"
 subject = "#Floor and #Forall at a term position of a rewrite rule's side: #Floor of an Int variable and of a Bool variable on a right side (gi(X) => gi(#Floor(X)), gb(B) => gb(#Floor(B))), of a Bool variable and of true #Or false on a left side (lb(#Floor(_:Bool)) => done, lo(#Floor(true #Or false)) => done), #Forall Y:Int. Y on a left side and on a right side (li, ri), and #Forall Y:Exp. Y on a left side (c(#Forall Y:Exp. Y) => a()). What each rule states."
 origin = "kcore-spec fixtures e3-ml-rule-rhs-floor (both rules), e3-ml-rule-lhs-floor, e3-ml-rule-lhs-floor-or, e3-ml-rule-lhs-forall, e3-ml-rule-rhs-forall and e3-ml-rule-lhs-forall-exp, each rule on a head of its own"
 rests_on = ["kk:t02-step-successors", "kk:t10-fn-innermost", "kk:t124-rule-lhs-top", "kk:t127-rule-rhs-bottom", "kk:t228-ctor-distinct", "kk:t233-rule-conn-cut", "kk:t235-req-not-term"]

@@ -1,5 +1,6 @@
 id = "t34-collection-values"
 kind = "text"
+family = "collections"
 subject = "What a value of Map, Set and List is, as built from each sort's unit, element and concatenation: when two such terms denote one value, and that _List_ is defined everywhere."
 
 [text]

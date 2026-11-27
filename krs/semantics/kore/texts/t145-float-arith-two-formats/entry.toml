@@ -1,5 +1,6 @@
 id = "t145-float-arith-two-formats"
 kind = "text"
+family = "float"
 subject = "Float arithmetic on two operands of different formats: 1.0f +Float 1.0."
 retro = ["FL5"]
 rests_on = ["kk:t140-float-ieee-references"]

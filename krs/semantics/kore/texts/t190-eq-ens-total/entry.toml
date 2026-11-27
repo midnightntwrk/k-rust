@@ -1,5 +1,6 @@
 id = "t190-eq-ens-total"
 kind = "text"
+family = "equations"
 subject = "A function declared total whose one equation has an ensures false at some arguments: f(X) => X ensures X >=Int 0. What the text states of f at a negative argument."
 retro = ["F3"]
 origin = "kcore-spec fixture c3-eq-ens-total"

@@ -1,5 +1,6 @@
 id = "t240-rat-ceil-div"
 kind = "text"
+family = "integers"
 subject = "A text importing RAT: the module's [simplification] sentence #Ceil(@R1 /Rat @R2) => {(@R2 =/=Rat 0) #Equals true} #And #Ceil(@R1) #And #Ceil(@R2), beside the four equations of /Rat. What the sentence states of a quotient by 0, of a quotient by a pair whose first component is 0, and at a set of two divisors."
 origin = "kcore-spec fixture e6-param-rat (its import of RAT)"
 rests_on = ["kk:t91-set-variable-lemmas", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t32-keq-ite", "kk:t217-simp-ens", "kk:t239-rat-makerat-overlap"]

@@ -1,5 +1,6 @@
 id = "t217-simp-ens"
 kind = "text"
+family = "equations"
 subject = "A simplification with an ensures, f(f(X)) => f(X) ensures X >=Int 0, beside the equation f(X) => X of priority 40: what the text states of f(f(x)) at x < 0, where the ensures is false and the left side has a value."
 retro = ["P8"]
 origin = "kcore-spec fixture c3-simp-ens"

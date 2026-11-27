@@ -1,5 +1,6 @@
 id = "t241-kitem-nojunk-sort-left-out"
 kind = "text"
+family = "sorts"
 subject = "A text holding two declared sorts that no production of it puts below KItem: KBott, which it gets by importing SORT-KBOTT and which has no production, and the token sort #Tok, taken by the constructor tok. What the K text states of the two below KItem, and what KItem's no-junk axiom states of them when the kompiled text writes neither a subsort axiom of them into KItem nor a disjunct for them, while it applies inj{KBott, KItem} and inj{#Tok, KItem}."
 origin = "kcore-spec fixtures e6-mod-sort-kbott and e3-hash-sort"
 rests_on = ["kk:t192-sort-no-constructor", "kk:t232-sort-above-k"]

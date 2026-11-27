@@ -1,5 +1,6 @@
 id = "t236-cond-and-under-app"
 kind = "text"
+family = "connectives"
 subject = "A conjunction #And of two Int terms under a function application in a requires: go(X, Y) => done requires f(X #And Y) ==Int 0, with f(X) => X -Int 1. Where the condition holds."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t123-req-and", "kk:t233-rule-conn-cut"]
 

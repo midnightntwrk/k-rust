@@ -1,5 +1,6 @@
 id = "t447-replaceat-memset-negative-start"
 kind = "text"
+family = "strings"
 subject = 'replaceAtBytes(dest, index, src) and memsetBytes(dest, index, count, v) at a negative index whose end, index + N (N the length of src) or index + count, is a valid index of dest, memsetBytes at any v: here replaceAtBytes(b"abcde", -1, b"XY"), memsetBytes(b"abcde", -1, 2, 0) and memsetBytes(b"abcde", -1, 2, 200). Neither symbol is total.'
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]
 

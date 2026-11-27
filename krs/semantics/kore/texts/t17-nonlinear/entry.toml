@@ -1,5 +1,6 @@
 id = "t17-nonlinear"
 kind = "text"
+family = "steps"
 subject = "A variable seen twice in an equation's left side, same(X, X) => 1, beside same(_, _) => 0 [owise]: at which arguments the first equation applies."
 rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
 

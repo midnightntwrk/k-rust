@@ -1,5 +1,6 @@
 id = "t298-inj-triangle-chains"
 kind = "text"
+family = "sorts"
 subject = "The KORE prelude's injection triangle, axiom {S1, S2, S3, R} inj{S2,S3}(inj{S1,S2}(T)) = inj{S1,S3}(T) with the attribute simplification{}() (module INJ), which every text holds. At which sort instances does a text's theory hold it: at every instance, only at the subsort chains S1 < S2 < S3, or at none (a claim)?"
 rests_on = ["kk:t217-simp-ens"]
 

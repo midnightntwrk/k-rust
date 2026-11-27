@@ -1,5 +1,6 @@
 id = "c02-rule-prio"
 kind = "case"
+family = "priority"
 subject = "Rewrite rules of several priorities: a rule whose requires fails does not block a larger priority; one that applies does; an [owise] rule applies only where nothing else does."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t06-final-configuration", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

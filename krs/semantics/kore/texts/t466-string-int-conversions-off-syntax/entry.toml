@@ -1,5 +1,6 @@
 id = "t466-string-int-conversions-off-syntax"
 kind = "text"
+family = "strings"
 subject = '''String2Int, Base2String and String2Base, none of them total, off what their prose describes: String2Int of a string that is no string of INT's syntax, here String2Int("abc"), String2Int(""), String2Int(" 7") and String2Int("7.0"); Base2String at a radix outside 2 to 36, here Base2String(5, 1) and Base2String(5, 37), and at a negative integer, here Base2String(-5, 2); String2Base of a string holding a character that is no digit of the radix, here String2Base("12", 2), String2Base("g", 16) and String2Base("", 10). Beside them, two points of the strings written: the letter case of Base2String, which the prose leaves to the implementation with a consistency clause, and whether Int2String (total) and Base2String write leading zeros, here Int2String(7) and Base2String(5, 2). String2Base's sign and its radix outside 2 to 36 are kk:t173-string2base-sign's points, not this entry's.'''
 rests_on = ["kk:t405-hook-attribute"]
 

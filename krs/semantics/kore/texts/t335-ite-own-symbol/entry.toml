@@ -1,5 +1,6 @@
 id = "t335-ite-own-symbol"
 kind = "text"
+family = "attributes"
 subject = "A sort-parametric function of the text's own, pick(Bool, S, S), declared under the identifier ite with no hook, in a definition that does not import K-EQUAL, with the one equation pick(true, X:Foo, _:Foo) => X: whether the symbol is K's conditional #if #then #else #fi, and what the text states of pick at Foo. The same text without the equation (fixture rdr-ite-own) and the declaration at two sort parameters (kk:t338-ite-own-two-sort) are the same point."
 origin = "kcore-spec fixtures rdr-ite-own-eq (this text) and rdr-ite-own (this text without the equation pick(true, X:Foo, _:Foo) => X)"
 rests_on = ["kk:t11-eq-applies", "kk:t194-registry-symbol-name"]

@@ -1,5 +1,6 @@
 id = "t207-hook-result-sort"
 kind = "text"
+family = "collections"
 subject = "A symbol declared with a library hook name at a sort other than the library's: the unit, element and concatenation of a cell collection, declared with the MAP or SET hooks at the collection's own sort, and a production of the text's own hooked at a sort whose element takes other sorts than the library's. Whether its value is of its declared result sort, whether K's text gives it the hooked operation there, and which element it is where K's texts disagree or say nothing."
 retro = ["H9"]
 rests_on = ["kk:t405-hook-attribute", "kk:t297-prose-against-sentence"]

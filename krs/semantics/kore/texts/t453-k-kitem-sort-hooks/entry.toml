@@ -1,5 +1,6 @@
 id = "t453-k-kitem-sort-hooks"
 kind = "text"
+family = "kequal"
 subject = "The sort hooks K.K and K.KItem, which kast.md declares on the built-in sorts K and KItem (kast.md:27, 38) and which kk:t405-hook-attribute (D) does not rule: what they state, and how a sort of a KORE text passes kk:t405-hook-attribute [ruling.kore] (2)'s test at K and KItem, by that sort hook attribute or by the sort's name SortK{} or SortKItem{}, as that test writes it. KEQUAL.eq and KEQUAL.ne take K arguments there; LIST.get, MAP.lookup and the collections' elements take or give KItem."
 rests_on = ["kk:t405-hook-attribute"]
 

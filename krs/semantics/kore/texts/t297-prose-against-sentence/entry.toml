@@ -1,5 +1,6 @@
 id = "t297-prose-against-sentence"
 kind = "text"
+family = "collections"
 subject = "Two places where K's prose stands against a sentence of its text. In SET, the prose calls the sets nilpotent (domains.md:705-709), while _Set_ carries idem, from which an idempotence sentence S S = S is generated. In RAT, a comment states an invariant of < I , J >Rat (rat.md:99), while the pair is a constructor and the module's equations hold at every pair. What the text states at each, which readings there are, and whether one order of prose and sentence decides both."
 rests_on = ["kk:t34-collection-values", "kk:t35-set-concat-overlap", "kk:t228-ctor-distinct", "kk:t239-rat-makerat-overlap", "kk:t242-rat-minmax-overlap"]
 

@@ -1,5 +1,6 @@
 id = "t90-float-literal-forms"
 kind = "text"
+family = "float"
 subject = "The strings a domain value of sort Float holds: the literals of FLOAT-SYNTAX's three productions, what each denotes, and the strings outside every production (+.5, -.5, +NaN, 1.0p24)."
 rests_on = ["kk:t471-float2string-spelling"]
 

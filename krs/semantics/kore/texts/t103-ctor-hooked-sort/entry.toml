@@ -1,5 +1,6 @@
 id = "t103-ctor-hooked-sort"
 kind = "text"
+family = "validity"
 subject = "A constructor production of the hooked token sort Int: whether the frontend delivers a KORE text."
 retro = ["A2"]
 origin = "kcore-spec fixture e2-open-int"

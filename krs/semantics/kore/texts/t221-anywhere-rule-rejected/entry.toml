@@ -1,5 +1,6 @@
 id = "t221-anywhere-rule-rejected"
 kind = "text"
+family = "validity"
 subject = "The attribute anywhere on a rule of constructors, a(X) => b(X) [anywhere]: what the manual says it means, and whether kompile, for the target this catalogue builds, writes a KORE text."
 retro = ["R5"]
 origin = "kcore-spec fixture e2-anywhere"

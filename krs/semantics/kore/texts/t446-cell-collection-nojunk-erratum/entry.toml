@@ -1,5 +1,6 @@
 id = "t446-cell-collection-nojunk-erratum"
 kind = "text"
+family = "collections"
 subject = "The no-junk sentence a compiler writes at the sort Y of a cell collection of type Set or Map, \\or{Y}(\\exists{Y}(c:C, inj{C,Y}(c)), \\bottom{Y}()) with C the sort of the collection's instance cell, as for the collection this declaration makes (multiplicity=\"*\", type=\"Map\"): whether K's text states that every element of Y is the injection of one instance, and the sentence's exact form as a compiler erratum."
 rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values", "kk:t261-cell-nojunk-finite", "kk:t399-inj-coherence-convention", "kk:t241-kitem-nojunk-sort-left-out"]
 

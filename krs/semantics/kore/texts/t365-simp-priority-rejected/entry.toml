@@ -1,5 +1,6 @@
 id = "t365-simp-priority-rejected"
 kind = "text"
+family = "validity"
 subject = "A simplification carrying the priority attribute, f(f(X)) => f(X) [simplification, priority(10)]: whether the K text has a KORE text."
 origin = "kcore-spec fixture e2-simp-priority"
 

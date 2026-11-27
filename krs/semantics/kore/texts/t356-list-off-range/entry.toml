@@ -1,5 +1,6 @@
 id = "t356-list-off-range"
 kind = "text"
+family = "collections"
 subject = "LIST's operations off the indices their prose describes: range(L, a, b) with a < 0, b < 0 or a + b > size(L), L[i] off the list, L[i <- v] at an index off the list (a negative one included), makeList(n, v) with n < 0, updateList(dest, index, src) with index < 0 or index + size(src) > size(dest), and fillList(L, index, length, v) with index < 0 or index + length > size(L). Here at L = ListItem(1) ListItem(2): range(L, 1, 2), range(L, -1, 0), L[2], L[-3], L[-1 <- 9], L[2 <- 9], makeList(-1, 0), updateList(L, 1, ListItem(8) ListItem(9)), updateList(L, -1, ListItem(8)), updateList(L, -3, ListItem(8)), fillList(L, 1, 2, 0), fillList(L, -1, 1, 0) and fillList(L, -3, 1, 0). None of the six symbols is total."
 rests_on = ["kk:t405-hook-attribute"]
 

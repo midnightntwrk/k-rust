@@ -1,5 +1,6 @@
 id = "t194-registry-symbol-name"
 kind = "text"
+family = "attributes"
 subject = "A constructor of a sort of the text's own declared under the symbol name of INT's _+Int_, with no module of INT imported: what the symbol is, and what the rule go(z +Int z) => done() states."
 retro = ["F7"]
 origin = "kcore-spec fixture e2-registry-symbol-name"

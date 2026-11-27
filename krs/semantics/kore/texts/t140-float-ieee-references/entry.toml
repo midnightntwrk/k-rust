@@ -1,5 +1,6 @@
 id = "t140-float-ieee-references"
 kind = "text"
+family = "float"
 subject = "Which mentions of IEEE 754 in the FLOAT section of domains.md state a value, and what an smt-hook attribute states."
 rests_on = ["kk:t237-hook-eq-owed", "kk:t31-int-division", "kk:t141-float-thin-formats", "kk:t203-int-powmod"]
 retro = ["FL1"]

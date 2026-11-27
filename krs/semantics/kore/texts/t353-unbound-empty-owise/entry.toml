@@ -1,5 +1,6 @@
 id = "t353-unbound-empty-owise"
 kind = "text"
+family = "connectives"
 subject = "An equation at 0 whose right side holds a variable of a sort with no constructor, allowed by unboundVariables, beside an [owise] equation: syntax Empty, T ::= a | g(Empty), f(Int) [function], f(0) => g(Y:Empty) [unboundVariables(Y)] and f(_) => a [owise]. What the text states of f(0), of f at other integers, and of Empty."
 origin = "kcore-spec fixture e2-clause-rhs-empty-owise"
 rests_on = ["kk:t191-eq-rhs-unbound-var", "kk:t192-sort-no-constructor", "kk:t228-ctor-distinct", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]

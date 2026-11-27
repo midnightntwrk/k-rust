@@ -1,5 +1,6 @@
 id = "t439-kompiled-start"
 kind = "text"
+family = "steps"
 subject = "The start of a run of a kompiled case: given its pgm.kore P, a pattern of the sort S of $PGM's cast, which pattern of the written KORE text the run starts from; whether it is the application of the symbol the definition attribute topCellInitializer names or the constructor pattern that symbol's equations give; what holds where the definition writes no $PGM, or other configuration variables beside it; what each cell holds where the declared configuration holds several cells beside <k>, at its top level or inside a declared cell, each given its value statically or by $PGM; and what the cell <generatedCounter>, which K adds to every configuration, holds at the start."
 rests_on = ["kk:t02-step-successors", "kk:t07-undefined-initial-term", "kk:t225-pgm-outside-k", "kk:t231-generated-symbol-definition", "kk:t265-config-variable-input", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t37-map-lookup-missing", "kk:t399-inj-coherence-convention", "kk:t405-hook-attribute", "kk:t440-hookless-token-dv"]
 

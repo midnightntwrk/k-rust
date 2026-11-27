@@ -1,5 +1,6 @@
 id = "t246-owise-prio200-agree"
 kind = "text"
+family = "priority"
 subject = "A rule that carries both owise and priority(200), a function equation or a rewrite rule alike, where the two marks state the same number: what its priority is, beside rules of smaller priority."
 retro = ["P4", "P5"]
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]

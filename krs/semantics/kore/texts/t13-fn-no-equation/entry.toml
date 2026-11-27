@@ -1,5 +1,6 @@
 id = "t13-fn-no-equation"
 kind = "text"
+family = "equations"
 subject = "A function applied at arguments where no equation applies: g(1), where g has the one equation g(0) => 1. What the text states of the application there. Since 2026-11-25 the point also stands where equations apply and fix no value: an equation whose right side is its own application, f(0) => f(0), a cycle of equations whose right sides are each the next application, and a chain of them with no end (reason (6), [ruling.kore])."
 retro = ["F1"]
 rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute"]

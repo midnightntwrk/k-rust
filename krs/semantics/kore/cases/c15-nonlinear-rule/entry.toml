@@ -1,5 +1,6 @@
 id = "c15-nonlinear-rule"
 kind = "case"
+family = "steps"
 subject = "A variable seen twice in a rule's left side: the rule does not apply to distinct values."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t06-final-configuration", "kk:t17-nonlinear", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

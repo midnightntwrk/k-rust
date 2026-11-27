@@ -1,5 +1,6 @@
 id = "t124-rule-lhs-top"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose left side holds #Top under a constructor, c(#Top) => a(): what #Top at a term position states."
 retro = ["M4"]
 origin = "kcore-spec fixture e3-ml-rule-lhs-top"

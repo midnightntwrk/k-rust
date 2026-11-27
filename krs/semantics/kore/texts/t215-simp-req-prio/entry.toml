@@ -1,5 +1,6 @@
 id = "t215-simp-req-prio"
 kind = "text"
+family = "equations"
 subject = "A simplification with a requires, f(f(X)) => f(X) requires X >Int 0, beside an equation of priority 40, f(X) => X: what the simplification states, and whether it takes part in the priority order."
 retro = ["P8"]
 origin = "kcore-spec fixture c3-simp-req"

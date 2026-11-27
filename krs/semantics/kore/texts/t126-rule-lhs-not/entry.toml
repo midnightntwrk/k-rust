@@ -1,5 +1,6 @@
 id = "t126-rule-lhs-not"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose left side holds #Not(a()) under a constructor, c(#Not(a())) => a(); kompile writes it as c(#Not(a() #as _Gen0)) => _Gen0, with a variable the K text does not hold."
 retro = ["M6"]
 origin = "kcore-spec fixture e3-ml-rule-lhs-not"

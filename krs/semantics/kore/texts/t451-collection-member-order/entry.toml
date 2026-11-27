@@ -1,5 +1,6 @@
 id = "t451-collection-member-order"
 kind = "text"
+family = "collections"
 subject = "The order of Set2List, keys_list and values, the member Map:choice and Set:choice give at a collection of two or more, and whether values lists a value two keys share once or once per key: what the MAP, SET and COLLECTIONS modules state."
 rests_on = ["kk:t34-collection-values"]
 

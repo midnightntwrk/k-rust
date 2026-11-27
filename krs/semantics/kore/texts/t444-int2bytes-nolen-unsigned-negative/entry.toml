@@ -1,5 +1,6 @@
 id = "t444-int2bytes-nolen-unsigned-negative"
 kind = "text"
+family = "strings"
 subject = "The second variant of Int2Bytes, Int2Bytes(Int, Endianness, Signedness) (symbol Int2BytesNoLen, total, no hook), at a negative integer with Unsigned, here Int2Bytes(-1, BE, Unsigned): its prose gives the Bytes that converts back to the integer by Bytes2Int, and no Bytes read unsigned is negative. The reason also states the settled neighbours: 0, Unsigned at a positive integer, and Signed at every integer."
 rests_on = ["kk:t14-total-no-equation", "kk:t180-int2bytes-length"]
 

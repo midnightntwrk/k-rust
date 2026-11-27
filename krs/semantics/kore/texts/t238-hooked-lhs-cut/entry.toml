@@ -1,5 +1,6 @@
 id = "t238-hooked-lhs-cut"
 kind = "text"
+family = "collections"
 subject = "List:set (hook LIST.update) in a rewrite rule's left side: <list> _ [ I <- J ] </list>, whose list argument nothing else holds (K's regression text list-set), and <list> L [ I <- J ] </list> with L, I and J bound in the k cell. Where each rule applies, and what the written sentences leave open."
 origin = "K 7.1.337 regression text pyk/regression-new/list-set/test.k, with a second rule"
 rests_on = ["kk:t02-step-successors", "kk:t10-fn-innermost", "kk:t34-collection-values", "kk:t233-rule-conn-cut"]

@@ -1,5 +1,6 @@
 id = "t493-injective-attribute-alone"
 kind = "text"
+family = "attributes"
 subject = "The attribute injective on a KORE symbol of which no sentence of the text states the injectivity, as on the anywhere symbol Lblidx of kk:t491-anywhere-production-value's kompiled text: whether the attribute by itself states that the symbol's applications at different arguments share no element; and what a text means where sentences send two applications at provably different arguments to one element."
 rests_on = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t100-ctor-unit"]
 

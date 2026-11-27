@@ -1,5 +1,6 @@
 id = "t460-memset-negative-count"
 kind = "text"
+family = "strings"
 subject = 'memsetBytes(dest, index, count, v) with count < 0, at any index and any v, whether index + count is a valid index or not: here memsetBytes(b"abcd", 2, -1, 0), whose end 1 is a valid index, memsetBytes(b"abcd", 0, -1, 0), whose end -1 is not, and memsetBytes(b"abcd", 2, -1, 200). memsetBytes is not total.'
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute", "kk:t449-memset-end-bound"]
 

@@ -1,5 +1,6 @@
 id = "c34-cells-several"
 kind = "case"
+family = "steps"
 subject = "Several cells: rules that read and rewrite cells besides <k> in one step, a requires over a cell the rule rewrites, a cell a rule matches without rewriting it, the cells a rule does not mention kept, and the initial values the configuration declares for the cells besides <k>."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t18-as-pattern", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

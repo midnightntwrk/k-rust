@@ -1,5 +1,6 @@
 id = "t220-rule-total-rejected"
 kind = "text"
+family = "validity"
 subject = "The attribute total on a rewrite rule: whether the K text has a KORE text."
 retro = ["R4"]
 origin = "kcore-spec fixture c3-rule-total"

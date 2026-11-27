@@ -1,5 +1,6 @@
 id = "t330-ovl-fun-ctor"
 kind = "text"
+family = "sorts"
 subject = "A constructor production overloading a function production: plus at Exp (a constructor) over plus at Int (a function with plusInt(I1, I2) => I1 +Int I2), and cap at Gas (a constructor) over cap at N (a total function with result Gas and cap(z) => inf). Whether the overload restriction makes the constructor's term at injected arguments the function's value, and how that stands with the constructor's own sentences."
 origin = "kcore-spec fixtures e5-ovl-fun (the plus productions) and e5-ovl-fun-keep (the cap productions), joined in one module"
 rests_on = ["kk:t197-overload-ctor", "kk:t228-ctor-distinct", "kk:t16-match-inj", "kk:t11-eq-applies"]

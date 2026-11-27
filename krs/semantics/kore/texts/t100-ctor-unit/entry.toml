@@ -1,5 +1,6 @@
 id = "t100-ctor-unit"
 kind = "text"
+family = "attributes"
 subject = "A constructor production with unit(.E) and no assoc: what the K text says of the unit, and what the sentences kompile writes state of it."
 retro = ["A1"]
 origin = "kcore-spec fixture c3-ctor-unit"

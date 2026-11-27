@@ -1,5 +1,6 @@
 id = "t450-memset-value-range"
 kind = "text"
+family = "strings"
 subject = 'memsetBytes(dest, index, count, v) with v outside -128 to 127 at a run the description names, 0 <= index, count >= 1 and index + count at most the length L of dest: here memsetBytes(b"abcd", 0, 1, 200) and memsetBytes(b"abcd", 0, 1, -129). memsetBytes is not total.'
 rests_on = ["kk:t177-bytes-valid-index", "kk:t180-int2bytes-length", "kk:t405-hook-attribute", "kk:t449-memset-end-bound"]
 

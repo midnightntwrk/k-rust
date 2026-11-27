@@ -1,5 +1,6 @@
 id = "t323-req-unbound-nokey"
 kind = "text"
+family = "connectives"
 subject = "The rule a() => b() requires isMk(X:S) of kk:t324-req-genless-rule written without unboundVariables(X): a regular variable that occurs in the requires only and that no attribute names. Whether the text is delivered, and what is delivered."
 origin = "kcore-spec fixture c3-unbound-req-nokey"
 rests_on = ["kk:t324-req-genless-rule", "kk:t106-kore-comments"]

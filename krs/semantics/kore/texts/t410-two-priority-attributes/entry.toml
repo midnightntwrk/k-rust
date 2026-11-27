@@ -1,5 +1,6 @@
 id = "t410-two-priority-attributes"
 kind = "text"
+family = "priority"
 subject = "A rewrite axiom whose attributes hold two priority attributes stating two numbers, priority{}(\"40\") and priority{}(\"60\"), beside an axiom of number 50: which number the axiom has. The point kk:t02-step-successors [ruling.kore] (1) leaves open for two priority attributes; no K text produces it (kompile refuses a duplicate attribute), so the entry's text is hand-written KORE."
 rests_on = ["kk:t02-step-successors"]
 

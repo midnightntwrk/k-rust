@@ -1,5 +1,6 @@
 id = "t174-chr-off-range"
 kind = "text"
+family = "strings"
 subject = 'chrChar at a number that is no code point, here chrChar(1114112) and chrChar(-1); ordChar of a string that is not one code point, here ordChar("ab").'
 retro = ["ST4"]
 

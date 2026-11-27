@@ -1,5 +1,6 @@
 id = "t477-bytes2hex-letter-case"
 kind = "text"
+family = "strings"
 subject = '''Bytes2Hex(Bytes) (hook(BYTES.bytes2hex); function, total): what K's text states of its value, and of the letter case of the hexadecimal digits a to f it writes, which no sentence names. Here Bytes2Hex of the one byte 0x12 and of the one byte 0xab.'''
 rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t14-total-no-equation"]
 

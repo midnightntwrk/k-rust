@@ -1,5 +1,6 @@
 id = "t260-cell-collection-subsort"
 kind = "text"
+family = "collections"
 subject = "A cell <x> of multiplicity * and type Set under <xs>, and a rule that writes one instance where the collection stands. What the kompiled text's subsort sentence of XCell into XCellSet, the collection sort's no-junk sentence and the prelude's injection triangle state together: whether a cell's injection into the collection sort is the collection of that one instance, or apart from every collection."
 rests_on = ["kk:t298-inj-triangle-chains", "kk:t399-inj-coherence-convention", "kk:t405-hook-attribute", "kk:t446-cell-collection-nojunk-erratum"]
 

@@ -1,5 +1,6 @@
 id = "t415-import-order"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text whose first module imports a module the text defines only after it: whether the text is a valid KORE definition, and whether it would have a meaning. The validity condition of a KORE definition on import sentences (the imported module appears earlier in the definition; an import comes before the module's other sentences), the class it rules (an import of a later module, of the importing module itself, of a module the text does not define, an import after another sentence), which of its cases would have a definite theory and which none, and what an implementation does with such a text."
 rests_on = ["kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration"]
 

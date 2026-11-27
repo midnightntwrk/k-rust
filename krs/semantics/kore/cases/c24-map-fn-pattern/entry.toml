@@ -1,5 +1,6 @@
 id = "c24-map-fn-pattern"
 kind = "case"
+family = "collections"
 subject = "Function equations whose argument pattern is K |-> V M: total sums the values, whichever entry each step takes; keyOfBig takes the entry whose value satisfies its requires, which is not the first entry of the map, and its [owise] equation applies to no map that has such an entry."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t34-collection-values", "kk:t38-collection-patterns", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

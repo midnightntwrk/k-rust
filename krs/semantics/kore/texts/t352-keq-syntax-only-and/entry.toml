@@ -1,5 +1,6 @@
 id = "t352-keq-syntax-only-and"
 kind = "text"
+family = "kequal"
 subject = "A text that imports K-EQUAL-SYNTAX (the declarations of _==K_ and its siblings) and not K-EQUAL (the module with their sentences), and whose requires is a conjunction #And of a Bool variable and true: on an equation, f(B) => true requires B #And true, and on a rewrite rule, go(B) => done requires B #And true. What each states, and whether the missing module matters to it."
 origin = "kcore-spec fixture rdr-keq-only-eqn (its equation), with the rule twin added"
 rests_on = ["kk:t123-req-and", "kk:t11-eq-applies", "kk:t02-step-successors"]

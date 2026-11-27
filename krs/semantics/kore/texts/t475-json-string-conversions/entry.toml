@@ -1,5 +1,6 @@
 id = "t475-json-string-conversions"
 kind = "text"
+family = "strings"
 subject = '''JSON2String and String2JSON (hook(JSON.json2string), hook(JSON.string2json); function, neither total), which json.md says convert to and from "the actual syntax of JSON": what K's text states of JSON2String's string at a term of the JSON sort as JSON-SYNTAX declares it, here JSON2String(null), JSON2String([ 1 , "a" ]) and JSON2String({ "k" : true }); and String2JSON at a string not written in valid JSON. What "the actual syntax of JSON" admits is read in RFC 8259 and ECMA-404's 2nd edition (pins rfc8259 and ecma-404-2nd), and settled for those versions where both state it.'''
 rests_on = ["kk:t405-hook-attribute", "kk:t14-total-no-equation"]
 

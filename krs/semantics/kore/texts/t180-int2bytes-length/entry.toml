@@ -1,5 +1,6 @@
 id = "t180-int2bytes-length"
 kind = "text"
+family = "strings"
 subject = "Int2Bytes(length, I, E) at length 0, at a positive length, and at a negative length: here Int2Bytes(0, 5, BE), Int2Bytes(2, -1, BE), Int2Bytes(-1, 5, BE). The prose compares the length, a count of bytes, with the index of a bit; at a negative length no sentence describes the value of the total symbol."
 retro = ["BY4"]
 rests_on = ["kk:t14-total-no-equation", "kk:t296-total-silent-hook", "kk:t405-hook-attribute"]

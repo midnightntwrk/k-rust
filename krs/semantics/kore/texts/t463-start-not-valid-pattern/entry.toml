@@ -1,5 +1,6 @@
 id = "t463-start-not-valid-pattern"
 kind = "text"
+family = "validity"
 subject = "A valid hand-written KORE text whose one module T463-START-NOT-VALID-PATTERN declares Lblf{}(SortA{}) : SortA{} and Lblc{}() : SortC{}, asked of from the start Lblf{}(Lblc{}()), which is no valid pattern of that module: what K's text states of a run or an end asked from such a start. The class: a start given beside a valid text, as the pattern a run of a module's theory starts from, that fails a condition of a valid KORE pattern against the declarations in scope in that module; whether such a request is a fault of the text, and what an implementation does with it."
 rests_on = ["kk:t07-undefined-initial-term", "kk:t108-kompile-options", "kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration", "kk:t417-undeclared-use", "kk:t418-variable-binding", "kk:t462-requested-module-absent"]
 

@@ -1,5 +1,6 @@
 id = "c59-eq-owise-prio40"
 kind = "case"
+family = "priority"
 subject = "An equation with both owise and priority(40), beside an equation of the default priority: which priority it has, and so what f(5) is."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t212-eq-owise-prio40", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

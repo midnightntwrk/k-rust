@@ -1,5 +1,6 @@
 id = "t110-klabel-term"
 kind = "text"
+family = "validity"
 subject = "A rule whose right side holds #klabel(`bar`), a production of KAST: whether the frontend delivers a KORE text."
 retro = ["T4"]
 origin = "kcore-spec fixture e3-klabel"

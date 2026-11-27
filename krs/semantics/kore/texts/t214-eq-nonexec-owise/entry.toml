@@ -1,5 +1,6 @@
 id = "t214-eq-nonexec-owise"
 kind = "text"
+family = "priority"
 subject = "A non-executable equation, choose(b, Y) => Y, beside an executable one, choose(a, Y) => Y, and an [owise] one, choose(X, _) => X: whether the [owise] equation applies at choose(b, a), and what choose(b, a) is."
 retro = ["P7"]
 origin = "kcore-spec fixture e5-owise-nonexec"

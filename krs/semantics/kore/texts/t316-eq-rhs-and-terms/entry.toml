@@ -1,5 +1,6 @@
 id = "t316-eq-rhs-and-terms"
 kind = "text"
+family = "connectives"
 subject = "A function equation whose right side is the conjunction f(X) #And g(X) of two terms, with f(X) => X and g(X) => 0 -Int X: what it states of h."
 origin = "kcore-spec fixture e3-ml-eq-rhs-and-term"
 rests_on = ["kk:t11-eq-applies", "kk:t128-eq-rhs-bottom"]

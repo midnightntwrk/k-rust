@@ -1,5 +1,6 @@
 id = "c46-prio-nonterm-requires"
 kind = "case"
+family = "priority"
 subject = "A rule of priority 50 applies; the rule of priority 60 beside it, whose requires has no value (its evaluation does not terminate), is not tried."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t08-priority-order", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

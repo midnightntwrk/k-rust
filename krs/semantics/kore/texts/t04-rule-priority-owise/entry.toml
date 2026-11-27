@@ -1,5 +1,6 @@
 id = "t04-rule-priority-owise"
 kind = "text"
+family = "priority"
 subject = "The priority of a rewrite rule: priority(N) gives N, owise gives 200, no attribute gives 50; a rule is tried only after every rule of a smaller number has been shown not to apply."
 
 rests_on = ["kk:t01-rule-applies"]

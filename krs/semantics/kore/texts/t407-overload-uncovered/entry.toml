@@ -1,5 +1,6 @@
 id = "t407-overload-uncovered"
 kind = "text"
+family = "sorts"
 subject = "An overloaded constructor production at the arguments that no more specific overload of it covers: whether its terms there share an element with the terms of the other productions of its overload family, with the constructors of its sort outside the family, and with the injections into its sort. In kk:t197-overload-ctor's text, sumEE(e, f) with f no injected integer, against sumEI(e', i), against inj{Int,Exp}(i), and against a further constructor of Exp. Families of constructor productions only: a family with a function production is not ruled here."
 rests_on = ["kk:t197-overload-ctor", "kk:t401-inj-ctor-distinct", "kk:t228-ctor-distinct"]
 

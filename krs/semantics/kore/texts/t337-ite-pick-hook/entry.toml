@@ -1,5 +1,6 @@
 id = "t337-ite-pick-hook"
 kind = "text"
+family = "kequal"
 subject = "A sort-parametric function of the text's own declared under the identifier pick, not ite, and hooked to KEQUAL.ite, pick(Bool, S, S), in a definition that does not import K-EQUAL, with f(X) => pick(false, X, b): what pick denotes at Foo and what f is."
 origin = "kcore-spec fixture rdr-ite-pick-hook"
 rests_on = ["kk:t11-eq-applies", "kk:t32-keq-ite", "kk:t195-ite-other-sort", "kk:t336-ite-own-hook"]

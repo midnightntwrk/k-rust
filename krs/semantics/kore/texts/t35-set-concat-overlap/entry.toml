@@ -1,5 +1,6 @@
 id = "t35-set-concat-overlap"
 kind = "text"
+family = "collections"
 subject = "_Set_ on two sets with an element in common: domains.md calls the sets nilpotent and the concatenation #False; the declaration carries idem, an attribute the manual says indicates an idempotent production, and of which it writes no equation."
 retro = ["A3"]
 rests_on = ["kk:t31-int-division", "kk:t34-collection-values", "kk:t405-hook-attribute"]

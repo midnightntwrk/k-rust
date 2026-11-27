@@ -1,5 +1,6 @@
 id = "t147-float-defined-ops"
 kind = "text"
+family = "float"
 subject = "sqrtFloat, isInfinite and =/=Float, which have no hook: each is what one equation of FLOAT states over hooked symbols."
 retro = ["FL8"]
 rests_on = ["kk:t140-float-ieee-references", "kk:t144-float-comparisons"]

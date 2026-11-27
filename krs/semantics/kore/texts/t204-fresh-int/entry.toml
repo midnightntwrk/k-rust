@@ -1,5 +1,6 @@
 id = "t204-fresh-int"
 kind = "text"
+family = "integers"
 subject = "freshInt: whether it is a hooked symbol, and what the INT module states of its value."
 retro = ["H5"]
 

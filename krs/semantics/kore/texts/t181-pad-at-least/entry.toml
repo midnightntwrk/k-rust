@@ -1,5 +1,6 @@
 id = "t181-pad-at-least"
 kind = "text"
+family = "strings"
 subject = 'padLeftBytes(B, length, value) and padRightBytes: the result is "at least length bytes long"; here padLeftBytes(b"ab", 4, 0).'
 retro = ["BY4"]
 rests_on = ["kk:t405-hook-attribute"]

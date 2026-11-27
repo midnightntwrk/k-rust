@@ -1,5 +1,6 @@
 id = "t227-all-path-module"
 kind = "text"
+family = "frontend"
 subject = "A module carrying all-path with one rewrite rule, a() => b(): what the manual says of it, and whether kompile delivers a KORE text."
 retro = ["R7"]
 origin = "kcore-spec fixture e2-all-path"

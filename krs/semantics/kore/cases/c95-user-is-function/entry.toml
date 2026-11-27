@@ -1,5 +1,6 @@
 id = "c95-user-is-function"
 kind = "case"
+family = "sorts"
 subject = "A function isFoo(K) : Bool that the text declares under the symbol name isFoo, with no sort Foo, applied in a rule's right side: its value is given by its equations."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t280-user-is-predicate", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

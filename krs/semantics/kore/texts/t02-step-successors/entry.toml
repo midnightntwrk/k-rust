@@ -1,5 +1,6 @@
 id = "t02-step-successors"
 kind = "text"
+family = "steps"
 subject = "The successors of a configuration: one for each rule that applies at the least priority number at which a rule applies and each substitution under which its left side matches; a rule of a larger priority number gives none there."
 
 [text]

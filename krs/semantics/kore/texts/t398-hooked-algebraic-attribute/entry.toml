@@ -1,5 +1,6 @@
 id = "t398-hooked-algebraic-attribute"
 kind = "text"
+family = "attributes"
 subject = "assoc, comm, idem and unit on hooked symbols of INT that belong to no collection: hadd (INT.add, assoc, comm, unit(zero)), hmax (INT.max, assoc, comm, idem) and hsub (INT.sub, assoc, comm, idem, unit(zero)). What each of the four states of the symbol, in the K text and in the written KORE text; and what the text means where the hook's value violates the law."
 rests_on = ["kk:t193-hook-eq-user", "kk:t237-hook-eq-owed", "kk:t296-total-silent-hook", "kk:t190-eq-ens-total", "kk:t100-ctor-unit", "kk:t35-set-concat-overlap", "kk:t217-simp-ens", "kk:t405-hook-attribute"]
 

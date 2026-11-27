@@ -1,5 +1,6 @@
 id = "t307-req-predicate-at-bool"
 kind = "text"
+family = "connectives"
 subject = "A predicate pattern at Bool as a rule's whole requires, each beside a rule of priority 60 that steps the same head to other: go(X) => done requires #Ceil(1 /Int X), and the same with #Top, #Floor(#Ceil(1 /Int X)), #Exists Y:Int. {X #Equals Y +Int 1}, #Forall Y:Int. {f(Y) #Equals Y} (f(X) => X) and {X #Equals 1} #Implies #Ceil(1 /Int X), each on a head of its own. Such a requires denotes nothing or both Booleans, never true alone: where each rule applies."
 origin = "kcore-spec fixtures e3-ml-req-ceil, -top, -floor, -exists, -implies (their go named gc, gt, gf, ge, gi) and e3-ml-req-forall (its rule named ga, with a rule of priority 60 added)"
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t08-priority-order", "kk:t31-int-division", "kk:t125-req-or", "kk:t235-req-not-term"]

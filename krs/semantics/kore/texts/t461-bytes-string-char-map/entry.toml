@@ -1,5 +1,6 @@
 id = "t461-bytes-string-char-map"
 kind = "text"
+family = "strings"
 subject = '''Bytes2String(Bytes) and String2Bytes(String) (BYTES.bytes2string, BYTES.string2bytes, both total): which character-to-byte map K's text states. Here Bytes2String of the bytes 0xc3, 0xa9, Bytes2String of the one byte 0xff, String2Bytes("\xe9") and String2Bytes("Ā"). The paragraph names no map in words; its sentence that the result "is a copy of the original" states the element-for-element map, or speaks of storage only.'''
 rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 

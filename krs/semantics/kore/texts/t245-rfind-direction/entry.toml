@@ -1,5 +1,6 @@
 id = "t245-rfind-direction"
 kind = "text"
+family = "strings"
 subject = 'rfindString and rfindChar at an index of the haystack: whether "the last occurrence, starting at" the index is the last at or before it or the last at or after it, here rfindString("abab", "ab", 3) and rfindString("abc", "b", 3).'
 
 [text]

@@ -1,5 +1,6 @@
 id = "t443-hookless-token-beyond-regex"
 kind = "text"
+family = "tokens"
 subject = "#token(t, S) at a sort S declared [token] with no hook whose productions' regular expressions do not match the text t, as #token(\"x\", \"Key\") at syntax Key ::= r\"[$][a-z]+\" [token] in kk:c39-tokens-preds: whether K's text gives the term an element of S. The K level only: what a written KORE text's \\dv{S}(L) denotes is kk:t440-hookless-token-dv's point."
 rests_on = ["kk:t19-token-sort-pred", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t10-fn-innermost"]
 

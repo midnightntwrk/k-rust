@@ -1,5 +1,6 @@
 id = "t216-simp-owise"
 kind = "text"
+family = "equations"
 subject = "A simplification, f(f(X)) => f(X), beside a function's equations, one of them [owise]: whether the simplification is one of the equations the [owise] premise names, and what it states."
 retro = ["P8"]
 origin = "kcore-spec fixture c3-owise-simp"

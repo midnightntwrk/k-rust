@@ -1,5 +1,6 @@
 id = "t144-float-comparisons"
 kind = "text"
+family = "float"
 subject = "The Float comparisons at two formats, at NaN, at the zeros and at the infinities."
 retro = ["FL5", "FL6"]
 rests_on = ["kk:t140-float-ieee-references"]

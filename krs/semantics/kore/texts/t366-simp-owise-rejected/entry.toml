@@ -1,5 +1,6 @@
 id = "t366-simp-owise-rejected"
 kind = "text"
+family = "validity"
 subject = "A simplification carrying the owise attribute, f(f(X)) => f(X) [simplification, owise]: whether the K text has a KORE text."
 origin = "kcore-spec fixture e2-simp-owise"
 

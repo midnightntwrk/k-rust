@@ -1,5 +1,6 @@
 id = "c45-fn-owise-recursion"
 kind = "case"
+family = "priority"
 subject = "A recursive function with an [owise] equation: the [owise] right side is evaluated only where no equation of smaller priority applies, so f(2) reaches f(0) and stops."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

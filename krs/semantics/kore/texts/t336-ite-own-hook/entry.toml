@@ -1,5 +1,6 @@
 id = "t336-ite-own-hook"
 kind = "text"
+family = "kequal"
 subject = "A sort-parametric function of the text's own, pick(Bool, S, S), declared under the identifier ite and hooked to KEQUAL.ite, in a definition that does not import K-EQUAL, with an equation of its instance at Foo, pick(true, X:Foo, _:Foo) => X, and f(X) => pick(false, X, b): what pick denotes at Foo, what the equation states beside the hook, and what f is."
 origin = "kcore-spec fixtures rdr-ite-own-hook-eq (this text) and rdr-ite-own-hook (this text without the equation pick(true, X:Foo, _:Foo) => X)"
 rests_on = ["kk:t11-eq-applies", "kk:t32-keq-ite", "kk:t195-ite-other-sort", "kk:t193-hook-eq-user"]

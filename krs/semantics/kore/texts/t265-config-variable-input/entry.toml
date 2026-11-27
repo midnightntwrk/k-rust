@@ -1,5 +1,6 @@
 id = "t265-config-variable-input"
 kind = "text"
+family = "frontend"
 subject = "A configuration variable other than $PGM, beside $PGM: configuration <k> $PGM:Exp </k> <mode> $MODE:Mode </mode>, with a rule that reads <mode>. Whether $MODE is an input of the definition as $PGM is, and what fixes the value <mode> starts with."
 rests_on = ["kk:t225-pgm-outside-k"]
 

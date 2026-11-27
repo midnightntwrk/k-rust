@@ -1,5 +1,6 @@
 id = "c30-list-positions"
 kind = "case"
+family = "collections"
 subject = "List patterns match by position: ListItem(X) L takes the first element and L ListItem(X) the last; a pattern without a frame matches only a list of exactly its length."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t34-collection-values", "kk:t38-collection-patterns"]
 

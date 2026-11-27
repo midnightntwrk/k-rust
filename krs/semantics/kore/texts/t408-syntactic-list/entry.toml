@@ -1,5 +1,6 @@
 id = "t408-syntactic-list"
 kind = "text"
+family = "frontend"
 subject = "A syntactic list, syntax Is ::= List{Int, \",\"} [symbol(isCons), terminator-symbol(isNil)], beside a sort Ss above it with a constructor s(Int): what productions the list stands for in the K text, and how the written KORE text declares its cons and its terminator."
 
 [text]

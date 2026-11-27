@@ -1,5 +1,6 @@
 id = "t172-find-out-of-range"
 kind = "text"
+family = "strings"
 subject = 'findString with a start index past the end of the haystack, here findString("abc", "c", 5), and with a negative one.'
 retro = ["ST3"]
 

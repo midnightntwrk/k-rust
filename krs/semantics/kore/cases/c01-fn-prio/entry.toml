@@ -1,5 +1,6 @@
 id = "c01-fn-prio"
 kind = "case"
+family = "priority"
 subject = "Function equations of three priorities, an [owise] equation, and requires that fail."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
 

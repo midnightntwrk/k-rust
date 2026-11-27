@@ -1,5 +1,6 @@
 id = "t480-alias-sort-instance"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text whose alias fwd{A}(X:A, Y:A) := \\rewrites{A}(X:A, Y:A) is declared at the sort parameter A and applied at the sort SortS{} in an axiom: what an alias application with sort arguments denotes, the right side at the instance of the sort parameters, and of which sorts."
 rests_on = ["kk:t224-all-path-alias", "kk:t413-inj-no-subsort-pair", "kk:t419-alias-sentence"]
 

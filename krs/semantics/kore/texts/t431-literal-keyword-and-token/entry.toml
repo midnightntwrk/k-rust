@@ -1,5 +1,6 @@
 id = "t431-literal-keyword-and-token"
 kind = "text"
+family = "tokens"
 subject = '''One string, abc, as the keyword of an ordinary production Exp ::= "abc" and as the literal of a token production Foo ::= "abc" [token, prec(1)], in a module whose program sort Pgm ::= exp(Exp) | foo(Foo) observes how abc lexes: whether the keyword has a precedence at all, and which of the two abc is.'''
 rests_on = ["kk:t430-literal-two-prec", "kk:t432-literal-before-regex", "kk:t433-literal-own-prec-before-regex"]
 

@@ -1,5 +1,6 @@
 id = "t102-fn-comm"
 kind = "text"
+family = "attributes"
 subject = "A total function production with comm: what the K text says of commutativity, and what the sentences kompile writes state of it."
 retro = ["A1"]
 origin = "kcore-spec fixture c3-fn-comm"

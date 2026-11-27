@@ -1,5 +1,6 @@
 id = "t30-hooks-strict"
 kind = "text"
+family = "equations"
 subject = "A hooked function (andThenBool, andBool, orBool, orElseBool, impliesBool, #if, and any other) applied to an argument that has no value, although domains.md calls andThenBool and orElseBool short-circuiting."
 retro = ["H1"]
 rests_on = ["kk:t31-int-division"]

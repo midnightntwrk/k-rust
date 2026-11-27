@@ -1,5 +1,6 @@
 id = "c53-eq-several-owise"
 kind = "case"
+family = "priority"
 subject = "Several [owise] equations of one function, of one priority and in no order among themselves, two of which apply at some arguments and agree there."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t210-eq-several-owise", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

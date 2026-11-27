@@ -1,5 +1,6 @@
 id = "c08-undef-rhs-blocks"
 kind = "case"
+family = "steps"
 subject = "A rule whose left side matches with no requires and whose right side is undefined (a division by zero), beside a rule of larger priority number: whether it blocks that rule, so that the configuration has no successor and is not final, or the rule of larger priority number gives the successor."
 retro = ["R1"]
 rests_on = ["kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]

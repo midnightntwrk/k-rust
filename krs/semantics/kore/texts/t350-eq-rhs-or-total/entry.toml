@@ -1,5 +1,6 @@
 id = "t350-eq-rhs-or-total"
 kind = "text"
+family = "equations"
 subject = "Equations whose right side is a disjunction of alternatives that differ, of functions declared total: h(X) => f(X) #Or g(X) with f(X) => X and g(X) => 0 -Int X, and k(_) => 1 #Or 2 #Or ... #Or 9 (nine alternatives). Whether the text has a model, and how the sentences kompile writes stand to that."
 origin = "kcore-spec fixtures e3-ml-eq-rhs-or-total and e3-ml-eq-rhs-or-many, in one module"
 rests_on = ["kk:t244-eq-many-valued-no-functional", "kk:t11-eq-applies", "kk:t10-fn-innermost"]

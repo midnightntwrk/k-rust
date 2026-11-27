@@ -1,5 +1,6 @@
 id = "t473-mint-bytes-conversion"
 kind = "text"
+family = "integers"
 subject = '''MInt2Bytes(MInt{Width}) and Bytes2MInt(Bytes) (MINT.MInt2bytes, MINT.bytes2MInt, both total, at every width): what K's text states of their values. Here MInt2Bytes(1p256), MInt2Bytes(258p256), MInt2Bytes(1p64), and Bytes2MInt of the one byte 0x01 at MInt{256}. The one sentence on them, "Currently we only support converting `MInt`s of width 256 to `Bytes` in a Big Endian format", states the value at width 256 by its format clause: big-endian, the 32 bytes of the word.'''
 rests_on = ["kk:t140-float-ieee-references", "kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t454-sort-parametric-hook-signature"]
 

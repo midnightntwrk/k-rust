@@ -1,5 +1,6 @@
 id = "t324-req-genless-rule"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule a() => b() requires isMk(X:S) [unboundVariables(X)] beside a() => c() [owise], where S ::= mk(Empty) | k() and Empty has no constructor, so that no closed term satisfies the requires. What the text states of a()'s successors."
 origin = "kcore-spec fixture e2-open-genless"
 rests_on = ["kk:t192-sort-no-constructor", "kk:t228-ctor-distinct", "kk:t11-eq-applies", "kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise"]

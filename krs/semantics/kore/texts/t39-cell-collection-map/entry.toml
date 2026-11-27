@@ -1,5 +1,6 @@
 id = "t39-cell-collection-map"
 kind = "text"
+family = "collections"
 subject = "A cell collection declared multiplicity=\"*\" type=\"Map\": what its instances are, how a rule that names an instance's key cell finds it, and what two instances with one key are."
 retro = ["S6"]
 rests_on = ["kk:t34-collection-values", "kk:t36-map-concat", "kk:t405-hook-attribute"]

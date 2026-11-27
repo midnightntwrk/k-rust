@@ -1,5 +1,6 @@
 id = "t342-hybrid-registry-sort"
 kind = "text"
+family = "frontend"
 subject = "The attribute hybrid(Int) on a production strict in both arguments, pair(Exp, Exp) [strict, hybrid(Int)], Int being INT's sort: what the sentences the attribute adds make isInt(pair(1, 2))."
 origin = "kcore-spec fixture e2-hybrid-registry"
 rests_on = ["kk:t160-strict-hybrid", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]

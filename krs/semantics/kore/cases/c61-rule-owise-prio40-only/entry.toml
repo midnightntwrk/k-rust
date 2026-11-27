@@ -1,5 +1,6 @@
 id = "c61-rule-owise-prio40-only"
 kind = "case"
+family = "priority"
 subject = "A rewrite rule with both owise and priority(40), the text's only rule: its priority is undetermined, and every sentence the ruling uses has the same form under both numbers, so the case is settled."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
 

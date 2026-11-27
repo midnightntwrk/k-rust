@@ -1,5 +1,6 @@
 id = "t242-rat-minmax-overlap"
 kind = "text"
+family = "integers"
 subject = "A text importing RAT: the two equations of each of the module's functions maxRat and minRat, maxRat(R, S) => R requires R >=Rat S and maxRat(R, S) => S requires S >=Rat R, minRat alike with <=Rat. What the text states of the two functions at a pair < 0 , J >Rat against 0 and at a pair < N , N >Rat against 1, pairs that are not in the canonical form the module's prose names."
 origin = "kcore-spec fixture e6-param-rat (its import of RAT)"
 rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t210-eq-several-owise", "kk:t31-int-division", "kk:t32-keq-ite", "kk:t193-hook-eq-user", "kk:t228-ctor-distinct", "kk:t239-rat-makerat-overlap", "kk:t240-rat-ceil-div"]

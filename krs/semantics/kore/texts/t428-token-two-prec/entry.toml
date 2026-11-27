@@ -1,5 +1,6 @@
 id = "t428-token-two-prec"
 kind = "text"
+family = "tokens"
 subject = '''A token production Foo ::= r"[0-9]+" [token] in a module that imports nothing, while Int's token production of the same regular expression at prec(2) stands in domains.md: whether the two precedences meet in any parser of the text, and what the text means.'''
 origin = "K's regression test k-distribution/tests/regression-new/checks/invalidPrec.k, module INVALIDPREC renamed"
 

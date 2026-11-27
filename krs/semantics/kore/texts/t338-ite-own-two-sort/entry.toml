@@ -1,5 +1,6 @@
 id = "t338-ite-own-two-sort"
 kind = "text"
+family = "attributes"
 subject = "A function of the text's own at two sort parameters, cast(S1) : S2, declared under the identifier ite with no hook, in a definition that does not import K-EQUAL, with the equation cast(a) => b and f(X) => cast(X): whether the symbol is K's conditional, and what the text states of cast at Foo, Foo. The same text without the equation cast(a) => b (fixture rdr-ite-two) is the same point."
 origin = "kcore-spec fixtures rdr-ite-two-eq (this text) and rdr-ite-two (this text without b and the equation cast(a) => b)"
 rests_on = ["kk:t11-eq-applies", "kk:t194-registry-symbol-name", "kk:t335-ite-own-symbol"]

@@ -1,5 +1,6 @@
 id = "t122-rule-lhs-exists"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose left side holds #Exists Y. d(Y, b()) under a constructor: what an existential binder on a left side states."
 retro = ["M2"]
 origin = "kcore-spec fixture e3-ml-rule-lhs-exists"

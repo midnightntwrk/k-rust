@@ -1,5 +1,6 @@
 id = "t175-replace-negative-count"
 kind = "text"
+family = "strings"
 subject = 'replace with a negative count, here replace("aaa", "a", "b", -1): the module says the function is undefined there and leaves it to each implementation.'
 retro = ["ST5"]
 

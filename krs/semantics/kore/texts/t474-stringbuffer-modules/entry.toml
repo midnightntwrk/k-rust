@@ -1,5 +1,6 @@
 id = "t474-stringbuffer-modules"
 kind = "text"
+family = "strings"
 subject = '''StringBuffer's two modules, STRING-BUFFER-IN-K (`symbolic`, rules over String) and STRING-BUFFER-HOOKED (`concrete`, hook(BUFFER.StringBuffer), BUFFER.empty, BUFFER.concat, BUFFER.toString, .StringBuffer also `impure`): what K's text states of the operations' values in a text holding either, here StringBuffer2String(.StringBuffer), StringBuffer2String((.StringBuffer +String "a") +String "b"), two occurrences of .StringBuffer, and the buffers .StringBuffer +String "ab" and (.StringBuffer +String "a") +String "b". The paragraph describes one sort by its content, axiomatized by the module over String, and the hooked operations as an implementation of string concatenation.'''
 rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 

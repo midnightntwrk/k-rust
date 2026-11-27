@@ -1,5 +1,6 @@
 id = "t417-undeclared-use"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text whose module applies, in an axiom, a symbol b that the text declares earlier, in a module this one does not import: whether a pattern condition that asks every sort, symbol and alias to be \"declared before being used\" means declared earlier in the text or declared in the module's scope, and so whether the text is a theory at all. The class it rules (a symbol or alias applied, or a sort named, in a pattern, with no declaration in scope) and what an implementation does with such a text."
 rests_on = ["kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration", "kk:t415-import-order"]
 

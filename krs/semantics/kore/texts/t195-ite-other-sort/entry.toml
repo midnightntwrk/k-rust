@@ -1,5 +1,6 @@
 id = "t195-ite-other-sort"
 kind = "text"
+family = "kequal"
 subject = "The sort-parametric #if #then #else #fi applied at the sort Int, where the K-EQUAL module states its two equations at the sort K only: what #if denotes at Int."
 retro = ["F8"]
 rests_on = ["kk:t02-step-successors", "kk:t32-keq-ite"]

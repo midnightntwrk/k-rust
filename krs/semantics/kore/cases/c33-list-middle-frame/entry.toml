@@ -1,5 +1,6 @@
 id = "c33-list-middle-frame"
 kind = "case"
+family = "collections"
 subject = "A List pattern with elements on both sides of its frame: ListItem(X) L ListItem(Y) takes the first and the last element and binds the middle to L."
 rests_on = ["kk:t01-rule-applies", "kk:t06-final-configuration", "kk:t34-collection-values", "kk:t38-collection-patterns"]
 

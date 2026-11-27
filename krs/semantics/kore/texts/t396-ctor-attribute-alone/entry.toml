@@ -1,5 +1,6 @@
 id = "t396-ctor-attribute-alone"
 kind = "text"
+family = "attributes"
 subject = "The attribute constructor on a KORE symbol of which no sentence of the text states anything, as kseq and dotk in every kompiled text: whether the attribute by itself states that the symbol is injective, that it is functional, and that it is distinct from every other constructor of its result sort; and what a text means where a sentence equates two terms the attribute marks as built by constructors."
 rests_on = ["kk:t228-ctor-distinct", "kk:t217-simp-ens", "kk:t190-eq-ens-total", "kk:t100-ctor-unit"]
 

@@ -1,5 +1,6 @@
 id = "t121-eq-rhs-exists-ml"
 kind = "text"
+family = "connectives"
 subject = "A function equation whose right side is #Exists B. (B #And {B #Equals notBool X}): what it states of f."
 retro = ["M1"]
 origin = "kcore-spec fixture e3-eq-exists-bool-ml"

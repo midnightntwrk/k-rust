@@ -1,5 +1,6 @@
 id = "t358-private-makerat"
 kind = "text"
+family = "validity"
 subject = "A module importing RAT whose rules name makeRat, which module RAT declares and which is [private]: at the right side of an equation of the text's own, half(I) => makeRat(I, 2), and as the left side's symbol of an equation of makeRat. Whether the K text has a sentence."
 
 [text]

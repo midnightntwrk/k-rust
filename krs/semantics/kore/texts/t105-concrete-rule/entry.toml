@@ -1,5 +1,6 @@
 id = "t105-concrete-rule"
 kind = "text"
+family = "attributes"
 subject = "The attribute concrete on a rewrite rule (and symbolic, by the same sentences): whether it changes what the rule states."
 retro = ["A6"]
 origin = "kcore-spec fixture e2-concrete-rule"

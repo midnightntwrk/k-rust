@@ -1,5 +1,6 @@
 id = "t435-literal-rule-view"
 kind = "text"
+family = "tokens"
 subject = '''A literal token production that writes its own precedence, Kw ::= "abc" [token, prec(1)], written in a rule, rule <k> kw(abc) => .K </k>, in a module whose program sort Pgm ::= kw(Kw) observes how abc lexes in a program: whether K's own lexemes, #LowerId and #UpperId at prec(2), KLabel's regular expression and #KVariable's at prec(1), are in view at the literal in the rule parser and in the configuration parser, and, where they are, which of the rule and the program parse under the readings of kk:t433-literal-own-prec-before-regex. A literal that writes no prec attribute in a rule is kk:t432-literal-before-regex's case.'''
 rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex", "kk:t433-literal-own-prec-before-regex", "kk:t434-literal-equal-prec-regex", "kk:t437-lexemes-in-rule-view"]
 

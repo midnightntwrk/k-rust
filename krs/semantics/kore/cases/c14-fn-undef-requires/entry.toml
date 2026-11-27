@@ -1,5 +1,6 @@
 id = "c14-fn-undef-requires"
 kind = "case"
+family = "equations"
 subject = "An equation whose requires is undefined (a division by zero) does not apply: the [owise] equation gives the value."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t244-eq-many-valued-no-functional", "kk:t30-hooks-strict", "kk:t31-int-division", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

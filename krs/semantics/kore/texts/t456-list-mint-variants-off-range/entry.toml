@@ -1,5 +1,6 @@
 id = "t456-list-mint-variants-off-range"
 kind = "text"
+family = "collections"
 subject = "LIST.getMInt (L[m]), LIST.updateMInt (L[m <- v]) and LIST.sizeMInt (size(L) at an MInt sort), none of them total, off what their prose describes: an MInt index off the list, an update index whose top bit is 1, where its signed and unsigned values part, and a list longer than the width's unsigned bound. Here L = ListItem(1) ListItem(2), L200 = makeList(200, 0) and L256 = makeList(256, 0), and m8(k) and m64(k) are the machine integers of 8 and 64 bits whose unsigned value is k: L[2p64], L[m8(255)], L[2p64 <- 9], L[m64(2^64 - 1) <- 9], L200[m8(150) <- 9] and size(L256) at MInt{8}; beside the values the text states, L[0p64], L[1p8], L[0p64 <- 9] and size(L) at MInt{64}. What MInt's elements and literals are is kk:t427-mint-literal-width's point (unsettled); the points here are stated at machine integers."
 rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values"]
 

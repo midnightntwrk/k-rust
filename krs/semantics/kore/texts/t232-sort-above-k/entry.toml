@@ -1,5 +1,6 @@
 id = "t232-sort-above-k"
 kind = "text"
+family = "sorts"
 subject = "A sort whose one production is `syntax S ::= K` (REQUIRES-ENSURES' #RuleBody): what its subsort axiom subsort{K, S} and S's no-junk axiom state, and what they leave open."
 origin = "kcore-spec fixture e6-mod-requires-ensures"
 rests_on = ["kk:t298-inj-triangle-chains"]

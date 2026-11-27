@@ -1,5 +1,6 @@
 id = "t193-hook-eq-user"
 kind = "text"
+family = "equations"
 subject = "A symbol of the text's own hooked to INT.add, with an equation of the text's own, plus(X, 0) => X: what the equation states beside the hook."
 retro = ["F6"]
 origin = "kcore-spec fixture c3-hook-eq"

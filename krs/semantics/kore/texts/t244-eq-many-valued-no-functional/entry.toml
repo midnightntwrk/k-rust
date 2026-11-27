@@ -1,5 +1,6 @@
 id = "t244-eq-many-valued-no-functional"
 kind = "text"
+family = "equations"
 subject = "Equations whose right side is a disjunction, or a disjunction with an existential in an alternative, of functions declared without total: h(X) => f(X) #Or g(X); p(X) => X #Or (#Exists B:Bool. (B #And {B #Equals notBool X})), and px with {B #Equals X}; s(X) => X #Or (#Exists B:Int. (B #And {B #Equals X +Int 1})). What each equation states of the application, how that stands to the function attribute, and whether the sentences as written have a model where the alternatives differ."
 rests_on = ["kk:t11-eq-applies", "kk:t10-fn-innermost", "kk:t02-step-successors"]
 

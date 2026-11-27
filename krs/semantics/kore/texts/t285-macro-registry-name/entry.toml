@@ -1,5 +1,6 @@
 id = "t285-macro-registry-name"
 kind = "text"
+family = "attributes"
 subject = "A macro of Int declared under the symbol name of INT's _/Int_, with no module that declares INT's _/Int_ imported, used in the rule go(N) => done(N /Int 0): what the symbol is, what the rule states, and what the kompiled text states of the symbol."
 rests_on = ["kk:t31-int-division"]
 

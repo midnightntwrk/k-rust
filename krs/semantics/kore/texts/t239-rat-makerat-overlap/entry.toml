@@ -1,5 +1,6 @@
 id = "t239-rat-makerat-overlap"
 kind = "text"
+family = "integers"
 subject = "A text importing RAT: the three equations of the module's function makeRat(I, J, D), I /Int D requires J ==Int D, < I /Int D , J /Int D >Rat requires J >Int 0 andBool J =/=Int D, and makeRat(0 -Int I, 0 -Int J, D) requires J <Int 0. What the text states of makeRat where J and D are one negative integer, outside the domain the module's comment names (D > 0)."
 origin = "kcore-spec fixture e6-param-rat (its import of RAT)"
 rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t210-eq-several-owise", "kk:t31-int-division"]

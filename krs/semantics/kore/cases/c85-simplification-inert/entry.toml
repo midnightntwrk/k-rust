@@ -1,5 +1,6 @@
 id = "c85-simplification-inert"
 kind = "case"
+family = "equations"
 subject = "A simplification with a requires, f(f(X)) => f(X) requires X >Int 0, beside f's one equation, f(X) => X of priority 40, at a right side that applies f and f(f(_)): the equation alone gives the values, and the simplification is none of f's equations."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t215-simp-req-prio", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
 

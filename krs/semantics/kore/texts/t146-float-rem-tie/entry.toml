@@ -1,5 +1,6 @@
 id = "t146-float-rem-tie"
 kind = "text"
+family = "float"
 subject = "%Float at a quotient halfway between two integers: 5.0 %Float 2.0, quotient 2.5."
 retro = ["FL7"]
 

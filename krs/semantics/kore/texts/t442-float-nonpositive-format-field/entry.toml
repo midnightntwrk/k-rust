@@ -1,5 +1,6 @@
 id = "t442-float-nonpositive-format-field"
 kind = "text"
+family = "float"
 subject = "roundFloat(F, P, E), Int2Float(I, P, E), maxValueFloat(P, E) and minValueFloat(P, E) at a precision P or an exponent width E that is not positive: a zero field, here roundFloat(1.0, 0, 11) and Int2Float(1, 53, 0), and a negative field, here maxValueFloat(-1, 11) and minValueFloat(53, -1). None of the four is total."
 rests_on = ["kk:t90-float-literal-forms", "kk:t405-hook-attribute", "kk:t140-float-ieee-references", "kk:t141-float-thin-formats"]
 

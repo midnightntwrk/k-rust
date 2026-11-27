@@ -1,5 +1,6 @@
 id = "t310-rhs-open-under-fn"
 kind = "text"
+family = "connectives"
 subject = "A variable that no left side binds, or a set variable, held on a rewrite rule's right side only under a function: c() => d(f(?Z:Int)) with f(X) => X *Int X; c2() => c2() ensures ?Z ==Int 0, ?Z held only by the ensures; cs(@S, @S) => ds(g(@S)) with g(_) => a(). What each rule states."
 origin = "kcore-spec fixtures e3-vars-ens-free (its rule, its c named c2, with ... in the k cell) and e3-setvar-rewrite-fn (its rule, c and d named cs and ds); the rule of c is k1b-designs.md D6's shape, with an equation for f"
 rests_on = ["kk:t02-step-successors", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t91-set-variable-lemmas", "kk:t120-rule-rhs-exists", "kk:t129-setvar-owise"]

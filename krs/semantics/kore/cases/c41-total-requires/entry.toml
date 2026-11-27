@@ -1,5 +1,6 @@
 id = "c41-total-requires"
 kind = "case"
+family = "equations"
 subject = "A function declared total used in a requires: its equation gives its value, and the rule applies where that value is true; the [owise] rule applies where it is false."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t06-final-configuration", "kk:t11-eq-applies", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

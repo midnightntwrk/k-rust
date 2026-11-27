@@ -1,5 +1,6 @@
 id = "t16-match-inj"
 kind = "text"
+family = "sorts"
 subject = "Matching through injections and subsorts: A < B < C, f(_:A) => 1, f(b(_)) => 2 and g(_:B) => 3, with f and g taking a C. Which arguments a pattern of a smaller sort matches."
 rests_on = ["kk:t11-eq-applies", "kk:t298-inj-triangle-chains"]
 

@@ -1,5 +1,6 @@
 id = "t400-ctor-functional"
 kind = "text"
+family = "attributes"
 subject = "Whether a constructor production of a K text (a production without the function attribute that is no macro, alias, token, bracket, list or subsort production) gives exactly one element at arguments that each denote one element; and so whether the functional axiom kompile writes for each constructor production is a sentence the K text states or a compiler erratum. Not the KORE attribute functional alone (kk:t397-functional-attribute-alone), nor the KORE attribute constructor (kk:t396-ctor-attribute-alone)."
 rests_on = ["kk:t228-ctor-distinct"]
 

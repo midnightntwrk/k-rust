@@ -1,5 +1,6 @@
 id = "c32-elem-strict"
 kind = "case"
+family = "collections"
 subject = "Sets and lists are strict in their elements: an element that is undefined (1 /Int 0) makes the collection, and so the rule's result, undefined; the rule of the same priority without one gives the one final configuration."
 retro = ["H1"]
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t30-hooks-strict", "kk:t31-int-division", "kk:t34-collection-values"]

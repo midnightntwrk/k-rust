@@ -1,5 +1,6 @@
 id = "t331-ovl-fun-lhs"
 kind = "text"
+family = "sorts"
 subject = "A constructor cap at Gas overloading a total function cap at N whose equation cap(z) => z gives a value of N, with the constructor in a rule's left side, run(cap(G:Gas)) => done(G): whether the text has a model, what capGas(inj(z)) is, and what run(z) steps to."
 origin = "kcore-spec fixture e5-ovl-fun-lhs"
 rests_on = ["kk:t11-eq-applies", "kk:t16-match-inj", "kk:t02-step-successors"]

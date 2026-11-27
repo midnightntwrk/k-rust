@@ -1,5 +1,6 @@
 id = "t459-memset-empty-off-range"
 kind = "text"
+family = "strings"
 subject = 'memsetBytes(dest, index, count, v) with count = 0 at an index outside dest, index < 0 or index >= L, L the length of dest, with v within -128 to 127: here memsetBytes(b"abcd", 5, 0, 0), memsetBytes(b"abcd", 4, 0, 0) and memsetBytes(b"abcd", -1, 0, 0). index + count, index itself, is no valid index, so the exception sentence is met; whether the description names dest there the text does not say. memsetBytes is not total.'
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute", "kk:t449-memset-end-bound"]
 

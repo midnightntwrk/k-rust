@@ -1,5 +1,6 @@
 id = "t127-rule-rhs-bottom"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose right side is #Bottom, go(_) => #Bottom, beside go(_) => done [priority(60)]: what a rule with an empty right side states."
 retro = ["M7"]
 origin = "kcore-spec fixture e3-ml-rule-rhs-bottom"

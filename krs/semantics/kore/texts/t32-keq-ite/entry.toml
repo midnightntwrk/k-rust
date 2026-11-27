@@ -1,5 +1,6 @@
 id = "t32-keq-ite"
 kind = "text"
+family = "kequal"
 subject = "The values of ==K, =/=K and #if #then #else #fi at arguments with values: what equality ==K is, and what the conditional returns."
 retro = ["H2"]
 rests_on = ["kk:t30-hooks-strict", "kk:t36-map-concat"]

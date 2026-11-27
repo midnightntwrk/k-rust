@@ -1,5 +1,6 @@
 id = "t359-rangemap-remove-absent"
 kind = "text"
+family = "collections"
 subject = "Removal from a range map at a range no part of which is present: M [ R <- undef ] and removeAll(M, S), here ([0, 2) r|-> 1) [ [5, 7) <- undef ] and removeAll([0, 2) r|-> 1, SetItem([5, 7))). Neither symbol is total, and each sentence speaks of a range all or part of which is present."
 
 [text]

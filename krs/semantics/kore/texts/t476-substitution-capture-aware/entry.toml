@@ -1,5 +1,6 @@
 id = "t476-substitution-capture-aware"
 kind = "text"
+family = "kequal"
 subject = '''T[A / B] and T[M] (hook(SUBSTITUTION.substOne), hook(SUBSTITUTION.substMany); sort-parametric, function, not total, impure), which substitution.md describes as capture-aware substitution over the sort KVar and the attribute binder: what K's text states of their values, here, in a text declaring the file's own binder production syntax Val ::= "lambda" KVar "." Exp [binder] (70) with KVar and Val subsorts of Exp, at x[y / x], (lambda x . x)[y / x], (lambda y . x)[y / x] and x[x |-> y y |-> z]; which argument of T[A / B] is the KVar, which no sentence says; and an argument the description does not cover.'''
 rests_on = ["kk:t405-hook-attribute", "kk:t14-total-no-equation"]
 

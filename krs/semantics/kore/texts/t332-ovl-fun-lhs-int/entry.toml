@@ -1,5 +1,6 @@
 id = "t332-ovl-fun-lhs-int"
 kind = "text"
+family = "sorts"
 subject = "A constructor dbl at Exp overloading the total function dbl at Int (dbl(I:Int) => 2 *Int I), applied to a variable of Exp in a rule's left side, run(dbl(_:Exp)) => done(0), beside run(_:Exp) => done(1) [owise]: what run(n) steps to at an integer n, where whether the [owise] rule applies turns on whether some element of Exp is taken by dbl to inj(n)."
 origin = "kcore-spec fixture e5-ovl-fun-lhs-int"
 rests_on = ["kk:t331-ovl-fun-lhs", "kk:t11-eq-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise"]
