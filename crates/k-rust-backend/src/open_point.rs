@@ -258,7 +258,7 @@ pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
 pub(crate) const RESIDUE: &str = "residue";
 /// kk:t440-hookless-token-dv's reading `distinct-elements`: each domain value of a hookless sort
 /// is one element, and two of different decoded strings are different elements.
-pub(crate) const DISTINCT_ELEMENTS: &str = "distinct-elements";
+pub const DISTINCT_ELEMENTS: &str = "distinct-elements";
 /// kk:t439-kompiled-start's reading `initializer-value`: the start's `<generatedCounter>` holds
 /// what the equation of the counter cell's initializer states, reached through the equation of
 /// the symbol `topCellInitializer` names. A start that writes that content itself (the
@@ -1276,6 +1276,37 @@ pub(crate) fn decides_by_reading(point: OpenPoint, readings: &[Option<&'static s
 /// step has no undecided answer of its own.
 pub(crate) fn takes_readings(point: OpenPoint, readings: &[ParameterReading]) -> bool {
     answer(point, readings) == Answer::Read
+}
+
+/// Whether work in reading mode `mode` that has no undecided answer of its own, and whose result
+/// is what it should be only under the reading `reading` of `point`'s parameter, takes that
+/// reading (`takes_readings`), asked in a scope of `mode` opened for it: a default-mode scope
+/// takes it where the parameter's choice gives it, and records it; a strict scope stops there; an
+/// Explore scope takes it where its assignment gives the parameter `reading`, notes a gap
+/// ([`GapCause::NotComputed`]) where it assigns another, and records the point as needed where it
+/// assigns none (`explore_answer`). What that scope records reaches the scope it is opened in,
+/// as an inner scope's does. `false` where `reading` is no reading of the parameter's entry.
+///
+/// A kompiled start that is no constructor start asks it before a run begins: the application
+/// of the top cell's initializer names the start only where the run reads the evaluation of its
+/// configuration map's keys (k-rust's `KompiledStart::admit`).
+pub fn takes_reading_in(mode: ReadingMode, point: OpenPoint, reading: &str) -> bool {
+    let Some(&reading) = point
+        .parameter()
+        .readings
+        .iter()
+        .find(|known| **known == reading)
+    else {
+        return false;
+    };
+    let _scope = ReadingScope::enter(mode);
+    takes_readings(
+        point,
+        &[ParameterReading {
+            parameter: point.parameter,
+            reading,
+        }],
+    )
 }
 
 #[cfg(test)]
