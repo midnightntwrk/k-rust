@@ -325,7 +325,7 @@ theorem not_inv_false {σ : Subst} {t : Term} (h : EvalTerm c σ (.app boolNot [
     | none => rw [hund (by simp [allSome])] at hr; cases hr
     | some w =>
       have hv := hh [w] (by simp [allSome])
-      rw [Semantics.hookRes_of_notKey silentKey_boolNot, hook_not, Option.some.injEq] at hv
+      rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey silentKey_boolNot, hook_not, Option.some.injEq] at hv
       subst hv
       obtain ⟨x, hx, he⟩ := Option.map_eq_some_iff.mp hr.symm
       have := bool_inj he
@@ -348,7 +348,7 @@ theorem negT_true (hnc : c.isCtor boolNot = false) {σ : Subst} {g : Term}
       (fun vs hvs => by
         simp only [allSome, Option.bind_some, Option.map_some, Option.some.injEq] at hvs
         subst hvs
-        rw [Semantics.hookRes_of_notKey silentKey_boolNot, hook_not]; rfl)
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey silentKey_boolNot, hook_not]; rfl)
       (fun h => by simp [allSome] at h)
   unfold negT
   split
