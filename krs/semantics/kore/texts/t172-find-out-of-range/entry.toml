@@ -1,7 +1,7 @@
 id = "t172-find-out-of-range"
 kind = "text"
 family = "strings"
-subject = 'findString with a start index past the end of the haystack, here findString("abc", "c", 5), and with a negative one.'
+subject = 'findString with a start index past the end of the haystack, here findString("abc", "c", 5). A negative one is the point of kk:t184-find-negative-index.'
 retro = ["ST3"]
 
 [text]
@@ -12,7 +12,7 @@ kompile = "not-run"
 status = "unsettled"
 reason = '''
 What is stated. findString finds the first occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765). At an index within the string that is stated: findString("abc", "c", 0) = 2. findString is not total (1768).
-Where the readings part. At index 5, past the string, the search from that index finds no occurrence, and the sentence says -1 where the substring is not found; but the sentence speaks of a search starting at an index of the string, and 5 names no position. At a negative index neither reading has a sentence: it is not stated. findChar and rfindChar are their equations over findString and rfindString (1891-1894), and take the same readings; with an empty search string they give -1 (1892, 1894).'''
+Where the readings part. At index 5, past the string, the search from that index finds no occurrence, and the sentence says -1 where the substring is not found; but the sentence speaks of a search starting at an index of the string, and 5 names no position. A negative index is kk:t184-find-negative-index's point, with readings of its own, and the empty needle at an index of the string is ruled at kk:t185-find-empty-needle. findChar and rfindChar are their equations over findString and rfindString (1891-1894), and take the same readings; with an empty search string they give -1 (1892, 1894).'''
 
 [[ruling.basis]]
 source = "domains"

@@ -1,0 +1,33 @@
+id = "t185-find-empty-needle"
+kind = "text"
+family = "strings"
+subject = 'findString with the empty needle at an index of the haystack, here findString("abc", "", 1): where the empty string occurs, and which occurrence is first.'
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1768 (K 7.1.337)", quote = "syntax Int ::= findString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.find)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.find"]
+statement = 'For a string S of length n and an index I with 0 <= I < n, findString(S, "", I) = I: the empty string occurs in S at every index from 0 to n, so the first occurrence at or after I is at I itself, and it is found.'
+points = [
+  { at = 'findString("abc", "", 0)', value = "0" },
+  { at = 'findString("abc", "", 1), findString("abc", "", 2)', value = "1, 2" },
+]
+reason = '''
+(1) What is stated. findString finds the first occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765); the declaration carries the hook STRING.find (1768). The sentence names no exception for the empty substring. This entry is of an index of the haystack, 0 <= I < n. An index at or past n, the empty haystack's every index included, and a negative index are kk:t172-find-out-of-range's and kk:t184-find-negative-index's points, neither ruled here.
+(2) The premise, occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i). It is what an occurrence of a substring at an index is, and it names no operation of the module. With T the empty string, S is u v for u the first i characters of S and v the others, for each i from 0 to n, so the empty string occurs in S at every such i.
+(3) The first occurrence starting at I is the least index at or after I at which the substring occurs. The empty string occurs at I, so findString(S, "", I) = I, and since it is found the value is not -1: findString("abc", "", 0) = 0, findString("abc", "", 1) = 1 and findString("abc", "", 2) = 2.
+(4) What the derivation does not use. The premise is stated by splitting S into u T v, not through substrString, so the value at I does not use substrString(S, I, I), an empty range inside the string where 0 < I < n, whose value K's text leaves open; nor does it use any sentence of counting or replacing at the empty needle. So no open point bears on it. replace at a positive count with the empty needle (1911-1914) is not ruled here.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1768 (K 7.1.337)"
+quote = "syntax Int ::= findString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.find)]"
