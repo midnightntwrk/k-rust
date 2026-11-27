@@ -2772,9 +2772,9 @@ fn absent_at_open_point(
 ) -> HookResult<BuiltinResult> {
     let reading = crate::open_point::chosen_reading(point, false);
     at_open_point(point, &[reading], at, || match reading? {
-        taken if taken == absent => Some(Stated::Answer(BuiltinResult::Bottom(
-            Undefinedness::Stated,
-        ))),
+        taken if taken == absent => {
+            Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
+        }
         taken if nothing.contains(&taken) => Some(Stated::Nothing),
         _ => None,
     })

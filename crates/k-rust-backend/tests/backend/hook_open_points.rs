@@ -674,7 +674,11 @@ fn an_assignment_reads_int_pow_negative_or_records_a_gap() {
                     .collect::<Vec<_>>(),
                 rest.0
                     .iter()
-                    .map(|leaf| (&leaf.0, &[("int-pow-negative", "integer-power")][..], leaf.2))
+                    .map(|leaf| (
+                        &leaf.0,
+                        &[("int-pow-negative", "integer-power")][..],
+                        leaf.2
+                    ))
                     .collect::<Vec<_>>(),
                 "{base}: integer-power answers as rest does"
             );

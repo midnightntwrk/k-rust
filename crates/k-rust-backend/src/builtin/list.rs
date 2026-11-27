@@ -61,9 +61,7 @@ fn off_range(
 /// rule for it (`None`).
 fn read_off_range(reading: &str, from_end: impl FnOnce() -> Option<Stated>) -> Option<Stated> {
     match reading {
-        open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(
-            Undefinedness::Stated,
-        ))),
+        open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
         open_point::FROM_BACK_UPDATE => from_end(),
         _ => None,
     }
@@ -230,8 +228,11 @@ fn get(arguments: &[Term]) -> HookResult<BuiltinResult> {
     // no element and K's text says nothing (kk:t356-list-off-range (1), (3)): list-off-range,
     // where `no-value` gives none and `from-back-update` states nothing, as `rest`. Every offset
     // is off the empty list.
-    let off_the_list =
-        || off_range(index, |reading| read_off_range(reading, nothing_from_the_end));
+    let off_the_list = || {
+        off_range(index, |reading| {
+            read_off_range(reading, nothing_from_the_end)
+        })
+    };
     if heads.is_empty() && rest.is_none() {
         return off_the_list();
     }
@@ -397,8 +398,11 @@ fn range(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builtin
     // elements than the list has, it describes no list and K's text says nothing
     // (kk:t356-list-off-range (1), (3)): list-off-range, where `no-value` gives none and
     // `from-back-update` states nothing, as `rest`.
-    let off_the_list =
-        || off_range(from_front, |reading| read_off_range(reading, nothing_from_the_end));
+    let off_the_list = || {
+        off_range(from_front, |reading| {
+            read_off_range(reading, nothing_from_the_end)
+        })
+    };
     if front.sign() == Sign::Minus || back.sign() == Sign::Minus {
         return off_the_list();
     }

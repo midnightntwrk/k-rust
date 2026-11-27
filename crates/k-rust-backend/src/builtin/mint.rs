@@ -344,9 +344,7 @@ fn by_zero(divisor: &Term, modulus: bool, dividend: &Word) -> HookResult<Builtin
         // A quotient under `modulus-dividend`: "/sMInt and /uMInt there are as rest leaves
         // them" (t441-mint-division-by-zero/entry.toml:107).
         open_point::MODULUS_DIVIDEND => Some(Stated::Nothing),
-        open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(
-            Undefinedness::Stated,
-        ))),
+        open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
         // `some-value` (:113) states a value it does not name, which the application left
         // unevaluated with its definedness unknown does not give: a gap under Explore.
         _ => None,

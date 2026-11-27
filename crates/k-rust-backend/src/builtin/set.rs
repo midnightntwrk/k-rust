@@ -982,6 +982,49 @@ mod tests {
         }
     }
 
+    /// An argument holding a repeat at a cell-collection sort, left unevaluated under `rest`, has
+    /// its definedness unknown even at a hook application declared `total`: the declaration
+    /// states a value only at arguments that have one, and under `rest` the argument may have
+    /// none. The contrast is `Bytes2Int(.Bytes, E, S)`, whose unevaluated application a `total`
+    /// declaration makes defined (`bytes`'s
+    /// `bytes_to_int_of_no_byte_left_unevaluated_is_defined_where_declared_total`).
+    #[test]
+    fn a_total_declaration_leaves_a_repeated_argument_of_unknown_definedness() {
+        use crate::builtin::Application;
+        use crate::open_point::{
+            Assignment, OpenPoint, ParameterReading, REST, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let repeated = Term::set(cell_set_definition(), vec![item("a"), item("a")], None);
+        for total in [true, false] {
+            let _application = Application::enter(total);
+            let scope = ReadingScope::enter(ReadingMode::explore(
+                Assignment::empty()
+                    .with(point.parameter, REST)
+                    .expect("a reading of hook-at-declared-sort"),
+            ));
+            assert!(
+                matches!(
+                    evaluate(
+                        "SET.size",
+                        std::slice::from_ref(&repeated),
+                        None,
+                        into(&lists())
+                    ),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified { defined: false, .. }
+                    ))
+                ),
+                "total {total}"
+            );
+            assert_eq!(
+                (scope.gaps(), scope.readings()),
+                (vec![], vec![ParameterReading::of(point, REST)]),
+                "total {total}"
+            );
+        }
+    }
+
     /// `SET.in` decided by comparing the element with each element of the set: syntactic
     /// membership, else absence when there is no rest and the element is apart from each.
     fn membership_by_scan(element: &Term, set: &Term) -> Option<bool> {
