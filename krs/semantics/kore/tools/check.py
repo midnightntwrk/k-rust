@@ -1150,13 +1150,25 @@ def end_faults(entry, directory, index):
     return end_form_faults(entry, directory, index, entry['ruling']['kore']['end'], 'ruling.kore.end')
 
 
-def end_form_faults(entry, directory, index, end, where, open_at=None):
+def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at=None):
     """The faults of one end table at `where`, of the forms of [ruling.kore].end. `open_at` is None for
     the strict end. For the default-mode end it is the set of ids an open default end may name: the
     strict end's ids whose entry decides no default; and there finals and nomodel are answers under
     the end's readings, so they stand at an unsettled entry too. At the strict end they stand at an
     unsettled entry whose [ruling.kore].rests_on, or rests_on where that is absent, names no
-    unsettled entry."""
+    unsettled entry.
+    `refuse_at` is None for the strict end. For the default-mode end it is the set of unsettled ids a
+    refused default end may name besides a settled entry (SCHEMA.md 2.3, the refused row's last case,
+    k-rust-a8's ruling, KDRULESITE: a decided default that leaves the request with no end the same in
+    every model): the strict end's ids whose entry decides a default, the complement of `open_at`
+    there. Such an id's point parts the strict end (its open set names it), and the end is read
+    under its default (default_end_faults requires its parameter in `readings`, and
+    default_end_registry_faults requires that parameter to be a decided registry row), so
+    under the default its point is met and the run is answered under the registry's reading. That
+    this default is one whose interpretations give different ends here (unstated's classes, not
+    priority-smaller's one number) is the statement's claim: no TOML field marks a reading that fixes
+    no single value, so it is not tested here. Naming that id is no self-refusal of an invalid or
+    refusing text, so the self-naming rule does not reach it."""
     ruling = entry['ruling']
     if not isinstance(end, dict) or len(end) != 1 or next(iter(end)) not in END_KEYS:
         return [f'{where} has exactly one of {", ".join(END_KEYS)}']
@@ -1205,8 +1217,12 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
     elif key == 'refused':
         if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
             out.append(f'{where}.{key}: {value!r} names no entry by its full id')
+        elif refuse_at is not None and value in refuse_at and index[value[3:]] == 'unsettled':
+            pass  # the default-mode case: an id of the open end whose entry decides a default
         elif index[value[3:]] != 'settled':
-            out.append(f'{where}.refused: {value} is not settled')
+            out.append(f'{where}.refused: {value} is not settled'
+                       + ('' if refuse_at is None else
+                          ', nor an id of ruling.kore.end whose entry decides a default'))
         elif value == own and not refuses_itself(ruling):
             out.append(f'{where}.refused names this entry, whose form is not invalid, '
                        f'nor means with {REFUSES} = true')
@@ -1243,8 +1259,9 @@ def default_end_faults(entry, directory, index):
     open end names or the entry rests on (or of a table of its [[default]]), each with that
     default's reading (or a pick of its policy), and every id of the open end whose entry has a
     default (at an entry of several points, at least one of its parameters: which of its points
-    the run meets is the statement's claim); its one end key has the forms of ruling.kore.end.
-    That each default is the registry's is checked at its own entry."""
+    the run meets is the statement's claim); its one end key has the forms of ruling.kore.end,
+    where refused may also name an id of the open end whose entry has a default (end_form_faults,
+    `refuse_at`). That each default is the registry's is checked at its own entry."""
     kore = entry['ruling']['kore']
     value, where = kore['default_end'], 'ruling.kore.default_end'
     if not isinstance(value, dict):
@@ -1281,7 +1298,8 @@ def default_end_faults(entry, directory, index):
         out.append(f'{where}.{READINGS} names no reading for {one}, which ruling.kore.end names and '
                    'whose [default] decides one')
     end = {k: v for k, v in value.items() if k != READINGS}
-    return out + end_form_faults(entry, directory, index, end, where, open_at=strict - with_default)
+    return out + end_form_faults(entry, directory, index, end, where, open_at=strict - with_default,
+                                 refuse_at=strict & with_default)
 
 
 def default_end_absent(entry):
