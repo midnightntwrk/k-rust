@@ -42,7 +42,7 @@ upstream = "WG14 N2176, the C17 draft of ISO/IEC 9899:2018, as open-std.org publ
 sha256 = "da52749b2db9c0248793ad7029fea82b9a4079b75e460e9e0474681a97d70dd9"
 taken_from = "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf, fetched 2026-11-27 with the user's approval (HTTP 200, 3829417 bytes)"
 read = "no: the file is password-protected (the PDF reader asks a password and opens no page), so no page was read and no entry quotes it. Its title and identity as C17's draft are as the WG14 document number gives them, not read from the file. Not decrypted, and no other copy (a mirror, another draft) was taken in its place."
-edition = "C17, the edition between N1570's (C11) and N3220's (C23); while it is unread, a point t472 relies on is not shown the same across the three editions, and stays pending"
+edition = "C17, the edition between N1570's (C11) and N3220's (C23); unread, and listed so by the entries that read the other two: two editions read that state a point alike settle it without this one (SCHEMA.md 2.2, the reference chain; a8, 2026-11-27)"
 regenerate = [
   "curl -L -o specs/local/n2176/n2176.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf, then check sha256 against this row.",
 ]
