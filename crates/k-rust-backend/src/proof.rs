@@ -2437,7 +2437,12 @@ fn apply_claim_noting_instance(
                                     // by the collection laws the text states, S is exactly an
                                     // instance of L. The claim then gives Rσ and S is fully
                                     // covered, so no remainder is owed; another instance σ'
-                                    // only adds conclusions that are also true.
+                                    // only adds conclusions that are also true. Here the pairs
+                                    // are solved in `MatchMode::Rewrite`, which binds the
+                                    // pattern's variables only (the claim's: the subject stays
+                                    // rigid), so σ binds no subject variable; conditions the
+                                    // solution keeps are conjoined to the match, and their
+                                    // complement is the remainder still to prove below.
                                     //
                                     // "An instance gives sufficiency, never coverage" holds
                                     // where the bindings constrain the subject: unification
