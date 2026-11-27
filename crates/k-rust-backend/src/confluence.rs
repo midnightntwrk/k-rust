@@ -1298,7 +1298,7 @@ impl std::fmt::Display for ViolationKind {
             ),
             Self::PinnedByInjectiveTotal(symbol) => write!(
                 formatter,
-                "`{symbol}` is total and injective into a hooked sort, so no model keeps the values its arguments can hold apart"
+                "`{symbol}` is total into a hooked sort and no model collapses it, so no model keeps the values its arguments can hold apart"
             ),
         }
     }
@@ -1324,9 +1324,11 @@ pub enum ViolationKind {
     OverloadShape(Name),
     /// Two members of one family with a common upper bound and no unique least one.
     NoLeastCommonOverload(Name, Name),
-    /// A total injective symbol into a hooked sort whose argument sorts can hold equation
-    /// heads: no model of the construction interprets it on new elements, so those heads get no
-    /// value claims (the symbol table, `symbols.rs`).
+    /// A total symbol the model cannot collapse (an algebraic or residual one) into a hooked
+    /// sort whose argument sorts can hold equation heads: no model of the construction
+    /// interprets it on new elements, so those heads get no value claims (the symbol table,
+    /// `symbols.rs`). The name is historical: a declared `injective` no longer pins (kk:t493
+    /// unique-output states one value per application, no injectivity).
     PinnedByInjectiveTotal(Name),
 }
 

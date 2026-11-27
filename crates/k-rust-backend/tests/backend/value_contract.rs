@@ -970,45 +970,53 @@ fn review_1_f4_a_cancelled_request_gets_the_same_verdict() {
     assert_confluent(&cancelled);
 }
 
-/// A total injective function into a builtin carrier cannot be interpreted on new elements (it
-/// would need a fresh literal for each), so the heads its argument sort can hold are withdrawn.
+/// A total function into a builtin carrier declared `injective` pins nothing: under the decided
+/// unique-output reading of kk:t493 the attribute states one value per application, which
+/// totality already gives, so the model may collapse `toInt` onto one literal, and the heads
+/// its argument sort can hold keep their claims, exactly as without the attribute. (Under the
+/// injectivity-axiom reading `toInt` needed a fresh literal for each new element, was reported
+/// as pinned, and withdrew `v`.)
 #[test]
-fn a_total_injective_function_into_a_builtin_sort_pins_what_its_arguments_hold() {
-    let declarations = r"
-        sort SortB{} []
-        symbol v{}(SortInt{}) : SortB{} [anywhere{}(), value-production{}()]
-        symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}(), injective{}()]
-        symbol w{}(SortInt{}) : SortS{} [anywhere{}(), value-production{}()]
-    ";
-    let definition = definition(
-        declarations,
-        &[anywhere(
-            "w",
-            &["SortInt{}"],
-            "SortS{}",
-            &["VarX:SortInt{}"],
-            "mk{}(VarX:SortInt{})",
-        )],
-    );
-    let claims = definition.value_claims();
-    assert!(
-        claims.violations().iter().any(|violation| matches!(
-            &violation.kind,
-            k_rust_backend::confluence::ViolationKind::PinnedByInjectiveTotal(symbol)
-                if symbol.as_ref() == "toInt"
-        )),
-        "{:?}",
-        claims.violations()
-    );
-    let tainted = claims.tainted_symbols();
-    assert!(
-        tainted.iter().any(|symbol| symbol.as_ref() == "v"),
-        "{tainted:?}"
-    );
-    assert!(
-        !tainted.iter().any(|symbol| symbol.as_ref() == "w"),
-        "{tainted:?}"
-    );
+fn a_total_injective_function_into_a_builtin_sort_pins_nothing() {
+    for to_int in [
+        "symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}(), injective{}()]",
+        "symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}()]",
+    ] {
+        let declarations = format!(
+            r"
+            sort SortB{{}} []
+            symbol v{{}}(SortInt{{}}) : SortB{{}} [anywhere{{}}(), value-production{{}}()]
+            {to_int}
+            symbol w{{}}(SortInt{{}}) : SortS{{}} [anywhere{{}}(), value-production{{}}()]
+        "
+        );
+        let definition = definition(
+            &declarations,
+            &[anywhere(
+                "w",
+                &["SortInt{}"],
+                "SortS{}",
+                &["VarX:SortInt{}"],
+                "mk{}(VarX:SortInt{})",
+            )],
+        );
+        let claims = definition.value_claims();
+        assert!(
+            !claims.violations().iter().any(|violation| matches!(
+                &violation.kind,
+                k_rust_backend::confluence::ViolationKind::PinnedByInjectiveTotal(_)
+            )),
+            "{to_int}: {:?}",
+            claims.violations()
+        );
+        let tainted = claims.tainted_symbols();
+        assert!(
+            !tainted
+                .iter()
+                .any(|symbol| symbol.as_ref() == "v" || symbol.as_ref() == "w"),
+            "{to_int}: {tainted:?}"
+        );
+    }
 }
 
 /// Review 2 of the check: a hooked `Map` of `Int` keys and `B` values and a `Set` of `B`, where
