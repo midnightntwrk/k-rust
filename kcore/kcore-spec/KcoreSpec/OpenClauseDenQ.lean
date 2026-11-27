@@ -365,7 +365,7 @@ mutual
         exact injApp_empty (fun m h => ((ih m).mp h)) m
       | some w =>
         have hw := EvalTerm.sorted_at hsc h' hL hσ ht' rfl
-        simp only [Option.map_some, Res]
+        simp only [Option.map_some, Res, CellCollection.inject_nil]
         rcases injNormal_cases a b w with ⟨a', a'', w', rfl, hn⟩ | hn
         · rw [hn]
           obtain ⟨h1, -, h3, rfl⟩ := sortOf_inj.mp hw
@@ -432,7 +432,7 @@ mutual
         unfold KoreAML.den at hgr
         rw [tr_symApp] at hgr
         rw [ih.1 ws hall _ _ (fun _ => Iff.rfl) m, hgr, hr, hall]
-        simp only [Option.bind_some]
+        simp only [Option.bind_some, CellCollection.valueSort_nil]
         cases c.paramVal f ws with
         | none => simp [Res, Pattern.interpret]
         | some v => rfl
