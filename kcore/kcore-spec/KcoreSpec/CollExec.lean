@@ -7,9 +7,8 @@
   Matching is in two parts.
   1. **Candidates** (`cmatchP`, `cmatchL`, `pickAll`, `matchSeq`): substitutions extending σ,
      enumerated from the pattern and the value. A constructor pattern matches a constructor term of
-     that constructor argument by argument; an injection pattern `inj{a,b}(p)` at `inj{x,b}(u)`
-     tries p at `inj{x,a}(u)`, and, when x is a, at u too (so no sort argument is needed to
-     know which one `injNormal` produced). A collection pattern (a symbol with a `role`: the unit,
+     that constructor argument by argument; an injection pattern `inj{a,b}(p)`
+     projects its subject to a and matches p at that preimage. A collection pattern (a symbol with a `role`: the unit,
      element or concatenation of a map, set or list, the library's or a parameter's implemented by
      one) is flattened (`flatten`) into its parts: the elements (each with its argument patterns),
      the frames (variables at the concatenation's argument positions) and anything else (`other`).
@@ -69,9 +68,9 @@
   strengthening.
 
   Notes for later work on these proofs:
-  - The injection case reads the pattern's sort: the value p denotes at `inj{a,b}(p)` has sort a,
-    so it is not an injection into a sort other than a, and one of the candidates' two tries is
-    it. The frame's rest equals its value only because values of well-sorted patterns are
+  - The injection case projects the subject to the child pattern's sort a. For current intake,
+    `projectPattern_nil_injNormal` recovers the sorted child. The frame's rest equals its value
+    only because values of well-sorted patterns are
     canonical (`canonI_perm`); a defined `_Map_` or `_Set_` of canonical arguments holds their
     items each once (`union_perm`, `concatS_perm`).
   - Overloading symbols (`PatVal.ovl`, `EvalTerm.ovl`, `EvalTerm.ovlFn`): `patEval` and `evalT`
@@ -212,35 +211,36 @@ def rawHead : GroundTerm → Option (Sym × List GroundTerm)
 /-- The arguments at which the overloading symbol f may denote v: a normal form is `h(ū)`, lifted
 to f's result sort, for h f itself or a symbol below it along the overloads, at arguments ū whose
 lifts to f's argument sorts are f's arguments (`OvlLaws.norm_decomp_ovlF`); h and ū are read off v. -/
-def ovlArgs (c : Semantics) (f : Sym) (v : GroundTerm) : Option (List GroundTerm) :=
-  match c.lookupOvl f, rawHead v with
-  | some o, some (h, us) => (lookupSig (c.ctorSigs ++ c.ovlSigs) h).map fun kh => liftAll kh.args o.sig.args us
-  | _, _ => none
+def ovlArgs (c : Semantics) (f : Sym) (v : GroundTerm) (rows : List CellCollection.Row := []) :
+    Option (List GroundTerm) := do
+  let o ← c.lookupOvl f
+  let (h, us) ← rawHead v
+  let kh ← lookupSig (c.ctorSigs ++ c.ovlSigs) h
+  if rows.isEmpty then return liftAll kh.args o.sig.args us
+  return ((kh.args.zip o.sig.args).zip us).map fun ((a,b),u) => CellCollection.embed c rows a b u
 
 /-! ## Candidates -/
 
 mutual
   /-- Candidate substitutions extending σ under which the pattern may denote the value (fuel bounds
   the depth). `vars`: the declared sorts of the variables (a frame's collection sort). -/
-  def cmatchP (c : Semantics) (vars : List Srt) : Nat → Subst → Term → GroundTerm → List Subst
+  def cmatchP (c : Semantics) (vars : List Srt) (fuel : Nat) (subst : Subst) (pat : Term)
+      (subject : GroundTerm) (rows : List CellCollection.Row := []) : List Subst := match fuel, subst, pat, subject with
     | 0, _, _, _ => []
     | _ + 1, σ, .var i, v => (bindVar σ i v).toList
     | _ + 1, σ, .dv s l, v => match v with
       | .dv s' l' => if s == s' && l == l' then [σ] else []
       | _ => []
-    | n + 1, σ, .inj a b p, v => match v with
-      | .inj x b' u => if b == b' then
-          (if x == a then cmatchP c vars n σ p u ++ cmatchP c vars n σ p (.inj x a u)
-           else cmatchP c vars n σ p (.inj x a u))
-        else []
-      | _ => []
-    | n + 1, σ, .as p i, v => (cmatchP c vars n σ p v).filterMap (bindVar · i v)
+    | n + 1, σ, .inj a b p, v => match projectPattern c rows a b v with
+      | some u => cmatchP c vars n σ p u rows
+      | none => []
+    | n + 1, σ, .as p i, v => (cmatchP c vars n σ p v rows).filterMap (bindVar · i v)
     | n + 1, σ, .app f ps, v =>
       if c.isCtor f then match v with
-        | .ctor g vs => if f == g then cmatchL c vars n σ ps vs else []
+        | .ctor g vs => if f == g then cmatchL c vars n σ ps vs rows else []
         | _ => []
-      else if c.isOvl f then match ovlArgs c f v with
-        | some vs => cmatchL c vars n σ ps vs
+      else if c.isOvl f then match ovlArgs c f v rows with
+        | some vs => cmatchL c vars n σ ps vs rows
         | none => []
       else match role c f, content v with
         | some (K, _), some (K', _, items) =>
@@ -248,44 +248,49 @@ mutual
             | some parts =>
               if Part.hasOther parts then [] else
               match K with
-              | .list => matchSeq c vars n σ parts items
+              | .list => matchSeq c vars n σ parts items rows
               | _ => match Part.frames parts with
-                | [] => (pickAll c vars n σ (Part.elems parts) items).filterMap fun (σ', rest) =>
+                | [] => (pickAll c vars n σ (Part.elems parts) items rows).filterMap fun (σ', rest) =>
                     if rest.isEmpty then some σ' else none
                 | [j] => match vars[j]? with
-                  | some s => (pickAll c vars n σ (Part.elems parts) items).flatMap fun (σ', rest) =>
+                  | some s => (pickAll c vars n σ (Part.elems parts) items rows).flatMap fun (σ', rest) =>
                       (bindVar σ' j (build K s rest)).toList
                   | none => []
                 | _ => []
             | none => []
           else []
         | _, _ => []
-  def cmatchL (c : Semantics) (vars : List Srt) : Nat → Subst → List Term → List GroundTerm → List Subst
+  def cmatchL (c : Semantics) (vars : List Srt) (fuel : Nat) (subst : Subst) (pats : List Term)
+      (subjects : List GroundTerm) (rows : List CellCollection.Row := []) : List Subst :=
+    match fuel, subst, pats, subjects with
     | 0, _, _, _ => []
     | _ + 1, σ, [], [] => [σ]
-    | n + 1, σ, p :: ps, v :: vs => (cmatchP c vars n σ p v).flatMap fun σ' => cmatchL c vars n σ' ps vs
+    | n + 1, σ, p :: ps, v :: vs => (cmatchP c vars n σ p v rows).flatMap fun σ' => cmatchL c vars n σ' ps vs rows
     | _ + 1, _, _, _ => []
   /-- Choose an item for each element, in order; each chosen item is removed. -/
-  def pickAll (c : Semantics) (vars : List Srt) : Nat → Subst → List (List Term) → List (List GroundTerm) →
-      List (Subst × List (List GroundTerm))
+  def pickAll (c : Semantics) (vars : List Srt) (fuel : Nat) (subst : Subst) (pats : List (List Term))
+      (items : List (List GroundTerm)) (rows : List CellCollection.Row := []) :
+      List (Subst × List (List GroundTerm)) := match fuel, subst, pats, items with
     | 0, _, _, _ => []
     | _ + 1, σ, [], its => [(σ, its)]
     | n + 1, σ, qs :: E, its =>
       (List.range its.length).flatMap fun j => match its[j]? with
-        | some it => (cmatchL c vars n σ qs it).flatMap fun σ1 => pickAll c vars n σ1 E (its.eraseIdx j)
+        | some it => (cmatchL c vars n σ qs it rows).flatMap fun σ1 => pickAll c vars n σ1 E (its.eraseIdx j) rows
         | none => []
   /-- The parts of a list pattern take the items in order: an element one item, a frame the items
   up to those the elements after it take. -/
-  def matchSeq (c : Semantics) (vars : List Srt) : Nat → Subst → List Part → List (List GroundTerm) → List Subst
+  def matchSeq (c : Semantics) (vars : List Srt) (fuel : Nat) (subst : Subst) (parts : List Part)
+      (items : List (List GroundTerm)) (rows : List CellCollection.Row := []) : List Subst :=
+    match fuel, subst, parts, items with
     | 0, _, _, _ => []
     | _ + 1, σ, [], [] => [σ]
     | n + 1, σ, .elem qs :: ps, it :: its =>
-      (cmatchL c vars n σ qs it).flatMap fun σ1 => matchSeq c vars n σ1 ps its
+      (cmatchL c vars n σ qs it rows).flatMap fun σ1 => matchSeq c vars n σ1 ps its rows
     | n + 1, σ, .frame j :: ps, its =>
       let k := its.length - Part.countElems ps
       match vars[j]? with
       | some s => (bindVar σ j (build .list s (its.take k))).toList.flatMap fun σ1 =>
-          matchSeq c vars n σ1 ps (its.drop k)
+          matchSeq c vars n σ1 ps (its.drop k) rows
       | none => []
     | _ + 1, _, _, _ => []
 end
@@ -295,28 +300,30 @@ end
 mutual
   /-- The value of a pattern read as a term under σ, where its variables are bound: a constructor's
   term, a map pattern symbol's hook, a collection pattern symbol's `collVal` (as `PatVal`). -/
-  def patEval (c : Semantics) (σ : Subst) : Term → Option GroundTerm
+  def patEval (c : Semantics) (σ : Subst) (pat : Term) (rows : List CellCollection.Row := []) :
+      Option GroundTerm := match pat with
     | .var i => σ.lookup i
     | .dv s l => some (.dv s l)
-    | .inj a b p => (patEval c σ p).map (injNormal a b)
-    | .as p i => match patEval c σ p, σ.lookup i with
+    | .inj a b p => (patEval c σ p rows).map (CellCollection.inject c rows a b)
+    | .as p i => match patEval c σ p rows, σ.lookup i with
       | some v, some w => if same w v then some v else none
       | _, _ => none
-    | .app f ps => match patEvals c σ ps with
+    | .app f ps => match patEvals c σ ps rows with
       | none => none
       | some vs =>
         if c.isCtor f then some (.ctor f vs)
         else if patternHooks.contains f then (hook f vs).join
-        else if c.isCollPat f then c.collVal f vs
-        else if c.isOvl f then some (c.norm f vs)
+        else if c.isCollPat f then c.collVal f vs (CellCollection.valueSort c rows)
+        else if c.isOvl f then some (CellCollection.norm c rows f vs)
         else none
-    termination_by structural t => t
-  def patEvals (c : Semantics) (σ : Subst) : List Term → Option (List GroundTerm)
+    termination_by structural pat
+  def patEvals (c : Semantics) (σ : Subst) (pats : List Term) (rows : List CellCollection.Row := []) :
+      Option (List GroundTerm) := match pats with
     | [] => some []
-    | p :: ps => match patEval c σ p, patEvals c σ ps with
+    | p :: ps => match patEval c σ p rows, patEvals c σ ps rows with
       | some v, some vs => some (v :: vs)
       | _, _ => none
-    termination_by structural ts => ts
+    termination_by structural pats
 end
 
 /-- Two lists of values are equal. -/
@@ -330,9 +337,10 @@ def cfuel (ps : List Term) : Nat := 8 * termSizeList ps + 8
 
 /-- The matches of the patterns at the values: the candidates that are well sorted and under
 which the patterns denote the values. -/
-def cmatch (c : Semantics) (vars : List Srt) (ps : List Term) (vs : List GroundTerm) : List Subst :=
-  (cmatchL c vars (cfuel ps) [] ps vs).filter fun σ =>
-    wellSorted c vars σ && match patEvals c σ ps with
+def cmatch (c : Semantics) (vars : List Srt) (ps : List Term) (vs : List GroundTerm)
+    (rows : List CellCollection.Row := []) : List Subst :=
+  (cmatchL c vars (cfuel ps) [] ps vs rows).filter fun σ =>
+    wellSortedWith c rows vars σ && match patEvals c σ ps rows with
       | some ws => sameL ws vs
       | none => false
 
@@ -340,70 +348,78 @@ def cmatch (c : Semantics) (vars : List Srt) (ps : List Term) (vs : List GroundT
 
 mutual
   /-- `some r`: the result (as `EvalTerm`); `none`: out of fuel or no result. -/
-  def evalT (c : Semantics) : Nat → Subst → Term → Option (Option GroundTerm)
+  def evalT (c : Semantics) (fuel : Nat) (subst : Subst) (term : Term)
+      (rows : List CellCollection.Row := []) : Option (Option GroundTerm) :=
+    match fuel, subst, term with
     | 0, _, _ => none
     | _ + 1, σ, .var i => some (σ.lookup i)
     | _ + 1, _, .dv s l => some (some (.dv s l))
-    | n + 1, σ, .inj a b t => (evalT c n σ t).map (·.map (injNormal a b))
+    | n + 1, σ, .inj a b t => (evalT c n σ t rows).map (·.map (CellCollection.inject c rows a b))
     | _ + 1, _, .as _ _ => none
     | n + 1, σ, .app f ts => do
-      let rs ← evalTs c n σ ts
+      let rs ← evalTs c n σ ts rows
       if c.isCtor f then pure ((allSome rs).map (.ctor f))
       else if isHook f then match allSome rs with
         | none => pure none
-        | some vs => c.hookRes f vs
-      else if c.isParam f then pure ((allSome rs).bind (c.paramVal f))
+        | some vs => c.hookRes f vs (CellCollection.valueSort c rows)
+      else if c.isParam f then pure ((allSome rs).bind (fun vs => c.paramVal f vs (CellCollection.valueSort c rows)))
       else if c.isOvl f then match allSome rs with
         | none => pure none
-        | some vs => (match c.fnCover f vs, c.lookupOvl f with
+        | some vs => (match CellCollection.fnCover c rows f vs, c.lookupOvl f with
           | some kg, some o =>
-            (evalF c n kg.name (stripAll kg.args o.sig.args vs)).map (·.map (lift kg.result o.sig.result))
-          | _, _ => pure (some (c.norm f vs)))
+            (evalF c n kg.name (CellCollection.coveredArgs c rows kg.args o.sig.args vs) rows).map (·.map (CellCollection.liftResult c rows kg.result o.sig.result))
+          | _, _ => pure (some (CellCollection.norm c rows f vs)))
       else match allSome rs with
         | none => pure none
-        | some vs => evalF c n f vs
-  def evalTs (c : Semantics) : Nat → Subst → List Term → Option (List (Option GroundTerm))
+        | some vs => evalF c n f vs rows
+  def evalTs (c : Semantics) (fuel : Nat) (subst : Subst) (terms : List Term)
+      (rows : List CellCollection.Row := []) : Option (List (Option GroundTerm)) :=
+    match fuel, subst, terms with
     | 0, _, _ => none
     | _ + 1, _, [] => some []
-    | n + 1, σ, t :: ts => do pure ((← evalT c n σ t) :: (← evalTs c n σ ts))
-  def evalF (c : Semantics) : Nat → Sym → List GroundTerm → Option (Option GroundTerm)
+    | n + 1, σ, t :: ts => do pure ((← evalT c n σ t rows) :: (← evalTs c n σ ts rows))
+  def evalF (c : Semantics) (fuel : Nat) (symbol : Sym) (args : List GroundTerm)
+      (rows : List CellCollection.Row := []) : Option (Option GroundTerm) :=
+    match fuel, symbol, args with
     | 0, _, _ => none
     | n + 1, f, vs => do
       let fn ← c.lookupFn f
-      firstClause c n vs (c.fnRest fn vs) (byPrio fn.clauses)
+      firstClause c n vs (c.fnRest fn vs rows) (byPrio fn.clauses) rows
   /-- As `Exec.firstClause`: the clauses a priority at a time; a candidate whose `requires` is
   true and whose `ensures` and right-hand side have results gives the right-hand side's where the
   `ensures` is `true`, no value where it is something else; where every candidate's `requires` is
   false or undefined, the next priority is tried; otherwise (out of fuel) no result. Where every
   clause fails, the function's rest `fr`. -/
-  def firstClause (c : Semantics) : Nat → List GroundTerm → Option GroundTerm → List Clause →
-      Option (Option GroundTerm)
+  def firstClause (c : Semantics) (fuel : Nat) (args : List GroundTerm) (fallback : Option GroundTerm)
+      (clauses : List Clause)
+      (rows : List CellCollection.Row := []) : Option (Option GroundTerm) :=
+    match fuel, args, fallback, clauses with
     | 0, _, _, _ => none
     | _ + 1, _, fr, [] => some fr
     | n + 1, vs, fr, cl :: rest =>
       let vals := ((cl :: rest).takeWhile (·.prio == cl.prio)).flatMap fun cl' =>
-        (cmatch c cl'.vars cl'.pats vs).map fun σ =>
+        (cmatch c cl'.vars cl'.pats vs rows).map fun σ =>
           (cl', σ, match cl'.req with
             | none => some true
-            | some t => (evalT c n σ t).map isTrue)
+            | some t => (evalT c n σ t rows).map isTrue)
       match vals.findSome? fun (cl', σ, b) => if b == some true then
           (match (match cl'.ens with
             | none => some true
-            | some t => (evalT c n σ t).map isTrue) with
-          | some true => evalT c n σ cl'.rhs
+            | some t => (evalT c n σ t rows).map isTrue) with
+          | some true => evalT c n σ cl'.rhs rows
           | some false => some none
           | none => none)
         else none with
       | some r => some r
       | none =>
         if vals.all (·.2.2 == some false) then
-          firstClause c n vs fr ((cl :: rest).dropWhile (·.prio == cl.prio))
+          firstClause c n vs fr ((cl :: rest).dropWhile (·.prio == cl.prio)) rows
         else none
 end
 
 /-- A clause's matches at the arguments. -/
-def clauseMatches (c : Semantics) (cl : Clause) (vs : List GroundTerm) : List Subst :=
-  cmatch c cl.vars cl.pats vs
+def clauseMatches (c : Semantics) (cl : Clause) (vs : List GroundTerm) (rows : List CellCollection.Row := []) : List Subst :=
+  cmatch c cl.vars cl.pats vs rows
 
 /-- A rule's predicate the executable step evaluates: `\top`, an `\equals` or an `\in` atom, or a
 conjunction of such. -/
@@ -416,15 +432,15 @@ def predAtoms : Cond → Bool
 `\top` is true, `\equals` compares its two terms' results (`sameResult`), `\in` asks that and a
 value, a conjunction is the conjunction of its two values; `none` where a term ran out of fuel or
 the predicate has another shape (`predAtoms`). -/
-def predVal (c : Semantics) (n : Nat) (σ : Subst) : Cond → Option Bool
+def predVal (c : Semantics) (n : Nat) (σ : Subst) (p : Cond) (rows : List CellCollection.Row := []) : Option Bool := match p with
   | .top => some true
-  | .equals _ t u => match evalT c n σ t, evalT c n σ u with
+  | .equals _ t u => match evalT c n σ t rows, evalT c n σ u rows with
     | some r, some r' => some (sameResult r r')
     | _, _ => none
-  | .mem _ t u => match evalT c n σ t, evalT c n σ u with
+  | .mem _ t u => match evalT c n σ t rows, evalT c n σ u rows with
     | some r, some r' => some (r.isSome && sameResult r r')
     | _, _ => none
-  | .and p q => match predVal c n σ p, predVal c n σ q with
+  | .and p q => match predVal c n σ p rows, predVal c n σ q rows with
     | some b, some b' => some (b && b')
     | _, _ => none
   | _ => none
@@ -439,58 +455,58 @@ def appVal : Option Bool → Option Bool → Option Bool
 
 /-- The `requires` value of a rule's match: `some true` where there is none, else its value read
 as a Boolean (`none`: out of fuel). -/
-def reqVal (c : Semantics) (n : Nat) (r : Rule) (σ : Subst) : Option Bool :=
+def reqVal (c : Semantics) (n : Nat) (r : Rule) (σ : Subst) (rows : List CellCollection.Row := []) : Option Bool :=
   match r.req with
   | none => some true
-  | some t => (evalT c n σ t).map isTrue
+  | some t => (evalT c n σ t rows).map isTrue
 
 /-- The value of a rule's match: its `requires` and its `pre` (`appVal`). -/
-def matchVal (c : Semantics) (n : Nat) (r : Rule) (σ : Subst) : Option Bool :=
-  appVal (reqVal c n r σ) (predVal c n σ r.pre)
+def matchVal (c : Semantics) (n : Nat) (r : Rule) (σ : Subst) (rows : List CellCollection.Row := []) : Option Bool :=
+  appVal (reqVal c n r σ rows) (predVal c n σ r.pre rows)
 
 /-- A rule's matches at x, each with its `requires` and its `pre` (`matchVal`): `some true`
 (applies), `some false` (does not), `none` (out of fuel). -/
-def ruleMatches (c : Semantics) (n : Nat) (r : Rule) (x : GroundTerm) : List (Subst × Option Bool) :=
-  (cmatch c r.vars [r.lhs] [x]).map fun σ => (σ, matchVal c n r σ)
+def ruleMatches (c : Semantics) (n : Nat) (r : Rule) (x : GroundTerm) (rows : List CellCollection.Row := []) : List (Subst × Option Bool) :=
+  (cmatch c r.vars [r.lhs] [x] rows).map fun σ => (σ, matchVal c n r σ rows)
 
 /-- A match's `ensures` (as `Exec.ensVal`): `some true` where there is none, else its value read
 as a Boolean (`none`: out of fuel). -/
-def ensVal (c : Semantics) (n : Nat) (r : Rule) (σ : Subst) : Option Bool :=
+def ensVal (c : Semantics) (n : Nat) (r : Rule) (σ : Subst) (rows : List CellCollection.Row := []) : Option Bool :=
   match r.ens with
   | none => some true
-  | some t => (evalT c n σ t).map isTrue
+  | some t => (evalT c n σ t rows).map isTrue
 
 /-- The successors of a configuration with `n` units of evaluation fuel (as `Exec.successorsN`):
 among the rules that apply (or might, out of fuel), those of the smallest priority; for each of
 their matches whose `requires` and `pre` are `true`, the configuration the right-hand side
 evaluates to, where the `ensures` and the `post` are `true`. -/
-def successorsN (c : Semantics) (n : Nat) (x : GroundTerm) : List GroundTerm :=
-  let ms := c.rules.map fun r => (r, ruleMatches c n r x)
+def successorsN (c : Semantics) (n : Nat) (x : GroundTerm) (rows : List CellCollection.Row := []) : List GroundTerm :=
+  let ms := c.rules.map fun r => (r, ruleMatches c n r x rows)
   let applying := ms.filter fun (_, l) => l.any fun (_, b) => b != some false
   match (applying.map (·.1.prio)).min? with
   | none => []
   | some p =>
     (applying.filter (·.1.prio == p)).flatMap fun (r, l) =>
       l.filterMap fun (σ, b) =>
-        if b == some true then match evalT c n σ r.rhs with
+        if b == some true then match evalT c n σ r.rhs rows with
           | some (some y) =>
-            if c.sortOf y == some topCellSort && ensVal c n r σ == some true &&
-              predVal c n σ r.post == some true then some y else none
+            if CellCollection.valueSort c rows y == some topCellSort && ensVal c n r σ rows == some true &&
+              predVal c n σ r.post rows == some true then some y else none
           | _ => none
         else none
 
 /-- The successors at `Exec.fuel`, each once. -/
-def successors (c : Semantics) (x : GroundTerm) : List GroundTerm :=
-  (successorsN c Exec.fuel x).foldl (fun acc y => if acc.any (same · y) then acc else acc ++ [y]) []
+def successors (c : Semantics) (x : GroundTerm) (rows : List CellCollection.Row := []) : List GroundTerm :=
+  (successorsN c Exec.fuel x rows).foldl (fun acc y => if acc.any (same · y) then acc else acc ++ [y]) []
 
 /-- Whether at some match of a rule its `requires` or its `pre` ran out of fuel, or, where both are
 `true`, its right-hand side, its `ensures` or its `post`: then an empty or partial successor list
 is not a verdict. -/
-def outOfFuel (c : Semantics) (n : Nat) (x : GroundTerm) : Bool :=
-  c.rules.any fun r => (ruleMatches c n r x).any fun (σ, b) =>
-    reqVal c n r σ == none || predVal c n σ r.pre == none ||
-      (b == some true && ((evalT c n σ r.rhs).isNone || ensVal c n r σ == none ||
-        predVal c n σ r.post == none))
+def outOfFuel (c : Semantics) (n : Nat) (x : GroundTerm) (rows : List CellCollection.Row := []) : Bool :=
+  c.rules.any fun r => (ruleMatches c n r x rows).any fun (σ, b) =>
+    reqVal c n r σ rows == none || predVal c n σ r.pre rows == none ||
+      (b == some true && ((evalT c n σ r.rhs rows).isNone || ensVal c n r σ rows == none ||
+        predVal c n σ r.post rows == none))
 
 /-! ## Readiness: the patterns the candidates are meant to reach -/
 

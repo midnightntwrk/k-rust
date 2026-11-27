@@ -27,49 +27,59 @@ def readinessExit : UInt32 := 4
 def ready? (c : Semantics) : Except String Ready :=
   if h : execReady c = true then .ok ⟨c, h⟩ else .error unsupportedReadiness
 
-/-- The reader's names of a core: its own sorts and symbols, numbered after the registry's; a
-registry name that is also one of its own symbols (a library sort's projection) reads as its own. -/
+/-- The names used to read a printed configuration, including displaced registry names and
+the literal carriers of the definition's own sorts. -/
 def namesOf (c : Semantics) : Parse.Names :=
-  { sorts := c.sortNames, syms := c.symNames, own := c.symNames.filter regSymNames.contains }
+  { sorts := c.sortNames, syms := c.symNames, renderedNames := true
+    carriers := c.lib.carriers.map fun (s, b) => (c.sortName s, regSortNames.getD b "") }
 
-/-- The value of a term without variables built by constructors, literals, injections, interpreted
-symbols and parameters implemented by a registry hook, as `evalT` gives it, except that a parameter's
-result is not checked against its sort (`paramVal`'s filter): `valueOfPattern` checks the whole
-value's sort once, which checks every collection in it. On a large collection the per-level check
-is quadratic. `none` for anything else (a function call), which `evalT` then evaluates. -/
-partial def quickValue (c : Semantics) : Term → Option GroundTerm
+/-- Read constructor configurations without spending evaluation fuel. At empty
+intake the final recursive sort check validates the value in one pass. With
+rows, validate an injection's source before embedding can erase its spelling,
+and filter each hooked parameter answer at its declared sort. -/
+partial def quickValue (c : Semantics) (t : Term) (rows : List CellCollection.Row := []) : Option GroundTerm :=
+  match t with
   | .dv s l => some (.dv s l)
-  | .inj a b t => (quickValue c t).map (injNormal a b)
+  | .inj a b p => do
+    let v ← quickValue c p rows
+    guard (rows.isEmpty || (c.subsorts.contains (a,b) && CellCollection.valueSort c rows v == some a))
+    return CellCollection.inject c rows a b v
   | .app f ts => do
-    let vs ← ts.mapM (quickValue c)
+    let vs ← ts.mapM fun p => quickValue c p rows
     if c.isCtor f then some (.ctor f vs)
-    else if isHook f then (c.hookRes f vs).join
+    else if isHook f then (c.hookRes f vs (CellCollection.valueSort c rows)).join
     else match c.lookupParam f with
       | some k => match k.impl with
-        | some g => (c.hookRes g (c.libArgs g vs)).join.map (GroundTerm.asSort c.lib k.sig.result)
+        | some g =>
+          let v ← (c.hookRes g (c.libArgs g vs)).join
+          let w := v.asSort c.lib k.sig.result
+          guard (rows.isEmpty || CellCollection.valueSort c rows w == some k.sig.result)
+          return w
         | none => none
       | none => none
   | _ => none
 
 /-- The value of a KORE pattern without variables, or why it has none. -/
-def valueOfPattern (c : Ready) (p : Kore.Pattern) : Except String GroundTerm := do
+def valueOfPattern (c : Ready) (p : Kore.Pattern) (rows : List CellCollection.Row := []) : Except String GroundTerm := do
   let (t, vs) ← match Parse.term (namesOf c) [] p with
     | .ok r => pure r
     | .error f => throw s!"not read: {reprStr f.reason} {f.detail}"
   unless vs.isEmpty do throw s!"the pattern has variables ({vs.length})"
-  if let some v := quickValue c t then return v
-  match evalT c Exec.fuel [] t with
+  if !rows.isEmpty && (sortOfTerm (c.val.rhsCtx (c.val.fns.map Fn.sig)) [] t).isNone then
+    throw "the ground term is ill-sorted"
+  if let some v := quickValue c t rows then return v
+  match evalT c Exec.fuel [] t rows with
   | some (some v) => pure v
   | some none => throw "the pattern has no value (undefined)"
   | none => throw "the pattern's value is out of fuel"
 
 /-- A configuration read from KORE text. -/
-def Ready.configOfText (c : Ready) (text : String) : Except String GroundTerm := do
+def Ready.configOfText (c : Ready) (text : String) (rows : List CellCollection.Row := []) : Except String GroundTerm := do
   let p ← match Kore.parsePattern text.trimAscii.toString with
     | .ok p => pure p
     | .error e => throw s!"KORE read error {e}"
-  let v ← valueOfPattern c p
-  unless c.val.sortOf v == some topCellSort do throw "the value is not a configuration (not of the top cell's sort)"
+  let v ← valueOfPattern c p rows
+  unless CellCollection.valueSort c.val rows v == some topCellSort do throw "the value is not a configuration (not of the top cell's sort)"
   pure v
 
 def configOfText (c : Semantics) (text : String) : Except String GroundTerm := do
@@ -80,13 +90,14 @@ def showValue (c : Semantics) (v : GroundTerm) : String := Kore.Printer.pattern 
 
 /-- The run from x: at most `bound` steps, each to the first successor; the configurations visited
 after x, and whether a step had several successors. -/
-def runFrom (c : Ready) (n : Nat) : Nat → GroundTerm → List GroundTerm × Bool
+def runFrom (c : Ready) (n bound : Nat) (start : GroundTerm) (rows : List CellCollection.Row := []) :
+    List GroundTerm × Bool := match bound, start with
   | 0, _ => ([], false)
   | k + 1, x =>
-    match successorsN c n x with
+    match successorsN c n x rows with
     | [] => ([], false)
     | y :: ys =>
-      let (rest, br) := runFrom c n k y
+      let (rest, br) := runFrom c n k y rows
       (y :: rest, br || ys.any (fun z => !Exec.same z y))
 
 /-- Execute a parsed definition for the command, checking readiness before reading the input. -/

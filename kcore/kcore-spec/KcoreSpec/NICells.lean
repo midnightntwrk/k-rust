@@ -656,7 +656,7 @@ theorem upd_transfer {hv : List (Nat × HPaths)} {σ σ₂ : Subst} (hs : SubstR
       have hev₂ : EvalTerm c σ₂ (.app mapUpdate [.var k, a, b]) r₂ := by
         refine .hook hnc hhk (.cons hv₂ (.cons ha₂ (.cons hb₂ .nil))) (fun vs hvs => ?_) (fun hn => ?_)
         · cases ra <;> cases rb <;> simp [allSome] at hvs
-          subst hvs; rw [Semantics.hookRes_of_notKey (f := mapUpdate) (silentKey_of_mem rfl), hook_mapUpdate_any]; rfl
+          subst hvs; rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey (f := mapUpdate) (silentKey_of_mem rfl), hook_mapUpdate_any]; rfl
         · cases ra <;> cases rb <;> simp [allSome] at hn ⊢ <;> rfl
       refine ⟨r₂, hev₂, ?_⟩
       cases ra with
@@ -666,7 +666,7 @@ theorem upd_transfer {hv : List (Nat × HPaths)} {σ σ₂ : Subst} (hs : SubstR
         | none => rw [hund (by simp [allSome, h1])]; exact .none
         | some y =>
           have hr₁ := hh [w₁, x, y] (by simp [allSome, h1])
-          rw [Semantics.hookRes_of_notKey (f := mapUpdate) (silentKey_of_mem rfl), hook_mapUpdate_any] at hr₁
+          rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey (f := mapUpdate) (silentKey_of_mem rfl), hook_mapUpdate_any] at hr₁
           cases hr₁
           cases h3 with
           | high h _ => simp at h

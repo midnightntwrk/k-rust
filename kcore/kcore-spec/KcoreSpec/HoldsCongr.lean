@@ -97,7 +97,7 @@ theorem Holds.congr_NI_aux {c : Semantics} : ∀ {n : Nat} {σ₁ : Subst} {p : 
       (Exec.EvalTerm.congr he' fun j hj => ha j (by simp [varOccsCond, hj]))
   | _, _, _, _, .exNone he => fun _ ha =>
     .exNone (Exec.EvalTerm.congr he fun j hj => ha j (by simp [varOccsCond, hj]))
-  | _, _, _, _, @Holds.exSome _ n σ₁ ys s p t body v b g he hb hr => fun σ₂ ha => by
+  | _, _, _, _, @HoldsAt.exSome _ _ n σ₁ ys s p t body v b g he hb hr => fun σ₂ ha => by
     have ih : ∀ σ₁' (_ : Extends c n ys σ₁ σ₁') (_ : PatVal c σ₁' p v) {σ₂' : Subst},
         (∀ j ∈ varOccsCond (n + ys.length) body, σ₁'.lookup j = σ₂'.lookup j) →
         Holds c (n + ys.length) σ₂' body (g σ₁') := fun σ₁' hx hm => Holds.congr_NI_aux (hb σ₁' hx hm) _
@@ -152,7 +152,7 @@ theorem Holds.congr_NI_aux {c : Semantics} : ∀ {n : Nat} {σ₁ : Subst} {p : 
         simp only [g₂, decide_eq_true_eq] at hg
         obtain ⟨σ₁', hr', hm, hg⟩ := hg
         exact ⟨σ₁', hr'.1, hm, hg⟩
-  | _, _, _, _, @Holds.ex _ n σ₁ s body b g hb hr => fun σ₂ ha => by
+  | _, _, _, _, @HoldsAt.ex _ _ n σ₁ s body b g hb hr => fun σ₂ ha => by
     have ih : ∀ σ₁' (_ : Extends c n [s] σ₁ σ₁') {σ₂' : Subst},
         (∀ j ∈ varOccsCond (n + 1) body, σ₁'.lookup j = σ₂'.lookup j) →
         Holds c (n + 1) σ₂' body (g σ₁') := fun σ₁' hx => Holds.congr_NI_aux (hb σ₁' hx) _
@@ -200,7 +200,7 @@ theorem Holds.congr_NI_aux {c : Semantics} : ∀ {n : Nat} {σ₁ : Subst} {p : 
         simp only [g₂, decide_eq_true_eq] at hg
         obtain ⟨σ₁', hr', hg⟩ := hg
         exact ⟨σ₁', hr'.1, hg⟩
-  | _, _, _, _, @Holds.all _ n σ₁ s body b g hb hr => fun σ₂ ha => by
+  | _, _, _, _, @HoldsAt.all _ _ n σ₁ s body b g hb hr => fun σ₂ ha => by
     have ih : ∀ σ₁' (_ : Extends c n [s] σ₁ σ₁') {σ₂' : Subst},
         (∀ j ∈ varOccsCond (n + 1) body, σ₁'.lookup j = σ₂'.lookup j) →
         Holds c (n + 1) σ₂' body (g σ₁') := fun σ₁' hx => Holds.congr_NI_aux (hb σ₁' hx) _
@@ -255,6 +255,10 @@ theorem Holds.congr_NI {c : Semantics} {n : Nat} {σ₁ : Subst} {p : Cond} {b :
     (h : Holds c n σ₁ p b) : ∀ {σ₂ : Subst}, (∀ j ∈ varOccsCond n p, σ₁.lookup j = σ₂.lookup j) →
     Holds c n σ₂ p b :=
   fun ha => Holds.congr_NI_aux h _ ha
+
+namespace HoldsAt
+export Holds (congr_NI)
+end HoldsAt
 
 /-! ## A clause under an extension of a match on its left variables -/
 

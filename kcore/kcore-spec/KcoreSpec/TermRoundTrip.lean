@@ -108,12 +108,15 @@ theorem symName_of_sym {N : Parse.Names} {c : Semantics} (hs : N.syms = c.symNam
     simp only [hj] at h
     split at h
     · cases h
-    · rw [Parse.regIdx?_eq] at h
-      obtain ⟨hlt, hg⟩ := getD_of_idxOf h
-      rw [Faithful.regSymNames_length] at hlt
-      have absent := List.idxOf?_eq_none_iff.mp hj
-      rw [Semantics.symName, ifP hlt, hg, ← hs]
-      simp [registrySpelling, absent]
+    · split at h
+      · rw [Faithful.symName_eq_getD, Faithful.allSymNames, ← hs]
+        exact (getD_of_idxOf h).2
+      · rw [Parse.regIdx?_eq] at h
+        obtain ⟨hlt, hg⟩ := getD_of_idxOf h
+        rw [Faithful.regSymNames_length] at hlt
+        have absent := List.idxOf?_eq_none_iff.mp hj
+        rw [Semantics.symName, ifP hlt, hg, ← hs]
+        simp [registrySpelling, absent]
 
 /-- **The name of a sort's number is the name numbered**, where `c` names the sorts of `N`. -/
 theorem sortName_of_srt {N : Parse.Names} {c : Semantics} (hs : N.sorts = c.sortNames) {n : String} {s : Srt}
@@ -122,12 +125,15 @@ theorem sortName_of_srt {N : Parse.Names} {c : Semantics} (hs : N.sorts = c.sort
   cases hj : N.sorts.idxOf? n with
   | none =>
     simp only [hj] at h
-    obtain ⟨hlt, hg⟩ := getD_of_idxOf h
-    rw [Faithful.regSortNames_length] at hlt
-    unfold Semantics.sortName
-    have absent := List.idxOf?_eq_none_iff.mp hj
-    rw [ifP hlt, hg, ← hs]
-    simp [registrySpelling, absent]
+    split at h
+    · rw [Faithful.sortName_eq_getD, Faithful.allSortNames, ← hs]
+      exact (getD_of_idxOf h).2
+    · obtain ⟨hlt, hg⟩ := getD_of_idxOf h
+      rw [Faithful.regSortNames_length] at hlt
+      unfold Semantics.sortName
+      have absent := List.idxOf?_eq_none_iff.mp hj
+      rw [ifP hlt, hg, ← hs]
+      simp [registrySpelling, absent]
   | some j =>
     rw [hj] at h
     cases h

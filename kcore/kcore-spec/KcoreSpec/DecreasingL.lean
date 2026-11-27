@@ -40,6 +40,7 @@
 -/
 import KcoreSpec.CallRank
 import KcoreSpec.UniqLists
+import KcoreSpec.CanonValue
 
 set_option autoImplicit false
 
@@ -77,6 +78,17 @@ theorem weight_injNormal_leInjL (a b : Srt) (w : GroundTerm) : (injNormal a b w)
 /-- An injection of a constructor value adds exactly one node. -/
 theorem weight_injNormal_ctorInjL (a b : Srt) (g : Sym) (vs : List GroundTerm) :
     (injNormal a b (.ctor g vs)).weight = (GroundTerm.ctor g vs).weight + 1 := rfl
+
+/-- When neither endpoint has a collection row, embedding a sorted value preserves
+the lower and upper weight bounds of an ordinary injection. -/
+theorem weight_embed_ordinary {c : Semantics} {es : List CellCollection.Row} {a b w}
+    (H : CellCollection.Admitted c es) (tr : CellCollection.Trans c)
+    (hw : CellCollection.sortOf c es w = some a) (ab : (a,b) ∈ c.subsorts)
+    (ha : CellCollection.rowAt es a = none) (hb : CellCollection.rowAt es b = none) :
+    w.weight ≤ (CellCollection.embed c es a b w).weight ∧
+    (CellCollection.embed c es a b w).weight ≤ w.weight + 1 := by
+  rw [CellCollection.embed_eq_injNormal H tr hw ab hb (by simp [CellCollection.image, ha])]
+  exact ⟨weight_injNormal a b w, weight_injNormal_leInjL a b w⟩
 
 namespace Semantics
 variable (c : Semantics)
@@ -193,19 +205,48 @@ def _root_.KCore.selfCallsL (f : Fn) : List (List Term × List Term) :=
     ((if cl.ensFalse then [] else callsOf f.label cl.rhs) ++ (cl.req.map (callsOf f.label)).getD [] ++
       (cl.ens.map (callsOf f.label)).getD []).map (cl.pats, ·)
 
-/-- Self calls (`selfCallsL`) decrease at `dec` in weight: the argument there is strictly lighter
-than the clause's pattern there (`argLt`). -/
-def decreasingOKL (f : Fn) (dec : Option Nat) : Bool :=
+mutual
+  /-- Neither endpoint of an injection in the term has a witnessed collection row. -/
+  def _root_.KCore.Term.ordinaryInjEdges (rows : List CellCollection.Row) : Term → Bool
+    | .inj a b t => (CellCollection.rowAt rows a).isNone && (CellCollection.rowAt rows b).isNone &&
+        t.ordinaryInjEdges rows
+    | .app _ ts => ordinaryInjEdgesList rows ts
+    | .as t _ => t.ordinaryInjEdges rows
+    | .var _ | .dv .. => true
+  def _root_.KCore.ordinaryInjEdgesList (rows : List CellCollection.Row) : List Term → Bool
+    | [] => true
+    | t :: ts => t.ordinaryInjEdges rows && ordinaryInjEdgesList rows ts
+end
+
+mutual
+  theorem ordinaryInjEdges_nil : ∀ t : Term, t.ordinaryInjEdges [] = true
+    | .inj _ _ t => by simpa [Term.ordinaryInjEdges, CellCollection.rowAt] using ordinaryInjEdges_nil t
+    | .as t _ => ordinaryInjEdges_nil t
+    | .app _ ts => ordinaryInjEdgesList_nil ts
+    | .var _ | .dv .. => rfl
+  theorem ordinaryInjEdgesList_nil : ∀ ts : List Term, ordinaryInjEdgesList [] ts = true
+    | [] => rfl
+    | t :: ts => by simp [ordinaryInjEdgesList, ordinaryInjEdges_nil t, ordinaryInjEdgesList_nil ts]
+end
+
+/-- Check `argLt` at `dec` in each reachable self call. Neither endpoint of any injection
+in the clause patterns or recursive arguments may have an admitted row.
+This condition is vacuous under today's empty production table. Once a reading admits rows,
+this check does not certify termination of functions whose recursive calls put an injection
+on a row endpoint until a measure that handles equal singleton values exists (K9-extension). -/
+def decreasingOKL (f : Fn) (dec : Option Nat) (rows : List CellCollection.Row := []) : Bool :=
   let calls := selfCallsL f
   calls.isEmpty || match dec with
     | none => false
-    | some i => calls.all fun (pats, args) => match args[i]?, pats[i]? with
-      | some a, some p => c.argLt a p
-      | _, _ => false
+    | some i => calls.all fun (pats, args) =>
+      (rows.isEmpty || (ordinaryInjEdgesList rows pats && ordinaryInjEdgesList rows args)) &&
+      match args[i]?, pats[i]? with
+        | some a, some p => c.argLt a p
+        | _, _ => false
 
 /-- The first argument at which f's self calls decrease in weight, if any. -/
-def decArgL (f : Fn) : Option Nat :=
-  (List.range f.args.length).find? fun i => c.decreasingOKL f (some i)
+def decArgL (f : Fn) (rows : List CellCollection.Row := []) : Option Nat :=
+  (List.range f.args.length).find? fun i => c.decreasingOKL f (some i) rows
 
 /-- The lower bound a literal of a `requires` puts on the variable x (`x >=Int k`, `x >Int k`,
 `k <Int x`, …; `intBound`). -/
@@ -758,11 +799,13 @@ theorem eval_of_callsND (hc : EvalCtxN c) {fn : Fn} (hfn : fn ∈ c.allFns) (hb 
 of a clause whose `ensures` is the literal `false`), in a clause of a function whose self calls
 decrease in weight at `dec`: its argument there is strictly lighter than the clause's pattern
 there. -/
-theorem decreasingOKL_clause {f : Fn} {dec : Option Nat} (h : c.decreasingOKL f dec = true)
+theorem decreasingOKL_clause {f : Fn} {dec : Option Nat} {rows : List CellCollection.Row}
+    (h : c.decreasingOKL f dec rows = true)
     {cl : Clause} (hcl : cl ∈ f.clauses) {t : Term}
     (ht : (t = cl.rhs ∧ cl.ensFalse = false) ∨ cl.req = some t ∨ cl.ens = some t)
     {ts : List Term} (hts : ts ∈ callsOf f.label t) :
-    ∃ i a p, dec = some i ∧ ts[i]? = some a ∧ cl.pats[i]? = some p ∧ c.argLt a p = true := by
+    ∃ i a p, dec = some i ∧ ts[i]? = some a ∧ cl.pats[i]? = some p ∧ c.argLt a p = true ∧
+      ordinaryInjEdgesList rows cl.pats = true ∧ ordinaryInjEdgesList rows ts = true := by
   have hmem : (cl.pats, ts) ∈ selfCallsL f := by
     simp only [selfCallsL, List.mem_flatMap, List.mem_map]
     refine ⟨cl, hcl, ts, ?_, rfl⟩
@@ -779,12 +822,18 @@ theorem decreasingOKL_clause {f : Fn} {dec : Option Nat} (h : c.decreasingOKL f 
   cases dec with
   | none => cases h
   | some i =>
-    have := List.all_eq_true.mp h _ hmem
-    simp only at this
-    split at this
+    have hh := List.all_eq_true.mp h _ hmem
+    simp only [Bool.and_eq_true, Bool.or_eq_true] at hh
+    obtain ⟨hr, hlt⟩ := hh
+    have ordinary : ordinaryInjEdgesList rows cl.pats = true ∧ ordinaryInjEdgesList rows ts = true := by
+      rcases hr with hnil | hchecked
+      · cases List.isEmpty_iff.mp hnil
+        exact ⟨Semantics.ordinaryInjEdgesList_nil _, Semantics.ordinaryInjEdgesList_nil _⟩
+      · exact hchecked
+    split at hlt
     · rename_i a p ha hp
-      exact ⟨i, a, p, rfl, ha, hp, this⟩
-    · cases this
+      exact ⟨i, a, p, rfl, ha, hp, hlt, ordinary⟩
+    · cases hlt
 
 /-- The measure of a self call: the weight of the argument at the decreasing position. -/
 def decMeasureL (dec : Option Nat) (vs : List GroundTerm) : Nat :=
@@ -797,7 +846,7 @@ a clause whose `ensures` is the literal `false` is asked nothing, because no res
 rests on that right-hand side (`eval_of_callsND`). -/
 theorem terminates_of_decreasingLN (hc : EvalCtxN c) {fn : Fn} (hfn : fn ∈ c.allFns) (hb : c.HeldFn fn)
     {dec : Option Nat}
-    (hdec : c.decreasingOKL fn dec = true)
+    {rows : List CellCollection.Row} (hdec : c.decreasingOKL fn dec rows = true)
     (hcall : ∀ g ∈ fn.callees, g ≠ fn.label → Terminates c g)
     (hovl : ∀ g ∈ fn.callees, OvlTerminates c g) : Terminates c fn.label := by
   have hlook := lookupFn_of_memN hc hfn
@@ -817,7 +866,7 @@ theorem terminates_of_decreasingLN (hc : EvalCtxN c) {fn : Fn} (hfn : fn ∈ c.a
     · subst hgl
       rw [hlook] at hg
       cases hg
-      obtain ⟨i, a, p, rfl, hai, hpi, hlti⟩ := decreasingOKL_clause hdec hcl ht hts
+      obtain ⟨i, a, p, rfl, hai, hpi, hlti, _, _⟩ := decreasingOKL_clause hdec hcl ht hts
       obtain ⟨v, hvi, hpv⟩ := patVals_get hm hpi
       rw [allSome_eq_map hall] at hrs
       obtain ⟨v', hv'i, hev⟩ := evalTerms_some_inv hrs hai
@@ -831,7 +880,7 @@ theorem terminates_of_decreasingLN (hc : EvalCtxN c) {fn : Fn} (hfn : fn ∈ c.a
 /-- **A function whose self calls decrease in weight, and whose other callees terminate,
 terminates**: by induction on the weight of the argument at the decreasing position. -/
 theorem terminates_of_decreasingL (hc : EvalCtx c) {fn : Fn} (hfn : fn ∈ c.allFns) {dec : Option Nat}
-    (hdec : c.decreasingOKL fn dec = true)
+    {rows : List CellCollection.Row} (hdec : c.decreasingOKL fn dec rows = true)
     (hcall : ∀ g ∈ fn.callees, g ≠ fn.label → Terminates c g)
     (hovl : ∀ g ∈ fn.callees, OvlTerminates c g) : Terminates c fn.label :=
   terminates_of_decreasingLN hc.toN hfn (hc.binds fn hfn) hdec hcall hovl
@@ -878,7 +927,7 @@ theorem int2_val_inv {σ : Subst} {f : Sym} {t u : Term} {g : Int → Int → Op
       | none => rw [hund (by simp [allSome])] at hr; cases hr
       | some w₂ =>
         have hv := hh [w₁, w₂] (by simp [allSome])
-        rw [Semantics.hookRes_of_notKey hs, hf, Option.some.injEq] at hv
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey hs, hf, Option.some.injEq] at hv
         subst hv
         cases hx : asInt w₁ with
         | none => simp [int2, hx] at hr

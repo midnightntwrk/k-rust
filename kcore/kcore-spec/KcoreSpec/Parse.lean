@@ -1180,6 +1180,9 @@ structure Names where
   equation is read by cases over a Bool variable (`exRead`) only where this holds, and `coreOf`
   refuses an equation so read in a definition whose `litSort Srt.bool` is false -/
   boolLits : Bool := false
+  /-- Configurations written by the semantics can mention a displaced registry slot by its
+  private spelling. Source definitions use their declarations' names. -/
+  renderedNames : Bool := false
 
 /-- The aliases K's prelude declares: their applications are refused by name, except as a rewrite
 axiom's right side where the alias sentence is the identity (`identityAliases`, `unaliasRule`). -/
@@ -1269,11 +1272,16 @@ namespace Names
 def sym? (N : Names) (n : String) : Option Sym :=
   match N.syms.idxOf? n with
   | some i => some (nRegSyms + i)
-  | none => if N.own.contains n then none else regIdx? n
+  | none => if N.own.contains n then none
+    else if N.renderedNames && n.startsWith "Z" then
+      ((regSymNames.map (registrySpelling N.syms)) ++ N.syms).idxOf? n
+    else regIdx? n
 def srt? (N : Names) (n : String) : Option Srt :=
   match N.sorts.idxOf? n with
   | some i => some (nRegSorts + i)
-  | none => regSortNames.idxOf? n
+  | none => if N.renderedNames && n.startsWith "Z" then
+      ((regSortNames.map (registrySpelling N.sorts)) ++ N.sorts).idxOf? n
+    else regSortNames.idxOf? n
 
 /-- Every use of a sort the reader numbered as the text's own resolves above the reserved registry range. -/
 theorem srt?_of_own {N : Names} {n : String} {i : Nat} (h : N.sorts.idxOf? n = some i) :

@@ -654,7 +654,7 @@ theorem app_defined (hc : SortCtx c) (htot : c.TotalsDefined) (hs : c.shapesOK =
         obtain ⟨w₀, w₁, w₂, rfl, h0, h1, h2⟩ := sortsOf_three hsrt
         obtain ⟨bb, rfl⟩ := shape_bool hs h0
         refine ⟨if bb then w₁ else w₂, EvalTerm.param hct hhk hp hts ?_⟩
-        rw [hall, Option.bind_some, paramVal_ite hpar himpl bb (by cases bb <;> assumption)]
+        rw [hall, Option.bind_some, CellCollection.valueSort_nil, paramVal_ite hpar himpl bb (by cases bb <;> assumption)]
       | none =>
         have hp : c.isParam f = false := by simp [Semantics.isParam, hpar]
         rw [lookupSig_append_of_none (c.lookupSig_params_of_not hp)] at hk'

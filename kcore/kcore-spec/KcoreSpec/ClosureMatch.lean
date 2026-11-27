@@ -349,6 +349,8 @@ theorem specSound_of_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvRea
     ∀ (x y : Config c) (r : Rule) (σ : Subst), StepBy c r σ x y →
       (theory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
       (theory Rs Cs Hs k ⊧ (den c y.val ⇒ famEx c r σ)) :=
-  M1.specSound_of_tieForwardOwn' (theory Rs Cs Hs) (tieForwardOwn_of Rs Cs Hs hdv hdom hfb) ht h hf
+  fun x y r σ (hs : StepByAt c [] r σ x y) =>
+    M1.specSound_of_tieForwardOwn' (theory Rs Cs Hs)
+      (tieForwardOwn_of Rs Cs Hs hdv hdom hfb) ht h hf x y r σ hs
 
 end KCore.TieCheck

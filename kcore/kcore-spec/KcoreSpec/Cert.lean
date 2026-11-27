@@ -51,6 +51,40 @@ namespace KCore.Cert
 
 open KCore KCore.Exec
 
+section
+variable (c : Semantics) (rows : List CellCollection.Row) (names : Parse.Names)
+
+mutual
+  /-- The configuration written in a run certificate. An explicit injection and the
+  collection's own element symbol can name the same value. Check the source before
+  embedding, since the canonical form can erase an intermediate injection. -/
+  def groundOf : Kore.Pattern → Option GroundTerm
+    | .and _ [p, .top _] => groundOf p
+    | .app h [A, B] [p] => do
+      guard (h.ident.name == "inj")
+      let a ← names.sortOf? A
+      let b ← names.sortOf? B
+      let v ← groundOf p
+      guard (c.subsorts.contains (a, b) && CellCollection.valueSort c rows v == some a)
+      CellCollection.embed? c rows a b v
+    | .app h [] ps => do
+      let f ← names.sym? h.ident.name
+      let vs ← groundList ps
+      if !c.isCtor f && (patternHooks.contains f || c.isCollPat f) then
+        c.collVal f vs (CellCollection.valueSort c rows)
+      else pure (.ctor f vs)
+    | .dv s l => do
+      let a ← names.sortOf? s
+      return .dv a (← Parse.lit? (c.lib.carrier a) l)
+    | _ => none
+    termination_by structural p => p
+  def groundList : List Kore.Pattern → Option (List GroundTerm)
+    | [] => some []
+    | p :: ps => do return (← groundOf p) :: (← groundList ps)
+    termination_by structural ps => ps
+end
+end
+
 /-- The reflexive-transitive closure of a relation, head-first. -/
 inductive Reach {α : Type} (r : α → α → Prop) : α → α → Prop where
   | refl (x : α) : Reach r x x
@@ -246,12 +280,14 @@ theorem sortOf_withHooks_hrC (v : GroundTerm) : (c.withHooks H).sortOf v = c.sor
   congrFun (Semantics.sortOf_withHooks c H hr) v
 
 theorem wellSorted_withHooks_hr (vars : List Srt) : wellSorted (c.withHooks H) vars = wellSorted c vars := by
-  funext σ; unfold wellSorted; simp only [sortOf_withHooks_hrC c H hr]
+  funext σ
+  simp only [wellSorted, wellSortedWith, CellCollection.valueSort, List.isEmpty_nil, ↓reduceIte,
+    sortOf_withHooks_hrC c H hr]
 
 theorem clauseMatches_withHooks_hr (cl : Clause) (vs : List GroundTerm) :
     clauseMatches (c.withHooks H) cl vs = clauseMatches c cl vs := by
   unfold clauseMatches
-  rw [matchL_withHooksC, wellSorted_withHooks_hr c H hr]
+  rw [matchL_withHooksC, ← wellSorted, wellSorted_withHooks_hr c H hr]
 
 theorem paramValC_withHooks (f : Sym) (vs : List GroundTerm) :
     paramValC (c.withHooks H) f vs = paramValC c f vs := by
@@ -530,7 +566,7 @@ mutual
             | none => simp only [hall] at hk ⊢; exact hk
             | some vs =>
               simp only [hall] at hk
-              simp only [Option.bind_some, paramValC_sound hk]
+              simp only [Option.bind_some, CellCollection.valueSort_nil, paramValC_sound hk]
               rfl
           · simp only [hp, ↓reduceIte, Bool.false_eq_true] at hk ⊢
             cases hall : allSome rs with

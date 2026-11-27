@@ -239,25 +239,15 @@ private theorem hvo_seeds {c : Semantics} {p : Srt × GroundTerm} (h : p ∈ Par
     refine Or.inl (Or.inr ?_)
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hv
     rcases hv with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · rw [sortOfT, collOf_tables] at hsort
-      unfold Semantics.hasEmpty
-      cases hk : c.collOf k.sort with
-      | none => simp [hk] at hsort
-      | some k' =>
-        cases hval : k'.val with
-        | none => simp [hk, hval] at hsort
-        | some vs =>
-          cases hkind : k'.kind <;> simp [hk, hval, hkind] at hsort ⊢
-    · rw [sortOfT, collOf_tables] at hsort
-      unfold Semantics.hasEmpty
-      cases hk : c.collOf k.sort with
-      | none => simp [hk] at hsort
-      | some k' => cases hkind : k'.kind <;> simp [hk, hkind, sortsOfT] at hsort ⊢
-    · rw [sortOfT, collOf_tables] at hsort
-      unfold Semantics.hasEmpty
-      cases hk : c.collOf k.sort with
-      | none => simp [hk] at hsort
-      | some k' => cases hkind : k'.kind <;> simp [hk, hkind, sortsOfT] at hsort ⊢
+    · rw [sortOfT_tables c _ rfl] at hsort
+      obtain ⟨k', vs, hk, hkind, hval, -⟩ := sortOf_mapS_fwd hsort
+      rcases hkind with hm | hm <;> simp [Semantics.hasEmpty, hk, hm, hval]
+    · rw [sortOfT_tables c _ rfl] at hsort
+      obtain ⟨k', hk, hkind, -⟩ := sortOf_setS.mp hsort
+      simp [Semantics.hasEmpty, hk, hkind]
+    · rw [sortOfT_tables c _ rfl] at hsort
+      obtain ⟨k', hk, hkind, -⟩ := sortOf_listS.mp hsort
+      simp [Semantics.hasEmpty, hk, hkind]
 
 /-- A round keeps "each sort the list holds a value of, `hasValue` accepts". -/
 private theorem hvo_round {c : Semantics} (hg : genWf c = true) (T : Tables) {acc : List (Srt × GroundTerm)}

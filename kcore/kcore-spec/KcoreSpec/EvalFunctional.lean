@@ -217,7 +217,7 @@ theorem case_rest {f : Sym} {fn : Fn} {vs : List GroundTerm}
 
 theorem case_inj {σ : Subst} {a b : Srt} {t : Term} {r : Option GroundTerm}
     (ih : M4 c σ t r) : M4 c σ (.inj a b t) (r.map (injNormal a b)) :=
-  mk4 (fun r' h' => by cases h' with | inj h'' => rw [ih.1 _ h''])
+  mk4 (fun r' h' => by cases h' with | inj h'' => rw [ih.1 _ h'']; rfl)
     (fun u hu => by
       simp only [subterms, List.mem_cons] at hu
       exact hu.imp id (ih.2 u))
@@ -267,7 +267,7 @@ theorem case_param {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option Gr
     cases h' with
     | ctor h => rw [hk] at h; cases h
     | hook _ h => rw [hhk] at h; cases h
-    | param _ _ _ hts' hr' => have := ihts.1 _ hts'; subst this; rw [hr, hr']
+    | param _ _ _ hts' hr' => have := ihts.1 _ hts'; subst this; rw [hr, hr']; rfl
     | call _ _ _ _ _ h => rw [hp] at h; cases h
     | callUndef _ _ _ _ h => rw [hp] at h; cases h
     | ovl _ ho => rw [(c.isOvl_parts ho).2.2.1] at hp; cases hp
@@ -322,6 +322,7 @@ theorem case_ovl {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option Grou
     | ovl _ _ hts' => have := ihts.1 _ hts'; subst this; rfl
     | ovlFn _ _ hts' hvs' _ hcov' =>
       have := ihts.1 _ hts'; subst this
+      change c.fnCover f _ = some _ at hcov'
       rw [hnf _ hvs'] at hcov'; cases hcov') (sub_app ihts)
 
 theorem case_ovlFn {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
@@ -338,13 +339,17 @@ theorem case_ovlFn {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option Gr
     | param _ _ h => rw [hp.2.2.1] at h; cases h
     | call _ _ _ _ hf' _ => rw [hf'.isOvl_false] at ho; cases ho
     | callUndef _ _ hts' hvs' _ => have := ihts.1 _ hts'; subst this; rw [hvs] at hvs'; cases hvs'
-    | ovl _ _ hts' hnf' => have := ihts.1 _ hts'; subst this; rw [hnf' _ hvs] at hcov; cases hcov
+    | ovl _ _ hts' hnf' =>
+      have := ihts.1 _ hts'; subst this
+      change CellCollection.fnCover c [] f vs = some kg at hcov
+      rw [hnf' _ hvs] at hcov; cases hcov
     | ovlFn _ _ hts' hvs' hlo' hcov' hf' =>
       have := ihts.1 _ hts'; subst this
       rw [hvs] at hvs'; cases hvs'
       rw [hlo] at hlo'; cases hlo'
+      change c.fnCover f vs = some _ at hcov'
       rw [hcov] at hcov'; cases hcov'
-      rw [ihf _ hf']) (sub_app ihts)
+      rw [ihf _ hf']; rfl) (sub_app ihts)
 
 theorem case_cons {σ : Subst} {t : Term} {ts : List Term} {r : Option GroundTerm}
     {rs : List (Option GroundTerm)} (ih1 : M4 c σ t r) (ih2 : M5 c σ ts rs) :

@@ -27,6 +27,7 @@
 import KcoreSpec.SetLaws
 import KcoreSpec.Step
 import KcoreSpec.Tie
+import KcoreSpec.CanonValue
 import KcoreSpec.OvlLawsFn
 import KcoreSpec.RangeMapSorted
 import KcoreSpec.FloatThinLaws
@@ -1738,6 +1739,19 @@ theorem sortOf_injNormal (ht : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c
   | set s es => exact sortOf_inj.mpr ⟨hab, rfl, hv, rfl⟩
   | list s es => exact sortOf_inj.mpr ⟨hab, rfl, hv, rfl⟩
 
+/-- The injection rule of subject reduction at the executor's sort filter.
+Only a nonempty table needs admission evidence. -/
+theorem valueSort_inject {rows : List CellCollection.Row} (tr : CellCollection.Trans c)
+    (adm : rows ≠ [] → CellCollection.Admitted c rows) {a b : Srt} {w : GroundTerm}
+    (ab : (a,b) ∈ c.subsorts) (hw : CellCollection.valueSort c rows w = some a) :
+    CellCollection.valueSort c rows (CellCollection.inject c rows a b w) = some b := by
+  cases rows with
+  | nil => exact sortOf_injNormal tr ab hw
+  | cons row tail =>
+    have H := adm (List.cons_ne_nil _ _)
+    rw [CellCollection.inject_eq_embed H ab]
+    exact CellCollection.sortOf_embed H tr hw (OvlLaws.le_of_mem ab)
+
 theorem sortsOf_get : ∀ {vs : List GroundTerm} {ss : List Srt}, c.sortsOf vs = some ss →
     ∀ {j : Nat} {s : Srt}, ss[j]? = some s → ∃ v, vs[j]? = some v ∧ c.sortOf v = some s
   | [], ss, h, j, s, hs => by
@@ -1904,7 +1918,8 @@ mutual
     | .inj (a := a) (b := b) h' => by
       obtain ⟨hab, ht', rfl⟩ := sortOfTerm_inj.mp ht
       obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp hr
-      exact sortOf_injNormal hc.trans hab (EvalTerm.sorted hc h' hL hσ ht' hw)
+      exact valueSort_inject (rows := []) hc.trans (fun ne => (ne rfl).elim) hab
+        (EvalTerm.sorted hc h' hL hσ ht' hw)
     | .ctor (f := f) hk hts => by
       obtain ⟨k, hk', hargs, rfl⟩ := sortOfTerm_app.mp ht
       obtain ⟨ws, hws, rfl⟩ := Option.map_eq_some_iff.mp hr

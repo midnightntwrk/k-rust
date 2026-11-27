@@ -656,7 +656,7 @@ theorem case_param {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option Gr
   obtain ⟨n, hn⟩ := ihts vars L k.args hL hσ hargs
   refine ⟨n + 1, ?_⟩
   simp only [evalT, hn, hk, hhk, hp, Option.bind_eq_bind, Option.bind_some, Bool.false_eq_true,
-    ↓reduceIte, Option.pure_def, hr]
+    ↓reduceIte, Option.pure_def, CellCollection.valueSort_nil, hr]
 
 theorem case_ctor {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
     (hk : c.isCtor f = true) (ihts : M5 c σ ts rs) :

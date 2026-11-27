@@ -464,7 +464,7 @@ theorem patVal_denF : ∀ (p : Term) {q : T} {s : Srt} {v : GroundTerm},
       have hw : c.sortOf w = some a := Det.patVal_sortedAll hmc hσ h hp'
       cases hi : w.isInj with
       | false =>
-        rw [Det.injNormal_of_not_inj hi] at lv ⊢
+        rw [CellCollection.inject_nil, Det.injNormal_of_not_inj hi] at lv ⊢
         have lw : litsV w = true := by simpa [litsV] using lv
         rw [enc_inj_form_kmf]
         exact .ijSame (patVal_denF p hq' hcp' hp' lw h)

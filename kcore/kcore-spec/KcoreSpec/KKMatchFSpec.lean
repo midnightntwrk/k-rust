@@ -444,7 +444,7 @@ theorem matchF_sound : ∀ {p : Term} {q : T} {s : Srt} {v : GroundTerm} {B B' :
       obtain ⟨h1, h2, h3, h4⟩ := matchF_sound hq' hcb' hp' hus lu hm' hB
       refine ⟨h1, h2, h3, fun σ hσ => ?_⟩
       have := PatVal.inj (a := a) (b := s) (h4 σ hσ)
-      rwa [Det.injNormal_of_not_inj hu] at this
+      rwa [CellCollection.inject_nil, Det.injNormal_of_not_inj hu] at this
     · have hne : a' ≠ a := fun h => hac (by rw [h])
       rw [leqF_subsF hmc.trans] at hle
       simp only [Bool.or_eq_true, beq_iff_eq, hne, false_or] at hle
@@ -564,7 +564,7 @@ theorem matchF_complete : ∀ {p : Term} {q : T} {s : Srt} {v : GroundTerm} {σ 
       refine ⟨B', ?_, h2, h3, fun j hj => h4 j (by simpa [varOccs] using hj)⟩
       cases hi : w.isInj with
       | false =>
-        rw [Det.injNormal_of_not_inj hi, enc_inj_form_kmf, matchF_ij_ij]
+        rw [CellCollection.inject_nil, Det.injNormal_of_not_inj hi, enc_inj_form_kmf, matchF_ij_ij]
         simp only [↓reduceIte]
         exact h1
       | true =>

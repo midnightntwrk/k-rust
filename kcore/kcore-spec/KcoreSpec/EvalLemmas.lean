@@ -9,6 +9,19 @@ set_option autoImplicit false
 
 namespace KCore
 
+/-! At current intake, inversion of a witnessed judgment exposes these operations
+with an empty table. Reduce them also under partially applied maps and binds. -/
+namespace CellCollection
+
+@[simp] theorem inject_nil (c : Semantics) : inject c [] = injNormal := rfl
+@[simp] theorem fnCover_nil (c : Semantics) : fnCover c [] = c.fnCover := rfl
+@[simp] theorem coveredArgs_nil (c : Semantics) : coveredArgs c [] = stripAll := rfl
+@[simp] theorem liftResult_nil (c : Semantics) : liftResult c [] = lift := rfl
+@[simp] theorem norm_nil (c : Semantics) : norm c [] = c.norm := rfl
+@[simp] theorem valueSort_nil (c : Semantics) : valueSort c [] = c.sortOf := rfl
+
+end CellCollection
+
 variable {c : Semantics} {σ : Subst}
 
 /-- A constructor's pattern (not a pattern hook) denotes exactly the terms of its constructor whose
@@ -114,8 +127,8 @@ theorem EvalTerm.ovl_inv {f : Sym} {ts : List Term} {r : Option GroundTerm}
   | ctor h _ => cases ht; rw [hp.1] at h; cases h
   | hook _ h _ _ _ => cases ht; rw [hp.2.1] at h; cases h
   | param _ _ h _ _ => cases ht; rw [hp.2.2.1] at h; cases h
-  | call _ _ _ _ hf _ => cases ht; rw [hf.isOvl_false] at ho; cases ho
-  | ovlFn _ _ _ _ _ hcov => cases ht; rw [hnf] at hcov; cases hcov
+  | call _ _ _ _ hf _ => cases ht; rw [Eval.isOvl_false hf] at ho; cases ho
+  | ovlFn _ _ _ _ _ hcov => cases ht; simp [CellCollection.fnCover, hnf] at hcov
   | _ => cases ht
 
 theorem EvalTerm.var_inv {i : Nat} {r : Option GroundTerm} (h : EvalTerm c σ (.var i) r) :

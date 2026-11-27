@@ -472,17 +472,8 @@ mutual
         rename_i w
         have hsw := patVal_sorted hc hτ hw ht'
         obtain ⟨σ', hm, hx', hx'', hb⟩ := matchP_complete hc hτ n hn' hnm hw ht' hx
-        cases w with
-        | inj a' y u =>
-          obtain ⟨h1, _, _, rfl⟩ := sortOf_inj.mp hsw
-          have hne : (a' == a) = false := by
-            rw [beq_eq_false_iff_ne]; rintro rfl; exact hc.irrefl _ h1
-          exact ⟨σ', by simp [matchP, injNormal, hne, hm], hx', hx'', by simpa [varOccs] using hb⟩
-        | ctor f ts => exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
-        | dv s l => exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
-        | map _ es => exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
-        | set _ es => exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
-        | list _ es => exact ⟨σ', by simp [matchP, injNormal, hm], hx', hx'', by simpa [varOccs] using hb⟩
+        exact ⟨σ', by simpa [matchP, CellCollection.inject, projectPattern_nil_injNormal hc.irrefl hab hsw] using hm,
+          hx', hx'', by simpa [varOccs] using hb⟩
     | n + 1, σ, .as p i, v, s, hn, hnm, hp, ht, hx => by
       simp only [noMapIn] at hnm
       obtain ⟨hp', hi⟩ := PatVal.as_inv hp

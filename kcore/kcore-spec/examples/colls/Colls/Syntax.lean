@@ -9,40 +9,45 @@ open KCore
 
 /-! ## Subsorts: the injections, as coercions -/
 
-scoped instance coe_30_31 : _root_.Coe (KCore.Tm Colls.Srt.«KCell») (KCore.Tm Colls.Srt.«KCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_32_33 : _root_.Coe (KCore.Tm Colls.Srt.«StackCell») (KCore.Tm Colls.Srt.«StackCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_34_35 : _root_.Coe (KCore.Tm Colls.Srt.«SumCell») (KCore.Tm Colls.Srt.«SumCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_36_37 : _root_.Coe (KCore.Tm Colls.Srt.«AcctsCell») (KCore.Tm Colls.Srt.«AcctsCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_45_46 : _root_.Coe (KCore.Tm Colls.Srt.«Op») (KCore.Tm Colls.Srt.«Ops») := ⟨KCore.Tm.inj⟩
-scoped instance coe_43_44 : _root_.Coe (KCore.Tm Colls.Srt.«IdCell») (KCore.Tm Colls.Srt.«IdCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_41_42 : _root_.Coe (KCore.Tm Colls.Srt.«BalCell») (KCore.Tm Colls.Srt.«BalCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_4_1 : _root_.Coe (KCore.Tm KCore.Srt.kconfigVar) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_6_1 : _root_.Coe (KCore.Tm KCore.Srt.map) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_7_1 : _root_.Coe (KCore.Tm KCore.Srt.set) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_5_1 : _root_.Coe (KCore.Tm KCore.Srt.list) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_2_1 : _root_.Coe (KCore.Tm KCore.Srt.bool) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_3_1 : _root_.Coe (KCore.Tm KCore.Srt.int) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_17_1 : _root_.Coe (KCore.Tm KCore.Srt.top) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_18_1 : _root_.Coe (KCore.Tm KCore.Srt.topFrag) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_30_1 : _root_.Coe (KCore.Tm Colls.Srt.«KCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_31_1 : _root_.Coe (KCore.Tm Colls.Srt.«KCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_32_1 : _root_.Coe (KCore.Tm Colls.Srt.«StackCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_33_1 : _root_.Coe (KCore.Tm Colls.Srt.«StackCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_34_1 : _root_.Coe (KCore.Tm Colls.Srt.«SumCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_35_1 : _root_.Coe (KCore.Tm Colls.Srt.«SumCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_36_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctsCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_37_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctsCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_19_1 : _root_.Coe (KCore.Tm KCore.Srt.counter) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_38_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_39_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctCellFragment») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_40_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctsCellFragment») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_41_1 : _root_.Coe (KCore.Tm Colls.Srt.«BalCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_42_1 : _root_.Coe (KCore.Tm Colls.Srt.«BalCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_43_1 : _root_.Coe (KCore.Tm Colls.Srt.«IdCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_44_1 : _root_.Coe (KCore.Tm Colls.Srt.«IdCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_45_1 : _root_.Coe (KCore.Tm Colls.Srt.«Op») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_46_1 : _root_.Coe (KCore.Tm Colls.Srt.«Ops») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_47_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctCellMap») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
+-- The compiled coercions specialize the canonical embedding at the intake table.
+-- The parsed semantics is needed only in the equality checked by the kernel.
+private def coerceTm {a b : Srt} : { f : Tm a → Tm b // f = Tm.injAt c [] } :=
+  ⟨Tm.inj, rfl⟩
+
+scoped instance coe_30_31 : _root_.Coe (KCore.Tm Colls.Srt.«KCell») (KCore.Tm Colls.Srt.«KCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_32_33 : _root_.Coe (KCore.Tm Colls.Srt.«StackCell») (KCore.Tm Colls.Srt.«StackCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_34_35 : _root_.Coe (KCore.Tm Colls.Srt.«SumCell») (KCore.Tm Colls.Srt.«SumCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_36_37 : _root_.Coe (KCore.Tm Colls.Srt.«AcctsCell») (KCore.Tm Colls.Srt.«AcctsCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_45_46 : _root_.Coe (KCore.Tm Colls.Srt.«Op») (KCore.Tm Colls.Srt.«Ops») := ⟨coerceTm.val⟩
+scoped instance coe_43_44 : _root_.Coe (KCore.Tm Colls.Srt.«IdCell») (KCore.Tm Colls.Srt.«IdCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_41_42 : _root_.Coe (KCore.Tm Colls.Srt.«BalCell») (KCore.Tm Colls.Srt.«BalCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_4_1 : _root_.Coe (KCore.Tm KCore.Srt.kconfigVar) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_6_1 : _root_.Coe (KCore.Tm KCore.Srt.map) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_7_1 : _root_.Coe (KCore.Tm KCore.Srt.set) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_5_1 : _root_.Coe (KCore.Tm KCore.Srt.list) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_2_1 : _root_.Coe (KCore.Tm KCore.Srt.bool) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_3_1 : _root_.Coe (KCore.Tm KCore.Srt.int) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_17_1 : _root_.Coe (KCore.Tm KCore.Srt.top) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_18_1 : _root_.Coe (KCore.Tm KCore.Srt.topFrag) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_30_1 : _root_.Coe (KCore.Tm Colls.Srt.«KCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_31_1 : _root_.Coe (KCore.Tm Colls.Srt.«KCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_32_1 : _root_.Coe (KCore.Tm Colls.Srt.«StackCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_33_1 : _root_.Coe (KCore.Tm Colls.Srt.«StackCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_34_1 : _root_.Coe (KCore.Tm Colls.Srt.«SumCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_35_1 : _root_.Coe (KCore.Tm Colls.Srt.«SumCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_36_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctsCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_37_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctsCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_19_1 : _root_.Coe (KCore.Tm KCore.Srt.counter) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_38_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_39_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctCellFragment») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_40_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctsCellFragment») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_41_1 : _root_.Coe (KCore.Tm Colls.Srt.«BalCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_42_1 : _root_.Coe (KCore.Tm Colls.Srt.«BalCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_43_1 : _root_.Coe (KCore.Tm Colls.Srt.«IdCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_44_1 : _root_.Coe (KCore.Tm Colls.Srt.«IdCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_45_1 : _root_.Coe (KCore.Tm Colls.Srt.«Op») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_46_1 : _root_.Coe (KCore.Tm Colls.Srt.«Ops») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_47_1 : _root_.Coe (KCore.Tm Colls.Srt.«AcctCellMap») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
 
 /-! ## Constructors -/
 

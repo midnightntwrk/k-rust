@@ -293,7 +293,7 @@ theorem tr_pat (h : HypModelCore c) {P : Nat → Prop} {vs : List KoreAML.Var} {
             simp only [hh, if_true, Bool.and_eq_true] at hcp
             exact silentKey_of_collPatternHook hcp.2
           rw [Semantics.hookRes_of_notKey hcs] at hv
-          exact ⟨v, .coll hc' hcp hws (by rw [collVal_hook hh, hv]; rfl), rfl⟩
+          exact ⟨v, .coll hc' hcp hws (by rw [CellCollection.valueSort_nil, collVal_hook hh, hv]; rfl), rfl⟩
       rw [if_neg hh] at hr
       have hh' : isHook k.name = false := by simpa using hh
       by_cases ho : c.isOvl k.name = true
@@ -311,7 +311,7 @@ theorem tr_pat (h : HypModelCore c) {P : Nat → Prop} {vs : List KoreAML.Var} {
       have hp := collPat_param hcp hh'
       rw [if_pos hp] at hr
       obtain ⟨v, rfl, hv⟩ := hr
-      exact ⟨v, .coll hc' hcp hws (by rw [collVal_param hh', hv]), rfl⟩
+      exact ⟨v, .coll hc' hcp hws (by rw [CellCollection.valueSort_nil, collVal_param hh', hv]), rfl⟩
     · rintro ⟨v, hv, rfl⟩
       have key : ∀ (ws : List GroundTerm), PatVals c σ ts ws → result c k ws (.val v) →
           ∃ a, (symHead c k.name).interpret (stdI_T c T) e a ∧
@@ -343,13 +343,14 @@ theorem tr_pat (h : HypModelCore c) {P : Nat → Prop} {vs : List KoreAML.Var} {
       | coll hc hcp hts hv' =>
         subst hf
         by_cases hh : isHook k.name = true
-        · rw [collVal_hook hh, join_eq_some] at hv'
+        · rw [CellCollection.valueSort_nil, collVal_hook hh, join_eq_some] at hv'
           exact key _ hts ((result_hook hc hh _).mpr ⟨v, rfl, Semantics.hookRes_of_value hv'⟩)
         · have hh' : isHook k.name = false := by simpa using hh
-          rw [collVal_param hh'] at hv'
+          rw [CellCollection.valueSort_nil, collVal_param hh'] at hv'
           exact key _ hts ((result_param hc hh' (collPat_param hcp hh') _).mpr ⟨v, rfl, hv'⟩)
       | ovl _ ho hts hnv =>
         subst hf
+        rw [CellCollection.norm_nil] at hnv
         exact key _ hts ((result_ovl ho (OvlLaws.fnCover_none_of_not_fnOvl hnf _) _).mpr (by rw [hnv]))
 
 end AtT

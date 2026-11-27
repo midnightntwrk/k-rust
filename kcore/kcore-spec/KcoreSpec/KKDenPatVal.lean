@@ -1351,7 +1351,7 @@ theorem den_patVal : ∀ (p : Term) {q : T} {s : Srt} {v : GroundTerm},
       obtain ⟨h1, h2⟩ := den_patVal p hq' hp' hus lu hd'
       refine ⟨fun j hj => h1 j (by simpa [varOccs] using hj), fun σ hσ => ?_⟩
       have := PatVal.inj (a := a) (b := s) (h2 σ hσ)
-      rwa [Det.injNormal_of_not_inj hu] at this
+      rwa [CellCollection.inject_nil, Det.injNormal_of_not_inj hu] at this
     · have hne : a' ≠ a := fun h => hac (by rw [h])
       rw [leqF_subsF hmc.trans] at hle
       simp only [Bool.or_eq_true, beq_iff_eq, hne, false_or] at hle
