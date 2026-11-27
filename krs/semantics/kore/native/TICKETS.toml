@@ -793,3 +793,74 @@ family = "KK-WAVE0-S2"
 construct = "Bytes2Int of .Bytes, under t445's rest"
 function = "ticketBytes2IntEmpty (only under the mutation t445-rest-taken)"
 prose = "No unmutated run answers it: the registry decides kk:t445-bytes2int-empty (zero), which kore.k computes (rule t445-bytes2int-zero). Rest's answer under the mutation, one integer no sentence names (killed by c302)."
+
+# FLOATSLICE, increment 1 (kore.k, FLOATSLICE): the Float points kore.k does not yet run to an end.
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-FORM"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatForm"
+prose = "A Float literal where kk:t90-float-literal-forms's readings part (productions, prose-form): a mantissa with no decimal point (1e3, digits alone), which the productions read and the prose's form does not; a sign before a mantissa with no integer part (+.5), which the prose's form reads and the productions do not; and a pNxM suffix with a field of 0 (p0x11), which the productions admit and the prose's positive N and M do not. No registry row decides t90."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-ROUND"
+family = "KK-WAVE0-S2"
+construct = "FLOAT literal"
+function = "ticketFloatRound"
+prose = "A Float literal whose rational value lies midway between two data of its format (2^53 + 1 in binary64), kk:t90-float-literal-forms (3)'s point: which value a mantissa midway rounds to is stated by no sentence, and no registry row decides it (re-scoped by FLOATSLICE's second increment: a value nearer one datum is stated, t90 (2), and the host reads it). kore.k tests it in K before any host call (fClass). Control c322-floatslice-literal-tie."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-RANGE"
+family = "KK-WAVE0-S2"
+construct = "FLOAT literal"
+function = "ticketFloatRange"
+prose = "A Float literal whose rational value is above its format's largest value or below its least positive value, kk:t90-float-literal-forms (3)'s point (what a magnitude past the range rounds to), where the implementations part (a finite value outside the format, an infinity or a zero, no value; KCore's PROBE3). It is to cite that point's depart row (rest) once the catalogue names it on t90 (an out-of-range-literal point). kore.k tests it in K before any host call (fClass), and its writer never spells a datum so (fEdge). Control c324-floatslice-literal-range."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-INEXACT"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatInexact"
+prose = "Int2Float at a nonzero integer that is no datum of the format (2^24 + 1 in binary32, or past the range), kk:t142-float-inexact-rounding's point (down, up, rest; no registry row): no sentence names a direction of rounding. kore.k tests it in K before any host call (fClassQ). Control c327-floatslice-t142-int2float-inexact."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-FIELD"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatField"
+prose = "maxValueFloat or Int2Float at a precision or an exponent width not positive under kk:t442-float-nonpositive-format-field's reading rest (some value or none, per interpretation). No rule of kore.k as written produces it: the registry decides no-value (rule t442-float-format-nonpositive-field), and this is what t442-rest-taken answers."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-NEG-ZERO"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatNegZero"
+prose = "A zero literal with the sign - written, kk:t290-float-literal-neg-zero's point (written-sign, rest; no registry row), and a negative zero written in a term: no literal both readings read as negative zero, and kore.k carries a value between hooks as a written \\dv."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatInfinity"
+prose = "A FLOAT hook at the token Infinity (any sign or suffix) where its value depends on which value the token names: kk:t144-float-comparisons's point (ends, rest; no registry row), at the comparisons with no NaN operand, isNaN and signFloat; and kk:t143-float-special-operands's points neg-infinity and abs-infinity, decided rest (registry parameters float-neg-infinity, float-abs-infinity), whose strict answer this is."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-NAN"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatNaN"
+prose = "A FLOAT hook at a NaN literal where its value depends on which NaN the literal names (kk:t90-float-literal-forms (3)): signFloat; and kk:t143-float-special-operands's points neg-nan and abs-nan, decided rest (registry parameters float-neg-nan, float-abs-nan), whose strict answer this is. Also a NaN literal's one-value fact, which the text leaves open."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+family = "KK-WAVE0-S2"
+construct = "FLOAT literal"
+function = "ticketFloatFormat"
+prose = "A host gap (krust), not a point of the text: a Float literal of a format other than binary32 (p24x8, f) and binary64 (p53x11, d, none), its fields positive (p20x8; a field of 1 too, a format like any other by kk:t141-float-thin-formats), and maxValueFloat or Int2Float at such fields. krust computes FLOAT at those two formats alone, so kore.k calls it at no other (re-scoped by FLOATSLICE's second increment: a field of 0 of a literal is t90's, KK-WAVE0-S2-FLOAT-FORM; of an Int field, t442's labelled rule). Control c323-floatslice-host-format."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-UNNAMED"
+family = "KK-WAVE0-S2"
+construct = "FLOAT value"
+function = "ticketFloatUnnamed"
+prose = "A Float datum that no sentence names, which kore.k does not carry: Int2Float at 0, whose zero is kk:t143-float-special-operands's question of a zero result's sign (kk:t142-float-inexact-rounding, \"What is stated\"); and what t143-abs-zero-rest-taken (kk:t143-float-special-operands/abs-zero#rest) and t442-some-value-taken answer."

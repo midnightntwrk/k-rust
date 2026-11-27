@@ -291,6 +291,36 @@ parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
 labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]
 
+# FLOATSLICE, increment 1: absFloat at a zero is the positive zero of its format (kore.k, FLOATSLICE,
+# fAbs). Control: native/controls/c321-floatslice-t143-abs-zero.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-abs-zero"
+point = "abs-zero"
+reading = "kk:t143-float-special-operands/abs-zero#abs-positive-zero"
+labels = ["KORE-NATIVE.t143-abs-positive-zero"]
+
+# FLOATSLICE, increment 1: --Float at a zero other than binary64's positive zero is the zero of the
+# other sign (kore.k, FLOATSLICE, fNeg). No control reaches a value through it yet: its value at a
+# positive zero is a negative zero, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-NEG-ZERO).
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-neg-zero"
+point = "neg-zero"
+reading = "kk:t143-float-special-operands/neg-zero#neg-flip-zero"
+labels = ["KORE-NATIVE.t143-neg-flip-zero"]
+
+# FLOATSLICE, increment 2 (kore.k, FLOATSLICE, fField): maxValueFloat and Int2Float at a precision or
+# an exponent width not positive have no value. Alternatives: some-value, t442-some-value-taken; rest
+# (and productions and prose-form, each "as rest leaves it"), t442-rest-taken; both killed by
+# native/controls/c325-floatslice-t442-nonpositive-field. minValueFloat and roundFloat, the point's
+# other sites, are not read yet.
+[[default]]
+entry = "kk:t442-float-nonpositive-format-field"
+parameter = "float-format-nonpositive-field"
+reading = "kk:t442-float-nonpositive-format-field#no-value"
+labels = ["KORE-NATIVE.t442-float-format-nonpositive-field"]
+
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
 # string. Alternatives: unconstrained, t440-unconstrained-taken (c360-tokslice-hookless-value,
