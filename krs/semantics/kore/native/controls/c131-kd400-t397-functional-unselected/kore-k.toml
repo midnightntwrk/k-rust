@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c131-kd400-t397-functional-unselected.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c126's, with k also carrying anywhere{}(). One sort S; constants a and b, each denoting
+#   exactly one element (their one-value axioms); k of S to S carrying functional{}() and anywhere{}(),
+#   with no constructor{}(), no injective{}() and no sentence of its value; the apart axiom
+#   \not(\and(a, k(K0))); and the rewrite axiom a => k(b).
+#   The point. The step from a to k(b) needs k(b) to denote one element (the result restriction,
+#   kk:t02-step-successors [ruling.kore] (3)). b is one element. kk:t400-ctor-functional's reader's
+#   test ([ruling.kore] (3)) leaves k out, its attributes holding anywhere{}(), so t400's default
+#   one-value states nothing of k; k carries no injective{}(), so kk:t493-injective-attribute-alone's
+#   point is not met. Whether k(b) is one element is whether functional{}() on k states it:
+#   kk:t397-functional-attribute-alone's open point (4), which the registry decides at its default
+#   functional-axiom (parameter functional-attribute-meaning). Under functional-axiom the attribute
+#   "states the pattern for all x there is y with f(x) = y: the symbol has exactly one value at every
+#   argument, as though that sentence were written" (the reading's statement), so k(b) is one element.
+#   The strict run. kore.k computes the decided defaults in every run (KDEFAULTS): a steps to k(b).
+#   k(b) has no successor: the one rule's left side a and k(b) are apart by the written axiom, so no
+#   rule applies (kk:t06-final-configuration). The end is {k(b)}.
+#   Under stated-laws-only (no hypothesis kore.k reads; the mutation t397-stated-laws-only-taken) the
+#   attribute states nothing, so k(b) may be empty or several elements, and the end differs by models:
+#   kore.k answers the missing fact's ticket, unsupported("KK-WAVE0-L3-UNSTATED"), which is not {k(b)}.
+#   c126's k, which carries functional{}() alone, is a symbol t400's test selects: there t400's
+#   default gives k(b) its one value under either reading of t397, so this text, not c126's, tells the
+#   two apart.
+
+[inputs]
+DEF = { "$file" = "c131-kd400-t397-functional-unselected.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C131-KD400-T397-FUNCTIONAL-UNSELECTED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

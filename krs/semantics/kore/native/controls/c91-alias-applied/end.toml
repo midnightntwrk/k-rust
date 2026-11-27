@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c91-alias-applied (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C91-ALIAS-APPLIED"
+argument = '''
+The text: at the one sort SortS{}, constants a and b, the one-value axiom of each and the apart
+axiom \not(\and(a, b)) (the forms kk:t397-functional-attribute-alone and
+kk:t396-ctor-attribute-alone [ruling.kore] quote); three aliases, each at one sort parameter:
+fwd{A}(X:A, Y:A) := \rewrites{A}(X:A, Y:A), back{B}(X:B, Y:B) := fwd{B}(Y:B, X:B) and
+id{A}(@X:A) := @X:A; one axiom, back{SortS{}}(b, a); and the start id{SortS{}}(a). The text is
+valid: each alias's left side is distinct variables of the declared sorts, and its right side is
+of the declared result sort with no other free variable (kk:t419-alias-sentence (3)).
+The aliases. An application of an alias denotes its right side with the arguments in place of the
+left side's variables (kk:t224-all-path-alias reason (2)); at the sort parameters S1, .., Sk the
+application denotes the right side at the declaration's instance where each sort parameter is Si,
+with each variable replaced (kk:t480-alias-sort-instance). So back{SortS{}}(b, a) denotes
+fwd{SortS{}}(a, b), the right side of back with B at SortS{}, X by b and Y by a; that denotes
+\rewrites{SortS{}}(a, b), the right side of fwd with A at SortS{}, X by a and Y by b. The axiom is
+the rewrite axiom a => b at SortS{} (kk:t02-step-successors [ruling.kore] (2): it is a rule of
+the step at SortS{}). The start id{SortS{}}(a) denotes a.
+The step. The element of a (one, stated) is in the rule's left side, and its successors are the
+element of b alone, which exists (one, stated), so the result restriction keeps the instance
+(kk:t02-step-successors [ruling.kore] (2) and (3)). The element of b is not in the left side (a and
+b share no element, stated), so it has no successor and is final (kk:t06-final-configuration).
+The end is {Lblb{}()}. No unsettled entry bears: the end is the same in every model.
+The end tells the reading apart: with the arguments in the wrong places the rule is b => a and the
+end is {a}; with the sort parameter not instantiated the rule's sort is a sort variable; read as
+written (no meaning given to back) the axiom is no rewrite axiom and a is final.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

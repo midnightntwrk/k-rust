@@ -1186,7 +1186,7 @@ theorem undetermined (c : Semantics) (hok : c.coreOK = true) (hr : ∀ k ∈ c.p
     exact absurd (h1.mp (h2.mpr ((ha a).mpr rfl))) (by simp [Pattern.interpret])
 
 /-- A semantics with `coreOK`, Int below KItem, the configuration `<k> K </k>` with the generated
-counter, and no function (the cells as in ModelSetIdemWitness.lean). -/
+counter, and no function (the cells as in test/KcoreTests/ModelSetIdemWitness.lean). -/
 def cU : Semantics :=
   { lib := { sortsBelowKItem := [Srt.int] }
     sortNames := ["KCell", "KCellOpt"]

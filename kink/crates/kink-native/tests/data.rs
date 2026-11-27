@@ -28,7 +28,7 @@ use kink_native::data::{DataEnds, DataFacts, FindingVerdict, data_ends};
 
 /// The name of `kbf/listrow.k`'s precondition row (k-rust-fuzz's `tests/kink_names.rs` pins it
 /// too): an unlabelled rule, so `id:` and its `UNIQUE_ID`.
-const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#65ce51470d5cc619971b3c995cffa2ca";
+const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#506f6d3f46a3f384519a0a16f1f8522c";
 
 fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()
@@ -584,7 +584,8 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// discharges a `\ceil` there. Before, a strict run's scope answered such a point `open`, an
 /// error that the walk also answers false; a default-mode scope could read it, a `\top` the
 /// walk no longer has. So no route to `\top` is added and the walks stay one-sided; under the
-/// strict scope kink asks for, their answers are the ones they were. The four pins are
+/// withholding scope the walks run in, whatever mode kink's runs read in (default since
+/// KDEFRUN), their answers are the ones they were. The four pins are
 /// re-pinned; the rest is byte-identical.
 ///
 /// Contradicted ceil equations (k-rust `72a908b0b`, ticket `krust-ceil-claim-contradicted`):
@@ -622,6 +623,117 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// and `ground_defined` stays one-sided. The four are re-pinned, and the helpers whose condition
 /// a wrong `\top` could come from are pinned: `power_region`, whose `stated` is the owed
 /// condition, `power_domain_in_every_reading`, and `length_bound`. The rest is byte-identical.
+///
+/// Set definedness at hook-at-declared-sort (k-rust `7108c2a01e`, ticket
+/// `krust-set-nilpotence-silent-strict`; re-pinned on its land head, which the lane's own checks
+/// did not run): in `ceil_term_node`'s set arm, where the walk would state the disequalities of
+/// the set's elements and their absences from its rest (`after` not empty) at a sort whose
+/// repeated element is the open point hook-at-declared-sort (any `SET.Set` sort but the
+/// library's Set), and `repeat_reading_stated` does not take the reading `hook-carries`, the
+/// walk now pushes the set's own `\ceil` onto `before` and returns no atoms, in place of
+/// returning those atoms. `repeat_reading_stated` takes `hook-carries` only in a default-mode
+/// scope or an Explore scope that assigns it, so under the walk's withholding scope
+/// (`reading_free`) it never does. The change owes an opaque `\ceil` where it owed atoms: no
+/// route to `\top` is added, and where the atoms would have been decided true the set is now
+/// still owed. At the library's Set, and where `after` is empty, the walk is unchanged. So
+/// `ground_defined` stays one-sided; it answers yes at fewer sets of other `SET.Set` sorts.
+/// `ceil_term_node` is re-pinned, and `repeat_reading_stated` is pinned: kink's reading of the
+/// set arm rests on it answering false under `reading_free`, and a change there could restore
+/// the atoms without moving `ceil_term_node`. The rest is byte-identical.
+///
+/// Plain symbols (k-rust KPLAIN, branch `krust-plain-symbols`; re-pinned on its merge head,
+/// which the lane's own checks did not run): `SymbolAttributes::symbol_type` is private, and
+/// `application_owes_nothing`, `ceil_term_node`, `data_head_names`, `built_from_data`,
+/// `power_region` and `selector_checked` read it through the accessors that name each property
+/// (`exactly_one_value`, `owes_definedness`, `is_computed`, `is_total_function`,
+/// `is_partial_function`, `is_constructed`) and `head_role`'s new `HeadRole::Plain`, which
+/// `built_from_data` answers as not data. On the old types (Constructor, Total, Partial) each
+/// accessor gives the old comparison's answer. The change is in `symbol_attributes`, which
+/// reclassifies five classes of symbol: (A) `total` alone, without `function`, was Total and is
+/// Plain; (B) `anywhere` without `function` or `total` was Partial and is Plain (an equation
+/// head still); (C) `anywhere` with `total`, without `function`, was Total and is Plain; (D) a
+/// symbol with no attribute, or with `injective` alone, was refused at load and loads as Plain;
+/// (E) `total` with `macro` or `alias`, without `function`, was Total and is Partial. A Plain
+/// symbol has exactly one value only where a written sentence states it (form F1,
+/// `\exists V. V = f(X1, ..., Xn)`), so B and C widen only on a written sentence: B with F1 now
+/// owes nothing in `application_owes_nothing` and `ceil_term_node` and passes H2 in
+/// `data_head_names`, which is what F1 states; C is admitted by `selector_checked` only beside
+/// the compiler's written domain, forward and inverse equations, on which that route's `\top`
+/// rests. Each such sentence holds in every model of the definition. The stated facts are
+/// computed per loaded definition, so a mutant that deletes the F1 sentence loses the widening
+/// on its own side. Everything else is the same or fewer defined, free or data: A and C without
+/// F1 owe a definedness they did not owe, D (no definition with one loaded before) is defined
+/// only with F1, E owes more, B without F1 owes what it owed, and `power_region`'s candidates
+/// differ only among symbols that carry the `INT.ge` hook and SMT `>=`, which denote one
+/// relation. So `ground_defined` and the data heads stay one-sided. The six are re-pinned, and
+/// the term.rs accessors, `head_role` and `symbol_attributes` are pinned, so that the
+/// reclassification cannot drift unseen behind spans that only call them. The rest is
+/// byte-identical.
+///
+/// Converted (pins are no evidence, owner, 2026-11-28: a digest of k-rust text is a change
+/// trigger, not evidence, and a function-body digest is dropped in favour of a probe of what kink
+/// derives from the function): the `symbol_attributes` entry is dropped. It turned red at k-rust's
+/// `cell-below-its-collection` change (branch `krust-blocked-cell-collection`, `09870c3330`),
+/// which changed only the comment above its returned declaration (the new
+/// `cell_collection_instance` field is set by `attach_cell_collections`, not decided from the
+/// declaration). What kink reads of the function is the class it gives each declaration, through
+/// the accessors and `head_role`: that is probed by
+/// [`the_symbol_classes_kink_reads_are_decided_by_the_declaration`], on one symbol of each class
+/// the KPLAIN entry above lists (the three typed classes, A to E, and F1's widening of a plain
+/// symbol). Every other entry is unchanged.
+///
+/// Plain `anywhere` heads are never rigid (branch `krust-plain-never-rigid`): a plain symbol
+/// with `anywhere` keeps `HeadRole::EquationHead`, but `anywhere{}()` adds no sentence
+/// (`kk:t490`), so no attribute states that two of its normal forms are different values.
+/// H1 of `data_head_names` asks the new `SymbolAttributes::has_rigid_normal_forms` (an equation
+/// head that is not plain) instead of the bare role, and the module doc says why: `doc`
+/// 38e7dbfd → 43c66c62, `data_head_names` 382cbcd0 → 14d95c66. The data heads lose exactly the
+/// plain `anywhere` heads, which were data only by reading their irreducible applications as
+/// values apart from the others, so the data heads stay one-sided (fewer, never more).
+/// `has_rigid_normal_forms` is pinned (beside `head_role` then; that entry is dropped, see the
+/// last paragraph), so that the predicate cannot drift unseen behind the span that calls it. Since no instance-normal token is minted at a plain
+/// head, the discharge (`irreducible_application_is_defined`) lost its route at a plain
+/// `value-production` head; `kk:t491`'s row keeps the marker's defined claim without its free
+/// one, so the discharge now reads, at an equation head, the new
+/// `BackendDefinition::irreducible_on_every_instance` (`instance_normal.rs`): the same scan as
+/// an equation-head token (the index admitted, instance-normal arguments, every candidate
+/// equation excluded), answered also at a plain head and minting no token; `instance_normal`
+/// still answers elsewhere, and the certificate as before. So `ground_defined` regains a `\top`
+/// route at a plain `value-production` head, the one it had before plain heads stopped being
+/// rigid and that `kk:t491` states; the scan's answer is still a function of the term and the
+/// definition and holds in every model of the definition with the row's reading, and at a rigid
+/// head it is the token's. `irreducible_application_is_defined` is re-pinned (75ecf13c →
+/// 088a5481) and `irreducible_on_every_instance` is pinned; the rest is byte-identical.
+///
+/// Strict mode withholds `anywhere-production-value` (branch `krust-plain-t491-recorded`,
+/// orchestrator ruling Q1 (b) of 2026-11-27): at a head whose definedness no written sentence
+/// states (`owes_definedness`, the predicate `BackendDefinition::load_readings` reads), the
+/// discharge's `true` is the reading `kk:t491-anywhere-production-value#is-value`, and
+/// `irreducible_application_is_defined` now asks `open_point::rests_on_load_reading` for it as a
+/// last conjunct. Outside every scope and in a withholding scope, where kink's judgements run
+/// (`ground_defined` and `application_owes_nothing` under `reading_free`), and in a default-mode
+/// run, it answers true as before, so kink's answers are unchanged; only a strict or Explore
+/// run's scope can turn the answer to `false` (a stop, a need or a gap), which is fewer defined,
+/// never more. `irreducible_application_is_defined` is re-pinned (088a5481 → 95e3daee); the rest
+/// is byte-identical.
+///
+/// Pins are no evidence (standing decision, owner, 2026-11-28: a digest of k-rust text is a
+/// change trigger, never evidence, and is never bumped; when a pin moves, its meaning is
+/// re-derived and the digest is replaced by a probe through krust of the behaviour kink relies
+/// on). The `head_role` entry (41af9f4c) moved at kk:t493 (k-rust `aa96e98d04`, unique-output):
+/// a declared function's `injective{}()` states exactly one value per application and licenses
+/// no decomposition, so `HeadRole::Function` lost its `injective` field. Re-derived: what kink
+/// reads of the role is whether a head is a free constructor (`free_constructor`, hence
+/// `is_free_constructor`, and coverage's `may_follow`) and whether it is decomposed on its
+/// declaration (`decomposes_freely`, before `BackendRelations`' unifier); both are probed by
+/// [`a_function_declared_injective_is_no_constructor_head`], and the entry is dropped. The
+/// `symbol_attributes` entry (53889b77) is dropped with it: it is probed by
+/// `the_symbol_classes_kink_reads_are_decided_by_the_declaration` (row 4, branch
+/// `kink-row4-pins`, reaching this branch through main), and this branch drops the entry to
+/// match. The `has_rigid_normal_forms` entry (70f454fe) is dropped too: what kink relies on
+/// of it, that a plain `anywhere` head is never rigid (kk:t490), so that the data heads lose
+/// exactly those heads, is probed in `the_symbol_classes_kink_reads_are_decided_by_the_declaration`.
+/// Every other entry is unchanged.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -634,6 +746,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
         include_str!("../../../../crates/k-rust-backend/src/observation/products.rs");
     const MAPS: &str = include_str!("../../../../crates/k-rust-backend/src/observation/maps.rs");
     const LISTS: &str = include_str!("../../../../crates/k-rust-backend/src/observation/lists.rs");
+    const TERM: &str = include_str!("../../../../crates/k-rust-backend/src/term.rs");
     let between = |source: &'static str, from: &str, to: &str| {
         let start = source.find(from).unwrap_or_else(|| panic!("no {from:?}"));
         let end = source[start..]
@@ -820,6 +933,30 @@ fn the_data_judgement_kink_reads_is_pinned() {
             between(LISTS, "\nfn length_bound(", "\n}\n"),
             "length_bound",
         ),
+        (
+            between(DEFINEDNESS, "\nfn repeat_reading_stated(", "\n}\n"),
+            "repeat_reading_stated",
+        ),
+        (
+            method(TERM, "pub ", "exactly_one_value"),
+            "exactly_one_value",
+        ),
+        (method(TERM, "pub ", "owes_definedness"), "owes_definedness"),
+        (
+            method(TERM, "pub ", "at_most_one_value"),
+            "at_most_one_value",
+        ),
+        (method(TERM, "pub ", "is_computed"), "is_computed"),
+        (
+            method(TERM, "pub ", "is_total_function"),
+            "is_total_function",
+        ),
+        (
+            method(TERM, "pub ", "is_partial_function"),
+            "is_partial_function",
+        ),
+        (method(TERM, "pub ", "is_constructed"), "is_constructed"),
+        (method(TERM, "pub ", "is_plain"), "is_plain"),
     ]
     .map(|(text, name)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -827,7 +964,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
         [
             (
                 "doc",
-                "38e7dbfd60ebd5260406923879366f8936df3799a7ef8ab387e8d51c6e15e3d0"
+                "43c66c62cd9cfaf429d733e60fdea46bd5654f1d419252cb2b6495be27ec14d7"
             ),
             (
                 "data_heads",
@@ -835,7 +972,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "data_head_names",
-                "e27f9610e700f28a3d70453f63f3b11eb489b4e722535525790dcfb24b0d4bb0"
+                "14d95c66b6e051bf6cffa55e7f971059c97971a221544d3d39133e4247138cf4"
             ),
             (
                 "canonical_overload_equation",
@@ -847,7 +984,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "built_from_data",
-                "0c171d308ef0252e0f9e27fa63119c381c8944843dbfc0b93ea576a42ff53e02"
+                "75c7ebf2fa6e73060c26f8344b59679f2c818572d9bc336b5a33330f45ef86f1"
             ),
             (
                 "instance_normal_doc",
@@ -879,7 +1016,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "application_owes_nothing",
-                "bace1c55cf8c83dad8e15b612036157dffb41d6344169cc5abcb501d75ebb95c"
+                "79de5eeb2c720e8a9f5bb9c65cfa5a5f0f8dc86fadac47c2d0cc517c50437b8f"
             ),
             (
                 "ceil_term",
@@ -891,7 +1028,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_node",
-                "4e6f05e62e2155e0962c128dff45bfb6a4f8723edcb0db393e975110ee0a34d8"
+                "fcd4ea77d21d48b0d35d7fb02e85548ca6851d851b70e8fa84151603fd871b74"
             ),
             (
                 "apply_ceil_equation",
@@ -911,7 +1048,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "irreducible_application_is_defined",
-                "75ecf13cf21924fb2c7b69637807a5d7cfdb4664429a792d34801f5bc401e9a0"
+                "95e3daeee95491bae88f3a27720d407e293e1f26bd4243fcd2d2415d3dcc2268"
             ),
             (
                 "is_value_production",
@@ -923,7 +1060,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "selector_checked",
-                "201dcb6d5ae0f7e08e02a891ddd0cdaf12b575c7ca14a2f6266fa5fd72358156"
+                "30e1a086c958382b5f78be1bf3b2bed0f5ae1ef83e211720195efeb585be2f11"
             ),
             (
                 "map_lookup_domain",
@@ -987,7 +1124,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "power_region",
-                "6ef1a96e42276001a98c93d898896ead86ee06f2da2ceba21375344c2499bec9"
+                "28e0829f0e03ed7aee513b23a5023e731c1c8a8a7bb715c11ae1250c1d984abb"
             ),
             (
                 "power_domain_in_every_reading",
@@ -997,9 +1134,309 @@ fn the_data_judgement_kink_reads_is_pinned() {
                 "length_bound",
                 "5b6536339e77a24ca227ad728a6cd97ec349ea69dd9c6d3628c932611c14a8a9"
             ),
+            (
+                "repeat_reading_stated",
+                "28ebdd14cb93ca55946b6bee18da90132c2c04325e57f83507f96d81242f1313"
+            ),
+            (
+                "exactly_one_value",
+                "cb8640280f72339bea59b08793d6e71d1c1b5cac3a6e67c46e85c47c5c27ef4c"
+            ),
+            (
+                "owes_definedness",
+                "4c5f1cedf4b5f29711a68102809bd2a489b05452af3f5fad2147ae21492316e5"
+            ),
+            (
+                "at_most_one_value",
+                "7abbc30fec1970ac553a9bbd6e16c4818b919d88aa630fd4526422e7c93ec03c"
+            ),
+            (
+                "is_computed",
+                "fdcf6eeebb05689290597d902e990ac5404e082de9d94c2b63aabbedeb8383f0"
+            ),
+            (
+                "is_total_function",
+                "4aa4b6a66acf17e63fdee5db95134a09de3fa062f43c40beb4cff72be93c0421"
+            ),
+            (
+                "is_partial_function",
+                "ab9aab8f9c522e7b859253ea3aa18824466ef8828fa3b43dda5f31c8a0c9a8b8"
+            ),
+            (
+                "is_constructed",
+                "bfd376e3fd38aa469fde7d03475f4195e341e7ef0b4a652619096c62d6f0c747"
+            ),
+            (
+                "is_plain",
+                "c4254c372ee76589d048a1829f800341e9a27464f2951749e52be09d8eb5775e"
+            ),
         ]
         .map(|(name, digest)| (name, digest.to_owned()))
     );
+}
+
+/// What kink reads of `head_role` (k-rust-backend `SymbolAttributes::head_role`), probed on
+/// hand-written declarations. kink-native reads the role in three places: `free_constructor`
+/// (and so the public `feasibility::is_free_constructor`), coverage's `may_follow`, which
+/// separates two applications only at free heads, and `decomposes_freely`, which admits a pair
+/// to `BackendRelations`' unifier only where every head that is decomposed on its declaration is
+/// a free constructor; the data judgement reads it through `built_from_data`.
+///
+/// A declared `injective{}()` states that each application has exactly one value (the decided
+/// unique-output reading, kk:t493, k-rust aa96e98d04). It does not state that two applications
+/// with different arguments have different values, so it licenses no decomposition: `f(X) =
+/// f(Y)` does not give `X = Y`, and `f(z)` and `f(s(z))` may be one value. A `constructor`
+/// declaration is what states K's free term algebra: its applications are equal exactly at
+/// equal arguments, and apart from those of every other constructor.
+///
+/// So a `function` with `injective`, total (`total` or `functional`) or partial, is
+/// `HeadRole::Function`, no free constructor, and `relate` leaves both of its pairs undecided
+/// (the unifier keeps its equation as a constraint); a `constructor` with `functional` and
+/// `injective`, of the same signature and over the same arguments, is `FreeConstructor`, free,
+/// and its pairs are decomposed: `c(X)` against `c(Y)` is equal exactly if `X = Y`, and
+/// `c(z)` against `c(s(z))` is a clash. The control rules out the other routes to
+/// `Indeterminate` (the sorts, the variables, the stack), and `f(X)` against itself is `Equal`
+/// for every head, which `relate` answers only after admitting both sides, so each head's
+/// applications reach the unifier and the difference is the head's.
+#[test]
+fn a_function_declared_injective_is_no_constructor_head() {
+    use k_rust_backend::smt::NoSolver;
+    use k_rust_backend::term::HeadRole;
+    use kink_native::feasibility::{BackendRelations, TestInitialState, is_free_constructor};
+    use kink_pattern::{
+        ExecutionStop, PathInput, PathStop, RelationDecider, RelationDecision, TermRelation,
+    };
+    const FIXTURE: &str = r"[]
+        module MAIN
+            sort SortNat{} []
+            sort SortState{} []
+            symbol Lblz{}() : SortNat{} [constructor{}(), functional{}()]
+            symbol Lbls{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+            symbol Lblpair{}(SortNat{}, SortNat{}) : SortState{} [constructor{}(), functional{}(), injective{}()]
+            symbol Lblcons{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+            symbol Lbltotal{}(SortNat{}) : SortNat{} [function{}(), total{}(), injective{}()]
+            symbol Lblfunctional{}(SortNat{}) : SortNat{} [function{}(), functional{}(), injective{}()]
+            symbol Lblpartial{}(SortNat{}) : SortNat{} [function{}(), injective{}()]
+        endmodule []";
+    let definition =
+        BackendDefinition::internalize(&parse_definition(FIXTURE).unwrap(), "MAIN").unwrap();
+    let nat = |name: &str| support::var(name, "SortNat");
+    let z = || support::app("Lblz", vec![]);
+    let s = |value| support::app("Lbls", vec![value]);
+    let state = support::app("Lblpair", vec![nat("X"), nat("Y")]);
+    let relations =
+        BackendRelations::shared(&definition, &NoSolver, TestInitialState::of_test(&state));
+    let path = PathInput {
+        test_id: "t".into(),
+        path_ordinal: 0,
+        path_key: None,
+        complete: false,
+        stop: PathStop::Terminal,
+        execution_stop: ExecutionStop::DepthLimit,
+        execution_terminal: None,
+        events: Vec::new(),
+        path_predicate: k_rust::kore::ast::Pattern::Top {
+            sort: k_rust::kompile::initial_configuration::kore_sort("SortState"),
+        },
+        equivalences: Vec::new(),
+        inequalities: Vec::new(),
+    };
+    let relate = |name: &str| {
+        let head = |argument| support::app(name, vec![argument]);
+        [
+            relations.relate(&path, &[], &head(nat("X")), &head(nat("X"))),
+            relations.relate(&path, &[], &head(nat("X")), &head(nat("Y"))),
+            relations.relate(&path, &[], &head(z()), &head(s(z()))),
+        ]
+    };
+    for name in ["Lbltotal", "Lblfunctional", "Lblpartial"] {
+        let attributes = &definition
+            .symbols()
+            .get(name)
+            .unwrap_or_else(|| panic!("{name} is declared"))
+            .attributes;
+        assert!(
+            matches!(attributes.head_role(), HeadRole::Function { .. }),
+            "{name}: {:?}",
+            attributes.head_role()
+        );
+        assert!(!attributes.is_constructed(), "{name}");
+        assert_eq!(
+            attributes.is_partial_function(),
+            name == "Lblpartial",
+            "{name}: partial"
+        );
+        assert!(!is_free_constructor(&definition, name), "{name}");
+        assert_eq!(
+            relate(name),
+            [
+                RelationDecision::Equal,
+                RelationDecision::Indeterminate,
+                RelationDecision::Indeterminate,
+            ],
+            "{name}: admitted, but no decomposition and no clash on `injective`"
+        );
+    }
+    let constructor = &definition.symbols().get("Lblcons").unwrap().attributes;
+    assert_eq!(constructor.head_role(), HeadRole::FreeConstructor);
+    assert!(is_free_constructor(&definition, "Lblcons"));
+    assert_eq!(
+        relate("Lblcons"),
+        [
+            RelationDecision::Equal,
+            RelationDecision::EqualIf(vec![TermRelation {
+                left: nat("X"),
+                right: nat("Y"),
+            }]),
+            RelationDecision::Unequal,
+        ],
+        "a free constructor is decomposed on its declaration"
+    );
+}
+
+/// What kink's data judgement reads of a symbol's declaration (k-rust-backend
+/// `symbol_attributes`, read by `application_owes_nothing`, `ceil_term_node`, `data_head_names`,
+/// `built_from_data`, `power_region` and `selector_checked` through the accessors and
+/// `head_role`), probed on one hand-written declaration of each class: the typed classes
+/// (constructor; `function` with `total`; `functional`; `function` alone), the KPLAIN classes A to
+/// E of [`the_data_judgement_kink_reads_is_pinned`] (A `total` alone, B `anywhere` alone, C
+/// `anywhere` with `total`, D no attribute or `injective` alone, all plain; E `total` with
+/// `macro`, partial), and F1's widening (a written `\exists V. V = f(X)` gives a plain symbol
+/// exactly one value, and nothing else). The soundness kink's walks rest on is in these answers:
+/// a symbol owes no definedness only where a declaration or a written sentence states exactly
+/// one value, and a plain symbol is never read as free.
+#[test]
+fn the_symbol_classes_kink_reads_are_decided_by_the_declaration() {
+    use k_rust_backend::term::HeadRole;
+    const FIXTURE: &str =
+        include_str!("../../../../crates/k-rust-backend/tests/fixtures/overloaded-list-owise.kore");
+    let (head, tail) = FIXTURE.rsplit_once("endmodule").expect("one module");
+    let source = format!(
+        r#"{head}
+    symbol clsCtor{{}}(SortVal{{}}) : SortVal{{}} [constructor{{}}()]
+    symbol clsTotalFn{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]
+    symbol clsFunctional{{}}(SortVal{{}}) : SortVal{{}} [functional{{}}()]
+    symbol clsPartialFn{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
+    symbol clsTotalAlone{{}}(SortVal{{}}) : SortVal{{}} [total{{}}()]
+    symbol clsAnywhere{{}}(SortVal{{}}) : SortVal{{}} [anywhere{{}}()]
+    symbol clsAnywhereStated{{}}(SortVal{{}}) : SortVal{{}} [anywhere{{}}()]
+    symbol clsAnywhereTotal{{}}(SortVal{{}}) : SortVal{{}} [anywhere{{}}(), total{{}}()]
+    symbol clsBare{{}}(SortVal{{}}) : SortVal{{}} []
+    symbol clsInjective{{}}(SortVal{{}}) : SortVal{{}} [injective{{}}()]
+    symbol clsBareStated{{}}(SortVal{{}}) : SortVal{{}} []
+    symbol clsMacroTotal{{}}(SortVal{{}}) : SortVal{{}} [macro{{}}(), total{{}}()]
+    axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, clsAnywhereStated{{}}(X:SortVal{{}}))) []
+    axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, clsBareStated{{}}(X:SortVal{{}}))) []
+endmodule{tail}"#
+    );
+    let definition = BackendDefinition::internalize(
+        &parse_definition(&source).unwrap(),
+        "OVERLOADED-LIST-OWISE",
+    )
+    .unwrap();
+    let function = HeadRole::Function {
+        declared: true,
+        refutable_arguments: true,
+    };
+    // (constructed, computed, exactly one value, at most one value, total function, partial
+    // function, plain, head role)
+    let expected = [
+        (
+            "clsCtor",
+            (true, false, true, true, false, false, false),
+            HeadRole::FreeConstructor,
+        ),
+        (
+            "clsTotalFn",
+            (false, true, true, true, true, false, false),
+            function,
+        ),
+        (
+            "clsFunctional",
+            (false, true, true, true, true, false, false),
+            HeadRole::Uninterpreted,
+        ),
+        (
+            "clsPartialFn",
+            (false, true, false, true, false, true, false),
+            function,
+        ),
+        (
+            "clsTotalAlone",
+            (false, false, false, false, false, false, true),
+            HeadRole::Plain,
+        ),
+        (
+            "clsAnywhere",
+            (false, true, false, false, false, true, true),
+            HeadRole::EquationHead,
+        ),
+        (
+            "clsAnywhereStated",
+            (false, true, true, true, true, false, true),
+            HeadRole::EquationHead,
+        ),
+        (
+            "clsAnywhereTotal",
+            (false, true, false, false, false, true, true),
+            HeadRole::EquationHead,
+        ),
+        (
+            "clsBare",
+            (false, false, false, false, false, false, true),
+            HeadRole::Plain,
+        ),
+        (
+            "clsInjective",
+            (false, false, false, false, false, false, true),
+            HeadRole::Plain,
+        ),
+        (
+            "clsBareStated",
+            (false, false, true, true, false, false, true),
+            HeadRole::Plain,
+        ),
+        (
+            "clsMacroTotal",
+            (false, true, false, true, false, true, false),
+            HeadRole::Residual,
+        ),
+    ];
+    for (name, properties, role) in expected {
+        let attributes = &definition
+            .symbols()
+            .get(name)
+            .unwrap_or_else(|| panic!("{name} is declared"))
+            .attributes;
+        assert_eq!(
+            (
+                attributes.is_constructed(),
+                attributes.is_computed(),
+                attributes.exactly_one_value(),
+                attributes.at_most_one_value(),
+                attributes.is_total_function(),
+                attributes.is_partial_function(),
+                attributes.is_plain(),
+            ),
+            properties,
+            "{name}"
+        );
+        assert_eq!(
+            attributes.owes_definedness(),
+            !properties.2,
+            "{name}: owes definedness"
+        );
+        assert_eq!(attributes.head_role(), role, "{name}: head role");
+        // Rigid normal forms (two irreducible applications are different values) only at an
+        // equation head that is not plain: none of these classes is one. A plain head with
+        // `anywhere` (B, C and its stated F1 widening) is an equation head, yet `anywhere{}()`
+        // adds no sentence (kk:t490), so nothing states its normal forms apart, and the data
+        // heads must not read them as values.
+        assert!(
+            !attributes.has_rigid_normal_forms(),
+            "{name}: rigid normal forms"
+        );
+    }
 }
 
 fn listrow_facts(names: &[String]) -> DataFacts {

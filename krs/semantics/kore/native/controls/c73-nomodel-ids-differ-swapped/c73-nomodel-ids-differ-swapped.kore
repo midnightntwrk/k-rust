@@ -1,0 +1,40 @@
+[]
+module C73-NOMODEL-IDS-DIFFER-SWAPPED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblg{}(SortS{}) : SortS{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbld{}(), Lble{}())) []
+  // e1: f(a) = b with owise{}() (200) and priority{}("40"), two numbers: c72's marks in the other order
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) [owise{}(), priority{}("40")]
+  // e2: f(a) = c with priority{}("50"), inside e1's interval [40, 200], its premise e1's
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblc{}(), \top{SortS{}} ()))) [priority{}("50")]
+  // q: a bare equality f(a) = c, no equation axiom; it agrees with e2
+  axiom{R} \equals{SortS{}, R} (Lblf{}(Lbla{}()), Lblc{}()) []
+  // g1, g2: two owise equations of g, g(a) = a and g(a) = e, both applying at a
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) [owise{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lble{}(), \top{SortS{}} ()))) [owise{}()]
+  // d steps to f(a); c steps to g(a)
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []
+  axiom{} \rewrites{SortS{}} (Lblc{}(), Lblg{}(Lbla{}())) []
+endmodule []

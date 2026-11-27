@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c47-h2-int-div-negative (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C47-H2-INT-DIV-NEGATIVE"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); symbols tdiv, tmod, ediv and emod declared with
+hook{}("INT.tdiv"), hook{}("INT.tmod"), hook{}("INT.ediv") and hook{}("INT.emod") at (N, N) : N, each
+function{}() and no total{}(); constants go and c of four arguments at N; the one-value axioms of go
+and of every c-term; the apart axiom \not(\and(go, c(X0, .., X3))); and the rewrite axiom
+go => c(tdiv(-7, 2), tmod(-7, 2), ediv(7, -2), emod(-7, 2)), each argument a \dv{N}. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signatures. K's text states the four hooks at (Int, Int) : Int (domains.md:1256-1264), and every
+sort of the four symbols is declared with INT.Int's sort hook, so each passes kk:t405-hook-attribute
+[ruling.kore] (2)'s test.
+The values, by kk:t31-int-division, settled. Every divisor here is not 0, so each has a value: /Int
+is the quotient rounded towards zero, %Int is A -Int B *Int (A /Int B), whose sign is A's, and divInt
+and modInt are the quotient and the remainder of Euclidean division, the remainder in 0 to |B| - 1.
+Its points: -7 /Int 2 = -3 and -7 %Int 2 = -1 (t-division: -3.5 rounded towards zero, and
+-7 - 2 * (-3)); 7 divInt -2 = -3 (7 = (-2)(-3) + 1, where floor division would give -4); and
+-7 modInt 2 = 1 (-7 = 2 * (-4) + 1, where t-division's remainder is -1). Each literal writes the
+integer of its sign and decimal digits (t405 reason (11)).
+The step. go steps to c(-3, -1, -3, 1), one element by c's one-value axiom, and to no other
+(kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so
+it is final (kk:t06-final-configuration).
+The end: that finals pattern, each value in its one spelling, Int2String's, the sign written only for
+a negative integer (domains.md:1822-1823). No unsettled entry bears: the end is the same in every
+model.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortN{}}("-3"), \dv{SortN{}}("-1"), \dv{SortN{}}("-3"), \dv{SortN{}}("1"))''']

@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c269-strslice-rfind-neg (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C269-STRSLICE-RFIND-NEG"
+argument = '''
+The text: c267-strslice-t172-findchar-past's, with rfnd declared with hook{}("STRING.rfind") at
+(T, T, N) : N, function{}() and no total{}(), in fch's place, and the rewrite axiom
+go => c(rfnd("ab", "b", -1)). rfnd passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
+sorts K's text states STRING.rfind at, (String, String, Int) : Int (domains.md:1769).
+The value of rfnd("ab", "b", -1). -1 is below 0, no position at which an occurrence of any needle
+starts: kk:t494-rfind-out-of-range's point. Its readings give different ends at go's step: read as a
+bound, at-or-before's gives -1, {c(-1)}, and at-or-after's the last occurrence, {c(1)}; no-value gives
+go no successor, {}; some-value and rest no one end in every interpretation. So the point is open,
+and no registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-RFIND-RANGE (kore.k
+section 11, STRSLICE, rfindDom).
+What this control tells. A host rfind applied at -1 would give a value ({c(-1)}), and a search
+from the end the last occurrence ({c(1)}); neither is the ticket.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-RFIND-RANGE"

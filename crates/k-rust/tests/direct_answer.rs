@@ -65,14 +65,16 @@ fn compact(text: &str) -> String {
 
 /// Every malformed program of the native flow is refused naming the entry its `end.toml` states:
 /// the first entry, in the family's order, of a condition its text breaks
-/// (kk:t414-duplicate-declaration reason (5)). Five of them are refused first by a check of the
-/// load whose error names no entry (a duplicate module, a duplicate sort, an import of no module,
-/// an alias's repeated or ill-sorted left variables); the answer is still the entry, since
-/// validity is read from the text before the load's error decides anything.
+/// (kk:t414-duplicate-declaration reason (5)). Its cause is that validity violation too, for
+/// every program: on any load error the load consults validity first, so a check of the load
+/// that fires first on an invalid text (a duplicate declaration, an import of no module, a sort
+/// or symbol out of scope, a sort variable repeated or unlisted, an alias's free, repeated or
+/// ill-sorted variables, ...) does not name the cause. The contrast, a valid text whose load
+/// fails, keeps the load's own cause
+/// (`a_valid_text_whose_load_fails_answers_the_loads_own_cause`).
 #[test]
 fn every_malformed_native_program_is_refused_naming_its_entry() {
     let mut seen = 0;
-    let mut by_load_check = Vec::new();
     for directory in fs::read_dir(catalogue().join("malformed")).unwrap() {
         let directory = directory.unwrap().path();
         let document = directory.join("kore-k.toml");
@@ -88,27 +90,48 @@ fn every_malformed_native_program_is_refused_naming_its_entry() {
         match answer(&definition, &module, &start) {
             DirectAnswer::Refused { entry, cause } => {
                 assert_eq!(entry, expected, "{}: {cause}", directory.display());
-                if !cause.contains("kk:t4") {
-                    by_load_check.push(directory.file_name().unwrap().to_owned());
-                }
+                assert!(
+                    cause.contains(&format!("invalid KORE ({expected})")),
+                    "{}: the cause is the validity violation: {cause}",
+                    directory.display()
+                );
             }
             other => panic!("{}: {other:?}", directory.display()),
         }
         seen += 1;
     }
     assert_eq!(seen, 26, "the native flow's malformed programs");
-    by_load_check.sort();
+}
+
+/// A valid text whose load fails is no refusal: validity names no entry, so the load's own error
+/// decides, and the cause is the load's. Here the load reads an `\or` axiom without
+/// `constructor{}()` as no axiom it supports.
+#[test]
+fn a_valid_text_whose_load_fails_answers_the_loads_own_cause() {
+    let text = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  axiom{} \or{SortS{}}(Lbla{}(), \bottom{SortS{}}()) []
+endmodule []
+";
     assert_eq!(
-        by_load_check,
-        [
-            "n23-dup-module",
-            "n23-dup-sort",
-            "n24-import-undefined",
-            "n32-alias-lhs-repeated",
-            "n32-alias-lhs-sorts"
-        ],
-        "the programs a load check refuses before validity names an entry"
+        k_rust::kore::validity::first_violation(
+            &k_rust::kore::parser::parse_definition(text).unwrap()
+        ),
+        None
     );
+    match answer(text, "M", "Lbla{}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::AXIOM, "{cause}");
+            assert!(
+                cause.starts_with("the load refuses the text: ") && !cause.contains("invalid KORE"),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 // The rewrite axioms write their left side as `\and(L, \top)`; a bare left side, as the
@@ -145,17 +168,17 @@ module M
 endmodule []
 ";
 
-const PLAIN: &str = r"
+const HOOKED_PLAIN: &str = r#"
 []
 module M
   sort SortS{} []
-  symbol Lbla{}() : SortS{} []
+  hooked-symbol Lbla{}() : SortS{} [hook{}("INT.abs")]
   symbol Lblb{}() : SortS{} []
   symbol Lblc{}() : SortS{} [constructor{}()]
   axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblb{}()) []
   axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblc{}()) []
 endmodule []
-";
+"#;
 
 const GROWING: &str = r"
 []
@@ -180,12 +203,12 @@ fn a_run_of_constructors_answers_its_finals() {
     }
 }
 
-/// A symbol with no attribute that gives the backend its kind is valid KORE the backend does not
-/// run: unsupported, never refused, since no validity condition names an attribute. The contrast
-/// is `CONSTRUCTORS`, which differs only in the attributes and answers finals.
+/// A plain symbol (no constructor, function or anywhere role) that carries a hook is valid KORE
+/// the backend does not run: a hook evaluates a computed symbol. It is unsupported, never
+/// refused, since no validity condition names an attribute.
 #[test]
-fn a_plain_symbol_is_unsupported_not_refused() {
-    match answer(PLAIN, "M", "Lbla{}()") {
+fn a_hooked_plain_symbol_is_unsupported_not_refused() {
+    match answer(HOOKED_PLAIN, "M", "Lbla{}()") {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::PLAIN_SYMBOL, "{cause}");
             assert!(cause.contains("Lbla"), "{cause}");
@@ -497,6 +520,41 @@ fn every_mark_of_the_response_has_its_answer() {
     );
 }
 
+/// A mark's answer names the registry row the mark carries, on a path and in the run's list; a
+/// mark written without one is named by its class alone.
+#[test]
+fn a_marks_answer_names_its_row() {
+    let cause = |extra: Value, finals: Value| match classify(&response(finals, json!([]), extra))
+        .unwrap()
+    {
+        DirectAnswer::Unsupported { cause, .. } => cause,
+        other => panic!("{other:?}"),
+    };
+    let listed = |entry: Value| {
+        cause(
+            json!({"implementationChosenValues": [entry]}),
+            json!([state("a")]),
+        )
+    };
+    assert!(
+        listed(json!({"hook": "STRING.base2string", "class": "letter-case", "row": "letter-case"}))
+            .contains("(letter-case, row letter-case)")
+    );
+    let unrowed = listed(json!({"hook": "MYHOOKS.off", "class": "outside-domain"}));
+    assert!(unrowed.contains("(outside-domain)"), "{unrowed}");
+    assert!(!unrowed.contains("row"), "{unrowed}");
+    let on_path = cause(
+        json!({}),
+        json!([{"state": "a", "depth": 1, "trace": [], "diagnostics": [{
+            "kind": "implementation-chosen-value", "hook": "STRING.substr",
+            "class": "outside-domain", "row": "substr-off-range"}]}]),
+    );
+    assert!(
+        on_path.contains("(outside-domain, row substr-off-range)"),
+        "{on_path}"
+    );
+}
+
 /// A default run past chrChar's range takes the registry's reading of chr-ord-off-range and the
 /// record names it by its full id; the same text in strict mode stops there and the record
 /// names no reading.
@@ -561,5 +619,43 @@ fn every_ticket_is_a_named_ticket() {
             "{ticket}"
         );
         assert!(seen.insert(ticket), "{ticket} twice");
+    }
+}
+
+const BOXED_STRING: &str = r#"
+[]
+module M
+  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+  sort SortS{} []
+  symbol Lblbox{}(SortString{}) : SortS{} [constructor{}()]
+endmodule []
+"#;
+
+/// A start whose literal writes U+00E9 as itself is no KORE text: it is refused naming
+/// kk:t492-raw-non-ascii-literal, with the citation and the literal's pre-order node in the
+/// cause. The contrast, the same code point written as an escape, runs: no rule applies, so its
+/// one final is the start.
+#[test]
+fn a_start_with_a_raw_character_is_refused_by_its_entry() {
+    match answer(
+        BOXED_STRING,
+        "M",
+        "Lblbox{}(\\dv{SortString{}}(\"caf\u{e9}\"))",
+    ) {
+        DirectAnswer::Refused { entry, cause } => {
+            assert_eq!(entry, "kk:t492-raw-non-ascii-literal", "{cause}");
+            assert!(cause.contains("pattern node 2"), "{cause}");
+            assert!(cause.contains("U+00E9"), "{cause}");
+            assert!(
+                cause.contains("kore-syntax.md:17-29, String literals; kore-syntax.md:323"),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    let escaped = r#"Lblbox{}(\dv{SortString{}}("caf\xe9"))"#;
+    match answer(BOXED_STRING, "M", escaped) {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact(escaped)]),
+        other => panic!("{other:?}"),
     }
 }

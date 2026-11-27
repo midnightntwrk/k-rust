@@ -1,5 +1,6 @@
 id = "t176-count-empty-needle"
 kind = "text"
+family = "strings"
 subject = 'countAllOccurrences with an empty needle, here countAllOccurrences("ab", ""): the symbol is total and its equation, read at the empty needle, gives c = 1 + c.'
 retro = ["ST5"]
 rests_on = ["kk:t190-eq-ens-total", "kk:t296-total-silent-hook", "kk:t405-hook-attribute"]

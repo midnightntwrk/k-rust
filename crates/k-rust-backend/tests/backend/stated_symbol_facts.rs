@@ -1,0 +1,275 @@
+//! The facts a text's written sentences state of its symbols, read by their form at load
+//! (`k_rust_kore::kore::stated_facts`): every symbol holds its own, and a sentence read as a
+//! fact is classified as nothing else.
+
+use k_rust_backend::{
+    definition::{BackendDefinition, DefinitionError},
+    fresh::FreshCounter,
+    matching::MissingFact,
+    rewrite::{IndeterminateReason, Pattern, RewriteResult, rewrite_step},
+    rule::AxiomError,
+    term::{HeadRole, Sort},
+};
+use k_rust_kore::kore::{parser::parse_definition, silence::Silence};
+
+use crate::support::internal_term;
+
+/// Two constructors of one argument, `c` and `d`, and a constant `a`, with `axioms` written
+/// after them, every axiom carrying no attribute.
+fn text(axioms: &str) -> String {
+    format!(
+        r#"[]
+    module MAIN
+        sort SortS{{}} []
+        symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+        symbol c{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+        symbol d{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+        {axioms}
+    endmodule []"#
+    )
+}
+
+fn internalize(source: &str) -> Result<BackendDefinition, DefinitionError> {
+    let syntax = parse_definition(source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN")
+}
+
+const APART: &str = r"axiom{} \not{SortS{}}(\and{SortS{}}(c{}(X:SortS{}), d{}(Y:SortS{}))) []";
+const ONE_VALUE: &str =
+    r"axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(c{}(X:SortS{}), V:SortS{})) []";
+const ONE_WAY: &str = r"axiom{} \implies{SortS{}}(
+            \and{SortS{}}(d{}(X:SortS{}), d{}(Y:SortS{})),
+            d{}(\and{SortS{}}(Y:SortS{}, X:SortS{}))) []";
+
+/// Each form, written with no sentence attribute, is read as its fact of the symbols it names,
+/// and the text loads: the sentences are laws, no rule. A symbol of no argument is one way with
+/// no sentence; a symbol of one argument is one way only by a sentence.
+#[test]
+fn each_written_fact_form_is_read_into_its_symbols() {
+    let definition = internalize(&text(&[APART, ONE_VALUE, ONE_WAY].join("\n        ")))
+        .expect("a text whose axioms are fact sentences should load");
+    let facts = |name: &str| definition.symbols()[name].attributes.stated_facts().clone();
+    assert!(facts("c").apart_from("d") && facts("d").apart_from("c"));
+    assert!(!facts("c").apart_from("a"));
+    assert!(facts("c").one_value() && !facts("d").one_value());
+    assert!(facts("d").one_way() && !facts("c").one_way());
+    assert!(facts("a").one_way());
+}
+
+/// A sentence of no form is classified as before: `\not(\and(c(X), d(X)))` separates the two
+/// images only at equal arguments, a weaker sentence than apartness, so it is no fact and stays
+/// an axiom the backend does not read. The contrast differs only in the shared variable: with
+/// two variables it is the apart form, read, and the text loads.
+#[test]
+fn a_sentence_outside_the_forms_is_not_read_as_a_fact() {
+    let shared = r"axiom{} \not{SortS{}}(\and{SortS{}}(c{}(X:SortS{}), d{}(X:SortS{}))) []";
+    assert!(matches!(
+        internalize(&text(shared)),
+        Err(DefinitionError::Axiom(AxiomError::Unexpected))
+    ));
+    let loaded = internalize(&text(APART)).expect("the apart form is read");
+    assert!(
+        loaded.symbols()["c"]
+            .attributes
+            .stated_facts()
+            .apart_from("d")
+    );
+}
+
+/// An `anywhere{}()` head with no `function{}()` keeps the equation-head role, and it has
+/// exactly one value at every argument exactly when a sentence states it: the one-value form at
+/// the head's sorts is read into it, and its applications owe no definedness. The contrast
+/// differs only in that sentence: the head is the same equation head, and owes definedness.
+///
+/// Neither head has rigid normal forms. The role is operational (the head's equations fire);
+/// rigidity is the claim that two normal forms are different values, which `anywhere{}()` does
+/// not state (`kk:t490`: it adds no sentence), and the one-value sentence states that an
+/// application has one value, not that it differs from another's: a plain `anywhere` head is
+/// never rigid, with or without the sentence.
+#[test]
+fn an_anywhere_head_has_one_value_exactly_when_a_sentence_states_it() {
+    let head = |sentence: &str| {
+        let definition = internalize(&text(&format!(
+            "symbol h{{}}(SortS{{}}) : SortS{{}} [anywhere{{}}(), injective{{}}()]\n        {sentence}"
+        )))
+        .expect("an anywhere head loads");
+        definition.symbols()["h"].attributes.clone()
+    };
+    let stated = head(
+        r"axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(h{}(X0:SortS{}), Val:SortS{})) []",
+    );
+    assert_eq!(stated.head_role(), HeadRole::EquationHead);
+    assert!(stated.is_plain() && stated.stated_facts().one_value());
+    assert!(stated.exactly_one_value() && stated.is_total_function());
+    assert!(!stated.has_rigid_normal_forms());
+    let unstated = head("");
+    assert_eq!(unstated.head_role(), HeadRole::EquationHead);
+    assert!(unstated.is_plain() && !unstated.stated_facts().one_value());
+    assert!(!unstated.exactly_one_value() && unstated.owes_definedness());
+    assert!(!unstated.has_rigid_normal_forms());
+}
+
+/// The fixtures whose anywhere heads mean one value at every argument state it by the written
+/// sentence, not by an attribute: each such head is a plain equation head with exactly one value.
+#[test]
+fn the_fixtures_anywhere_heads_have_their_one_value_from_a_sentence() {
+    let cases = [
+        (
+            include_str!("../fixtures/cell-map-coverage.kore"),
+            "CELL-MAP-COVERAGE",
+            &["heat"][..],
+        ),
+        (
+            include_str!("../fixtures/cell-set-coverage.kore"),
+            "CELL-SET-COVERAGE",
+            &["heat"][..],
+        ),
+        (
+            include_str!("../fixtures/rewrite-coverage.kore"),
+            "REWRITE-COVERAGE",
+            &["box", "overloadedList"][..],
+        ),
+        (
+            include_str!("../fixtures/simplifier-growth.kore"),
+            "MAIN",
+            &["stuck"][..],
+        ),
+    ];
+    for (source, module, heads) in cases {
+        let syntax = parse_definition(source).expect("fixture should parse");
+        let definition = BackendDefinition::internalize(&syntax, module)
+            .unwrap_or_else(|error| panic!("{module} should load: {error}"));
+        for head in heads {
+            let attributes = &definition.symbols()[*head].attributes;
+            assert_eq!(
+                attributes.head_role(),
+                HeadRole::EquationHead,
+                "{module} {head}"
+            );
+            assert!(
+                attributes.is_plain()
+                    && attributes.stated_facts().one_value()
+                    && attributes.exactly_one_value(),
+                "{module} {head}"
+            );
+        }
+    }
+}
+
+/// A text whose binary `plus` carries `unit{}(e())` when `unit` holds, with `axiom`
+/// written after the declarations as the module's fifth sentence (index 4).
+fn unit_text(unit: bool, axiom: &str) -> String {
+    let plus_attributes = if unit { "unit{}(e{}())" } else { "" };
+    format!(
+        r#"[]
+    module MAIN
+        sort SortS{{}} []
+        symbol plus{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [{plus_attributes}]
+        symbol e{{}}() : SortS{{}} []
+        symbol x{{}}() : SortS{{}} []
+        {axiom}
+    endmodule []"#
+    )
+}
+
+/// kk:t100-ctor-unit's erratum form at a unit symbol, written as an axiom with a sort
+/// parameter, is outside the erratum's exact form: the load passes it at the named silence. The
+/// text loads (the sentence is no rule and no refusal), the sentence is not read as the
+/// apartness of `plus` and `x`, and the definition keeps its position with the silence. The
+/// cause is the unit symbol: with `unit{}()` taken off `plus` the same sentence is read as the
+/// apartness and passes no silence.
+#[test]
+fn a_unit_symbols_apartness_under_a_sort_parameter_loads_as_a_named_silence() {
+    let variant = r"axiom{R} \not{SortS{}}(\and{SortS{}}(plus{}(X:SortS{}, Y:SortS{}), x{}())) []";
+    let definition = internalize(&unit_text(true, variant))
+        .expect("a sentence at a named silence is no refusal");
+    assert!(
+        !definition.symbols()["plus"]
+            .attributes
+            .stated_facts()
+            .apart_from("x")
+    );
+    assert_eq!(
+        definition.passed_silences(),
+        [(
+            ("MAIN".into(), 4),
+            Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS
+        )]
+    );
+
+    let without_unit = internalize(&unit_text(false, variant))
+        .expect("the apart form at a symbol without a unit is read");
+    assert!(
+        without_unit.symbols()["plus"]
+            .attributes
+            .stated_facts()
+            .apart_from("x")
+    );
+    assert!(without_unit.passed_silences().is_empty());
+}
+
+/// One rule `pair(X, X) => done` at a constructor `pair`, and a plain constant `g` (no
+/// attribute), with `axioms` written after them.
+fn non_linear_text(axioms: &str) -> String {
+    format!(
+        r#"[]
+    module MAIN
+        sort SortS{{}} []
+        symbol pair{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+        symbol done{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+        symbol g{{}}() : SortS{{}} []
+        axiom{{}} \rewrites{{SortS{{}}}}(\and{{SortS{{}}}}(\top{{SortS{{}}}}(), pair{{}}(X:SortS{{}}, X:SortS{{}})), \and{{SortS{{}}}}(\top{{SortS{{}}}}(), done{{}}())) []
+        {axioms}
+    endmodule []"#
+    )
+}
+
+/// The step from `pair(g, g)` at [`non_linear_text`] with `axioms`.
+fn non_linear_step(axioms: &str) -> (BackendDefinition, RewriteResult) {
+    let definition = internalize(&non_linear_text(axioms)).expect("the text loads");
+    let subject = Pattern {
+        term: internal_term(&definition, "pair{}(g{}(), g{}())"),
+        constraints: Vec::new(),
+    };
+    let step = rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        .expect("the step is not stopped");
+    (definition, step)
+}
+
+/// A variable written twice binds one element, so `pair(X, X)` matches `pair(g, g)` only where
+/// `g` denotes at most one element. No sentence states that of the plain constant `g`, so the
+/// step meets the named silence `unstated-symbol-fact`: the rule's attempt is unsupported, the
+/// step gives no successors, and the leaf's description names the silence. The contrast differs
+/// only in the one-value sentence of `g`: the rule applies, and the step reaches `done`.
+#[test]
+fn a_plain_application_bound_twice_needs_its_stated_one_value() {
+    let (_, step) = non_linear_step("");
+    let RewriteResult::Indeterminate { reason, .. } = &step else {
+        panic!("a non-linear binding of g without its one value is unsupported: {step:#?}");
+    };
+    let IndeterminateReason::UnstatedFact { fact, .. } = reason else {
+        panic!("the attempt names the missing fact: {reason:#?}");
+    };
+    assert_eq!(fact, &MissingFact::OneValue("g".into()));
+    assert_eq!(fact.silence(), Silence::UNSTATED_SYMBOL_FACT);
+    let detail = reason.at(&Sort::simple("SortS")).to_string();
+    assert!(
+        detail.contains("unstated-symbol-fact")
+            && detail.contains("kk:t423-unstated-fact-conditional-end"),
+        "{detail}"
+    );
+
+    let (definition, step) = non_linear_step(
+        r"axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(g{}(), V:SortS{})) []",
+    );
+    let done = internal_term(&definition, "done{}()");
+    let reached = match &step {
+        RewriteResult::Finished(applied) => vec![applied.pattern.term.clone()],
+        RewriteResult::Branch { branches, .. } => branches
+            .iter()
+            .map(|branch| branch.pattern.term.clone())
+            .collect(),
+        other => panic!("with g's one value stated the rule applies: {other:#?}"),
+    };
+    assert_eq!(reached, [done]);
+}

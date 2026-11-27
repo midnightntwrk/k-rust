@@ -1,4 +1,5 @@
-# The pin of kk.k, the K text the statement kk_step is about (kk/compare.py checks kk_sha256).
+# Historical source and comparison pins for the kk_step package. The comparison driver was
+# retired at 253223ff2f. The results below apply to the recorded revisions.
 #
 # kk.k is krs/semantics/kore/kore.k of the k-rust commit `copied_at`, with a first line that says
 # so. Its kompiled text is fixture kore-k's (test/constructs/fixtures/kore-k: kfix.py kompiles kk.k

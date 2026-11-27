@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c248-collslice-list-hook-eq.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Node COLLSLICE, the LIST increment's gaps: a LIST hook that a sentence of the text applies.
+#   The text: c242's sorts and constructors, with cat, el, nil and size declared as there (t405
+#   [ruling.kore] (2): size is LIST.size at (L) : N), and one axiom e, the equation size(nil) = 0, written
+#   as kompile writes an equation with no premise. The start is r(nil, k(0), size(nil)).
+#   The sentence. e states size(nil) = 0, its right side at its one instance (kk:t11-eq-applies). The
+#   hook gives size, at an argument where K's text states LIST.size's value, that value as one element
+#   (kk:t405-hook-attribute A): at nil, the empty sequence (domains.md:938), the number of its items, 0
+#   (1039). So e and the hook state one value of size(nil), 0, and the theory states no other: size(nil)
+#   is 0 in every model.
+#   The end: r(nil, k(0), 0) is one value, k(0) one element (kk:t397-functional-attribute-alone's
+#   decided default functional-axiom, as at c242), and no rewrite axiom applies to it: one final
+#   (kk:t06-final-configuration), 0 written \dv{SortN{}}("0") (domains.md:1822-1823).
+#   kore.k does not read a hook a sentence applies: it answers the interim ticket KK-WAVE0-S2-HOOK-EQ
+#   (eqTicket, at listAt), as at every hook of the table (native/TICKETS.toml), under an expectation
+#   waiver in native/FLOW.toml citing kk:t405-hook-attribute (native/HOOK-PLAN.md section 4 (a)).
+
+[inputs]
+DEF = { "$file" = "c248-collslice-list-hook-eq.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C248-COLLSLICE-LIST-HOOK-EQ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

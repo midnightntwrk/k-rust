@@ -1,5 +1,6 @@
 id = "t449-memset-end-bound"
 kind = "text"
+family = "strings"
 subject = 'memsetBytes(dest, index, count, v) at the end bound, 0 <= index, count >= 1 and index + count equal to the length L of dest, with v within -128 to 127: here memsetBytes(b"abcd", 2, 2, 0). index + count is no valid index, so the exception sentence is met, and the description names the bytes at index to L - 1, each a position of dest.'
 rests_on = ["kk:t177-bytes-valid-index", "kk:t180-int2bytes-length", "kk:t405-hook-attribute"]
 

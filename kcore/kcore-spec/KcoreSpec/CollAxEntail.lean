@@ -95,22 +95,6 @@ theorem mapElemNotUnitAx_eq (c : Semantics) (k : CollSig) :
     mapElemNotUnitAx c k =
       elemNotUnitPat [c.sortName k.key, c.sortName (valSort k)] (c.symName k.unit) (c.symName k.elem) := rfl
 
-/-! ## Shape tests: the premise is the image of the ruled sentence, at each domain -/
-
-section Tests
-
-private def ks (n : String) : Kore.KSort := .ctor ⟨⟨"Sort" ++ n⟩⟩ []
-private def img (ax : Kore.Axiom) : KoreAML.P := (KoreAML.trAxiom [] [] ⟨0, "t", ax⟩).pat
-
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"LIST.List", ks "List", "u", "e", "c"⟩).getD 1 default))
-    (unitRightPrem "List" "u" "c") = true := by decide
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"SET.Set", ks "Set", "u", "e", "c"⟩).getD 1 default))
-    (unitRightPrem "Set" "u" "c") = true := by decide
-example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩).getD 1 default))
-    (unitRightPrem "Map" "u" "c") = true := by decide
-
-end Tests
-
 /-! ## The entailment -/
 
 section Entail

@@ -88,6 +88,12 @@ pub struct Stated {
     /// Its `metrics`, where it states them: each a count of its run
     /// ([`crate::metric`]).
     pub metrics: Option<Map<String, Value>>,
+    /// Its `readings` ([`read_readings`]): the ids of the readings its run took, each once,
+    /// sorted; empty where it took none. No comparison reads them, and neither does the row's
+    /// `answer` ([`Self::value`]) nor a snapshot: the answer is the same value whatever its run
+    /// says it rested on. A difference of two subjects whose lists differ carries both
+    /// ([`with_readings`]).
+    pub readings: BTreeSet<String>,
 }
 
 impl Stated {
@@ -136,8 +142,9 @@ pub const UNAVAILABLE: &str = "unavailable";
 /// implementation's own before it ended ([`read_answer`]).
 pub const EXHAUSTED: &str = "exhausted";
 
-/// Read an answer document ([`crate::compare::PROTOCOL`]): a JSON object of `end`, `cells`,
-/// `reason`, `observations`, `message`, `refused` and `metrics`, and no other key. `end` is:
+/// Read an answer document ([`crate::compare::PROTOCOL`]): a JSON object of `end`, `readings`,
+/// `cells`, `reason`, `observations`, `message`, `refused` and `metrics`, and no other key.
+/// `readings` is required in every answer, whatever its `end` ([`read_readings`]). `end` is:
 /// - `stopped` or `final`: the answer states its end's `cells` where the implementation declares
 ///   an end view, and may state them otherwise;
 /// - `horizon`: only to a request with `observe`, with no `cells`: it has no end;
@@ -158,6 +165,10 @@ pub const EXHAUSTED: &str = "exhausted";
 /// one that states a trace nobody asked for is of another request. Any answer but
 /// `could-not-apply`, `unavailable` and `exhausted` may state `metrics`, an object of metric
 /// names to counts of its run ([`crate::metric::read_metrics`]).
+///
+/// An answer without `readings`, the answer of an adapter of `kink-implementation/5`, is
+/// `malformed`: the request names the protocol, so an adapter that answers it without the member
+/// answers another protocol than the one asked.
 ///
 /// # Errors
 ///
@@ -194,14 +205,24 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
     if let Some(key) = object.keys().find(|key| {
         !matches!(
             key.as_str(),
-            "end" | "cells" | "reason" | "observations" | "message" | "refused" | "metrics"
+            "end"
+                | "readings"
+                | "cells"
+                | "reason"
+                | "observations"
+                | "message"
+                | "refused"
+                | "metrics"
         )
     }) {
         return Err(format!(
-            "the answer has the key `{key}`; an answer holds `end`, `cells`, `reason`, \
-             `observations`, `message`, `refused` and `metrics` only ({PROTOCOL})"
+            "the answer has the key `{key}`; an answer holds `end`, `readings`, `cells`, \
+             `reason`, `observations`, `message`, `refused` and `metrics` only ({PROTOCOL})"
         ));
     }
+    // Read before `end`, so that every end word, the ones that return early below included,
+    // requires it.
+    let readings = read_readings(object.remove("readings"))?;
     let words = "`stopped`, `final`, `horizon`, `rejected`, `could-not-apply`, `unavailable` or \
                  `exhausted`";
     let end = object
@@ -275,6 +296,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                 cells: None,
                 observations: None,
                 metrics: None,
+                readings,
             }));
         }
         // No answer about the program: it states nothing of a run, so nothing but its reason.
@@ -367,7 +389,109 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
         cells,
         observations,
         metrics,
+        readings,
     }))
+}
+
+/// Read an answer's `readings` (`member`, the value of the key where the answer has it): a JSON
+/// array of distinct strings, each the id of a reading the run took, `kk:<entry dir>#<reading>`:
+/// `kk:` and the catalogue entry's directory name, its full id as a waiver cites one under
+/// `[citations] form = "kk"` ([`crate::manifest::is_catalogue_id`]), then `#` and the `name` of
+/// one of the entry's `[[reading]]` tables in its `entry.toml`, a nonblank name
+/// (`kk:t440-hookless-token-dv#distinct-elements`). A reading of one point of an entry of several
+/// open points (KCore's registry row carries `point`) is `kk:<entry dir>/<point>#<reading>`, the
+/// point lower-case words and digits joined by hyphens, since the reading's name alone need not
+/// say which of the entry's points it answers. An input-level hypothesis the request's
+/// document rests on is listed alike. `[]` says the run took none. kink checks the form, never
+/// that the catalogue holds the entry or the reading: the catalogue is the implementation's
+/// front end's, and no comparison reads the ids.
+///
+/// Every answer states the member, whatever its `end`, because each says what the answer rests on
+/// and only the adapter knows it:
+/// - `stopped`, `final`, `horizon`, `rejected`: the observed run, whose every step may have taken
+///   a reading;
+/// - `could-not-apply`: the adapter's judgement that the request is outside what it implements,
+///   which a reading can decide (an input it reads one way only);
+/// - `exhausted`: the run up to its budget, which is cached as the build's answer, so what it rests
+///   on is kept with it;
+/// - `unavailable`: no run, so normally `[]`; it is required all the same, so that an answer
+///   without the member is always the answer of an adapter of another protocol, whatever its end,
+///   and an adapter has no end word for which it may leave the member out.
+///
+/// The ids are kept as a set: their order in the answer says nothing.
+///
+/// # Errors
+///
+/// Why the member is no such list, naming the element: the answer is then `malformed`.
+pub fn read_readings(member: Option<Value>) -> Result<BTreeSet<String>, String> {
+    let Some(member) = member else {
+        return Err(format!(
+            "the answer has no `readings`: under {PROTOCOL} every answer lists the ids of the \
+             readings its run took (`[]` for none)"
+        ));
+    };
+    let Value::Array(elements) = member else {
+        return Err("`readings` is not a JSON array".to_owned());
+    };
+    let mut readings = BTreeSet::new();
+    for (index, element) in elements.into_iter().enumerate() {
+        let Value::String(id) = element else {
+            return Err(format!("`readings[{index}]` is not a string"));
+        };
+        let well_formed = id.split_once('#').is_some_and(|(entry, reading)| {
+            let entry = match entry.split_once('/') {
+                None => Some(entry),
+                Some((entry, point)) => is_point_name(point).then_some(entry),
+            };
+            entry.is_some_and(crate::manifest::is_catalogue_id) && !reading.trim().is_empty()
+        });
+        if !well_formed {
+            return Err(format!(
+                "`readings[{index}]` is `{id}`, no reading's id: `kk:t<n>-<name>#<reading>` (or \
+                 `kk:c<n>-...`), a catalogue entry's full id, `#` and a nonblank reading; or \
+                 `kk:t<n>-<name>/<point>#<reading>` for a point of an entry of several"
+            ));
+        }
+        if readings.contains(&id) {
+            return Err(format!("`readings[{index}]`: `{id}` is listed twice"));
+        }
+        readings.insert(id);
+    }
+    Ok(readings)
+}
+
+/// Whether `point` is a point's name as KCore's registry writes one: lower-case words and digits
+/// joined by single hyphens, nonempty.
+fn is_point_name(point: &str) -> bool {
+    point.split('-').all(|part| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+    })
+}
+
+/// `difference`, a difference document of two subjects' answers, with both subjects' readings
+/// where their lists differ: `readings: {<first>: [...], <second>: [...]}`, `names` the members
+/// the difference names its subjects by (`["definition", "implementation"]` for a view's,
+/// `["first", "second"]` for a `kink-answers/1` difference of two implementations a check
+/// compares), each list sorted. Where the lists are equal, nothing is
+/// added: both answers rest on the same readings, so the readings do not tell them apart. The
+/// readings decide no verdict; they say what each side's answer rests on, so a reader can tell
+/// whether the two answers may differ because they rest on different readings. For the same
+/// reason a lock records a difference without them ([`super::verdict_rows`]), so readings alone
+/// never make `--locked` stale. A difference that is no JSON object is left as it is.
+pub fn with_readings(difference: &mut Value, names: [&str; 2], readings: [&BTreeSet<String>; 2]) {
+    if readings[0] == readings[1] {
+        return;
+    }
+    if let Value::Object(object) = difference {
+        let mut sides = Map::new();
+        for (name, readings) in names.into_iter().zip(readings) {
+            sides.insert(name.to_owned(), json!(readings));
+        }
+        object.insert("readings".to_owned(), Value::Object(sides));
+    }
 }
 
 /// Check that an answer's `observations` names the channels the request asked for: an object

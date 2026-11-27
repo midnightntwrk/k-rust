@@ -42,9 +42,9 @@ use crate::backend::{
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::session::BackendSession;
-use k_rust_kore::kore::ast::{Definition, Pattern};
-use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
-use k_rust_kore::kore::validity::first_violation;
+use k_rust_kore::kore::ast::Pattern;
+use k_rust_kore::kore::parser::parse_definition;
+use k_rust_kore::kore::validity::{PatternTextError, pattern_from_text};
 
 /// The tickets of krust's `unsupported` answers: whole names, compared by whole-value equality
 /// only, in the spelling of kore.k's tickets (`native/TICKETS.toml`; `native/tools/expect.ts`'s
@@ -67,9 +67,9 @@ pub mod tickets {
     /// krust's KORE parser refuses the text or the start, which kore.k's grammar parsed (kink
     /// parses every input before it asks an implementation).
     pub const UNPARSED: &str = "KK-KRUST-L3-UNPARSED";
-    /// A symbol declared with none of the attributes that give the backend its kind (constructor,
-    /// function, total, functional, sortInjection): valid KORE, which the backend does not
-    /// execute (k-rust's ticket `backend-plain-symbol`).
+    /// A plain symbol (no constructor, function or anywhere role) that carries `hook{}(..)`: a
+    /// hook evaluates a computed symbol, so the backend does not run this one. Valid KORE, which
+    /// the backend does not execute (k-rust's ticket `hooked-symbol-without-function-role`).
     pub const PLAIN_SYMBOL: &str = "KK-KRUST-L3-PLAIN-SYMBOL";
     /// A check of the load that is also a condition of validity refused a text that
     /// `kore::validity` finds valid: the two disagree, a defect of krust.
@@ -195,24 +195,18 @@ impl std::fmt::Display for DirectFailure {
 
 impl std::error::Error for DirectFailure {}
 
-/// The reason of a load that refused `definition`, the parsed text, with `error`.
+/// The reason of a load that refused a text with `error`.
 ///
 /// Validity is a property of the text alone, decided before anything else: whichever of the
 /// load's checks fired, a text that breaks a condition of validity is refused naming the first
 /// entry in the family's order (`kk:t414-duplicate-declaration` [ruling] reason (5), entry.toml:29:
 /// "An implementation refuses a text naming the first entry in that order whose condition the
-/// text fails"; [`first_violation`] keeps that order). So a load check that fires first on an
-/// invalid text (a duplicate module, a duplicate sort, an import of no module) still answers the
-/// entry the text's first violation names. Only on a valid text does the error itself decide.
-pub fn load_reason(definition: &Definition, error: &DefinitionError) -> Reason {
-    match first_violation(definition) {
-        Some(violation) => Reason::Refused(violation.condition.entry()),
-        None => valid_text_load_reason(error),
-    }
-}
-
-/// The reason of a load that refused a valid text with `error`.
-pub fn valid_text_load_reason(error: &DefinitionError) -> Reason {
+/// text fails"; `first_violation` keeps that order). The load decides it first: on any error it
+/// consults validity and, for an invalid text, reports the violation as its error
+/// ([`DefinitionError::Invalid`]), so a load check that fires first on an invalid text (a
+/// duplicate module, a duplicate sort, an import of no module) still answers, and names in its
+/// cause, the entry the text's first violation names. Every other error is a valid text's.
+pub fn load_reason(error: &DefinitionError) -> Reason {
     match error {
         // The entry the violation's condition names: `Condition::entry`, kk:t412 and kk:t414 to
         // kk:t419, each the entry whose ruling refuses the condition.
@@ -238,7 +232,9 @@ pub fn valid_text_load_reason(error: &DefinitionError) -> Reason {
         | DefinitionError::WrongAliasArity { .. }
         | DefinitionError::IncorrectArgumentSort { .. }
         | DefinitionError::MalformedAlias(_) => Reason::Unsupported(tickets::LOAD_CHECK),
-        DefinitionError::InvalidSymbolType(_) => Reason::Unsupported(tickets::PLAIN_SYMBOL),
+        DefinitionError::HookedSymbolWithoutFunctionRole(_) => {
+            Reason::Unsupported(tickets::PLAIN_SYMBOL)
+        }
         DefinitionError::NotSubsort { .. } | DefinitionError::UnlicensedInjection { .. } => {
             Reason::Unsupported(tickets::INJECTION)
         }
@@ -542,7 +538,8 @@ pub fn search_answer<K: Clone>(
             Reason::Unsupported(tickets::CHOSEN_VALUE),
             format!(
                 "an implementation-chosen value of {} ({})",
-                chosen.hook, chosen.class
+                chosen.hook,
+                class_and_row(&chosen.class, chosen.row.as_deref())
             ),
         ));
     }
@@ -693,17 +690,31 @@ fn diagnostic_name<K>(diagnostic: &BackendDiagnosticOutput<K>) -> String {
         BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
             "undefined-initial-instances".to_owned()
         }
-        BackendDiagnosticOutput::ImplementationChosenValue { hook, class } => {
-            format!("implementation-chosen-value {hook} ({class})")
+        BackendDiagnosticOutput::ImplementationChosenValue { hook, class, row } => {
+            format!(
+                "implementation-chosen-value {hook} ({})",
+                class_and_row(class, row.as_deref())
+            )
         }
         BackendDiagnosticOutput::ContradictedClaim(_) => "contradicted-claim".to_owned(),
     }
 }
 
-/// The full id of a reading of an open parameter, `kk:<entry>#<reading>`: the parameter's
-/// catalogue entry (`open_point::Parameter::entry`) and the name of one of that entry's
-/// `[[reading]]` tables, the spelling `kcore/open-points.toml` writes a reading in (:131,
-/// `kk:t260-cell-collection-subsort#one-cell-collection`).
+/// A mark's class, then the registry row it names where it names one: `order, row
+/// collection-member-order`.
+fn class_and_row(class: &str, row: Option<&str>) -> String {
+    match row {
+        Some(row) => format!("{class}, row {row}"),
+        None => class.to_owned(),
+    }
+}
+
+/// The full id of a reading of an open parameter, `kk:<entry>#<reading>`, or
+/// `kk:<entry>/<point>#<reading>` for a parameter that decides one point of an entry of several
+/// (`open_point::Parameter::reading_id`, `open_point::Parameter::point`): the parameter's
+/// catalogue entry (`open_point::Parameter::entry`), its point where it has one, and the name of
+/// one of that entry's `[[reading]]` tables, the spelling `kcore/open-points.toml` writes a
+/// reading in (:131, `kk:t260-cell-collection-subsort#one-cell-collection`).
 ///
 /// # Errors
 /// [`DirectFailure`] for a parameter the registry does not name: a defect of krust.
@@ -713,7 +724,7 @@ pub fn reading_id(parameter: &str, reading: &str) -> Result<String, DirectFailur
             "a reading of {parameter}, which krust's registry does not name"
         ))
     })?;
-    Ok(format!("{}#{reading}", named.entry))
+    Ok(named.reading_id(reading))
 }
 
 /// Every reading the search recorded, each once, as full ids ([`reading_id`]), sorted: the
@@ -938,18 +949,28 @@ pub fn direct_record(
         Ok(loaded) => loaded,
         Err(error) => {
             return before_search(reason_answer(
-                load_reason(&definition, &error),
+                load_reason(&error),
                 format!("the load refuses the text: {error}"),
             ));
         }
     };
-    let start = match parse_pattern(start_kore) {
+    // The start is KORE text, read as such: a literal that writes a character outside printable
+    // ASCII as itself makes it no KORE text, refused naming the entry that rules it.
+    let start = match pattern_from_text(start_kore) {
         Ok(start) => start,
-        Err(error) => {
+        Err(PatternTextError::Parse(error)) => {
             return before_search(Ok(DirectAnswer::Unsupported {
                 ticket: tickets::UNPARSED,
                 cause: format!("krust's KORE parser refuses the start: {error}"),
             }));
+        }
+        Err(PatternTextError::Invalid(violation)) => {
+            let entry = violation.condition.entry();
+            let error = PatternTextError::Invalid(violation);
+            return before_search(reason_answer(
+                Reason::Refused(entry),
+                format!("the start is no KORE text: {error}"),
+            ));
         }
     };
     let mut backend = match Backend::from_session(
@@ -985,4 +1006,34 @@ pub fn direct_record(
         answer: search_answer(&response, mode, end_is_term)?,
         readings: reading_ids(&response)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use k_rust_backend::open_point::{Choice, Parameter};
+
+    /// A reading of a registry parameter of an entry of one point is `kk:<entry>#<reading>`; a
+    /// reading of a parameter with a point is `kk:<entry>/<point>#<reading>`, spelled by the
+    /// same helper [`reading_id`] calls. No registry row carries a point yet, so the pointed
+    /// parameter is built here. A name the registry does not hold has no id.
+    #[test]
+    fn a_reading_id_spells_the_point_of_a_pointed_parameter() {
+        assert_eq!(
+            reading_id("cell-below-its-collection", "one-cell-collection").expect("named"),
+            "kk:t260-cell-collection-subsort#one-cell-collection"
+        );
+        let pointed = Parameter {
+            name: "neg-at-special-operand",
+            entry: "kk:t900-two-points",
+            point: Some("neg-special"),
+            readings: &["neg-flips", "rest"],
+            choice: Choice::Undecided,
+        };
+        assert_eq!(
+            pointed.reading_id("neg-flips"),
+            "kk:t900-two-points/neg-special#neg-flips"
+        );
+        assert!(reading_id("no-such-parameter", "rest").is_err());
+    }
 }

@@ -101,9 +101,7 @@ use k_rust_backend::nesting::SegmentRefused;
 use k_rust_backend::rule::Predicate;
 use k_rust_backend::smt::{Exactness, Satisfiability, SmtSolver, translation_exactness};
 use k_rust_backend::substitution::{Substitution, substitute};
-use k_rust_backend::term::{
-    HeadRole, Sort, Symbol, SymbolType, Term, TermKind, Variable, VariableKind,
-};
+use k_rust_backend::term::{HeadRole, Sort, Symbol, Term, TermKind, Variable, VariableKind};
 use k_rust_backend::unification::{
     Unification, UnificationFailure, UnificationResult, unify_term_pairs,
 };
@@ -282,7 +280,9 @@ impl InitialVariables {
 /// constructor+function declaration is free under that contract, as decided by D-A.
 pub(crate) fn free_constructor(symbol: &Symbol) -> bool {
     let attributes = &symbol.attributes;
-    attributes.symbol_type == SymbolType::Constructor
+    // `head_role` is FreeConstructor only for a constructed symbol, so `is_constructed` is
+    // implied by it; a plain symbol's role is never FreeConstructor.
+    attributes.is_constructed()
         && attributes.head_role() == HeadRole::FreeConstructor
         && symbol.sort_variables.is_empty()
         && attributes.hook.is_none()
@@ -760,13 +760,13 @@ fn occurs_under_free_constructors(variable: &Variable, term: &Term) -> bool {
 }
 
 /// Whether every application in `term` that the unifier may decompose on a declared
-/// `injective` or `constructor` attribute is a free constructor.
+/// `constructor` attribute is a free constructor.
 ///
 /// Decomposing `f(a) = f(b)` into `a = b` is an equivalence only when equal applications of `f`
 /// have equal arguments. As documented by `unify_term_pairs`, k-rust decomposes an `anywhere`
 /// application only when both sides are normal on every instance under the definition's
-/// equations; it does not read `injective` for such a symbol. A non-`anywhere` `injective`
-/// symbol instead decomposes on the declared axiom, which k-rust does not check against those
+/// equations; it does not read `injective` for any symbol (kk:t493). A non-`anywhere`
+/// constructor instead decomposes on its declaration, which k-rust does not check against those
 /// equations. The declaration can come from kompile, hand-written KORE, or a mutant, so this
 /// decider refuses it unless the symbol satisfies T-FREE (see [`free_constructor`]).
 /// EquationHead (anywhere) decomposition is left to k-rust: both applications must be normal
@@ -779,16 +779,21 @@ fn decomposes_freely(term: &Term) -> bool {
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            // A non-anywhere injective head is decomposed on its declaration; it must be free.
-            // EquationHead is left to k-rust's normal-on-every-instance decomposition.
-            let decomposed = matches!(
-                symbol.attributes.head_role(),
-                HeadRole::FreeConstructor
-                    | HeadRole::Function {
-                        injective: true,
-                        ..
-                    }
-            ) || symbol.attributes.symbol_type == SymbolType::Constructor;
+            // A plain head, `anywhere` or not, has no freeness this decider can stand on.
+            if symbol.attributes.is_plain() {
+                return false;
+            }
+            // A constructor head is decomposed on its declaration; it must be free. No function
+            // head is decomposed on its declaration (t493: a declared function's injective
+            // licenses no decomposition). EquationHead is left to k-rust's
+            // normal-on-every-instance decomposition.
+            // `decomposed` must cover every head k-rust's unifier decomposes on its declaration.
+            // No function head is one (t493), so a function head passes here, and its equation
+            // stays a constraint, which the callers decide only on other grounds (syntactic
+            // equality, a free-constructor or value clash, a hooked head the solver interprets)
+            // or leave undecided.
+            let decomposed = matches!(symbol.attributes.head_role(), HeadRole::FreeConstructor)
+                || symbol.attributes.is_constructed();
             (!decomposed || free_constructor(symbol)) && arguments.iter().all(decomposes_freely)
         }
         TermKind::And(left, right) => decomposes_freely(left) && decomposes_freely(right),
@@ -2424,6 +2429,64 @@ mod tests {
         let expected = [const { Indeterminate }; 11];
         assert_eq!(answers, expected);
         assert_eq!(queries, [Unknown, Unknown]);
+    }
+
+    /// Two plain symbols, one with `anywhere{}()`, beside a constructor of the same signature:
+    /// neither plain declaration carries a role attribute, and no sentence states a value of
+    /// either.
+    const PLAIN: &str = r"[]
+        module MAIN
+            sort SortNat{} []
+            symbol Lblz{}() : SortNat{} [constructor{}()]
+            symbol Lbls{}(SortNat{}) : SortNat{} [constructor{}()]
+            symbol Lblplain{}(SortNat{}) : SortNat{} []
+            symbol Lblplainanywhere{}(SortNat{}) : SortNat{} [anywhere{}()]
+            symbol Lblcons{}(SortNat{}) : SortNat{} [constructor{}()]
+        endmodule []";
+
+    /// A plain head has no freeness to decompose on, `anywhere` or not: an application of it
+    /// does not decompose freely even where its arguments do. The cause is the head alone: the
+    /// same arguments under a free constructor decompose freely.
+    #[test]
+    fn plain_heads_do_not_decompose_freely() {
+        let definition =
+            BackendDefinition::internalize(&parse_definition(PLAIN).expect("KORE"), "MAIN")
+                .expect("definition");
+        let term = |pattern: &Pattern| {
+            definition
+                .admit_unverified(pattern, &[])
+                .internalize_pattern()
+                .expect("pattern internalizes")
+                .term
+        };
+        let head = |name: &str| {
+            definition
+                .symbols()
+                .get(name)
+                .unwrap_or_else(|| panic!("{name} is declared"))
+                .clone()
+        };
+        for argument in [nat("X"), s(z())] {
+            assert!(
+                decomposes_freely(&term(&argument)),
+                "the argument alone decomposes freely: {argument:?}"
+            );
+            let constructor = head("Lblcons");
+            assert!(constructor.attributes.is_constructed() && free_constructor(&constructor));
+            assert!(
+                decomposes_freely(&term(&support::app("Lblcons", vec![argument.clone()]))),
+                "a free constructor over {argument:?} decomposes freely"
+            );
+            for (name, anywhere) in [("Lblplain", false), ("Lblplainanywhere", true)] {
+                let plain = head(name);
+                assert!(plain.attributes.is_plain(), "{name} is plain");
+                assert_eq!(plain.attributes.is_computed(), anywhere, "{name}: anywhere");
+                assert!(
+                    !decomposes_freely(&term(&support::app(name, vec![argument.clone()]))),
+                    "{name} over {argument:?} does not decompose freely"
+                );
+            }
+        }
     }
 
     /// Before variable identity, a definition whose rewrite rules introduce existential

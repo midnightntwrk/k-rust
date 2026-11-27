@@ -182,7 +182,7 @@ every variable, so an `ensures` with a variable of its own is refused by `coreOK
 | `Lazy.lean:110` | occurrences of `r.ens` (a site of its own, or the `requires` site) | today the `ensures` is walked inside `req` |
 | `Features.lean:95, 112` | `r.ens.toList` among the rule's terms; a feature flag `ensures` | account |
 | `FireTac.lean:505` | `Rule.mk` arity 5 → 6 | (Finding 4.) |
-| `ModelUndefRhsWitness.lean:39` | `ens := none` | literal |
+| `test/KcoreTests/ModelUndefRhsWitness.lean:32` | `ens := none` | literal |
 | `Determinism.lean:240` `sameRule` | compare `ens` too | (Finding 5.) |
 
 ### 2.6 The reader (Parse.lean:1034-1150, 1832, 2334-2339; Account.lean:209-228)
@@ -380,7 +380,7 @@ rebuilt, the manifest edits, S27's doc comments and the OD-8 table riding on the
   one today was not read.
 - Whether to tie definitions with an `ensures` now that `Emit` writes it.
 - A witness (`ModelEnsWitness`) that the axiom without `⌈right⌉` has no model at a false `ensures`,
-  beside `ModelUndefRhsWitness`: optional; `ensures_text_no_model` shows it on the toy.
+  beside `test/KcoreTests/ModelUndefRhsWitness.lean`: optional; `ensures_text_no_model` shows it on the toy.
 
 ## 7. Not read
 

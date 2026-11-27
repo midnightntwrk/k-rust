@@ -59,11 +59,12 @@ import KcoreSpec.ConsOverlap
 import KcoreSpec.RuleCutEntail
 import KcoreSpec.ConsUnaryOverload
 import KcoreSpec.ConsUncovered
-import KcoreSpec.ClosedEntail
+import KcoreSpec.LiteralDomain
 import KcoreSpec.CollEntail
 import KcoreSpec.CollAxEntail
 import KcoreSpec.OwiseEntail
-import KcoreSpec.RhsEntail
+import KcoreSpec.RuleEntail
+import KcoreSpec.InfinityLiteral
 import KcoreSpec.ClosureCheck
 import Std.Data.HashMap
 
@@ -75,6 +76,7 @@ open ML Faithful
 
 export OwiseEntail (owiseEntailed owiseEntailed_sound)
 export RhsEntail (rhsEntailed rhsEntailed_sound)
+export RuleEntail (ruleEntailed ruleEntailed_sound)
 
 /-- Group entries by key, preserving input order within each bucket. -/
 private def buckets {α κ : Type} [BEq κ] [Hashable κ] (f : α → κ) (xs : List α) :
@@ -94,23 +96,31 @@ private theorem bucket_eq_filter {α κ : Type} [BEq κ] [LawfulBEq κ] [Hashabl
 /-! ## The detached names -/
 
 /-- The registry sorts the text does not declare without sort parameters. -/
-def detSorts (k : Kore.Definition) : List Srt := (List.range nRegSorts).filter fun s =>
-  !(k.sortDecls.any fun sd => sd.name == "Sort" ++ regSortNames.getD s "" && sd.params.isEmpty)
+def detSorts (k : Kore.Definition) : List Srt :=
+  let N := Parse.namesOf k
+  (List.range nRegSorts).filter fun s =>
+    let n := "Sort" ++ N.sortNameOf s
+    !(k.sortDecls.any fun sd => sd.name == n && sd.params.isEmpty)
 
 /-- A fixed registry symbol may be detached if its name is absent or declared only at
-other arities of the same hook. A text declaration with a different or absent hook
-owns its name, including when it takes sort parameters. -/
+other arities of the same hook. A numbered user declaration retains its source name.
+For a sort-parametric declaration, the source head is shared by its numbered instances. -/
 def detSyms (k : Kore.Definition) : List Sym :=
+  let ownSyms := (Parse.namesOf k).syms
+  let name := fun f => registrySpelling ownSyms (regSymNames.getD f "")
   let decls := Spec.symDecls k
   (hookSigs.map (·.name)).filter fun f =>
-    decls.all fun d => d.name != regSymNames.getD f "" ||
+    let head := name f
+    decls.all fun d => d.name != head ||
       (!d.params.isEmpty && (Spec.hookAttr? d.attrs).bind regHookOf == some f)
 
 /-- Look up just the declarations of each registry name, sharing one table across the hooks. -/
 def detSymsByName (k : Kore.Definition) : List Sym :=
+  let ownSyms := (Parse.namesOf k).syms
+  let name := fun f => registrySpelling ownSyms (regSymNames.getD f "")
   let decls := buckets Spec.SymDecl.name (Spec.symDecls k)
   (hookSigs.map (·.name)).filter fun f =>
-    (decls.getD (regSymNames.getD f "") []).all fun d =>
+    (decls.getD (name f) []).all fun d =>
       !d.params.isEmpty && (Spec.hookAttr? d.attrs).bind regHookOf == some f
 
 @[csimp] theorem detSyms_eq_byName : detSyms = detSymsByName := by
@@ -126,7 +136,7 @@ def detSymsByName (k : Kore.Definition) : List Sym :=
   · intro h d ⟨hd, he⟩
     exact (h d hd).resolve_left (not_not_intro he)
   · intro h d hd
-    by_cases he : d.name = regSymNames.getD f ""
+    by_cases he : d.name = registrySpelling (Parse.namesOf k).syms (regSymNames.getD f "")
     · exact .inr (h d ⟨hd, he⟩)
     · exact .inl he
 
@@ -605,6 +615,7 @@ inductive Checker where
   | iteArity
   | owiseEntailed
   | rhsEntailed
+  | ruleEntailed
   | closureEntailed
   | closureMatched
   deriving Repr, DecidableEq
@@ -616,6 +627,7 @@ def Checker.name : Checker → String
   | .collAxEntailed => "collAxEntailed"
   | .iteArity => "iteArity"
   | .rhsEntailed => "rhsEntailed"
+  | .ruleEntailed => "ruleEntailed"
   | .owiseEntailed => "owiseEntailed"
   | .closureEntailed => "closureEntailed"
   | .closureMatched => "closureMatched"
@@ -1053,6 +1065,12 @@ theorem collAxEntailed_sound {G : List (String × List KP)} {k : Kore.Definition
       · simp only [hall, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hd
     · simp only [he, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hd
 
+/-- The source certifying the priority restriction under the selected readings. -/
+def competingWitnessWith (find : KP → Option (String × Checker)) (k : Kore.Definition)
+    (it : KoreAML.Item) : Option String :=
+  (RuleEntail.competingPremises k it).findSome? fun p =>
+    (find (kp p)).map fun (source, _) => if source == "conv" then source else "conv+" ++ source
+
 private def witnessItemWith (find : KP → Option (String × Checker))
     (ctor coll : KoreAML.Item → Option String) (k : Kore.Definition) (c : Semantics)
     (it : KoreAML.Item) : Option (String × Checker) :=
@@ -1062,9 +1080,14 @@ private def witnessItemWith (find : KP → Option (String × Checker))
     match ctor it with
     | some s => some (s, .consEntailed)
     | none => if iteArity k c it then some ("KEQUAL.ite", .iteArity)
-      else if owiseEntailed k it then some ("conv", .owiseEntailed)
+      else if owiseEntailed k it then
+        some ((if OwiseEntail.vacuousEquation it then "spec" else "conv"), .owiseEntailed)
       else if rhsEntailed k it then some ("conv", .rhsEntailed)
-      else (coll it).map (·, .collAxEntailed)
+      else if ruleEntailed k it then some ("conv", .ruleEntailed)
+      else if InfinityLiteral.ruleMatch k it then some ("conv+spec", .ruleEntailed)
+      else match competingWitnessWith find k it with
+        | some source => some (source, .ruleEntailed)
+        | none => (coll it).map (·, .collAxEntailed)
 
 /-- The original item search, for comparison with the indexed result. -/
 def witnessItemScan (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics) :=
@@ -1081,7 +1104,7 @@ theorem witnessItemIdx_eq (G : List (String × List KP)) (X : ConsIndex) (k : Ko
   rfl
 
 /-- An item's witness: family 1's (`witness`), else `consEntailed`'s, with the sources its
-premises read, else the sorted conditional's arity, the equation restriction or the collection axioms. -/
+premises read, else the sorted conditional's arity, an entailed equation or rewrite, or the collection axioms. -/
 def witnessItem (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics) :=
   witnessItemIdx (index G) X k c
 
@@ -1090,37 +1113,26 @@ theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (k : K
     (c : Semantics) (it : KoreAML.Item) :
     (witnessItem G X k c it).isSome =
       (certifyG G (kp it.pat) || consEntailed G X it || collAxEntailed G k c it || iteArity k c it ||
-       owiseEntailed k it || rhsEntailed k it) := by
+       owiseEntailed k it || rhsEntailed k it || ruleEntailed k it || InfinityLiteral.ruleMatch k it ||
+       (competingWitnessWith (witness G) k it).isSome) := by
   rw [← witness_isSome]
   rw [witnessItem, witnessItemIdx_eq]
   unfold witnessItemScan witnessItemWith consEntailed collAxEntailed
-  cases witness G (kp it.pat) <;> cases consWitness G X it <;> cases iteArity k c it <;>
-    cases owiseEntailed k it <;> cases rhsEntailed k it <;> simp
+  cases witness G (kp it.pat) <;> simp
+  cases consWitness G X it <;> simp
+  cases iteArity k c it <;> simp
+  cases owiseEntailed k it <;> simp
+  cases rhsEntailed k it <;> simp
+  cases ruleEntailed k it <;> simp
+  cases InfinityLiteral.ruleMatch k it <;> simp
+  cases competingWitnessWith (witness G) k it <;> simp
 
 /-! ## The text's theory -/
-
-/-- The text's full theory under the chosen readings: `specFull k ∪ readingsFull k Rs Cs Hs`.
-`specFull` holds t405's hook models (`Spec.hookSpec`, a schema: the equations at literal tuples and
-`\not(\ceil(f(..)))` at stated-none points; t34 (2)(c) at each collection); `certify1` reads the finite sentences only, so an item
-the schema alone gives is not certified yet. -/
-def theory (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
-    (k : Kore.Definition) : Premises KoreAML.Sym :=
-  Spec.specFull k ∪ Spec.readingsFull k Rs Cs Hs
-
-/-! The bodies of `specFull` and `readingsFull` are read here only. -/
-
-theorem specFull_of_mem {k : Kore.Definition} {ψ : KoreAML.Item}
-    (h : ψ ∈ Spec.specSentences k ++ Spec.convSentences k) : Spec.specFull k ψ.pat :=
-  Or.inl (Or.inl ⟨ψ, h, rfl⟩)
-
-theorem specFull_definedness (k : Kore.Definition) (x : EVar) :
-    Spec.specFull k (@definedness KoreAML.Sym _ x) :=
-  Or.inl (Or.inr ⟨x, rfl⟩)
 
 theorem readingsFull_of_reading {k : Kore.Definition} {Rs : List Spec.ReadingId}
     {Cs : List Spec.ConvReading} {Hs : List Spec.HookReadingId} {R : Spec.ReadingId}
     (hR : R ∈ Spec.liveReadings Rs) {ψ : KoreAML.Item} (h : ψ ∈ Spec.readings k R) : Spec.readingsFull k Rs Cs Hs ψ.pat :=
-  Or.inl (Or.inl ⟨R, hR, Or.inl ⟨ψ, h, rfl⟩⟩)
+  Or.inl (Or.inl ⟨R, hR, Or.inl (Or.inl ⟨ψ, h, rfl⟩)⟩)
 
 theorem readingsFull_of_conv {k : Kore.Definition} {Rs : List Spec.ReadingId}
     {Cs : List Spec.ConvReading} {Hs : List Spec.HookReadingId} {C : Spec.ConvReading} (hC : C ∈ Cs)
@@ -1132,7 +1144,7 @@ theorem readingsFull_of_conv {k : Kore.Definition} {Rs : List Spec.ReadingId}
 def groups (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition) :
     List (String × List KoreAML.Item) :=
   [("spec", Spec.specSentences k), ("conv", Spec.convSentences k)] ++
-    (Spec.liveReadings Rs).map (fun R => (R.key, Spec.readings k R)) ++
+    ((Spec.liveReadings Rs).filter (· != .tokenDistinctElements)).map (fun R => (R.key, Spec.readings k R)) ++
     Cs.map (fun C => (C.key, Spec.convReadingItems k C))
 
 /-- The finite sentences of the text's theory. -/
@@ -1149,13 +1161,8 @@ theorem sat_textSentences {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading
   rcases hg with ((rfl | rfl) | ⟨R, hR, rfl⟩) | ⟨C, hC, rfl⟩
   · exact hI _ (Or.inl (specFull_of_mem (List.mem_append_left _ hψ)))
   · exact hI _ (Or.inl (specFull_of_mem (List.mem_append_right _ hψ)))
-  · exact hI _ (Or.inr (readingsFull_of_reading hR hψ))
+  · exact hI _ (Or.inr (readingsFull_of_reading (List.mem_filter.mp hR).1 hψ))
   · exact hI _ (Or.inr (readingsFull_of_conv hC hψ))
-
-theorem sat_definedness {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
-    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {M : Type} {I : Interpretation KoreAML.Sym M}
-    (hI : I ⊧ᴵP theory Rs Cs Hs k) (x : EVar) : I ⊧ᴵ @definedness KoreAML.Sym _ x :=
-  hI _ (Or.inl (specFull_definedness k x))
 
 /-! ## The schema hypotheses -/
 
@@ -1169,11 +1176,36 @@ def SchemaDvArity (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId) (k : Kore.Definition) (c : Semantics) : Prop :=
   EntailsOwn (theory Rs Cs Hs k) KoreAML.dvArityAll (detNames k c)
 
-/-- The text's theory entails `ΓDomains`' own premises at values: the hook and parameter graphs,
-the value items and distinctness (`domainsSchema`). -/
+/-- Sorts for which Γ takes tokens as values and the text declares the hookless token marker.
+The reading applies to all strings at a declared sort, independently of their occurrence. -/
+def claimedTokenSorts (k : Kore.Definition) (c : Semantics) : List Srt :=
+  let sorts := Spec.hooklessTokenSorts k
+  (Srt.kconfigVar :: c.lib.tokenSorts).filter fun s => sorts.any fun S => decide (S = srtOf c s)
+
+/-- The tie needs distinct-elements exactly when it uses these token premises. -/
+def tokenReadingOK (Rs : List Spec.ReadingId) (k : Kore.Definition) (c : Semantics) : Bool :=
+  (claimedTokenSorts k c).isEmpty || Rs.contains .tokenDistinctElements
+
+/-- The remaining own domain premises. The selected reading discharges the hookless token
+singleton and apartness premises separately in `ownSound_of_tieCheckSound`. -/
 def SchemaDomains (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId) (k : Kore.Definition) (c : Semantics) : Prop :=
-  EntailsOwn (theory Rs Cs Hs k) (domainsSchema c) (detNames k c)
+  EntailsOwn (theory Rs Cs Hs k)
+    (fun φ => domainsSchema c φ ∧ ¬ tokenDomainPremise c (claimedTokenSorts k c) φ) (detNames k c)
+
+private theorem sat_domains_of_tokenReadingOK {Rs Cs Hs k c φ} (ok : tokenReadingOK Rs k c = true)
+    (rest : SchemaDomains Rs Cs Hs k c) {M : Type} [hM : Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP theory Rs Cs Hs k) (hp : domainsSchema c φ) (own : ∀ σ ∈ psyms φ, ¬ detNames k c σ) :
+    I ⊧ᴵ φ := by
+  by_cases ht : tokenDomainPremise c (claimedTokenSorts k c) φ
+  · have copy := ht
+    obtain ⟨s, hs, _⟩ := copy
+    have sel : .tokenDistinctElements ∈ Rs := by
+      simpa [tokenReadingOK, List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem hs)] using ok
+    apply sat_tokenDomainPremise sel _ ht hI
+    intro s hs
+    simpa [List.any_eq_true] using (List.mem_filter.mp hs).2
+  · exact rest M hM I hI _ ⟨hp, ht⟩ own
 
 /-- The text's theory entails `ΓFallback`'s own premises. -/
 def SchemaFallback (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
@@ -1186,12 +1218,16 @@ def SchemaFallback (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
 def itemOKIdx (I : TieIndex) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
     (isOwn : KoreAML.P → Bool) (it : KoreAML.Item) : Bool :=
   !isOwn it.pat || (certifyGIdx I (kp it.pat) || (consWitnessIdx I X it).isSome ||
-    (collAxWitnessIdx I k c it).isSome || iteArity k c it || owiseEntailed k it || rhsEntailed k it)
+    (collAxWitnessIdx I k c it).isSome || iteArity k c it || owiseEntailed k it || rhsEntailed k it || ruleEntailed k it ||
+    InfinityLiteral.ruleMatch k it ||
+    (competingWitnessWith (witnessIdx I) k it).isSome)
 
 /-- An item passes: it names a detached name (it is not `Γown`'s), or family 1 certifies it, or
 it is a constructor item whose premises family 1 certifies (`consEntailed`), or a collection axiom
 item t34's sentences entail (`collAxEntailed`), the verified arity of a conditional instance,
-or a guarded equation entailed by its settled sentence (`owiseEntailed` or `rhsEntailed`). -/
+or a guarded equation entailed by its settled sentence or by its impossible antecedent
+(`owiseEntailed` or `rhsEntailed`), or a rewrite entailed by the specification and the selected
+readings (`ruleEntailed`). -/
 def itemOK (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
     (it : KoreAML.Item) : Bool :=
   itemOKIdx (index G) X k c (own k c) it
@@ -1200,9 +1236,10 @@ theorem itemOK_eq_scan (G : List (String × List KP)) (X : ConsIndex) (k : Kore.
     (c : Semantics) (it : KoreAML.Item) :
     itemOK G X k c it = (!own k c it.pat || (certifyG G (kp it.pat) ||
       consEntailed G X it || collAxEntailed G k c it || iteArity k c it || owiseEntailed k it ||
-      rhsEntailed k it)) := by
+      rhsEntailed k it || ruleEntailed k it || InfinityLiteral.ruleMatch k it ||
+      (competingWitnessWith (witness G) k it).isSome)) := by
   simp only [itemOK, itemOKIdx, certifyGIdx_eq, consWitnessIdx_eq, collAxWitnessIdx_eq,
-    consEntailed, collAxEntailed]
+    consEntailed, collAxEntailed, funext (witnessIdx_eq G)]
 
 /-! ### The closure family's checker
 
@@ -1266,8 +1303,14 @@ def tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.D
   let ss := detSorts k
   let ks := detSyms k
   let ok := itemOKIdx I X k c (DetachedB.clean c ss ks)
-  (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c ss ks && (itemsSound c).all ok &&
+  tokenReadingOK Rs k c && (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c ss ks && (itemsSound c).all ok &&
     (ok (stepClosureItem c) || closureEntailed k || closureMatched Cs k c)
+
+/-- An accepted text whose semantics uses even one qualifying sort selects distinct-elements. -/
+theorem tokenDistinctElements_of_tieCheck {Rs Cs k c s} (ht : tieCheck Rs Cs k c = true)
+    (hs : s ∈ claimedTokenSorts k c) : Spec.ReadingId.tokenDistinctElements ∈ Rs := by
+  simp only [tieCheck, Bool.and_eq_true] at ht
+  simpa [tokenReadingOK, List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem hs)] using ht.1.1.1.1
 
 /-! ### The sound check, the closure's check and the complete check -/
 
@@ -1281,7 +1324,7 @@ def tieCheckSound (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : K
   let ss := detSorts k
   let ks := detSyms k
   let ok := itemOKIdx I X k c (DetachedB.clean c ss ks)
-  (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c ss ks && (itemsSound c).all ok
+  tokenReadingOK Rs k c && (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c ss ks && (itemsSound c).all ok
 
 /-- **The complete checker**: the sound part and the closure. It is `tieCheck`
 (`tieCheckComplete_eq`). -/
@@ -1296,10 +1339,10 @@ theorem tieCheckComplete_eq (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReadi
 /-- `tieCheckSound` part by part, through the witnesses `tiecount` reports. -/
 theorem tieCheckSound_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) :
-    tieCheckSound Rs Cs k c = ((NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) && (partsSound c).all fun p =>
+    tieCheckSound Rs Cs k c = (tokenReadingOK Rs k c && (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) && (partsSound c).all fun p =>
       p.2.all fun it => !own k c it.pat ||
         (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) k c it).isSome) := by
-  change ((NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) &&
+  change (tokenReadingOK Rs k c && (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) &&
     (itemsSound c).all (fun it => itemOK (kgroups (groups Rs Cs k)) (consIndex c) k c it)) = _
   simp only [itemsSound, List.all_flatMap, itemOK_eq_scan, witnessItem_isSome]
 
@@ -1317,13 +1360,26 @@ theorem closurePass_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvRe
 `witnessItem`, the closure's by `closureWitness`. -/
 theorem tieCheck_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) :
-    tieCheck Rs Cs k c = ((NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) && ((partsSound c).all fun p =>
+    tieCheck Rs Cs k c = (tokenReadingOK Rs k c && (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) && ((partsSound c).all fun p =>
       p.2.all fun it => !own k c it.pat ||
         (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) k c it).isSome) &&
       (!own k c (stepClosureItem c).pat ||
         (closureWitness (kgroups (groups Rs Cs k)) (consIndex c) Cs k c).isSome)) := by
   rw [← closurePass_eq_witness, ← tieCheckSound_eq_witness]
   rfl
+
+/-- Selecting the token reading preserves the pre-reading verdict for every text and semantics:
+the original conflict, detachment, finite item witnesses and closure, with the original sources. -/
+theorem tieCheck_with_tokenDistinctElements (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (k : Kore.Definition) (c : Semantics) :
+    tieCheck (Rs ++ [.tokenDistinctElements]) Cs k c =
+      ((NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) &&
+      ((partsSound c).all fun p => p.2.all fun it => !own k c it.pat ||
+        (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) k c it).isSome) &&
+      (!own k c (stepClosureItem c).pat ||
+        (closureWitness (kgroups (groups Rs Cs k)) (consIndex c) Cs k c).isSome)) := by
+  rw [tieCheck_eq_witness]
+  simp [groups, Spec.liveReadings, tokenReadingOK, NoModelCheck.conflictScope?, List.filter_append]
 
 theorem detachedB_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     {k : Kore.Definition} {c : Semantics} (ht : tieCheckSound Rs Cs k c = true) :
@@ -1343,7 +1399,7 @@ theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     rw [certifyG_kgroups] at hφ
     exact certify1_sound hφ (sat_textSentences hI)
   simp only [itemOK_eq_scan, Bool.or_eq_true, Bool.not_eq_true'] at h
-  rcases h with h | ((((h | h) | h) | h) | h) | h
+  rcases h with h | (((((((h | h) | h) | h) | h) | h) | h) | h) | h
   · rw [own_of_clean hcl] at h; cases h
   · exact hG _ h
   · exact consEntailed_sound h (KoreAML.defOK_of (sat_definedness hI)) hG
@@ -1354,6 +1410,13 @@ theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     · exact sat_definedness hI x
   · exact owiseEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))
   · exact rhsEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))
+  · exact ruleEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))
+  · exact InfinityLiteral.ruleMatch_sound h (fun φ hφ => hI φ (Or.inl hφ))
+  · obtain ⟨_, hw⟩ := Option.isSome_iff_exists.mp h
+    obtain ⟨p, hm, hs⟩ := List.exists_of_findSome?_eq_some hw
+    obtain ⟨_, hp, _⟩ := Option.map_eq_some_iff.mp hs
+    exact RuleEntail.competingPremises_sound (fun φ hφ => hI φ (.inl hφ)) hm
+      (hG p ((witness_isSome _ _).symm ▸ Option.isSome_iff_exists.mpr ⟨_,hp⟩))
 
 /-- **The sound part of the tie at one pair `tieCheckSound` accepts**: under `SchemaDvArity` and
 `SchemaDomains`, every model of the text's theory is a model of `ΓownSound` at the detached names.
@@ -1371,7 +1434,7 @@ theorem ownSound_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.Con
   · exact sat_itemOK hI (ht.2 it hit) hcl
   · exact sat_definedness hI x
   · exact hdv M hM I hI _ h hcl
-  · exact hdom M hM I hI _ h hcl
+  · exact sat_domains_of_tokenReadingOK ht.1.1.1 hdom hI h hcl
 
 /-- **`Γown` without the closure (`ΓownC`) at one pair `tieCheckSound` accepts**, under the three
 schema hypotheses: the sound part and the own fallback premises. -/

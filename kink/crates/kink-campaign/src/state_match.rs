@@ -820,6 +820,7 @@ mod tests {
         BackendDiagnosticOutput::ImplementationChosenValue {
             hook: "INT.rand".to_owned(),
             class: "unspecified".to_owned(),
+            row: None,
         }
     }
 
@@ -955,6 +956,7 @@ mod tests {
         result.implementation_chosen_values.push(ChosenValueOutput {
             hook: "INT.rand".to_owned(),
             class: "unspecified".to_owned(),
+            row: None,
         });
         assert_eq!(
             judge(result),

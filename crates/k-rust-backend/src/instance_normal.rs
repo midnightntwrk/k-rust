@@ -1,7 +1,7 @@
 //! ```toml algorithm
 //! id = "backend.normality.scan"
 //! name = "memoized instance-normality scan by conservative equation exclusion"
-//! sites = ["BackendDefinition::instance_normal", "BackendDefinition::instance_normal_memoized", "BackendDefinition::instance_normal_uncached", "BackendDefinition::excluded", "BackendDefinition::matching_refutes", "BackendDefinition::gives_subject_back", "holds_collection", "with_scan_memo", "ScanScope", "may_unify", "SyntacticUnifier"]
+//! sites = ["BackendDefinition::instance_normal", "BackendDefinition::irreducible_on_every_instance", "BackendDefinition::instance_normal_memoized", "BackendDefinition::instance_normal_uncached", "BackendDefinition::excluded", "BackendDefinition::matching_refutes", "BackendDefinition::gives_subject_back", "holds_collection", "with_scan_memo", "ScanScope", "may_unify", "SyntacticUnifier"]
 //! variable = "D = distinct terms completed in one outer scan memo; E = immediate-child edges visited; Q = candidate equations examined; P = syntactic unifier pairs popped; B = variable-binding links followed by resolve and occurs, counting repeated visits; V = variable references inspected by occurs; C = structural equality, sort, root-classification and variable-set comparison work"
 //! counters = []
 //! no_counter = "This procedure has no dedicated counter; its callees retain their own measurements."
@@ -120,6 +120,26 @@ impl BackendDefinition {
     pub(crate) fn instance_normal(&self, term: &Term) -> Option<InstanceNormal> {
         let _scope = ScanScope::enter();
         self.instance_normal_memoized(term)
+    }
+
+    /// Whether no equation of this definition reduces any instance of `term`, an equation-head
+    /// application whose index the load-time critical-pair check leaves untainted, rigid or not
+    /// (`token::Irreducible`): its arguments are instance-normal and every equation selection
+    /// could offer it is excluded, as for an instance-normal equation-head application. That is
+    /// a fact about which equations apply, not a claim that the application's root is its value's
+    /// root, so it is also answered at a head whose normal forms are not rigid, for which
+    /// [`Self::instance_normal`] mints no token. The definedness discharge of a
+    /// `value-production` application reads it (`Self::irreducible_application_is_defined`).
+    #[must_use]
+    pub(crate) fn irreducible_on_every_instance(&self, term: &Term) -> bool {
+        let _scope = ScanScope::enter();
+        token::Irreducible::decide(
+            self,
+            term,
+            |subterm| self.instance_normal_memoized(subterm),
+            |rule, arguments| self.excluded(rule, arguments),
+        )
+        .is_some()
     }
 
     fn instance_normal_memoized(&self, term: &Term) -> Option<InstanceNormal> {
@@ -974,9 +994,10 @@ mod tests {
                                 .admit(&TermIndex::Symbol(symbol.name.clone()))
                                 .is_some()
                     }
-                    HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {
-                        false
-                    }
+                    HeadRole::Function { .. }
+                    | HeadRole::Uninterpreted
+                    | HeadRole::Plain
+                    | HeadRole::Residual => false,
                 },
                 TermKind::Injection { .. }
                 | TermKind::Variable(_)

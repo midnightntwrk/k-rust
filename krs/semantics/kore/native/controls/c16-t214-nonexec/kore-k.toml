@@ -1,5 +1,5 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c16-t214-nonexec.
-# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
@@ -17,13 +17,22 @@
 #     f(a) = c, while n states f(a) = b; b and c are two elements and f carries function{}(), so the
 #     text has no model there (t214, reason (3): "a and b are two values, so the text has no model
 #     there").
-#   The two readings give two different ends, {b} and no model, so the end is t214's open point,
-#   open("kk:t214-eq-nonexec-owise") (../SCHEMA.md 2.3, `open`; no model is an end, `nomodel`).
+#   The two readings give two different ends, {b} and no model, so the strict ruling is t214's open
+#   point (../SCHEMA.md 2.3, `open`; no model is an end, `nomodel`).
+#   The decided default. KCore's registry decides t214's point (parameter
+#   equation-nonexecutable-beside-owise, default in-order; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling
+#   (A) of 2026-11-27: kore.k's no-hypothesis run is the decision). non-executable{}() states nothing in
+#   the theory, so kk:t12-eq-priority-owise's restriction reaches n by its number, 50, as any equation:
+#   n holds at a and restricts e, f(a) = b, and d steps to b, which no rule's left side matches: the end
+#   is {b}. (Before KD-DECIDE4 the run forked on t214 and answered open("kk:t214-eq-nonexec-owise").)
+#   The alternative outside-order (mutation t214-outside-order-taken) gives no model at f(a), which no
+#   settled entry rules here: the interim unsupported("KK-EQ-NO-MODEL").
 
 [inputs]
 DEF = { "$file" = "c16-t214-nonexec.kore" }
 PGM = { "$file" = "start.kore" }
 MODULE = "C16-T214-NONEXEC"
+READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t214-eq-nonexec-owise\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

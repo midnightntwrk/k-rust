@@ -280,66 +280,158 @@ READING_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 CATALOGUE_ID_PART = re.compile(r"(?:^|-)t[0-9]+(?:-|$)")
 
 
+REGISTRY = ROOT / "kcore" / "open-points.toml"
+
+
+def load_registry() -> dict:
+    """KCore's open-point registry by parameter name (kcore/open-points.toml)."""
+    with REGISTRY.open("rb") as source:
+        return {entry["name"]: entry for entry in tomllib.load(source).get("parameter", [])}
+
+
 def validate_open_points(manifest: dict) -> None:
-    """An [[execution]] case lists each program at which krust, run with --strict-readings,
-    stops at a step depending on a parameter, taking no reading of it (execution.open-point): the program, one of the
-    case's programs; the parameter krust names (open(<parameter>), a name of KCore's registry);
-    the reference's result there, a committed file (reference), and the reading of the
-    parameter's catalogue entry it is (reading); and why (reason). The gate runs the reference
-    and requires that file, runs krust and requires it to halt naming the parameter, and compares
-    nothing else at that program."""
+    """The two per-program tables of an [[execution]] case (N53).
+
+    execution.open-point lists each program at which krust stops at a step depending on an
+    undecided parameter of KCore's registry, in either reading mode: the program, one of the
+    case's programs; the parameter krust names (open(<parameter>), a name of the registry whose
+    status is not "decided"); the reference's result there, a committed file (reference), and the
+    reading of the parameter's catalogue entry it is (reading); and why (reason). The gate runs the
+    reference and requires that file, runs krust and requires it to halt naming the parameter, and
+    compares nothing else at that program.
+
+    execution.decided-reading is the decided-readings table: each row names a program of the case,
+    a decided parameter of the registry and the reading a default-mode run takes of it (its
+    default, or one its policy picks), and why (reason). The gate requires the readings the
+    default-mode run records at a listed program to be exactly its rows, requires a strict run of it
+    to halt naming one of them, and compares its answer with the reference's as at any program.
+    An optional reference-reading names the other reading the reference's answer is; the program
+    then needs an oracle-exception holding the two answers."""
     for section in ("compile", "kast", "proof", "rpc", "symbolic"):
         for case in manifest.get(section, []):
-            if "open-point" in case:
-                raise ValueError(
-                    f"open-point on {section} case {case.get('name')} is only read for execution"
-                )
+            for table in ("open-point", "decided-reading"):
+                if table in case:
+                    raise ValueError(
+                        f"{table} on {section} case {case.get('name')} is only read for execution"
+                    )
+    registry = None
     for case in manifest.get("execution", []):
-        entries = case.get("open-point")
-        if entries is None:
+        open_points = case.get("open-point")
+        decided = case.get("decided-reading")
+        if open_points is None and decided is None:
             continue
+        if registry is None:
+            registry = load_registry()
         name = case.get("name")
         programs = case.get("programs") or []
         exceptions = {entry.get("program") for entry in case.get("oracle-exception", [])}
-        if not isinstance(entries, list) or not entries:
-            raise ValueError(f"open-point on execution case {name} must be a non-empty array")
-        seen = set()
-        for entry in entries:
-            if set(entry) != {"program", "parameter", "reference", "reading", "reason"}:
+        open_programs = set()
+        if open_points is not None:
+            if not isinstance(open_points, list) or not open_points:
+                raise ValueError(f"open-point on execution case {name} must be a non-empty array")
+            for entry in open_points:
+                if set(entry) != {"program", "parameter", "reference", "reading", "reason"}:
+                    raise ValueError(
+                        f"open-point on execution case {name} needs exactly program, parameter, "
+                        "reference, reading and reason"
+                    )
+                program = entry["program"]
+                if program not in programs:
+                    raise ValueError(
+                        f"open-point {program} on execution case {name} is no program of it"
+                    )
+                if program in open_programs:
+                    raise ValueError(
+                        f"open-point {program} on execution case {name} is listed twice"
+                    )
+                if program in exceptions:
+                    raise ValueError(
+                        f"open-point {program} on execution case {name} is also an oracle-exception"
+                    )
+                open_programs.add(program)
+                parameter = registry_parameter(registry, entry["parameter"], f"open-point {program} on execution case {name}")
+                if parameter.get("status") == "decided":
+                    raise ValueError(
+                        f"open-point {program} on execution case {name} names the decided "
+                        f"parameter {entry['parameter']}: a default-mode run takes its reading, so "
+                        "the program belongs in the decided-reading table"
+                    )
+                if not isinstance(entry["reading"], str) or not READING_NAME.fullmatch(entry["reading"]):
+                    raise ValueError(f"open-point {program} on execution case {name} needs a reading")
+                for key in ("reference", "reason"):
+                    if not isinstance(entry[key], str) or not entry[key].strip():
+                        raise ValueError(f"open-point {program} on execution case {name} needs {key}")
+        if decided is not None:
+            if not isinstance(decided, list) or not decided:
                 raise ValueError(
-                    f"open-point on execution case {name} needs exactly program, parameter, "
-                    "reference, reading and reason"
+                    f"decided-reading on execution case {name} must be a non-empty array"
                 )
-            program = entry["program"]
-            if program not in programs:
-                raise ValueError(f"open-point {program} on execution case {name} is no program of it")
-            if program in seen:
-                raise ValueError(f"open-point {program} on execution case {name} is listed twice")
-            if program in exceptions:
-                raise ValueError(
-                    f"open-point {program} on execution case {name} is also an oracle-exception"
+            rows = set()
+            for entry in decided:
+                keys = set(entry)
+                if not {"program", "parameter", "reading", "reason"} <= keys or not keys <= {
+                    "program", "parameter", "reading", "reason", "reference-reading"
+                }:
+                    raise ValueError(
+                        f"decided-reading on execution case {name} needs exactly program, "
+                        "parameter, reading and reason, and optionally reference-reading"
+                    )
+                program = entry["program"]
+                where = f"decided-reading {program} on execution case {name}"
+                if program not in programs:
+                    raise ValueError(f"{where} is no program of it")
+                if program in open_programs:
+                    raise ValueError(f"{where} is also an open-point")
+                if (program, entry["parameter"]) in rows:
+                    raise ValueError(f"{where} lists {entry['parameter']} twice")
+                rows.add((program, entry["parameter"]))
+                parameter = registry_parameter(registry, entry["parameter"], where)
+                if parameter.get("status") != "decided":
+                    raise ValueError(
+                        f"{where} names the undecided parameter {entry['parameter']}: a run takes "
+                        "no reading of it, so the program belongs in the open-point table"
+                    )
+                reading = entry["reading"]
+                readings = (
+                    [parameter["default"]] if "default" in parameter else parameter.get("picks", [])
                 )
-            seen.add(program)
-            parameter = entry["parameter"]
-            if (
-                not isinstance(parameter, str)
-                or not READING_NAME.fullmatch(parameter)
-                or CATALOGUE_ID_PART.search(parameter)
-            ):
-                raise ValueError(
-                    f"open-point {program} on execution case {name} needs a parameter name of "
-                    "KCore's registry, not a catalogue id"
-                )
-            if not isinstance(entry["reading"], str) or not READING_NAME.fullmatch(entry["reading"]):
-                raise ValueError(f"open-point {program} on execution case {name} needs a reading")
-            for key in ("reference", "reason"):
-                if not isinstance(entry[key], str) or not entry[key].strip():
-                    raise ValueError(f"open-point {program} on execution case {name} needs {key}")
-        if "reference-result-simplification-reason" in case and set(programs) <= seen:
+                if reading not in readings:
+                    raise ValueError(
+                        f"{where} names the reading {reading!r} of {entry['parameter']}, which a "
+                        f"default-mode run does not take (kcore/open-points.toml: {readings})"
+                    )
+                if not isinstance(entry["reason"], str) or not entry["reason"].strip():
+                    raise ValueError(f"{where} needs reason")
+                if "reference-reading" in entry:
+                    other = entry["reference-reading"]
+                    if not isinstance(other, str) or not READING_NAME.fullmatch(other) or other == reading:
+                        raise ValueError(
+                            f"{where} needs a reference-reading other than its reading"
+                        )
+                    if program not in exceptions:
+                        raise ValueError(
+                            f"{where} names a reference-reading, so the program needs an "
+                            "oracle-exception holding the two answers"
+                        )
+        if "reference-result-simplification-reason" in case and set(programs) <= open_programs:
             raise ValueError(
                 f"reference-result-simplification-reason on execution case {name} applies to no "
                 "compared program"
             )
+
+
+def registry_parameter(registry: dict, parameter, where: str) -> dict:
+    """The registry row of `parameter`, a name of KCore's registry (never a catalogue id)."""
+    if (
+        not isinstance(parameter, str)
+        or not READING_NAME.fullmatch(parameter)
+        or CATALOGUE_ID_PART.search(parameter)
+        or parameter not in registry
+    ):
+        raise ValueError(
+            f"{where} needs a parameter name of KCore's registry, not a catalogue id"
+        )
+    return registry[parameter]
 
 
 def main() -> int:

@@ -1,0 +1,24 @@
+[]
+module C112-JUDGE-T100-A-ALIAS
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // mul is INT.mul by its hook, at (N, N) : N
+  hooked-symbol Lblmul{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.mul")]
+  // plus carries unit{}(e{}()), e = .E: kk:t100-ctor-unit [ruling.kore] (4)'s c
+  symbol Lbl'Stop'E{}() : SortS{} []
+  symbol Lblplus{}(SortS{}, SortS{}) : SortS{} [unit{}(Lbl'Stop'E{}())]
+  // al{}(Y) stands for c(mul(2, 3)), whatever Y is
+  alias al{}(SortS{}) : SortS{} where al{}(Y:SortS{}) := Lblc{}(Lblmul{}(\dv{SortN{}}("2"), \dv{SortN{}}("3"))) []
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // t100 [ruling.kore] (4)(a), plus's application first, its other application the alias al: an erratum
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblplus{}(X0:SortS{}, X1:SortS{}), al{}(Y0:SortS{}))) []
+  // go steps to c(mul(2, 3))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblmul{}(\dv{SortN{}}("2"), \dv{SortN{}}("3")))) []
+endmodule []

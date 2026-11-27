@@ -9,27 +9,32 @@ open KCore
 
 /-! ## Subsorts: the injections, as coercions -/
 
-scoped instance coe_30_31 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«KCell») (KCore.Tm VaultLeaky.Srt.«KCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_32_33 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«PubCell») (KCore.Tm VaultLeaky.Srt.«PubCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_34_35 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«SecCell») (KCore.Tm VaultLeaky.Srt.«SecCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_36_37 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«Op») (KCore.Tm VaultLeaky.Srt.«Ops») := ⟨KCore.Tm.inj⟩
-scoped instance coe_4_1 : _root_.Coe (KCore.Tm KCore.Srt.kconfigVar) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_6_1 : _root_.Coe (KCore.Tm KCore.Srt.map) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_7_1 : _root_.Coe (KCore.Tm KCore.Srt.set) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_5_1 : _root_.Coe (KCore.Tm KCore.Srt.list) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_2_1 : _root_.Coe (KCore.Tm KCore.Srt.bool) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_3_1 : _root_.Coe (KCore.Tm KCore.Srt.int) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_17_1 : _root_.Coe (KCore.Tm KCore.Srt.top) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_18_1 : _root_.Coe (KCore.Tm KCore.Srt.topFrag) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_30_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«KCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_31_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«KCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_32_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«PubCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_33_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«PubCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_34_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«SecCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_35_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«SecCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_19_1 : _root_.Coe (KCore.Tm KCore.Srt.counter) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_36_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«Op») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_37_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«Ops») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
+-- The compiled coercions specialize the canonical embedding at the intake table.
+-- The parsed semantics is needed only in the equality checked by the kernel.
+private def coerceTm {a b : Srt} : { f : Tm a → Tm b // f = Tm.injAt c [] } :=
+  ⟨Tm.inj, rfl⟩
+
+scoped instance coe_30_31 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«KCell») (KCore.Tm VaultLeaky.Srt.«KCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_32_33 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«PubCell») (KCore.Tm VaultLeaky.Srt.«PubCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_34_35 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«SecCell») (KCore.Tm VaultLeaky.Srt.«SecCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_36_37 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«Op») (KCore.Tm VaultLeaky.Srt.«Ops») := ⟨coerceTm.val⟩
+scoped instance coe_4_1 : _root_.Coe (KCore.Tm KCore.Srt.kconfigVar) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_6_1 : _root_.Coe (KCore.Tm KCore.Srt.map) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_7_1 : _root_.Coe (KCore.Tm KCore.Srt.set) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_5_1 : _root_.Coe (KCore.Tm KCore.Srt.list) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_2_1 : _root_.Coe (KCore.Tm KCore.Srt.bool) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_3_1 : _root_.Coe (KCore.Tm KCore.Srt.int) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_17_1 : _root_.Coe (KCore.Tm KCore.Srt.top) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_18_1 : _root_.Coe (KCore.Tm KCore.Srt.topFrag) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_30_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«KCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_31_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«KCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_32_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«PubCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_33_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«PubCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_34_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«SecCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_35_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«SecCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_19_1 : _root_.Coe (KCore.Tm KCore.Srt.counter) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_36_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«Op») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_37_1 : _root_.Coe (KCore.Tm VaultLeaky.Srt.«Ops») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
 
 /-! ## Constructors -/
 

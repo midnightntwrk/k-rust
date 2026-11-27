@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c71-nomodel-one-id (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C71-NOMODEL-ONE-ID"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
+priority{}("40") and owise{}(); e2, f(X0) = c where X0 is a, with priority{}("50"); q, the bare
+equality \equals(f(a), e); the rewrite axiom d => f(a). Each constant denotes one element, and no
+two share one. It is c37-t425-ends-differ's text with q added and e1's two marks in the other
+order, and c22-bare-equals-conflict's q beside both of t425's readings.
+The point. e1 is kk:t425-eq-owise-beside-another-priority's form ([ruling.kore], "The form"):
+owise{}() beside one priority attribute stating 40, its candidates 40 and 200. It bears at f(a):
+e2 has 50 (kk:t12-eq-priority-owise [ruling.kore], 50 for neither mark), a number in [40, 200],
+and its premise, X0 is a, holds together with e1's at a, which the run reads at d's one step.
+q is no equation axiom: kk:t12-eq-priority-owise [ruling.kore], 2nd bullet ("neither a bare
+\equals{S,R}(f(T1, ..., Tn), Q) nor ..."). So q is neither restricted nor a competitor, and is "a
+sentence of the theory as written" (3rd bullet): f(a) and e denote one set, under each reading.
+Under 40 (priority-attribute). e1 is unchanged and restricts e2 at a (t12's priority restriction
+of equations), so the equation axioms state f(a) = b. q states f(a) = e. b and e are two
+elements, so no model makes the two values equal: "where it and an equation axiom of f,
+restricted, state values of one application that no model makes equal, the text has no model
+there" (t12 [ruling.kore], 3rd bullet, citing kk:t401-inj-ctor-distinct [ruling.kore] (7)). The
+run reaches f(a) at d: no model, ruled by kk:t12-eq-priority-owise.
+Under 200 (priority-owise). e2 is unchanged and restricts e1 at a, so f(a) = c. q states f(a) = e,
+and c and e are two elements: no model there, by the same bullet of kk:t12-eq-priority-owise.
+The end. Both readings end in no model, which is one end (../SCHEMA.md 2.3, `nomodel`), so t425's
+point gives no two ends and is not open (../SCHEMA.md 2.3, `open`). Every reading reaches no model
+under the one settled id kk:t12-eq-priority-owise, so the end is nomodel of that id
+(k-rust-a8's ruling (a), 2026-11-25, case 1): nomodel("kk:t12-eq-priority-owise").
+The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
+equation-owise-beside-priority, policy least-candidate, whose pick at 40 < 200 is
+priority-attribute. So kore.k forks on no reading here: e1 has 40, f(a) = b, q states f(a) = e,
+and the run reaches no model under kk:t12-eq-priority-owise, the same end.
+What this control tells. The strict run that reaches no model at a decided point keeps the settled
+id. It told, when t425's point was open and kore.k forked on it, that a fork whose readings all
+reach no model under one settled id keeps that id, whichever reading ran first; t409's equation
+forks carry that now (native/controls/c128-t409-nomodel-one-id).
+'''
+
+[[end]]
+nomodel = "kk:t12-eq-priority-owise"

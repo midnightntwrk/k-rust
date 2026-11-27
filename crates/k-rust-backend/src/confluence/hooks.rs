@@ -811,10 +811,7 @@ pub(crate) fn replace_symbols(definition: &BackendDefinition) -> Vec<Arc<Symbol>
         .values()
         .filter_map(|symbol| {
             if symbol.attributes.hook.as_deref() != Some("STRING.replace")
-                || !matches!(
-                    symbol.attributes.symbol_type,
-                    crate::term::SymbolType::Function(_)
-                )
+                || !symbol.attributes.is_computed()
                 || !symbol.sort_variables.is_empty()
                 || symbol.argument_sorts != [string, string, string, int]
                 || symbol.result_sort != string

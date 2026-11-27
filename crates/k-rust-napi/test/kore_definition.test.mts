@@ -259,8 +259,10 @@ test('operands in another order compare equal once ordered, and only then', () =
   assert.ok(!koreSentencesEqual(orderConnectiveOperands(sentences[5]), orderConnectiveOperands(sentences[7])))
 })
 
+// The entries under `fixtures/catalogue` are frozen copies of krs catalogue entries (copied at
+// c21cb6e922), so that a krs decision moving an entry's end does not move this test of the reader.
 test('a catalogue entry gives its strict end and, beside an open one, its default-mode end', () => {
-  const entry = (relative: string): string => path.join(import.meta.dirname, '../../../krs/semantics/kore', relative)
+  const entry = (relative: string): string => path.join(import.meta.dirname, 'fixtures/catalogue', relative)
   assert.deepEqual(entryExpectedEnds(entry('cases/c08-undef-rhs-blocks')), [
     {
       assignment: null,
@@ -281,9 +283,9 @@ test('a catalogue entry gives its strict end and, beside an open one, its defaul
       patterns: [],
     },
   ])
-  // c01 states its finals in def.k's syntax only, under [ruling]; it has no [ruling.kore.end], so
-  // no end: null. Contrast: c08's default-mode end above is a stated empty end, a record.
-  assert.equal(entryExpectedEnds(entry('cases/c01-fn-prio')), null)
+  // t01 states a [ruling] and a [ruling.kore] but no [ruling.kore.end], so no end: null.
+  // Contrast: c08's default-mode end above is a stated empty end, a record.
+  assert.equal(entryExpectedEnds(entry('texts/t01-rule-applies')), null)
   // t420's one final is given as parseKore gives its canonical text.
   const numerals = entryExpectedEnds(entry('texts/t420-priority-numerals'))
   assert.ok(numerals !== null && numerals.length === 1)
@@ -298,16 +300,55 @@ test('a catalogue entry gives its strict end and, beside an open one, its defaul
   assert.throws(() => entryExpectedEnds(entry('cases/no-such-entry')), /no-such-entry/)
 })
 
-test('a native control gives the end its end.toml states, under the hypotheses it names', () => {
-  const control = (name: string): string =>
-    path.join(import.meta.dirname, '../../../krs/semantics/kore/native/controls', name)
+// The controls under `fixtures/controls` are frozen copies of krs native controls (copied at
+// c21cb6e922), so that a krs decision moving a control's end does not move this test of the reader.
+test('a native control gives the end its end.toml states under the set of hypotheses asked for', () => {
+  const control = (name: string): string => path.join(import.meta.dirname, 'fixtures/controls', name)
+  // No readings asked for: the strict block, which names none.
   assert.deepEqual(controlExpectedEnd(control('c1-t409-alone')), { hypotheses: null, kind: 'finals', ids: [], finals: 1 })
-  assert.deepEqual(controlExpectedEnd(control('c19-two-open-points')), {
+  // The empty set asks for the strict block too; c113's is open on one id, written as a string.
+  assert.deepEqual(controlExpectedEnd(control('c113-t407-not-meet-closed'), []), {
     hypotheses: null,
     kind: 'open',
-    ids: ['kk:t03-applied-rule-blocks', 'kk:t425-eq-owise-beside-another-priority'],
+    ids: ['kk:t407-overload-uncovered'],
     finals: 0,
   })
+  const applied = 'kk:t03-applied-rule-blocks#applied-blocks'
+  const notBlocking = 'kk:t03-applied-rule-blocks#undefined-rhs-does-not-block'
+  assert.deepEqual(controlExpectedEnd(control('c75-dd-t03-applied-blocks')), {
+    hypotheses: null,
+    kind: 'finals',
+    ids: [],
+    finals: 0,
+  })
+  // A hypothesis block: the one whose readings are the set asked for.
+  assert.deepEqual(controlExpectedEnd(control('c75-dd-t03-applied-blocks'), [applied]), {
+    hypotheses: [applied],
+    kind: 'finals',
+    ids: [],
+    finals: 0,
+  })
+  assert.deepEqual(controlExpectedEnd(control('c75-dd-t03-applied-blocks'), [notBlocking]), {
+    hypotheses: [notBlocking],
+    kind: 'finals',
+    ids: [],
+    finals: 1,
+  })
+  // An unsupported block, its readings compared as a set whatever the order asked for.
+  assert.deepEqual(controlExpectedEnd(control('c79-dd-t03-inadmissible'), [notBlocking, applied]), {
+    hypotheses: [applied, notBlocking],
+    kind: 'unsupported',
+    ids: ['KK-READINGS-INADMISSIBLE'],
+    finals: 0,
+  })
+  // Contrast: a set no block names is refused, naming the control and the set.
+  assert.throws(
+    () => controlExpectedEnd(control('c1-t409-alone'), [applied]),
+    (error: Error) =>
+      error.message.includes('c1-t409-alone') &&
+      error.message.includes('no [[end]] block under the readings') &&
+      error.message.includes(applied),
+  )
   assert.throws(() => controlExpectedEnd(control('no-such-control')), /no-such-control/)
 })
 

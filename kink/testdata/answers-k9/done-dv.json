@@ -11,6 +11,6 @@
   "end": "final",
   "format": "kink-k9-answer/1",
   "program": "native/controls/c29-h0-int-add/kore-k.toml",
-  "protocol": "kink-implementation/5",
+  "protocol": "kink-implementation/6",
   "refused": null
 }

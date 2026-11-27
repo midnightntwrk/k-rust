@@ -72,7 +72,7 @@ use crate::{
         SimplificationError, SimplificationOptions, simplify_predicates_with_solver,
         simplify_with_solver,
     },
-    smt::{Satisfiability, SmtSolver},
+    smt::{Satisfiability, SmtError, SmtSolver},
     stop::Stoppable,
     substitution::{Substitution, substitute},
     term::{HeadRole, Sort, Symbol, Term, TermKind},
@@ -86,7 +86,9 @@ use super::{
     apply::{exclude_defined, restrict_to_undefined, undefined_successor_application},
     apply_rule,
     execute::{SuccessorCheck, UndefinedSuccessor, normalize_successor},
-    extend_unique, predicates_truth,
+    extend_unique,
+    predicates::{Refutation, solver_refutation},
+    predicates_truth,
     refutation_memo::RefutationMemo,
     restricted_to,
     roles::{DefinedSubcase, SequentialSubject},
@@ -896,7 +898,11 @@ fn blocking_entry<'t>(
         let Some(may_apply) = may_apply else {
             continue;
         };
-        if may_have_instance(definition, &instances.constraints, solver)? {
+        // A query the solver did not decide counts as one that may have an instance, the weaker
+        // verdict here: the entry then blocks, which takes `applied-blocks` (recorded) or stops
+        // at `rule-blocks-with-undefined-result` (`blocking_answer`). Either way, where the
+        // instances are in fact empty, blocking on them withholds nothing from the lower rules.
+        if !may_have_instance(definition, &instances.constraints, solver)?.refuted() {
             // Where it may apply, its place in the order decides the step: listed, as a
             // candidate whose left-hand side may match the subject (`coverage::Selection`).
             crate::coverage::note_offered(&may_apply.attributes.unique_id);
@@ -1086,6 +1092,227 @@ fn with_blocking_reading(
     result
 }
 
+/// `result`, a step from `pattern`, with the open alternative of the registry row
+/// rewrite-free-set-variable (kk:t411-rewrite-free-set-variable) where a rule whose left side
+/// holds a set variable applied in it.
+///
+/// Such a rule's attempt took the reading `model-condition` (`apply::set_variable_answer`) and
+/// bound each set variable to one element: its candidates are the diagonal successors, which
+/// every model has. Under `model-condition` a model may also have cross edges (`a(n) => b(m)`
+/// through `a(@X) => b(@X)`, witnessed by `@X = {n, m}`), which the step does not name, so its
+/// successor set is not complete. The step keeps its candidates and gains a remainder that names
+/// the point, of the kind `UndecidedStep::Incomplete` (`RemainderBranch::indeterminate`),
+/// standing for those unnamed successors: its pattern is the step's subject, it holds no instance
+/// of its own, and every consumer of an undecided remainder withholds what rests on completeness
+/// (an execution ends it as an `Indeterminate` leaf beside the candidates it goes on with, also
+/// when it stops at branches, a search reports it incomplete, a proof cannot close over it). The
+/// reading is recorded on that remainder and on each of the rules' candidates and undefined
+/// sub-cases. A remainder the step already has (its subject's part where no rule applies, such
+/// as where a candidate's `requires` fails) is the one slot: it holds instances no candidate
+/// covers, so it is left undecided with the point as `UndecidedStep::Indeterminate`, a branch
+/// beside the candidates, unless it is undecided already, which withholds its own stuck answer
+/// too.
+fn with_set_variable_alternative(
+    pattern: &Pattern,
+    result: Stoppable<RewriteResult>,
+) -> Stoppable<RewriteResult> {
+    let (original, mut branches, remainder, mut trivial) = match result? {
+        RewriteResult::Finished(applied) if applied.identity.binds_set_variable => {
+            (pattern.clone(), vec![applied], None, Vec::new())
+        }
+        RewriteResult::Branch {
+            original,
+            branches,
+            remainder,
+            trivial,
+        } if branches
+            .iter()
+            .any(|applied| applied.identity.binds_set_variable)
+            || trivial.iter().any(|entry| entry.binds_set_variable) =>
+        {
+            (original, branches, remainder, trivial)
+        }
+        RewriteResult::Trivial(original, trivial)
+            if trivial.iter().any(|entry| entry.binds_set_variable) =>
+        {
+            (original, Vec::new(), None, trivial)
+        }
+        other => return Ok(other),
+    };
+    let reading = BackendDiagnostic::ParameterReading(super::apply::model_condition());
+    let record = |diagnostics: &mut Vec<BackendDiagnostic>| {
+        if !diagnostics.contains(&reading) {
+            diagnostics.push(reading.clone());
+        }
+    };
+    let mut rule_ids = Vec::<String>::new();
+    for (binds, rule_id, diagnostics) in branches
+        .iter_mut()
+        .map(|applied| {
+            (
+                applied.identity.binds_set_variable,
+                &applied.unique_id,
+                &mut applied.diagnostics,
+            )
+        })
+        .chain(trivial.iter_mut().map(|entry| {
+            (
+                entry.binds_set_variable,
+                &entry.rule_id,
+                &mut entry.diagnostics,
+            )
+        }))
+    {
+        if binds {
+            if !rule_ids.contains(rule_id) {
+                rule_ids.push(rule_id.clone());
+            }
+            record(diagnostics);
+        }
+    }
+    let open = IndeterminateReason::OpenPoint {
+        rule_id: rule_ids
+            .first()
+            .cloned()
+            .expect("a rule binding a set variable applied"),
+        point: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
+    };
+    let remainder = match remainder {
+        // The remainder the step has holds instances no candidate covers (where a candidate's
+        // `requires` fails, or a lower group's part): taking the point there leaves those
+        // instances undecided, so the step branches over them (`UndecidedStep::Indeterminate`).
+        Some(mut remainder) => {
+            if remainder.indeterminate.is_none() {
+                remainder.indeterminate = Some(UndecidedStep::Indeterminate(open));
+                record(&mut remainder.diagnostics);
+            }
+            remainder
+        }
+        // Every instance is covered: the remainder holds none of its own and withholds only the
+        // completeness of the candidates' successors (`UndecidedStep::Incomplete`).
+        None => RemainderBranch {
+            pattern: original.clone(),
+            rule_ids,
+            effects: Vec::new(),
+            simplifications: Vec::new(),
+            indeterminate: Some(UndecidedStep::Incomplete(open)),
+            diagnostics: vec![reading.clone()],
+            observations: Vec::new(),
+        },
+    };
+    Ok(RewriteResult::Branch {
+        original,
+        branches,
+        remainder: Some(remainder),
+        trivial,
+    })
+}
+
+/// `result`, a step from `pattern`, with the withheld completeness of a step through a rule whose
+/// left-hand side matched by one instance at a non-free head (kk:t493, `apply::by_instance`).
+///
+/// A rule written `f(X) => r` matched against `f(t)`, `f` a function or another symbol no
+/// sentence states injective, binds `X = t`: an instance of the rule, so its step is a step.
+/// But equal applications of `f` need not have equal arguments, so other bindings may match the
+/// same subject and give other successors, which the step does not name: its successor set is
+/// not shown complete. As in [`with_set_variable_alternative`], the step keeps its candidates
+/// and gains a remainder of the kind `UndecidedStep::Incomplete` standing for those unnamed
+/// successors, its pattern the step's subject, naming the missing fact (the head's injectivity,
+/// `MissingFact::Injectivity`, the named silence unstated-symbol-fact). A remainder the step
+/// already has holds instances no candidate covers (where a candidate's `requires` fails at the
+/// instance): it is left undecided with the fact as `UndecidedStep::Indeterminate`, unless it is
+/// undecided already.
+fn with_instance_alternative(
+    pattern: &Pattern,
+    result: Stoppable<RewriteResult>,
+) -> Stoppable<RewriteResult> {
+    let (original, branches, remainder, trivial) = match result? {
+        RewriteResult::Finished(applied) if applied.instance_head.is_some() => {
+            (pattern.clone(), vec![applied], None, Vec::new())
+        }
+        RewriteResult::Branch {
+            original,
+            branches,
+            remainder,
+            trivial,
+        } if branches
+            .iter()
+            .any(|applied| applied.instance_head.is_some())
+            || trivial.iter().any(|entry| entry.instance_head.is_some()) =>
+        {
+            (original, branches, remainder, trivial)
+        }
+        RewriteResult::Trivial(original, trivial)
+            if trivial.iter().any(|entry| entry.instance_head.is_some()) =>
+        {
+            (original, Vec::new(), None, trivial)
+        }
+        other => return Ok(other),
+    };
+    let (rule_ids, open) =
+        instance_cause(&branches, &trivial).expect("a rule matched by one instance applied");
+    let remainder = match remainder {
+        // Instances no candidate covers, left undecided: the step branches over them.
+        Some(mut remainder) => {
+            if remainder.indeterminate.is_none() {
+                remainder.indeterminate = Some(UndecidedStep::Indeterminate(open));
+            }
+            remainder
+        }
+        // Every instance is covered: the remainder withholds only the completeness of the
+        // candidates' successors.
+        None => RemainderBranch {
+            pattern: original.clone(),
+            rule_ids,
+            effects: Vec::new(),
+            simplifications: Vec::new(),
+            indeterminate: Some(UndecidedStep::Incomplete(open)),
+            diagnostics: Vec::new(),
+            observations: Vec::new(),
+        },
+    };
+    Ok(RewriteResult::Branch {
+        original,
+        branches,
+        remainder: Some(remainder),
+        trivial,
+    })
+}
+
+/// Where some of `branches` and `trivial` matched by one instance at a non-free head
+/// (`apply::by_instance`): the rules of those, in order and each once, and the cause their step
+/// withholds its exactness under, the first one's head's injectivity
+/// (`MissingFact::Injectivity`) naming the first one's rule. `None` where every match among them
+/// is forced.
+fn instance_cause(
+    branches: &[AppliedRule],
+    trivial: &[TrivialApplication],
+) -> Option<(Vec<String>, IndeterminateReason)> {
+    let mut rule_ids = Vec::<String>::new();
+    let mut first_head = None;
+    for (rule_id, head) in branches
+        .iter()
+        .map(|applied| (&applied.unique_id, &applied.instance_head))
+        .chain(
+            trivial
+                .iter()
+                .map(|entry| (&entry.rule_id, &entry.instance_head)),
+        )
+    {
+        if let Some(head) = head {
+            if !rule_ids.contains(rule_id) {
+                rule_ids.push(rule_id.clone());
+            }
+            first_head.get_or_insert_with(|| head.clone());
+        }
+    }
+    let open = IndeterminateReason::UnstatedFact {
+        rule_id: rule_ids.first()?.clone(),
+        fact: crate::matching::MissingFact::Injectivity(first_head?),
+    };
+    Some((rule_ids, open))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn rewrite_step_all(
     definition: &BackendDefinition,
@@ -1110,6 +1337,8 @@ pub(super) fn rewrite_step_all(
         &mut took_blocking,
     );
     let result = with_blocking_reading(result, took_blocking);
+    let result = with_set_variable_alternative(pattern, result);
+    let result = with_instance_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
 }
 
@@ -1304,7 +1533,9 @@ struct LowerGroups {
 ///
 /// A failure leaves the remainder undecided (`RemainderBranch::indeterminate`) beside the
 /// decided candidates. A stop is returned instead: the remainder's successors, and so the step's
-/// successor set, have no answer.
+/// successor set, have no answer. A visited group that applied by one instance at a non-free
+/// head leaves its remainder undecided too ([`instance_cause`]): it is not shown to be the
+/// instances no rule of that group applies to.
 #[allow(clippy::too_many_arguments)]
 fn fold_lower_priority_groups(
     definition: &BackendDefinition,
@@ -1389,6 +1620,26 @@ fn fold_lower_priority_groups(
                 lower.selected_for = keys;
                 continue;
             }
+        }
+        // A group that applied by one instance at a non-free head (kk:t493) leaves a remainder
+        // that is not shown to be the instances no rule of it applies to: another instance of
+        // its left-hand side may match the same subject where this one's conditions fail, and
+        // such a rule then blocks the lower priorities there. So no lower rule, owise included,
+        // is taken as the remainder's exact complement: the remainder is left undecided, naming
+        // the head's missing injectivity, and the lower groups are never tried on it.
+        if let Some((_, reason)) = instance_cause(branches, trivial) {
+            let current = remainder
+                .as_mut()
+                .expect("the current remainder is present");
+            offer_all(
+                by_priority(&lower.groups),
+                every,
+                rule_probe(definition, &current.pattern),
+            );
+            current
+                .indeterminate
+                .get_or_insert(UndecidedStep::Indeterminate(reason));
+            return Ok(());
         }
         let (priority, rules) = lower
             .groups
@@ -1680,25 +1931,32 @@ fn rule_has_one_successor(rule: &RewriteRule) -> bool {
         })
 }
 
-/// Whether `constraints` may have an instance: `false` only when they are refuted, by their
-/// constants, a finite constructor domain or an `Unsat` answer. A stop is no answer, so it is
-/// returned.
+/// Whether `constraints` may have an instance: refuted by their constants, a finite constructor
+/// domain or an `Unsat` answer; undecided where the solver did not decide the query
+/// ([`Refutation::Undecided`]). A stop is no answer, so it is returned.
 fn may_have_instance(
     definition: &BackendDefinition,
     constraints: &[Predicate],
     solver: &dyn SmtSolver,
-) -> Stoppable<bool> {
+) -> Stoppable<Refutation> {
     Ok(match predicates_truth(constraints) {
-        Truth::False => false,
-        Truth::True => true,
-        Truth::Unknown => {
-            !violates_finite_constructor_domain(definition, constraints)
-                && !matches!(
-                    solver.is_sat(constraints, &Substitution::new())?,
-                    Ok(Satisfiability::Unsat)
-                )
+        Truth::False => Refutation::Refuted,
+        Truth::True => Refutation::NotRefuted,
+        Truth::Unknown if violates_finite_constructor_domain(definition, constraints) => {
+            Refutation::Refuted
         }
+        Truth::Unknown => solver_refutation(solver, constraints)?,
     })
+}
+
+/// The step that ends undecided because the solver did not decide a feasibility query of
+/// `rule_id`'s candidate (`error`, [`Refutation::Undecided`]): keeping the candidate would give a
+/// successor whose instances may not exist, and dropping it would lose one they may have.
+fn undecided_feasibility(rule_id: &str, error: SmtError) -> IndeterminateReason {
+    IndeterminateReason::Smt {
+        rule_id: rule_id.to_owned(),
+        error,
+    }
 }
 
 /// Simplify the constraints of `remaining` under those of `pattern`, recording the work.
@@ -1775,24 +2033,31 @@ pub(super) enum SuccessorSatisfiability {
 
 /// `checked`, a candidate's successor check, with a successor its normalization counted defined
 /// shown undefined when `satisfiability` asks and its normalized constraints have no instance.
-/// The obligation named is those refuted constraints.
+/// The obligation named is those refuted constraints. `Err` with the solver's answer where it
+/// did not decide the query ([`Refutation::Undecided`]): the successor is neither kept nor
+/// rejected.
 fn check_successor_satisfiability(
     definition: &BackendDefinition,
     mut checked: SuccessorCheck,
     satisfiability: SuccessorSatisfiability,
     solver: &dyn SmtSolver,
-) -> Stoppable<SuccessorCheck> {
+) -> Stoppable<Result<SuccessorCheck, SmtError>> {
     if satisfiability == SuccessorSatisfiability::Asked
         && checked.undefined.is_none()
         && let Some(constraints) = &checked.constraints
-        && !may_have_instance(definition, constraints, solver)?
     {
-        checked.undefined = Some(UndefinedSuccessor {
-            obligation: super::refuted_constraint(constraints),
-            contradicted_total: None,
-        });
+        match may_have_instance(definition, constraints, solver)? {
+            Refutation::Refuted => {
+                checked.undefined = Some(UndefinedSuccessor {
+                    obligation: super::refuted_constraint(constraints),
+                    contradicted_total: None,
+                });
+            }
+            Refutation::NotRefuted => {}
+            Refutation::Undecided(error) => return Ok(Err(error)),
+        }
     }
-    Ok(checked)
+    Ok(Ok(checked))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1825,6 +2090,8 @@ pub(super) fn rewrite_step_any(
         &mut took_blocking,
     );
     let result = with_blocking_reading(result, took_blocking);
+    let result = with_set_variable_alternative(pattern, result);
+    let result = with_instance_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
 }
 
@@ -1934,6 +2201,15 @@ fn rewrite_step_any_ranked(
     let mut group_guards: Option<SequentialGuards<'_>> = None;
     for (priority, rule, last_of_priority) in rules {
         if remaining.priority() != Some(priority) {
+            // A priority that applied by one instance at a non-free head (kk:t493) does not
+            // show which instances none of its rules applies to (`fold_lower_priority_groups`),
+            // so no lower rule, owise included, is offered what it leaves: the step ends here,
+            // and what is left is an undecided remainder naming the head's missing injectivity
+            // (`with_instance_alternative`).
+            if remaining.priority().is_some() && instance_cause(&applied, &trivial).is_some() {
+                selection.give_back();
+                break;
+            }
             if let Some(guards) = group_guards.take() {
                 guards.enter(definition, simplification_options);
             }
@@ -2103,12 +2379,26 @@ fn rewrite_step_any_ranked(
                                 )
                             },
                         )?;
-                        let checked = check_successor_satisfiability(
+                        let checked = match check_successor_satisfiability(
                             definition,
                             checked,
                             satisfiability,
                             solver,
-                        )?;
+                        )? {
+                            Ok(checked) => checked,
+                            Err(error) => {
+                                if let Some(guards) = group_guards.take() {
+                                    guards.enter(definition, simplification_options);
+                                }
+                                return Ok(RewriteResult::Indeterminate {
+                                    pattern: remaining.into_pattern(),
+                                    reason: undecided_feasibility(
+                                        &application.applied.unique_id,
+                                        error,
+                                    ),
+                                });
+                            }
+                        };
                         match checked.undefined {
                             Some(undefined) => {
                                 // Rejected: its instances go to the groups and rules after it,
@@ -2154,19 +2444,36 @@ fn rewrite_step_any_ranked(
                             }
                             // The normalization is of the unrestricted successor.
                             application.applied.normalized = NormalizedSuccessor::default();
-                            if !may_have_instance(
+                            match may_have_instance(
                                 definition,
                                 &application.applied.pattern.constraints,
                                 solver,
                             )? {
-                                // Every instance it has a defined result on is an earlier
-                                // group's; where it applies, it still blocks.
-                                extend_unique(
-                                    &mut remainder_conditions,
-                                    std::iter::once(application.remainder.as_predicate().clone()),
-                                );
-                                remaining.block(application.remainder);
-                                continue;
+                                Refutation::Refuted => {
+                                    // Every instance it has a defined result on is an earlier
+                                    // group's; where it applies, it still blocks.
+                                    extend_unique(
+                                        &mut remainder_conditions,
+                                        std::iter::once(
+                                            application.remainder.as_predicate().clone(),
+                                        ),
+                                    );
+                                    remaining.block(application.remainder);
+                                    continue;
+                                }
+                                Refutation::NotRefuted => {}
+                                Refutation::Undecided(error) => {
+                                    if let Some(guards) = group_guards.take() {
+                                        guards.enter(definition, simplification_options);
+                                    }
+                                    return Ok(RewriteResult::Indeterminate {
+                                        pattern: remaining.into_pattern(),
+                                        reason: undecided_feasibility(
+                                            &application.applied.unique_id,
+                                            error,
+                                        ),
+                                    });
+                                }
                             }
                         }
                         offered.push(application);

@@ -15,7 +15,7 @@ use k_rust_backend::{
     smt::SmtSolver,
     stop::{Stop, Stoppable},
     substitution::Substitution,
-    term::{Sort, Symbol, SymbolType},
+    term::{Sort, Symbol},
 };
 #[cfg(feature = "z3-inference")]
 use k_rust_backend::{model::model_of, smt::ModelResult};
@@ -96,7 +96,7 @@ fn function_of_state(
     let Some(function) = definition.symbols().get(symbol) else {
         return Err(refused("the symbol is not declared".to_owned()));
     };
-    if !matches!(function.attributes.symbol_type, SymbolType::Function(_)) {
+    if !function.attributes.is_computed() {
         return Err(refused("the symbol is not a function".to_owned()));
     }
     if !function.sort_variables.is_empty() {

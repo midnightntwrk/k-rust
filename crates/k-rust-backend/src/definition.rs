@@ -67,6 +67,7 @@ use std::{
 pub use k_rust_domain::{DomainValueBound, InvalidDomainValueReason};
 use k_rust_kore::kore::ast as kore;
 use k_rust_kore::kore::errata::{self, Erratum};
+use k_rust_kore::kore::silence::Silence;
 use k_rust_kore::kore::string as kore_string;
 use k_rust_kore::measure::{self, Algorithm};
 use k_rust_kore::names::{BuiltinSort, KoreAttribute, MalformedAttribute, WellKnownSymbol};
@@ -97,8 +98,9 @@ use crate::{
     smt::{SExpr, SmtType},
     term::{
         AlgebraicAxioms, CollectionMetadata, CollectionSymbols, DomainKind, FunctionType, HeadRole,
-        ListDefinition, MapDefinition, Name, SetSortKind, Sort, SortNode, Sorts, Symbol,
-        SymbolAttributes, SymbolDeclaration, SymbolType, Term, TermKind, Variable, VariableKind,
+        ListDefinition, MapDefinition, Name, SetSortKind, Sort, SortNode, Sorts, StatedSymbolFacts,
+        Symbol, SymbolAttributes, SymbolDeclaration, SymbolType, Term, TermKind, Variable,
+        VariableKind,
         domain::{TextRejection, validate_text},
         names::{HookName, variable_name_problems},
         sort_name,
@@ -477,6 +479,59 @@ pub struct SortInfo {
     pub hook: Option<Name>,
     pub has_domain_values: bool,
     collection: Option<CollectionSort>,
+    /// At a cell collection's sort, its instance sort and how one instance is held
+    /// ([`CellCollection`]).
+    cell_collection: Option<CellCollection>,
+    /// At a cell collection's instance sort, the collection's sort, where the sort is the
+    /// instance sort of exactly one cell collection.
+    instance_of: Option<Name>,
+}
+
+/// A cell collection's sort `Y` (kk:t405-hook-attribute [ruling.kore] (5)'s reader test,
+/// `k_rust_kore::kore::query::cell_collection_parts`), as the registry row
+/// `cell-below-its-collection` (kk:t260-cell-collection-subsort, decided `one-cell-collection`)
+/// reads it: `inj{C, Y}(c)` is the collection of the one instance `c`
+/// ([`BackendDefinition::one_instance_collection`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct CellCollection {
+    /// The instance sort `C`.
+    instance: Sort,
+    /// The collection sort's description, the one its role symbols carry.
+    collection: CollectionMetadata,
+    /// At a `MAP.Map` collection, what each function of the definition whose one equation
+    /// projects the key out of an instance cell's application states ([`KeyProjection`]). The key
+    /// is read only where there is exactly one ([`CellCollection::key`]).
+    key_equations: Vec<KeyProjection>,
+}
+
+impl CellCollection {
+    /// The key equation, where exactly one function has one. With none there is nothing to read
+    /// the key from, and with several the text states no one key; either way no key is read and
+    /// every instance keeps its injection.
+    fn key(&self) -> Option<&KeyProjection> {
+        match self.key_equations.as_slice() {
+            [equation] => Some(equation),
+            _ => None,
+        }
+    }
+}
+
+/// The key of an instance of a `MAP.Map` cell collection, read from the one equation of the
+/// definition that states it (`k_rust_kore::kore::query::cell_collection_key_equations`): the
+/// function `f` declared at `(C) : K` whose only equation is `f(cell(X1, ..., Xn)) = Xi`, as the
+/// compiled `AcctCellMapKey(<acct>(Key, _)) = Key` (t39 kore.txt:325-341). That equation makes the
+/// key of the instance `cell(a1, ..., an)` its argument `ai`, so the instance's one-instance map
+/// is `ai |-> cell(a1, ..., an)`. The equation is found by its shape, used only where exactly one
+/// function of the definition has it; that the key is the instance's first subcell (k-tutorial
+/// 17_cell_multiplicity/README.md:90-92) agrees with it, and is no part of the reading.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct KeyProjection {
+    /// The key function `f`, whose equation supplies the key.
+    function: Name,
+    /// The instance cell `cell` the equation's left side applies.
+    cell: Name,
+    /// The position `i` of the argument the equation's right side is.
+    position: usize,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -655,12 +710,7 @@ fn denotes_one_element(term: &Term) -> bool {
         TermKind::Injection { term, .. } => denotes_one_element(term),
         TermKind::Application {
             symbol, arguments, ..
-        } => {
-            matches!(
-                symbol.attributes.symbol_type,
-                SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-            ) && arguments.iter().all(denotes_one_element)
-        }
+        } => !symbol.attributes.owes_definedness() && arguments.iter().all(denotes_one_element),
         _ => false,
     }
 }
@@ -1137,6 +1187,80 @@ pub struct DischargeCounts {
     pub stack_stops: usize,
 }
 
+/// The readings of KCore's open parameters a definition's theory rests on, read off its
+/// signature ([`BackendDefinition::load_readings`]): `is-value` of `anywhere-production-value`
+/// (kk:t491-anywhere-production-value) where some symbol of `value_productions` is a head whose
+/// definedness no written sentence states (`owes_definedness`: neither a constructor, nor a total
+/// function, nor a plain symbol a sentence states one value of), the heads at which
+/// [`BackendDefinition::irreducible_application_is_defined`] decides a definedness that only
+/// that reading gives. A head that states its own definedness gets the same answer from the
+/// sentence, so it rests on nothing; a definition without such heads records nothing.
+///
+/// The reading's source is the catalogue entry `kk:t491-anywhere-production-value`, whose
+/// registry row decides it as the default. Such heads arise from krust's own from-source
+/// translation, which emits `value-production` without a functional axiom where kompile writes
+/// `functional` and the axiom; that gap is a translation mutant (KK-ANYWHERE-VALUE in
+/// `native/TICKETS.toml`, krust's ticket krust-frontend-value-production-follows-t491), not the
+/// ruled translation. The record covers how this backend reads what krust emits.
+///
+/// This reads the signature, not whether the discharge ever fired: the route answers at run time
+/// too (`definedness::apply_ceil_equation`), so every run over such a definition may rest on it.
+///
+/// Beside it, two readings weaker than their rows' defaults, which krust takes wherever the
+/// attribute is read alone (`symbol_attributes`), recorded where the signature has such a symbol
+/// whose answers they could change:
+///
+/// - `kk:t464-total-attribute-alone#states-nothing` where some symbol of `totals` (declared
+///   `total{}()`) owes definedness: with `function{}()`, `functional{}()` or `constructor{}()`
+///   beside it the symbol has exactly one value at every argument, and a written sentence that
+///   states one value states its definedness too, so neither rests on what `total{}()` alone
+///   means.
+/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol declared
+///   `injective{}()` is not known to have exactly one value at every argument
+///   (`term::SymbolAttributes::exactly_one_value`). The default `unique-output` reads
+///   `injective{}()` as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
+///   argument; krust's attribute-only states nothing. Exactly one value is known of a
+///   constructor (the built-in one-value reading of kk:t400-ctor-functional), of a symbol
+///   declared `functional{}()` or `function{}()` beside `total{}()`, and of a plain symbol a
+///   written sentence states one of (F1); for those the default adds nothing, so no answer
+///   depends on the reading. Every other injective symbol records it: a plain symbol with no
+///   such sentence, and a partial function, whose role gives at most one value but no
+///   definedness, which the default would state and attribute-only does not. Beside a function
+///   role krust does not read `injective{}()` as injectivity either
+///   (`term::SymbolAttributes::head_role`), so the row's `injectivity-axiom` reading is taken
+///   nowhere.
+///
+/// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
+/// and no run stops at it.
+fn load_readings(
+    value_productions: &BTreeSet<Name>,
+    totals: &BTreeSet<Name>,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> Vec<crate::open_point::ParameterReading> {
+    let owes_definedness = |name: &Name| {
+        symbols
+            .get(name)
+            .is_some_and(|symbol| symbol.attributes.owes_definedness())
+    };
+    let mut readings = Vec::new();
+    if value_productions.iter().any(owes_definedness) {
+        readings.push(crate::open_point::ParameterReading::of(
+            crate::open_point::OpenPoint::ANYWHERE_PRODUCTION_VALUE,
+            crate::open_point::IS_VALUE,
+        ));
+    }
+    if totals.iter().any(owes_definedness) {
+        readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
+    }
+    if symbols.values().any(|symbol| {
+        symbol.attributes.declaration().injective && !symbol.attributes.exactly_one_value()
+    }) {
+        readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
+    }
+    readings.sort();
+    readings
+}
+
 /// A validated immutable semantic snapshot of a selected KORE module closure.
 ///
 /// Its signature, source sentences, executable theories, constructor-domain facts and lazy
@@ -1359,6 +1483,10 @@ pub struct BackendDefinition {
     /// order the load reads the modules.
     left_out_errata: Vec<LeftOutErratum>,
     classified_axioms: Vec<ClassifiedAxiom>,
+    /// The sentences the load passed at a named silence
+    /// (`k_rust_kore::kore::stated_facts::passed_silence`), each by its position with its
+    /// silence: read as no fact and classified as no axiom, and kept in the theory.
+    passed_silences: Vec<(SentenceKey, Silence)>,
     /// The sorts at which the order of the rewrite axioms is an open point (`rule_order`), each
     /// with how a step from a term of the sort answers it.
     open_rule_orders: BTreeMap<Sort, crate::rule_order::OpenRuleOrder>,
@@ -1378,6 +1506,9 @@ pub struct BackendDefinition {
     /// application no equation reduces is a value of its sort; read by
     /// [`Self::irreducible_application_is_defined`].
     value_productions: BTreeSet<Name>,
+    /// The readings of KCore's open parameters that this definition's theory, as loaded, rests
+    /// on, sorted, each once ([`Self::load_readings`]); set by `internalize` from the signature.
+    load_readings: Vec<crate::open_point::ParameterReading>,
     /// The symbols declared with the KORE `impure` attribute, K's mark of an operation with an
     /// effect; read by [`Self::is_impure`].
     impure_symbols: BTreeSet<Name>,
@@ -1655,10 +1786,10 @@ pub enum DefinitionError {
         /// and imports.
         sentence: Box<SentenceKey>,
     },
-    /// A symbol declared with none of the attributes that give the backend its kind (a
-    /// constructor or a function): valid KORE the backend does not execute (ticket
-    /// `backend-plain-symbol`), not a text without meaning.
-    InvalidSymbolType(String),
+    /// A plain symbol (no constructor, function or anywhere role) that carries `hook{}(..)`: a
+    /// hook evaluates a computed symbol, so the backend does not run this one (ticket
+    /// `hooked-symbol-without-function-role`). Valid KORE, not a text without meaning.
+    HookedSymbolWithoutFunctionRole(String),
     /// The text breaks a condition of `kore-syntax.md`'s validity
     /// (`k_rust_kore::kore::validity`): it names no theory, so it is refused before anything is
     /// read from it.
@@ -1928,9 +2059,9 @@ impl fmt::Display for DefinitionError {
                 formatter,
                 "Unlicensed injection from {source} to {target} in axiom {axiom}"
             ),
-            Self::InvalidSymbolType(symbol) => write!(
+            Self::HookedSymbolWithoutFunctionRole(symbol) => write!(
                 formatter,
-                "unsupported: symbol '{symbol}' is declared with neither `constructor` nor `function` (nor `total`, `functional` or `sortInjection`), and the backend executes no such symbol (ticket backend-plain-symbol); the text is valid KORE, which this backend does not run"
+                "unsupported: symbol '{symbol}' carries a hook but neither `function` nor `anywhere`, and the backend runs the hook of a computed symbol only (ticket hooked-symbol-without-function-role); the text is valid KORE, which this backend does not run"
             ),
             Self::Invalid(violation) => {
                 write!(
@@ -2543,7 +2674,7 @@ impl BackendDefinition {
                             // The equations the discharge applies or decides are what a run of
                             // the rule relies on in place of the obligations it removes
                             // (`crate::coverage`).
-                            let answered = crate::open_point::answered();
+                            let answered = crate::open_point::rested_mark();
                             let ((is_defined, coverage), stops) =
                                 crate::confluence::budgeted(|| {
                                     crate::coverage::collect(|| {
@@ -2554,7 +2685,12 @@ impl BackendDefinition {
                             // no reading, `crate::open_point`): whether the rule's terms are
                             // defined may rest on the point's reading, so it keeps its
                             // obligation, as a rule holding an open literal does.
-                            let withheld = crate::open_point::answered() != answered;
+                            let withheld = answered.answered_otherwise();
+                            // One that rested on a reading of the load itself
+                            // (`Self::load_readings`) stands, under that reading: the rule is
+                            // marked, and a run that does not take the reading stops at, or
+                            // needs, each step by it (`open_point::rests_on_load_reading`).
+                            let rested = answered.rested();
                             counts.budget_stops += usize::from(stops.budget_exhausted);
                             counts.stack_stops += usize::from(stops.stack_exhausted);
                             // A rule declared `preserves-definedness` had its obligation cleared
@@ -2571,6 +2707,7 @@ impl BackendDefinition {
                                 position,
                                 is_defined && !stops.any() && !declared && !open && !withheld,
                                 coverage,
+                                rested,
                             ));
                         }
                     }
@@ -2579,7 +2716,7 @@ impl BackendDefinition {
         }
         self.discharge_counts = counts;
 
-        for (index, priority, position, is_defined, coverage) in discharged {
+        for (index, priority, position, is_defined, coverage, rested) in discharged {
             if !is_defined {
                 continue;
             }
@@ -2596,6 +2733,7 @@ impl BackendDefinition {
             // keeps the coverage of that discharge.
             if !rule.computed_attributes.undefined_symbols.is_empty() {
                 rule.computed_attributes.discharged_by = Arc::new(coverage);
+                rule.computed_attributes.discharge_rests_on_production_value = rested;
             }
             // The declared attribute stays the author's claim; the discharge is recorded apart.
             rule.computed_attributes.definedness_discharged = true;
@@ -2697,6 +2835,14 @@ impl BackendDefinition {
         &self.classified_axioms
     }
 
+    /// The sentences the load passed at a named silence, each by its position (its module's
+    /// name and its index among that module's sentences) with its silence: read as no fact and
+    /// classified as no axiom, and kept in the theory. A step whose answer depends on one
+    /// answers unsupported, naming it.
+    pub fn passed_silences(&self) -> &[(SentenceKey, Silence)] {
+        &self.passed_silences
+    }
+
     /// The stored claims of this semantic snapshot.
     #[inline]
     pub fn claims(&self) -> &[PendingAxiom] {
@@ -2745,24 +2891,66 @@ impl BackendDefinition {
     /// arguments are.
     ///
     /// `value-production` states that an application no equation reduces is a value of its
-    /// sort. Evidence that no equation reduces the application is either the simplifier's
-    /// certificate on a ground normal form (`term::head::certified_ground_normal_form`) or
-    /// instance normality (`instance_normal`): every equation equation selection could offer the
-    /// application or one of its instances fails to unify with it or to match it. Both are
-    /// minted only at an index the load-time critical-pair check leaves untainted
-    /// (`confluence::ValueClaims::admit`), where the definition's normal-form model is a model of
-    /// it, so the application is an element there. Either holds for every valuation, so the
-    /// answer does not depend on a path condition. Without the marker an equation head claims
-    /// nothing about its irreducible applications, and a conditional equation whose left-hand
-    /// side reaches the application withholds both kinds of evidence, so the answer is `false`
-    /// there (`docs/compatibility.md`, "Anywhere rules").
+    /// sort: it is defined. The authority for that reading is `kk:t491`'s row, which keeps the
+    /// marker's *defined* claim and not a *free* one: the application need not be a value apart
+    /// from the others, so the discharge reads no rigidity, and it holds at a plain
+    /// `value-production` head (`anywhere` without `function` or `functional`, whose normal
+    /// forms are never rigid, `kk:t490`) as at a rigid one. If that row lands with a default
+    /// weaker than existence, this discharge changes to follow it.
+    ///
+    /// Evidence that no equation reduces the application is either the simplifier's certificate
+    /// on a ground normal form (`term::head::certified_ground_normal_form`, at a rigid head) or
+    /// the instance-normality scan: every equation equation selection could offer the
+    /// application or one of its instances fails to unify with it or to match it. At an
+    /// equation head, rigid or not, the scan is read as `irreducible_on_every_instance`, which
+    /// states only that no equation applies and mints no instance-normal token; at any other
+    /// head as `instance_normal`. Each is given only at an index the load-time critical-pair
+    /// check leaves untainted (`confluence::ValueClaims::admit`), where the definition's
+    /// normal-form model is a model of it, so the application is an element there. Either holds
+    /// for every valuation, so the answer does not depend on a path condition. Without the
+    /// marker an equation head claims nothing about its irreducible applications, and a
+    /// conditional equation whose left-hand side reaches the application withholds both kinds
+    /// of evidence, so the answer is `false` there (`docs/compatibility.md`, "Anywhere rules").
+    ///
+    /// At a head whose definedness no written sentence states (no `functional` axiom, no
+    /// constructor; `term::SymbolAttributes::owes_definedness`) the answer rests on the reading
+    /// `kk:t491-anywhere-production-value#is-value` and nothing else; the entry's mutant
+    /// `#may-denote-nothing` withholds it. `is-value` is the registry's decided default. The
+    /// answer is reached at load (the discharge of rewrite-rule definedness) and at run time
+    /// alike, so the reading is recorded once, on the definition ([`Self::load_readings`]), and
+    /// every default-mode run over it takes it. Where it is reached is asked of
+    /// `open_point::rests_on_load_reading`: the load answers by it and marks each rule whose
+    /// discharge rested on it (`ComputedRuleAttributes::discharge_rests_on_production_value`),
+    /// which does not withhold the discharge as another open point would; a strict run stops
+    /// there, naming the parameter, and an Explore run that does not assign it needs it.
+    ///
+    /// Such heads come from krust's from-source frontend, which emits `value-production` without
+    /// a functional axiom where kompile writes `functional` and the axiom: a translation mutant
+    /// (KK-ANYWHERE-VALUE), not the ruled translation. When krust's frontend writes the
+    /// functional sentence (krust-frontend-value-production-follows-t491), such a head states its
+    /// own definedness, this route no longer decides anything there, and the recording goes
+    /// away with it.
     pub(crate) fn irreducible_application_is_defined(&self, term: &Term) -> bool {
         let TermKind::Application { symbol, .. } = term.kind() else {
             return false;
         };
+        // kk:t491: an irreducible `value-production` application with defined arguments, at an
+        // untainted index, is defined; no freeness and no rigidity is read. A weaker default on
+        // that row changes this discharge to follow it.
         self.is_value_production(&symbol.name)
             && (crate::term::head::certified_ground_normal_form(term)
-                || self.instance_normal(term).is_some())
+                || if symbol.attributes.head_role() == HeadRole::EquationHead {
+                    self.irreducible_on_every_instance(term)
+                } else {
+                    self.instance_normal(term).is_some()
+                })
+            // At a head whose definedness no written sentence states, the answer is the reading
+            // kk:t491-anywhere-production-value#is-value: given where the work takes it, a stop
+            // or a need where it does not.
+            && (!symbol.attributes.owes_definedness()
+                || crate::open_point::rests_on_load_reading(
+                    crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
+                ))
     }
 
     /// Whether the definition declares `symbol` a `value-production`: an application of it that
@@ -2943,19 +3131,28 @@ impl BackendDefinition {
         // A text that breaks a condition of validity is no valid KORE definition, whichever module
         // holds the violation, every module read in its own scope (`k_rust_kore::kore::validity`,
         // refused naming the entry that rules the condition: kk:t412 and kk:t414 to kk:t419).
-        // The load's own checks run first and keep their messages, which are the reference
-        // backend's for the module the request selects and the modules it imports, with the
-        // entry's id appended (`verify`); this one refuses what they do not read, the rest of the
-        // text. A symbol the backend does not execute is refused as unsupported only in a text
-        // that is valid.
+        // Validity is a property of the text alone, so it decides before anything the load does:
+        // whichever of the load's checks failed, and for whatever reason, an invalid text is
+        // refused as invalid, naming the first condition it breaks in the family's order
+        // (`first_violation`), and a load that succeeded is refused the same way when the rest of
+        // the text, which the load does not read, is invalid. Only on a valid text does the load's
+        // own error stand: a symbol the backend does not execute, say, is refused as unsupported
+        // only in a text that is valid. Validity is read once either way, after the load; its
+        // walks keep their own stacks, so it is decided even where the load ran out of stack.
+        //
+        // A load that an RPC `add-module` extended (`added` not empty) keeps the load's own
+        // errors, which are the RPC protocol's answers for the module the request writes
+        // ("Module M not found.", "Unknown symbol 'f'" located at its term), naming the module
+        // as the request names it; there validity first decides only the plain-symbol refusal.
         let invalid = || {
             k_rust_kore::kore::validity::first_violation(definition)
                 .map(|violation| DefinitionError::Invalid(Box::new(violation)))
         };
         let loaded = match loaded {
             Ok(loaded) => invalid().map_or(Ok(loaded), Err),
-            Err(DefinitionError::InvalidSymbolType(symbol)) => {
-                Err(invalid().unwrap_or(DefinitionError::InvalidSymbolType(symbol)))
+            Err(error) if added.is_empty() => Err(invalid().unwrap_or(error)),
+            Err(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)) => {
+                Err(invalid().unwrap_or(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)))
             }
             Err(error) => Err(error),
         };
@@ -3027,8 +3224,10 @@ impl BackendDefinition {
         .and_then(|loaded| loaded)
         .map_err(|error| {
             // A definition deeper than any stack the backend provides cannot be loaded, whatever
-            // else is wrong with it, so that is the error it is refused with, as a request is
-            // (`with_stack_for`). The passes before verification measure only what they
+            // else the load refuses in it, so that is the error it is refused with, as a request
+            // is (`with_stack_for`); a whole text that is invalid is still refused as invalid,
+            // validity deciding first (`internalize_canonical`). The passes before verification
+            // measure only what they
             // descend through, and they or the verification of an earlier sentence can fail
             // before the deepest sentence is measured, so the whole definition is measured here,
             // only on that failure path.
@@ -3070,6 +3269,8 @@ impl BackendDefinition {
                     hook: attributes.string(KoreAttribute::Hook)?.map(Into::into),
                     has_domain_values: attributes.has(KoreAttribute::HasDomainValues),
                     collection,
+                    cell_collection: None,
+                    instance_of: None,
                 };
                 if sorts.insert(sort_name(name.as_str()), info).is_some() {
                     return Err(DefinitionError::DuplicateSort(name.clone()));
@@ -3078,9 +3279,20 @@ impl BackendDefinition {
         }
         validate_alias_declarations(ordered, &sorts)?;
 
+        // The compiler errata are out of the theory before anything reads a sentence: no fact,
+        // algebraic or stated, comes from one, and none is classified.
+        let declarations = errata::Declarations::indexed(definition);
+        let left_out = left_out_errata(&declarations, preorder);
+        let left_out_positions = left_out
+            .iter()
+            .map(|left_out| (&*left_out.module, left_out.index))
+            .collect::<BTreeSet<_>>();
         let mut algebraic_facts = BTreeMap::<Name, AlgebraicAxioms>::new();
         for module in ordered {
-            for sentence in &module.sentences {
+            for (index, sentence) in module.sentences.iter().enumerate() {
+                if left_out_positions.contains(&(module.name.as_str(), index)) {
+                    continue;
+                }
                 let kore::Sentence::Axiom {
                     pattern,
                     attributes,
@@ -3099,6 +3311,26 @@ impl BackendDefinition {
             }
         }
 
+        // The facts the written sentences state, each read by its form: every symbol holds its
+        // own, and the sentences read as facts are classified as nothing else.
+        // A sentence at a named silence is passed the same way: read as no fact, left out of no
+        // theory, classified as no rule, and kept on the definition by its position.
+        let reading = k_rust_kore::kore::stated_facts::stated_facts_of(
+            &declarations,
+            ordered.iter().copied(),
+        );
+        let stated_facts = reading.facts;
+        let passed_silences = reading
+            .passed
+            .into_iter()
+            .map(|((module, index), silence)| ((Name::from(module), index), silence))
+            .collect::<Vec<(SentenceKey, Silence)>>();
+        let stated_sentences = reading
+            .read
+            .into_iter()
+            .map(|(module, index)| (Name::from(module), index))
+            .chain(passed_silences.iter().map(|(position, _)| position.clone()))
+            .collect::<BTreeSet<SentenceKey>>();
         let mut symbols = BTreeMap::new();
         for module in ordered {
             for sentence in &module.sentences {
@@ -3133,7 +3365,17 @@ impl BackendDefinition {
                     .get(symbol.name.as_str())
                     .copied()
                     .unwrap_or_default();
-                let attributes = symbol_attributes(symbol.name.as_str(), attributes, facts)?;
+                let name = symbol.name.as_str();
+                let stated = StatedSymbolFacts::new(
+                    stated_facts.one_value(name),
+                    stated_facts.one_way(name),
+                    stated_facts
+                        .apart_from(name)
+                        .into_iter()
+                        .map(Name::from)
+                        .collect(),
+                );
+                let attributes = symbol_attributes(name, attributes, facts, stated)?;
                 validate_binder_attribute(&attributes, &argument_sorts, &sorts)?;
                 let internal = Arc::new(Symbol {
                     name: symbol.name.as_str().into(),
@@ -3152,6 +3394,7 @@ impl BackendDefinition {
         }
 
         attach_collection_metadata(definition, &sorts, &mut symbols)?;
+        attach_cell_collections(definition, &mut sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
         // collection sort wherever it is applied.
         reject_collection_role_misfits(ordered, &sorts, &symbols)?;
@@ -3164,7 +3407,6 @@ impl BackendDefinition {
             &crate::nesting::Aliases(alias_heights),
         )?;
         let deepest = declared.max(verified);
-        let left_out = left_out_errata(definition, preorder);
         crate::nesting::with_stack(deepest, || {
             Self::internalize_axioms(
                 preorder,
@@ -3174,6 +3416,8 @@ impl BackendDefinition {
                 sorts,
                 symbols,
                 aliases,
+                &stated_sentences,
+                passed_silences,
                 deepest,
                 hooks,
                 left_out,
@@ -3195,6 +3439,8 @@ impl BackendDefinition {
         sorts: BTreeMap<Name, SortInfo>,
         symbols: BTreeMap<Name, Arc<Symbol>>,
         aliases: BTreeMap<String, AliasDefinition>,
+        stated_sentences: &BTreeSet<SentenceKey>,
+        passed_silences: Vec<(SentenceKey, Silence)>,
         deepest: usize,
         hooks: k_rust_hooks::HookTable,
         left_out_errata: Vec<LeftOutErratum>,
@@ -3208,10 +3454,10 @@ impl BackendDefinition {
         // consequences of the definition, whatever scope the caller loads it in
         // (`crate::evaluation`). The load reads no reading mode: it takes no reading of a
         // parameter of KCore's registry, whatever scope the caller loads it in
-        // (`crate::open_point`).
+        // (`crate::open_point`), and answers a load reading as with no run around it.
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
-        let _withholding = crate::open_point::ReadingScope::withholding();
+        let _withholding = crate::open_point::ReadingScope::withholding_outside_runs();
         let mut axioms = Vec::new();
         let mut claims = Vec::new();
         let mut subsorts = Vec::new();
@@ -3298,6 +3544,10 @@ impl BackendDefinition {
             axioms
                 .iter()
                 .zip(axiom_sentences)
+                // A sentence read as a fact (`stated_facts_of`, on the sentence as written) is
+                // a law of the theory the symbols' attributes hold, and no rule: it is
+                // classified as nothing else, whatever attributes it carries.
+                .filter(|(_, sentence)| !stated_sentences.contains(sentence))
                 .filter_map(|(axiom, sentence)| {
                     classify_axiom(
                         axiom.module.clone(),
@@ -3313,7 +3563,13 @@ impl BackendDefinition {
         )
         .into_iter()
         .unzip();
-        let sort_graph = build_sort_graph(&sorts, subsorts);
+        let mut sort_graph = build_sort_graph(&sorts, subsorts);
+        for (name, info) in &sorts {
+            if let Some(cell_collection) = &info.cell_collection {
+                sort_graph
+                    .mark_cell_collection(cell_collection.instance, Sort::simple(name.clone()));
+            }
+        }
         reject_collection_hook_misfits(ordered, &symbols, &sort_graph)?;
         for (greater, lesser) in &overloads {
             if !symbols.contains_key(greater) {
@@ -3343,6 +3599,11 @@ impl BackendDefinition {
                 .collect()
         };
         let value_productions = declared_with(KoreAttribute::ValueProduction);
+        let load_readings = load_readings(
+            &value_productions,
+            &declared_with(KoreAttribute::Total),
+            &symbols,
+        );
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
@@ -3371,6 +3632,7 @@ impl BackendDefinition {
             left_out_errata,
             open_rule_orders,
             classified_axioms,
+            passed_silences,
             claims,
             reachability_claims: Vec::new(),
             rewrite_theory: RewriteTheory::new(),
@@ -3379,6 +3641,7 @@ impl BackendDefinition {
             predicate_simplification_theory: PredicateTheory::new(),
             predicate_theory_by_connective: FxHashMap::default(),
             ceil_theory: Theory::new(),
+            load_readings,
             value_productions,
             impure_symbols,
             console_reach: crate::deferred::ConsoleReach::default(),
@@ -3506,8 +3769,7 @@ impl BackendDefinition {
                             && matches!(
                                 rule.lhs.kind(),
                                 TermKind::Application { symbol, .. }
-                                    if symbol.attributes.symbol_type
-                                        == SymbolType::Function(FunctionType::Total)
+                                    if symbol.attributes.is_total_function()
                             );
                     let theory = match kind {
                         RuleKind::Function => &mut result.function_theory,
@@ -3648,6 +3910,33 @@ impl BackendDefinition {
         &self.load_provided_hooks
     }
 
+    /// The readings of KCore's open parameters (`crate::open_point`) that this definition's
+    /// theory, as loaded, rests on, sorted, each once: the definition's own record of them,
+    /// which every run over it takes before its first step (an execution's and a search's
+    /// leaves, a proof's and a request's readings; `open_point::take_load_readings`), since any
+    /// of its answers may rest on a verdict decided under them. Empty where the theory rests on
+    /// none.
+    ///
+    /// Two such readings are `kk:t464-total-attribute-alone#states-nothing` and
+    /// `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings of their rows,
+    /// recorded where the signature has a symbol whose answers they could change (`total{}()` on
+    /// a symbol that owes definedness; `injective{}()` on a plain symbol without a stated one
+    /// value): krust is weaker than those rows' defaults there, and the record says so. Every
+    /// mode shows them here; no run stops at them (`open_point::load_reading_withholds_only`).
+    ///
+    /// Beside them is `is-value` of `anywhere-production-value`
+    /// (kk:t491-anywhere-production-value#is-value), recorded where the signature has a
+    /// `value-production` head whose definedness no written sentence states
+    /// ([`Self::irreducible_application_is_defined`]). Its source is the catalogue entry
+    /// `kk:t491-anywhere-production-value`, whose registry row decides it as the default.
+    /// It covers how this backend reads what krust's frontend emits, `value-production` without
+    /// a functional axiom, which is a translation mutant of kompile's (KK-ANYWHERE-VALUE), not
+    /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text
+    /// and is recorded nowhere.
+    pub fn load_readings(&self) -> &[crate::open_point::ParameterReading] {
+        &self.load_readings
+    }
+
     /// The verdict of the load-time critical-pair check: which term indexes may carry value
     /// claims, and the pairs that withdrew the others (`confluence`).
     pub fn value_claims(&self) -> &crate::confluence::ValueClaims {
@@ -3708,7 +3997,7 @@ impl BackendDefinition {
     ) -> crate::confluence::ValueClaims {
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
-        let _withholding = crate::open_point::ReadingScope::withholding();
+        let _withholding = crate::open_point::ReadingScope::withholding_outside_runs();
         let mut copy = self.clone();
         copy.value_claims = crate::confluence::ValueClaims::withheld();
         crate::confluence::check(&copy, scope, memo)
@@ -4687,7 +4976,172 @@ impl BackendDefinition {
                 });
             }
         }
+        if syntax.is(WellKnownSymbol::Inj)
+            && let ([source, target], [argument]) =
+                (sort_arguments.as_slice(), arguments.as_slice())
+        {
+            return Ok(self.canonical_injection(*source, *target, argument.clone()));
+        }
         Ok(Term::application(symbol, sort_arguments, arguments))
+    }
+
+    /// The cell collection whose sort is `sort`, where it is one ([`CellCollection`]).
+    fn cell_collection(&self, sort: &Sort) -> Option<&CellCollection> {
+        let SortNode::Application { name, arguments } = sort.node() else {
+            return None;
+        };
+        if !arguments.is_empty() {
+            return None;
+        }
+        self.sorts.get(name)?.cell_collection.as_ref()
+    }
+
+    /// Whether `collection` is the sort of a cell collection whose instance sort is `instance`
+    /// ([`CellCollection`]).
+    pub(crate) fn is_cell_collection_of(&self, collection: &Sort, instance: &Sort) -> bool {
+        self.cell_collection(collection)
+            .is_some_and(|cell_collection| &cell_collection.instance == instance)
+    }
+
+    /// At the `MAP.Map` cell collection's sort `collection`, the functions whose one equation
+    /// projects the key out of an instance cell's application ([`KeyProjection`]), each with the
+    /// cell it reads and the argument position it projects; `None` at a sort that is no cell
+    /// collection's. The key is read only when there is exactly one.
+    #[must_use]
+    pub fn cell_collection_key_equations(
+        &self,
+        collection: &Sort,
+    ) -> Option<Vec<(&str, &str, usize)>> {
+        Some(
+            self.cell_collection(collection)?
+                .key_equations
+                .iter()
+                .map(|key| (&*key.function, &*key.cell, key.position))
+                .collect(),
+        )
+    }
+
+    /// The sort of the one cell collection whose instance sort is `sort`, where there is one.
+    fn instance_collection_sort(&self, sort: &Sort) -> Option<Sort> {
+        let SortNode::Application { name, arguments } = sort.node() else {
+            return None;
+        };
+        if !arguments.is_empty() {
+            return None;
+        }
+        let collection = self.sorts.get(name)?.instance_of.as_ref()?;
+        Some(Sort::simple(collection.clone()))
+    }
+
+    /// `inj{C, Y}(instance)` at the cell collection's sort `collection_sort` (`Y`, instance sort
+    /// `C`) as the registry row `cell-below-its-collection` reads it at its decided reading
+    /// `one-cell-collection` (kk:t260-cell-collection-subsort): the collection of the one
+    /// instance, `YItem(instance)` for a Set or a List, and for a Map the binding of the
+    /// instance's key to the instance. The key is what the definition's one key equation states
+    /// ([`KeyProjection`]): of an application `cell(a1, ..., an)` of the cell its left side
+    /// reads, the argument `ai` its right side projects. Of any other instance of a Map
+    /// collection (a variable, a function application, another cell), and of every instance where
+    /// the definition has no key equation or several, no key is computed here, and `None` is
+    /// answered, as it is at a sort that is no cell collection's or for an instance of another
+    /// sort: the caller keeps the injection, and leaves its comparison with a collection open.
+    pub(crate) fn one_instance_collection(
+        &self,
+        collection_sort: &Sort,
+        instance: &Term,
+    ) -> Option<Term> {
+        let cell_collection = self.cell_collection(collection_sort)?;
+        if instance.sort() != cell_collection.instance {
+            return None;
+        }
+        match &cell_collection.collection {
+            CollectionMetadata::Set(set) => {
+                Some(Term::set(set.clone(), vec![instance.clone()], None))
+            }
+            CollectionMetadata::List(list) => {
+                Some(Term::list(list.clone(), vec![instance.clone()], None))
+            }
+            CollectionMetadata::Map(map) => {
+                let key = cell_collection.key()?;
+                let TermKind::Application {
+                    symbol, arguments, ..
+                } = instance.kind()
+                else {
+                    return None;
+                };
+                if symbol.name != key.cell {
+                    return None;
+                }
+                let key = arguments.get(key.position)?;
+                if key.sort() != map.key_sort {
+                    return None;
+                }
+                Some(Term::map(
+                    map.clone(),
+                    vec![(key.clone(), instance.clone())],
+                    None,
+                ))
+            }
+        }
+    }
+
+    /// The instance `c` of which `collection`, a term of the cell collection's sort
+    /// `collection_sort`, is the one-instance collection ([`Self::one_instance_collection`]),
+    /// where it is one: a rest-free collection of one element (Set, List) or one binding (Map)
+    /// that the instance builds back.
+    pub(crate) fn sole_instance(&self, collection_sort: &Sort, collection: &Term) -> Option<Term> {
+        let instance = match collection.kind() {
+            TermKind::Set {
+                elements,
+                rest: None,
+                ..
+            } if elements.iter().count() == 1 => elements.iter().next()?.clone(),
+            TermKind::List {
+                heads, rest: None, ..
+            } if heads.iter().count() == 1 => heads.iter().next()?.clone(),
+            TermKind::Map {
+                entries,
+                rest: None,
+                ..
+            } if entries.iter().count() == 1 => entries.iter().next()?.1.clone(),
+            _ => return None,
+        };
+        (self
+            .one_instance_collection(collection_sort, &instance)
+            .as_ref()
+            == Some(collection))
+        .then_some(instance)
+    }
+
+    /// `inj{source, target}(term)` in the one form the registry row `cell-below-its-collection`
+    /// (decided `one-cell-collection`) leaves it, so that a cell's injection and the collection
+    /// of that one cell never coexist:
+    ///
+    /// - at a cell collection's sort `Y` with instance sort `source`, the one-instance collection
+    ///   ([`Self::one_instance_collection`]);
+    /// - at a sort `target` above `Y`, from `Y`'s instance sort `source`, the injection of that
+    ///   collection from `Y`: the written chain `C < Y < target` carries the injection triangle
+    ///   (kk:t399-inj-coherence-convention), so `inj{C, target}(c)` is
+    ///   `inj{Y, target}(inj{C, Y}(c))`, which the reading makes `inj{Y, target}({c})`.
+    ///
+    /// Where the collection is not built (a Map instance whose key no constructor shows), and at
+    /// every other pair of sorts, the injection is [`Term::injection`]'s.
+    pub(crate) fn canonical_injection(&self, source: Sort, target: Sort, term: Term) -> Term {
+        if source != target {
+            if let Some(collection) = self.one_instance_collection(&target, &term) {
+                return collection;
+            }
+            if let Some(collection_sort) = self.instance_collection_sort(&source)
+                && collection_sort != target
+                && matches!(
+                    self.sort_graph.check_subsort(&collection_sort, &target),
+                    Ok(true)
+                )
+                && let Some(collection) = self.one_instance_collection(&collection_sort, &term)
+            {
+                return Term::injection(collection_sort, target, collection);
+            }
+        }
+        Term::injection(source, target, term)
     }
 }
 
@@ -4715,13 +5169,7 @@ fn inhabited_sorts(definition: &BackendDefinition) -> BTreeSet<ClosedSort> {
     let builders = definition
         .symbols
         .values()
-        .filter(|symbol| {
-            symbol.sort_variables.is_empty()
-                && matches!(
-                    symbol.attributes.symbol_type,
-                    SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                )
-        })
+        .filter(|symbol| symbol.sort_variables.is_empty() && !symbol.attributes.owes_definedness())
         .filter_map(|symbol| {
             let result = ClosedSort::new(symbol.result_sort).ok()?;
             let arguments = symbol
@@ -4755,20 +5203,24 @@ fn inhabited_sorts(definition: &BackendDefinition) -> BTreeSet<ClosedSort> {
     }
 }
 
-/// The axioms of `modules` that the load leaves out as compiler errata: each whose form, read in
-/// the whole text `definition` (`errata::matching`, the function the frontend's emission and the
-/// comparison of KORE texts also call), is an erratum the backend excludes.
+/// The sentences of `modules` that the load leaves out as compiler errata: each whose form, read
+/// in the whole text `declarations` indexes, is an erratum (`errata::matching_in`, the function
+/// the frontend's emission and `erratumSentences` also call), so the three leave out the same
+/// sentences.
 ///
-/// That is [`Erratum::T446`] (kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)): the
-/// one-step no-junk sentence at the sort of a `Set` or `Map` cell collection, which K's text does
-/// not state and which every implementation drops by that entry's id, scoped by
-/// kk:t405-hook-attribute [ruling.kore] (5), never silently. It is left out by its form, whoever
-/// wrote the text, before any theory reads it; [`BackendDefinition::left_out_errata`] names each.
+/// An erratum's ruling says the sentence is not in the theory of the K text, so it is in no
+/// theory the load builds: no fact, algebraic or stated, is read from it, and it is classified as
+/// nothing. That holds of [`Erratum::T35`] (kk:t35-set-concat-overlap), whose sentence states
+/// `K K = K` where the concatenation has no value; of [`Erratum::T100`] (kk:t100-ctor-unit),
+/// whose sentence the unit law of its symbol makes false; and of [`Erratum::T446`]
+/// (kk:t446-cell-collection-nojunk-erratum), whose sentence K's text does not state. Each is
+/// left out by its form, whoever wrote the text, and never silently:
+/// [`BackendDefinition::left_out_errata`] names each by the entry that rules it.
 ///
-/// [`Erratum::T35`]'s sentence is not left out here: what the backend does with it is unchanged
-/// (an equation tagged `idem` is dropped by its tag, `rule::algebraic_axiom_roots`).
+/// The declarations are indexed once: T100's shape is every no-confusion axiom's, so a scan per
+/// axiom would read the declarations once for each of them.
 fn left_out_errata(
-    definition: &kore::Definition,
+    declarations: &errata::Declarations<'_>,
     modules: &[&kore::Module],
 ) -> Vec<LeftOutErratum> {
     modules
@@ -4778,14 +5230,8 @@ fn left_out_errata(
                 .sentences
                 .iter()
                 .enumerate()
-                .filter(|(_, sentence)| matches!(sentence, kore::Sentence::Axiom { .. }))
-                .filter_map(|(index, sentence)| {
-                    let erratum = errata::matching(definition, sentence)?;
-                    let excluded = match erratum {
-                        Erratum::T446 => true,
-                        Erratum::T35 => false,
-                    };
-                    excluded.then(|| LeftOutErratum {
+                .filter_map(move |(index, sentence)| {
+                    errata::matching_in(declarations, sentence).map(|erratum| LeftOutErratum {
                         module: Name::from(module.name.as_str()),
                         index,
                         erratum,
@@ -5048,13 +5494,36 @@ fn symbol_attributes(
     symbol_name: &str,
     attributes: &kore::Attributes,
     axiom_facts: AlgebraicAxioms,
+    stated: StatedSymbolFacts,
 ) -> Result<SymbolAttributes, DefinitionError> {
     let constructor =
         attributes.has(KoreAttribute::Constructor) || attributes.has(KoreAttribute::SortInjection);
-    let total = attributes.has(KoreAttribute::Total) || attributes.has(KoreAttribute::Functional);
     let function = attributes.has(KoreAttribute::Function);
-    let evaluated_by_equations = [
-        KoreAttribute::Anywhere,
+    // Exactly one value at every argument is read from `functional{}()` (the reading
+    // functional-axiom, kk:t397-functional-attribute-alone) or from `function{}()` and
+    // `total{}()` together. `total{}()` alone states no more than that an application has at
+    // least one element, or nothing, under its readings; exactly one holds under none, so it
+    // gives no one-value fact here, and with no other role attribute the symbol is plain. This
+    // is the reading states-nothing of the row total-attribute-meaning
+    // (kk:t464-total-attribute-alone), weaker than its default at-least-one (definedness at
+    // every argument), which krust does not take yet (ticket krust-total-alone-at-least-one);
+    // the load records it (`load_readings`, `open_point::TOTAL_ALONE_STATES_NOTHING`).
+    let total = attributes.has(KoreAttribute::Functional)
+        || (function && attributes.has(KoreAttribute::Total));
+    // `anywhere{}()` on a symbol adds no sentence (kk:t490), so it states no fact of it: no
+    // upper bound on its values, and no one value. It makes the symbol computed (its anywhere
+    // rules are equations of it, `SymbolAttributes::is_computed`) but gives it no type: with no
+    // other role attribute the symbol is plain, settled by kk:t490, as a symbol with no
+    // attribute is (a symbol under no axiom is any relation, kk:t490). With `total{}()` and no
+    // `function{}()` it is the `total{}()`-alone case above, as `anywhere{}()` adds nothing
+    // (kk:t490 (6)): plain, under the same states-nothing reading of kk:t464. With
+    // `injective{}()` alone it is plain too, with no injectivity and no one value: the reading
+    // attribute-only of the row injective-attribute-meaning (kk:t493-injective-attribute-alone),
+    // weaker than its default unique-output (the functional pattern, exactly one value at every
+    // argument). The load records it for every injective symbol with no exactly-one-value fact,
+    // a partial function among them (`load_readings`,
+    // `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
+    let evaluated_by_preprocessing = [
         KoreAttribute::Macro,
         KoreAttribute::MacroRec,
         KoreAttribute::Alias,
@@ -5066,12 +5535,24 @@ fn symbol_attributes(
         SymbolType::Constructor
     } else if total {
         SymbolType::Function(FunctionType::Total)
-    } else if function || evaluated_by_equations {
+    } else if function || evaluated_by_preprocessing {
         // A symbol evaluated by its equations without a totality claim is partial:
-        // its applications carry definedness obligations.
+        // its applications carry definedness obligations. A macro or alias with `total{}()`
+        // and no `function{}()` is one: `total{}()` without `function{}()` states nothing
+        // (the reading states-nothing of kk:t464-total-attribute-alone, as above), so a symbol
+        // evaluated by preprocessing is partial.
         SymbolType::Function(FunctionType::Partial)
     } else {
-        return Err(DefinitionError::InvalidSymbolType(symbol_name.to_owned()));
+        // A relation: its applications have a value, one value or a root apart from another
+        // only where a written sentence says so (`stated`). A hook evaluates a computed
+        // symbol, and a plain one is computed only by anywhere rules; the backend runs no hook
+        // of a symbol that is neither.
+        if attributes.has(KoreAttribute::Hook) && !attributes.has(KoreAttribute::Anywhere) {
+            return Err(DefinitionError::HookedSymbolWithoutFunctionRole(
+                symbol_name.to_owned(),
+            ));
+        }
+        SymbolType::Plain
     };
     let mut algebraic = axiom_facts;
     for (attribute, fact) in [
@@ -5123,8 +5604,9 @@ fn symbol_attributes(
     } else {
         smtlib.map(SmtType::Lib)
     };
-    // Every field is named, so a new field of `SymbolAttributes` does not compile here until
-    // the internalizer decides it from the declaration.
+    // Every field is named, so a new declared field of `SymbolAttributes` does not compile here
+    // until the internalizer decides it from the declaration (`cell_collection_instance` is not
+    // declared: `attach_cell_collections` sets it).
     Ok(SymbolDeclaration {
         symbol_type,
         declared_constructor: attributes.has(KoreAttribute::Constructor),
@@ -5143,6 +5625,7 @@ fn symbol_attributes(
         // Both are decided once every sort is known (`attach_collection_metadata`).
         collection: None,
         result_collection: None,
+        stated,
     }
     .into())
 }
@@ -5319,6 +5802,100 @@ fn attach_collection_metadata(
         }
     }
     Ok(())
+}
+
+/// Marks each `SET.Set`, `MAP.Map` or `LIST.List` collection sort whose parts pass
+/// kk:t405-hook-attribute [ruling.kore] (5)'s reader test of a cell collection
+/// (`query::cell_collection_parts`, which reads a `LIST.List` sort's parts as a `SET.Set`
+/// sort's) with its [`CellCollection`], and its instance sort with the collection's sort where
+/// that sort is the instance of no other cell collection. Runs after `attach_collection_metadata`,
+/// whose description of the sort it reuses. At a `MAP.Map` collection the key is read from the
+/// definition's key equation where exactly one function has one
+/// (`query::cell_collection_key_equations`, [`KeyProjection`]).
+fn attach_cell_collections(
+    definition: &kore::Definition,
+    sorts: &mut BTreeMap<Name, SortInfo>,
+    symbols: &mut BTreeMap<Name, Arc<Symbol>>,
+) {
+    let mut marked = Vec::new();
+    for (sort_name, info) in sorts.iter() {
+        let (
+            Some(
+                CollectionSort::Set(names) | CollectionSort::Map(names) | CollectionSort::List(names),
+            ),
+            true,
+        ) = (&info.collection, info.parameters.is_empty())
+        else {
+            continue;
+        };
+        let Some(parts) = k_rust_kore::kore::query::cell_collection_parts(definition, sort_name)
+        else {
+            continue;
+        };
+        if !parts.passes() {
+            continue;
+        }
+        let Some(collection) = symbols
+            .get(&names.element)
+            .and_then(|element| element.attributes.collection.clone())
+        else {
+            continue;
+        };
+        let instance = match &collection {
+            CollectionMetadata::Set(set) => set.element_sort,
+            CollectionMetadata::Map(map) => map.value_sort,
+            CollectionMetadata::List(list) => list.element_sort,
+        };
+        let key_equations =
+            k_rust_kore::kore::query::cell_collection_key_equations(definition, &parts)
+                .iter()
+                .map(|equation| KeyProjection {
+                    function: Name::from(equation.function),
+                    cell: Name::from(equation.cell),
+                    position: equation.position,
+                })
+                .collect();
+        marked.push((
+            sort_name.clone(),
+            CellCollection {
+                instance,
+                collection,
+                key_equations,
+            },
+        ));
+    }
+    let instance_sorts = marked
+        .iter()
+        .map(|(_, cell_collection)| cell_collection.instance)
+        .collect::<BTreeSet<Sort>>();
+    let mut instances: BTreeMap<Name, Vec<Name>> = BTreeMap::new();
+    for (sort_name, cell_collection) in &marked {
+        if let SortNode::Application { name, arguments } = cell_collection.instance.node()
+            && arguments.is_empty()
+        {
+            instances
+                .entry(name.clone())
+                .or_default()
+                .push(sort_name.clone());
+        }
+    }
+    for (sort_name, cell_collection) in marked {
+        if let Some(info) = sorts.get_mut(&sort_name) {
+            info.cell_collection = Some(cell_collection);
+        }
+    }
+    for (instance, collections) in instances {
+        if let ([collection], Some(info)) = (collections.as_slice(), sorts.get_mut(&instance)) {
+            info.instance_of = Some(collection.clone());
+        }
+    }
+    // Before any term is built from these symbols: a kept injection of an instance is not
+    // constructor-like (`SymbolAttributes::cell_collection_instance`).
+    for symbol in symbols.values_mut() {
+        if instance_sorts.contains(&symbol.result_sort) {
+            Arc::make_mut(symbol).attributes.cell_collection_instance = true;
+        }
+    }
 }
 
 /// Rejects an element, key or value sort with a sort variable: the collection sort has no sort
@@ -6002,19 +6579,11 @@ mod tests {
                 "",
                 HeadRole::Function {
                     declared: true,
-                    injective: false,
                     refutable_arguments: false,
                 },
             ),
-            (
-                "functional{}(), injective{}()",
-                "",
-                HeadRole::Function {
-                    declared: false,
-                    injective: true,
-                    refutable_arguments: true,
-                },
-            ),
+            // `injective` adds nothing to `functional` (kk:t493 unique-output).
+            ("functional{}(), injective{}()", "", HeadRole::Uninterpreted),
             ("functional{}()", "", HeadRole::Uninterpreted),
         ] {
             let definition = algebraic_symbol_definition(attributes, axiom)
@@ -6494,29 +7063,115 @@ mod tests {
         definition
     }
 
+    /// The refusal of a whole text at `M` that breaks a condition of validity: the violation,
+    /// whichever of the load's own checks met the text first.
+    fn whole_text_violation(
+        definition: &kore::Definition,
+    ) -> k_rust_kore::kore::validity::Violation {
+        match BackendDefinition::internalize(definition, "M") {
+            Err(DefinitionError::Invalid(violation)) => *violation,
+            other => panic!("the text is refused as invalid: {:?}", other.err()),
+        }
+    }
+
+    /// `definition`'s last axiom, sent instead as the RPC `add-module` `added` extending
+    /// `definition` without it. That load keeps the load's own error beside the extended text's
+    /// violation, so it shows which of the load's checks refuses the axiom. `definition` without
+    /// the axiom loads (the contrast).
+    fn added_axiom_refusal(
+        mut definition: kore::Definition,
+        added: &str,
+    ) -> (DefinitionError, k_rust_kore::kore::validity::Violation) {
+        let axiom = definition.modules[0]
+            .sentences
+            .pop()
+            .expect("the fixture ends with the axiom");
+        assert!(matches!(axiom, kore::Sentence::Axiom { .. }), "{axiom:?}");
+        BackendDefinition::internalize(&definition, "M").expect("M without the axiom loads");
+        let mut session = crate::session::BackendSession::new(definition, "M");
+        let module = k_rust_kore::kore::parser::parse_module(added).expect("module should parse");
+        match session.add_module(added, module, false) {
+            Err(crate::session::SessionError::InvalidText { error, violation }) => {
+                (*error, *violation)
+            }
+            other => panic!("the added module is refused with the load's error: {other:?}"),
+        }
+    }
+
+    /// An ignored (algebraic) axiom applying an undeclared symbol makes the text invalid
+    /// (pattern 3), and a whole-text load is refused with that violation. Sent as an added
+    /// module, whose load keeps its own error, the same axiom reaches the verification of
+    /// ignored axioms, which refuses the undeclared head.
     #[test]
     fn reference_rejects_undeclared_symbols_in_ignored_axioms() {
-        let error =
-            BackendDefinition::internalize(&algebraic_verification_fixture("undef", &["c"]), "M")
-                .expect_err("ignored axioms must be verified");
+        use k_rust_kore::kore::validity::Condition;
+        let definition = algebraic_verification_fixture("undef", &["c"]);
+        let violation = whole_text_violation(&definition);
+        assert_eq!(violation.condition, Condition::UndeclaredHead);
+        assert_eq!(violation.condition.entry(), "kk:t417-undeclared-use");
+        assert_eq!(
+            (violation.module.as_str(), violation.sentence),
+            ("M", Some(7))
+        );
+        assert!(
+            violation.message.contains("g is not declared"),
+            "{violation:?}"
+        );
+
+        let (error, violation) = added_axiom_refusal(
+            definition,
+            r"module ADDED
+                import M []
+                axiom{} \equals{SortA{}, SortA{}}(g{}(), c{}()) [assoc{}()]
+            endmodule []",
+        );
+        assert!(
+            matches!(error, DefinitionError::Verification(_)),
+            "{error:?}"
+        );
         assert!(
             format!("{error}").contains("Head 'g' not defined."),
             "{error}"
         );
+        assert_eq!(violation.condition, Condition::UndeclaredHead);
     }
 
+    /// An ignored (algebraic) axiom applying a symbol to too few arguments makes the text invalid
+    /// (pattern 1b), and a whole-text load is refused with that violation. Sent as an added
+    /// module, whose load keeps its own error, the same axiom reaches the verification of
+    /// ignored axioms, which refuses the arity.
     #[test]
     fn reference_rejects_arity_errors_in_ignored_axioms() {
-        let error = BackendDefinition::internalize(
-            &algebraic_verification_fixture("arity", &["c", "d"]),
-            "M",
-        )
-        .expect_err("ignored axioms must have their application arity verified");
+        use k_rust_kore::kore::validity::Condition;
+        let definition = algebraic_verification_fixture("arity", &["c", "d"]);
+        let violation = whole_text_violation(&definition);
+        assert_eq!(violation.condition, Condition::ArgumentCount);
+        assert_eq!(
+            violation.condition.entry(),
+            "kk:t412-ill-sorted-application"
+        );
+        assert_eq!(
+            (violation.module.as_str(), violation.sentence),
+            ("M", Some(3))
+        );
+
+        let (error, violation) = added_axiom_refusal(
+            definition,
+            r"module ADDED
+                import M []
+                axiom{} \equals{SortA{}, SortA{}}(d{}(), c{}()) [assoc{}()]
+            endmodule []",
+        );
+        assert!(
+            matches!(error, DefinitionError::Verification(_)),
+            "{error:?}"
+        );
         assert!(
             format!("{error}")
                 .contains("Expected 1 operands, but got 0. (kk:t412-ill-sorted-application)"),
             "{error}"
         );
+        assert_eq!(violation.condition, Condition::ArgumentCount);
     }
 
     #[test]
@@ -7236,24 +7891,26 @@ mod tests {
     fn preserves_injective_symbol_metadata() {
         let definition = definition();
 
-        assert_eq!(
-            definition.symbols["injectiveFunction"]
+        // The declaration keeps `injective` as written, and the role does not read it (kk:t493
+        // unique-output): it is that of `item`, a declared function without the attribute.
+        let injective = &definition.symbols["injectiveFunction"].attributes;
+        assert!(injective.declaration().injective);
+        assert!(
+            !definition.symbols["item"]
                 .attributes
-                .head_role(),
+                .declaration()
+                .injective
+        );
+        assert_eq!(
+            injective.head_role(),
             HeadRole::Function {
                 declared: true,
-                injective: true,
                 refutable_arguments: true
             }
         );
-        // Negative control: a declared function without `injective` stays non-injective.
         assert_eq!(
             definition.symbols["item"].attributes.head_role(),
-            HeadRole::Function {
-                declared: true,
-                injective: false,
-                refutable_arguments: true
-            }
+            injective.head_role()
         );
         assert_eq!(
             definition.symbols["wrap"].attributes.head_role(),
@@ -7335,8 +7992,14 @@ mod tests {
         ));
     }
 
+    /// Two modules importing each other: the first imports a later module, which breaks the import
+    /// order (definition 6a), so a whole-text load is refused with that violation. A module sent
+    /// as an RPC `add-module` to a session over that text, whose load keeps its own error, reaches
+    /// the load's cycle check through its import, which names the cycle's path. The same two
+    /// modules in import order load (the contrast).
     #[test]
     fn rejects_import_cycles_with_the_cycle_path() {
+        use k_rust_kore::kore::validity::Condition;
         let syntax = parse_definition(indoc! {"
             []
             module A
@@ -7348,10 +8011,45 @@ mod tests {
         "})
         .expect("definition should parse");
 
+        let Err(DefinitionError::Invalid(violation)) = BackendDefinition::internalize(&syntax, "A")
+        else {
+            panic!("the text is refused as invalid");
+        };
+        assert_eq!(violation.condition, Condition::ImportNotEarlier);
+        assert_eq!(violation.condition.entry(), "kk:t415-import-order");
         assert_eq!(
-            BackendDefinition::internalize(&syntax, "A").unwrap_err(),
+            (
+                violation.module.as_str(),
+                violation.module_position,
+                violation.sentence
+            ),
+            ("A", 0, Some(0))
+        );
+
+        let added = "module ADDED import A [] endmodule []";
+        let mut session = crate::session::BackendSession::new(syntax, "A");
+        let module = k_rust_kore::kore::parser::parse_module(added).expect("module should parse");
+        let Err(crate::session::SessionError::InvalidText { error, violation }) =
+            session.add_module(added, module, false)
+        else {
+            panic!("the added module is refused with the load's error");
+        };
+        assert_eq!(
+            *error,
             DefinitionError::ImportCycle(vec!["A".into(), "B".into(), "A".into()])
         );
+        assert_eq!(violation.condition, Condition::ImportNotEarlier);
+
+        let ordered = parse_definition(indoc! {"
+            []
+            module B
+            endmodule []
+            module A
+                import B []
+            endmodule []
+        "})
+        .expect("definition should parse");
+        BackendDefinition::internalize(&ordered, "A").expect("modules in import order load");
     }
 
     #[test]

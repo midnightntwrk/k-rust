@@ -9,9 +9,9 @@ use super::*;
 /// difference, request_sha256, identity_sha256}`. `reason` is a `not-compared` verdict's reason
 /// (never a `could-not-apply` verdict's, the implementation's words, nor a rejection's
 /// `message`); `difference` is a `different` verdict's first difference as canonical JSON, a
-/// text that is a function of the difference, but for a snapshot view's, which holds the
-/// snapshot's content and the observed value and is never recorded (null); `identity_sha256` is null for an implementation
-/// that declares no `identity`. An `agree-up-to` verdict's row also has `horizon`, its horizon as
+/// text that is a function of the difference without its `readings` ([`without_readings`]), but
+/// for a snapshot view's, which holds the snapshot's content and the observed value and is never
+/// recorded (null); `identity_sha256` is null for an implementation that declares no `identity`. An `agree-up-to` verdict's row also has `horizon`, its horizon as
 /// canonical JSON, and an entry whose rejections were compared and agree has `refused`, the
 /// answer's refusal as canonical JSON; no other row has either key. A metric view's row holds its
 /// verdict alone (never its value, baseline or change), and a host-dependent metric's view has
@@ -50,7 +50,7 @@ pub fn verdict_rows(document: &Value) -> Vec<Value> {
                 {
                     Value::Null
                 } else {
-                    json!(canonical_json(&view["difference"]))
+                    json!(canonical_json(&without_readings(&view["difference"])))
                 };
                 let name_of_view = view["view"].as_str().unwrap_or_default();
                 let mut verdict = json!({
@@ -76,6 +76,20 @@ pub fn verdict_rows(document: &Value) -> Vec<Value> {
         }
     }
     verdicts
+}
+
+/// `difference`, a difference document, without the `readings` [`with_readings`] gives it: what a
+/// lock records of a difference. The readings decide no verdict; they say what each side's answer
+/// rests on. A record holds what the comparison decided, so an answer whose readings alone change
+/// (an implementation that comes to list a reading it took all along) leaves its row, and the
+/// section's bytes, as they were, and `--locked` passes. Readings in the record would make every
+/// such change a stale lock with no verdict moved.
+fn without_readings(difference: &Value) -> Value {
+    let mut difference = difference.clone();
+    if let Value::Object(object) = &mut difference {
+        object.remove("readings");
+    }
+    difference
 }
 
 /// `document` with its `verdicts` ([`verdict_rows`]) as the `[compare]` section of `lock` is

@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c85-kplain-apart-unstated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S; constants a and b of S, neither carrying an attribute; their one-value axioms
+#   \exists{R}(Val, \equals(Val, a)) and the same of b; and the rewrite axiom b => a. Nothing else is
+#   written; in particular no sentence states whether a and b are one element or two.
+#   The step at a. a is one element (its axiom). Whether b's rule applies at a's element is whether that
+#   element is b's (kk:t02-step-successors [ruling.kore] (1) and (2)): a and b are each one element, so
+#   it applies exactly where they are one element. That is the apart fact of a and b, and it is the one
+#   fact this step needs that the text does not write: the start's one value and the result a's one value
+#   are written. a and b are written differently, which states nothing.
+#   The fact is silent. Neither a nor b carries constructor{}(), so kk:t396-ctor-attribute-alone's point
+#   is not met; no reading of an entry states it. In a model where a and b are apart, a is final and the
+#   end is the finals a; in one where they are one element, a steps to a, endlessly, and the end is no
+#   final at all (kk:t06-final-configuration). kk:t423-unstated-fact-conditional-end rules the end: one
+#   finals list whose patterns carry the missing apart fact as a condition, the same in every model; its
+#   normal form is not ruled (../SCHEMA.md 2.3, "The patterns").
+#   The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer to t423's conditioned end (README.md,
+#   "The step", Matching, "apart"). Writing \not(\and(a, b)) would make the end the finals a.
+
+[inputs]
+DEF = { "$file" = "c85-kplain-apart-unstated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C85-KPLAIN-APART-UNSTATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]

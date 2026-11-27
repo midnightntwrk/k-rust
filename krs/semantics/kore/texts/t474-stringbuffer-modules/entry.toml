@@ -1,0 +1,95 @@
+id = "t474-stringbuffer-modules"
+kind = "text"
+family = "strings"
+subject = '''StringBuffer's two modules, STRING-BUFFER-IN-K (`symbolic`, rules over String) and STRING-BUFFER-HOOKED (`concrete`, hook(BUFFER.StringBuffer), BUFFER.empty, BUFFER.concat, BUFFER.toString, .StringBuffer also `impure`): what K's text states of the operations' values in a text holding either, here StringBuffer2String(.StringBuffer), StringBuffer2String((.StringBuffer +String "a") +String "b"), two occurrences of .StringBuffer, and the buffers .StringBuffer +String "ab" and (.StringBuffer +String "a") +String "b". The paragraph describes one sort by its content, axiomatized by the module over String, and the hooked operations as an implementation of string concatenation.'''
+rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1972-1975 (K 7.1.337)", quote = 'syntax StringBuffer [hook(BUFFER.StringBuffer)] syntax StringBuffer ::= ".StringBuffer" [function, total, hook(BUFFER.empty), impure] syntax StringBuffer ::= StringBuffer "+String" String [function, total, hook(BUFFER.concat), avoid] syntax String ::= StringBuffer2String ( StringBuffer ) [function, total, hook(BUFFER.toString)]' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["BUFFER.StringBuffer", "BUFFER.empty", "BUFFER.concat", "BUFFER.toString"]
+statement = '''In a text holding either module, StringBuffer2String of a buffer built from .StringBuffer by appending strings is their concatenation: StringBuffer2String(.StringBuffer) = "" and StringBuffer2String((.StringBuffer +String "a") +String "b") = "ab". The paragraph on the sort (domains.md:1938-1951) describes the three operations by the buffer's content, and STRING-BUFFER-IN-K's rules give the same values. Each production is function and total, so .StringBuffer is one element at every occurrence; the `impure` on STRING-BUFFER-HOOKED's .StringBuffer is described by no sentence and states nothing. The paragraph gives the sort axiomatically by the module over String, and the hooked operations as an implementation of string concatenation, so in either module a buffer is determined by its content: .StringBuffer +String "ab" and (.StringBuffer +String "a") +String "b" are one element. That step is the most open to reversal (reason (3)); reversed, in a text holding STRING-BUFFER-HOOKED only that identity becomes unstated. Which module a definition holds the module attributes select by the kind of implementation it is built for; a KORE text means the sentences it holds.'''
+points = [
+  { at = 'StringBuffer2String(.StringBuffer), StringBuffer2String((.StringBuffer +String "a") +String "b")', value = '"", "ab"' },
+  { at = ".StringBuffer at two occurrences", value = "one element" },
+  { at = '.StringBuffer +String "ab", (.StringBuffer +String "a") +String "b"', value = "one element" },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+What is stated.
+(1) The two modules. STRING-BUFFER-IN-K, with the module attribute `symbolic`, declares .StringBuffer, StringBuffer +String String and StringBuffer2String(StringBuffer), each function and total, makes String a subsort of StringBuffer (1960), and has three rules: .StringBuffer is "", SB +String S at a String SB is the String concatenation of SB and S, and StringBuffer2String(S) at a String S is S (1954-1966). STRING-BUFFER-HOOKED, with the module attribute `concrete`, declares the sort with hook(BUFFER.StringBuffer) and the same three productions, each function and total, with hook(BUFFER.empty), hook(BUFFER.concat) and hook(BUFFER.toString), and .StringBuffer also `impure`; it writes no subsort and no rule (1968-1976). STRING-BUFFER imports both (1978-1981). The manual's attribute index says that a module marked `concrete` is to be included only in concrete implementations, and one marked `symbolic` only in symbolic ones (manual:3098-3099). So K's text selects which of the two modules a definition holds by the kind of implementation it is built for. A KORE text holds the sentences it holds, whichever tool wrote it, and this entry states what each module's sentences give.
+(2) The operations, by the prose. The paragraph (1938-1951) names one sort, "the `StringBuffer` sort", and three operations, and describes each by the buffer's content: .StringBuffer "creates a new `StringBuffer` with current content equal to the empty string"; +String "takes a `StringBuffer` and a `String` and appends the `String` to the end of the `StringBuffer`"; StringBuffer2String "converts a `StringBuffer` to a `String`", copying "the string", the buffer's content, so that later changes to the buffer do not change the result. So StringBuffer2String of a buffer built from .StringBuffer by appending s1, ..., sn in turn is the concatenation of s1, ..., sn: StringBuffer2String(.StringBuffer) = "", and StringBuffer2String((.StringBuffer +String "a") +String "b") = "ab", "a" and then "b" appended. The paragraph speaks of the sort before either module, so it describes the operations of both. In a text holding STRING-BUFFER-HOOKED the hook attribute gives each production that operation (kk:t405-hook-attribute A). In one holding STRING-BUFFER-IN-K the rules give the same values: .StringBuffer is "", "" +String "a" is "a", "a" +String "b" is "ab", and StringBuffer2String("ab") is "ab".
+What the paragraph states of the sort.
+(3) One sort, axiomatized; the step most open to reversal. Of the sort the paragraph says that "Axiomatically" it is given below by the module over "the `String` module", the one marked `symbolic`, and that on concrete implementations "it provides an efficient implementation of string concatenation" (1941-1943). These are two accounts of one sort. The axioms make a buffer the String that is its content (the subsort and the rules of (1)); the other account names its operation, string concatenation, and adds efficiency, which is no value. So in a text holding STRING-BUFFER-HOOKED the hooked operations are STRING-BUFFER-IN-K's: a buffer is determined by its content, and two buffers of one content are one element, .StringBuffer +String "ab" and (.StringBuffer +String "a") +String "b" among them, in either module. The paragraph's "efficient mutable representation" and its "new" buffer describe runs, which give the theory no second element ((4)).
+  Considered and rejected: the implementation scope. On it, the "Axiomatically" sentence says only how symbolic implementations compute, and the other says only that concrete ones are efficient; in a text holding STRING-BUFFER-HOOKED no sentence would then say which element a buffer is beyond its content: each application one element ((4)), StringBuffer2String's values as in (2), and whether two buffers of one content are one element unstated, with no reading. It is rejected: "of string concatenation" names the operation the hooked productions implement, the one the axioms state, and "Axiomatically" says that the module gives the sort's axioms. The paragraph introduces one sort, "such a sort, the `StringBuffer` sort", and the two sentences say how that one sort is given in each kind of implementation; the words that restrict the first to symbolic implementations say where the axioms are carried out, and do not make the sort of the other a different one. A sentence that says how a sort is axiomatized describes the sort. This is the step most open to reversal. Reversed, only the identity of buffers of one content in a text holding STRING-BUFFER-HOOKED changes, from one element to unstated, and the entry stays settled: each application is one value either way, and StringBuffer2String's values stand.
+(4) Totality, and `impure`. Each of the six productions is function and total: exactly one value at every argument (manual:546-551; kk:t296-total-silent-hook (1)). So .StringBuffer, a constant, denotes one element in each module, the same at every occurrence. In STRING-BUFFER-HOOKED .StringBuffer also carries `impure` (1973). No sentence read for this entry describes that attribute: neither the manual's attribute index nor its internal attribute index (manual:3024-3123) lists it, and the String Buffers section writes it with no word on it. So the use is recorded, it states no value and does not lift the one-value fact, and no reading is added for it. That .StringBuffer "creates a new" buffer says what a run does; with the constant's one value it gives the theory no second element.
+(5) Not ruled here. A text holding both modules' declarations, which neither index sentence selects. Which sentences kompile writes for either kind of implementation: no kompiled text of the library module was read for this entry. The KORE sort that writes StringBuffer, and kk:t405-hook-attribute [ruling.kore] (2)'s test at BUFFER's hooks: the entry states the operations at the K sorts and has no [ruling.kore]. In STRING-BUFFER-IN-K a String is a StringBuffer (1960); STRING-BUFFER-HOOKED writes no such subsort, and this entry states nothing further of that difference.
+(6) Coverage. Read: domains.md 1930-1984 (the String Buffers section whole); manual 3024-3125 (both attribute indexes). Located by file name only, over docs/, the builtin directory and the tutorial: StringBuffer in domains.md alone. "No sentence" in (4) is of the text read.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1938-1951 (K 7.1.337)"
+quote = '''It is a well known fact that repeated string concatenations are quadratic
+in performance whereas use of an efficient mutable representation of arrays
+can yield linear performance. We thus provide such a sort, the `StringBuffer`
+sort. Axiomatically, it is implemented below on symbolic backends using the
+`String` module. However, on concrete backends it provides an efficient
+implementation of string concatenation. There are three operations:
+
+* `.StringBuffer` creates a new `StringBuffer` with current content equal
+  to the empty string.
+* `+String` takes a `StringBuffer` and a `String` and appends the `String` to
+  the end of the `StringBuffer`
+* `StringBuffer2String` converts a `StringBuffer` to a `String`. This operation
+  copies the string so that subsequent modifications to the `StringBuffer`
+  will not change the value of the `String` returned by this function.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1954-1966 (K 7.1.337)"
+quote = '''module STRING-BUFFER-IN-K [symbolic]
+  imports private BASIC-K
+  imports STRING
+
+  syntax StringBuffer ::= ".StringBuffer" [function, total]
+  syntax StringBuffer ::= StringBuffer "+String" String [function, total, avoid]
+  syntax StringBuffer ::= String
+  syntax String ::= StringBuffer2String ( StringBuffer ) [function, total]
+
+  rule {SB:String +String S:String}::StringBuffer => (SB +String S)::String
+  rule .StringBuffer => ""
+  rule StringBuffer2String(S:String) => S
+endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1968-1981 (K 7.1.337)"
+quote = '''module STRING-BUFFER-HOOKED [concrete]
+  imports private BASIC-K
+  imports STRING
+
+  syntax StringBuffer [hook(BUFFER.StringBuffer)]
+  syntax StringBuffer ::= ".StringBuffer" [function, total, hook(BUFFER.empty), impure]
+  syntax StringBuffer ::= StringBuffer "+String" String [function, total, hook(BUFFER.concat), avoid]
+  syntax String ::= StringBuffer2String ( StringBuffer ) [function, total, hook(BUFFER.toString)]
+endmodule
+
+module STRING-BUFFER
+  imports STRING-BUFFER-HOOKED
+  imports STRING-BUFFER-IN-K
+endmodule'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3098-3099 (K 7.1.337)"
+quote = '''| `concrete`             | mod   | all     | Specify that this module should only be included in concrete backends (LLVM backend).                                                           |
+| `symbolic`             | mod   | all     | Specify that this module should only be included in symbolic backends (Haskell backend).                                                        |'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."

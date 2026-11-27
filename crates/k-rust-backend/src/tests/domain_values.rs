@@ -12,7 +12,7 @@ use crate::{
     },
     definition::BackendDefinition,
     evaluation::{EvaluationMode, with_evaluation},
-    term::{FunctionType, Sort, SymbolType, Term, TermKind},
+    term::{Sort, Term, TermKind},
 };
 
 /// String-to-token functions at a sort hooked `INT.Int` under its own name, at machine-integer
@@ -979,7 +979,7 @@ fn evaluate_declared_agrees_with_the_entry() {
                 panic!("{pattern} is no application");
             };
             let hook = symbol.attributes.hook.as_deref().unwrap();
-            let total = symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total);
+            let total = symbol.attributes.is_total_function();
             for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
                 let entry =
                     with_evaluation(mode, || evaluate_in_definition(&application, &definition))

@@ -27,6 +27,10 @@ K=$(cd "$(dirname "$0")/.." && pwd); cd "$K"
 test/closure.sh || exit $?
 F=${1:-test/Guards.lean}
 [ -f "$F" ] || { echo "guards: no file $F"; exit 2; }
+# These companions belong to the test target. A standalone guard run may have only the library built.
+guards=(KcoreTests.ModelUndefRhsWitness KcoreTests.ModelPrioTextWitness)
+lake build --no-build "${guards[@]/#/+}" >/dev/null 2>&1 || test/lake-serial.sh "${guards[@]}" || exit 1
+
 out=$(mktemp); trap 'rm -f "$out"' EXIT
 fail=0
 

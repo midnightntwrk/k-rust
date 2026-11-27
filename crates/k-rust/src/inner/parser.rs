@@ -153,7 +153,8 @@ use self::program_text::program_text_sort;
 pub(crate) use self::scanner::DEFAULT_LAYOUT;
 pub(super) use self::scanner::Scanner;
 pub(crate) use self::scanner::TokenRegex;
-use self::scanner::{Item, Layout, ScanCacheEntry, ScanWinner};
+use self::scanner::{Item, Layout, ScanCacheEntry, ScanWinner, TokenLexing};
+use k_rust_backend::open_point::ParameterReading;
 
 /// The name under which sort inference treats a leaf as a variable: a `#KVariable` token, or a
 /// `KConfigVar` token such as `$PGM`. A configuration variable stands for the value supplied for
@@ -1050,6 +1051,94 @@ pub struct LexingHalt {
     pub span: Option<TermSpan>,
     pub reason: HaltReason,
 }
+
+/// What the walk of a text's token stream before its parse finds
+/// ([`Grammar::lexing_walk`]): the first token at which lexing stops, or the readings of
+/// registry rows the lexing of the stream took.
+#[derive(Debug, Default)]
+struct LexingWalk {
+    halt: Option<LexingHalt>,
+    /// Whether a token is a literal token production's literal that a regex at its own
+    /// precedence matches at its whole length, taken by literal-first
+    /// ([`scanner::TokenLexing::LiteralFirstTie`]).
+    literal_first_tie: bool,
+    /// The literals of the stream whose stop the parse's outcome decides
+    /// ([`scanner::TokenLexing::DecidedByParse`]), one entry per literal, in the order of their
+    /// first tokens.
+    decided_by_parse: Vec<DecidedByParse>,
+}
+
+/// A literal of a token stream whose stop the parse's outcome decides
+/// ([`LexingWalk::halt_after_parse`]).
+#[derive(Debug)]
+struct DecidedByParse {
+    /// The stop at the literal's first token of the stream.
+    halt: LexingHalt,
+    /// The one sort whose productions give the literal the highest of its precedences.
+    top_sort: Sort,
+}
+
+impl LexingWalk {
+    /// Where lexing stops, given the parse's outcome `parsed`, at a literal whose stop the walk
+    /// left to it ([`scanner::TokenLexing::DecidedByParse`]); `None` where every reading of
+    /// `kk:t430-literal-two-prec` gives that outcome.
+    ///
+    /// The literals in question are written only by token productions that write `prec`, one
+    /// sort holds their highest precedence, and no regex matches their tokens, so the readings
+    /// of the entry differ only in which productions may take a token of the literal: under
+    /// one-terminal any production that writes it, which is how the scanner reads it, and under
+    /// per-production only the top sort's, the highest precedence being tried first. So the
+    /// parses per-production admits are exactly the parse's own in which every token of the
+    /// literal is a token of the top sort, and a stop is taken exactly where the readings give
+    /// different answers or the parse cannot tell that they do not:
+    /// - a term: per-production admits it when every token of each such literal in it has the
+    ///   top sort, and then it is that reading's only parse too, so no stop; when one has another
+    ///   sort per-production admits none of the parse's terms, and refuses the program, which
+    ///   one-terminal parses: the stop, at that literal's first token;
+    /// - no parse ([`ParseError::NoParse`]): per-production's parses are among the parse's, of
+    ///   which there are none, so both readings refuse the program, and the failure is returned
+    ///   as the diagnostic of the scanner's parse;
+    /// - an ambiguity, or any other failure, may rest on readings that per-production does not
+    ///   admit (a smaller set of parses may be one term, or fail otherwise), and the parse does
+    ///   not show whether it does: the stop, at the stream's first such token.
+    fn halt_after_parse(&self, parsed: &Result<Term, ParseError>) -> Option<LexingHalt> {
+        let first = self.decided_by_parse.first()?;
+        match parsed {
+            Ok(term) => {
+                let mut off_top = None;
+                term.visit_preorder(&mut |subterm| {
+                    if off_top.is_none()
+                        && let Term::Token { token, sort } = subterm
+                    {
+                        off_top = self.decided_by_parse.iter().find(|literal| {
+                            literal.halt.token == *token && literal.top_sort != *sort
+                        });
+                    }
+                });
+                off_top.map(|literal| literal.halt.clone())
+            }
+            Err(ParseError::NoParse { .. }) => None,
+            Err(_) => Some(first.halt.clone()),
+        }
+    }
+
+    /// The readings the parse's answer rests on, whether it succeeds or fails: the token
+    /// stream it reads is literal-first's, and under the row's other reading, prec-order, the
+    /// lexer may give the regex's token instead, so a success and a failure alike may differ.
+    fn readings(&self) -> Vec<ParameterReading> {
+        if self.literal_first_tie {
+            vec![ParameterReading {
+                parameter: k_rust_backend::registry_rows::LITERAL_EQUAL_PREC_REGEX,
+                reading: LITERAL_FIRST,
+            }]
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+/// The reading of the registry row `literal-equal-prec-regex` krust takes, its decided default.
+pub const LITERAL_FIRST: &str = "literal-first";
 
 /// Why lexing stopped at a token ([`LexingHalt`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -2018,7 +2107,7 @@ pub struct Grammar {
     placeholders: BTreeMap<Sort, Placeholder>,
     productive_unary_cycles: BTreeSet<usize>,
     role: ParserRole,
-    /// The view in which lexing this grammar's texts may halt ([`Grammar::lexing_halt`]), or
+    /// The view in which lexing this grammar's texts may halt ([`Grammar::lexing_walk`]), or
     /// `None` where it never does.
     halt_view: Option<LexingView>,
     /// The sorts whose regex lexemes the view may not hold, which no halt rests on
@@ -2286,7 +2375,7 @@ impl Grammar {
     }
 
     /// Parse a rule-like sentence's contents. `halts` is whether lexing may halt in it
-    /// ([`Self::lexing_halt`]): the rules, contexts and claims K's text gives the rule view
+    /// ([`Self::lexing_walk`]): the rules, contexts and claims K's text gives the rule view
     /// (`kk:t437-lexemes-in-rule-view`), not a context alias, whose parse that ruling leaves out.
     pub(crate) fn parse_with_context(
         &self,
@@ -2341,6 +2430,44 @@ impl Grammar {
         diagnostic_provenance: bool,
         halts: bool,
     ) -> Result<Term, ParseError> {
+        self.parse_recording_with_context(
+            start,
+            input,
+            is_anywhere,
+            source,
+            base_offset,
+            diagnostic_provenance,
+            halts,
+        )
+        .0
+    }
+
+    /// [`Self::parse_with_provenance`], with the readings of registry rows the parse's answer
+    /// rests on ([`LexingWalk::readings`]), recorded whether it succeeds or fails.
+    pub(crate) fn parse_recording_with_provenance(
+        &self,
+        start: &Sort,
+        input: &str,
+        source: SourceId,
+        base_offset: usize,
+    ) -> (Result<Term, ParseError>, Vec<ParameterReading>) {
+        self.parse_recording_with_context(start, input, false, source, base_offset, true, true)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each flag of the parse context is its caller's own"
+    )]
+    fn parse_recording_with_context(
+        &self,
+        start: &Sort,
+        input: &str,
+        is_anywhere: bool,
+        source: SourceId,
+        base_offset: usize,
+        diagnostic_provenance: bool,
+        halts: bool,
+    ) -> (Result<Term, ParseError>, Vec<ParameterReading>) {
         let context = ParseContext {
             is_anywhere,
             provenance: ParseProvenance {
@@ -2350,10 +2477,10 @@ impl Grammar {
             diagnostic_provenance,
             diagnostic_work: DiagnosticWork::from_environment(),
         };
-        if halts && let Some(halt) = self.lexing_halt(input, context) {
-            return Err(ParseError::LexingHalt(Box::new(halt)));
+        if !halts {
+            return (self.parse_in_context(start, input, context), Vec::new());
         }
-        self.parse_in_context(start, input, context)
+        self.parse_walked(start, input, context)
     }
 
     /// Parse `input` from the sort `start` denotes, with the diagnostic of a failure limited to
@@ -2364,6 +2491,18 @@ impl Grammar {
         input: &str,
         diagnostic_work: DiagnosticWork,
     ) -> Result<Term, ParseError> {
+        self.parse_recording_with_diagnostic_work(start, input, diagnostic_work)
+            .0
+    }
+
+    /// [`Self::parse_with_diagnostic_work`], with the readings of registry rows the parse's
+    /// answer rests on ([`LexingWalk::readings`]), recorded whether it succeeds or fails.
+    pub(crate) fn parse_recording_with_diagnostic_work(
+        &self,
+        start: &Sort,
+        input: &str,
+        diagnostic_work: DiagnosticWork,
+    ) -> (Result<Term, ParseError>, Vec<ParameterReading>) {
         let context = ParseContext {
             is_anywhere: false,
             provenance: ParseProvenance {
@@ -2373,10 +2512,27 @@ impl Grammar {
             diagnostic_provenance: false,
             diagnostic_work,
         };
-        if let Some(halt) = self.lexing_halt(input, context) {
-            return Err(ParseError::LexingHalt(Box::new(halt)));
+        self.parse_walked(start, input, context)
+    }
+
+    /// A parse of `input` after the walk of its token stream ([`Self::lexing_walk`]): the walk's
+    /// halt, or the parse, with the readings the walk found the answer rests on.
+    fn parse_walked(
+        &self,
+        start: &Sort,
+        input: &str,
+        context: ParseContext,
+    ) -> (Result<Term, ParseError>, Vec<ParameterReading>) {
+        let walk = self.lexing_walk(input, context);
+        if let Some(halt) = walk.halt {
+            return (Err(ParseError::LexingHalt(Box::new(halt))), Vec::new());
         }
-        self.parse_in_context(start, input, context)
+        let readings = walk.readings();
+        let parsed = self.parse_in_context(start, input, context);
+        if let Some(halt) = walk.halt_after_parse(&parsed) {
+            return (Err(ParseError::LexingHalt(Box::new(halt))), Vec::new());
+        }
+        (parsed, readings)
     }
 
     /// A parse: one filtered attempt and, when it fails, the diagnostic of the failure, within
@@ -2457,17 +2613,29 @@ impl Grammar {
     /// point, even where the sort the parse expects there would make each reading lex it alike
     /// (refusing only where the expected sorts distinguish the readings is a later refinement,
     /// follow-up ticket `krust-literal-open-precise`).
-    fn lexing_halt(&self, input: &str, context: ParseContext) -> Option<LexingHalt> {
-        let view = self.halt_view?;
+    ///
+    /// A token the walk lexes by a decided reading's default, a literal token production's
+    /// literal level with a regex in a program view ([`TokenLexing::LiteralFirstTie`]), is no
+    /// halt; the walk notes it, and the parse records the reading ([`LexingWalk::readings`]).
+    /// A token of a literal that two token productions give two precedences, where the walk
+    /// cannot tell the readings apart but the parse's outcome can
+    /// ([`TokenLexing::DecidedByParse`]), is no halt of the walk either: the walk notes it, and
+    /// the stop is taken after the parse only where the readings' answers differ
+    /// ([`LexingWalk::halt_after_parse`]).
+    fn lexing_walk(&self, input: &str, context: ParseContext) -> LexingWalk {
+        let mut walk = LexingWalk::default();
+        let Some(view) = self.halt_view else {
+            return walk;
+        };
         if !self.scanner.may_halt() {
-            return None;
+            return walk;
         }
         let mut cache = vec![None; input.len() + 1];
         let mut position = 0;
         // Invariant: `position` is a token boundary of the input's token stream, and it strictly
         // increases, so the walk ends.
         while position < input.len() {
-            let (end, reason) =
+            let (end, lexing) =
                 match self
                     .scanner
                     .winner(&self.layout, input, position, &mut cache[position])
@@ -2475,32 +2643,61 @@ impl Grammar {
                     Some(ScanWinner::Layout { end }) if end > position => (
                         end,
                         self.scanner
-                            .halt_at_layout(&self.layout, input, position, end, view),
+                            .halt_at_layout(&self.layout, input, position, end, view)
+                            .map(TokenLexing::Halt),
                     ),
-                    Some(ScanWinner::Token { end, .. }) if end > position => (
+                    Some(ScanWinner::Token { lexeme, end }) if end > position => (
                         end,
-                        self.scanner
-                            .halt_at(input, position, end, view, &self.unruled_halt_sorts),
+                        self.scanner.halt_at(
+                            input,
+                            position,
+                            end,
+                            lexeme,
+                            view,
+                            &self.unruled_halt_sorts,
+                        ),
                     ),
                     Some(ScanWinner::Layout { .. } | ScanWinner::Token { .. }) | None => {
-                        return None;
+                        return walk;
                     }
                 };
-            if let Some(reason) = reason {
-                return Some(LexingHalt {
-                    token: input[position..end].to_owned(),
-                    location: super::location::location_in_text(input, position, end),
-                    span: context.diagnostic_provenance.then_some(TermSpan {
-                        source: context.provenance.source,
-                        start: context.provenance.base_offset + position,
-                        end: context.provenance.base_offset + end,
-                    }),
-                    reason,
-                });
+            let halt = |reason| LexingHalt {
+                token: input[position..end].to_owned(),
+                location: super::location::location_in_text(input, position, end),
+                span: context.diagnostic_provenance.then_some(TermSpan {
+                    source: context.provenance.source,
+                    start: context.provenance.base_offset + position,
+                    end: context.provenance.base_offset + end,
+                }),
+                reason,
+            };
+            match lexing {
+                Some(TokenLexing::Halt(reason)) => {
+                    walk.halt = Some(halt(reason));
+                    return walk;
+                }
+                Some(TokenLexing::DecidedByParse {
+                    halt: reason,
+                    top_sort,
+                }) => {
+                    let token = &input[position..end];
+                    if !walk
+                        .decided_by_parse
+                        .iter()
+                        .any(|literal| literal.halt.token == token)
+                    {
+                        walk.decided_by_parse.push(DecidedByParse {
+                            halt: halt(reason),
+                            top_sort,
+                        });
+                    }
+                }
+                Some(TokenLexing::LiteralFirstTie) => walk.literal_first_tie = true,
+                None => {}
             }
             position = end;
         }
-        None
+        walk
     }
 
     /// The regex lexemes of this grammar's scanner, each as a diagnostic spells it with its

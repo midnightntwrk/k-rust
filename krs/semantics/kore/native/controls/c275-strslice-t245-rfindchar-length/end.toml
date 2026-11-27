@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c275-strslice-t245-rfindchar-length (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C275-STRSLICE-T245-RFINDCHAR-LENGTH"
+argument = '''
+The text: c270-strslice-t172-rfindchar-past's, with the rewrite axiom go => c(rfch("ab", "b", 2)).
+rfch is STRING.rfindChar at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test,
+as in c270.
+The value of rfch("ab", "b", 2). The search string is not empty, so 1894 does not apply, and by 1893
+rfindChar applies rfindString at its own index, rfindString("ab", "b", 2). 2 is the length of "ab":
+kk:t245-rfind-direction (4)'s point, whether the length is an index of the haystack. Under
+length-an-index the direction readings speak at 2: at-or-before gives the last position of b, 1,
+{c(1)}, and at-or-after -1, {c(-1)}. Under length-past-the-end 2 is no index at which a search starts
+and stands as an index past the haystack, so it takes kk:t494-rfind-out-of-range's readings, whose
+reason (4) gives rfindChar its readings: bound-at-or-before {c(1)}, bound-at-or-after {c(-1)}, no-value
+go no successor, {}; some-value and rest no one end. length-rest leaves 2 to each interpretation. So
+no end is every reading's, and no registry row decides t245 (4) or t494: kore.k answers the length's
+ticket, KK-WAVE0-S2-RFIND-LENGTH (kore.k section 11, STRSLICE, rfindCharDom), before any direction
+rule, as at c274-strslice-t245-rfind-length.
+What this control tells. A rfindChar that read the length as an index of the haystack would meet the
+direction point and give {c(1)}, {c(-1)} or KK-WAVE0-S2-RFIND-DIRECTION; one that read it past the
+length would give KK-WAVE0-S2-RFIND-RANGE. Neither is the length's ticket.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-RFIND-LENGTH"

@@ -241,11 +241,16 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 // exclude (kk:t214-eq-nonexec-owise): where that sibling may apply to the
                 // application (its matching and its `requires` are not refuted, decided as the
                 // scan decides an equation it tries), whether the `owise` equation states its
-                // value there rests on equation-nonexecutable-beside-owise, an undecided point,
-                // and the evaluation stops there in both modes; work no run answers with leaves
-                // the application undecided. Where no such sibling may apply, every reading
-                // agrees and the equation applies. The sibling is tried for this decision only:
-                // its result is never used.
+                // value there rests on equation-nonexecutable-beside-owise. Under its default
+                // `in-order` the sibling counts among the equations the `owise` one waits on, so
+                // the `owise` equation's premise is false (the sibling applies) or undecided (it
+                // may), and the equation states nothing there: a default-mode run takes
+                // `in-order`, records it, and the application is blocked, kept unevaluated (the
+                // sibling's own value, which `in-order` gives, is not computed: it is
+                // non-executable). A strict run stops there; work no run answers with leaves the
+                // application undecided. Where no such sibling may apply, every reading agrees
+                // and the equation applies. The sibling is tried for this decision only: its
+                // result is never used.
                 let may_apply = match &rule.computed_attributes.nonexecutable_siblings {
                     None => false,
                     Some(siblings) if siblings.unread => true,
@@ -277,7 +282,11 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 };
                 if may_apply {
                     let point = crate::open_point::OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
-                    match crate::open_point::answer(point, &[]) {
+                    let reading = crate::open_point::ParameterReading::of(
+                        point,
+                        crate::open_point::IN_ORDER,
+                    );
+                    match crate::open_point::answer(point, &[reading]) {
                         crate::open_point::Answer::Open => {
                             return Err(super::SimplificationError::OpenPoint {
                                 point,
@@ -376,10 +385,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
 fn applies_no_function(term: &Term) -> bool {
     let mut function = false;
     term.visit_symbols(&mut |symbol| {
-        function |= matches!(
-            symbol.attributes.symbol_type,
-            crate::term::SymbolType::Function(_)
-        );
+        function |= symbol.attributes.is_computed();
     });
     !function
 }

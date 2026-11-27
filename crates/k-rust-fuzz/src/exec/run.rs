@@ -20,7 +20,7 @@ use k_rust::{
         simplify::SimplificationOptions,
         smt::{SmtError, SmtSolver},
         stop::Stoppable,
-        term::{FunctionType, HeadRole, SymbolType, Term, TermKind},
+        term::{HeadRole, Term, TermKind},
     },
     kompile::{CompiledSearchPattern, ProgramGrammar, compile_search_pattern},
     kore::ast::Pattern as KorePattern,
@@ -1684,9 +1684,7 @@ fn partial_application(definition: &BackendDefinition, term: &Term) -> Option<St
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Partial)
-                && !application_owes_nothing(definition, term)
-            {
+            if symbol.attributes.owes_definedness() && !application_owes_nothing(definition, term) {
                 let name: &str = &symbol.name;
                 return Some(
                     k_rust::kast::identifier::decode_label(name)
@@ -1992,7 +1990,7 @@ where
         !leaf_diagnostics().any(|diagnostic| {
             matches!(
                 diagnostic,
-                BackendDiagnosticOutput::ImplementationChosenValue { hook, class }
+                BackendDiagnosticOutput::ImplementationChosenValue { hook, class, .. }
                     if *hook == value.hook && *class == value.class
             )
         })

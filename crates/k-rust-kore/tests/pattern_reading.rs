@@ -3,9 +3,10 @@
 //! pattern conditions.
 
 use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
+use k_rust_kore::kore::json as kore_json;
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use k_rust_kore::kore::validity::{
-    Condition, PatternReading, ReadPatternError, first_violation, pattern_reading_node,
+    Condition, PatternReading, ReadPatternError, Site, first_violation, pattern_reading_node,
     read_pattern, read_sort_json,
 };
 
@@ -201,4 +202,55 @@ fn an_unknown_sort_matches_nothing() {
 fn an_expected_sort_that_is_no_sort_json_is_refused() {
     assert!(read_sort_json(r#"{"tag": "App", "name": "SortKCell", "args": []}"#).is_err());
     assert!(read_sort_json(r#"{"tag": "SortApp", "name": "SortKCell", "args": []}"#).is_ok());
+}
+
+const K_CELL_RAW_CHARACTER: &str =
+    include_str!("fixtures/pattern-reading/k-cell-raw-character.kore");
+const K_CELL_ESCAPED_CHARACTER: &str =
+    include_str!("fixtures/pattern-reading/k-cell-escaped-character.kore");
+
+/// A pattern read from KORE text whose literal writes U+00E9 as itself is no KORE text, whatever
+/// its sorts: the reading reports the string literal grammar's condition (entry
+/// kk:t492-raw-non-ascii-literal, cited to
+/// kore-syntax.md:17-29) at the literal, the fourth node in pre-order (`<k>`, `kseq`, `inj`, the
+/// domain value), though the pattern is well sorted. The contrast is the same code point written
+/// as an escape, and the raw reading given as KORE JSON, which spells no literal: both read at
+/// `SortKCell`.
+#[test]
+fn a_raw_character_in_a_text_pattern_is_reported_at_its_literal() {
+    let reading = read("PATTERN-READING", K_CELL_RAW_CHARACTER);
+    let violation = reading.violation.expect("a raw U+00E9 is no KORE text");
+    assert_eq!(violation.condition, Condition::RawCharacterInLiteral);
+    assert_eq!(violation.condition.entry(), "kk:t492-raw-non-ascii-literal");
+    // A pattern read alone is valid only if it conforms to the grammar of <pattern>, so the
+    // violation is cited to that statement beside the string literal grammar's.
+    assert_eq!(violation.site, Site::Pattern);
+    assert_eq!(
+        violation.citation(),
+        "kore-syntax.md:17-29, String literals; \
+         kore-syntax.md:323, a valid pattern conforms to the grammar of <pattern>"
+    );
+    assert_eq!(
+        (
+            violation.module.as_str(),
+            violation.sentence,
+            violation.node
+        ),
+        ("PATTERN-READING", None, 4)
+    );
+    assert!(violation.message.contains("U+00E9"), "{violation:?}");
+    assert_eq!(reading.sort, Some(sort("SortKCell")));
+
+    let escaped = read("PATTERN-READING", K_CELL_ESCAPED_CHARACTER);
+    assert_eq!(escaped.violation, None);
+    assert_eq!(escaped.sort, Some(sort("SortKCell")));
+
+    let json = kore_json::to_string(&pattern(K_CELL_RAW_CHARACTER)).unwrap();
+    let from_json = read_pattern(
+        &definition(),
+        "PATTERN-READING",
+        &kore_json::from_str(&json).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(from_json, escaped);
 }

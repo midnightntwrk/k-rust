@@ -124,10 +124,7 @@ impl Operations {
                     )
                     && !symbol.attributes.binder
                     && (symbol.attributes.hook.as_deref() != Some("MAP.lookup")
-                        || symbol.attributes.symbol_type
-                            == crate::term::SymbolType::Function(
-                                crate::term::FunctionType::Partial,
-                            ))
+                        || symbol.attributes.is_partial_function())
                     && !symbol.attributes.macro_or_alias
                     && (symbol.attributes.smt.is_none()
                         || (symbol.attributes.hook.as_deref() == Some("KEQUAL.ite")
@@ -228,8 +225,7 @@ impl Operations {
                 definition.domain_kind(&Sort::builtin(k_rust_kore::names::BuiltinSort::Bool))
                     == Some(crate::term::DomainKind::Bool)
                     && self.admits(term, "MAP.in_keys")
-                    && symbol.attributes.symbol_type
-                        == crate::term::SymbolType::Function(crate::term::FunctionType::Total)
+                    && symbol.attributes.is_total_function()
                     && term
                         .sort()
                         .is_builtin(k_rust_kore::names::BuiltinSort::Bool)

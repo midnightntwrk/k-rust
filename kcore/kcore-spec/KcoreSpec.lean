@@ -13,6 +13,7 @@ import KcoreSpec.Kore.Print
 import KcoreSpec.Kore.Read
 import KcoreSpec.Kore.Reorder
 import KcoreSpec.Kore.ReorderTheory
+import KcoreSpec.Kore.SelectedScope
 import KcoreSpec.Kore.Signature
 import KcoreSpec.Kore.Translate
 import KcoreSpec.NoModel
@@ -21,6 +22,7 @@ import KcoreSpec.FunctionBound
 import KcoreSpec.RefusalKind
 import KcoreSpec.RegistryIteExtension
 import KcoreSpec.SchemaObligations
+import KcoreSpec.SchemaDomainParameter
 import KcoreSpec.Account
 import KcoreSpec.Builtins
 import KcoreSpec.BuiltinData
@@ -68,9 +70,8 @@ import KcoreSpec.FaithfulCollPat
 import KcoreSpec.FaithfulSound
 import KcoreSpec.FaithfulComplete
 import KcoreSpec.FaithfulFamilies
-import KcoreSpec.ModelUndefRhsWitness
+import KcoreSpec.EquationGuard
 import KcoreSpec.ModelNamesWitness
-import KcoreSpec.ModelJunkWitness
 import KcoreSpec.ModelCarrier
 import KcoreSpec.ModelDen
 import KcoreSpec.ModelSig
@@ -88,14 +89,11 @@ import KcoreSpec.ModelFns
 import KcoreSpec.ModelDupCtorWitness
 import KcoreSpec.ModelFnCtorWitness
 import KcoreSpec.ModelKindsWitness
-import KcoreSpec.ModelItesWitness
 import KcoreSpec.ModelInstConstWitness
 import KcoreSpec.ModelInstArityWitness
 import KcoreSpec.ModelInstInjWitness
 import KcoreSpec.ModelOvlTwiceWitness
 import KcoreSpec.ModelSortsWitness
-import KcoreSpec.ModelPrioTextWitness
-import KcoreSpec.ModelSetIdemWitness
 import KcoreSpec.Features
 import KcoreSpec.FixedSignature
 import KcoreSpec.FnExclusive
@@ -131,6 +129,7 @@ import KcoreSpec.OvlLawsFn
 import KcoreSpec.PatCtxNF
 import KcoreSpec.Params
 import KcoreSpec.Parse
+import KcoreSpec.EquationExclusion
 import KcoreSpec.ParseHash
 import KcoreSpec.Prelude
 import KcoreSpec.Reachability
@@ -151,7 +150,6 @@ import KcoreSpec.ClosureEntail
 import KcoreSpec.ClosureMatch
 import KcoreSpec.LegacyTie
 import KcoreSpec.CollEntail
-import KcoreSpec.CollDistinct
 import KcoreSpec.CollDistinctSem
 import KcoreSpec.CollDistinctImage
 import KcoreSpec.CollDistinctModel
@@ -186,7 +184,6 @@ import KcoreSpec.CollExecStepIff
 import KcoreSpec.CollExecFinal
 import KcoreSpec.ModelFunctional
 import KcoreSpec.ModelStrict
-import KcoreSpec.ModelJunkNonemptyWitness
 import KcoreSpec.ModelFnSolvesWitness
 import KcoreSpec.ModelFnDetWitness
 import KcoreSpec.ModelLibIntWitness
@@ -374,6 +371,7 @@ import KcoreSpec.TieRuleCut
 import KcoreSpec.TieRuleCutGen
 import KcoreSpec.TieRuleConnText
 import KcoreSpec.TieRuleUnheld
+import KcoreSpec.DeclaredRuleBinder
 import KcoreSpec.TieRuleRhs
 import KcoreSpec.LibEvSetVar
 import KcoreSpec.LibEvCeil

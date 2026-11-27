@@ -33,6 +33,7 @@ import {
   printKoreNative,
   printKoreSentenceNative,
   renumberGeneratedVariablesNative,
+  replaceKoreAttributesNative,
   runFuzzCampaignNative,
   type NativeBackend,
   type NativeDiagnostic,
@@ -1116,11 +1117,14 @@ export interface ContradictedClaimFields {
  * about it. For `fresh-association`, a choice of the compiler, `hook` is the `UNIQUE_ID` of the
  * rule with two or more `!` names whose candidate a step built. For `literal`, a literal whose
  * element the literal rules leave open, `hook` is the `UNIQUE_ID` of the rule or equation holding
- * it, which a step attempted, or the request's own literal as written.
+ * it, which a step attempted, or the request's own literal as written. `row` is the open-point
+ * registry row the value names, absent for an `outside-domain` value of a hook the shared row set
+ * has no row for.
  */
 export interface ChosenValue {
   hook: string
   class: ChosenClass
+  row?: string
 }
 
 export type ChosenClass =
@@ -1585,7 +1589,7 @@ export type BackendDiagnostic =
    * path fact: it stays on the paths that depend on the work that found it, whatever became of
    * that work, and never causes or prevents a `state-set` merge.
    */
-  | { kind: 'implementation-chosen-value'; hook: string; class: ChosenClass }
+  | { kind: 'implementation-chosen-value'; hook: string; class: ChosenClass; row?: string }
   /**
    * The path's decisions rest on an evaluation that found a claim of the definition contradicted
    * by its own equations (a condition it refuted, a candidate it removed, the halt); the fields
@@ -3228,15 +3232,16 @@ export function entryRulingStatus(entryDir: string): string | null {
 }
 
 /**
- * The end a native control states in its `end.toml` (`krs/semantics/kore/native/README.md`,
- * "Controls"): its `[end]`, of the forms of an entry's `[ruling.kore.end]`, under the hypotheses
- * of its optional `readings` key.
+ * One `[[end]]` block of a native control's `end.toml` (`krs/semantics/kore/native/README.md`,
+ * "Controls"): an end, of the forms of an entry's `[ruling.kore.end]`, under the hypotheses of the
+ * block's optional `readings` key. A block whose readings are inadmissible states
+ * `unsupported = "KK-…"`: `kind` `unsupported`, its ticket the one id.
  */
 export interface ControlEnd {
   /**
-   * The hypotheses of `readings` (`kk:<entry>#<reading>`), each whole, in written order; `null`
-   * where the key is absent. The native README reads both an absent key and `[]` as the strict
-   * run; the two are kept apart as written.
+   * The block's `readings`, each id whole (`kk:<entry>#<reading>` or a later form; never taken
+   * apart), in written order; `null` where the key is absent. An absent key and `[]` both name
+   * the strict run and are kept apart as written.
    */
   hypotheses: string[] | null
   kind: ExpectedEnd['kind']
@@ -3245,12 +3250,17 @@ export interface ControlEnd {
 }
 
 /**
- * The end the `end.toml` of the native control directory `controlDir` states, read by the reader
- * of `entryExpectedEnds`. Throws where the file is missing, states no `[end]`, holds a key other
- * than `module`, `argument`, `end` and `readings`, or its end or readings are malformed.
+ * The end the `end.toml` of the native control directory `controlDir` states under the set of
+ * hypotheses `readings` (default none, the strict run): the one `[[end]]` block whose `readings`
+ * are that set, compared as sets, read by the reader of `entryExpectedEnds`. Throws, naming the
+ * control, where the file is missing; where `end` is a plain `[end]` table or no block; where no
+ * block or two are strict, or two blocks name one set; where a key other than `module`,
+ * `argument`, `end` and `module_absent` stands; where an end or readings are malformed; where
+ * `readings` names an id twice; and where no block names the set
+ * (`… has no [[end]] block under the readings [...]`).
  */
-export function controlExpectedEnd(controlDir: string): ControlEnd {
-  return JSON.parse(controlExpectedEndNative(controlDir)) as ControlEnd
+export function controlExpectedEnd(controlDir: string, readings: readonly string[] = []): ControlEnd {
+  return JSON.parse(controlExpectedEndNative(controlDir, [...readings])) as ControlEnd
 }
 
 /**
@@ -3551,6 +3561,38 @@ export interface ErratumSentence {
  */
 export function erratumSentences(definitionText: string, moduleName: string): ErratumSentence[] {
   return erratumSentencesNative(definitionText, moduleName)
+}
+
+/**
+ * One replacement of `replaceKoreAttributes`. The list it names is the definition's own (no
+ * `module`), a module's (`module` alone), or a sentence's of that module, by its `index` among
+ * the module's sentences (from 0, every kind counted, as `KoreDefinition.sentences` counts), or by
+ * the `name` it declares (a sort, a symbol, an alias, or an import's module) and, optionally, its
+ * `kind`. An axiom or a claim declares no name, so it is named by index.
+ */
+export interface KoreAttributeEdit {
+  module?: string
+  index?: number
+  kind?: KoreSentenceKind
+  name?: string
+  /** The new attributes, as `KoreDefinition.toJson()` and `sentences()` give a list's `attributes`. */
+  attributes: KorePattern[]
+}
+
+/**
+ * The KORE definition `definitionText` with the attribute list each edit names replaced by its
+ * `attributes`, printed on one line by k-rust-kore's printer, and every byte outside the replaced
+ * lists, comments and whitespace included, unchanged. The text is parsed once and the result
+ * parsed again, which must read as the definition with exactly those lists replaced. A comment
+ * inside a replaced list goes with it. Throws, naming the module or sentence, where the text does
+ * not parse, an edit names a module or sentence the text does not have (or a name more than one
+ * sentence declares, or a module name declared twice), or two edits name one list.
+ */
+export function replaceKoreAttributes(definitionText: string, edits: KoreAttributeEdit[]): string {
+  return replaceKoreAttributesNative(
+    definitionText,
+    edits.map(({ attributes, ...target }) => ({ ...target, attributes: JSON.stringify(attributes) })),
+  )
 }
 
 /** A term in canonical form (`RunnableDefinition.canonicalTerm`). */

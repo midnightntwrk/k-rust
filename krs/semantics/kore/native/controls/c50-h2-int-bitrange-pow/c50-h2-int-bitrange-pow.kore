@@ -1,0 +1,20 @@
+[]
+module C50-H2-INT-BITRANGE-POW
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} []
+  // bits, sbits and pow are INT.bitRange, INT.signExtendBitRange and INT.pow by their hooks
+  hooked-symbol Lblbits{}(SortN{}, SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.bitRange")]
+  hooked-symbol Lblsbits{}(SortN{}, SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.signExtendBitRange")]
+  hooked-symbol Lblpow{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.pow")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}))) []
+  // go steps to c(bits(13, 1, 2), sbits(13, 1, 2), pow(-2, 3), pow(10, 20)): the points of
+  // kk:t201-int-bitrange, and ^Int at exponents B >= 0
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblbits{}(\dv{SortN{}}("13"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), Lblsbits{}(\dv{SortN{}}("13"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), Lblpow{}(\dv{SortN{}}("-2"), \dv{SortN{}}("3")), Lblpow{}(\dv{SortN{}}("10"), \dv{SortN{}}("20")))) []
+endmodule []

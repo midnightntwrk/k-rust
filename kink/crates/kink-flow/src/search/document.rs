@@ -33,8 +33,15 @@ pub(super) fn document(
     }
     // Each row's expectation, from its status: the same on every run of the same verdicts; and
     // each one the run did not check.
-    let expectations =
-        crate::report::check_expectations(&mut mutations, accounting.list, accounting.waivers);
+    let expectations = crate::report::check_expectations(
+        &mut mutations,
+        accounting.list,
+        accounting.waivers,
+        accounting.programs,
+    );
+    // Each pending row's account ([`crate::report::check_pending`]), from the expectation it has
+    // without its marker.
+    let pending = crate::report::check_pending(&mut mutations, accounting.pending);
     let survivors = survivors(&mutations);
     // The kill matrix of a full run, from its rows (`report::matrix`); null under first-kill, whose
     // rows hold only the cells up to the first kill, and when the specification is refused.
@@ -90,6 +97,11 @@ pub(super) fn document(
         "data": accounting.data,
         "lock": accounting.lock,
     }));
+    // Absent where no `pending` marker names a row, so such a document is the one it was before
+    // markers.
+    if let Some(pending) = pending {
+        document["pending"] = pending;
+    }
     // Absent without a stop, so a document without one is the document it was before stops.
     if let Some(stop) = accounting.stop.and_then(FlowManifest::stop_value) {
         document["stop"] = stop;

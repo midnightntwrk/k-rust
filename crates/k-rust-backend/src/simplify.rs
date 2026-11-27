@@ -175,7 +175,7 @@ use crate::{
     stop::{self, Layered, Stoppable, Unwind},
     substitution::{Substitution, compose, substitute, substitution_binding},
     term::{
-        FunctionType, Symbol, SymbolType, Term, TermKind, Variable, VariableKind,
+        Symbol, Term, TermKind, Variable, VariableKind,
         head::{
             CertifiedOnly, Head, NormalFormCertificate, RootComparison, classify_value,
             compare_roots,
@@ -342,7 +342,7 @@ fn is_total_application(term: &Term) -> bool {
     matches!(
         term.kind(),
         TermKind::Application { symbol, .. }
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+            if symbol.attributes.is_total_function()
     )
 }
 
@@ -825,10 +825,7 @@ fn occurs_under_total_context(term: &Term, subject: &Term) -> bool {
     match term.kind() {
         TermKind::Application {
             symbol, arguments, ..
-        } => {
-            symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
-                && arguments.iter().any(occurs)
-        }
+        } => !symbol.attributes.owes_definedness() && arguments.iter().any(occurs),
         TermKind::Injection { term, .. } => occurs(term),
         TermKind::And(left, right) => occurs(left) || occurs(right),
         TermKind::Map { entries, rest, .. } => {
@@ -4565,10 +4562,17 @@ fn defined_arm(
                 {
                     picked
                 }
+                None if region.unstated => {
+                    // The reading taken states nothing in the open region (`rest`): the
+                    // condition left opaque is its answer, taken and recorded as default mode
+                    // records a `rest`, with no gap.
+                    crate::open_point::decides_by_reading(region.point, &region.readings);
+                    return Ok(predicate.clone());
+                }
                 picked => {
                     if picked.is_none() {
-                        // An Explore run whose assigned reading states nothing in the open
-                        // region.
+                        // An Explore run whose assigned reading states, in the open region,
+                        // what the decider does not state.
                         crate::open_point::note_unanswered(region.point);
                     }
                     // The split holds under every reading: the opaque atom carries the condition.
@@ -4977,7 +4981,12 @@ fn normalize_injection_equality(
         }
         // Separated injections are apart; the caller reads that through `terms_apart`
         // (R-eq), which states the definedness a refutation requires.
-        Some(InjectionEquality::Distinct | InjectionEquality::Unknown) | None => {
+        Some(
+            InjectionEquality::Distinct
+            | InjectionEquality::Unknown
+            | InjectionEquality::Withheld,
+        )
+        | None => {
             Predicate::Equals(left, right)
         }
     }
@@ -5022,7 +5031,7 @@ fn defers_uncomputed(
 ) -> bool {
     !definition.is_impure(&symbol.name)
         && !hook.starts_with("IO.")
-        && (symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+        && (symbol.attributes.is_total_function()
             || matches!(reason, UnsupportedHookReason::NotImplemented))
 }
 
@@ -5102,7 +5111,7 @@ fn uncomputed_refusal(
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
     matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
         || matches!(term.kind(), TermKind::Application { symbol, .. }
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total))
+            if symbol.attributes.is_total_function())
 }
 
 /// What a run reads of a term that a condition or a state carries: its value, or only its
@@ -5167,7 +5176,16 @@ pub(crate) fn refuse_uncomputed_applications(
             if term.attributes().evaluated {
                 continue;
             }
-            if let Some(reason) = uncomputed_refusal(definition, &term)?
+            // A term read for its definedness alone is evaluated so (`path_facts::suspend`): what
+            // is refused there rests on its `\ceil` only, so the evaluation reads no value, takes
+            // no reading at a point where every reading gives the application one, and marks no
+            // chosen value (the rule of every discarded operand, `builtin::at_open_point`).
+            let refusal = if read == CarriedRead::Definedness {
+                crate::path_facts::suspend(|| uncomputed_refusal(definition, &term))?
+            } else {
+                uncomputed_refusal(definition, &term)?
+            };
+            if let Some(reason) = refusal
                 && (read == CarriedRead::Value || !uncomputed_ceil_holds(&term, &reason))
             {
                 let TermKind::Application { symbol, .. } = term.kind() else {
@@ -5213,7 +5231,7 @@ fn push_predicate_terms(
     match predicate {
         Predicate::Ceil(term) => {
             let total = matches!(term.kind(), TermKind::Application { symbol, .. }
-                if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total));
+                if symbol.attributes.is_total_function());
             if !total
                 && crate::builtin::evaluated_definedness(definition, term)?
                     .map_err(SimplificationError::of_builtin)?
@@ -6524,7 +6542,11 @@ fn match_predicate(
         }
         MatchResult::Failed(_) => PredicateMatch::Failed,
         MatchResult::Undecided(UndecidedReason::SharedVariables(_)) => PredicateMatch::SharedNames,
-        MatchResult::Undecided(UndecidedReason::Subsorting(_) | UndecidedReason::OpenSorts(..))
+        MatchResult::Undecided(
+            UndecidedReason::Subsorting(_)
+            | UndecidedReason::OpenSorts(..)
+            | UndecidedReason::UnstatedFact(_),
+        )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,
     }
 }
@@ -7191,7 +7213,12 @@ fn stated_comparison(
                 InjectionEquality::Direct(injected_left, injected_right)
                 | InjectionEquality::Split(injected_left, injected_right),
             ) => Predicate::Equals(injected_left, injected_right),
-            Some(InjectionEquality::Distinct | InjectionEquality::Unknown) | None => {
+            Some(
+                InjectionEquality::Distinct
+                | InjectionEquality::Unknown
+                | InjectionEquality::Withheld,
+            )
+            | None => {
                 Predicate::Equals(left, right)
             }
         };
@@ -9658,15 +9685,22 @@ fn root_builtin(
         // set is `\bottom` as below, and the reading is recorded. Elsewhere the evaluation
         // stops there, naming the point: a strict run's halt (an Explore run's where the point
         // is unassigned, which records it as needed), or work that takes no reading, which
-        // reads the stop as an undecided outcome. An Explore assignment of another reading
-        // (`dedup`, `rest`) is one krust computes nothing of here: a gap
-        // (`open_point::note_unanswered`).
+        // reads the stop as an undecided outcome. Under `rest`, taken as `hook-carries` is and
+        // recorded, the set's value is "an element of the declared sort the interpretation
+        // chooses, or nothing" (kk:t207-hook-result-sort): the set left unevaluated, its
+        // definedness the opaque `\ceil` the definedness walk leaves under `rest`, states only
+        // what holds under every interpretation, which is `rest`'s answer, and no gap. An
+        // Explore assignment of `dedup`, under which the set is the union of its elements, is
+        // one krust computes nothing of here: a gap (`open_point::note_unanswered`).
         if let TermKind::Set { definition, .. } = term.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
             let reading = crate::open_point::chosen_reading(point, false);
             let read = crate::open_point::answer_readings(point, &[reading])
                 == crate::open_point::Answer::Read;
+            if read && reading == Some(crate::open_point::REST) {
+                return Ok(ControlFlow::Continue(None));
+            }
             let carries = reading == Some(crate::open_point::HOOK_CARRIES);
             if read && !carries {
                 crate::open_point::note_unanswered(point);
@@ -9989,10 +10023,18 @@ fn root_unrewritten(
             };
             let reason = match unsupported {
                 Some(UnsupportedHookReason::Unspecified { .. }) if placeholder => None,
-                // A value only an execution chooses is left unevaluated by design, which
+                // A value only an execution chooses, or one at an open point that every
+                // remaining reading defines, is left unevaluated by design, which
                 // docs/compatibility.md states; a warning at every occurrence would report
-                // nothing the user can act on.
-                Some(UnsupportedHookReason::Unspecified { defined: true, .. }) => None,
+                // nothing the user can act on. The outcome says so whatever the arguments
+                // (`defined_at_defined_arguments`): an argument that may denote nothing leaves
+                // the application's definedness unknown (`defined: false`), which is that
+                // argument's and no gap of the hook. An outcome whose definedness is unknown even
+                // at defined arguments is still warned.
+                Some(UnsupportedHookReason::Unspecified {
+                    defined_at_defined_arguments: true,
+                    ..
+                }) => None,
                 Some(reason @ UnsupportedHookReason::Unspecified { .. }) => unevaluated(reason),
                 outcome => match uncomputed_reason(outcome, has_equations) {
                     Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => {
@@ -10018,7 +10060,10 @@ fn root_unrewritten(
             && !placeholder
             && !matches!(
                 reason,
-                UnsupportedHookReason::Unspecified { defined: true, .. }
+                UnsupportedHookReason::Unspecified {
+                    defined_at_defined_arguments: true,
+                    ..
+                }
             )
         {
             diagnostic::emit(BackendDiagnostic::UnsupportedHookUnevaluated {
@@ -15512,6 +15557,7 @@ mod condition_memo_tests {
                     label: None,
                     origin: None,
                     claims_defined_result: false,
+                    binds_set_variable: false,
                 }),
                 Dependence::default(),
             ))

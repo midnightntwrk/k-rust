@@ -294,7 +294,29 @@ pub(crate) fn evident_format(
 /// definition does not determine (class `nan-sign`): the evaluator's `false` is k-rust's pick,
 /// applied only in an execution, which marks it (`super::implementation_chosen`). The argument
 /// is read exactly as the evaluator reads it.
+///
+/// The class also holds `absFloat` and `--Float` of a NaN of binary32 or binary64, the points
+/// abs-nan and neg-nan of kk:t143-float-special-operands, whose registry default is `rest`: a NaN
+/// is no number whose absolute value or negation a sentence states, so no value is stated there,
+/// and the evaluator's value, the format's NaN, is k-rust's pick, taken only in an execution,
+/// which marks it.
 pub(crate) fn nan_sign(hook: &str, arguments: &[Term]) -> Option<String> {
+    if matches!(hook, "FLOAT.abs" | "FLOAT.neg") {
+        let [argument] = arguments else {
+            return None;
+        };
+        let nan = matches!(
+            read_float(hook, argument),
+            Ok(Some(Operand::Computed(value))) if value.is_nan()
+        );
+        return nan.then(|| {
+            format!(
+                "{hook} of a NaN has a value no sentence of domains.md states \
+                 (kk:t143-float-special-operands); k-rust's pick, the format's NaN, applies only \
+                 in an execution"
+            )
+        });
+    }
     if hook != "FLOAT.sign" {
         return None;
     }
@@ -698,8 +720,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
             |value| bool_term(value.is_nan()),
             |body, _| bool_term(body == "NaN"),
         ),
-        "FLOAT.neg" => inspect(hook, arguments, |value| float_term(value.neg())),
-        "FLOAT.abs" => inspect(hook, arguments, |value| float_term(value.abs())),
+        "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
         // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): a NaN
         // to a NaN, an infinity to itself, a zero result with the argument's sign.
         "FLOAT.floor" => inspect(hook, arguments, |value| float_term(value.floor())),
@@ -724,6 +745,106 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
             UnsupportedHookReason::NotImplemented,
         )),
     }
+}
+
+/// `--Float X` or `absFloat(X)` (`hook`). At a finite nonzero `X` the description states `-x` and
+/// `|x|` (`domains.md`:1552, :1578), which the evaluator computes. At a zero of the points
+/// abs-zero and neg-zero of kk:t143-float-special-operands (every zero for `absFloat`, every
+/// zero but binary64's `0.0` for `--Float`, whose negation :1554 states) the value is the reading
+/// the parameter's choice takes, read as `super::at_open_point` says: a default-mode run takes
+/// `abs-positive-zero` (`neg-flip-zero`) and records it; a strict run stops there. At an infinity
+/// and a NaN the evaluator's value is k-rust's pick, which `super::chosen_value` marks
+/// ([`special_operand_outside_domain`], [`nan_sign`]).
+fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    use crate::open_point::{
+        ABS_POSITIVE_ZERO, KEEPS_ZERO, NEG_FLIP_ZERO, NEG_KEEPS_ZERO, OpenPoint,
+    };
+    let absolute = hook == "FLOAT.abs";
+    let operation = |value: KFloat| if absolute { value.abs() } else { value.neg() };
+    expect_arity(hook, arguments, 1)?;
+    let Some(Operand::Computed(value)) = read_float(hook, &arguments[0])? else {
+        return inspect(hook, arguments, |value| float_term(operation(value)));
+    };
+    if !at_a_signed_zero_point(hook, value) {
+        return Ok(BuiltinResult::Value(float_term(operation(value))));
+    }
+    let point = if absolute {
+        OpenPoint::FLOAT_ABS_ZERO
+    } else {
+        OpenPoint::FLOAT_NEG_ZERO
+    };
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], &arguments[0], || {
+        let answer = match reading? {
+            ABS_POSITIVE_ZERO => value.positive_zero(),
+            NEG_FLIP_ZERO => value.neg(),
+            KEEPS_ZERO | NEG_KEEPS_ZERO => value,
+            _ => return None,
+        };
+        Some(super::Stated::Answer(BuiltinResult::Value(float_term(
+            answer,
+        ))))
+    })
+}
+
+/// Whether `value`, the operand of `absFloat` or `--Float` (`hook`), is at the point abs-zero or
+/// neg-zero of kk:t143-float-special-operands: a zero, but for `--Float` not binary64's `0.0`.
+fn at_a_signed_zero_point(hook: &str, value: KFloat) -> bool {
+    let zero = value.as_f64() == 0.0;
+    match hook {
+        "FLOAT.abs" => zero,
+        "FLOAT.neg" => zero && !matches!(value, KFloat::Binary64(_) if !value.is_sign_negative()),
+        _ => false,
+    }
+}
+
+/// Whether `hook` applied to `arguments`, read as the evaluator reads them, is at a point of
+/// kk:t143-float-special-operands whose registry default is `rest` and where the description
+/// gives no value but the evaluator computes one (class `outside-domain`, `super::chosen_value`):
+/// `absFloat` and `--Float` of an infinity (points abs-infinity, neg-infinity; the operations are
+/// stated of values, and no sentence states the negation or absolute value of an end of the
+/// order), `floorFloat` of an infinity (floor-infinity: there is no next lowest integer of an
+/// infinity), and `/Float` at a zero divisor (zero-divisor: the quotient sentence supplies none,
+/// and `/Float` is partial, so `\bottom` is a model too). The evaluator's IEEE 754 values are
+/// k-rust's pick, taken only in an execution, which marks it.
+pub(crate) fn special_operand_outside_domain(hook: &str, arguments: &[Term]) -> bool {
+    match (hook, arguments) {
+        ("FLOAT.abs" | "FLOAT.neg" | "FLOAT.floor", [operand]) => matches!(
+            read_float(hook, operand),
+            Ok(Some(Operand::Computed(value))) if value.as_f64().is_infinite()
+        ),
+        ("FLOAT.div", [_, _]) => matches!(
+            read_operands(hook, arguments),
+            Ok(Some((Operand::Computed(_), Operand::Computed(divisor))))
+                if divisor.as_f64() == 0.0
+        ),
+        _ => false,
+    }
+}
+
+/// Whether `-Float` (`hook`) applied to `arguments`, read as the evaluator reads them, is at the
+/// point zero-result-sign of kk:t143-float-special-operands: two equal finite operands of one
+/// format, but binary64's `0.0 -Float 0.0`, which `domains.md`:1553 states positive zero. The
+/// difference has value 0, which both zeros have (:1638), so its sign is open (class
+/// `signed-zero`, `super::chosen_value`); the evaluator's IEEE 754 zero is k-rust's pick.
+pub(crate) fn zero_difference(hook: &str, arguments: &[Term]) -> bool {
+    if hook != "FLOAT.sub" {
+        return false;
+    }
+    let Ok(Some((Operand::Computed(left), Operand::Computed(right)))) =
+        read_operands(hook, arguments)
+    else {
+        return false;
+    };
+    let stated = matches!(left, KFloat::Binary64(_))
+        && left.as_f64() == 0.0
+        && !left.is_sign_negative()
+        && !right.is_sign_negative()
+        && right.as_f64() == 0.0;
+    left.format() == right.format()
+        && left.as_f64().is_finite()
+        && left.as_f64() == right.as_f64()
+        && !stated
 }
 
 /// `rootFloat(F, N)` ([`KFloat::root`]). Under a `choice_sampling` seed, outside the domain
@@ -772,15 +893,34 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// field. None of the three is `total`, and at a zero or a negative field K's text states neither
 /// a value nor that there is none, whatever the other arguments are; the reading `no-value`
 /// gives none, which a default-mode run takes and records (`super::absent_at_open_point`).
+///
+/// `prose-form` states nothing here: "The value at either is as rest leaves it"
+/// (t442-float-nonpositive-format-field/entry.toml:118). `productions` states nothing where a
+/// field is negative, which no literal's suffix writes, so no format is named ("The value at a
+/// zero field, and at a negative field, is as rest leaves it", :112). With no field negative, a
+/// zero field names a format of the literal syntax under `productions`, and the application is
+/// "to be data of p0x11" (:113): a value of a format krust has no datum of, which the
+/// application left unevaluated does not state, so that reading computes nothing here (a gap
+/// under Explore). `some-value` states a value it does not name (:130), a gap as well.
 fn nonpositive_field(precision: &Term, exponent_bits: &Term) -> HookResult<BuiltinResult> {
+    use crate::open_point::{PRODUCTIONS, PROSE_FORM};
     let at = if read_int(precision).is_some_and(|field| !field.is_positive()) {
         precision
     } else {
         exponent_bits
     };
+    let negative = [precision, exponent_bits]
+        .into_iter()
+        .any(|field| read_int(field).is_some_and(|field| field.is_negative()));
+    let nothing: &[&'static str] = if negative {
+        &[PRODUCTIONS, PROSE_FORM]
+    } else {
+        &[PROSE_FORM]
+    };
     super::absent_at_open_point(
         crate::open_point::OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         crate::open_point::NO_VALUE,
+        nothing,
         at,
     )
 }
@@ -852,7 +992,9 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let no_nearest_integer = || {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             defined: false,
+            defined_at_defined_arguments: false,
             detail: "Float2Int of NaN or an infinity, which has no nearest integer".into(),
+            point: None,
         })
     };
     let value = match value {

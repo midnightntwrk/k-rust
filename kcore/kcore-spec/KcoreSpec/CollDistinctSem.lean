@@ -13,7 +13,7 @@
   interpretation satisfies it at each list, set and map is proved in
   KcoreSpec/CollDistinctModel.lean (`collDistinctModel`).
 -/
-import KcoreSpec.CollDistinct
+import KcoreSpec.Spec
 import KcoreSpec.FaithfulColl
 
 set_option autoImplicit false

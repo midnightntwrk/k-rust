@@ -5,14 +5,18 @@
 mod erratum_sentences;
 
 use erratum_sentences::{Found, erratum_sentences};
+use k_rust::k_rust_backend::definition::BackendDefinition;
+use k_rust::kompile::{leave_out_errata, standard_kore_prelude};
 use k_rust::kore::{
-    ast::{Definition, Sentence},
+    ast::{Definition, Module, Sentence},
     parser::{parse_definition, parse_sentences_with_spans},
     printer::Printer,
     query::{attribute_string, sentence_attributes},
+    validity::first_violation,
 };
 
 const SET_CONCAT_OVERLAP: &str = "kk:t35-set-concat-overlap";
+const CTOR_UNIT: &str = "kk:t100-ctor-unit";
 const CELL_COLLECTION_NO_JUNK: &str = "kk:t446-cell-collection-nojunk-erratum";
 
 const ERRATA: &str = include_str!("../../k-rust-kore/tests/fixtures/errata.kore");
@@ -176,4 +180,104 @@ fn an_import_of_an_undeclared_module_is_refused() {
         refusal("[]\nmodule A\n  import B []\nendmodule []\n", "A"),
         r#"module "A" imports "B", which is not in the KORE definition"#
     );
+}
+
+/// A module beside the KORE prelude (which declares `KItem` and `inj`) that writes one sentence
+/// of each erratum form: t35's idempotency of the library Set's concatenation, t100's apartness
+/// of the unit symbol `plus` from `x`, and t446's one-step no-junk at a `Map` cell collection's
+/// sort; and beside them the parametric variant of t100's form, a named silence and no erratum.
+const ALL_FORMS: &str = r#"[]
+module MAIN
+  import K []
+  hooked-sort SortSet{} [concat{}(Lbl'Unds'Set'Unds'{}()), element{}(LblSetItem{}()), hook{}("SET.Set"), unit{}(Lbl'Stop'Set{}())]
+  hooked-symbol Lbl'Stop'Set{}() : SortSet{} [function{}(), hook{}("SET.unit")]
+  hooked-symbol LblSetItem{}(SortKItem{}) : SortSet{} [function{}(), hook{}("SET.element")]
+  hooked-symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{} [element{}(LblSetItem{}()), function{}(), hook{}("SET.concat"), idem{}(), unit{}(Lbl'Stop'Set{}())]
+  sort SortS{} []
+  symbol plus{}(SortS{}, SortS{}) : SortS{} [unit{}(e{}())]
+  symbol e{}() : SortS{} []
+  symbol x{}() : SortS{} []
+  sort SortIdCell{} []
+  sort SortBalCell{} []
+  sort SortAcctCell{} []
+  sort SortAcctsCell{} []
+  hooked-sort SortAcctCellMap{} [concat{}(Lbl'Unds'AcctCellMap'Unds'{}()), element{}(LblAcctCellMapItem{}()), hook{}("MAP.Map"), unit{}(Lbl'Stop'AcctCellMap{}())]
+  hooked-symbol Lbl'Stop'AcctCellMap{}() : SortAcctCellMap{} [function{}(), hook{}("MAP.unit")]
+  hooked-symbol LblAcctCellMapItem{}(SortIdCell{}, SortAcctCell{}) : SortAcctCellMap{} [function{}(), hook{}("MAP.element")]
+  hooked-symbol Lbl'Unds'AcctCellMap'Unds'{}(SortAcctCellMap{}, SortAcctCellMap{}) : SortAcctCellMap{} [function{}(), hook{}("MAP.concat")]
+  symbol Lbl'-LT-'id'-GT-'{}() : SortIdCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'bal'-GT-'{}() : SortBalCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'acct'-GT-'{}(SortIdCell{}, SortBalCell{}) : SortAcctCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'accts'-GT-'{}(SortAcctCellMap{}) : SortAcctsCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortAcctCellMap{}, \equals{SortAcctCellMap{}, R}(Val:SortAcctCellMap{}, inj{SortAcctCell{}, SortAcctCellMap{}}(From:SortAcctCell{}))) [subsort{SortAcctCell{}, SortAcctCellMap{}}()]
+  axiom{R} \equals{SortSet{}, R}(Lbl'Unds'Set'Unds'{}(K:SortSet{}, K:SortSet{}), K:SortSet{}) [idem{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(plus{}(X:SortS{}, Y:SortS{}), x{}())) [constructor{}()]
+  axiom{R} \not{SortS{}}(\and{SortS{}}(plus{}(X:SortS{}, Y:SortS{}), x{}())) []
+  axiom{} \or{SortAcctCellMap{}}(\exists{SortAcctCellMap{}}(Val:SortAcctCell{}, inj{SortAcctCell{}, SortAcctCellMap{}}(Val:SortAcctCell{})), \bottom{SortAcctCellMap{}}()) [constructor{}()]
+endmodule []"#;
+
+/// The three legs that leave a compiler erratum out decide by one list: over a text with all
+/// three forms, the frontend's emission (`leave_out_errata`, given the module's declarations and
+/// its axioms), the backend's load (`BackendDefinition::left_out_errata`) and `erratumSentences`
+/// leave out the same sentences, each with the same entry: one of each form, and not the
+/// parametric variant of t100's form beside them, which none of them leaves out.
+#[test]
+fn the_frontend_the_backend_and_erratum_sentences_leave_out_the_same_sentences() {
+    let main = parse_definition(ALL_FORMS).unwrap().modules.pop().unwrap();
+    let mut definition = standard_kore_prelude();
+    definition.modules.push(main.clone());
+    assert_eq!(first_violation(&definition), None);
+    let written = |index: usize| main.sentences[index].clone();
+    let axioms = (0..main.sentences.len())
+        .filter(|&index| matches!(main.sentences[index], Sentence::Axiom { .. }))
+        .collect::<Vec<_>>();
+    let [_, t35, t100, parametric, t446] = axioms.as_slice() else {
+        panic!("five axioms: {axioms:?}");
+    };
+    let expected = vec![
+        (SET_CONCAT_OVERLAP, written(*t35)),
+        (CTOR_UNIT, written(*t100)),
+        (CELL_COLLECTION_NO_JUNK, written(*t446)),
+    ];
+
+    let text = Printer::pretty(100).print_definition(&definition);
+    let reported = found(&text, "MAIN");
+    let read = parse_definition(&text).unwrap();
+    let napi = reported
+        .iter()
+        .zip(checked(&read, &reported))
+        .map(|(found, sentence)| (found.entry, sentence.clone()))
+        .collect::<Vec<_>>();
+    assert!(reported.iter().all(|found| found.module == "MAIN"));
+
+    let loaded = BackendDefinition::internalize(&definition, "MAIN")
+        .unwrap_or_else(|error| panic!("the text loads: {error}"));
+    let backend = loaded
+        .left_out_errata()
+        .iter()
+        .map(|left_out| {
+            assert_eq!(&*left_out.module, "MAIN");
+            (left_out.erratum.id(), written(left_out.index))
+        })
+        .collect::<Vec<_>>();
+
+    let (mut module_axioms, declarations): (Vec<_>, Vec<_>) = main
+        .sentences
+        .iter()
+        .cloned()
+        .partition(|sentence| matches!(sentence, Sentence::Axiom { .. }));
+    let mut module = Module {
+        name: main.name.clone(),
+        sentences: declarations,
+        attributes: main.attributes.clone(),
+    };
+    let frontend = leave_out_errata(&mut module, &mut module_axioms)
+        .into_iter()
+        .map(|(erratum, sentence)| (erratum.id(), sentence))
+        .collect::<Vec<_>>();
+    assert!(module_axioms.contains(&written(*parametric)));
+
+    assert_eq!(frontend, expected);
+    assert_eq!(backend, expected);
+    assert_eq!(napi, expected);
 }

@@ -15,6 +15,7 @@
     predicate stands under the application of g, the body's term is `g(B)`.
 -/
 import KcoreSpec.TieEXReadB
+import KcoreSpec.WitnessCells
 
 set_option autoImplicit false
 set_option maxRecDepth 100000

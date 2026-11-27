@@ -1,5 +1,6 @@
 id = "t407-overload-uncovered"
 kind = "text"
+family = "sorts"
 subject = "An overloaded constructor production at the arguments that no more specific overload of it covers: whether its terms there share an element with the terms of the other productions of its overload family, with the constructors of its sort outside the family, and with the injections into its sort. In kk:t197-overload-ctor's text, sumEE(e, f) with f no injected integer, against sumEI(e', i), against inj{Int,Exp}(i), and against a further constructor of Exp. Families of constructor productions only: a family with a function production is not ruled here."
 rests_on = ["kk:t197-overload-ctor", "kk:t401-inj-ctor-distinct", "kk:t228-ctor-distinct"]
 
@@ -62,25 +63,36 @@ name = "overload-equal"
 statement = "kk:t197-overload-ctor#overload-equal: the restriction holds at covered arguments, and the tutorial's distinctness and the projection hold of each production of the family at the arguments no more specific overload of it covers. For productions P and Q of one family of sort S, x covered by no overload more specific than P and y by none more specific than Q, P(x) and Q(y) share no element unless P is Q; P(x) shares none with a constructor d of S outside every family that kk:t228-ctor-distinct's scope holds, nor with inj{S',S}(v) for S' below S and S not below or equal to S'."
 answer = "sumEE(e, f), f no injected integer, shares no element with any sumEI(e', i), with inj{Int,Exp}(i), or with another constructor of Exp; sumEE(e, inj{Int,Exp}(i)) is sumEI(e, i)."
 consequence = "Distinctness items stated at uncovered arguments only are true; an item stated at covered arguments as well is false, at sumEE(e, inj{Int,Exp}(i)) and sumEI(e, i)."
+value = "not-a-value"
 
 [[reading]]
 name = "overload-equal-covered-only"
 statement = "The restriction holds at covered arguments, and the tutorial's distinctness and the projection do not reach overloaded productions at all, as kk:t228-ctor-distinct (4) and kk:t401-inj-ctor-distinct (1) leave them out: the K text states nothing of a family's terms at uncovered arguments beyond what holds of every element."
 answer = "Whether sumEE(e, f), f no injected integer, is some sumEI(e', i), some inj{Int,Exp}(i), or another constructor's term is not determined: there are models of the stated sentences with each."
 consequence = "A distinctness item at uncovered arguments states what the K text does not; a reader that applies one adds a hypothesis."
+value = "not-a-value"
 
 [[reading]]
 name = "distinct"
 statement = "kk:t197-overload-ctor#distinct: the restriction is dropped, and the productions of a family are constructors like any other, distinct from one another, from the constructors of their sort and from the injections into it (as kk:t401-inj-ctor-distinct (1) for a production without overloads) at all arguments."
 answer = "sumEE(e, x) shares no element with any sumEI(e', i) or inj{Int,Exp}(i), at every x, injected integers included."
 consequence = "Distinctness items hold at uncovered and covered arguments alike; the overload axiom is not a sentence of the theory."
+value = "not-a-value"
 
 [[reading]]
 name = "as-written"
 statement = "kk:t197-overload-ctor#as-written: both written sentences of [ruling.kore] (1) hold."
 answer = "No model: at every e and i, sumEE(e, inj{Int,Exp}(i)) is sumEI(e, i) and shares no element with it, and both have a value."
 consequence = "Nothing is concluded about a configuration of the text, uncovered arguments included."
+value = "not-a-value"
 
 [[note]]
 implementation = "kcore"
 text = "KCore's distUncItem for an overloaded constructor against an injection, and its constructor-against-constructor items guarded at uncovered arguments (closures that meet), are the statements of kk:t407-overload-uncovered#overload-equal: while this entry is unsettled they enter a theorem only as that named hypothesis. Its unguarded items between an overloaded constructor and a constructor outside its closure hold under #overload-equal and #distinct, not under #overload-equal-covered-only. Its fnOvl items (a family with a function production) are outside this entry; no entry rules them."
+
+[default]
+parameter = "overload-uncovered-arguments"
+policy = "meet-closed-family"
+picks = ["overload-equal", "overload-equal-covered-only"]
+decided_by = "KCore"
+reason = '''distinct and as-written have no model wherever an overload equation applies: the restriction equates a more specific production's application with the general one's at covered arguments, and their distinctness denies it (kk:t197-overload-ctor, line 78 against line 90). overload-equal is the reading under which K sentences (the tutorial's distinctness and the projection) state something at uncovered arguments, and it has a model when, for any two productions of the family whose argument sorts share a lower bound, the family has a production at their meet: a term at uncovered arguments then has one most specific production, and trees tagged by that production realize the restriction and the distinctness together. Without such a meet, two productions both terminal at a common argument tuple are equated by the restriction through a third and kept apart by overload-equal, which has no model there (Q(Exp,Exp) with L(Int,Exp) and R(Exp,Int) and no production at (Int,Int)). The policy picks overload-equal for a family closed under meets and overload-equal-covered-only otherwise, which states nothing of uncovered terms beyond what holds of every element. The test is on sorts alone; it ignores whether a meet is inhabited, which can only pick the weaker reading. A default names a hypothesis; it discharges nothing.'''

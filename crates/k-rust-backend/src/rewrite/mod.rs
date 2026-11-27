@@ -37,12 +37,12 @@ pub(crate) use execute::{
     simplify_result_pattern, successor_undefinedness,
 };
 pub use predicates::substitute_predicates;
-use predicates::{StateNames, extend_unique, pattern_variable_names};
 pub(crate) use predicates::{
-    alpha_normal, check_concreteness, conjunctively_contains_alpha_equivalent,
+    Refutation, alpha_normal, check_concreteness, conjunctively_contains_alpha_equivalent,
     free_variables_by_first_occurrence, predicate_root_truth, predicate_truth, predicates_truth,
-    quantify_introduced_variables, violates_finite_constructor_domain,
+    quantify_introduced_variables, solver_refutation, violates_finite_constructor_domain,
 };
+use predicates::{StateNames, extend_unique, pattern_variable_names};
 pub use probe::{
     CellHandle, MarkFacts, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbeMark,
     ProbePath, ProbeRules, ProbeState,
@@ -219,6 +219,11 @@ pub struct AppliedRule {
     /// evaluations of its higher-priority remainder, its transition, and the evaluations of its
     /// normalization, anchored as on the branch it would extend. Empty otherwise.
     pub observations: Vec<ObservationEvent>,
+    /// The head of the instance the rule's left-hand side matched the subject by, where the match
+    /// took one instance at a non-free head (`matching::match_rule_reporting_instance`): other
+    /// instances may match the same subject, so the step's successors through it are not shown
+    /// complete (`step::with_instance_alternative`). `None` for a match whose bindings are forced.
+    pub(crate) instance_head: Option<crate::term::Name>,
 }
 
 impl AppliedRule {
@@ -302,19 +307,34 @@ pub struct RemainderBranch {
 }
 
 /// Why a rewrite step could not decide the successors of a pattern.
+///
+/// The kind says what an undecided remainder stands for. `Indeterminate` and `Simplification`:
+/// instances of the step's subject that no candidate covers and whose successors no named rule
+/// decides (a lower priority group left undecided, a remainder whose satisfiability is unknown),
+/// so a step with such a remainder beside its candidates branches. `Incomplete`: no instance of
+/// its own, only further successors of the instances the candidates already cover, which the step
+/// does not name, so its successor set is withheld as incomplete; such a remainder is no
+/// successor state, and a step stopping at branches goes on with its candidates beside it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum UndecidedStep {
     /// The rules' applicability could not be decided for the pattern.
     Indeterminate(IndeterminateReason),
     /// Simplifying a term or condition of a rule application failed.
     Simplification(SimplificationError),
+    /// The step's candidates are successors of every instance they cover, and `reason` withholds
+    /// that they are all of them: further successors of the same instances may exist (the open
+    /// alternative of rewrite-free-set-variable, `step::with_set_variable_alternative`).
+    Incomplete(IndeterminateReason),
 }
 
 impl UndecidedStep {
-    /// The step result that reports this undecided step for `pattern`.
+    /// The step result that reports this undecided step for `pattern`. An `Incomplete` one is
+    /// indeterminate there: what the pattern's successors are beyond those named is undecided.
     pub fn into_result(self, pattern: Pattern) -> RewriteResult {
         match self {
-            Self::Indeterminate(reason) => RewriteResult::Indeterminate { pattern, reason },
+            Self::Indeterminate(reason) | Self::Incomplete(reason) => {
+                RewriteResult::Indeterminate { pattern, reason }
+            }
             Self::Simplification(error) => RewriteResult::Simplification { pattern, error },
         }
     }
@@ -423,6 +443,11 @@ pub struct TrivialApplication {
     /// application of it to bottom: a diagnostic about the definition that changes nothing else
     /// about the entry ([`ContradictedTotal`]).
     pub contradicted_total: Option<Box<ContradictedTotal>>,
+    /// Whether the rule's left side holds a set variable, so that the step through it has, in
+    /// other models, successors it does not name (`path_facts::RuleIdentity::binds_set_variable`).
+    pub(crate) binds_set_variable: bool,
+    /// The head of the instance the rule matched by ([`AppliedRule::instance_head`]).
+    pub(crate) instance_head: Option<crate::term::Name>,
 }
 
 impl TrivialApplication {
@@ -455,15 +480,17 @@ impl TrivialApplication {
     /// the defined sub-cases, and it is empty whenever they cover the rule's applicability, for
     /// example when an `ensures ?X >Int 0` always has a witness. An empty set holds no instance,
     /// so a caller reports nothing for it; a set not shown empty (satisfiable or undecided) is
-    /// kept. A failed or stopped simplification only loses precision, so the unsimplified
-    /// constraints are kept then; a stop of the emptiness query itself is returned, since
-    /// keeping the set would then report an undefined step from a missing answer.
+    /// kept, with the emptiness query's answer ([`predicates::Refutation`]: a query the solver
+    /// did not decide is `Undecided`, and the caller's leaf ends undecided with that answer,
+    /// never a `Trivial` final). A failed or stopped simplification only loses precision, so the
+    /// unsimplified constraints are kept then; a stop of the emptiness query itself is returned,
+    /// since keeping the set would then report an undefined step from a missing answer.
     pub(crate) fn decided_undefined_instances(
         &self,
         definition: &BackendDefinition,
         max_simplification_iterations: usize,
         solver: &dyn SmtSolver,
-    ) -> Stoppable<Option<Pattern>> {
+    ) -> Stoppable<Option<(Pattern, predicates::Refutation)>> {
         let Some(mut pattern) = self.undefined_instances() else {
             return Ok(None);
         };
@@ -482,12 +509,11 @@ impl TrivialApplication {
             // own.
             Err(stop) => stop.forgo_refinement(),
         }
-        let empty = predicates_truth(&pattern.constraints) == Truth::False
-            || matches!(
-                solver.is_sat(&pattern.constraints, &Substitution::new())?,
-                Ok(Satisfiability::Unsat)
-            );
-        Ok((!empty).then_some(pattern))
+        if predicates_truth(&pattern.constraints) == Truth::False {
+            return Ok(None);
+        }
+        let emptiness = predicates::solver_refutation(solver, &pattern.constraints)?;
+        Ok((!emptiness.refuted()).then_some((pattern, emptiness)))
     }
 }
 
@@ -515,6 +541,8 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
             || self.kind != other.kind
             || self.right_side_may_be_undefined != other.right_side_may_be_undefined
             || self.effects != other.effects
+            || self.binds_set_variable != other.binds_set_variable
+            || self.instance_head != other.instance_head
         {
             return Err("non-predicate trivial-application fields differ".into());
         }
@@ -539,6 +567,8 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
             diagnostics: self.diagnostics.rename_alpha(context)?,
             remainder_simplifications: self.remainder_simplifications.rename_alpha(context)?,
             contradicted_total: self.contradicted_total.clone(),
+            binds_set_variable: self.binds_set_variable,
+            instance_head: self.instance_head.clone(),
         })
     }
 }
@@ -608,6 +638,25 @@ pub enum IndeterminateReason {
     OpenPoint {
         rule_id: String,
         point: crate::open_point::OpenPoint,
+    },
+    /// The rule's match needs a fact of a symbol that no sentence of the definition states
+    /// ([`crate::matching::UndecidedReason::UnstatedFact`]): the step meets the named silence
+    /// `fact.silence()` and names it. What is withheld depends on the fact:
+    ///
+    /// - [`crate::matching::MissingFact::OneValue`]: whether the rule applies is unsupported,
+    ///   so the step gives no successors.
+    /// - [`crate::matching::MissingFact::Injectivity`]: the rule matched by one instance at a
+    ///   non-free head, which is a step, so the step gives that instance's successors; what is
+    ///   withheld is that they are all, and that the instances the step does not cover are
+    ///   refuted. The reason then stands beside the successors, as the cause of an undecided
+    ///   remainder: `UndecidedStep::Incomplete` where every instance is covered,
+    ///   `UndecidedStep::Indeterminate` over the instances left
+    ///   (`step::with_instance_alternative`). Only where a condition is false at the instance
+    ///   (refuting it, not the rule) is the attempt this reason alone, with no successor
+    ///   (`apply::by_instance`).
+    UnstatedFact {
+        rule_id: String,
+        fact: crate::matching::MissingFact,
     },
 }
 
@@ -1388,7 +1437,10 @@ pub(crate) enum InitialDefinedness {
     /// when its constraints establish its definedness.
     Where(Vec<Predicate>),
     /// Its definedness depends on an impure application in an operand a conditional never
-    /// evaluates (`crate::deferred`): the unsupported-hook outcome.
+    /// evaluates (`crate::deferred`): the unsupported-hook outcome. Also, where the solver does
+    /// not decide whether an instance satisfying the constraints and the open obligations
+    /// exists, the failure of their simplification or the refusal of a `\ceil` of an
+    /// application the backend does not compute among them: that is why they are open.
     Unsupported(crate::simplify::SimplificationError),
 }
 
@@ -1433,41 +1485,63 @@ pub(crate) fn initial_definedness(
         Ok(simplified) if predicates_truth(&simplified) == Truth::False => {
             return Ok(InitialDefinedness::Undefined);
         }
-        Ok(simplified) => simplified
-            .into_iter()
-            .filter(|obligation| {
-                obligation != &Predicate::True && !pattern.constraints.contains(obligation)
-            })
-            .collect::<Vec<_>>(),
-        Err(_failure) => obligations,
+        Ok(simplified) => (
+            simplified
+                .into_iter()
+                .filter(|obligation| {
+                    obligation != &Predicate::True && !pattern.constraints.contains(obligation)
+                })
+                .collect::<Vec<_>>(),
+            None,
+        ),
+        Err(failure) => (obligations, Some(failure)),
     };
+    let (open, failure) = open;
     if open.is_empty() {
         return Ok(InitialDefinedness::Where(open));
     }
     // The simplification decides each obligation alone; the solver decides them together under
     // `φ`. No instance where they all hold: the configuration has no instance. No instance where
     // one fails: `φ` establishes the definedness, so there is nothing to restrict or to name.
-    let mut defined = pattern.constraints.clone();
-    defined.extend(open.iter().cloned());
-    if matches!(
-        solver.is_sat(&defined, &Substitution::new())?,
-        Ok(Satisfiability::Unsat)
-    ) {
-        return Ok(InitialDefinedness::Undefined);
-    }
     let all_hold = match open.as_slice() {
         [obligation] => obligation.clone(),
         _ => Predicate::And(open.clone().into()),
     };
+    let mut defined = pattern.constraints.clone();
+    defined.extend(open.iter().cloned());
+    match solver_refutation(solver, &defined)? {
+        Refutation::Refuted => return Ok(InitialDefinedness::Undefined),
+        Refutation::NotRefuted => {}
+        // Whether a defined instance exists is not decided, so the configuration is neither read
+        // as empty nor stepped as defined: it is stepped on its instances where the obligations
+        // hold, carried as the condition of every answer it reaches (`Where(open)` below). With
+        // no such instance each of those answers holds vacuously; the Vacuous leaf a refutation
+        // would give is never claimed. Where the obligations' simplification failed, or an
+        // obligation is the `\ceil` of an application the backend does not compute
+        // (`refuse_uncomputed_applications`), that is why they are open, and it is the run's
+        // halt instead.
+        Refutation::Undecided(_) => {
+            if let Some(failure) = failure {
+                return Ok(InitialDefinedness::Unsupported(failure));
+            }
+            if let Err(refusal) =
+                crate::simplify::refuse_uncomputed_applications(definition, None, &open)?
+            {
+                return Ok(InitialDefinedness::Unsupported(refusal));
+            }
+        }
+    }
     let mut undefined = pattern.constraints.clone();
     undefined.push(Predicate::Not(Arc::new(all_hold)));
-    if matches!(
-        solver.is_sat(&undefined, &Substitution::new())?,
-        Ok(Satisfiability::Unsat)
-    ) {
-        return Ok(InitialDefinedness::Where(Vec::new()));
+    match solver_refutation(solver, &undefined)? {
+        // `φ` entails the obligations, so the configuration is defined on each of its instances
+        // and the condition adds nothing, whether or not the first query was decided.
+        Refutation::Refuted => Ok(InitialDefinedness::Where(Vec::new())),
+        // Where `φ` already establishes the obligations, restricting the configuration to them
+        // keeps exactly its instances, so the restriction stands whether or not the solver
+        // decides that they fail somewhere.
+        Refutation::NotRefuted | Refutation::Undecided(_) => Ok(InitialDefinedness::Where(open)),
     }
-    Ok(InitialDefinedness::Where(open))
 }
 
 pub fn execute(

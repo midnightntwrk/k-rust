@@ -717,7 +717,7 @@ mod kink_tier {
                     leaf.diagnostics.iter().any(|diagnostic| {
                         matches!(
                             diagnostic,
-                            BackendDiagnosticOutput::ImplementationChosenValue { hook, class }
+                            BackendDiagnosticOutput::ImplementationChosenValue { hook, class, .. }
                                 if hook == "FLOAT.add" && class == "float-destination"
                         )
                     })
@@ -843,9 +843,14 @@ mod kink_tier {
                 .chain(&steps.paths)
                 .map(|path| (path.complete, path.stop))
                 .collect::<Vec<_>>();
-            // Measured: `run(2)` steps to `done(f(2))` with `f` unapplied, a Trivial and a Stuck
-            // leaf, in both profiles; `done(f(2))` ends Indeterminate without a solver and Stuck
-            // with Z3. The failure is `ConflictingResults` over `pick`'s two alternatives.
+            // Measured: `run(2)` steps to `done(f(2))` with `f` unapplied, a Stuck leaf and a
+            // leaf for the step's instances where `f(2)` is undefined: Trivial with Z3, which
+            // shows that set nonempty; Indeterminate without a solver, where its emptiness is
+            // undecided and k-rust 10db054222 ends the step undecided rather than keeping it on
+            // no evidence. Both carry the failure, so the claim (a failed condition never makes a
+            // complete leaf) is exercised in both profiles. `done(f(2))` ends Indeterminate
+            // without a solver and Stuck with Z3. The failure is `ConflictingResults` over
+            // `pick`'s two alternatives.
             assert_eq!(
                 execution
                     .leaves()
@@ -853,7 +858,11 @@ mod kink_tier {
                     .map(|leaf| (leaf.halt, failed(leaf)))
                     .collect::<Vec<_>>(),
                 if program == programs_rcf_run(&two) {
-                    vec![(HaltClass::Trivial, true), (HaltClass::Stuck, true)]
+                    if SolverProfile::BUILD == SolverProfile::Z3 {
+                        vec![(HaltClass::Trivial, true), (HaltClass::Stuck, true)]
+                    } else {
+                        vec![(HaltClass::Indeterminate, true), (HaltClass::Stuck, true)]
+                    }
                 } else if SolverProfile::BUILD == SolverProfile::Z3 {
                     vec![(HaltClass::Stuck, true)]
                 } else {
@@ -1161,7 +1170,21 @@ mod kink_tier {
                 budget,
             );
             if id == "carried-ensures" {
-                assert_eq!(run.execution.leaves()[0].halt, HaltClass::Trivial);
+                // The first leaf is the instances where the carried `ensures open(z)` fails, so
+                // the step has no defined result: Trivial (an undefined step) with Z3, which shows
+                // that set nonempty (`open` has no equation); Indeterminate without a solver, where
+                // its emptiness is undecided and k-rust 10db054222 ends the step undecided rather
+                // than keeping it on no evidence. Either way its path is incomplete
+                // `SolverUnknown` with no event, and the successor below carries the event without
+                // a witness in both profiles.
+                assert_eq!(
+                    run.execution.leaves()[0].halt,
+                    if SolverProfile::BUILD == SolverProfile::Z3 {
+                        HaltClass::Trivial
+                    } else {
+                        HaltClass::Indeterminate
+                    }
+                );
                 assert_eq!(run.bridged.paths[0].stop, PathStop::SolverUnknown);
                 assert!(run.bridged.paths[0].events.is_empty());
             }

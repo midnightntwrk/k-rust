@@ -148,7 +148,7 @@ def tblG : VarTable := [.sortVar "R", .evar "X0" (srt "Int"), .evar "VarV0" (srt
 
 /-- The last clause's right side `f(X) ∧ (false = true)`. -/
 def BNG : P := sAnd (altP c tblG vsC (fX, []))
-  (tr ⟨tblG, []⟩ (reqPat (srtOf c Srt.int) (some (Term.kore c vsC (Parse.boolT false)))))
+  (tr ⟨tblG, []⟩ (reqPat c (srtOf c Srt.int) (some (Term.kore c vsC (Parse.boolT false)))))
 
 /-- The frame of the split's items is the text's: its table `tblG`, the text's guards, `R`, the
 competitors' negation, the premise and the left side (kernel). -/
@@ -271,7 +271,7 @@ theorem readingsC (F : HoldsShape.NodeFacts c I) (hTS : Faithful.TermsInSort c I
     rw [interp_inhOf_of (hSA.den e)]
     exact hIn
   have hr' : sortGuard (tblG.ev (sortVarKey Rv)) ∈ ws := by rw [hr0]; exact hr
-  have R := readings_of_frT F (al := []) (prem := prem) frRead_eqT (by decide) (by decide) hr' hσ' hσS
+  have R := readings_of_frT F rfl (al := []) (prem := prem) frRead_eqT (by decide) (by decide) hr' hσ' hσS
     (by rw [hr0]; exact hin) (by rw [hr0]; exact hT) (en := enT) rfl (fun e a => hSA.den e a) tr_ofReader
   rw [hr0] at R
   exact ⟨σI, hSA, hσ', readings_compete (n := nT) R⟩

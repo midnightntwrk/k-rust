@@ -373,6 +373,11 @@ pub struct RuleIdentity {
     /// Whether one successor's normalization can refute the rule's `preserves-definedness`
     /// ([`claims_defined_result`]), a function of the rule.
     pub(crate) claims_defined_result: bool,
+    /// Whether the rule's left side holds a set variable, so that a step through it has its
+    /// diagonal successors and, in other models, others (the registry row
+    /// rewrite-free-set-variable, `rewrite::step::with_set_variable_alternative`); a function of
+    /// the rule.
+    pub(crate) binds_set_variable: bool,
 }
 
 impl RuleIdentity {
@@ -382,6 +387,7 @@ impl RuleIdentity {
             label: rule.attributes.label.clone(),
             origin: rule.attributes.origins.first().cloned(),
             claims_defined_result: claims_defined_result(rule),
+            binds_set_variable: crate::definedness::holds_set_variable(&rule.lhs),
         }
     }
 
@@ -1230,8 +1236,25 @@ pub(crate) fn rule_work_depends() -> Dependence {
 
 /// Note that an application of `hook` was left unevaluated for `reason`, by the memory
 /// allowance when `allowance` is set.
+///
+/// An application at a parameter of KCore's registry that the work took no reading of
+/// (`UnsupportedHookReason::Unspecified` with a `point`) is noted as nothing: its value is one
+/// the definition leaves open at that parameter, not one krust lacks an evaluator for, so it is
+/// no unsupported hook, on any route that meets it (a rule's condition or right-hand side, an
+/// equation, a simplification, a request). A run that depends on the point records it as the
+/// point (its stop, or the reading it takes, `crate::open_point`). Leaving the application
+/// unevaluated takes no reading, so the work that does so depends on no model through it, and
+/// noting nothing marks none ([`PathFact::makes_dependent`]).
 pub(crate) fn note_unevaluated_hook(hook: &str, reason: &UnsupportedHookReason, allowance: bool) {
-    if !OPEN.get() {
+    if !OPEN.get()
+        || matches!(
+            reason,
+            UnsupportedHookReason::Unspecified {
+                point: Some(_),
+                ..
+            }
+        )
+    {
         return;
     }
     let unevaluated = UnevaluatedHook {
@@ -1488,10 +1511,15 @@ pub(crate) fn suspend<T>(action: impl FnOnce() -> T) -> T {
     action()
 }
 
-/// Whether this thread is inside a [`suspend`]ed evaluation, where a chosen value defined in
-/// every model is not noted (`crate::choice_sampling::taken` follows the same rule), and where
-/// the open point collection-member-order, whose every reading defines the application, is
-/// neither read nor stopped at (`crate::builtin`'s `member_order`).
+/// Whether this thread is inside a [`suspend`]ed evaluation, one that reads only the
+/// definedness of what it evaluates: a chosen value defined in every model is not noted
+/// (`crate::choice_sampling::taken` follows the same rule), and a hook's open point is neither
+/// read nor stopped at exactly where every reading the instance admits gives the application a
+/// value (`crate::builtin`'s `definedness_holds_in_every_reading`): the parameter's entry says
+/// so of every reading (`crate::open_point::some_reading_gives_no_value` is false), or the
+/// symbol is declared `total`, which removes the readings that give none. Where some reading
+/// gives no value, the definedness read differs between the readings, and the point is
+/// answered as at a step that reads the value.
 pub(crate) fn suspended() -> bool {
     STATE.with_borrow(|state| state.suspended)
 }
@@ -1757,6 +1785,47 @@ mod tests {
         );
     }
 
+    /// An application left unevaluated at a registry point the work took no reading of
+    /// (`Unspecified` with a `point`) is no unsupported hook: it is noted as nothing, in the
+    /// run record or a path, and marks no work dependent. The same reason without a point (the
+    /// definition's documents give no value, at no registry parameter) and a hook with no
+    /// evaluator are still listed.
+    #[test]
+    fn an_application_at_an_open_point_is_no_unsupported_hook() {
+        let unspecified = |point| UnsupportedHookReason::Unspecified {
+            detail: "replaceAtBytes at a negative start".to_owned(),
+            defined: false,
+            defined_at_defined_arguments: false,
+            point,
+        };
+        let pointed = unspecified(Some(crate::open_point::OpenPoint::BYTES_NEGATIVE_START));
+        let ((), run) = run(|| {
+            let ((), facts) = collect(|| {
+                let marker = marker();
+                note_unevaluated_hook("BYTES.replaceAt", &pointed, false);
+                assert!(since(marker).is_empty());
+                assert!(!STATE.with_borrow(|state| state.depends_since(marker)));
+                note_unevaluated_hook("BYTES.replaceAt", &unspecified(None), false);
+                note_unevaluated_hook("INT.rand", &UnsupportedHookReason::NotImplemented, false);
+            });
+            assert!(facts.owned.is_empty() && facts.shared.is_empty(), "{facts:?}");
+        });
+        let listed = |hook: &str, reason| {
+            PathFact::UnsupportedHook(UnevaluatedHook {
+                hook: hook.to_owned(),
+                reason,
+                observed_in: ObservedIn::Run,
+            })
+        };
+        assert_eq!(
+            run,
+            [
+                listed("BYTES.replaceAt", unspecified(None)),
+                listed("INT.rand", UnsupportedHookReason::NotImplemented),
+            ]
+        );
+    }
+
     /// A collection hands on what it noted, and one that noted nothing hands on nothing, owned or
     /// shared: the enclosing collection ends as if the empty one had never been opened.
     #[test]
@@ -1789,6 +1858,7 @@ mod tests {
                     label: None,
                     origin: None,
                     claims_defined_result: false,
+                    binds_set_variable: false,
                 }),
                 Dependence::default(),
             ))
@@ -1823,6 +1893,7 @@ mod tests {
                     label: None,
                     origin: None,
                     claims_defined_result: false,
+                    binds_set_variable: false,
                 }),
                 Dependence::default(),
             ))

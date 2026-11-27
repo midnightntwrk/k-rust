@@ -104,7 +104,7 @@ use k_rust::kore::{
 };
 use k_rust::names::BuiltinSort;
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::term::{FunctionType, Sort as BackendSort, SymbolType};
+use k_rust_backend::term::Sort as BackendSort;
 use kink_pattern::{
     CollectionEvidence, CollectionStop, EmptySearchDecision, Event, EventPresence, ExecutionStop,
     ExecutionTerminal, ExecutionTerminalKind, PathInput, PathStop, PathTree, SymbolSorts,
@@ -304,12 +304,7 @@ pub fn validate_test_initial_state(
                 && !definition
                     .symbols()
                     .get(symbol.name.as_str())
-                    .is_some_and(|symbol| {
-                        matches!(
-                            symbol.attributes.symbol_type,
-                            SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                        )
-                    })
+                    .is_some_and(|symbol| symbol.attributes.exactly_one_value())
             {
                 return Err(ExecutionAdapterFailure::InvalidState(format!(
                     "test constraint contains {} in a negated position without declared totality",
@@ -343,12 +338,7 @@ fn input_has_non_total_application(definition: &BackendDefinition, term: &Patter
             && !definition
                 .symbols()
                 .get(symbol.name.as_str())
-                .is_some_and(|symbol| {
-                    matches!(
-                        symbol.attributes.symbol_type,
-                        SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                    )
-                })
+                .is_some_and(|symbol| symbol.attributes.exactly_one_value())
         {
             return true;
         }
@@ -1222,18 +1212,23 @@ pub fn mark_paths(
 ///   checks the work budget before it expands a state, and a bound of polls stops the state it
 ///   was expanding and makes that state the last leaf, so every earlier leaf is a state whose own
 ///   expansion finished: k-rust reports the leaves completed before the stop, then the stopped
-///   one; an open-point leaf is a state whose own step strict mode declined while the rest of the
-///   run went on, so its position carries no condition);
+///   one; an open-point leaf is a state whose own step the run declined, at an undecided
+///   parameter or at a reading no registry choice takes (`execution::AdaptedLeaf::of`),
+///   while the rest of the run went on, so its position carries no condition);
 /// - every other leaf is `Stuck`, `CutPoint`, `TerminalRule`, `Trivial` or `Vacuous`, no leaf
 ///   carries a diagnostic (a cut point's proposed successor included), and every other path is
 ///   complete (a depth, breadth or other undecided stop, a diagnosed leaf or a stuck term that
 ///   is not a value makes the run more than that); a `Trivial` leaf completes as a stuck one
 ///   does, by a terminal value ([`paths_from_execution_values`]);
 /// - a run with an open-point leaf contradicts no claim (`RunFacts::contradicted_claims`):
-///   k-rust's strict mode stops at `rule-blocks-with-undefined-result` wherever an undefined
-///   application's instances may be ones a rule of a larger priority number applies to (kink
-///   `trust.md`, "The readings of K's open points a verdict holds under"), so a `Trivial` leaf
-///   it still gives has no successor under either reading. The one route past that stop is a
+///   kink's runs read in default mode ([`crate::execution::READING_MODE`]), in which
+///   `rule-blocks-with-undefined-result` is decided (`applied-blocks`): wherever an undefined
+///   application's instances may be ones a rule of a larger priority number applies to, the step
+///   takes that reading and records it on what it gives (k-rust-backend `rewrite/step.rs`
+///   `with_blocking_reading`), so a `Trivial` leaf there has no successor under the decided
+///   reading it lists, and one where no larger number may apply lists none and has no successor
+///   under either reading (kink `trust.md`, "What every verdict holds under"; a strict run, v10,
+///   stopped at the first instead). The one route past that decision is a
 ///   "late bottom": a committed candidate's successor that the step took as defined and whose
 ///   normalization finds `\bottom`. The step's defined sub-case carries every definedness
 ///   obligation of the right-hand side that it did not discharge, so its normalization finds
@@ -1245,9 +1240,12 @@ pub fn mark_paths(
 ///   `Trivial` leaves alike, a complete baseline's included, not this form alone;
 /// - no complete terminal is a semantic crash.
 ///
-/// Every step strict mode completes takes no reading of a parameter it stops at, so an
-/// open-point leaf's path is the same under every reading up to it, and what lies past it can
-/// only add final configurations to the run: it takes none of the explored terminals away.
+/// Every step the run completes takes no reading of a parameter it stops at, and at a
+/// decided one takes the reading its leaves record, so under those decided readings an
+/// open-point leaf's path is the same under every reading of the parameters the run stopped at
+/// up to it, and what lies past it can only add final configurations to the run: it takes none
+/// of the explored terminals away. A terminal read here holds under the decided readings its
+/// leaf lists, as every compared end does.
 ///
 /// A terminal is one leaf's: halt `Stuck` (no rule applies to it: k-rust decides the halt after
 /// normalising the state), `Trivial` (a rule applies, but every applied candidate's result has no
@@ -1293,10 +1291,10 @@ pub fn work_bound_stuck_terminals(
                 )
         })
         // A `Trivial` leaf beside an open point is settled only in a run that contradicts no
-        // claim: strict mode stops at `rule-blocks-with-undefined-result` wherever the readings
-        // could part, and the one `Trivial` leaf it gives past that stop, a late bottom, rests
-        // on a false claim, which the run lists unless it is a conditional `\ceil` equation (see
-        // above).
+        // claim: wherever the readings of `rule-blocks-with-undefined-result` could part, a
+        // default-mode run takes and records `applied-blocks`, and the one `Trivial` leaf it
+        // gives past that decision, a late bottom, rests on a false claim, which the run lists
+        // unless it is a conditional `\ceil` equation (see above).
         // The run-level exclusion refuses a run that lists one already (`exclusion`,
         // contradicted claims); the gate states the condition too.
         || (open && !execution.facts.contradicted_claims.is_empty())
@@ -1359,9 +1357,12 @@ pub fn work_bound_stuck_terminals(
 }
 
 /// Whether `leaf` stopped at an open point: an `Indeterminate` leaf whose cause is k-rust's
-/// `open(<parameter>)` halt, a step whose successors depend on a parameter strict mode reads, or
-/// a state whose own normalization (the starting state's, or a successor's) meets one (cause
-/// with no rule, k-rust `f856ca2ab`); either takes no reading of it. Any other `Indeterminate`
+/// `open(<parameter>)` halt, a step whose successors depend on a parameter the run's mode takes
+/// no reading of (in kink's default mode an undecided one, or a site k-rust stops at in both
+/// modes, such as the `hook-at-declared-sort` overlap), or a state whose own normalization
+/// (the starting state's, or a successor's) meets one (cause with no rule, k-rust `f856ca2ab`);
+/// either takes no reading of it. A leaf whose path took a reading no registry choice takes is
+/// adapted to this shape too (`execution::AdaptedLeaf::of`). Any other `Indeterminate`
 /// cause, and a `SimplificationError` halt, is not one. A stopped normalization is as sound a
 /// stop as a stopped step: every step before it completed without reading the parameter, and
 /// under any reading the state's normalization only ends its own path (a `\bottom`) or goes on
@@ -2160,6 +2161,7 @@ mod tests {
             contradicted_total: None,
             proposal: None,
             probe: None,
+            readings: Vec::new(),
         }
     }
 
@@ -3022,6 +3024,7 @@ mod tests {
             contradicted_total: None,
             proposal: None,
             probe: None,
+            readings: Vec::new(),
         };
         let diagnostic = BackendDiagnosticOutput::UnsupportedHookUnevaluated {
             hook: "TEST.hook".into(),
@@ -3116,6 +3119,7 @@ mod tests {
                     contradicted_total: None,
                     proposal: None,
                     probe: None,
+                    readings: Vec::new(),
                 },
                 AdaptedLeaf {
                     halt: H::Stuck,
@@ -3129,6 +3133,7 @@ mod tests {
                     contradicted_total: None,
                     proposal: None,
                     probe: None,
+                    readings: Vec::new(),
                 },
             ],
             effects: Vec::new(),
@@ -3201,7 +3206,7 @@ mod tests {
         let open = || {
             let mut leaf = leaf(H::Indeterminate, GROUND, U, 1);
             leaf.cause = Some(SearchFailureOutput::OpenPoint {
-                parameter: "mint-literal-out-of-range".into(),
+                parameter: "bytes-negative-start".into(),
                 rule: None,
                 term: None,
             });
@@ -3266,8 +3271,9 @@ mod tests {
             ("the killing leaf last, after an open point", execution(vec![open(), open(), ground()]), vec![terminal(GROUND)]),
             ("open points and a bound leaf last", execution(vec![open(), ground(), open(), bound()]), vec![terminal(GROUND)]),
             ("only open points", execution(vec![open(), open()]), vec![]),
-            // G1 lifted: strict mode stops wherever an undefined step's readings could part, so
-            // a `Trivial` leaf beside an open point is settled (the run contradicts no claim).
+            // G1 lifted: wherever an undefined step's readings could part, a default-mode run
+            // takes and records `applied-blocks` (a strict one stops), so a `Trivial` leaf beside
+            // an open point is settled under the readings it lists (the run contradicts no claim).
             ("an open point beside an undefined step", execution(vec![open(), leaf(H::Trivial, GROUND, U, 1), ground()]), vec![terminal(GROUND), terminal(GROUND)]),
             ("an open point and a depth bound", execution(vec![open(), leaf(H::DepthBound, GROUND, U, 1), ground()]), vec![]),
             ("an open point and an indeterminate leaf of another cause", execution(vec![open(), leaf(H::Indeterminate, GROUND, U, 1), ground()]), vec![]),

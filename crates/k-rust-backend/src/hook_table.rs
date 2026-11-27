@@ -4,8 +4,8 @@
 //! A [`BackendDefinition`](crate::definition::BackendDefinition) holds a [`HookHost`]: the
 //! definition's [`HookTable`] with each constructor requirement of its entries resolved against
 //! the definition's symbols when the definition is loaded. Binding (`HookHost::bind`) refuses a
-//! definition that declares `injective` or an overload on a symbol the table serves: the
-//! provider's function is arbitrary, and those attributes state laws of it. The builtin dispatch
+//! definition that declares an overload on a symbol the table serves: the provider's function
+//! is arbitrary, and an overload states a law of it. The builtin dispatch
 //! (`builtin::evaluate_hook_with_context`) hands every application to `evaluate` after its
 //! interruption point and before its own match, and `evaluate` follows the protocol of
 //! `k_rust_hooks`' crate docs ("The host's protocol"):
@@ -218,34 +218,28 @@ static UNIDENTIFIED: Resolution = Resolution::Unidentified;
 /// A provider's function is arbitrary: the table states its signature and its outcomes, never a
 /// law relating its values at different arguments. Each of these attributes makes the backend
 /// assume such a law of a served symbol:
-/// - `injective`: the unifier and the matcher decompose two applications of an injective symbol
-///   into their arguments (`HeadRole::Function { injective: true, .. }`, read by
-///   `matching::is_application` and the unifier's decomposition), which is sound only when equal
-///   values have equal arguments;
 /// - an overload (`symbol-overload` or `overload` axiom, either side): an application of an
 ///   overloaded symbol can carry the simplifier's normal-form certificate
 ///   (`confluence::certified_root`), by which apartness and structural distinctness separate two
 ///   applications with different arguments, which is sound only when they have different values.
+///
+/// `injective` is not among them: the backend reads no law from it (the decided unique-output
+/// reading of kk:t493 states one value per application, which krust records as attribute-only
+/// and never uses to decompose), so a served symbol declaring it binds.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum LawAttribute {
-    Injective,
     Overload,
 }
 
 impl LawAttribute {
     fn name(self) -> &'static str {
         match self {
-            Self::Injective => "injective",
             Self::Overload => "overload",
         }
     }
 
     fn assumption(self) -> &'static str {
         match self {
-            Self::Injective => {
-                "unification and matching decompose its applications, assuming equal values have \
-                 equal arguments"
-            }
             Self::Overload => {
                 "its applications carry the normal-form certificate by which apartness separates \
                  them, assuming different arguments give different values"
@@ -268,19 +262,9 @@ fn served_by<'a>(table: &'a HookTable, symbol: &'a Symbol) -> Option<(&'a str, &
 /// The attributes of `symbol`'s declaration that state a law of its function
 /// ([`LawAttribute`]), in `overloads`, the definition's overload order.
 fn law_attributes(symbol: &Symbol, overloads: &OverloadGraph) -> Vec<LawAttribute> {
-    let injective = matches!(
-        symbol.attributes.head_role(),
-        HeadRole::Function {
-            injective: true,
-            ..
-        }
-    );
-    [
-        injective.then_some(LawAttribute::Injective),
-        overloads
-            .is_overloaded(&symbol.name)
-            .then_some(LawAttribute::Overload),
-    ]
+    [overloads
+        .is_overloaded(&symbol.name)
+        .then_some(LawAttribute::Overload)]
     .into_iter()
     .flatten()
     .collect()
@@ -436,6 +420,7 @@ impl HookHost {
             HeadRole::EquationHead
             | HeadRole::Function { .. }
             | HeadRole::Uninterpreted
+            | HeadRole::Plain
             | HeadRole::Residual => return Reading::Opaque,
         }
         match self.resolution(requirement) {
@@ -1094,7 +1079,9 @@ mod tests {
 
     fn function_symbol() -> Arc<Symbol> {
         let mut symbol = Symbol::constructor("Lblf", Vec::new(), Sort::simple("SortG1Point"));
-        symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+        symbol
+            .attributes
+            .set_symbol_type(SymbolType::Function(FunctionType::Partial));
         Arc::new(symbol)
     }
 
@@ -1541,6 +1528,70 @@ mod tests {
         }
     }
 
+    /// `TOY.undescribed` answers an undescribed `\bottom` whatever it reads, an opaque argument
+    /// included. At a symbol declared `total` the composition leaves that application
+    /// unevaluated on every route (`builtin::evaluate_composed`): over a ground argument it is
+    /// defined, and over a residual one, an application of a partial function nothing
+    /// evaluates, its definedness is unknown, since application is pointwise and the argument
+    /// may denote nothing, which the declaration does not decide. Either way the result is what
+    /// the declaration states at those arguments, so the provided hook is not recorded
+    /// (`provided_hooks::records`). Only the argument differs between the case and its contrast.
+    /// Moved: over the residual argument it was `defined: true`.
+    #[test]
+    fn a_total_undescribed_outcome_over_a_residual_argument_leaves_its_definedness_unknown() {
+        use crate::{
+            evaluation::{EvaluationMode, with_evaluation},
+            provided_hooks::{ProvidedHooks, Scope},
+        };
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-symbol LbltotalUndescribed{}(SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("TOY.undescribed")]
+                symbol Lblpartial{}(SortInt{}) : SortInt{} [function{}()]
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let definition = BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table())
+            .expect("the fixture loads");
+        let term = |source: &str| {
+            let pattern =
+                k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses");
+            definition
+                .internalize_term(&pattern, &[])
+                .expect("the term internalizes")
+        };
+        let one = r#"\dv{SortInt{}}("1")"#;
+        let residual = format!("Lblpartial{{}}({one})");
+        assert!(!term(&residual).attributes().ceil_free());
+        for (argument, defined) in [(one.to_owned(), true), (residual, false)] {
+            let application = term(&format!("LbltotalUndescribed{{}}({argument})"));
+            for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+                let (result, recorded) = with_evaluation(mode, || {
+                    let scope = Scope::open();
+                    let result = crate::builtin::evaluate_in_definition(&application, &definition)
+                        .expect("evaluation should not stop")
+                        .expect("evaluation should not fail");
+                    (result, scope.evaluated())
+                });
+                assert!(
+                    matches!(
+                        &result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            defined: left,
+                            detail,
+                            point: None,
+                            ..
+                        }) if *left == defined && detail.contains("declared total")
+                    ),
+                    "{argument}, {mode:?}: {result:?}"
+                );
+                assert_eq!(recorded, ProvidedHooks::new(), "{argument}, {mode:?}");
+            }
+        }
+    }
+
     #[test]
     fn requirements_resolve_by_shape_not_by_name() {
         let point = g1_symbol("Lblanything");
@@ -1808,7 +1859,9 @@ mod tests {
         symbol.attributes = SymbolAttributes::constructor()
             .with_declared_function(true)
             .with_injective(injective);
-        symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+        symbol
+            .attributes
+            .set_symbol_type(SymbolType::Function(FunctionType::Partial));
         symbol.attributes.hook = Some(Name::from(hook));
         Arc::new(symbol)
     }
@@ -1821,32 +1874,28 @@ mod tests {
         }
     }
 
+    /// `injective` on a served symbol states no law the backend reads (kk:t493 unique-output,
+    /// recorded as attribute-only), so binding accepts it, served or not, aliased or not.
     #[test]
-    fn binding_refuses_injective_on_a_served_symbol_and_names_symbol_hook_and_attribute() {
+    fn binding_accepts_injective_on_a_served_symbol() {
         let overloads = OverloadGraph::default();
-        let injective = [hooked_function("Lblsucc", "TOY.successor", true)];
-        let message = refusal(HookHost::bind(table(), injective.iter(), &overloads));
-        for part in ["Lblsucc", "TOY.successor", "toy", "`injective`"] {
-            assert!(message.contains(part), "{part}: {message}");
-        }
-        assert!(!message.contains("`overload`"), "{message}");
-        // An alias is a name the table serves.
-        let aliased = [hooked_function("Lblalias", "ALIAS.successor", true)];
-        assert!(refusal(HookHost::bind(table(), aliased.iter(), &overloads)).contains("Lblalias"));
-        // Not served: no `injective`, a namespace the table does not serve, a host hook, or a
-        // table that serves nothing.
         for symbol in [
+            hooked_function("Lblsucc", "TOY.successor", true),
+            hooked_function("Lblalias", "ALIAS.successor", true),
             hooked_function("Lblsucc", "TOY.successor", false),
             hooked_function("Lblother", "OTHER.successor", true),
             hooked_function("Lbladd", "INT.add", true),
         ] {
             let name = symbol.name.clone();
             assert!(
-                HookHost::bind(table(), [symbol].iter(), &overloads).is_ok(),
+                HookHost::bind(table(), [symbol.clone()].iter(), &overloads).is_ok(),
+                "{name}"
+            );
+            assert!(
+                HookHost::bind(new_table(), [symbol].iter(), &overloads).is_ok(),
                 "{name}"
             );
         }
-        assert!(HookHost::bind(new_table(), injective.iter(), &overloads).is_ok());
     }
 
     #[test]
@@ -1884,9 +1933,8 @@ mod tests {
         for part in ["Lblsucc", "TOY.successor", "toy", "`overload`"] {
             assert!(message.contains(part), "{part}: {message}");
         }
-        // The greater is overloaded too but not served, and the served symbol is not injective.
+        // The greater is overloaded too but not served.
         assert!(!message.contains("LblgasSucc"), "{message}");
-        assert!(!message.contains("`injective`"), "{message}");
         assert!(HookHost::bind(new_table(), symbols, overloads).is_ok());
         // The load binds the same way: under the serving table the definition is refused.
         match BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table()) {

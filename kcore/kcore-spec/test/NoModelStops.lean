@@ -10,7 +10,7 @@ open KCore
     let k ← IO.ofExcept (Kore.parseDefinition (← IO.FS.readFile s!"test/fixtures/kk-{id}/definition.kore"))
     let .ok d := Parse.parse k | throw (IO.userError s!"{id}: unexpected reader refusal")
     unless NoModelCheck.contradiction k do throw (IO.userError s!"{id}: missing contradiction")
-    if TieCheck.tieCheck [.ctorNoConfusion, .functionalAttr, .ctorsForSort] [.appliedRuleBlocks] k d.sem then
+    if TieCheck.tieCheck [.ctorNoConfusion, .functionalAttr, .ctorsForSort, .tokenDistinctElements] [.appliedRuleBlocks] k d.sem then
       throw (IO.userError s!"{id}: accepted")
 
 /- An idempotency sentence at an arbitrary symbol name. The diagonal value at 1

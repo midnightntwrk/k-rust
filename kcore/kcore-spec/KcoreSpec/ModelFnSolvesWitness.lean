@@ -25,7 +25,7 @@ import KcoreSpec.FaithfulStep
 import KcoreSpec.CoreDecide
 import KcoreSpec.Sound
 import KcoreSpec.Obligations
-import KcoreSpec.ModelUndefRhsWitness
+import KcoreSpec.WitnessCells
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -289,7 +289,7 @@ theorem premise_holdsB {c : Semantics} [OvlOK c] (hI : I ⊧ᴵP Γ c) (hnn : Na
     {fn : Fn} (hfnm : fn ∈ c.allFns) {cl : Clause} {ws : List GroundTerm} (hws : c.sortsOf ws = some fn.args)
     {σ' : Subst} (hσ' : c.WellSorted cl.vars σ') (hmatch : PatVals c σ' cl.pats ws)
     (hpats : sortsOfTerms c.patCtxNF cl.vars cl.pats = some fn.args)
-    {σB : M} (hσB1 : ∀ a, I.evalSymb (.sort ("Sort" ++ "Bool")) a ↔ a = σB) (hσB2 : IsSort I σB)
+    {σB : M} (hσB1 : ∀ a, I.evalSymb (.sort ("Sort" ++ c.sortName Srt.bool)) a ↔ a = σB) (hσB2 : IsSort I σB)
     {tbl : VarTable} {e : Valuation M} {σr m0 : M} (hag : Agrees c I tbl (canonVars c cl.vars) σ' e)
     (hX : ∀ (j : Nat) w s, ws[j]? = some w → (fn.args.map c.sortName)[j]? = some s →
       e.evalEvar (tbl.ev (.evar ("X" ++ toString j) (KoreAML.srt s))) = elemOf c I w)
@@ -297,7 +297,7 @@ theorem premise_holdsB {c : Semantics} [OvlOK c] (hI : I ⊧ᴵP Γ c) (hnn : Na
     (ihreq : ∀ t, cl.req = some t → ∀ a, Inh I σB a →
       ((KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c cl.vars) t)).interpret I e a ↔
         (den c (bool true)).interpret I e a)) :
-    (KoreAML.tr ⟨tbl, []⟩ (premise (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
+    (KoreAML.tr ⟨tbl, []⟩ (premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
       (Term.koreList c (canonVars c cl.vars) cl.pats))).interpret I e m0 := by
   have hD := defOK hI
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
@@ -317,7 +317,7 @@ theorem premise_holdsB {c : Semantics} [OvlOK c] (hI : I ⊧ᴵP Γ c) (hnn : Na
       refine ⟨hm0, fun a ha => ?_⟩
       rw [ihreq t hq a ha, KoreAML.tr_dv]
       unfold den KoreAML.den bool
-      rw [GroundTerm.kore, sortName_bool, KoreAML.tr_dv]
+      rw [GroundTerm.kore, KoreAML.tr_dv]
       exact Iff.rfl
   · intro k s w hk hw m'
     rw [Nat.zero_add]
@@ -346,7 +346,7 @@ theorem exclEmptyAt_of {c : Semantics} [OvlOK c] (hI : I ⊧ᴵP Γ c) (hg : gen
     (hpats : sortsOfTerms c.patCtxAll cl.vars cl.pats = some fn.args)
     (hbinds : ∀ i < cl.vars.length, i ∈ varOccsList cl.pats) (hplain : plainPats c cl.pats = true)
     {ws : List GroundTerm} (hws : c.sortsOf ws = some fn.args)
-    {σB : M} (hσB1 : ∀ a, I.evalSymb (.sort ("Sort" ++ "Bool")) a ↔ a = σB) (hσB2 : IsSort I σB)
+    {σB : M} (hσB1 : ∀ a, I.evalSymb (.sort ("Sort" ++ c.sortName Srt.bool)) a ↔ a = σB) (hσB2 : IsSort I σB)
     (hnot : ∀ σ, c.WellSorted cl.vars σ → PatVals c σ cl.pats ws → ∀ (tbl : VarTable) (e : Valuation M),
       Agrees c I tbl (canonVars c cl.vars) σ e → ∃ t, cl.req = some t ∧
         ¬ ∀ a, Inh I σB a → ((KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c cl.vars) t)).interpret I e a ↔
@@ -359,7 +359,7 @@ theorem exclEmptyAt_of {c : Semantics} [OvlOK c] (hI : I ⊧ᴵP Γ c) (hg : gen
   let vs := canonVars c cl.vars
   obtain ⟨hnd, hsrt⟩ := canon_binders hkeys
   have hm' : (KoreAML.tr ⟨tbl, []⟩ (KoreAML.existsAll KoreAML.R (vs.map KoreAML.Var.kore)
-      (premise (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))).interpret I e m := hm
+      (premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))).interpret I e m := hm
   obtain ⟨e', hag, hguard, hbody⟩ := existsAll_elim hD _ e m hnd hsrt hm'
   have hnotb : ∀ k, k ∈ tbl → (∀ i < cl.vars.length, k ≠ canonKey c cl.vars i) →
       ∀ b ∈ vs.map KoreAML.Var.kore, tbl.ev k ≠ tbl.ev (KoreAML.evarKey b) := by
@@ -410,7 +410,7 @@ theorem exclEmptyAt_of {c : Semantics} [OvlOK c] (hI : I ⊧ᴵP Γ c) (hg : gen
   refine hn fun a ha => (hreq.2 a ha).trans ?_
   rw [KoreAML.tr_dv]
   unfold den KoreAML.den bool
-  rw [GroundTerm.kore, sortName_bool, KoreAML.tr_dv]
+  rw [GroundTerm.kore, KoreAML.tr_dv]
   exact Iff.rfl
 
 /-- **A clause's equation under negated competitors, read in a model**, each competitor's exclusion
@@ -445,16 +445,16 @@ theorem compete_eqAt {c : Semantics} [OvlOK c] (hI : I ⊧ᴵP Γ c) (hnn : Name
   have hD := defOK hI
   have hv := premise_vars (c := c) hpats hbinds hreqv
   let comps := others.map fun cl' => exclusion c fn cl' (canonClausePres cl')
-  let P := premise (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
+  let P := premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
     (Term.koreList c (canonVars c cl.vars) cl.pats)
   have hP : ∀ k, k ∈ KoreAML.varsOf P →
-      k ∈ KoreAML.varsOf (competingPremise (fn.args.map c.sortName) comps (cl.req.map (Term.kore c (canonVars c cl.vars)))
+      k ∈ KoreAML.varsOf (competingPremise c (fn.args.map c.sortName) comps (cl.req.map (Term.kore c (canonVars c cl.vars)))
         (Term.koreList c (canonVars c cl.vars) cl.pats)) := fun k hk => by
     unfold competingPremise
     rw [KoreAML.varsOf, KoreAML.varsOfList, KoreAML.varsOfList, KoreAML.varsOfList]
     exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hk))
   have hN : ∀ k, k ∈ KoreAML.varsOf (anyOfC KoreAML.R comps) →
-      k ∈ KoreAML.varsOf (competingPremise (fn.args.map c.sortName) comps (cl.req.map (Term.kore c (canonVars c cl.vars)))
+      k ∈ KoreAML.varsOf (competingPremise c (fn.args.map c.sortName) comps (cl.req.map (Term.kore c (canonVars c cl.vars)))
         (Term.koreList c (canonVars c cl.vars) cl.pats)) := fun k hk => by
     unfold competingPremise
     rw [KoreAML.varsOf, KoreAML.varsOfList, KoreAML.varsOfList, KoreAML.varsOf, anyOf_eq]
@@ -559,7 +559,6 @@ theorem no_model : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.
   haveI : OvlOK c := hno
   have htr := (sortCtx_of_all hok hsr (OvlOK.ovlCase hno)).trans
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   have hfnm : fF ∈ c.allFns := List.mem_append_left _ (List.mem_singleton_self _)
   have hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true := by
     decide +kernel
@@ -579,7 +578,6 @@ theorem no_model : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.
   let e0 : Valuation M := KoreAML.val0
   have hinT : Inh I σB (elemOf c I (bool true)) := by
     have := (elemOf_spec hI (sortOf_bool (c := c) true) e0).2
-    rw [sortName_bool] at this
     exact (KoreAML.interp_inhOf_of (S := KoreAML.sym _) hσB1).mp this
   by_cases hP : ∀ a, Inh I σB a → (QP.interpret I e0 a ↔ (den c (bool true)).interpret I e0 a)
   · -- the first equation: `f(0)` is 1, so `Q` is `false`

@@ -778,7 +778,9 @@ mod tests {
     fn symbol(name: &str, function: bool) -> Arc<Symbol> {
         let mut symbol = Symbol::constructor(name, Vec::new(), BackendSort::simple(RESULT_SORT));
         if function {
-            symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            symbol
+                .attributes
+                .set_symbol_type(SymbolType::Function(FunctionType::Total));
         }
         Arc::new(symbol)
     }

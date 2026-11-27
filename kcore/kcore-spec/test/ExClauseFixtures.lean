@@ -521,8 +521,8 @@ theorem body_read (hI : I ⊧ᴵP Γ c) {tbl : VarTable} {e : Valuation M} {m : 
   have hS : ∀ b, (KoreAML.trSort tbl (srtOf c Srt.bool)).interpret I e b ↔ b = σr := by
     unfold srtOf; rw [trSort_srt]; exact hσr1
   have hb : clauseRhsBody c fnF clB = .and (srtOf c Srt.bool)
-      [Term.kore c (canonVars c clB.vars) (.var 1), reqPat (srtOf c Srt.bool) none] := rfl
-  have htop : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c Srt.bool) none)).interpret I e m := by
+      [Term.kore c (canonVars c clB.vars) (.var 1), reqPat c (srtOf c Srt.bool) none] := rfl
+  have htop : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c Srt.bool) none)).interpret I e m := by
     simp only [reqPat]
     rw [KoreAML.tr, KoreAML.interp_sTop hD (by unfold srtOf; rw [trSort_srt]; rfl), KoreAML.interp_inhOf_of hS]
     exact (KoreAML.interp_inhOf_of (S := KoreAML.sym _) (e := e) hσr1).mp ((inS_iff e).mpr hm)
@@ -566,7 +566,7 @@ theorem den_f (hI : I ⊧ᴵP Γ c) {w : GroundTerm} (hw : c.sortOf w = some Srt
     rw [hsort 1 (by decide)] at hn
     rw [← srt_inj hn]
     exact hB ▸ hm
-  · show (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c Srt.bool) none)).interpret I e' _
+  · show (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c Srt.bool) none)).interpret I e' _
     simp only [reqPat]
     rw [KoreAML.tr, KoreAML.interp_sTop hD (by unfold srtOf; rw [trSort_srt]; rfl)]
     show (KoreAML.inhOf (KoreAML.trSort tbl (srtOf c Srt.bool))).interpret I e' _

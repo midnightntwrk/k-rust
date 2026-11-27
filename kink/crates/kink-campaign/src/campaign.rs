@@ -45,8 +45,10 @@ pub enum MutantStatus {
     /// kink did not admit the mutant for judging: validation or compilation rejected it, its
     /// lowering does not terminate, or kink's consistency gate
     /// ([`kink_native::consistency::admit_mutant`]) did not admit it
-    /// ([`MutantScopeFailure::InconsistentMutant`]), or the campaign's stop names no rewrite rule
-    /// of it ([`MutantScopeFailure::StopUnresolved`]). Reported as `not-admitted`, a name apart
+    /// ([`MutantScopeFailure::InconsistentMutant`], [`MutantScopeFailure::ConsistencyOpen`],
+    /// [`MutantScopeFailure::PlainOneValue`]), or
+    /// the campaign's stop names no rewrite rule of it ([`MutantScopeFailure::StopUnresolved`]).
+    /// Reported as `not-admitted`, a name apart
     /// from the compile-stage [`MutantScopeFailure::Rejected`] that is one of its causes and
     /// from the generation stage's rejected origins.
     NotAdmitted,
@@ -87,12 +89,30 @@ pub enum MutantScopeFailure {
     /// k-rust refuses to compile the mutant once the claims its edit leaves unbacked are removed
     /// (`stripped-claim-compile-failure`, re-pin R0c-fix-2): no claim-free mutant runs.
     StrippedClaimCompileFailure,
-    /// The claim-free mutant is not shown to be a theory with models (`inconsistent-mutant`,
-    /// re-pin R0c-fix-3): k-rust's critical-pair check does not show some pair of equations of a
-    /// symbol the edit can change to join, or could not run ([`MutantPlan::inconsistent_pairs`]
-    /// names them; [`kink_native::consistency`]). [`MutantStatus::NotAdmitted`] like a compile
-    /// failure: outside the score, never killed or survived.
+    /// The claim-free mutant is not shown to be a theory with models, and some pair is shown to
+    /// differ (`inconsistent-mutant`, re-pin R0c-fix-3): k-rust's critical-pair check shows two
+    /// equations of a symbol the edit can change to reach different terms, or to state different
+    /// `ensures`, where both apply ([`MutantPlan::inconsistent_pairs`] names the pairs, at least
+    /// one with `differs`; [`kink_native::consistency::Inconsistency::differs`]).
+    /// [`MutantStatus::NotAdmitted`] like a compile failure: outside the score, never killed or
+    /// survived.
     InconsistentMutant,
+    /// The claim-free mutant is not shown to be a theory with models, and no pair is shown to
+    /// differ (`consistency-open`): k-rust's critical-pair check could not decide some pair of
+    /// equations of a symbol the edit can change (a condition neither refuted nor shown to hold, a
+    /// shape the unifier does not decide, a join stopped or refused, a right-hand side the join
+    /// does not read), reports an equation the evaluator never applies as written, puts an
+    /// equation outside the check, or could not run ([`MutantPlan::inconsistent_pairs`] names
+    /// them, none with `differs`). This is a limit of the check, not shown to be a slip in the
+    /// mutation; no verdict is drawn. [`MutantStatus::NotAdmitted`] like
+    /// [`Self::InconsistentMutant`]: outside the score, never killed or survived.
+    ConsistencyOpen,
+    /// The claim-free mutant declares a plain symbol that no written sentence states to have one
+    /// value (`plain-one-value`; [`kink_native::plain`]): k-rust still reads every plain
+    /// application as one value in places, so a run on the mutant may take a step its theory
+    /// does not justify. [`MutantStatus::NotAdmitted`] like [`Self::InconsistentMutant`]:
+    /// outside the score, never killed or survived.
+    PlainOneValue,
     /// The baseline's full critical-pair check has a finding no `assume_joined` name assumes
     /// (`baseline-findings`, fz26 KINK-BASELINE-FINDINGS): the definition may identify any two
     /// ends kink compares, so no end of it is data (kink-native `data::data_ends`) and no
@@ -147,6 +167,8 @@ impl MutantScopeFailure {
             Self::Rejected
             | Self::LoweringNontermination
             | Self::InconsistentMutant
+            | Self::ConsistencyOpen
+            | Self::PlainOneValue
             | Self::StopUnresolved
             | Self::StopConditionIncompatible
             | Self::PointUnresolved
@@ -374,7 +396,8 @@ pub struct MutantPlan {
     /// mutant stopped before the removal (rejected, refused or equivalent as written).
     pub claims: Withdrawal,
     /// The pairs of equations that refuse the mutant as [`MutantScopeFailure::InconsistentMutant`]
-    /// (re-pin R0c-fix-3); empty for every other mutant.
+    /// (re-pin R0c-fix-3) or [`MutantScopeFailure::ConsistencyOpen`]; empty for every other
+    /// mutant.
     pub inconsistent_pairs: Vec<UnjoinedEquations>,
 }
 

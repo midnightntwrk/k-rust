@@ -22,9 +22,12 @@ open KCore KCore.KK
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let c ← semanticsOfFile "RefKimp/definition.kore"
+  let .ok ready := CExec.ready? (c.withHooks HookParams.none) | do
+    IO.eprintln CExec.unsupportedReadiness
+    IO.Process.exit CExec.readinessExit.toUInt8
   let some E := encDef c | throwError "encDef has no value at kimp's text"
   let x := RefKimp.Claims.inst.val
-  let [y] := CExec.successorsN (c.withHooks HookParams.none) 100 x
+  let [y] := CExec.successorsN ready 100 x
     | throwError "the configuration has not one successor at the fuel 100"
   let lit := fun (n ty : String) (f : Std.Format) => s!"def {n} : {ty} :=\n  {f.pretty 100}\n"
   IO.println ("\n".intercalate [lit "E₀" "D" (repr E), lit "x₀" "GroundTerm" (repr x),
@@ -33,7 +36,7 @@ open Lean Elab Command in
 LEAN
 out=$(cd examples/ref-kimp && LEAN_PATH=$PWD/.lake/build/lib/lean:$(cd "$K" && lake env printenv LEAN_PATH) \
   LEAN_NUM_THREADS=1 systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 timeout 600 \
-  "$TC/bin/lean" -j1 "$K/$W/Lits.lean" 2>&1) || { echo "$out" >&2; exit 1; }
+  "$TC/bin/lean" -j1 "$K/$W/Lits.lean" 2>&1) || { rc=$?; echo "$out" >&2; exit "$rc"; }
 # the constructors by their short names, and the fields of E₀ to the right of its brace
 echo "$out" | python3 -I -c '
 import re, sys

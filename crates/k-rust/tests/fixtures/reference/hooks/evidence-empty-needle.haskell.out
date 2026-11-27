@@ -1,0 +1,6 @@
+<k>
+  ListItem ( "xab" )
+  ListItem ( "xxab" )
+  ListItem ( "xxxab" )
+  ListItem ( "xab" ) ~> dispatch ~> .K
+</k>

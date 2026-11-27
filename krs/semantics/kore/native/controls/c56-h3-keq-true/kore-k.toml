@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c56-h3-keq-true.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts K and KItem, named SortK{} and SortKItem{}; a sort N declared with hook{}("INT.Int")
+#   and a sort B declared with hook{}("BOOL.Bool"); constants go and dotk, c at (B), kseq at (KItem, K) :
+#   K, k at (N) : KItem; a symbol eqk declared with hook{}("KEQUAL.eq") at (K, K) : B; the one-value
+#   axioms of go, dotk and every c-, kseq- and k-term; the apart axiom \not(\and(go, c(X0))); and the
+#   rewrite axiom go => c(eqk(kseq(k(\dv{N}("7")), dotk), kseq(k(\dv{N}("07")), dotk))). No name is read
+#   but the argument sorts' SortK{}, which kk:t405-hook-attribute [ruling.kore] (2) names.
+#   The signature. K's text states KEQUAL.eq at (K, K) : Bool (domains.md:2325). eqk's argument sorts
+#   are SortK{}, which t405 [ruling.kore] (2) names as the sort at which K's text states a hook at K, and
+#   its result sort is declared with BOOL.Bool's sort hook, so it passes (2)'s test, and the theory holds
+#   eqk's value as kk:t32-keq-ite states it: at arguments A and B that each denote one element, true
+#   where they denote the same element and false where they denote different ones.
+#   The arguments. "7" and "07" write the one integer 7 (t405 reason (11)), and two literals of one
+#   integer are one element ([ruling.kore] (3)), so \dv{N}("7") and \dv{N}("07") denote one element.
+#   k, kseq and dotk each have exactly one value at every argument (their one-value axioms), so
+#   kseq(k(\dv{N}("7")), dotk) and kseq(k(\dv{N}("07")), dotk) each denote one element, and it is the
+#   same element: the two are the same symbols at the same elements, and an application at the same
+#   elements denotes the same set (introduction-to-matching-logic.tex:728-730).
+#   The value. Both arguments denote one element, the same, so eqk of them is true (t32: true where they
+#   denote the same element), the element \dv{B}("true") denotes (t405 [ruling] (D); domains.md:1084).
+#   The step. go is go's left side, and c(true) denotes one element by c's one-value axiom, so go steps to
+#   it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by
+#   the apart axiom, so c(true) is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{B}("true")). No unsettled entry bears: the end is the same in every
+#   model.
+
+[inputs]
+DEF = { "$file" = "c56-h3-keq-true.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C56-H3-KEQ-TRUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

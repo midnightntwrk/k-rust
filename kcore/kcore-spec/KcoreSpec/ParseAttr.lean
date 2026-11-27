@@ -326,11 +326,11 @@ def unwritten : String :=
 
 /-- Why a printing attribute of a production is inert on a rewrite axiom. -/
 def printedForm : String :=
-  "a printing form of the production the rule is generated from (how its terms are printed): kompile copies the production's attributes onto the heating and cooling rules of a strict production (c3-strict-result/kore.txt:283 carries format); it says nothing of where or how the rule applies; the axiom states the rule"
+  "a printing form of the production the rule is generated from (how its terms are printed): kompile copies the production's attributes onto the heating and cooling rules of a strict production; it says nothing of where or how the rule applies; the axiom states the rule"
 
 /-- Why the KORE name of a production is inert on a rewrite axiom. -/
 def productionName : String :=
-  "the name of the production the rule is generated from: kompile copies the production's attributes onto the heating and cooling rules of a strict production (c3-strict-result/kore.txt:283); a name says nothing of where or how the rule applies; the axiom states the rule"
+  "the name of the production the rule is generated from: kompile copies the production's attributes onto the heating and cooling rules of a strict production; a name says nothing of where or how the rule applies; the axiom states the rule"
 
 /-- Why a key of a declaration is refused on a rewrite axiom, an equation or an axiom carrying
 `simplification`. -/
@@ -446,7 +446,7 @@ def attrVerdict : AttrClassE2 → AttrKeyE2 → AttrVerdict
   | .rule, .left => .refused .ruleAttribute (erased "LEFT_INTERNAL(left)@any")
   | .rule, .nat => .refused .ruleAttribute (ruled "NAT(nat)@any")
   | .rule, .nonExecutable => .refused .ruleAttribute "the key may leave the axiom a rule like any other, or leave it out of what a rule of a larger priority number excludes (as it does for an equation, Clause.aside); the two give different steps where the rule overlaps such a rule, and no sentence of the text chooses between them (a priority is an attribute)"
-  | .rule, .preservesDefinedness => .inert "no K text gives it a meaning (kore-syntax.md:223-229; the user manual has no occurrence); kompile writes it on the axiom and no sentence beside it (e2-rule/kore.txt:193-199); the axiom states the rule"
+  | .rule, .preservesDefinedness => .inert "no K text gives it a meaning (kore-syntax.md:223-229; the user manual has no occurrence); kompile writes it on the axiom and no sentence beside it; the axiom states the rule"
   | .rule, .priorities => .refused .ruleAttribute (erased "PRIORITIES(priorities)@any")
   | .rule, .right => .refused .ruleAttribute (erased "RIGHT_INTERNAL(right)@any")
   | .rule, .simplification => .refused .ruleAttribute "the axiom states a step, which classing it a lemma (inert) would drop, while the key says the axiom is a lemma and no rule of the definition, which reading it as a rule would drop"

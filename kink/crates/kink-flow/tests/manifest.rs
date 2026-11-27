@@ -1848,6 +1848,131 @@ fn a_waiver_states_its_check_its_key_its_cites_and_its_reason() {
     }
 }
 
+/// A mutation's `pending = { ticket, reason }` decodes beside the mutation, not in it, so nothing
+/// that resolves or digests a mutation reads it; in a mutations directory it names the row by
+/// its qualified id. Refused at decode, naming `mutation "ID".pending`: a value that is no table,
+/// an unknown key, a missing or blank `ticket` or `reason`, a marker beside `expect`, and one on
+/// a generated grammar set. A marker on a mutation a `[[waiver]] check = "mutation"` names is
+/// refused where the list is read with its flow (`check_flow`, which `run` and `check
+/// --mutations` call), at the same key.
+#[test]
+fn a_pending_marker_names_a_ticket_and_a_reason_and_nothing_else() {
+    let edit = "\n  [[mutation.edit]]\n  rule = \"r\"\n  find = \"a\"\n  replace = \"b\"\n";
+    let marked = |pending: &str| {
+        format!("[[mutation]]\nid = \"m\"\nmisunderstanding = \"x\"\n{pending}\n{edit}")
+    };
+    let list = kink_flow::MutationList::decode(&marked(
+        "pending = { ticket = \"T-1\", reason = \"the check does not refute C against notBool C\" }",
+    ))
+    .unwrap();
+    assert_eq!(
+        list.pending,
+        vec![kink_flow::PendingMarker {
+            mutation: "m".to_owned(),
+            ticket: "T-1".to_owned(),
+            reason: "the check does not refute C against notBool C".to_owned(),
+        }]
+    );
+    assert_eq!(list.pending_of("m"), list.pending.first());
+    // The mutation itself is the mutation without the marker.
+    assert_eq!(
+        list.mutations,
+        kink_flow::MutationList::decode(&marked(""))
+            .unwrap()
+            .mutations
+    );
+    for (pending, key, message) in [
+        (
+            "pending = \"T-1\"",
+            "mutation \"m\".pending",
+            "expected a table",
+        ),
+        (
+            "pending = { ticket = \"T\", reason = \"r\", zz = 1 }",
+            "mutation \"m\".pending.zz",
+            "unknown key",
+        ),
+        (
+            "pending = { reason = \"r\" }",
+            "mutation \"m\".pending.ticket",
+            "missing required key",
+        ),
+        (
+            "pending = { ticket = \"T\" }",
+            "mutation \"m\".pending.reason",
+            "missing required key",
+        ),
+        (
+            "pending = { ticket = \" \", reason = \"r\" }",
+            "mutation \"m\".pending.ticket",
+            "must not be blank",
+        ),
+        (
+            "pending = { ticket = \"T\", reason = \"\" }",
+            "mutation \"m\".pending.reason",
+            "must not be blank",
+        ),
+        (
+            "pending = { ticket = 1, reason = \"r\" }",
+            "mutation \"m\".pending.ticket",
+            "expected a string",
+        ),
+        (
+            "expect = \"kill\"\npending = { ticket = \"T\", reason = \"r\" }",
+            "mutation \"m\".pending",
+            "keep one of them",
+        ),
+        (
+            "expect = { default = \"survive\" }\npending = { ticket = \"T\", reason = \"r\" }",
+            "mutation \"m\".pending",
+            "keep one of them",
+        ),
+    ] {
+        let error = kink_flow::MutationList::decode(&marked(pending)).unwrap_err();
+        assert_eq!(error.key, key, "{pending}: {error:?}");
+        assert!(error.message.contains(message), "{pending}: {error:?}");
+    }
+    let error = kink_flow::MutationList::decode(
+        "[[mutation]]\nid = \"g\"\ngrammar = \"default\"\npending = { ticket = \"T\", reason = \"r\" }\n",
+    )
+    .unwrap_err();
+    assert_eq!(error.key, "mutation \"g\".pending", "{error:?}");
+    assert!(error.message.contains("one by one"), "{error:?}");
+
+    // A waiver of a pending mutation: refused by the list read with its flow, at the marker.
+    let waiver = |id: &str| {
+        format!(
+            "{SPEC}[[waiver]]\ncheck = \"mutation\"\nmutation = \"{id}\"\ncites = \"c\"\nreason = \"r\"\n"
+        )
+    };
+    let list = kink_flow::MutationList::decode(&format!(
+        "{}\n[[mutation]]\nid = \"plain\"\nmisunderstanding = \"x\"\n{edit}",
+        marked("pending = { ticket = \"T\", reason = \"r\" }")
+    ))
+    .unwrap();
+    list.check_flow(&decode(&waiver("plain")).unwrap()).unwrap();
+    let error = list.check_flow(&decode(&waiver("m")).unwrap()).unwrap_err();
+    assert_eq!(error.key, "mutation \"m\".pending", "{error:?}");
+    assert!(error.message.contains("keep one of them"), "{error:?}");
+
+    // A mutations directory qualifies the marker's id as it qualifies the mutation's.
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "kink-flow-pending-directory-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("topic.toml"),
+        marked("pending = { ticket = \"T\", reason = \"r\" }"),
+    )
+    .unwrap();
+    let read = kink_flow::MutationList::read(&dir).unwrap();
+    assert_eq!(read.mutations[0].id, "topic/m");
+    assert_eq!(read.pending[0].mutation, "topic/m");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// `[[waiver]] check = "mutation"`: decoded with its `mutation`, `cites`, `reason` and `ticket`,
 /// once per mutation, its cite a catalogue id under `[citations] form = "kk"`; `run` checks it
 /// against its list (`MutationList::check_waivers`): a mutation the list does not name, a
@@ -1870,6 +1995,7 @@ fn a_mutation_waiver_names_a_mutation_the_list_holds_that_states_no_expectation(
             cites: "kk:t1-a".to_owned(),
             reason: "r".to_owned(),
             ticket: Some("T".to_owned()),
+            while_waived: Vec::new(),
         }]
     );
     assert_error(
@@ -1891,6 +2017,46 @@ fn a_mutation_waiver_names_a_mutation_the_list_holds_that_states_no_expectation(
         ),
         "waiver[0].program",
         "is no key of a waiver of `mutation`",
+    );
+    // `while_waived`: a nonempty array of nonblank program ids, none twice, as written; whether
+    // each has an expectation waiver is `run`'s to judge, so decode takes any id.
+    let while_waived = |value: &str| {
+        format!(
+            "{SPEC}[[waiver]]\ncheck = \"mutation\"\nmutation = \"m\"\ncites = \"c\"\n\
+             reason = \"r\"\nwhile_waived = {value}\n"
+        )
+    };
+    assert_eq!(
+        decode(&while_waived("[\"b\", \"a\"]"))
+            .unwrap()
+            .mutation_waivers[0]
+            .while_waived,
+        ["b", "a"]
+    );
+    for (value, key, message) in [
+        ("[]", "waiver[0].while_waived", "names no program"),
+        (
+            "\"p\"",
+            "waiver[0].while_waived",
+            "expected a nonempty array",
+        ),
+        ("[\"p\", \" \"]", "waiver[0].while_waived[1]", "is blank"),
+        (
+            "[\"p\", \"p\"]",
+            "waiver[0].while_waived[1]",
+            "names `p` twice",
+        ),
+        ("[1]", "waiver[0].while_waived[0]", "expected a string"),
+    ] {
+        assert_error(&while_waived(value), key, message);
+    }
+    assert_error(
+        &format!(
+            "{SPEC}[[waiver]]\ncheck = \"view\"\nimplementation = \"cli\"\nprogram = \"p\"\n\
+             view = \"v\"\ncites = \"c\"\nreason = \"r\"\nwhile_waived = [\"p\"]\n"
+        ),
+        "waiver[0].while_waived",
+        "is no key of a waiver of `view`",
     );
     let edit = "\n  [[mutation.edit]]\n  rule = \"r\"\n  find = \"a\"\n  replace = \"b\"\n";
     let list = kink_flow::MutationList::decode(&format!(

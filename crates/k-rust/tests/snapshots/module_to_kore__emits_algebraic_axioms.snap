@@ -1,5 +1,6 @@
 ---
 source: crates/k-rust/tests/module_to_kore.rs
+assertion_line: 2305
 description: "K definition:\n\nmodule MAIN\n  syntax Exp ::= \".Exp\" [function, symbol(.Exp)]\n  syntax Exp ::= Exp \"++\" Exp\n    [assoc, comm, function, idem, symbol(_++_), unit(.Exp)]\n  syntax Exp ::= Exp \"~\" Exp [symbol(_~_), unit(.Exp)]\n\n  syntax {S} Box{S}\n  syntax {S} Box{S} ::= Box{S} \"merge\" Box{S}\n    [assoc, idem, symbol(merge)]\nendmodule\n"
 ---
 // semantics
@@ -66,18 +67,6 @@ module MAIN
       \equals{SortExp{}, R}(Val:SortExp{}, Lbl'UndsTildUnds'{}(K0:SortExp{}, K1:SortExp{}))
     )
     [functional{}()]
-  axiom{}
-    \implies{SortExp{}}(
-      \and{SortExp{}}(
-        Lbl'UndsTildUnds'{}(X0:SortExp{}, X1:SortExp{}),
-        Lbl'UndsTildUnds'{}(Y0:SortExp{}, Y1:SortExp{})
-      ),
-      Lbl'UndsTildUnds'{}(
-        \and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}),
-        \and{SortExp{}}(X1:SortExp{}, Y1:SortExp{})
-      )
-    )
-    [constructor{}()]
   axiom{R, SortS}
     \equals{SortBox{SortS}, R}(
       Lblmerge{SortS}(Lblmerge{SortS}(K1:SortBox{SortS}, K2:SortBox{SortS}), K3:SortBox{SortS}),

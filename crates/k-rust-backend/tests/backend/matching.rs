@@ -66,7 +66,7 @@ fn function() -> Arc<Symbol> {
         result_sort: sort(),
         attributes: {
             let mut attributes = SymbolAttributes::constructor().with_declared_function(true);
-            attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
             attributes
         },
     })
@@ -113,7 +113,9 @@ fn list_update_pattern(index: Term, value: Term, hooked: bool) -> Term {
     let mut symbol = (*function()).clone();
     symbol.argument_sorts = vec![Sort::simple("ListSort"), index.sort(), sort()];
     symbol.result_sort = Sort::simple("ListSort");
-    symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+    symbol
+        .attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Partial));
     symbol.attributes.hook = hooked.then(|| "LIST.update".into());
     Term::application(
         Arc::new(symbol),
@@ -573,17 +575,24 @@ fn identical_shared_variables_match_without_a_binding() {
     );
 }
 
+/// t493 unique-output: a declared function's injective licenses no decomposition. `f(X)`
+/// against `f(value)` of a total function declared `injective` is kept as the pair itself, not
+/// bound by `X = value`: another argument may give `f` the same value. (Under the
+/// injectivity-axiom reading the pattern matched with that binding.)
 #[test]
-fn decomposes_matching_injective_functions_during_rewriting() {
+fn keeps_matching_injective_functions_undecomposed_during_rewriting() {
     let symbol = injective_function();
     let variable = variable("X", sort());
     let value = domain_value(sort(), "value");
     let pattern = application(symbol.clone(), Term::variable(variable.clone()));
-    let subject = application(symbol, value.clone());
+    let subject = application(symbol, value);
 
     assert_eq!(
         match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject),
-        MatchResult::Success(Substitution::from([(variable, value)]))
+        MatchResult::Indeterminate {
+            substitution: Substitution::new(),
+            remainder: vec![(pattern, subject)],
+        }
     );
 }
 
@@ -594,8 +603,9 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
             module MAIN
                 sort SortS{} []
                 symbol value{}() : SortS{} [constructor{}(), total{}()]
-                symbol anywhereHead{}(SortS{}) : SortS{}
-                    [anywhere{}(), total{}()]
+                symbol anywhereHead{}(SortS{}) : SortS{} [anywhere{}()]
+                axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(anywhereHead{}(X0:SortS{}), Val:SortS{})) []
+                symbol rigidAnywhereHead{}(SortS{}) : SortS{} [functional{}(), anywhere{}()]
                 symbol constructorHead{}(SortS{}) : SortS{}
                     [constructor{}(), total{}()]
                 symbol functionHead{}(SortS{}) : SortS{}
@@ -620,30 +630,51 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
             vec![argument],
         )
     };
-    let pattern = application("anywhereHead", Term::variable(variable.clone()));
-
-    assert_eq!(
-        definition.symbols()["anywhereHead"].attributes.head_role(),
-        HeadRole::EquationHead
-    );
-    assert_eq!(
-        match_terms_in_definition(
+    // Re-expected under the never-rigid ruling: `anywhereHead` is plain (`anywhere{}()` beside
+    // a one-value sentence, no attribute stating a value), and `anywhere{}()` adds no sentence
+    // (`kk:t490`), so its normal forms are not rigid. Its application is read as a plain one:
+    // the rewrite matcher neither decomposes it (another argument may give the same value) nor
+    // refutes it by its root. The contrast, `rigidAnywhereHead` with `functional{}()`, keeps the
+    // rigid reading: decomposed, and refuted by a constructor root.
+    for head in ["anywhereHead", "rigidAnywhereHead"] {
+        let rigid = head == "rigidAnywhereHead";
+        let attributes = &definition.symbols()[head].attributes;
+        assert_eq!(attributes.head_role(), HeadRole::EquationHead);
+        assert_eq!(attributes.has_rigid_normal_forms(), rigid);
+        let pattern = application(head, Term::variable(variable.clone()));
+        let same = match_terms_in_definition(
             MatchMode::Rewrite,
             &definition,
             &pattern,
-            &application("anywhereHead", value.clone()),
-        ),
-        MatchResult::Success(Substitution::from([(variable, value.clone())]))
-    );
-    assert!(matches!(
-        match_terms_in_definition(
+            &application(head, value.clone()),
+        );
+        let other = match_terms_in_definition(
             MatchMode::Rewrite,
             &definition,
             &pattern,
             &application("constructorHead", value.clone()),
-        ),
-        MatchResult::Failed(FailReason::DifferentSymbols(..))
-    ));
+        );
+        if rigid {
+            assert_eq!(
+                same,
+                MatchResult::Success(Substitution::from([(variable.clone(), value.clone())]))
+            );
+            assert!(
+                matches!(other, MatchResult::Failed(FailReason::DifferentSymbols(..))),
+                "{other:?}"
+            );
+        } else {
+            assert!(
+                matches!(same, MatchResult::Indeterminate { .. }),
+                "{same:?}"
+            );
+            assert!(
+                matches!(other, MatchResult::Indeterminate { .. }),
+                "{other:?}"
+            );
+        }
+    }
+    let pattern = application("anywhereHead", Term::variable(variable.clone()));
 
     for subject in [
         application("functionHead", value.clone()),
@@ -682,7 +713,10 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
 /// B3: `injective` on a declared function that also carries `anywhere` does not make the
 /// matcher compare its applications by arguments. The `anywhere` equation makes `f(s(z))` equal
 /// `f(z)`, so the pattern `f(z)` is not refuted against the subject `f(s(z))` by the clash of
-/// `z` with `s(z)`; without `anywhere` the declared `injective` still decides.
+/// `z` with `s(z)`. Re-expected for `g`, the same declaration without `anywhere`, with its
+/// cause: t493 unique-output: a declared function's injective licenses no decomposition, so
+/// `g(z)` against `g(s(z))` is not refuted by that clash either. (Under the injectivity-axiom
+/// reading the declared `injective` decided it as a clash.)
 #[test]
 fn injective_anywhere_function_is_not_decomposed_by_the_matcher() {
     let syntax = parse_definition(
@@ -732,22 +766,39 @@ fn injective_anywhere_function_is_not_decomposed_by_the_matcher() {
             matches!(result, MatchResult::Indeterminate { .. }),
             "{mode:?}: f(s(z)) equals f(z) by the anywhere equation: {result:?}"
         );
-        assert!(matches!(
-            match_terms_in_definition(
-                mode,
-                &definition,
-                &application("g", z.clone()),
-                &application("g", s_z.clone()),
-            ),
-            MatchResult::Failed(FailReason::DifferentSymbols(..))
-        ));
+        let result = match_terms_in_definition(
+            mode,
+            &definition,
+            &application("g", z.clone()),
+            &application("g", s_z.clone()),
+        );
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. }),
+            "{mode:?}: g's injective licenses no clash: {result:?}"
+        );
     }
 }
 
+/// Re-expected under the never-rigid ruling: the plain `anywhereHead` (`anywhere{}()` and
+/// `injective{}()` beside a one-value sentence, no attribute stating a value) has no rigid
+/// normal forms, since `anywhere{}()` adds no sentence (`kk:t490`). The rewrite matcher reads
+/// its application as a plain one: under the widening injection it is neither refuted against
+/// an injected integer nor decomposed against an application of its own, and a domain value is
+/// not refuted against it. The contrast, the same head with `functional{}()` beside
+/// `anywhere{}()`, keeps every rigid verdict.
 #[test]
 fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
+    for anywhere_attributes in [
+        "anywhere{}(), injective{}()",
+        "functional{}(), anywhere{}()",
+    ] {
+        widening_injection_case(anywhere_attributes);
+    }
+}
+
+fn widening_injection_case(anywhere_attributes: &str) {
     let syntax = parse_definition(
-        r#"[]
+        &r#"[]
             module MAIN
                 sort SortInt{} [hasDomainValues{}()]
                 sort SortExp{} []
@@ -756,7 +807,8 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
                 symbol first{}() : SortExp{} [constructor{}(), total{}()]
                 symbol second{}() : SortExp{} [constructor{}(), total{}()]
                 symbol anywhereHead{}(SortExp{}, SortExp{}) : SortExp{}
-                    [anywhere{}(), total{}(), injective{}()]
+                    [ANYWHERE_ATTRIBUTES]
+                axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(anywhereHead{}(X0:SortExp{}, X1:SortExp{}), Val:SortExp{})) []
                 symbol declaredHead{}(SortExp{}, SortExp{}) : SortExp{}
                     [function{}(), total{}(), injective{}()]
                 axiom{R} \exists{R}(E:SortExp{}, \equals{SortExp{}, R}(
@@ -765,11 +817,16 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
                 axiom{R} \exists{R}(K:SortKItem{}, \equals{SortKItem{}, R}(
                     K:SortKItem{}, inj{SortExp{}, SortKItem{}}(E:SortExp{})
                 )) [subsort{SortExp{}, SortKItem{}}()]
-            endmodule []"#,
+            endmodule []"#
+            .replace("ANYWHERE_ATTRIBUTES", anywhere_attributes),
     )
     .expect("widening-injection definition should parse");
     let definition = BackendDefinition::internalize(&syntax, "MAIN")
         .expect("widening-injection definition should internalize");
+    let rigid = definition.symbols()["anywhereHead"]
+        .attributes
+        .has_rigid_normal_forms();
+    assert_eq!(rigid, anywhere_attributes.contains("functional"));
     let pattern = internal_term(
         &definition,
         "inj{SortExp{}, SortKItem{}}(anywhereHead{}(HOLE:SortExp{}, K1:SortExp{}))",
@@ -779,10 +836,21 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
         r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
     );
 
-    assert!(matches!(
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &unlike),
-        MatchResult::Failed(FailReason::DifferentSymbols(..))
-    ));
+    let refuted = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &unlike);
+    if rigid {
+        assert!(
+            matches!(
+                refuted,
+                MatchResult::Failed(FailReason::DifferentSymbols(..))
+            ),
+            "{refuted:?}"
+        );
+    } else {
+        assert!(
+            matches!(refuted, MatchResult::Indeterminate { .. }),
+            "{refuted:?}"
+        );
+    }
     for mode in [MatchMode::Evaluate, MatchMode::Implies] {
         assert!(matches!(
             match_terms_in_definition(mode, &definition, &pattern, &unlike),
@@ -794,19 +862,27 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
         &definition,
         "inj{SortExp{}, SortKItem{}}(anywhereHead{}(first{}(), second{}()))",
     );
-    assert_eq!(
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &positive),
-        MatchResult::Success(Substitution::from([
-            (
-                Variable::new("HOLE", Sort::simple("SortExp")),
-                internal_term(&definition, "first{}()"),
-            ),
-            (
-                Variable::new("K1", Sort::simple("SortExp")),
-                internal_term(&definition, "second{}()"),
-            ),
-        ]))
-    );
+    let matched = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &positive);
+    if rigid {
+        assert_eq!(
+            matched,
+            MatchResult::Success(Substitution::from([
+                (
+                    Variable::new("HOLE", Sort::simple("SortExp")),
+                    internal_term(&definition, "first{}()"),
+                ),
+                (
+                    Variable::new("K1", Sort::simple("SortExp")),
+                    internal_term(&definition, "second{}()"),
+                ),
+            ]))
+        );
+    } else {
+        assert!(
+            matches!(matched, MatchResult::Indeterminate { .. }),
+            "{matched:?}"
+        );
+    }
 
     let declared = internal_term(
         &definition,
@@ -821,10 +897,22 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
         &definition,
         r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
     );
-    assert!(matches!(
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &narrow_pattern, &positive,),
-        MatchResult::Failed(FailReason::DifferentSymbols(..))
-    ));
+    let narrow =
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &narrow_pattern, &positive);
+    if rigid {
+        assert!(
+            matches!(
+                narrow,
+                MatchResult::Failed(FailReason::DifferentSymbols(..))
+            ),
+            "{narrow:?}"
+        );
+    } else {
+        assert!(
+            matches!(narrow, MatchResult::Indeterminate { .. }),
+            "{narrow:?}"
+        );
+    }
     assert!(matches!(
         match_terms_in_definition(MatchMode::Evaluate, &definition, &narrow_pattern, &positive,),
         MatchResult::Indeterminate { .. }
@@ -1075,7 +1163,9 @@ fn defers_sort_aligned_injection_pairs_for_a_supersort_pattern_function() {
     let sup = Sort::simple("SortSup");
     let top = Sort::simple("SortTop");
     let mut function = Symbol::constructor("f", vec![sub], sup);
-    function.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+    function
+        .attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Total));
     function.attributes.has_evaluators = true;
     let pattern_child = Term::application(Arc::new(function), Vec::new(), vec![var("X", sub)]);
     let subject_child = domain_value(sub, "a");
@@ -2309,8 +2399,9 @@ fn a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading() 
 /// hook-at-declared-sort leaves to the interpretation, possibly `{a, b}`. So the refutation
 /// reads the point: a default scope refutes on `c`, recording `hook-carries`; a strict scope
 /// stops at it; an Explore scope needs it where it assigns nothing, refutes recording the
-/// reading where it assigns `hook-carries`, and records a gap where it assigns `dedup` (not
-/// computed) or `rest` (it names no value); work that takes no reading leaves the match
+/// reading where it assigns `hook-carries`, records a gap where it assigns `dedup` (not
+/// computed), and takes and records `rest` where it assigns that, the match left undecided
+/// being its answer; work that takes no reading leaves the match
 /// undecided. The contrast: `{c}`, with no rest, is refuted in every reading
 /// (`a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading`); `{a} REST`
 /// binds `REST` to `{b}` only under `hook-carries` (under `dedup` it may be `{a, b}`), so a
@@ -2362,24 +2453,36 @@ fn a_pattern_element_beside_a_frame_no_subject_element_holds_reads_the_point() {
     assert_eq!(scope.readings(), [carries()]);
     assert_eq!(scope.gaps(), []);
     drop(scope);
-    for (mode, reading, cause) in [
-        (explored[2], "dedup", GapCause::NotComputed),
-        (explored[3], "rest", GapCause::NamesNoValue),
-    ] {
-        let scope = ReadingScope::enter(mode);
-        let result = matched("c");
-        assert!(undecided(&result), "{reading}: {result:?}");
-        assert_eq!(scope.readings(), [], "{reading}");
-        assert_eq!(
-            scope.gaps(),
-            [ExploreGap {
-                point: POINT,
-                reading,
-                cause
-            }],
-            "{reading}"
-        );
-    }
+    // Under `dedup` the union is one value the matcher does not compute: a gap. Under `rest` the
+    // match left undecided is the reading's answer, what holds under every interpretation: it is
+    // taken and recorded, with no gap.
+    let scope = ReadingScope::enter(explored[2]);
+    let result = matched("c");
+    assert!(undecided(&result), "dedup: {result:?}");
+    assert_eq!(scope.readings(), [], "dedup");
+    assert_eq!(
+        scope.gaps(),
+        [ExploreGap {
+            point: POINT,
+            reading: "dedup",
+            cause: GapCause::NotComputed,
+        }],
+        "dedup"
+    );
+    drop(scope);
+    let scope = ReadingScope::enter(explored[3]);
+    let result = matched("c");
+    assert!(undecided(&result), "rest: {result:?}");
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: POINT.parameter,
+            reading: "rest",
+        }],
+        "rest"
+    );
+    assert_eq!(scope.gaps(), [], "rest");
+    drop(scope);
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
     assert!(undecided(&matched("a")));
@@ -2454,7 +2557,8 @@ fn a_variable_cycle_refutes_a_match_only_through_free_constructors() {
     ));
     let successor = Arc::new(Symbol::constructor("succ", vec![key_sort], key_sort));
     let mut g = Symbol::constructor("g", vec![key_sort], key_sort);
-    g.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+    g.attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Total));
     let g = Arc::new(g);
     let x = variable("X", key_sort);
     let one = domain_value(Sort::simple("MapValue"), "1");

@@ -10,16 +10,18 @@
 const _: () = assert!(cfg!(feature = "measure"));
 
 #[cfg(feature = "z3")]
-use k_rust_backend::rewrite::{
-    ExecutionBranchMode, ExecutionMode, HaltReason, execute_with_solver,
-};
+use k_rust_backend::rewrite::{ExecutionBranchMode, ExecutionMode, execute_with_solver};
 use k_rust_backend::{
     definition::BackendDefinition,
     proof::{ProofOptions, ProofStatus, prove_claim},
-    rewrite::{ExecutionOptions, Pattern, execute},
+    rewrite::{
+        ExecutionLeaf, ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern,
+        execute,
+    },
     search::{SearchOptions, SearchType, search_graph},
-    smt::NoSolver,
+    smt::{NoSolver, SmtError},
     substitution::Substitution,
+    term::HeadRole,
     unification::{UnificationResult, unify_term_pairs},
 };
 use k_rust_kore::{
@@ -82,7 +84,8 @@ const GROUND_ANYWHERE_HEATING: &str = r#"[]
 module MAIN
     sort SortS{} []
     symbol state{}(SortS{}) : SortS{} [constructor{}(), total{}()]
-    symbol anywhereHead{}(SortS{}, SortS{}) : SortS{} [anywhere{}(), total{}()]
+    symbol anywhereHead{}(SortS{}, SortS{}) : SortS{} [anywhere{}()]
+    axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(anywhereHead{}(X0:SortS{}, X1:SortS{}), Val:SortS{})) []
     symbol programHead{}(SortS{}) : SortS{} [constructor{}(), total{}()]
     symbol value{}() : SortS{} [constructor{}(), total{}()]
     symbol done{}() : SortS{} [constructor{}(), total{}()]
@@ -189,6 +192,10 @@ fn unclocked_solver(definition: &BackendDefinition) -> k_rust_backend::smt::Z3So
     k_rust_backend::smt::Z3Solver::new(definition).unwrap()
 }
 
+/// The BE08 rules rewrite `wrap(X)` to `done(n)`, both constructors into a sort without domain
+/// values, so every left side matches `wrap(X)` exactly by `X`. A function-headed `wrap` would
+/// match by one instance only (kk:t493): its priority group's remainder is then undecided and
+/// handed to no lower priority, so no step would complete a remainder to measure.
 #[cfg(feature = "z3")]
 fn be08_measure_definition(rules: &str) -> BackendDefinition {
     definition(
@@ -196,8 +203,11 @@ fn be08_measure_definition(rules: &str) -> BackendDefinition {
         module MAIN
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-            symbol wrap{}(SortInt{}) : SortInt{}
-                [function{}(), total{}(), injective{}(), no-evaluators{}()]
+            sort SortC{} []
+            symbol wrap{}(SortInt{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
+            symbol done{}(SortInt{}) : SortC{}
+                [constructor{}(), functional{}(), injective{}()]
             symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
                 [function{}(), total{}(), smt-hook{}("<")]
             $RULES
@@ -210,33 +220,33 @@ fn be08_measure_definition(rules: &str) -> BackendDefinition {
 fn be08_measure_s0() -> BackendDefinition {
     be08_measure_definition(
         r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(
                 wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(
+                \equals{SortBool{}, SortC{}}(
                     lt{}(X:SortInt{}, \dv{SortInt{}}("0")),
                     \dv{SortBool{}}("true")
                 )
             ),
-            \dv{SortInt{}}("-1")
+            done{}(\dv{SortInt{}}("-1"))
         ) [label{}("negative"), priority{}("10")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(
                 wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(
+                \equals{SortBool{}, SortC{}}(
                     lt{}(\dv{SortInt{}}("0"), X:SortInt{}),
                     \dv{SortBool{}}("true")
                 )
             ),
-            \dv{SortInt{}}("1")
+            done{}(\dv{SortInt{}}("1"))
         ) [label{}("positive"), priority{}("10")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("2")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("2"))
         ) [label{}("zero-a"), priority{}("50")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("3")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("3"))
         ) [label{}("zero-b"), priority{}("50")]
         "#,
     )
@@ -248,15 +258,15 @@ fn be08_measure_s1() -> BackendDefinition {
     for index in 0..8 {
         rules.push_str(&format!(
             r#"
-            axiom{{}} \rewrites{{SortInt{{}}}}(
-                \and{{SortInt{{}}}}(
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(
                     wrap{{}}(X:SortInt{{}}),
-                    \equals{{SortBool{{}}, SortInt{{}}}}(
+                    \equals{{SortBool{{}}, SortC{{}}}}(
                         lt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{index}")),
                         \dv{{SortBool{{}}}}("true")
                     )
                 ),
-                \dv{{SortInt{{}}}}("{}")
+                done{{}}(\dv{{SortInt{{}}}}("{}"))
             ) [label{{}}("be08-symbolic-{index}"), priority{{}}("{}")]
             "#,
             100 + index,
@@ -265,13 +275,13 @@ fn be08_measure_s1() -> BackendDefinition {
     }
     rules.push_str(
         r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("200")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("200"))
         ) [label{}("be08-fallback-a"), priority{}("90")]
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(wrap{}(X:SortInt{}), \top{SortInt{}}()),
-            \dv{SortInt{}}("201")
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(wrap{}(X:SortInt{}), \top{SortC{}}()),
+            done{}(\dv{SortInt{}}("201"))
         ) [label{}("be08-fallback-b"), priority{}("90")]
         "#,
     );
@@ -282,15 +292,15 @@ fn be08_measure_s1() -> BackendDefinition {
 fn be08_measure_any() -> BackendDefinition {
     be08_measure_definition(
         r#"
-        axiom{} \rewrites{SortInt{}}(
-            \and{SortInt{}}(
+        axiom{} \rewrites{SortC{}}(
+            \and{SortC{}}(
                 wrap{}(X:SortInt{}),
-                \equals{SortBool{}, SortInt{}}(
+                \equals{SortBool{}, SortC{}}(
                     lt{}(X:SortInt{}, \dv{SortInt{}}("10")),
                     \dv{SortBool{}}("true")
                 )
             ),
-            \dv{SortInt{}}("100")
+            done{}(\dv{SortInt{}}("100"))
         ) [label{}("conditional"), priority{}("10")]
         "#,
     )
@@ -512,20 +522,95 @@ fn counting_execution_work_grows_linearly_with_depth() {
     }
 }
 
-#[test]
-fn ground_anywhere_heating_does_not_enter_symbolic_recovery() {
-    let definition = definition(GROUND_ANYWHERE_HEATING);
-    let initial = pattern(&definition, "state{}(programHead{}(value{}()))");
-    let (result, delta) = measured(|| {
+/// The heating head each ground heating fixture declares plain: `[anywhere{}()]` (beside
+/// `injective{}()` in the cell fixtures) next to a one-value sentence, neither `function` nor
+/// `functional`.
+const PLAIN_HEATING_HEAD: &str = "[anywhere{}()";
+
+/// The rigid contrast of a ground heating fixture: `source` with its one heating head declared
+/// with `functional{}()` beside `anywhere{}()`, nothing else changed, internalized in `module`.
+///
+/// The fixtures' heating heads are plain, and `anywhere{}()` adds no sentence (`kk:t490`), so
+/// under the never-rigid ruling their normal forms are not rigid. With `functional{}()` beside
+/// `anywhere{}()` the head is the rigid equation head, whose cheap ground refutation these
+/// ratchets measure; the fixture texts stay as they are, since other tests read them.
+fn rigid_heating_definition(source: &str, module: &str, head: &str) -> BackendDefinition {
+    assert_eq!(source.matches(PLAIN_HEATING_HEAD).count(), 1, "{module}");
+    let source = source.replace(PLAIN_HEATING_HEAD, "[functional{}(), anywhere{}()");
+    let definition = definition_in(&source, module);
+    assert_rigid_head(&definition, head, true);
+    definition
+}
+
+/// Asserts that `head` is an equation head with rigid normal forms exactly when `rigid`.
+fn assert_rigid_head(definition: &BackendDefinition, head: &str, rigid: bool) {
+    let attributes = &definition.symbols()[head].attributes;
+    assert_eq!(attributes.head_role(), HeadRole::EquationHead, "{head}");
+    assert_eq!(attributes.has_rigid_normal_forms(), rigid, "{head}");
+}
+
+/// One step of `execute` from `initial`, measured.
+fn execute_one_step(definition: &BackendDefinition, initial: &str) -> (ExecutionResult, Snapshot) {
+    let initial = pattern(definition, initial);
+    measured(|| {
         execute(
-            &definition,
+            definition,
             initial,
             ExecutionOptions {
                 max_depth: 1,
                 ..ExecutionOptions::default()
             },
         )
-    });
+    })
+}
+
+/// The plain-head side of a ground heating ratchet, re-expected under the never-rigid ruling
+/// (`anywhere{}()` adds no sentence, `kk:t490`): the plain heating head's normal forms are not
+/// rigid, so the heating pattern rooted at it is neither refuted against the program's head nor
+/// decomposed. The step enters symbolic recovery once, unifies the two, and leaves an equality
+/// only a solver could decide, which `execute`'s `NoSolver` does not: the run halts at the
+/// heating rule on the state it started from, applies no rule, and asks no SMT query.
+fn assert_left_open_at_heating(
+    definition: &BackendDefinition,
+    initial: &str,
+    result: &ExecutionResult,
+    delta: &Snapshot,
+) {
+    let [
+        ExecutionLeaf {
+            pattern: leaf,
+            halt_reason,
+            ..
+        },
+    ] = result.leaves.as_slice()
+    else {
+        panic!("one leaf: {result:#?}");
+    };
+    assert!(
+        matches!(
+            halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            }) if rule_id == "heat"
+        ),
+        "{halt_reason:?}"
+    );
+    assert_eq!(leaf.term, pattern(definition, initial).term);
+    assert_eq!(delta.get(Counter::RewriteRulesApplied), 0);
+    assert_eq!(delta.get(Counter::RewriteIndeterminateRecoveries), 1);
+    assert_eq!(delta.get(Counter::UnificationProblems), 1);
+    assert_eq!(delta.get(Counter::SmtQueries), 0);
+}
+
+/// With the rigid `anywhereHead` the heating pattern is refuted against `programHead` without
+/// symbolic recovery and the program rule applies. Re-expected for the fixture's plain head: see
+/// [`assert_left_open_at_heating`].
+#[test]
+fn ground_anywhere_heating_does_not_enter_symbolic_recovery() {
+    const INITIAL: &str = "state{}(programHead{}(value{}()))";
+    let definition = rigid_heating_definition(GROUND_ANYWHERE_HEATING, "MAIN", "anywhereHead");
+    let (result, delta) = execute_one_step(&definition, INITIAL);
     eprintln!("ground anywhere heating: {:?}", nonzero(&delta));
     assert_eq!(result.leaves.len(), 1, "{result:#?}");
     assert_eq!(
@@ -535,14 +620,19 @@ fn ground_anywhere_heating_does_not_enter_symbolic_recovery() {
     assert_eq!(delta.get(Counter::RewriteRulesApplied), 1);
     assert_eq!(delta.get(Counter::RewriteIndeterminateRecoveries), 0);
     assert_eq!(delta.get(Counter::SmtQueries), 0);
+
+    let plain = definition_in(GROUND_ANYWHERE_HEATING, "MAIN");
+    assert_rigid_head(&plain, "anywhereHead", false);
+    let (result, delta) = execute_one_step(&plain, INITIAL);
+    assert_left_open_at_heating(&plain, INITIAL, &result, &delta);
 }
 
+/// With the rigid `heat` the heating pattern is refuted against both threads' heads by ground
+/// collection matching alone, and the fallback applies. Re-expected for the fixture's plain
+/// `heat`: see [`assert_left_open_at_heating`].
 #[test]
 fn ground_cell_map_heating_does_not_enter_symbolic_unification() {
-    let definition = definition_in(CELL_MAP_COVERAGE, "CELL-MAP-COVERAGE");
-    let initial = pattern(
-        &definition,
-        r#"cellState{}(mapConcat{}(
+    const INITIAL: &str = r#"cellState{}(mapConcat{}(
             mapItem{}(
                 \dv{SortKey{}}("first"),
                 thread{}(
@@ -557,18 +647,9 @@ fn ground_cell_map_heating_does_not_enter_symbolic_unification() {
                     kseq{}(inj{SortStmt{}, SortKItem{}}(stmt{}()), dotk{}())
                 )
             )
-        ))"#,
-    );
-    let (result, delta) = measured(|| {
-        execute(
-            &definition,
-            initial,
-            ExecutionOptions {
-                max_depth: 1,
-                ..ExecutionOptions::default()
-            },
-        )
-    });
+        ))"#;
+    let definition = rigid_heating_definition(CELL_MAP_COVERAGE, "CELL-MAP-COVERAGE", "heat");
+    let (result, delta) = execute_one_step(&definition, INITIAL);
     eprintln!("ground cell-map heating: {:?}", nonzero(&delta));
     assert_eq!(result.leaves.len(), 1, "{result:#?}");
     assert_eq!(
@@ -579,14 +660,17 @@ fn ground_cell_map_heating_does_not_enter_symbolic_unification() {
     assert!(delta.get(Counter::MatchingCollectionProblems) >= 1);
     assert_eq!(delta.get(Counter::UnificationProblems), 0);
     assert_eq!(delta.get(Counter::SmtQueries), 0);
+
+    let definition = definition_in(CELL_MAP_COVERAGE, "CELL-MAP-COVERAGE");
+    assert_rigid_head(&definition, "heat", false);
+    let (result, delta) = execute_one_step(&definition, INITIAL);
+    assert_left_open_at_heating(&definition, INITIAL, &result, &delta);
 }
 
+/// The Set-cell form of the cell-map ratchet above, with the same contrast.
 #[test]
 fn ground_cell_set_heating_does_not_enter_symbolic_unification() {
-    let definition = definition_in(CELL_SET_COVERAGE, "CELL-SET-COVERAGE");
-    let initial = pattern(
-        &definition,
-        r#"cellState{}(setConcat{}(
+    const INITIAL: &str = r#"cellState{}(setConcat{}(
             setItem{}(task{}(kseq{}(
                 inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")),
                 dotk{}()
@@ -595,18 +679,9 @@ fn ground_cell_set_heating_does_not_enter_symbolic_unification() {
                 inj{SortStmt{}, SortKItem{}}(stmt{}()),
                 dotk{}()
             )))
-        ))"#,
-    );
-    let (result, delta) = measured(|| {
-        execute(
-            &definition,
-            initial,
-            ExecutionOptions {
-                max_depth: 1,
-                ..ExecutionOptions::default()
-            },
-        )
-    });
+        ))"#;
+    let definition = rigid_heating_definition(CELL_SET_COVERAGE, "CELL-SET-COVERAGE", "heat");
+    let (result, delta) = execute_one_step(&definition, INITIAL);
     eprintln!("ground cell-set heating: {:?}", nonzero(&delta));
     assert_eq!(result.leaves.len(), 1, "{result:#?}");
     assert_eq!(
@@ -617,6 +692,11 @@ fn ground_cell_set_heating_does_not_enter_symbolic_unification() {
     assert!(delta.get(Counter::MatchingCollectionProblems) >= 1);
     assert_eq!(delta.get(Counter::UnificationProblems), 0);
     assert_eq!(delta.get(Counter::SmtQueries), 0);
+
+    let definition = definition_in(CELL_SET_COVERAGE, "CELL-SET-COVERAGE");
+    assert_rigid_head(&definition, "heat", false);
+    let (result, delta) = execute_one_step(&definition, INITIAL);
+    assert_left_open_at_heating(&definition, INITIAL, &result, &delta);
 }
 
 #[test]

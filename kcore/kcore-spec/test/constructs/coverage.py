@@ -79,8 +79,8 @@ The document holds, in this order:
   teaches    every layer of the manifest in its order: id, status, `teaches`, declarations, and the
              status of each `except` entry; then the manifest's not_core items.
   cells      every `cell` entry of the manifest: the scoreboard row and column, the theorem named
-             for it with its statement, file and the declarations it goes through, and how it is
-             checked.
+             for it with its land status, statement, file, the declarations it goes through and how
+             it is checked.
   the lists  one table per list, one line per row in rows.toml's order, each nested entry on a line
              of its own after its row: status, class, reason (the row's `reason`, else its `note`),
              cone, unit, fixture, kimp and kore marks, evidence. An erased entry's status is
@@ -90,8 +90,7 @@ The document holds, in this order:
              verdicts are rest.py's.
 Cells are escaped for Markdown (\\ ` * _ ~ | and < in text; a key is a code span) and cut at a fixed
 length (CUT characters for reason and evidence, NCUT for a case's text) ending in "…"; rows.toml
-holds the whole. The output has no date, commit or path of the machine, so equal inputs give equal
-bytes.
+holds the whole. Revisions come from the manifest. Equal inputs give equal bytes.
 
 Usage (from kcore-spec):
   python3 -I test/constructs/coverage.py [write] [ROWS.toml [MANIFEST.toml [OUT.md]]]
@@ -381,6 +380,7 @@ def e6_state(v):
 def generate(rows_path, manifest_path):
     t = tomllib.load(open(rows_path, "rb"))
     m = tomllib.load(open(manifest_path, "rb"))
+    release = m.get("release_evidence", {})
     extra = [l for l in t if l not in LISTS]
     if extra:
         raise SystemExit(f"coverage: tables of rows.toml this script does not know: {extra}")
@@ -424,6 +424,7 @@ def generate(rows_path, manifest_path):
          "Every status, class and count below is read from `rows.toml`; `rows-header.toml` says "
          "what each field means, and `designs/DONE-0-definition-of-done.md` C1 to C3 what the "
          "table must hold.", "",
+         release.get("constructs", "Construct evidence: L, last green: unknown."), "",
          "Statuses (DONE-0 C2): **supported** (read, the kernel gives it the meaning named), "
          "**parameter** (numbered, uninterpreted; the theorems hold for every interpretation H), "
          "**inert** (no meaning in the semantics, with the reason), **erased** (kompile leaves no "
@@ -644,6 +645,7 @@ def generate(rows_path, manifest_path):
           "C11: the release gate and the completion gate read each against the cone's "
           "definitions) and the declarations it names; then the `except` entries and what the "
           "manifest puts outside the core.", ""]
+    o += [release.get("teaching", "Review of the layer prose: L, last green: unknown."), ""]
     layers = sorted(m.get("layer", []), key=lambda x: x.get("order", 0))
     o += table(["order", "layer", "status", "teaches", "declarations"], [
         [str(x.get("order", "")), code(x.get("id", "")), text(x.get("status", "")),
@@ -668,8 +670,12 @@ def generate(rows_path, manifest_path):
     if not cells:
         o += ["None."]
     else:
-        o += table(["row", "column", "theorem", "statement", "file"], [
+        for record in ("imp_record", "kk_record"):
+            if record in release:
+                o += [release[record], ""]
+        o += table(["row", "column", "theorem", "land status", "statement", "file"], [
             [text(x.get("row", "")), text(x.get("column", "")), code(x.get("theorem", "")),
+             text(x.get("land", "L, not checked on land; last green: unknown")),
              text(x.get("statement", "")), text(x.get("file", ""))]
             for x in cells])
         for x in cells:

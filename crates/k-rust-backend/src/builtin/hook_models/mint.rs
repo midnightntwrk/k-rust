@@ -561,7 +561,7 @@ fn bitwidth_declared(totality: FunctionType, width: Sort, argument: Term) -> Ter
 
 fn hooked_function(hook: &str, totality: FunctionType) -> SymbolAttributes {
     let mut attributes = SymbolAttributes::constructor().with_declared_function(true);
-    attributes.symbol_type = SymbolType::Function(totality);
+    attributes.set_symbol_type(SymbolType::Function(totality));
     attributes.hook = Some(hook.into());
     attributes
 }
@@ -707,6 +707,61 @@ fn a_sort_without_a_numeral_width_leaves_the_total_conversions_unspecified() {
         evaluate("MINT.bitwidth", &[variable("X", open)]),
         Ok(BuiltinResult::NotApplicable)
     );
+}
+
+/// At a sort `MInt{Foo}`, which names no width, `bitwidthMInt` reads only its argument's sort
+/// and `Int2MInt` reads nothing of its argument, so both are reached over a residual argument, an
+/// application of a partial function nothing evaluates. Their `total` declarations give a value
+/// at arguments that have values, and application is pointwise, so over the residual argument
+/// the application left unevaluated is of unknown definedness; over a ground argument (an
+/// element variable, an integer) it is defined. Only the argument differs between the case and
+/// its contrast. Moved: over the residual argument each was `defined: true`.
+#[test]
+fn a_total_conversion_at_a_sort_without_a_width_over_a_residual_argument_is_not_shown_defined() {
+    let foo = Sort::simple("SortFoo");
+    let no_width = Sort::application(MINT_SORT, vec![foo]);
+    let residual = |sort: Sort| {
+        let mut symbol =
+            Symbol::constructor("partial", vec![Sort::builtin(BuiltinSort::Int)], sort);
+        symbol
+            .attributes
+            .set_symbol_type(SymbolType::Function(FunctionType::Partial));
+        let term = Term::application(Arc::new(symbol), Vec::new(), vec![int(5)]);
+        assert!(!term.attributes().ceil_free());
+        term
+    };
+    // The definedness of an application left unevaluated at a sort that names no width.
+    let left = |result: &BuiltinResult| match result {
+        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+            defined, detail, ..
+        }) if detail.contains("names no width") => Some(*defined),
+        _ => None,
+    };
+    for (argument, defined) in [(variable("X", no_width), true), (residual(no_width), false)] {
+        let width = evaluated(&bitwidth_declared(
+            FunctionType::Total,
+            foo,
+            argument.clone(),
+        ));
+        assert_eq!(
+            left(&width),
+            Some(defined),
+            "bitwidthMInt({argument:?}): {width:?}"
+        );
+    }
+    let int_sort = Sort::builtin(BuiltinSort::Int);
+    for (argument, defined) in [(int(5), true), (residual(int_sort), false)] {
+        let conversion = evaluated(&int2mint_declared(
+            FunctionType::Total,
+            foo,
+            argument.clone(),
+        ));
+        assert_eq!(
+            left(&conversion),
+            Some(defined),
+            "Int2MInt({argument:?}): {conversion:?}"
+        );
+    }
 }
 
 /// The operands of one application have one sort: literals of two widths are an ill-sorted

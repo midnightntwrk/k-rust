@@ -87,9 +87,8 @@ use crate::{
         simplify_pattern_details_with_solver, simplify_predicates_with_solver,
         simplify_with_solver,
     },
-    smt::{Satisfiability, SmtSolver},
+    smt::{SmtError, SmtSolver},
     stop::{self, Stop, StopCause, Stoppable},
-    substitution::Substitution,
     timeout::{StepTimeoutController, StepTimeoutOptions, StepTimer},
     transition::{
         EffectJournal, ExecutionIoState, ObservationHead, ObservationLog, ObservationOptions,
@@ -116,8 +115,9 @@ use super::{
     exploration_merge::{Arrival, ExplorationMerge},
     initial_definedness, normalize_pattern_substitution,
     path_trace::PathTrace,
-    predicate_truth, predicates_truth, retain_substitution_predicates,
-    rewrite_step_with_optional_execution,
+    predicate_truth,
+    predicates::{Refutation, solver_refutation},
+    predicates_truth, retain_substitution_predicates, rewrite_step_with_optional_execution,
     state_match::{ChainMatcher, MatchMark, Progress, StateMatcher, StateMatches},
     stuck, trivial_halt, vacuous_halt,
 };
@@ -560,9 +560,11 @@ impl<'a> Execution<'a> {
             // application is the unsupported-hook outcome.
             // The request's own out-of-range literals are read by every path: each takes their
             // reading, or, in strict mode, every initial state stops, taking no reading of them
-            // (`crate::literal`).
+            // (`crate::literal`). So are the readings the definition's load rests on
+            // (`BackendDefinition::load_readings`), which a strict run takes none of.
             let mut read = true;
             let (resumed, facts) = crate::path_facts::collect(|| {
+                crate::open_point::note_load_readings(definition.load_readings());
                 read = crate::literal::note_request_literals(&options.request_literals);
                 crate::deferred::resumed_constraints(
                     definition,
@@ -3040,6 +3042,30 @@ impl<'a> Execution<'a> {
         )
     }
 
+    /// The undecided leaf of `open`, an undecided remainder of `state`'s step: the leaf its
+    /// remainder state (`remaining_state`) reaches on its own pass, which takes no step and
+    /// halts with the remainder's cause.
+    fn open_alternative_leaf(
+        &mut self,
+        state: &ExecutionState,
+        open: RemainderBranch,
+    ) -> ExecutionLeaf {
+        let undecided = open
+            .indeterminate
+            .clone()
+            .expect("an open alternative is undecided");
+        let remaining = remaining_state(
+            self.definition,
+            state.clone(),
+            state.pattern.clone(),
+            open,
+            &mut self.observation_log,
+            self.observation,
+        );
+        let pattern = remaining.pattern.clone();
+        self.halt_leaf(remaining, undecided.into_result(pattern), None)
+    }
+
     /// E7: several rules applied, or one with a complete remainder. Under `StopAtBranch`, the
     /// original and every child are simplified and reported together. Under `ExploreAll`, applied
     /// branches and the remainder become the returned successors.
@@ -3053,6 +3079,25 @@ impl<'a> Execution<'a> {
     ) -> Phase<Vec<ExecutionState>> {
         record_trivial_candidates(&mut self.discarded, &trivial, &original, self.observation);
         let (branches, mut remainder) = self.read_stop_step(branches, remainder);
+        // A remainder of the kind `UndecidedStep::Incomplete`, beside a candidate, holds no
+        // instance the candidates leave over: it stands for further successors of the same
+        // instances that the step does not name (the open alternative of
+        // `step::with_set_variable_alternative`). It is no successor state, so it does not make
+        // the state a branch point: stopping at branches, it ends here as its undecided leaf, as
+        // it would on the next pass exploring all paths, and the step goes on with its
+        // candidates alone. The leaf precedes every leaf of the path the step goes on with. An
+        // undecided remainder of another kind holds instances no candidate covers, and the step
+        // branches over it below.
+        if self.options.branch_mode == ExecutionBranchMode::StopAtBranch
+            && !branches.is_empty()
+            && remainder.as_ref().is_some_and(|candidate| {
+                matches!(candidate.indeterminate, Some(UndecidedStep::Incomplete(_)))
+            })
+        {
+            let open = remainder.take().expect("the open alternative is present");
+            let leaf = self.open_alternative_leaf(&state, open);
+            self.leaves.push(leaf);
+        }
         // The instances the step itself left without a defined successor (its trivial entries)
         // are parts of its undefined step, with those of the candidates whose successors
         // normalize to `\bottom`: the step has one `Trivial` leaf, standing for every instance on
@@ -5663,10 +5708,14 @@ pub(crate) fn decide_undefined_step(
             Err(stop) => stop.forgo_refinement(),
         }
         let empty = predicates_truth(&part.pattern.constraints) == Truth::False
-            || matches!(
-                solver.is_sat(&part.pattern.constraints, &Substitution::new())?,
-                Ok(Satisfiability::Unsat)
-            );
+            || match solver_refutation(solver, &part.pattern.constraints)? {
+                Refutation::Refuted => true,
+                Refutation::NotRefuted => false,
+                Refutation::Undecided(error) => {
+                    part.halt = undecided_part_halt(&part.halt, error);
+                    false
+                }
+            };
         if !empty {
             found.push(part);
         }
@@ -5686,13 +5735,15 @@ pub(crate) fn decide_undefined_step(
             .map(|part| part.pattern.constraints.clone())
             .collect(),
     );
-    // One leaf per pre-step term, in the order of their first parts.
+    // One leaf per pre-step term, in the order of their first parts. A part whose emptiness the
+    // solver left undecided is a leaf of its own, so that no `Trivial` leaf stands for its
+    // instances.
     let mut groups: Vec<Vec<UndefinedPart>> = Vec::new();
     for part in found {
-        match groups
-            .iter_mut()
-            .find(|group| group[0].pattern.term == part.pattern.term)
-        {
+        let decided = |part: &UndefinedPart| !matches!(part.halt, HaltReason::Indeterminate(_));
+        match groups.iter_mut().find(|group| {
+            group[0].pattern.term == part.pattern.term && decided(&group[0]) && decided(&part)
+        }) {
             Some(group) => group.push(part),
             None => groups.push(vec![part]),
         }
@@ -5711,6 +5762,21 @@ pub(crate) fn decide_undefined_step(
         });
     }
     Ok(UndefinedDecision::Groups(leaves, excluded))
+}
+
+/// The halt of an undefined part whose emptiness query the solver did not decide (`error`,
+/// `Refutation::Undecided`), in place of its `Trivial` halt `trivial`: whether its instances
+/// exist is not known, so no `Trivial` leaf may stand for them, and the leaf ends undecided with
+/// the solver's answer, naming the rule.
+fn undecided_part_halt(trivial: &HaltReason, error: SmtError) -> HaltReason {
+    let rule_id = match trivial {
+        HaltReason::Trivial {
+            rule_id: Some(rule_id),
+            ..
+        } => rule_id.clone(),
+        _ => String::from("trivial"),
+    };
+    HaltReason::Indeterminate(IndeterminateReason::Smt { rule_id, error })
 }
 
 /// The constraints of one leaf for the non-empty `group` of parts over one term: the part's
@@ -5775,7 +5841,9 @@ fn joined_conditions(
 /// The part of `entry`, a bottom-result sub-case of a step the step itself found (at the
 /// successor's `depth`): the pattern it was applied to, restricted to `entry.undefined`, on the
 /// path through the higher-priority remainder simplifications it went through. `None` when that
-/// set is shown empty ([`TrivialApplication::decided_undefined_instances`]).
+/// set is shown empty ([`TrivialApplication::decided_undefined_instances`]). A set whose
+/// emptiness the solver left undecided is a part whose leaf ends undecided with its answer
+/// ([`undecided_part_halt`]).
 pub(crate) fn entry_undefined_part(
     definition: &BackendDefinition,
     max_iterations: usize,
@@ -5787,18 +5855,22 @@ pub(crate) fn entry_undefined_part(
     let (pattern, work) = crate::path_facts::collect_with_diagnostics(|| {
         entry.decided_undefined_instances(definition, max_iterations, solver)
     });
-    let Some(pattern) = pattern? else {
+    let Some((pattern, emptiness)) = pattern? else {
         return Ok(None);
     };
     let mut diagnostics = entry.diagnostics.clone();
     extend_distinct(&mut diagnostics, &work);
+    let halt = applied_trivial_halt(depth, entry);
     Ok(Some(UndefinedPart {
         index,
         base: entry.before.constraints.clone(),
         bound: pattern_variables(&entry.before),
         pattern,
         decided: true,
-        halt: applied_trivial_halt(depth, entry),
+        halt: match emptiness {
+            Refutation::Undecided(error) => undecided_part_halt(&halt, error),
+            Refutation::Refuted | Refutation::NotRefuted => halt,
+        },
         rule: None,
         diagnostics,
         remainder_simplifications: entry.remainder_simplifications.clone(),
@@ -6042,8 +6114,9 @@ mod tests {
             r#"[]
             module MAIN
                 sort SortS{{}} [hasDomainValues{{}}()]
-                symbol wrap{{}}(SortS{{}}) : SortS{{}}
-                    [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
+                sort SortC{{}} []
+                symbol wrap{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}()]
                 {axioms}
@@ -6530,8 +6603,8 @@ mod tests {
     fn a_rules_steps_share_one_identity() {
         use crate::path_facts::ObservingRule;
         let definition = definition(
-            r#"axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
+            r#"axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
                 wrap{}(X:SortS{})
             ) [label{}("loop")]"#,
         );
@@ -6933,8 +7006,8 @@ mod tests {
     fn diamond_chain_axioms(diamonds: usize) -> String {
         let rule = |label: String, from: String, to: String| {
             format!(
-                r#"axiom{{}} \rewrites{{SortS{{}}}}(
-                    \and{{SortS{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortS{{}}}}()),
+                r#"axiom{{}} \rewrites{{SortC{{}}}}(
+                    \and{{SortC{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortC{{}}}}()),
                     wrap{{}}(\dv{{SortS{{}}}}("{to}"))
                 ) [label{{}}("{label}")]
                 "#

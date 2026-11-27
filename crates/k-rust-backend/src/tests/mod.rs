@@ -3,6 +3,7 @@
 mod associate;
 mod bindings;
 mod cell_collection_no_junk;
+mod cell_collection_routes;
 mod constructor_schemas;
 mod coverage;
 mod definedness;
@@ -11,6 +12,7 @@ mod domain_values;
 mod externalize;
 pub(crate) mod generators;
 mod guards;
+mod left_out_errata;
 mod matching;
 mod matching_oracle;
 mod parametric_subsorts;

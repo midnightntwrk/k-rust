@@ -2460,7 +2460,7 @@ fn a_set_names_its_forms_and_their_ids_are_kept_by_an_edit_elsewhere() {
 /// for `syntax Exp ::= Exp Exp [symbol(juxt)]` include their `initStdinCell` and
 /// `initStdoutCell`, which the compiled definition does not declare. They head no compiled
 /// equation, so kink-native's admission leaves them out of the checked heads instead of
-/// refusing the mutant (`not-admitted`, `inconsistent-mutant`).
+/// refusing the mutant (`not-admitted`, `inconsistent-mutant` or `consistency-open`).
 #[test]
 fn a_written_insertion_over_the_prelude_reaches_a_verdict() {
     let dir = calc_copy("grammar-insertion");
@@ -2488,6 +2488,7 @@ fn a_written_insertion_over_the_prelude_reaches_a_verdict() {
         "{juxt:#}"
     );
     assert_ne!(juxt["reason"], "inconsistent-mutant", "{juxt:#}");
+    assert_ne!(juxt["reason"], "consistency-open", "{juxt:#}");
 }
 
 /// PJ-34 (FX2): a written deletion of a production a rule still applies leaves the rule's term
@@ -3096,6 +3097,172 @@ fn cases_flow(name: &str, programs: &str) -> PathBuf {
         &format!("[spec]\nentry = \"cases.k\"\nmain_module = \"CASES\"\n{programs}"),
     );
     dir
+}
+
+/// The value check of a start reads it in the session's reading mode (kink-native
+/// `READING_MODE`, `InputSession::with_reading_mode`). `2 ^Int -1` has a value only under a reading
+/// of `int-pow-negative` that states one at `|A| = 1`; its policy `stated-value-else-none` picks
+/// `no-value` at `A = 2`. In default mode the depth-0 run takes that decided reading and records
+/// it, the start has no value under it, and the case is refused (`initial-undefined`), as before
+/// strict runs. In strict mode the run stops at the open point before the vacuity, taking no
+/// reading: the case is admitted, and the run is unknown (one `Indeterminate` leaf) and names the
+/// point (its cause `open-point`, parameter `int-pow-negative`).
+#[test]
+fn a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only() {
+    use k_rust::backend::{ReadingModeArg, SearchFailureOutput};
+    use kink_native::execution::HaltClass;
+    let dir = cases_flow(
+        "decided-reading-start",
+        r#"
+[[program]]
+id = "negative-power"
+variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
+"#,
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    on_stack(move || {
+        let program = manifest.programs[0].clone();
+        let (record, admitted) = kink_flow::admit::admit_spec(&manifest);
+        assert!(record.refusal.is_none(), "{}", record.text());
+        let (spec, mut inputs) = admitted.unwrap();
+
+        let refused = inputs
+            .session(&spec)
+            .admit(&program)
+            .outcome
+            .expect_err("default mode refuses the start");
+        assert_eq!(
+            (refused.stage.as_str(), refused.reason.as_str()),
+            ("inputs", "initial-undefined"),
+            "{}",
+            refused.detail
+        );
+
+        // The value check refuses the case before it gives a test case, so the start is
+        // assembled by the strict session, which admits it; the assembly reads no mode.
+        let mut strict = inputs
+            .session(&spec)
+            .with_reading_mode(ReadingModeArg::Strict);
+        let admitted = strict.admit(&program);
+        let test = admitted.outcome.expect("strict mode admits the start");
+        let run = strict.initial_run(&test.initial_state).unwrap();
+        let [leaf] = run.leaves() else {
+            panic!("one leaf: {:?}", run.leaves())
+        };
+        assert_eq!(leaf.halt, HaltClass::Indeterminate);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert!(
+            matches!(
+                &leaf.cause,
+                Some(SearchFailureOutput::OpenPoint { parameter, .. })
+                    if parameter == "int-pow-negative"
+            ),
+            "{:?}",
+            leaf.cause
+        );
+
+        // The same start in default mode: the power is read at `A = 2`, so the text parsed as a
+        // power at a negative exponent, and every leaf is vacuous under the recorded pick.
+        let run = inputs
+            .session(&spec)
+            .initial_run(&test.initial_state)
+            .unwrap();
+        assert!(
+            !run.leaves().is_empty()
+                && run
+                    .leaves()
+                    .iter()
+                    .all(|leaf| leaf.halt == HaltClass::Vacuous
+                        && leaf.readings == ["kk:t202-int-pow-negative#no-value"]),
+            "{:?}",
+            run.leaves()
+        );
+    });
+}
+
+/// `replaceAtBytes(b"abc", -1, b"xy")` is a nonempty replacement at a negative index whose end, 1,
+/// is below the length 3: the point `bytes-negative-start`
+/// (`kk:t447-replaceat-memset-negative-start`), decided `no-value` in KCore's registry since
+/// k-rust's DECIDE4. In default mode, kink's, the depth-0 run takes that reading and records it,
+/// the start has no value under it, and the case is refused (`initial-undefined`), as
+/// `a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only` refuses its
+/// power. In strict mode the run stops at the point, taking no reading: one `Indeterminate` leaf
+/// whose cause is the typed `OpenPoint` naming the parameter.
+///
+/// Until DECIDE4 the parameter was undecided, so the default-mode start was admitted and the
+/// program's baseline run stopped at the point: it was `unknown`, its cause naming the point
+/// (kink-flow `results.rs`, `report::open_point_clause`). No default-mode run stops at a registry
+/// point now, and no flow run takes another mode, so that cause is pinned on a synthetic census
+/// at kink-flow `report::tests::a_census_names_each_open_point_its_leaves_stopped_at`; how a
+/// refused baseline's cause composes the clause is not pinned until a registry row is undecided
+/// again.
+#[test]
+fn a_start_with_no_value_under_the_decided_no_value_is_refused_and_stops_a_strict_run() {
+    use k_rust::backend::{ReadingModeArg, SearchFailureOutput};
+    use kink_native::execution::HaltClass;
+    let dir = cases_flow(
+        "decided-negative-start",
+        r#"
+[[program]]
+id = "negative-start"
+variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))', ROM = 'b""' }
+"#,
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    on_stack(move || {
+        let program = manifest.programs[0].clone();
+        let (record, admitted) = kink_flow::admit::admit_spec(&manifest);
+        assert!(record.refusal.is_none(), "{}", record.text());
+        let (spec, mut inputs) = admitted.unwrap();
+
+        let refused = inputs
+            .session(&spec)
+            .admit(&program)
+            .outcome
+            .expect_err("default mode refuses the start");
+        assert_eq!(
+            (refused.stage.as_str(), refused.reason.as_str()),
+            ("inputs", "initial-undefined"),
+            "{}",
+            refused.detail
+        );
+
+        let mut strict = inputs
+            .session(&spec)
+            .with_reading_mode(ReadingModeArg::Strict);
+        let test = strict
+            .admit(&program)
+            .outcome
+            .expect("strict mode admits the start");
+        let run = strict.initial_run(&test.initial_state).unwrap();
+        let [leaf] = run.leaves() else {
+            panic!("one leaf: {:?}", run.leaves())
+        };
+        assert_eq!(leaf.halt, HaltClass::Indeterminate);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert!(
+            matches!(
+                &leaf.cause,
+                Some(SearchFailureOutput::OpenPoint { parameter, .. })
+                    if parameter == "bytes-negative-start"
+            ),
+            "{:?}",
+            leaf.cause
+        );
+
+        // The same start in default mode: every leaf records the decided reading.
+        let run = inputs
+            .session(&spec)
+            .initial_run(&test.initial_state)
+            .unwrap();
+        assert!(
+            !run.leaves().is_empty()
+                && run.leaves().iter().all(|leaf| leaf.cause.is_none()
+                    && leaf.readings == ["kk:t447-replaceat-memset-negative-start#no-value"]),
+            "{:?}",
+            run.leaves()
+        );
+    });
 }
 
 #[track_caller]
@@ -4252,11 +4419,21 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 "{name}: {:#}",
                 locked["lock"]
             );
+            // A first-kill lock attests no `killed_by` set, which a full run compares under
+            // `--locked`: a full run writes the sets, and then both schedules find the lock
+            // unchanged (a first-kill run checks only that its killer is one of the set).
+            full_run(&projected, &projected_mutations, Some(&lock), false);
             let full = full_run(&projected, &projected_mutations, Some(&lock), true);
             assert_eq!(
                 full["lock"]["status"], "unchanged",
                 "{name}: {:#}",
                 full["lock"]
+            );
+            let (locked, _) = locked_run(&projected, &projected_mutations, &lock, true);
+            assert_eq!(
+                locked["lock"]["status"], "unchanged",
+                "{name}: {:#}",
+                locked["lock"]
             );
             if name == "alone" {
                 // The recorded killer is the stated case, run first; the full row still runs `mul`.
@@ -4450,11 +4627,20 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
             expected,
             "{locked:#}"
         );
+        // The first-kill lock attests no `killed_by` set, which a full run compares under
+        // `--locked`: a full run writes the set, and then both schedules find it unchanged.
+        full_run(&manifest, &mutations, Some(&lock), false);
         let full = full_run(&manifest, &mutations, Some(&lock), true);
         assert_eq!(full["lock"]["status"], "unchanged", "{:#}", full["lock"]);
         let cells = row(&full, "plus-literal");
         assert_eq!(projected_as(cells), expected, "{cells:#}");
         assert_eq!(cells["killed_by"], json!(["add", "bad"]), "{cells:#}");
+        let (locked, _) = locked_run(&manifest, &mutations, &lock, true);
+        assert_eq!(
+            locked["lock"]["status"], "unchanged",
+            "{:#}",
+            locked["lock"]
+        );
     }
 
     /// PJ-34 (U34c3): a case stating that the specification rejects it at parse, which a grammar

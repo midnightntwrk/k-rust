@@ -1,5 +1,5 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c12-t03-false-ensures.
-# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
@@ -20,13 +20,17 @@
 #     end): the end is {};
 #   - undefined-rhs-does-not-block: the rule has been tried and failed; no other rule matches d, so
 #     no rule applies to d, and d is final: the end is {d}.
-#   The two readings give the ends {} and {Lbld{}()}, which differ, so the end is t03's open point,
-#   open("kk:t03-applied-rule-blocks") (../SCHEMA.md 2.3, `open`).
+#   The two readings give the ends {} and {Lbld{}()}, which differ, so t03's point bears here: the
+#   end the entry's ruling states is its open point (../SCHEMA.md 2.3, `open`).
+#   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t03's point: parameter
+#   rule-blocks-with-undefined-result, default applied-blocks (t03's [default]). The strict run takes
+#   it, so the end is applied-blocks's, {}: done of the empty set.
 
 [inputs]
 DEF = { "$file" = "c12-t03-false-ensures.kore" }
 PGM = { "$file" = "start.kore" }
 MODULE = "C12-T03-FALSE-ENSURES"
+READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

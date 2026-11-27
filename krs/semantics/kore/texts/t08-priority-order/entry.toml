@@ -1,5 +1,6 @@
 id = "t08-priority-order"
 kind = "text"
+family = "priority"
 subject = "Priorities are tried in ascending order: where a rule of a smaller number applies, a rule of a larger number is not tried, so its requires and right side are not evaluated and whatever they denote does not change the step."
 rests_on = ["kk:t01-rule-applies", "kk:t04-rule-priority-owise"]
 

@@ -1,0 +1,95 @@
+id = "t473-mint-bytes-conversion"
+kind = "text"
+family = "integers"
+subject = '''MInt2Bytes(MInt{Width}) and Bytes2MInt(Bytes) (MINT.MInt2bytes, MINT.bytes2MInt, both total, at every width): what K's text states of their values. Here MInt2Bytes(1p256), MInt2Bytes(258p256), MInt2Bytes(1p64), and Bytes2MInt of the one byte 0x01 at MInt{256}. The one sentence on them, "Currently we only support converting `MInt`s of width 256 to `Bytes` in a Big Endian format", states the value at width 256 by its format clause: big-endian, the 32 bytes of the word.'''
+rests_on = ["kk:t140-float-ieee-references", "kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t454-sort-parametric-hook-signature"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2933-2934 (K 7.1.337)", quote = "syntax {Width} Bytes ::= MInt2Bytes(MInt{Width}) [function, total, hook(MINT.MInt2bytes)] syntax {Width} MInt{Width} ::= Bytes2MInt(Bytes) [function, total, hook(MINT.bytes2MInt)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.MInt2bytes", "MINT.bytes2MInt"]
+statement = '''At width 256, MInt2Bytes(m) is the 32 bytes of m's 256 bits, most significant byte first: MInt2Bytes(1p256) is 31 bytes 0x00 and then 0x01, and MInt2Bytes(258p256) is 30 bytes 0x00 and then 0x01, 0x02. The format clause "in a Big Endian format" (domains.md:2931) states the byte order, big endian being "most significant byte first" (2038-2040); the length, 32, is the step most open to reversal (reason (5)). At every other width MInt2Bytes, and at every width Bytes2MInt, being total, has exactly one value at each argument, and no sentence names it: MInt2Bytes(1p64) is one Bytes and Bytes2MInt of the one byte 0x01 at MInt{256} is one MInt{256}, neither named. The "Currently we only support" frame states no absence of a value at another width, and no round trip is stated.'''
+points = [
+  { at = "MInt2Bytes(1p256), MInt2Bytes(258p256)", value = 'b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01", b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x02"' },
+  { at = 'MInt2Bytes(1p64), Bytes2MInt(b"\x01") at MInt{256}', value = "unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+What is stated.
+(1) The declarations and the prose. MInt2Bytes and Bytes2MInt are declared function and total at {Width} (2933-2934): each has exactly one value at every argument (user_manual.md:546-551; kk:t296-total-silent-hook (1)), so no value is never a candidate (kk:t296-total-silent-hook (4)), and K's text states each at every width its parameter ranges over (kk:t454-sort-parametric-hook-signature, [ruling] and (3)). MInt{N}'s values are the machine integers of N bits, which "does not have a sign" of its own, each read as a signed and as an unsigned integer by the operators (2911-2915). The prose is the heading "Mint and Bytes conversion" and two sentences (2929-2931): "You can convert from an `MInt` to a `Bytes` using the `MInt2Bytes` function", which names the direction and no value, and "Currently we only support converting `MInt`s of width 256 to `Bytes` in a Big Endian format". No sentence speaks of Bytes2MInt but its declaration and the heading. The hook attribute gives each production its operation where K's text states it, and adds nothing where the text states nothing (kk:t405-hook-attribute A, B).
+(2) Widths other than 256. The second sentence has the frame kk:t454-sort-parametric-hook-signature (3) reads at "Currently, only 64-bit and 256-bit `MInt` types are supported" (965; the BYTES paragraphs 2101-2103, 2114, 2128-2129, 2148-2149, 2178-2180 and 2201-2202, and ^MInt's 2980, are of the same kind): it says what is supported now, "Currently", a remark on what implementations compute that states no value and no absence of one, beside a declaration that ranges over every width, which no sentence narrows. So at a width other than 256 no sentence states MInt2Bytes's value: the sentence speaks of width 256 only. The symbol being total, MInt2Bytes(m) at such a width is one Bytes that no sentence names (kk:t296-total-silent-hook (3); kk:t14-total-no-equation's shape, SCHEMA.md 2.2 "A value the text leaves open"): MInt2Bytes(1p64) is a Bytes, and none is named. That is no open point and has no reading. A width that is no multiple of 8 changes nothing here.
+(3) Bytes2MInt. The heading names a conversion between the two sorts and the symbol's name its direction; neither states which MInt a Bytes gives at any width, an operation's value being stated by its own sentence (kk:t140-float-ieee-references (7)), and the second sentence speaks of converting MInts to Bytes only. So Bytes2MInt(B) at each width is one MInt of that width that no sentence names (kk:t296-total-silent-hook (3)): Bytes2MInt of the one byte 0x01 at MInt{256} is an MInt{256}, and none is named. No sentence states a round trip, Bytes2MInt(MInt2Bytes(m)) = m, as Float2String's paragraph states one (1801-1804). No sentence describes Bytes2MInt's operation, so MINT.bytes2MInt stands on HOOK-UNDESCRIBED's list (a8, 2026-11-27); that ticket's question changes nothing here, since being total Bytes2MInt has the one-value fact either way (kk:t296-total-silent-hook (3)).
+What the format clause states.
+(4) Width 256: the format clause. "in a Big Endian format" is the one phrase of K's text that describes a result of MInt2Bytes. K's text says what big endian is where byte arrays are converted to or from an integer: "most significant byte first" (2038-2040). So the clause states the value at width 256: MInt2Bytes(m) holds m's 256 bits as bytes, most significant byte first (a8, 2026-11-27: the clause is text that speaks). The remarks kk:t454-sort-parametric-hook-signature (3) reads as stating no value, "Currently, only 64-bit and 256-bit `MInt` types are supported" (965) and its kin, carry no description of a result; this sentence carries one, the only one MInt2Bytes has. Where K's text leaves a result to the implementations it says so in words (Float2String's string, Base2String's letter case, 1801-1804 and 1829-1831), and this sentence does not.
+  Considered and rejected: the support-remark scope. On it the clause stands inside the remark of what "we" "currently" "support", read as kk:t454-sort-parametric-hook-signature (3) reads such a remark and as kk:t405-hook-attribute (12) reads String's "does not fully support" (1682-1686): it would describe the conversion supported now, and no sentence would state MInt2Bytes's value at width 256 either, one Bytes per argument, unnamed. It is rejected: the frame's words bear on which widths are supported, which (2) reads as stating no absence of a value at the others, and do not unsay what the sentence states of the conversion at the width it names. A remark on support that describes the result still describes it. So this point is not open, and no reading under which the width-256 value is left to each interpretation is kept.
+(5) The length, the step most open to reversal. The sentence fixes the width, 256, and the byte order; it states no byte count in words. A machine integer of 256 bits is 32 bytes. A shorter Bytes would leave out leading bytes by some rule, as BYTES's rules leave them out of Int2Bytes by a signedness argument (2250-2259); an MInt has no sign (2912), and the sentence names no signedness and no rule of leaving bytes out. So the format is read as the 32 bytes of the 256-bit word, and the length 32 is stated under that reading. If "format" were held to fix the order only, the length would be a point the text leaves open, with the 32-byte value and rest as readings, and this entry would be unsettled at the length alone; the byte order would stand.
+(6) The points. A literal writes a width by its suffix pN and an integer v by the digits before it, an integer literal's syntax (2878-2882), and it is the "Machine integer of bit width and value" (2890-2891). Where 0 <= v < 2^(N-1), the signed and the unsigned reading of one machine integer of N bits both give v (2911-2915), so the literal is that machine integer under any account of which reading "value" means: 1p256 and 258p256 are the machine integers of 256 bits whose values are 1 and 258, and 1p64 that of 64 bits whose value is 1. This is restated here from K's text, so that this settled entry rests on no unsettled entry; kk:t427-mint-literal-width (2) makes the same argument. So MInt2Bytes(1p256) is 31 bytes 0x00 and then 0x01, and MInt2Bytes(258p256) 30 bytes 0x00 and then 0x01, 0x02 ((4), (5)). MInt2Bytes(1p64) and Bytes2MInt of the byte 0x01 at MInt{256} are each one value, unnamed ((2), (3)).
+(7) A KORE text. Which sort SortMInt{X} writes width 256, or any width, no sentence of K's text says (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)). So this entry states the operations at the K sorts MInt{N}, and no value at a written KORE instance; it has no [ruling.kore].
+(8) Coverage. Read: domains.md 2869-3073 (MINT whole), 2097-2276 (BYTES from Bytes update to its end), and 2038-2040; located by file name only, over docs/, the builtin directory and the tutorial: MInt2Bytes and Bytes2MInt, each in domains.md alone. "No sentence" in (1)-(3) is of the text read.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2929-2931 (K 7.1.337)"
+quote = '''### Mint and Bytes conversion
+You can convert from an `MInt` to a `Bytes` using the `MInt2Bytes` function.
+Currently we only support converting `MInt`s of width 256 to `Bytes` in a Big Endian format.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2933-2934 (K 7.1.337)"
+quote = '''syntax {Width} Bytes ::= MInt2Bytes(MInt{Width}) [function, total, hook(MINT.MInt2bytes)]
+  syntax {Width} MInt{Width} ::= Bytes2MInt(Bytes) [function, total, hook(MINT.bytes2MInt)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2038-2040 (K 7.1.337)"
+quote = "When converting to/from an integer, byte arrays can be treated as either little endian (ie, least significant byte first) or big endian (ie, most significant byte first)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:963-965 (K 7.1.337)"
+quote = "The indice can also be `MInt`, which is interprested as an unsigned integer, and therefore, don't support negative indices feature. Currently, only 64-bit and 256-bit `MInt` types are supported."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2250-2252 (K 7.1.337)"
+quote = '''rule Int2Bytes(I::Int, _::Endianness, _)        => .Bytes
+    requires I ==Int 0
+  rule Int2Bytes(I::Int, E::Endianness, Unsigned) => Int2Bytes((log2Int(I) +Int 8) /Int 8, I, E)'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1801-1804 (K 7.1.337)"
+quote = "Which particular string is returned by `Float2String` is determined by the backend, but the same `Float` is guaranteed to return the same `String`, and converting that `String` back to a `Float` is guaranteed to return the original `Float`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = '''The syntax of machine integers in K is the same as arbitrary-precision integers
+(i.e., an optional sign followed by a sequence of digits) except that machine
+integers always end in a suffix `pN` where `N` is an integer indicating the
+width in bits of the integer. The `MInt` sort is parametric, and this is
+reflected in the literals. For example, the sort of `0p8` is `MInt{8}`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2890-2891 (K 7.1.337)"
+quote = '''  /*@ Machine integer of bit width and value. */
+  syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]'''

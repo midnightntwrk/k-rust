@@ -910,11 +910,14 @@ export interface ContradictedClaimFields {
  * about it. For `fresh-association`, a choice of the compiler, `hook` is the `UNIQUE_ID` of the
  * rule with two or more `!` names whose candidate a step built. For `literal`, a literal whose
  * element the literal rules leave open, `hook` is the `UNIQUE_ID` of the rule or equation holding
- * it, which a step attempted, or the request's own literal as written.
+ * it, which a step attempted, or the request's own literal as written. `row` is the open-point
+ * registry row the value names, absent for an `outside-domain` value of a hook the shared row set
+ * has no row for.
  */
 export interface ChosenValue {
   hook: string
   class: ChosenClass
+  row?: string
 }
 
 export type ChosenClass =
@@ -1379,7 +1382,7 @@ export type BackendDiagnostic =
    * path fact: it stays on the paths that depend on the work that found it, whatever became of
    * that work, and never causes or prevents a `state-set` merge.
    */
-  | { kind: 'implementation-chosen-value'; hook: string; class: ChosenClass }
+  | { kind: 'implementation-chosen-value'; hook: string; class: ChosenClass; row?: string }
   /**
    * The path's decisions rest on an evaluation that found a claim of the definition contradicted
    * by its own equations (a condition it refuted, a candidate it removed, the halt); the fields

@@ -1,0 +1,7 @@
+[]
+module T465-TOTAL-WITH-FUNCTION
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // total with function: no functional, no axiom of g
+  symbol Lblg{}(SortA{}) : SortA{} [function{}(), total{}()]
+endmodule []

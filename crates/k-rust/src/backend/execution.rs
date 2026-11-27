@@ -1144,7 +1144,7 @@ fn chosen_value_met(
         ),
         k_rust_backend::builtin::ChosenClass::OutsideDomain => format!(
             "read an outcome of {hook} the definition leaves open: its value and, where the definition also admits no value, whether it has one ({})",
-            class.name()
+            chosen_class_and_row(hook, class)
         ),
         k_rust_backend::builtin::ChosenClass::Order
         | k_rust_backend::builtin::ChosenClass::Item
@@ -1156,8 +1156,19 @@ fn chosen_value_met(
         | k_rust_backend::builtin::ChosenClass::FloatRounding
         | _ => format!(
             "read a value of {hook} the definition leaves open ({})",
-            class.name()
+            chosen_class_and_row(hook, class)
         ),
+    }
+}
+
+/// How a warning names a mark of `hook` and `class`: by its class, which is also the name of its
+/// registry row (`k_rust_backend::registry_rows::chosen_row`), or by its class and its row where
+/// the two differ (`order` and `item`, `outside-domain`). A hook a definition's own table serves
+/// outside krust's default table has no row, and is named by its class alone.
+fn chosen_class_and_row(hook: &str, class: k_rust_backend::builtin::ChosenClass) -> String {
+    match k_rust_backend::registry_rows::chosen_row(hook, class) {
+        Some(row) if row != class.name() => format!("{}; registry row {row}", class.name()),
+        _ => class.name().to_owned(),
     }
 }
 
@@ -1329,7 +1340,8 @@ fn report_diagnostics<'a>(
                 rule_condition_failed_message(definition, rule_id, origin.as_ref(), failure, depth)
             ),
             BackendDiagnostic::UnsupportedHookUnevaluated { hook, reason } => eprintln!(
-                "warning: hook {hook} was left unevaluated on a path to the result at depth {depth} ({reason}); the result may not be fully simplified"
+                "warning: hook {hook} was left unevaluated on a path to the result at depth {depth} ({}); the result may not be fully simplified",
+                k_rust_backend::registry_rows::refusal_text(hook, reason)
             ),
             // A reading names no result: once per run.
             BackendDiagnostic::ParameterReading(reading) => {
@@ -3200,5 +3212,35 @@ mod undecided_reason_tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod chosen_row_naming_tests {
+    use k_rust_backend::builtin::ChosenClass;
+
+    use super::chosen_class_and_row;
+
+    /// A mark's warning names its registry row: an outside-domain mark by its hook's row, an
+    /// order mark by collection-member-order, and a class whose name is its row's by that name
+    /// alone. A hook with no row (a definition's own table's) is named by its class alone.
+    #[test]
+    fn a_marks_warning_names_its_registry_row() {
+        assert_eq!(
+            chosen_class_and_row("FLOAT.root", ChosenClass::OutsideDomain),
+            "outside-domain; registry row float-root-off-domain"
+        );
+        assert_eq!(
+            chosen_class_and_row("SET.set2list", ChosenClass::Order),
+            "order; registry row collection-member-order"
+        );
+        assert_eq!(
+            chosen_class_and_row("FLOAT.sign", ChosenClass::NanSign),
+            "nan-sign"
+        );
+        assert_eq!(
+            chosen_class_and_row("OWN.hook", ChosenClass::OutsideDomain),
+            "outside-domain"
+        );
     }
 }

@@ -22,5 +22,5 @@ of a (one, stated) steps to the element of b alone, which exists (one, stated; r
 successor and is final (kk:t06-final-configuration). The end is {Lblb{}()}.
 '''
 
-[end]
+[[end]]
 finals = ["Lblb{}()"]

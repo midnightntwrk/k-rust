@@ -10,8 +10,14 @@
 # checkout's own crates/k-rust-napi is left as it is. Then it runs, from krs/semantics/kore:
 #   1. tools/expect.ts --check, under bun, and under node when node is on PATH: every case document
 #      (kore-k.toml) is the one its stated end and the compiled kore.k give;
-#   2. tools/premises.ts, under bun: PREMISES.toml against MUTATIONS.toml's mutations;
-#   3. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json and N1.json are current.
+#   2. tools/expect.ts --self-test, under bun: the hypotheses', the [[end]] blocks' and the
+#      default-mode end's rules on fixed cases; and tools/expect.ts --canonical, under bun: every
+#      finals pattern an end states is its own canonical form under k-rust-kore's
+#      orderCollections (CANONICAL_FIXED_POINT);
+#   3. tools/premises.ts, under bun: PREMISES.toml against MUTATIONS.toml's mutations;
+#   4. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json and N1.json are current;
+#   5. parse-cases.sh, with KRUST the krust built here: kore-syntax.k parses each of its accept
+#      cases and refuses each of its reject cases (decided by its exit status alone).
 # It prints one line per check and exits 1 when any check fails, 2 when a build fails.
 #
 # n3 and n1 read the reference kompiles of the catalogue, of native kore.k and of N1's universe
@@ -160,9 +166,14 @@ for runtime in "${runtimes[@]}"; do
   check "expect.ts --check ($runtime)" "$runtime" native/tools/expect.ts \
     --binding "$binding/dist/index.js" --definition "$definition" --check
 done
+check "expect.ts --self-test (bun)" bun native/tools/expect.ts \
+  --binding "$binding/dist/index.js" --definition "$definition" --self-test
+check "expect.ts --canonical (bun)" bun native/tools/expect.ts \
+  --binding "$binding/dist/index.js" --definition "$definition" --canonical
 check "premises.ts (bun)" bun native/tools/premises.ts
 check "n3.ts --check (bun)" bun native/n3/n3.ts --check
 check "n1.ts --check (bun)" bun n1/n1.ts --check
+check "parse-cases.sh (krust)" env KRUST="$krust" native/parse-cases.sh
 
 say "${#results[@]} checks, $failed failed"
 for result in "${results[@]}"; do

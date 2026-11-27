@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c63-c1-set-concat-common (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C63-C1-SET-CONCAT-COMMON"
+argument = '''
+HOOK-PLAN.md section 5 (e)'s fourth control of slice C1: SET.concat with a common element gives no
+value.
+The text: KItem declared with hook{}("INT.Int"); T with hook{}("SET.Set"), its element{}() attribute
+naming item; sunit, item and sconcat with hook{}("SET.unit"), ("SET.element") and ("SET.concat") at
+() : T, (KItem) : T and (T, T) : T, sconcat also carrying idem{}(); a constant c of one argument at T;
+no axiom. The start is c(sconcat(item(1), item(01))).
+The signatures. kk:t405-hook-attribute [ruling.kore] (2): each place is SortKItem{}, where K's text
+states these hooks at KItem (domains.md:721-737), or a sort declared with SET.Set whose element symbol
+is declared at (SortKItem{}). So T is the finite sets of elements of KItem (kk:t405-hook-attribute D;
+kk:t34-collection-values), and sconcat is SET.concat there. \dv{KItem}("1") and \dv{KItem}("01") are
+two literals of one integer, 1, and so one element (kk:t405-hook-attribute reason (11), [ruling.kore]
+(3): "two literals of one integer one element").
+The value. item(1) and item(01) are the set of the one item 1, twice (kk:t34-collection-values). The
+two sets have the item 1 in common, so sconcat has no value there: the sets are nilpotent
+(kk:t35-set-concat-overlap; domains.md:705-709; its point SetItem(1) SetItem(1) is no value). The
+idem{}() attribute states no value where the two sets share an item (kk:t35-set-concat-overlap
+[ruling] and reason (3)); no axiom of the text states one either. c at an argument with no value has
+none (kk:t10-fn-innermost (2)): the start denotes nothing.
+The end: done of the empty set (kk:t07-undefined-initial-term). It holds no Set. No unsettled entry
+bears.
+'''
+
+[[end]]
+finals = []

@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c49-h2-int-log2-zero (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C49-H2-INT-LOG2-ZERO"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); symbols log2 declared with hook{}("INT.log2") at
+(N) : N, and shl and shr with hook{}("INT.shl") and hook{}("INT.shr") at (N, N) : N, each
+function{}() and no total{}(); constants go, c of one argument and d of three at N; the one-value
+axioms of go, of every c-term and of every d-term; the apart axioms of go and c-terms, go and d-terms,
+and c-terms and d-terms; and two rewrite axioms with no priority attribute, so both of number 50:
+r1, go => c(log2(0)), and r2, go => d(log2(5), shl(-5, 1), shr(-5, 1)), each argument a \dv{N}. The
+run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signatures. K's text states INT.log2 at (Int) : Int (domains.md:1304) and INT.shl and INT.shr at
+(Int, Int) : Int (domains.md:1269-1270), and every sort of the three symbols is declared with
+INT.Int's sort hook, so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test.
+The values, by kk:t200-int-shift-log2, settled. log2Int of zero has no value (domains.md:1298-1301,
+#False), so log2(0) and with it c(log2(0)) denote nothing (kk:t10-fn-innermost). For X > 0 log2Int(X)
+is the index of the highest bit set: log2Int(5) = 2 (5 is 101 in binary). For N >= 0, X <<Int N is X
+times 2 to the N and X >>Int N the floor of X / 2 to the N: -5 <<Int 1 = -10 and -5 >>Int 1 = -3
+(t200's points). So r2's right side is d(2, -10, -3), one element by d's one-value axiom.
+The step at go. Both rules match go and have number 50, the least. r1's right side has no value, and
+r2's has one, so some rule of the least number gives a value: kk:t03-applied-rule-blocks's point is
+not met (its readings part only where no rule of that number gives a value), and under both its
+readings go's successors are the results of the applying rules, here d(2, -10, -3) alone, r1 adding
+nothing (kk:t02-step-successors [ruling.kore] (1) to (3)). No rule's left side holds a d-term (go and
+d-terms are apart), so d(2, -10, -3) is final (kk:t06-final-configuration), and go, to which a rule
+applies, is not.
+The end: that finals pattern, each value in its one spelling, Int2String's (domains.md:1822-1823). No
+unsettled entry bears.
+'''
+
+[[end]]
+finals = ['''Lbld{}(\dv{SortN{}}("2"), \dv{SortN{}}("-10"), \dv{SortN{}}("-3"))''']

@@ -1005,9 +1005,14 @@ note = "right-hand side"
     }
 
     /// Re-pin R0c-fix-3 deliverable 1 (`testdata/flow/overlap`): a mutation that makes two equations
-    /// of one function apply to one input with different values is `invalid` with reason
-    /// `inconsistent-mutant`, runs no program and writes no outcome record, and its row names the
-    /// pair; a rewrite-rule edit changes no equation and runs (killed by `minus-one`: `0` against
+    /// of one function apply to one input with different values is `invalid`, runs no program and
+    /// writes no outcome record, and its row names the pair. Its reason is `consistency-open`, not
+    /// `inconsistent-mutant`: the guards `I >=Int -5` and `I <Int 0` both hold at -1, where the
+    /// values are 1 and -1, but k-rust's check neither refutes their conjunction nor shows it to
+    /// hold on every instance, so it reports the pair as `ConditionOpen`, not shown to differ
+    /// (`differs: false`; kink-native `consistency`,
+    /// `a_widened_guard_whose_overlap_the_check_leaves_open_is_not_shown_to_differ`); a
+    /// rewrite-rule edit changes no equation and runs (killed by `minus-one`: `0` against
     /// `-1`). A second cold run of the same list gives the same rows: the refusal is a function of
     /// the mutant, and no record of the refused mutation exists for tier 1 to read.
     #[test]
@@ -1055,7 +1060,7 @@ note = "right-hand side"
             ])
         );
         let refused = mutation(&document, "pos-widened");
-        assert_eq!(refused["reason"], "inconsistent-mutant");
+        assert_eq!(refused["reason"], "consistency-open");
         assert_eq!(
             refused["calls"],
             json!([{"programs": ["minus-one"], "status": "not-admitted"}])
@@ -1069,6 +1074,7 @@ note = "right-hand side"
         ];
         names.sort_unstable();
         assert_eq!(names, ["OVERLAP.neg", "OVERLAP.pos"]);
+        assert_eq!(pairs[0]["differs"], false, "{pairs:?}");
         assert!(
             refused["action"]
                 .as_str()
@@ -1096,6 +1102,65 @@ note = "right-hand side"
             mutation(&again, "pos-widened")["inconsistent_pairs"],
             refused["inconsistent_pairs"]
         );
+    }
+
+    /// A `pending` marker on the overlap fixture (`testdata/flow/overlap`), whose widened mutant
+    /// is `not-admitted`, `consistency-open`: on that row the marker holds, and the run, whose
+    /// other mutation is killed, exits 0 in place of 3, listing the row and its ticket under
+    /// `pending`. On the killed row the marker has lapsed: exit 1. In both, the rows' statuses,
+    /// reasons and killers, and the lock, are those of the run without markers, which exits 3.
+    #[test]
+    #[ignore = "kink"]
+    fn a_pending_marker_accounts_for_the_open_mutant_and_lapses_on_a_kill() {
+        let list = |pos: &str, sgn: &str| {
+            format!(
+                "[[mutation]]\nid = \"pos-widened\"\nnote = \"pos also applies to -5 .. -1\"\n{pos}\n\
+                 \n  [[mutation.edit]]\n  rule = \"pos\"\n  find = \"I >=Int 0\"\n  replace = \"I >=Int -5\"\n\n\
+                 [[mutation]]\nid = \"sgn-plus-one\"\nnote = \"the rewrite rule adds one\"\n{sgn}\n\
+                 \n  [[mutation.edit]]\n  rule = \"sgn\"\n  find = \"=> sign(I)\"\n  replace = \"=> sign(I) +Int 1\"\n"
+            )
+        };
+        let marker = "pending = { ticket = \"krust-confluence-complement-as-written\", reason = \
+                      \"the check does not refute C against notBool C\" }";
+        let run_list = |test: &str, text: String| {
+            let dir = fixture("overlap", test);
+            fs::write(dir.join("MUTATIONS.toml"), text).unwrap();
+            let manifest = dir.join("FLOW.toml");
+            let (document, _) = search(&manifest, &dir.join("MUTATIONS.toml"), &[]);
+            let lock = fs::read_to_string(killers_file(&manifest)).unwrap();
+            (document, lock)
+        };
+        let (plain, plain_lock) = run_list("pending-none", list("", ""));
+        assert_eq!(
+            kink_flow::cli::run_status(&plain),
+            kink_flow::cli::EXIT_UNANSWERED
+        );
+        assert_eq!(plain.get("pending"), None);
+
+        let (held, held_lock) = run_list("pending-held", list(marker, ""));
+        assert_eq!(verdicts(&held), verdicts(&plain));
+        assert_eq!(mutation(&held, "pos-widened")["reason"], "consistency-open");
+        assert_eq!(kink_flow::cli::run_status(&held), EXIT_YES, "{held:#}");
+        assert_eq!(
+            held["pending"],
+            json!({"count": 1, "lapsed": [],
+                   "rows": [{"id": "pos-widened", "ticket": "krust-confluence-complement-as-written"}]})
+        );
+        assert_eq!(
+            mutation(&held, "pos-widened")["expectation"]["verdict"],
+            "pending"
+        );
+        assert_eq!(held["counts"], plain["counts"]);
+        assert_eq!(held_lock, plain_lock);
+
+        let (lapsed, lapsed_lock) = run_list("pending-lapsed", list("", marker));
+        assert_eq!(verdicts(&lapsed), verdicts(&plain));
+        assert_eq!(kink_flow::cli::run_status(&lapsed), kink_flow::cli::EXIT_NO);
+        assert_eq!(
+            mutation(&lapsed, "sgn-plus-one")["expectation"]["pending"]["outcome"],
+            "lapsed"
+        );
+        assert_eq!(lapsed_lock, plain_lock);
     }
 
     /// Re-pin L2-2-fix-1 (review L2-2-review-1, major defect; probes lub, lubbase and lubmain): no

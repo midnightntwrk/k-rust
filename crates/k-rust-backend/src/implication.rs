@@ -978,9 +978,9 @@ impl ImplicationError {
     fn undecided_match(reason: UndecidedReason) -> Self {
         match reason {
             UndecidedReason::Subsorting(error) => Self::Subsorting(error),
-            reason @ (UndecidedReason::SharedVariables(_) | UndecidedReason::OpenSorts(..)) => {
-                Self::UndecidedMatch(reason)
-            }
+            reason @ (UndecidedReason::SharedVariables(_)
+            | UndecidedReason::OpenSorts(..)
+            | UndecidedReason::UnstatedFact(_)) => Self::UndecidedMatch(reason),
         }
     }
 }

@@ -44,18 +44,19 @@ pub fn erratum_sentences(
     let definition =
         parse_definition(text).map_err(|error| format!("not a KORE definition: {error}"))?;
     let imported = import_closure(&definition, module_name)?;
+    let declarations = errata::Declarations::indexed(&definition);
     Ok(definition
         .modules
         .iter()
         .filter(|module| imported.contains(module.name.as_str()))
         .flat_map(|module| {
-            let definition = &definition;
+            let declarations = &declarations;
             module
                 .sentences
                 .iter()
                 .enumerate()
                 .filter_map(move |(sentence_index, sentence)| {
-                    errata::matching(definition, sentence).map(|erratum| Found {
+                    errata::matching_in(declarations, sentence).map(|erratum| Found {
                         entry: erratum.id(),
                         module: module.name.clone(),
                         sentence_index,

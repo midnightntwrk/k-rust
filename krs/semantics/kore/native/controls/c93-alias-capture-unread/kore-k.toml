@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c93-alias-capture-unread.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: two sorts SortS{} and SortT{}; at SortS{} constants a and b, the one-value axiom of each
+#   and the apart axiom \not(\and(a, b)) (the forms kk:t397-functional-attribute-alone and
+#   kk:t396-ctor-attribute-alone [ruling.kore] quote), and the rewrite axiom a => b; at SortT{} a
+#   constant c, the alias cap{}(X:SortT{}) := \exists{SortT{}}(Y:SortT{}, X:SortT{}), and the rewrite
+#   axiom c => cap(Y:SortT{}). The start is a. The text is valid: cap's left side is one variable of
+#   the declared sort, its right side is of the declared result sort with no other free variable
+#   (kk:t419-alias-sentence (3)), and every name is declared in scope (kk:t417-undeclared-use).
+#   The alias. cap(Y) denotes cap's right side with Y:SortT{} in place of X (kk:t224-all-path-alias
+#   reason (2), kk:t480-alias-sort-instance); the replacement is under the binder of Y, and a
+#   replacement that keeps the argument's Y free renames the binder. Whatever that pattern is, the
+#   axiom stays a rewrite axiom at SortT{}: the expansion replaces only what is under \rewrites{SortT{}}.
+#   The step. Every term the run reaches is of the start's sort SortS{}, and a rewrite axiom of
+#   another sort is no rule and no competitor there (kk:t02-step-successors [ruling.kore] (2)), so the
+#   axiom c => cap(Y) bears on no step of this run. kore.k does not rename binders
+#   (KK-WAVE0-S2-ALIAS-CAPTURE), a limit of its own, which bears only in an axiom the run reads
+#   (k-rust-a8's ruling, KK-ALIAS-2): not here. The element of a (one, stated) is in the rule's left
+#   side, and its successors are the element of b alone, which exists (one, stated), so the result
+#   restriction keeps the instance (t02 [ruling.kore] (2) and (3)). The element of b is not in the
+#   left side (a and b share no element, stated), so it has no successor and is final
+#   (kk:t06-final-configuration). The end is {Lblb{}()}. No unsettled entry bears: the end is the same
+#   in every model.
+
+[inputs]
+DEF = { "$file" = "c93-alias-capture-unread.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C93-ALIAS-CAPTURE-UNREAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

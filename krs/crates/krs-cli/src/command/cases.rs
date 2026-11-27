@@ -76,6 +76,16 @@ pub const CASES_SCHEMA: &str = "krs-cases/4";
 /// A definition that declares no end keeps [`CASES_SCHEMA`], and its records their bytes.
 pub const CASES_SCHEMA_DECLARED_ENDS: &str = "krs-cases/5";
 
+/// The schema a record names whose run ended where two or more declared `refused` ends hold
+/// (`refusals`, [`krs_exec::RunReport::refusals`]).
+///
+/// Each is a refusal of its own, so the record's `end` states the class `refused` alone and
+/// `refusals` lists every refusal, in the definition's order, as `krs run --output json` reports
+/// them (`krs-exec/14`). A version 5 reader knows `end` as the one declared end that holds and does
+/// not know `refusals`, so such a record is a format of its own version; every other record, and
+/// the summary, keeps [`CASES_SCHEMA_DECLARED_ENDS`] and its bytes.
+pub const CASES_SCHEMA_DECLARED_ENDS_REFUSALS: &str = "krs-cases/6";
+
 /// The schema of the records of a definition that declares ends (`declares_ends`) or none:
 /// [`CASES_SCHEMA_DECLARED_ENDS`] or [`CASES_SCHEMA`].
 #[must_use]
@@ -233,6 +243,9 @@ struct Record {
     /// In a definition that declares ends, the declared class of the run's end where it ended
     /// where no rule applies ([`krs_exec::RunReport::end`]).
     end: Option<krs_exec::RunEnd>,
+    /// Every refused end that holds at that end, in the definition's order, where two or more
+    /// do ([`krs_exec::RunReport::refusals`]); empty otherwise.
+    refusals: Vec<krs_exec::RunEnd>,
     /// In a definition that declares ends, the declared end left undecided where the run halted
     /// `end-undecided` ([`krs_exec::RunReport::end_undecided`]).
     end_undecided: Option<krs_exec::EndUndecided>,
@@ -254,6 +267,7 @@ impl Record {
             written: (BTreeMap::new(), None),
             stops: None,
             end: None,
+            refusals: Vec::new(),
             end_undecided: None,
             undeclared: false,
         }
@@ -308,6 +322,11 @@ impl Record {
     }
 
     fn json(&self, schema: &str) -> serde_json::Value {
+        let schema = if self.refusals.is_empty() {
+            schema
+        } else {
+            CASES_SCHEMA_DECLARED_ENDS_REFUSALS
+        };
         let mut document = json!({
             "schema": schema,
             "case": self.id,
@@ -319,6 +338,9 @@ impl Record {
         }
         if let Some(end) = &self.end {
             document["end"] = json!(end);
+        }
+        if !self.refusals.is_empty() {
+            document["refusals"] = json!(self.refusals);
         }
         if let Some(undecided) = &self.end_undecided {
             document["end_undecided"] = json!(undecided);
@@ -369,8 +391,12 @@ impl Record {
             }
             (None, Some((halt, steps)), None) => {
                 // The words of `krs run`'s status line, the declared end's included.
-                let (word, class) =
-                    exec::declared_end_clause(halt, self.end.as_ref(), self.end_undecided.as_ref());
+                let (word, class) = exec::declared_end_clause(
+                    halt,
+                    self.end.as_ref(),
+                    &self.refusals,
+                    self.end_undecided.as_ref(),
+                );
                 let _ = writeln!(
                     text,
                     "{}: ran, {word} after {steps} step{}{}{class}",
@@ -1032,6 +1058,7 @@ fn run_case(
             run,
             stops,
             end: report.end,
+            refusals: report.refusals,
             end_undecided: report.end_undecided,
             undeclared,
             ..Record::of(job.id.clone(), Verdict::Ran)
@@ -1060,6 +1087,7 @@ fn run_case(
         checked: Some(checked),
         stops,
         end: report.end,
+        refusals: report.refusals,
         end_undecided: report.end_undecided,
         undeclared,
         ..Record::of(job.id.clone(), verdict)
@@ -1199,6 +1227,7 @@ mod tests {
             written: (BTreeMap::new(), None),
             stops: None,
             end: None,
+            refusals: Vec::new(),
             end_undecided: None,
             undeclared: false,
         };
@@ -1230,6 +1259,49 @@ mod tests {
         assert_eq!(tally.json()["status"], 2);
     }
 
+    /// A case whose run ended where two refused ends hold records every refusal, in the order
+    /// given (the definition's), in `refusals` and in its human line, and names `krs-cases/6`,
+    /// a format of its own; its `end` is the class alone.
+    #[test]
+    fn a_record_of_several_refusals_lists_each() {
+        let refused = |item: &str, text: &str| krs_exec::RunEnd {
+            class: krs_exec::DeclaredClass::Refused,
+            item: Some(item.to_owned()),
+            reason: Some(krs_exec::EndReason {
+                value: krs_exec::Value::String(text.to_owned()),
+                document: Some(serde_json::json!(text)),
+                text: text.to_owned(),
+            }),
+        };
+        let record = Record {
+            run: Some((Halt::Stuck, 0)),
+            end: Some(krs_exec::RunEnd {
+                class: krs_exec::DeclaredClass::Refused,
+                item: None,
+                reason: None,
+            }),
+            refusals: vec![
+                refused("crate::caught", "5"),
+                refused("crate::trapped", "4"),
+            ],
+            ..Record::of("a.toml#trap".to_owned(), Verdict::Ran)
+        };
+        let json = record.json(super::CASES_SCHEMA_DECLARED_ENDS);
+        assert_eq!(json["schema"], "krs-cases/6", "{json}");
+        assert_eq!(
+            json["end"],
+            serde_json::json!({"class": "refused"}),
+            "{json}"
+        );
+        assert_eq!(json["refusals"][0]["item"], "crate::caught", "{json}");
+        assert_eq!(json["refusals"][1]["item"], "crate::trapped", "{json}");
+        assert_eq!(
+            record.human(),
+            "a.toml#trap: ran, refused after 0 steps, at several refused ends, each its own \
+             refusal: `crate::caught`: `5`, `crate::trapped`: `4`\n"
+        );
+    }
+
     /// In a definition that declares ends, a case that states no expectation and ends in no
     /// declared end is a finding, which the summary counts; an expectation's verdict replaces
     /// it; and a definition that declares none keeps its version and its summary.
@@ -1244,6 +1316,7 @@ mod tests {
             written: (BTreeMap::new(), None),
             stops: None,
             end: None,
+            refusals: Vec::new(),
             end_undecided: None,
             undeclared,
         };

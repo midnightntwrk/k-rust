@@ -11,6 +11,7 @@
   kernel decisions.
 -/
 import KcoreSpec.FaithfulSound
+import KcoreSpec.ModelCarrier
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -86,6 +87,9 @@ theorem no_model : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.
 theorem not_hasModel : ¬ HasModel c := fun h => by
   obtain ⟨M, hM, I, hI⟩ := h hyp
   exact no_model M hM I (fun φ hφ => hI φ (Or.inl hφ))
+
+/-- The core with two symbols of one name is outside `HypModel`. -/
+theorem not_hypModel : ¬ Model.HypModel c := fun h => absurd h.names (by decide +kernel)
 
 end NamesWitness
 

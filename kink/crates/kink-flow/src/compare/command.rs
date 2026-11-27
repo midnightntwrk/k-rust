@@ -651,6 +651,18 @@ fn compared_selected(
         let rejected_before_run = definition.rejected_before_run();
         let refused_everywhere = rejected_before_run.is_some()
             || matches!(definition, Definition::Ends { refused: true, .. });
+        // The readings the definition's side rests on, which a difference from it carries where
+        // an answer's differ; a program rejected before it runs has no run, so none.
+        let definition_readings = if rejected_before_run.is_some() {
+            BTreeSet::new()
+        } else {
+            definition_readings(
+                row.row["ends"]
+                    .as_array()
+                    .map(Vec::as_slice)
+                    .unwrap_or_default(),
+            )
+        };
         // The baseline's end summaries, with their declared classes, which say whether the
         // definition's run ends at an incomplete end (`silence`).
         let summaries = row.row["ends"].as_array().map_or(&[][..], Vec::as_slice);
@@ -1135,7 +1147,16 @@ fn compared_selected(
                                         silence: silence.as_ref(),
                                     }),
                                 )
-                                .map(|views| with_snapshot_rows(snapshots, views))
+                                .map(|mut views| {
+                                    // Snapshot views judge the answer alone, and have no
+                                    // definition's side whose readings a difference names.
+                                    with_definition_readings(
+                                        &mut views,
+                                        &definition_readings,
+                                        &stated,
+                                    );
+                                    with_snapshot_rows(snapshots, views)
+                                })
                             });
                             match rows {
                                 Ok(views) => {
@@ -1207,7 +1228,7 @@ fn compared_selected(
                     )),
                     _ => None,
                 };
-                answered_rows(
+                let mut views = answered_rows(
                     vocabulary,
                     implementation,
                     stated,
@@ -1222,10 +1243,14 @@ fn compared_selected(
                         // beside its classes (`claims`), so no side here is silent.
                         silence: None,
                     }),
-                )?
-                .into_iter()
-                .next()
-                .ok_or_else(|| format!("the view of `{}` was not judged", implementation.name))
+                )?;
+                // Judged again on the answer cut to the common part, a difference still carries
+                // both sides' readings, as the view's own row does.
+                with_definition_readings(&mut views, &definition_readings, stated);
+                views
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| format!("the view of `{}` was not judged", implementation.name))
             };
             let specification = claims::Specification {
                 definition: &definition,

@@ -75,7 +75,7 @@ use k_rust_backend::{
     hook_laws::{self, LawCheckOptions},
     hook_table::Resolution,
     stop::{self, Stop, Stoppable},
-    term::{DomainKind, FunctionType, Sort, Symbol, SymbolType, Term},
+    term::{DomainKind, Sort, Symbol, Term},
 };
 use k_rust_hooks::num_bigint::BigInt;
 use k_rust_hooks::{
@@ -425,7 +425,7 @@ pub fn check_params_total(
     let provided = hook_laws::provided_hooks(definition);
     let mut symbols = Vec::new();
     for symbol in definition.symbols().values() {
-        if symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Total) {
+        if !symbol.attributes.is_total_function() {
             continue;
         }
         let Some(hook) = symbol.attributes.hook.as_deref() else {

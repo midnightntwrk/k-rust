@@ -14,7 +14,7 @@ use k_rust_kore::kore::printer::Printer;
 use crate::{
     builtin::BuiltinError,
     externalize,
-    matching::{SortError, UndecidedReason},
+    matching::{MissingFact, SortError, UndecidedReason},
     proof::{ClaimIndeterminateReason, ProofIndeterminateReason},
     rewrite::{AppliedRule, HaltReason, IndeterminateReason},
     rule::Predicate,
@@ -302,6 +302,19 @@ impl Display for AtSort<'_, IndeterminateReason> {
                 formatter,
                 "rule {rule_id} stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})), so the step gives no successors"
             ),
+            IndeterminateReason::UnstatedFact {
+                rule_id,
+                fact: fact @ MissingFact::Injectivity(_),
+            } => write!(
+                formatter,
+                "rule {rule_id} applies by one instance, but deciding where it does not, or that its successors are all of them, needs {fact}, which no sentence states (the named silence {})",
+                fact.silence()
+            ),
+            IndeterminateReason::UnstatedFact { rule_id, fact } => write!(
+                formatter,
+                "whether rule {rule_id} applies is unsupported: its match needs {fact}, which no sentence states (the named silence {}), so the step gives no successors",
+                fact.silence()
+            ),
         }
     }
 }
@@ -311,6 +324,10 @@ impl Display for AtSort<'_, ProofIndeterminateReason> {
         match self.reason {
             ProofIndeterminateReason::Implication => formatter
                 .write_str("whether the state implies the claim's right-hand side was not decided"),
+            ProofIndeterminateReason::Emptiness(error) => write!(
+                formatter,
+                "whether the state has an instance was not decided: {error}"
+            ),
             ProofIndeterminateReason::Rewrite(reason) => {
                 write!(formatter, "{}", reason.at(self.sort))
             }
@@ -331,6 +348,11 @@ impl Display for AtSort<'_, ProofIndeterminateReason> {
                 ClaimIndeterminateReason::Smt(error) => write!(
                     formatter,
                     "the solver failed on whether claim {claim_id} applies to the state: {error}"
+                ),
+                ClaimIndeterminateReason::UnstatedFact(fact) => write!(
+                    formatter,
+                    "claim {claim_id} matched the state by one instance and does not apply there, but deciding that it applies at no other instance needs {fact}, which no sentence states (the named silence {})",
+                    fact.silence()
                 ),
             },
         }
@@ -376,7 +398,8 @@ impl Display for SimplificationError {
             ),
             Self::UnsupportedHook { hook, reason, .. } => write!(
                 formatter,
-                "unsupported hook '{hook}' on constructor-like arguments: {reason}"
+                "unsupported hook '{hook}' on constructor-like arguments: {}",
+                crate::registry_rows::refusal_text(hook, reason)
             ),
             Self::OpenPoint { point, .. } => {
                 write!(
@@ -569,6 +592,26 @@ impl Display for UndecidedReason {
                 "the sorts of {} and {} are one sort only on some instances of their sort variables",
                 compact_term(pattern),
                 compact_term(subject)
+            ),
+            Self::UnstatedFact(fact) => write!(
+                formatter,
+                "the match needs {fact}, which no sentence states (the named silence {})",
+                fact.silence()
+            ),
+        }
+    }
+}
+
+impl Display for MissingFact {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::OneValue(symbol) => write!(
+                formatter,
+                "that {symbol} has at most one value, as a variable written twice binds one element"
+            ),
+            Self::Injectivity(symbol) => write!(
+                formatter,
+                "that {symbol} is injective, as its match binds the arguments of one instance of the left-hand side"
             ),
         }
     }

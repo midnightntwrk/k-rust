@@ -56,7 +56,9 @@ use crate::{
     diagnostic::{self, Occurrences, Sequenced},
     fresh::{FreshCounter, fresh_variable},
     ite::SplitSide,
-    matching::{MatchResult, match_rule_in_definition},
+    matching::{
+        MatchResult, UndecidedReason, match_rule_in_definition, match_rule_reporting_instance,
+    },
     rule::{Predicate, RewriteRule, RuleRhs, rename_apart},
     simplify::{
         BudgetPolicy, ConditionIndeterminacy, ContradictedTotal, RuleCondition,
@@ -78,6 +80,7 @@ use super::{
     AppliedRule, GeneralUnificationRecovery, IndeterminateReason, NormalizedSuccessor, Pattern,
     RecoveredMatch, StateNames, TrivialApplication, Truth, collection_unification_definedness,
     conjunctively_contains_alpha_equivalent, extend_unique, freshen_unbound_rule_variables,
+    predicates::{Refutation, solver_refutation},
     predicates_truth, recover_boolean_matches, recover_equality_matches,
     recover_function_equality_match, recover_functional_symbolic_match,
     recover_general_unification, recover_indeterminate_match, recover_ite_matches,
@@ -218,6 +221,8 @@ fn trivial_application(
         diagnostics: Vec::new(),
         remainder_simplifications: Vec::new(),
         contradicted_total,
+        binds_set_variable: crate::definedness::holds_set_variable(&rule.lhs),
+        instance_head: None,
     }
 }
 
@@ -233,6 +238,7 @@ pub(super) fn undefined_successor_application(
     contradicted_total: Option<Box<ContradictedTotal>>,
 ) -> TrivialApplication {
     let applicability = application.defined.undefined_after_all();
+    let binds_set_variable = application.applied.identity.binds_set_variable;
     TrivialApplication {
         rule_id: application.applied.unique_id,
         label: application.applied.label,
@@ -248,6 +254,8 @@ pub(super) fn undefined_successor_application(
         diagnostics: Vec::new(),
         remainder_simplifications: application.applied.remainder_simplifications,
         contradicted_total,
+        binds_set_variable,
+        instance_head: application.applied.instance_head,
     }
 }
 
@@ -277,6 +285,8 @@ fn carried_trivial_application(
         diagnostics: Vec::new(),
         remainder_simplifications: Vec::new(),
         contradicted_total: None,
+        binds_set_variable: crate::definedness::holds_set_variable(&rule.lhs),
+        instance_head: None,
     }
 }
 
@@ -403,6 +413,110 @@ pub(super) struct MapNotInKeysSplit {
     pub(super) map: Term,
 }
 
+/// The reading a step through a rewrite axiom whose left side holds a set variable takes of
+/// `rewrite-free-set-variable` (kk:t411-rewrite-free-set-variable): its default
+/// `model-condition`, under which a step is an instance of the rule at some valuation, set
+/// variables included.
+pub(super) fn model_condition() -> crate::open_point::ParameterReading {
+    crate::open_point::ParameterReading::of(
+        crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
+        crate::open_point::MODEL_CONDITION,
+    )
+}
+
+/// `lhs` with each occurrence of a set variable replaced by an element variable of its own, of
+/// the same sort, named apart from the variables of `lhs` and `subject`.
+///
+/// Whatever `lhs` matches at some valuation of its set variables, this pattern matches too: an
+/// instance of a set-variable occurrence at a set holding the subterm `t` there, read with the
+/// occurrence's own element variable at `t`, is an instance of it. So where it fails to match,
+/// the rule has no instance at the subject in any model.
+fn set_variables_as_elements(lhs: &Term, subject: &Term) -> Term {
+    let taken = lhs
+        .attributes()
+        .variables
+        .iter()
+        .chain(subject.attributes().variables.iter())
+        .map(|variable| variable.name.clone())
+        .collect::<BTreeSet<_>>();
+    let mut next = 0usize;
+    let mut fresh = |sort: crate::term::Sort| loop {
+        let name = crate::term::Name::from(format!("VarSetOccurrence{next}"));
+        next += 1;
+        if !taken.contains(&name) {
+            return Term::variable(Variable::new(name, sort));
+        }
+    };
+    fn walk(term: &Term, fresh: &mut impl FnMut(crate::term::Sort) -> Term) -> Term {
+        if let TermKind::Variable(variable) = term.kind() {
+            return if variable.kind == crate::term::VariableKind::Set {
+                fresh(term.sort())
+            } else {
+                term.clone()
+            };
+        }
+        if !crate::definedness::holds_set_variable(term) {
+            return term.clone();
+        }
+        term.try_map_children::<std::convert::Infallible>(|child| Ok(walk(child, fresh)))
+            .unwrap_or_else(|never| match never {})
+    }
+    walk(lhs, &mut fresh)
+}
+
+/// How an attempt of `rule` at `pattern` answers the registry row rewrite-free-set-variable
+/// (kk:t411-rewrite-free-set-variable, decided default `model-condition`), where `rule`'s left
+/// side holds a set variable; `None` for any other rule, and where the attempt goes on.
+///
+/// First, whether the rule may have an instance at the subject in some model: where its left
+/// side, each set-variable occurrence read as an element variable of its own
+/// ([`set_variables_as_elements`]), fails to match, it has none in any, and the attempt is
+/// refuted, taking no reading. Otherwise the step rests on the parameter: a run in default mode
+/// takes `model-condition` ([`model_condition`], recorded on the run's scope and path) and the
+/// attempt goes on, binding each set variable to one element, which gives the diagonal
+/// successors every model has; the step adds the successors other models have as an open
+/// alternative (`step::with_set_variable_alternative`), and an attempt that finds no diagonal
+/// instance names the point (`apply_rule_reporting`). Strict mode, or any route outside a run,
+/// stops the attempt there (`open(rewrite-free-set-variable)`).
+fn set_variable_answer(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+    pattern: &Pattern,
+) -> Option<RuleAttempt> {
+    if !crate::definedness::holds_set_variable(&rule.lhs) {
+        return None;
+    }
+    let renamed = rename_apart(
+        rule,
+        &pattern.term.attributes().variables,
+        &pattern.constraints,
+    );
+    let lhs = renamed
+        .as_ref()
+        .map_or(&rule.lhs, |(renamed, _)| &renamed.lhs);
+    let refuted = matches!(
+        crate::matching::match_terms_in_definition(
+            crate::matching::MatchMode::Rewrite,
+            definition,
+            &set_variables_as_elements(lhs, &pattern.term),
+            &pattern.term,
+        ),
+        MatchResult::Failed(_)
+    );
+    if refuted {
+        measure::bump(Counter::RewriteMatchFailures);
+        return Some(RuleAttempt::NotApplicable);
+    }
+    let point = crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE;
+    if crate::open_point::takes_readings(point, &[model_condition()]) {
+        return None;
+    }
+    Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
+        rule_id: rule.attributes.unique_id.clone(),
+        point,
+    }))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply_rule(
     definition: &BackendDefinition,
@@ -444,6 +558,9 @@ pub(super) fn apply_rule_reporting(
     ground_halt: bool,
     site: Option<&Cell<RefutationSite>>,
 ) -> Stoppable<RuleAttempt> {
+    if let Some(answer) = set_variable_answer(definition, rule, pattern) {
+        return Ok(answer);
+    }
     let mark = crate::open_point::stops();
     let attempt = apply_rule_with_match(
         definition,
@@ -488,7 +605,19 @@ pub(super) fn apply_rule_reporting(
             attempt @ RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint { .. }) => attempt,
             RuleAttempt::NotApplicable => {
                 crate::open_point::withdraw_stops(mark);
-                RuleAttempt::NotApplicable
+                // A rule whose left side holds a set variable reached this attempt only where
+                // its left side, each set-variable occurrence read as an element variable of
+                // its own, matches the subject, and the run took model-condition
+                // (`set_variable_answer`). The attempt binds each set variable to one element,
+                // the diagonal; finding no diagonal instance (`f(@X, @X)` at `f(c, d)`, or a
+                // `requires` that fails there) refutes nothing: under model-condition a model may
+                // still have a step there, witnessed by a larger set. The step names the point
+                // and gives no successors.
+                if crate::definedness::holds_set_variable(&rule.lhs) {
+                    open(crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE)
+                } else {
+                    RuleAttempt::NotApplicable
+                }
             }
             attempt => match crate::open_point::stopped_since(&mark) {
                 Some(point) => open(point),
@@ -621,6 +750,9 @@ struct RuleContext<'a> {
     nested_units: &'a RefCell<Vec<Range<u64>>>,
     /// Where this attempt level records its [`RefutationSite`], when its caller asked for it.
     site: Option<&'a Cell<RefutationSite>>,
+    /// The head of the instance this level's initial match took (P1,
+    /// `matching::match_rule_reporting_instance`), `None` while its bindings are forced.
+    instance: &'a Cell<Option<crate::term::Name>>,
 }
 
 impl RuleContext<'_> {
@@ -646,6 +778,26 @@ impl RuleContext<'_> {
         if let Some(cell) = self.site {
             cell.set(site);
         }
+    }
+
+    /// Record that this level's match took one instance at `head` beyond its initial match (a
+    /// collection solution's `instance_head`, `matching::CollectionSolution`), unless an instance
+    /// was recorded already: the attempt then applies by one instance ([`by_instance`]), as one
+    /// whose initial match took it does.
+    fn take_instance(&self, head: Option<crate::term::Name>) {
+        if let Some(head) = head
+            && !self.instance_taken()
+        {
+            self.instance.set(Some(head));
+        }
+    }
+
+    /// Whether this level's match took one instance ([`RuleContext::instance`]).
+    fn instance_taken(&self) -> bool {
+        let head = self.instance.take();
+        let taken = head.is_some();
+        self.instance.set(head);
+        taken
     }
 
     /// Whether this attempt level recorded `site` last.
@@ -817,6 +969,7 @@ fn attempt_rule(
     site: Option<&Cell<RefutationSite>>,
 ) -> Stoppable<RuleAttempt> {
     let nested_units = RefCell::new(Vec::new());
+    let instance = Cell::new(None);
     let context = RuleContext {
         definition,
         rule,
@@ -828,6 +981,7 @@ fn attempt_rule(
         ground_halt,
         nested_units: &nested_units,
         site,
+        instance: &instance,
     };
     // The attempt is one retraction scope: a report raised while it was made (of a call left
     // unevaluated in its `requires`, say) is kept only if the attempt's outcome still holds the
@@ -836,7 +990,12 @@ fn attempt_rule(
     let ((attempt, retracted), level) = diagnostic::collect_unit(|| {
         diagnostic::retract_dropped_reporting(
             || match apply_rule_phases(context, fresh_counter, matched) {
-                Ok(attempt) | Err(PhaseExit::Attempt(attempt)) => Ok(attempt),
+                Ok(attempt) | Err(PhaseExit::Attempt(attempt)) => {
+                    Ok(match context.instance.take() {
+                        Some(head) => by_instance(context, head, attempt),
+                        None => attempt,
+                    })
+                }
                 Err(PhaseExit::Stop(stop)) => Err(stop),
             },
             |attempt| attempt.as_ref().ok().and_then(RuleAttempt::outcome),
@@ -992,12 +1151,53 @@ fn initial_match(
         };
         (matching, matched.conditions)
     } else {
-        (
-            // `apply_rule_with_match` renamed the rule apart from the subject's variables
-            // before reaching this match, or found it apart.
-            match_rule_in_definition(context.definition, &context.rule.lhs, &context.pattern.term),
-            Vec::new(),
-        )
+        // `apply_rule_with_match` renamed the rule apart from the subject's variables before
+        // reaching this match, or found it apart.
+        let (matching, head) = match_rule_reporting_instance(
+            context.definition,
+            &context.rule.lhs,
+            &context.pattern.term,
+        );
+        context.instance.set(head);
+        (matching, Vec::new())
+    }
+}
+
+/// The outcome of an attempt whose initial match took one instance at the non-free head `head`
+/// (`matching::match_rule_reporting_instance`). The rule applies by that instance: an equation
+/// holds at every instance of its sides, and a rewrite axiom's step at an instance is a step,
+/// so its candidates stand, marked with `head` (as are its undefined sub-cases), and the step
+/// withholds the completeness of their successors (`step::with_instance_alternative`). But
+/// equal applications of `head` need not have equal arguments, so another instance of the
+/// left-hand side may match the same subject: a condition false at this instance (a `requires`,
+/// an `ensures`, a definedness obligation, a satisfiability check) refutes this instance alone,
+/// not the rule. Such an attempt ends undecided, naming the missing fact, and its site is reset,
+/// so the refutation memo (`rewrite::refutation_memo`) records nothing.
+fn by_instance(
+    context: RuleContext<'_>,
+    head: crate::term::Name,
+    attempt: RuleAttempt,
+) -> RuleAttempt {
+    match attempt {
+        RuleAttempt::NotApplicable => {
+            context.reached(RefutationSite::Other);
+            RuleAttempt::Indeterminate(IndeterminateReason::UnstatedFact {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                fact: crate::matching::MissingFact::Injectivity(head),
+            })
+        }
+        RuleAttempt::Unified { mut groups } => {
+            for group in &mut groups {
+                for application in &mut group.applied {
+                    application.applied.instance_head = Some(head.clone());
+                }
+                for entry in &mut group.trivial {
+                    entry.instance_head = Some(head.clone());
+                }
+            }
+            RuleAttempt::Unified { groups }
+        }
+        attempt @ (RuleAttempt::Indeterminate(_) | RuleAttempt::Simplification(_)) => attempt,
     }
 }
 
@@ -1036,12 +1236,20 @@ fn dispatch_match(
     inherited_conditions: &mut Vec<Predicate>,
     inherited_knowledge: &mut Vec<Predicate>,
 ) -> Phase<(Substitution, Vec<Predicate>)> {
-    let undecided = || -> Phase<(Substitution, Vec<Predicate>)> {
+    let undecided = |reason: UndecidedReason| -> Phase<(Substitution, Vec<Predicate>)> {
+        let rule_id = context.rule.attributes.unique_id.clone();
         Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
-            IndeterminateReason::Match {
-                rule_id: context.rule.attributes.unique_id.clone(),
-                substitution: Substitution::new(),
-                remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
+            match reason {
+                UndecidedReason::UnstatedFact(fact) => {
+                    IndeterminateReason::UnstatedFact { rule_id, fact }
+                }
+                UndecidedReason::SharedVariables(_)
+                | UndecidedReason::Subsorting(_)
+                | UndecidedReason::OpenSorts(..) => IndeterminateReason::Match {
+                    rule_id,
+                    substitution: Substitution::new(),
+                    remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
+                },
             },
         )))
     };
@@ -1051,7 +1259,7 @@ fn dispatch_match(
             context.reached(RefutationSite::Match);
             Err(PhaseExit::Attempt(RuleAttempt::NotApplicable))
         }
-        MatchResult::Undecided(_) => undecided(),
+        MatchResult::Undecided(reason) => undecided(reason),
         MatchResult::Indeterminate {
             substitution,
             remainder,
@@ -1068,7 +1276,7 @@ fn dispatch_match(
                     measure::bump(Counter::RewriteMatchFailures);
                     Err(PhaseExit::Attempt(RuleAttempt::NotApplicable))
                 }
-                MatchResult::Undecided(_) => undecided(),
+                MatchResult::Undecided(reason) => undecided(reason),
                 MatchResult::Success(substitution) => Ok((substitution, Vec::new())),
                 MatchResult::Indeterminate {
                     substitution,
@@ -1095,7 +1303,11 @@ fn dispatch_match(
             }
         }
         MatchResult::Success(substitution) => {
-            context.reached(RefutationSite::Matched);
+            // A match by one instance decides nothing a later `requires` could refute
+            // ([`by_instance`]), so it is no site the refutation memo reads.
+            if !context.instance_taken() {
+                context.reached(RefutationSite::Matched);
+            }
             Ok((substitution, Vec::new()))
         }
     }
@@ -1220,7 +1432,11 @@ fn recover_by_split(
         ));
     }
     // A branch whose condition the path refutes, by its known predicates or then by the
-    // solver, is dropped before its operand is matched (`recover_ite_matches`).
+    // solver, is dropped before its operand is matched (`recover_ite_matches`). A query the
+    // solver did not decide (`Refutation::Undecided`) leaves the branch undecided: keeping it
+    // would give a successor whose instances may not exist, and dropping it would lose one they
+    // may have, so the attempt ends undecided with the solver's answer instead.
+    let mut undecided: Option<SmtError> = None;
     let mut refuted = |condition: &Predicate| -> Stoppable<bool> {
         let mut known = pattern.constraints.clone();
         extend_unique(&mut known, inherited_conditions.iter().cloned());
@@ -1238,10 +1454,14 @@ fn recover_by_split(
             return Ok(true);
         }
         known.extend(simplified);
-        Ok(matches!(
-            context.solver.is_sat(&known, &Substitution::new())?,
-            Ok(Satisfiability::Unsat)
-        ))
+        Ok(match solver_refutation(context.solver, &known)? {
+            Refutation::Refuted => true,
+            Refutation::NotRefuted => false,
+            Refutation::Undecided(error) => {
+                undecided.get_or_insert(error);
+                false
+            }
+        })
     };
     if let Some(matches) =
         recover_ite_matches(definition, substitution.clone(), remainder, &mut refuted)
@@ -1250,6 +1470,12 @@ fn recover_by_split(
             Ok(matches) => matches,
             Err(stop) => return Some(Err(stop)),
         };
+        if let Some(error) = undecided {
+            return Some(Ok(RuleAttempt::Indeterminate(IndeterminateReason::Smt {
+                rule_id: rule.attributes.unique_id.clone(),
+                error,
+            })));
+        }
         return Some(combine_rule_attempts(
             matches
                 .into_iter()
@@ -1263,9 +1489,21 @@ fn recover_by_split(
         remainder,
         fresh_counter,
     ) {
+        // No solution is a refutation: the solver leaves undecided every alternative it reached
+        // through a solution by one instance and could not continue, as that refutes the
+        // instance's bindings alone (`matching::collections`, `solve_collection_pair`).
         if matches.is_empty() {
             return Some(Ok(RuleAttempt::NotApplicable));
         }
+        // A solution by one instance at a non-free head: the rule applies by it, but another
+        // instance may match too, so the solutions are not shown to be every way the rule
+        // matches, and a condition false under one of them refutes nothing. The attempt applies
+        // by one instance as a whole ([`by_instance`]).
+        context.take_instance(
+            matches
+                .iter()
+                .find_map(|solution| solution.instance_head.clone()),
+        );
         return Some(combine_rule_attempts(matches.into_iter().map(|solution| {
             let (substitution, solution_conditions) = solution.matched.into_parts();
             let (substitution, _) = freshen_unbound_rule_variables(
@@ -1332,7 +1570,13 @@ fn recover_by_unification(
         fresh_counter,
         context.one_state(),
     ) {
-        GeneralUnificationRecovery::Unified(mut solutions) => {
+        GeneralUnificationRecovery::Unified {
+            mut solutions,
+            instance_head,
+        } => {
+            // A collection solution by one instance: the attempt applies by it, at this level
+            // whether its one solution goes on here or each re-enters ([`by_instance`]).
+            context.take_instance(instance_head);
             if solutions.len() == 1 {
                 Ok(solutions.pop().expect("one unification solution"))
             } else {
@@ -2420,6 +2664,16 @@ fn apply_rhs_alternative(
     // held and its result is built (`ComputedRuleAttributes::discharged_by`): a refuted or
     // undecided `requires` builds nothing, and decides none of them.
     crate::coverage::replay(&rule.computed_attributes.discharged_by);
+    // Where that discharge rested on kk:t491-anywhere-production-value#is-value, so does this
+    // construction: a strict run stops here, and the attempt names the parameter
+    // (`apply_rule_reporting`); an Explore run that does not assign it needs it; a default run
+    // took it before its first step. Under an assigned mutant the scope records a gap and the
+    // construction goes on, as work at a point the assignment leaves uncomputed does.
+    if rule.computed_attributes.discharge_rests_on_production_value {
+        let _ = crate::open_point::rests_on_load_reading(
+            crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
+        );
+    }
     let rhs = substitute(&substitute(rhs, substitution), existential_substitution);
     let io = io.filter(|_| {
         pattern.constraints.is_empty()
@@ -2702,6 +2956,9 @@ fn apply_rhs_alternative(
             bindings,
             diagnostics: Vec::new(),
             observations: Vec::new(),
+            // The attempt marks its candidates where its match took one instance
+            // (`mark_instance`).
+            instance_head: None,
         },
         remainder: applicability.remainder(),
         defined,
@@ -2894,15 +3151,16 @@ mod tests {
         let source = r#"[]
             module MAIN
                 sort SortS{} [hasDomainValues{}()]
-                symbol wrap{}(SortS{}) : SortS{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
-                axiom{} \rewrites{SortS{}}(
-                    \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                    \and{SortS{}}(\dv{SortS{}}("discarded"), \bottom{SortS{}}())
+                sort SortC{} []
+                symbol wrap{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                    \and{SortC{}}(done{}(\dv{SortS{}}("discarded")), \bottom{SortC{}}())
                 ) [label{}("trivial")]
-                axiom{} \rewrites{SortS{}}(
-                    \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                    \dv{SortS{}}("survivor")
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                    done{}(\dv{SortS{}}("survivor"))
                 ) [label{}("survivor")]
             endmodule []"#;
         let definition = BackendDefinition::internalize(

@@ -864,6 +864,14 @@ impl Vocabulary for KrsImplementations {
     /// ([`with_declared_classes`]), and is compared with the answer's refusal under a comparison
     /// of no cell, so only the parts of the declared class both state decide
     /// ([`krs_exec::Semantics::compare_ends`]).
+    ///
+    /// An end at which several refused ends hold gives several refusals, each its end and its
+    /// reason, and the answer's one refusal is compared with each. Where it agrees with one, it
+    /// is one of the definition's answers there and not its only one: whether one answer
+    /// against several conforms is a question of inclusion, which compare does not decide
+    /// (`SeveralEnds`). Where it agrees with none (its end is none of theirs, or it is one of
+    /// theirs with another reason), it is no answer the definition gives there: a difference,
+    /// whose definition side lists every refusal.
     fn judge_refusal(&self, question: &RefusalQuestion<'_>) -> Result<RefusalJudged, String> {
         self.inputs
             .with_semantics_mut("comparing an implementation's refusal", |semantics| {
@@ -873,6 +881,10 @@ impl Vocabulary for KrsImplementations {
                 let left_out = !unstated.is_empty();
                 let ends = read_ends(semantics, question.ends, &stuck(), &unstated)?;
                 let class = answered.ends[0].class.clone();
+                let stated = class
+                    .declared
+                    .as_ref()
+                    .and_then(|declared| declared.end.clone());
                 let ends =
                     match with_declared_classes(semantics, question.ends, ends, &class, left_out) {
                         Ok(ends) => ends,
@@ -882,12 +894,9 @@ impl Vocabulary for KrsImplementations {
                     compare: Some(Vec::new()),
                     ..Comparison::default()
                 };
-                let total = ends.len();
-                let mut agree = 0;
-                let mut first = None;
-                for end in ends {
+                let compare = |end: End| -> Result<Compared, String> {
                     let one = Ends::one(end);
-                    let compared = semantics
+                    semantics
                         .compare_ends(
                             &comparison,
                             Side {
@@ -899,29 +908,90 @@ impl Vocabulary for KrsImplementations {
                                 ends: &answered,
                             },
                         )
-                        .map_err(|error| error.to_string())?;
-                    match compared {
-                        Compared::Equal => agree += 1,
-                        Compared::Differs(difference) => {
-                            if first.is_none() {
-                                first = Some(
-                                    serde_json::to_value(&*difference)
-                                        .map_err(|error| error.to_string())?,
-                                );
+                        .map_err(|error| error.to_string())
+                };
+                let total = ends.len();
+                let mut agree = 0;
+                // Ends at which the definition gives several refusals, the answer's among them.
+                let mut among = 0;
+                let mut first = None;
+                for end in ends {
+                    let several = end
+                        .class
+                        .declared
+                        .as_ref()
+                        .map(|declared| declared.refusals.clone())
+                        .unwrap_or_default();
+                    if several.is_empty() {
+                        match compare(end)? {
+                            Compared::Equal => agree += 1,
+                            Compared::Differs(difference) => {
+                                if first.is_none() {
+                                    first = Some(*difference);
+                                }
+                            }
+                            Compared::Inconclusive(reason) => {
+                                return Ok(RefusalJudged::Undecided(reason));
                             }
                         }
-                        Compared::Inconclusive(reason) => {
-                            return Ok(RefusalJudged::Undecided(reason));
+                        continue;
+                    }
+                    let order = several.iter().collect::<Vec<_>>();
+                    let mut difference = None;
+                    let mut agrees = false;
+                    for refusal in order {
+                        let mut one = end.clone();
+                        one.class.declared = Some(krs_exec::DeclaredEnd {
+                            class: Some(krs_exec::DeclaredClass::Refused),
+                            end: refusal.end.clone(),
+                            reason: refusal.reason.clone(),
+                            refusals: Vec::new(),
+                        });
+                        match compare(one)? {
+                            Compared::Equal => {
+                                agrees = true;
+                                break;
+                            }
+                            Compared::Differs(differs) => {
+                                difference.get_or_insert(*differs);
+                            }
+                            Compared::Inconclusive(reason) => {
+                                return Ok(RefusalJudged::Undecided(reason));
+                            }
                         }
                     }
+                    if agrees {
+                        among += 1;
+                    } else if first.is_none() {
+                        // The difference is shown against the whole end, every refusal listed.
+                        first = match compare(end)? {
+                            Compared::Differs(whole) => Some(*whole),
+                            _ => difference,
+                        };
+                    }
                 }
+                let stated = stated.unwrap_or_default();
                 Ok(match first {
-                    None => RefusalJudged::Agree,
-                    Some(difference) if agree == 0 => RefusalJudged::Different(difference),
-                    Some(_) => RefusalJudged::SeveralEnds(format!(
+                    None if among == 0 => RefusalJudged::Agree,
+                    Some(difference) if agree == 0 && among == 0 => RefusalJudged::Different(
+                        serde_json::to_value(&difference).map_err(|error| error.to_string())?,
+                    ),
+                    None => RefusalJudged::SeveralEnds(format!(
+                        "the answer's refusal `{stated}` agrees with one of the several refusals \
+                         the definition gives at {among} of its {total} ends: one answer against \
+                         several refusals is a question of inclusion, which compare does not \
+                         decide"
+                    )),
+                    Some(_) if among == 0 => RefusalJudged::SeveralEnds(format!(
                         "the refusal the answer names agrees with {agree} of the definition's \
                          {total} ends and not the others: one answer against several ends is \
                          a question of inclusion, which compare does not decide"
+                    )),
+                    Some(_) => RefusalJudged::SeveralEnds(format!(
+                        "the answer's refusal `{stated}` agrees with {agree} of the definition's \
+                         {total} ends, is one of several refusals it gives at {among}, and \
+                         differs at the others: one answer against several ends is a question \
+                         of inclusion, which compare does not decide"
                     )),
                 })
             })
@@ -944,6 +1014,80 @@ impl Vocabulary for KrsImplementations {
         }
         Ok(answer)
     }
+}
+
+/// The reason of a view not compared because the definition gives several ends, or several
+/// refusals, where the answer gives one (kink-flow's `NotCompared::SeveralEnds`).
+const SEVERAL_ENDS: &str = "several-ends";
+
+/// Add to each compare summary in `document` the count of its views not compared at several
+/// ends: `summary.krs.several_ends = {not_compared, required}`, over the views of `rows` beside
+/// it whose verdict is `not-compared` for the reason `several-ends`, and those of them that are
+/// required.
+///
+/// kink-flow's summary counts every `not-compared` verdict as one, whatever its reason. A view
+/// not compared at several ends is one whose answer may be one of the definition's answers there
+/// (an answer agreeing with one of several refusals, or with some of several ends): compare
+/// does not decide it, so it is never a difference, and a corpus whose answers all fall there
+/// would show no finding while comparing nothing there. The count shows that in the summary.
+/// A compare summary is an object `summary` whose `verdicts` counts `not-compared`, beside an
+/// array `rows` (the compare document's own, and each program's part a coverage or admit
+/// document embeds); the count is a function of the rows, so annotating twice gives what
+/// annotating once does.
+pub(crate) fn count_several_ends(document: &mut Value) {
+    match document {
+        Value::Object(object) => {
+            let counts = match (object.get("summary"), object.get("rows")) {
+                (Some(summary), Some(Value::Array(rows)))
+                    if summary["verdicts"].get("not-compared").is_some() =>
+                {
+                    let several = rows
+                        .iter()
+                        .flat_map(|row| row["views"].as_array().into_iter().flatten())
+                        .filter(|view| {
+                            view["verdict"] == "not-compared" && view["reason"] == SEVERAL_ENDS
+                        });
+                    let (mut all, mut required) = (0_usize, 0_usize);
+                    for view in several {
+                        all += 1;
+                        required += usize::from(view["required"] == true);
+                    }
+                    Some(json!({"not_compared": all, "required": required}))
+                }
+                _ => None,
+            };
+            if let Some(counts) = counts
+                && let Some(summary) = object.get_mut("summary").and_then(Value::as_object_mut)
+            {
+                let krs = summary
+                    .entry("krs")
+                    .or_insert_with(|| Value::Object(serde_json::Map::new()));
+                if let Some(krs) = krs.as_object_mut() {
+                    krs.insert("several_ends".into(), counts);
+                }
+            }
+            for (key, value) in object.iter_mut() {
+                if key != "summary" {
+                    count_several_ends(value);
+                }
+            }
+        }
+        Value::Array(values) => values.iter_mut().for_each(count_several_ends),
+        _ => {}
+    }
+}
+
+/// The line `--output text` adds after a compare document's own text where some view was not
+/// compared at several ends ([`count_several_ends`]): kink-flow's verdict line counts them among
+/// every `not-compared`. `None` where none was, or the document has no compare summary.
+pub(crate) fn several_ends_line(document: &Value) -> Option<String> {
+    let counts = &document["summary"]["krs"]["several_ends"];
+    let all = counts["not_compared"].as_u64().filter(|all| *all > 0)?;
+    Some(format!(
+        "not compared at several ends (one answer against several of the definition's, which \
+         compare does not decide): {all} ({} required)\n",
+        counts["required"].as_u64().unwrap_or(0)
+    ))
 }
 
 /// The two sides of a comparison, named as a difference shows them.

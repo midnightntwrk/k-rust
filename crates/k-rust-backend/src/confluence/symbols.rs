@@ -28,7 +28,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{
     definition::BackendDefinition,
     matching::ClosedSort,
-    term::{FunctionType, HeadRole, Name, Sort, SortNode, Symbol, SymbolType},
+    term::{HeadRole, Name, Sort, SortNode, Symbol},
 };
 
 /// The class of a symbol other than the sort injection (R1.2).
@@ -45,12 +45,11 @@ pub(crate) enum Class {
     /// A declared partial function without a hook.
     PartialFunction,
     /// Any other total symbol: a declared total function, a `functional` uninterpreted symbol, a
-    /// total `injective` symbol that is not a declared function, a total residual. `collapsible`
-    /// when it is not injective, has no algebraic axiom and is not a residual: then nothing but
-    /// its totality constrains its value on new arguments.
+    /// total residual. `collapsible` when it has no algebraic axiom and is not a residual: then
+    /// nothing but its totality constrains its value on new arguments. A declared `injective`
+    /// does not constrain it (kk:t493 unique-output).
     Total { collapsible: bool },
-    /// Any other partial symbol: a partial uninterpreted or residual symbol, a partial
-    /// `injective` symbol that is not a declared function.
+    /// Any other partial symbol: a partial uninterpreted or residual symbol.
     OtherPartial,
 }
 
@@ -61,11 +60,14 @@ impl Class {
             return Self::Collection;
         }
         let role = attributes.head_role();
-        let total = attributes.symbol_type != SymbolType::Function(FunctionType::Partial);
+        let total = !attributes.owes_definedness();
         match role {
             HeadRole::FreeConstructor => return Self::Constructor,
             HeadRole::EquationHead => return Self::EquationHead,
-            HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {}
+            HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
+            | HeadRole::Residual => {}
         }
         if attributes.hook.is_some() {
             return Self::Hooked { total };
@@ -73,16 +75,19 @@ impl Class {
         match role {
             HeadRole::FreeConstructor | HeadRole::EquationHead => unreachable!("decided above"),
             HeadRole::Function { declared: true, .. } if !total => Self::PartialFunction,
-            HeadRole::Function { injective, .. } if total => Self::Total {
-                collapsible: !injective && attributes.algebraic_axioms().is_empty(),
+            // A declared `injective` puts no constraint on the model (kk:t493 unique-output: one
+            // value per application, which totality already gives), so it may collapse.
+            HeadRole::Function { .. } if total => Self::Total {
+                collapsible: attributes.algebraic_axioms().is_empty(),
             },
-            HeadRole::Uninterpreted if total => Self::Total {
+            HeadRole::Uninterpreted | HeadRole::Plain if total => Self::Total {
                 collapsible: attributes.algebraic_axioms().is_empty(),
             },
             HeadRole::Residual if total => Self::Total { collapsible: false },
-            HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {
-                Self::OtherPartial
-            }
+            HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
+            | HeadRole::Residual => Self::OtherPartial,
         }
     }
 
@@ -106,7 +111,7 @@ impl Class {
         match self {
             Self::Constructor => true,
             Self::Collection | Self::EquationHead | Self::Hooked { .. } | Self::Total { .. } => {
-                symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
+                !symbol.attributes.owes_definedness()
             }
             Self::PartialFunction | Self::OtherPartial => false,
         }
@@ -123,8 +128,8 @@ pub(crate) enum OnNewArguments {
     /// `\bottom`, one fixed old element of the sort, a literal, or the hook's builtin meaning:
     /// nothing new is held.
     Opaque,
-    /// No interpretation exists in general: a total injective (or algebraic) symbol into a
-    /// hooked sort, which must map each new element to a fresh literal. The equation heads
+    /// No interpretation exists in general: a total algebraic symbol into a hooked sort, which
+    /// must map each new element to a fresh literal. The equation heads
     /// its argument sorts can hold get no claim (R1.4).
     Pinned,
 }

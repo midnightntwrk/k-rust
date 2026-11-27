@@ -15,10 +15,10 @@ use std::path::{Path, PathBuf};
 
 use k_rust::kast::{Label, Sort, Term};
 use k_rust::kompile::CompileOptions;
-use k_rust_backend::confluence::CheckScope;
+use k_rust_backend::confluence::{CheckScope, UnjoinedReason, UnresolvedShape};
 use kink_native::consistency::{
     CompiledEquations, Inconsistency, MutantFailure, UnjoinedEquations, admit_mutant, check_heads,
-    loaded_definition,
+    differs, loaded_definition,
 };
 use kink_native::data::DataFacts;
 use kink_native::{NativeValidator, ValidatedDefinition};
@@ -201,12 +201,22 @@ fn guard_mutant(
         },
     }])
     .unwrap();
+    claim_free(validator, &patch)
+}
+
+/// The claim-free mutant of `patch` (its own result when it withdraws no claim) and the symbols
+/// its edit can change.
+fn claim_free(
+    validator: &NativeValidator,
+    patch: &Patch,
+) -> (ValidatedDefinition, Option<BTreeSet<String>>) {
+    let baseline = validator.baseline();
     let support = ClaimSupport::new(baseline);
-    let withdrawal = support.withdraw(baseline, &patch).unwrap();
+    let withdrawal = support.withdraw(baseline, patch).unwrap();
     let side = validator
-        .validate(withdrawal.patch().expect("f's total is removed"))
+        .validate(withdrawal.patch().unwrap_or(patch))
         .unwrap();
-    (side, support.affected(baseline, &patch).unwrap())
+    (side, support.affected(baseline, patch).unwrap())
 }
 
 /// k-rust's check pairs nothing in a definition that declares no equation head and no
@@ -228,6 +238,12 @@ fn the_probe_head_makes_k_rust_check_every_pair() {
         assert_eq!(claims.counts().pairs, 11);
         assert_eq!(claims.counts().unjoined, 1);
         assert_eq!(claims.unjoined().len(), 1);
+        // The pair is left open, not shown to differ. Its reducts, 1 and 2, are distinct integers
+        // in every model, and `I >=Int -5` and `I <Int 0` both hold at -1, so the mutant has no
+        // model; but the check shows neither: it reads the conjunction of the two `requires` only
+        // to refute it or to show it holds on every instance, and it does neither, so it reports
+        // `ConditionOpen`, not `DifferentResults`. kink records what the check shows
+        // (`differs: false`), and the mutant is refused as `consistency-open`.
         assert_eq!(
             check_heads(&side, affected.as_ref()),
             Err(Inconsistency::Unjoined(vec![UnjoinedEquations {
@@ -235,6 +251,7 @@ fn the_probe_head_makes_k_rust_check_every_pair() {
                 second: "NOMATCH.fneg".into(),
                 position: Vec::new(),
                 reason: "the conditions are neither refuted nor enough to join".into(),
+                differs: false,
             }]))
         );
         // Every head (`None`, an edit whose effect is not known symbol by symbol) sees it too.
@@ -300,9 +317,9 @@ fn the_probe_head_makes_k_rust_check_every_pair() {
 /// counted separated ones. `definition.rs` 2926-2953 (was 2926-2952) says that `refuted` and
 /// `joined` are sound, no overlap being set aside for an empty sort, where it said `separated`,
 /// `refuted` and `joined`. The check only gets stricter for kink: a mutant with such a pair, which
-/// the check used to separate, is now refused as `inconsistent-mutant`; no mutant is newly
-/// admitted. INT8 follow-up: line 1104's account of why such a pair withdraws no claim now
-/// argues from the readers of the simplifier's mark (an overloaded partial function's marked
+/// the check used to separate, is now refused (`inconsistent-mutant` or `consistency-open`); no
+/// mutant is newly admitted. INT8 follow-up: line 1104's account of why such a pair withdraws no
+/// claim now argues from the readers of the simplifier's mark (an overloaded partial function's marked
 /// application is never read as a value, and what is decided from a parent over it holds under
 /// its definedness) where it stated that case as a limit: 1100-1107 `a83fde62` -> `3af0cfea`.
 /// No verdict of the check changes.
@@ -423,6 +440,16 @@ fn the_probe_head_makes_k_rust_check_every_pair() {
 /// application, and every lower-priority premise excludes it), so the verdicts kink's check
 /// reads are the same; kink judges a restriction per equation (kink-patch `concrete-equation`,
 /// kink-native `data::symbolic`, which reads a restriction on some variables already).
+///
+/// Re-pin t491 (k-rust d019438d04, `kk:t493-injective-attribute-alone`): the passage's first
+/// line no longer withdraws at a total `injective` symbol into a hooked sort, but at a total
+/// symbol with an algebraic axiom or a total residual one. Under `unique-output` a declared
+/// `injective` states only one value per application, which totality already gives, so the model
+/// above reads such a symbol as any total function with no algebraic axiom (one fixed value on new
+/// values), and there is nothing at it to withdraw. The other thirteen lines are byte-identical: one
+/// model still makes every claim on an untainted term true at once. Fewer withdrawals mean more
+/// claims, each made in that model, so the verdicts kink's check reads are the same four with the
+/// same meaning.
 const PREMISE_PASSAGES: [passage::Passage; 4] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -441,9 +468,9 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
     passage::Passage {
         file: "docs/compatibility.md",
         anchor: "## Anywhere rules",
-        opening: "A total `injective` symbol into a hooked sort,",
+        opening: "A total symbol with an algebraic axiom, or a total residual one,",
         lines: 14,
-        digest: "64b22da342b8e31eb42497885315d42af3fba138e6315797d46870ab2a47d202",
+        digest: "ceb51c85425535a39b9ec8feeebbc2726e22661b310ec7219cdece30a00775b6",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/definition.rs",
@@ -468,9 +495,9 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// and the `drop_injected_inner` switch still drops the pair. Cause: the correctness sweep's
 /// e988794ee, "Report an undecided match apart from a refutation" (CS-09-1; main fd3f80fe5,
 /// merged into k-rust's round 33 at c51305fd4). It only turns a pair the check passed into one it
-/// reports not joined, which kink reads as `inconsistent-mutant`: it can refuse a mutant, never
-/// admit one, and closed sorts, the only ones kink's definitions have, never give the `Err`
-/// (the commit message). No test's verdict moved.
+/// reports not joined, which kink reads as `inconsistent-mutant` or `consistency-open`: it can
+/// refuse a mutant, never admit one, and closed sorts, the only ones kink's definitions have, never
+/// give the `Err` (the commit message). No test's verdict moved.
 ///
 /// Re-pin KS-08c (backend sorts become interned `Copy` handles): b68ae7c7 -> 7fb0ca97. Syntax only:
 /// `Sort` patterns read `sort.node()` as `SortNode`, and sort clones become copies; no stage,
@@ -626,7 +653,18 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// (`AFTER_SIBLINGS_RANK`) is in its own group there as it is at the root. Outside k-rust's own
 /// tests every switch is off (`switches::active` is `Switches::default()` under `cfg(not(test))`),
 /// so the pairs the check runs, its verdicts and the counts kink reads are unchanged.
-const CONFLUENCE_RS: &str = "05c6145fe95a1cce575863e7565cd211fc9ca1c60f1c1561723a951497f63f8e";
+/// krust-confluence-complement: 05c6145f -> bf4e15ac: `conditions` also reads the conditions
+/// as written (instantiated by the pair's unifier) where the simplified conjunction would leave
+/// the pair open, and refutes it when two of them require one term `true` and `false`
+/// (`conditions.rs`, "guards as written"). No instance satisfies both, whatever the term unfolds
+/// to, so the refutation holds in every model. An open pair can only become refuted, and no
+/// refuted or joined pair moves: kink can only admit more, never a mutant with no model.
+/// t491 (kk:t493 unique-output): bf4e15ac -> 725e9a9a: only `PinnedByInjectiveTotal`'s message
+/// and doc comment change, to say a total symbol into a hooked sort that the model cannot
+/// collapse (an algebraic or residual one) pins, and a declared `injective` no longer does; the
+/// pinning itself is decided in `symbols.rs`, as the premise passage above now states. No pair,
+/// verdict or count kink reads changes in this file.
+const CONFLUENCE_RS: &str = "725e9a9a66c081ba3ede42db29b59697601eef5380a72bbdd3daa12b56d04e7c";
 
 /// The taint closure (`confluence/closure.rs`): `taintable`, which with `certified_root` decides
 /// the early return the probe head turns off (an equation head is taintable), by digest (re-pin
@@ -636,8 +674,22 @@ const CONFLUENCE_RS: &str = "05c6145fe95a1cce575863e7565cd211fc9ca1c60f1c1561723
 /// `SortReach` edges, and the documentation reads the claims' model with `R ∪ W`; `taintable` is
 /// unchanged. fz26 phase-8 FZ-EMPTYJOIN-CLAIMS: 13672570 -> f436f6fa, documentation only: the
 /// claims' model starts from a model with nonempty carriers, so a pair over a sort with no normal
-/// form seeds like any other.
-const CLOSURE_RS: &str = "f436f6fa0939bbd9153888df29cc03849ed9659d842d97351e58946d3c3d2fb1";
+/// form seeds like any other. KPLAIN (plain symbols): f436f6fa -> ef570c1c: `taintable` gains a
+/// `HeadRole::Plain` arm that answers as `Uninterpreted` does, taintable when the symbol has no
+/// hook; a plain symbol with a hook is refused at load unless it is `anywhere`, which makes it an
+/// equation head, so every Plain head has no hook and is taintable. The symbols that are Plain
+/// now (`total` alone, before Total) had the roles `Function { declared: false, .. }` or
+/// `Uninterpreted`, which answered the same, so taint is the same or greater and kink can only
+/// refuse more. The test-only revision-two reader (`revision_two_reading`, under the switch
+/// `collapse_every_total`) reads `is_total_function()`, reached only under `HeadRole::Function`,
+/// where it equals the old comparison, so its answer is unchanged. Beside them an import.
+/// t491 (kk:t493 unique-output): ef570c1c -> bdf8589e: `SortReach`'s doc names a total
+/// algebraic or residual symbol into a hooked sort as pinned, no longer a total injective one,
+/// and the test-only `revision_two_reading` (switch `collapse_every_total`) drops its injective
+/// total case and its `definition` argument. Outside k-rust's own tests every switch is off
+/// (`switches::active` is `Switches::default()` under `cfg(not(test))`), so the edges kink's
+/// check reads come from `on_new_arguments` as before, and its verdicts are unchanged here.
+const CLOSURE_RS: &str = "bdf8589ed73314ae3ab532cd2a8092696847671dd8f0d02fb7ca8708121ea0f4";
 
 /// A re-pin that changes the premise text or the check's driver needs the consistency check
 /// (and its probe head) read again against it.
@@ -692,12 +744,17 @@ fn the_probe_head_makes_k_rust_classify_self_pairs() {
         let Err(Inconsistency::Unjoined(pairs)) = check_heads(&compiled, None) else {
             panic!("the probe head classifies the self pair")
         };
+        // The self pair is left open (`Unresolved(SeveralMatches)`): the check notes that the
+        // result reads a variable whose value the matching chooses, and shows no two matchings
+        // of one subject that give different results, so it is not shown to differ.
         assert!(
             pairs.iter().any(|pair| pair.first == "MAPFUN.f"
                 && pair.second == "MAPFUN.f"
-                && pair.reason.contains("several ways")),
+                && pair.reason.contains("several ways")
+                && !pair.differs),
             "{pairs:?}"
         );
+        assert!(!Inconsistency::Unjoined(pairs).differs());
         let refused = r0c("inner")
             .compile_baseline()
             .expect_err("a function symbol below the root");
@@ -705,6 +762,140 @@ fn the_probe_head_makes_k_rust_classify_self_pairs() {
             format!("{refused:?}").contains("below the root"),
             "{refused:?}"
         );
+    });
+}
+
+/// A pair is shown to differ only for the reasons that state two different values where both
+/// equations apply: the join reached two different terms, or the `ensures` differ, also over a
+/// sort with no normal form (every model has an element of it, at which both equations hold).
+/// Every other reason is an answer short of a decision or a report on one equation.
+#[test]
+fn a_pair_differs_only_for_the_reasons_that_show_two_values() {
+    let name = |text: &str| -> k_rust_backend::term::Name { text.into() };
+    let over = |reason: UnjoinedReason| UnjoinedReason::UninhabitedSort {
+        sort: name("SortS"),
+        reason: Box::new(reason),
+    };
+    let shown = [
+        UnjoinedReason::DifferentResults,
+        UnjoinedReason::EnsuresDiffer,
+    ];
+    let open = [
+        UnjoinedReason::JoinBudget,
+        UnjoinedReason::JoinRefused,
+        UnjoinedReason::ConditionOpen,
+        UnjoinedReason::Unresolved(UnresolvedShape::SeveralMatches),
+        UnjoinedReason::UnboundResultVariables,
+        UnjoinedReason::ComputedBelowRoot(name("Lblf")),
+        UnjoinedReason::UnsupportedRightHandSide,
+        UnjoinedReason::UnmodelledHook(name("INT.add")),
+        UnjoinedReason::OpenLiteral("1".into()),
+    ];
+    for reason in shown {
+        assert!(differs(&reason), "{reason:?}");
+        assert!(differs(&over(reason.clone())), "{reason:?}");
+    }
+    for reason in open {
+        assert!(!differs(&reason), "{reason:?}");
+        assert!(!differs(&over(reason.clone())), "{reason:?}");
+    }
+}
+
+/// A mutant is refused as `inconsistent-mutant` when some pair differs and as
+/// `consistency-open` otherwise ([`Inconsistency::differs`]); an unchecked mutant shows no pair
+/// to differ, and its one recorded entry says so. A pair's record carries `differs`.
+#[test]
+fn an_inconsistency_differs_when_some_pair_differs() {
+    let pair = |reason: &str, differs: bool| UnjoinedEquations {
+        first: "M.a".into(),
+        second: "M.b".into(),
+        position: Vec::new(),
+        reason: reason.into(),
+        differs,
+    };
+    let open = pair(
+        "the conditions are neither refuted nor enough to join",
+        false,
+    );
+    let shown = pair("the two reducts reach different terms", true);
+    assert!(!Inconsistency::Unjoined(vec![open.clone()]).differs());
+    assert!(Inconsistency::Unjoined(vec![open.clone(), shown.clone()]).differs());
+    let unchecked = Inconsistency::Unchecked("no load".into());
+    assert!(!unchecked.differs());
+    assert!(unchecked.pairs().iter().all(|pair| !pair.differs));
+    assert_eq!(open.value()["differs"], false);
+    assert_eq!(shown.value()["differs"], true);
+}
+
+/// `r0c/owise.k`'s `drop-owise` on `fother`: `f(_) => 2` joins `f(0) => 1`'s priority group.
+/// Neither has a `requires`, so the conjunction at the overlap `f(0)` is `\top` and the join
+/// ends in the integers 1 and 2, distinct in every model: the check shows the pair to differ
+/// (`DifferentResults`), and the mutant stays `inconsistent-mutant`.
+#[test]
+fn a_dropped_owise_beside_another_value_is_shown_to_differ() {
+    on_a_big_stack(|| {
+        let validator = r0c("owise");
+        let baseline = validator.baseline();
+        let at = support::rule(baseline, "OWISE.fother");
+        let expected = baseline
+            .sentence(&at)
+            .and_then(|sentence| {
+                sentence
+                    .attributes()
+                    .value(k_rust::definition::AttributeKey::Owise)
+            })
+            .expect("an owise rule")
+            .clone();
+        let patch = Patch::new(vec![Edit::RemoveAttribute {
+            at,
+            key: "owise".into(),
+            expected,
+        }])
+        .unwrap();
+        let (side, affected) = claim_free(&validator, &patch);
+        let Err(inconsistency) = check_heads(&side, affected.as_ref()) else {
+            panic!("the pair fzero/fother does not join")
+        };
+        let pairs = inconsistency.pairs();
+        assert!(
+            pairs.iter().any(|pair| {
+                let mut names = [pair.first.as_str(), pair.second.as_str()];
+                names.sort_unstable();
+                names == ["OWISE.fother", "OWISE.fzero"] && pair.differs
+            }),
+            "{pairs:?}"
+        );
+        assert!(inconsistency.differs());
+    });
+}
+
+/// `testdata/flow/overlap`'s `pos-widened`: `pos` widened to `I >=Int -5` beside
+/// `neg`'s `I <Int 0`. As on `r0c/nomatch.k`, the reducts 1 and -1 are distinct integers and
+/// both guards hold at -1, so the mutant has no model; but the check neither refutes the
+/// conjunction of the two `requires` nor shows it to hold on every instance, so it reports
+/// `ConditionOpen` and shows no pair to differ: the mutant is `consistency-open`.
+#[test]
+fn a_widened_guard_whose_overlap_the_check_leaves_open_is_not_shown_to_differ() {
+    on_a_big_stack(|| {
+        let validator = NativeValidator::bind(
+            support::load_path(&root().join("testdata/flow/overlap/overlap.k"), "OVERLAP"),
+            CompileOptions::default(),
+        );
+        let (side, affected) = guard_mutant(&validator, "OVERLAP.pos", "-5");
+        let Err(inconsistency) = check_heads(&side, affected.as_ref()) else {
+            panic!("the pair pos/neg does not join")
+        };
+        let pairs = inconsistency.pairs();
+        assert!(
+            pairs.iter().any(|pair| {
+                let mut names = [pair.first.as_str(), pair.second.as_str()];
+                names.sort_unstable();
+                names == ["OVERLAP.neg", "OVERLAP.pos"]
+            }),
+            "{pairs:?}"
+        );
+        assert!(pairs.iter().all(|pair| !pair.differs), "{pairs:?}");
+        assert!(!inconsistency.differs());
     });
 }
 
@@ -1060,5 +1251,86 @@ fn an_inserted_constructor_is_admitted_on_its_source_reading() {
             .checked
             .expect("the heads read by the source reading");
         assert_eq!(dropped, checked);
+    });
+}
+
+/// The compiled definition of the K text `source`, main module `module`.
+fn compiled_text(name: &str, source: &str, module: &str) -> ValidatedDefinition {
+    use k_rust::{builtin, outer::ResolvedSource};
+    let baseline = kink_patch::Baseline::load(
+        ResolvedSource::new(name, source),
+        module,
+        None,
+        &mut |_: &str, required: &str| {
+            builtin::embedded(required).ok_or_else(|| format!("not embedded: {required}"))
+        },
+        &support::options(),
+    )
+    .unwrap();
+    NativeValidator::bind(baseline, CompileOptions::default())
+        .compile_baseline()
+        .unwrap()
+}
+
+/// The plain-symbol withhold (`kink_native::plain`) refuses a mutant whose loaded definition
+/// declares a plain symbol no written sentence states to have one value, before anything else is
+/// read: a KORE mutant that drops `function{}()` and keeps `total{}()` makes `Lblf` such a
+/// symbol, and it is `PlainOneValue`, naming `Lblf` alone. With `function{}()` kept, or with a
+/// written one-value sentence (form F1) of `Lblf`, the withhold refuses nothing. (kompile gives
+/// every equation head `function{}()`, so the class comes from hand-written KORE; the check reads
+/// only the loaded definition, here internalized from such a text.)
+#[test]
+fn a_mutant_with_a_plain_symbol_without_a_one_value_sentence_is_refused() {
+    use k_rust_backend::definition::BackendDefinition;
+    on_a_big_stack(|| {
+        let free = compiled_text(
+            "free.k",
+            r"
+            module FREE
+              imports INT
+              syntax S ::= mk(Int) [symbol(mk)]
+            endmodule
+            ",
+            "FREE",
+        );
+        let equations = CompiledEquations::of(&free).unwrap();
+        let baseline_facts = facts(&free);
+        let admit = |declaration: &str, axioms: &str| {
+            let text = format!(
+                "[]\nmodule MAIN\n  sort SortNat{{}} []\n  \
+                 symbol Lblz{{}}() : SortNat{{}} [constructor{{}}()]\n  \
+                 symbol Lblf{{}}(SortNat{{}}) : SortNat{{}} [{declaration}]\n  \
+                 {axioms}\nendmodule []\n"
+            );
+            let definition = BackendDefinition::internalize(
+                &k_rust::kore::parser::parse_definition(&text).unwrap(),
+                "MAIN",
+            )
+            .unwrap();
+            let facts = DataFacts::of(&definition, &[]);
+            kink_native::consistency::admit_mutant_with(
+                &equations,
+                &baseline_facts,
+                &free,
+                &SourceEffect::default(),
+                &definition,
+                &facts,
+            )
+        };
+        assert_eq!(
+            admit("total{}()", ""),
+            Err(MutantFailure::PlainOneValue(vec!["Lblf".to_owned()]))
+        );
+        let one_value = r"axiom{R} \exists{R}(V:SortNat{}, \equals{SortNat{}, R}(V:SortNat{},
+            Lblf{}(X:SortNat{}))) []";
+        for (declaration, axioms) in [("function{}(), total{}()", ""), ("total{}()", one_value)] {
+            assert!(
+                !matches!(
+                    admit(declaration, axioms),
+                    Err(MutantFailure::PlainOneValue(_))
+                ),
+                "{declaration} {axioms}"
+            );
+        }
     });
 }

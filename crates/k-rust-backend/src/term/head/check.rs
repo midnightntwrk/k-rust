@@ -356,7 +356,10 @@ fn surely_matches<'p, 's>(
             sort_arguments,
             arguments,
         } => {
-            if symbol.attributes.head_role() == HeadRole::Uninterpreted {
+            if matches!(
+                symbol.attributes.head_role(),
+                HeadRole::Uninterpreted | HeadRole::Plain
+            ) {
                 return false;
             }
             let TermKind::Application {

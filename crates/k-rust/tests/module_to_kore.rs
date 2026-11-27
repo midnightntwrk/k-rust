@@ -2031,13 +2031,21 @@ fn a_macro_expansion_with_a_defined_rhs_keeps_functional() {
     );
 }
 
-/// A head whose `functional` the judgement withholds loads as a partial symbol with the role
-/// the backend gives a declaration that carries only the same equation marker: an anywhere head
-/// (`wrap`, the self-referential `foo`, the overload-greater `fE`) stays an equation head, whose
-/// normal-form applications are values of its sort, and a macro head stays residual.
+/// A head whose `functional` the judgement withholds loads with the type and role the backend
+/// gives a declaration that carries only the same equation marker: an anywhere head (`wrap`,
+/// the self-referential `foo`, the overload-greater `fE`) is plain, since `anywhere{}()` states
+/// no fact of a symbol, and stays an equation head, whose normal-form applications are values of
+/// its sort; a macro head is a partial symbol and stays residual.
 #[test]
 fn partial_emitted_heads_load_with_the_roles_of_unclaimed_equation_heads() {
-    use k_rust_backend::term::{FunctionType, HeadRole, SymbolType};
+    use k_rust_backend::term::{HeadRole, SymbolAttributes};
+    let declared_type = |attributes: &SymbolAttributes| {
+        (
+            attributes.is_plain(),
+            attributes.is_partial_function(),
+            attributes.owes_definedness(),
+        )
+    };
     let definition = assert_equation_head_functional(
         indoc! {r#"
         module A
@@ -2083,31 +2091,34 @@ fn partial_emitted_heads_load_with_the_roles_of_unclaimed_equation_heads() {
     .expect("unclaimed equation heads should load");
     let unclaimed_role = |name: &str| {
         let attributes = &unclaimed.symbols()[name].attributes;
-        assert_eq!(
-            attributes.symbol_type,
-            SymbolType::Function(FunctionType::Partial),
-            "{name}"
-        );
-        attributes.head_role()
+        (declared_type(attributes), attributes.head_role())
     };
-    assert_eq!(unclaimed_role("anywhereHead"), HeadRole::EquationHead);
-    assert_eq!(unclaimed_role("macroHead"), HeadRole::Residual);
+    // A plain anywhere head is computed (its anywhere rules are equations of it), and with no
+    // one-value sentence it owes definedness: a partial computed head, which is still plain.
+    assert_eq!(
+        unclaimed_role("anywhereHead"),
+        ((true, true, true), HeadRole::EquationHead)
+    );
+    assert_eq!(
+        unclaimed_role("macroHead"),
+        ((false, true, true), HeadRole::Residual)
+    );
     for (name, unclaimed_head) in [
         ("Lblwrap", "anywhereHead"),
         ("Lblfoo", "anywhereHead"),
         ("LblfE", "anywhereHead"),
         ("Lblhalf", "macroHead"),
     ] {
+        // The emitted head declares `function{}()`, so it is a computed partial head with at
+        // most one value by that attribute's convention, and not plain; the hand-written
+        // anywhere head carries no such attribute and is plain. Both owe definedness and have
+        // the same role.
         let attributes = &definition.symbols()[name].attributes;
+        let ((_, partial, owes), role) = unclaimed_role(unclaimed_head);
         assert_eq!(
-            attributes.symbol_type,
-            SymbolType::Function(FunctionType::Partial),
-            "{name} backend symbol type"
-        );
-        assert_eq!(
-            attributes.head_role(),
-            unclaimed_role(unclaimed_head),
-            "{name} backend head role"
+            (declared_type(attributes), attributes.head_role()),
+            ((false, partial, owes), role),
+            "{name} backend type and head role"
         );
     }
 }
@@ -4011,8 +4022,11 @@ fn collection_reading_hooks_on_collections_of_their_kind_compile_and_load() {
     );
 }
 
-/// B3 of the generated-input experiment: `owise` is itself a priority, so a rule carrying both
-/// `owise` and `priority` is rejected at the rule, whatever the priority's value.
+/// B3 of the generated-input experiment: `owise` is itself a priority, so a function rule
+/// carrying both `owise` and `priority` states its equation's rank twice, the point
+/// equation-owise-beside-priority, and is rejected at the rule, whatever the priority's value. A
+/// rewrite rule with both compiles: its axiom carries both marks as written, and the backend
+/// reads them as rule-owise-beside-priority (`kk:t112-prio-owise-written-rejected`).
 #[test]
 fn owise_with_a_priority_is_a_located_error() {
     for priority in ["51", "200"] {
@@ -4026,8 +4040,8 @@ fn owise_with_a_priority_is_a_located_error() {
             "{message}"
         );
     }
-    // A rewrite rule is held to the same rule.
-    let (start_line, _) = compile_error(
+    // A rewrite rule is not: both marks reach the backend as written.
+    assert_compiles_and_loads(
         indoc! {r#"
             module MAIN
               syntax Foo ::= "a" | "b"
@@ -4036,7 +4050,6 @@ fn owise_with_a_priority_is_a_located_error() {
         "#},
         "MAIN",
     );
-    assert_eq!(start_line, 3);
 }
 
 /// Each of `owise` and `priority` alone gives a rule its one priority, which the backend reads.

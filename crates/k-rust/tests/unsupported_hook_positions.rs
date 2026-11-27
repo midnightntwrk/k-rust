@@ -16,7 +16,10 @@
 use std::collections::BTreeSet;
 
 use k_rust::{
-    backend::{Backend, BackendOptions, ExecuteRequest, ExecutionStrategy, ResultModalityOutput},
+    backend::{
+        Backend, BackendOptions, ExecuteRequest, ExecutionStrategy, ReadingModeArg,
+        ResultModalityOutput,
+    },
     builtin::embedded,
     kast::Sort,
     kompile::{
@@ -412,6 +415,155 @@ endmodule
                 .into_iter()
                 .collect(),
             "{program}"
+        );
+    }
+}
+
+/// A guard over `replaceAtBytes(b"abc", I -Int 7, b"xy")`: at `I = 5` the replacement is
+/// nonempty at the negative index -2, its end 0 below the length 3, which is the registry's
+/// undecided point bytes-negative-start (kk:t447-replaceat-memset-negative-start). At `I = 7`
+/// it is `b"xyc"` and the guard holds. `eq(I)` reads the guard in an equation of `f` beside an
+/// `owise` one; `rl(I)` reads it in a rewrite rule's `requires`. `lacking()`'s rule reads
+/// `categoryChar("a")`, a hook krust has no evaluator for.
+const OPEN_GUARD: &str = r#"module MAIN
+  imports DOMAINS
+  imports BYTES
+  syntax Pgm ::= eq(Int) | rl(Int) | val(Int) | lacking()
+  syntax Int ::= f(Int) [function]
+  configuration <k> $PGM:Pgm </k>
+  rule [f-open]: f(I) => 1 requires lengthBytes(replaceAtBytes(b"abc", I -Int 7, b"xy")) >Int 0
+  rule [f-owise]: f(_) => 2 [owise]
+  rule [eq]: <k> eq(I) => val(f(I)) </k>
+  rule [rl]: <k> rl(I) => val(1) </k>
+    requires lengthBytes(replaceAtBytes(b"abc", I -Int 7, b"xy")) >Int 0
+  rule [lacking]: <k> lacking() => val(1) </k> requires categoryChar("a") ==String "Ll"
+endmodule
+"#;
+
+/// The leaves (as JSON) and the hooks on `unsupportedHooks` of a state-set run of `program` in
+/// `mode`, to depth 100.
+fn open_guard_run(
+    backend: &mut Backend,
+    initial: &k_rust::kore::ast::Pattern,
+    mode: ReadingModeArg,
+) -> (serde_json::Value, BTreeSet<(String, String)>) {
+    let result = backend
+        .execute_kore(ExecuteRequest {
+            result_modality: ResultModalityOutput::StateSet,
+            max_depth: Some(100),
+            reading_mode: mode,
+            ..ExecuteRequest::new(initial.clone())
+        })
+        .unwrap_or_else(|error| panic!("{mode:?}: {error}"));
+    let hooks = result
+        .unsupported_hooks
+        .iter()
+        .map(|entry| {
+            (
+                entry.hook.clone(),
+                serde_json::to_value(entry.observed_in).unwrap().to_string(),
+            )
+        })
+        .collect();
+    (serde_json::to_value(&result.leaves).unwrap(), hooks)
+}
+
+/// An application at a registry point is no unsupported hook: a guard over one, whether a
+/// rewrite rule's `requires` or an equation's, lists nothing on the run's `unsupportedHooks`
+/// in either mode. A strict run stops there: the indeterminate leaf's cause is the open point
+/// bytes-negative-start, its only record. A default-mode run takes the row's decided default
+/// `no-value` and records it: the guard is not true under it, so the guarded axiom has no
+/// successor and the run's one leaf is stuck, with no cause, recording the reading (for
+/// `eq(5)`, `f(5)` is the `owise` equation's `val(2)`). Before, the rule's guard also listed
+/// `BYTES.replaceAt` there: the attempt's re-simplification of its `requires` in every
+/// reading (which takes no reading, leaving the application unevaluated) reported the
+/// application as unsupported, so a client excluded the run as one meeting a hook krust
+/// lacks. At `I = 7` the guard holds and nothing stops. A hook krust has no evaluator for
+/// (`STRING.category`) is still listed.
+#[test]
+fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
+    let mut resolver = |_: &str, required: &str| {
+        embedded(required).ok_or_else(|| format!("unexpected require {required}"))
+    };
+    let loaded = load_with_options(
+        ResolvedSource::new("main.k", OPEN_GUARD.to_owned()),
+        "MAIN",
+        &mut resolver,
+        &LoadOptions {
+            implicit_sources: vec![embedded("prelude.md").unwrap()],
+            ..CompilationBackend::Rust.load_options()
+        },
+    )
+    .unwrap_or_else(|error| panic!("load: {error}"));
+    let artifacts = compile_loaded_definition(&loaded, CompileOptions::default())
+        .unwrap_or_else(|error| panic!("compile: {error}"));
+    let frontend = loaded.into_definition();
+    let grammar = ProgramGrammar::new(&frontend).unwrap();
+    let mut backend =
+        Backend::new(&artifacts.definition_kore, "MAIN", BackendOptions::DEFAULT).unwrap();
+    let initial = |program: &str| {
+        let mut assembler = ConfigurationAssembler::new(
+            &grammar,
+            "MAIN",
+            "MAIN",
+            &artifacts.configuration_variables,
+        );
+        assembler.program(&Sort::new("Pgm"), program).unwrap();
+        assembler.finish().unwrap()
+    };
+    for program in ["rl(5)", "eq(5)"] {
+        let initial = initial(program);
+        let (default, default_hooks) =
+            open_guard_run(&mut backend, &initial, ReadingModeArg::Default);
+        let (strict, strict_hooks) = open_guard_run(&mut backend, &initial, ReadingModeArg::Strict);
+        let [leaf] = strict.as_array().unwrap().as_slice() else {
+            panic!("{program}: one strict leaf: {strict:#}");
+        };
+        assert_eq!(leaf["reason"], "indeterminate", "{program}: {strict:#}");
+        assert_eq!(leaf["cause"]["kind"], "open-point", "{program}: {strict:#}");
+        assert_eq!(
+            leaf["cause"]["parameter"], "bytes-negative-start",
+            "{program}: {strict:#}"
+        );
+        let [leaf] = default.as_array().unwrap().as_slice() else {
+            panic!("{program}: one default leaf: {default:#}");
+        };
+        assert_eq!(leaf["reason"], "stuck", "{program}: {default:#}");
+        assert!(leaf["cause"].is_null(), "{program}: {default:#}");
+        let readings = leaf["readings"].as_array().unwrap();
+        assert_eq!(readings.len(), 1, "{program}: {default:#}");
+        assert_eq!(
+            readings[0]["parameter"], "bytes-negative-start",
+            "{program}: {default:#}"
+        );
+        assert_eq!(readings[0]["reading"], "no-value", "{program}: {default:#}");
+        assert_eq!(default_hooks, BTreeSet::new(), "{program} default");
+        assert_eq!(strict_hooks, BTreeSet::new(), "{program} strict");
+    }
+    for program in ["rl(7)", "eq(7)"] {
+        let initial = initial(program);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let (leaves, hooks) = open_guard_run(&mut backend, &initial, mode);
+            let [leaf] = leaves.as_array().unwrap().as_slice() else {
+                panic!("{program} {mode:?}: one leaf: {leaves:#}");
+            };
+            assert_ne!(leaf["reason"], "indeterminate", "{program} {mode:?}: {leaves:#}");
+            assert!(
+                serde_json::to_string(&leaf["state"])
+                    .unwrap()
+                    .contains("Lblval"),
+                "{program} {mode:?}: {leaves:#}"
+            );
+            assert_eq!(hooks, BTreeSet::new(), "{program} {mode:?}");
+        }
+    }
+    let initial = initial("lacking()");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let (_, hooks) = open_guard_run(&mut backend, &initial, mode);
+        assert_eq!(
+            hooks,
+            BTreeSet::from([("STRING.category".to_owned(), r#""run""#.to_owned())]),
+            "lacking() {mode:?}"
         );
     }
 }

@@ -69,7 +69,11 @@
 //!   `value-production`). An `assoc`, `comm` or `idem` symbol is uninterpreted and a macro is
 //!   residual, so neither is an equation head. A declared partial function that no equation
 //!   rewrites is `\bottom` in `M_NF` (compat, "Anywhere rules"), so a stuck application of one
-//!   never denotes a value.
+//!   never denotes a value. A plain equation head (`anywhere` with no `constructor`,
+//!   `functional` or `function`, alone or with `total` or `injective`) is no data head: its
+//!   normal forms are not rigid (`SymbolAttributes::has_rigid_normal_forms`; `anywhere{}()` adds
+//!   no sentence, `kk:t490`), so an irreducible application need not be a value apart from the
+//!   others.
 //! - **H2, its irreducible applications are elements.** `g` is declared total (its symbol type is
 //!   not partial: `functional`, `total` or `constructor`), or it is a `value-production`, which
 //!   states that an application no equation reduces is a value of its sort. Without either, an
@@ -269,7 +273,7 @@ use crate::{
     confluence::{UnjoinedPair, Violation},
     definition::BackendDefinition,
     rule::{RuleRhs, TermIndex, applicable_groups},
-    term::{FunctionType, HeadRole, Name, SymbolType, Term, TermKind},
+    term::{HeadRole, Name, Term, TermKind},
 };
 
 /// The data heads of one definition and the findings of its full critical-pair check
@@ -596,14 +600,12 @@ impl BackendDefinition {
         let mut heads = BTreeSet::new();
         for (name, symbol) in self.symbols() {
             let attributes = &symbol.attributes;
-            // H1, and no hook (H3).
-            if attributes.head_role() != HeadRole::EquationHead || attributes.hook.is_some() {
+            // H1 (an equation head with rigid normal forms), and no hook (H3).
+            if !attributes.has_rigid_normal_forms() || attributes.hook.is_some() {
                 continue;
             }
             // H2: an irreducible application is an element.
-            if attributes.symbol_type == SymbolType::Function(FunctionType::Partial)
-                && !self.is_value_production(name)
-            {
+            if attributes.owes_definedness() && !self.is_value_production(name) {
                 continue;
             }
             // H3: no lemma or ceil equation is offered at the index (the ceil equations as the
@@ -675,6 +677,7 @@ impl BackendDefinition {
                     HeadRole::EquationHead
                     | HeadRole::Function { .. }
                     | HeadRole::Uninterpreted
+                    | HeadRole::Plain
                     | HeadRole::Residual => return false,
                 },
                 TermKind::Map { entries, rest, .. } => {

@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c98-kerr-t100-unit-step (README.md, "Controls";
+# KERR): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C98-KERR-T100-UNIT-STEP"
+argument = '''
+The text: c97-kerr-t100-unit's (kk:t100-ctor-unit's sentences, no symbol carrying constructor{}()),
+with one rewrite axiom x => .E of number 50. The start is plus(x, .E).
+The theory: as c97's. kk:t100-ctor-unit [ruling.kore] (4)'s errata :18, 26 and 28 are left out; :20
+(.E and x apart) stays; (2)'s unit law holds at plus with .E; (5) gives the theory a model.
+The step. The start plus(x, .E) denotes x by the law, one element (:30). x => .E's left side x
+matches it, and its right side .E is one element (:16): x steps to .E (kk:t02-step-successors
+[ruling.kore] (2) and (3)). At .E the left side x does not match: .E and x are apart by :20, a
+written fact. So .E is final (kk:t06-final-configuration), and the finals are {.E}.
+Read without the law, plus(x, .E) would be a term apart from x by :28 (were :28 read) and final, the
+end {plus(x, .E)}. No unsettled entry bears: neither kk:t228-ctor-distinct (4)'s open point nor
+kk:t396-ctor-attribute-alone's is met.
+'''
+
+[[end]]
+finals = ['''Lbl'Stop'E{}()''']

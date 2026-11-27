@@ -1,0 +1,10 @@
+[]
+module T480-ALIAS-SORT-INSTANCE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // fwd{A}(X, Y) stands for the rewrite X => Y at the sort parameter A
+  alias fwd{A}(A, A) : A where fwd{A}(X:A, Y:A) := \rewrites{A} (X:A, Y:A) []
+  // fwd applied at the sort SortS{}
+  axiom{} fwd{SortS{}}(Lbla{}(), Lblb{}()) []
+endmodule []

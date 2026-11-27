@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c73-nomodel-ids-differ-swapped.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c72-nomodel-ids-differ's, with e1's two marks written in the other order, owise{}()
+#   then priority{}("40"). An attribute list's order states nothing of e1's number: t12's convention
+#   reads the number from the marks (kk:t12-eq-priority-owise [ruling.kore], "The number is read from
+#   the marks as kk:t02-step-successors [ruling.kore] (1) reads a rule's"), and the candidates of
+#   kk:t425-eq-owise-beside-another-priority are the stated numbers, 40 and 200, whichever is written
+#   first. So the theory, the point and the two readings are c72's.
+#   Under 40 (priority-attribute): f(a) = b against q's c, no model ruled by kk:t12-eq-priority-owise
+#   (t12 [ruling.kore], 3rd bullet). Under 200 (priority-owise): f(a) = c, d steps to c, c to g(a),
+#   where g1 and g2 state a and e, no model ruled by kk:t210-eq-several-owise. The argument is c72's,
+#   line for line.
+#   Across the readings. Two readings reach no model under two different ids, so by k-rust-a8's ruling
+#   (a), 2026-11-25, case 2, a run that forked on t425's point would answer the interim
+#   unsupported("KK-EQ-NO-MODEL"). No run forks on it now (below), so that is no end of this control;
+#   t409's equation forks carry the case (native/controls/c129-t409-nomodel-ids-differ).
+#   What this control tells. With c72, that the strict run's end does not turn on the order the marks
+#   are written in: the first mark here is owise{}(), whose candidate 200 is priority-owise's, and an
+#   end read from the first mark would differ from c72's.
+#   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). As in c72: the registry's policy
+#   least-candidate for equation-owise-beside-priority gives e1 40 whichever mark is written first,
+#   no fork is made, f(a) = b against q's c, and the end is nomodel("kk:t12-eq-priority-owise"),
+#   c72's.
+
+[inputs]
+DEF = { "$file" = "c73-nomodel-ids-differ-swapped.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C73-NOMODEL-IDS-DIFFER-SWAPPED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t12-eq-priority-owise\\\"\",\"String\"))" } }]

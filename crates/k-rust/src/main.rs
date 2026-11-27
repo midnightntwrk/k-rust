@@ -62,11 +62,9 @@ use k_rust::{
         ast::{Definition as KoreDefinition, Pattern as KorePattern, Sentence as KoreSentence},
         codec as kore_codec, json as kore_json,
         node::PatternSource,
-        parser::{
-            parse_definition as parse_kore_definition, parse_module as parse_kore_module,
-            parse_pattern as parse_kore_pattern,
-        },
+        parser::{parse_definition as parse_kore_definition, parse_module as parse_kore_module},
         printer::Printer as KorePrinter,
+        validity as kore_validity,
         walk::for_each_post_order,
     },
     krun::{InitialTerm, KrunDefinition, ProgramText, with_initial_term},
@@ -296,6 +294,7 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
         Command::CheckHookLaws(options) => {
             check_hook_laws(options.into()).map(|()| ExitCode::SUCCESS)
         }
+        Command::CheckReadings(options) => check_readings(options),
         Command::Fuzz(options) => Ok(fuzz(options)),
     }
 }
@@ -446,10 +445,38 @@ enum Command {
     /// Sample the equations a definition states about its provided hooks against the providers
     /// that serve them, and report each instance that refutes one.
     CheckHookLaws(CheckHookLawsArgs),
+    /// Check a conformance run's readings.tsv: every reading names a registry row and one of
+    /// that row's readings (exits 1 naming each line that does not).
+    #[command(hide = true)]
+    CheckReadings(CheckReadingsArgs),
     /// Craft input values that make a program reach a target, with the `krust-fuzz` executable
     /// installed beside krust (`krust fuzz --help` shows its options).
     #[command(disable_help_flag = true)]
     Fuzz(FuzzArgs),
+}
+
+#[derive(Debug, Args)]
+struct CheckReadingsArgs {
+    /// The `readings.tsv` a conformance run wrote (`<log>\t<parameter>\t<reading>` lines).
+    #[arg(value_name = "READINGS_TSV")]
+    readings: PathBuf,
+}
+
+/// `krust check-readings READINGS_TSV`: the problems of a conformance run's readings
+/// (`k_rust_backend::registry_rows::readings_tsv_problems`), one per line on standard error, and
+/// status 1 when there is one.
+fn check_readings(options: CheckReadingsArgs) -> Result<ExitCode, Box<dyn Error>> {
+    let text = fs::read_to_string(&options.readings)
+        .map_err(|error| format!("{}: {error}", options.readings.display()))?;
+    let problems = k_rust_backend::registry_rows::readings_tsv_problems(&text);
+    for problem in &problems {
+        eprintln!("{}: {problem}", options.readings.display());
+    }
+    Ok(if problems.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
 #[derive(Debug, Args)]
@@ -756,9 +783,11 @@ struct SearchArgs {
 struct ReadingArgs {
     /// Take no default reading of a parameter of KCore's registry: the run stops at a step
     /// depending on one, taking no reading of it, instead. Without it, a step takes the parameter's
-    /// default (or its policy's pick) and the run warns which reading it took. Conformance gates
-    /// and reference differentials pass it. Without the flag, the environment variable
-    /// `KRUST_READING_MODE` (`strict` or `default`) chooses; the flag takes precedence.
+    /// default (or its policy's pick) and the run warns which reading it took. The conformance
+    /// gates and reference differentials run in default mode and compare its answers; they pass
+    /// it only to check that a program halts at a parameter its decided-readings table lists.
+    /// Without the flag, the environment variable `KRUST_READING_MODE` (`strict` or `default`)
+    /// chooses; the flag takes precedence.
     #[arg(long = "strict-readings")]
     strict_readings: bool,
 }
@@ -890,6 +919,14 @@ struct KrunArgs {
     /// Set a configuration variable (for example `-c ENV=.Map`). May be repeated.
     #[arg(short = 'c', long = "config-var", value_name = "NAME=VALUE")]
     config_vars: Vec<String>,
+
+    /// Set a configuration variable to the contents of a file (for example
+    /// `--config-file INIT=init.txt`), for a value too long for one command-line argument. The
+    /// file's whole contents are the value: its bytes, which must be UTF-8, with nothing trimmed
+    /// or added. The value is parsed as a `-c NAME=VALUE` value is. May be repeated; a name set
+    /// more than once, by this flag or by `-c`, is an error.
+    #[arg(long = "config-file", value_name = "NAME=PATH", value_parser = parse_config_file)]
+    config_files: Vec<ConfigFile>,
 
     /// Match results against this K surface rule-content pattern.
     #[arg(
@@ -1623,6 +1660,7 @@ struct KrunOptions {
     program_file: Option<PathBuf>,
     extra_input: Option<PathBuf>,
     config_vars: Vec<String>,
+    config_files: Vec<ConfigFile>,
     surface_pattern: Option<String>,
     io: Option<bool>,
     output: KrunOutputArg,
@@ -2118,6 +2156,7 @@ impl From<KrunArgs> for KrunOptions {
             program_file,
             extra_input,
             config_vars: arguments.config_vars,
+            config_files: arguments.config_files,
             surface_pattern: arguments.surface_pattern,
             io: arguments.io.map(|io| io == IoArg::On),
             output: arguments.output,
@@ -2904,17 +2943,21 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         if options.surface_pattern.is_some() {
             return Err("--output captured cannot be combined with --pattern".into());
         }
+        let names_io = |name: &str| name.strip_prefix('$').unwrap_or(name) == "IO";
         if options.config_vars.iter().any(|assignment| {
             assignment
                 .split_once('=')
-                .is_some_and(|(name, _)| name.strip_prefix('$').unwrap_or(name) == "IO")
-        }) {
+                .is_some_and(|(name, _)| names_io(name))
+        }) || options.config_files.iter().any(|file| names_io(&file.name))
+        {
             return Err(
-                "--output captured owns the buffered $IO setting and cannot be combined with -c IO=VALUE"
+                "--output captured owns the buffered $IO setting and cannot be combined with -c IO=VALUE or --config-file IO=PATH"
                     .into(),
             );
         }
     }
+    // Read before the definition is loaded, so an unreadable file ends the run first.
+    let config_file_values = read_config_files(&options.config_files)?;
     if io && options.strategy != ExecutionMode::Any {
         return Err(
             "--io on requires --strategy any; console output from alternatives is not combined"
@@ -3121,6 +3164,13 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
             .bind(name, source)
             .map_err(krun_configuration_error)?;
     }
+    // A `--config-file` value is bound as a `-c` value is, after every `-c`; a name bound twice,
+    // by either flag, is the assembler's `Duplicate` error whatever the order.
+    for (name, source) in &config_file_values {
+        assembler
+            .bind(name, source)
+            .map_err(krun_configuration_error)?;
+    }
     assembler
         .bind_stream_defaults(io, || {
             if std::io::stdin().is_terminal() {
@@ -3320,12 +3370,58 @@ fn release_at_exit<T>(value: T) {
     std::mem::forget(value);
 }
 
+/// A `--config-file NAME=PATH` argument: the variable `NAME` (with or without its `$`) takes the
+/// contents of the file at `PATH`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ConfigFile {
+    name: String,
+    path: PathBuf,
+}
+
+/// Split a `--config-file` argument at its first `=`: a name has no `=`, a path may.
+fn parse_config_file(argument: &str) -> Result<ConfigFile, String> {
+    let (name, path) = argument
+        .split_once('=')
+        .ok_or_else(|| format!("expected NAME=PATH, not `{argument}`"))?;
+    Ok(ConfigFile {
+        name: name.to_owned(),
+        path: PathBuf::from(path),
+    })
+}
+
+/// Each `--config-file` variable's name and value: the file's whole contents, which must be
+/// UTF-8, unchanged.
+fn read_config_files(files: &[ConfigFile]) -> Result<Vec<(String, String)>, Box<dyn Error>> {
+    files
+        .iter()
+        .map(|file| {
+            let bytes = fs::read(&file.path).map_err(|error| {
+                format!(
+                    "cannot read configuration file `{}` for `{}`: {error}",
+                    file.path.display(),
+                    file.name
+                )
+            })?;
+            let value = String::from_utf8(bytes).map_err(|error| {
+                format!(
+                    "configuration file `{}` for `{}` is not UTF-8: {}",
+                    file.path.display(),
+                    file.name,
+                    error.utf8_error()
+                )
+            })?;
+            Ok((file.name.clone(), value))
+        })
+        .collect()
+}
+
 /// Phrase a configuration error in terms of krun's arguments: the program argument binds
-/// `$PGM`, and `-c NAME=VALUE` binds every other variable.
+/// `$PGM`, and `-c NAME=VALUE` (or `--config-file NAME=PATH`) binds every other variable.
 fn krun_configuration_error(error: ConfigurationError) -> Box<dyn Error> {
     match error {
         ConfigurationError::ProgramVariable => {
-            "$PGM is supplied by the program argument and cannot be set with -c".into()
+            "$PGM is supplied by the program argument and cannot be set with -c or --config-file"
+                .into()
         }
         ConfigurationError::Missing { names } => format!(
             "{}; pass {}",
@@ -3601,7 +3697,7 @@ fn kore_match_disjunction_command(options: KoreMatchDisjunctionArgs) -> Result<(
     let function_symbols = definition.function_symbol_names();
 
     let target_source = fs::read_to_string(&options.pattern)?;
-    let target = parse_kore_pattern(&target_source).map_err(|error| {
+    let target = kore_validity::pattern_from_text(&target_source).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
@@ -3624,15 +3720,16 @@ fn kore_match_disjunction_command(options: KoreMatchDisjunctionArgs) -> Result<(
         })?;
 
         let disjunction_source = fs::read_to_string(&options.disjunction)?;
-        let disjunction = parse_kore_pattern(&disjunction_source).map_err(|error| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "could not parse configuration disjunction {}: {error}",
-                    options.disjunction.display()
-                ),
-            )
-        })?;
+        let disjunction =
+            kore_validity::pattern_from_text(&disjunction_source).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "could not parse configuration disjunction {}: {error}",
+                        options.disjunction.display()
+                    ),
+                )
+            })?;
         let zone = zone.max(definition.operation_depth(&[&disjunction]));
         k_rust_backend::nesting::with_stack(zone, || -> Result<(), Box<dyn Error>> {
             let alternatives = backend.with_solver(None, |definition, _| {
@@ -5312,6 +5409,7 @@ mod tests {
         kore::{
             ast::{Sentence as KoreSentence, Sort as KoreSort, Symbol as KoreSymbol},
             binary as kore_binary,
+            parser::parse_pattern as parse_kore_pattern,
         },
     };
     use k_rust_backend::{
@@ -5824,6 +5922,34 @@ mod tests {
         assert_eq!(binary, syntax);
     }
 
+    /// A pattern file of KORE text whose literal writes U+00E9 as itself is no KORE text and is
+    /// refused, naming the file, the condition's entry and citation, and the literal's pre-order
+    /// node; the same code point written as an escape, and the same pattern given as KORE JSON,
+    /// which spells no literal, are read.
+    #[test]
+    fn a_text_pattern_file_with_a_raw_character_is_refused() {
+        let path = Path::new("start.kore");
+        let raw = "wrap{}(\\dv{SortString{}}(\"caf\u{e9}\"))";
+        let error = decode_kore_syntax(path, "initial", raw.as_bytes()).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "could not decode initial text KORE pattern start.kore: invalid KORE \
+             (kk:t492-raw-non-ascii-literal): pattern node 2: a string literal writes U+00E9 as \
+             itself; write it as an escape (kore-syntax.md:17-29, String literals; \
+             kore-syntax.md:323, a valid pattern conforms to the grammar of <pattern>)"
+        );
+
+        let escaped =
+            decode_kore_syntax(path, "initial", br#"wrap{}(\dv{SortString{}}("caf\xe9"))"#)
+                .unwrap();
+        assert_eq!(escaped, parse_kore_pattern(raw).unwrap());
+        let json = kore_json::to_string(&parse_kore_pattern(raw).unwrap()).unwrap();
+        assert_eq!(
+            decode_kore_syntax(path, "initial", json.as_bytes()).unwrap(),
+            escaped
+        );
+    }
+
     #[test]
     fn parses_kast_options_in_any_order() {
         let cli = Cli::try_parse_from([
@@ -5962,6 +6088,8 @@ mod tests {
             "1 + 2",
             "-c",
             "ENV=.Map",
+            "--config-file",
+            "$STATE=dir/a=b.txt",
             "--io",
             "off",
             "--depth",
@@ -5992,6 +6120,13 @@ mod tests {
         assert_eq!(options.sort, "Exp");
         assert_eq!(options.expression.as_deref(), Some("1 + 2"));
         assert_eq!(options.config_vars, ["ENV=.Map"]);
+        assert_eq!(
+            options.config_files,
+            [ConfigFile {
+                name: "$STATE".to_owned(),
+                path: PathBuf::from("dir/a=b.txt"),
+            }]
+        );
         assert_eq!(options.io, Some(false));
         assert_eq!(options.depth, 42);
         assert_eq!(options.breadth_limit, Some(7));
@@ -6372,7 +6507,7 @@ mod tests {
     fn test_function(arguments: Vec<Term>) -> Term {
         let sort = BackendSort::simple("SortGeneratedTopCell");
         let mut attributes = SymbolAttributes::constructor();
-        attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+        attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
         Term::application(
             std::sync::Arc::new(Symbol {
                 name: "LbltestFunction".into(),
@@ -6537,7 +6672,7 @@ mod tests {
         let sort = BackendSort::simple("SortBool");
         let variable = Variable::new("Var'Unds'Gen0", sort);
         let mut attributes = SymbolAttributes::constructor();
-        attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+        attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
         let function = Term::application(
             std::sync::Arc::new(Symbol {
                 name: "LbltestFunction".into(),
@@ -6591,7 +6726,7 @@ mod tests {
               sort S{} []
               symbol exact{}() : S{} [function{}()]
               symbol functionalOnly{}() : S{} [functional{}()]
-              symbol totalOnly{}() : S{} [total{}()]
+              symbol anywhereOnly{}() : S{} [anywhere{}()]
               symbol constructor{}() : S{} [constructor{}()]
             endmodule []"#,
         )

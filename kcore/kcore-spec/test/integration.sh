@@ -4,6 +4,7 @@
 #
 # required (the exit status is 1 when one of these is not ok):
 #   library     the KcoreSpec modules, built one at a time (test/lake-serial.sh)
+#   regressions the test target, including the model and signature regressions
 #   kcore       the native executable (`lake build kcore`)
 #   pins        test/Pins.lean: the headline statements restated, their axioms
 #   pins-peano  test/pins-peano.sh: the statements a generated package states, on peano
@@ -92,8 +93,8 @@
 #               --write regenerates them after a pin moves), and that every theorem of the tie
 #               test/constructs/rows.toml cites is declared and each e6_tie item on the text cites the
 #               sentence at its row's Location (--remap-rows renumbers them after a pin moves)
-#   kk-kompile  test/kk-kompile.sh: the same of the command recorded for ref-kk's text, kore.k's
-#               kompiled KORE, and kore.k has the recorded SHA-256 (nothing is kompiled)
+#   kk-kompile  test/kk-kompile.sh checks the recorded kompile options and the committed ref-kk
+#               text's SHA-256, Source and K version. The encoded source was retired on 2026-11-27.
 #   member      test/member.sh: why each text is or is not tied, the frozen registry table
 #               (test/Member.lean is a program run with `--run` that prints diagnostics; it states no
 #               theorem, so it has no axioms to check)
@@ -103,9 +104,8 @@
 #               `#axioms_here` appended (as a test/X row's file), whose verdict the row requires
 #   user        the hand-written modules over the committed packages (User.*, kimp-ni's NI.*):
 #               `examples/run.sh --build-only` over the packages that have them, and ref-peano
-#   self-tests  the `--self-test` mode of test/provenance.sh, test/constructs/rest.py, e4e5.py,
-#               nodirgen.py and tiegen.py: each check run on cases of its own, accepted or refused as
-#               expected (nodirgen's and tiegen's read fixtures' texts and the kfix cache). Scoreboard:
+#   self-tests  test/provenance.sh, test/constructs/rest.py, e4e5.py and tiegen.py run their own
+#               cases with `--self-test`. tiegen reads fixture texts and the kfix cache. Scoreboard:
 #               no criterion of DONE-0 names them; they test the lints and generators, not the reader
 #   test/X      every other test/*.lean checked by `lean`: the kompiled text per K construct and the
 #               library's small cores (not ReviewCone, which writes the committed cones, nor
@@ -281,13 +281,13 @@ userModules() {
 # the --self-test modes (header, self-tests); the last line counts them or names the failing ones
 selfTests() {
   local s bad="" n=0
-  for s in test/provenance.sh test/constructs/rest.py test/constructs/e4e5.py test/constructs/nodirgen.py \
+  for s in test/provenance.sh test/constructs/rest.py test/constructs/e4e5.py \
       test/constructs/tiegen.py; do
     n=$((n + 1)); echo "== $s --self-test"
     case $s in *.py) python3 -I "$s" --self-test;; *) "$s" --self-test;; esac || bad="$bad $s"
   done
   [ -z "$bad" ] || { set -- $bad; echo "self-tests: $# of $n fail:$bad"; return 1; }
-  echo "self-tests: $n of $n as expected (provenance.sh, rest.py, e4e5.py, nodirgen.py, tiegen.py)"
+  echo "self-tests: $n of $n as expected (provenance.sh, rest.py, e4e5.py, tiegen.py)"
 }
 table() {
   # table ORDER: one line per row (name, kind, verdict, seconds, note; $1 the name and $3 the
@@ -321,12 +321,13 @@ table() {
   return $fail
 }
 
-order="library kcore silent-keys kk-ids"
+order="library regressions kcore silent-keys kk-ids"
 check library required test/lake-serial.sh
+check regressions required test/lake-serial.sh KcoreTests
 check kcore required cap 1800 lake build kcore
 check silent-keys required python3 -I test/constructs/silentkeys.py
 check kk-ids required test/kk-ids.sh
-if grep -q '|FAIL|' "$R/library.res" "$R/kcore.res"; then
+if grep -q '|FAIL|' "$R/library.res" "$R/regressions.res" "$R/kcore.res"; then
   table "$order" > "$R/table.txt"; cat "$R/table.txt"; exit 1
 fi
 LP=$(lake env printenv LEAN_PATH)
@@ -342,7 +343,7 @@ check corpus-closed required python3 -I -B test/constructs/closed.py corpus --lo
 check agree scoreboard test/agree.sh
 check imp-kompile scoreboard test/imp-kompile.sh
 check imp-tie scoreboard test/imp-tie.sh
-check kk-kompile scoreboard test/kk-kompile.sh
+check kk-kompile scoreboard test/kk-kompile.sh  # recorded command and committed ref-kk text
 check imp-account required test/imp-account.sh
 check kk-account required test/kk-account.sh
 

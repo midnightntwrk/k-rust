@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c79-dd-t03-inadmissible.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The strict block: c12's end, {} (t03's decided default applied-blocks, KDEFAULTS), argued in
+#   c12's end.toml (the text is c12's, byte for byte). The second block:
+#   The text is c12-t03-false-ensures's, byte for byte, with its start d. Its `readings` name both of
+#   kk:t03-applied-rule-blocks's [[reading]]s, which native/READINGS.toml gives the one open point
+#   t03-applied-rule-blocks. An assignment holds at most one reading per open point (a8 with KCore,
+#   2026-11-27): one run takes one assignment, and the two readings give d different ends ({} and {d},
+#   c75 and c76), so no run is both. The input is refused as an input error, with the ticket
+#   KK-READINGS-INADMISSIBLE: it is not run and no end of the text is taken. kore.k answers the same
+#   ticket where such a $READINGS reaches it (section 14), before reading the text.
+#   An id of no row of native/READINGS.toml is refused with the same ticket (READINGS.toml's header).
+
+[inputs]
+DEF = { "$file" = "c79-dd-t03-inadmissible.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C12-T03-FALSE-ENSURES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
