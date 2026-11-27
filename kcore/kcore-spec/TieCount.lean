@@ -462,7 +462,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let verdicts :=
       if r.reason == .functionBoundConflict then
         let reject := conflictJson .specFull
-        let verdict := Json.mkObj [("accepted", toJson false), ("uncertified", Json.null), ("reject", reject)]
+        let verdict := Json.mkObj [("accepted", toJson false), ("uncertified", Json.null), ("reject", reject)];
         [("accepted", toJson false), ("sound", verdict), ("complete", verdict), ("unsupported", Json.arr #[reject])]
       else []
     return Json.mkObj (base ++ unread ++ verdicts ++ [("read", toJson "refused"), ("reason", toJson (r.toText.take 160).toString),
