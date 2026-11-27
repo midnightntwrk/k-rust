@@ -41,7 +41,9 @@
 //! tails of a same-definition list middle with its own, so no stored list has such a middle. \
 //! Allocation synthesizes shape from the completed kind and every immediate child: a repeated \
 //! map key or set element anywhere below a term excludes constructor_like and \
-//! concrete_after_normalization; a collision root also excludes structural evaluated. \
+//! concrete_after_normalization; a collision root also excludes structural evaluated; an \
+//! injection of an application of a cell collection's instance symbol anywhere below a term \
+//! excludes constructor_like. \
 //! with_evaluated_cache rebuilds through the same allocator from its immutable source: the kind \
 //! is the source's, and an Application keeps every other stored attribute of the source, which \
 //! equals the structural and kind-derived value for that kind (checked against recomputation in \
@@ -429,7 +431,9 @@ pub struct SymbolAttributes {
     pub(crate) cell_collection_instance: bool,
 }
 
-/// Every field of [`SymbolAttributes`], all visible inside the crate: the one way to build
+/// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
+/// states: it is read from another sort's cell collection), all visible inside the crate: the
+/// one way to build
 /// attributes from a declaration with each field named (the internalizer,
 /// `definition::symbol_attributes`), and the declaration read back as written
 /// (`SymbolAttributes::declaration`, for tests and for a finding name's digest, which names
@@ -437,7 +441,7 @@ pub struct SymbolAttributes {
 ///
 /// The conversion into [`SymbolAttributes`] and `SymbolAttributes::declaration` name every field
 /// of both structs without `..`, so a new field of [`SymbolAttributes`] does not compile until it
-/// is added here.
+/// is added here, or named in both as one no declaration states.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SymbolDeclaration {
     pub(crate) symbol_type: SymbolType,
@@ -993,6 +997,9 @@ pub struct TermAttributes {
     pub evaluated: bool,
     /// See [`TermAttributes::value_claimed`]; set only by `Term::allocate`.
     value_claimed: bool,
+    /// The term is a normal form built of normal forms, so two different constructor-like
+    /// terms denote different values. Hereditary; an injection of a cell collection's instance
+    /// (`SymbolAttributes::cell_collection_instance`) is never one, nor any term above it.
     pub constructor_like: bool,
     pub concrete_after_normalization: bool,
     pub can_be_evaluated: bool,

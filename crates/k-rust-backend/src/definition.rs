@@ -5439,8 +5439,9 @@ fn symbol_attributes(
     } else {
         smtlib.map(SmtType::Lib)
     };
-    // Every field is named, so a new field of `SymbolAttributes` does not compile here until
-    // the internalizer decides it from the declaration.
+    // Every field is named, so a new declared field of `SymbolAttributes` does not compile here
+    // until the internalizer decides it from the declaration (`cell_collection_instance` is not
+    // declared: `attach_cell_collections` sets it).
     Ok(SymbolDeclaration {
         symbol_type,
         declared_constructor: attributes.has(KoreAttribute::Constructor),

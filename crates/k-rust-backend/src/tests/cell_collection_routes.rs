@@ -190,8 +190,16 @@ fn the_truth_of_a_ground_kept_injection_against_its_collection_is_withheld() {
     for (left, right) in [(&kept, &map), (&nested_kept, &nested_map)] {
         assert_eq!(truth(left, right), Truth::Unknown, "{left:?} = {right:?}");
         assert_eq!(truth(right, left), Truth::Unknown, "{right:?} = {left:?}");
-        assert_ne!(simplified(&definition, left, right), Predicate::False);
-        assert_ne!(simplified(&definition, right, left), Predicate::False);
+        // Undecided: neither refuted nor, with no stated key, established.
+        for simplified in [
+            simplified(&definition, left, right),
+            simplified(&definition, right, left),
+        ] {
+            assert!(
+                !matches!(simplified, Predicate::False | Predicate::True),
+                "{simplified:?}"
+            );
+        }
     }
     for (left, right) in [(&map, &other_map), (&nested_map, &nested_other)] {
         assert_eq!(truth(left, right), Truth::False, "{left:?} = {right:?}");
