@@ -5,6 +5,7 @@
 # is kompile's definition.kore with the user `Source` paths made relative to the checkout
 # (test/relsource.py): ${kk} is written `krs/semantics/kore`.
 k_version = "7.1.337"
+# 2026-11-27: the encoded source is retired. Its path, SHA-256 and kompile argv record how the committed text was produced.
 source = "krs/semantics/kore/kore.k"
 source_sha256 = "3852b685007c2876e915d01bdf679e4dc660b9c688dc0d335d55e2bcbc73a71e"
 argv = [

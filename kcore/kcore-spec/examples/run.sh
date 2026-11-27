@@ -72,6 +72,7 @@ if on ref-fprio; then gen f2-examples/fprio.kompile.kore ref-fprio RefFprio --wf
 # `KK.encodable`'s conditions at kimp's text (User.KKEncSamples)
 if on ref-kimp; then gen f2-examples/ref-kimp.kore ref-kimp RefKimp --wf
   step gen/build.sh examples/ref-kimp User.SumSpec User.SumN User.SumSpecStmt User.SumSpecGen User.RunInstance User.SumSpecHolds User.SumSpecML User.SumSpecInstance User.KKEncSamples; fi
+# 2026-11-27: the catalogue deleted its encoded kore.k. This example reads the text committed in examples/ref-kk.
 # kore.k (krs/semantics/kore), read from K 7.1.337 kompile's KORE of it (test/kk-kompile.toml records
 # the command), with `--core`: `coreOK_defn`, its conjuncts each decided on its own and those that
 # read names on the names' codes, and from it `sound_hyp` and `complete_hyp`. With `--wf` one module
