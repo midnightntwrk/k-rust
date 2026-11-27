@@ -2684,8 +2684,9 @@ fn a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step() {
 /// so the conditional's value is the taken branch whatever the operand's value, and no run
 /// stops; at replaceat-empty-off-range the default-mode run still records `rest`, which its
 /// simplification of the operand took, though the taken branch holds under every reading
-/// (rest: recorded; a record the conclusion does not need, which claims no more than it
-/// would without it).
+/// (rest: recorded). That record is one the conclusion does not need, an open over-record
+/// pinned here as measured, not a ruling: a discarded operand at collection-member-order
+/// records nothing (`a_discarded_listing_is_no_step_at_collection_member_order`).
 #[test]
 fn a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read() {
     let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;

@@ -15114,8 +15114,8 @@ endmodule
 /// only vacuously, from a `requires` that holds such an application, even under
 /// `--allow-vacuous`. `replaceAtBytes` at a negative index whose end is an index is the open
 /// point bytes-negative-start (kk:t447-replaceat-memset-negative-start), default `no-value`: a
-/// default-mode proof takes it and proves `rpl-negative` and `vac-rpl`, and a strict one, which
-/// stops at the step, proves neither (moved, t447 no-value: recorded; they stayed undecided
+/// default-mode proof takes it and proves `rpl-negative` and `vac-rpl`, and a strict one leaves
+/// `rpl-negative` undecided (moved, t447 no-value: recorded; they stayed undecided
 /// while the parameter was undecided, and before that because the application was refused as
 /// unsupported while the entry had no registry row). `L[I <- V]` past the end,
 /// `range`, `updateList` past the end and

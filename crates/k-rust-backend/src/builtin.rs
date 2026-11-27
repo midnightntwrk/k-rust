@@ -2567,13 +2567,18 @@ fn answered_at_open_point(
 ) -> HookResult<BuiltinResult> {
     let unknown = || {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-            detail: format!("the application is at the open point {point}, read by no reading"),
+            detail: format!(
+                "the application is at the open point {point}, whose value no reading taken \
+                 here gives"
+            ),
             defined: false,
         })
     };
     match crate::open_point::answer_readings(point, readings) {
         crate::open_point::Answer::Read => Ok(outcome().unwrap_or_else(|| {
-            // Under an Explore assignment the reading it gives computes nothing here.
+            // The reading taken computes nothing here: a default `rest`, which names no value
+            // (replaceat-empty-off-range), or an Explore assignment's reading, which is a gap
+            // of the run.
             crate::open_point::note_unanswered(point);
             unknown()
         })),

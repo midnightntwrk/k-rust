@@ -253,8 +253,10 @@ pub fn is_known_row(name: &str) -> bool {
 pub enum Disposition {
     /// krust answers the row's point as its decided reading (or its policy's pick); at a row
     /// whose default is `rest`, which names no value, it concludes only what holds under every
-    /// interpretation, taking no reading; at an undecided row, it takes no reading there in any
-    /// mode.
+    /// interpretation, recording `rest` where a step reads the point
+    /// (replaceat-empty-off-range) and nothing where no step does
+    /// (function-application-without-equation); at an undecided row, it takes no reading there
+    /// in any mode.
     Follows,
     /// krust refuses the step at the row's point, and the refusal names the row
     /// ([`refusal_rows`]).
