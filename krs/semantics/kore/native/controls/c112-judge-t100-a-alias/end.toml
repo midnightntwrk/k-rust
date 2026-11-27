@@ -30,10 +30,13 @@ c(6) is final (kk:t06-final-configuration).
 The end: the finals pattern c(\dv{N}("6")), in the value's one spelling, Int2String's
 (domains.md:1822-1823). No unsettled entry bears.
 Expanded before the errata are found, the axiom would read \not(\and(plus(X0, X1), c(mul(2, 3)))):
-c's argument is no variable, so it is not of (a)'s form and would stay, a sentence of the theory
-applying mul, which kk:t193-hook-eq-user's point leaves unread; kore.k would answer
-unsupported("KK-WAVE0-S2-HOOK-EQ") at go's right side. This control tells the filter first from
-expansion first.
+c's argument is no variable, so it is not of (a)'s form and would stay (t100 (4): a sentence of
+another form stays in the theory). With the unit law at K = c(6), plus(c(6), .E) is c(6), one
+element, while the sentence says that no plus-term shares an element with c(6): by t100 (3)'s
+principle that theory has no model. kore.k reads no such contradiction; it would meet the stayed
+sentence as one applying mul that it does not read, and answer the interim
+unsupported("KK-WAVE0-S2-HOOK-EQ") at go's right side. Either way the end is not {c(6)}: this
+control tells the filter first from expansion first.
 '''
 
 [[end]]
