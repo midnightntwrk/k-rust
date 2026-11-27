@@ -696,9 +696,11 @@ pub struct BlockedRow {
 
 /// The rows no disposition fits yet ([`BlockedRow`]).
 pub const BLOCKED: &[BlockedRow] = &[
+    // On main overload-equal was taken silently; most sites now read the row, three still
+    // separate or decompose a ruled family's production without a reading.
     BlockedRow {
         row: "overload-uncovered-arguments",
-        problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
+        problem: "overload-equal, unrecorded at three sites: for an overload family of constructor productions (a family with a function production is outside the row), OverloadGraph::family classifies it at load as closed under meets or not (SymbolAttributes::overload_family), and every separation or decomposition by roots asks open_point::separates_overloaded (a meet-closed family reads overload-equal and records OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS, one that is not separates nothing and names the point, a strict scope stops) in the matcher's and the unifier's root refutations, the unifier's and simplify::decompose_free_application's same-application decomposition, Term::apart_with, predicate_truth (Term::constructor_like_terms_separate), KEQUAL and the rule index; still unread: (i) the matcher's own same-symbol decomposition of an overloaded production, which refutes it at different uncovered arguments (injectivity); (ii) the overload sort lowering, Matcher::lower_normalized_overload_to_sort and may_be_injected_from, which refute an overloaded application as an injection from a sort below its lesser overloads'; (iii) the instance-normal scan's syntactic unification test (instance_normal.rs, separated(compare_roots(..))), which separates a fixed overloaded root from another fixed root and so can exclude an equation and mint a token",
     },
     // Pre-existing behaviour found on main: the default is taken but recorded nowhere, the
     // silent-decision defect, so no disposition fits.

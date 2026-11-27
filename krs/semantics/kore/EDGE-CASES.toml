@@ -379,11 +379,11 @@ trigger = "The encoder reading Bytes values and kore.k gaining BYTES.memset with
 
 [[edge]]
 id = "t451-collection-member-order"
-subject = "The member Set:choice and Map:choice give at a collection of two or more, the order of Set2List, keys_list and values, and whether values lists a value two keys share once or once per key, as choice(SetItem(1) SetItem(2)), Set2List(SetItem(1) SetItem(2)) and values((1 |-> 5) (2 |-> 5)): the text states membership, the stability of choice per collection, Set2List's set and its equality at equal sets, and names no order and no count."
+subject = "The member Set:choice and Map:choice give at a collection of two or more and the order of Set2List, keys_list and values, as choice(SetItem(1) SetItem(2)) and Set2List(SetItem(1) SetItem(2)): the text states membership, the stability of choice per collection, Set2List's set and its equality at equal sets, and one entry per key in keys_list and values (values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5); values-once and values-per-key struck 2026-11-28), and names no order."
 found = "k-rust-a8 and KCore's request, ticket T451 (2026-11-26): kk:t206-collection-order-choice's open points (3) and (5) carved into an entry of their own, so that each open point carries one default"
 ruling = "kk:t451-collection-member-order"
 reason = "A declaration entry with no K text of its own. A text applying one of the five hooks is refused by the encoder: SET.choice, MAP.choice, SET.set2list, MAP.keys_list and MAP.values are outside its hook list (tools/korek.py:182-187, refused at 368)."
-trigger = "The encoder listing the five hooks and kore.k gaining them with an end at a collection of two or more (a refusal naming the open point in strict mode); then an unsettled case at Set2List(SetItem(1) SetItem(2)) and values((1 |-> 5) (2 |-> 5)), whose readings least-first (ListItem(1) ListItem(2)), greatest-first (ListItem(2) ListItem(1)), values-per-key (ListItem(5) ListItem(5)) and values-once (ListItem(5)) give different ends, value-order and rest being compared as reading:value-order and reading:rest, their answers prose."
+trigger = "The encoder listing the five hooks and kore.k gaining them with an end at a collection of two or more (a refusal naming the open point in strict mode); then an unsettled case at Set2List(SetItem(1) SetItem(2)), whose readings least-first (ListItem(1) ListItem(2)) and greatest-first (ListItem(2) ListItem(1)) give different ends, and a settled one at values((1 |-> 5) (2 |-> 5)) (ListItem(5) ListItem(5)), value-order and rest being compared as reading:value-order and reading:rest, their answers prose."
 
 [[edge]]
 id = "t452-int-bitwise-twos-complement"

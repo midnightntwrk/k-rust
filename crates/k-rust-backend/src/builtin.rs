@@ -3588,7 +3588,12 @@ fn evaluate_equality_by_roots(
     while let Some((left, right)) = pending.pop() {
         if left.attributes().constructor_like && right.attributes().constructor_like {
             if left != right {
-                return Some(false);
+                // Different values, except where they differ only through an overloaded
+                // production at uncovered arguments (kk:t407-overload-uncovered).
+                if left.constructor_like_terms_separate(&right) {
+                    return Some(false);
+                }
+                undecided = true;
             }
             continue;
         }
@@ -3597,6 +3602,13 @@ fn evaluate_equality_by_roots(
                 || right_root.root() == FixedRoot::FreeConstructor)
         {
             match compare_roots(left_root, right_root) {
+                // Separating, or decomposing, an overloaded production at uncovered arguments
+                // is `overload-equal`'s, made only where its family's reading separates.
+                RootComparison::Distinct(_) | RootComparison::SameApplication(_)
+                    if left != right && !crate::open_point::separates_overloaded(&left, &right) =>
+                {
+                    undecided = true;
+                }
                 RootComparison::Distinct(_) | RootComparison::ArityMismatch => return Some(false),
                 // Two applications of one free symbol are equal exactly when their arguments
                 // are.
