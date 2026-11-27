@@ -1166,7 +1166,7 @@ impl fmt::Display for StartRefusal {
 /// writes.
 const MAP_CONCAT: &str = "Lbl'Unds'Map'Unds'";
 /// The KORE symbol of one binding of the configuration map, which `top_cell_initializer` writes.
-const MAP_ELEMENT: &str = "Lbl'UndsPipe'-'-GT-Unds'";
+pub(super) const MAP_ELEMENT: &str = "Lbl'UndsPipe'-'-GT-Unds'";
 /// The hook of the map lookup an initializer applies to read a configuration variable.
 const MAP_LOOKUP_HOOK: &str = "MAP.lookup";
 
@@ -1383,7 +1383,7 @@ fn configuration_key_name(key: &Pattern) -> Option<&KoreString> {
 
 /// The head symbol of the equation `axiom`, if it is one (`\implies(premise, \equals(f(..),
 /// right))`), with its arguments, premise and right side.
-fn equation_parts(axiom: &Pattern) -> Option<(&Symbol, &[Pattern], &Pattern, &Pattern)> {
+pub(super) fn equation_parts(axiom: &Pattern) -> Option<(&Symbol, &[Pattern], &Pattern, &Pattern)> {
     let Pattern::Implies {
         left: premise,
         right: conclusion,

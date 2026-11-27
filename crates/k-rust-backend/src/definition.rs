@@ -4171,15 +4171,7 @@ impl BackendDefinition {
         pattern: &'a kore::Pattern,
         sort_variables: &'a [Name],
     ) -> Result<Admitted<'a>, DefinitionError> {
-        crate::verify::verify_standalone(
-            &self.main_module,
-            pattern,
-            &self.sorts,
-            &self.symbols,
-            &self.aliases,
-            sort_variables,
-        )
-        .map_err(DefinitionError::Verification)?;
+        self.standalone_pattern_sort(pattern, sort_variables)?;
         Ok(Admitted {
             definition: self,
             pattern,
@@ -4188,6 +4180,26 @@ impl BackendDefinition {
             literals: None,
             match_target: false,
         })
+    }
+
+    /// The sort of a standalone KORE pattern under `sort_variables`, verified as
+    /// [`Self::verify_standalone_pattern`] verifies it: the sort its head's declaration, or its
+    /// domain value's or variable's written sort, gives it in this definition's main module.
+    pub fn standalone_pattern_sort(
+        &self,
+        pattern: &kore::Pattern,
+        sort_variables: &[Name],
+    ) -> Result<kore::Sort, DefinitionError> {
+        crate::verify::verify_standalone(
+            &self.main_module,
+            pattern,
+            &self.sorts,
+            &self.symbols,
+            &self.aliases,
+            sort_variables,
+        )
+        .map(|sort| crate::externalize::sort(&sort))
+        .map_err(DefinitionError::Verification)
     }
 
     /// Admit a KORE pattern to internalization under `sort_variables` without standalone
