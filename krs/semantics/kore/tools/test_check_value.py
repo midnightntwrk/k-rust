@@ -2,7 +2,9 @@
 """Tests of check.py's rules on a [[reading]]'s value (SCHEMA.md 2.4, "A reading's value";
 k-rust-a8, READVALUE): python3 tools/test_check_value.py.
 
-`value` is one of a closed set of four, a schema fault otherwise (schema_faults). Every reading of an
+`value` is one of a closed set of four, a schema fault otherwise (schema_faults); at an entry of
+several points it is a table keyed by exactly the reading's points, each value one of the four
+(value_form_faults; k-rust-a8, Q1). Every reading of an
 entry a registry row names carries it, the row paired by its `entry` as a [default] is, decided or
 not: an entry none of whose readings has it is pending (value_pending), reported and not a fault;
 one some of whose readings have it and others not is a registry fault (reading_value_faults). Which
@@ -82,6 +84,85 @@ class Form(unittest.TestCase):
     def test_no_value_is_no_schema_fault(self):
         # the requirement is the registry rule's, not the schema's
         self.assertEqual(value_faults(entry(reading('first'), reading('second'))), [])
+
+
+class Table(unittest.TestCase):
+    """At an entry of several points a reading's value is a table keyed by exactly its points
+    (value_form_faults; k-rust-a8, Q1); at an entry of one point it is the plain string."""
+
+    def test_keys_equal_points(self):
+        e = entry(reading('first', {'zero': 'some', 'nan': 'some-or-none'}, ['zero', 'nan']),
+                  reading('second', {'zero': 'none'}, ['zero']))
+        self.assertEqual(value_faults(e), [])
+
+    def test_each_of_the_four_in_a_table(self):
+        for v in check.READING_VALUES:
+            with self.subTest(value=v):
+                e = entry(reading('first', {'zero': v}, ['zero']), reading('second', {'zero': v}, ['zero']))
+                self.assertEqual(value_faults(e), [])
+
+    def test_a_missing_key(self):
+        e = entry(reading('first', {'zero': 'some'}, ['zero', 'nan']),
+                  reading('second', {'zero': 'some'}, ['zero']))
+        faults = value_faults(e)
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn('reading[0].value has no key for nan', faults[0])
+
+    def test_an_extra_key(self):
+        e = entry(reading('first', {'zero': 'some', 'nan': 'some'}, ['zero']),
+                  reading('second', {'zero': 'some'}, ['zero']))
+        faults = value_faults(e)
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn('reading[0].value has a key nan', faults[0])
+
+    def test_a_missing_and_an_extra_key(self):
+        e = entry(reading('first', {'zero': 'some', 'inf': 'some'}, ['zero', 'nan']),
+                  reading('second', {'zero': 'some'}, ['zero']))
+        self.assertEqual(len(value_faults(e)), 2)
+
+    def test_a_value_outside_the_four_in_a_table(self):
+        e = entry(reading('first', {'zero': 'maybe'}, ['zero']), reading('second', {'zero': 'some'}, ['zero']))
+        faults = value_faults(e)
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn("reading[0].value.zero 'maybe' is not one of", faults[0])
+
+    def test_a_plain_string_at_an_entry_of_several_points(self):
+        e = entry(reading('first', 'some', ['zero']), reading('second', {'zero': 'some'}, ['zero']))
+        faults = value_faults(e)
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn('reading[0].value', faults[0])
+        self.assertIn('no table at an entry of several points', faults[0])
+
+    def test_a_plain_string_at_a_reading_of_one_point_of_several(self):
+        # the form is the entry's: a reading of one point at an entry of several still writes a table
+        e = entry(reading('first', {'zero': 'some', 'nan': 'some'}, ['zero', 'nan']),
+                  reading('second', 'some', ['nan']))
+        faults = value_faults(e)
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn('reading[1].value', faults[0])
+
+    def test_a_table_at_an_entry_of_one_point(self):
+        e = entry(reading('first', {'zero': 'some'}), reading('second', 'some'))
+        faults = value_faults(e)
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn('reading[0].value is a table at an entry of one point', faults[0])
+
+    def test_a_reading_of_no_point_at_an_entry_of_several(self):
+        # Q1 read literally: a reading with no points has no key, so only the empty table is of its
+        # form; a key is extra and a plain string is no table (an edge no entry meets yet)
+        base = reading('first', {'zero': 'some'}, ['zero'])
+        self.assertEqual(value_faults(entry(base, reading('second', {}))), [])
+        self.assertEqual(len(value_faults(entry(base, reading('second', {'zero': 'some'})))), 1)
+        self.assertEqual(len(value_faults(entry(base, reading('second', 'some')))), 1)
+
+    def test_a_table_moves_the_ruling_hash_and_leaves_the_answer_hash(self):
+        a = entry(reading('first', {'zero': 'some'}, ['zero']), reading('second', {'zero': 'none'}, ['zero']))
+        b = entry(reading('first', {'zero': 'some'}, ['zero']),
+                  reading('second', {'zero': 'some-or-none'}, ['zero']))
+        c = entry(reading('first', None, ['zero']), reading('second', None, ['zero']))
+        self.assertNotEqual(check.ruling_hash(a), check.ruling_hash(b))
+        self.assertNotEqual(check.ruling_hash(a), check.ruling_hash(c))
+        self.assertEqual(check.answer_hash(a), check.answer_hash(c))
 
 
 class Required(unittest.TestCase):

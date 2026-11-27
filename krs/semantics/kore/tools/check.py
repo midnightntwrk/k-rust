@@ -217,7 +217,9 @@ READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'co
                 'kore', 'value'}
 # a [[reading]]'s value (SCHEMA.md 2.4, "A reading's value"; k-rust-a8, READVALUE): the reading's own
 # claim on whether the application its point is about has a value, judged by hand and read as
-# written, one of this closed set. Every reading of an entry a registry row names carries it
+# written, one of this closed set; at an entry of several points a table keyed by exactly the
+# reading's points, each value one of the set (value_form_faults; k-rust-a8, Q1). Every reading of an
+# entry a registry row names carries it
 # (reading_value_faults); an entry none of whose readings carries it is reported pending
 # (value_pending) until every such entry does
 VALUE = 'value'
@@ -549,8 +551,7 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
                 out.append(f'reading[{i}] needs one answer: finals, or answer in prose')
             if not is_text(r.get('consequence')):
                 out.append(f'reading[{i}] needs a consequence')
-            if VALUE in r and r[VALUE] not in READING_VALUES:
-                out.append(f'reading[{i}].{VALUE} {r[VALUE]!r} is not one of {", ".join(READING_VALUES)}')
+            out += value_form_faults(entry, i, r)
         if kind == 'case':
             interp = ruling.get('interpreter')
             if interp not in ('outside', REFUSED, UNSUPPORTED) and interp not in names:
@@ -1083,6 +1084,40 @@ def readings_without_value(entry):
     readings = entry.get('reading')
     return [i for i, r in enumerate(readings if isinstance(readings, list) else [])
             if not isinstance(r, dict) or VALUE not in r]
+
+
+def value_form_faults(entry, i, r):
+    """The faults of the form of reading i's value (SCHEMA.md 2.4, "A reading's value"): at an entry
+    of one point one of the four; at an entry of several points a table whose keys are exactly the
+    reading's points (none where it has none), each value one of the four. Which value a reading
+    claims is judged by hand, and no rule here judges it."""
+    if VALUE not in r:
+        return []
+    value = r[VALUE]
+    where = f'reading[{i}].{VALUE}'
+    if not several_points(entry):
+        if isinstance(value, dict):
+            return [f'{where} is a table at an entry of one point, whose value is one of '
+                    f'{", ".join(READING_VALUES)}']
+        if value not in READING_VALUES:
+            return [f'{where} {value!r} is not one of {", ".join(READING_VALUES)}']
+        return []
+    if not isinstance(value, dict):
+        return [f'{where} {value!r} is no table at an entry of several points, whose value is a table '
+                f'keyed by the reading\'s {POINTS}']
+    points = r.get(POINTS, [])
+    points = set(points) if is_texts(points) else set()
+    out = []
+    missing = sorted(points - set(value))
+    extra = sorted(set(value) - points)
+    if missing:
+        out.append(f'{where} has no key for {", ".join(missing)}, a point of the reading\'s {POINTS}')
+    if extra:
+        out.append(f'{where} has a key {", ".join(extra)}, which the reading\'s {POINTS} does not name')
+    for p in sorted(set(value) & points):
+        if value[p] not in READING_VALUES:
+            out.append(f'{where}.{p} {value[p]!r} is not one of {", ".join(READING_VALUES)}')
+    return out
 
 
 def value_pending(entry, rows):
