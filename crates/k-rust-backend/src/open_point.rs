@@ -343,8 +343,10 @@ pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading = ParameterReading
 /// one value at every argument) that the registry's default `unique-output` states. krust takes
 /// it because it is the weakest reading, common to every other, and the load records it for every
 /// injective symbol not otherwise known to have exactly one value
-/// (`definition::load_readings`). Beside a function role krust reads `injective{}()` as
-/// injectivity as well (`term::SymbolAttributes::head_role`), which this record does not name.
+/// (`definition::load_readings`). Beside a function role krust does not read `injective{}()` as
+/// injectivity either (`term::SymbolAttributes::head_role`): that is the alternative
+/// `injectivity-axiom`, so no application of a declared function is decomposed or refuted by
+/// its arguments on the attribute (orchestrator ruling 2026-11-27).
 pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
     parameter: OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter,
     reading: "attribute-only",

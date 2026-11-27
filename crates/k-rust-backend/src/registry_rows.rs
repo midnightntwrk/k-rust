@@ -446,6 +446,21 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "follows",
         "builtin::bytes reads description and records it (OpenPoint::REPLACEAT_END_BOUND)",
     ),
+    row(
+        "total-attribute-meaning",
+        "weaker",
+        "a symbol with total{}() and no function{}() is plain (term.rs SymbolType::Plain): states-nothing, weaker than the default at-least-one, recorded by definition.rs load_readings (open_point::TOTAL_ALONE_STATES_NOTHING)",
+    ),
+    row(
+        "injective-attribute-meaning",
+        "weaker",
+        "term.rs SymbolAttributes::head_role reads no injectivity and no one value from injective{}(): attribute-only, weaker than the default unique-output, recorded by load_readings (open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY); the unifier and matcher decompose only constructors and injections",
+    ),
+    row(
+        "anywhere-production-value",
+        "follows",
+        "BackendDefinition::irreducible_application_is_defined reads is-value, load_readings records it, and a strict run halts where a step rests on it (OpenPoint::ANYWHERE_PRODUCTION_VALUE)",
+    ),
     // The pending rows, in PENDING_ROWS' order.
     row(
         SUBSTR_OFF_RANGE,
