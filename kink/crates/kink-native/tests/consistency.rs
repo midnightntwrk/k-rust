@@ -636,8 +636,16 @@ const CONFLUENCE_RS: &str = "05c6145fe95a1cce575863e7565cd211fc9ca1c60f1c1561723
 /// `SortReach` edges, and the documentation reads the claims' model with `R ∪ W`; `taintable` is
 /// unchanged. fz26 phase-8 FZ-EMPTYJOIN-CLAIMS: 13672570 -> f436f6fa, documentation only: the
 /// claims' model starts from a model with nonempty carriers, so a pair over a sort with no normal
-/// form seeds like any other.
-const CLOSURE_RS: &str = "f436f6fa0939bbd9153888df29cc03849ed9659d842d97351e58946d3c3d2fb1";
+/// form seeds like any other. KPLAIN (plain symbols): f436f6fa -> ef570c1c: `taintable` gains a
+/// `HeadRole::Plain` arm that answers as `Uninterpreted` does, taintable when the symbol has no
+/// hook; a plain symbol with a hook is refused at load unless it is `anywhere`, which makes it an
+/// equation head, so every Plain head has no hook and is taintable. The symbols that are Plain
+/// now (`total` alone, before Total) had the roles `Function { declared: false, .. }` or
+/// `Uninterpreted`, which answered the same, so taint is the same or greater and kink can only
+/// refuse more. The test-only revision-two reader (`revision_two_reading`, under the switch
+/// `collapse_every_total`) reads `is_total_function()`, reached only under `HeadRole::Function`,
+/// where it equals the old comparison, so its answer is unchanged. Beside them an import.
+const CLOSURE_RS: &str = "ef570c1c7abf84a7bfeda41aec0eed386856737b9afde73d6a021d711742ee3b";
 
 /// A re-pin that changes the premise text or the check's driver needs the consistency check
 /// (and its probe head) read again against it.
