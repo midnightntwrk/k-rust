@@ -1264,7 +1264,7 @@ id = "t178-letter-taken"
 misunderstanding = "kk:t178-replaceat-end-bound's point (replaceAt with index + N equal to dest's length) is read by the #False sentence's letter, the length being no valid index (kk:t177-bytes-valid-index), so replaceAt has no value there; the registry's decided default is description, the value the description names (kcore/open-points.toml replaceat-end-bound). The edit is at the labelled rule t178-replaceat-end-bound (kore.k BYTESSLICE). native/controls/c303-bytesslice-t178-replaceat-end kills it: c(258, 2) under the default; {} under letter"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrString(D, 0, I) +String S)'''
+  find = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)'''
   replace = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, _, _) => h2None'''
 
 [[mutation]]
@@ -1272,7 +1272,7 @@ id = "t178-rest-taken"
 misunderstanding = "kk:t178-replaceat-end-bound's point is read by rest, one value or none left to each interpretation, so the run is not run to one end there (KK-WAVE0-S2-REPLACEAT-END); the registry's decided default is description. The edit is at the labelled rule t178-replaceat-end-bound (kore.k BYTESSLICE). native/controls/c303-bytesslice-t178-replaceat-end kills it: c(258, 2) under the default; the ticket under rest"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrString(D, 0, I) +String S)'''
+  find = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)'''
   replace = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, _, _) => h2Open(ticketReplaceAtEnd())'''
 
 [[mutation]]
@@ -1297,7 +1297,7 @@ misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt o
 
 [[mutation]]
 id = "t450-description-taken"
-misunderstanding = "kk:t450-memset-value-range's point (memset at a v outside -128..127, at a run the description names) is read by the description, each byte Int2Bytes(1, v, _), v modulo 256; the registry's decided default is letter, no value (kcore/open-points.toml memset-value-range). The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c306-bytesslice-t450-memset-value kills it: {} under the default; c(51200) under description"
+misunderstanding = "kk:t450-memset-value-range's point (memset at a v outside -128..127, at a run the description names) is read by the description, each byte Int2Bytes(1, v, _), v modulo 256; the registry's decided default is letter, no value (kcore/open-points.toml memset-value-range). The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c306-bytesslice-t450-memset-value kills it: {} under the default; under description the value is c(51200), the host's BYTES.memset inside its domain, which kore.k does not apply on its host krust, so the mutant answers KK-WAVE0-S2-MEMSET-HOST (BYTESSLICE increment 2)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2None'''

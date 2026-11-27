@@ -679,6 +679,13 @@ function = "ticketMemsetNegCount (msDom)"
 prose = "kk:t460-memset-negative-count's point (unsettled, no registry row; readings no-value and rest), at every index and v."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-MEMSET-HOST"
+family = "KK-WAVE0-S2"
+construct = "memsetBytes inside its domain: count >= 1, a run inside dest (its end at the length included, kk:t449-memset-end-bound), v within -128..127"
+function = "ticketMemsetHost (h2Value BYTES.memset at h2In)"
+prose = "K's text states the value there, dest with the run's bytes replaced by Int2Bytes(1, v, _) (domains.md:2158-2164), and kore.k, which imports BYTES (HOOK-PLAN.md 6.2 (c), increment 2), takes it from the host's BYTES.memset. krust, kore.k's host, does not evaluate BYTES.memset (e1's E4 inventory; its run halts at the application with no answer), so kore.k does not apply the hook and answers this ticket. A gap on the host's side, never a reason to compute the value in K. Every other point of memset is a rule of kore.k's own, decided before this one (t179, t447, t450, t459, t460, t478). Answered when krust evaluates BYTES.memset: the rule then applies memsetBytes, and control c307-bytesslice-memset-host's expectation waiver (FLOW.toml) goes."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-REPLACEAT-END"
 family = "KK-WAVE0-S2"
 construct = "replaceAtBytes at index + N equal to the length, under t178's rest"
