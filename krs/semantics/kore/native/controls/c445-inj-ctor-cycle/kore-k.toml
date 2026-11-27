@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c445-inj-ctor-cycle.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A, B and M, the injection inj with sortInjection{}(), a constant a of A and a
+#   constant c of B, each stated to denote one element, the subsort sentences of A < B, B < M and
+#   M < A, each with its attribute subsort{..}(), and one rewrite axiom r at B, inj{A,B}(a) => c. The
+#   start is c.
+#   The relation. The written pairs closed under transitivity
+#   (kk:t399-inj-coherence-convention [ruling.kore] (4); kk:t401-inj-ctor-distinct [ruling.kore] (4))
+#   give A < B, and B < M < A gives B below A.
+#   The scope. kk:t401-inj-ctor-distinct (1) holds at a pair S' < S only where S is not below or equal
+#   to S' ([ruling] (1); [ruling.kore] (4)), so at A < B it adds no sentence: c is not selected there,
+#   and no other sentence states that c and inj{A,B}(a) share no element.
+#   The end. Whether r applies at c rests on whether c's element is inj{A,B}(a)'s, a fact the text
+#   does not state (kk:t423-unstated-fact-conditional-end's kind), and the answer is the missing fact's,
+#   unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer, not a ruled end. A reader that took the
+#   relation at its written pairs only would see no pair B < A and take c and inj{A,B}(a) apart, and
+#   end at {c}.
+
+[inputs]
+DEF = { "$file" = "c445-inj-ctor-cycle.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C445-INJ-CTOR-CYCLE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
