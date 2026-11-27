@@ -35,46 +35,51 @@ mutual
   /-- The value the pattern denotes under σ, reading a constructor as building, a map pattern
   symbol by its hook and a collection pattern symbol by its operation; an alias is its subpattern's
   value. -/
-  def Term.instP (c : Semantics) (σ : Subst) : Term → Option GroundTerm
+  def Term.instPAt (c : Semantics) (rows : List CellCollection.Row) (σ : Subst) : Term → Option GroundTerm
     | .var i => σ.lookup i
     | .dv s lit => some (.dv s lit)
-    | .app f ps => (Term.instPList c σ ps).bind fun vs =>
+    | .app f ps => (Term.instPListAt c rows σ ps).bind fun vs =>
         if patternHooks.contains f then (hook f vs).join
         else if c.isCtor f then some (.ctor f vs)
-        else if c.isCollPat f then c.collVal f vs
+        else if c.isCollPat f then c.collVal f vs (CellCollection.valueSort c rows)
         else none
-    | .inj a b p => (Term.instP c σ p).map (injNormal a b)
-    | .as p _ => Term.instP c σ p
-  def Term.instPList (c : Semantics) (σ : Subst) : List Term → Option (List GroundTerm)
+    | .inj a b p => (Term.instPAt c rows σ p).map (CellCollection.inject c rows a b)
+    | .as p _ => Term.instPAt c rows σ p
+  def Term.instPListAt (c : Semantics) (rows : List CellCollection.Row) (σ : Subst) : List Term → Option (List GroundTerm)
     | [] => some []
-    | p :: ps => (Term.instP c σ p).bind fun v => (Term.instPList c σ ps).map (v :: ·)
+    | p :: ps => (Term.instPAt c rows σ p).bind fun v => (Term.instPListAt c rows σ ps).map (v :: ·)
 end
 
 mutual
-  /-- For each alias `p #as i`, the value σ gives `i` and `p`'s value (`Term.instP`). -/
-  def Term.aliasPairsP (c : Semantics) (σ : Subst) : Term → List (Option GroundTerm × Option GroundTerm)
+  /-- For each alias `p #as i`, the value σ gives `i` and `p`'s value (`Term.instPAt`). -/
+  def Term.aliasPairsPAt (c : Semantics) (rows : List CellCollection.Row) (σ : Subst) : Term → List (Option GroundTerm × Option GroundTerm)
     | .var _ => []
     | .dv _ _ => []
-    | .app _ ps => Term.aliasPairsPList c σ ps
-    | .inj _ _ p => Term.aliasPairsP c σ p
-    | .as p i => (σ.lookup i, Term.instP c σ p) :: Term.aliasPairsP c σ p
-  def Term.aliasPairsPList (c : Semantics) (σ : Subst) :
+    | .app _ ps => Term.aliasPairsPListAt c rows σ ps
+    | .inj _ _ p => Term.aliasPairsPAt c rows σ p
+    | .as p i => (σ.lookup i, Term.instPAt c rows σ p) :: Term.aliasPairsPAt c rows σ p
+  def Term.aliasPairsPListAt (c : Semantics) (rows : List CellCollection.Row) (σ : Subst) :
       List Term → List (Option GroundTerm × Option GroundTerm)
     | [] => []
-    | p :: ps => Term.aliasPairsP c σ p ++ Term.aliasPairsPList c σ ps
+    | p :: ps => Term.aliasPairsPAt c rows σ p ++ Term.aliasPairsPListAt c rows σ ps
 end
+
+abbrev Term.instPList (c : Semantics) := Term.instPListAt c []
+abbrev Term.instP (c : Semantics) := Term.instPAt c []
+abbrev Term.aliasPairsPList (c : Semantics) := Term.aliasPairsPListAt c []
+abbrev Term.aliasPairsP (c : Semantics) := Term.aliasPairsPAt c []
 
 mutual
   /-- The value read symbol by symbol, its aliases holding, is a match. -/
-  theorem PatVal.of_instP (σ : Subst) : ∀ (p : Term) {v : GroundTerm}, Term.instP c σ p = some v →
-      (Term.aliasPairsP c σ p).map Prod.fst = (Term.aliasPairsP c σ p).map Prod.snd →
-      PatVal c σ p v
+  theorem PatValAt.of_instP {rows : List CellCollection.Row} (σ : Subst) : ∀ (p : Term) {v : GroundTerm}, Term.instPAt c rows σ p = some v →
+      (Term.aliasPairsPAt c rows σ p).map Prod.fst = (Term.aliasPairsPAt c rows σ p).map Prod.snd →
+      PatValAt c rows σ p v
     | .var _, _, h, _ => .var h
     | .dv _ _, _, h, _ => by cases h; exact .dv
     | .app f ps, v, h, ha => by
-      simp only [Term.instP] at h
+      simp only [Term.instPAt] at h
       obtain ⟨vs, hvs, h⟩ := Option.bind_eq_some_iff.mp h
-      have hs := PatVals.of_instP σ ps hvs ha
+      have hs := PatValsAt.of_instP σ ps hvs ha
       by_cases hp : patternHooks.contains f = true
       · rw [if_pos hp] at h; exact .hook hp hs (Option.join_eq_some_iff.mp h)
       · rw [if_neg hp] at h
@@ -86,23 +91,31 @@ mutual
           · rw [if_neg hq] at h; cases h
     | .inj _ _ p, _, h, ha => by
       obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp h
-      exact .inj (PatVal.of_instP σ p hw ha)
+      exact .inj (PatValAt.of_instP σ p hw ha)
     | .as p i, _, h, ha => by
-      simp only [Term.aliasPairsP, List.map_cons, List.cons.injEq] at ha
-      exact .as (PatVal.of_instP σ p h ha.2) (ha.1.trans h)
-  theorem PatVals.of_instP (σ : Subst) : ∀ (ps : List Term) {vs : List GroundTerm},
-      Term.instPList c σ ps = some vs →
-      (Term.aliasPairsPList c σ ps).map Prod.fst = (Term.aliasPairsPList c σ ps).map Prod.snd →
-      PatVals c σ ps vs
+      simp only [Term.aliasPairsPAt, List.map_cons, List.cons.injEq] at ha
+      exact .as (PatValAt.of_instP σ p h ha.2) (ha.1.trans h)
+  theorem PatValsAt.of_instP {rows : List CellCollection.Row} (σ : Subst) : ∀ (ps : List Term) {vs : List GroundTerm},
+      Term.instPListAt c rows σ ps = some vs →
+      (Term.aliasPairsPListAt c rows σ ps).map Prod.fst = (Term.aliasPairsPListAt c rows σ ps).map Prod.snd →
+      PatValsAt c rows σ ps vs
     | [], _, h, _ => by cases h; exact .nil
     | p :: ps, _, h, ha => by
-      simp only [Term.instPList] at h
+      simp only [Term.instPListAt] at h
       obtain ⟨v, hv, h⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨vs', hvs', rfl⟩ := Option.map_eq_some_iff.mp h
-      simp only [Term.aliasPairsPList] at ha
+      simp only [Term.aliasPairsPListAt] at ha
       obtain ⟨h1, h2⟩ := pairs_eq_append ha
-      exact .cons (PatVal.of_instP σ p hv h1) (PatVals.of_instP σ ps hvs' h2)
+      exact .cons (PatValAt.of_instP σ p hv h1) (PatValsAt.of_instP σ ps hvs' h2)
 end
+
+theorem PatVal.of_instP (σ : Subst) (p : Term) {v : GroundTerm} (h : Term.instP c σ p = some v)
+    (ha : (Term.aliasPairsP c σ p).map Prod.fst = (Term.aliasPairsP c σ p).map Prod.snd) :
+    PatVal c σ p v := PatValAt.of_instP σ p h ha
+
+theorem PatVals.of_instP (σ : Subst) (ps : List Term) {vs : List GroundTerm} (h : Term.instPList c σ ps = some vs)
+    (ha : (Term.aliasPairsPList c σ ps).map Prod.fst = (Term.aliasPairsPList c σ ps).map Prod.snd) :
+    PatVals c σ ps vs := PatValsAt.of_instP σ ps h ha
 
 /-! ## The facts a step needs of the definition -/
 
