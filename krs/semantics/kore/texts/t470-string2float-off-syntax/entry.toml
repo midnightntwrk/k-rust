@@ -9,15 +9,23 @@ declaration = { source = "builtin-module", locator = "k-distribution/include/kfr
 kompile = "not-run"
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "hook-value"
+hook = "STRING.string2float"
+statement = '''At a string that is a string of Float's syntax under neither reading of kk:t90-float-literal-forms, String2Float has no value: String2Float("abc"), String2Float(""), String2Float(" 1.0"), String2Float("1,5"), String2Float("+NaN"), String2Float("1.0p24"), String2Float("inf") and String2Float("nan") denote nothing. "The String will be represented in the syntax of the `Float` sort" (domains.md:1799-1801) states the strings String2Float converts, these strings fall outside them, and there String2Float is "not defined" (14-15).'''
+points = [
+  { at = 'String2Float("abc"), String2Float(""), String2Float("1,5")', value = "no value" },
+  { at = 'String2Float(" 1.0"), String2Float("+NaN"), String2Float("1.0p24")', value = "no value" },
+  { at = 'String2Float("inf"), String2Float("nan")', value = "no value" },
+]
 reason = '''
 What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) The declaration. String2Float is declared function and not total (1815): at most one value at each string (manual:540-544), and no sentence asks for one at every string. The hook gives the production the operation as K's text states it, at every argument at which K's text states its value, and nothing else (kk:t405-hook-attribute A).
 (2) String2Float at a string of Float's syntax. "You can convert between a `String` and a `Float`. The String will be represented in the syntax of the `Float` sort" (1799-1801), with that syntax's details in the FLOAT section. The section's literals write values: a string of the first production writes its mantissa times 10 to its exponent, rounded to the nearest value of the format its suffix names; Infinity, after an optional sign, and NaN write those values of the suffix's format (kk:t90-float-literal-forms (2), (3)). The String of the conversion is the Float represented in that syntax, and what a string of it represents the FLOAT section fixes, the sort's hook giving each literal whose value K's text states that value (kk:t405-hook-attribute (D), reason (12)): so String2Float of a literal is the Float it denotes (kk:t471-float2string-spelling (2), (7)(b), which weighs the step; an analogy with String2Int is no reason for it, a8 2026-11-27). So, at a string that is a literal under both of t90's readings: String2Float("1.5") is 3/2 in binary64, String2Float("1.0f") is 1 in binary32, String2Float("-Infinity") is the negative infinity of binary64, and String2Float("NaN") is a NaN of binary64, which NaN being kk:t90-float-literal-forms (3)'s point, as is which zero String2Float("-0.0") is (kk:t290-float-literal-neg-zero). At a string in the syntax of one of t90's readings only, "+.5" (the prose's form) or "1e3" (the productions'), whether it is a string of Float's syntax is t90's point, and String2Float there follows it.
 (3) The round trip. 1801-1804 state that Float2String's string, converted back, "is guaranteed to return the original `Float`": a fact of String2Float at the strings Float2String gives (kk:t471-float2string-spelling's point), each of them in Float's syntax by the same sentence. It names no string outside that syntax.
-What the text does not determine.
-(4) The strings of the subject. "abc", "" and "1,5" hold no mantissa of either form; " 1.0" holds a space before it; "+NaN" signs NaN, which neither the third production nor the prose's form of ordinary values admits; "1.0p24" has a suffix p with no x, against both the productions' and the prose's pNxM; "inf" and "nan" are in lower case and neither is the token Infinity or NaN (kk:t90-float-literal-forms (1), (4)). So each is a string of Float's syntax under neither reading of t90. The sentence of 1799-1801 says in which syntax the strings it converts are, and names no Float at a string outside it; it writes no #False or #Bottom. K's text states the absence of a value in words where it means it: #False at a key missing from a Map (267-268) and at a zero divisor (1233-1234). STRING writes neither here, and K's general sentence on functions that are not total (14-16) names no input (kk:t405-hook-attribute (5)). So K's text says nothing at these strings: t405 B's third kind, as at String2Int off INT's syntax (kk:t466-string-int-conversions-off-syntax (5)). The sentence says which strings it covers; that is no statement that the others have no value.
-(5) So the point is open. The readings are named: no-value, the candidate no sentence states, the absence of a value at every string of Float's syntax under neither reading of t90; and rest, the choice each interpretation makes, a Float or none at each such string.
+Off the domain.
+(4) The strings of the subject. "abc", "" and "1,5" hold no mantissa of either form; " 1.0" holds a space before it; "+NaN" signs NaN, which neither the third production nor the prose's form of ordinary values admits; "1.0p24" has a suffix p with no x, against both the productions' and the prose's pNxM; "inf" and "nan" are in lower case and neither is the token Infinity or NaN (kk:t90-float-literal-forms (1), (4)). So each is a string of Float's syntax under neither reading of t90. The sentence states the strings of the conversion, "The String will be represented in the syntax of the `Float` sort" (1799-1801): that is a domain, and the eight strings fall outside it, under either reading of t90. No #False or #Bottom is written there; K's text states the absence of a value in words where it means it, #False at a key missing from a Map (267-268) and at a zero divisor (1233-1234), and STRING writes neither here (kk:t405-hook-attribute (5)). So the prelude's note on the functions that are not total is what speaks there. It says that they "are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined" (14-16), and the sentence after it says that an interpreter generated from the text "may crash" there (16-17). Where a sentence places an input outside a function's domain, by stating a domain the input falls outside, 14-15 say the function is "not defined" there, which reads as no value; a value at an undefined input contradicts "not defined". 16-17, "the behavior is undefined" and an interpreter generated from the text "may crash", loosen what an implementation must do: they promise no outcome, so they read as a value no more than as the application staying unevaluated, and they ground no reading of their own. So String2Float has no value at the eight strings, the one text reading of the point. The sentence is of the shape of String2Int's, "The String will be represented in the syntax of the `INT` module" (1820-1821), which kk:t466-string-int-conversions-off-syntax (5) rules a domain, settled on no value at strings outside it.
+(5) So the entry is settled: no value at every string of Float's syntax under neither reading of t90. The choice left to each interpretation, a Float or none at each such string, is no reading of the text there; it is only what a decision gives where readings disagree (a8, 2026-11-28). A value at such a string, which no sentence reads, is a probe. Strings of Float's syntax under one reading of t90 only stay t90's point, and the values at strings of Float's syntax are (2)'s.
 Coverage: read domains.md 1797-1816 (String and Float conversion, its three declarations), with the FLOAT section's literal sentences as kk:t90-float-literal-forms quotes them (1469-1497, 1541). Located by file name only (one search per name, 2026-11-27): String2Float and Float2String occur among the builtin files, docs/ and the tutorial in domains.md alone.'''
 
 [[ruling.basis]]
@@ -49,8 +57,16 @@ quote = "Semantically, it means that evaluation of that symbol will result in at
 
 [[ruling.basis]]
 source = "domains"
-locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
-quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1820-1823 (K 7.1.337)"
+quote = '''You can convert between a `String` and an `Int`. The String will be represented
+in the syntax of the `INT` module (i.e., a nonempty sequence of digits
+optionally prefixed by a sign). When converting from an `Int` to a `String`,
+the sign will not be present unless the integer is negative.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -63,14 +79,10 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1
 quote = '''* Compute the quotient `/Int` or modulus `%Int` of two integers using
   t-division, which rounds towards zero. Division by zero is `#False`.'''
 
-[[reading]]
-name = "no-value"
-statement = "String2Float has no value at a string that is a string of Float's syntax under neither reading of kk:t90-float-literal-forms. No sentence states it; it is the candidate that reads the description as holding of every value, so that none is left where it names none."
-answer = 'String2Float("abc"), String2Float(""), String2Float(" 1.0"), String2Float("1,5"), String2Float("+NaN"), String2Float("1.0p24"), String2Float("inf") and String2Float("nan") denote nothing; String2Float("1.5") is 3/2 in binary64.'
-consequence = "A rule whose right side applies String2Float at such a string gives no successor there."
+[[note]]
+implementation = "llvm"
+text = '''Measured (an observation, outside the reason; KCore's kkreg-meas batch, 2026-11-28, K 7.1.337): crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:55-78 and evidence-kkreg-batch.llvm.err:29-61, samples 21-29 of evidence-kkreg-hooks.k. LLVM gives a value at "1.0p24" (1, at precision 24 and exponent width 1), "1.0"+NUL+"abc" (1 in binary64), " 1.0" (1), and "+NaN" and "nan" (NaN), against the settled no value; at "abc", "", "1,5" and "inf" it aborts with "Can't convert to float", which the owner's ruling counts as no value. Its source reads a format from the string and hands the rest to mpfr_set_str (llvm-backend runtime/strings/strings.cpp:260-264, init_float2, 446-479; KCore's citation, not re-read). Haskell registers no STRING.string2float and is unmeasured.'''
 
-[[reading]]
-name = "rest"
-statement = "The text does not choose: at each string of Float's syntax under neither reading of kk:t90-float-literal-forms, each interpretation gives String2Float some Float or none. The text holds of these only what holds under every choice."
-answer = 'String2Float("abc"), String2Float(""), String2Float(" 1.0"), String2Float("1,5"), String2Float("+NaN"), String2Float("1.0p24"), String2Float("inf") and String2Float("nan") are what each interpretation gives: a Float or none. String2Float("1.5") is 3/2 in binary64.'
-consequence = "A consumer may compute String2Float only at strings of Float's syntax (which strings those are at t90's points being t90's); any value it computes at another string is one interpretation's."
+[[note]]
+implementation = "kcore"
+text = '''KCore's registry (release 7, kkreg-meas, 2026-11-28; row string2float-off-syntax, not yet in kcore/open-points.toml on this branch) departs from the text: kind = "depart", default rest, its text column no-value citing this entry.toml, its llvm column departing with mutant mpfr-read. At a settled entry a departure row stands with no [default] (SCHEMA.md 2.4, "A departure"). KCore's Lean keeps String2Float a library parameter whose value is the interpretation's at every string (Hooks.lean:22; Evaluation.lean:241-249).'''
