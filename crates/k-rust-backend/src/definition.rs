@@ -1164,11 +1164,18 @@ pub struct DischargeCounts {
 ///   states one value states its definedness too, so neither rests on what `total{}()` alone
 ///   means.
 /// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol declared
-///   `injective{}()` is not known to have at most one value: a constructor or a function has at
-///   most one value by its role (`injective` beside a function role krust may read as
-///   injectivity, `term::SymbolAttributes::head_role`), and a plain symbol by a written sentence
-///   stating one. Only a plain symbol with no such sentence remains, whose `injective{}()` krust
-///   reads as stating nothing, where the default `unique-output` would state one value.
+///   `injective{}()` is not known to have exactly one value at every argument
+///   (`term::SymbolAttributes::exactly_one_value`). The default `unique-output` reads
+///   `injective{}()` as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
+///   argument; krust's attribute-only states nothing. Exactly one value is known of a
+///   constructor (the built-in one-value reading of kk:t400-ctor-functional), of a symbol
+///   declared `functional{}()` or `function{}()` beside `total{}()`, and of a plain symbol a
+///   written sentence states one of (F1); for those the default adds nothing, so no answer
+///   depends on the reading. Every other injective symbol records it: a plain symbol with no
+///   such sentence, and a partial function, whose role gives at most one value but no
+///   definedness, which the default would state and attribute-only does not. Beside a function
+///   role krust also reads `injective{}()` as injectivity, which is the row's
+///   `injectivity-axiom` reading (`term::SymbolAttributes::head_role`), not recorded here.
 ///
 /// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
 /// and no run stops at it.
@@ -1193,7 +1200,7 @@ fn load_readings(
         readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
     }
     if symbols.values().any(|symbol| {
-        symbol.attributes.declaration().injective && !symbol.attributes.at_most_one_value()
+        symbol.attributes.declaration().injective && !symbol.attributes.exactly_one_value()
     }) {
         readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
     }
@@ -5287,8 +5294,10 @@ fn symbol_attributes(
     // (kk:t490 (6)): plain, under the same states-nothing reading of kk:t464. With
     // `injective{}()` alone it is plain too, with no injectivity and no one value: the reading
     // attribute-only of the row injective-attribute-meaning (kk:t493-injective-attribute-alone),
-    // weaker than its default unique-output (one value at every argument); the load records it
-    // (`load_readings`, `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
+    // weaker than its default unique-output (the functional pattern, exactly one value at every
+    // argument). The load records it for every injective symbol with no exactly-one-value fact,
+    // a partial function among them (`load_readings`,
+    // `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
     let evaluated_by_preprocessing = [
         KoreAttribute::Macro,
         KoreAttribute::MacroRec,

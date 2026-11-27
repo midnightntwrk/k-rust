@@ -7,7 +7,8 @@
 //!
 //! Two of them only withhold: `kk:t464-total-attribute-alone#states-nothing` and
 //! `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings krust takes of
-//! `total{}()` and `injective{}()` read alone. They are recorded and folded into default runs,
+//! `total{}()` read alone and of `injective{}()` on a symbol nothing else gives exactly one value
+//! (a partial function included). They are recorded and folded into default runs,
 //! and no run stops at them (orchestrator ruling 2026-11-27); the tests at the end cover them.
 //!
 //! The reading a step rests on is `kk:t491-anywhere-production-value#is-value`: an irreducible
@@ -601,6 +602,28 @@ fn an_attribute_read_alone_is_recorded_on_the_load_and_its_contrast_is_not() {
     );
     let contrast = run_from(&stated, "qt{}()", ReadingMode::Default);
     assert_eq!(contrast.readings(), [], "{contrast:#?}");
+}
+
+/// `kk:t493-injective-attribute-alone`'s default `unique-output` reads `injective{}()` as the
+/// functional pattern: exactly one value at every argument. The load records `attribute-only`
+/// wherever an injective symbol is not otherwise known to have exactly one value, so an injective
+/// partial function (`function{}()` without `total{}()`), which has at most one value but owes
+/// definedness, records it. `function{}()` beside `total{}()`, and `functional{}()`, give exactly
+/// one value, so beside either `injective{}()` records nothing. `t` is a total function in every
+/// row, so only `j` can record.
+#[test]
+fn an_injective_symbol_records_attribute_only_unless_it_has_exactly_one_value() {
+    let t = "function{}(), total{}()";
+    let partial = attribute_definition(t, "function{}(), injective{}()");
+    assert_eq!(partial.load_readings(), [ATTRIBUTE_ONLY]);
+    assert_eq!(
+        partial.load_readings().iter().map(id).collect::<Vec<_>>(),
+        ["kk:t493-injective-attribute-alone#attribute-only"]
+    );
+    let total = attribute_definition(t, "function{}(), total{}(), injective{}()");
+    assert_eq!(total.load_readings(), []);
+    let functional = attribute_definition(t, "functional{}(), injective{}()");
+    assert_eq!(functional.load_readings(), []);
 }
 
 /// The definedness question `\ceil(head(z))` in a strict request over `definition`.

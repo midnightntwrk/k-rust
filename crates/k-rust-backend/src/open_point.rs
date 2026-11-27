@@ -338,10 +338,13 @@ pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading = ParameterReading
     parameter: OpenPoint::TOTAL_ATTRIBUTE_MEANING.parameter,
     reading: "states-nothing",
 };
-/// kk:t493-injective-attribute-alone's reading `attribute-only`: `injective{}()` alone states
-/// nothing of a symbol's applications, neither one value nor injectivity. It is not the
-/// registry's default (`unique-output`); krust takes it because it is the weakest reading, common
-/// to every other.
+/// kk:t493-injective-attribute-alone's reading `attribute-only`: `injective{}()` states nothing
+/// of a symbol's applications, in particular not the functional pattern ∃y. σ(x̄) = y (exactly
+/// one value at every argument) that the registry's default `unique-output` states. krust takes
+/// it because it is the weakest reading, common to every other, and the load records it for every
+/// injective symbol not otherwise known to have exactly one value
+/// (`definition::load_readings`). Beside a function role krust reads `injective{}()` as
+/// injectivity as well (`term::SymbolAttributes::head_role`), which this record does not name.
 pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
     parameter: OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter,
     reading: "attribute-only",
