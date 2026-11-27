@@ -1117,11 +1117,17 @@ class BehindTicket(unittest.TestCase):
                     unmutated=record('kk:t91-one-point#third'),
                     baseline=self.baseline(behind('kk:t91-one-point#third')))
         self.assertEqual(p.status(first), 'uncovered(alternatives without a killed mutant: kk:t91-one-point#third)')
-        # a behind-ticket default is covered as any default is
+        # a behind-ticket default is covered as any default is, by killed alternatives
         p = Package([ONE], mutations=KILL_ALTERNATIVES[0], lock=KILL_ALTERNATIVES[1],
                     defaults=cite('kk:t91-one-point', 'one-meaning', first),
                     baseline=self.baseline(behind(first)))
         self.assertEqual(p.status(first), 'covered-by-default')
+        # but never through a recorded alternative
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
+                    defaults=cite('kk:t91-one-point', 'one-meaning', first),
+                    unmutated=record('kk:t91-one-point#third'), baseline=self.baseline(behind(first)))
+        self.assertEqual(p.status(first), 'uncovered(behind-ticket SLICE: KK-T; alternatives recorded, not killed, '
+                                          'at a default behind a ticket: kk:t91-one-point#third)')
 
     def test_row_faults(self):
         where = f'{self.ID}: behind-ticket row: '

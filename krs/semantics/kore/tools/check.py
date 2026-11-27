@@ -1907,12 +1907,17 @@ def reading_coverage(package, registry=None):
         """A default or policy pick whose conditions hold: covered-by-default where every alternative
         is killed, covered-with-recorded where some are recorded-no-mutation instead (a8), listed."""
         recorded = [r['id'] for r in alternatives if not r['killed'] and r['id'] in records]
+        if recorded and row['id'] in behind:
+            # a default behind a ticket is covered by killed alternatives alone, never through a
+            # record (a8, 2026-11-28)
+            return [f'alternatives recorded, not killed, at a default behind a ticket: {", ".join(recorded)}']
         row['status'] = COVERED_WITH_RECORDED if recorded else COVERED_BY_DEFAULT
         if recorded:
             row['recorded_alternatives'] = recorded
         if labels is not None:
             row['labels'] = labels
         row.update(extra)
+        return []
 
     for row in ids:
         why = []
@@ -1938,8 +1943,9 @@ def reading_coverage(package, registry=None):
                 if bare:
                     why.append(f'{PICK_WITHOUT_CONTROL}: {", ".join(bare)}')
             if not why:
-                covered(row, unpicked, policy['labels'], pick_controls=policy[CONTROLS][row['reading']])
-                continue
+                why = covered(row, unpicked, policy['labels'], pick_controls=policy[CONTROLS][row['reading']])
+                if not why:
+                    continue
         elif row['default']:
             alternatives = [r for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
                             and r is not row]
@@ -1951,8 +1957,9 @@ def reading_coverage(package, registry=None):
             if bare:
                 why.append(f'alternatives without a killed mutant: {", ".join(bare)}')
             if not why:
-                covered(row, alternatives, None)
-                continue
+                why = covered(row, alternatives, None)
+                if not why:
+                    continue
         elif row['killed']:
             row['status'] = f'{COVERED_BY_MUTANT}({", ".join(row["killed"])})'
             row['killers'] = {m: killed[m] for m in row['killed']}
