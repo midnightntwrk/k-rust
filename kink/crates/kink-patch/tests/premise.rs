@@ -408,12 +408,14 @@ const CELLS: &str = "PREMISE-CELLS";
 /// injection is kept. Claim removal keeps the prelude's claims for that insertion (checked in
 /// [`mutant_backend`]), so the premise meets the pair.
 ///
-/// What the premise needs there is that `=/=K`'s equation still agrees with the hook: the
-/// simplified `K1 =/=K K2` is the simplified `notBool (K1 ==K K2)`, here both left unevaluated,
-/// since `KEQUAL.eq` and `KEQUAL.ne` decline together. An undecided hook asserts nothing, so no
-/// claim kink-patch keeps is contradicted; kink-patch reads no `==K` value itself. The assertion
-/// that neither side is a Bool value only checks that the fixture reaches the withholding;
-/// kink relies on the agreement, not on the undecidedness. In contrast, `fresh(1)` against
+/// What the premise needs there is that `=/=K`'s equation is not contradicted by the hook. A
+/// hook that gives no value contradicts no equation, so it is enough that `KEQUAL.eq` and
+/// `KEQUAL.ne` decline together rather than one of them deciding: the assertions that neither
+/// simplified `==K` nor simplified `=/=K` is a Bool value show that. Once `KEQUAL.ne` declines,
+/// the simplifier is left to the equation, so the simplified `K1 =/=K K2` equalling the
+/// simplified `notBool (K1 ==K K2)` holds by construction; it is asserted only as a check of
+/// that. No claim kink-patch keeps is contradicted, and kink-patch reads no `==K` value itself
+/// (its `src/` names `==K` only in the catalogue's operator table). In contrast, `fresh(1)` against
 /// `fresh(2)` (both kept, one source) and against an Int item (sorts that share no value) are
 /// decided by the builtin, which a fresh value of a user sort meets everywhere else
 /// ([`kequal_pairs`]).
