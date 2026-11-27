@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c55-h3-lhs-bool.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BOOL.Bool"), a symbol g at (B) and constants yes and no, the
+#   one-value axioms of yes, no and every g-term, the apart axioms of each two of g-terms, yes and no,
+#   g's one-way axiom, and two rewrite axioms, both of no priority mark (50): g(\dv{B}("true")) => yes,
+#   written first, and g(\dv{B}("false")) => no. The start is g(\dv{B}("false")). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals. B is the two values true and false, distinct, each its literal's (t405 [ruling] (D);
+#   domains.md:1084, 1093-1094). By [ruling.kore] (3) each is one element and the two are apart:
+#   \not(\and(\dv{B}("true"), \dv{B}("false"))).
+#   The start: g of false, one element by g's one-value axiom.
+#   The step, at the start (kk:t02-step-successors [ruling.kore] (1) and (2)). The first rule's left side
+#   g(\dv{B}("true")) and the start differ in their argument, whose elements are apart, and g is one way,
+#   so no element of the start is in it: it does not apply. The second's left side g(\dv{B}("false"))
+#   denotes the start's element: it applies. Its result no is one element (t02 (3)), so the start steps
+#   to no and to no other. No g-term is no's element, so neither rule applies at no, and it is final
+#   (kk:t06-final-configuration).
+#   The end: the finals pattern no. No unsettled entry bears: the end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c55-h3-lhs-bool.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C55-H3-LHS-BOOL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblno\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
