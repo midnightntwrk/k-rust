@@ -912,8 +912,9 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
 /// The problems of a conformance run's `readings.tsv` (`scripts/conformance-ratchet.sh`):
 /// `<log>\t<parameter>\t<reading>` lines, one per distinct pair a krust run warned it took.
 /// Each line must have three fields, its parameter must be a registry row ([`PARAMETERS`]; a
-/// pending row is none, since it has no readings yet) and its reading one of that row's
-/// entry's readings. Empty lines are allowed; nothing else.
+/// pending row is none, since it has no readings yet) and its reading one that row records
+/// ([`Parameter::records`]): one of its entry's readings, or `rest` on a departure row. Empty
+/// lines are allowed; nothing else.
 pub fn readings_tsv_problems(text: &str) -> Vec<String> {
     let mut problems = Vec::new();
     for (index, line) in text.lines().enumerate() {
@@ -934,7 +935,7 @@ pub fn readings_tsv_problems(text: &str) -> Vec<String> {
                 "line {number}: {parameter} is a pending row, which no run reads"
             )),
             None => problems.push(format!("line {number}: {parameter} names no registry row")),
-            Some(named) if !named.readings.contains(reading) => problems.push(format!(
+            Some(named) if !named.records(reading) => problems.push(format!(
                 "line {number}: {reading} is no reading of {parameter} ({})",
                 named.entry
             )),

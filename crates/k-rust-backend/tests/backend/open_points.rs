@@ -3,9 +3,10 @@
 //! entry's `[[reading]]` names at its point (`krs/semantics/kore/texts/<dir>/entry.toml`); and no
 //! name is a catalogue id. The files are read as plain TOML.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use k_rust_backend::open_point::{Choice, PARAMETERS};
+use k_rust_backend::open_point::{Choice, Column, PARAMETERS, Parameter, RowKind};
 use k_rust_backend::registry_rows::{
     BLOCKED, DISPOSITIONS, DispositionProblem, PENDING_ROWS, disposition_problems,
 };
@@ -29,20 +30,165 @@ fn string<'a>(table: &'a toml::Table, key: &str) -> Option<&'a str> {
     })
 }
 
+/// A departure row's `columns`, each column its keys and their string values, in key order, so
+/// that the order the registry writes a column's keys in means nothing and a key only one side
+/// has is a difference.
+type Columns = Vec<BTreeMap<String, String>>;
+
 /// One registry row as the fields the mirror carries: entry, point, status, default, policy,
-/// picks. A row with no `point` is an entry of one point's, `None`.
-fn row(
-    entry: Option<&str>,
-    point: Option<&str>,
-    status: Option<&str>,
-    default: Option<&str>,
-    policy: Option<&str>,
-    picks: &[&str],
-) -> String {
-    format!(
-        "entry {entry:?}, point {point:?}, status {status:?}, default {default:?}, \
-         policy {policy:?}, picks {picks:?}"
-    )
+/// picks, kind and columns. A row with no `point` is an entry of one point's, `None`; a row
+/// with no `kind` and no `columns` is a choice among the entry's readings.
+#[derive(Debug, PartialEq)]
+struct Row<'a> {
+    entry: Option<&'a str>,
+    point: Option<&'a str>,
+    status: Option<&'a str>,
+    default: Option<&'a str>,
+    policy: Option<&'a str>,
+    picks: Vec<&'a str>,
+    kind: Option<&'a str>,
+    columns: Option<Columns>,
+}
+
+/// The row a `[[parameter]]` table of the registry states.
+fn registry_row(table: &toml::Table) -> Row<'_> {
+    let picks = table
+        .get("picks")
+        .map(|picks| {
+            picks
+                .as_array()
+                .expect("picks is an array")
+                .iter()
+                .map(|pick| pick.as_str().expect("a pick is a string"))
+                .collect()
+        })
+        .unwrap_or_default();
+    let columns = table.get("columns").map(|columns| {
+        columns
+            .as_array()
+            .expect("columns is an array")
+            .iter()
+            .map(|column| {
+                column
+                    .as_table()
+                    .expect("a column is a table")
+                    .iter()
+                    .map(|(key, value)| {
+                        let value = value
+                            .as_str()
+                            .unwrap_or_else(|| panic!("a column's {key} is a string: {value:?}"));
+                        (key.clone(), value.to_owned())
+                    })
+                    .collect()
+            })
+            .collect()
+    });
+    Row {
+        entry: string(table, "entry"),
+        point: string(table, "point"),
+        status: string(table, "status"),
+        default: string(table, "default"),
+        policy: string(table, "policy"),
+        picks,
+        kind: string(table, "kind"),
+        columns,
+    }
+}
+
+/// The row a mirrored parameter states, in the registry's terms.
+fn mirrored_row(parameter: &Parameter) -> Row<'static> {
+    let (status, default, policy, picks) = match &parameter.choice {
+        Choice::Default(default) => (Some("decided"), Some(*default), None, Vec::new()),
+        Choice::Policy { name, picks } => (Some("decided"), None, Some(*name), picks.to_vec()),
+        Choice::Undecided => (Some("undecided"), None, None, Vec::new()),
+    };
+    let (kind, columns) = match &parameter.kind {
+        RowKind::Choice => (None, None),
+        RowKind::Departure { columns } => {
+            let columns = columns
+                .iter()
+                .map(|column| {
+                    [
+                        ("source", Some(column.source)),
+                        ("outcome", Some(column.outcome)),
+                        ("relation", column.relation),
+                        ("evidence", column.evidence),
+                        ("mutant", column.mutant),
+                    ]
+                    .into_iter()
+                    .filter_map(|(key, value)| Some((key.to_owned(), value?.to_owned())))
+                    .collect()
+                })
+                .collect();
+            (Some("depart"), Some(columns))
+        }
+    };
+    Row {
+        entry: Some(parameter.entry),
+        point: parameter.point,
+        status,
+        default,
+        policy,
+        picks,
+        kind,
+        columns,
+    }
+}
+
+/// How `parameters` fails to mirror `registry`, a registry file's TOML, row by row and in
+/// order: every row the mirror lacks, every row only the mirror has, and every row whose
+/// fields differ; where none of those holds, a different order. Empty where it mirrors it.
+fn mirror_problems(registry: &toml::Table, parameters: &[Parameter]) -> Vec<String> {
+    let file: Vec<(&str, Row<'_>)> = registry
+        .get("parameter")
+        .map(|rows| rows.as_array().expect("[[parameter]] tables").as_slice())
+        .unwrap_or_default()
+        .iter()
+        .map(|table| {
+            let table = table.as_table().expect("a [[parameter]] table");
+            (
+                string(table, "name").expect("a row has a name"),
+                registry_row(table),
+            )
+        })
+        .collect();
+    let mirror: Vec<(&str, Row<'_>)> = parameters
+        .iter()
+        .map(|parameter| (parameter.name, mirrored_row(parameter)))
+        .collect();
+    fn find<'r, 'a>(rows: &'r [(&'a str, Row<'a>)], name: &str) -> Option<&'r Row<'a>> {
+        rows.iter()
+            .find(|(other, _)| *other == name)
+            .map(|(_, fields)| fields)
+    }
+    fn order<'a>(rows: &[(&'a str, Row<'a>)]) -> Vec<&'a str> {
+        rows.iter().map(|(name, _)| *name).collect()
+    }
+    let mut problems = Vec::new();
+    for (name, fields) in &file {
+        match find(&mirror, name) {
+            None => problems.push(format!("missing from PARAMETERS: {name} ({fields:?})")),
+            Some(ours) if ours != fields => {
+                problems.push(format!(
+                    "{name} differs: registry {fields:?}; PARAMETERS {ours:?}"
+                ));
+            }
+            Some(_) => {}
+        }
+    }
+    for (name, fields) in &mirror {
+        if find(&file, name).is_none() {
+            problems.push(format!("only in PARAMETERS: {name} ({fields:?})"));
+        }
+    }
+    if problems.is_empty() && order(&file) != order(&mirror) {
+        problems.push(format!(
+            "order differs: registry {:?}; PARAMETERS {:?}",
+            order(&file),
+            order(&mirror)
+        ));
+    }
+    problems
 }
 
 /// The readings of a catalogue entry at a point, as a set: at `None`, an entry of one point,
@@ -87,87 +233,7 @@ fn readings_at<'a>(
 #[test]
 fn the_parameters_mirror_kcores_registry() {
     let path = repository().join("kcore/open-points.toml");
-    let registry = read_toml(&path);
-    let file: Vec<(String, String)> = registry["parameter"]
-        .as_array()
-        .expect("[[parameter]] tables")
-        .iter()
-        .map(|table| {
-            let table = table.as_table().expect("a [[parameter]] table");
-            let picks = table
-                .get("picks")
-                .map(|picks| {
-                    picks
-                        .as_array()
-                        .expect("picks is an array")
-                        .iter()
-                        .map(|pick| pick.as_str().expect("a pick is a string"))
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default();
-            (
-                string(table, "name").expect("a row has a name").to_owned(),
-                row(
-                    string(table, "entry"),
-                    string(table, "point"),
-                    string(table, "status"),
-                    string(table, "default"),
-                    string(table, "policy"),
-                    &picks,
-                ),
-            )
-        })
-        .collect();
-    let mirror: Vec<(String, String)> = PARAMETERS
-        .iter()
-        .map(|parameter| {
-            let (entry, point) = (Some(parameter.entry), parameter.point);
-            let fields = match &parameter.choice {
-                Choice::Default(default) => {
-                    row(entry, point, Some("decided"), Some(default), None, &[])
-                }
-                Choice::Policy { name, picks } => {
-                    row(entry, point, Some("decided"), None, Some(name), picks)
-                }
-                Choice::Undecided => row(entry, point, Some("undecided"), None, None, &[]),
-            };
-            (parameter.name.to_owned(), fields)
-        })
-        .collect();
-    let find = |rows: &[(String, String)], name: &str| {
-        rows.iter()
-            .find(|(other, _)| other == name)
-            .map(|(_, fields)| fields.clone())
-    };
-    let mut problems = Vec::new();
-    for (name, fields) in &file {
-        match find(&mirror, name) {
-            None => problems.push(format!("missing from PARAMETERS: {name} ({fields})")),
-            Some(ours) if ours != *fields => {
-                problems.push(format!(
-                    "{name} differs: registry {fields}; PARAMETERS {ours}"
-                ));
-            }
-            Some(_) => {}
-        }
-    }
-    for (name, fields) in &mirror {
-        if find(&file, name).is_none() {
-            problems.push(format!("only in PARAMETERS: {name} ({fields})"));
-        }
-    }
-    let order = |rows: &[(String, String)]| {
-        rows.iter()
-            .map(|(name, _)| name.clone())
-            .collect::<Vec<_>>()
-    };
-    if problems.is_empty() && order(&file) != order(&mirror) {
-        problems.push(format!(
-            "order differs: registry {:?}; PARAMETERS {:?}",
-            order(&file),
-            order(&mirror)
-        ));
-    }
+    let problems = mirror_problems(&read_toml(&path), PARAMETERS);
     assert!(
         problems.is_empty(),
         "PARAMETERS does not mirror {}:\n{}",
@@ -176,11 +242,52 @@ fn the_parameters_mirror_kcores_registry() {
     );
 }
 
-/// Every decided default and every policy pick is one of the readings of the parameter's
-/// catalogue entry at its point ([`readings_at`]), and the mirror's readings are exactly those
-/// names, compared as sets, each once.
+/// How `parameter` fails to state the readings of `entry`, its catalogue entry's TOML: a
+/// reading mirrored twice, mirrored readings other than the entry's at its point
+/// ([`readings_at`]), and a default or policy pick that is none of them. On a departure row
+/// ([`RowKind::Departure`]) a default `rest` is the decision's reserved outcome, no reading of
+/// the entry, and needs none: the registry lets a departure name it where the text gives a
+/// value and the decision is rest. A row without `kind` has no such outcome, so there `rest` is
+/// a reading like any other and must be the entry's.
+fn reading_problems(parameter: &Parameter, entry: &toml::Table) -> Vec<String> {
+    let mut problems = Vec::new();
+    let readings = readings_at(entry, parameter.point);
+    let mirrored: std::collections::BTreeSet<&str> = parameter.readings.iter().copied().collect();
+    if mirrored.len() != parameter.readings.len() {
+        problems.push(format!(
+            "{}: a reading is mirrored twice in {:?}",
+            parameter.name, parameter.readings
+        ));
+    }
+    if mirrored != readings {
+        problems.push(format!(
+            "{}: the readings of {} at point {:?} are {readings:?}; PARAMETERS mirrors {mirrored:?}",
+            parameter.name, parameter.entry, parameter.point
+        ));
+    }
+    let departure = matches!(parameter.kind, RowKind::Departure { .. });
+    let chosen: Vec<&str> = match &parameter.choice {
+        Choice::Default("rest") if departure => Vec::new(),
+        Choice::Default(default) => vec![default],
+        Choice::Policy { picks, .. } => picks.to_vec(),
+        Choice::Undecided => Vec::new(),
+    };
+    for reading in chosen {
+        if !readings.contains(&reading) {
+            problems.push(format!(
+                "{}: {reading} is not one of {}'s readings {readings:?}",
+                parameter.name, parameter.entry
+            ));
+        }
+    }
+    problems
+}
+
+/// Every parameter's entry is in the catalogue and states the parameter's readings
+/// ([`reading_problems`]). A failure lists every parameter's problems, not only the first's.
 #[test]
 fn every_default_and_pick_is_a_reading_of_its_entry() {
+    let mut problems = Vec::new();
     for parameter in PARAMETERS {
         let directory = parameter
             .entry
@@ -190,42 +297,247 @@ fn every_default_and_pick_is_a_reading_of_its_entry() {
             .join("krs/semantics/kore/texts")
             .join(directory)
             .join("entry.toml");
-        assert!(
-            path.exists(),
-            "{}: {} is in the catalogue",
-            parameter.name,
-            parameter.entry
-        );
-        let entry = read_toml(&path);
-        let readings = readings_at(&entry, parameter.point);
-        let mirrored: std::collections::BTreeSet<&str> =
-            parameter.readings.iter().copied().collect();
-        assert_eq!(
-            mirrored.len(),
-            parameter.readings.len(),
-            "{}: a reading is mirrored twice in {:?}",
-            parameter.name,
-            parameter.readings
-        );
-        assert_eq!(
-            mirrored, readings,
-            "{}: the readings of {} at point {:?}",
-            parameter.name, parameter.entry, parameter.point
-        );
-        let chosen: Vec<&str> = match &parameter.choice {
-            Choice::Default(default) => vec![default],
-            Choice::Policy { picks, .. } => picks.to_vec(),
-            Choice::Undecided => Vec::new(),
-        };
-        for reading in chosen {
-            assert!(
-                readings.contains(&reading),
-                "{}: {reading} is not one of {}'s readings {readings:?}",
-                parameter.name,
-                parameter.entry
-            );
+        if !path.exists() {
+            problems.push(format!(
+                "{}: {} is not in the catalogue",
+                parameter.name, parameter.entry
+            ));
+            continue;
         }
+        problems.extend(reading_problems(parameter, &read_toml(&path)));
     }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// A registry of two rows, a choice and a departure whose default is `rest`, for the mirror's
+/// fixture tests ([`fixture_choice`], [`fixture_departure`]).
+const FIXTURE_REGISTRY: &str = r#"
+[[parameter]]
+name = "search-from-start"
+entry = "kk:t900-one-point"
+default = "from-start"
+reason = "A fixture."
+status = "decided"
+
+[[parameter]]
+name = "search-below-zero"
+entry = "kk:t901-two-points"
+point = "below-zero"
+default = "rest"
+reason = "A fixture."
+status = "decided"
+kind = "depart"
+columns = [
+  { source = "text", relation = "departs", outcome = "-1", mutant = "below-zero-not-found", evidence = "krs/semantics/kore/texts/t901-two-points/entry.toml" },
+  { source = "krust", outcome = "unmeasured" },
+]
+"#;
+
+const FIXTURE_COLUMNS: &[Column] = &[
+    Column {
+        source: "text",
+        outcome: "-1",
+        relation: Some("departs"),
+        evidence: Some("krs/semantics/kore/texts/t901-two-points/entry.toml"),
+        mutant: Some("below-zero-not-found"),
+    },
+    Column::unmeasured("krust"),
+];
+
+/// [`FIXTURE_REGISTRY`]'s choice row, mirrored.
+fn fixture_choice() -> Parameter {
+    Parameter {
+        name: "search-from-start",
+        entry: "kk:t900-one-point",
+        point: None,
+        readings: &["from-start", "no-value"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("from-start"),
+    }
+}
+
+/// [`FIXTURE_REGISTRY`]'s departure row, mirrored.
+fn fixture_departure() -> Parameter {
+    Parameter {
+        name: "search-below-zero",
+        entry: "kk:t901-two-points",
+        point: Some("below-zero"),
+        readings: &["bound-at-or-before"],
+        kind: RowKind::Departure {
+            columns: FIXTURE_COLUMNS,
+        },
+        choice: Choice::Default("rest"),
+    }
+}
+
+fn fixture_registry() -> toml::Table {
+    FIXTURE_REGISTRY.parse().expect("the fixture is TOML")
+}
+
+/// The contrast: a mirror of both rows, the departure's kind and columns included, has no
+/// problem, whatever order the registry writes a column's keys in.
+#[test]
+fn a_mirror_of_a_choice_and_a_departure_row_has_no_problem() {
+    assert_eq!(
+        mirror_problems(
+            &fixture_registry(),
+            &[fixture_choice(), fixture_departure()]
+        ),
+        Vec::<String>::new()
+    );
+}
+
+/// A registry row the mirror lacks is named as missing, and nothing else is reported.
+#[test]
+fn a_registry_row_the_mirror_lacks_is_missing() {
+    let problems = mirror_problems(&fixture_registry(), &[fixture_choice()]);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("missing from PARAMETERS: search-below-zero ("),
+        "{problems:?}"
+    );
+}
+
+/// A mirrored row the registry lacks is named as only in the mirror.
+#[test]
+fn a_mirrored_row_the_registry_lacks_is_only_in_the_mirror() {
+    let extra = Parameter {
+        name: "search-past-length",
+        ..fixture_choice()
+    };
+    let problems = mirror_problems(
+        &fixture_registry(),
+        &[fixture_choice(), fixture_departure(), extra],
+    );
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("only in PARAMETERS: search-past-length ("),
+        "{problems:?}"
+    );
+}
+
+/// A default that differs is a difference of the row, which names both defaults.
+#[test]
+fn a_differing_default_is_a_differing_row() {
+    let departure = Parameter {
+        choice: Choice::Default("bound-at-or-before"),
+        ..fixture_departure()
+    };
+    let problems = mirror_problems(&fixture_registry(), &[fixture_choice(), departure]);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("search-below-zero differs: registry ")
+            && problems[0].contains(r#"default: Some("rest")"#)
+            && problems[0].contains(r#"default: Some("bound-at-or-before")"#),
+        "{problems:?}"
+    );
+}
+
+/// A departure mirrored as a choice differs in its kind and its columns.
+#[test]
+fn a_departure_mirrored_as_a_choice_is_a_differing_row() {
+    let departure = Parameter {
+        kind: RowKind::Choice,
+        ..fixture_departure()
+    };
+    let problems = mirror_problems(&fixture_registry(), &[fixture_choice(), departure]);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("search-below-zero differs: registry ")
+            && problems[0].contains(r#"kind: Some("depart")"#)
+            && problems[0].contains("kind: None, columns: None"),
+        "{problems:?}"
+    );
+}
+
+/// A column that differs in one field, here its mutant, is a difference of the row.
+#[test]
+fn a_differing_column_is_a_differing_row() {
+    const COLUMNS: &[Column] = &[
+        Column {
+            mutant: Some("below-zero-no-value"),
+            ..FIXTURE_COLUMNS[0]
+        },
+        Column::unmeasured("krust"),
+    ];
+    let departure = Parameter {
+        kind: RowKind::Departure { columns: COLUMNS },
+        ..fixture_departure()
+    };
+    let problems = mirror_problems(&fixture_registry(), &[fixture_choice(), departure]);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("search-below-zero differs: registry ")
+            && problems[0].contains("below-zero-not-found")
+            && problems[0].contains("below-zero-no-value"),
+        "{problems:?}"
+    );
+}
+
+/// The same rows in another order are reported as an order difference alone.
+#[test]
+fn the_same_rows_in_another_order_differ_in_order() {
+    assert_eq!(
+        mirror_problems(
+            &fixture_registry(),
+            &[fixture_departure(), fixture_choice()]
+        ),
+        vec![
+            r#"order differs: registry ["search-from-start", "search-below-zero"]; PARAMETERS ["search-below-zero", "search-from-start"]"#
+                .to_owned()
+        ]
+    );
+}
+
+/// An entry of two points whose readings name `below-zero`, with no `rest` reading.
+const FIXTURE_ENTRY: &str = r#"
+[[reading]]
+name = "bound-at-or-before"
+points = ["below-zero", "past-length"]
+"#;
+
+/// The contrast: a departure's default `rest` needs no reading of that name.
+#[test]
+fn a_departure_defaults_to_rest_with_no_rest_reading() {
+    let entry: toml::Table = FIXTURE_ENTRY.parse().expect("the fixture is TOML");
+    assert_eq!(
+        reading_problems(&fixture_departure(), &entry),
+        Vec::<String>::new()
+    );
+}
+
+/// A row of the same shape without `kind` names `rest` as a reading, which the entry lacks.
+#[test]
+fn a_choice_row_defaulting_to_rest_needs_a_rest_reading() {
+    let entry: toml::Table = FIXTURE_ENTRY.parse().expect("the fixture is TOML");
+    let choice = Parameter {
+        kind: RowKind::Choice,
+        ..fixture_departure()
+    };
+    assert_eq!(
+        reading_problems(&choice, &entry),
+        vec![
+            r#"search-below-zero: rest is not one of kk:t901-two-points's readings {"bound-at-or-before"}"#
+                .to_owned()
+        ]
+    );
+}
+
+/// A departure's default other than `rest` is a reading like any other, and must be the entry's.
+#[test]
+fn a_departure_default_other_than_rest_must_be_a_reading() {
+    let entry: toml::Table = FIXTURE_ENTRY.parse().expect("the fixture is TOML");
+    let departure = Parameter {
+        choice: Choice::Default("below-zero-no-value"),
+        ..fixture_departure()
+    };
+    assert_eq!(
+        reading_problems(&departure, &entry),
+        vec![
+            r#"search-below-zero: below-zero-no-value is not one of kk:t901-two-points's readings {"bound-at-or-before"}"#
+                .to_owned()
+        ]
+    );
 }
 
 /// The readings of an entry of two points, at each point and at none: a point's readings are

@@ -263,9 +263,56 @@ pub struct Parameter {
     /// an entry of several points, of those whose `points` name [`Self::point`]. The readings
     /// an [`Assignment`] may give the parameter. They are a set; their order here means nothing.
     pub readings: &'static [&'static str],
+    /// The registry's `kind` and `columns`: [`RowKind::Choice`] for a row with neither,
+    /// [`RowKind::Departure`] for `kind = "depart"`.
+    pub kind: RowKind,
     /// The registry's `default`, or its `policy` and `picks`; [`Choice::Undecided`] exactly when
     /// its `status` is `undecided`.
     pub choice: Choice,
+}
+
+/// What a registry row's decision stands against.
+#[derive(Debug, Eq, PartialEq)]
+pub enum RowKind {
+    /// A row without `kind`: the decision picks among the entry's readings, so its default
+    /// and every policy pick is one of [`Parameter::readings`].
+    Choice,
+    /// A row of `kind = "depart"`: the decision departs from the text or from an
+    /// implementation, which `columns` report, one source each. Its default may be `rest`, the
+    /// decision's reserved outcome, where the entry has no `[[reading]]` of that name: the text
+    /// gives a value, and the decision is that each interpretation gives its own value or none.
+    /// A strict run stops there, and a default-mode run records `rest` and computes no value,
+    /// as at any default `rest`.
+    Departure { columns: &'static [Column] },
+}
+
+/// One source's report on a departure row ([`RowKind::Departure`]): a table of the registry's
+/// `columns`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Column {
+    /// `"text"`, `"kompile"`, `"haskell"`, `"llvm"` or `"krust"`.
+    pub source: &'static str,
+    /// What the source gives at the point; `"unmeasured"` where it has not been measured.
+    pub outcome: &'static str,
+    /// A measured column's relation to the decision: `"agrees"`, `"departs"` or `"unsettled"`.
+    pub relation: Option<&'static str>,
+    /// A measured column's evidence: a repository path, optionally followed by `:line`.
+    pub evidence: Option<&'static str>,
+    /// A departing column's mutant, an entry-local id.
+    pub mutant: Option<&'static str>,
+}
+
+impl Column {
+    /// A column whose source has not been measured at the point.
+    pub const fn unmeasured(source: &'static str) -> Self {
+        Self {
+            source,
+            outcome: "unmeasured",
+            relation: None,
+            evidence: None,
+            mutant: None,
+        }
+    }
 }
 
 /// How a parameter's reading is chosen.
@@ -310,6 +357,14 @@ impl Parameter {
             None => format!("{}#{reading}", self.entry),
             Some(point) => format!("{}/{point}#{reading}", self.entry),
         }
+    }
+
+    /// Whether a run may record `reading` of this parameter: one of its entry's readings, or,
+    /// on a departure row, `rest`, the decision's reserved outcome, which the row may name with
+    /// no `[[reading]]` of that name ([`RowKind::Departure`]).
+    pub fn records(&self, reading: &str) -> bool {
+        self.readings.contains(&reading)
+            || (reading == REST && matches!(self.kind, RowKind::Departure { .. }))
     }
 }
 
@@ -446,6 +501,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t03-applied-rule-blocks",
         point: None,
         readings: &["applied-blocks", "undefined-rhs-does-not-block"],
+        kind: RowKind::Choice,
         choice: Choice::Default(APPLIED_BLOCKS),
     },
     Parameter {
@@ -453,6 +509,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t207-hook-result-sort",
         point: None,
         readings: &[HOOK_CARRIES, "dedup", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default(HOOK_CARRIES),
     },
     Parameter {
@@ -460,6 +517,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t396-ctor-attribute-alone",
         point: None,
         readings: &["stated-laws-only", "no-confusion", "constructors-for-sort"],
+        kind: RowKind::Choice,
         choice: Choice::Default("constructors-for-sort"),
     },
     Parameter {
@@ -467,6 +525,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t397-functional-attribute-alone",
         point: None,
         readings: &["stated-laws-only", "functional-axiom"],
+        kind: RowKind::Choice,
         choice: Choice::Default("functional-axiom"),
     },
     Parameter {
@@ -474,6 +533,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t400-ctor-functional",
         point: None,
         readings: &["one-value", "at-least-one"],
+        kind: RowKind::Choice,
         choice: Choice::Default("one-value"),
     },
     Parameter {
@@ -481,6 +541,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t410-two-priority-attributes",
         point: None,
         readings: &["priority-smaller", "priority-larger"],
+        kind: RowKind::Choice,
         choice: Choice::Default(SMALLER_PRIORITY),
     },
     Parameter {
@@ -488,6 +549,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t424-rewrite-owise-beside-another-priority",
         point: None,
         readings: &["priority-attribute", "priority-owise"],
+        kind: RowKind::Choice,
         choice: Choice::Policy {
             name: "least-candidate",
             picks: &[PRIORITY_ATTRIBUTE, PRIORITY_OWISE],
@@ -498,6 +560,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t425-eq-owise-beside-another-priority",
         point: None,
         readings: &["priority-attribute", "priority-owise"],
+        kind: RowKind::Choice,
         choice: Choice::Policy {
             name: "least-candidate",
             picks: &[PRIORITY_ATTRIBUTE, PRIORITY_OWISE],
@@ -508,6 +571,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t427-mint-literal-width",
         point: None,
         readings: &["residue", "no-value", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default(RESIDUE),
     },
     Parameter {
@@ -520,6 +584,7 @@ pub const PARAMETERS: &[Parameter] = &[
             "distinct",
             "as-written",
         ],
+        kind: RowKind::Choice,
         choice: Choice::Policy {
             name: "meet-closed-family",
             picks: &["overload-equal", "overload-equal-covered-only"],
@@ -530,6 +595,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t409-priority-not-numeral",
         point: None,
         readings: &["unread-is-50", "unstated", "as-integer"],
+        kind: RowKind::Choice,
         choice: Choice::Default("unstated"),
     },
     Parameter {
@@ -537,6 +603,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t411-rewrite-free-set-variable",
         point: None,
         readings: &["model-condition", "outside-step"],
+        kind: RowKind::Choice,
         choice: Choice::Default(MODEL_CONDITION),
     },
     Parameter {
@@ -544,6 +611,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t260-cell-collection-subsort",
         point: None,
         readings: &["apart", "one-cell-collection"],
+        kind: RowKind::Choice,
         choice: Choice::Default("one-cell-collection"),
     },
     Parameter {
@@ -551,6 +619,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t214-eq-nonexec-owise",
         point: None,
         readings: &["in-order", "outside-order"],
+        kind: RowKind::Choice,
         choice: Choice::Undecided,
     },
     Parameter {
@@ -558,6 +627,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t13-fn-no-equation",
         point: None,
         readings: &["closure-none", "any-member", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Undecided,
     },
     Parameter {
@@ -565,6 +635,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t439-kompiled-start",
         point: None,
         readings: &["initializer-value", "counter-unstated"],
+        kind: RowKind::Choice,
         choice: Choice::Default("initializer-value"),
     },
     Parameter {
@@ -572,6 +643,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t202-int-pow-negative",
         point: None,
         readings: &["rest", "integer-power", "no-value"],
+        kind: RowKind::Choice,
         choice: Choice::Policy {
             name: "stated-value-else-none",
             picks: &["integer-power", "no-value"],
@@ -582,6 +654,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t208-int-powmod-negative",
         point: None,
         readings: &["rest", "integer-power", "no-value"],
+        kind: RowKind::Choice,
         choice: Choice::Policy {
             name: "stated-value-else-none",
             picks: &["integer-power", "no-value"],
@@ -592,6 +665,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t175-replace-negative-count",
         point: None,
         readings: &["no-value", "some-value", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
     },
     Parameter {
@@ -599,6 +673,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t179-memset-bounds",
         point: None,
         readings: &["no-value", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
     },
     Parameter {
@@ -606,6 +681,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t450-memset-value-range",
         point: None,
         readings: &["letter", "description", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("letter"),
     },
     Parameter {
@@ -613,6 +689,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t447-replaceat-memset-negative-start",
         point: None,
         readings: &["no-value", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Undecided,
     },
     Parameter {
@@ -620,6 +697,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t448-replaceat-empty-off-range",
         point: None,
         readings: &["letter", "description", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Undecided,
     },
     Parameter {
@@ -627,6 +705,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t355-rangemap-off-domain",
         point: None,
         readings: &["no-value", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
     },
     Parameter {
@@ -634,6 +713,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t356-list-off-range",
         point: None,
         readings: &["no-value", "from-back-update", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
     },
     Parameter {
@@ -641,6 +721,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t174-chr-off-range",
         point: None,
         readings: &["no-value", "some-value", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
     },
     Parameter {
@@ -648,6 +729,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t206-collection-order-choice",
         point: None,
         readings: &["empty-no-value", "empty-some-value", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("empty-no-value"),
     },
     Parameter {
@@ -662,6 +744,7 @@ pub const PARAMETERS: &[Parameter] = &[
             "values-once",
             "rest",
         ],
+        kind: RowKind::Choice,
         choice: Choice::Default("value-order"),
     },
     Parameter {
@@ -669,6 +752,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t441-mint-division-by-zero",
         point: None,
         readings: &["no-value", "modulus-dividend", "some-value", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Policy {
             name: "stated-value-else-none",
             picks: &["modulus-dividend", "no-value"],
@@ -685,6 +769,7 @@ pub const PARAMETERS: &[Parameter] = &[
             "some-value",
             "rest",
         ],
+        kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
     },
     Parameter {
@@ -692,6 +777,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t444-int2bytes-nolen-unsigned-negative",
         point: None,
         readings: &["length-bound", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("length-bound"),
     },
     Parameter {
@@ -699,6 +785,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t445-bytes2int-empty",
         point: None,
         readings: &["zero", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("zero"),
     },
     Parameter {
@@ -711,6 +798,7 @@ pub const PARAMETERS: &[Parameter] = &[
             "every-string-one-element",
             "distinct-elements",
         ],
+        kind: RowKind::Choice,
         choice: Choice::Default("distinct-elements"),
     },
     Parameter {
@@ -718,6 +806,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t178-replaceat-end-bound",
         point: None,
         readings: &["letter", "description", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("description"),
     },
     Parameter {
@@ -725,6 +814,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("abs-zero"),
         readings: &["rest", "abs-positive-zero", "keeps-zero"],
+        kind: RowKind::Choice,
         choice: Choice::Default("abs-positive-zero"),
     },
     Parameter {
@@ -732,6 +822,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("abs-infinity"),
         readings: &["rest", "abs-infinity"],
+        kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
     Parameter {
@@ -739,6 +830,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("abs-nan"),
         readings: &["rest", "abs-nan"],
+        kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
     Parameter {
@@ -746,6 +838,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("neg-zero"),
         readings: &["rest", "neg-flip-zero", "neg-keeps-zero"],
+        kind: RowKind::Choice,
         choice: Choice::Default("neg-flip-zero"),
     },
     Parameter {
@@ -753,6 +846,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("neg-infinity"),
         readings: &["rest", "neg-infinity"],
+        kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
     Parameter {
@@ -760,6 +854,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("neg-nan"),
         readings: &["rest", "neg-nan"],
+        kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
     Parameter {
@@ -767,6 +862,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("zero-result-sign"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
+        kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
     Parameter {
@@ -774,6 +870,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("zero-divisor"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
+        kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
     Parameter {
@@ -781,6 +878,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("floor-infinity"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
+        kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
     Parameter {
@@ -788,6 +886,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t170-substr-invalid-indices",
         point: None,
         readings: &[EMPTY_STRING, REST],
+        kind: RowKind::Choice,
         choice: Choice::Default(EMPTY_STRING),
     },
     Parameter {
@@ -795,6 +894,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t171-substr-empty-range",
         point: None,
         readings: &[EMPTY_RANGE, REST],
+        kind: RowKind::Choice,
         choice: Choice::Default(EMPTY_RANGE),
     },
     Parameter {
@@ -802,6 +902,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t172-find-out-of-range",
         point: None,
         readings: &[NOT_FOUND, REST],
+        kind: RowKind::Choice,
         choice: Choice::Default(NOT_FOUND),
     },
     Parameter {
@@ -809,6 +910,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t182-substr-past-length",
         point: None,
         readings: &[CHARACTERS_IN_RANGE, REST],
+        kind: RowKind::Choice,
         choice: Choice::Default(CHARACTERS_IN_RANGE),
     },
     Parameter {
@@ -816,6 +918,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t183-substr-negative-start",
         point: None,
         readings: &[CHARACTERS_IN_RANGE, REST],
+        kind: RowKind::Choice,
         choice: Choice::Default(CHARACTERS_IN_RANGE),
     },
     Parameter {
@@ -823,6 +926,7 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t184-find-negative-index",
         point: None,
         readings: &[FROM_START, NO_VALUE, "some-value", REST],
+        kind: RowKind::Choice,
         choice: Choice::Default(REST),
     },
 ];
@@ -1794,11 +1898,43 @@ mod tests {
             entry: "kk:t900-two-points",
             point: Some("abs-special"),
             readings: &["abs-keeps", "rest"],
+            kind: RowKind::Choice,
             choice: Choice::Undecided,
         };
         assert_eq!(
             pointed.reading_id("abs-keeps"),
             "kk:t900-two-points/abs-special#abs-keeps"
         );
+    }
+
+    /// A departure row whose entry has no `rest` reading records `rest`, its reserved outcome,
+    /// and still records no other name outside its readings; a row of the same shape without
+    /// `kind` records no `rest`, which is then no reading of its entry.
+    #[test]
+    fn only_a_departure_records_rest_beyond_its_readings() {
+        const COLUMNS: &[Column] = &[Column {
+            source: "llvm",
+            outcome: "throws: no value",
+            relation: Some("departs"),
+            evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/evidence.llvm.err"),
+            mutant: Some("no-value"),
+        }];
+        let departure = Parameter {
+            name: "search-past-somewhere",
+            entry: "kk:t900-one-point",
+            point: None,
+            readings: &["from-start"],
+            kind: RowKind::Departure { columns: COLUMNS },
+            choice: Choice::Default(REST),
+        };
+        assert!(departure.records(REST));
+        assert!(departure.records("from-start"));
+        assert!(!departure.records("no-value"));
+        let choice = Parameter {
+            kind: RowKind::Choice,
+            ..departure
+        };
+        assert!(!choice.records(REST));
+        assert!(choice.records("from-start"));
     }
 }
