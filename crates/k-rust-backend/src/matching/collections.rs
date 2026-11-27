@@ -1916,15 +1916,17 @@ pub(super) fn set_side_may_repeat(
 /// `refutes` the element against (no instance of the element is an instance of it).
 ///
 /// Such an element refutes the set match whatever hook-at-declared-sort reads, so the matcher
-/// refutes it there without reading the point. Every reading gives a set of the subject's shape
-/// one value, the set of its elements' values (kk:t207-hook-result-sort (3), the concatenation
-/// where no instance is shared). An instance of the pattern whose elements and rest share
-/// nothing has the value holding each of its fixed elements, in every reading too. Under
-/// `hook-carries` an instance that shares one is `\bottom`, which matches nothing; under
-/// `dedup` it is the set of the values of either part, which holds each fixed element as well.
-/// So in both a match makes each fixed element's value some subject element's, which this
-/// element's is not. Under `rest` the value of an instance that shares one is an element of the
-/// sort the interpretation chooses, or nothing; the refutation takes it to match nothing.
+/// refutes it there without reading the point. Under `hook-carries` and `dedup` a set of the
+/// subject's shape is the set of its elements' values, and so it is at a cell collection's sort
+/// in every reading (kk:t207-hook-result-sort (3), the concatenation where no instance is
+/// shared). An instance of the pattern whose elements and rest share nothing holds each of its
+/// fixed elements; under `hook-carries` an instance that shares one is `\bottom`, which matches
+/// nothing; under `dedup` it is the set of the values of either part, which holds each fixed
+/// element as well. So in both a match makes each fixed element's value some subject element's,
+/// which this element's is not. Under `rest` an instance that shares one is an element of the
+/// sort the interpretation chooses, or nothing, and at a sort other than a cell collection's
+/// `rest` states no value of the hooked symbols at all; the refutation takes those as matching
+/// nothing, as [`set_side_may_repeat`]'s shapes read the subject's value.
 pub(super) fn element_held_by_no_subject_element<'p>(
     pattern_elements: impl IntoIterator<Item = &'p Term>,
     subject_elements: &Items<Term>,

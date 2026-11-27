@@ -24142,7 +24142,7 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
     // hook-at-declared-sort: that is the first step, whose rule matches a `<task>` beside the
     // collection's frame, which takes the collection's other tasks only under `hook-carries`
     // (under `dedup` it may hold the matched task again). The default run answers that match
-    // by `hook-carries` too, and its answers are unchanged.
+    // by `hook-carries` too, recording it, and its results are as before.
     for (program, depth, strict_depth) in [
         ("pos-two.pgm", 11, 0),
         ("pos2-two.pgm", 11, 0),
