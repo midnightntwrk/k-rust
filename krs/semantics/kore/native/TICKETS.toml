@@ -592,7 +592,7 @@ ticket = "KK-WAVE0-S2-MINT-SIGNED-NEG"
 family = "KK-WAVE0-S2"
 construct = "MINT point"
 function = "ticketMIntSignedNeg"
-prose = "/sMInt or %sMInt at a divisor not 0 and an operand whose signed reading is negative: the rounding of the quotient and the sign of the modulus there, and 2^(N-1) as the quotient of the least signed value by -1, are what kk:t441-mint-division-by-zero names as not ruled here, and no entry rules them (kore.k section 11, MINTSLICE, mintDiv; HOOK-PLAN 6.2)."
+prose = "/sMInt or %sMInt at a divisor not 0 and an operand whose signed reading is negative: the rounding of the quotient and the sign of the modulus there, and 2^(N-1) as the quotient of the least signed value by -1, are what kk:t441-mint-division-by-zero names as not ruled here, and no entry rules them. The guard reads the host's MInt2Signed of each operand before the host's signed division is applied (kore.k section 11, MINTSLICE, mintAt8, mintAt64, mintAt256; HOOK-PLAN 6.2)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-LIT-RANGE"
