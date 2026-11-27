@@ -678,8 +678,8 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// 38e7dbfd → 43c66c62, `data_head_names` 382cbcd0 → 14d95c66. The data heads lose exactly the
 /// plain `anywhere` heads, which were data only by reading their irreducible applications as
 /// values apart from the others, so the data heads stay one-sided (fewer, never more).
-/// `has_rigid_normal_forms` is pinned beside `head_role`, so that the predicate cannot drift
-/// unseen behind the span that calls it. Since no instance-normal token is minted at a plain
+/// `has_rigid_normal_forms` is pinned (beside `head_role` then; that entry is dropped, see the
+/// last paragraph), so that the predicate cannot drift unseen behind the span that calls it. Since no instance-normal token is minted at a plain
 /// head, the discharge (`irreducible_application_is_defined`) lost its route at a plain
 /// `value-production` head; `kk:t491`'s row keeps the marker's defined claim without its free
 /// one, so the discharge now reads, at an equation head, the new
@@ -704,6 +704,21 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// run's scope can turn the answer to `false` (a stop, a need or a gap), which is fewer defined,
 /// never more. `irreducible_application_is_defined` is re-pinned (088a5481 → 95e3daee); the rest
 /// is byte-identical.
+///
+/// Pins are no evidence (standing decision, owner, 2026-11-28: a digest of k-rust text is a
+/// change trigger, never evidence, and is never bumped; when a pin moves, its meaning is
+/// re-derived and the digest is replaced by a probe through krust of the behaviour kink relies
+/// on). The `head_role` entry (41af9f4c) moved at kk:t493 (k-rust `aa96e98d04`, unique-output):
+/// a declared function's `injective{}()` states exactly one value per application and licenses
+/// no decomposition, so `HeadRole::Function` lost its `injective` field. Re-derived: what kink
+/// reads of the role is whether a head is a free constructor (`free_constructor`, hence
+/// `is_free_constructor`, and coverage's `may_follow`) and whether it is decomposed on its
+/// declaration (`decomposes_freely`, before `BackendRelations`' unifier); both are probed by
+/// [`a_function_declared_injective_is_no_constructor_head`], and the entry is dropped. The
+/// `symbol_attributes` entry (53889b77) is dropped with it: it is probed by
+/// `the_symbol_classes_kink_reads_are_decided_by_the_declaration` (row 4, branch
+/// `kink-row4-pins`, reaching this branch through main), and this branch drops the entry to
+/// match. Every other entry is unchanged.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -935,14 +950,9 @@ fn the_data_judgement_kink_reads_is_pinned() {
         ),
         (method(TERM, "pub ", "is_constructed"), "is_constructed"),
         (method(TERM, "pub ", "is_plain"), "is_plain"),
-        (method(TERM, "pub ", "head_role"), "head_role"),
         (
             method(TERM, "pub ", "has_rigid_normal_forms"),
             "has_rigid_normal_forms",
-        ),
-        (
-            between(DEFINITION, "\nfn symbol_attributes(", "\n}\n"),
-            "symbol_attributes",
         ),
     ]
     .map(|(text, name)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
@@ -1162,19 +1172,122 @@ fn the_data_judgement_kink_reads_is_pinned() {
                 "c4254c372ee76589d048a1829f800341e9a27464f2951749e52be09d8eb5775e"
             ),
             (
-                "head_role",
-                "41af9f4cd5be39d6d57971d19f164b7948709bcdd0bb55b561d53da4ad7c96b6"
-            ),
-            (
                 "has_rigid_normal_forms",
                 "70f454fe3af36ee887b1a7f6c0085ecc4ec4f2fa0319a653871b14df76512af8"
             ),
-            (
-                "symbol_attributes",
-                "53889b77b28a71141f549c58b4a4c7c6a7c5e193b21891d534c90c188bca662d"
-            ),
         ]
         .map(|(name, digest)| (name, digest.to_owned()))
+    );
+}
+
+/// What kink reads of `head_role` (k-rust-backend `SymbolAttributes::head_role`), probed on
+/// hand-written declarations. kink-native reads the role in three places: `free_constructor`
+/// (and so the public `feasibility::is_free_constructor`), coverage's `may_follow`, which
+/// separates two applications only at free heads, and `decomposes_freely`, which admits a pair
+/// to `BackendRelations`' unifier only where every head that is decomposed on its declaration is
+/// a free constructor; the data judgement reads it through `built_from_data`.
+///
+/// A declared `injective{}()` states that each application has exactly one value (the decided
+/// unique-output reading, kk:t493, k-rust aa96e98d04). It does not state that two applications
+/// with different arguments have different values, so it licenses no decomposition: `f(X) =
+/// f(Y)` does not give `X = Y`, and `f(z)` and `f(s(z))` may be one value. A `constructor`
+/// declaration is what states K's free term algebra: its applications are equal exactly at
+/// equal arguments, and apart from those of every other constructor.
+///
+/// So a `function` with `injective`, total (`total` or `functional`) or partial, is
+/// `HeadRole::Function`, no free constructor, and `relate` leaves both of its pairs undecided
+/// (the unifier keeps its equation as a constraint); a `constructor` with `functional` and
+/// `injective`, of the same signature and over the same arguments, is `FreeConstructor`, free,
+/// and its pairs are decomposed: `c(X)` against `c(Y)` is equal exactly if `X = Y`, and
+/// `c(z)` against `c(s(z))` is a clash. The control rules out the other routes to
+/// `Indeterminate` (the sorts, the variables, the stack), so the difference is the head's.
+#[test]
+fn a_function_declared_injective_is_no_constructor_head() {
+    use k_rust_backend::smt::NoSolver;
+    use k_rust_backend::term::HeadRole;
+    use kink_native::feasibility::{BackendRelations, TestInitialState, is_free_constructor};
+    use kink_pattern::{
+        ExecutionStop, PathInput, PathStop, RelationDecider, RelationDecision, TermRelation,
+    };
+    const FIXTURE: &str = r"[]
+        module MAIN
+            sort SortNat{} []
+            sort SortState{} []
+            symbol Lblz{}() : SortNat{} [constructor{}(), functional{}()]
+            symbol Lbls{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+            symbol Lblpair{}(SortNat{}, SortNat{}) : SortState{} [constructor{}(), functional{}(), injective{}()]
+            symbol Lblcons{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+            symbol Lbltotal{}(SortNat{}) : SortNat{} [function{}(), total{}(), injective{}()]
+            symbol Lblfunctional{}(SortNat{}) : SortNat{} [function{}(), functional{}(), injective{}()]
+            symbol Lblpartial{}(SortNat{}) : SortNat{} [function{}(), injective{}()]
+        endmodule []";
+    let definition =
+        BackendDefinition::internalize(&parse_definition(FIXTURE).unwrap(), "MAIN").unwrap();
+    let nat = |name: &str| support::var(name, "SortNat");
+    let z = || support::app("Lblz", vec![]);
+    let s = |value| support::app("Lbls", vec![value]);
+    let state = support::app("Lblpair", vec![nat("X"), nat("Y")]);
+    let relations =
+        BackendRelations::shared(&definition, &NoSolver, TestInitialState::of_test(&state));
+    let path = PathInput {
+        test_id: "t".into(),
+        path_ordinal: 0,
+        path_key: None,
+        complete: false,
+        stop: PathStop::Terminal,
+        execution_stop: ExecutionStop::DepthLimit,
+        execution_terminal: None,
+        events: Vec::new(),
+        path_predicate: k_rust::kore::ast::Pattern::Top {
+            sort: k_rust::kompile::initial_configuration::kore_sort("SortState"),
+        },
+        equivalences: Vec::new(),
+        inequalities: Vec::new(),
+    };
+    let relate = |name: &str| {
+        let head = |argument| support::app(name, vec![argument]);
+        [
+            relations.relate(&path, &[], &head(nat("X")), &head(nat("Y"))),
+            relations.relate(&path, &[], &head(z()), &head(s(z()))),
+        ]
+    };
+    for name in ["Lbltotal", "Lblfunctional", "Lblpartial"] {
+        let attributes = &definition
+            .symbols()
+            .get(name)
+            .unwrap_or_else(|| panic!("{name} is declared"))
+            .attributes;
+        assert!(
+            matches!(attributes.head_role(), HeadRole::Function { .. }),
+            "{name}: {:?}",
+            attributes.head_role()
+        );
+        assert!(!attributes.is_constructed(), "{name}");
+        assert_eq!(
+            attributes.is_partial_function(),
+            name == "Lblpartial",
+            "{name}: partial"
+        );
+        assert!(!is_free_constructor(&definition, name), "{name}");
+        assert_eq!(
+            relate(name),
+            [const { RelationDecision::Indeterminate }; 2],
+            "{name}: no decomposition and no clash on `injective`"
+        );
+    }
+    let constructor = &definition.symbols().get("Lblcons").unwrap().attributes;
+    assert_eq!(constructor.head_role(), HeadRole::FreeConstructor);
+    assert!(is_free_constructor(&definition, "Lblcons"));
+    assert_eq!(
+        relate("Lblcons"),
+        [
+            RelationDecision::EqualIf(vec![TermRelation {
+                left: nat("X"),
+                right: nat("Y"),
+            }]),
+            RelationDecision::Unequal,
+        ],
+        "a free constructor is decomposed on its declaration"
     );
 }
 
