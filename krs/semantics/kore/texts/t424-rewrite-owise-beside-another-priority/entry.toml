@@ -90,6 +90,7 @@ name = "priority-attribute"
 statement = "The priority attribute's number holds, whatever owise states: the axiom has 40."
 answer = "a steps to b alone: the axiom of 40 blocks the axiom of 50."
 consequence = "Beside an axiom of a number between 40 and 200 that matches, the axiom blocks it."
+value = "not-a-value"
 
 [reading.kore.end]
 finals = ["Lblb{}()"]
@@ -99,6 +100,7 @@ name = "priority-owise"
 statement = "owise's number holds, whatever the priority attribute states: the axiom has 200, the number owise alone states."
 answer = "a steps to c alone: the axiom of 50 blocks it."
 consequence = "Beside an axiom of a number between 40 and 200 that matches, that axiom blocks this one."
+value = "not-a-value"
 
 [reading.kore.end]
 finals = ["Lblc{}()"]

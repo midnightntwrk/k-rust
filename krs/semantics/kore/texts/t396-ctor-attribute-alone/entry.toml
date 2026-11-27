@@ -207,18 +207,21 @@ name = "stated-laws-only"
 statement = "The attribute constructor states what K's text states of constructors where no sentence stands against it (reasons (4), (5)): the symbol is injective, no element is built both by it and by another symbol of its result sort that carries the attribute, and its term has at least one value at arguments that have values. Where a sentence equates constructor terms in reason (4)'s sense (the unit law kk:t100-ctor-unit's convention adds at a symbol with unit{}(), or a written sentence that is no claim), the sentence holds and the attribute states nothing of the pairs it speaks of: at a symbol c with unit{}(), neither c's injectivity nor its distinctness from the sort's other constructors. Where a written sentence that is no claim gives a constructor term no value, the sentence holds and the attribute states no value of the terms it speaks of (reason (7)). It states no upper bound on the values and no no-junk. The name is kept from before the 2026-11-27 narrowing (reason (10)), when the reading gave the attribute nothing at every symbol. This reading is about constructor only; it says nothing of hook or functional."
 answer = "At kseq and dotk, as no-confusion: no sentence equates their terms or gives them no value, so kseq is injective, no element is both a kseq(x, k) and a dotk, and each denotes at least one element; whether either denotes exactly one element is not stated by this entry (kk:t400-ctor-functional's open point; kk:t397-functional-attribute-alone). At a symbol with unit{}(e()), the unit law holds and the attribute states nothing of that symbol's no confusion, so the text keeps a model (kk:t100-ctor-unit [ruling.kore] (5)). A written sentence that equates two constructor terms holds as written."
 consequence = "A sequence is matched against kseq(x, k) and against dotk by at most one split, and never by both, as under no-confusion; a sentence that equates constructor terms takes no model from the text, the attribute yielding to it at the symbols it speaks of."
+value = "not-a-value"
 
 [[reading]]
 name = "no-confusion"
 statement = "The attribute constructor states what K's text says of a constructor at every symbol that carries it, whatever sentences stand: the symbol is injective (no confusion with itself), no element is built both by it and by another symbol of its result sort that carries the attribute, and its term has at least one value at arguments that have values (reason (5)). Where no sentence equates the symbol's terms or gives them no value, this is stated under every reading (reasons (4), (5)); at a symbol whose terms a sentence equates with others, or gives no value, this reading holds K's text there too. It states no upper bound on the values and no no-junk."
 answer = "kseq is injective in its two arguments (kseq(x, k) and kseq(y, l) meet only in kseq(x and y, k and l)), no element is both a kseq(x, k) and a dotk, and each denotes at least one element. Whether kseq(x, k) or dotk denotes exactly one element is not stated by this entry (kk:t400-ctor-functional's open point; kk:t397-functional-attribute-alone). A sentence that equates kseq(1, dotk) and dotk states that both denote no element, against their value: the text has no model."
 consequence = "A sequence is matched against kseq(x, k) and against dotk by at most one split, and never by both; a text whose sentence equates two constructor terms that have values has no model."
+value = "not-a-value"
 
 [[reading]]
 name = "constructors-for-sort"
 statement = "The attribute constructor marks the symbol as one of the constructors for its result sort in matching logic's sense: no confusion with itself and with the sort's other symbols that carry the attribute, and no junk, every element of the sort built by one of them; and, as no-confusion, at least one value at arguments that have values (reason (5))."
 answer = "As no-confusion, and every element of SortK is dotk or a kseq(x, k). At least one value is stated as under every reading (reason (5)); the upper bound is not stated by this entry."
 consequence = "As no-confusion, and a function defined by cases on dotk and kseq (append in the prelude) is covered at every element of SortK."
+value = "not-a-value"
 
 [[observe]]
 file = "kore.txt"

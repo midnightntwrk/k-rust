@@ -111,12 +111,14 @@ name = "one-value"
 statement = "A constructor term at arguments that each denote one element denotes exactly one element of its sort, as the manual's account of regular variables and of the sources of several values presupposes."
 answer = "Yellow() and Banana() are one element each, and c(x) is one element at every element x. The functional axiom kompile writes for a constructor production is a sentence the K text states."
 consequence = "The written functional axioms of constructor productions are neither errata nor conventions; a theory that reads a constructor term as one element states no more than the K text."
+value = "some"
 
 [[reading]]
 name = "at-least-one"
 statement = "A constructor term at arguments that each have a value has at least one value (reason (2)); no sentence of the K text bounds it to one."
 answer = "Yellow() denotes one or more elements, and which and how many no sentence states. The functional axiom kompile writes for a constructor production states the bound from above, which the K text does not."
 consequence = "The at-most-one part of each written functional axiom of a constructor production is a sentence the K text does not state, an erratum under this reading; a reader that takes a constructor term as one element adds a statement the text does not make."
+value = "some"
 
 
 [[note]]

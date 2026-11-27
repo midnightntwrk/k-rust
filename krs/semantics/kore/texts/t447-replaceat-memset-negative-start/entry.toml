@@ -75,9 +75,11 @@ name = "no-value"
 statement = "replaceAtBytes and memsetBytes have no value at a negative start whose end is a valid index, memsetBytes at any v. No sentence settles it: a candidate the text leaves open."
 answer = 'replaceAtBytes(b"abcde", -1, b"XY"), memsetBytes(b"abcde", -1, 2, 0) and memsetBytes(b"abcde", -1, 2, 200) denote nothing'
 consequence = "A rule whose right side holds such an application has no successor there."
+value = "none"
 
 [[reading]]
 name = "rest"
 statement = "In each interpretation the application at such a point takes some value or none, as the interpretation gives, and the text holds of it only what holds under every choice."
 answer = 'replaceAtBytes(b"abcde", -1, b"XY"), memsetBytes(b"abcde", -1, 2, 0) and memsetBytes(b"abcde", -1, 2, 200) are what each interpretation gives: a Bytes, or none'
 consequence = "Any Bytes, or none, is consistent with the text there."
+value = "some-or-none"
