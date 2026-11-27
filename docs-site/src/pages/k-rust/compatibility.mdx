@@ -1902,7 +1902,9 @@ Two more places read a set's elements as distinct elements. At the library's Set
 
 `a_set_of_elements_not_shown_distinct_is_defined_under_hook_carries_only` and `a_set_pattern_the_substitution_makes_repeat_an_element_is_the_point` in [hook_open_points.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/tests/backend/hook_open_points.rs) cover both places in every mode, each with the library's Set as the contrast, and `a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries` in [matching.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/tests/backend/matching.rs) covers the matcher itself.
 
-One place still reads such a set by the Set sort's nilpotence in strict mode too, recording no reading, and so is not yet open there. Matching refutes two collection parts by their item counts (`ContentsClash` in [contents.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/src/matching/contents.rs)), and it counts each element a set term fixes as a distinct element. So a closed pattern `{X}` does not match a subject `{A, B}`, while under `dedup` the subject is `{A}` where `A = B`.
+No sweep has established that these are all such places. Reading the matcher's code shows two more that read a set by the Set sort's nilpotence in strict mode too, recording no reading, and so are not yet open there; neither is pinned by a test of its own:
+- matching refutes two collection parts by their item counts (`ContentsClash` in [contents.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/src/matching/contents.rs)), counting each element a set term fixes as a distinct element, so a closed pattern `{X}` is refuted against a subject `{A, B}`, while under `dedup` the subject is `{A}` where `A = B`;
+- a pattern `{X} REST` binds `REST` to the subject's other elements only, the one solution under `hook-carries`, while under `dedup` `REST` may hold the element `X` matched again (the registry's reason for `hook-carries` names this extra match of a cell-removing rule).
 
 ## User productions with `assoc`, `comm`, `idem` or `unit`
 

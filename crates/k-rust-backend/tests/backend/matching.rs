@@ -2078,7 +2078,14 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
         )
     };
 
-    assert!(matches!(matched(&other), MatchResult::Indeterminate { .. }));
+    // Undecided: the pattern's set under the substitution, holding `a` twice, is left against
+    // the subject's set, which the collection solver claims no solution for.
+    let repeated = Term::set(other.clone(), vec![element.clone(), element.clone()], None);
+    let once = Term::set(other.clone(), vec![element.clone()], None);
+    assert!(matches!(
+        matched(&other),
+        MatchResult::Indeterminate { remainder, .. } if remainder == vec![(repeated, once)]
+    ));
     let scope = ReadingScope::enter(ReadingMode::Default);
     assert!(matches!(
         matched(&other),

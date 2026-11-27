@@ -3463,12 +3463,13 @@ mod set_overlap_readings {
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
     }
 
-    /// A leaf: its term and constraints, printed, its readings, and the point it stopped at.
+    /// A leaf: its term and constraints, printed, its readings, and the rule and point it stopped
+    /// at.
     type Leaf = (
         String,
         Vec<String>,
         Vec<(&'static str, &'static str)>,
-        Option<OpenPoint>,
+        Option<(String, OpenPoint)>,
     );
 
     fn leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
@@ -3490,9 +3491,10 @@ mod set_overlap_readings {
                     match &leaf.halt_reason {
                         k_rust_backend::rewrite::HaltReason::Indeterminate(
                             k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
-                                point, ..
+                                rule_id,
+                                point,
                             },
-                        ) => Some(*point),
+                        ) => Some((rule_id.to_string(), *point)),
                         _ => None,
                     },
                 )
@@ -3577,9 +3579,10 @@ mod set_overlap_readings {
         let definition = definition();
         let initial = format!("pickI{{}}({}, isetItem{{}}({}))", int(1), int(1));
         let start = printed(&definition, &initial);
+        let stopped = || Some(("pick-i".to_owned(), POINT));
         assert_eq!(
             run(&definition, &initial, ReadingMode::Strict),
-            [(start.clone(), vec![], vec![], Some(POINT))]
+            [(start.clone(), vec![], vec![], stopped())]
         );
         assert_eq!(
             run(&definition, &initial, ReadingMode::Default),
@@ -3588,7 +3591,7 @@ mod set_overlap_readings {
         assert_eq!(
             explored(&definition, &initial, &[]),
             (
-                vec![(start.clone(), vec![], vec![], Some(POINT))],
+                vec![(start.clone(), vec![], vec![], stopped())],
                 Some(POINT),
                 vec![]
             )
@@ -3604,7 +3607,7 @@ mod set_overlap_readings {
                         start.clone(),
                         vec![],
                         vec![(POINT.parameter, reading)],
-                        Some(POINT)
+                        stopped()
                     )],
                     None,
                     vec![(POINT, reading, cause)]
