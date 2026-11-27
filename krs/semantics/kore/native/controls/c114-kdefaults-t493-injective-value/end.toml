@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c114-kdefaults-t493-injective-value (README.md,
+# "Controls"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27): the module whose theory is read, the
+# ends, and the argument for them from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml and
+# kore-k.t493-injective-attribute-alone.unique-output.toml beside it from this file.
+module = "C114-KDEFAULTS-T493-INJECTIVE-VALUE"
+argument = '''
+The text: one sort S; constants a and b, each denoting exactly one element (their one-value
+axioms); k of S to S carrying injective{}() alone, with no constructor{}(), no functional{}() and no
+sentence of its value or its injectivity, kk:t493-injective-attribute-alone's form; the apart axiom
+\not(\and(a, k(K0))); and the rewrite axiom a => k(b).
+The point. The step from a to k(b) needs k(b) to denote one element (the result restriction,
+kk:t02-step-successors [ruling.kore] (3)). b is one element; whether k(b) is, is whether injective{}()
+on k states it: t493's open point, which the registry decides at its default unique-output (parameter
+injective-attribute-meaning). Under unique-output the attribute states "the functional pattern for
+the symbol (introduction-to-matching-logic.tex:960-964), and no injectivity" (the reading's
+statement): k has exactly one value at every element, so k(b) is one element.
+The strict run. kore.k computes the decided default in every run (KDEFAULTS): a steps to k(b). k(b)
+has no successor: the one rule's left side a and k(b) are apart by the written axiom, so no rule
+applies (kk:t06-final-configuration). No step reads k's injectivity, which unique-output does not
+state. The end is {k(b)}.
+Under the hypothesis kk:t493-injective-attribute-alone#unique-output the run is the same, and the end
+is {k(b)}.
+Under attribute-only and injectivity-axiom (no hypotheses kore.k reads; the mutations
+t493-attribute-only-taken and t493-injectivity-axiom-taken) neither states k's one value, so k(b) may
+be empty or several elements, and the end differs by models: kore.k answers the missing fact's
+ticket, unsupported("KK-WAVE0-L3-UNSTATED"), which is not {k(b)}.
+'''
+
+[[end]]
+finals = ["Lblk{}(Lblb{}())"]
+
+[[end]]
+readings = ["kk:t493-injective-attribute-alone#unique-output"]
+finals = ["Lblk{}(Lblb{}())"]

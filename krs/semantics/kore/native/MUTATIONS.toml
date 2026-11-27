@@ -4,8 +4,11 @@
 # The invariant this list is written for, which kink.lock records (native/README.md "The kink
 # flow"): every mutation is killed by a program of FLOW.toml, or is
 # marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`, or survives
-# under a FLOW.toml mutation waiver tied by `while_waived` to the expectation waivers that keep its
-# killer from counting (h1-domain-sort-by-name, while c80's KK-WAVE0-S2-DV waiver stands). The
+# under a FLOW.toml mutation waiver: one tied by `while_waived` to the expectation waivers that keep
+# its killer from counting (h1-domain-sort-by-name, while c80's KK-WAVE0-S2-DV waiver stands), or
+# one with no `while_waived` where no killer can be written yet, the waiver naming the work that
+# makes one possible (t396-stated-laws-only-apart-taken, ticket NOMODEL: every text it changes the
+# answer of has no model under the decided defaults, which kore.k does not detect). The
 # premises below are the rulings kore.k reads (README.md); which of them each mutation breaks is
 # carried by native/PREMISES.toml alone, keyed by mutation id and checked by native/tools/premises.ts
 # (a8's ruling, 2026-11-27). The prose `[premise: ...]` tags the misunderstandings once ended with
@@ -118,7 +121,32 @@
 #     (kk:t202-int-pow-negative, int-pow-negative, policy stated-value-else-none, picks
 #     integer-power and no-value), and A ^%Int B C at B < 0 and C not 0 is (A ^Int B) %Int C by
 #     that pick (kk:t208-int-powmod-negative, int-powmod-negative) (kore.k H2, "the decided defaults
-#     at INT.pow and INT.powmod"; KDEFAULTS, k-rust-a8's ruling (A) of 2026-11-27)
+#     at INT.pow and INT.powmod"; KDEFAULTS, k-rust-a8's ruling (A) of 2026-11-27); total{}() on a
+#     symbol without function{}() states at least one value at every argument
+#     (kk:t464-total-attribute-alone, total-attribute-meaning, at-least-one),
+#     injective{}() states the symbol's one value and no injectivity
+#     (kk:t493-injective-attribute-alone, injective-attribute-meaning, unique-output), and
+#     constructor{}() states that its symbol is injective and builds no element in common with
+#     another symbol of its sort that carries it, whatever sentences stand
+#     (kk:t396-ctor-attribute-alone, constructor-attribute-meaning, constructors-for-sort) (kore.k
+#     section 3, "the decided defaults"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27)
+#
+# A reading with no mutation: kk:t396-ctor-attribute-alone's no-confusion. a8's ruling (graph v85)
+# asks for it as an equivalent mutant, an in-place edit that adds no sentence; no in-place edit of
+# kore.k expresses it, so it is recorded here instead. no-confusion states what the decided default
+# constructors-for-sort states but no junk. kore.k computes the two facts both readings state, the
+# one-way fact (rule t396-one-way) and the apart fact (rule t396-apart), and does not compute no
+# junk anywhere: no rule, function or value of kore.k stands for it (kore.k section 3, "No junk is read
+# by no rule"; an uncovered application stays kk:t13-fn-no-equation's point), so no text of kore.k
+# can be edited to drop it. An edit that changes some answer is a reading other than no-confusion;
+# an edit that changes none, a rewording of the two rules, is no edit of no junk, and it would
+# survive every later kore.k, one that reads no junk included, so its `expect = "survive"` could
+# never fail where the reading comes to matter. The equivalence argument such a mutant would carry
+# holds of the reading itself: it differs from the default only on no junk, and no kore.k rule reads
+# no junk, so no kore.k answer tells the two apart. It reopens if kore.k ever reads no junk (proof
+# obligations, an owise equation's or a definition by cases' completeness over a sort's
+# constructors): no junk then has a rule, the default's choice of it is one rule as the other
+# defaults' are, and no-confusion is an edit of that rule, killed or argued equivalent on its own.
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -888,3 +916,55 @@ misunderstanding = "kk:t208-int-powmod-negative's reading no-value is taken at t
   file = "kore.k"
   find = '''powmodNeg(h2Val(V), C) => h2Val(V %Int C)'''
   replace = '''powmodNeg(h2Val(_), _) => h2None'''
+
+# --- the decided defaults (KDEFAULTS, k-rust-a8's ruling of 2026-11-27) ----------------------------
+
+[[mutation]]
+id = "t464-states-nothing-taken"
+misunderstanding = "kk:t464-total-attribute-alone's reading states-nothing is taken: total{}() on a symbol without function{}() states nothing, so a \\ceil of its application rests on a one-value fact no sentence writes (against the registry's decided default at-least-one, parameter total-attribute-meaning: the attribute states \\ceil(f(X)) at every argument, as though written). native/controls/c115-kdefaults-t464-total-ceil kills it: its premise \\ceil(f(a)) holds under the default and the end is {b}; taken, kore.k answers KK-WAVE0-L3-UNSTATED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))'''
+  replace = '''rule totalAtLeastOne(_, _:KoreSymbolId) => false'''
+
+[[mutation]]
+id = "t493-attribute-only-taken"
+misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only is taken: injective{}() states no sentence, so a symbol carrying it alone has no one-value fact (against the registry's decided default unique-output, parameter injective-attribute-meaning: the attribute states the functional pattern for the symbol, introduction-to-matching-logic.tex:960-964, and no injectivity). native/controls/c114-kdefaults-t493-injective-value kills it: under the default a steps to k(b), the end {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  replace = '''rule injectiveOneValue(_, _:KoreSymbolId) => false'''
+
+[[mutation]]
+id = "t493-injectivity-axiom-taken"
+misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). native/controls/c114-kdefaults-t493-injective-value kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. native/controls/c116-kdefaults-t493-one-way-unstated kills it by its one-way half: c86's text with k carrying injective{}() and k's one value written, so the step at k(b) against k(a) => a reads k's one-way fact alone; under the default it is unstated and the end is c86's, KK-WAVE0-L3-UNSTATED; taken, k(a) and k(b) are apart and the end is {k(b)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  replace = '''rule injectiveOneValue(_, _:KoreSymbolId) => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule injectiveOneWay(_, _:KoreSymbolId) => false'''
+  replace = '''rule injectiveOneWay(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+
+[[mutation]]
+id = "t396-stated-laws-only-taken"
+misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is taken at the one-way fact: constructor{}() states the injectivity of its symbol only where no sentence equates the symbol's terms with others of its sort, so at a symbol whose declaration gives the unit law (unitOf's unitLaw(E), kk:t100-ctor-unit [ruling.kore] (2)) it states none (against the registry's decided default constructors-for-sort, parameter constructor-attribute-meaning: the no confusion of the symbol with itself at every symbol that carries the attribute, whatever sentences stand). The edit is at rule t396-one-way alone and keys on the unit law alone; a written sentence that is no claim and equates constructor terms, which under the reading also withholds the facts of the pairs it speaks of, is not modelled. The same reading at the apart fact, rule t396-apart, is the mutation t396-stated-laws-only-apart-taken (a8's ruling, graph v85, split the two edits, which this mutation held together until then, so that each is killed or accounted for on its own). native/controls/c125-kdefaults-t396-unit-one-way kills it: c carries constructor{}() and unit{}(e()), e no constructor, r and x apart, the rule c(r, x) => x and the start c(x, x); under the default c is one way and the end is {c(x, x)}, true in the default's one model, a one-element S with r empty; taken, c's injectivity is unstated and kore.k answers KK-WAVE0-L3-UNSTATED. native/controls/c124-kdefaults-t396-ctor-facts pins the default at symbols without unit{}(), where the readings agree"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t396-one-way]: ctorOneWay(_, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId"))'''
+  replace = '''rule [t396-one-way]: ctorOneWay(Sy, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId")) andBool (unitOf(Sy, At, F) ==K noUnit orBool unitOf(Sy, At, F) ==K unitOther orBool unitOf(Sy, At, F) ==K unitUndeclared)'''
+
+[[mutation]]
+id = "t396-stated-laws-only-apart-taken"
+misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is taken at the apart fact. The name is t396-stated-laws-only-taken's with the site it is taken at, apart: one reading, the edit at rule t396-apart where that mutation's is at t396-one-way (a8's ruling, graph v85, split the two edits). constructor{}() states that two symbols of a sort that carry it build no element in common only where no sentence equates the terms of either with others of its sort, so where either's declaration gives the unit law (unitOf's unitLaw(E), kk:t100-ctor-unit [ruling.kore] (2)) the two are not apart (against the registry's decided default constructors-for-sort, parameter constructor-attribute-meaning: the no confusion of two such symbols, whatever sentences stand). The edit keys on the unit law alone, as t396-stated-laws-only-taken's does. No program kills it, and none can yet: every text where it changes kore.k's answer holds two symbols of one sort that carry constructor{}(), one of them with the unit law, and such a text has no model under the default (t396 [ruling.kore] (4) where e carries the attribute; with e carrying none S has one element, and two such symbols each have a value there, reason (5)), while kore.k does not decide that a theory has no model at a fact. It waits on node NOMODEL: kore.k detecting texts whose theory has no model under the decided defaults, as c72 and c73 detect no model across t12's readings; a control whose stated end is that no model then kills it. Until then FLOW.toml waives it ([[waiver]] check = \"mutation\", ticket NOMODEL, with no while_waived: no waived expectation keeps a killer from counting, since no killer can be written yet). It is not equivalent: it differs from the default on those texts, where an answer that detects no model tells the two apart"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule [t396-apart]: ctorApart(_, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))'''
+  replace = '''
+rule [t396-apart]: ctorApart(Sy, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+       andBool (unitOf(Sy, At, F) ==K noUnit orBool unitOf(Sy, At, F) ==K unitOther orBool unitOf(Sy, At, F) ==K unitUndeclared)
+       andBool (unitOf(Sy, At, G) ==K noUnit orBool unitOf(Sy, At, G) ==K unitOther orBool unitOf(Sy, At, G) ==K unitUndeclared)'''

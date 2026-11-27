@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c115-kdefaults-t464-total-ceil (README.md,
+# "Controls"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27): the module whose theory is read, the
+# ends, and the argument for them from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml and kore-k.t464-total-attribute-alone.at-least-one.toml
+# beside it from this file.
+module = "C115-KDEFAULTS-T464-TOTAL-CEIL"
+argument = '''
+The text: one sort S; constants a and b, each denoting exactly one element (their one-value axioms)
+and not the same one (the apart axiom); f of S to S carrying total{}() alone, with no function{}(),
+no functional{}() and no axiom of its own, kk:t464-total-attribute-alone's form; g, a function
+symbol of no argument, whose one equation axiom is g() = b where \ceil(f(a)); and the rewrite axiom
+a => g().
+The point. Whether \ceil(f(a)) holds is whether total{}() on f states anything: t464's open point,
+which the registry decides at its default at-least-one (parameter total-attribute-meaning). Under
+at-least-one the attribute states \ceil(f(X)) at every element X ("as though written", the
+reading's statement), so f(a) is not empty, a being one element: the premise holds (\ceil holds iff
+its operand's set is not empty, introduction-to-matching-logic.tex:840-845). Under states-nothing
+f(a) is any subset of S's carrier, the empty set included, and the premise holds in some models and
+fails in others.
+The strict run. kore.k computes the decided default in every run (KDEFAULTS): g()'s equation applies
+(kk:t11-eq-applies; its premise holds), g() = b, and a steps to b (kk:t02-step-successors). b has no
+successor: a => g()'s left side a and b are apart by the written axiom. The end is {b}. Nothing here
+reads f(a) as one element, which at-least-one does not state (its consequence: defined, not one
+value).
+Under the hypothesis kk:t464-total-attribute-alone#at-least-one the run is the same, and the end is
+{b}.
+Under states-nothing (no hypothesis kore.k reads; the mutation t464-states-nothing-taken) the premise
+rests on f(a)'s existence, which nothing written states, and the end differs by models (g() = b, or
+g() uncovered at a function symbol with no one-value fact): kore.k answers the missing fact's ticket,
+unsupported("KK-WAVE0-L3-UNSTATED"), which is not {b}.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]
+
+[[end]]
+readings = ["kk:t464-total-attribute-alone#at-least-one"]
+finals = ["Lblb{}()"]
