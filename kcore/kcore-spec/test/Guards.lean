@@ -730,12 +730,13 @@ selector-domain axiom decides with its `ensures` false. -/
 theorem projInt_none_off (H : HookParams) (K : GroundTerm) (hK : c.sortOf K = some Srt.k)
     (hoff : ∀ v, K ≠ .ctor kseq [injNormal Srt.int Srt.kitem v, .ctor dotk []]) :
     Eval (c.withHooks H) projInt [K] none := by
+  rw [← Semantics.sortOf_withHooks c H noRaw] at hK
   have hfnH : (c.withHooks H).lookupFn projInt = some fn := by rw [Semantics.lookupFn_withHooks]; exact hfn
   refine Eval.ensFails (cl := domCl) (σ := [(0, K)]) hfnH (by rw [fn_clauses]; simp) ?_ ?_
     (fun t ht => nomatch ht) .top ?_ rfl rfl .dv (by decide)
   · intro i s hs
     cases i with
-    | zero => cases hs; exact ⟨K, rfl, by rw [Semantics.sortOf_withHooks _ _ noRaw]; exact hK⟩
+    | zero => cases hs; exact ⟨K, rfl, hK⟩
     | succ i => simp [domCl] at hs
   · exact .cons (.var rfl) .nil
   · intro cl' hcl' _ hlt
@@ -765,6 +766,7 @@ theorem projInt_off_gamma (H : HookParams) (K : GroundTerm) (hK : c.sortOf K = s
 theorem inverse_holds (H : HookParams) (K v : GroundTerm) (hK : c.sortOf K = some Srt.k)
     (hE : Eval (c.withHooks H) projInt [K] (some v)) :
     K = .ctor kseq [injNormal Srt.int Srt.kitem v, .ctor dotk []] := by
+  rw [← Semantics.sortOf_withHooks c H noRaw] at hK
   have hfnH : (c.withHooks H).lookupFn projInt = some fn := by rw [Semantics.lookupFn_withHooks]; exact hfn
   generalize hr : (some v : Option GroundTerm) = r at hE
   cases hE with
@@ -785,7 +787,7 @@ theorem inverse_holds (H : HookParams) (K v : GroundTerm) (hK : c.sortOf K = som
     | intro h =>
       cases h [(0, K)] (fun i _ s hs => by
           cases i with
-          | zero => cases hs; exact ⟨K, rfl, by rw [Semantics.sortOf_withHooks _ _ noRaw]; exact hK⟩
+          | zero => cases hs; exact ⟨K, rfl, hK⟩
           | succ i => simp [domCl] at hs)
         (.cons (.var rfl) .nil) with
       | intro ht => cases ht
@@ -828,12 +830,8 @@ theorem fnRest_nil_eq_paramVal (c : Semantics) (fn : Fn) (k : ParamSig) (hn : k.
     (ha : k.sig.args = fn.args) (hr : k.sig.result = fn.result) (hi : k.impl = none) (hraw : k.raw = false)
     (hk : c.lookupParam fn.label = some k) (vs : List GroundTerm) (hvs : c.sortsOf vs = some fn.args) :
     c.fnRest fn vs = c.paramVal fn.label vs := by
-  unfold Semantics.fnRest Semantics.paramVal
-  rw [hk]
-  simp only [hi, hraw, Bool.false_eq_true, ↓reduceIte]
-  cases hH : c.hooks.app fn.label vs with
-  | none => rfl
-  | some v => simp [Option.filter, hvs, hr, hn]
+  simp [Semantics.fnRest, CellCollection.valueSorts, CellCollection.valueSort, hvs,
+    Semantics.paramVal, hk, hi, hraw, hr]
 
 /-- **G6, for every interpretation**: under each H, a function with no clause and a parameter symbol
 of its signature (no registry hook, no open generator) have one value at every argument list of
@@ -852,8 +850,7 @@ no clause and one holding a parameter of its name, can be compared through it
 (`paramVal_eq_hooks`). -/
 theorem fnRest_eq_hooks (c : Semantics) (fn : Fn) (vs : List GroundTerm) (hvs : c.sortsOf vs = some fn.args) :
     c.fnRest fn vs = (c.hooks.app fn.label vs).filter (c.sortOf · == some fn.result) := by
-  unfold Semantics.fnRest
-  simp only [hvs, beq_self_eq_true, Bool.true_and]
+  simp [Semantics.fnRest, CellCollection.valueSorts, CellCollection.valueSort, hvs]
 
 /-- **A parameter's value, as an expression in the interpretation**: for a parameter that no registry
 hook interprets and that is no open generator, its value at every argument list is the
@@ -2985,20 +2982,22 @@ end DevExCases
 -- `<k> go => wrap(#configuration) ... </k>` with K-REFLECTION imported (the construct fixture
 -- e6-configuration).
 namespace DevRefl
+noncomputable section
 
 definition_of defn from "f2-examples/e6cfg.kompile.kore"
 noncomputable abbrev c : Semantics := defn.sem
 theorem noRaw : ∀ k ∈ c.params, k.raw = false := by decide +kernel
-def cfgSym : Sym := 389
-def go : Sym := 386
-def wrap : Sym := 387
-def expS : Srt := 32
+private def ownSym (name : String) : Sym := nRegSyms + c.symNames.idxOf name
+def cfgSym : Sym := ownSym "Lbl'Hash'configuration'Unds'K-REFLECTION'Unds'K"
+def go : Sym := ownSym "Lblgo"
+def wrap : Sym := ownSym "Lblwrap"
+def expS : Srt := nRegSorts + c.sortNames.idxOf "Exp"
 theorem names_ok : c.symName cfgSym = "Lbl'Hash'configuration'Unds'K-REFLECTION'Unds'K" ∧
     c.symName go = "Lblgo" ∧ c.symName wrap = "Lblwrap" ∧ c.sortName expS = "Exp" := by decide +kernel
 private theorem hok : c.ok = true := by decide +kernel
 private theorem hsr : c.srReady = true := by decide +kernel
 private theorem hmr : c.matchReady = true := by decide +kernel
-def cfg (e : GroundTerm) : GroundTerm := cfgOf 383 (.inj expS Srt.kitem e)
+def cfg (e : GroundTerm) : GroundTerm := cfgOf (ownSym "Lbl'-LT-'k'-GT-'") (.inj expS Srt.kitem e)
 def Go : Config c := ⟨cfg (.ctor go []), by decide +kernel⟩
 def WrapK : Config c := ⟨cfg (.ctor wrap [.ctor dotk []]), by decide +kernel⟩
 
@@ -3034,6 +3033,7 @@ neither. -/
 theorem go_step_Hk : Step (c.withHooks Hk) (cfgH noRaw Go Hk) (cfgH noRaw WrapK Hk) :=
   step_atH hok hsr hmr noRaw Hk (n := 50) (by decide +kernel)
 
+end
 end DevRefl
 
 /-! ### `keyFunctionAsMember`: a function applied as a map key in a left side -/
