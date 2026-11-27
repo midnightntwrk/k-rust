@@ -23982,6 +23982,11 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// The warning a default run prints once when it took the default reading of
+/// hook-at-declared-sort.
+const SET_CELL_READING: &str =
+    "the run took the reading hook-carries of the open parameter hook-at-declared-sort";
+
 #[test]
 fn krun_surface_pattern_projects_set_typed_star_cell() {
     // The reference krun additionally prints _DotVar0/_DotVar1 bindings that krust projects away.
@@ -24024,10 +24029,16 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
                 ])
                 .output()
                 .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(
                 output.status.success(),
-                "{program}, {surface_pattern}: {}",
-                String::from_utf8_lossy(&output.stderr)
+                "{program}, {surface_pattern}: {stderr}"
+            );
+            // The run's readings, the match's among them, are printed once per point.
+            assert_eq!(
+                stderr.matches(SET_CELL_READING).count(),
+                1,
+                "{program}, {surface_pattern}: {stderr}"
             );
             let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
             if let Some(expected_binding) = expected_binding {
@@ -24045,28 +24056,50 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
         }
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args(["krun", "--definition"])
-        .arg(&compiled)
-        .arg(fixtures.join("two.pgm"))
-        .args([
-            "--sort",
-            "Stmt",
-            "--io",
-            "off",
-            "--depth",
-            "0",
-            "--pattern",
-            "<k> KK:K </k>",
-        ])
-        .output()
-        .unwrap();
+    // At depth zero the run takes no step, so the only work that reads hook-at-declared-sort is
+    // the `--pattern` match: its `<task>` stands beside the collection's frame, which takes the
+    // collection's other tasks only under `hook-carries` (under `dedup` it may hold the matched
+    // task again). The match is part of the run's answer and reads the point in the run's mode.
+    let depth_zero = |extra: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .arg(fixtures.join("two.pgm"))
+            .args([
+                "--sort",
+                "Stmt",
+                "--io",
+                "off",
+                "--depth",
+                "0",
+                "--pattern",
+                "<k> KK:K </k>",
+            ])
+            .args(extra)
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    // The contrast: a strict run's match withholds, taking no reading, so the match is
+    // undecided and the run fails naming the point, printing no match.
+    let (success, stdout, stderr) = depth_zero(&["--strict-readings"]);
+    assert!(!success, "strict --pattern match: {stdout}");
     assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+        stderr.contains(
+            "the --pattern match of the final states stopped at a match depending on hook-at-declared-sort, taking no reading of it"
+        ) && !stderr.contains("took the reading"),
+        "{stderr}"
     );
-    let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
+    assert_eq!(stdout.trim(), "", "{stdout}");
+    // A default run's match takes `hook-carries` and reports it with the run's readings.
+    let (success, stdout, stderr) = depth_zero(&[]);
+    assert!(success, "{stderr}");
+    assert_eq!(stderr.matches(SET_CELL_READING).count(), 1, "{stderr}");
+    let actual = parse_pattern(&stdout).unwrap();
     let binding = pattern_binding(&actual, "VarKK").expect("KK binding");
     let Pattern::Application { symbol, arguments } = binding else {
         panic!("expected K sequence, got {binding:?}");
