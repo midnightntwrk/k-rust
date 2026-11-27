@@ -7,6 +7,7 @@ import KcoreSpec.CollExecSound
 import KcoreSpec.Cert
 import KcoreSpec.CollExecCmd
 import KcoreSpec.Fire
+import KcoreSpec.KKEncDef
 
 namespace CanonValueTest
 open KCore KCore.CellCollection
@@ -57,6 +58,16 @@ private def written (map : Bool) : Kore.Definition := Id.run do
 #guard !admit (written false) m ms
 #guard !admit (written true) m (ms ++ ms)
 #guard !admit (written true) { m with userSubsorts := (K,C) :: m.userSubsorts } ms
+
+/-- C13 excludes every admitted collection edge from the raw-injection encoder. -/
+theorem no_raw_encoding {c : Semantics} {rows : List Row} (h : Admitted c rows)
+    {e : Row} (he : e ∈ rows) : KK.encDef c = none := by
+  obtain ⟨edge, _, k, _, hk, _⟩ := h.typed e he
+  have no : KK.encodable c ≠ true := fun yes => by
+    have := (KK.encodable_colls_c13 yes).2.2.2 (e.cell,e.coll) edge
+    rw [hk] at this
+    contradiction
+  simp [KK.encDef, no]
 
 private def literalSet := { s with lib := { tokenSorts := [Y] } }
 private def token := GroundTerm.dv Y (.tok "unrepresented")
