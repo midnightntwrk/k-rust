@@ -27,4 +27,14 @@ private def expect (name : String) (p : Bool) : IO Unit :=
   expect "empty result without a definedness guard" (!ruleEntailed k (rewrite (.top B) empty))
   expect "sort without Bool laws" (!ruleEntailed (text "INT.Int") guarded)
 
+/-- A guarded variable may witness a sorted existential under an application. -/
+private def existsRule (arg : Kore.Pattern) : Kore.Sentence :=
+  .axiom ⟨[], .rewrites B (.app ⟨⟨"f"⟩⟩ [] [arg]) (.top B), []⟩
+
+#eval show IO Unit from do
+  let k : Kore.Definition := ⟨[], [⟨⟨⟨"M"⟩⟩, [existsRule (.exist B (evar "w" B) (ev "w" B))], []⟩]⟩
+  let target := fun s => rewrite (.and B [.app ⟨⟨"f"⟩⟩ [] [ev "arg" s], .ceil B B (.top B)]) (.top B)
+  expect "sorted witness under an application" (ruleEntailed k (target B))
+  expect "witness of the wrong sort" (!ruleEntailed k (target (srt "Other")))
+
 end RuleConnectiveTest
