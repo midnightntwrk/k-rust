@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c360-tokslice-hookless-value (README.md,
+# "Controls"; TOKENSLICE): the module whose theory is read, one [[end]] block, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C360-TOKSLICE-HOOKLESS-VALUE"
+argument = '''
+The text: a sort K declared with hasDomainValues{}() and no hook{}(), the written form of a token
+sort with no hook (kk:t440-hookless-token-dv [ruling.kore] (3)); constants go and c of two arguments
+at K, the one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0, X1))), and
+the rewrite axiom go => c(\dv{K}("k1"), \dv{K}("\x6b2")). No name is read.
+The tokens. KORE decodes a string literal's escapes, so "\x6b2" holds the string k2, and every
+reading of kk:t440-hookless-token-dv speaks of a \dv by its decoded string (its (1)). What a \dv of
+K denotes is t440's open point; the registry decides it, parameter hookless-token-literal, default
+distinct-elements: each \dv of K is one element ((4) (b)), two of different decoded strings two
+elements ((4) (a)). Under it \dv{K}("k1") and \dv{K}("\x6b2") are one element each.
+The step. go steps to c(k1, k2), one element by c's one-value axiom, and to no other
+(kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so
+it is final (kk:t06-final-configuration).
+The end. The finals pattern c(\dv{K}("k1"), \dv{K}("k2")), each token written in the one spelling of
+its decoded string (the end writer's canonical form; STRSLICE's strDv). The end rests on the
+default's one-element fact: under unconstrained and distinct-texts a \dv of K may denote no element
+or several, and the final's one value is not stated (the missing fact's answer,
+KK-WAVE0-L3-UNSTATED; mutations t440-unconstrained-taken and t440-distinct-texts-taken). The apart
+fact is not needed: no rule's left side is matched against a token.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortK{}}("k1"), \dv{SortK{}}("k2"))''']
