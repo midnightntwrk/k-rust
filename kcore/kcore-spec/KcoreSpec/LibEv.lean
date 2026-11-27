@@ -413,11 +413,40 @@ structure RegistryNames where
 def RegistryNames.srt (names : RegistryNames) (s : Srt) : Kore.KSort :=
   KoreAML.srt (names.sortName s)
 
+/-- A singleton K sequence uses the registry's sequence constructor and unit. -/
+def RegistryNames.kseq1 (names : RegistryNames) (x : Kore.Pattern) : Kore.Pattern :=
+  KoreAML.ap (names.symName kseq) [x, KoreAML.ap (names.symName dotk) []]
+
 /-- The spellings assigned to registry slots by the target semantics. Only the
 two declaration-name lists affect certificate rendering, including under `withHooks`. -/
 def _root_.KCore.Semantics.registryNames (c : Semantics) : RegistryNames :=
   ⟨fun s => registrySpelling c.sortNames (regSortNames.getD s ""),
    fun f => registrySpelling c.symNames (regSymNames.getD f "")⟩
+
+/-- Changing hook values preserves the names used to render certificates. -/
+theorem _root_.KCore.Semantics.registryNames_withHooks (c : Semantics) (H : HookParams) :
+    (c.withHooks H).registryNames = c.registryNames := rfl
+
+/-- Decide a fixture's rendered pattern or regularity check at arbitrary hook values. -/
+macro "decide_text_names" : tactic => `(tactic| (
+  rw [Semantics.registryNames_withHooks] <;> decide +kernel))
+
+/-- Compare variable names before their rendered sorts when checking a certificate
+with symbolic registry spellings. Identical sorts compare by reflexivity. -/
+@[cbv_eval] theorem evarKey_beq (x y : String) (s t : Kore.KSort) :
+    (KoreAML.VarKey.evar x s == .evar y t) = ((x == y) && decide (s = t)) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq, KoreAML.VarKey.evar.injEq]
+
+@[cbv_eval] theorem svarKey_beq (x y : String) (s t : Kore.KSort) :
+    (KoreAML.VarKey.svar x s == .svar y t) = ((x == y) && decide (s = t)) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq, KoreAML.VarKey.svar.injEq]
+
+/-- Check a concrete certificate for arbitrary spellings of its registry slots. -/
+macro "decide_registry " c:term:max : tactic => `(tactic| (
+  generalize Semantics.registryNames $c = names
+  cbv))
 
 mutual
   /-- `kore` with the registry's names, for a term over registry symbols and sorts. -/

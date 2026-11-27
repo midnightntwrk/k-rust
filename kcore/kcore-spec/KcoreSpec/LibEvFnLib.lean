@@ -4,7 +4,7 @@
   (`shapesOK`), for every interpretation: none of them reaches a silent point.
 
   Each is stated once, over the registry's names: `X_ev` takes any axiom declaration of a text
-  whose pattern is `X.patR`. The line numbers are those of domains.md in K 7.1.337.
+  whose pattern is `X.patR c.registryNames`. The line numbers are those of domains.md in K 7.1.337.
   - `fnNeInt` (1453): `I1 =/=Int I2 => notBool (I1 ==Int I2)`.
   - `fnMinLt` (1450): `minInt(I1, I2) => I1 requires I1 <Int I2`.
   - `fnMinGe` (1451): `minInt(I1, I2) => I2 requires I1 >=Int I2`.
@@ -83,9 +83,9 @@ theorem fnNeInt_holds {c : Semantics} (hs : c.shapesOK = true) : fnNeInt.Holds c
   simp
 
 theorem fnNeInt_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnNeInt.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnNeInt.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnNeInt (by decide) (by rfl) (fnNeInt_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnNeInt (by decide_registry c) (by rfl) (fnNeInt_holds hs) ad hp hsv
 
 /-! ## 1450, 1451: `minInt(I1, I2) => I1 requires I1 <Int I2`, `=> I2 requires I1 >=Int I2` -/
 
@@ -128,14 +128,14 @@ theorem fnMinGe_holds {c : Semantics} (hs : c.shapesOK = true) : fnMinGe.Holds c
   rw [this]
 
 theorem fnMinLt_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnMinLt.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnMinLt.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnMinLt (by decide) (by rfl) (fnMinLt_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnMinLt (by decide_registry c) (by rfl) (fnMinLt_holds hs) ad hp hsv
 
 theorem fnMinGe_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnMinGe.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnMinGe.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnMinGe (by decide) (by rfl) (fnMinGe_holds hs) ad hp hsv
+  FnEqn.entailed_reg h fnMinGe (by decide_registry c) (by rfl) (fnMinGe_holds hs) ad hp hsv
 
 /-! ## `false #as _Gen1 f _Gen0 => _Gen1`, for a Bool symbol `f` that is `false` at `false` -/
 
@@ -160,9 +160,9 @@ theorem fnBAs_holds {c : Semantics} (hs : c.shapesOK = true) {f : Sym} {op : Boo
 def fnAndFalse : FnEqn := fnBAs boolAnd
 
 theorem fnAndFalse_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnAndFalse.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnAndFalse.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnAndFalse (by decide) (by rfl) (fnBAs_holds hs fhv_boolAnd (fun _ => rfl)) ad hp hsv
+  FnEqn.entailed_reg h fnAndFalse (by decide_registry c) (by rfl) (fnBAs_holds hs fhv_boolAnd (fun _ => rfl)) ad hp hsv
 
 end LibEv
 

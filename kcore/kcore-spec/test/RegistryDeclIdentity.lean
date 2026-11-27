@@ -1,6 +1,7 @@
 import KcoreSpec.Spec
 import KcoreSpec.ParseHash
 import KcoreSpec.ModelCarrier
+import KcoreSpec.LibEv
 
 set_option autoImplicit false
 
@@ -68,5 +69,29 @@ theorem displaced_sort {c : Semantics} {s : Srt} (hs : s < nRegSorts)
     (h : regSortNames.getD s "" ∈ c.sortNames) :
     c.sortName s ≠ regSortNames.getD s "" := by
   simpa only [Semantics.sortName, if_pos hs] using registrySpelling_ne_own _ _ h
+
+/-- Even a nullary library application cannot match the head owned by the text. -/
+theorem certificate_displaced_app {c : Semantics} {f : Sym} (hf : f < nRegSyms)
+    (ho : regSymNames.getD f "" ∈ c.symNames) :
+    LibEv.koreR c.registryNames [] (.app f []) ≠ KoreAML.ap (regSymNames.getD f "") [] := by
+  intro he
+  apply displaced_symbol hf ho
+  rw [LibEv.symName_reg c hf]
+  exact congrArg (fun p : Kore.Pattern => match p with
+    | .app head _ _ => head.ident.name
+    | _ => "") he
+
+/-- A library literal and an own literal with identical text have distinct rendered sorts. -/
+theorem certificate_displaced_dv {c : Semantics} {s : Srt} (hs : s < nRegSorts)
+    (ho : regSortNames.getD s "" ∈ c.sortNames) (lit : Lit) :
+    LibEv.koreR c.registryNames [] (.dv s lit) ≠ KoreAML.dv (regSortNames.getD s "") lit.text := by
+  intro he
+  apply displaced_sort hs ho
+  apply Faithful.srt_inj
+  change srtOf c s = _
+  rw [LibEv.srtOf_reg c hs]
+  exact congrArg (fun p : Kore.Pattern => match p with
+    | .dv sort _ => sort
+    | _ => KoreAML.R) he
 
 end KCore.RegistryDeclIdentity

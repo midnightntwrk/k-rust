@@ -55,10 +55,10 @@ def kore (c : Semantics) (vars : Vars) : Pred → Kore.Pattern
   | .and p q => .and Q0 [p.kore c vars, q.kore c vars]
 
 /-- `kore` with the registry's names. -/
-def koreR (vars : Vars) : Pred → Kore.Pattern
-  | .eq s t u => .equals (regSrtK s) Q0 (LibEv.koreR vars t) (LibEv.koreR vars u)
-  | .not p => .not Q0 (p.koreR vars)
-  | .and p q => .and Q0 [p.koreR vars, q.koreR vars]
+def koreR (names : RegistryNames) (vars : Vars) : Pred → Kore.Pattern
+  | .eq s t u => .equals (names.srt s) Q0 (LibEv.koreR names vars t) (LibEv.koreR names vars u)
+  | .not p => .not Q0 (p.koreR names vars)
+  | .and p q => .and Q0 [p.koreR names vars, q.koreR names vars]
 
 /-- Each equation is between terms of its sort, a registry sort. -/
 def typed (c : Semantics) (vars : Vars) : Pred → Bool
@@ -85,7 +85,7 @@ def Holds (c : Semantics) (σ : Subst) : Pred → Prop
   | .and p q => p.Holds c σ ∧ q.Holds c σ
 
 theorem kore_reg (c : Semantics) {vars : Vars} (hv : ∀ p ∈ vars, p.2 < nRegSorts) :
-    ∀ p : Pred, p.reg = true → p.kore c vars = p.koreR vars
+    ∀ p : Pred, p.reg = true → p.kore c vars = p.koreR c.registryNames vars
   | .eq s t u, h => by
     simp only [reg, Bool.and_eq_true, decide_eq_true_eq] at h
     rw [kore, koreR, LibEv.kore_reg c hv t h.1.2, LibEv.kore_reg c hv u h.2, srtOf_reg c h.1.1]
@@ -193,9 +193,9 @@ def pattern (c : Semantics) (E : PredEqn) : Kore.Pattern :=
     (.equals Q0 KoreAML.R (E.lhs.kore c E.vars) (.and Q0 [E.rhs.kore c E.vars, .top Q0]))
 
 /-- `pattern` with the registry's names. -/
-def patR (E : PredEqn) : Kore.Pattern :=
+def patR (E : PredEqn) (names : RegistryNames) : Kore.Pattern :=
   .implies KoreAML.R (.top KoreAML.R)
-    (.equals Q0 KoreAML.R (E.lhs.koreR E.vars) (.and Q0 [E.rhs.koreR E.vars, .top Q0]))
+    (.equals Q0 KoreAML.R (E.lhs.koreR names E.vars) (.and Q0 [E.rhs.koreR names E.vars, .top Q0]))
 
 /-- The variables are of registry sorts and the two sides are typed. -/
 def typed (c : Semantics) (E : PredEqn) : Bool :=
@@ -203,16 +203,16 @@ def typed (c : Semantics) (E : PredEqn) : Bool :=
 
 /-- The equation is over the registry's symbols and sorts, and each of its variables is free in
 its pattern. -/
-def regular (E : PredEqn) : Bool :=
+def regular (E : PredEqn) (names : RegistryNames) : Bool :=
   E.vars.all (fun p => decide (p.2 < nRegSorts)) && E.lhs.reg && E.rhs.reg &&
-  E.vars.all (fun p => (KoreAML.freeOf [] E.patR).contains (.evar p.1 (regSrtK p.2)))
+  E.vars.all (fun p => (KoreAML.freeOf [] (E.patR names)).contains (.evar p.1 (names.srt p.2)))
 
 /-- The two sides hold at the same substitutions of values of the variables' sorts. -/
 def Holds (c : Semantics) (E : PredEqn) : Prop :=
   ∀ σ : Subst, (∀ i p, E.vars[i]? = some p → ∃ v, σ.lookup i = some v ∧ c.sortOf v = some p.2) →
     (E.lhs.Holds c σ ↔ E.rhs.Holds c σ)
 
-theorem pattern_reg (c : Semantics) {E : PredEqn} (hr : E.regular = true) : E.pattern c = E.patR := by
+theorem pattern_reg (c : Semantics) {E : PredEqn} (hr : E.regular c.registryNames = true) : E.pattern c = E.patR c.registryNames := by
   simp only [regular, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hr
   obtain ⟨⟨⟨hv, hl⟩, hrr⟩, -⟩ := hr
   unfold pattern patR
@@ -284,10 +284,10 @@ theorem PredEqn.entailed {c : Semantics} (h : c.coreOK = true) (E : PredEqn) (ht
       exact ⟨hq, hiff.mpr hr⟩
 
 /-- `PredEqn.entailed` for an equation over the registry's names: the axiom's pattern is compared
-with a pattern that does not depend on the semantics. -/
-theorem PredEqn.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : PredEqn) (hr : E.regular = true)
+with a pattern rendered with the target names of its registry slots. -/
+theorem PredEqn.entailed_reg {c : Semantics} (h : c.coreOK = true) (E : PredEqn) (hr : E.regular c.registryNames = true)
     (ht : E.typed c = true) (hap : E.lhs.Apart c ∧ E.rhs.Apart c) (hE : E.Holds c) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = E.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
+    (hp : ad.ax.pattern = E.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   refine PredEqn.entailed h E ht hap hE ad (hp.trans (PredEqn.pattern_reg c hr).symm) hsv (fun i hi => ?_)
   have hr' := hr
@@ -383,12 +383,12 @@ theorem kEq_graph {c : Semantics} (ne : Bool) (v w : GroundTerm) :
 literal on either side, as `K1 = K2` or its negation, are entailed at values. -/
 theorem intEqPred_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ne b flip : Bool)
     (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (eqPred Srt.int (if ne then intNe else intEq) ne b flip).patR)
+    (hp : ad.ax.pattern = (eqPred Srt.int (if ne then intNe else intEq) ne b flip).patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   haveI : OvlOK c := ovlOK_of_core h
   have hbool : apartSort c Srt.bool = true := apart_of_distinct bool_distinct
   have hint : apartSort c Srt.int = true := apart_of_distinct int_distinct
-  refine PredEqn.entailed_reg h _ (by cases ne <;> cases b <;> cases flip <;> decide)
+  refine PredEqn.entailed_reg h _ (by cases ne <;> cases b <;> cases flip <;> decide_registry c)
     (by cases ne <;> cases b <;> cases flip <;> rfl) ?_
     (eqPred_holds (fun v w hv hw => intEq_graph hs ne v w hv hw) b flip) ad hp hsv
   cases ne <;> cases b <;> cases flip <;> exact ⟨hbool, hint⟩
@@ -396,12 +396,12 @@ theorem intEqPred_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = tr
 /-- **domains.md 2339 to 2346**: `K1 ==K K2` and `K1 =/=K K2` at `true` or `false`, the literal
 on either side, as `K1 = K2` or its negation, are entailed at values. -/
 theorem kEqPred_ev {c : Semantics} (h : c.coreOK = true) (ne b flip : Bool) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (eqPred Srt.k (if ne then kNe else kEq) ne b flip).patR)
+    (hp : ad.ax.pattern = (eqPred Srt.k (if ne then kNe else kEq) ne b flip).patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   haveI : OvlOK c := ovlOK_of_core h
   have hbool : apartSort c Srt.bool = true := apart_of_distinct bool_distinct
   have hk : apartSort c Srt.k = true := by simp [apartSort]
-  refine PredEqn.entailed_reg h _ (by cases ne <;> cases b <;> cases flip <;> decide)
+  refine PredEqn.entailed_reg h _ (by cases ne <;> cases b <;> cases flip <;> decide_registry c)
     (by cases ne <;> cases b <;> cases flip <;> rfl) ?_
     (eqPred_holds (fun v w _ _ => kEq_graph ne v w) b flip) ad hp hsv
   cases ne <;> cases b <;> cases flip <;> exact ⟨hbool, hk⟩

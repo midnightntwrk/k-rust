@@ -95,9 +95,9 @@ theorem fnNeFloat_holds {c : Semantics} : fnNeFloat.Holds c := by
 
 /-- **domains.md 1648** is entailed at values, under every interpretation. -/
 theorem fnNeFloat_ev {c : Semantics} (h : c.coreOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnNeFloat.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnNeFloat.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnNeFloat (by decide) (by rfl) fnNeFloat_holds ad hp hsv
+  FnEqn.entailed_reg h fnNeFloat (by decide_registry c) (by rfl) fnNeFloat_holds ad hp hsv
 
 /-! ## 1673: `isInfinite(F) => F >Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F)) orBool
 F <Float --Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F))`, under `isInfiniteEq` -/
@@ -297,9 +297,9 @@ theorem fnIsInfinite_holds {c : Semantics} (hfs : c.floatShapeOK = true) (hc : c
 
 /-- **domains.md 1673** is entailed at values, for an interpretation meeting `isInfiniteEq`. -/
 theorem fnIsInfinite_ev {c : Semantics} (h : c.coreOK = true) (hc : c.isInfiniteEq) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnIsInfinite.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = fnIsInfinite.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnIsInfinite (by decide) (by rfl)
+  FnEqn.entailed_reg h fnIsInfinite (by decide_registry c) (by rfl)
     (fnIsInfinite_holds (floatShapeOK_of_coreOK h) hc) ad hp hsv
 
 end LibEv

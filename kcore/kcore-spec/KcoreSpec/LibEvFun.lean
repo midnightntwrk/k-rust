@@ -107,19 +107,19 @@ def funPat (c : Semantics) (k : CtorSig) : Kore.Pattern :=
       (kore c (funVars k) (funTerm k)))
 
 /-- `funPat` with the registry's names. -/
-def funPatR (k : CtorSig) : Kore.Pattern :=
-  .exist KoreAML.R (KoreAML.evar "Val" (regSrtK k.result))
-    (.equals (regSrtK k.result) KoreAML.R (.var (.evar (KoreAML.evar "Val" (regSrtK k.result))))
-      (koreR (funVars k) (funTerm k)))
+def funPatR (names : RegistryNames) (k : CtorSig) : Kore.Pattern :=
+  .exist KoreAML.R (KoreAML.evar "Val" (names.srt k.result))
+    (.equals (names.srt k.result) KoreAML.R (.var (.evar (KoreAML.evar "Val" (names.srt k.result))))
+      (koreR names (funVars k) (funTerm k)))
 
 /-- The symbol and sorts of `k` are the registry's, each variable of its sentence is free in it
 and in its table, and none is named `Val`. -/
-def funReg (k : CtorSig) : Bool :=
+def funReg (names : RegistryNames) (k : CtorSig) : Bool :=
   decide (k.result < nRegSorts) && (funVars k).all (fun p => decide (p.2 < nRegSorts)) && reg (funTerm k) &&
-  (funVars k).all (fun p => (KoreAML.freeOf [] (funPatR k)).contains (.evar p.1 (regSrtK p.2)) &&
-    (KoreAML.tableOf [KoreAML.Rv] (funPatR k)).contains (.evar p.1 (regSrtK p.2)) && p.1 != "Val")
+  (funVars k).all (fun p => (KoreAML.freeOf [] (funPatR names k)).contains (.evar p.1 (names.srt p.2)) &&
+    (KoreAML.tableOf [KoreAML.Rv] (funPatR names k)).contains (.evar p.1 (names.srt p.2)) && p.1 != "Val")
 
-theorem funPat_reg (c : Semantics) {k : CtorSig} (hr : funReg k = true) : funPat c k = funPatR k := by
+theorem funPat_reg (c : Semantics) {k : CtorSig} (hr : funReg c.registryNames k = true) : funPat c k = funPatR c.registryNames k := by
   simp only [funReg, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hr
   obtain ⟨⟨⟨hs, hv⟩, ht⟩, -⟩ := hr
   unfold funPat funPatR
@@ -166,7 +166,7 @@ theorem functional_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = t
     (hk : k ∈ hookSigs)
     (hkind : partialHooks.contains k.name = false ∨ (k.name ∈ totalSilentKeys ∧ c.silentTotal) ∨
       (k.name ∈ floatLitTotal ∧ c.floatShapeOK = true))
-    (hr : funReg k = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = funPatR k)
+    (hr : funReg c.registryNames k = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = funPatR c.registryNames k)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) : EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   intro M _ I hI e hat m
   haveI : OvlOK c := ovlOK_of_core h
@@ -181,7 +181,7 @@ theorem functional_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = t
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
     exact List.getElem_mem hi
   have hkeyR : ∀ i, i < (funVars k).length → vkey c (funVars k) i =
-      .evar ((funVars k).getD i ("", 0)).1 (regSrtK ((funVars k).getD i ("", 0)).2) := fun i hi => by
+      .evar ((funVars k).getD i ("", 0)).1 (c.registryNames.srt ((funVars k).getD i ("", 0)).2) := fun i hi => by
     unfold vkey
     rw [srtOf_reg c (hvR _ (hmemv i hi))]
   obtain ⟨σ, hσ, hel⟩ := subst_of_atValues h hI hat (funVars k) hvR (fun i hi => by
@@ -190,7 +190,7 @@ theorem functional_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = t
   have hpc : ad.ax.pattern = funPat c k := hp.trans (funPat_reg c hr).symm
   unfold KoreAML.trAxiom
   dsimp only
-  have htbl : KoreAML.tableOf ad.ax.sortVars ad.ax.pattern = KoreAML.tableOf [KoreAML.Rv] (funPatR k) := by
+  have htbl : KoreAML.tableOf ad.ax.sortVars ad.ax.pattern = KoreAML.tableOf [KoreAML.Rv] (funPatR c.registryNames k) := by
     rw [hsv, hp]
   generalize htb : KoreAML.tableOf ad.ax.sortVars ad.ax.pattern = t at hel htbl ⊢
   rw [interpret_impl]

@@ -280,26 +280,26 @@ structure LawEqn where
   rhs : Term
 
 /-- The law's pattern, over the registry's names. -/
-def LawEqn.patR (E : LawEqn) : Kore.Pattern :=
-  .equals (regSrtK E.s) KoreAML.R (LibEv.koreR E.vars E.lhs) (LibEv.koreR E.vars E.rhs)
+def LawEqn.patR (E : LawEqn) (names : LibEv.RegistryNames) : Kore.Pattern :=
+  .equals (names.srt E.s) KoreAML.R (LibEv.koreR names E.vars E.lhs) (LibEv.koreR names E.vars E.rhs)
 
 /-- The law is over the registry's symbols and sorts, and each of its variables is free in its
 pattern. -/
-def LawEqn.regular (E : LawEqn) : Bool :=
+def LawEqn.regular (E : LawEqn) (names : LibEv.RegistryNames) : Bool :=
   decide (E.s < nRegSorts) && E.vars.all (fun p => decide (p.2 < nRegSorts)) &&
   LibEv.reg E.lhs && LibEv.reg E.rhs &&
-  E.vars.all (fun p => (KoreAML.freeOf [] E.patR).contains (.evar p.1 (regSrtK p.2)))
+  E.vars.all (fun p => (KoreAML.freeOf [] (E.patR names)).contains (.evar p.1 (names.srt p.2)))
 
 /-- **A law whose two sides have the same value is entailed at values.** For a semantics meeting
 `coreOK` and a regular law whose sides are terms of its sort with the same value, or both none, at
 every substitution of values of the variables' sorts: the translation of an axiom declaration with
 the law's pattern over the one sort variable `R` holds in every model of `Γ c` at every valuation
 that sends the axiom's free element variables to values. -/
-theorem LawEqn.entailed {c : Semantics} (h : c.coreOK = true) (E : LawEqn) (hr : E.regular = true)
+theorem LawEqn.entailed {c : Semantics} (h : c.coreOK = true) (E : LawEqn) (hr : E.regular c.registryNames = true)
     (htl : LibEv.srt? c E.vars E.lhs = some E.s) (htr : LibEv.srt? c E.vars E.rhs = some E.s)
     (hE : ∀ σ : Subst, (∀ i p, E.vars[i]? = some p → ∃ v, σ.lookup i = some v ∧ c.sortOf v = some p.2) →
       LibEv.val c σ E.lhs = LibEv.val c σ E.rhs)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   intro M _ I hI e hat m
   haveI : OvlOK c := ovlOK_of_core h
@@ -393,20 +393,20 @@ valuation that sends its variables to values. `_List_` is total on lists and has
 the value of each side is `hook`'s, whatever the interpretation. -/
 theorem listLaw_ev {c : Semantics} (hcore : c.coreOK = true) (hs : c.shapesOK = true)
     {E : LawEqn} (hE : E = listAssoc ∨ E = listUnitRight ∨ E = listUnitLeft) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = E.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (hp : ad.ax.pattern = E.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
   rcases hE with rfl | rfl | rfl
-  · refine LawEqn.entailed hcore listAssoc (by decide) (by rfl) (by rfl) (fun σ hσ => ?_) ad hp hsv
+  · refine LawEqn.entailed hcore listAssoc (by decide_registry c) (by rfl) (by rfl) (fun σ hσ => ?_) ad hp hsv
     obtain ⟨a, ha⟩ := list_at hs hσ 0 (n := "K1") rfl
     obtain ⟨b, hb⟩ := list_at hs hσ 1 (n := "K2") rfl
     obtain ⟨d, hd⟩ := list_at hs hσ 2 (n := "K3") rfl
     simp only [listAssoc, listCat, LibEv.val, LibEv.valList, allSome, ha, hb, hd, Option.bind_some,
       Option.map_some, hv_listConcat, List.append_assoc]
-  · refine LawEqn.entailed hcore listUnitRight (by decide) (by rfl) (by rfl) (fun σ hσ => ?_) ad hp hsv
+  · refine LawEqn.entailed hcore listUnitRight (by decide_registry c) (by rfl) (by rfl) (fun σ hσ => ?_) ad hp hsv
     obtain ⟨a, ha⟩ := list_at hs hσ 0 (n := "K") rfl
     simp only [listUnitRight, listCat, LibEv.val, LibEv.valList, allSome, ha, Option.bind_some,
       Option.map_some, hv_listConcat, hv_listUnit, List.append_nil]
-  · refine LawEqn.entailed hcore listUnitLeft (by decide) (by rfl) (by rfl) (fun σ hσ => ?_) ad hp hsv
+  · refine LawEqn.entailed hcore listUnitLeft (by decide_registry c) (by rfl) (by rfl) (fun σ hσ => ?_) ad hp hsv
     obtain ⟨a, ha⟩ := list_at hs hσ 0 (n := "K") rfl
     simp only [listUnitLeft, listCat, LibEv.val, LibEv.valList, allSome, ha, Option.bind_some,
       Option.map_some, hv_listConcat, hv_listUnit, List.nil_append]
