@@ -5,8 +5,8 @@
 module = "C404-SETVAR-LHS-UNDER-SYMBOL"
 argument = '''
 The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element,
-and stated to share none, and the binary symbol c, no application of which is stated to be b's
-element; one rewrite axiom r = c(@X, @X) => b, the set
+and stated to share none, and the binary symbol c, each application of which to elements is stated
+to denote exactly one element, none of them b's; one rewrite axiom r = c(@X, @X) => b, the set
 variable @X free twice in its left side, under c, and not in its right side. The start is c(a, b).
 The point. r is of kk:t411-rewrite-free-set-variable's form, and KCore's registry decides it
 (parameter rewrite-free-set-variable, default model-condition; KDROWS3, k-rust-a8's ruling (A)): r

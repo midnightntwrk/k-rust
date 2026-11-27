@@ -7,6 +7,8 @@ module C404-SETVAR-LHS-UNDER-SYMBOL
   // each constant denotes exactly one element
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // each application of c to elements denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(X:SortS{}, Y:SortS{}))) []
   // no two constants denote one element
   axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
   // no application of c denotes b's element
