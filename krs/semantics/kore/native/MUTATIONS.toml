@@ -1013,3 +1013,19 @@ misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a s
   file = "kore.k"
   find = '''=> someHead(totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)'''
   replace = '''=> someHead(totalAtLeastOne(At, F) orBool ctorSelected(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps)'''
+
+[[mutation]]
+id = "t207-dedup-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading dedup is taken at (5): the manual's de-duplication rules two Set cell collections with an instance in common, so their concatenation is the collection of the instances of either, each once (against the registry's decided default hook-carries, parameter hook-at-declared-sort: no value there, the Set sort's nilpotence carried to the collection's sort). The edit is at crossed's rule for a Set cell collection whose operands share an instance (rule t207-hook-at-declared-sort, kore.k section 12): it gives decItems(L1 L2) in place of decNone. A repeat in that list stands for one instance, as in t35-library-dedup-taken, since every reader of a Set's items asks membership only, so the list is dedup's collection. native/controls/c230-collslice-t207-cell-set-shared kills it: the start xs(xconcat(xitem(x(1)), xitem(x(01)))) has no value under the default, done of the empty set; taken, xconcat's operands, which share the instance x(1), have a value, which stands as its object term, so the run ends with a final where none is due"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+  replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, L1, L2) => decItems(L1 L2)'''
+
+[[mutation]]
+id = "t207-rest-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (5): K's text states no single value of the concatenation of two Set cell collections with an instance in common, each interpretation giving its own element of the declared sort or none, so the point's readings cannot all be run to an end and kore.k answers the cell collection's hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default hook-carries, parameter hook-at-declared-sort: no value). The edit is at crossed's rule for a Set cell collection whose operands share an instance (rule t207-hook-at-declared-sort, kore.k section 12). native/controls/c230-collslice-t207-cell-set-shared kills it: under the default the start has no value and the end is done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+  replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decStop(evStop(unsupported(ticketHook())))'''

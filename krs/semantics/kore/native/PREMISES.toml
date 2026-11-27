@@ -110,3 +110,5 @@ t396-stated-laws-only-apart-taken = ["defaults"]
 # kore.k expresses it (MUTATIONS.toml's header, "A reading with no mutation").
 t397-stated-laws-only-taken = ["defaults"]
 t400-at-least-one-taken = ["defaults"]
+t207-dedup-taken = ["defaults"]
+t207-rest-taken = ["defaults"]

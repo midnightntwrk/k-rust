@@ -40,7 +40,14 @@
 # native/tools/defaults.ts checks, through the napi binding, that every label is the label of a
 # sentence of kore.k as compiled; labels are compared whole, never read apart.
 #
-# No row yet: at this commit no choice rule of kore.k carries a label. Each KDEFAULTS slice that
-# writes a decided default into kore.k labels its choice rule(s) (`rule [<label>]: ...`) and adds
-# its row here in the same commit (kdefaults1's injectiveOneValue and totalAtLeastOne, section 3,
-# are the design example: they cite their rows in comments only).
+# Each KDEFAULTS slice that writes a decided default into kore.k labels its choice rule(s)
+# (`rule [<label>]: ...`) and adds its row here in the same commit.
+
+# COLLSLICE (HOOK-PLAN.md 5 (e), slice C3): two Set cell collections with an instance in common
+# have no concatenation, the Set sort's nilpotence carried to the collection's sort (kore.k
+# section 12, crossed at collCellSet). Controls: native/controls/c230-collslice-t207-cell-set-shared.
+[[default]]
+entry = "kk:t207-hook-result-sort"
+parameter = "hook-at-declared-sort"
+reading = "kk:t207-hook-result-sort#hook-carries"
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort"]

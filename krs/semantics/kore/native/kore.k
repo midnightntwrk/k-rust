@@ -1150,7 +1150,7 @@ module KORE-NATIVE
         => aliasRead(axiomsRead(names(So, Sy), Ad, keptAxioms(errCx(Sy, At, Cs), Ax)), C &&C Cm &&C errataCheck(errCx(Sy, At, Cs), Ax), Ad) </k>
        <sorts> _ => So </sorts>
        <symbols> _ => Sy </symbols>
-       <attrs> At </attrs>
+       <attrs> At => At[cellsKey <- Cs] </attrs>   // the cell declarations, for c1Sym's cell test (cellsIn, section 12)
 
   // A $MODULE no module of the text has (MAINMOD, kk:t462-requested-module-absent, settled; k-rust-a8's
   // ruling (a), 2026-11-27, widening refused to a request a valid text cannot answer): refused by
@@ -4319,8 +4319,11 @@ module KORE-NATIVE
   // SortKItem{}) for a Map and at (SortKItem{}) for a Set; a key, value or item place is SortKItem{}.
   // (2) names that sort itself, so it is told by the whole sort (kitemSort), a whole-value equality
   // that reads nothing inside the name (HOOK-PLAN 4 (c), G2, is whether such sorts are told by their
-  // attributes instead). A cell collection's sort, whose element is declared at cell sorts, fails the
-  // test: kk:t207-hook-result-sort's point and slice C3's, which keeps ticketHook at the gate.
+  // attributes instead). A cell collection's sort, whose element is declared at cell sorts, fails that
+  // test; c1Sym admits the unit, element and concatenation at such a sort by kk:t405-hook-attribute
+  // [ruling.kore] (5)'s reader's test instead (cellSym, below; slice C3, node COLLSLICE). (5) states
+  // those three hooks alone there, so MAP.lookup and every other hook at such a sort stay at the
+  // gate's ticketHook (kk:t207-hook-result-sort (7)).
   // Not H1's table: hookSig's test reads the attributes alone (sigPasses has no declarations), and a
   // collection sort's test reads its element symbol's declaration; hookValue's values are host Ints
   // and Bools, and a collection's value is an object pattern. So the table is cSigOf, here; c1Sym joins
@@ -4384,7 +4387,7 @@ module KORE-NATIVE
                 | collSortBy(Bool, Map, Map, KoreId, CollSort) [function, total, symbol(collSortBy)]
                 | elemPasses(Map, ElemOf, CollSort)            [function, total, symbol(elemPasses)]
                 | elemDeclPasses(SymDecl, CollSort)            [function, total, symbol(elemDeclPasses)]
-  rule c1Sym(Sy, At, F:KoreSymbolId) => c1Sig(Sy, At, {Sy[F]}:>SymDecl, cSigOf(hookOf(At, F))) requires F in_keys(Sy)
+  rule c1Sym(Sy, At, F:KoreSymbolId) => c1Or(c1Sig(Sy, At, {Sy[F]}:>SymDecl, cSigOf(hookOf(At, F))), Sy, At, F) requires F in_keys(Sy)
   rule c1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule c1Sig(Sy, At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), csig(Ds, D))
     => collSortIs(Sy, At, R, D) andBool collSortsAre(Sy, At, As, Ds)
@@ -4411,6 +4414,66 @@ module KORE-NATIVE
   // The sort t405 [ruling.kore] (2) names at a collection's elements.
   syntax KoreSort ::= kitemSort() [function, total, symbol(kitemSort)]
   rule kitemSort() => `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts)
+
+  // A cell collection's unit, element and concatenation (slice C3, node COLLSLICE). By
+  // kk:t405-hook-attribute [ruling.kore] (5), a sort S declared with hook{}("SET.Set") or
+  // hook{}("MAP.Map") is a cell collection's sort when (a) S is the argument sort of a symbol declared
+  // with cell{}() and (b) the symbol S's element{}() attribute names is declared at (C) for SET.Set,
+  // at (K, C) for MAP.Map, C the result sort of a symbol declared with cell{}() and K that symbol's
+  // first argument sort: instanceSort (section 3, "errata"), over the cell declarations in scope
+  // (cellsIn). It reads declarations and attributes alone, never a name. At such an S, (5) states
+  // the symbols at S hooked with the unit, element and concatenation hooks of S's own domain: the
+  // unit at () : S, the concatenation at (S, S) : S, and the element at S's element's own places,
+  // (C) or (K, C), where (2)'s test has SortKItem{}. One predicate, cellSort, read once per symbol,
+  // stands for both of (2)'s sites (elemDeclPasses's element at SortKItem{}, collSortIs's collKItem
+  // places). A symbol of the other domain's hook, MAP.lookup, or one at another signature fails
+  // here: kk:t207-hook-result-sort (7)'s point, which stays at the gate's ticketHook. cellSym is read
+  // only where (2)'s test fails (c1Or), so no library collection is read through it.
+  syntax Bool ::= c1Or(Bool, Map, Map, KoreSymbolId)               [function, total, symbol(c1Or)]
+                | cellSym(Map, Map, KoreSymbolId)                  [function, total, symbol(cellSym)]
+                | cellSig(Map, Map, SymDecl, CollRole, CollSort)   [function, total, symbol(cellSig)]
+                | cellSort(Map, Map, KoreSort, CollSort)           [function, total, symbol(cellSort)]
+                | cellSortBy(Bool, Map, Map, KoreSort)             [function, total, symbol(cellSortBy)]
+                | cellElemAt(Map, ElemOf, KoreSorts)               [function, total, symbol(cellElemAt)]
+                | declArgsAre(SymDecl, KoreSorts)                  [function, total, symbol(declArgsAre)]
+  rule c1Or(true, _, _, _) => true
+  rule c1Or(false, Sy, At, F:KoreSymbolId) => cellSym(Sy, At, F)
+  rule cellSym(Sy, At, F:KoreSymbolId)
+    => cellSig(Sy, At, {Sy[F]}:>SymDecl, collRole(collKindOf(hookOf(At, F)), hookOf(At, F)), collKindOf(hookOf(At, F)))
+    requires F in_keys(Sy)
+  rule cellSym(_, _, _) => false [owise]
+  rule cellSig(Sy, At, sym(.KoreSortVars, .KoreSorts, S:KoreSort, _), roleUnit, K) => cellSort(Sy, At, S, K)
+  rule cellSig(Sy, At, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), S:KoreSort, _), roleConcat, K)
+    => A ==K S andBool B ==K S andBool cellSort(Sy, At, S, K)
+  rule cellSig(Sy, At, sym(.KoreSortVars, As:KoreSorts, `kore'Sort'App`(N:KoreId, .KoreSorts), _), roleElem, K)
+    => cellSort(Sy, At, `kore'Sort'App`(N, .KoreSorts), K) andBool cellElemAt(Sy, elemOf({At[N]}:>List, noElem), As)
+    requires N in_keys(At)
+  rule cellSig(_, _, _, _, _) => false [owise]
+  rule cellSort(Sy, At, S:KoreSort, K) => cellSortBy(domainSort(At, S, collDomain(K)), Sy, At, S)
+  rule cellSortBy(true, Sy, At, S:KoreSort) => instanceSort(Sy, At, cellsIn(At), S) =/=K noSort
+  rule cellSortBy(false, _, _, _) => false
+  rule cellElemAt(Sy, elemIs(E:KoreSymbolId), As:KoreSorts) => declArgsAre({Sy[E]}:>SymDecl, As) requires E in_keys(Sy)
+  rule cellElemAt(_, _, _) => false [owise]
+  rule declArgsAre(sym(_, Bs:KoreSorts, _, _), As:KoreSorts) => Bs ==K As
+  rule declArgsAre(_, _) => false [owise]
+  // The cell declarations in scope (cellDecls, section 3), which judge keeps in the attribute map
+  // under cellsKey, a key no KORE name is (every other key is a sort's or a symbol's name): the
+  // readers of At by a name never meet it, and no order of the map is read.
+  syntax KItem ::= "cellsKey" [symbol(cellsKey)]
+  syntax List ::= cellsIn(Map) [function, total, symbol(cellsIn)]   // a List of CellDecl
+  rule cellsIn(At) => {At[cellsKey]}:>List requires cellsKey in_keys(At)
+  rule cellsIn(_) => .List [owise]
+  // A concatenation at a Set cell collection's sort, as dec crosses it (concatDec, crossed): the
+  // CollSort collCellSet stands there alone, so that kk:t207-hook-result-sort (5)'s point has a rule
+  // of its own (t207-hook-at-declared-sort, below), apart from the library's t35 rule. Every other reader of a
+  // Set cell collection reads it as collSet, as (5) states the Set sort's values there.
+  syntax CollSort ::= "collCellSet" [symbol(collCellSet)]
+  syntax CollSort ::= concatKind(CollSort, Ctx, KoreSymbolId) [function, total, symbol(concatKind)]
+  rule concatKind(collSet, Cx, G:KoreSymbolId) => collCellSet
+    requires G in_keys(cxSy(Cx)) andBool notBool c1Sig(cxSy(Cx), cxAt(Cx), {cxSy(Cx)[G]}:>SymDecl, cSigOf(hookOf(cxAt(Cx), G)))
+             andBool cellSym(cxSy(Cx), cxAt(Cx), G)
+  rule concatKind(K, _, _) => K [owise]
+  rule collDomain(collCellSet) => "SET.Set"
 
   // The symbol a sort's element{}() attribute names: one, where every element attribute it carries
   // is element{}(E{}()) of one E (as hookIs reads hook attributes); elemBad otherwise.
@@ -4517,8 +4580,8 @@ module KORE-NATIVE
     requires R =/=K roleOther
   rule decHead(_, roleUnit, true, _, _, _, _, _, .KorePatterns) => decItems(.List)
   rule decHead(K, roleElem, true, Cx, Sg, Stk, Th, _, Ps:KorePatterns) => elemDec(K, evArgs(Cx, Sg, Stk, Th, Ps))
-  rule decHead(K, roleConcat, true, Cx, Sg, Stk, Th, _, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => concatDec(cxFa(Cx), K, dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B))
+  rule decHead(K, roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => concatDec(cxFa(Cx), concatKind(K, Cx, G), dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B))
   rule decHead(_, _, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
   // A value that is no collection term: no collection term stands as a value (standing).
   rule decVal(vals(.List)) => decNone
@@ -4541,10 +4604,17 @@ module KORE-NATIVE
   rule crossed(collMap, kSame, _, _) => decNone   // t36: a key in common, no value
   rule crossed(collSet, kApart, L1, L2) => decItems(L1 L2)
   rule crossed(collSet, kSame, _, _) => decNone   // t35: an item in common, no value
+  // Two Set cell collections: with no instance in common, the union (kk:t405-hook-attribute
+  // [ruling.kore] (5), at every reading of kk:t207-hook-result-sort); with one, t207 (5)'s open
+  // point, at the registry's decided default hook-carries (parameter hook-at-declared-sort;
+  // native/DEFAULTS.toml): the Set sort's nilpotence carried to the cell collection's sort, no value.
+  rule crossed(collCellSet, kApart, L1, L2) => decItems(L1 L2)
+  rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone
   rule crossed(_, kUndec(why(A:Answer)), _, _) => decStop(evStop(A))
   rule crossed(_, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]
   syntax List ::= keysOf(CollSort, List) [function, total, symbol(keysOf)]   // the keys of pairs, or the items
   rule keysOf(collSet, L) => L
+  rule keysOf(collCellSet, L) => L
   rule keysOf(collMap, .List) => .List
   rule keysOf(collMap, ListItem(pr(K:KorePattern, _)) L) => ListItem(K) keysOf(collMap, L)
   rule keysOf(collMap, ListItem(_) L) => keysOf(collMap, L) [owise]
@@ -4597,8 +4667,10 @@ module KORE-NATIVE
   // refuse: valuesIn relies on dec as the single place that refuses it. Every term valuesIn reads
   // in a run is a value the evaluation built, and dec crosses the same item (key) pairs before a
   // concatenation term stands, an item in common giving it no value (crossed, t35 and t36), so no
-  // term with a shared item reaches this guard. A cell collection's sort fails c1Sym, so no guard
-  // fires there (kk:t207-hook-result-sort (5)). A sentence that applies F is not tested here
+  // term with a shared item reaches this guard. At a cell collection's sort c1Sym admits the
+  // concatenation by kk:t405-hook-attribute [ruling.kore] (5) (cellSym), so the guard reads it
+  // there too, where (5) states the union at operands with no instance (key) in common; dec refuses
+  // a shared instance there as well (crossed, t207-hook-at-declared-sort). A sentence that applies F is not tested here
   // (plainHook needs the context, not the facts): for the same reason, dec answers such a
   // sentence's ticket before any concatenation term stands (decHead). The operands' own one value
   // is valuesInAll's, beside.
