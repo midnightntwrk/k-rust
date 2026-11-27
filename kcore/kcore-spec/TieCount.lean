@@ -42,8 +42,9 @@
     is the closure's.
   - `accepted`: `tieCheck`, which is `complete` (`TieCheck.tieCheckComplete_eq`).
     For each successfully read text, `hypotheses` records the discharge status and check
-    for each premise of `own_of_tieCheck` and `specSound_tieCheck`.
-    `undischarged` names the outstanding premises and `guarantee` states the accepted model claim.
+    for each side condition of `own_of_tieCheck` and `specSound_tieCheck`.
+    `undischarged` names the outstanding side conditions and `guarantee` states the accepted model claim.
+    `quantified` describes the carriers, interpretations and steps over which the claims hold.
     The summary on stderr counts accepted rows by `verdict` (unconditional or conditional).
     Rejected rows carry no guarantee. When reading failed there is no semantics to check.
   - `kitem_omitted`: `Semantics.kitemOmitted` (KcoreSpec/KItemWritten.lean), the sorts `Γ` holds
@@ -404,18 +405,17 @@ def hypothesisReport (k : Kore.Definition) (c : Semantics) (accepted : Bool) : L
   let covered := functionsCovered c
   let rules := c.owedRules
   let clauses := c.owedClauses
+  let arity := (true, "schemaDvArity (all pairs)")
   let localSchemas : List (String × Bool × String) := [
-    ("SchemaDvArity", true, "schemaDvArity (all pairs)"),
+    ("SchemaDvArity", arity),
     ("SchemaDomains", false, "nothing discharges the whole schema; graph and literal certificates cover instances"),
     ("SchemaFallback", silent && covered, s!"schemaFallback_of_checks (silentHooksDetached={silent}, functionsCovered={covered})")]
   let checks := [("tieCheck", accepted, "tieCheck_eq_witness")] ++ localSchemas ++ [
-    ("Inhabited", false, "supplied with the model carrier M"),
-    ("modelOfTheory", false, "given an interpretation satisfying the selected theory"),
+    ("SchemaDvArity_all", arity),
     ("SchemaDomains_all", false, "no theorem for every accepted pair"),
     ("SchemaFallback_all", false, "no theorem for every accepted pair"),
     ("coreOK", core, "Semantics.coreOK"),
     ("FnDet", fnDetEvidence c core),
-    ("StepBy", false, "stepBy_of_checkStep requires a rule and concrete configurations"),
     ("ruleDecision", rules.isEmpty, s!"openRules_of_owed (owedRules={rules})"),
     ("clauseDecision", clauses.isEmpty, s!"openClauses_of_owed (owedClauses={clauses})")]
   let remaining := fun (xs : List (String × Bool × String)) => (xs.filter fun p => !p.2.1).map (·.1)
@@ -424,6 +424,10 @@ def hypothesisReport (k : Kore.Definition) (c : Semantics) (accepted : Bool) : L
   let guarantee := (if ownGoals.isEmpty then "Γown" else "Γown under " ++ " and ".intercalate ownGoals) ++
     "; registry part by conservativity under FnDet" ++ (if core then "" else " and coreOK")
   return [
+    ("quantified", Json.mkObj [
+      ("Inhabited", toJson "for every inhabited model carrier M"),
+      ("modelOfTheory", toJson "for every interpretation on M satisfying the selected text theory"),
+      ("StepBy", toJson "for every step from x to y by rule r with substitution σ")]),
     ("hypotheses", Json.mkObj (checks.map fun (name, discharged, evidence) =>
       (name, Json.mkObj [("discharged", toJson discharged), ("check", toJson evidence)]))),
     ("undischarged", toJson openNames),
@@ -437,7 +441,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
   let base : List (String × Json) :=
     [("file", toJson file), ("readings", toJson (Ks.map (·.key)))]
   let unread := [("verdict", toJson "rejected"), ("guarantee", Json.null),
-    ("hypotheses", Json.null), ("undischarged", Json.null)]
+    ("hypotheses", Json.null), ("undischarged", Json.null), ("quantified", Json.null)]
   let text ← IO.FS.readFile file
   match Kore.parseDefinition text with
   | .error e =>
