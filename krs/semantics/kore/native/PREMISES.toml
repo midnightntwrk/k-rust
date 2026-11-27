@@ -112,3 +112,7 @@ t396-stated-laws-only-apart = ["defaults"]
 # kore.k expresses it (native/UNMUTATED.toml).
 t397-stated-laws-only-taken = ["defaults"]
 t400-at-least-one-taken = ["defaults"]
+t174-some-value-taken = ["defaults"]
+t174-rest-taken = ["defaults"]
+t175-some-value-taken = ["defaults"]
+t175-rest-taken = ["defaults"]

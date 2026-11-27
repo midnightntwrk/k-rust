@@ -1029,3 +1029,47 @@ misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a s
   file = "kore.k"
   find = '''=> someHead(totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)'''
   replace = '''=> someHead(totalAtLeastOne(At, F) orBool ctorSelected(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps)'''
+
+# --- the decided defaults at STRING.chr, STRING.ord and STRING.replace (STRSLICE; HOOK-PLAN 6.1 (c))
+# Each find starts after the rule's label (t174-chr-no-value, t174-ord-no-value,
+# t175-replace-no-value), so a mutant keeps the label of the choice rule it edits.
+
+[[mutation]]
+id = "t174-some-value-taken"
+misunderstanding = "kk:t174-chr-off-range's reading some-value is taken: chrChar has some value at a number that is no code point, and ordChar some value at a string that is not one code point, neither named; kore.k carries no value no sentence names, so it answers KK-WAVE0-S2-STR-UNNAMED there (against the registry's decided default, parameter chr-ord-off-range, default no-value: neither has a value there). Two edits, one per rule of the parameter. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: under the default chr(-1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-STR-UNNAMED. native/controls/c202-strslice-t174-ord-no-value kills it at ordChar, ord(\"ab\"), the same way"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111'''
+  replace = '''chrDom(ListItem(hInt(V))) => h2Open(ticketStrUnnamed()) requires V <Int 0 orBool V >Int 1114111'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1'''
+  replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketStrUnnamed()) requires lengthString(S) =/=Int 1'''
+
+[[mutation]]
+id = "t174-rest-taken"
+misunderstanding = "kk:t174-chr-off-range's reading rest is taken: the text does not choose, each interpretation giving chrChar at a number that is no code point, and ordChar at a string that is not one code point, some value or none, so the point's readings cannot all be run to an end and kore.k answers its ticket KK-WAVE0-S2-CHR-ORD (against the registry's decided default, parameter chr-ord-off-range, default no-value). Two edits, one per rule of the parameter. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: under the default chr(-1) has no value, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-CHR-ORD. native/controls/c202-strslice-t174-ord-no-value kills it at ordChar the same way"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111'''
+  replace = '''chrDom(ListItem(hInt(V))) => h2Open(ticketChrOrd()) requires V <Int 0 orBool V >Int 1114111'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1'''
+  replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketChrOrd()) requires lengthString(S) =/=Int 1'''
+
+[[mutation]]
+id = "t175-some-value-taken"
+misunderstanding = "kk:t175-replace-negative-count's reading some-value is taken: replace has some value at a negative count, not named; kore.k carries no value no sentence names, so it answers KK-WAVE0-S2-STR-UNNAMED there (against the registry's decided default, parameter replace-negative-count, default no-value: replace has no value at a negative count). native/controls/c203-strslice-t175-replace-no-value kills it: under the default rep(\"aaa\", \"a\", \"b\", -1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-STR-UNNAMED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None'''
+  replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketStrUnnamed())'''
+
+[[mutation]]
+id = "t175-rest-taken"
+misunderstanding = "kk:t175-replace-negative-count's reading rest is taken: the text does not choose, each interpretation giving replace at a negative count some value or none, so the point's readings cannot all be run to an end and kore.k answers its ticket KK-WAVE0-S2-REPLACE-NEG (against the registry's decided default, parameter replace-negative-count, default no-value). native/controls/c203-strslice-t175-replace-no-value kills it: under the default the application has no value, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-REPLACE-NEG"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None'''
+  replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketReplaceNeg())'''
