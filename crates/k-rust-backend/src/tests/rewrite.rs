@@ -46,8 +46,11 @@ fn definition(axioms: &str) -> BackendDefinition {
         r#"[]
             module MAIN
                 sort SortS{{}} [hasDomainValues{{}}()]
-                symbol wrap{{}}(SortS{{}}) : SortS{{}}
-                    [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
+                sort SortC{{}} []
+                symbol wrap{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
+                symbol done{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}()]
                 {axioms}
@@ -461,12 +464,12 @@ fn internal_term(definition: &BackendDefinition, source: &str) -> Term {
 fn rhs_disjunction_branches_in_all_and_any_modes() {
     let definition = definition(
         r#"
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(\dv{SortS{}}("start")),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \or{SortS{}}(
+                \or{SortC{}}(
                     wrap{}(\dv{SortS{}}("left")),
                     wrap{}(\dv{SortS{}}("right"))
                 )
@@ -509,12 +512,12 @@ fn requires_definedness_unless_the_configuration_is_assumed_defined() {
     let definition = definition(
         r#"
             symbol partial{}(SortS{}) : SortS{} [function{}()]
-            axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(
+            axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(
                     wrap{}(X:SortS{}),
-                    \top{SortS{}}()
+                    \top{SortC{}}()
                 ),
-                \dv{SortS{}}("done")
+                done{}(\dv{SortS{}}("done"))
             ) [label{}("variable-match")]
             "#,
     );
@@ -540,7 +543,7 @@ fn requires_definedness_unless_the_configuration_is_assumed_defined() {
     };
     assert_eq!(
         branch.pattern.term,
-        internal_term(&definition, r#"\dv{SortS{}}("done")"#)
+        internal_term(&definition, r#"done{}(\dv{SortS{}}("done"))"#)
     );
     assert_eq!(
         branch.pattern.constraints,
@@ -570,7 +573,7 @@ fn requires_definedness_unless_the_configuration_is_assumed_defined() {
     };
     assert_eq!(
         assumed_defined.pattern.term,
-        internal_term(&definition, r#"\dv{SortS{}}("done")"#)
+        internal_term(&definition, r#"done{}(\dv{SortS{}}("done"))"#)
     );
     assert!(assumed_defined.pattern.constraints.is_empty());
 }

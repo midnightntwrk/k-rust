@@ -3208,16 +3208,19 @@ fn retains_unresolved_function_equality_as_a_branch_condition() {
     let [branch] = branches.as_slice() else {
         panic!("expected one conditional function match, found {branches:?}");
     };
-    let [condition @ Predicate::Term(term)] = branch.pattern.constraints.as_slice() else {
+    // t493 unique-output: a declared function's injective licenses no decomposition, so the
+    // equality through wrap is kept unsplit.
+    let [condition @ Predicate::Equals(left, right)] = branch.pattern.constraints.as_slice()
+    else {
         panic!(
-            "expected one functional Boolean condition, found {:?}; remainder {:?}",
+            "expected one unsplit function equality, found {:?}; remainder {:?}",
             branch.pattern.constraints, remainder.pattern.constraints
         );
     };
-    assert!(matches!(
-        term.kind(),
-        TermKind::Application { symbol, .. } if symbol.name.as_ref() == "not"
-    ));
+    assert_eq!(
+        right,
+        &internal_term(&definition, r#"wrap{}(\dv{SortBool{}}("true"))"#)
+    );
     let fresh_variables = condition.free_variables();
     let mut fresh_variables = fresh_variables.iter();
     let fresh_variable = fresh_variables
@@ -3225,6 +3228,26 @@ fn retains_unresolved_function_equality_as_a_branch_condition() {
         .expect("the unbound rule argument should be freshened");
     assert!(fresh_variables.next().is_none());
     assert!(fresh_variable.name.starts_with("Ex#X"));
+    let TermKind::Application {
+        symbol: wrap,
+        arguments: wrapped,
+        ..
+    } = left.kind()
+    else {
+        panic!("expected wrap(not(..)) on the left, found {left:?}");
+    };
+    assert_eq!(wrap.name.as_ref(), "wrap");
+    let [negated] = &wrapped[..] else {
+        panic!("wrap takes one argument, found {wrapped:?}");
+    };
+    assert!(matches!(
+        negated.kind(),
+        TermKind::Application { symbol, arguments, .. }
+            if symbol.name.as_ref() == "not"
+                && matches!(&arguments[..], [argument]
+                    if matches!(argument.kind(), TermKind::Variable(variable)
+                        if variable == fresh_variable))
+    ));
     assert!(matches!(
         remainder.pattern.constraints.as_slice(),
         [Predicate::Not(inner)]
