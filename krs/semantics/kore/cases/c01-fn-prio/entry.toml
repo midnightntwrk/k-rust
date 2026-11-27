@@ -1,7 +1,7 @@
 id = "c01-fn-prio"
 kind = "case"
 subject = "Function equations of three priorities, an [owise] equation, and requires that fail."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -40,3 +40,36 @@ quote = "You can compute whether two integers are less than or equal to, less th
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
 quote = "Compute the sum `+Int` or difference `-Int` of two integers."
+
+[ruling.kore]
+statement = '''The written axioms. f is declared function{}() alone (kore.txt:4). Its four equation axioms each state f(X0) = a value for X0 in X under a requires of their own: E60, with priority{}("60"), f(X0) = 1 under \equals(X >Int 10, true) (kore.txt:99-117); E50, with no priority mark, f(X0) = 2 under \equals(X >Int 5, true) (kore.txt:119-137); E40, with priority{}("40"), f(X0) = 3 under \equals(X >Int 0, true) (kore.txt:139-157); and EO, with owise{}(), f(X0) = 4 under the premise \not of the disjunction of the other three's requires, each under \exists of its variable with X0 in it (kore.txt:159-223). The one rule is a rewrite axiom at SortGeneratedTopCell{}, carrying the counter cell _DotVar0 through, with no priority mark and \top, from the configuration whose k cell holds go(X) to the one whose k cell holds out(f(X), f(X -Int 3), f(0 -Int X)) (kore.txt:90-97).
+f's values. Under the priority restriction of equations (kk:t12-eq-priority-owise [ruling.kore]) the numbers are 40, 50 (no mark), 60 and 200 (owise{}()), and each equation holds only where no equation of a smaller number applies. With the INT hooks' values (kk:t405-hook-attribute (A); domains.md:1324-1325, 1238): at 8, E40's requires 8 >Int 0 is true, so f(8) = 3, and E50, E60 and EO are restricted away there (EO's written premise is false at 8 as well). 8 -Int 3 is 5, where E40's requires holds again: f(5) = 3. 0 -Int 8 is -8, where -8 >Int 0, -8 >Int 5 and -8 >Int 10 are false, so E40, E50 and E60 state nothing there, and EO's premise holds: f(-8) = 4. Each is one element in every model, the restriction leaving one equation at each argument.
+The run. The theory under the conventions of kk:t02-step-successors [ruling.kore] is as at kk:c53-eq-several-owise [ruling.kore]: the one rule has number 50 and no competitor, so it is unguarded, and a state steps only by it, to its right side under the same valuation.
+- At the start, whose k cell holds go(8). The cells' written no-confusion axioms, project:S's one equation (kore.txt:298-313) and the bound of function{}() (kore.txt:12; kk:t244-eq-many-valued-no-functional) make go(8) and the left side's go(x) share an element, which go's functional and no-confusion axioms (kore.txt:64, 66) allow only at x = 8 (kk:t405-hook-attribute (D)). The right side there is P, the configuration whose k cell holds out(f(8), f(5), f(-8)), that is out(3, 3, 4) (out's functional axiom, kore.txt:80), with the start's counter cell. The closure gives the start no successor outside P.
+- At a state of P the left side does not hold it: go's and out's no-confusion axiom denies it (kore.txt:68). So no rule applies to it, and it has no successor (kk:t06-final-configuration).
+- The ruled errata are out of the theory by their form, wherever the text holds one (kk:t35-set-concat-overlap's idem axiom of the library Set; kk:t100-ctor-unit).
+The start and what the end turns on are as at kk:c53-eq-several-owise [ruling.kore], with go(8) the program (pgm.kore) and initKCell's equation at kore.txt:225-241. P holds kseq{}(inj{SortS{}, SortKItem{}}(out(3, 3, 4)), dotk{}()), a sequence the start does not hold, whose value no sentence of the text states (kk:t397-functional-attribute-alone [ruling.kore] (1), reason (6)). Under t397's functional-axiom it is one element, and so are the start and P: the end is P alone. Under its stated-laws-only the theory fixes no list of patterns, where dotk denotes two elements. kk:t03-applied-rule-blocks does not bear: the one right side has a value under every reading of the other ids (f's values above; the sequence has at least one element under every reading of kk:t396-ctor-attribute-alone, its (5)). kk:t396-ctor-attribute-alone and kk:t104-kseq-attributes do not bear, as at c53. kk:t439-kompiled-start bears: the final holds the start's counter, <generatedCounter>(0) under initializer-value and every counter under counter-unstated (t439 [ruling.kore] (6)).
+So [ruling.kore].end is open on kk:t397-functional-attribute-alone and kk:t439-kompiled-start, and the case rests on them at the KORE level only. [ruling] holds under each of their readings, and K's text gives the final configuration out(3, 3, 4).
+The default-mode end ([ruling.kore.default_end]) is the end under the registry's defaults for the two, functional-axiom and initializer-value: P alone, with kompile's symbol names, f's applications written as their values, and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:96"
+quote = '''Lblout'LParUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int'Unds'Int{}(Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(VarX:SortInt{}),Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(Lbl'Unds'-Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("3"))),Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(Lbl'Unds'-Int'Unds'{}(\dv{SortInt{}}("0"),VarX:SortInt{})))'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:142-157"
+quote = '''Lbl'Unds-GT-'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("0")), ... \dv{SortInt{}}("3"), ... priority{}("40")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:221-223"
+quote = '''\dv{SortInt{}}("4"), ... owise{}()]'''
+
+[ruling.kore.end]
+open = ["kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+
+[ruling.kore.default_end]
+finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblout'LParUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int'Unds'Int{}(\dv{SortInt{}}("3"),\dv{SortInt{}}("3"),\dv{SortInt{}}("4"))),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
+readings = { functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }
