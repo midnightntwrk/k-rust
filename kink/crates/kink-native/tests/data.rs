@@ -678,7 +678,19 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// plain `anywhere` heads, which were data only by reading their irreducible applications as
 /// values apart from the others, so the data heads stay one-sided (fewer, never more).
 /// `has_rigid_normal_forms` is pinned beside `head_role`, so that the predicate cannot drift
-/// unseen behind the span that calls it. The rest is byte-identical.
+/// unseen behind the span that calls it. Since no instance-normal token is minted at a plain
+/// head, the discharge (`irreducible_application_is_defined`) lost its route at a plain
+/// `value-production` head; `kk:t491`'s row keeps the marker's defined claim without its free
+/// one, so the discharge now reads, at an equation head, the new
+/// `BackendDefinition::irreducible_on_every_instance` (`instance_normal.rs`): the same scan as
+/// an equation-head token (the index admitted, instance-normal arguments, every candidate
+/// equation excluded), answered also at a plain head and minting no token; `instance_normal`
+/// still answers elsewhere, and the certificate as before. So `ground_defined` regains a `\top`
+/// route at a plain `value-production` head, the one it had before plain heads stopped being
+/// rigid and that `kk:t491` states; the scan's answer is still a function of the term and the
+/// definition and holds in every model of the definition with the row's reading, and at a rigid
+/// head it is the token's. `irreducible_application_is_defined` is re-pinned (75ecf13c →
+/// 088a5481) and `irreducible_on_every_instance` is pinned; the rest is byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -794,6 +806,14 @@ fn the_data_judgement_kink_reads_is_pinned() {
         (
             method(DEFINITION, "pub(crate) ", "is_value_production"),
             "is_value_production",
+        ),
+        (
+            method(
+                INSTANCE_NORMAL,
+                "pub(crate) ",
+                "irreducible_on_every_instance",
+            ),
+            "irreducible_on_every_instance",
         ),
         (
             between(OBSERVATION, "\npub(crate) fn selector_domain(", "\n}\n"),
@@ -1002,11 +1022,15 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "irreducible_application_is_defined",
-                "75ecf13cf21924fb2c7b69637807a5d7cfdb4664429a792d34801f5bc401e9a0"
+                "088a5481ec997ec5e48a869d856a982976ed063d31c5f85983bab9c7166f21ab"
             ),
             (
                 "is_value_production",
                 "b35a7fdec3a4e3f90cf62576ee1d6bfb8c88caa34e4959a933a123cb9cc3eb0d"
+            ),
+            (
+                "irreducible_on_every_instance",
+                "bc0569825aaf0a0c0848d19d2bb16bd7866bfa589be93faf5d54a69d9e1b3e64"
             ),
             (
                 "selector_domain",
