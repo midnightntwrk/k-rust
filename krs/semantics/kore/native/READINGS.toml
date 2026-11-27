@@ -16,6 +16,15 @@
 #            2026-11-27): expect.ts refuses such a document with KK-READINGS-INADMISSIBLE. The point
 #            is stated here, never derived from inside an id. A document of a block with readings is
 #            named from the entry and reading fields of its rows (README.md (b)).
+#            The table is keyed per point (SCHEMAPTS, k-rust-a8, 2026-11-27; SCHEMA.md 2.4, "Several
+#            points"). At an entry of one open point, the point is the entry's directory name
+#            (point = "t03-applied-rule-blocks"). At an entry of several, which writes [[default]],
+#            it is "<entry>/<point>", <point> the name that entry's [[default]] table and KCore's
+#            registry row give it, so each point of the entry is spelled apart and readings of two
+#            of its points are admissible together (kk:t143-float-special-operands: a reading of
+#            --Float at a zero, of point "t143-float-special-operands/<its point>", beside one of
+#            absFloat's). A reading of several points of one entry (t143's rest) is of no one of
+#            them, and an id has one row, so it has no row until the id spells a point.
 #
 # A hypothesis of no row is unknown, and refused as an inadmissible one is: a block of a control's
 # end.toml naming it states unsupported = "KK-READINGS-INADMISSIBLE" and has no document, and any
