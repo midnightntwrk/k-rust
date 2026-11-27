@@ -104,14 +104,15 @@ declaration, or the arity of an interpreted hooked symbol (`hookSigs`) that `k` 
 sort parameter under no declaration. A name the text declares with sort parameters (`SortMInt{S}`,
 `Lblite{S}`) is not declared at the shape the item states, so its item is surplus too. -/
 def surplusItem (k : Kore.Definition) (it : KoreAML.Item) : Bool :=
+  let N := Parse.namesOf k
   (List.range nRegSorts).any (fun s =>
-    let n := "Sort" ++ regSortNames.getD s ""
+    let n := "Sort" ++ N.sortNameOf s
     !(k.sortDecls.any fun sd => sd.name == n && sd.params.isEmpty) &&
       it.pat == (KoreAML.sortConstantItem ⟨n, [], false⟩).pat) ||
   hookSigs.any (fun h =>
-    let n := regSymNames.getD h.name ""
+    let n := registrySpelling N.syms (regSymNames.getD h.name "")
     !(k.symbolDecls.any fun sd => sd.name == n && sd.params.isEmpty) &&
-      it.pat == (KoreAML.arityItem ⟨n, [], h.args.map regSrtK, regSrtK h.result, false, []⟩).pat)
+      it.pat == (KoreAML.arityItem ⟨n, [], h.args.map (fun s => KoreAML.srt (N.sortNameOf s)), KoreAML.srt (N.sortNameOf h.result), false, []⟩).pat)
 
 /-! ## Attribute agreement
 
