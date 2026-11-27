@@ -422,6 +422,9 @@ pub struct TrivialApplication {
     /// application of it to bottom: a diagnostic about the definition that changes nothing else
     /// about the entry ([`ContradictedTotal`]).
     pub contradicted_total: Option<Box<ContradictedTotal>>,
+    /// Whether the rule's left side holds a set variable, so that the step through it has, in
+    /// other models, successors it does not name (`path_facts::RuleIdentity::binds_set_variable`).
+    pub(crate) binds_set_variable: bool,
 }
 
 impl TrivialApplication {
@@ -515,6 +518,7 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
             || self.kind != other.kind
             || self.right_side_may_be_undefined != other.right_side_may_be_undefined
             || self.effects != other.effects
+            || self.binds_set_variable != other.binds_set_variable
         {
             return Err("non-predicate trivial-application fields differ".into());
         }
@@ -539,6 +543,7 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
             diagnostics: self.diagnostics.rename_alpha(context)?,
             remainder_simplifications: self.remainder_simplifications.rename_alpha(context)?,
             contradicted_total: self.contradicted_total.clone(),
+            binds_set_variable: self.binds_set_variable,
         })
     }
 }

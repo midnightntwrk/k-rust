@@ -302,7 +302,6 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
         blocked,
         [
             "overload-uncovered-arguments",
-            "rewrite-free-set-variable",
             "cell-below-its-collection",
             "float-abs-zero",
         ]

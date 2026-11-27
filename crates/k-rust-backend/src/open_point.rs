@@ -172,6 +172,14 @@ impl OpenPoint {
         parameter: "replaceat-empty-off-range",
     };
 
+    /// kk:t411-rewrite-free-set-variable: a step through a rewrite axiom whose left side holds a
+    /// set variable. Every model has the diagonal step, the set variable bound to the matched
+    /// singleton; under `model-condition` a model may add cross edges, witnessed by a larger set,
+    /// so the step's successor set is not complete (`rewrite::apply`, `rewrite::step`).
+    pub const REWRITE_FREE_SET_VARIABLE: Self = Self {
+        parameter: "rewrite-free-set-variable",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")

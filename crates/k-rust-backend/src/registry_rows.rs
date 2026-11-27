@@ -347,6 +347,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "rule::RuleAttributes::parse refuses at load every axiom whose priority attribute states no decimal numeral of digits only (empty, another string, sort parameters, no argument or several, no string literal), naming this row (AxiomError::PriorityNotANumeral; following unstated is ticket krust-priority-unstated-follows)",
     ),
     row(
+        "rewrite-free-set-variable",
+        "follows",
+        "a step through a rewrite rule whose left side holds a set variable reads model-condition and records it (OpenPoint::REWRITE_FREE_SET_VARIABLE, apply::set_variable_answer): it gives the diagonal successors beside an undecided remainder naming the point (step::with_set_variable_alternative), so stuck, final, no-path and exact-successor answers past it are withheld; a left side that matches only with a set variable at several elements gives only that open point, and one refuted with each set-variable occurrence read as its own element variable gives no step",
+    ),
+    row(
         "equation-nonexecutable-beside-owise",
         "follows",
         "undecided: simplify::scan stops at open(equation-nonexecutable-beside-owise) in every mode (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)",
@@ -586,10 +591,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "overload-uncovered-arguments",
         problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
-    },
-    BlockedRow {
-        row: "rewrite-free-set-variable",
-        problem: "default model-condition taken unrecorded and read as exact: a rewrite rule's left-side set variable loads (rule.rs refuses only an unbound one, UnboundSetVariable) and Matcher::match_variable binds it to one subterm, so a(@X) => b(@X) gives a(c) the diagonal successor b(c), which model-condition requires, but as the step's whole successor set, which model-condition leaves to the model (stuck, final, no-path and exact-successor answers past it are claimed); no reading recorded",
     },
     BlockedRow {
         row: "cell-below-its-collection",

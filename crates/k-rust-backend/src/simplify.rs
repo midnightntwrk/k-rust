@@ -15513,6 +15513,7 @@ mod condition_memo_tests {
                     label: None,
                     origin: None,
                     claims_defined_result: false,
+                    binds_set_variable: false,
                 }),
                 Dependence::default(),
             ))
