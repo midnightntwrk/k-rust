@@ -260,7 +260,21 @@ ticket = "KK-UNIT-UNDECLARED"
 family = "KK-UNIT"
 construct = "unit attribute naming no declared symbol"
 function = "ticketUnitUndeclared"
-prose = "A symbol whose unit attributes unit{}(e{}()) each name an e declared nowhere in scope. Such an attribute names nothing (c(K, e()) is no pattern of the text), so neither the unit law (kk:t100-ctor-unit [ruling.kore] (2)) nor whether c carries unit{}(e()), t100 (4)'s erratum condition, is read (a8's ruling on KERR Q3, 2026-11-27). Answered where the start or a right side applies such a symbol (unitOf: unitUndeclared; evUnit, evFnUnit), and by the theory read where an axiom has t100 (4)(a)'s or (b)'s form at such symbols alone (unitMark, t100Of, unitNamedCheck at judge)."
+prose = "A symbol whose unit attributes unit{}(e{}()) each name an e declared nowhere in scope. Such an attribute names nothing (c(K, e()) is no pattern of the text), so neither the unit law (kk:t100-ctor-unit [ruling.kore] (2)) nor whether c carries unit{}(e()), t100 (4)'s erratum condition, is read (a8's ruling on KERR Q3, 2026-11-27). Answered where the start or a right side applies such a symbol (unitOf: unitUndeclared; evUnit, evFnUnit), and by the theory read where an axiom has t100 (4)(a)'s or (b)'s form at such symbols alone (unitMark, t100Of, errataCheck at judge). Reachable: attributes are not checked by the validity conditions (kore.k, \"verdicts\"; the k-rust binding's validity() gives null for such a text), and c104-kerr-unit-undeclared reaches it by the theory read."
+
+[[ticket]]
+ticket = "KK-ERRATUM-PARAMETRIC"
+family = "KK-UNIT"
+construct = "t100's erratum form with sort parameters"
+function = "ticketErratumParametric"
+prose = "An axiom of kk:t100-ctor-unit [ruling.kore] (4)(a)'s or (b)'s form at a symbol carrying a unit attribute, but for the axiom's sort parameters (axiom{R}, ..). (4) puts such a parametric variant outside the form, never extended to it by analogy, and makes it a point on which t100 is silent; so it is neither left out by t100's id nor read as a fact, and the theory read answers this ticket, a named silence (erratumOf, errataCheck at judge; a8's ruling of 2026-11-27). Not covered: the variant whose symbols are applied with sort arguments, which (4) also names parametric; kore.k reads it as written."
+
+[[ticket]]
+ticket = "KK-KOREK-FN-HARNESS"
+family = "KK-UNIT"
+construct = "kore.k function-test harness (NOT BUILT)"
+function = "erratumOf"
+prose = "NOT BUILT. A harness that evaluates one kore.k function on given arguments, to unit-test erratumOf directly (each of t100 (4)'s, t35 (4)'s and t446 (1)'s forms, and the variants just outside them: an exchanged inner pair of (b), axiom{R}, sort arguments). No answer of kore.k is this ticket; the flow's controls reach erratumOf only through a whole run, and expect.ts --self-test and premises.ts test the tools, not kore.k (a8's ruling on KERR Q1, 2026-11-27)."
 
 # DD-S1: the input $READINGS (kore.k section 14). Each is answered before the text is read, and no
 # step runs. native/tools/expect.ts refuses both inputs before any run, so no document of the flow

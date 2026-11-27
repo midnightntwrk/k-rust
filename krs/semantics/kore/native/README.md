@@ -660,7 +660,7 @@ c37 and c38 (NOC) hold t425's and t424's own form, `owise{}()` beside one priori
 | `c37-t425-ends-differ` | e1 (owise, 40) f(a) = b; e2 (50) f(a) = c; d => f(a) (c8's text without b => e and c => e) | `open` of `kk:t425-eq-owise-beside-another-priority` ({b} under 40, {c} under 200) |
 | `c38-t424-ends-differ` | r = a => b (owise, 40), beside r' = a => c of 100 | `open` of `kk:t424-rewrite-owise-beside-another-priority` (100 in [40, 200]; {b} under 40, {c} under 200) |
 
-c97 to c102 (KERR) hold the errata forms kore.k leaves out (section "errata": `erratumOf`) and t100's unit law (`unitOf`, `evUnit`). c97 to c99 hold `kk:t100-ctor-unit`'s sentences (texts/t100-ctor-unit/kore.txt:2, 4, 8, 12, 16, 18, 20, 24, 26, 28, 30, 32), their declarations carrying plus's `unit{}()` alone, so that no symbol carries `constructor{}()` and `kk:t396-ctor-attribute-alone`'s point, which t100 (5) leaves open beside `unit{}()`, is met nowhere. c100 and c102 are the variants just outside a form, which stay in the theory.
+c97 to c104 (KERR) hold the errata forms kore.k leaves out (section "errata": `erratumOf`) and t100's unit law (`unitOf`, `evUnit`). c97 to c99 hold `kk:t100-ctor-unit`'s sentences (texts/t100-ctor-unit/kore.txt:2, 4, 8, 12, 16, 18, 20, 24, 26, 28, 30, 32), their declarations carrying plus's `unit{}()` alone, so that no symbol carries `constructor{}()` and `kk:t396-ctor-attribute-alone`'s point, which t100 (5) leaves open beside `unit{}()`, is met nowhere. c100 and c102 are the variants just outside a form, which stay in the theory.
 
 | control | the text | end |
 | --- | --- | --- |
@@ -670,8 +670,10 @@ c97 to c102 (KERR) hold the errata forms kore.k leaves out (section "errata": `e
 | `c100-kerr-t100-no-unit` | c98 with `unit{}()` removed from plus | {plus(x, .E)} (no symbol carries `unit{}()`: every sentence stays a fact, and no law; a8's Q1 ruling) |
 | `c101-kerr-t35-left-out` | c83-style library Set with t35 (4)'s idempotency axiom, no rule; start r(cat(el(a), el(b))) | {r(cat(el(a), el(b)))} (the axiom left out by `kk:t35-set-concat-overlap`'s id) |
 | `c102-kerr-t35-implies-kept` | c101 with the equality under `\implies{R}(\top{R}(), ..)` | `nomodel("kk:t35-set-concat-overlap")` (not t35's unconditional form: it stays, and the theory has no model, t35 (3), (4)); kore.k reaches the interim `unsupported("KK-WAVE0-S2-HOOK-EQ")`, a sentence applying the hooked cat, stated as this program's waiver in FLOW.toml |
+| `c103-kerr-t100-parametric` | c98 with t100 (4)(b)'s sentence written `axiom{R}` | `unsupported("KK-ERRATUM-PARAMETRIC")` (t100 (4): the parametric variant is outside the form and t100 is silent on it; a named silence, neither left out nor a fact) |
+| `c104-kerr-unit-undeclared` | c97 with plus's `unit{}(Lbly{}())`, Lbly declared nowhere; start x | `unsupported("KK-UNIT-UNDECLARED")` (the attribute names nothing, so t100 (4)'s condition is not read; answered by the theory read, the start applying no plus). The text is valid: attributes are not checked (kore.k, "verdicts"; the binding's `validity()` gives null), so the ticket is reachable |
 
-Killers, by argument and not yet confirmed by a run: `kerr-errata-read` is killed by c99 and c101 (in c97, c98 the law decides and :20 is no erratum; c100 and c102 hold no erratum), `kerr-unit-law-unread` by c97 and c98. The shape half of t100's form (an exchanged inner pair of (b), a sort parameter) is covered by no control: a8 asked for unit tests of `erratumOf`, and no mechanism of the flow evaluates one kore.k function (KERR progress log, KERR-2).
+Killers, by argument and not yet confirmed by a run: `kerr-errata-read` is killed by c99 and c101 (in c97, c98 the law decides and :20 is no erratum; c100 and c102 hold no erratum), `kerr-unit-law-unread` by c97 and c98. The shape half of t100's form is covered in part: the sort parameter by c103; an exchanged inner pair of (b) and symbols applied with sort arguments by no control. a8 asked for unit tests of `erratumOf`, and no mechanism of the flow evaluates one kore.k function (TICKETS.toml, KK-KOREK-FN-HARNESS, not built).
 
 kore.k's answer meets each end.
 

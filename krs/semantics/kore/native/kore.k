@@ -879,16 +879,18 @@ module KORE-NATIVE
   // never the axiom's attributes (each entry: "the sentence is the form"), and gives the id of the
   // entry whose form the sentence has, or "" where it has none, or ticketUnitUndeclared() where it
   // has t100's form only at symbols whose unit attributes name nothing ("t100 (4)'s condition on
-  // c", below). Each entry's form is stated by its
+  // c", below), or ticketErratumParametric() where it is t100's form but for the axiom's sort
+  // parameters (errataCheck answers both tickets). Each entry's form is stated by its
   // own rules below, which cite it and state nothing beyond it. Variables are matched up to their
   // renaming: a rule binds each by a K variable, so only which of them are the same is read.
   // The filter is applied once, to the axioms of $MODULE's theory before they are sorted by kind
   // (judge, below), so every reader of <rules> and <stated> (the facts, the equation axioms, the
   // equalities, the sentences not read) reads one theory. The validity conditions still read the
   // whole text: an erratum is a sentence of a valid text. A sentence of another form stays in the
-  // theory as written, a fact where section 3 reads one: a variant of t100's form with a sort
-  // parameter or an exchanged inner pair, t100's sentences at a symbol carrying no unit{}(e{}()),
-  // the idempotency axiom under a premise or at a sort that fails t35's test.
+  // theory as written, a fact where section 3 reads one: a variant of t100's form with an
+  // exchanged inner pair, or whose symbols are applied with sort arguments, t100's sentences at a
+  // symbol carrying no unit{}(e{}()), the idempotency axiom under a premise or at a sort that fails
+  // t35's test. t100's form with the axiom's sort parameters is no fact: its ticket (above).
 
   syntax ErrCx    ::= errCx(Map, Map, List)         [symbol(errCx)]     // symbols, attributes, the cell declarations in scope
   syntax CellDecl ::= cellDecl(KoreSorts, KoreSort) [symbol(cellDecl)]  // a symbol declared with cell{}(): argument sorts, result sort
@@ -918,6 +920,21 @@ module KORE-NATIVE
                   `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, Zs:KorePatterns) ) _:KoreAttrs)
     => t100Of(unitMark(Sy, At, F))
     requires Vs ==K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone
+             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool orderedAnds(Xs, Ys, Zs)
+  // t100 (4)'s parametric variant: (a)'s or (b)'s sentence but for the axiom's sort parameters
+  // (axiom{R}, ..). (4) puts it outside the form ("never extended to it by analogy") and makes it a
+  // point on which t100 is silent, so it is neither left out by t100's id nor read as written: the
+  // theory read answers its ticket (ticketErratumParametric, errataCheck at judge), a named silence.
+  // Each rule is exclusive of its axiom{} rule above by Vs alone.
+  rule erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+                  `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ) _:KoreAttrs)
+    => ticketErratumParametric()
+    requires Vs =/=K .KoreSortVars andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone
+             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs))
+  rule erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+                  `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, Zs:KorePatterns) ) _:KoreAttrs)
+    => ticketErratumParametric()
+    requires Vs =/=K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone
              andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool orderedAnds(Xs, Ys, Zs)
   // kk:t35-set-concat-overlap [ruling.kore] (4): axiom{R} \equals{S, R}(f{}(K:S, K:S), K:S), up to
   // renaming R and K, f declared with hook{}("SET.concat") (the one hook K's text makes nilpotent
@@ -957,7 +974,7 @@ module KORE-NATIVE
   // names none, markNone where there is no such attribute. An e declared nowhere names nothing, so
   // whether c carries unit{}(e()) is not read (a8's ruling on KERR Q3, 2026-11-27): a sentence of
   // (a)'s or (b)'s form at such symbols alone gives ticketUnitUndeclared, not t100's id (t100Of),
-  // and the theory read answers unsupported with it (unitNamedCheck, at judge). In (a) the mark of
+  // and the theory read answers unsupported with it (errataCheck, at judge). In (a) the mark of
   // the two applications is joined (|M), so a declared unit at either symbol, in either order of
   // the conjuncts, makes the sentence t100's erratum.
   syntax UnitMark ::= "markNone"    [symbol(markNone)]
@@ -985,12 +1002,15 @@ module KORE-NATIVE
   rule t100Of(markUnnamed) => ticketUnitUndeclared()
   rule t100Of(markNone)    => ""
   // The theory read is unsupported where some axiom has t100's form at symbols whose unit
-  // attributes name nothing (above).
-  syntax Check ::= unitNamedCheck(ErrCx, List) [function, total, symbol(unitNamedCheck)]   // a List of axiom sentences
-  rule unitNamedCheck(_, .List) => pass
-  rule unitNamedCheck(Ec, ListItem(S:KoreSentence) L) => partial(ticketUnitUndeclared()) &&C unitNamedCheck(Ec, L)
-    requires erratumOf(Ec, S) ==String ticketUnitUndeclared()
-  rule unitNamedCheck(Ec, ListItem(_) L) => unitNamedCheck(Ec, L) [owise]
+  // attributes name nothing (above), or is t100's parametric variant (above): erratumOf gives a
+  // ticket there, not an id, and the sentence is neither left out by an entry nor read.
+  syntax Check ::= errataCheck(ErrCx, List) [function, total, symbol(errataCheck)]   // a List of axiom sentences
+  syntax Bool  ::= errataTicket(String)     [function, total, symbol(errataTicket)]
+  rule errataTicket(T) => T ==String ticketUnitUndeclared() orBool T ==String ticketErratumParametric()
+  rule errataCheck(_, .List) => pass
+  rule errataCheck(Ec, ListItem(S:KoreSentence) L) => partial(erratumOf(Ec, S)) &&C errataCheck(Ec, L)
+    requires errataTicket(erratumOf(Ec, S))
+  rule errataCheck(Ec, ListItem(_) L) => errataCheck(Ec, L) [owise]
 
   // t35's signature (S, S) : S.
   syntax Bool ::= sigSSS(Map, KoreSymbolId, KoreSort) [function, total, symbol(sigSSS)]
@@ -1096,7 +1116,9 @@ module KORE-NATIVE
                   | ticketUnitFn()    [function, total, symbol(ticketUnitFn)]      // the law at a function symbol, which the equations do not read
                   | ticketUnitMatch() [function, total, symbol(ticketUnitMatch)]   // a pattern with a variable under a unit symbol
                   | ticketUnitUndeclared() [function, total, symbol(ticketUnitUndeclared)]   // unit{}(e{}()) with e declared nowhere in scope
+                  | ticketErratumParametric() [function, total, symbol(ticketErratumParametric)]   // t100 (4)'s form but for the axiom's sort parameters
   rule ticketUnitUndeclared() => "KK-UNIT-UNDECLARED"
+  rule ticketErratumParametric() => "KK-ERRATUM-PARAMETRIC"
   rule ticketUnitShape() => "KK-UNIT-SHAPE"
   rule ticketUnitFn()    => "KK-UNIT-FN"
   rule ticketUnitMatch() => "KK-UNIT-MATCH"
@@ -1117,7 +1139,7 @@ module KORE-NATIVE
        <attrs> _ => sortAttrs(L, symAttrs(L)) </attrs>
 
   // The axioms of the theory: the written ones but the errata ("errata", above).
-  rule <k> judge(sig(So, Sy, Ax, C), Cm, Cs) => verdict(C &&C Cm &&C unitNamedCheck(errCx(Sy, At, Cs), Ax), keptAxioms(errCx(Sy, At, Cs), Ax)) </k>
+  rule <k> judge(sig(So, Sy, Ax, C), Cm, Cs) => verdict(C &&C Cm &&C errataCheck(errCx(Sy, At, Cs), Ax), keptAxioms(errCx(Sy, At, Cs), Ax)) </k>
        <sorts> _ => So </sorts>
        <symbols> _ => Sy </symbols>
        <attrs> At </attrs>
