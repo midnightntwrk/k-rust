@@ -1063,6 +1063,14 @@ misunderstanding = "A collection operand whose value is a collection term (one a
   replace = '''rule decVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => decStop(evStop(unsupported(ticketCollArg()))) requires collTermAt(K, Cx, V)'''
 
 [[mutation]]
+id = "c1-collection-value-stands-as-written"
+misunderstanding = "A collection operand whose value is a collection term is read (decVal) but stands as written, the variable or the function application in place of the term it denotes, where the value is built into a new collection term (an update, a concatenation). The edit is at standVal's rule for one value that is such a term (kore.k section 12). native/controls/c250-collslice-list-step-build kills it: a(X) => c(upd(X, 0, k(9)), cat(X, el(k(3)))) at the list k(1), k(2) ends c(k(9), k(2); k(1), k(2), k(3)); as written, the final holds the variable X"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule standVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern)), _) => standTerm(K, Cx, Sg, Stk, Th, V) requires collTermAt(K, Cx, V)'''
+  replace = '''rule standVal(K, Cx, _, _, _, vals(ListItem(V:KorePattern)), P:KorePattern) => P requires collTermAt(K, Cx, V)'''
+
+[[mutation]]
 id = "c1-list-get-counts-from-one"
 misunderstanding = "L[I] at a non-negative index counts from 1, the first item at index 1, against domains.md:960-963 (0 the first item). The edit is at getAt's rule for 0 <= I < size(L) (kore.k section 12). native/controls/c247-collslice-list-get-front kills it: get of the sequence k(1), k(2), k(3) at 1 is k(2); counted from 1, k(1)"
   [[mutation.edit]]

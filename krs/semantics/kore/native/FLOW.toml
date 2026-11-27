@@ -203,16 +203,16 @@ ticket = "KK-NOMODEL-UNIT-FACT"
 reason = "statements (3) and (4) of the ruling: (4)(b) with its inner pairs exchanged is not the erratum's form and stays, and with the unit law the theory has no model; kore.k reads it as a fact and answers the interim missing-apart-fact ticket at plus(x, x) against x"
 
 # A LIST hook a sentence of the text applies (COLLSLICE, the LIST increment's gaps): the equation
-# size(nil) = 0 is true of the hook's value, so it states nothing more and the end is ruled, by
-# kk:t193-hook-eq-user (1) to (3). kore.k reads no hook a sentence applies and answers the interim
-# ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; listAt's eqTicket).
+# size(nil) = 0 states the value LIST.size's hook gives (kk:t405-hook-attribute A; kk:t11-eq-applies),
+# so the end is ruled. kore.k reads no hook a sentence applies and answers the interim ticket
+# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; listAt's eqTicket).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c248-collslice-list-hook-eq/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t193-hook-eq-user"
+cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "statements (1) to (3) of the ruling: an equation of the text's own beside a hook is true of the hook's value, here size(nil) = 0, so it states nothing more and the end is r(nil, k(0), 0); kore.k answers its interim hook-equation ticket at the start's application of size"
+reason = "ruling (A): the hook gives size(nil) the empty sequence's number of items, 0, and the text's own equation size(nil) = 0 states that value, so the end is r(nil, k(0), 0); kore.k answers its interim hook-equation ticket at the start's application of size"
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell

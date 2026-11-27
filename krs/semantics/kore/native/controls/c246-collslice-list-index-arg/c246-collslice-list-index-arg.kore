@@ -8,8 +8,8 @@ module C246-COLLSLICE-LIST-INDEX-ARG
   // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
   symbol Lblr{}(SortL{}, SortKItem{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
-  // z is a constructor at N, a sort hooked INT.Int: no literal
-  symbol Lblz{}() : SortN{} [constructor{}(), functional{}(), injective{}()]
+  // z is a constant at N, a sort hooked INT.Int, of one value: no literal
+  symbol Lblz{}() : SortN{} [functional{}()]
   // cat, el, nil and get are LIST.concat, LIST.element, LIST.unit and LIST.get by their hooks; their
   // names say nothing
   hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
