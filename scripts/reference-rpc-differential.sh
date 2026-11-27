@@ -401,7 +401,9 @@ normalize_rpc_response() {
 
 # N19, equivalence = "simplified-implication": an implies response whose implication payload
 # differs from the oracle's is accepted only when the two payloads denote the same patterns.
-# Everything but the payload (status, condition, id) must be equal as it stands; the antecedent
+# Everything but the payload (status, condition, id) must be equal as it stands, except k-rust's
+# `readings` extension on the result, which the gate records (rpc_readings) and excludes here as
+# normalize_rpc_response does for every other answer; the antecedent
 # and the consequent of each side are then simplified by `krust kore-simplify` against the
 # reference definition, and the two simplified antecedents, and the two simplified consequents,
 # must print identically. Simplification replaces a pattern by an equal one, so identical
@@ -419,8 +421,8 @@ compare_simplified_implication() {
     fi
   done
   if ! diff -u \
-    <(jq -S 'del(.result.implication)' "$reference") \
-    <(jq -S 'del(.result.implication)' "$rust"); then
+    <(jq -S 'del(.result.implication, .result.readings)' "$reference") \
+    <(jq -S 'del(.result.implication, .result.readings)' "$rust"); then
     echo "error: RPC implies response differs outside the implication payload" >&2
     exit 1
   fi
