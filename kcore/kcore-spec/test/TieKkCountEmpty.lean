@@ -189,12 +189,12 @@ theorem s554_none (H : HookParams) (h : (cH H).hv stringCountAll [foS "", foS ""
 /-- `countAllOccurrences`' signature in the registry. -/
 def kCe : CtorSig := ⟨stringCountAll, [Srt.string, Srt.string], Srt.int⟩
 
-kernel_rfl pattern210 : U.ax210.ax.pattern = LibEv.funPatR kCe
+kernel_rfl pattern210 : U.ax210.ax.pattern = LibEv.funPatR c.registryNames kCe
 
 /-- Sentence 210 as `LibEv.functional_ev` reads such a sentence: one sort variable `R`, the
 registry's names, `trS` the translation over no declarations, free variables `K0` and `K1`, and
 places in its table apart for `R`, `K0`, `K1` and the bound `Val`. -/
-theorem text210 : U.ax210.ax.sortVars = [KoreAML.Rv] ∧ LibEv.funReg kCe = true ∧
+theorem text210 : U.ax210.ax.sortVars = [KoreAML.Rv] ∧ LibEv.funReg c.registryNames kCe = true ∧
     (trS U.ax210).pat = (trAxiom [] [] U.ax210).pat ∧
     (U.ax210.ax.sortVars.map KoreAML.sortVarKey ++ KoreAML.freeOf [] U.ax210.ax.pattern).eraseDups =
       [.sortVar "R", .evar "K0" (regSrtK Srt.string), .evar "K1" (regSrtK Srt.string)] ∧
@@ -229,8 +229,8 @@ theorem count210_value (H : HookParams) {M : Type} [Inhabited M] {I : Interpreta
     fun hs => Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)
   obtain ⟨τI, hτIsort, hτI⟩ := srt_den hI (hnum (show Srt.int < nRegSorts by decide))
   obtain ⟨τS, -, hτS⟩ := srt_den hI (hnum (show Srt.string < nRegSorts by decide))
-  have hsS : srtOf (cH H) Srt.string = regSrtK Srt.string := srtOf_reg _ (by decide)
-  have hsI : srtOf (cH H) Srt.int = regSrtK Srt.int := srtOf_reg _ (by decide)
+  have hsS : srtOf (cH H) Srt.string = regSrtK Srt.string := by rfl
+  have hsI : srtOf (cH H) Srt.int = regSrtK Srt.int := by rfl
   have hsE : (cH H).sortOf (foS "") = some Srt.string := by simp [foS, Semantics.sortOf, dvOK]
   have hsZ : (cH H).sortOf (int 0) = some Srt.int := by simp [int, Semantics.sortOf, dvOK]
   -- the translated sentence at a valuation meeting its guards

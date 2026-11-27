@@ -3349,7 +3349,7 @@ whose pattern is the associativity, the right unit or the left unit of `_List_`.
 on lists and has no silent point: the value of each side is `hook`'s, whatever H. -/
 theorem inertListLaw_everyH (c : Semantics) (hcore : c.coreOK = true) (hs : c.shapesOK = true) (H : HookParams)
     {E : InertEv.LawEqn} (hE : E = InertEv.listAssoc ∨ E = InertEv.listUnitRight ∨ E = InertEv.listUnitLeft)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues (c.withHooks H) ad (KoreAML.trAxiom [] [] ad).pat :=
   InertEv.listLaw_ev (c := c.withHooks H) ((Semantics.coreOK_withHooks c H).trans hcore) hs hE ad hp hsv
 
@@ -4146,7 +4146,7 @@ theorem hookedFunctional_everyH (c : Semantics) (H : HookParams) (h : c.coreOK =
     (hs : (c.withHooks H).shapesOK = true) {k : CtorSig} (hk : k ∈ hookSigs)
     (hkind : partialHooks.contains k.name = false ∨ (k.name ∈ totalSilentKeys ∧ (c.withHooks H).silentTotal) ∨
       (k.name ∈ floatLitTotal ∧ (c.withHooks H).floatShapeOK = true))
-    (hr : funReg k = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = funPatR k)
+    (hr : funReg c.registryNames k = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = funPatR c.registryNames k)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     EntailsAtValues (c.withHooks H) ad (KoreAML.trAxiom [] [] ad).pat :=
   functional_ev ((Semantics.coreOK_withHooks c H).trans h) hs hk hkind hr ad hp hsv
@@ -4168,10 +4168,10 @@ false`-shaped over set variables fails in every model of `Γ (c.withHooks H)` at
 each set variable to a set of values, where `f(p, q)` has a value and `g(z, 0)` is `false`
 (`LibEv.ceilInt_refuted_at` at `c.withHooks H`). -/
 theorem setVarLemma_everyH (c : Semantics) (H : HookParams) (h : c.coreOK = true) (f g : Sym)
-    (hr : (ceilIntEqn f g).regular = true) (ht : (ceilIntEqn f g).typed (c.withHooks H) = true) (p q z : Int)
+    (hr : (ceilIntEqn f g).regular c.registryNames = true) (ht : (ceilIntEqn f g).typed (c.withHooks H) = true) (p q z : Int)
     (hf : ∃ r, (c.withHooks H).hv f [int p, int q] = some r)
     (hg : (c.withHooks H).hv g [int z, int 0] = some (bool false)) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (ceilIntEqn f g).patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
+    (hp : ad.ax.pattern = (ceilIntEqn f g).patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ (c.withHooks H)) :
     ∃ e : Valuation M, AtValues (c.withHooks H) I e ad.ax ∧ SetVarsAtValues (c.withHooks H) I e ad.ax ∧
       ¬ (KoreAML.trAxiom [] [] ad).pat.interpret I e default :=

@@ -174,11 +174,11 @@ def e380 : FnEqn :=
   ⟨[("VarF", Srt.float)], floatSqrt, [(Srt.float, .var 0, none)], Srt.float, none,
     .app 235 [.var 0, .dv Srt.int (.int 2)]⟩
 
-theorem e274_text : U.ax274.ax.pattern = e274.patR ∧ U.ax274.ax.sortVars = [KoreAML.Rv] ∧ e274.regular = true ∧
+theorem e274_text : U.ax274.ax.pattern = e274.patR c.registryNames ∧ U.ax274.ax.sortVars = [KoreAML.Rv] ∧ e274.regular c.registryNames = true ∧
     e274.typedLk c.sortOf ls = true ∧ (trS U.ax274).pat = (trAxiom [] [] U.ax274).pat := by
   decide +kernel
 
-theorem e380_text : U.ax380.ax.pattern = e380.patR ∧ U.ax380.ax.sortVars = [KoreAML.Rv] ∧ e380.regular = true ∧
+theorem e380_text : U.ax380.ax.pattern = e380.patR c.registryNames ∧ U.ax380.ax.sortVars = [KoreAML.Rv] ∧ e380.regular c.registryNames = true ∧
     e380.typedLk c.sortOf ls = true ∧ (trS U.ax380).pat = (trAxiom [] [] U.ax380).pat := by
   decide +kernel
 
@@ -222,26 +222,26 @@ def e232 : FnEqn :=
     [(Srt.int, .var 0, none), (Srt.endianness, .var 1, none), (Srt.signedness, .var 2, none)], Srt.bytes,
     some (.app intEq [.var 0, .dv Srt.int (.int 0)]), .app bytesEmpty []⟩
 
-theorem e228_text : U.ax228.ax.pattern = e228.patR ∧ U.ax228.ax.sortVars = [KoreAML.Rv] ∧ e228.regular = true ∧
+theorem e228_text : U.ax228.ax.pattern = e228.patR c.registryNames ∧ U.ax228.ax.sortVars = [KoreAML.Rv] ∧ e228.regular c.registryNames = true ∧
     e228.typedLk c.sortOf ls = true ∧ (trS U.ax228).pat = (trAxiom [] [] U.ax228).pat := by
   decide +kernel
-theorem e229_text : U.ax229.ax.pattern = e229.patR ∧ U.ax229.ax.sortVars = [KoreAML.Rv] ∧ e229.regular = true ∧
+theorem e229_text : U.ax229.ax.pattern = e229.patR c.registryNames ∧ U.ax229.ax.sortVars = [KoreAML.Rv] ∧ e229.regular c.registryNames = true ∧
     e229.typedLk c.sortOf ls = true ∧ (trS U.ax229).pat = (trAxiom [] [] U.ax229).pat := by
   decide +kernel
-theorem e230_text : U.ax230.ax.pattern = e230.patR ∧ U.ax230.ax.sortVars = [KoreAML.Rv] ∧ e230.regular = true ∧
+theorem e230_text : U.ax230.ax.pattern = e230.patR c.registryNames ∧ U.ax230.ax.sortVars = [KoreAML.Rv] ∧ e230.regular c.registryNames = true ∧
     e230.typedLk c.sortOf ls = true ∧ (trS U.ax230).pat = (trAxiom [] [] U.ax230).pat := by
   decide +kernel
-theorem e231_text : U.ax231.ax.pattern = e231.patR ∧ U.ax231.ax.sortVars = [KoreAML.Rv] ∧ e231.regular = true ∧
+theorem e231_text : U.ax231.ax.pattern = e231.patR c.registryNames ∧ U.ax231.ax.sortVars = [KoreAML.Rv] ∧ e231.regular c.registryNames = true ∧
     e231.typedLk c.sortOf ls = true ∧ (trS U.ax231).pat = (trAxiom [] [] U.ax231).pat := by
   decide +kernel
-theorem e232_text : U.ax232.ax.pattern = e232.patR ∧ U.ax232.ax.sortVars = [KoreAML.Rv] ∧ e232.regular = true ∧
+theorem e232_text : U.ax232.ax.pattern = e232.patR c.registryNames ∧ U.ax232.ax.sortVars = [KoreAML.Rv] ∧ e232.regular c.registryNames = true ∧
     e232.typedLk c.sortOf ls = true ∧ (trS U.ax232).pat = (trAxiom [] [] U.ax232).pat := by
   decide +kernel
 
 /-- The `functional` sentences of `Int2BytesNoLen` (45) and `~Int` (176). -/
-theorem fun_text : U.ax45.ax.pattern = funPatR noLenSig ∧ U.ax45.ax.sortVars = [KoreAML.Rv] ∧ funReg noLenSig = true ∧
+theorem fun_text : U.ax45.ax.pattern = funPatR c.registryNames noLenSig ∧ U.ax45.ax.sortVars = [KoreAML.Rv] ∧ funReg c.registryNames noLenSig = true ∧
     (trS U.ax45).pat = (trAxiom [] [] U.ax45).pat ∧
-    U.ax176.ax.pattern = funPatR notSig ∧ U.ax176.ax.sortVars = [KoreAML.Rv] ∧ funReg notSig = true ∧
+    U.ax176.ax.pattern = funPatR c.registryNames notSig ∧ U.ax176.ax.sortVars = [KoreAML.Rv] ∧ funReg c.registryNames notSig = true ∧
     (trS U.ax176).pat = (trAxiom [] [] U.ax176).pat ∧
     sigLk ls noLenSig.name = some noLenSig ∧ sigLk ls notSig.name = some notSig := by
   decide +kernel
@@ -661,7 +661,7 @@ theorem expansion (H : HookParams) :
   have hLs : LackedDen (cH H) ls (G H) I := fun k hk =>
     (List.mem_append.mp hk).elim (hL k) (ctorDen H I k)
   have heq : ∀ (E : FnEqn) (ad : AxiomDecl), E.HoldsLk (cH H) (G H) →
-      (ad.ax.pattern = E.patR ∧ ad.ax.sortVars = [KoreAML.Rv] ∧ E.regular = true ∧ E.typedLk c.sortOf ls = true ∧
+      (ad.ax.pattern = E.patR c.registryNames ∧ ad.ax.sortVars = [KoreAML.Rv] ∧ E.regular c.registryNames = true ∧ E.typedLk c.sortOf ls = true ∧
         (trS ad).pat = (trAxiom [] [] ad).pat) →
       ∀ e, AtValues (cH H) I e ad.ax → ∀ m, (trS ad).pat.interpret I e m := by
     intro E ad hE ⟨hp, hsv, hr, ht, htr⟩
@@ -823,12 +823,12 @@ def e236 : Eqn :=
   ⟨[("VarI1", Srt.int), ("VarI2", Srt.int), ("VarC", Srt.int)], Srt.int, none,
     .app 213 [.var 0, .app 213 [.var 1, .var 2]], .app 213 [.app 213 [.var 0, .var 1], .var 2]⟩
 
-theorem e236_text : U.ax236.ax.pattern = e236.patR ∧ U.ax236.ax.sortVars = [KoreAML.Rv] ∧ e236.regular = true ∧
+theorem e236_text : U.ax236.ax.pattern = e236.patR c.registryNames ∧ U.ax236.ax.sortVars = [KoreAML.Rv] ∧ e236.regular c.registryNames = true ∧
     e236.typedLk c.sortOf [andSig] = true ∧ (trS U.ax236).pat = (trAxiom [] [] U.ax236).pat := by
   decide +kernel
 
 /-- The `functional` sentence of `&Int` (54). -/
-theorem fun54_text : U.ax54.ax.pattern = funPatR andSig ∧ U.ax54.ax.sortVars = [KoreAML.Rv] ∧ funReg andSig = true ∧
+theorem fun54_text : U.ax54.ax.pattern = funPatR c.registryNames andSig ∧ U.ax54.ax.sortVars = [KoreAML.Rv] ∧ funReg c.registryNames andSig = true ∧
     (trS U.ax54).pat = (trAxiom [] [] U.ax54).pat ∧ sigLk [andSig] andSig.name = some andSig := by
   decide +kernel
 
@@ -877,7 +877,7 @@ theorem expansion_s6 (H : HookParams) :
   have hLa : LackedDen (cH H) [andSig] (GS6 H) I := fun k hk =>
     hL6 k (List.mem_append_right _ hk)
   have heq : ∀ (E : FnEqn) (ad : AxiomDecl), E.HoldsLk (cH H) (G H) →
-      (ad.ax.pattern = E.patR ∧ ad.ax.sortVars = [KoreAML.Rv] ∧ E.regular = true ∧ E.typedLk c.sortOf ls = true ∧
+      (ad.ax.pattern = E.patR c.registryNames ∧ ad.ax.sortVars = [KoreAML.Rv] ∧ E.regular c.registryNames = true ∧ E.typedLk c.sortOf ls = true ∧
         (trS ad).pat = (trAxiom [] [] ad).pat) →
       ∀ e, AtValues (cH H) I e ad.ax → ∀ m, (trS ad).pat.interpret I e m := by
     intro E ad hE ⟨hp, hsv, hr, ht, htr⟩

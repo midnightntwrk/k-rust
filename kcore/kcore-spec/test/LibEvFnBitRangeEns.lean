@@ -37,11 +37,11 @@ theorem shapesOKH (H : HookParams) : (cH H).shapesOK = true := (by decide +kerne
 
 theorem ev208 (H : HookParams) : EntailsAtValues (cH H) U.ax208 (trS U.ax208).pat := by
   rw [(by decide +kernel : (trS U.ax208).pat = (trAxiom [] [] U.ax208).pat)]
-  exact LibEv.fnBitRange_ev (coreOKH H) (shapesOKH H) U.ax208 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnBitRange_ev (coreOKH H) (shapesOKH H) U.ax208 (by decide_text_names) (by decide +kernel)
 
 theorem ev265 (H : HookParams) : EntailsAtValues (cH H) U.ax265 (trS U.ax265).pat := by
   rw [(by decide +kernel : (trS U.ax265).pat = (trAxiom [] [] U.ax265).pat)]
-  exact LibEv.fnSignExt_ev (coreOKH H) (shapesOKH H) U.ax265 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnSignExt_ev (coreOKH H) (shapesOKH H) U.ax265 (by decide_text_names) (by decide +kernel)
 
 end KCore.LibEvFnBitRangeEns
 

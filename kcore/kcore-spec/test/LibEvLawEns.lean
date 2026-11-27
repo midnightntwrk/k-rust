@@ -34,39 +34,39 @@ theorem shapesOKH (H : HookParams) : (cH H).shapesOK = true := (by decide +kerne
 
 theorem law53 (H : HookParams) : EntailsAtValues (cH H) U.ax53 (trS U.ax53).pat := by
   rw [(by decide +kernel : (trS U.ax53).pat = (trAxiom [] [] U.ax53).pat)]
-  exact LibEv.listAssoc_ev (coreOKH H) (shapesOKH H) U.ax53 (by decide +kernel) (by decide +kernel)
+  exact LibEv.listAssoc_ev (coreOKH H) (shapesOKH H) U.ax53 (by decide +kernel) (by decide_text_names)
 
 theorem law54 (H : HookParams) : EntailsAtValues (cH H) U.ax54 (trS U.ax54).pat := by
   rw [(by decide +kernel : (trS U.ax54).pat = (trAxiom [] [] U.ax54).pat)]
-  exact LibEv.listUnitR_ev (coreOKH H) (shapesOKH H) U.ax54 (by decide +kernel) (by decide +kernel)
+  exact LibEv.listUnitR_ev (coreOKH H) (shapesOKH H) U.ax54 (by decide +kernel) (by decide_text_names)
 
 theorem law55 (H : HookParams) : EntailsAtValues (cH H) U.ax55 (trS U.ax55).pat := by
   rw [(by decide +kernel : (trS U.ax55).pat = (trAxiom [] [] U.ax55).pat)]
-  exact LibEv.listUnitL_ev (coreOKH H) (shapesOKH H) U.ax55 (by decide +kernel) (by decide +kernel)
+  exact LibEv.listUnitL_ev (coreOKH H) (shapesOKH H) U.ax55 (by decide +kernel) (by decide_text_names)
 
 theorem law57 (H : HookParams) : EntailsAtValues (cH H) U.ax57 (trS U.ax57).pat := by
   rw [(by decide +kernel : (trS U.ax57).pat = (trAxiom [] [] U.ax57).pat)]
-  exact LibEv.mapAssoc_ev (coreOKH H) (shapesOKH H) U.ax57 (by decide +kernel) (by decide +kernel)
+  exact LibEv.mapAssoc_ev (coreOKH H) (shapesOKH H) U.ax57 (by decide +kernel) (by decide_text_names)
 
 theorem law58 (H : HookParams) : EntailsAtValues (cH H) U.ax58 (trS U.ax58).pat := by
   rw [(by decide +kernel : (trS U.ax58).pat = (trAxiom [] [] U.ax58).pat)]
-  exact LibEv.mapUnitR_ev (coreOKH H) (shapesOKH H) U.ax58 (by decide +kernel) (by decide +kernel)
+  exact LibEv.mapUnitR_ev (coreOKH H) (shapesOKH H) U.ax58 (by decide +kernel) (by decide_text_names)
 
 theorem law59 (H : HookParams) : EntailsAtValues (cH H) U.ax59 (trS U.ax59).pat := by
   rw [(by decide +kernel : (trS U.ax59).pat = (trAxiom [] [] U.ax59).pat)]
-  exact LibEv.mapUnitL_ev (coreOKH H) (shapesOKH H) U.ax59 (by decide +kernel) (by decide +kernel)
+  exact LibEv.mapUnitL_ev (coreOKH H) (shapesOKH H) U.ax59 (by decide +kernel) (by decide_text_names)
 
 theorem law60 (H : HookParams) : EntailsAtValues (cH H) U.ax60 (trS U.ax60).pat := by
   rw [(by decide +kernel : (trS U.ax60).pat = (trAxiom [] [] U.ax60).pat)]
-  exact LibEv.setAssoc_ev (coreOKH H) (shapesOKH H) U.ax60 (by decide +kernel) (by decide +kernel)
+  exact LibEv.setAssoc_ev (coreOKH H) (shapesOKH H) U.ax60 (by decide +kernel) (by decide_text_names)
 
 theorem law62 (H : HookParams) : EntailsAtValues (cH H) U.ax62 (trS U.ax62).pat := by
   rw [(by decide +kernel : (trS U.ax62).pat = (trAxiom [] [] U.ax62).pat)]
-  exact LibEv.setUnitR_ev (coreOKH H) (shapesOKH H) U.ax62 (by decide +kernel) (by decide +kernel)
+  exact LibEv.setUnitR_ev (coreOKH H) (shapesOKH H) U.ax62 (by decide +kernel) (by decide_text_names)
 
 theorem law63 (H : HookParams) : EntailsAtValues (cH H) U.ax63 (trS U.ax63).pat := by
   rw [(by decide +kernel : (trS U.ax63).pat = (trAxiom [] [] U.ax63).pat)]
-  exact LibEv.setUnitL_ev (coreOKH H) (shapesOKH H) U.ax63 (by decide +kernel) (by decide +kernel)
+  exact LibEv.setUnitL_ev (coreOKH H) (shapesOKH H) U.ax63 (by decide +kernel) (by decide_text_names)
 
 end KCore.LibEvLawEns
 

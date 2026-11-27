@@ -60,14 +60,14 @@ def kCands : List LibEv.PredEqn :=
   choices.map fun x => LibEv.eqPred Srt.k (if x.1 then kNe else kEq) x.1 x.2.1 x.2.2
 
 /-- The sentence is one of the sixteen equations, over the sort variables `R` and `Q0`. -/
-def predOK (ad : AxiomDecl) : Bool :=
+noncomputable def predOK (ad : AxiomDecl) : Bool :=
   decide (ad.ax.sortVars = [Rv, LibEv.Q0v]) &&
-    (intCands ++ kCands).any fun E => decide (ad.ax.pattern = E.patR)
+    (intCands ++ kCands).any fun E => decide (ad.ax.pattern = E.patR c.registryNames)
 
 theorem pred_checked : predText.all predOK = true := by decide +kernel
 
 /-- Each of the sixteen equations is the pattern of one of the sentences. -/
-theorem pred_all : (intCands ++ kCands).all (fun E => predText.any fun ad => decide (ad.ax.pattern = E.patR)) = true := by
+theorem pred_all : (intCands ++ kCands).all (fun E => predText.any fun ad => decide (ad.ax.pattern = E.patR c.registryNames)) = true := by
   decide +kernel
 
 /-- None of the 16 reads a declaration or an alias. -/

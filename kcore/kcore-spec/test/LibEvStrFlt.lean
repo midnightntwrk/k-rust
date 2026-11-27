@@ -66,79 +66,79 @@ theorem stringBelowH (H : HookParams) : Srt.string ∈ (cH H).sortsBelowKItem :=
 
 theorem ev226 (H : HookParams) : EntailsAtValues (cH H) U.ax226 (trS U.ax226).pat := by
   rw [(by decide +kernel : (trS U.ax226).pat = (trAxiom [] [] U.ax226).pat)]
-  exact LibEv.fnB2S_ev (coreOKH H) false U.ax226 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnB2S_ev (coreOKH H) false U.ax226 (by decide_text_names) (by decide +kernel)
 
 theorem ev227 (H : HookParams) : EntailsAtValues (cH H) U.ax227 (trS U.ax227).pat := by
   rw [(by decide +kernel : (trS U.ax227).pat = (trAxiom [] [] U.ax227).pat)]
-  exact LibEv.fnB2S_ev (coreOKH H) true U.ax227 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnB2S_ev (coreOKH H) true U.ax227 (by decide_text_names) (by decide +kernel)
 
 theorem ev233 (H : HookParams) : EntailsAtValues (cH H) U.ax233 (trS U.ax233).pat := by
   rw [(by decide +kernel : (trS U.ax233).pat = (trAxiom [] [] U.ax233).pat)]
-  exact LibEv.fnS2B_ev (coreOKH H) false U.ax233 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnS2B_ev (coreOKH H) false U.ax233 (by decide_text_names) (by decide +kernel)
 
 theorem ev234 (H : HookParams) : EntailsAtValues (cH H) U.ax234 (trS U.ax234).pat := by
   rw [(by decide +kernel : (trS U.ax234).pat = (trAxiom [] [] U.ax234).pat)]
-  exact LibEv.fnS2B_ev (coreOKH H) true U.ax234 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnS2B_ev (coreOKH H) true U.ax234 (by decide_text_names) (by decide +kernel)
 
 theorem ev252 (H : HookParams) : EntailsAtValues (cH H) U.ax252 (trS U.ax252).pat := by
   rw [(by decide +kernel : (trS U.ax252).pat = (trAxiom [] [] U.ax252).pat)]
-  exact LibEv.fnLeStr_ev (coreOKH H) (shapesOKH H) U.ax252 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnLeStr_ev (coreOKH H) (shapesOKH H) U.ax252 (by decide_text_names) (by decide +kernel)
 
 theorem ev257 (H : HookParams) : EntailsAtValues (cH H) U.ax257 (trS U.ax257).pat := by
   rw [(by decide +kernel : (trS U.ax257).pat = (trAxiom [] [] U.ax257).pat)]
-  exact LibEv.fnNeStr_ev (coreOKH H) (shapesOKH H) U.ax257 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnNeStr_ev (coreOKH H) (shapesOKH H) U.ax257 (by decide_text_names) (by decide +kernel)
 
 theorem ev261 (H : HookParams) : EntailsAtValues (cH H) U.ax261 (trS U.ax261).pat := by
   rw [(by decide +kernel : (trS U.ax261).pat = (trAxiom [] [] U.ax261).pat)]
-  exact LibEv.fnGeStr_ev (coreOKH H) (shapesOKH H) U.ax261 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnGeStr_ev (coreOKH H) (shapesOKH H) U.ax261 (by decide_text_names) (by decide +kernel)
 
 theorem ev264 (H : HookParams) : EntailsAtValues (cH H) U.ax264 (trS U.ax264).pat := by
   rw [(by decide +kernel : (trS U.ax264).pat = (trAxiom [] [] U.ax264).pat)]
-  exact LibEv.fnGtStr_ev (coreOKH H) (shapesOKH H) U.ax264 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnGtStr_ev (coreOKH H) (shapesOKH H) U.ax264 (by decide_text_names) (by decide +kernel)
 
 theorem ev295 (H : HookParams) : EntailsAtValues (cH H) U.ax295 (trS U.ax295).pat := by
   rw [(by decide +kernel : (trS U.ax295).pat = (trAxiom [] [] U.ax295).pat)]
-  exact LibEv.fnCountNone_ev (coreOKH H) (shapesOKH H) U.ax295 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnCountNone_ev (coreOKH H) (shapesOKH H) U.ax295 (by decide_text_names) (by decide +kernel)
 
 theorem ev297 (H : HookParams) : EntailsAtValues (cH H) U.ax297 (trS U.ax297).pat := by
   rw [(by decide +kernel : (trS U.ax297).pat = (trAxiom [] [] U.ax297).pat)]
-  exact LibEv.fnCharNone_ev (coreOKH H) (shapesOKH H) false U.ax297 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnCharNone_ev (coreOKH H) (shapesOKH H) false U.ax297 (by decide_text_names) (by decide +kernel)
 
 theorem ev378 (H : HookParams) : EntailsAtValues (cH H) U.ax378 (trS U.ax378).pat := by
   rw [(by decide +kernel : (trS U.ax378).pat = (trAxiom [] [] U.ax378).pat)]
-  exact LibEv.fnCharNone_ev (coreOKH H) (shapesOKH H) true U.ax378 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnCharNone_ev (coreOKH H) (shapesOKH H) true U.ax378 (by decide_text_names) (by decide +kernel)
 
 theorem ev372 (H : HookParams) : EntailsAtValues (cH H) U.ax372 (trS U.ax372).pat := by
   rw [(by decide +kernel : (trS U.ax372).pat = (trAxiom [] [] U.ax372).pat)]
-  exact LibEv.fnReplace_ev (coreOKH H) (shapesOKH H) U.ax372 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnReplace_ev (coreOKH H) (shapesOKH H) U.ax372 (by decide_text_names) (by decide +kernel)
 
 theorem ev375 (H : HookParams) : EntailsAtValues (cH H) U.ax375 (trS U.ax375).pat := by
   rw [(by decide +kernel : (trS U.ax375).pat = (trAxiom [] [] U.ax375).pat)]
-  exact LibEv.fnRepFirst_ev (coreOKH H) (shapesOKH H) U.ax375 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnRepFirst_ev (coreOKH H) (shapesOKH H) U.ax375 (by decide_text_names) (by decide +kernel)
 
 theorem ev376 (H : HookParams) : EntailsAtValues (cH H) U.ax376 (trS U.ax376).pat := by
   rw [(by decide +kernel : (trS U.ax376).pat = (trAxiom [] [] U.ax376).pat)]
-  exact LibEv.fnRepFirstNone_ev (coreOKH H) (shapesOKH H) U.ax376 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnRepFirstNone_ev (coreOKH H) (shapesOKH H) U.ax376 (by decide_text_names) (by decide +kernel)
 
 theorem ev260 (H : HookParams) : EntailsAtValues (cH H) U.ax260 (trS U.ax260).pat := by
   rw [(by decide +kernel : (trS U.ax260).pat = (trAxiom [] [] U.ax260).pat)]
-  exact LibEv.strKEq_ev (coreOKH H) (shapesOKH H) (stringBelowH H) U.ax260 (by decide +kernel) (by decide +kernel)
+  exact LibEv.strKEq_ev (coreOKH H) (shapesOKH H) (stringBelowH H) U.ax260 (by decide_text_names) (by decide +kernel)
 
 theorem ev194 (H : HookParams) : EntailsAtValues (cH H) U.ax194 (trS U.ax194).pat := by
   rw [(by decide +kernel : (trS U.ax194).pat = (trAxiom [] [] U.ax194).pat)]
-  exact LibEv.ceilPad_ev (coreOKH H) (shapesOKH H) true U.ax194 (by decide +kernel) (by decide +kernel)
+  exact LibEv.ceilPad_ev (coreOKH H) (shapesOKH H) true U.ax194 (by decide_text_names) (by decide +kernel)
 
 theorem ev195 (H : HookParams) : EntailsAtValues (cH H) U.ax195 (trS U.ax195).pat := by
   rw [(by decide +kernel : (trS U.ax195).pat = (trAxiom [] [] U.ax195).pat)]
-  exact LibEv.ceilPad_ev (coreOKH H) (shapesOKH H) false U.ax195 (by decide +kernel) (by decide +kernel)
+  exact LibEv.ceilPad_ev (coreOKH H) (shapesOKH H) false U.ax195 (by decide_text_names) (by decide +kernel)
 
 theorem ev374 (H : HookParams) (hA : (cH H).libAdmitted) : EntailsAtValues (cH H) U.ax374 (trS U.ax374).pat := by
   rw [(by decide +kernel : (trS U.ax374).pat = (trAxiom [] [] U.ax374).pat)]
-  exact LibEv.fnReplaceAll_ev (coreOKH H) (shapesOKH H) hA.2.2.2.2.2.1 U.ax374 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnReplaceAll_ev (coreOKH H) (shapesOKH H) hA.2.2.2.2.2.1 U.ax374 (by decide_text_names) (by decide +kernel)
 
 theorem ev377 (H : HookParams) (hA : (cH H).libAdmitted) : EntailsAtValues (cH H) U.ax377 (trS U.ax377).pat := by
   rw [(by decide +kernel : (trS U.ax377).pat = (trAxiom [] [] U.ax377).pat)]
-  exact LibEv.fnRfindChar_ev (coreOKH H) (shapesOKH H) hA.2.2.1 U.ax377 (by decide +kernel) (by decide +kernel)
+  exact LibEv.fnRfindChar_ev (coreOKH H) (shapesOKH H) hA.2.2.1 U.ax377 (by decide_text_names) (by decide +kernel)
 
 theorem ev374_lib : EntailsAtValues (cH HookParams.lib) U.ax374 (trS U.ax374).pat :=
   ev374 HookParams.lib (libAdmitted_lib_of_coreOK coreOK)
@@ -268,7 +268,7 @@ theorem cr0_iff {c : Semantics} (hs : c.shapesOK = true) (a : String) :
       exact absurd he (cr0_int c a n hw)
   · exact cr0_none c a
 
-theorem pat294 : U.ax294.ax.pattern = fnCountRec.patR := by decide +kernel
+theorem pat294 : U.ax294.ax.pattern = fnCountRec.patR c.registryNames := by decide +kernel
 
 /-- Under `HookParams.none` the instance at the empty needle holds at every Source. -/
 theorem count294_none (a : String) :

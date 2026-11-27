@@ -1193,8 +1193,8 @@ def e156E6pi : Eqn :=
   ⟨[("VarI1", Srt.int), ("VarI2", Srt.int), ("VarC", Srt.int)], Srt.int, none,
     .app 213 [.var 0, .app 213 [.var 1, .var 2]], .app 213 [.app 213 [.var 0, .var 1], .var 2]⟩
 
-theorem e156E6pi_text : U.ax156.ax.pattern = e156E6pi.patR ∧ U.ax156.ax.sortVars = [KoreAML.Rv] ∧
-    e156E6pi.regular = true ∧ e156E6pi.typedLk c.sortOf [andSigE6pi] = true ∧
+theorem e156E6pi_text : U.ax156.ax.pattern = e156E6pi.patR c.registryNames ∧ U.ax156.ax.sortVars = [KoreAML.Rv] ∧
+    e156E6pi.regular c.registryNames = true ∧ e156E6pi.typedLk c.sortOf [andSigE6pi] = true ∧
     (trS U.ax156).pat = (trAxiom [] [] U.ax156).pat := by
   decide +kernel
 

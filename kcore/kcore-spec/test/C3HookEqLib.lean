@@ -136,8 +136,8 @@ theorem fnPlusZero_holds {c : Semantics} (hs : c.shapesOK = true) : fnPlusZero.H
 
 /-- **The sentence is `fnPlusZero`'s pattern**, over the one sort variable `R`, and translated
 without the text's declarations. -/
-theorem lem_text : lemAx.ax.pattern = fnPlusZero.patR ∧ lemAx.ax.sortVars = [Rv] ∧
-    fnPlusZero.regular = true ∧ fnPlusZero.typed c = true ∧
+theorem lem_text : lemAx.ax.pattern = fnPlusZero.patR c.registryNames ∧ lemAx.ax.sortVars = [Rv] ∧
+    fnPlusZero.regular c.registryNames = true ∧ fnPlusZero.typed c = true ∧
     (trAxiom kore.symbolDecls kore.aliasNames lemAx).pat = (trAxiom [] [] lemAx).pat := by
   decide +kernel
 

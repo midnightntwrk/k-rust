@@ -170,36 +170,36 @@ theorem s409_at (H : HookParams) (M : Type) [Inhabited M] (I : Interpretation Ko
     ∃ e : Valuation M, AtValues (cH H) I e U.ax409.ax ∧ SetVarsAtValues (cH H) I e U.ax409.ax ∧
       ¬ (trS U.ax409).pat.interpret I e default := by
   rw [t409]
-  exact LibEv.ceilInt_refuted_at (coreOKH' H) intTMod intNe (by decide +kernel) (by rfl) 0 1 0
-    ⟨_, LibEv.hv_intTMod (by decide)⟩ (by rw [LibEv.hv_intNe]; rfl) U.ax409 (by decide +kernel) (by decide +kernel) hI
+  exact LibEv.ceilInt_refuted_at (coreOKH' H) intTMod intNe (by decide_text_names) (by rfl) 0 1 0
+    ⟨_, LibEv.hv_intTMod (by decide)⟩ (by rw [LibEv.hv_intNe]; rfl) U.ax409 (by decide_text_names) (by decide +kernel) hI
 theorem s410_at (H : HookParams) (M : Type) [Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP Γ (cH H)) :
     ∃ e : Valuation M, AtValues (cH H) I e U.ax410.ax ∧ SetVarsAtValues (cH H) I e U.ax410.ax ∧
       ¬ (trS U.ax410).pat.interpret I e default := by
   rw [t410]
-  exact LibEv.ceilInt_refuted_at (coreOKH' H) intTDiv intNe (by decide +kernel) (by rfl) 0 1 0
+  exact LibEv.ceilInt_refuted_at (coreOKH' H) intTDiv intNe (by decide_text_names) (by rfl) 0 1 0
     ((LibEv.ceil_fg_tdiv 0 1).mpr (by rw [LibEv.hv_intNe]; rfl)) (by rw [LibEv.hv_intNe]; rfl) U.ax410
-    (by decide +kernel) (by decide +kernel) hI
+    (by decide_text_names) (by decide +kernel) hI
 theorem s413_at (H : HookParams) (M : Type) [Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP Γ (cH H)) :
     ∃ e : Valuation M, AtValues (cH H) I e U.ax413.ax ∧ SetVarsAtValues (cH H) I e U.ax413.ax ∧
       ¬ (trS U.ax413).pat.interpret I e default := by
   rw [t413]
-  exact LibEv.ceilInt_refuted_at (coreOKH' H) intEMod intNe (by decide +kernel) (by rfl) 0 1 0
+  exact LibEv.ceilInt_refuted_at (coreOKH' H) intEMod intNe (by decide_text_names) (by rfl) 0 1 0
     ((LibEv.ceil_fg_emod 0 1).mpr (by rw [LibEv.hv_intNe]; rfl)) (by rw [LibEv.hv_intNe]; rfl) U.ax413
-    (by decide +kernel) (by decide +kernel) hI
+    (by decide_text_names) (by decide +kernel) hI
 theorem s411_at (H : HookParams) (M : Type) [Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP Γ (cH H)) :
     ∃ e : Valuation M, AtValues (cH H) I e U.ax411.ax ∧ SetVarsAtValues (cH H) I e U.ax411.ax ∧
       ¬ (trS U.ax411).pat.interpret I e default := by
   rw [t411]
-  exact LibEv.ceilInt_refuted_at (coreOKH' H) intShl intGe (by decide +kernel) (by rfl) 0 0 (-1)
+  exact LibEv.ceilInt_refuted_at (coreOKH' H) intShl intGe (by decide_text_names) (by rfl) 0 0 (-1)
     ((LibEv.ceil_fg_shl 0 0).mpr (by rw [LibEv.fhv_intGe]; rfl)) (by rw [LibEv.fhv_intGe]; rfl) U.ax411
-    (by decide +kernel) (by decide +kernel) hI
+    (by decide_text_names) (by decide +kernel) hI
 theorem s412_at (H : HookParams) (M : Type) [Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP Γ (cH H)) :
     ∃ e : Valuation M, AtValues (cH H) I e U.ax412.ax ∧ SetVarsAtValues (cH H) I e U.ax412.ax ∧
       ¬ (trS U.ax412).pat.interpret I e default := by
   rw [t412]
-  exact LibEv.ceilInt_refuted_at (coreOKH' H) intShr intGe (by decide +kernel) (by rfl) 0 0 (-1)
+  exact LibEv.ceilInt_refuted_at (coreOKH' H) intShr intGe (by decide_text_names) (by rfl) 0 0 (-1)
     ((LibEv.ceil_fg_shr 0 0).mpr (by rw [LibEv.fhv_intGe]; rfl)) (by rw [LibEv.fhv_intGe]; rfl) U.ax412
-    (by decide +kernel) (by decide +kernel) hI
+    (by decide_text_names) (by decide +kernel) hI
 
 theorem s409_refuted (H : HookParams) : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
     I ⊧ᴵP Γ (cH H) → ¬ (I ⊧ᴵ (trS U.ax409).pat) := refuted_of_at (s409_at H)
@@ -214,24 +214,24 @@ theorem s413_refuted (H : HookParams) : ∀ (M : Type) (_ : Inhabited M) (I : In
 
 theorem s409_one (H : HookParams) : LibEv.SvAtMostOne (cH H) U.ax409 (trS U.ax409).pat := by
   rw [t409]
-  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intTMod intNe (by decide +kernel) (by rfl)
-    LibEv.ceil_fg_tmod U.ax409 (by decide +kernel) (by decide +kernel)
+  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intTMod intNe (by decide_text_names) (by rfl)
+    LibEv.ceil_fg_tmod U.ax409 (by decide_text_names) (by decide +kernel)
 theorem s410_one (H : HookParams) : LibEv.SvAtMostOne (cH H) U.ax410 (trS U.ax410).pat := by
   rw [t410]
-  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intTDiv intNe (by decide +kernel) (by rfl)
-    LibEv.ceil_fg_tdiv U.ax410 (by decide +kernel) (by decide +kernel)
+  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intTDiv intNe (by decide_text_names) (by rfl)
+    LibEv.ceil_fg_tdiv U.ax410 (by decide_text_names) (by decide +kernel)
 theorem s411_one (H : HookParams) : LibEv.SvAtMostOne (cH H) U.ax411 (trS U.ax411).pat := by
   rw [t411]
-  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intShl intGe (by decide +kernel) (by rfl)
-    LibEv.ceil_fg_shl U.ax411 (by decide +kernel) (by decide +kernel)
+  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intShl intGe (by decide_text_names) (by rfl)
+    LibEv.ceil_fg_shl U.ax411 (by decide_text_names) (by decide +kernel)
 theorem s412_one (H : HookParams) : LibEv.SvAtMostOne (cH H) U.ax412 (trS U.ax412).pat := by
   rw [t412]
-  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intShr intGe (by decide +kernel) (by rfl)
-    LibEv.ceil_fg_shr U.ax412 (by decide +kernel) (by decide +kernel)
+  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intShr intGe (by decide_text_names) (by rfl)
+    LibEv.ceil_fg_shr U.ax412 (by decide_text_names) (by decide +kernel)
 theorem s413_one (H : HookParams) : LibEv.SvAtMostOne (cH H) U.ax413 (trS U.ax413).pat := by
   rw [t413]
-  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intEMod intNe (by decide +kernel) (by rfl)
-    LibEv.ceil_fg_emod U.ax413 (by decide +kernel) (by decide +kernel)
+  exact LibEv.ceilInt_one (coreOKH' H) (shapesOKH H) intEMod intNe (by decide_text_names) (by rfl)
+    LibEv.ceil_fg_emod U.ax413 (by decide_text_names) (by decide +kernel)
 
 /-! ## The Map lemma -/
 
@@ -251,16 +251,16 @@ theorem s918_at (H : HookParams) (M : Type) [Inhabited M] (I : Interpretation Ko
     ∃ e : Valuation M, AtValues (cH H) I e U.ax918.ax ∧ SetVarsAtValues (cH H) I e U.ax918.ax ∧
       ¬ (trS U.ax918).pat.interpret I e default := by
   rw [t918]
-  exact LibEv.ceilMap_refuted_at (coreOKH' H) (by decide +kernel) (by rfl) k0 k0 [] [(k0, k0)] (sort_k0 H) (sort_k0 H)
-    (sort_m0 H) (sort_m1 H) rfl (by decide +kernel) U.ax918 (by decide +kernel) (by decide +kernel) hI
+  exact LibEv.ceilMap_refuted_at (coreOKH' H) (by decide_text_names) (by rfl) k0 k0 [] [(k0, k0)] (sort_k0 H) (sort_k0 H)
+    (sort_m0 H) (sort_m1 H) rfl (by decide +kernel) U.ax918 (by decide_text_names) (by decide +kernel) hI
 
 theorem s918_refuted (H : HookParams) : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
     I ⊧ᴵP Γ (cH H) → ¬ (I ⊧ᴵ (trS U.ax918).pat) := refuted_of_at (s918_at H)
 
 theorem s918_one (H : HookParams) : LibEv.SvAtMostOne (cH H) U.ax918 (trS U.ax918).pat := by
   rw [t918]
-  exact LibEv.ceilMap_one (coreOKH' H) (shapesOKH H) (by decide +kernel) (by rfl)
-    (by decide +kernel : apartSort c Srt.map = true) U.ax918 (by decide +kernel) (by decide +kernel)
+  exact LibEv.ceilMap_one (coreOKH' H) (shapesOKH H) (by decide_text_names) (by rfl)
+    (by decide +kernel : apartSort c Srt.map = true) U.ax918 (by decide_text_names) (by decide +kernel)
 
 end Ceil
 
