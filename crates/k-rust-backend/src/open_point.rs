@@ -617,6 +617,48 @@ pub const PARAMETERS: &[Parameter] = &[
         readings: &["letter", "description", "rest"],
         choice: Choice::Default("description"),
     },
+    Parameter {
+        name: "float-abs-zero",
+        entry: "kk:t143-float-special-operands",
+        point: Some("abs-zero"),
+        readings: &["rest", "abs-positive-zero", "keeps-zero"],
+        choice: Choice::Default("abs-positive-zero"),
+    },
+    Parameter {
+        name: "float-abs-infinity",
+        entry: "kk:t143-float-special-operands",
+        point: Some("abs-infinity"),
+        readings: &["rest", "abs-infinity"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-abs-nan",
+        entry: "kk:t143-float-special-operands",
+        point: Some("abs-nan"),
+        readings: &["rest", "abs-nan"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-neg-zero",
+        entry: "kk:t143-float-special-operands",
+        point: Some("neg-zero"),
+        readings: &["rest", "neg-flip-zero", "neg-keeps-zero"],
+        choice: Choice::Default("neg-flip-zero"),
+    },
+    Parameter {
+        name: "float-neg-infinity",
+        entry: "kk:t143-float-special-operands",
+        point: Some("neg-infinity"),
+        readings: &["rest", "neg-infinity"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-neg-nan",
+        entry: "kk:t143-float-special-operands",
+        point: Some("neg-nan"),
+        readings: &["rest", "neg-nan"],
+        choice: Choice::Default("rest"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).

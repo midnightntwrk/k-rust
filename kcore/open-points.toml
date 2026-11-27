@@ -318,3 +318,57 @@ lean = "KCore's frozen BYTES layer computes replaceAtBytes wherever 0 <= index a
 # - silent-hook, a name under kk:t35-set-concat-overlap: a retired placeholder (that entry is settled, with no readings).
 # - kk:t405-hook-attribute's int/float-no-other-hypothesis names: kk:t405-hook-attribute is settled. L18a's checker decides whether
 #   these names are live.
+
+[[parameter]]
+name = "float-abs-zero"
+entry = "kk:t143-float-special-operands"
+point = "abs-zero"
+default = "abs-positive-zero"
+reason = '''absFloat is function and total (domains.md:1608), so it has a value at both zeros and no-value is no reading. The text states the absolute value (1578); at 0.0 and -0.0 the value is 0 (1638), and kk:t143-float-special-operands names two readings of "absolute value" that part there: not below 0 (kk:t144-float-comparisons) admits either zero, and the operand without its sign gives the positive zero. The positive zero of the operand's format, at every format alike (kk:t141-float-thin-formats), is the one datum inside every reading's set. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore's frozen FLOAT layer gives no value at both zeros (FloatDomain.lean:219-226, KFloat.abs?), and the points are silent (Hooks.lean:887): KCore is weaker than the default. The named reading kk:t143-float-special-operands/abs-zero#abs-positive-zero is to be added (SILENTFIX-C)."
+
+[[parameter]]
+name = "float-abs-infinity"
+entry = "kk:t143-float-special-operands"
+point = "abs-infinity"
+default = "rest"
+reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons, ends or rest), and under neither does a sentence state the absolute value of an infinity (kk:t143-float-special-operands). Infinity is no datum common to the readings: under kk:t144-float-comparisons's rest a token may name a value whose absolute value is another datum, and reading the infinities as extended reals is the reading kk:t143-float-special-operands withdrew. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore computes Infinity at both infinities (FloatDomain.lean:219-226, u.abs) and test/SchemaDomainPoints.lean:55 pins absFloat(-Infinity) = Infinity: stronger than rest. SILENTFIX-C makes these points silent with rest's treatment."
+
+[[parameter]]
+name = "float-abs-nan"
+entry = "kk:t143-float-special-operands"
+point = "abs-nan"
+default = "rest"
+reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands, "what a NaN gives"), and the text keeps a NaN's identity open (kk:t90-float-literal-forms, kk:t405-hook-attribute, row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore gives no value at NaN (FloatDomain.lean:219-226) and the point is silent (Hooks.lean:887): rest's answer once SILENTFIX-C makes silent points unconstrained rather than ⊥ under HookParams.none."
+
+[[parameter]]
+name = "float-neg-zero"
+entry = "kk:t143-float-special-operands"
+point = "neg-zero"
+default = "neg-flip-zero"
+reason = '''--Float is function and total (domains.md:1562). --Float 0.0 at binary64 is stated negative zero (1554, an example stating its own instance); this point is every other zero: -0.0 at binary64 and both zeros at every other format (kk:t141-float-thin-formats). The value is 0 and its negation is 0, which both zeros have (1638), so negation read as a value admits either zero; negation read as the datum of the other sign gives the zero of the other sign. The zero of the other sign is the one datum inside every reading's set, and is the datum 1554 states at binary64's positive zero. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore's frozen FLOAT layer computes the sign-flipped zero (Hooks.lean:885-892, by negation undoing itself, the argument kk:t143-float-special-operands withdrew) and test/SchemaDomainPoints.lean:57 pins --Float -0.0 = 0.0 as a stated value: neg-flip-zero's answer without naming it. SILENTFIX-C cites kk:t143-float-special-operands/neg-zero#neg-flip-zero there."
+
+[[parameter]]
+name = "float-neg-infinity"
+entry = "kk:t143-float-special-operands"
+point = "neg-infinity"
+default = "rest"
+reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons) and no sentence states the negation of an infinity (kk:t143-float-special-operands): an order states no arithmetic of its ends, and reading --Float Infinity as -Infinity reads the infinities as extended reals, which kk:t143-float-special-operands withdrew. No datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore computes the other infinity (Hooks.lean:885-892) and test/SchemaDomainPoints.lean:54 pins --Float Infinity = -Infinity: stronger than rest. SILENTFIX-C makes these points silent with rest's treatment."
+
+[[parameter]]
+name = "float-neg-nan"
+entry = "kk:t143-float-special-operands"
+point = "neg-nan"
+default = "rest"
+reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands) and a NaN's identity is open (row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore gives no value for --Float at NaN and the point is silent (Hooks.lean:885-887): rest's answer once SILENTFIX-C makes silent points unconstrained rather than ⊥ under HookParams.none."
