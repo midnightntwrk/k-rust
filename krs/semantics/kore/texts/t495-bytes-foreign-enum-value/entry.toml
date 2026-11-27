@@ -1,10 +1,10 @@
-id = "t494-bytes-foreign-enum-value"
+id = "t495-bytes-foreign-enum-value"
 kind = "text"
 subject = "Bytes2Int, Int2Bytes with a length and Int2Bytes without one (Int2BytesNoLen), applied at an Endianness or a Signedness that is no constructor of BYTES: a module that adds ME to Endianness and Biased to Signedness, with b2iME() => Bytes2Int(b\"ab\", ME, Unsigned), i2bME() => Int2Bytes(2, 24930, ME), i2bNoLenME() => Int2Bytes(24930, ME, Unsigned), i2bNoLenZeroME() => Int2Bytes(0, ME, Biased) and i2bNoLenBiased() => Int2Bytes(97, BE, Biased). Whether such a definition is inside what K's text describes, and what it states of the five values."
 rests_on = ["kk:t296-total-silent-hook", "kk:t11-eq-applies", "kk:t228-ctor-distinct"]
 
 [text]
-files = ["t494-bytes-foreign-enum-value.k"]
+files = ["t495-bytes-foreign-enum-value.k"]
 kompile = "accepts"
 
 [ruling]
@@ -87,5 +87,5 @@ consequence = "A consumer accepts the definition, computes the instances the equ
 [[reading]]
 name = "closed-sort"
 statement = "The either-or sentences are exhaustive: Endianness has the values LE and BE and Signedness Signed and Unsigned, and the conversions' text reaches no other. A definition that adds a value to either sort is outside the text."
-answer = "No value of the five: the definition is refused, the refusal naming kk:t494-bytes-foreign-enum-value."
+answer = "No value of the five: the definition is refused, the refusal naming kk:t495-bytes-foreign-enum-value."
 consequence = "A consumer refuses a definition that adds a production of sort Endianness or Signedness, naming this entry, and computes the conversions only at BYTES' four constructors."

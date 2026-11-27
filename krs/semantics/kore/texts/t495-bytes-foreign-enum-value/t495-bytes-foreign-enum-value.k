@@ -1,6 +1,6 @@
 // An Endianness and a Signedness value that are no constructor of BYTES, and the three conversions
 // between Int and Bytes applied at them.
-module T494-BYTES-FOREIGN-ENUM-VALUE
+module T495-BYTES-FOREIGN-ENUM-VALUE
   imports BYTES
   imports INT
   syntax Endianness ::= "ME" [symbol(middleEndianBytes)]
