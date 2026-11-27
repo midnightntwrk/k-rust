@@ -4549,15 +4549,25 @@ fn defined_arm(
             // Outside the open region every reading gives the definedness: decided exactly,
             // with no reading taken.
             region.stated
-        } else if let Some(picked) = region
-            .picked
-            .filter(|_| crate::open_point::decides_symbolically(region.point, &region.readings))
-        {
-            // A default-mode run decides by the parameter's choice and records it.
-            picked
         } else {
-            // The split holds under every reading: the opaque atom carries the condition.
-            return Ok(predicate.clone());
+            match region.picked {
+                // A default-mode run decides by the parameter's choice and records it, and an
+                // Explore run by its assigned reading.
+                Some(picked)
+                    if crate::open_point::decides_by_reading(region.point, &region.readings) =>
+                {
+                    picked
+                }
+                picked => {
+                    if picked.is_none() {
+                        // An Explore run whose assigned reading states nothing in the open
+                        // region.
+                        crate::open_point::note_unanswered(region.point);
+                    }
+                    // The split holds under every reading: the opaque atom carries the condition.
+                    return Ok(predicate.clone());
+                }
+            }
         };
         if *remaining == 0 {
             return Err(SimplificationError::PredicateIterationLimit {
@@ -9639,6 +9649,7 @@ fn root_builtin(
         if let TermKind::Set { definition, .. } = term.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
+            crate::open_point::stops_unread(point);
             return Err(SimplificationError::OpenPoint {
                 point,
                 term: term.clone(),

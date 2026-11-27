@@ -2446,6 +2446,77 @@ mod tests {
         );
     }
 
+    /// Under a projection without `compare`, a cell every subject omits leaves the common part
+    /// empty: `a`, `b` and `c` each declare `omits = ["seen"]` and state no cell, so no
+    /// comparison of the row reads anything, and the row is `inconclusive` (`compared-nothing`,
+    /// status 2 under a required check), never `holds` over nothing.
+    #[test]
+    fn a_cell_every_subject_omits_is_compared_nothing() {
+        let implementation = |name: &str| {
+            format!(
+                "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
+                 \"inputs\"\nomits = [\"seen\"]\nviews = [{{ projection = \"cells\" }}]\n"
+            )
+        };
+        let manifest = crate::manifest::FlowManifest::decode(
+            &format!(
+                "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n[[program]]\nid = \
+                 \"p\"\ntext = \"x\"\n\n[[projection]]\nname = \"cells\"\n\n{}{}{}[[check]]\nname \
+                 = \"c\"\nprojection = \"cells\"\nsubjects = [\"a\", \"b\", \"c\"]\n",
+                implementation("a"),
+                implementation("b"),
+                implementation("c"),
+            ),
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let selected = manifest.implementations.iter().collect::<Vec<_>>();
+        let checks = manifest.checks.iter().collect::<Vec<_>>();
+        let rows = ["a", "b", "c"]
+            .map(|name| {
+                json!({"implementation": name, "program": "p", "failure": null, "views": []})
+            })
+            .to_vec();
+        let sides = [json!({}), json!({}), json!({})]
+            .map(|cells| Some(ended(cells)))
+            .to_vec();
+        let definition = crate::compare::Definition::Ends {
+            ends: std::collections::BTreeSet::new(),
+            words: std::collections::BTreeSet::new(),
+            refused: false,
+        };
+        let judge = |_: &ImplementationSection,
+                     _: &Stated,
+                     _: Option<&Value>|
+         -> Result<Value, String> { unreachable!("no specification subject") };
+        let specification = super::Specification {
+            definition: &definition,
+            acceptance: &crate::compare::Acceptance::Accepted,
+            baseline_stopped: false,
+            summaries: &[],
+            judge: &judge,
+        };
+        let rows = super::program_checks(
+            &manifest,
+            &WholeCells,
+            &checks,
+            &selected,
+            &manifest.programs[0],
+            &rows,
+            &sides,
+            &specification,
+            &[],
+            true,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row["verdict"], "inconclusive", "{row:#}");
+        assert_eq!(row["reason"], "compared-nothing", "{row:#}");
+        assert_eq!(row["status"], 2, "{row:#}");
+        assert_eq!(row["unstated"], json!(["seen"]), "{row:#}");
+    }
+
     /// A waiver is matched against the subjects that answered: waived where the two classes are
     /// its partition restricted to them, lapsed where the check holds with both sides answering,
     /// not-waived for another partition, three classes, a `specification_apart` row, an

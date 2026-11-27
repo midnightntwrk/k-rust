@@ -1,0 +1,20 @@
+#!/bin/sh
+# Target runner of kink's measured tier runs (`kink-tier.py run --measure`): runs one test process
+# under `perf stat` and writes its counters to $KINK_MEASURE_DIR/<binary id>$<test>.perf.
+# kink-tier.py sets it as CARGO_TARGET_<triple>_RUNNER, so nextest calls it as
+# `kink-measure <test-binary> <args...>` for every test binary invocation, and names the test in
+# NEXTEST_BINARY_ID, NEXTEST_TEST_NAME and NEXTEST_TEST_PHASE (`list` or `run`).
+# perf stat counts the test process and every thread and child process it starts (inherit).
+# A listing, or a run without a writable KINK_MEASURE_DIR, runs the binary unwrapped: a fault of
+# the measurement must not fail a test (the test is then missing from the counters, which fails
+# the measured run's instruction budget instead, naming the test).
+# A binary id's `/` (`kink-flow::bin/kink-flow`) is written `+`, which no binary id holds.
+if [ -z "${KINK_MEASURE_DIR:-}" ] || [ "${NEXTEST_TEST_PHASE:-}" != run ] \
+    || [ ! -w "$KINK_MEASURE_DIR" ]; then
+    exec "$@"
+fi
+binary=$NEXTEST_BINARY_ID
+case $binary in */*) binary=$(printf %s "$binary" | tr / +) ;; esac
+exec perf stat --no-big-num -o "$KINK_MEASURE_DIR/$binary\$$NEXTEST_TEST_NAME.perf" \
+    -e task-clock,instructions,instructions:u,cycles \
+    -- "$@"
