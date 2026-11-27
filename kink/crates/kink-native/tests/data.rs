@@ -691,6 +691,18 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// definition and holds in every model of the definition with the row's reading, and at a rigid
 /// head it is the token's. `irreducible_application_is_defined` is re-pinned (75ecf13c →
 /// 088a5481) and `irreducible_on_every_instance` is pinned; the rest is byte-identical.
+///
+/// Strict mode withholds `anywhere-production-value` (branch `krust-plain-t491-recorded`,
+/// orchestrator ruling Q1 (b) of 2026-11-27): at a head whose definedness no written sentence
+/// states (`owes_definedness`, the predicate `BackendDefinition::load_readings` reads), the
+/// discharge's `true` is the reading `kk:t491-anywhere-production-value#is-value`, and
+/// `irreducible_application_is_defined` now asks `open_point::rests_on_load_reading` for it as a
+/// last conjunct. Outside every scope and in a withholding scope, where kink's judgements run
+/// (`ground_defined` and `application_owes_nothing` under `reading_free`), and in a default-mode
+/// run, it answers true as before, so kink's answers are unchanged; only a strict or Explore
+/// run's scope can turn the answer to `false` (a stop, a need or a gap), which is fewer defined,
+/// never more. `irreducible_application_is_defined` is re-pinned (088a5481 → 95e3daee); the rest
+/// is byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1022,7 +1034,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "irreducible_application_is_defined",
-                "088a5481ec997ec5e48a869d856a982976ed063d31c5f85983bab9c7166f21ab"
+                "95e3daeee95491bae88f3a27720d407e293e1f26bd4243fcd2d2415d3dcc2268"
             ),
             (
                 "is_value_production",
