@@ -24,7 +24,11 @@
 #     (kk:t413-inj-no-subsort-pair)
 #   numbers: priority{}("N") with N digits only is the number N in decimal, no attribute is 50, and
 #     a rule applies only where no rule of a smaller number at its sort applies; two attributes of
-#     one number state that number (kk:t02-step-successors (1))
+#     one number state that number (kk:t02-step-successors (1)); that last clause encodes no choice
+#     now: read as a clash, "40" with "040" is of t410's form and has its decided default, the least
+#     of {40, 40}, which is 40, the number the clause gives, and the one place the two readings
+#     differed, ticketPrioPair's guard, is gone (KD-T400; kk:t422-two-priority-attributes-one-number,
+#     settled)
 #   final: a configuration no rule applies to is final, and the step's successors are the results
 #     of the applying rules of the least number (kk:t02-step-successors (2), kk:t06-final-configuration)
 #   t409: a rewrite axiom with a priority attribute of another form leaves the closure at its sort
@@ -323,8 +327,10 @@ misunderstanding = "a configuration to which no rule applies steps to itself, so
 #     misunderstanding; t410-priority-larger-taken takes the one alternative in its place.
 #   priority-duplicate-is-clash read "40" and "040" as two numbers, and so t410's form. Under the
 #     default (and under priority-larger) such an axiom has the least (the largest) of {40, 40},
-#     40, its one number, so no end of the step tells the mutant from kore.k; only ticketPrioPair's
-#     guard reads the form, and no program reaches that ticket.
+#     40, its one number, so no end of the step tells the mutant from kore.k. Only ticketPrioPair's
+#     guard read the form then, and no program reached that ticket; KD-T400 retired the ticket and
+#     removed its guard (two axioms of the forms each have their default's number), so no text of
+#     kore.k reads the form beside ruleNum, and the clause encodes no choice (the "numbers" premise).
 
 [[mutation]]
 id = "t410-priority-larger-taken"
@@ -375,7 +381,7 @@ misunderstanding = "owise{}() beside priority attributes that state two or more 
 
 [[mutation]]
 id = "opens-wherever-the-form-stands"
-misunderstanding = "an axiom of kk:t409-priority-not-numeral's form leaves the closure at its sort open wherever it stands at the start's sort, alone included: the narrowed open predicate badBears replaced by \"the form stands at the sort\", the consequence of the not-a-rule reading the entry once had. native/controls/c1-t409-alone has such an axiom alone at its sort, so it kills it. Restated for KD-PRIO: the mutation once also replaced formMeets by the form's presence, so that t410's and t424's forms opened wherever they stood (c2 to c5 killed that half). Under the registry's decided defaults neither point is an end kore.k reaches (kore.k section 2, ruleNum), so that edit changed no end but ticketPrioPair's, which no program reaches; it is dropped, and the mutation is t409's alone"
+misunderstanding = "an axiom of kk:t409-priority-not-numeral's form leaves the closure at its sort open wherever it stands at the start's sort, alone included: the narrowed open predicate badBears replaced by \"the form stands at the sort\", the consequence of the not-a-rule reading the entry once had. native/controls/c1-t409-alone has such an axiom alone at its sort, so it kills it. Restated for KD-PRIO: the mutation once also replaced formMeets by the form's presence, so that t410's and t424's forms opened wherever they stood (c2 to c5 killed that half). Under the registry's decided defaults neither point is an end kore.k reaches (kore.k section 2, ruleNum), so that edit changed no end but ticketPrioPair's, which no program reached; it is dropped, and the mutation is t409's alone. KD-T400 has since retired that ticket and removed formMeets with it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2"
