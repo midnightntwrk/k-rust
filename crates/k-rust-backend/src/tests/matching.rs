@@ -301,8 +301,13 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
     );
 }
 
+/// `nested` is declared `function`, `total` and `injective`. The map entry's key is bound, and
+/// the value pair `nested(ELEMENT REST) = nested(...)` is kept as the one condition of the one
+/// solution, not descended into: `injective` states one value per application (kk:t493
+/// unique-output), never that equal applications have equal arguments. Before that ruling the
+/// pair was decomposed and the two-element subject gave two solutions.
 #[test]
-fn nested_collection_remainder_is_solved_by_the_collection_solver() {
+fn a_nested_collection_under_a_declared_injective_function_is_kept_as_a_condition() {
     let definition = collection_definition();
     let first = r#"\dv{SortElement{}}("first")"#;
     let second = r#"\dv{SortElement{}}("second")"#;
@@ -322,12 +327,18 @@ fn nested_collection_remainder_is_solved_by_the_collection_solver() {
         &format!("mapItem{{}}({key}, nested{{}}(setItem{{}}({first})))"),
     );
 
-    let two_solutions = solve_with_test_frames(&definition, &[(pattern.clone(), two)])
-        .expect("the nested Set pair should be handled by the collection solver");
-    assert_eq!(two_solutions.len(), 2, "{two_solutions:#?}");
-    let one_solutions = solve_with_test_frames(&definition, &[(pattern, one)])
-        .expect("the one-element nested Set pair should be decidable");
-    assert_eq!(one_solutions.len(), 1, "{one_solutions:#?}");
+    for subject in [two, one] {
+        let solutions = solve_with_test_frames(&definition, &[(pattern.clone(), subject)])
+            .expect("the map pair should be handled by the collection solver");
+        assert_eq!(solutions.len(), 1, "{solutions:#?}");
+        let matched = &solutions[0].matched;
+        assert_eq!(
+            matched.substitution().keys().cloned().collect::<Vec<_>>(),
+            vec![variable("KEY", Sort::simple("SortKey"))],
+            "{solutions:#?}"
+        );
+        assert_eq!(matched.conditions().len(), 1, "{solutions:#?}");
+    }
 }
 
 /// A pattern binding with a variable key, `KEY |-> VALUE REST`, against a closed `n`-entry map
@@ -3009,4 +3020,96 @@ fn rule_application_does_not_scan_lists() {
     }
     assert!(solve_with_test_frames(&definition, &pairs).is_none());
     assert!(list_ways(&definition, &pattern, &subject).complete);
+}
+
+/// `injective{}()` on a declared function licenses no decomposition and no clash in matching:
+/// the decided reading of `injective-attribute-meaning` (kk:t493, unique-output) states one
+/// value per application, and comparing `f(a)` with `f(b)` by their arguments is the
+/// alternative injectivity-axiom reading. Cause: in `Rewrite` and `Implies`, `f` (`function`,
+/// `total`, `injective`) answers exactly as `g`, the same declaration without the attribute:
+/// `f(X)` against `f(b)` binds nothing, and `f(a)` against `f(b)` is not refuted. Contrast: a
+/// free constructor (kk:t396 constructors-for-sort, kk:t400 one-value) and a sort injection
+/// (injection injectivity) are still compared by their arguments.
+#[test]
+fn a_declared_injective_function_is_not_matched_by_its_arguments() {
+    let syntax = parse_definition(
+        r#"[]
+        module MAIN
+            sort SortS{} []
+            sort SortSub{} []
+            symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+            symbol a{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol b{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol sa{}() : SortSub{} [constructor{}(), functional{}(), injective{}()]
+            symbol c{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol f{}(SortS{}) : SortS{} [function{}(), total{}(), injective{}()]
+            symbol g{}(SortS{}) : SortS{} [function{}(), total{}()]
+            axiom{R} \exists{R}(Value:SortS{},
+                \equals{SortS{}, R}(Value:SortS{}, inj{SortSub{}, SortS{}}(From:SortSub{})))
+                [subsort{SortSub{}, SortS{}}()]
+        endmodule []"#,
+    )
+    .expect("the definition parses");
+    let definition =
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes");
+    let run = |mode: MatchMode, pattern: &str, subject: &str| {
+        match_terms_in_definition(
+            mode,
+            &definition,
+            &internal_term(&definition, pattern),
+            &internal_term(&definition, subject),
+        )
+    };
+    let x = variable("X", Sort::simple("SortS"));
+    for mode in [MatchMode::Rewrite, MatchMode::Implies] {
+        // Cause: the attribute changes no answer.
+        for ((pattern, subject), (plain_pattern, plain_subject)) in [
+            (
+                ("f{}(X:SortS{})", "f{}(b{}())"),
+                ("g{}(X:SortS{})", "g{}(b{}())"),
+            ),
+            (
+                ("f{}(a{}())", "f{}(b{}())"),
+                ("g{}(a{}())", "g{}(b{}())"),
+            ),
+        ] {
+            let with = run(mode, pattern, subject);
+            let without = run(mode, plain_pattern, plain_subject);
+            assert!(with.refutation().is_none(), "{mode:?} {pattern}: {with:?}");
+            assert!(
+                !matches!(&with, MatchResult::Success(substitution) if substitution.get(&x).is_some()),
+                "{mode:?} {pattern}: {with:?}"
+            );
+            assert_eq!(
+                std::mem::discriminant(&with),
+                std::mem::discriminant(&without),
+                "{mode:?} {pattern}: {with:?} against {without:?}"
+            );
+        }
+        // Contrast: a free constructor and a sort injection are compared by their arguments.
+        assert_eq!(
+            run(mode, "c{}(X:SortS{})", "c{}(b{}())"),
+            MatchResult::Success(Substitution::from([(
+                x.clone(),
+                internal_term(&definition, "b{}()")
+            )]))
+        );
+        assert!(
+            run(mode, "c{}(a{}())", "c{}(b{}())")
+                .refutation()
+                .is_some()
+        );
+        let y = variable("Y", Sort::simple("SortSub"));
+        assert_eq!(
+            run(
+                mode,
+                "inj{SortSub{}, SortS{}}(Y:SortSub{})",
+                "inj{SortSub{}, SortS{}}(sa{}())"
+            ),
+            MatchResult::Success(Substitution::from([(
+                y,
+                internal_term(&definition, "sa{}()")
+            )]))
+        );
+    }
 }
