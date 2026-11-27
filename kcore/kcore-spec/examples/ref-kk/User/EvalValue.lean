@@ -314,7 +314,7 @@ theorem encodable_heads_kev {d : Semantics} (h : encodable d = true) :
   exact ⟨ho, h4.1⟩
 
 /-- Under `execReady` and `encodable` no parameter is an open generator: `paramsPlain` gives an
-open generator no `impl`, and C2 gives every parameter a collection `impl`. -/
+open generator no `impl`, and C2 gives every parameter an `impl`. -/
 theorem noRaw_kev {d : Semantics} {E : D} (hr : CExec.execReady d = true) (hE : encDef d = some E) :
     ∀ k ∈ d.params, k.raw = false := by
   intro k hk
@@ -333,7 +333,7 @@ theorem noRaw_kev {d : Semantics} {E : D} (hr : CExec.execReady d = true) (hE : 
   · have hi := (Semantics.raw_of_paramsPlain hp hk hraw).1
     simp only [paramsOK, List.all_eq_true] at h2
     have := h2 k hk
-    simp [hi] at this
+    simp [paramOK, iteParam, hi] at this
 
 /-- The encoding of a sorted value of `d₀ d` whose literals all have a kore.k form evaluates to
 itself at `encDef d`, where no parameter of `d` is an open generator. -/
