@@ -273,6 +273,57 @@ construct = "the guard's item pairs at hookless literals"
 function = "ticketDv"
 prose = "NOT BUILT; no run answers this name. At a concatenation whose items are \\dv of a sort declared with hasDomainValues{}() and no hook (native/controls/c111-guard-hookless-items: c(SetItem(k1) SetItem(k2))), whether two such literals are apart is kk:t440-hookless-token-dv's open point, so the strict end is open on t440. kore.k does not reach that point: the gate (rhsGate, dvGate) answers KK-WAVE0-S2-DV at such a \\dv before any item pair is crossed, by dec or by KK-GUARDED-FACT's guard, so c111 stays waived in FLOW.toml at KK-WAVE0-S2-DV. A t440 parameter (its readings forked at the pair, as section 14's other parameters are) waits on the owner's design decision on open answers; until then no gate change is made for it."
 
+# KERR: the unit law (kk:t100-ctor-unit [ruling.kore] (2); kore.k, "the unit law").
+
+[[ticket]]
+ticket = "KK-UNIT-SHAPE"
+family = "KK-UNIT"
+construct = "unit attribute of another shape"
+function = "ticketUnitShape"
+prose = "A start or right side applies a constructor or function symbol whose declaration carries a unit attribute but is not c : S, S -> S with exactly one unit{}(e{}()), e of no argument and result S (unitOf: unitOther). kk:t100-ctor-unit [ruling.kore] (2) states no form of the law there and no entry holds the point; the ticket names that undecided point (evUnit, evFnUnit)."
+
+[[ticket]]
+ticket = "KK-UNIT-FN"
+family = "KK-UNIT"
+construct = "unit law at a function symbol"
+function = "ticketUnitFn"
+prose = "A start or right side applies a function symbol (fnSym) at which t100 (2) rules the unit law; the equation slice does not read the law beside the symbol's equations (evFnUnit)."
+
+[[ticket]]
+ticket = "KK-UNIT-MATCH"
+family = "KK-UNIT"
+construct = "variable under a unit symbol in a pattern"
+function = "ticketUnitMatch"
+prose = "A left side or an equation's argument pattern headed, at some depth, by a symbol carrying a unit attribute and holding a variable: under the law the match has valuations a syntactic match misses (c(X, Y) holds t at X = t, Y = e), and matching modulo the law is not read (match, unitOpen)."
+
+[[ticket]]
+ticket = "KK-UNIT-UNDECLARED"
+family = "KK-UNIT"
+construct = "unit attribute naming no declared symbol"
+function = "ticketUnitUndeclared"
+prose = "A symbol whose unit attributes unit{}(e{}()) each name an e declared nowhere in scope. Such an attribute names nothing (c(K, e()) is no pattern of the text), so neither the unit law (kk:t100-ctor-unit [ruling.kore] (2)) nor whether c carries unit{}(e()), t100 (4)'s erratum condition, is read (a8's ruling on KERR Q3, 2026-11-27). Answered where the start or a right side applies such a symbol (unitOf: unitUndeclared; evUnit, evFnUnit), and by the theory read where an axiom has t100 (4)(a)'s or (b)'s form at such symbols alone (unitMark, t100Of, errataCheck at judge). Reachable: attributes are not checked by the validity conditions (kore.k, the comment before \"axiom kinds\"; the k-rust binding's validity() gives null for such a text), and c104-kerr-unit-undeclared reaches it by the theory read."
+
+[[ticket]]
+ticket = "KK-ERRATUM-PARAMETRIC"
+family = "KK-UNIT"
+construct = "t100's erratum form with sort parameters"
+function = "ticketErratumParametric"
+prose = "An axiom of kk:t100-ctor-unit [ruling.kore] (4)(a)'s or (b)'s form at a symbol carrying a unit attribute, but for the axiom's sort parameters (axiom{R}, ..). (4) puts such a parametric variant outside the form, never extended to it by analogy, and makes it a point on which t100 is silent; so it is neither left out by t100's id nor read as a fact, and the theory read answers this ticket, a named silence (erratumOf, errataCheck at judge; a8's ruling of 2026-11-27). Not covered: the variant whose symbols are applied with sort arguments, which (4) also names parametric; kore.k reads it as written."
+
+[[ticket]]
+ticket = "KK-NOMODEL-UNIT-FACT"
+family = "KK-UNIT"
+construct = "no model of a written sentence against the unit law (NOT BUILT)"
+function = "evUnit"
+prose = "NOT BUILT; no answer of kore.k is this ticket. A sentence of another form than kk:t100-ctor-unit [ruling.kore] (4)'s that states the negation of the unit law stays in the theory, and the text has no model there by (3)'s principle (t100 (4)): for example (4)(b) with its inner pairs exchanged, which kore.k reads as a one-way fact. kore.k decides no model only at an application the run evaluates (section 7), never from a written fact against the law, so it gives such a text an end of its other sentences. The work that closes c106-kerr-t100-b-swapped's expectation waiver (native/FLOW.toml), whose ruled end is nomodel(kk:t100-ctor-unit). The function column names where the law is read; no kore.k function produces this ticket. KERR-4."
+
+[[ticket]]
+ticket = "KK-KOREK-FN-HARNESS"
+family = "KK-UNIT"
+construct = "kore.k function-test harness (NOT BUILT)"
+function = "erratumOf"
+prose = "NOT BUILT. A harness that evaluates one kore.k function on given arguments, to unit-test erratumOf directly (each of t100 (4)'s, t35 (4)'s and t446 (1)'s forms, and the variants just outside them: an exchanged inner pair of (b), axiom{R}, sort arguments). No answer of kore.k is this ticket; the flow's controls reach erratumOf only through a whole run, and expect.ts --self-test and premises.ts test the tools, not kore.k (a8's ruling on KERR Q1, 2026-11-27)."
+
 # DD-S1: the input $READINGS (kore.k section 14). Each is answered before the text is read, and no
 # step runs. native/tools/expect.ts refuses both inputs before any run, so no document of the flow
 # reaches them in kore.k; KK-READINGS-INADMISSIBLE is also the end c79-dd-t03-inadmissible states,
