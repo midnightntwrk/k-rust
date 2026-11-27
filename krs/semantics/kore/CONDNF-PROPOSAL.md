@@ -1,3 +1,5 @@
+Superseded by SCHEMA.md 2.3, "The normal form of a conditioned end" (k-rust-a8's ruling, 2026-11-28, which adopts absorption, Q1, and drops W4); this file is the proposal as written.
+
 # CONDNF: the normal form of a conditioned end (a proposal)
 
 A design proposal for k-rust-a8 to rule (node CONDNF, graph v101), and for e1 to implement in k-rust-kore's canonical form (`crates/k-rust-kore/src/kore/canonical.rs`), the one place ends are compared.
