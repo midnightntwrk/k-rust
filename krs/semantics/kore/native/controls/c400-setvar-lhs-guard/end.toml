@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c400-setvar-lhs-guard (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C400-SETVAR-LHS-GUARD"
+argument = '''
+The text: at the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
+element, no two sharing one; r = \and(a, @X) => b, the set variable @X free in its left side alone,
+with no priority attribute, and q = a => c with priority{}("60"). The start is a.
+The point. r is of kk:t411-rewrite-free-set-variable's form, and KCore's registry decides it
+(parameter rewrite-free-set-variable, default model-condition; KDROWS3, k-rust-a8's ruling (A)): r
+is a rule of the step, a step an instance of it at some valuation, @X included.
+The numbers. r has 50 and q 60 (kk:t02-step-successors [ruling.kore] (1)), so q is guarded by r:
+q gives a step from an element only where r's left side holds that element at no valuation
+(t02 (2)). r's left side at @X = V is a's element met with V; at V = {a's element} it holds a's
+element, so the union over the valuations is a's set, and q is guarded at a.
+The step. a's successors are r's alone: b (the one element of b's set at every valuation). b is
+final (kk:t06-final-configuration): neither left side holds it, a and b being stated apart.
+The end: {Lblb{}()}. This tests that the set variable's rule is a competitor as well as a rule: the
+mutation t411-outside-step-taken, r no rule of the step, leaves q unguarded at a and ends {c}; a
+reading that took r's left side as empty (no valuation holding a) would end {c} too.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

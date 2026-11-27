@@ -1,0 +1,16 @@
+[]
+module C404-SETVAR-LHS-UNDER-SYMBOL
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // no application of c denotes b's element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X:SortS{}, Y:SortS{}), Lblb{}())) []
+  // r: c(@X, @X) => b, the set variable @X free twice in its left side, under a symbol
+  axiom{} \rewrites{SortS{}} (Lblc{}(@X:SortS{}, @X:SortS{}), Lblb{}()) []
+endmodule []

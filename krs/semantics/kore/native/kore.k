@@ -1252,14 +1252,18 @@ module KORE-NATIVE
                   | priorityNotNumeral()  [function, total, symbol(priorityNotNumeral)]
                   | twoPriorities()       [function, total, symbol(twoPriorities)]
                   | owiseBeside()         [function, total, symbol(owiseBeside)]
-                  | ticketSetVar()        [function, total, symbol(ticketSetVar)]
+                  | ticketSetVarRhs()     [function, total, symbol(ticketSetVarRhs)]
+                  | ticketSetVarLhs()     [function, total, symbol(ticketSetVarLhs)]
                   | ctorAlone()           [function, total, symbol(ctorAlone)]
   rule ticketUnstated()     => "KK-WAVE0-L3-UNSTATED"
   rule priorityNotNumeral() => "kk:t409-priority-not-numeral"
   rule twoPriorities()      => "kk:t410-two-priority-attributes"
   rule owiseBeside()        => "kk:t424-rewrite-owise-beside-another-priority"
-  // KK-SETVAR: a rewrite axiom at the start's sort with a free set variable (prepareAt, anySetVar).
-  rule ticketSetVar()       => "KK-SETVAR"
+  // KK-SETVAR-RHS and KK-SETVAR-LHS: a rewrite axiom at the start's sort with a free set variable
+  // that the set-variable reading (section 2a) does not read: in its right side, or in its left
+  // side other than as a conjunct beside a side free of set variables (prepareAt, setVarTicket).
+  rule ticketSetVarRhs()    => "KK-SETVAR-RHS"
+  rule ticketSetVarLhs()    => "KK-SETVAR-LHS"
   // KK-T409-RULES: two or more rewrite axioms of t409's form at the start's sort (ruleOrders).
   syntax String ::= ticketT409Rules() [function, total, symbol(ticketT409Rules)]
   rule ticketT409Rules()    => "KK-T409-RULES"
@@ -1503,7 +1507,8 @@ module KORE-NATIVE
   rule anyNum(.List, _) => false
   rule anyNum(ListItem(nrule(N, _, _)) L, M) => N ==K M orBool anyNum(L, M)
   rule anyNum(ListItem(_) L, M) => anyNum(L, M) [owise]
-  // A free set variable of a rewrite axiom (kk:t411-rewrite-free-set-variable; KK-SETVAR, prepareAt).
+  // A free set variable of a rewrite axiom that section 2a's reading leaves in place
+  // (kk:t411-rewrite-free-set-variable; KK-SETVAR-RHS and KK-SETVAR-LHS, prepareAt).
   rule anySetVar(.List) => false
   rule anySetVar(ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
     => freeSetVar(L, .Set) orBool freeSetVar(R, .Set) orBool anySetVar(Rs)
@@ -1529,6 +1534,65 @@ module KORE-NATIVE
   rule freeSetVarAll(ListItem(P:KorePattern) L, B) => freeSetVar(P, B) orBool freeSetVarAll(L, B)
   rule isSetVar(`kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => true
   rule isSetVar(_) => false [owise]
+
+  // ---------------------------------------------------------------- 2a. set variables in a rule's sides (SETVARSLICE)
+  //
+  // What a rewrite axiom with a free set variable states (kk:t411-rewrite-free-set-variable).
+  // A set variable @X of sort s ranges over the subsets of s's carrier, and a pattern holding it
+  // denotes, at each valuation, the set its parts denote there (kore-syntax.md:195-200: \mu and
+  // \nu bind set variables, \exists element variables only). An axiom holds at every valuation of
+  // its free variables, so \rewrites{S}(L, R) states, at each valuation of @X as of its element
+  // variables, that every element of L's set has a successor in R's set. KCore's registry decides
+  // the point (parameter rewrite-free-set-variable, default model-condition, labelled rule
+  // [t411-model-condition], native/DEFAULTS.toml): the axiom is a rule of the step, and a step is an
+  // instance of a rule at some valuation, set variables included. So the step such an axiom gives
+  // from an element e is to the elements of R's set at a valuation whose L holds e, and the
+  // axiom's guard against a rule of a larger number (t02 (2)) is the union of L's sets over the
+  // valuations.
+  //
+  // The form read: the set variable only passes beside the left side. L is \and{S}(P, @X), with no
+  // free set variable in P or in R. R's set is then one set at every valuation of @X. L's set at
+  // @X = V is P's set met with V, and the union over every V is P's set itself: each element e of
+  // P's set is in the meet at V = {e} (or at V the whole carrier), and the meet is never more than
+  // P's. So the axiom requires exactly what \rewrites{S}(P, R) requires (every element of P's set
+  // has a successor in R's), the steps model-condition admits are exactly that axiom's instances
+  // (from e in P's set, at some valuation, to an element of R's set), and its guard is P's set. The
+  // axiom is read as the rule \and{S}(P, \top{S}()) => R, which side reads as P => R; the element
+  // variables are untouched, so the equivalence holds at each of their valuations too.
+  //
+  // Every other place of a free set variable is not read, and the rule answers a narrower ticket
+  // (setVarTicket, before t409's classes and the forms gate):
+  //   - in the right side, KK-SETVAR-RHS (t411's own text, a(@X) => b(@X)). R's set then varies
+  //     with the valuation: every valuation's instance is required (at @X = {n}, a(n) steps into
+  //     b(n)), and the closure also admits an instance at a larger valuation (a(n) to b(m), at
+  //     {n, m}), so the step is not fixed by the text; and at @X = {} R's set may be empty while
+  //     L's is not, so the theory may have no model. Neither the successors nor that test are
+  //     computed.
+  //   - in the left side otherwise, KK-SETVAR-LHS: under a symbol (a(@X) => b), more than once, or
+  //     under a connective. Where every occurrence is positive (under symbols and \and), L's union
+  //     over the valuations is L at @X = the whole carrier, a pattern matching any term at each
+  //     occurrence independently; the matcher has no such pattern for rules only (match is shared
+  //     with the equations, where a set variable states something else), so it is not built here.
+  syntax List ::= setVarRules(List) [function, total, symbol(setVarRules)]   // nrule items
+                | setVarRule(NRule) [function, total, symbol(setVarRule)]
+  rule setVarRules(.List) => .List
+  rule setVarRules(ListItem(Q:NRule) Rs) => setVarRule(Q) setVarRules(Rs)
+  rule setVarRules(ListItem(X) Rs) => ListItem(X) setVarRules(Rs) [owise]
+  // The default model-condition at the form read: the axiom is a rule of the step, its left side
+  // P's set, the union over its set variable's valuations.
+  rule [t411-model-condition]: setVarRule(nrule(N:Num, \and { S:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)) ), R:KorePattern))
+    => ListItem(nrule(N, \and { S } ( `kore'Patterns`(P, `kore'Patterns`(\top { S } ( ), .KorePatterns)) ), R))
+    requires isSetVar(V) andBool notBool freeSetVar(P, .Set) andBool notBool freeSetVar(R, .Set)
+  rule setVarRule(Q:NRule) => ListItem(Q) [owise]
+
+  // The ticket of a free set variable left in place: a right side's first, as t411's form.
+  syntax Bool   ::= anySetVarRhs(List)  [function, total, symbol(anySetVarRhs)]
+  syntax String ::= setVarTicket(List)  [function, total, symbol(setVarTicket)]
+  rule anySetVarRhs(.List) => false
+  rule anySetVarRhs(ListItem(nrule(_, _, R:KorePattern)) Rs) => freeSetVar(R, .Set) orBool anySetVarRhs(Rs)
+  rule anySetVarRhs(ListItem(_) Rs) => anySetVarRhs(Rs) [owise]
+  rule setVarTicket(Rs) => ticketSetVarRhs() requires anySetVarRhs(Rs)
+  rule setVarTicket(Rs) => ticketSetVarLhs() requires notBool anySetVarRhs(Rs)
 
   // A side as slice 1 reads it: a term built by symbols the step reads, with element variables on
   // a rule's sides; P and \and{S}(P, \top{S}()) are the same pattern. A right side's variables are
@@ -1649,13 +1713,14 @@ module KORE-NATIVE
   //     the ticket KK-WAVE0-S2-PRIO-PAIR, ticketPrioPair, now retired). Their forms presuppose
   //     that every priority argument is digits only (t410 and t424 [ruling.kore]), so t409 comes
   //     first;
-  // A rule with a free set variable (kk:t411-rewrite-free-set-variable) is checked before these
-  // points, and answers the construct ticket KK-SETVAR (ticketSetVar). The registry decides t411
-  // (parameter rewrite-free-set-variable, default model-condition): such an axiom is a rule of the
-  // step at some valuation of its set variable, so its point is no open end. kore.k matches and
-  // instantiates element variables only (allFormed, ctorTerm, match), so it cannot form that step;
-  // it answers the construct, whatever the numbers at S, until SETVARSLICE reads set variables.
-  // Before KDROWS3's rule-site ruling it answered open(kk:t411-rewrite-free-set-variable) here.
+  // A rule with a free set variable (kk:t411-rewrite-free-set-variable) is read first, by section
+  // 2a (setVarRules, in prepare): the registry decides t411 (parameter rewrite-free-set-variable,
+  // default model-condition), and where the set variable only passes beside the left side the
+  // axiom is the rule of its left side's other conjunct (rule [t411-model-condition]). A free set
+  // variable left in place is checked before these points and answers its construct ticket,
+  // KK-SETVAR-RHS or KK-SETVAR-LHS (setVarTicket), whatever the numbers at S. Before KDROWS3's
+  // rule-site ruling it answered open(kk:t411-rewrite-free-set-variable) here, and before
+  // SETVARSLICE the construct ticket KK-SETVAR wherever a free set variable stood.
   // The forms slice 1 reads (unsupported otherwise) are checked next, and only then t409's
   // classes: the construct gates hold whatever the rule's number.
   syntax Bool ::= badBears(List) [function, total, symbol(badBears)]   // a List of nrule
@@ -1665,10 +1730,10 @@ module KORE-NATIVE
   syntax Prep ::= prepare(Map, Map, List, KoreSort) [function, total, symbol(prepare)]
                 | prepareAt(Map, Map, List)         [function, total, symbol(prepareAt)]
   rule prepare(_, _, Hs, _) => stopWith(unsupported(ticketSortVar())) requires anyParametric(Hs)
-  rule prepare(Sy, At, Hs, S:KoreSort) => prepareAt(Sy, At, rulesAt(Hs, S)) requires notBool anyParametric(Hs)
+  rule prepare(Sy, At, Hs, S:KoreSort) => prepareAt(Sy, At, setVarRules(rulesAt(Hs, S))) requires notBool anyParametric(Hs)
   rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketAttr()))
     requires anyNum(Rs, unreadNum)
-  rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketSetVar()))
+  rule prepareAt(_, _, Rs) => stopWith(unsupported(setVarTicket(Rs)))
     requires notBool anyNum(Rs, unreadNum) andBool anySetVar(Rs)
   rule prepareAt(Sy, At, Rs) => stopWith(unsupported(gateTicket(rulesGate(Sy, At, Rs))))
     requires notBool anyNum(Rs, unreadNum) andBool notBool anySetVar(Rs)
