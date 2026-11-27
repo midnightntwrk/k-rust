@@ -395,13 +395,18 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// application that marks is now stale in an execution (it is that open point there); neither a
 /// stop nor a recorded reading marks anything, so the list's guarantee, which A-1 reads, is
 /// unaffected.
+///
+/// Open points are not unsupported hooks (k-rust krust-open-point-not-unsupported): the
+/// run-level record passage now excludes from both run-level lists an application left
+/// unevaluated at a registry open point with no reading taken; the leaf's `OpenPoint` cause is
+/// its only record. So what A-1 admits does not change. `72de04fe` is re-pinned.
 const A1_PASSAGES: [passage::Passage; 7] = [
     passage::Passage {
         file: "docs/compatibility.md",
         anchor: "## Backend scope",
         opening: "The run-level record keeps what the diagnostic channel",
         lines: 1,
-        digest: "72de04feec0bbb7c220d11713ecf4ce5c2acf01464c5a948448fdd73f7bdced8",
+        digest: "a12206a1e1254e3812330c67550d781a01b5a625c99ba3310bc2bdd38a1a01ad",
     },
     passage::Passage {
         file: "docs/compatibility.md",
@@ -1531,23 +1536,16 @@ mod kink_tier {
 /// openguard.k`). Both guarded steps stop with one `Indeterminate` leaf whose cause is the typed
 /// `OpenPoint` naming the parameter and the guarded axiom, in either reading mode, and the
 /// adapter keeps that cause (`AdaptedLeaf::of` reads it from the leaf): the point is not lost on
-/// the leaf. They differ at the run's level:
-///
-/// - `eq(5)`, an equation guarded by the open application beside an `owise` equation (`f`), lists
-///   nothing, so the run is not excluded, and kink reads its stop as an open-point leaf.
-/// - `rl(5)`, a rewrite rule guarded by the open application, also lists the application in
-///   k-rust's `unsupportedHooks` (hook `BYTES.replaceAt`, the parameter only in the record's free
-///   text), so the run is excluded as `UnsupportedHook` before its leaf is read. That is a k-rust
-///   gap, not worked around here: k-rust-backend `builtin.rs` `answered_at_open_point` gives
-///   `Unsupported` on `Answer::Withhold`, apparently on some evaluation of the rule's `requires`
-///   besides the one that stops (which one is not checked here), and the record carries no typed
-///   parameter, so kink cannot tell it from a hook
-///   k-rust does not implement. This test pins today's behaviour; when k-rust records the point
-///   instead, the `rl(5)` assertions move.
+/// the leaf. Nor do they differ at the run's level: `eq(5)`, an equation guarded by the open
+/// application beside an `owise` equation (`f`), and `rl(5)`, a rewrite rule guarded by it, each
+/// list nothing in k-rust's `unsupportedHooks`, since an application left unevaluated at an open
+/// point with no reading taken is not an unsupported hook on any route, and the leaf's
+/// `OpenPoint` cause is its only record. So neither run is excluded, the leaf carries no
+/// readings and no diagnostics, and kink reads each stop as an open-point leaf.
 ///
 /// At `I = 7` both guards hold and both runs end, unexcluded, in `val(1)`.
 #[test]
-fn a_guard_at_an_open_point_stops_and_a_rule_guard_also_lists_an_unsupported_hook() {
+fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() {
     on_a_big_stack(|| {
         let (side, module) = fixture("openguard");
         let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
@@ -1567,14 +1565,7 @@ fn a_guard_at_an_open_point_stops_and_a_rule_guard_also_lists_an_unsupported_hoo
                     run(&side, &module, program)
                 }
             };
-            for (symbol, listed, exclusion) in [
-                ("eq", Vec::<String>::new(), None),
-                (
-                    "rl",
-                    vec!["BYTES.replaceAt".to_owned()],
-                    Some(Exclusion::UnsupportedHook),
-                ),
-            ] {
+            for symbol in ["eq", "rl"] {
                 let label = format!("{symbol}(5) strict {strict}");
                 let execution = run(call(symbol, 5));
                 let [leaf] = execution.leaves() else {
@@ -1593,9 +1584,14 @@ fn a_guard_at_an_open_point_stops_and_a_rule_guard_also_lists_an_unsupported_hoo
                     "{label}: {:?}",
                     leaf.cause
                 );
-                assert!(leaf.readings.is_empty(), "{label}");
-                assert_eq!(hook(&execution), listed, "{label}");
-                assert_eq!(exclusions.run_exclusion(&execution), exclusion, "{label}");
+                assert!(leaf.readings.is_empty(), "{label}: {:?}", leaf.readings);
+                assert!(
+                    leaf.diagnostics.is_empty(),
+                    "{label}: {:?}",
+                    leaf.diagnostics
+                );
+                assert_eq!(hook(&execution), Vec::<String>::new(), "{label}");
+                assert_eq!(exclusions.run_exclusion(&execution), None, "{label}");
 
                 let control = run(call(symbol, 7));
                 let [end] = control.leaves() else {

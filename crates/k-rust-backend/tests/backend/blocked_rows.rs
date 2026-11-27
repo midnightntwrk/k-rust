@@ -20,38 +20,6 @@ fn load(sentences: &str) -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 
-/// Each leaf of the run of `definition` from `initial` in reading mode `mode`: its halt, its
-/// term, and how many diagnostics (parameter readings and marks included) its path carries.
-fn leaves(
-    definition: &BackendDefinition,
-    initial: &str,
-    mode: ReadingMode,
-) -> Vec<(bool, k_rust_backend::term::Term, usize)> {
-    let result = crate::support::execute_checking_explore(
-        definition,
-        Pattern {
-            term: internal_term(definition, initial),
-            constraints: Vec::new(),
-        },
-        ExecutionOptions {
-            reading_mode: mode,
-            ..ExecutionOptions::default()
-        },
-        &k_rust_backend::smt::NoSolver,
-    );
-    result
-        .leaves
-        .into_iter()
-        .map(|leaf| {
-            (
-                matches!(leaf.halt_reason, HaltReason::Stuck),
-                leaf.pattern.term,
-                leaf.diagnostics.len(),
-            )
-        })
-        .collect()
-}
-
 /// The symbols of the rewrite-free-set-variable texts, and `rules`, one rewrite axiom per line
 /// of `left => right` over the variable spelling `variable` (`@X` or `X`).
 fn set_variable_text(rules: &[(&str, &str)], variable: &str) -> BackendDefinition {
@@ -404,37 +372,4 @@ fn a_cell_injected_into_its_collection_sort_is_refuted_by_a_collection_pattern()
         ),
         "{under_kitem:?}"
     );
-}
-
-/// float-abs-zero (pending): `absFloat` of either zero is `+0.0` (its sign bit is clear) at
-/// binary64 and binary32, in both modes, with no mark and no reading. K's text states the
-/// value 0 at both zeros and no sign (kk:t143-float-special-operands).
-#[test]
-fn absolute_value_of_a_zero_is_positive_zero_unmarked() {
-    let definition = load(
-        r#"
-  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-  hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
-  hooked-symbol absFloat{}(SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.abs")]
-  hooked-symbol signFloat{}(SortFloat{}) : SortBool{} [function{}(), total{}(), hook{}("FLOAT.sign")]
-  sort SortC{} []
-  symbol go{}(SortFloat{}) : SortC{} [constructor{}()]
-  symbol done{}(SortBool{}) : SortC{} [constructor{}()]
-  axiom{} \rewrites{SortC{}}(
-      \and{SortC{}}(go{}(F:SortFloat{}), \top{SortC{}}()),
-      \and{SortC{}}(done{}(signFloat{}(absFloat{}(F:SortFloat{}))), \top{SortC{}}())
-  ) [label{}("go")]
-"#,
-    );
-    let positive = internal_term(&definition, r#"done{}(\dv{SortBool{}}("false"))"#);
-    for zero in ["0.0", "-0.0", "0.0f", "-0.0f"] {
-        let initial = format!(r#"go{{}}(\dv{{SortFloat{{}}}}("{zero}"))"#);
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            assert_eq!(
-                leaves(&definition, &initial, mode),
-                vec![(true, positive.clone(), 0)],
-                "{zero} {mode:?}"
-            );
-        }
-    }
 }

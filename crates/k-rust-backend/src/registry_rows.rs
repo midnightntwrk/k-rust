@@ -51,8 +51,25 @@ pub const INT_TO_BYTES_NEGATIVE_LENGTH: &str = "int-to-bytes-negative-length";
 pub const FLOAT_ROOT_OFF_DOMAIN: &str = "float-root-off-domain";
 /// `FLOAT.float2int` of a NaN or an infinity.
 pub const FLOAT_TO_INT_NON_FINITE: &str = "float-to-int-non-finite";
-/// `FLOAT.abs` of `+0.0`.
+/// `FLOAT.abs` of `0.0` or `-0.0` (kk:t143-float-special-operands, point abs-zero).
 pub const FLOAT_ABS_ZERO: &str = "float-abs-zero";
+/// `FLOAT.abs` of an infinity (kk:t143-float-special-operands, point abs-infinity).
+pub const FLOAT_ABS_INFINITY: &str = "float-abs-infinity";
+/// `FLOAT.abs` of a NaN (kk:t143-float-special-operands, point abs-nan).
+pub const FLOAT_ABS_NAN: &str = "float-abs-nan";
+/// `FLOAT.neg` of a zero but binary64's `0.0` (kk:t143-float-special-operands, point neg-zero).
+pub const FLOAT_NEG_ZERO: &str = "float-neg-zero";
+/// `FLOAT.neg` of an infinity (kk:t143-float-special-operands, point neg-infinity).
+pub const FLOAT_NEG_INFINITY: &str = "float-neg-infinity";
+/// `FLOAT.neg` of a NaN (kk:t143-float-special-operands, point neg-nan).
+pub const FLOAT_NEG_NAN: &str = "float-neg-nan";
+/// The sign of `FLOAT.sub`'s zero difference of equal finite operands
+/// (kk:t143-float-special-operands, point zero-result-sign).
+pub const FLOAT_ZERO_RESULT_SIGN: &str = "float-zero-result-sign";
+/// `FLOAT.div` at a zero divisor (kk:t143-float-special-operands, point zero-divisor).
+pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
+/// `FLOAT.floor` of an infinity (kk:t143-float-special-operands, point floor-infinity).
+pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
 /// `FLOAT.rem` where the text gives no value.
 pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
 /// `FLOAT.minValue` where the text gives no value.
@@ -144,10 +161,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_TO_INT_NON_FINITE,
         point: "Float2Int of a NaN or an infinity",
-    },
-    PendingRow {
-        name: FLOAT_ABS_ZERO,
-        point: "absFloat of +0.0",
     },
     PendingRow {
         name: FLOAT_REM_OFF_DOMAIN,
@@ -451,6 +464,51 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "follows",
         "BackendDefinition::irreducible_application_is_defined reads is-value, load_readings records it, and a strict run halts where a step rests on it (OpenPoint::ANYWHERE_PRODUCTION_VALUE)",
     ),
+    row(
+        FLOAT_ABS_ZERO,
+        "follows",
+        "builtin::float reads abs-positive-zero at absFloat of either zero of binary32 and binary64 and records it (OpenPoint::FLOAT_ABS_ZERO); another format is the ArgumentOutOfRange refusal",
+    ),
+    row(
+        FLOAT_ABS_INFINITY,
+        "weaker",
+        "an execution takes IEEE's Infinity and marks the leaf outside-domain at FLOAT.abs, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+    ),
+    row(
+        FLOAT_ABS_NAN,
+        "weaker",
+        "an execution takes the format's NaN and marks the leaf nan-sign at FLOAT.abs, naming this row (float::nan_sign, chosen_row); every other route leaves it unevaluated",
+    ),
+    row(
+        FLOAT_NEG_ZERO,
+        "follows",
+        "builtin::float reads neg-flip-zero at --Float of a zero but binary64's 0.0 (stated, domains.md:1554) and records it (OpenPoint::FLOAT_NEG_ZERO); another format is the ArgumentOutOfRange refusal",
+    ),
+    row(
+        FLOAT_NEG_INFINITY,
+        "weaker",
+        "an execution takes IEEE's infinity of the other sign and marks the leaf outside-domain at FLOAT.neg, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+    ),
+    row(
+        FLOAT_NEG_NAN,
+        "weaker",
+        "an execution takes the format's NaN and marks the leaf nan-sign at FLOAT.neg, naming this row (float::nan_sign, chosen_row); every other route leaves it unevaluated",
+    ),
+    row(
+        FLOAT_ZERO_RESULT_SIGN,
+        "weaker",
+        "an execution takes IEEE's zero and marks the leaf signed-zero at FLOAT.sub, naming this row (float::zero_difference, chosen_row); every other route leaves it unevaluated; operands of two formats are marked float-destination first",
+    ),
+    row(
+        FLOAT_ZERO_DIVISOR,
+        "weaker",
+        "an execution takes IEEE's infinity or NaN and marks the leaf outside-domain at FLOAT.div, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated, its definedness open; operands of two formats are marked float-destination first",
+    ),
+    row(
+        FLOAT_FLOOR_INFINITY,
+        "weaker",
+        "an execution takes the infinity itself and marks the leaf outside-domain at FLOAT.floor, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+    ),
     // The pending rows, in PENDING_ROWS' order.
     row(
         SUBSTR_OFF_RANGE,
@@ -592,10 +650,6 @@ pub const BLOCKED: &[BlockedRow] = &[
         row: "cell-below-its-collection",
         problem: "apart, not the default one-cell-collection, unrecorded: inj{XCell, XCellSet}(c) stays an injection; a rule's collection pattern is refuted against it by term::head::compare_roots (DifferentSymbols) and, under inj into KItem, by Matcher::may_be_injected_from (DifferentSorts)",
     },
-    BlockedRow {
-        row: FLOAT_ABS_ZERO,
-        problem: "float.rs evaluates absFloat of +0.0 and -0.0 to +0.0 (KFloat::abs clears the sign bit) at binary32 and binary64, and builtin::chosen_value has no FLOAT.abs arm, so it is unmarked in every mode where the pending row has no reading; at any other format it is the ArgumentOutOfRange refusal",
-    },
     // Pre-existing behaviour found on main: the default is taken but recorded nowhere, the
     // silent-decision defect, so no disposition fits.
     BlockedRow {
@@ -712,9 +766,18 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
-        ChosenClass::NanSign => NAN_SIGN,
+        // absFloat and --Float of a NaN, and -Float's zero difference, are rows of
+        // kk:t143-float-special-operands, told apart from the class's own row by hook.
+        ChosenClass::NanSign => match hook {
+            "FLOAT.abs" => FLOAT_ABS_NAN,
+            "FLOAT.neg" => FLOAT_NEG_NAN,
+            _ => NAN_SIGN,
+        },
         ChosenClass::LetterCase => LETTER_CASE,
-        ChosenClass::SignedZero => SIGNED_ZERO,
+        ChosenClass::SignedZero => match hook {
+            "FLOAT.sub" => FLOAT_ZERO_RESULT_SIGN,
+            _ => SIGNED_ZERO,
+        },
         ChosenClass::FreshName => FRESH_NAME,
         ChosenClass::EffectOrder => EFFECT_ORDER,
         ChosenClass::FreshAssociation => FRESH_ASSOCIATION,
@@ -734,6 +797,10 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
         "STRING.string2token" => STRING_TO_TOKEN_NO_ELEMENT,
         "BYTES.decodeBytes" => DECODE_BYTES_UNDECODABLE,
         "FLOAT.root" => FLOAT_ROOT_OFF_DOMAIN,
+        "FLOAT.abs" => FLOAT_ABS_INFINITY,
+        "FLOAT.neg" => FLOAT_NEG_INFINITY,
+        "FLOAT.floor" => FLOAT_FLOOR_INFINITY,
+        "FLOAT.div" => FLOAT_ZERO_DIVISOR,
         "KRYPTO.ecdsaPubKey" | "KRYPTO.ecdsaRecover" | "SECP256K1.ecdsaRecover" => ECDSA_OFF_DOMAIN,
         "KRYPTO.bn128add" | "KRYPTO.bn128mul" | "KRYPTO.bn128ate" => BN128_OFF_DOMAIN,
         _ => return None,
@@ -968,6 +1035,10 @@ mod tests {
             ("STRING.string2token", STRING_TO_TOKEN_NO_ELEMENT),
             ("BYTES.decodeBytes", DECODE_BYTES_UNDECODABLE),
             ("FLOAT.root", FLOAT_ROOT_OFF_DOMAIN),
+            ("FLOAT.abs", FLOAT_ABS_INFINITY),
+            ("FLOAT.neg", FLOAT_NEG_INFINITY),
+            ("FLOAT.floor", FLOAT_FLOOR_INFINITY),
+            ("FLOAT.div", FLOAT_ZERO_DIVISOR),
         ] {
             assert_eq!(
                 chosen_row(hook, ChosenClass::OutsideDomain),

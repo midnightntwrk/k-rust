@@ -52,10 +52,6 @@
     "point": "Float2Int of a NaN or an infinity"
   },
   {
-    "name": "float-abs-zero",
-    "point": "absFloat of +0.0"
-  },
-  {
     "name": "float-rem-off-domain",
     "point": "%Float where the text gives no value"
   },
