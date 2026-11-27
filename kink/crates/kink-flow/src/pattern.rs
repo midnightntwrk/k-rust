@@ -353,7 +353,7 @@ use k_rust::{
     },
     kore::{
         ast::{Associativity, Definition as KoreDefinition, Pattern, Sentence, Sort},
-        canonical::{CollectionLaws, order_collections},
+        canonical::{CollectionLaws, Overlap, order_collections},
         json as kore_json,
         parser::{parse_definition, parse_pattern},
         query,
@@ -1860,6 +1860,39 @@ impl Searcher {
         None
     }
 
+    /// A SET or MAP concatenation in `term` whose operands certainly share an element or a key,
+    /// where the term has no value because of it (`CollectionLaws::overlap`): such a
+    /// concatenation is undefined (kk:t35-set-concat-overlap), and so is every application it is
+    /// an argument of, applications being strict. The search starts at `term` and goes on only
+    /// through applications, so that every concatenation it reports is reached from `term`
+    /// through applications alone: at each one that is a term (applications, domain values and
+    /// element variables only) it asks k-rust's check of that subterm, and it goes no further
+    /// than a connective, a binder or a set variable, past which `term` may have a value through
+    /// another operand. `None` proves nothing: k-rust reports only the overlaps that are certain,
+    /// and this search leaves out those past a connective. It is read only to call a term no
+    /// value, never to call one a value.
+    #[must_use]
+    pub fn overlap(&self, term: &Pattern) -> Option<Overlap> {
+        let mut pending = vec![term];
+        // Invariant: every pattern in `pending` is `term` or reached from it through
+        // applications alone.
+        while let Some(node) = pending.pop() {
+            let (Pattern::Application { arguments, .. }
+            | Pattern::AssociativeApplication { arguments, .. }) = node
+            else {
+                continue;
+            };
+            if is_term(node) {
+                if let Some(overlap) = self.laws.overlap(node) {
+                    return Some(overlap);
+                }
+            } else {
+                pending.extend(arguments.iter().rev());
+            }
+        }
+        None
+    }
+
     /// The definition every search runs on.
     pub fn definition(&self) -> &BackendDefinition {
         &self.definition
@@ -3117,6 +3150,26 @@ fn chosen_values(response: &KorePatternSearchResponse) -> Option<String> {
 
 /// The cause a hit is refused for when the search left a hook application unevaluated.
 const UNSUPPORTED_HOOK: &str = "unsupported-hook";
+
+/// Whether `pattern` is built from applications, domain values and element variables alone
+/// ([`Searcher::overlap`]): such a pattern denotes at most one value under each valuation of its
+/// variables, and is undefined wherever one of its subterms is.
+fn is_term(pattern: &Pattern) -> bool {
+    let mut pending = vec![pattern];
+    // Invariant: every pattern visited and not in `pending` is an application, a domain value or
+    // an element variable.
+    while let Some(node) = pending.pop() {
+        match node {
+            Pattern::Application { arguments, .. }
+            | Pattern::AssociativeApplication { arguments, .. } => pending.extend(arguments),
+            Pattern::DomainValue { .. } => {}
+            Pattern::Variable(variable)
+                if variable.kind == k_rust::kore::ast::VariableKind::Element => {}
+            _ => return false,
+        }
+    }
+    true
+}
 
 /// Why the search's states are not shown to be configurations because k-rust left a hook
 /// application unevaluated, or `None` (module docs, KINK-HOOKED-VP-QUERY-HIT): the response's
