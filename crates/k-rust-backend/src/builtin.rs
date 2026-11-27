@@ -53,7 +53,7 @@ use crate::{
     matching::{InjectionEquality, SortGraph, match_injection_equality},
     stop::{Layered, Stoppable, Unwind},
     term::{
-        DomainKind, Sort, Term, TermKind, Variable,
+        DomainKind, Items, Sort, Term, TermKind, Variable,
         domain::BuiltDomainValues,
         head::{Fixed, FixedRoot, Head, NoEvidence, RootComparison, classify_value, compare_roots},
         names::{HookName, HookNamespace},
@@ -3453,7 +3453,7 @@ fn evaluate_hookless_equality(
     if crate::definedness::terms_apart_reading_free(sort_graph, left, right).is_some() {
         return Some(false);
     }
-    let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph);
+    let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph, NESTED_SET_LEVELS);
     match (equal, hookless) {
         (Some(equal), false) => Some(equal),
         (Some(_), true) => crate::hookless::decides().and(equal),
@@ -3461,12 +3461,24 @@ fn evaluate_hookless_equality(
     }
 }
 
+/// Levels of sets nested in one another below which [`hookless_equality_by_roots`] compares the
+/// elements of two sets of one size: each level compares the elements on the native stack
+/// ([`compare_set_elements`]), and the hook runs between two stack checks of the simplifier.
+/// Two sets nested deeper are left undecided.
+const NESTED_SET_LEVELS: usize = 8;
+
 /// [`evaluate_equality_by_roots`], keeping the pairs of hookless literals: the answer under
 /// `distinct-elements` (`None` where undecided), and whether it rests on a hookless literal.
+/// `Some(false)` with `false` holds in every reading: some pair differs whatever the literals
+/// denote. Nothing here takes a reading; the caller does, from the second component.
+///
+/// Two collections of one sort are compared as the values they denote ([`compare_collections`]),
+/// with sets nested in sets compared below `levels` levels only.
 fn hookless_equality_by_roots(
     left: &Term,
     right: &Term,
     sort_graph: Option<&SortGraph>,
+    levels: usize,
 ) -> (Option<bool>, bool) {
     fn fixed(term: &Term) -> Option<Fixed<'_>> {
         match classify_value(term, &mut NoEvidence) {
@@ -3510,6 +3522,15 @@ fn hookless_equality_by_roots(
                     differ_at_hookless = true;
                     continue;
                 }
+                RootComparison::Collections(_) => {
+                    match compare_collections(&left, &right, sort_graph, levels) {
+                        CollectionComparison::Differ => return (Some(false), false),
+                        CollectionComparison::DifferAtHookless => differ_at_hookless = true,
+                        CollectionComparison::Pairs(pairs) => pending.extend(pairs),
+                        CollectionComparison::Undecided => undecided = true,
+                    }
+                    continue;
+                }
                 _ => {}
             }
         }
@@ -3534,6 +3555,181 @@ fn hookless_equality_by_roots(
     } else {
         (Some(true), equal_at_hookless)
     }
+}
+
+/// What two collections of one sort are as values ([`compare_collections`]).
+enum CollectionComparison {
+    /// Different values in every reading of what the hookless literals they hold denote.
+    Differ,
+    /// Different values where distinct hookless literals denote distinct elements; what is
+    /// compared here decides them in no other reading.
+    DifferAtHookless,
+    /// Equal exactly when the two terms of every pair are.
+    Pairs(Vec<(Term, Term)>),
+    Undecided,
+}
+
+/// Two collections of one sort compared as the values they denote, in every reading of what the
+/// hookless literals they hold denote, where both are constructor-like and rest-free; any other
+/// pair is undecided.
+///
+/// Such a collection denotes exactly the finite list, set or map of its items
+/// ([`TermKind::Map`]). A list's length is its number of items, and so is a set's or a map's
+/// size wherever the term is defined: two of its elements (keys) denoting one element make it
+/// `\bottom`. `KEQUAL` is strict, so it has a result only where both operands are defined, and
+/// different numbers of items make the operands different values in every reading:
+/// `SetItem(k) ==K .Set` is `false` whatever the literal `k` denotes. Two lists of one length
+/// are equal exactly when their items are, position by position. Two maps of one size whose keys
+/// are the same terms are equal exactly when the values each key binds are (a key denotes the
+/// same elements in both); a key one map holds and the other does not leaves them undecided
+/// here. Two sets of one size are compared element by element ([`compare_set_elements`]), not
+/// position by position: their order is k-rust's term order, not part of what they denote.
+fn compare_collections(
+    left: &Term,
+    right: &Term,
+    sort_graph: Option<&SortGraph>,
+    levels: usize,
+) -> CollectionComparison {
+    if left.sort() != right.sort()
+        || !left.attributes().constructor_like
+        || !right.attributes().constructor_like
+    {
+        return CollectionComparison::Undecided;
+    }
+    match (left.kind(), right.kind()) {
+        (
+            TermKind::List {
+                heads: left,
+                rest: None,
+                ..
+            },
+            TermKind::List {
+                heads: right,
+                rest: None,
+                ..
+            },
+        ) => {
+            if left.len() != right.len() {
+                return CollectionComparison::Differ;
+            }
+            CollectionComparison::Pairs(left.iter().cloned().zip(right.iter().cloned()).collect())
+        }
+        (
+            TermKind::Map {
+                entries: left,
+                rest: None,
+                ..
+            },
+            TermKind::Map {
+                entries: right,
+                rest: None,
+                ..
+            },
+        ) => {
+            if left.len() != right.len() {
+                return CollectionComparison::Differ;
+            }
+            let mut pairs = Vec::with_capacity(left.len());
+            for (key, value) in left.iter() {
+                let Some((_, bound)) = right
+                    .search(key)
+                    .ok()
+                    .and_then(|position| right.get(position))
+                else {
+                    return CollectionComparison::Undecided;
+                };
+                pairs.push((value.clone(), bound.clone()));
+            }
+            CollectionComparison::Pairs(pairs)
+        }
+        (
+            TermKind::Set {
+                elements: left,
+                rest: None,
+                ..
+            },
+            TermKind::Set {
+                elements: right,
+                rest: None,
+                ..
+            },
+        ) => {
+            if left.len() != right.len() {
+                return CollectionComparison::Differ;
+            }
+            compare_set_elements(left, right, sort_graph, levels)
+        }
+        _ => CollectionComparison::Undecided,
+    }
+}
+
+/// Two rest-free constructor-like sets of one size, compared element by element. Wherever both
+/// are defined they have one number of elements, so they are equal exactly when every element of
+/// one is an element of the other. An element one set holds and the other does not hold as a
+/// term is outside the other ([`element_outside`]): where it differs from each of the other's
+/// elements in every reading the sets differ in every reading, and where it differs from each of
+/// them only under `distinct-elements` they differ there. Every element is tried for the first
+/// before the second is answered, so `{k1, k2}` against `{k3}` rests on no reading and
+/// `{k1, k2}` against `{k2, k3}` on `distinct-elements`. Below `levels` nested sets nothing is
+/// compared.
+fn compare_set_elements(
+    left: &Items<Term>,
+    right: &Items<Term>,
+    sort_graph: Option<&SortGraph>,
+    levels: usize,
+) -> CollectionComparison {
+    let Some(levels) = levels.checked_sub(1) else {
+        return CollectionComparison::Undecided;
+    };
+    let mut differ_at_hookless = false;
+    for (elements, others) in [(left, right), (right, left)] {
+        for element in elements
+            .iter()
+            .filter(|element| others.search(element).is_err())
+        {
+            match element_outside(element, others, sort_graph, levels) {
+                Some(Outside::EveryReading) => return CollectionComparison::Differ,
+                Some(Outside::AtHookless) => differ_at_hookless = true,
+                None => {}
+            }
+        }
+    }
+    if differ_at_hookless {
+        CollectionComparison::DifferAtHookless
+    } else {
+        CollectionComparison::Undecided
+    }
+}
+
+/// How an element is outside a set ([`element_outside`]).
+enum Outside {
+    /// It differs from each of the set's elements in every reading.
+    EveryReading,
+    /// It differs from each of them under `distinct-elements`, from some only there.
+    AtHookless,
+}
+
+/// Whether `element` differs from each of `others`, each pair compared as
+/// [`evaluate_hookless_equality`] compares its operands, taking no reading; `None` where some
+/// pair is not decided different.
+fn element_outside(
+    element: &Term,
+    others: &Items<Term>,
+    sort_graph: Option<&SortGraph>,
+    levels: usize,
+) -> Option<Outside> {
+    let mut outside = Outside::EveryReading;
+    for other in others.iter() {
+        if crate::definedness::terms_apart_reading_free(sort_graph, element, other).is_some() {
+            continue;
+        }
+        match hookless_equality_by_roots(element, other, sort_graph, levels) {
+            (Some(false), false) => {}
+            (Some(false), true) => outside = Outside::AtHookless,
+            (Some(true) | None, _) => return None,
+        }
+    }
+    Some(outside)
 }
 
 /// Compare operands after the shared apartness walk found no separation.
@@ -4055,6 +4251,154 @@ mod tests {
         ));
         assert_eq!(withholding.opened(), None);
         assert!(withholding.readings().is_empty());
+    }
+
+    /// `KEQUAL` of collections holding hookless literals. Collections of different sizes are
+    /// different values wherever both are defined, whatever the literals denote: a set, list or
+    /// map holding `k1` against the empty one, and `{k1, k2}` against `{k3}`, are `false` in a
+    /// strict scope and a default-mode one alike, with no reading; so are `{a(k1), b(k1)}` and
+    /// `{a(k2), a(k3)}`, of one size, since `b(k1)` differs from both elements of the other by
+    /// its constructor. Sets of one size that differ only by which literals they hold rest on
+    /// the point hookless-token-literal: `{k1}` against `{k2}`, `{k1, k2}` against `{k2, k3}`,
+    /// and `{a(k1), b(k1)}` against `{a(k2), b(k3)}`, whose every element is separated from the
+    /// other set's only by a pair of literals, stop in a strict scope and are `false` under
+    /// `distinct-elements`. A set equal to itself through a literal is `true` under that reading
+    /// (sentence (b)); `Int` sets decide in every scope with no reading.
+    #[test]
+    fn kequal_of_collections_holding_hookless_literals_reads_the_point_only_where_sizes_agree() {
+        use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint, ReadingMode};
+        use open_point_scopes::{assert_reads, in_mode};
+        let point = OpenPoint::HOOKLESS_TOKEN_LITERAL;
+        let symbols = CollectionSymbols {
+            unit: "unit".into(),
+            element: "element".into(),
+            concat: "concat".into(),
+        };
+        let set_definition = |element: &str, set: &str| {
+            Arc::new(ListDefinition {
+                symbols: symbols.clone(),
+                element_sort: Sort::simple(element),
+                list_sort: set.into(),
+                set_kind: crate::term::SetSortKind::Library,
+            })
+        };
+        let key_sets = set_definition("SortKey", "SortSet");
+        let wrapped_sets = set_definition("SortWrapped", "SortWrappedSet");
+        let int_sets = set_definition("SortInt", "SortIntSet");
+        let key_lists = set_definition("SortKey", "SortList");
+        let key_maps = Arc::new(MapDefinition {
+            symbols: symbols.clone(),
+            key_sort: Sort::simple("SortKey"),
+            value_sort: Sort::simple("SortInt"),
+            map_sort: "SortMap".into(),
+        });
+        let token =
+            |text: &str| Term::domain_value_of(DomainKind::Token, Sort::simple("SortKey"), text);
+        let wrap = |name: &str, text: &str| {
+            Term::application(
+                Arc::new(Symbol::constructor(
+                    name,
+                    vec![Sort::simple("SortKey")],
+                    Sort::simple("SortWrapped"),
+                )),
+                Vec::new(),
+                vec![token(text)],
+            )
+        };
+        let keys = |texts: &[&str]| {
+            Term::set(
+                key_sets.clone(),
+                texts.iter().map(|text| token(text)).collect(),
+                None,
+            )
+        };
+        let wrapped = |elements: &[(&str, &str)]| {
+            Term::set(
+                wrapped_sets.clone(),
+                elements
+                    .iter()
+                    .map(|(name, text)| wrap(name, text))
+                    .collect(),
+                None,
+            )
+        };
+        let ints = |values: &[i64]| {
+            Term::set(
+                int_sets.clone(),
+                values
+                    .iter()
+                    .map(|value| int_term(BigInt::from(*value)))
+                    .collect(),
+                None,
+            )
+        };
+        let at = |left: Term, right: Term| {
+            hooked("KEQUAL.eq", Sort::simple("SortBool"), vec![left, right])
+        };
+        let evaluate = |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        let value = |value: bool| BuiltinResult::Value(bool_term(value));
+
+        let differ_in_every_reading = [
+            (keys(&["k1"]), keys(&[])),
+            (keys(&["k1", "k2"]), keys(&["k3"])),
+            (k_sequence(keys(&["k1"])), k_sequence(keys(&[]))),
+            (
+                Term::list(key_lists.clone(), vec![token("k1")], None),
+                Term::list(key_lists, Vec::new(), None),
+            ),
+            (
+                Term::map(
+                    key_maps.clone(),
+                    vec![(token("k1"), int_term(BigInt::one()))],
+                    None,
+                ),
+                Term::map(key_maps, Vec::new(), None),
+            ),
+            (
+                wrapped(&[("a", "k1"), ("b", "k1")]),
+                wrapped(&[("a", "k2"), ("a", "k3")]),
+            ),
+            (ints(&[1]), ints(&[])),
+            (ints(&[1]), ints(&[2])),
+        ];
+        for (left, right) in differ_in_every_reading {
+            let comparison = at(left, right);
+            for mode in [ReadingMode::Strict, ReadingMode::Default] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(&comparison)),
+                    Ok((value(false), Vec::new())),
+                    "{mode:?}: {comparison:?}"
+                );
+            }
+        }
+
+        let differ_at_the_literals = [
+            (keys(&["k1"]), keys(&["k2"])),
+            (keys(&["k1", "k2"]), keys(&["k2", "k3"])),
+            (
+                wrapped(&[("a", "k1"), ("b", "k1")]),
+                wrapped(&[("a", "k2"), ("b", "k3")]),
+            ),
+        ];
+        for (left, right) in differ_at_the_literals {
+            let comparison = at(left, right);
+            assert_reads(point, DISTINCT_ELEMENTS, &value(false), || {
+                evaluate(&comparison)
+            });
+        }
+
+        let one_through_a_literal = at(keys(&["k1", "k2"]), keys(&["k1", "k2"]));
+        assert_reads(point, DISTINCT_ELEMENTS, &value(true), || {
+            evaluate(&one_through_a_literal)
+        });
+        let one_int_set = at(ints(&[1, 2]), ints(&[1, 2]));
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || evaluate(&one_int_set)),
+                Ok((value(true), Vec::new())),
+                "{mode:?}"
+            );
+        }
     }
 
     /// `K` values built from `dotk`, `kseq` and items of sort `KItem` (with or without an
