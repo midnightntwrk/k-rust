@@ -39,19 +39,19 @@ use std::{fs, path::Path, path::PathBuf};
 
 /// The open application over the variable `var`: `replaceAtBytes` at the index `var - 7`, which
 /// at 5 and at 6 (`forks`) is negative with the end in range, the undecided point
-/// `bytes-negative-start`. The index is the rule's
-/// variable, not a literal: the definition's load evaluates no instance of it, so only a run meets
-/// the point (a ground application in a rule is evaluated at load, where no run answers it, and
-/// left unevaluated as an unsupported hook, which excludes every mutant's run).
+/// `bytes-negative-start`. The index is the rule's variable, so `forks`' second path, at 6, meets
+/// the point too.
 fn open(var: &str) -> String {
     format!("lengthBytes(replaceAtBytes(b\"abc\", {var} -Int 7, b\"xy\"))")
 }
 
 /// `mid(I)`'s one rule, whose right-hand side is the open application: the successor of `mid(5)`
 /// stops in its normalization at the point, so `mid(5)` has no end. (Not a rule guarded by the
-/// open application: k-rust re-simplifies a `requires` that stopped taking no reading, which
-/// leaves the application unevaluated as an unsupported hook, and kink excludes such a run
-/// before it reads the stop.)
+/// open application: in a run of this fixture so guarded, every mutant that reached `mid` was
+/// `unknown` for `unsupported-hook`, not for the open point. Inferred from k-rust-backend
+/// `builtin.rs` `answered_at_open_point`, not checked: the `requires` that stopped is
+/// re-simplified taking no reading, where the application is withheld as an unsupported hook,
+/// and kink's run exclusion reads that before the stop.)
 fn open_rules() -> String {
     let open = open("I");
     format!("  rule [a]: <k> mid(I:Int) => {open} ...</k>\n")

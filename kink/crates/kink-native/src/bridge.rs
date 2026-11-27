@@ -1213,7 +1213,7 @@ pub fn mark_paths(
 ///   was expanding and makes that state the last leaf, so every earlier leaf is a state whose own
 ///   expansion finished: k-rust reports the leaves completed before the stop, then the stopped
 ///   one; an open-point leaf is a state whose own step the run declined, at an undecided
-///   parameter or at a reading no registry choice takes ([`crate::execution::AdaptedLeaf::of`]),
+///   parameter or at a reading no registry choice takes (`execution::AdaptedLeaf::of`),
 ///   while the rest of the run went on, so its position carries no condition);
 /// - every other leaf is `Stuck`, `CutPoint`, `TerminalRule`, `Trivial` or `Vacuous`, no leaf
 ///   carries a diagnostic (a cut point's proposed successor included), and every other path is
@@ -1240,7 +1240,7 @@ pub fn mark_paths(
 ///   `Trivial` leaves alike, a complete baseline's included, not this form alone;
 /// - no complete terminal is a semantic crash.
 ///
-/// Every step the run completes takes no reading of an undecided parameter it stops at, and at a
+/// Every step the run completes takes no reading of a parameter it stops at, and at a
 /// decided one takes the reading its leaves record, so under those decided readings an
 /// open-point leaf's path is the same under every reading of the parameters the run stopped at
 /// up to it, and what lies past it can only add final configurations to the run: it takes none
@@ -1358,10 +1358,11 @@ pub fn work_bound_stuck_terminals(
 
 /// Whether `leaf` stopped at an open point: an `Indeterminate` leaf whose cause is k-rust's
 /// `open(<parameter>)` halt, a step whose successors depend on a parameter the run's mode takes
-/// no reading of (an undecided one, in kink's default mode), or a state whose own normalization
+/// no reading of (in kink's default mode an undecided one, or a site k-rust stops at in both
+/// modes, such as the `hook-at-declared-sort` overlap), or a state whose own normalization
 /// (the starting state's, or a successor's) meets one (cause with no rule, k-rust `f856ca2ab`);
 /// either takes no reading of it. A leaf whose path took a reading no registry choice takes is
-/// adapted to this shape too ([`crate::execution::AdaptedLeaf::of`]). Any other `Indeterminate`
+/// adapted to this shape too (`execution::AdaptedLeaf::of`). Any other `Indeterminate`
 /// cause, and a `SimplificationError` halt, is not one. A stopped normalization is as sound a
 /// stop as a stopped step: every step before it completed without reading the parameter, and
 /// under any reading the state's normalization only ends its own path (a `\bottom`) or goes on
