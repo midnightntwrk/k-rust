@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c128-t409-nomodel-one-id.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
+#   priority{}("-1"); e2, f(X0) = b where X0 is a, with no priority mark; q, the bare equality
+#   \equals(f(a), c); the rewrite axiom d => f(a). Each constant denotes one element, and no two share
+#   one. It is c21-t409-equation's text with e2 stating e1's value and c71-nomodel-one-id's q beside
+#   it (KD-FORKCTL: c71's fork was t425's, which the registry now decides, so c71 forks no more).
+#   The point. e1's priority attribute's string is not one or more digits only:
+#   kk:t409-priority-not-numeral's form, which covers equation axioms of a function symbol
+#   ([ruling.kore], "The exact form of the point"). e2 has 50 (kk:t12-eq-priority-owise
+#   [ruling.kore]: neither mark, 50), and its premise holds with e1's at a, which the run reads at d's
+#   one step: "Where it bears on an equation axiom r of f" is met. The registry decides no default for
+#   t409, so the strict run takes its readings: unread-is-50 (e1 has 50), as-integer (e1 has -1), and
+#   unstated (e1 has a number no sentence names: below 50, at 50, above 50).
+#   q is no equation axiom: kk:t12-eq-priority-owise [ruling.kore], 2nd bullet ("neither a bare
+#   \equals{S,R}(f(T1, ..., Tn), Q) nor ..."). So q is neither restricted nor a competitor, and is "a
+#   sentence of the theory as written" (3rd bullet): f(a) and c denote one set, under every reading.
+#   Under each reading. Below 50 (as-integer's -1, unstated below), e1 restricts e2 at a (t12's
+#   priority restriction of equations): the equation axioms state f(a) = b. Above 50 (unstated above),
+#   e2 restricts e1 at a: f(a) = b. At 50 (unread-is-50, unstated at 50), neither restricts the other,
+#   both hold at a and both state b: one value, f(a) = b. So under every reading the equation axioms,
+#   restricted, state f(a) = b, and q states f(a) = c. b and c are two elements, so no model makes the
+#   two values equal: "where it and an equation axiom of f, restricted, state values of one application
+#   that no model makes equal, the text has no model there" (t12 [ruling.kore], 3rd bullet, citing
+#   kk:t401-inj-ctor-distinct [ruling.kore] (7)). The run reaches f(a) at d: no model, ruled by
+#   kk:t12-eq-priority-owise, under every reading.
+#   The end. Every reading ends in no model, which is one end (../SCHEMA.md 2.3, `nomodel`), so t409's
+#   point gives no two ends and is not open (../SCHEMA.md 2.3, `open`). Every reading reaches no model
+#   under the one settled id kk:t12-eq-priority-owise, so the end is nomodel of that id (k-rust-a8's
+#   ruling (a), 2026-11-25, case 1): nomodel("kk:t12-eq-priority-owise").
+#   What this control tells. A fork whose readings all reach no model under one settled id keeps that
+#   id, whichever reading ran first, and is no open point though its parameter forks.
+
+[inputs]
+DEF = { "$file" = "c128-t409-nomodel-one-id.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C128-T409-NOMODEL-ONE-ID"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t12-eq-priority-owise\\\"\",\"String\"))" } }]
