@@ -88,7 +88,8 @@ members', its behaviours exactly theirs: its hypotheses are its members,
 kk:<entry>#<reading>[<member>], and a [[control]] row names one with `member`; one naming the family
 alone is a fault. A [[not_distinguishable]] row (`reading`, `family`, `member`, `test`,
 `argument`) is a relation, no status: the reading's behaviours are exactly the member's, so the
-two are one hypothesis, the reading's control the member's. A family's status is its members':
+two are one hypothesis, the member: a control names the member, never the reading, and the
+reading has the member's status. A family's status is its members':
 distinguishing-control(<their tests>) where each has a control, else uncovered naming those with
 none. not-distinguishable is no status any row is given. A frontend id is covered-by-krs-case only where KCore's registry decides
 its point and a test asserts that krs computes the decided reading's outcome on its control; no
@@ -1456,9 +1457,10 @@ RECORDED_NO_MUTATION = 'recorded-no-mutation'
 # reading that is a family (a8, FRONTCOV-4, 2026-11-28), its open choice one of its members', has
 # its members as hypotheses: kk:<entry>#<reading>[<member>] (`[`, since `/` names a point). A
 # reading whose behaviours are exactly a member's is that member, one hypothesis, a relation
-# ([[not_distinguishable]]) that gives no status of its own; it was not-distinguishable(<test>)
-# before, a class no row is given now. A family's status is its members': distinguishing-control
-# where each has a control (its own, or the control of the reading that is it), else uncovered
+# ([[not_distinguishable]]) that gives no status of its own: the reading is left out of the
+# hypotheses and has the member's control and status. It was not-distinguishable(<test>) before, a
+# class no row is given now. A family's status is its members': distinguishing-control where each
+# has a control, else uncovered
 COVERED_BY_KRS_CASE = 'covered-by-krs-case'
 DISTINGUISHING_CONTROL = 'distinguishing-control'
 # the index of the krs tests of the frontend ids, at the package's root: [[family]] rows (`reading`,
@@ -1663,14 +1665,13 @@ def frontend_relation_faults(form, row, r, by_id, check):
             return [f'{hid} has no [[family]] row, so no member {row["member"]}']
         if row['member'] not in family['members']:
             return [f'{row["member"]} is no member of the family {hid} ({", ".join(family["members"])})']
-        mid = member_id(hid, row['member'])
-        stands = [x for x, (m, _) in relations.items() if m == mid]
-        return [f'{mid} is {stands[0]} ([[not_distinguishable]]): its control is that reading\'s'] if stands else []
+        return []
     if hid in families:
         return [f'{hid} is a family ([[family]]): its hypotheses are its members '
                 f'({", ".join(member_id(hid, m) for m in families[hid]["members"])})']
     if form == 'control':
-        return []
+        return ([f'{hid} is {relations[hid][0]} ([[not_distinguishable]]): a control names the member']
+                if hid in relations else [])
     family = families.get(row['family'])
     if family is None or by_id[row['family']]['entry'] != r['entry']:
         return [f'{row["family"]} is no family ([[family]]) of kk:{r["entry"]}']
@@ -1696,8 +1697,9 @@ def frontend_check(rows, ids, numbers=None, mutations=()):
     family and a control name their hypothesis once in the file; a control's `member` is one of its
     reading's family's members, and a control naming a family alone is a fault, its hypotheses
     being its members. A relation's `family` is a family of the reading's entry and `member` one of
-    its members; the reading is no family, and each reading and each member is in one relation, a
-    member that is a reading taking that reading's control. An evidence mutant is named
+    its members; the reading is no family, and each reading and each member is in one relation. A
+    reading that is a member is left out of the hypotheses: a control names the member, and one
+    naming the reading is a fault. An evidence mutant is named
     <tNNN>-<what>-evidence of one entry (`numbers`, number -> entry ids), once, and is no mutant of
     native/MUTATIONS.toml (`mutations`, its ids)."""
     by_id = {r['id']: r for r in ids}
@@ -1765,15 +1767,14 @@ def frontend_check(rows, ids, numbers=None, mutations=()):
 
 
 def hypothesis_case(hid, front):
-    """The (status class, test) of a hypothesis that is no family, a reading id or a member id: its
-    control's (a member that is a reading has that reading's), else None."""
-    stands = [r for r, (m, _) in front['relations'].items() if m == hid]
-    return front['cases'].get(stands[0] if stands else hid)
+    """The (status class, test) of a reading id that is no family, or a member id: its control's (a
+    reading that is a member has the member's), else None."""
+    return front['cases'].get(front['relations'][hid][0] if hid in front['relations'] else hid)
 
 
 def hypothesis_status(hid, front):
-    """The status of a hypothesis that is no family: its control's (hypothesis_case), else
-    uncovered."""
+    """The status of a reading id that is no family, or a member id: its control's
+    (hypothesis_case), else uncovered."""
     case = hypothesis_case(hid, front)
     return f'{case[0]}({case[1]})' if case else f'{UNCOVERED}({NO_KRS_CASE})'
 

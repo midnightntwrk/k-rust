@@ -20,8 +20,9 @@
 //! outcome, is a family ([`Family`], FRONTCOV-4, k-rust-a8 2026-11-28): its hypotheses are its
 //! members, `<reading>[<member>]`, one vector each ([`family`]). A reading whose vectors are
 //! exactly a member's is that member, one hypothesis ([`is_the_member`]): the relation gives no
-//! status of its own, and the other hypotheses are compared with the member left out, since it has
-//! no outcome of its own against the reading. A hypothesis is told apart where one of its vectors is
+//! status of its own, and the hypotheses are compared with the reading left out, since the member
+//! has no outcome of its own against it; the member's control is the reading's. A hypothesis is
+//! told apart where one of its vectors is
 //! no other hypothesis's: a parser whose outcomes are that vector implements it and no other. Such a
 //! vector is a distinguishing control, and showing it exists covers nothing: a hypothesis is covered
 //! only where KCore's registry decides it and a test asserts that krs computes its outcome on the
@@ -421,25 +422,25 @@ fn hypothesis_vectors(point: &Point, hypothesis: &str) -> &'static [&'static [Ou
         .1
 }
 
-/// The hypotheses of `point`: each reading that is no family, and each family's member that no
-/// reading is (a member a reading is, is that reading).
+/// The hypotheses of `point`: each reading that is no family and no family's member, and each
+/// family's member (a reading that is a member is that member, so it is left out).
 fn hypotheses(point: &Point) -> Vec<String> {
     let mut out = point
         .readings
         .iter()
         .map(|(name, _)| *name)
         .filter(|name| point.families.iter().all(|family| family.reading != *name))
+        .filter(|name| {
+            point
+                .identified
+                .iter()
+                .all(|&(reading, ..)| reading != *name)
+        })
         .map(str::to_owned)
         .collect::<Vec<_>>();
     for family in point.families {
         for (member, _) in family.members {
-            if !point
-                .identified
-                .iter()
-                .any(|&(_, of, is)| of == family.reading && is == *member)
-            {
-                out.push(format!("{}[{member}]", family.reading));
-            }
+            out.push(format!("{}[{member}]", family.reading));
         }
     }
     out
@@ -563,10 +564,10 @@ control_tests! {
         t430_per_production(T430, "per-production", false);
     "kk:t430-literal-two-prec#one-terminal" => t430_one_terminal(T430, "one-terminal", false);
     "kk:t430-literal-two-prec#rest" => t430_rest(T430, "rest", false);
-    "kk:t431-literal-keyword-and-token#per-production-keyword" =>
-        t431_per_production_keyword(T431, "per-production-keyword", false);
-    "kk:t431-literal-keyword-and-token#per-production-token" =>
-        t431_per_production_token(T431, "per-production-token", false);
+    "kk:t431-literal-keyword-and-token#per-production-arbitrary[keyword]" =>
+        t431_per_production_arbitrary_keyword(T431, "per-production-arbitrary[keyword]", false);
+    "kk:t431-literal-keyword-and-token#per-production-arbitrary[token]" =>
+        t431_per_production_arbitrary_token(T431, "per-production-arbitrary[token]", false);
     "kk:t431-literal-keyword-and-token#one-terminal" =>
         t431_one_terminal(T431, "one-terminal", false);
     "kk:t431-literal-keyword-and-token#rest" => t431_rest(T431, "rest", true);
@@ -575,8 +576,8 @@ control_tests! {
     "kk:t433-literal-own-prec-before-regex#prec-order" =>
         t433_prec_order(T433, "prec-order", false);
     "kk:t433-literal-own-prec-before-regex#rest" => t433_rest(T433, "rest", true);
-    "kk:t434-literal-equal-prec-regex#literal-first" =>
-        t434_literal_first(T434, "literal-first", false);
+    "kk:t434-literal-equal-prec-regex#prec-order[kw]" =>
+        t434_prec_order_kw(T434, "prec-order[kw]", false);
     "kk:t434-literal-equal-prec-regex#prec-order[name]" =>
         t434_prec_order_name(T434, "prec-order[name]", false);
     "kk:t435-literal-rule-view#literal-first" =>
@@ -636,8 +637,8 @@ fn family(point: &Point, reading: &str) {
 }
 
 /// The test of a reading that is a family's member (a `[[not_distinguishable]]` row, a relation):
-/// the two admit the same outcome vectors, so they are one hypothesis, the reading's control the
-/// member's. Over the tabulated inputs this is a check; that no other input separates them is the
+/// the two admit the same outcome vectors, so they are one hypothesis, the member, whose control is
+/// the reading's. Over the tabulated inputs this is a check; that no other input separates them is the
 /// row's argument. krs's outcomes are what it does now.
 fn is_the_member(point: &Point, reading: &str, of: &str, member: &str) {
     awaits_a_decision(point);

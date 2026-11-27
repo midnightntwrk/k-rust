@@ -1202,9 +1202,9 @@ class Frontend(unittest.TestCase):
     FIRST, SECOND, THIRD = (f'kk:t91-one-point#{r}' for r in ('first', 'second', 'third'))
     # third is a family of the members a and b; second is the member a
     THIRD_A, THIRD_B = f'{THIRD}[a]', f'{THIRD}[b]'
-    SECOND_TEST, B_TEST, FAMILY_TEST, MEMBER_TEST = (
+    SECOND_TEST, A_TEST, B_TEST, FAMILY_TEST, MEMBER_TEST = (
         f'krs/crates/krs-exec/tests/frontend_readings.rs::t91_{t}'
-        for t in ('second', 'third_b', 'third_is_a_family', 'second_is_a'))
+        for t in ('second', 'third_a', 'third_b', 'third_is_a_family', 'second_is_a'))
     LINE_END = ('(FRONTEND-TESTS.toml); {} families of {} members, {} of them a reading; {} evidence mutants, '
                 'uncovered (no krs test compiles the text); {} faults')
 
@@ -1215,16 +1215,16 @@ class Frontend(unittest.TestCase):
             p.write('texts/t91-one-point/evidence.json', kompile_exit(exit_code))
         return p
 
-    def family(self, second=True, b=True, relation=True):
-        """third a family of a and b, second the member a (`relation`), with a control on second
-        and one on the member b."""
+    def family(self, a=True, b=True, relation=True):
+        """third a family of a and b, second the member a (`relation`), with a control on each
+        member."""
         rows = frontend({'reading': self.THIRD, 'members': ['a', 'b'], 'argument': 'its choice is a or b',
                          'test': self.FAMILY_TEST}, form='family')
         if relation:
             rows += frontend({'reading': self.SECOND, 'family': self.THIRD, 'member': 'a', 'test': self.MEMBER_TEST,
                               'argument': 'its one behaviour is a'}, form='not_distinguishable')
-        if second:
-            rows += frontend((self.SECOND, self.SECOND_TEST))
+        if a:
+            rows += frontend({'reading': self.THIRD, 'member': 'a', 'test': self.A_TEST})
         if b:
             rows += frontend({'reading': self.THIRD, 'member': 'b', 'test': self.B_TEST})
         return rows
@@ -1256,18 +1256,18 @@ class Frontend(unittest.TestCase):
         report = self.package(frontend((self.FIRST, self.TEST)) + self.family()).report()
         self.assertEqual(report['frontend']['faults'], [])
         rows = {r['id']: r for r in report['ids']}
-        # second is the member a: its control is the member's, and the relation gives it no status
-        self.assertEqual(rows[self.SECOND]['status'], f'distinguishing-control({self.SECOND_TEST})')
+        # second is the member a: it has the member's control, and the relation gives it no status
+        self.assertEqual(rows[self.SECOND]['status'], f'distinguishing-control({self.A_TEST})')
         self.assertEqual(rows[self.SECOND]['member_of'], self.THIRD_A)
         # the family's status is its members'
-        self.assertEqual(rows[self.THIRD]['status'], f'distinguishing-control({self.SECOND_TEST}, {self.B_TEST})')
-        self.assertEqual(rows[self.THIRD]['members'], {self.THIRD_A: f'distinguishing-control({self.SECOND_TEST})',
+        self.assertEqual(rows[self.THIRD]['status'], f'distinguishing-control({self.A_TEST}, {self.B_TEST})')
+        self.assertEqual(rows[self.THIRD]['members'], {self.THIRD_A: f'distinguishing-control({self.A_TEST})',
                                                        self.THIRD_B: f'distinguishing-control({self.B_TEST})'})
         front = report['frontend']
         self.assertEqual(front['families'], {self.THIRD: {'members': rows[self.THIRD]['members'],
                                                           'test': self.FAMILY_TEST}})
         self.assertEqual(front['relations'], {self.SECOND: {'member': self.THIRD_A, 'test': self.MEMBER_TEST}})
-        self.assertEqual(front['tests'], {self.FIRST: self.TEST, self.SECOND: self.SECOND_TEST})
+        self.assertEqual(front['tests'], {self.FIRST: self.TEST})
         self.assertEqual(front['counts'], {'covered-by-krs-case': 0, 'distinguishing-control': 3, 'uncovered': 0})
         self.assertIn('frontend: 3 frontend ids: 0 covered, 3 with a distinguishing control, 0 with no control '
                       + self.LINE_END.format(1, 2, 1, 0, 0), check.readings_lines(report, check.ratchet(report, None)))
@@ -1276,8 +1276,8 @@ class Frontend(unittest.TestCase):
         self.assertEqual(rows[self.THIRD]['status'],
                          f'uncovered(no krs control of the member {self.THIRD_B}; FRONTEND-TESTS.toml)')
         self.assertEqual(rows[self.THIRD]['members'][self.THIRD_B], f'uncovered({check.NO_KRS_CASE})')
-        # with no control of its own, the reading that is a member is uncovered: the relation is none
-        rows = {r['id']: r for r in self.package(self.family(second=False)).report()['ids']}
+        # with no control of the member, the reading that is it is uncovered: the relation is none
+        rows = {r['id']: r for r in self.package(self.family(a=False)).report()['ids']}
         self.assertEqual(rows[self.SECOND]['status'], f'uncovered({check.NO_KRS_CASE})')
         self.assertEqual(rows[self.THIRD]['status'],
                          f'uncovered(no krs control of the member {self.THIRD_A}; FRONTEND-TESTS.toml)')
@@ -1285,7 +1285,7 @@ class Frontend(unittest.TestCase):
     def test_an_entry_whose_rows_name_members_alone_is_a_frontend_entry(self):
         # a family and a member's control, no row of a plain reading: t91 is a frontend entry still,
         # out of kore.k's counts
-        report = self.package(self.family(second=False, relation=False)).report()
+        report = self.package(self.family(a=False, relation=False)).report()
         self.assertEqual(report['frontend']['faults'], [])
         self.assertEqual(report['frontend']['ids'], [self.FIRST, self.SECOND, self.THIRD])
         self.assertEqual(sum(report['counts'].values()), 3)
@@ -1313,7 +1313,7 @@ class Frontend(unittest.TestCase):
             (self.THIRD, self.TEST),
             {'reading': self.FIRST, 'member': 'a', 'test': self.TEST},
             {'reading': self.THIRD, 'member': 'c', 'test': self.TEST},
-            {'reading': self.THIRD, 'member': 'a', 'test': self.TEST},
+            (self.SECOND, self.TEST),
             {'reading': self.THIRD, 'member': 'b', 'test': self.TEST},
             {'reading': self.THIRD, 'member': 'b', 'test': self.TEST},
             {'reading': self.THIRD, 'member': '', 'test': self.TEST}))
@@ -1334,7 +1334,7 @@ class Frontend(unittest.TestCase):
             f'({self.THIRD_A}, {self.THIRD_B})',
             f'{c} 2: {self.FIRST} has no [[family]] row, so no member a',
             f'{c} 3: c is no member of the family {self.THIRD} (a, b)',
-            f"{c} 4: {self.THIRD_A} is {self.SECOND} ([[not_distinguishable]]): its control is that reading's",
+            f'{c} 4: {self.SECOND} is {self.THIRD_A} ([[not_distinguishable]]): a control names the member',
             f'{c} 6: another row ([[control]] 5) names {self.THIRD_B}',
             f'{c} 7: member is no non-empty string'])
 

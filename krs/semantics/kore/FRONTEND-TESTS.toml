@@ -22,9 +22,10 @@
 #
 # [[not_distinguishable]]: a relation, no status of its own: `reading` is the `member` of the
 # `family` (a family's reading id of the same entry), their behaviours the same, so the two are one
-# hypothesis, and the reading's control is the member's. `test` checks that their outcomes are the
-# same over the tabulated inputs and `argument` closes the rest. The other hypotheses are compared
-# with the member left out, since it has no outcome of its own against the reading.
+# hypothesis, the member, and the reading has the member's control and status. `test` checks that
+# their outcomes are the same over the tabulated inputs and `argument` closes the rest. The
+# hypotheses are compared with the reading left out, since the member has no outcome of its own
+# against it; a control names the member, never the reading.
 #
 # [[evidence]]: `mutant`, an evidence mutant <tNNN>-<what>-evidence of a settled frontend entry (an
 # alternative a tool's behaviour supports that is no reading of the text, so no reading id), with
@@ -62,12 +63,14 @@ reading = "kk:t430-literal-two-prec#rest"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_rest"
 
 [[control]]
-reading = "kk:t431-literal-keyword-and-token#per-production-keyword"
-test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_keyword"
+reading = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
+member = "keyword"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_arbitrary_keyword"
 
 [[control]]
-reading = "kk:t431-literal-keyword-and-token#per-production-token"
-test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_token"
+reading = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
+member = "token"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_arbitrary_token"
 
 [[control]]
 reading = "kk:t431-literal-keyword-and-token#one-terminal"
@@ -90,8 +93,9 @@ reading = "kk:t433-literal-own-prec-before-regex#rest"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_rest"
 
 [[control]]
-reading = "kk:t434-literal-equal-prec-regex#literal-first"
-test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_literal_first"
+reading = "kk:t434-literal-equal-prec-regex#prec-order"
+member = "kw"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_prec_order_kw"
 
 [[control]]
 reading = "kk:t434-literal-equal-prec-regex#prec-order"
@@ -121,18 +125,18 @@ reading = "kk:t431-literal-keyword-and-token#per-production-keyword"
 family = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
 member = "keyword"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_keyword_is_the_member_keyword"
-argument = '''Up to layout the programs any reading parses are exp(abc) and foo(abc), and the readings part only at abc (the family's argument). per-production-keyword's one behaviour is abc lexed as the keyword at every input: exp(abc) parses and foo(abc) does not, which is the member keyword's one behaviour, at every input. The two admit the same behaviours, so they are one hypothesis: no input separates them, and per-production-keyword's control, exp(abc) parsing with foo(abc) not, is the member's.'''
+argument = '''Up to layout the programs any reading parses are exp(abc) and foo(abc), and the readings part only at abc (the family's argument). per-production-keyword's one behaviour is abc lexed as the keyword at every input: exp(abc) parses and foo(abc) does not, which is the member keyword's one behaviour, at every input. The two admit the same behaviours, so they are one hypothesis: no input separates them, and the member's control, exp(abc) parsing with foo(abc) not, is per-production-keyword's.'''
 
 [[not_distinguishable]]
 reading = "kk:t431-literal-keyword-and-token#per-production-token"
 family = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
 member = "token"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_token_is_the_member_token"
-argument = '''As for per-production-keyword, with Foo's token in place of the keyword: per-production-token's one behaviour, abc lexed as a token of sort Foo at every input (foo(abc) parses, exp(abc) does not), is the member token's one behaviour, so the two are one hypothesis and per-production-token's control is the member's.'''
+argument = '''As for per-production-keyword, with Foo's token in place of the keyword: per-production-token's one behaviour, abc lexed as a token of sort Foo at every input (foo(abc) parses, exp(abc) does not), is the member token's one behaviour, so the two are one hypothesis and the member's control is per-production-token's.'''
 
 [[not_distinguishable]]
 reading = "kk:t434-literal-equal-prec-regex#literal-first"
 family = "kk:t434-literal-equal-prec-regex#prec-order"
 member = "kw"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_literal_first_is_the_member_kw"
-argument = '''Up to layout the programs either reading parses are kw(abc) and name(s), s a string of a, b and c, and a run of a, b and c other than abc is one token of sort Name under both (the family's argument). literal-first lexes a token that is exactly abc as Kw at every input: kw(abc) parses, name(abc) does not, and name(s) parses for every other s. That is the member kw's one behaviour, at every input, so the two are one hypothesis: no input separates them, and literal-first's control, kw(abc) parsing with name(abc) not, is the member's. name(abc) parsing tells the member name apart from both.'''
+argument = '''Up to layout the programs either reading parses are kw(abc) and name(s), s a string of a, b and c, and a run of a, b and c other than abc is one token of sort Name under both (the family's argument). literal-first lexes a token that is exactly abc as Kw at every input: kw(abc) parses, name(abc) does not, and name(s) parses for every other s. That is the member kw's one behaviour, at every input, so the two are one hypothesis: no input separates them, and the member's control, kw(abc) parsing with name(abc) not, is literal-first's. name(abc) parsing tells the member name apart from both.'''
