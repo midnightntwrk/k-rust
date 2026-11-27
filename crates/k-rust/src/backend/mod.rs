@@ -1467,6 +1467,15 @@ pub struct StateMatchesOutput<K = Value> {
     pub matched: u64,
     /// The states every required mode refuted.
     pub refuted: u64,
+    /// The readings of open parameters the refutations counted in `refuted` rest on
+    /// ([`wire::ReadingOutput`]), sorted, each once: those their own matches took, which read in
+    /// the run's reading mode (a default run's match takes a decided parameter's default, an
+    /// Explore run's its assignment's). A strict run's match takes none, and a state whose
+    /// refutation would rest on a reading is `undecided-match` there instead, so a strict run
+    /// lists none. The readings the refuted states' paths took are the run's own. Omitted when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refuted_readings: Vec<wire::ReadingOutput>,
     /// The undecided answers the solver gave the matcher; the run's `smtUnknowns` leaves them
     /// out. Absent when zero.
     #[serde(default, skip_serializing_if = "is_zero")]

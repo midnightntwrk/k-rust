@@ -4007,6 +4007,134 @@ mod set_overlap_readings {
         assert_eq!(reach_readings(&explored(&[CARRIES])), [CARRIES]);
     }
 
+    /// `matchStates` over `dropT({tag(2, 5), tag(3, 6)})` at depth zero, where only the match
+    /// reads. With the pattern `dropT({tag(1, X)} R)`, `drop-t`'s element beside a frame, the
+    /// refutation rests on `hook-carries`: an instance whose `R` holds `tag(1, X)` concatenates
+    /// two sets with an element in common, whose value the reading `rest` leaves to the
+    /// interpretation, possibly the subject's set
+    /// (`a_set_pattern_element_beside_a_frame_no_subject_element_matches_reads_the_point`). So a
+    /// default run's match refutes the state and lists the reading among the refutations'
+    /// readings, and a strict run's match, which takes no reading, leaves the state
+    /// `undecided-match` and refutes nothing, with proof agreement or without. An Explore run's
+    /// match follows its assignment: with nothing or `dedup` assigned it is undecided, as strict,
+    /// and with `hook-carries` assigned it refutes, listing it. The contrast: the pattern
+    /// `builtT(R)` clashes with the state's constructor, which no reading changes, so it refutes
+    /// the state in every mode and lists no reading. In every case every other field of the
+    /// result is the field of the run without `matchStates`.
+    #[test]
+    fn a_state_match_refutation_lists_the_readings_it_rests_on() {
+        use k_rust_backend::rewrite::{StateMatchOptions, StateMatches, UndecidedMatchReason};
+
+        let definition = definition();
+        let pattern = |source: &str| Pattern {
+            term: internal_term(&definition, source),
+            constraints: Vec::new(),
+        };
+        let tag =
+            |key: i64, value: i64| format!("tsetItem{{}}(tag{{}}({}, {}))", int(key), int(value));
+        let initial = format!("dropT{{}}(tsetConcat{{}}({}, {}))", tag(2, 5), tag(3, 6));
+        let start = pattern(&initial);
+        let unread = vec![(printed(&definition, &initial), vec![], vec![], None)];
+        let options = |target: &str, matching: bool, mode: ReadingMode, proof_agreement: bool| {
+            ExecutionOptions {
+                max_depth: 0,
+                reading_mode: mode,
+                match_states: matching.then(|| StateMatchOptions {
+                    target: pattern(target),
+                    proof_agreement,
+                    chain: None,
+                }),
+                ..ExecutionOptions::default()
+            }
+        };
+        let matched = |target: &str, mode: ReadingMode, proof_agreement: bool| -> StateMatches {
+            let run = |matching: bool| {
+                crate::support::execute_checking_explore(
+                    &definition,
+                    start.clone(),
+                    options(target, matching, mode, proof_agreement),
+                    &k_rust_backend::smt::NoSolver,
+                )
+            };
+            let plain = run(false);
+            let mut with = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{target} {mode:?}");
+            assert_eq!(leaves(&plain), unread, "{target} {mode:?}");
+            found
+        };
+        let explored = |target: &str, assignment: &[(&str, &str)]| -> StateMatches {
+            let run = |matching: bool| {
+                crate::support::execute_explored(
+                    &definition,
+                    start.clone(),
+                    options(target, matching, ReadingMode::Default, false),
+                    assignment,
+                )
+            };
+            let (plain, plain_needed, plain_gaps) = run(false);
+            let (mut with, needed, gaps) = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{target} {assignment:?}");
+            assert_eq!(
+                (needed, gaps, leaves(&plain)),
+                (plain_needed, plain_gaps, unread.clone()),
+                "{target} {assignment:?}"
+            );
+            found
+        };
+        let refuted = |found: &StateMatches| {
+            assert_eq!((found.matched, found.refuted), (1, 1), "{found:?}");
+            assert!(found.undecided.is_empty(), "{found:?}");
+            found
+                .refuted_readings
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+
+        let undecided = |found: &StateMatches| {
+            assert_eq!((found.matched, found.refuted), (1, 0), "{found:?}");
+            assert_eq!(found.refuted_readings, []);
+            let [entry] = found.undecided.as_slice() else {
+                panic!("one undecided state: {found:?}");
+            };
+            assert_eq!(entry.first.readings, []);
+            (entry.reason, entry.count)
+        };
+
+        let frame = format!(
+            "dropT{{}}(tsetConcat{{}}(tsetItem{{}}(tag{{}}({}, X:SortInt{{}})), R:SortTSet{{}}))",
+            int(1)
+        );
+        for proof_agreement in [false, true] {
+            assert_eq!(
+                refuted(&matched(&frame, ReadingMode::Default, proof_agreement)),
+                [CARRIES]
+            );
+            assert_eq!(
+                undecided(&matched(&frame, ReadingMode::Strict, proof_agreement)),
+                (UndecidedMatchReason::UndecidedMatch, 1)
+            );
+        }
+        for assignment in [&[][..], &[(POINT.parameter, "dedup")]] {
+            assert_eq!(
+                undecided(&explored(&frame, assignment)),
+                (UndecidedMatchReason::UndecidedMatch, 1),
+                "{assignment:?}"
+            );
+        }
+        assert_eq!(refuted(&explored(&frame, &[CARRIES])), [CARRIES]);
+
+        let clash = "builtT{}(R:SortTSet{})";
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(refuted(&matched(clash, mode, false)), [], "{mode:?}");
+        }
+        for assignment in [&[][..], &[CARRIES]] {
+            assert_eq!(refuted(&explored(clash, assignment)), [], "{assignment:?}");
+        }
+    }
+
     /// The one leaf of an execution, stuck: no rule applies to it.
     fn stuck(result: &k_rust_backend::rewrite::ExecutionResult) -> bool {
         result.leaves.len() == 1

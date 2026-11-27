@@ -63,7 +63,8 @@
 //!
 //! The summary keeps at most five matched states (the first clean reach, the first dirty
 //! reach, and the first undecided state of each of the four reasons), each with a copy of its
-//! path's diagnostics up to it; nothing else grows with the run.
+//! path's diagnostics up to it, and the readings the refutations took, each once; nothing else
+//! grows with the run.
 //!
 //! A state's match (its normalization and its match) is part of the run's answer, so it reads
 //! the registry's open parameters in the run's reading mode, as the run's steps do
@@ -72,7 +73,12 @@
 //! strict run's none, its match being left undecided where it would rest on one. It reads apart
 //! from the run (`open_point::read_apart`): a point it takes no reading of leaves the match
 //! undecided and never stops the run, and the readings it took are the state's own
-//! ([`StateMatch::readings`]), never the run's. A chain's match takes no reading (a completion
+//! ([`StateMatch::readings`]), never the run's. A refuted state is not kept, so the readings
+//! the refutations took are kept together ([`StateMatches::refuted_readings`]): a refutation
+//! holds under the readings it took, and none is left unlisted. A strict run's match takes none,
+//! so it refutes no state where the refutation would rest on one: a matcher asks a parameter only
+//! where its answer depends on it, and a match that takes no reading there is left undecided
+//! (`undecided-match`). A chain's match takes no reading (a completion
 //! would rest on the readings of every step and unless that made it): it is withheld undecided
 //! where it would rest on one, in every mode.
 //!
@@ -207,6 +213,12 @@ pub struct StateMatches {
     pub matched: u64,
     /// The states every required mode refuted.
     pub refuted: u64,
+    /// The readings of open parameters the refutations' own matches took (each a default or
+    /// Explore run's, in the run's reading mode; module documentation), sorted, each once: a
+    /// refutation holds under the readings it took, and no refuted state is listed otherwise.
+    /// Those the refuted states' paths took are the run's own. Empty in strict mode, where a
+    /// refutation that would rest on a reading is undecided instead.
+    pub refuted_readings: Vec<ParameterReading>,
     /// The undecided answers the solver gave the matcher, which the run's own count leaves out.
     pub smt_unknowns: usize,
     /// The matcher's stops for lack of native stack, which the run's own count leaves out. A
@@ -434,6 +446,11 @@ impl<'a> StateMatcher<'a> {
             }
             Verdict::Refuted => {
                 self.found.refuted += 1;
+                for reading in readings {
+                    if let Err(index) = self.found.refuted_readings.binary_search(&reading) {
+                        self.found.refuted_readings.insert(index, reading);
+                    }
+                }
                 MatchMark::Other
             }
             Verdict::Undecided(reason) => {

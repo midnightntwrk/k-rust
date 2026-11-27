@@ -702,6 +702,13 @@ export interface StateMatches {
   matched: number
   /** The states every required mode refuted. */
   refuted: number
+  /**
+   * The readings of open parameters the refutations counted in `refuted` rest on, sorted, each
+   * once: those their own matches took in the run's reading mode (never among the run's
+   * readings). A strict run's match takes none, and a state whose refutation would rest on one is
+   * 'undecided-match' there instead. Absent when none.
+   */
+  refutedReadings?: ParameterReading[]
   /** The undecided solver answers of the matcher, which the run's `smtUnknowns` leaves out; absent when none. */
   smtUnknowns?: number
   /** The matcher's stops for lack of native stack, which the run's `stackStops` leaves out; absent when none. */
