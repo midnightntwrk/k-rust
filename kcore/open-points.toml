@@ -392,7 +392,7 @@ point = "abs-infinity"
 default = "abs-infinity"
 reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). absFloat(Infinity) and absFloat(-Infinity) are Infinity. abs-infinity is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore follows the default: it computes Infinity at both infinities (FloatDomain.lean:219-226, u.abs); test/SchemaDomainPoints.lean:55 pins absFloat(-Infinity) = Infinity."
+lean = "KCore returns positive infinity at either infinity of the input format. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-abs-nan"
@@ -401,7 +401,7 @@ point = "abs-nan"
 default = "abs-nan"
 reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). absFloat(NaN) is a NaN (isNaN true). abs-nan is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "A differ, weaker than the default: KCore gives no value at NaN (FloatDomain.lean:219-226), silent (Hooks.lean:887). Fix: absFloat(NaN) is a NaN of the format."
+lean = "KCore returns the input format's NaN. isNaN of the result is true. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-neg-zero"
@@ -419,7 +419,7 @@ point = "neg-infinity"
 default = "neg-infinity"
 reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). --Float Infinity is -Infinity and --Float -Infinity is Infinity. neg-infinity is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore follows the default: it computes the other infinity (Hooks.lean:885-892); test/SchemaDomainPoints.lean:54 pins --Float Infinity = -Infinity."
+lean = "KCore returns the opposite infinity of the input format. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-neg-nan"
@@ -428,7 +428,7 @@ point = "neg-nan"
 default = "neg-nan"
 reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). --Float NaN is a NaN (isNaN true). neg-nan is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "A differ, weaker than the default: KCore gives no value for --Float at NaN, silent (Hooks.lean:885-887). Fix: --Float NaN is a NaN of the format."
+lean = "KCore returns the input format's NaN. isNaN of the result is true. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-zero-result-sign"
@@ -438,7 +438,7 @@ reason = "Measured (HOOKPROBE, q-hookprobe 01bdbe053, /artifacts/kcore-rows/evid
 policy = "per-case"
 picks = ["signed-limits", "nan-and-negative-zero"]
 status = "decided"
-lean = "To be checked by the Float follow-up lane: test/SchemaDomainPoints.lean:56 pins 0.0f -Float 0.0f = 0.0f, which follows; the negative-zero cases are unchecked."
+lean = "KCore adds the signed operands (negating the second for subtraction). An exact zero sum is negative only when both addends are negative zeros. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-zero-divisor"
@@ -448,7 +448,7 @@ policy = "per-case"
 picks = ["signed-limits", "nan-and-negative-zero"]
 reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). Per case, one reading survives: at a nonzero dividend x, x /Float 0.0 and x /Float -0.0 are the infinity of the quotient's sign (1/+0 = +Infinity, -1/+0 = -Infinity, 1/-0 = -Infinity, -1/-0 = +Infinity), signed-limits; at a zero or NaN dividend (0/±0, NaN/±0) the result is NaN, nan-and-negative-zero's value there, which signed-limits does not name (the quotient has no sign). A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "To be checked by the Float follow-up lane: the row's earlier lean said FLOAT.div at a zero divisor has no fixed graph in KCore, which is weaker than the default."
+lean = "KCore returns the infinity with the quotient sign for a finite nonzero or infinite dividend, and NaN for a zero or NaN dividend, for either divisor sign. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-floor-infinity"
@@ -457,4 +457,4 @@ point = "floor-infinity"
 default = "signed-limits"
 reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). floorFloat(Infinity) is Infinity and floorFloat(-Infinity) is -Infinity. signed-limits is the one reading with evidence at this point and has a model; nan-and-negative-zero (NaN) is a probe mutant. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "To be checked by the Float follow-up lane: the row's earlier lean said FLOAT.floor at either infinity has no fixed value in KCore, which is weaker than the default."
+lean = "KCore returns the input infinity with its sign and format. test/SchemaDomainPoints.lean checks the decided values."
