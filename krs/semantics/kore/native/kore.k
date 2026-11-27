@@ -1830,16 +1830,17 @@ module KORE-NATIVE
   // for each input: the functional pattern for the symbol (introduction-to-matching-logic.tex:
   // 960-964), and no injectivity". The functional pattern is the one-value fact of this section's
   // head (exactly one value at every argument), so a symbol carrying injective{}() has its one value
-  // (injectiveOneValue), and the attribute states no one-way fact (injectiveOneWay false): where
-  // injectivity is needed and not written, the answer stays the missing fact's, as before.
+  // (injectiveOneValue, rule t493-one-value), and the attribute states no one-way fact
+  // (injectiveOneWay false, rule t493-one-way): where injectivity is needed and not written, the
+  // answer stays the missing fact's, as before.
   // The alternatives: attribute-only (mutation t493-attribute-only-taken: injectiveOneValue false)
   // states neither; injectivity-axiom (mutation t493-injectivity-axiom-taken: injectiveOneValue
   // false, injectiveOneWay the attribute) states the no confusion of the symbol with itself
   // (tex:1017-1027) and no one value.
   syntax Bool ::= injectiveOneValue(Map, KoreSymbolId) [function, total, symbol(injectiveOneValue)]
                 | injectiveOneWay(Map, KoreSymbolId)   [function, total, symbol(injectiveOneWay)]
-  rule injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))
-  rule injectiveOneWay(_, _:KoreSymbolId) => false
+  rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))
+  rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false
   //
   // kk:t397-functional-attribute-alone, parameter functional-attribute-meaning, default
   // functional-axiom. The reading's statement: functional{}() "states the pattern for all x there is
@@ -1922,13 +1923,13 @@ module KORE-NATIVE
   // application of it has at least one value: axiom{R} \ceil{S, R}(f(X1:S1, ..., Xn:Sn)) at the
   // symbol's signature, as though written"; its consequence: "A reader may take f(x) to be defined
   // at every x (a \ceil of it is true), but not to be one value". So it gives existence and never
-  // one value: totalAtLeastOne feeds someIn (below), which \ceil and an empty side read (ceilOf,
+  // one value: totalAtLeastOne (rule t464-at-least-one) feeds someIn (below), which \ceil and an empty side read (ceilOf,
   // sameSets, section 7), and never oneValueWhy, which a match and two values compared read. With
   // function{}() the symbol is kk:t465-total-with-function's case (exactly one value), which this
   // rule does not read (uncovered keeps KK-EQ-TOTAL-ATTR). The alternative states-nothing
   // (mutation t464-states-nothing-taken: totalAtLeastOne false) leaves existence to one value alone.
   syntax Bool ::= totalAtLeastOne(Map, KoreSymbolId) [function, total, symbol(totalAtLeastOne)]
-  rule totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))
+  rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))
   // Existence of a term's value, which \ceil and \equals against the empty set ask: the head has at
   // least one value at every argument (totalAtLeastOne, or its one value as valuesIn asks it) and
   // every argument is not empty. Where no symbol of P passes totalAtLeastOne, someIn(Fa, P) is
@@ -2636,7 +2637,7 @@ module KORE-NATIVE
   // numbers is of this form with 200 among the candidates (numOfMarks adds it to the Set, as for
   // rules, kk:t424-rewrite-owise-beside-another-priority (6)). The rule [t410-priority-default-
   // equation] is ruleNum's [t410-priority-default] for equations. The alternative priority-larger
-  // (mutation t410-equation-priority-larger-taken: the span's largest).
+  // (mutation t410-equation-priority-larger: the span's largest).
   //
   // kk:t425-eq-owise-beside-another-priority, parameter equation-owise-beside-priority, policy
   // least-candidate, picks priority-attribute (N < 200) and priority-owise (N > 200): owise{}()
