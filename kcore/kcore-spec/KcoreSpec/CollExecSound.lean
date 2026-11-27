@@ -109,18 +109,22 @@ end
 
 /-- **The matcher is sound**: every substitution `cmatch` returns is well sorted and under it the
 patterns denote the values. -/
-theorem cmatch_sound {vars : List Srt} {ps : List Term} {vs : List GroundTerm} {σ : Subst}
-    (h : σ ∈ cmatch c vars ps vs) : c.WellSorted vars σ ∧ PatVals c σ ps vs := by
+theorem cmatch_sound_at {rows : List CellCollection.Row} {vars : List Srt} {ps : List Term} {vs : List GroundTerm} {σ : Subst}
+    (h : σ ∈ cmatch c vars ps vs rows) : c.WellSorted vars σ (CellCollection.valueSort c rows) ∧ PatValsAt c rows σ ps vs := by
   unfold cmatch at h
   obtain ⟨-, hf⟩ := List.mem_filter.mp h
   simp only [Bool.and_eq_true] at hf
   obtain ⟨hw, hm⟩ := hf
-  refine ⟨wellSorted_iff.mp hw, ?_⟩
+  refine ⟨wellSortedWith_iff.mp hw, ?_⟩
   split at hm
   · rename_i ws hws
     rw [sameL_iff.mp hm] at hws
     exact patEvals_sound hws
   · cases hm
+
+theorem cmatch_sound {vars : List Srt} {ps : List Term} {vs : List GroundTerm} {σ : Subst}
+    (h : σ ∈ cmatch c vars ps vs) : c.WellSorted vars σ ∧ PatVals c σ ps vs :=
+  cmatch_sound_at h
 
 /-! ## The matcher's completeness, as hypotheses -/
 
@@ -312,7 +316,7 @@ mutual
                 rw [has] at this
                 exact this
               | some ws =>
-                simp only [has] at hk
+                simp only [has, CellCollection.fnCover, CellCollection.coveredArgs, CellCollection.liftResult, CellCollection.norm, List.isEmpty_nil, ite_true] at hk
                 cases hcv : c.fnCover f ws with
                 | none =>
                   simp only [hcv, Option.pure_def, Option.some.injEq] at hk
