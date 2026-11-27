@@ -48,9 +48,8 @@ use k_rust::{
     },
     kompile::{CompilationBackend, CompileError, CompileOptions, compile_loaded_definition},
     kore::{
-        json as kore_json,
-        parser::{parse_definition, parse_pattern},
-        printer::Printer as KorePrinter,
+        json as kore_json, parser::parse_definition, printer::Printer as KorePrinter,
+        validity::pattern_from_text,
     },
     outer::{
         LoadOptions, ResolvedSource, SourceResolver, load_with_options, normalize_virtual_path,
@@ -489,10 +488,12 @@ pub fn print_kast_native(json: String) -> Result<String> {
     KastPrinter::new().try_print_term(&term).map_err(napi_error)
 }
 
-/// Convert a textual KORE pattern into canonical text and KORE JSON v1.
+/// Convert a textual KORE pattern into canonical text and KORE JSON v1. A text that is no KORE
+/// text (a string literal that writes a character outside printable ASCII as itself) is refused
+/// (`kore::validity::pattern_from_text`), as JSON, which keeps no spelling, could not refuse it.
 #[napi]
 pub fn parse_kore_native(source: String, width: Option<u32>) -> Result<NativeSerializedTerm> {
-    let pattern = parse_pattern(&source).map_err(napi_error)?;
+    let pattern = pattern_from_text(&source).map_err(napi_error)?;
     Ok(NativeSerializedTerm {
         text: kore_printer(width).print_pattern(&pattern),
         json: kore_json::to_string(&pattern).map_err(napi_error)?,
@@ -668,7 +669,7 @@ impl NativeKoreDefinition {
     /// (100 by default).
     #[napi]
     pub fn order_collections(&self, pattern: String, width: Option<u32>) -> Result<String> {
-        let mut pattern = parse_pattern(&pattern).map_err(napi_error)?;
+        let mut pattern = pattern_from_text(&pattern).map_err(napi_error)?;
         let laws = k_rust::kore::canonical::CollectionLaws::of(&self.definition);
         k_rust::kore::canonical::order_collections(&mut pattern, &laws);
         Ok(kore_printer(width).print_pattern(&pattern))

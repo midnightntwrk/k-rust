@@ -14,7 +14,7 @@
 use std::{collections::BTreeMap, path::Path};
 
 use k_rust::kore::{
-    ast::Pattern, json as kore_json, parser::parse_pattern, printer::Printer as KorePrinter,
+    ast::Pattern, json as kore_json, printer::Printer as KorePrinter, validity::pattern_from_text,
 };
 use serde::Serialize;
 use serde_json::{json, value::RawValue};
@@ -363,15 +363,16 @@ fn array<'a>(
     }
 }
 
-/// The patterns of a `finals` end in written order, each a string that k-rust's KORE parser reads
-/// as a pattern; a string it does not read is refused, naming the end and the index.
+/// The patterns of a `finals` end in written order, each a string of KORE text that k-rust reads
+/// as a pattern (`kore::validity::pattern_from_text`); a string it does not read, or that is no
+/// KORE text, is refused, naming the end and the index.
 fn read_finals(entry: &str, name: &str, value: &toml::Value) -> Result<Vec<Pattern>, String> {
     array(entry, name, "finals", value)?
         .iter()
         .enumerate()
         .map(|(index, pattern)| {
             let pattern = string(entry, name, &format!("finals[{index}]"), pattern)?;
-            parse_pattern(&pattern).map_err(|error| {
+            pattern_from_text(&pattern).map_err(|error| {
                 format!("{entry}: {name} finals[{index}] is not a KORE pattern: {error}")
             })
         })
