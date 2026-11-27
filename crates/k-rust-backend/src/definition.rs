@@ -5117,13 +5117,20 @@ fn symbol_attributes(
     // functional-axiom, kk:t397-functional-attribute-alone) or from `function{}()` and
     // `total{}()` together. `total{}()` alone states no more than that an application has at
     // least one element, or nothing, under its readings; exactly one holds under none, so it
-    // gives no one-value fact here, and with no other role attribute the symbol is plain.
+    // gives no one-value fact here, and with no other role attribute the symbol is plain
+    // (provisional: the states-nothing reading of kk:t464-total-attribute-alone, pending
+    // KCore's row).
     let total = attributes.has(KoreAttribute::Functional)
         || (function && attributes.has(KoreAttribute::Total));
-    // `anywhere{}()` on a symbol states no fact of it: no upper bound on its values, and no one
-    // value. It makes the symbol computed (its anywhere rules are equations of it,
-    // `SymbolAttributes::is_computed`) but gives it no type: with no other role attribute the
-    // symbol is plain, as with `total{}()` alone or `injective{}()` alone.
+    // `anywhere{}()` on a symbol adds no sentence (kk:t490), so it states no fact of it: no
+    // upper bound on its values, and no one value. It makes the symbol computed (its anywhere
+    // rules are equations of it, `SymbolAttributes::is_computed`) but gives it no type: with no
+    // other role attribute the symbol is plain, settled by kk:t490, as a symbol with no
+    // attribute is (a symbol under no axiom is any relation, kk:t490). With `total{}()` and no
+    // `function{}()` it is the `total{}()`-alone case above, as `anywhere{}()` adds nothing
+    // (kk:t490 (6)): plain, provisional on the same kk:t464 reading. With `injective{}()` alone
+    // it is plain too (provisional: Plain, pending KCore's row for kk:t493, proposed default
+    // unique-output).
     let evaluated_by_preprocessing = [
         KoreAttribute::Macro,
         KoreAttribute::MacroRec,
@@ -5138,7 +5145,10 @@ fn symbol_attributes(
         SymbolType::Function(FunctionType::Total)
     } else if function || evaluated_by_preprocessing {
         // A symbol evaluated by its equations without a totality claim is partial:
-        // its applications carry definedness obligations.
+        // its applications carry definedness obligations. A macro or alias with `total{}()`
+        // and no `function{}()` is one: `total{}()` without `function{}()` states nothing
+        // (provisional: the states-nothing reading of kk:t464-total-attribute-alone, pending
+        // KCore's row), so a symbol evaluated by preprocessing is partial.
         SymbolType::Function(FunctionType::Partial)
     } else {
         // A relation: its applications have a value, one value or a root apart from another
