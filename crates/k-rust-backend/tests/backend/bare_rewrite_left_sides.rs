@@ -6,7 +6,7 @@
 use k_rust_backend::{
     definition::{BackendDefinition, DefinitionError},
     rewrite::{ExecutionOptions, ExecutionResult, HaltReason, Pattern, execute},
-    rule::AxiomError,
+    rule::{AxiomError, RulePatternError},
 };
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -134,4 +134,51 @@ fn a_bare_left_side_that_is_no_term_is_refused() {
     );
     load(r#"axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []"#)
         .expect("the same text with a bare term left side loads");
+}
+
+/// A left side conjoining a negated configuration to its term is refused, naming the axiom's
+/// sentence (index 5 of `M`) once: as all the axiom has when nothing calls it, and after its
+/// label when it has one. Without the `\not` conjunct the same axiom loads, so the negation is
+/// the cause.
+#[test]
+fn a_negated_configuration_names_its_sentence_once() {
+    let rewrite = |left: &str, attributes: &str| {
+        format!(r"axiom{{}} \rewrites{{SortS{{}}}} ({left}, X:SortS{{}}) [{attributes}]")
+    };
+    let negated = r"\and{SortS{}} (\not{SortS{}} (Lbla{}()), Lblg{}(X:SortS{}))";
+    for (attributes, name, axiom) in [
+        ("", None, "at sentence index 5 (zero-based) of module M"),
+        (
+            r#"label{}("rw")"#,
+            Some("rw"),
+            "rw at sentence index 5 (zero-based) of module M",
+        ),
+    ] {
+        let Err(error) = load(&rewrite(negated, attributes)) else {
+            panic!("the negated configuration is refused ({attributes})");
+        };
+        assert!(
+            matches!(
+                &error,
+                DefinitionError::RulePattern(RulePatternError::NegatedConfiguration {
+                    axiom: refused,
+                    sentence,
+                }) if refused.as_deref() == name && (&*sentence.0, sentence.1) == ("M", 5)
+            ),
+            "{error:?}"
+        );
+        let text = error.to_string();
+        assert!(
+            text.contains(&format!("the left-hand side of the rewrite {axiom} negates (\\not)")),
+            "{text}"
+        );
+        assert_eq!(text.matches("sentence index").count(), 1, "{text}");
+        assert_eq!(text.matches("module M").count(), 1, "{text}");
+
+        load(&rewrite(
+            r"\and{SortS{}} (Lblg{}(X:SortS{}), \top{SortS{}} ())",
+            attributes,
+        ))
+        .expect("the same axiom without the negation loads");
+    }
 }
