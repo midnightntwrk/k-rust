@@ -33,8 +33,12 @@ pub(super) fn document(
     }
     // Each row's expectation, from its status: the same on every run of the same verdicts; and
     // each one the run did not check.
-    let expectations =
-        crate::report::check_expectations(&mut mutations, accounting.list, accounting.waivers);
+    let expectations = crate::report::check_expectations(
+        &mut mutations,
+        accounting.list,
+        accounting.waivers,
+        accounting.programs,
+    );
     let survivors = survivors(&mutations);
     // The kill matrix of a full run, from its rows (`report::matrix`); null under first-kill, whose
     // rows hold only the cells up to the first kill, and when the specification is refused.

@@ -4957,3 +4957,10 @@ run_cmd do
     IO.println (e.lineAs "GUARD-CLASS" s!"{n} ({dir})")
 
 end KCore.Guards.Table
+
+-- DONE-0 C10.4 uses the native KK definition of this text.
+open Lean Elab Command in
+run_cmd do
+  let c ← KCore.semanticsOfFile "examples/ref-kimp/RefKimp/definition.kore"
+  if (KCore.KK.encDef c).isNone then
+    throwError "guards: KK.encDef is none for ref-kimp"

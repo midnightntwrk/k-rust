@@ -206,6 +206,9 @@ structure Report where
   sentences : List SentenceRow
   lemmas : List (LemmaKind × AxiomDecl)
   forward : List ForwardRow
+  /-- Whether the selection holds `kk:t440-hookless-token-dv#distinct-elements` wherever Γ takes
+  tokens as values at a hookless sort (`tokenReadingOK`). -/
+  tokenReading : Bool
   conflict : Option NoModelCheck.ConflictScope
   detached : Bool
   schemas : List SchemaGoal
@@ -218,16 +221,19 @@ structure Report where
 
 /-- Acceptance reconstructed from the reported reasons. -/
 def Report.accepted (r : Report) : Bool :=
-  r.conflict.isNone && r.detached && r.forward.all ForwardRow.passes
+  r.tokenReading && r.conflict.isNone && r.detached && r.forward.all ForwardRow.passes
 
 /-- The failed conjuncts of the finite check. An uncertified own item keeps its part and pattern. -/
 inductive Refusal where
+  /-- The tie uses the hookless token premises, and the selection lacks their reading. -/
+  | needsReading (reading : Spec.ReadingId)
   | conflict (scope : NoModelCheck.ConflictScope)
   | detachment
   | uncertified (part : String) (item : Item)
 
 def Report.refusals (r : Report) : List Refusal :=
-  (r.conflict.map Refusal.conflict).toList ++
+  (if r.tokenReading then [] else [.needsReading .tokenDistinctElements]) ++
+    (r.conflict.map Refusal.conflict).toList ++
     (if r.detached then [] else [.detachment]) ++
     (r.forward.filterMap fun row =>
       if row.passes then none else some (.uncertified row.part row.item))
@@ -245,6 +251,7 @@ def report (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Sp
   { sentences := sentenceRows k c
     lemmas := lemmaGoals k c choices
     forward := forward ++ [row "closure" (stepClosureItem c) (closureWitnessIdx idx ctors Cs k c)]
+    tokenReading := tokenReadingOK Rs k c
     conflict := NoModelCheck.conflictScope? Rs Cs k
     detached := detachedB c (detSorts k) (detSyms k)
     schemas := schemaGoals k c
