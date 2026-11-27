@@ -54,9 +54,8 @@ theorem anySymName_regCD (c : Semantics) (n : String) :
 /-- Whether `n` is the name of a numbered symbol (the registry's or the definition's own), on the
 codes (`strCode_inj`). -/
 theorem symNamesContains_regCD (c : Semantics) (n : String) :
-    (regSymNames ++ c.symNames).contains n = (symCodesCD c).contains (strCode n) := by
+    (allSymNames c).contains n = (symCodesCD c).contains (strCode n) := by
   rw [← symCodesCD_eq c]
-  unfold allSymNames
   apply Bool.eq_iff_iff.mpr
   rw [List.contains_iff_mem, List.contains_iff_mem, List.mem_map]
   constructor

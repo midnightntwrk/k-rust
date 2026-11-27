@@ -34,10 +34,10 @@ namespace Faithful
 /-! ## The numbered names -/
 
 /-- The names of the numbered symbols: the registry's, then the definition's own. -/
-def allSymNames (c : Semantics) : List String := regSymNames ++ c.symNames
+def allSymNames (c : Semantics) : List String := regSymNames.map (registrySpelling c.symNames) ++ c.symNames
 
 /-- The names of the numbered sorts: the registry's, then the definition's own. -/
-def allSortNames (c : Semantics) : List String := regSortNames ++ c.sortNames
+def allSortNames (c : Semantics) : List String := regSortNames.map (registrySpelling c.sortNames) ++ c.sortNames
 
 theorem regSymNames_length : regSymNames.length = nRegSyms := by decide +kernel
 
@@ -45,21 +45,27 @@ theorem regSortNames_length : regSortNames.length = nRegSorts := by decide +kern
 
 theorem symName_eq_getD (c : Semantics) (f : Sym) : c.symName f = (allSymNames c).getD f "" := by
   unfold Semantics.symName allSymNames
-  simp only [List.getD_eq_getElem?_getD]
   by_cases h : f < nRegSyms
-  · simp only [h, ↓reduceIte]
-    rw [List.getElem?_append_left (by rw [regSymNames_length]; exact h)]
-  · simp only [h, ↓reduceIte]
-    rw [List.getElem?_append_right (by rw [regSymNames_length]; exact Nat.le_of_not_lt h), regSymNames_length]
+  · have hi : f < regSymNames.length := regSymNames_length.symm ▸ h
+    simp only [h, ↓reduceIte, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hi :
+      f < (regSymNames.map (registrySpelling c.symNames)).length), List.getElem?_map,
+      List.getElem?_eq_getElem hi, Option.map_some, Option.getD_some]
+  · simp only [h, ↓reduceIte, List.getD_eq_getElem?_getD,
+      List.getElem?_append_right (by simpa only [List.length_map, regSymNames_length] using Nat.le_of_not_lt h :
+        (regSymNames.map (registrySpelling c.symNames)).length ≤ f),
+      List.length_map, regSymNames_length]
 
 theorem sortName_eq_getD (c : Semantics) (s : Srt) : c.sortName s = (allSortNames c).getD s "" := by
   unfold Semantics.sortName allSortNames
-  simp only [List.getD_eq_getElem?_getD]
   by_cases h : s < nRegSorts
-  · simp only [h, ↓reduceIte]
-    rw [List.getElem?_append_left (by rw [regSortNames_length]; exact h)]
-  · simp only [h, ↓reduceIte]
-    rw [List.getElem?_append_right (by rw [regSortNames_length]; exact Nat.le_of_not_lt h), regSortNames_length]
+  · have hi : s < regSortNames.length := regSortNames_length.symm ▸ h
+    simp only [h, ↓reduceIte, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hi :
+      s < (regSortNames.map (registrySpelling c.sortNames)).length), List.getElem?_map,
+      List.getElem?_eq_getElem hi, Option.map_some, Option.getD_some]
+  · simp only [h, ↓reduceIte, List.getD_eq_getElem?_getD,
+      List.getElem?_append_right (by simpa only [List.length_map, regSortNames_length] using Nat.le_of_not_lt h :
+        (regSortNames.map (registrySpelling c.sortNames)).length ≤ s),
+      List.length_map, regSortNames_length]
 
 theorem allSymNames_length (c : Semantics) : (allSymNames c).length = nRegSyms + c.symNames.length := by
   simp [allSymNames, regSymNames_length]

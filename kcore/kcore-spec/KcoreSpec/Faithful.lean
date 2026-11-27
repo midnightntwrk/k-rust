@@ -100,6 +100,24 @@ theorem symApp_noInst {c : Semantics} {f : Sym} {ps : List Kore.Pattern}
     (h : instDecode? (c.symName f) = none) : symApp c f ps = .app ⟨⟨c.symName f⟩⟩ [] ps := by
   unfold symApp; rw [h]
 
+/-- The interpreted hooks have registry names, none of which the decoder reads as an instance. -/
+theorem hookSig_registry : ∀ k ∈ hookSigs, k.name < nRegSyms ∧ instDecode? (regSymNames.getD k.name "") = none := by
+  decide +kernel
+
+theorem hookName_plain {c : Semantics} {k : CtorSig} (hk : k ∈ hookSigs) : instDecode? (c.symName k.name) = none := by
+  obtain ⟨hlt, hd⟩ := hookSig_registry k hk
+  simpa only [Semantics.symName, if_pos hlt] using registrySpelling_noInst (own := c.symNames) hd
+
+/-- The fixed hook application used by ΓDomains and ΓFallback cannot be an
+application of the name retained by a user declaration at any sort arguments. -/
+theorem hookApp_ne_own {c : Semantics} {k : CtorSig} (hk : k ∈ hookSigs) {i : Nat}
+    (hi : i < c.symNames.length) (args ps : List Kore.Pattern) (sorts : List Kore.KSort) :
+    symApp c k.name args ≠ .app ⟨⟨c.symName (nRegSyms + i)⟩⟩ sorts ps := by
+  rw [symApp_noInst (hookName_plain hk)]
+  intro h
+  injection h with he
+  exact c.hookName_ne_own hk hi (congrArg (fun (x : Kore.SymbolIdent) => x.ident.name) he)
+
 /-- A symbol whose name the decoder reads as the instance of `h` at `xs` is applied at `h` and the
 sorts of `xs`. -/
 theorem symApp_inst {c : Semantics} {f : Sym} {h : String} {xs : List String} {ps : List Kore.Pattern}

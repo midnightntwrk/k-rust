@@ -96,23 +96,31 @@ private theorem bucket_eq_filter {α κ : Type} [BEq κ] [LawfulBEq κ] [Hashabl
 /-! ## The detached names -/
 
 /-- The registry sorts the text does not declare without sort parameters. -/
-def detSorts (k : Kore.Definition) : List Srt := (List.range nRegSorts).filter fun s =>
-  !(k.sortDecls.any fun sd => sd.name == "Sort" ++ regSortNames.getD s "" && sd.params.isEmpty)
+def detSorts (k : Kore.Definition) : List Srt :=
+  let N := Parse.namesOf k
+  (List.range nRegSorts).filter fun s =>
+    let n := "Sort" ++ N.sortNameOf s
+    !(k.sortDecls.any fun sd => sd.name == n && sd.params.isEmpty)
 
 /-- A fixed registry symbol may be detached if its name is absent or declared only at
-other arities of the same hook. A text declaration with a different or absent hook
-owns its name, including when it takes sort parameters. -/
+other arities of the same hook. A numbered user declaration retains its source name.
+For a sort-parametric declaration, the source head is shared by its numbered instances. -/
 def detSyms (k : Kore.Definition) : List Sym :=
+  let ownSyms := (Parse.namesOf k).syms
+  let name := fun f => registrySpelling ownSyms (regSymNames.getD f "")
   let decls := Spec.symDecls k
   (hookSigs.map (·.name)).filter fun f =>
-    decls.all fun d => d.name != regSymNames.getD f "" ||
+    let head := name f
+    decls.all fun d => d.name != head ||
       (!d.params.isEmpty && (Spec.hookAttr? d.attrs).bind regHookOf == some f)
 
 /-- Look up just the declarations of each registry name, sharing one table across the hooks. -/
 def detSymsByName (k : Kore.Definition) : List Sym :=
+  let ownSyms := (Parse.namesOf k).syms
+  let name := fun f => registrySpelling ownSyms (regSymNames.getD f "")
   let decls := buckets Spec.SymDecl.name (Spec.symDecls k)
   (hookSigs.map (·.name)).filter fun f =>
-    (decls.getD (regSymNames.getD f "") []).all fun d =>
+    (decls.getD (name f) []).all fun d =>
       !d.params.isEmpty && (Spec.hookAttr? d.attrs).bind regHookOf == some f
 
 @[csimp] theorem detSyms_eq_byName : detSyms = detSymsByName := by
@@ -128,7 +136,7 @@ def detSymsByName (k : Kore.Definition) : List Sym :=
   · intro h d ⟨hd, he⟩
     exact (h d hd).resolve_left (not_not_intro he)
   · intro h d hd
-    by_cases he : d.name = regSymNames.getD f ""
+    by_cases he : d.name = registrySpelling (Parse.namesOf k).syms (regSymNames.getD f "")
     · exact .inr (h d ⟨hd, he⟩)
     · exact .inl he
 
