@@ -907,35 +907,85 @@
       "race": []
     },
     "krs-configuration-cells-objects": {
-      "count": [],
-      "default": [],
+      "count": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "default": [
+        "hook-at-declared-sort = hook-carries"
+      ],
       "single": [],
       "single-stuck": []
     },
     "krs-configuration-cells-set-instances": {
-      "probe-found": [],
-      "probe-touched": [],
-      "probe-empty": [],
-      "probe-other-touched": [],
-      "drop": [],
-      "bump": [],
-      "next-equal-hits": [],
-      "next-other-hits": [],
-      "via": [],
-      "check-touched": [],
-      "check-untouched": [],
-      "check-zero": [],
-      "find": [],
-      "probe-among-four": [],
-      "probe-among-four-reversed": [],
-      "dup": [],
-      "dz-zero": [],
-      "dz-five": [],
-      "bags": [],
-      "bags-other-key": [],
-      "bagm": [],
-      "bagc": [],
-      "bagc-other-key": []
+      "probe-found": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "probe-touched": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "probe-empty": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "probe-other-touched": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "drop": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "bump": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "next-equal-hits": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "next-other-hits": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "via": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "check-touched": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "check-untouched": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "check-zero": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "find": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "probe-among-four": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "probe-among-four-reversed": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "dup": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "dz-zero": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "dz-five": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "bags": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "bags-other-key": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "bagm": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "bagc": [
+        "hook-at-declared-sort = hook-carries"
+      ],
+      "bagc-other-key": [
+        "hook-at-declared-sort = hook-carries"
+      ]
     },
     "krs-configuration-cells-queue": {
       "dequeue": [],

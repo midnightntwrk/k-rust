@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c440-param-inj-step (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C440-PARAM-INJ-STEP"
+argument = '''
+The text: sorts SortS{} and SortT{}, the injection inj{From, To}(From) : To with sortInjection{}(),
+two constants a and b of SortS{} each stated to denote one element and stated to share none, the
+subsort sentence of S < T (the one-value sentence of inj{SortS{}, SortT{}}), and one rewrite axiom
+r = inj(a) => inj(b) at SortT{}; the start is inj(a), an injection read in a rule's sides and in
+the start.
+The end. inj{SortS{}, SortT{}} at the written pair S < T gives each element of S one element of T
+(the subsort sentence, kk:t399-inj-coherence-convention [ruling.kore] (2)) and is one-to-one there
+(kk:t399 [ruling] (3), a convention the theory holds along the written relation). The start's
+element, inj of the one element of a, is in r's left side, so by r and the closure
+(kk:t02-step-successors) its successors are the one element inj(b), which exists, and the result
+restriction keeps the instance. inj(b) is not in r's left side: a and b share no element (stated)
+and the injection is one-to-one, so inj(a) and inj(b) share none. It has no successor and is final
+(kk:t06-final-configuration). The end is {inj{SortS{}, SortT{}}(Lblb{}())}.
+'''
+
+[[end]]
+finals = ["inj{SortS{}, SortT{}}(Lblb{}())"]
