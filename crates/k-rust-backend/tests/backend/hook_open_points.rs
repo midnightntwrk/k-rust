@@ -1148,7 +1148,9 @@ fn substr_reads_its_open_points() {
 /// non-empty string in every reading does not reach it (on `""` its search would start at the
 /// length), and `substrString` is no search, so the value rests on no search from the length.
 /// The contrast is `(0, 0)` of `"abc"`, an edge: `""`, no reading
-/// ([`the_string_applications_beside_the_points_take_no_reading`]).
+/// ([`the_string_applications_beside_the_points_take_no_reading`]). This case kills the row's
+/// mutant kk:t171-substr-empty-range#prose-holds, the prose's exclusion of `startIndex =
+/// endIndex` (domains.md:1745-1748) holding alone, which gives no value here.
 #[test]
 fn the_empty_strings_one_empty_range_is_empty_by_empty_range() {
     assert_reads_total(
