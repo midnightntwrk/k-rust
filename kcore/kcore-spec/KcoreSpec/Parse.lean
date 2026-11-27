@@ -1280,12 +1280,9 @@ def regHas (n : String) : Bool := regSymHashes.contains (strHash n) && regSymNam
 
 namespace Names
 def sym? (N : Names) (n : String) : Option Sym :=
-  let reg := fun (_ : Unit) => match regIdx? n with
-    | some i => some i
-    | none => (N.syms.idxOf? n).map (nRegSyms + ·)
-  match N.own with
-  | [] => reg ()
-  | own => if own.contains n then (N.syms.idxOf? n).map (nRegSyms + ·) else reg ()
+  match N.syms.idxOf? n with
+  | some i => some (nRegSyms + i)
+  | none => if N.own.contains n then none else regIdx? n
 def srt? (N : Names) (n : String) : Option Srt :=
   match N.sorts.idxOf? n with
   | some i => some (nRegSorts + i)
@@ -1297,14 +1294,9 @@ theorem srt?_of_own {N : Names} {n : String} {i : Nat} (h : N.sorts.idxOf? n = s
   by simp only [srt?, h]
 
 /-- A declaration allocated an own symbol number shadows an entry of the registry with the same spelling. -/
-theorem sym?_of_own {N : Names} {n : String} {i : Nat} (ho : n ∈ N.own) (hi : N.syms.idxOf? n = some i) :
-    N.sym? n = some (nRegSyms + i) := by
-  unfold sym?
-  cases hs : N.own with
-  | nil => simp [hs] at ho
-  | cons x xs =>
-    rw [hs] at ho
-    simp only [List.contains_iff_mem.mpr ho, ↓reduceIte, hi, Option.map_some]
+theorem sym?_of_own {N : Names} {n : String} {i : Nat} (hi : N.syms.idxOf? n = some i) :
+    N.sym? n = some (nRegSyms + i) :=
+  by simp only [sym?, hi]
 def sortOf? (N : Names) (s : Kore.KSort) : Option Srt := sortName? s >>= N.srt?
 /-- The number of the symbol `n`, or why it has none. -/
 def symE (N : Names) (n : String) : Rd Sym :=
@@ -1516,7 +1508,7 @@ mutual
       let (i, vs) ← varIndex vs x
       pure (.as t i, vs)
     | .dv s text => do
-      let b := ((N.carriers.find? (fun p => some p.1 == sortName? s)).bind fun p => N.srt? p.2)
+      let b := ((N.carriers.find? (fun p => some p.1 == sortName? s)).bind fun p => regSortNames.idxOf? p.2)
       let s ← N.sortE s
       pure (.dv s (← need (lit? (b.getD s) text) .literal text), vs)
     -- a quantifier or a `\floor` of a term over a sort other than Bool: which elements the sort
@@ -3260,7 +3252,7 @@ def svinPats (N : Names) (e : RawEqn) : Rd (List Term × List Var) :=
 
 /-- The name of the sort numbered s (`Names.srt?`'s numbering). -/
 def Names.sortNameOf (N : Names) (s : Srt) : String :=
-  if s < nRegSorts then regSortNames.getD s "" else N.sorts.getD (s - nRegSorts) ""
+  if s < nRegSorts then registrySpelling N.sorts (regSortNames.getD s "") else N.sorts.getD (s - nRegSorts) ""
 
 /-- The binders of `\exists` around a pattern, outermost first, and the pattern under them. -/
 def peelExists : Kore.Pattern → List Kore.EVar × Kore.Pattern
@@ -6779,7 +6771,7 @@ def collKind? : String → Option CollKind
 def scanColl : Kore.Sentence → Option (String × CollKind × String × String × String)
   | .hookedSort s => do
     let X ← dropPrefix? "Sort" s.sort.ident.name
-    if regSortNames.contains X then none else
+    if isLibrarySentence (.hookedSort s) then none else
     let k ← collKind? (← attrStr? s.attributes "hook")
     pure (X, k, ← attrSym? s.attributes "unit", ← attrSym? s.attributes "element",
       ← attrSym? s.attributes "concat")
@@ -7338,7 +7330,7 @@ def classify (N : Names) : Kore.Sentence → SentenceClass
       -- is K's `ite` there, `iteNames`), so the declaration is no unused one; it is read, and
       -- `parse` refuses it (`registrySymbolName`) rather than give the name the registry's meaning
       -- where the text declares it with another shape or hook
-      else if !s.symbol.sortVars.isEmpty && !regIteDeclIoh s && !regHas s.symbol.ident.ident.name then
+      else if !s.symbol.sortVars.isEmpty && !regIteDeclIoh s then
         unreadOr (.unread .parametricUnused)
       else if isReflectionSentence (.hookedSymbol s) then unreadOr (.readAs .reflectionAsOwn)
       else unreadOr .read
@@ -7632,7 +7624,8 @@ neither that `Γ` with it has no model nor that it is no hypothesis on `H`); whe
 is a parameter lemma, owed as a hypothesis on `H` (the account's class, `isParamLemma`'s condition). -/
 def regLemmaEqn (S : Scan) (e : RawEqn) : Bool :=
   !e.dom && !hasAttr e.attrs "symbol-overload" && !genEqnFn S e.fn &&
-    (regHas e.fn || (eqnHookedHead? S e).any (fun h => (attrStr? h.attributes "hook").isSome))
+    ((regHas e.fn && !S.userSyms.any (·.symbol.ident.ident.name == e.fn)) ||
+      (eqnHookedHead? S e).any (fun h => (attrStr? h.attributes "hook").isSome))
 
 /-- The refusal of an equation by the symbol heading its left side, with its detail: a hooked
 symbol of the text not read as a function (`eqnHookedHead?`) where the equation is no user's
@@ -7795,42 +7788,21 @@ def envRead (m : Kore.Module) (S : Scan) : Rd Env := do
   let mods := S.kbuiltin ++
     (if S.syms.any (·.symbol.ident.ident.name == "Lbl'Hash'KConfigValue") then [kconfigIdx] else [])
   let imports := (List.range library.length).filter mods.contains
-  -- a sort the text declares under the name of a library module's sort when no imported module
-  -- declares it (`registrySortName`)
-  let importedSorts := (importsOf imports).flatMap (·.sorts)
-  let foreign := fun (X : String) => match regSortNames.idxOf? X with
-    | some n => library.any (·.sorts.contains n) && !importedSorts.contains n
-    | none => false
-  match (S.plainSorts ++ S.locSorts.map (·.1)).find? foreign with
-  | some X => Rd.within (match m.sentences.find? (fun s => match s with
-        | .sort d => d.sort.ident.name == "Sort" ++ X
-        | _ => false) with
-      | some s => .sentence s
-      | none => .unset) (fail .registrySortName X)
-  | none => pure ()
-  -- a symbol the text declares under the name of a registry symbol (`registrySymbolName`),
-  -- whatever its place: a declaration read as the definition's own (`Scan.userSyms`,
-  -- `Scan.userHooked`), not the library's sentence, not a generated symbol's (`genDeclShape`), and
-  -- not the registry's `ite` declared again with its own shape and hook (`regIteDeclIoh`)
-  let userDecls : List (String × Kore.Sentence) :=
-    S.userSyms.map (fun s => (s.symbol.ident.ident.name, .symbol s)) ++
-    (S.userHooked.filter (!regIteDeclIoh ·)).map
-      (fun h => (h.symbol.ident.ident.name, .hookedSymbol h))
-  match userDecls.find? (fun d => regHas d.1) with
-  | some (n, s) => Rd.within (.sentence s) (fail .registrySymbolName n)
-  | none => pure ()
   -- an equation of a symbol that is no function (`eqnHeadFault?`)
   match eqnHeadFaults S with
   | f :: _ => .error f
   | [] => pure ()
   let cellSortNames := RCell.sortsList rconfig
-  -- a sort declared with a place is one as any other (a cell's sort, a registry sort, a sort
-  -- declared twice is no sort of the definition's own), numbered after the sorts declared without
-  -- one (`Scan.locSorts`)
-  let plainNames := S.plainSorts.filter (fun X => !cellSortNames.contains X && !regSortNames.contains X)
+  -- Configuration sorts have fixed identities. Each remaining library spelling is
+  -- owned by its declaration, even if another sentence imports the library module.
+  let fixedSort := fun (X : String) =>
+    cellSortNames.contains X || (genSorts.map (regSortNames.getD · "")).contains X
+  let ownSort := fun (X : String) =>
+    !fixedSort X && (!regSortNames.contains X || m.sentences.any fun s =>
+      ownBuiltinDeclName? s == some ("Sort" ++ X) && !isLibrarySentence s)
+  let plainNames := S.plainSorts.filter ownSort
   let userSortNames := plainNames ++
-    ((S.locSorts.map (·.1)).filter fun X => !cellSortNames.contains X && !regSortNames.contains X && !plainNames.contains X).eraseDups
-    ++ S.colls.map (·.1)
+    ((S.locSorts.map (·.1)).filter fun X => ownSort X && !plainNames.contains X).eraseDups ++ S.colls.map (·.1)
   let isCtorDecl := fun (s : Kore.SentenceSymbol) => isFreezer s || hasAttr s.attributes "constructor"
   let ownSortNames := cellSortNames ++ userSortNames
   -- the configuration's cells, the generated top and counter cells included
@@ -8058,7 +8030,7 @@ def envRead (m : Kore.Module) (S : Scan) : Rd Env := do
                                (RCell.symsList rconfig ++ ctorNames).filterMap N.sym? }
   -- the definition's sorts declared with a library sort's hook, each with that sort (`hookImplAt`)
   let stands := (← S.colls.mapM fun (x, k, _) => do pure (← N.srtE x, (builtinColl k).sort)) ++
-    (← (S.carriers.filter (userSortNames.contains ·.1)).mapM fun (x, b) => do pure (← N.srtE x, ← N.srtE b))
+    (← (S.carriers.filter (userSortNames.contains ·.1)).mapM fun (x, b) => do pure (← N.srtE x, ← need (regSortNames.idxOf? b) .unknownSort b))
   let userParams ← ownHooked.mapM fun h => Rd.within (.sentence (.hookedSymbol h)) do
     let hk ← need (attrStr? h.attributes "hook") .hookAttribute
     -- its place is written back (`ParamPres.loc`, `src`): one that cannot be is refused
@@ -8107,7 +8079,7 @@ def envRead (m : Kore.Module) (S : Scan) : Rd Env := do
     collCells, colls, genSyms, clauseless,
     ← libProjDecls.mapM fun s => N.srtE (((dropPrefix? "Lblproject'Coln'" s.symbol.ident.ident.name).getD "")),
     ← (S.tokenSorts.filter userSortNames.contains).mapM N.srtE, instSyms, ovlNames, ovls, genFns,
-    ← (S.carriers.filter (userSortNames.contains ·.1)).mapM fun (x, b) => do pure (← N.srtE x, ← N.srtE b),
+    ← (S.carriers.filter (userSortNames.contains ·.1)).mapM fun (x, b) => do pure (← N.srtE x, ← need (regSortNames.idxOf? b) .unknownSort b),
     hookFnNames⟩
 
 
@@ -8985,7 +8957,7 @@ parameter of `c` whose `impl` is one (it has that hook's meaning). -/
 def totalInterp (c : Semantics) (h : String) : Bool :=
   let tot := fun (g : Sym) => hookSigs.any (·.name == g) && !partialHooks.contains g
   (match regSymNames.idxOf? h with
-    | some g => tot g
+    | some g => c.symName g == h && tot g
     | none => false) ||
   c.params.any fun k => c.symName k.sig.name == h && match k.impl with
     | some g => tot g
@@ -9158,7 +9130,7 @@ def initValueFaults (eqs : List RawEqn) (c : Semantics) (p : Presentation) (top 
     match eqs.find? (·.fn == x.initLabel c) with
     | none => none
     | some e =>
-      let pats := if x.readsInit p then [KoreAML.ev "VarInit" (KoreAML.srt "Map")] else []
+      let pats := if x.readsInit p then [KoreAML.ev "VarInit" (srtOf c Srt.map)] else []
       if decide (e.rhs = initBody c p x) && decide (e.pats = pats) then none
       else some ⟨.generatedEquation, s!"{e.fn}: the initial value of the cell {x.name} is not one the definition holds: {eqnShape e}", .attrs e.attrs⟩
 
