@@ -1172,37 +1172,55 @@ class RatchetRecorded(unittest.TestCase):
         self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
 
 
-def frontend(*rows):
-    """FRONTEND-TESTS.toml's [[frontend]] rows, each (reading, test) or a dict of its keys."""
+def frontend(*rows, form='control'):
+    """FRONTEND-TESTS.toml's rows of one form, each (reading, test), (reading, test, argument) or a
+    dict of its keys."""
     out = ''
     for r in rows:
-        keys = r if isinstance(r, dict) else {'reading': r[0], 'test': r[1]}
-        out += '[[frontend]]\n' + ''.join(f'{k} = {json.dumps(v)}\n' for k, v in keys.items())
+        if isinstance(r, dict):
+            keys = r
+        else:
+            keys = {'reading': r[0], 'test': r[1]}
+            if len(r) > 2:
+                keys['argument'] = r[2]
+        out += f'[[{form}]]\n' + ''.join(f'{k} = {json.dumps(v)}\n' for k, v in keys.items())
     return out
 
 
+def kompile_exit(code):
+    """An entry's evidence.json recording kompile's exit code alone."""
+    return json.dumps({'kompile': {'exit': code}})
+
+
 class Frontend(unittest.TestCase):
-    """FRONTEND-TESTS.toml (a8, FRONTCOV): the reading ids of a point kore.k cannot speak to, each
-    covered by a krs parser test, counted apart from kore.k's coverage and from UNMUTATED.toml."""
+    """FRONTEND-TESTS.toml (a8, FRONTCOV; corrected 2026-11-28): the reading ids of an entry kompile
+    rejects every text of, kore.k unable to speak to it, counted apart from kore.k's coverage and
+    from UNMUTATED.toml: a distinguishing control covers nothing, a not-distinguishable reading is a
+    hand record with its argument, and covered needs a decision no row form records yet."""
     TEST = 'krs/crates/krs-exec/tests/frontend_readings.rs::t91_first'
     FIRST, SECOND, THIRD = (f'kk:t91-one-point#{r}' for r in ('first', 'second', 'third'))
 
-    def package(self, rows, **kw):
+    def package(self, rows, exit_code=113, **kw):
         p = Package([ONE, SEVERAL], **kw)
         p.write(check.FRONTEND_FILE, rows)
+        if exit_code is not None:
+            p.write('texts/t91-one-point/evidence.json', kompile_exit(exit_code))
         return p
 
-    def test_covered_ids_are_counted_on_a_line_of_their_own(self):
+    def test_statuses_are_counted_on_a_line_of_their_own(self):
         second = self.TEST.replace('first', 'second')
-        p = self.package(frontend((self.FIRST, self.TEST), (self.SECOND, second)))
+        p = self.package(frontend((self.FIRST, self.TEST))
+                         + frontend((self.SECOND, second, 'no input separates it'), form='not_distinguishable'))
         report = p.report()
         status = {r['id']: r['status'] for r in report['ids']}
-        self.assertEqual(status[self.FIRST], f'covered-by-krs-case({self.TEST})')
-        self.assertEqual(status[self.SECOND], f'covered-by-krs-case({second})')
-        # every reading id of an entry a row names is a frontend id; one no row covers is uncovered
+        self.assertEqual(status[self.FIRST], f'distinguishing-control({self.TEST})')
+        self.assertEqual(status[self.SECOND], f'not-distinguishable({second})')
+        # every reading id of an entry a row names is a frontend id; one no row names is uncovered
         self.assertEqual(status[self.THIRD], f'uncovered({check.NO_KRS_CASE})')
         self.assertEqual(report['frontend']['ids'], [self.FIRST, self.SECOND, self.THIRD])
-        self.assertEqual(report['frontend']['covered'], {self.FIRST: self.TEST, self.SECOND: second})
+        self.assertEqual(report['frontend']['tests'], {self.FIRST: self.TEST, self.SECOND: second})
+        self.assertEqual(report['frontend']['counts'], {'covered-by-krs-case': 0, 'distinguishing-control': 1,
+                                                        'not-distinguishable': 1, 'uncovered': 1})
         self.assertEqual(report['frontend']['faults'], [])
         # kore.k's counts and families hold SEVERAL's three ids alone
         self.assertEqual(sum(report['counts'].values()), 3)
@@ -1210,16 +1228,19 @@ class Frontend(unittest.TestCase):
         seen = check.ratchet(report, None)
         lines = check.readings_lines(report, seen)
         self.assertTrue(lines[0].startswith('readings: 3 reading ids, '), lines[0])
-        self.assertIn('frontend: 3 frontend ids, 2 covered by krs cases (FRONTEND-TESTS.toml), 0 faults', lines)
+        self.assertIn('frontend: 3 frontend ids: 0 covered, 1 with a distinguishing control, 1 not distinguishable, '
+                      '1 with no control (FRONTEND-TESTS.toml), 0 faults', lines)
         self.assertFalse(check.readings_fail(report, seen))
 
     def test_no_file_and_header_only_file(self):
         for rows in (None, '# a header and no rows\n'):
             p = Package([ONE, SEVERAL]) if rows is None else self.package(rows)
             report = p.report()
-            self.assertEqual(report['frontend'], {'ids': [], 'covered': {}, 'faults': []})
+            self.assertEqual(report['frontend']['ids'], [])
+            self.assertEqual(report['frontend']['faults'], [])
             lines = check.readings_lines(report, check.ratchet(report, None))
-            self.assertIn('frontend: 0 frontend ids, 0 covered by krs cases (FRONTEND-TESTS.toml), 0 faults', lines)
+            self.assertIn('frontend: 0 frontend ids: 0 covered, 0 with a distinguishing control, 0 not '
+                          'distinguishable, 0 with no control (FRONTEND-TESTS.toml), 0 faults', lines)
             self.assertTrue(lines[0].startswith('readings: 6 reading ids, '), lines[0])
 
     def test_row_faults_fail_the_run(self):
@@ -1231,58 +1252,95 @@ class Frontend(unittest.TestCase):
             (self.FIRST, 'krs/x.rs::not-an-ident'),
             ('kk:t91-gone#x', self.TEST),
             (self.SECOND, self.TEST),
-            (self.SECOND, self.TEST),
-            (self.THIRD, self.TEST)), mutations=mutation('t91-third-taken', 'x'))
+            (self.THIRD, self.TEST)) + frontend(
+            (self.SECOND, self.TEST, 'x'),
+            (self.FIRST, self.TEST), form='not_distinguishable'), mutations=mutation('t91-third-taken', 'x'))
         report = p.report()
-        where = 'FRONTEND-TESTS.toml [[frontend]]'
+        c, n = 'FRONTEND-TESTS.toml [[control]]', 'FRONTEND-TESTS.toml [[not_distinguishable]]'
         self.assertEqual(report['frontend']['faults'], [
-            f'{where} 1: unknown key status',
-            f'{where} 2: test is no non-empty string',
-            f"{where} 3: test 'frontend_readings.rs' is not <path>.rs::<test name>",
-            f"{where} 4: test '/abs/x.rs::t' is not <path>.rs::<test name>",
-            f"{where} 5: test 'krs/x.rs::not-an-ident' is not <path>.rs::<test name>",
-            f'{where} 6: kk:t91-gone#x is no reading id of the catalogue (check.py --reading-ids)',
-            f'{where} 8: another row (7) covers {self.SECOND}',
-            f'{where} 9: {self.THIRD} is taken by a mutant: t91-third-taken'])
+            f'{c} 1: unknown key status',
+            f'{c} 2: test is no non-empty string',
+            f"{c} 3: test 'frontend_readings.rs' is not <path>.rs::<test name>",
+            f"{c} 4: test '/abs/x.rs::t' is not <path>.rs::<test name>",
+            f"{c} 5: test 'krs/x.rs::not-an-ident' is not <path>.rs::<test name>",
+            f'{c} 6: kk:t91-gone#x is no reading id of the catalogue (check.py --reading-ids)',
+            f'{c} 8: {self.THIRD} is taken by a mutant: t91-third-taken',
+            f'{n} 1: another row ([[control]] 7) names {self.SECOND}',
+            f'{n} 2: argument is no non-empty string'])
         # the one row without a fault makes t91 a frontend entry
-        self.assertEqual(report['frontend']['covered'], {self.SECOND: self.TEST})
+        self.assertEqual(report['frontend']['tests'], {self.SECOND: self.TEST})
         seen = check.ratchet(report, None)
         self.assertTrue(check.readings_fail(report, seen))
         lines = check.readings_lines(report, seen)
-        self.assertIn(f'frontend: FAIL {where} 1: unknown key status', lines)
-        self.assertIn('frontend: 3 frontend ids, 1 covered by krs cases (FRONTEND-TESTS.toml), 8 faults', lines)
+        self.assertIn(f'frontend: FAIL {c} 1: unknown key status', lines)
+        self.assertIn('frontend: 3 frontend ids: 0 covered, 1 with a distinguishing control, 0 not distinguishable, '
+                      '2 with no control (FRONTEND-TESTS.toml), 9 faults', lines)
 
     def test_file_faults(self):
-        for text, fault in (('[[frontend]\n', 'FRONTEND-TESTS.toml does not parse: '),
-                            ('other = 1\n', 'FRONTEND-TESTS.toml: unknown key other'),
-                            ('frontend = 1\n', 'FRONTEND-TESTS.toml: frontend is not an array of tables')):
+        for text, fault in (('[[control]\n', 'FRONTEND-TESTS.toml does not parse: '),
+                            ('frontend = 1\n', 'FRONTEND-TESTS.toml: unknown key frontend'),
+                            ('control = 1\n', 'FRONTEND-TESTS.toml: control is not an array of tables'),
+                            ('not_distinguishable = 1\n',
+                             'FRONTEND-TESTS.toml: not_distinguishable is not an array of tables')):
             faults = self.package(text).report()['frontend']['faults']
             self.assertEqual(len(faults), 1, faults)
             self.assertTrue(faults[0].startswith(fault), faults)
+
+    def test_the_entry_must_be_frontend_only(self):
+        # kompile's exit, from evidence.json, is the property: an accepted text, or none recorded, faults
+        for code, fault in ((0, 'FRONTEND-TESTS.toml: kk:t91-one-point: kompile accepted its text (evidence.json, '
+                                'exit 0); it is no frontend entry'),
+                            (None, "FRONTEND-TESTS.toml: kk:t91-one-point: evidence.json records no kompile exit; "
+                                   "a frontend entry needs kompile's rejection of its text")):
+            report = self.package(frontend((self.FIRST, self.TEST)), exit_code=code).report()
+            self.assertEqual(report['frontend']['faults'], [fault])
+            self.assertTrue(check.readings_fail(report, check.ratchet(report, None)))
 
     def test_a_record_of_a_frontend_id_is_a_fault(self):
         p = self.package(frontend((self.FIRST, self.TEST)), unmutated=record(self.SECOND))
         report = p.report()
         self.assertEqual(report['unmutated'], {'records': [], 'faults': [
             f'UNMUTATED.toml [[unmutated]] 1: {self.SECOND} is a frontend id (FRONTEND-TESTS.toml): kore.k does '
-            'not speak to its point, a krs case covers it']})
+            'not speak to its point, FRONTEND-TESTS.toml names it']})
         self.assertEqual({r['id']: r['status'] for r in report['ids']}[self.SECOND], f'uncovered({check.NO_KRS_CASE})')
         self.assertTrue(check.readings_fail(report, check.ratchet(report, None)))
 
     def test_ratchet(self):
         held = Ratchet.baseline(None, ''.join(
             f'"{i}" = {{ status = "uncovered", waits_on = "FRONTCOV" }}\n' for i in (self.FIRST, self.SECOND, self.THIRD)))
-        p = self.package(frontend((self.FIRST, self.TEST)), baseline=held)
+        nd = frontend((self.SECOND, self.TEST, 'x'), form='not_distinguishable')
+        p = self.package(frontend((self.FIRST, self.TEST)) + nd, baseline=held)
         _, seen = p.verdict()
-        # uncovered to covered-by-krs-case is a stale row, never a fault
-        self.assertIn(f'{self.FIRST}: uncovered, covered-by-krs-case now', seen['stale'])
+        # uncovered to distinguishing-control is a stale row, never a fault; to not-distinguishable, a
+        # hand record, is a fault until the baseline holds it
+        self.assertIn(f'{self.FIRST}: uncovered, distinguishing-control now', seen['stale'])
         self.assertFalse(any(f.startswith(self.FIRST) for f in seen['faults']), seen['faults'])
-        # the writer records the class; a covered id whose row is dropped is a fault
+        self.assertIn(f'{self.SECOND}: uncovered in the baseline, not-distinguishable now', seen['faults'])
         p.main(['--readings-baseline'])
-        self.assertEqual(check.load_baseline(p.root)['reading'][self.FIRST], {'status': 'covered-by-krs-case'})
-        p.write(check.FRONTEND_FILE, frontend((self.SECOND, self.TEST)))
+        reading = check.load_baseline(p.root)['reading']
+        self.assertEqual(reading[self.FIRST], {'status': 'distinguishing-control'})
+        self.assertEqual(reading[self.SECOND], {'status': 'not-distinguishable'})
+        self.assertEqual([f for f in p.verdict()[1]['faults'] if f.startswith('kk:t91')], [])
+        # a dropped control or record is uncovered now: a fault
+        p.write(check.FRONTEND_FILE, frontend((self.THIRD, self.TEST)))
         _, seen = p.verdict()
-        self.assertIn(f'{self.FIRST}: covered-by-krs-case in the baseline, uncovered now', seen['faults'])
+        self.assertIn(f'{self.FIRST}: distinguishing-control in the baseline, uncovered now', seen['faults'])
+        self.assertIn(f'{self.SECOND}: not-distinguishable in the baseline, uncovered now', seen['faults'])
+        # not-distinguishable to a control (one found) is stale, never a fault
+        p.write(check.FRONTEND_FILE, frontend((self.FIRST, self.TEST), (self.SECOND, self.TEST)))
+        _, seen = p.verdict()
+        self.assertIn(f'{self.SECOND}: not-distinguishable, distinguishing-control now', seen['stale'])
+
+    def test_a_covered_id_that_becomes_a_control_is_a_fault(self):
+        held = Ratchet.baseline(None, ''.join(
+            f'"{i}" = {{ status = "{s}" }}\n' for i, s in ((self.FIRST, 'covered-by-krs-case'),
+                                                          (self.SECOND, 'covered-by-krs-case'),
+                                                          (self.THIRD, 'uncovered'))))
+        p = self.package(frontend((self.FIRST, self.TEST))
+                         + frontend((self.SECOND, self.TEST, 'x'), form='not_distinguishable'), baseline=held)
+        _, seen = p.verdict()
+        self.assertIn(f'{self.FIRST}: covered-by-krs-case in the baseline, distinguishing-control now', seen['faults'])
+        self.assertIn(f'{self.SECOND}: covered-by-krs-case in the baseline, not-distinguishable now', seen['faults'])
 
 
 if __name__ == '__main__':

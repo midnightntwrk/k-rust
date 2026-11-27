@@ -1,51 +1,93 @@
-# The krs parser tests that cover the frontend ids (k-rust-a8, FRONTCOV, graph v104): the reading
-# ids of the lexer points kompile rejects the texts of, which have no KORE, so kore.k cannot speak
-# to them (tools/check.py, "the readings coverage"). One [[frontend]] row per covered reading id:
-# `reading`, its full reading id (check.py --reading-ids), and `test`, the test that tells it apart
-# from its entry's other readings, as `<path from the checkout's root>.rs::<test name>`. Every
-# reading id of an entry a row names is a frontend id, counted on check.py's own line
-# ("N frontend ids, M covered by krs cases") and out of kore.k's counts and of native/UNMUTATED.toml.
-# The test `the_index_names_exactly_the_tests_that_cover_a_reading` of
-# krs/crates/krs-exec/tests/frontend_readings.rs checks that these rows are exactly the tests there
-# that cover a reading. A row records no decision: whether the reading krs implements is the decided
-# one is the test's to state, from its entry and KCore's registry.
+# The krs tests of the frontend ids (k-rust-a8, FRONTCOV, graph v104; corrected 2026-11-28): the
+# reading ids of the entries every text of which kompile rejects, which have no KORE, so kore.k
+# cannot speak to them (tools/check.py, "the readings coverage"). Membership is by this index: every
+# reading id of an entry a row names is a frontend id, counted on check.py's own line and out of
+# kore.k's counts and of native/UNMUTATED.toml; check.py faults an entry whose kompile evidence
+# (evidence.json, kompile.exit) records an accepted text. A row records no decision.
 #
-# A reading every outcome of which another reading admits too has no row: no input tells it apart,
-# and the test <reading>_is_not_told_apart there states so. These are
-# kk:t431-literal-keyword-and-token#per-production-arbitrary (its outcomes are
-# per-production-keyword's or per-production-token's), #per-production-keyword and
-# #per-production-token (each one's outcome is per-production-arbitrary's too), and
-# kk:t434-literal-equal-prec-regex#literal-first (its outcome is prec-order's too, an arbitrary
-# choice between two tokens of equal precedence).
+# [[control]]: `reading`, its full reading id (check.py --reading-ids), and `test`, as
+# `<path from the checkout's root>.rs::<test name>`, a test that shows an input whose outcome under
+# the reading is no other reading's, and asserts krs's outcomes there and that KCore's registry has
+# no row for the entry. Its status is distinguishing-control: it covers nothing. A reading is
+# covered only where the registry decides it and a test asserts that krs computes its outcome on
+# the control; no row form records that yet, since no point here is decided.
+#
+# [[not_distinguishable]]: `reading`, `test` and `argument`, why no input of the entry's text tells
+# the reading apart from the others (every behaviour it admits another reading admits too), the
+# analogue of an equivalent mutant. The test checks it over the tabulated inputs; the argument
+# closes the rest.
+#
+# The test `the_index_names_exactly_the_tests_here` of krs/crates/krs-exec/tests/frontend_readings.rs
+# checks that these rows are exactly the tests there.
 
-[[frontend]]
+[[control]]
 reading = "kk:t430-literal-two-prec#per-production"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_per_production"
 
-[[frontend]]
+[[control]]
 reading = "kk:t430-literal-two-prec#one-terminal"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_one_terminal"
 
-[[frontend]]
+[[control]]
+reading = "kk:t430-literal-two-prec#rest"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_rest"
+
+[[control]]
 reading = "kk:t431-literal-keyword-and-token#one-terminal"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_one_terminal"
 
-[[frontend]]
+[[control]]
+reading = "kk:t431-literal-keyword-and-token#rest"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_rest"
+
+[[control]]
 reading = "kk:t433-literal-own-prec-before-regex#literal-first"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_literal_first"
 
-[[frontend]]
+[[control]]
 reading = "kk:t433-literal-own-prec-before-regex#prec-order"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_prec_order"
 
-[[frontend]]
+[[control]]
+reading = "kk:t433-literal-own-prec-before-regex#rest"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_rest"
+
+[[control]]
 reading = "kk:t434-literal-equal-prec-regex#prec-order"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_prec_order"
 
-[[frontend]]
+[[control]]
 reading = "kk:t435-literal-rule-view#literal-first"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_literal_first"
 
-[[frontend]]
+[[control]]
 reading = "kk:t435-literal-rule-view#prec-order"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_prec_order"
+
+[[control]]
+reading = "kk:t435-literal-rule-view#rest"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_rest"
+
+[[control]]
+reading = "kk:t112-prio-owise-written-rejected#sentences-as-written"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t112_sentences_as_written"
+
+[[not_distinguishable]]
+reading = "kk:t431-literal-keyword-and-token#per-production-arbitrary"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_arbitrary_is_not_told_apart"
+argument = '''The readings part only where abc is lexed. In the program parser the strings matched at their whole length are the keyword abc and Foo's literal abc, the terminals exp, foo and the parentheses, and DEFAULT-LAYOUT's comments and whitespace (the entry's point (1)); no regular expression matches abc, the text holds no rule, and its configuration does not write abc. So every reading lexes every input as every other does except at abc, which per-production-keyword lexes as the keyword, per-production-token as Foo's token, per-production-arbitrary as one of the two, one-terminal as the one terminal, and rest leaves unstated. Pgm ::= exp(Exp) | foo(Foo), Exp's one constructor is abc and Foo has no constructor and no token but abc, so up to layout the programs any reading parses are exp(abc) and foo(abc). per-production-arbitrary's choice is one for its consumer's lexer, which does not consult the parse (user_manual.md:673-677), and its consequence has exactly one of the two programs parse: the consumer behaves, at every input, as one taking per-production-keyword (the keyword chosen) or as one taking per-production-token (Foo's token chosen). It admits no behaviour of its own, so no input tells it apart.'''
+
+[[not_distinguishable]]
+reading = "kk:t431-literal-keyword-and-token#per-production-keyword"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_keyword_is_not_told_apart"
+argument = '''As for per-production-arbitrary, the readings part only at abc, and up to layout the programs any reading parses are exp(abc) and foo(abc). per-production-keyword's one behaviour, abc lexed as the keyword at every input (exp(abc) parses, foo(abc) does not), is per-production-arbitrary's where its choice is the keyword, at every input: a consumer that takes per-production-keyword satisfies per-production-arbitrary, and no input separates the two. exp(abc) and foo(abc) do separate it from per-production-token, one-terminal and rest, but not from per-production-arbitrary, so it has no outcome of its own.'''
+
+[[not_distinguishable]]
+reading = "kk:t431-literal-keyword-and-token#per-production-token"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_token_is_not_told_apart"
+argument = '''As for per-production-keyword, with Foo's token in place of the keyword: its one behaviour, abc lexed as a token of sort Foo at every input (foo(abc) parses, exp(abc) does not), is per-production-arbitrary's where its choice is Foo's token, at every input, so no input separates the two, and it has no outcome of its own.'''
+
+[[not_distinguishable]]
+reading = "kk:t434-literal-equal-prec-regex#literal-first"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_literal_first_is_not_told_apart"
+argument = '''In the program parser the strings matched at their whole length are Kw's literal abc, Name's r"[a-c]+", the terminals kw, name and the parentheses, whose first letters are outside [a-c], and DEFAULT-LAYOUT's comments and whitespace (the entry's point (1)); the text holds no rule, and its configuration does not write abc. The lexer prefers the longer token (user_manual.md:681-686), so a run of a, b and c other than abc itself is one token of sort Name under both readings, abcabc among them. The readings part only at a token that is exactly abc: literal-first lexes it as Kw, prec-order as Kw or as Name, a choice fixed for its consumer's lexer, which does not consult the parse (user_manual.md:673-677; the reading's consequence). Pgm ::= kw(Kw) | name(Name), and Kw and Name have no constructor, so up to layout the programs either reading parses are kw(abc) and name(s), s a string of a, b and c. At each of them literal-first's outcome is prec-order's with Kw chosen: a consumer that takes literal-first satisfies prec-order at every input, and no input separates the two. name(abc) parsing tells prec-order's other choice apart, not literal-first.'''
