@@ -16,6 +16,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check  # noqa: E402
@@ -255,6 +256,23 @@ class Command(Files):
         self.assertIn(f'open points: no pending rows at {self.pending_path}; a [default] whose parameter '
                       f'no registry row names fails (set {check.PENDING_ROWS_ENV} to read another file)', lines)
         self.assertIn('; pending registry row at 0 (no pending rows read)', lines[-1])
+
+    def judge(self, *names):
+        """check_entry's line for the fixture entry, its schema taken as sound (the fixture writes the
+        fields the registry cause reads, not a whole record), against an empty registry."""
+        directory = os.path.join(self.package, check.KIND_DIR['text'], OWN)
+        with mock.patch.object(check, 'schema_faults', return_value=[]):
+            _, line, _, _ = check.check_entry(directory, {OWN: 'unsettled'}, None, [], None, self.names(*names))
+        return line
+
+    def test_check_entry_passes_the_registry_cause_where_pending(self):
+        # past the registry cause, the entry has no evidence: the next cause in order
+        self.assertTrue(self.judge(WAITING).startswith(f'{OWN}: FAIL stale: no evidence.json'))
+
+    def test_check_entry_fails_the_registry_cause_where_not_pending(self):
+        line = self.judge('first-pending')
+        self.assertTrue(line.startswith(f'{OWN}: FAIL registry: '), line)
+        self.assertIn('not in the registry and not pending', line)
 
     def test_malformed_file_fails_the_run(self):
         self.pending({'name': WAITING})
