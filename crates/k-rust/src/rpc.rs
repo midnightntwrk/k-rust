@@ -1064,7 +1064,7 @@ impl RpcService {
             &[&associated],
             |definition, solver| {
                 let literals = request_literals(definition, &[&associated], &[]);
-                read_request_answer(mode, &literals, || {
+                read_request_answer(mode, definition, &literals, || {
                     simplify_admitted(definition, &associated, &syntax, solver)
                 })
             },
@@ -1099,17 +1099,19 @@ fn request_literals(
     literals
 }
 
-/// The answer of a request that is no run, `work` in reading mode `mode` over a request holding
-/// `literals` (`open_point::read_request`): `work`'s object with, in default mode, the
-/// readings it took as `readings` (a k-rust extension, absent when none); or, where the request
-/// takes no reading of a point it meets (strict mode), the object `{"open-point": <parameter>}`
-/// in place of an answer only one reading gives, whatever `work` answered.
+/// The answer of a request that is no run, `work` in reading mode `mode` over `definition` and a
+/// request holding `literals` (`open_point::read_request`): `work`'s object with, in default
+/// mode, the readings it took as `readings` (a k-rust extension, absent when none), those
+/// `definition`'s load rests on included; or, where the request takes no reading of a point it
+/// meets (strict mode), the object `{"open-point": <parameter>}` in place of an answer only one
+/// reading gives, whatever `work` answered.
 fn read_request_answer(
     mode: k_rust::k_rust_backend::open_point::ReadingMode,
+    definition: &k_rust::k_rust_backend::definition::BackendDefinition,
     literals: &[std::sync::Arc<str>],
     work: impl FnOnce() -> Result<RpcValue, RpcFault>,
 ) -> Result<RpcValue, RpcFault> {
-    match k_rust_backend::open_point::read_request(mode, literals, work) {
+    match k_rust_backend::open_point::read_request(mode, definition, literals, work) {
         k_rust_backend::open_point::RequestAnswer::Open(point) => Ok(RpcValue::object([(
             "open-point",
             RpcValue::from(Value::String(point.parameter.to_owned())),
@@ -1307,7 +1309,7 @@ impl RpcService {
                     &[&associated_antecedent, &associated_consequent],
                     &literal_sort_variables,
                 );
-                read_request_answer(mode, &literals, || {
+                read_request_answer(mode, definition, &literals, || {
                     implies_admitted(
                         &antecedent,
                         &consequent,

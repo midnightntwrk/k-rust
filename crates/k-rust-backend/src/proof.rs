@@ -380,6 +380,9 @@ pub fn prove_claim(
     // Every step of the proof reads the parameters of KCore's registry in the request's mode,
     // and the result lists what its steps took (`crate::open_point`).
     let readings = crate::open_point::ReadingScope::enter(options.reading_mode);
+    // The status may rest on what the definition's load decided under its readings
+    // (`BackendDefinition::load_readings`), so the proof takes them first (none in strict mode).
+    crate::open_point::take_load_readings(definition.load_readings());
     // The proof's equation-condition verdicts, kept until it ends (`simplify::ConditionMemo`);
     // the proof queries the scope's solver, which counts the undecided answers its decisions
     // receive.

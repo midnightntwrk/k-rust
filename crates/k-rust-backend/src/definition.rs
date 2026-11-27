@@ -1134,6 +1134,44 @@ pub struct DischargeCounts {
     pub stack_stops: usize,
 }
 
+/// The readings of KCore's open parameters a definition's theory rests on, read off its
+/// signature ([`BackendDefinition::load_readings`]): `is-value` of `anywhere-production-value`
+/// (kk:t491-anywhere-production-value) where some symbol of `value_productions` is a head whose
+/// definedness no written sentence states (`owes_definedness`: neither a constructor, nor a total
+/// function, nor a plain symbol a sentence states one value of), the heads at which
+/// [`BackendDefinition::irreducible_application_is_defined`] decides a definedness that only
+/// that reading gives. A head that states its own definedness gets the same answer from the
+/// sentence, so it rests on nothing; a definition without such heads records nothing.
+///
+/// The reading's source is the catalogue entry `kk:t491-anywhere-production-value`; its default
+/// is pending KCore's registry row, and until that row lands krust records it under the
+/// orchestrator's ruling (c) of 2026-11-27. Such heads arise from krust's own from-source
+/// translation, which emits `value-production` without a functional axiom where kompile writes
+/// `functional` and the axiom; that gap is a translation mutant (KK-ANYWHERE-VALUE in
+/// `native/TICKETS.toml`, krust's ticket krust-frontend-value-production-follows-t491), not the
+/// ruled translation. The record covers how this backend reads what krust emits.
+///
+/// This reads the signature, not whether the discharge ever fired: the route answers at run time
+/// too (`definedness::apply_ceil_equation`), so every run over such a definition may rest on it.
+fn load_readings(
+    value_productions: &BTreeSet<Name>,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> Vec<crate::open_point::ParameterReading> {
+    let relies = value_productions.iter().any(|name| {
+        symbols
+            .get(name)
+            .is_some_and(|symbol| symbol.attributes.owes_definedness())
+    });
+    if relies {
+        vec![crate::open_point::ParameterReading::of(
+            crate::open_point::OpenPoint::ANYWHERE_PRODUCTION_VALUE,
+            crate::open_point::IS_VALUE,
+        )]
+    } else {
+        Vec::new()
+    }
+}
+
 /// A validated immutable semantic snapshot of a selected KORE module closure.
 ///
 /// Its signature, source sentences, executable theories, constructor-domain facts and lazy
@@ -1379,6 +1417,9 @@ pub struct BackendDefinition {
     /// application no equation reduces is a value of its sort; read by
     /// [`Self::irreducible_application_is_defined`].
     value_productions: BTreeSet<Name>,
+    /// The readings of KCore's open parameters that this definition's theory, as loaded, rests
+    /// on, sorted, each once ([`Self::load_readings`]); set by `internalize` from the signature.
+    load_readings: Vec<crate::open_point::ParameterReading>,
     /// The symbols declared with the KORE `impure` attribute, K's mark of an operation with an
     /// effect; read by [`Self::is_impure`].
     impure_symbols: BTreeSet<Name>,
@@ -2774,6 +2815,24 @@ impl BackendDefinition {
     /// marker an equation head claims nothing about its irreducible applications, and a
     /// conditional equation whose left-hand side reaches the application withholds both kinds
     /// of evidence, so the answer is `false` there (`docs/compatibility.md`, "Anywhere rules").
+    ///
+    /// At a head whose definedness no written sentence states (no `functional` axiom, no
+    /// constructor; `term::SymbolAttributes::owes_definedness`) the answer rests on the reading
+    /// `kk:t491-anywhere-production-value#is-value` and nothing else; the entry's mutant
+    /// `#may-denote-nothing` withholds it. The default is pending KCore's registry row; until
+    /// that row lands, krust records it under the orchestrator's ruling (c) of 2026-11-27. The
+    /// answer is reached at load (the discharge of rewrite-rule definedness) and at run time
+    /// alike, so the reading is recorded once, on the definition ([`Self::load_readings`]), and
+    /// every run over it takes it, rather than per discharge: the load's discharge withholds any
+    /// discharge during which an open point is answered (`discharge_rewrite_definedness`), and
+    /// this route answers none.
+    ///
+    /// Such heads come from krust's from-source frontend, which emits `value-production` without
+    /// a functional axiom where kompile writes `functional` and the axiom: a translation mutant
+    /// (KK-ANYWHERE-VALUE), not the ruled translation. When krust's frontend writes the
+    /// functional sentence (krust-frontend-value-production-follows-t491), such a head states its
+    /// own definedness, this route no longer decides anything there, and the recording goes
+    /// away with it.
     pub(crate) fn irreducible_application_is_defined(&self, term: &Term) -> bool {
         let TermKind::Application { symbol, .. } = term.kind() else {
             return false;
@@ -3427,6 +3486,7 @@ impl BackendDefinition {
                 .collect()
         };
         let value_productions = declared_with(KoreAttribute::ValueProduction);
+        let load_readings = load_readings(&value_productions, &symbols);
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
@@ -3464,6 +3524,7 @@ impl BackendDefinition {
             predicate_simplification_theory: PredicateTheory::new(),
             predicate_theory_by_connective: FxHashMap::default(),
             ceil_theory: Theory::new(),
+            load_readings,
             value_productions,
             impure_symbols,
             console_reach: crate::deferred::ConsoleReach::default(),
@@ -3730,6 +3791,27 @@ impl BackendDefinition {
     /// that gave these values.
     pub fn load_provided_hooks(&self) -> &crate::provided_hooks::ProvidedHooks {
         &self.load_provided_hooks
+    }
+
+    /// The readings of KCore's open parameters (`crate::open_point`) that this definition's
+    /// theory, as loaded, rests on, sorted, each once: the definition's own record of them,
+    /// which every run over it takes before its first step (an execution's and a search's
+    /// leaves, a proof's and a request's readings; `open_point::take_load_readings`), since any
+    /// of its answers may rest on a verdict decided under them. Empty where the theory rests on
+    /// none.
+    ///
+    /// The one such reading today is `is-value` of `anywhere-production-value`
+    /// (kk:t491-anywhere-production-value#is-value), recorded where the signature has a
+    /// `value-production` head whose definedness no written sentence states
+    /// ([`Self::irreducible_application_is_defined`]). Its source is the catalogue entry
+    /// `kk:t491-anywhere-production-value`; its default is pending KCore's registry row, and
+    /// until that row lands krust records it under the orchestrator's ruling (c) of 2026-11-27.
+    /// It covers how this backend reads what krust's frontend emits, `value-production` without
+    /// a functional axiom, which is a translation mutant of kompile's (KK-ANYWHERE-VALUE), not
+    /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text
+    /// and is recorded nowhere.
+    pub fn load_readings(&self) -> &[crate::open_point::ParameterReading] {
+        &self.load_readings
     }
 
     /// The verdict of the load-time critical-pair check: which term indexes may carry value

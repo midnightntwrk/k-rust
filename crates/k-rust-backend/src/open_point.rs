@@ -172,6 +172,19 @@ impl OpenPoint {
         parameter: "replaceat-empty-off-range",
     };
 
+    /// kk:t491-anywhere-production-value: whether an application of a `value-production`
+    /// symbol that no equation reduces denotes a value of its sort (`is-value`) or may denote
+    /// nothing (`may-denote-nothing`). The definedness discharge of such an application at a
+    /// head whose definedness no written sentence states reads `is-value`
+    /// (`BackendDefinition::irreducible_application_is_defined`); a definition with such a head
+    /// records the reading once, at load ([`crate::definition::BackendDefinition::load_readings`]),
+    /// and every run over it carries it ([`take_load_readings`]). The default is pending KCore's
+    /// registry row; until that row lands, krust records it under the orchestrator's ruling (c)
+    /// of 2026-11-27.
+    pub const ANYWHERE_PRODUCTION_VALUE: Self = Self {
+        parameter: "anywhere-production-value",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -282,6 +295,13 @@ pub(crate) const ZERO: &str = "zero";
 /// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
 /// `DEST` with its last `N` bytes replaced.
 pub(crate) const DESCRIPTION: &str = "description";
+/// kk:t491-anywhere-production-value's reading `is-value`: an application of a
+/// `value-production` symbol that no equation reduces is a value of its sort, so it is defined
+/// wherever its arguments are; it need not be a value apart from the others (no freeness). Its
+/// source is the catalogue entry `kk:t491-anywhere-production-value`; as the default it is
+/// pending KCore's registry row, and krust records it under the orchestrator's ruling (c) of
+/// 2026-11-27 until that row lands.
+pub(crate) const IS_VALUE: &str = "is-value";
 /// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t441-mint-division-by-zero):
 /// the reading that states a value where one of its picks states one at the instance, and
@@ -320,7 +340,11 @@ fn registry_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
 }
 
 /// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order (as of KCore's
-/// `q-reg-open` at c4159639b).
+/// `q-reg-open` at c4159639b), and, last, `anywhere-production-value`
+/// (kk:t491-anywhere-production-value), whose row KCore lands with its post-integration batch.
+/// Its default `is-value` is pending that row, not decided by the registry: krust records it
+/// under the orchestrator's ruling (c) of 2026-11-27, and until the row lands the registry's
+/// equality tests fail on it alone.
 pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
@@ -563,6 +587,12 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t178-replaceat-end-bound",
         readings: &["letter", "description", "rest"],
         choice: Choice::Default("description"),
+    },
+    Parameter {
+        name: "anywhere-production-value",
+        entry: "kk:t491-anywhere-production-value",
+        readings: &[IS_VALUE, "may-denote-nothing"],
+        choice: Choice::Default(IS_VALUE),
     },
 ];
 
@@ -846,20 +876,23 @@ pub enum RequestAnswer<T> {
     Open(OpenPoint),
 }
 
-/// Run `action`, the work of a request that is no run (a simplification, an implication), in
-/// reading mode `mode`, as a run is: `request_literals` are the out-of-range machine-integer
-/// literals the request holds as written (`definition::RequestLiterals`, collected by
-/// admitting its patterns `for_execution`). In default mode the request reads them as their
-/// residue, records the reading, and its admissions inside `action` take them; equations
+/// Run `action`, the work of a request that is no run (a simplification, an implication) over
+/// `definition`, in reading mode `mode`, as a run is: `request_literals` are the out-of-range
+/// machine-integer literals the request holds as written (`definition::RequestLiterals`,
+/// collected by admitting its patterns `for_execution`). In default mode the request reads them
+/// as their residue, records the reading, and its admissions inside `action` take them; equations
 /// holding such literals are taken with the residue too. In strict mode a request holding one
 /// stops without running `action`, taking no reading of its literals, and so does one whose
-/// work stopped at a step depending on a parameter.
+/// work stopped at a step depending on a parameter. The readings `definition`'s load rests on
+/// are the request's too ([`take_load_readings`]).
 pub fn read_request<T>(
     mode: ReadingMode,
+    definition: &crate::definition::BackendDefinition,
     request_literals: &[std::sync::Arc<str>],
     action: impl FnOnce() -> T,
 ) -> RequestAnswer<T> {
     let scope = ReadingScope::enter(mode);
+    take_load_readings(definition.load_readings());
     if !crate::literal::note_request_literals(request_literals) {
         return RequestAnswer::Open(OpenPoint::MINT_LITERAL_OUT_OF_RANGE);
     }
@@ -894,6 +927,74 @@ pub(crate) fn request_literals_read() -> bool {
 pub(crate) fn reading_free<R>(action: impl FnOnce() -> R) -> R {
     let _withholding = ReadingScope::withholding();
     action()
+}
+
+/// Take, in the innermost scope, the readings `readings` that a definition's load rests on
+/// ([`crate::definition::BackendDefinition::load_readings`]), and give back those taken: every
+/// answer over the definition may rest on what its load decided under them, so a run takes them
+/// before its first step, on every path, as it takes its request's own out-of-range literals.
+/// It is coarse: a run that never meets an application the reading decides still records it.
+///
+/// - Default mode takes each (it is the mirror's default; for `anywhere-production-value` one
+///   pending KCore's registry row, recorded under the orchestrator's ruling (c) of 2026-11-27)
+///   and records it in the scope.
+/// - An Explore scope that assigns the reading takes it as default mode does; one that assigns
+///   the parameter another reading records a gap ([`GapCause::NotComputed`]): the load computed
+///   its verdicts under the default only, so the run's ends are not the assignment's.
+/// - Strict mode, an Explore scope that does not assign the parameter, a withholding scope and
+///   no scope take none and stop nowhere: the load's verdicts were made before any run, and
+///   nothing here withdraws them. A strict run over such a definition therefore gives answers
+///   that may rest on the reading without naming it.
+///
+/// Neither a stop nor an answered point is counted ([`answered`]): the readings are taken
+/// before any work of the run, so no cache of its work compares across them.
+pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<ParameterReading> {
+    if readings.is_empty() {
+        return Vec::new();
+    }
+    SCOPE.with_borrow_mut(|scope| {
+        let Some(record) = scope else {
+            return Vec::new();
+        };
+        let mut taken = Vec::new();
+        for reading in readings {
+            let point = OpenPoint {
+                parameter: reading.parameter,
+            };
+            let takes = match record.mode {
+                ReadingMode::Default => {
+                    record.answers_open && point.parameter().choice.admits(reading.reading)
+                }
+                ReadingMode::Explore(assignment) => match assignment.reading(reading.parameter) {
+                    Some(assigned) if assigned == reading.reading => true,
+                    Some(assigned) => {
+                        record.gaps.insert(ExploreGap {
+                            point,
+                            reading: assigned,
+                            cause: GapCause::NotComputed,
+                        });
+                        false
+                    }
+                    None => false,
+                },
+                ReadingMode::Strict => false,
+            };
+            if takes {
+                record.used.insert(*reading);
+                taken.push(*reading);
+            }
+        }
+        taken
+    })
+}
+
+/// [`take_load_readings`], noting each reading taken as a fact of the paths
+/// ([`crate::path_facts::PathFact::ParameterReading`]): called inside the collection of a run's
+/// initial state, whose diagnostics every leaf of the state's paths inherits.
+pub(crate) fn note_load_readings(readings: &[ParameterReading]) {
+    for reading in take_load_readings(readings) {
+        crate::path_facts::note(crate::path_facts::PathFact::ParameterReading(reading));
+    }
 }
 
 /// The mode of the innermost open [`ReadingScope`] on this thread, `None` when none is open.

@@ -560,9 +560,11 @@ impl<'a> Execution<'a> {
             // application is the unsupported-hook outcome.
             // The request's own out-of-range literals are read by every path: each takes their
             // reading, or, in strict mode, every initial state stops, taking no reading of them
-            // (`crate::literal`).
+            // (`crate::literal`). So are the readings the definition's load rests on
+            // (`BackendDefinition::load_readings`), which a strict run takes none of.
             let mut read = true;
             let (resumed, facts) = crate::path_facts::collect(|| {
+                crate::open_point::note_load_readings(definition.load_readings());
                 read = crate::literal::note_request_literals(&options.request_literals);
                 crate::deferred::resumed_constraints(
                     definition,

@@ -3162,7 +3162,7 @@ fn a_memoised_condition_that_read_an_open_point_reads_it_again_on_every_path() {
     let definition = definition(&equation);
     let subject = internal_term(&definition, &format!("f{{}}({})", int(1)));
     let request = |mode| {
-        read_request(mode, &[], || {
+        read_request(mode, &definition, &[], || {
             crate::support::unstopped::simplify(
                 &definition,
                 &subject,
