@@ -227,6 +227,24 @@ definition and taken apart, each as KORE JSON v1:
   naming the form and the disjunct.
 - `appliedSymbols(pattern)` gives the distinct names of the heads a pattern applies, sorted.
 
+`definition.kompiledStart(module, pgmKore)` gives the start of a run of a kompiled text (a
+`definition.kore` a kompile writes for the haskell or llvm backend, with `$PGM` its one
+configuration variable) at a `pgm.kore` text `P` of the sort `S` of `$PGM`'s cast
+(kk:t439-kompiled-start), as `{start, readings}`. `start` is the constructor pattern's KORE text,
+printed as `printKore` prints: the initializers' equations unfolded at the map binding `$PGM` to
+`inj{S,KItem}(P)` in strict mode, so the initializer application is never returned in its place,
+and each projection left applied (`project:S`) reduced by its one equation, so `<k>` holds
+`kseq(inj{S,KItem}(P), dotk)` and `<generatedCounter>` what the text's `initGeneratedCounterCell`
+equation states. `readings` lists the registry readings the start takes, each
+`{parameter, reading}` named exactly as the registry names it (`start-counter`,
+`initializer-value`), for a caller to record as they are. Where no start is built it throws a
+`KompiledStartError` whose `refusal.cause` names the cause: `program-text`, `definition`,
+`program`, `program-sort`, `missing` (with `names`), `unreduced`, or one per refusal of the
+initializers (`no-top-cell-initializer`, `other-top-cell-initializer`,
+`not-an-initializer-application`, `initializer-equations`, `initializer-condition`,
+`recursive-initializer`, `map-passed-whole`, `lookup-key`, `map-under-connective`,
+`sort-parameters`), with the symbol at fault where there is one.
+
 `entryExpectedEnds(entryDir)` reads the expected end that a catalogue entry's `entry.toml`
 states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
 `[ruling.kore.end]`, with `assignment` `null`, and where `[ruling.kore.default_end]` stands

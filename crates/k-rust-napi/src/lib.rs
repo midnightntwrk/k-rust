@@ -8,6 +8,7 @@ pub mod direct_answer;
 mod erratum_sentences;
 mod expected_ends;
 pub mod fuzz;
+mod kompiled_start;
 mod lexical_census;
 pub mod pattern_reading;
 mod ruling_status;
