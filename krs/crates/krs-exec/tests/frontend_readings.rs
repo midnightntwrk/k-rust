@@ -13,7 +13,10 @@
 //!
 //! A reading predicts, for the inputs of its point, the outcomes a consumer that takes it may give:
 //! a set of outcome vectors, one for a reading that fixes every outcome, several for one that leaves
-//! a choice open. A reading is told apart where one of its vectors is no other reading's.
+//! a choice open. A reading is told apart where one of its vectors is no other reading's: a parser
+//! whose outcomes are that vector implements this reading and no other. A reading all of whose
+//! vectors another reading admits is told apart by no input, and its test says so
+//! (`not_told_apart`) and covers nothing.
 //!
 //! All five entries are unsettled, and neither KCore's registry (`kcore/open-points.toml`) nor
 //! krust's pending rows hold a parameter for them: no reading is decided. So each test asserts what
@@ -25,10 +28,10 @@
 use k_rust::{
     builtin::embedded,
     definition::{Definition, ResolvedDefinition},
-    inner::{ParseError, ProgramParser, RuleError, resolve_rule_bubbles},
+    inner::{ParseError, ProgramParser, RuleError},
     kast::Sort,
     kompile::CompilationBackend,
-    outer::{LoadOptions, ResolvedSource, load_with_options},
+    outer::{LoadError, LoadOptions, LoadedDefinition, ResolvedSource, load_with_options},
 };
 
 /// What krs's frontend does at one input of a point.
@@ -50,8 +53,8 @@ use Outcome::{Halt, NoParse, Parses};
 enum Inputs {
     /// Programs at the program sort `Pgm`, parsed by the main module's program parser.
     Programs(&'static [&'static str]),
-    /// The text's rules, resolved in the rule view, then programs at `Pgm`.
-    RulesThenPrograms(&'static [&'static str]),
+    /// The text's rules, which the loader parses in the rule view: one outcome, the load's.
+    Rules,
 }
 
 /// A lexer point of the catalogue: its entry, text, inputs and readings.
@@ -66,8 +69,8 @@ struct Point {
     /// A program the frontend must parse whatever the readings, so that a halt is not a grammar
     /// that failed to build, or `None` where every program of the text writes the token.
     control: Option<&'static str>,
-    /// Each reading's name and its admissible outcome vectors, one outcome per input (for
-    /// `RulesThenPrograms`, the rules' outcome first), as the entry's `[[reading]]` answers state.
+    /// Each reading's name and its admissible outcome vectors, one outcome per input, as the
+    /// entry's `[[reading]]` answers state.
     readings: &'static [(&'static str, &'static [&'static [Outcome]])],
 }
 
@@ -76,7 +79,9 @@ struct Point {
 /// one-terminal: both parse.
 const T430: Point = Point {
     entry: "kk:t430-literal-two-prec",
-    text: include_str!("../../../semantics/kore/texts/t430-literal-two-prec/t430-literal-two-prec.k"),
+    text: include_str!(
+        "../../../semantics/kore/texts/t430-literal-two-prec/t430-literal-two-prec.k"
+    ),
     file: "t430-literal-two-prec.k",
     module: "T430-LITERAL-TWO-PREC",
     inputs: Inputs::Programs(&["foo(abc)", "bar(abc)"]),
@@ -150,24 +155,26 @@ const T434: Point = Point {
 /// `kk:t435-literal-rule-view`: `Kw ::= "abc" [token, prec(1)]` written in the rule
 /// `<k> kw(abc) => .K </k>`, where K's `#LowerId` at 2 matches it. literal-first: the rule parses;
 /// prec-order: the rule is a parse error at `abc`. Under both the program `kw(abc)` parses, no
-/// regex matching `abc` in the program view: the rule alone tells them apart.
+/// regex matching `abc` in the program view, so the rule alone tells them apart and is the one
+/// input.
 const T435: Point = Point {
     entry: "kk:t435-literal-rule-view",
-    text: include_str!("../../../semantics/kore/texts/t435-literal-rule-view/t435-literal-rule-view.k"),
+    text: include_str!(
+        "../../../semantics/kore/texts/t435-literal-rule-view/t435-literal-rule-view.k"
+    ),
     file: "t435-literal-rule-view.k",
     module: "T435-LITERAL-RULE-VIEW",
-    inputs: Inputs::RulesThenPrograms(&["kw(abc)"]),
-    // the program kw(abc), an input, is the outcome every reading shares
+    inputs: Inputs::Rules,
     control: None,
     readings: &[
-        ("literal-first", &[&[Parses, Parses]]),
-        ("prec-order", &[&[NoParse, Parses]]),
+        ("literal-first", &[&[Parses]]),
+        ("prec-order", &[&[NoParse]]),
     ],
 };
 
 /// The point's text loaded as krust loads a definition for the Rust backend, with the builtin
-/// prelude; its rules stay bubbles.
-fn load(point: &Point) -> Definition {
+/// prelude: the loader parses its configuration and its rules.
+fn load(point: &Point) -> Result<Definition, LoadError> {
     let mut resolver =
         |_: &str, path: &str| embedded(path).ok_or_else(|| format!("missing builtin {path}"));
     load_with_options(
@@ -179,8 +186,7 @@ fn load(point: &Point) -> Definition {
             ..CompilationBackend::Rust.load_options()
         },
     )
-    .unwrap_or_else(|error| panic!("{}: the text loads: {error}", point.entry))
-    .into_definition()
+    .map(LoadedDefinition::into_definition)
 }
 
 /// Whether `error` is the lexer's stop at `abc` that cites the point's entry.
@@ -191,22 +197,33 @@ fn halts_at_abc(point: &Point, error: &ParseError) -> bool {
 
 /// krs's outcomes at the point's inputs, in the order of [`Point::readings`]' vectors.
 fn krs_outcomes(point: &Point) -> Vec<Outcome> {
-    let definition = load(point);
-    let mut outcomes = Vec::new();
+    let loaded = load(point);
     let programs = match point.inputs {
         Inputs::Programs(programs) => programs,
-        Inputs::RulesThenPrograms(programs) => {
-            outcomes.push(match resolve_rule_bubbles(&definition) {
+        Inputs::Rules => {
+            return vec![match loaded {
                 Ok(_) => Parses,
-                Err(RuleError::LexingHalt(halt)) if halts_at_abc(point, &halt.error) => Halt,
-                Err(RuleError::LexingHalt(halt)) => {
-                    panic!("{}: a halt at another token or point: {}", point.entry, halt.error)
+                Err(LoadError::RuleParsing(RuleError::LexingHalt(halt)))
+                    if halts_at_abc(point, &halt.error) =>
+                {
+                    Halt
                 }
-                Err(_) => NoParse,
-            });
-            programs
+                Err(LoadError::RuleParsing(RuleError::LexingHalt(halt))) => {
+                    panic!(
+                        "{}: a halt at another token or point: {}",
+                        point.entry, halt.error
+                    )
+                }
+                Err(LoadError::RuleParsing(_)) => NoParse,
+                Err(error) => panic!(
+                    "{}: the text fails to load before its rules: {error}",
+                    point.entry
+                ),
+            }];
         }
     };
+    let definition =
+        loaded.unwrap_or_else(|error| panic!("{}: the text loads: {error}", point.entry));
     let resolved = ResolvedDefinition::resolve(&definition)
         .unwrap_or_else(|error| panic!("{}: the definition resolves: {error:?}", point.entry));
     let parser = ProgramParser::from_resolved(&resolved, point.module)
@@ -219,12 +236,16 @@ fn krs_outcomes(point: &Point) -> Vec<Outcome> {
             point.entry
         );
     }
+    let mut outcomes = Vec::new();
     for program in programs {
         outcomes.push(match parser.parse(&pgm, program) {
             Ok(_) => Parses,
             Err(error) if halts_at_abc(point, &error.error) => Halt,
             Err(error) if matches!(*error.error, ParseError::LexingHalt(_)) => {
-                panic!("{}: {program}: a halt at another token or point: {error}", point.entry)
+                panic!(
+                    "{}: {program}: a halt at another token or point: {error}",
+                    point.entry
+                )
             }
             Err(_) => NoParse,
         });
@@ -299,32 +320,76 @@ macro_rules! reading_tests {
 reading_tests! {
     "kk:t430-literal-two-prec#per-production" => t430_per_production(T430, "per-production");
     "kk:t430-literal-two-prec#one-terminal" => t430_one_terminal(T430, "one-terminal");
-    "kk:t431-literal-keyword-and-token#per-production-keyword" =>
-        t431_per_production_keyword(T431, "per-production-keyword");
-    "kk:t431-literal-keyword-and-token#per-production-token" =>
-        t431_per_production_token(T431, "per-production-token");
     "kk:t431-literal-keyword-and-token#one-terminal" => t431_one_terminal(T431, "one-terminal");
     "kk:t433-literal-own-prec-before-regex#literal-first" =>
         t433_literal_first(T433, "literal-first");
     "kk:t433-literal-own-prec-before-regex#prec-order" => t433_prec_order(T433, "prec-order");
-    "kk:t434-literal-equal-prec-regex#literal-first" => t434_literal_first(T434, "literal-first");
     "kk:t434-literal-equal-prec-regex#prec-order" => t434_prec_order(T434, "prec-order");
     "kk:t435-literal-rule-view#literal-first" => t435_literal_first(T435, "literal-first");
     "kk:t435-literal-rule-view#prec-order" => t435_prec_order(T435, "prec-order");
 }
 
-/// `kk:t431-literal-keyword-and-token#per-production-arbitrary` is not told apart by any input:
-/// a consumer that takes it lexes `abc` as the keyword or as `Foo`'s token, one of them, and so
-/// behaves at every program as one taking per-production-keyword or per-production-token does.
-/// Every outcome vector it admits is another reading's, so no parser test covers it, and the index
-/// holds no row for it. krs's outcomes are none of them.
+/// The test of a reading no input tells apart: every outcome vector it admits is admitted by the
+/// readings `by` too, so a parser whose outcomes are the reading's implements one of those as well,
+/// and no outcome would show that it takes this reading and not them. No parser test covers it,
+/// and the index holds no row for it. krs's outcomes, a halt, are not the reading's either.
+fn not_told_apart(point: &Point, reading: &str, by: &[&str]) {
+    assert!(
+        own_vectors(point, reading).is_empty(),
+        "{}#{reading}: an outcome of its own tells it apart",
+        point.entry
+    );
+    for vector in vectors(point, reading) {
+        assert!(
+            by.iter()
+                .any(|other| vectors(point, other).contains(vector)),
+            "{}#{reading}: {vector:?} is none of {by:?}'s",
+            point.entry
+        );
+    }
+    let krs = krs_outcomes(point);
+    assert!(krs.contains(&Halt), "{}: {krs:?}", point.entry);
+    assert!(!vectors(point, reading).contains(&krs.as_slice()));
+}
+
+/// `kk:t431-literal-keyword-and-token#per-production-arbitrary`: a consumer that takes it lexes
+/// `abc` as the keyword or as `Foo`'s token, one of them, so it behaves at every program as one
+/// taking per-production-keyword or per-production-token does.
 #[test]
-fn t431_per_production_arbitrary_is_not_told_apart_by_any_input() {
-    let reading = "per-production-arbitrary";
-    assert!(own_vectors(&T431, reading).is_empty());
-    let krs = krs_outcomes(&T431);
-    assert_eq!(krs, [Halt, Halt]);
-    assert!(!vectors(&T431, reading).contains(&krs.as_slice()));
+fn t431_per_production_arbitrary_is_not_told_apart() {
+    not_told_apart(
+        &T431,
+        "per-production-arbitrary",
+        &["per-production-keyword", "per-production-token"],
+    );
+}
+
+/// `kk:t431-literal-keyword-and-token#per-production-keyword`: its one outcome, `exp(abc)` parsing
+/// and `foo(abc)` not, is per-production-arbitrary's too, whose choice may be the keyword. It is
+/// told apart from per-production-token and one-terminal, not from per-production-arbitrary.
+#[test]
+fn t431_per_production_keyword_is_not_told_apart() {
+    not_told_apart(
+        &T431,
+        "per-production-keyword",
+        &["per-production-arbitrary"],
+    );
+}
+
+/// `kk:t431-literal-keyword-and-token#per-production-token`: as per-production-keyword, the
+/// converse outcome, which per-production-arbitrary admits too.
+#[test]
+fn t431_per_production_token_is_not_told_apart() {
+    not_told_apart(&T431, "per-production-token", &["per-production-arbitrary"]);
+}
+
+/// `kk:t434-literal-equal-prec-regex#literal-first`: its one outcome, `kw(abc)` parsing and
+/// `name(abc)` not, is prec-order's too, whose arbitrary choice between the two tokens of equal
+/// precedence may be `Kw`'s. prec-order is told apart from it (its outcome with `name(abc)`
+/// parsing is its own); literal-first is not told apart from prec-order.
+#[test]
+fn t434_literal_first_is_not_told_apart() {
+    not_told_apart(&T434, "literal-first", &["prec-order"]);
 }
 
 /// The vectors stated above have one outcome per input, and every point's readings are the
@@ -334,7 +399,7 @@ fn every_point_states_one_outcome_per_input_for_each_reading() {
     for point in [&T430, &T431, &T433, &T434, &T435] {
         let inputs = match point.inputs {
             Inputs::Programs(programs) => programs.len(),
-            Inputs::RulesThenPrograms(programs) => programs.len() + 1,
+            Inputs::Rules => 1,
         };
         for (name, vectors) in point.readings {
             assert!(!vectors.is_empty(), "{}#{name}", point.entry);

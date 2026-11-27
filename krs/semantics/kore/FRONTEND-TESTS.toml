@@ -10,9 +10,13 @@
 # that cover a reading. A row records no decision: whether the reading krs implements is the decided
 # one is the test's to state, from its entry and KCore's registry.
 #
-# kk:t431-literal-keyword-and-token#per-production-arbitrary has no row: every outcome it admits is
-# per-production-keyword's or per-production-token's, so no input tells it apart (the test
-# t431_per_production_arbitrary_is_not_told_apart_by_any_input states so).
+# A reading every outcome of which another reading admits too has no row: no input tells it apart,
+# and the test <reading>_is_not_told_apart there states so. These are
+# kk:t431-literal-keyword-and-token#per-production-arbitrary (its outcomes are
+# per-production-keyword's or per-production-token's), #per-production-keyword and
+# #per-production-token (each one's outcome is per-production-arbitrary's too), and
+# kk:t434-literal-equal-prec-regex#literal-first (its outcome is prec-order's too, an arbitrary
+# choice between two tokens of equal precedence).
 
 [[frontend]]
 reading = "kk:t430-literal-two-prec#per-production"
@@ -21,14 +25,6 @@ test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_per_production"
 [[frontend]]
 reading = "kk:t430-literal-two-prec#one-terminal"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_one_terminal"
-
-[[frontend]]
-reading = "kk:t431-literal-keyword-and-token#per-production-keyword"
-test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_keyword"
-
-[[frontend]]
-reading = "kk:t431-literal-keyword-and-token#per-production-token"
-test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_token"
 
 [[frontend]]
 reading = "kk:t431-literal-keyword-and-token#one-terminal"
@@ -41,10 +37,6 @@ test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_literal_first"
 [[frontend]]
 reading = "kk:t433-literal-own-prec-before-regex#prec-order"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_prec_order"
-
-[[frontend]]
-reading = "kk:t434-literal-equal-prec-regex#literal-first"
-test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_literal_first"
 
 [[frontend]]
 reading = "kk:t434-literal-equal-prec-regex#prec-order"
