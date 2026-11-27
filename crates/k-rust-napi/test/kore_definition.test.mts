@@ -17,6 +17,9 @@ const {
   collectionHooks,
   decodeKoreLabel,
   entryExpectedEnds,
+  hookParts,
+  hookPartsAll,
+  koreLexicalCensus,
   koreSentenceAttributeString,
   koreSentencesEqual,
   orderConnectiveOperands,
@@ -280,5 +283,44 @@ test('a catalogue entry gives its strict end and, beside an open one, its defaul
   assert.deepEqual(entryExpectedEnds(entry('texts/t420-priority-numerals')), [
     { assignment: null, kind: 'finals', ids: [], finals: 1 },
   ])
+  // A refused end names the entry that rules the text invalid.
+  assert.deepEqual(entryExpectedEnds(entry('texts/t412-ill-sorted-application')), [
+    { assignment: null, kind: 'refused', ids: ['kk:t412-ill-sorted-application'], finals: 0 },
+  ])
   assert.throws(() => entryExpectedEnds(entry('cases/no-such-entry')), /no-such-entry/)
+})
+
+test('a hook string splits into the namespace and name krust dispatches by', () => {
+  assert.deepEqual(hookParts('INT.add'), { namespace: 'INT', name: 'add', dispatched: true })
+  assert.deepEqual(hookParts('SET.set2list'), { namespace: 'SET', name: 'set2list', dispatched: true })
+  assert.deepEqual(hookParts('STRING.token2string'), { namespace: 'STRING', name: 'token2string', dispatched: true })
+  // A family krust names whose hook the dispatch refuses by name, beside one of it the dispatch
+  // evaluates: only `dispatched` differs.
+  assert.deepEqual(hookParts('IO.system'), { namespace: 'IO', name: 'system', dispatched: false })
+  assert.deepEqual(hookParts('IO.getc'), { namespace: 'IO', name: 'getc', dispatched: true })
+  // A sort's hook names its family, and the dispatch has no builtin at it; contrast INT.add.
+  assert.deepEqual(hookParts('INT.Int'), { namespace: 'INT', name: 'Int', dispatched: false })
+  // No namespace krust names: no `.`, or one the dispatch and the frontend both leave unnamed.
+  // Contrast: the same name under a namespace krust names has parts.
+  assert.equal(hookParts('add'), null)
+  assert.equal(hookParts('FOO.add'), null)
+  assert.notEqual(hookParts('INT.add'), null)
+  assert.deepEqual(hookPartsAll(['INT.add', 'FOO.add']), [
+    { hook: 'INT.add', namespace: 'INT', name: 'add', dispatched: true },
+    { hook: 'FOO.add', unknown: true },
+  ])
+})
+
+test('the lexical census counts escapes and comments as written', () => {
+  // The fixture writes one block comment, one line comment, and one `\n` escape in a label.
+  const census = koreLexicalCensus(fixture('k-rust-kore/tests/fixtures/sentence-spans.kore'))
+  assert.equal(census.lineComments, 1)
+  assert.equal(census.blockComments, 1)
+  assert.equal(census.escapes['\\n'], 1)
+  assert.deepEqual(Object.keys(census.escapes).sort(), ['\\"', '\\U', '\\\\', '\\f', '\\n', '\\r', '\\t', '\\u', '\\x'].sort())
+  assert.equal(Object.values(census.escapes).reduce((a, b) => a + b, 0), 1)
+  // Parsing decodes the escape and drops the comments, which the census still sees: contrast a
+  // fixture with neither.
+  const none = koreLexicalCensus(fixture('k-rust-kore/tests/fixtures/query-cells.kore'))
+  assert.equal(none.lineComments + none.blockComments, 0)
 })

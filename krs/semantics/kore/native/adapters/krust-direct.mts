@@ -1,0 +1,175 @@
+// krust-direct: the leg "krust, run directly" of the native flow (GOAL-DAG L3): a native case's
+// KORE text read by krust's own KORE parser and backend, with no kore.k in between, and its answer
+// written in kore.k's vocabulary so that kink compares it with every other leg.
+//
+//   bun adapters/krust-direct.mts      (kink runs it in native/, one request on stdin)
+//
+// kink-implementation/6, `given = "inputs"`: the request's `inputs` are DEF (the KORE text), PGM
+// (the start pattern) and MODULE (the name of the module whose theory is read), each
+// `{"$text": ..}`. The adapter hands the three texts to the binding's krustDirectAnswerNative
+// (crates/k-rust-napi/src/direct_answer.rs, over k_rust::direct_answer): krust parses the text,
+// checks its validity, loads the module, and runs a strict `final` search from the start, bounded
+// at DEPTH steps of a path and BREADTH states of its frontier, with the backend's default solver
+// budget (Z3 resource units, never the clock): every budget is counted in steps or states, so a
+// run that spends one answers `exhausted` the same way on every host.
+// Every refusal of krust's is answered by k-rust's refusal-reason table (k_rust::direct_answer,
+// `Reason`), never here:
+//   finals F1..Fn        {"end": "final", "cells": {"answer": done(SetItem(F1) .. SetItem(Fn))}},
+//                        the finals read into kore.k's grammar by finals-answer.mts;
+//   refused(Id)          {"end": "rejected", "refused": {"end": "answerRefused", "reason": Id}},
+//                        Id the catalogue entry that rules the text invalid;
+//   unsupported(T)       {"end": "rejected", "refused": {"end": "answerUnsupported", "reason": T}},
+//                        T a ticket: a refusal of krust's that no entry rules, a strict stop
+//                        (krust answers no open(S) yet), or a mark the run carries;
+//   exhausted            {"end": "exhausted", "reason": ..}, krust's depth or breadth budget spent.
+// A refused or unsupported answer carries krust's diagnostic as `message`, which kink never
+// compares. Each reason is the K String token the binding builds, as K text.
+//
+// Readings (kink-implementation/6; k-rust-a8's ruling: every answer carries `readings`, beside
+// `end`, `cells` and `refused`, never inside the answer cell): the full ids
+// (`kk:t<n>-<name>#<reading>`) of the readings of open parameters the run used, sorted, each once,
+// as krust's record gives them (k_rust::direct_answer::reading_ids). A strict run uses none, so
+// the list is empty here, and `unavailable`, where nothing ran, states `[]`. A record from the
+// binding without the list is refused (exit 1).
+//
+// A request of another protocol, /5 among them, is refused as reference-k-kore-k.mts refuses one:
+// exit 2, naming the protocol, with no answer. A /5 answer has no `readings`, so none is given.
+//
+// A run that gives no answer (a stop of the host, a defect of krust, a final kore.k's grammar does
+// not read) exits 1 with its reason on stderr, which kink reports as a failed run; a malformed
+// request exits 2.
+//
+// Not set up on this host, answered {"end": "unavailable"}: KORE_K_BINDING (the binding's
+// k-rust.linux-x64-gnu.node) or KORE_K_KRUST_DEFINITION (`krust kcompile kore.k --main-module
+// KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -o DIR`) unset or unreadable, or a binding
+// without krustDirectAnswerNative.
+//
+// No KORE or K is read, composed or compared here as text: the binding reads, builds and prints
+// every term, and the adapter routes its answers.
+
+import { createRequire } from "node:module";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { doneAnswer, type FinalsBinding, type KoreKDefinition, type ObjectDefinition } from "./finals-answer.mts";
+
+// krust's own budget: the step bound, the same number as FLOW.toml's [budget] max_depth for
+// kore.k's run, and the states of the search's frontier.
+const DEPTH = 100000;
+const BREADTH = 1000;
+const PROTOCOL = "kink-implementation/6";
+const VARIABLES = ["DEF", "PGM", "MODULE"] as const;
+
+interface Binding extends FinalsBinding {
+  krustDirectAnswerNative?(
+    definitionKore: string,
+    moduleName: string,
+    startKore: string,
+    maxDepth: number,
+    maxBreadth: number,
+    readingMode?: string,
+  ): string;
+  openRunnableDefinitionNative(directory: string): KoreKDefinition;
+  parseKoreDefinitionNative(source: string): ObjectDefinition;
+}
+
+// k_rust::direct_answer::RecordDocument.
+type Reason = { value: string; kast: string; text: string };
+type Answer = { readings: string[] } & (
+  | { answer: "finals"; finals: string[] }
+  | { answer: "refused" | "unsupported"; reason: Reason; cause: string }
+  | { answer: "exhausted"; cause: string }
+);
+
+class Unavailable extends Error {}
+class Failure extends Error {
+  constructor(readonly code: number, message: string) {
+    super(message);
+  }
+}
+
+function fail(code: number, message: string): never {
+  throw new Failure(code, message);
+}
+
+function readRequest(stdin: string): Map<string, string> {
+  let request: { protocol?: unknown; inputs?: Record<string, { $text?: unknown }> };
+  try {
+    request = JSON.parse(stdin);
+  } catch (e) {
+    fail(2, `the request is no JSON: ${e}`);
+  }
+  if (request.protocol !== PROTOCOL) fail(2, `the request's protocol is ${JSON.stringify(request.protocol)}`);
+  const inputs = new Map<string, string>();
+  for (const name of VARIABLES) {
+    const text = request.inputs?.[name]?.$text;
+    if (typeof text !== "string") fail(2, `the request has no text input ${name}`);
+    inputs.set(name, text);
+  }
+  return inputs;
+}
+
+function setup(): { binding: Binding; krust: string } {
+  const bindingPath = process.env.KORE_K_BINDING;
+  const krust = process.env.KORE_K_KRUST_DEFINITION;
+  if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("KORE_K_BINDING does not name the binding's .node file");
+  if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) {
+    throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
+  }
+  const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
+  if (typeof binding.krustDirectAnswerNative !== "function") {
+    throw new Unavailable(`the binding ${bindingPath} has no krustDirectAnswerNative`);
+  }
+  return { binding, krust };
+}
+
+function respond(stdin: string): unknown {
+  const inputs = readRequest(stdin);
+  let s: { binding: Binding; krust: string };
+  try {
+    s = setup();
+  } catch (e) {
+    if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
+    throw e;
+  }
+  let answer: Answer;
+  try {
+    const json = s.binding.krustDirectAnswerNative!(inputs.get("DEF")!, inputs.get("MODULE")!, inputs.get("PGM")!, DEPTH, BREADTH, "strict");
+    answer = JSON.parse(json) as Answer;
+  } catch (e) {
+    fail(1, `krust gives no answer: ${e instanceof Error ? e.message : e}`);
+  }
+  if (!Array.isArray(answer.readings) || !answer.readings.every((id) => typeof id === "string")) {
+    fail(1, "krust's record states no readings list");
+  }
+  const readings = answer.readings;
+  if ((answer.answer === "refused" || answer.answer === "unsupported") && typeof answer.reason?.text !== "string") {
+    fail(1, `krust's ${answer.answer} record names no reason`);
+  }
+  switch (answer.answer) {
+    case "finals": {
+      const koreK = s.binding.openRunnableDefinitionNative(s.krust);
+      let done;
+      try {
+        const object = s.binding.parseKoreDefinitionNative(inputs.get("DEF")!);
+        done = doneAnswer(s.binding, koreK, object, answer.finals.map((json) => ({ json })));
+      } catch (e) {
+        fail(1, e instanceof Error ? e.message : String(e));
+      }
+      return { end: "final", cells: { answer: done.text }, readings };
+    }
+    case "refused":
+      return { end: "rejected", message: answer.cause, refused: { end: "answerRefused", reason: answer.reason.text }, readings };
+    case "unsupported":
+      return { end: "rejected", message: answer.cause, refused: { end: "answerUnsupported", reason: answer.reason.text }, readings };
+    case "exhausted":
+      return { end: "exhausted", reason: answer.cause, readings };
+  }
+}
+
+try {
+  process.stdout.write(JSON.stringify(respond(fs.readFileSync(0, "utf8"))) + "\n");
+} catch (e) {
+  if (!(e instanceof Failure)) throw e;
+  process.stderr.write(`krust-direct: ${e.message}\n`);
+  process.exitCode = e.code;
+}
