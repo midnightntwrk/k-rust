@@ -1827,8 +1827,26 @@ impl<'a> Matcher<'a> {
             self.enqueue(pattern, right.clone());
             return Ok(());
         }
-        if let Some((pattern, subject)) = self.resolve_overloads(&pattern, &subject) {
-            self.enqueue(pattern, subject);
+        if let Some((lifted_pattern, lifted_subject)) = self.resolve_overloads(&pattern, &subject) {
+            // The lift is the overload equations' own statement, so a match of the lifted pair is
+            // one in every reading. Its refutation separates two productions of the family at the
+            // arguments the subject reduces to, which the more specific side does not cover
+            // (kk:t407-overload-uncovered): it is made only where the family's reading separates
+            // them, and the pair is left undecided elsewhere. Past a tentative decomposition a
+            // refutation refutes nothing ([`Matcher::tentative_arguments`]), so no answer rests
+            // on the separation and the reading is not consulted.
+            if let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
+                && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
+            {
+                return if !self.tentative_arguments
+                    && crate::open_point::separates_overload_family(meet_closed)
+                {
+                    Err(reason)
+                } else {
+                    self.defer(pattern, subject)
+                };
+            }
+            self.enqueue(lifted_pattern, lifted_subject);
             return Ok(());
         }
         if let TermKind::Variable(variable) = pattern.kind() {
@@ -2051,6 +2069,12 @@ impl<'a> Matcher<'a> {
             }
             (_, _) if self.can_narrow_overload(&pattern, &subject) => self.defer(pattern, subject),
             _ => match policy {
+                // Separating an application of an overloaded production from another root is
+                // `overload-equal`'s distinctness at uncovered arguments
+                // (kk:t407-overload-uncovered), made only where the family's reading separates them.
+                RootPolicy::Refute(_) if !self.separates_overloaded_roots(&pattern, &subject) => {
+                    self.defer(pattern, subject)
+                }
                 RootPolicy::Refute(clash) => Err(FailReason::DifferentSymbols(
                     clash.between(pattern, subject),
                 )),
@@ -2562,6 +2586,42 @@ impl<'a> Matcher<'a> {
             self.normal_forms.given.overload_lift(lifted.clone());
         }
         Some((pattern, subject))
+    }
+
+    /// [`crate::open_point::separates_overloaded`] for a pair this matcher meets: past a
+    /// tentative decomposition a refutation refutes nothing ([`Matcher::tentative_arguments`]),
+    /// so no answer rests on separating an overloaded production there, and the reading is not
+    /// consulted: the pair is left undecided, and nothing is recorded or stopped at.
+    fn separates_overloaded_roots(&self, left: &Term, right: &Term) -> bool {
+        match ruled_overload_family(&[left, right]) {
+            None => true,
+            Some(_) if self.tentative_arguments => false,
+            Some(meet_closed) => crate::open_point::separates_overload_family(meet_closed),
+        }
+    }
+
+    /// The refutation of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with
+    /// this matcher's mode and evidence and none of its bindings; `None` where it matches, is
+    /// undecided, or fails only past a tentative decomposition. A refutation the lifted pair meets
+    /// once the other pairs' bindings apply is not this one.
+    fn refutes_lifted(&self, pattern: &Term, subject: &Term) -> Option<FailReason> {
+        let mut nested = Matcher::new(
+            self.mode,
+            self.sorts,
+            self.definition,
+            [(pattern.clone(), subject.clone())],
+        );
+        nested.normal_forms.settled = self.normal_forms.settled;
+        nested
+            .normal_forms
+            .given
+            .0
+            .clone_from(&self.normal_forms.given.0);
+        nested.unread_frames = self.unread_frames;
+        match nested.run() {
+            Err(reason) if !nested.tentative_arguments => Some(reason),
+            Err(_) | Ok(()) => None,
+        }
     }
 
     /// Whether some production of the overload family of `pattern`'s head may build a value of
@@ -4168,6 +4228,11 @@ fn is_collection(kind: &TermKind) -> bool {
         kind,
         TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }
     )
+}
+
+/// [`crate::open_point::ruled_overload_family`], the one structural test of the row's scope.
+fn ruled_overload_family(terms: &[&Term]) -> Option<bool> {
+    crate::open_point::ruled_overload_family(terms)
 }
 
 fn is_overload_head(definition: Option<&BackendDefinition>, kind: &TermKind) -> bool {

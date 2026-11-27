@@ -208,6 +208,17 @@ parameter = "priority-not-a-numeral"
 reading = "kk:t409-priority-not-numeral#unstated"
 labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends", "KORE-NATIVE.t409-unstated-rule"]
 
+# SETVARSLICE (kore.k section 2a): a rewrite axiom with a free set variable is a rule of the step,
+# an instance at some valuation, set variables included; where the set variable only passes beside
+# the left side, \and(P, @X) => R, that is the rule P => R (setVarRules). Other places answer
+# KK-SETVAR-RHS or KK-SETVAR-LHS. Alternative: outside-step, t411-outside-step-taken (killed by
+# native/controls/c187-setvar-rule and c400-setvar-lhs-guard). Controls: c187, c400, c401.
+[[default]]
+entry = "kk:t411-rewrite-free-set-variable"
+parameter = "rewrite-free-set-variable"
+reading = "kk:t411-rewrite-free-set-variable#model-condition"
+labels = ["KORE-NATIVE.t411-model-condition"]
+
 # kore.k section 11, STRSLICE, chrDom and ordDom. Alternatives: some-value, t174-some-value-taken;
 # rest, t174-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
 [[default]]
@@ -242,3 +253,40 @@ entry = "kk:t356-list-off-range"
 parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
 labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]
+
+# TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
+# with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
+# string. Alternatives: unconstrained, t440-unconstrained-taken (c360-tokslice-hookless-value,
+# c361-tokslice-hookless-apart, c362-tokslice-token-hooks); distinct-texts,
+# t440-distinct-texts-taken (c360, c362); every-string-one-element,
+# t440-every-string-one-element-taken (c361).
+[[default]]
+entry = "kk:t440-hookless-token-dv"
+parameter = "hookless-token-literal"
+reading = "kk:t440-hookless-token-dv#distinct-elements"
+labels = ["KORE-NATIVE.t440-distinct-elements"]
+
+# NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at an empty
+# collection have no value. Alternative rest: t206-rest-taken (c421-nd-t206-choice-empty);
+# empty-some-value's mutant (the unnamed application as the value) is owed: choiceOf does not hold
+# the application, so its edit is not in place yet (NDHOOKS increment 2).
+[[default]]
+entry = "kk:t206-collection-order-choice"
+parameter = "collection-order-and-choice"
+reading = "kk:t206-collection-order-choice#empty-no-value"
+labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
+
+# NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at two or more
+# members give the least member (key) under the total order on KItem kore.k names, ../SCHEMA.md
+# 2.3's order of patterns (patOrder, section 13) on named values (\dv literals of Int, Bool and
+# String, constructor terms of named values at an unhooked sort); a member that is no named value
+# answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); the
+# greatest member under the same order, t451-choice-greatest-taken (c422, c423, c424). least-first
+# and greatest-first fix integer members only, which reach choice under an injection, not read yet;
+# values-per-key and values-once bear on MAP.values alone, not read yet (increment 2). Set2List,
+# keys_list and values are not computed yet, so this row's labels cover choice only.
+[[default]]
+entry = "kk:t451-collection-member-order"
+parameter = "collection-member-order"
+reading = "kk:t451-collection-member-order#value-order"
+labels = ["KORE-NATIVE.t451-choice-value-order"]
