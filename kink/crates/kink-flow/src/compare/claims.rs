@@ -1855,6 +1855,48 @@ mod tests {
     use k_rust::kore::ast::Pattern;
     use serde_json::{Value, json};
 
+    /// The specification stands beside the classes where the definition's run gives no end:
+    /// `no-end` for a class with none, whatever its cause (here `unknown`, the class of a run
+    /// stopped at an open point, which no default-mode run is since k-rust's DECIDE4; kink-flow
+    /// `tests/claims.rs`, `a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one`)
+    /// and for a run cut by its bounds (`comparable-prefix`), and `no-answer` where the clock
+    /// stopped the run on this host, whatever the class.
+    #[test]
+    fn a_definition_with_no_end_or_no_answer_stands_beside_the_classes() {
+        use super::{Acceptance, Definition, Specification, Standing, specification_standing};
+        let judge = |_: &ImplementationSection, _: &Stated, _: Option<&Value>| Ok(Value::Null);
+        let unknown = Definition::None {
+            class: "unknown".to_owned(),
+            cause: Some(
+                "a path did not end; 1 leaf stopped at a step depending on bytes-negative-start, \
+                 taking no reading of it"
+                    .to_owned(),
+            ),
+        };
+        let standing = |definition: &Definition, baseline_stopped: bool| {
+            let specification = Specification {
+                definition,
+                acceptance: &Acceptance::Accepted,
+                baseline_stopped,
+                summaries: &[],
+                judge: &judge,
+            };
+            match specification_standing(&specification, &[], false) {
+                Standing::Beside(reason, detail) => json!([reason, detail]),
+                Standing::Value(reading) => json!(["value", reading.value]),
+            }
+        };
+        assert_eq!(
+            standing(&unknown, false),
+            json!([
+                "no-end",
+                "the definition's run of the program is `unknown`: it has no end"
+            ])
+        );
+        assert_eq!(standing(&Definition::Prefix, false)[0], "no-end");
+        assert_eq!(standing(&unknown, true)[0], "no-answer");
+    }
+
     /// The specification refuses at an end where the definition gives several refusals
     /// (`several-ends`): it stands beside the classes (`several-ends`), never with the first
     /// refusal's value; where every one of them is at an `incomplete` end, it is `incomplete`.
