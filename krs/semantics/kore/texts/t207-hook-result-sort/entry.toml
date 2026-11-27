@@ -137,7 +137,7 @@ quote = '''  axiom{R} \equals{SortXCellSet{}, R} (Lbl'Unds'XCellSet'Unds'{}(K:So
 
 [[note]]
 implementation = "kcore"
-text = "KCore's census of the kompiled catalogue texts (kcollcensus, branch q-collcensus at main 05d56fe1a; /artifacts/kcore-jobs/census-results/t207-collections.json) finds collection sorts of a text's own in seven of the 157 texts it reads: the cell collections of t231, t260 and t261 (SET.concat, with idem) and of t39, c35 and c36 (MAP.concat), and t340's MyList (LIST.List, at the library's element sort). KCore's reader tells the cell collections apart by the cell tree (cellPairs), a test over the written cell declarations as kk:t405-hook-attribute [ruling.kore] (5) is. 32 texts it refuses are not seen. Evidence of reach only."
+text = "KCore's census of the kompiled catalogue texts (kcollcensus, branch q-collcensus at main 05d56fe1a; its result file t207-collections.json, kept with KCore's census results) finds collection sorts of a text's own in seven of the 157 texts it reads: the cell collections of t231, t260 and t261 (SET.concat, with idem) and of t39, c35 and c36 (MAP.concat), and t340's MyList (LIST.List, at the library's element sort). KCore's reader tells the cell collections apart by the cell tree (cellPairs), a test over the written cell declarations as kk:t405-hook-attribute [ruling.kore] (5) is. 32 texts it refuses are not seen. Evidence of reach only."
 
 [[note]]
 implementation = "krust"
