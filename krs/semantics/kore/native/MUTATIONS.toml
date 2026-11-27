@@ -391,6 +391,30 @@ misunderstanding = "an axiom of kk:t409-priority-not-numeral's form leaves the c
   find = "rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2"
   replace = "rule badBears(Rs) => anyNum(Rs, badNum)"
 
+[[mutation]]
+id = "t409-unread-is-50-taken"
+misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at an equation axiom: a priority attribute that states no natural number indicates no priority, and the equation has 50, or 200 where owise{}() stands (against the registry's decided default unstated, parameter priority-not-a-numeral: the equation has a natural number no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated], whose classes of numbers become unread-is-50's one number. native/controls/c21-t409-equation kills it (e (priority{}(\"-1\")) f(a) = b beside e' (50) f(a) = c: the default's classes end {b}, no model and {c}, the end conditioned on e's number, the interim unsupported KK-EQ-SILENT; taken, e and e' tie at a with two values, no model by no settled entry, unsupported KK-EQ-NO-MODEL). It is ROWS3KK's eq-t409-unread-is-50-taken (kdinteg), written here against the labelled rule"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List)'''
+  replace = '''
+rule [t409-unstated]: numReadings(eqn(_, _, _, _, _, As), _, _)
+    => ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi)'''
+
+[[mutation]]
+id = "t409-as-integer-taken"
+misunderstanding = "kk:t409-priority-not-numeral's reading as-integer is taken at an equation axiom: a priority attribute whose argument is a sign and digits gives the equation that integer, below 0 for a minus sign (against the registry's decided default unstated, parameter priority-not-a-numeral: a rank is a natural number, and the equation has one no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated]: as-integer's integer alone where the argument states one (asIntOf), unstated's classes elsewhere, a form that is no integer being open under as-integer too. native/controls/c21-t409-equation kills it (the default: the interim unsupported KK-EQ-SILENT; taken, e has -1, below e''s 50, f(a) = b and d steps to b, the end {b}). It is ROWS3KK's eq-t409-as-integer-taken (kdinteg), written here against the labelled rule"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List)'''
+  replace = '''
+rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => #if asIntOf(As) =/=K .List #then asIntOf(As) #else allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List) #fi'''
+
 # --- equations (KORE-K-EQUATIONS) ----------------------------------------------------------------
 
 [[mutation]]

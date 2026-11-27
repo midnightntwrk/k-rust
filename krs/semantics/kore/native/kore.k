@@ -2427,7 +2427,10 @@ module KORE-NATIVE
   // there would be conditioned on which element it is, and waits on the normal form of a
   // conditioned pattern. Never open: no unsettled entry's readings part it. It is also the answer
   // at kk:t13-fn-no-equation's point under its decided default rest (rule [t13-rest], section 7),
-  // where the end is conditioned on whether the application has a value and which.
+  // where the end is conditioned on whether the application has a value and which; and, since
+  // KDROWS3, at kk:t409-priority-not-numeral's point on an equation under its decided default
+  // unstated, where the classes of the equation's number end differently (rule
+  // [t409-unstated-ends], section 8), the end conditioned on the number each interpretation fixes.
   syntax Answer ::= silentAnswer() [function, total, symbol(silentAnswer)]
   rule silentAnswer() => unsupported(ticketSilent())
 
@@ -3370,12 +3373,24 @@ module KORE-NATIVE
   // reads an equation's number only through its order against the numbers of f's other equation
   // axioms (the walk, section 7; kk:t12-eq-priority-owise [ruling.kore]: only f's own equations
   // restrict), so one number of each class of that order stands for the class. The one open form
-  // is t409's (numOpen; t410's and t425's take their decided defaults, eqDecidedNum, section 6): unstated gives
-  // every natural number, so every class: below the least sibling number q1 (q1 - 1, where q1 is
+  // is t409's (numOpen; t410's and t425's take their decided defaults, eqDecidedNum, section 6).
+  //
+  // kk:t409-priority-not-numeral's decided default (KDROWS3; k-rust-a8's ruling (A), 2026-11-27:
+  // the no-hypothesis run is the decision): parameter priority-not-a-numeral, reading
+  // kk:t409-priority-not-numeral#unstated. An attribute indicating a priority that states no
+  // natural number gives its axiom a number no sentence names, and each interpretation fixes one;
+  // a rank is a natural number (kk:t02-step-successors [ruling.kore] (1)). So the numbers the
+  // equation may have are every natural number, and one of each class of the order against f's
+  // other numbers stands for the class: below the least sibling number q1 (q1 - 1, where q1 is
   // above 0), each sibling number, one between two that leave a gap, and one above the largest;
-  // with unread-is-50's number (50, or 200 where owise{}() stands, kk:t409 [ruling.kore]) and
-  // as-integer's integer where the argument is a signed numeral (which may lie below 0, a class no
-  // natural number holds).
+  // and 0, the least natural number, which is of the first class or q1 itself, so that an equation
+  // with no sibling still has one number to run at. These are interpretations of one reading, not
+  // readings: their ends combine as unstatedEnds does (rule [t409-unstated-ends], below), never as
+  // the readings of an open point. Computed in every run, the strict run included; no hypothesis
+  // of t409 is read. The alternatives are edits of this rule: unread-is-50 (50, or 200 where
+  // owise{}() stands; t409-unread-is-50-taken) and as-integer (the signed integer the argument
+  // states, which may lie below 0, where it states one; t409-as-integer-taken, which asIntOf
+  // serves, read by no rule of kore.k as written).
   syntax List ::= numReadings(EqAx, List, Map)  [function, total, symbol(numReadings)]
                 | addInt(List, Int)             [function, total, symbol(addInt)]
                 | siblingNums(EqAx, List, Map)  [function, total, symbol(siblingNums)]
@@ -3386,9 +3401,8 @@ module KORE-NATIVE
                 | asIntOf(List)                 [function, total, symbol(asIntOf)]
                 | signedInt(String)             [function, total, symbol(signedInt)] | signedIntOf(String, String) [function, total, symbol(signedIntOf)]
                 | allInts(List, List)           [function, total, symbol(allInts)]
-  rule numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
-    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
-               ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)
+  rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List)
   rule addInt(Acc, I) => #if I in Acc #then Acc #else Acc ListItem(I) #fi
   rule allInts(.List, Acc) => Acc
   rule allInts(ListItem(I:Int) L, Acc) => allInts(L, addInt(Acc, I))
@@ -3462,7 +3476,36 @@ module KORE-NATIVE
   rule stopAnswerOf(evStop(unsupported(T))) => unsupported(T)
   rule stopAnswerOf(evStop(openAt(_))) => partialAnswer()
   rule stopAnswerOf(_) => unsupported(ticketEndsUndecided()) [owise]
-  rule endsOf(Fa, Pm, Es) => endsBy(Fa, Pm, Es, anyStopEnd(Es), openEnds(Es))
+  rule endsOf(Fa, Pm, Es) => endsBy(Fa, Pm, Es, anyStopEnd(Es), openEnds(Es)) [owise]
+  // kk:t409-priority-not-numeral's decided default, parameter priority-not-a-numeral, reading
+  // kk:t409-priority-not-numeral#unstated (KDROWS3; numReadings's rule [t409-unstated], above):
+  // the ends of the classes of numbers are the ends of interpretations of one reading, so they
+  // combine as one theory's ends do, never as an open point's. A class under which the run reaches
+  // no model holds no model of the text, so the text's models are those of the other classes, and
+  // its end is theirs: where they all end alike, that end; where two differ, the end is conditioned
+  // on the number each interpretation fixes, and a conditioned pattern's normal form is not ruled
+  // (../SCHEMA.md 2.3, "The patterns"), so the answer is silentAnswer's, the interim of a
+  // conditioned end (as at kk:t13-fn-no-equation's rest, rule [t13-rest]); where every class
+  // reaches no model, no model, kept as endsBy keeps it (NOMODEL). A class whose end is no end
+  // gives its ticket, as endsBy gives it. Before KDROWS3 the fork's readings were unstated's
+  // classes with unread-is-50's and as-integer's numbers, and where two ended differently the
+  // answer was open(kk:t409-priority-not-numeral).
+  rule [t409-unstated-ends]: endsOf(Fa, pNum(I, Id), Es) => unstatedEnds(Fa, pNum(I, Id), Es, modelEnds(Es))
+    requires Id ==String priorityNotNumeral()
+  syntax List ::= modelEnds(List) [function, total, symbol(modelEnds)]
+  rule modelEnds(.List) => .List
+  rule modelEnds(ListItem(E:RunEnd) L) => #if isNoModelEnd(E) #then modelEnds(L) #else ListItem(E) modelEnds(L) #fi
+  rule modelEnds(ListItem(_) L) => modelEnds(L) [owise]
+  syntax RunEnd ::= unstatedEnds(Facts, Param, List, List) [function, total, symbol(unstatedEnds)]
+                  | unstatedBy(List, Cmp)                  [function, total, symbol(unstatedBy)]
+  rule unstatedEnds(Fa, Pm, Es, .List) => endsBy(Fa, Pm, Es, anyStopEnd(Es), openEnds(Es))
+  rule unstatedEnds(Fa, Pm, Es, Ms) => endsBy(Fa, Pm, Es, true, openEnds(Es)) requires Ms =/=K .List andBool anyStopEnd(Ms)
+  rule unstatedEnds(Fa, _, _, Ms) => unstatedBy(Ms, allSame(Fa, Ms))
+    requires Ms =/=K .List andBool notBool anyStopEnd(Ms) andBool openEnds(Ms) ==Int 0
+  rule unstatedEnds(_, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
+  rule unstatedBy(ListItem(E:RunEnd) _, cmpSame) => E
+  rule unstatedBy(_, cmpDiffer) => stopEnd(silentAnswer())
+  rule unstatedBy(_, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
   syntax RunEnd ::= endsBy(Facts, Param, List, Bool, Int) [function, total, symbol(endsBy)]
   rule endsBy(_, _, Es, true, _) => stopEnd(stopAnswerOf(stopsOf(Es)))
   rule endsBy(_, _, _, false, N) => stopEnd(unsupported(ticketEndsUndecided())) requires N >=Int 2
