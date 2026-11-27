@@ -141,7 +141,7 @@ fn every_mutation_status_gives_one_exit_status() {
 
 /// A mutant refused for consistency is `not-admitted` under either reason, but only a pair shown
 /// to differ (`inconsistent-mutant`) is the author's error, 2; a pair k-rust's check could not
-/// decide (`consistency-open`) is a limit of the check, not shown to be the author's error, so
+/// decide (`consistency-open`) is not shown to be the author's error, so
 /// the mutation has no answer, 3, as a `timeout` has none. A mutation waiver of either row is the author's error, 2: a mutant kink
 /// did not admit has no verdict to waive.
 #[test]
