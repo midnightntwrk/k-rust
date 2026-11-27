@@ -1,0 +1,650 @@
+# RETIRE phase 1: inventory of the retired encoded flow (a8's ruling, graph v83).
+#
+# The retired set is README.md's top note, line 11: the encoded kore.k, tools/*.py, kore.pgm,
+# symbols.json, case.toml, and the verdict records kink.lock, kill-matrix.json, MUTATIONS.toml,
+# FLOW.toml, COVERAGE.toml of this directory (not native/). The trigger is lines 17-21: (1) every
+# case with a kore.pgm is carried by a native program or control, or listed as dropped; (2) every
+# citation of the retired records or tools from outside them has a native counterpart or a dated
+# amendment. Then one lane deletes the set and the Python allowlist shrinks by that deletion.
+#
+# Method (2026-11-27, branch pyport at ee04dd7d24 = main plus an unlanded tools/killmatrix.ts):
+# `git grep -l -F` of each retired name, bare and path-qualified, over the whole tree; then each
+# hit's context read: scripts and prose docs by line, K, KORE and catalogue TOML with the Read tool
+# only. Where a catalogue TOML file was located but its context not read, `context` says so.
+# Line numbers are of this tree. No gate was run.
+#
+# `status` of a citer:
+#   homonym             names a different file of the same name (native/kore.k, native/FLOW.toml,
+#                       kink's own kink.lock, KCore's pinned copy kk/kk.k); not a citation
+#   counterpart-exists  the native counterpart named in `counterpart` already does the job
+#   amendment-present   a dated amendment or retirement note already covers the citation
+#   amendment-needed    a doc or comment citation; a dated amendment suffices
+#   rewrite-on-delete   this directory's own README.md or SCHEMA.md text that describes the
+#                       retired flow; the deletion lane rewrites it in the same commit
+#   replacement-needed  a tool or check outside the set runs or reads the artifact; it needs a
+#                       native counterpart, or must be retired by its owner, before the deletion
+#   retired-with        a citer that is itself on the retired list, or orphaned by it (see [[orphan]])
+#
+# Who edits: krs/ is KRS's; kcore/ and docs-site/ citations are KCore's (or the docs owner's) to
+# amend, listed here so the deletion lane can check them off.
+
+[meta]
+date = "2026-11-27"
+base = "ee04dd7d24"
+readme_note = "krs/semantics/kore/README.md:10-21"
+gates_running_retired = "none: scripts/gates.toml names no retired path (its only catalogue gate, kore-native-documents, lines 579-607, lists native/, n1/, texts/, cases/, malformed/, kompiled.toml and tools/excerpt.ts); no pytest or unittest discovery config is tracked, so no gate runs tools/test_*.py"
+tools_reading_retired = "one (checked by git grep -l -F of kore.pgm, korek, kill-matrix, killmatrix outside the catalogue, and of path joins on \"semantics\" in rs/ts/mts/py: no further reader): kcore/kcore-spec/test/kk-kompile.sh:86-96 (integration.sh row kk-kompile, line 347, class scoreboard) hashes krs/semantics/kore/kore.k against kk-kompile.toml's source_sha256 when present; after deletion it prints 'the source is not checked' and exits 0, or 2 under RERUN=1. Pin equality was not verified here (run: sha256sum krs/semantics/kore/kore.k and compare kcore/kcore-spec/test/kk-kompile.toml source_sha256)"
+trigger_gap = "the trigger's item 2 names the records and tools/*.py, not kore.k, kore.pgm, symbols.json or case.toml; kk-kompile.sh above is a live reader of kore.k that item 2 does not name, and item 1 covers the encoded programs"
+cases_item = "trigger item 1 is unmet as measured: cases/ holds 68 entries, 61 with a kore.pgm (the 7 without: c100, c130, c131, c132, c62, c85, c95), and none has a kore-k.toml (native documents exist for 10 texts, 26 malformed and the native controls only). The per-case carried-or-dropped list is not in this file; it is the deletion lane's input, kept beside the native corpus (README.md:18)"
+
+# ---------------------------------------------------------------- the interpreter
+
+[[item]]
+path = "krs/semantics/kore/kore.k"
+kind = "interpreter"
+does = "The encoded KORE interpreter (module KORE, syntax module KORE-SYNTAX): reads a pgm(def(...), T) encoding of a kompiled definition and computes its final configurations; the subject of MUTATIONS.toml's mutations and of FLOW.toml's corpus."
+replacement = "native/kore.k (the native kore.k over real .kore text) is its counterpart in role; it does not run kore.pgm."
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md"
+lines = "3-8, 23-109 (reading, fragment, layout, a case), 207-262 (rerunning, kink corpus), 335-396 (malformed, why K, status)"
+status = "rewrite-on-delete"
+needs = "the README body describes the encoded flow; the deletion lane rewrites it around native/ and the still-current entries"
+
+[[item.citer]]
+file = "krs/semantics/kore/SCHEMA.md"
+lines = "4, 57, 110-111, 150, 155, 250-251, 307, 315-318"
+status = "rewrite-on-delete"
+needs = "the implementation name kore.k and the `interpreter` / `unsupported_ticket` fields: a dated sentence that after the deletion `kore.k` names native/kore.k, and that an `interpreter` value recorded before it was the encoded interpreter's"
+
+[[item.citer]]
+file = "krs/semantics/kore/flow.k, krs/semantics/kore/PATTERNS.toml"
+status = "retired-with"
+needs = "both exist only for the encoded flow (flow.k imports KORE; PATTERNS.toml's patterns are over encoded Terms by symbols.json numbers); not on the README list: see [[orphan]]"
+
+[[item.citer]]
+file = "krs/semantics/kore/cases/*/entry.toml (7: c100, c130, c131, c42, c60, c85, c95), krs/semantics/kore/texts/*/entry.toml (16: t13, t14, t143, t337, t401, t413, t414, t423, t462, t463, t464, t465, t490, t491, t492, t493)"
+status = "amendment-needed"
+context = "read: c130, c131 ([[note]] implementation = kore.k, a past run of the encoded interpreter). Not read: the other 21; texts t462-t493 postdate the freeze and likely name native/kore.k (then homonym)"
+needs = "one blanket dated note in SCHEMA.md (a [[note]] or `interpreter` dated before the deletion that names kore.k records the encoded interpreter's run, kept as history); no per-entry edit, which would move answer hashes for no gain"
+
+[[item.citer]]
+file = "kcore/kcore-spec/test/kk-kompile.sh"
+lines = "3, 35, 71, 86-96, 116"
+status = "replacement-needed"
+counterpart = "none"
+needs = "KCore: point the row's source at kcore/kcore-spec/kk/kk.k (kk.k without its first line is the pinned kore.k, kk/PIN.toml:4) or retire row kk-kompile in kcore/kcore-spec/test/RETIRED.toml; also kk-kompile.toml:8-9 (source, source_sha256) and integration.sh:96, 347"
+
+[[item.citer]]
+file = "kcore/kcore-spec/test/kk-account.sh"
+lines = "4"
+status = "amendment-needed"
+needs = "comment only (reads ref-kk's committed text, not this file)"
+
+[[item.citer]]
+file = "kcore/kcore-spec/kk/PIN.toml"
+lines = "1-2, 4, 14, 44"
+status = "amendment-present"
+needs = "header already says historical, comparison driver retired at 253223ff2f"
+
+[[item.citer]]
+file = "kcore/kcore-spec/kk/catalogue-differences.toml"
+lines = "1-8"
+status = "amendment-present"
+needs = "header: archived comparison, driver retired"
+
+[[item.citer]]
+file = "kcore/kcore-spec/test/RETIRED.toml"
+lines = "16-20"
+status = "amendment-present"
+
+[[item.citer]]
+file = "kcore/kcore-spec/kk/kk.k"
+lines = "first line (provenance)"
+status = "amendment-present"
+needs = "a copy that states its origin commit; it stays true after the deletion"
+
+[[item.citer]]
+file = "kcore/kcore-spec/test/README.md"
+lines = "278-330"
+status = "amendment-needed"
+needs = "KCore: dated line that krs/semantics/kore/kore.k, tools/case.py and tools/korek.py are deleted; kk/kk.k is the pinned text"
+
+[[item.citer]]
+file = "kcore/kcore-spec/examples/run.sh"
+lines = "75"
+status = "amendment-needed"
+needs = "comment only"
+
+[[item.citer]]
+file = "kcore/kcore-spec/KcoreSpec/KKStatements.lean"
+lines = "7-28 (doc comment)"
+status = "amendment-needed"
+needs = "KCore: doc comment names krs/semantics/kore as kore.k's home"
+
+[[item.citer]]
+file = "kcore/designs/DONE-0-definition-of-done.md"
+lines = "20 (KK row), 351 (scoreboard_rows)"
+status = "amendment-needed"
+needs = "KCore: dated amendment that the KK artifacts at krs/semantics/kore are deleted, the row reads kk/kk.k at its pin"
+
+[[item.citer]]
+file = "kcore/designs/DONE-0-definition-of-done.md"
+lines = "176-177, 534"
+status = "amendment-present"
+
+[[item.citer]]
+file = "kcore/designs/KK-1-simulation-statement.md, kcore/designs/KK-1-update-2026-11-17.md"
+lines = "KK-1-simulation-statement 218, 246, 270, 312; KK-1-update 11, 64, 165, 222, 235"
+status = "amendment-needed"
+needs = "dated design records; one dated line each that the cited encoded files are deleted"
+
+[[item.citer]]
+file = "docs-site/src/pages/lean/state-of-the-core.mdx"
+lines = "22, 79, 88, 90"
+status = "amendment-needed"
+needs = "public page: 'kore.k is ... at krs/semantics/kore' becomes native/kore.k or a dated note"
+
+[[item.citer]]
+file = "native/** (README.md, FLOW.toml, MUTATIONS.toml, kink.lock, tools/*.ts, adapters/*.mts, ~103 controls/*/kore-k.toml and end.toml), malformed/n20-n32 (26 kore-k.toml, 26 end.toml), texts/*/kore-k.toml (10), n1/, crates/k-rust*/ (napi README, direct_answer.rs, lib.rs, index.ts, tests), docs/testing.md:86, kink/**"
+status = "homonym"
+needs = "these name native/kore.k (checked: native/controls/c1-t409-alone/kore-k.toml header, crates/k-rust tests, napi README:318)"
+
+[[item.citer]]
+file = "kcore/contracts/kore-in-k.md, kcore/designs/HL-0-local-headline.md, kcore/core-manifest.toml, kcore/kcore-spec/test/{TieKk*.lean, KkRawFree.lean, kk-tie.sh, kk-tie.toml, roots.toml}, kcore/kcore-spec/kk/native-check.py, docs-site/src/generated/lean-core.json"
+status = "homonym"
+needs = "KCore's kore.k is its pinned copy (kk/kk.k, examples/ref-kk); none reads this path. core-manifest.toml's COVERAGE mention not read in context"
+
+# ---------------------------------------------------------------- tools
+
+[[item]]
+path = "krs/semantics/kore/tools/korek.py"
+kind = "tool"
+does = "KORE text reader; encoder of kompile's definition.kore and the initial term into kore.k's program (kore.pgm, symbols.json); decoder of krun --search and kore.k results into the canonical text; REFUSALS and LEFT_OUT_ATTRS tables."
+allowlist = "krs/semantics/kore/tools/korek.py PY.port-kk fbc764c5... (pinned): drops"
+replacement = "none and none wanted (README.md:16, a8 2026-11-27: no encoder port). The canonical text it prints for finals_canonical is the one function still cited as current: native counterpart is binding-native KORE (orderCollections + printKore), as native/tools/expect.ts --canonical uses"
+
+[[item.citer]]
+file = "krs/semantics/kore/tools/{check,case,expect,kcore}.py"
+status = "retired-with"
+needs = "importers; kcore.py's is KLEG6's (see its item)"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md"
+lines = "16, 45, 47, 63, 70, 100"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/SCHEMA.md"
+lines = "102 (finals_canonical: 'canonical text of tools/korek.py'), 305 (ruling_canonical)"
+status = "rewrite-on-delete"
+needs = "define the canonical text without the tool (README.md:101 already states it in prose), or re-point finals_canonical to binding-native KORE where a native counterpart reads it"
+
+[[item.citer]]
+file = "krs/semantics/kore/cases/{c60-eq-owise-prio250,c85-simplification-inert,c130-simplification-false}/entry.toml"
+status = "amendment-needed"
+context = "read: c130 ([[note]] kore.k: LEFT_OUT_ATTRS). c60, c85 not read"
+needs = "covered by the blanket SCHEMA.md note on dated [[note]]s"
+
+[[item.citer]]
+file = "krs/semantics/kore/EDGE-CASES.toml"
+status = "amendment-needed"
+context = "located, not read"
+
+[[item.citer]]
+file = "krs/semantics/kore/native/README.md"
+lines = "3, 32"
+status = "amendment-present"
+needs = "already says the korek encoder is retired and no part of native"
+
+[[item.citer]]
+file = "krs/semantics/kore/native/KDEFAULTS2-INVENTORY.toml"
+status = "amendment-needed"
+context = "located, not read"
+
+[[item.citer]]
+file = "kcore/kcore-spec/kk/COVERAGE.toml"
+lines = "4-9 (header)"
+status = "amendment-needed"
+needs = "KCore: 'covered' means read through the catalogue's encoder tools/korek.py; dated note that the encoder is deleted and the rows are frozen evidence"
+
+[[item.citer]]
+file = "kcore/kcore-spec/test/README.md, kcore/kcore-spec/test/RETIRED.toml:12, kcore/designs/KK-1-*.md"
+status = "amendment-needed"
+needs = "RETIRED.toml:12 is amendment-present; README.md:313-322 and the KK-1 designs as in kore.k's item"
+
+[[item.citer]]
+file = "krs/crates/krs-test-support/tests/python_kore_guard.rs"
+lines = "740, 1383-1460"
+status = "homonym"
+needs = "synthetic fixture paths (k/tools/korek.py) in the guard's own unit tests"
+
+[[item]]
+path = "krs/semantics/kore/tools/case.py"
+kind = "tool"
+does = "Writes an entry's tool-written files (evidence.json with haskell and llvm finals, kompile.txt, kore.txt, pgm.kore, kore.pgm, symbols.json), never entry.toml; --import kcore=FILE; --verify-quotes against a K checkout."
+allowlist = "krs/semantics/kore/tools/case.py PY.port-kk 61ce35ba... (pinned): drops"
+replacement = "partial: tools/excerpt.ts writes and checks kore.txt from the kompiled cache (kompiled.toml rows); evidence.json's implementation rows, pgm.kore and kompile.txt have no native writer (entries since 2026-11-24 are written by hand); quote checking is ticket EXTPIN-VERIFY (SCHEMA.md:139), not built"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md"
+lines = "72-73, 107-129"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/SCHEMA.md"
+lines = "28-30, 277, 306"
+status = "rewrite-on-delete"
+needs = "the 'written by' column for evidence.json, kompile.txt, kore.txt, pgm.kore: excerpt.ts for kore.txt, by hand or the native case runner for the rest"
+
+[[item.citer]]
+file = "krs/semantics/kore/tools/excerpt.ts"
+lines = "27, 40"
+status = "counterpart-exists"
+counterpart = "tools/excerpt.ts itself (kore.txt)"
+needs = "comments name case.py as the writer of frozen files; true as history"
+
+[[item.citer]]
+file = "krs/semantics/kore/texts/{t396,t397,t398,t406,t90,t91}/kompile.txt"
+status = "amendment-present"
+context = "read: t396 ('tools/case.py writes no text entry, and is retired')"
+
+[[item.citer]]
+file = "krs/semantics/kore/texts/{t340,t344,t350,t351,t352,t353,t357,t492}/entry.toml, cases/c131-set-overlap-library-and-cell/entry.toml"
+status = "amendment-needed"
+context = "read: c131 ([[note]] kore.k, run on the kore.pgm case.py's encoder wrote). Texts not read"
+needs = "blanket SCHEMA.md note"
+
+[[item.citer]]
+file = "kcore/kcore-spec/test/README.md"
+lines = "313-317"
+status = "amendment-needed"
+
+[[item]]
+path = "krs/semantics/kore/tools/check.py"
+kind = "tool"
+does = "Checks every entry's record (SCHEMA.md section 5: schema faults, evidence hash freshness, dispositions against implementation results, [default] against kcore/open-points.toml), runs kore.k on each kore.pgm through krust; --ruling-sha; END_KEYS and the ruling keys; answer_hash."
+allowlist = "importer krs/semantics/kore/tools/check.py krs/semantics/kore/tools/korek.py: drops (not pinned)"
+replacement = "none for the record check: crates/k-rust-napi ruling_status.rs and expected_ends.rs read fields only; native/tools/expect.ts checks native documents; kcore/kcore-spec/test/kkids.py checks ids and open-points from KCore's side. README.md:12 already says no check runs check.py"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md"
+lines = "74-75, 207-229"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/SCHEMA.md"
+lines = "5, 183, 307, 309-333 (section 5 and --ruling-sha)"
+status = "rewrite-on-delete"
+needs = "either a native entry-record checker (TS over the napi binding) that section 5 then names, or a dated amendment that section 5 is unenforced; answer_hash's definition moves into section 4"
+
+[[item.citer]]
+file = "krs/semantics/kore/native/README.md"
+lines = "176 (END_KEYS), 187 (ruling keys)"
+status = "amendment-needed"
+needs = "re-point to SCHEMA.md 2.3, which the same lines also cite"
+
+[[item.citer]]
+file = "krs/semantics/kore/native/tools/expect.ts"
+lines = "63 (comment: the strict end 'compared by tools/check.py, not by kink')"
+status = "amendment-needed"
+needs = "after the deletion nothing compares the other implementations with the strict end unless the record checker is replaced; the comment must say which"
+
+[[item.citer]]
+file = "krs/semantics/kore/texts/*/kompile.txt (7: t396, t397, t398, t406, t408, t90, t91), texts/*/entry.toml (3), cases/c131/entry.toml"
+status = "amendment-needed"
+needs = "they cite check.py's answer_hash as the hash definition; the blanket SCHEMA.md note plus answer_hash defined in SCHEMA.md 4"
+
+[[item.citer]]
+file = "kcore/kcore-spec/test/constructs/rows-header.toml, kcore/kcore-spec/test/constructs/rows.toml"
+status = "amendment-present"
+context = "kk_sha came from check.py --ruling-sha; rows-header.toml:55 says checked by nothing; RETIRED.toml:4-8 retires kklink.py"
+
+[[item.citer]]
+file = "kcore/designs/KK-1-simulation-statement.md"
+lines = "270"
+status = "amendment-needed"
+
+[[item.citer]]
+file = "kcore/kcore-spec/kk/native-check.py"
+status = "homonym"
+needs = "token match on its own name"
+
+[[item]]
+path = "krs/semantics/kore/tools/expect.py"
+kind = "tool"
+does = "Writes each case's case.toml from its ruling (kore.pgm and [expect] ends in kore.k's Terms); --check."
+allowlist = "krs/semantics/kore/tools/expect.py PY.port-kk 3c1d53d4... (pinned): drops"
+replacement = "native/tools/expect.ts writes kore-k.toml for native programs; no case is a native program yet"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md"
+lines = "13, 84, 100, 237"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/SCHEMA.md"
+lines = "31"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/PATTERNS.toml"
+lines = "10-11"
+status = "retired-with"
+
+[[item.citer]]
+file = "krs/semantics/kore/native/TICKETS.toml, krs/semantics/kore/native/KDEFAULTS2-INVENTORY.toml"
+status = "amendment-needed"
+context = "located, not read"
+
+[[item]]
+path = "krs/semantics/kore/tools/kcore.py"
+kind = "tool"
+scope = "out of scope: goes with KCore's KLEG6 (a8). README.md:21 has the deletion lane delete it; the task assigns it to KLEG6. Conflict to settle: whichever lands first owns its deletion"
+does = "KCore as a kink implementation of the encoded corpus (kink-implementation/5): finds the case by kore.pgm digest, answers whether KCore accepts its object definition."
+depends_on = "imports tools/korek.py; tested by tools/test_expect.py (pinned); importer line 'importer krs/semantics/kore/tools/kcore.py krs/semantics/kore/tools/korek.py'"
+kleg6 = "q-kleg6 at ff749e1312 (unlanded): deletes kcore.py, adds tools/kcore.mts and tools/kcore.test.mts, drops the importer line, re-pins test_expect.py (b4084f4f -> f9e82398) after removing its kcore tests, and edits the retired FLOW.toml (18 lines; per the lane log it re-adds the kcore leg; the diff itself was not read) and README.md. That FLOW.toml edit, if it adds the leg, extends a retired record, which README.md:12 says never happens: a8 to rule. Whether kcore.mts still finds a case by its kore.pgm digest, as kcore.py does (README.md:85), was not read"
+allowlist = "importer line only: drops with KLEG6"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md:85, EDGE-CASES.toml, cases/{c85,c130}/entry.toml, native/TICKETS.toml"
+status = "amendment-needed"
+context = "c130 read ([[note]] kcore: a past compare row). Others located, not read"
+
+[[item]]
+path = "krs/semantics/kore/tools/killmatrix.py"
+kind = "tool"
+does = "Reduces kink-flow run --full's JSON to kill-matrix.json."
+allowlist = "no line"
+replacement = "tools/killmatrix.ts (pyport branch only, unlanded) ports it; it writes a retired record, so it is orphaned by the deletion too"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md"
+lines = "89, 259"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/tools/killmatrix.ts, tools/killmatrix.test.ts (pyport only)"
+status = "retired-with"
+
+[[item]]
+path = "krs/semantics/kore/tools/test_korek.py"
+kind = "test"
+does = "Tests the encoder's attribute and shape refusals; needs no K."
+allowlist = "krs/semantics/kore/tools/test_korek.py PY.port-kk e15342cc... (pinned): drops"
+citers_note = "README.md:71 (rewrite-on-delete); kcore/designs/KK-1-update-2026-11-17.md:222 (amendment-needed)"
+
+[[item]]
+path = "krs/semantics/kore/tools/test_case.py"
+kind = "test"
+does = "Tests case.py on hand-built text entries with kompile stood in for."
+allowlist = "krs/semantics/kore/tools/test_case.py PY.port-kk 46fb8043... (pinned): drops"
+citers_note = "README.md:73 (rewrite-on-delete)"
+
+[[item]]
+path = "krs/semantics/kore/tools/test_check.py"
+kind = "test"
+does = "Tests check.py's pass rule on hand-built entries."
+allowlist = "krs/semantics/kore/tools/test_check.py PY.port-kk 49c4e731... (pinned): drops"
+citers_note = "README.md:75 (rewrite-on-delete)"
+
+[[item]]
+path = "krs/semantics/kore/tools/test_check_default_end.py, test_check_defaults.py, test_check_ends.py, test_check_extquote.py, test_check_refuses.py"
+kind = "test"
+does = "Five further tests of check.py (default-mode end, [default] against open-points, end keys, external quotes, refusals)."
+allowlist = "no line (none flagged)"
+citers_note = "no citer outside the retired set found by name"
+
+[[item]]
+path = "krs/semantics/kore/tools/test_expect.py"
+kind = "test"
+does = "Tests expect.py, PATTERNS.toml (each pattern the one expect.py writes) and kcore.py."
+allowlist = "krs/semantics/kore/tools/test_expect.py PY.port-kk b4084f4f... (pinned; KLEG6 re-pins it to f9e82398): drops"
+citers_note = "README.md:13, 86 (rewrite-on-delete); PATTERNS.toml:11 (retired-with); native/TICKETS.toml (amendment-needed, not read)"
+
+# ---------------------------------------------------------------- encoded programs and documents
+
+[[item]]
+path = "krs/semantics/kore/{cases,malformed}/*/kore.pgm"
+kind = "encoded-program"
+count = "65: 61 of the 68 cases (all but c100, c130, c131, c132, c62, c85, c95), 4 malformed (n16-map-two-frames, n18-hook-code, n19-inj-no-subsort, n19-inj-same-sort)"
+does = "kore.k's program for the case (start sort Pgm), written by case.py's encoder; the malformed four by hand."
+replacement = "none for cases: no cases/ entry has a kore-k.toml. The four malformed programs encode refusals (colFrames, hookCode, injSubsort) that exist only in the encoding; with no encoder they have no KORE analogue, so the natural disposition is 'dropped, encoding-only' (a8 to confirm); owisePriority's native control is native/controls/c10-t211-owise-premise"
+needs = "per case: a native program whose text is the case's kompiled definition, kompiled with both haskell and llvm with both texts recorded (kompiled.toml has a haskell row per case; it names --backend llvm at least once, which entries not counted). Partial counterpart for recording texts: c131 alone tracks definition.kompile-7.1.337-haskell.kore and definition.krust.kore, canonicalized by krs-gate kore-canonicalize (krs/crates/krs-gate); no case tracks an llvm text, its document written by native/tools/expect.ts from the entry's end, evidence in binding-native KORE (orderCollections + printKore) only where that document reads it"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md, SCHEMA.md:30-31"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/cases/{c100,c130,c131,c85}/entry.toml, EDGE-CASES.toml, native/KDEFAULTS2-INVENTORY.toml"
+status = "amendment-needed"
+context = "c130, c131 read; others located, not read"
+
+[[item.citer]]
+file = "kcore/designs/KK-1-simulation-statement.md:218, kcore/kcore-spec/test/README.md:316-317, kcore/kcore-spec/kk/PIN.toml:59"
+status = "amendment-needed"
+needs = "PIN.toml is amendment-present (historical header)"
+
+[[item]]
+path = "krs/semantics/kore/cases/*/symbols.json"
+kind = "encoded-program"
+count = "61 cases"
+does = "The encoder's numbering of symbols and sorts for a case, and its collection sorts."
+replacement = "none needed: native programs name symbols by their KORE names"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md:99, SCHEMA.md:30-31, PATTERNS.toml:10"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/cases/{c100,c131}/entry.toml"
+status = "amendment-needed"
+context = "c131 read ([[note]] kore.k); c100 not read"
+
+[[item]]
+path = "krs/semantics/kore/{cases,malformed}/*/case.toml"
+kind = "encoded-document"
+count = "65: 61 cases, 4 malformed"
+does = "The kink case document of the encoded flow: [inputs] PGM = kore.pgm and [expect] ends in kore.k's Terms, written by expect.py."
+replacement = "native kore-k.toml documents written by native/tools/expect.ts; none exists for a case"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md:100, SCHEMA.md:31"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/n1/README.md"
+lines = "89"
+status = "amendment-needed"
+needs = "names case.toml's ends as where 'unsupported' is written"
+
+[[item.citer]]
+file = "krs/semantics/kore/native/HOOK-PLAN.md"
+lines = "460"
+status = "amendment-present"
+needs = "records a past search method; stays true as history"
+
+[[item.citer]]
+file = "kink/crates/kink-flow/README.md, kink/terminology.toml"
+status = "homonym"
+needs = "kink's own case.toml / FLOW.toml / kink.lock formats"
+
+# ---------------------------------------------------------------- verdict records
+
+[[item]]
+path = "krs/semantics/kore/kink.lock"
+kind = "verdict-record"
+does = "kink-flow's verdict record of the encoded corpus: each mutation's status and killer, coverage verdicts."
+replacement = "native/kink.lock records the native flow's verdicts (counterpart in role, over native programs)"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md"
+lines = "87, 250-262"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "kcore/designs/DONE-0-definition-of-done.md:20, kcore/designs/KK-1-simulation-statement.md:270"
+status = "amendment-needed"
+
+[[item.citer]]
+file = "native/README.md, native/MUTATIONS.toml, native/kink.lock, kink/trust.md, kink/testdata/answers-k9/*, kink/crates/kink-flow/{README.md,tests/answers_k9.rs}"
+status = "homonym"
+
+[[item]]
+path = "krs/semantics/kore/kill-matrix.json"
+kind = "verdict-record"
+does = "Per mutation: status, every killing case, the cases with no comparable result."
+replacement = "none native: native/kink.lock records one killer per mutation; no native kill matrix"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md:88, 259"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "kcore/designs/DONE-0-definition-of-done.md:20, kcore/designs/KK-1-simulation-statement.md:270"
+status = "amendment-needed"
+
+[[item.citer]]
+file = "krs/semantics/kore/tools/killmatrix.ts (pyport only)"
+status = "retired-with"
+
+[[item]]
+path = "krs/semantics/kore/MUTATIONS.toml"
+kind = "verdict-record"
+does = "The 74 mutations of the encoded kore.k with premise marks; the 17 premises in its header."
+replacement = "native/MUTATIONS.toml with native/PREMISES.toml, checked by native/tools/premises.ts in gate kore-native-documents"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md:80, 244-249"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/SCHEMA.md"
+lines = "112 (`separates`: the mutations of MUTATIONS.toml that tell the readings apart)"
+status = "rewrite-on-delete"
+needs = "an entry field: say whether `separates` now names native/MUTATIONS.toml ids, and that values recorded before name the retired ones"
+
+[[item.citer]]
+file = "kcore/designs/DONE-0-definition-of-done.md"
+lines = "20 (amendment-needed); 176-177 and 534 (amendment-present)"
+status = "amendment-needed"
+
+[[item.citer]]
+file = "kcore/designs/KK-1-update-2026-11-17.md, KK-1-simulation-statement.md"
+status = "amendment-needed"
+
+[[item.citer]]
+file = "native/{README.md,TICKETS.toml,KDEFAULTS2-INVENTORY.toml,PREMISES.toml,check-documents.sh,tools/premises.ts}"
+status = "homonym"
+context = "README, check-documents.sh and premises.ts checked: native/MUTATIONS.toml. TICKETS.toml and KDEFAULTS2-INVENTORY.toml not read"
+
+[[item]]
+path = "krs/semantics/kore/FLOW.toml"
+kind = "verdict-record"
+does = "The encoded kink corpus: programs (case.toml), declared ends, projections, patterns, waivers (c60's expectation, survivor owise-beside-above-200-read)."
+replacement = "native/FLOW.toml (native corpus over texts, malformed and controls)"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md:80, 231-262"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/PATTERNS.toml:1, flow.k"
+status = "retired-with"
+
+[[item.citer]]
+file = "kcore/designs/DONE-0-definition-of-done.md"
+lines = "176 (c), cites FLOW.toml:123-127"
+status = "amendment-present"
+
+[[item.citer]]
+file = "native/** kore-k.toml and end.toml (~270 files), native/{README.md,HOOK-PLAN.md,adapters,tools/expect.ts}, malformed/n20-n32/kore-k.toml, texts/*/kore-k.toml, kink/testdata/answers-k9"
+status = "homonym"
+context = "native/FLOW.toml (checked on c1-t409-alone's header and answers-k9 README:8)"
+
+[[item]]
+path = "krs/semantics/kore/COVERAGE.toml"
+kind = "verdict-record"
+does = "One row per attribute the encoder reads of a selected axiom or applied symbol: refused or ignored, with the reason."
+replacement = "n1/ (N1's rows from K's text) is the native coverage record; it does not read COVERAGE.toml and does not map it row for row"
+
+[[item.citer]]
+file = "krs/semantics/kore/README.md:63, 77"
+status = "rewrite-on-delete"
+
+[[item.citer]]
+file = "krs/semantics/kore/n1/README.md"
+lines = "158-160"
+status = "amendment-present"
+
+[[item.citer]]
+file = "krs/semantics/kore/cases/{c85,c130}/entry.toml, EDGE-CASES.toml"
+status = "amendment-needed"
+context = "c130 read; others not read"
+
+[[item.citer]]
+file = "kcore/kcore-spec/kk/COVERAGE.toml:4-5, kcore/designs/KK-1-update-2026-11-17.md:11, 222"
+status = "amendment-needed"
+
+[[item.citer]]
+file = "kcore/kcore-spec/test/constructs.sh, kcore/core-manifest.toml"
+status = "homonym"
+context = "constructs.sh names kk/COVERAGE.toml; core-manifest.toml not read in context"
+
+# ---------------------------------------------------------------- orphans (not on the list; a8 to decide)
+
+[[orphan]]
+path = "krs/semantics/kore/flow.k"
+why = "module KORE-FLOW imports the encoded KORE; read only by the retired FLOW.toml"
+
+[[orphan]]
+path = "krs/semantics/kore/PATTERNS.toml"
+why = "patterns over encoded Terms by symbols.json numbers; read only by the retired FLOW.toml and test_expect.py"
+
+[[orphan]]
+path = "krs/semantics/kore/malformed/{n16-map-two-frames,n18-hook-code,n19-inj-no-subsort,n19-inj-same-sort}/"
+why = "hold only case.toml and kore.pgm; empty after the deletion"
+
+[[orphan]]
+path = "evidence.json (implementation rows), kompile.txt, pgm.kore of every case"
+why = "still current (README.md:14) but case.py is their only writer; a new or changed case needs the native case runner or hand writing"
+
+[[orphan]]
+path = "krs/semantics/kore/SCHEMA.md sections 1 (rows 28-31), 4, 5; README.md body"
+why = "describe the retired tools as the writers and checkers of current files"
+
+[[orphan]]
+path = "krs/semantics/kore/tools/killmatrix.ts, killmatrix.test.ts (pyport only)"
+why = "write and test kill-matrix.json, a retired record"
+
+# ---------------------------------------------------------------- summary
+
+[summary]
+counts = "items 20 (interpreter 1; tools 6, kcore.py out of scope; tests 5 items covering 9 files; encoded programs and documents 3 items covering 191 files; verdict records 5); orphans 6; citers by status: amendment-needed 31, rewrite-on-delete 20, amendment-present 11, homonym 9, retired-with 6, counterpart-exists 1, replacement-needed 1"
+replacements = [
+  "1. KLEG6 (KCore, q-kleg6 ff749e1312): kcore.py -> tools/kcore.mts; lands before or with the deletion (kcore.py imports korek.py; the guard does not force the order, but kcore.py is dead once korek.py goes). a8 to rule on its edit of the retired FLOW.toml",
+  "2. kcore kk-kompile row (KCore): source -> kcore/kcore-spec/kk/kk.k, or retire the row in test/RETIRED.toml; independent, before the deletion",
+  "3. Native case runner and the case list (trigger item 1), in order: (a) per case, the kompiled definition with both haskell and llvm texts recorded (extending the c131 pattern and kompiled.toml); (b) a native document, kore-k.toml from native/tools/expect.ts, evidence in binding-native KORE (orderCollections + printKore) only where the document reads it; (c) the list: each of the 61 kore.pgm cases carried or listed dropped, the 4 malformed encoding-only programs listed dropped. Depends on the native kore.k covering each case's constructs (cells, collections: KK-CELLSET and the like)",
+  "4. Recommended, not required by the trigger: a native entry-record checker (SCHEMA.md section 5, answer_hash, open-points agreement) in TypeScript over the napi binding; without it, SCHEMA.md section 5 gets a dated 'unenforced' amendment and native/tools/expect.ts:63 says nothing compares the strict end",
+]
+amendments = [
+  "KRS, in the deletion commit: README.md body and top note; SCHEMA.md 1 (rows 28-31), 2 (interpreter, unsupported_ticket, separates, finals_canonical), 4 (writer, canonical text, answer_hash), 5; a blanket SCHEMA.md note that dated [[note]]s and kompile.txt lines naming the deleted tools are history (covers ~25 entry.toml and 7 kompile.txt)",
+  "KRS: native/README.md:176, 187; native/tools/expect.ts:63; n1/README.md:89; EDGE-CASES.toml, native/TICKETS.toml, native/KDEFAULTS2-INVENTORY.toml (context to read in phase 2)",
+  "KCore: DONE-0:20, 351; KK-1-simulation-statement.md (218, 246, 270, 312); KK-1-update-2026-11-17.md (11, 64, 165, 222, 235); kk/COVERAGE.toml:4-9; test/README.md:278-330; KcoreSpec/KKStatements.lean doc comment; examples/run.sh:75; test/kk-account.sh:4",
+  "docs: docs-site/src/pages/lean/state-of-the-core.mdx:22, 79-90",
+]
+amendments_present = "kcore/kcore-spec/test/RETIRED.toml; DONE-0:176-177, 534; kk/PIN.toml and kk/catalogue-differences.toml headers; rows-header.toml:55; n1/README.md:158-160; native/README.md:3, 32; native/HOOK-PLAN.md:460; texts/{t396,t397,t398,t406,t90,t91}/kompile.txt"
+allowlist_drops = [
+  "krs/semantics/kore/tools/case.py PY.port-kk",
+  "krs/semantics/kore/tools/expect.py PY.port-kk",
+  "krs/semantics/kore/tools/korek.py PY.port-kk",
+  "krs/semantics/kore/tools/test_case.py PY.port-kk",
+  "krs/semantics/kore/tools/test_check.py PY.port-kk",
+  "krs/semantics/kore/tools/test_expect.py PY.port-kk",
+  "krs/semantics/kore/tools/test_korek.py PY.port-kk",
+  "importer krs/semantics/kore/tools/check.py krs/semantics/kore/tools/korek.py",
+  "importer krs/semantics/kore/tools/kcore.py krs/semantics/kore/tools/korek.py (with KLEG6, which already drops it)",
+]
+allowlist_no_line = "check.py and kcore.py (importer lines only), killmatrix.py, test_check_{default_end,defaults,ends,extquote,refuses}.py"
+gate_owed = "scripts/gates.toml:605 matches krs/semantics/kore/(texts|cases|malformed)/, so deleting kore.pgm, symbols.json and case.toml owes the kore-native-documents certification gate (host human UID); the python_kore_guard test (krs-test-support) is owed by the allowlist change"
