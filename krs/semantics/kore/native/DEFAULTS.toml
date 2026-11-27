@@ -199,14 +199,14 @@ reading = "kk:t13-fn-no-equation#rest"
 labels = ["KORE-NATIVE.t13-rest"]
 
 # KDROWS3: t409's unstated, at an equation axiom's number (numReadings's classes and their ends'
-# combination). At a rewrite axiom kore.k still answers open(kk:t409-priority-not-numeral) where
-# another rule stands at the start's sort (prepareAt, badBears): no fork runs unstated's classes
-# of a rule's number there yet (README.md, "The decided defaults of KDROWS3").
+# combination). KDRULESITE: at a rewrite axiom beside another at the start's sort (prepareAt,
+# badBears), the classes of the rule's number, each run from the start (ruleOrders's rule
+# [t409-unstated-rule]), their ends combined by orderEnds (refused naming t409 where two differ).
 [[default]]
 entry = "kk:t409-priority-not-numeral"
 parameter = "priority-not-a-numeral"
 reading = "kk:t409-priority-not-numeral#unstated"
-labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends"]
+labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends", "KORE-NATIVE.t409-unstated-rule"]
 
 # kore.k section 11, STRSLICE, chrDom and ordDom. Alternatives: some-value, t174-some-value-taken;
 # rest, t174-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").

@@ -1252,13 +1252,17 @@ module KORE-NATIVE
                   | priorityNotNumeral()  [function, total, symbol(priorityNotNumeral)]
                   | twoPriorities()       [function, total, symbol(twoPriorities)]
                   | owiseBeside()         [function, total, symbol(owiseBeside)]
-                  | freeSetVariable()     [function, total, symbol(freeSetVariable)]
+                  | ticketSetVar()        [function, total, symbol(ticketSetVar)]
                   | ctorAlone()           [function, total, symbol(ctorAlone)]
   rule ticketUnstated()     => "KK-WAVE0-L3-UNSTATED"
   rule priorityNotNumeral() => "kk:t409-priority-not-numeral"
   rule twoPriorities()      => "kk:t410-two-priority-attributes"
   rule owiseBeside()        => "kk:t424-rewrite-owise-beside-another-priority"
-  rule freeSetVariable()    => "kk:t411-rewrite-free-set-variable"
+  // KK-SETVAR: a rewrite axiom at the start's sort with a free set variable (prepareAt, anySetVar).
+  rule ticketSetVar()       => "KK-SETVAR"
+  // KK-T409-RULES: two or more rewrite axioms of t409's form at the start's sort (ruleOrders).
+  syntax String ::= ticketT409Rules() [function, total, symbol(ticketT409Rules)]
+  rule ticketT409Rules()    => "KK-T409-RULES"
   rule ctorAlone()          => "kk:t396-ctor-attribute-alone"
 
   // ---------------------------------------------------------------- attributes by name
@@ -1499,7 +1503,7 @@ module KORE-NATIVE
   rule anyNum(.List, _) => false
   rule anyNum(ListItem(nrule(N, _, _)) L, M) => N ==K M orBool anyNum(L, M)
   rule anyNum(ListItem(_) L, M) => anyNum(L, M) [owise]
-  // A free set variable of a rewrite axiom (kk:t411-rewrite-free-set-variable).
+  // A free set variable of a rewrite axiom (kk:t411-rewrite-free-set-variable; KK-SETVAR, prepareAt).
   rule anySetVar(.List) => false
   rule anySetVar(ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
     => freeSetVar(L, .Set) orBool freeSetVar(R, .Set) orBool anySetVar(Rs)
@@ -1618,10 +1622,20 @@ module KORE-NATIVE
   // where it bears at S (a sentence of S whose form varies with the point), which leaves the
   // closure at S open, and so the successors of every term of S:
   //   kk:t409-priority-not-numeral, a rule of no number, where another rewrite axiom stands at S
-  //     (badBears): its candidates (50, an integer the attribute states, and every number under
-  //     unstated) lie on both sides of every other axiom's number, so its guard, the other's and
-  //     the closure differ (t409 [ruling.kore], "Where it bears"; t02 (1)). Alone at S its guard is
-  //     \bottom under every candidate and the step runs, with the number spanOf gives it, 50;
+  //     (badBears): its number lies on either side of every other axiom's, so its guard, the
+  //     other's and the closure differ (t409 [ruling.kore], "Where it bears"; t02 (1)). The registry
+  //     decides the point (default unstated): the rule has a natural number no sentence names, and
+  //     each interpretation fixes one. The step reads a rule's number only through its order against
+  //     the other numbers at S, so the classes of that order are the theories the text may be, and
+  //     the run is made once per class (ruleOrders, rule [t409-unstated-rule]; orders, below the
+  //     step's start). Their ends combine as one reading's interpretations, as rule
+  //     [t409-unstated-ends] (section 8) has it for an equation: where every class ends alike, that
+  //     end; where two differ, the request has no end the same in every model, and is refused
+  //     naming kk:t409-priority-not-numeral (orderEnds; k-rust-a8's ruling, KDRULESITE). Before it
+  //     prepareAt answered open(kk:t409-priority-not-numeral) here. A union of the classes'
+  //     successors is no end: with r unstated beside q at 50, one class ends {r's} and another
+  //     {q's}, and no step has both. Alone at S its guard is \bottom under every candidate and the
+  //     step runs, with the number spanOf gives it, 50;
   //   kk:t410-two-priority-attributes, a rule stating two numbers, where the order at S differs
   //     between them (another axiom's number in its interval), and
   //     kk:t424-rewrite-owise-beside-another-priority, owise{}()
@@ -1635,10 +1649,15 @@ module KORE-NATIVE
   //     the ticket KK-WAVE0-S2-PRIO-PAIR, ticketPrioPair, now retired). Their forms presuppose
   //     that every priority argument is digits only (t410 and t424 [ruling.kore]), so t409 comes
   //     first;
-  //   kk:t411-rewrite-free-set-variable, a rule with a free set variable; its open guard is that
-  //     of each rule of a larger number than this one, which reads the numbers, so it comes after
-  //     every rule has one (ruleNum's).
-  // Then the forms slice 1 reads (unsupported otherwise).
+  // A rule with a free set variable (kk:t411-rewrite-free-set-variable) is checked before these
+  // points, and answers the construct ticket KK-SETVAR (ticketSetVar). The registry decides t411
+  // (parameter rewrite-free-set-variable, default model-condition): such an axiom is a rule of the
+  // step at some valuation of its set variable, so its point is no open end. kore.k matches and
+  // instantiates element variables only (allFormed, ctorTerm, match), so it cannot form that step;
+  // it answers the construct, whatever the numbers at S, until SETVARSLICE reads set variables.
+  // Before KDROWS3's rule-site ruling it answered open(kk:t411-rewrite-free-set-variable) here.
+  // The forms slice 1 reads (unsupported otherwise) are checked next, and only then t409's
+  // classes: the construct gates hold whatever the rule's number.
   syntax Bool ::= badBears(List) [function, total, symbol(badBears)]   // a List of nrule
   rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2
   syntax Prep ::= ready(List)      [symbol(ready)]   // rl items
@@ -1649,19 +1668,51 @@ module KORE-NATIVE
   rule prepare(Sy, At, Hs, S:KoreSort) => prepareAt(Sy, At, rulesAt(Hs, S)) requires notBool anyParametric(Hs)
   rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketAttr()))
     requires anyNum(Rs, unreadNum)
-  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(priorityNotNumeral())))
-    requires notBool anyNum(Rs, unreadNum) andBool badBears(Rs)
-  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(freeSetVariable())))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool anySetVar(Rs)
+  rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketSetVar()))
+    requires notBool anyNum(Rs, unreadNum) andBool anySetVar(Rs)
   rule prepareAt(Sy, At, Rs) => stopWith(unsupported(gateTicket(rulesGate(Sy, At, Rs))))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool notBool anySetVar(Rs)
+    requires notBool anyNum(Rs, unreadNum) andBool notBool anySetVar(Rs)
              andBool notBool allFormed(Sy, At, Rs)
   rule prepareAt(Sy, At, Rs) => ready(ruleList(Rs))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool notBool anySetVar(Rs)
-             andBool allFormed(Sy, At, Rs)
+    requires notBool anyNum(Rs, unreadNum) andBool notBool anySetVar(Rs)
+             andBool allFormed(Sy, At, Rs) andBool notBool badBears(Rs)
+  rule prepareAt(Sy, At, Rs) => ruleOrders(Rs)
+    requires notBool anyNum(Rs, unreadNum) andBool notBool anySetVar(Rs)
+             andBool allFormed(Sy, At, Rs) andBool badBears(Rs)
+
+  // t409 at a rule site (KDRULESITE; the comment above prepareAt). One class of the order of the
+  // t409 rule's number against the other rules' numbers at S per run, each a ready rule list with
+  // that rule at the class's number: one number of each class, as for an equation (numReadings's
+  // rule [t409-unstated], whose classes and between this reads): below the least other number
+  // where it is above 0, each other number, one between two that leave a gap, one above the
+  // largest, and 0. Every rule's number is read only through numLess and equality (ruleList's
+  // comment), so the class's number stands for the class. Two or more t409 rules at S have
+  // numbers no sentence names whose order against each other varies too, a joint order this does
+  // not enumerate: KK-T409-RULES. The alternatives are edits of rule [t409-unstated-rule]:
+  // unread-is-50 (the rule has 50; t409-rule-unread-is-50-taken).
+  syntax Prep ::= orders(List)                [symbol(orders)]   // ready(..) items, one per class
+                | ruleOrders(List)            [function, total, symbol(ruleOrders)]
+  syntax List ::= orderNums(List)             [function, total, symbol(orderNums)]
+                | fixedNums(List)             [function, total, symbol(fixedNums)]
+                | readyAt(List, List)         [function, total, symbol(readyAt)]
+                | ruleListAt(List, Int)       [function, total, symbol(ruleListAt)]
+  syntax Int  ::= badCount(List)              [function, total, symbol(badCount)]
+  rule ruleOrders(Rs) => orders(readyAt(Rs, orderNums(Rs))) requires badCount(Rs) <=Int 1
+  rule ruleOrders(Rs) => stopWith(unsupported(ticketT409Rules())) requires badCount(Rs) >Int 1
+  rule [t409-unstated-rule]: orderNums(Rs) => allInts(classes(sortInts(fixedNums(Rs), .List)) ListItem(0), .List)
+  rule fixedNums(.List) => .List
+  rule fixedNums(ListItem(nrule(M:Num, _, _)) Rs) => #if M ==K badNum #then fixedNums(Rs) #else ListItem(ruleNum(M)) fixedNums(Rs) #fi
+  rule fixedNums(ListItem(_) Rs) => fixedNums(Rs) [owise]
+  rule badCount(.List) => 0
+  rule badCount(ListItem(nrule(M:Num, _, _)) Rs) => #if M ==K badNum #then 1 #else 0 #fi +Int badCount(Rs)
+  rule badCount(ListItem(_) Rs) => badCount(Rs) [owise]
+  rule readyAt(_, .List) => .List
+  rule readyAt(Rs, ListItem(N:Int) Ns) => ListItem(ready(ruleListAt(Rs, N))) readyAt(Rs, Ns)
+  rule readyAt(Rs, ListItem(_) Ns) => readyAt(Rs, Ns) [owise]
+  rule ruleListAt(.List, _) => .List
+  rule ruleListAt(ListItem(nrule(M:Num, L:KorePattern, R:KorePattern)) Rs, N)
+    => ListItem(rl(#if M ==K badNum #then N #else ruleNum(M) #fi, side(L), side(R))) ruleListAt(Rs, N)
+  rule ruleListAt(ListItem(_) Rs, N) => ruleListAt(Rs, N) [owise]
 
   // ---------------------------------------------------------------- 3. the facts the text writes
   //
@@ -2375,6 +2426,119 @@ module KORE-NATIVE
        <answer> _ => A </answer>
   rule <k> prepared(ready(Rs), Cx, P:KorePattern) => begin(Cx, Rs, readingsMap(H), P) ... </k>
        <readings> H:KorePattern </readings>
+  // t409 at a rule site (prepareAt, ruleOrders): the whole run once per class of the t409 rule's
+  // number, each from the start, in order; the classes' ends, each in the canonical form as a
+  // fork's are (endsInOrder), combined by orderEnds.
+  rule <k> prepared(orders(ListItem(Pr:Prep) Os), Cx, P:KorePattern) => prepared(Pr, Cx, P) ~> ordersRun(Os, Cx, P, .List) ... </k>
+  rule <k> ended(E:RunEnd) ~> ordersRun(ListItem(Pr:Prep) Os, Cx, P:KorePattern, Es) => prepared(Pr, Cx, P) ~> ordersRun(Os, Cx, P, Es ListItem(E)) ... </k>
+  rule <k> ended(F:RunEnd) ~> ordersRun(.List, Cx, _, Fs) => ended(orderEnds(cxFa(Cx), endsInOrder(Sy, At, Fs ListItem(F)))) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs>
+  syntax KItem ::= ordersRun(List, Ctx, KorePattern, List) [symbol(ordersRun)]   // the classes left, the context, the start, the ends so far
+
+  // The classes' ends combined: the classes are interpretations of one reading, unstated, as at an
+  // equation (rule [t409-unstated-ends]), never the readings of an open point.
+  //   - A class whose run reaches no model makes the end no model (k-rust-a8, RULESITE review). The
+  //     priority classes differ only in the priority encoding of the rewrite axioms (ruleListAt
+  //     changes only the t409 rule's number; every run reads the same cells). A no-model comes from
+  //     the facts kore.k's no-model checks read, <stated> and the attributes, meaning equations and
+  //     attribute facts, and those are identical in every class: a rule's number restricts no
+  //     equation (kk:t12-eq-priority-owise [ruling.kore]: only f's own equations restrict). So
+  //     reaching a no-model in one class shows the shared theory has none, and nomodel is the end,
+  //     kept by the NOMODEL rule over the classes that reached it (keptEnd), whatever the other
+  //     classes end in: their ends are stated under the hypothesis that the theory has a model
+  //     (../SCHEMA.md 2.3, nomodel). This differs from the equation case, where the class does
+  //     change the equations (rule [t409-unstated-ends]). Control: c188-t409-rule-nomodel-one-class.
+  //   - Otherwise a class that ends in no end gives its ticket: the request's answer rests on that
+  //     class's run, which has none (stopsOf, below).
+  //   - Otherwise every class ends in finals: where all are the same (allSame), that end; where two
+  //     differ, each interpretation has its own end and none is the same in every model, so the
+  //     request has no answer under the decided reading: refused, naming
+  //     kk:t409-priority-not-numeral (k-rust-a8's ruling, KDRULESITE; ../SCHEMA.md 2.3, refused).
+  //     Where the comparison is not told, ticketEndsUndecided's ticket: neither the end nor the
+  //     refusal is shown.
+  syntax RunEnd ::= orderEnds(Facts, List)          [function, total, symbol(orderEnds)]
+                  | orderEndsBy(Facts, List, List)  [function, total, symbol(orderEndsBy)]
+                  | orderBy(List, Cmp)              [function, total, symbol(orderBy)]
+  syntax List ::= noModelsOf(List) [function, total, symbol(noModelsOf)]
+  rule noModelsOf(.List) => .List
+  rule noModelsOf(ListItem(E:RunEnd) L) => #if isNoModelEnd(E) #then ListItem(E) noModelsOf(L) #else noModelsOf(L) #fi
+  rule noModelsOf(ListItem(_) L) => noModelsOf(L) [owise]
+  // The classes that end in no end (stopEnd), their stops combined as worseEv combines two
+  // operands' (section 7), which is the same whatever the order of the classes: an unsupported
+  // class's ticket, the lesser of two; otherwise open points' union. The answer: the ticket where
+  // a class rests on a construct this definition does not read; where a class's run stops at a
+  // named silence, its finals are only a lower bound on the open set, and so is the request's,
+  // partialAnswer. Another stop is not told (ticketEndsUndecided); vals(.List), no stop, is a
+  // totality guard, since stopsOf is read only where anyStopEnd holds.
+  syntax Bool ::= anyStopEnd(List) [function, total, symbol(anyStopEnd)]
+  syntax EvRes ::= stopsOf(List)   [function, total, symbol(stopsOf)]
+  syntax Answer ::= stopAnswerOf(EvRes) [function, total, symbol(stopAnswerOf)]
+  rule anyStopEnd(.List) => false
+  rule anyStopEnd(ListItem(stopEnd(_)) _) => true
+  rule anyStopEnd(ListItem(_) L) => anyStopEnd(L) [owise]
+  rule stopsOf(.List) => vals(.List)
+  rule stopsOf(ListItem(stopEnd(A:Answer)) L) => worseEv(evStop(A), stopsOf(L))
+  rule stopsOf(ListItem(_) L) => stopsOf(L) [owise]
+  rule stopAnswerOf(evStop(unsupported(T))) => unsupported(T)
+  rule stopAnswerOf(evStop(openAt(_))) => partialAnswer()
+  rule stopAnswerOf(_) => unsupported(ticketEndsUndecided()) [owise]
+  rule orderEnds(Fa, Es) => orderEndsBy(Fa, Es, noModelsOf(Es))
+  rule orderEndsBy(_, _, ListItem(E:RunEnd) L) => keptEnd(E, L)
+  rule orderEndsBy(_, Es, .List) => stopEnd(stopAnswerOf(stopsOf(Es))) requires anyStopEnd(Es)
+  rule orderEndsBy(Fa, Es, .List) => orderBy(Es, allSame(Fa, Es)) requires notBool anyStopEnd(Es)
+  rule orderEndsBy(_, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
+  rule orderBy(ListItem(E:RunEnd) _, cmpSame) => E
+  rule orderBy(_, cmpDiffer) => stopEnd(refused(priorityNotNumeral()))
+  rule orderBy(_, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
+
+  // The classes' ends compared, local to orderEnds: orderEndsBy compares only where no class
+  // reaches no model and none ends in no end, so every end compared is finals. Two finals ends are
+  // the same where they denote the same set: each final of one is an element of the other's, a
+  // final being one element (it was stepped from or reached as one, the step's one-value facts).
+  // Two finals are one element where they match, two where they are apart (section 4), and
+  // otherwise the comparison is not told. Their sets differ where some final of one is apart from
+  // every final of the other and denotes an element (valuesIn), since that element is then in one
+  // set and not the other. Three values, since a comparison may be not told (orderBy's [owise]).
+  syntax Cmp ::= "cmpSame" [symbol(cmpSame)] | "cmpDiffer" [symbol(cmpDiffer)] | "cmpUndecided" [symbol(cmpUndecided)]
+  syntax Cmp ::= allSame(Facts, List)                  [function, total, symbol(allSame)]
+               | allSameAs(Facts, RunEnd, List)        [function, total, symbol(allSameAs)]
+               | finalsCmp(Facts, RunEnd, RunEnd)      [function, total, symbol(finalsCmp)]
+               | covers(Facts, List, List)             [function, total, symbol(covers)]
+               | elemIn(Facts, KorePattern, List, Cmp) [function, total, symbol(elemIn)]
+               | elemAt(Facts, KorePattern, List, Cmp, Match) [function, total, symbol(elemAt)]
+               | cmpAnd(Cmp, Cmp)                      [function, total, symbol(cmpAnd)]
+  // The conjunction of comparisons: all the same where each is; different where one is, whatever
+  // the others (one difference shows the ends are not all the same); otherwise not told.
+  rule cmpAnd(cmpDiffer, _) => cmpDiffer
+  rule cmpAnd(C, cmpDiffer) => cmpDiffer requires C =/=K cmpDiffer
+  rule cmpAnd(cmpSame, C) => C requires C =/=K cmpDiffer
+  rule cmpAnd(cmpUndecided, C) => cmpUndecided requires C =/=K cmpDiffer
+  // All the ends the same: each the same as the first (sameness of what ends denote is an
+  // equivalence). allSame at .List and the [owise] rules are totality guards: orderEnds passes
+  // endsInOrder's List of one RunEnd per class, at least one.
+  rule allSame(_, .List) => cmpSame
+  rule allSame(Fa, ListItem(E:RunEnd) L) => allSameAs(Fa, E, L)
+  rule allSame(_, _) => cmpUndecided [owise]
+  rule allSameAs(_, _, .List) => cmpSame
+  rule allSameAs(Fa, E, ListItem(E2:RunEnd) L) => cmpAnd(finalsCmp(Fa, E, E2), allSameAs(Fa, E, L))
+  rule allSameAs(_, _, _) => cmpUndecided [owise]
+  // Two finals ends: the same set where each covers the other. An end of another kind is a
+  // totality guard (orderEndsBy compares finals alone, above).
+  rule finalsCmp(Fa, finalsEnd(_, L1), finalsEnd(_, L2)) => cmpAnd(covers(Fa, L1, L2), covers(Fa, L2, L1))
+  rule finalsCmp(_, _, _) => cmpUndecided [owise]
+  rule covers(_, .List, _) => cmpSame
+  rule covers(Fa, ListItem(X:KorePattern) L1, L2) => cmpAnd(elemIn(Fa, X, L2, cmpDiffer), covers(Fa, L1, L2))
+  rule covers(_, _, _) => cmpUndecided [owise]
+  // elemIn(Fa, X, L, C): X matches some element of L (cmpSame); C, cmpDiffer while every element
+  // so far is apart from X, cmpUndecided once one is not told. Apart from all, X differs only if
+  // it denotes an element (valuesIn).
+  rule elemIn(Fa, X:KorePattern, .List, cmpDiffer) => #if valuesIn(Fa, X) ==K noWhy #then cmpDiffer #else cmpUndecided #fi
+  rule elemIn(_, _, .List, C) => C requires C =/=K cmpDiffer
+  rule elemIn(Fa, X:KorePattern, ListItem(Y:KorePattern) L, C) => elemAt(Fa, X, L, C, match(Fa, X, Y))
+  rule elemIn(_, _, _, _) => cmpUndecided [owise]
+  rule elemAt(_, _, _, _, matched(_)) => cmpSame
+  rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
+  rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
 
   // The start is evaluated (kk:t10-fn-innermost); one element is where the search starts. A start
   // that denotes nothing has no element, so no configuration is reached from it and the finals are
@@ -3804,7 +3968,8 @@ module KORE-NATIVE
   // decides t410, t425, t214, t03). Before KDRESID3 endsOf also combined the ends of several
   // readings (endsBy, constEnds, and their comparison by what the ends denote); no run reached it
   // once t409's fork was gone (KDROWS3c), and it was deleted; its Facts argument, which only that
-  // comparison read, went with branch's rule for a second reading (KDRESID4).
+  // comparison read, went with branch's rule for a second reading (KDRESID4). The classes of a t409
+  // rule's number are compared by a comparison of their own, local to orderEnds (section 5).
   // No model is an end (../SCHEMA.md 2.3, nomodel); the id a kept no model carries is the common
   // one of every class, else none (NOMODEL).
   syntax RunEnd ::= endsOf(Param, List)              [function, total, symbol(endsOf)]
