@@ -383,10 +383,17 @@ pub fn saved_proofs_digest_under_reading(
         // The reading mode and the registry's choices the proofs were made under: a k-rust that
         // names a claim reading names these too.
         part(b"reading-mode");
-        part(match assumptions.reading_mode {
-            k_rust_backend::open_point::ReadingMode::Default => b"default",
-            k_rust_backend::open_point::ReadingMode::Strict => b"strict",
-        });
+        match assumptions.reading_mode {
+            k_rust_backend::open_point::ReadingMode::Default => part(b"default"),
+            k_rust_backend::open_point::ReadingMode::Strict => part(b"strict"),
+            k_rust_backend::open_point::ReadingMode::Explore(assignment) => {
+                part(b"explore");
+                for reading in assignment.readings() {
+                    part(reading.parameter.as_bytes());
+                    part(reading.reading.as_bytes());
+                }
+            }
+        }
         part(b"open-point-registry");
         part(k_rust_backend::open_point::registry_text().as_bytes());
     }

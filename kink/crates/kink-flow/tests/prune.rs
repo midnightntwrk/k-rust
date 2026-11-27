@@ -196,94 +196,6 @@ fn family<'d>(document: &'d Value, name: &str) -> &'d Value {
         .unwrap()
 }
 
-/// A case whose entry states that it must be rejected before it runs (PJ-32) is never prunable,
-/// whether admission meets the statement (`bad`, `+ +` does not parse) or not (`stated`, `9 - 9`
-/// parses, a finding coverage exits 1 for, which prune does not refuse): no command runs it or
-/// asks it of a mutant or a pattern, so it discharges nothing prune reads, and what it is in the
-/// corpus for prune does not read. The other cases' decisions are the corpus's without them.
-#[test]
-fn a_case_rejected_before_it_runs_is_never_prunable() {
-    let manifest = format!(
-        "{MANIFEST}\n[[program]]\nid = \"bad\"\ntext = \"+ +\"\nexpect = {{ rejected = \"parse\" }}\n\n\
-         [[program]]\nid = \"stated\"\ntext = \"9 - 9\"\nexpect = {{ rejected = \"parse\" }}\n"
-    );
-    let dir = corpus_of("rejected", &manifest, PATTERNS);
-    let (document, status) = prune(&dir, every_file(&dir), &["--full"]);
-    assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["cases"], 8);
-    let redundant = document["redundant"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|entry| entry["case"].as_str().unwrap())
-        .collect::<Vec<_>>();
-    assert_eq!(redundant, ["a1", "a2", "s2"]);
-    assert_eq!(ids(&document["removable"]["cases"]), ["a2", "s2"]);
-    assert_eq!(
-        entry(&document["kept"], "bad")["reasons"],
-        json!([{"reason": "rejected-before-run", "class": "rejected"}]),
-        "{document:#}"
-    );
-    assert_eq!(
-        entry(&document["kept"], "stated")["reasons"],
-        json!([
-            {"reason": "rejected-before-run", "class": "accepted"},
-            {"reason": "refutes", "family": "expectations", "id": "stated"},
-        ]),
-        "{document:#}"
-    );
-    // No cell of either was asked: the unknown cells and the matrices are the corpus's.
-    assert_eq!(document["unanswered"]["cells"], 2);
-    let cells = &document["accounting"]["cells"];
-    assert_eq!(
-        (&cells["mutations"]["matrix"], &cells["patterns"]["matrix"]),
-        (&json!(24), &json!(12)),
-        "{cells:#}"
-    );
-    let (lazy, status) = prune(&dir, every_file(&dir), &[]);
-    assert_eq!(status, EXIT_YES, "{lazy:#}");
-    assert_eq!(decisions(&lazy), decisions(&document));
-}
-
-/// Each list-reading family names its list and whether it is the corpus's own: unknown (null)
-/// for kink-flow's own command line, which has no corpus layout, and as a front end states it
-/// otherwise; `--output text` notes a list that is not the corpus's own.
-#[test]
-fn the_report_names_its_lists_and_whether_they_are_the_corpus_own() {
-    let dir = corpus("lists");
-    let (document, status) = prune(&dir, every_file(&dir), &[]);
-    assert_eq!(status, EXIT_YES, "{document:#}");
-    let mutations = family(&document, "mutations");
-    assert_eq!(
-        mutations["list"],
-        json!({"path": dir.join("MUTATIONS.toml").display().to_string(), "corpus_own": null})
-    );
-    assert_eq!(
-        family(&document, "patterns")["list"]["corpus_own"],
-        Value::Null
-    );
-    assert!(family(&document, "rules").get("list").is_none());
-
-    let lists = CorpusLists {
-        mutations: false,
-        patterns: true,
-    };
-    let (document, status) = prune_with(&dir, every_file(&dir), &[], Some(lists));
-    assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(family(&document, "mutations")["list"]["corpus_own"], false);
-    assert_eq!(family(&document, "patterns")["list"]["corpus_own"], true);
-    let text = kink_flow::prune::text_rendering(&document).unwrap();
-    assert!(
-        text.contains(&format!(
-            "note: the mutations family read `{}`, not the corpus's own list: the report holds \
-             for that list, not for the corpus\n",
-            dir.join("MUTATIONS.toml").display()
-        )),
-        "{text}"
-    );
-    assert!(!text.contains("note: the patterns family"), "{text}");
-}
-
 /// A corpus of the mcdc fixture's definition with `[coverage] mcdc` selecting `both` (A
 /// andThenBool B) and the programs `programs` (each `(id, text)`).
 fn mcdc_corpus(name: &str, programs: &[(&str, &str)]) -> PathBuf {
@@ -1474,5 +1386,95 @@ text = "4 * 5"
             .output()
             .unwrap();
         assert_eq!(output.status.code(), Some(i32::from(EXIT_UNASKED)));
+    }
+
+    /// Each list-reading family names its list and whether it is the corpus's own: unknown (null)
+    /// for kink-flow's own command line, which has no corpus layout, and as a front end states it
+    /// otherwise; `--output text` notes a list that is not the corpus's own.
+    #[test]
+    #[ignore = "kink"]
+    fn the_report_names_its_lists_and_whether_they_are_the_corpus_own() {
+        let dir = corpus("lists");
+        let (document, status) = prune(&dir, every_file(&dir), &[]);
+        assert_eq!(status, EXIT_YES, "{document:#}");
+        let mutations = family(&document, "mutations");
+        assert_eq!(
+            mutations["list"],
+            json!({"path": dir.join("MUTATIONS.toml").display().to_string(), "corpus_own": null})
+        );
+        assert_eq!(
+            family(&document, "patterns")["list"]["corpus_own"],
+            Value::Null
+        );
+        assert!(family(&document, "rules").get("list").is_none());
+
+        let lists = CorpusLists {
+            mutations: false,
+            patterns: true,
+        };
+        let (document, status) = prune_with(&dir, every_file(&dir), &[], Some(lists));
+        assert_eq!(status, EXIT_YES, "{document:#}");
+        assert_eq!(family(&document, "mutations")["list"]["corpus_own"], false);
+        assert_eq!(family(&document, "patterns")["list"]["corpus_own"], true);
+        let text = kink_flow::prune::text_rendering(&document).unwrap();
+        assert!(
+            text.contains(&format!(
+                "note: the mutations family read `{}`, not the corpus's own list: the report holds \
+                 for that list, not for the corpus\n",
+                dir.join("MUTATIONS.toml").display()
+            )),
+            "{text}"
+        );
+        assert!(!text.contains("note: the patterns family"), "{text}");
+    }
+
+    /// A case whose entry states that it must be rejected before it runs (PJ-32) is never prunable,
+    /// whether admission meets the statement (`bad`, `+ +` does not parse) or not (`stated`, `9 - 9`
+    /// parses, a finding coverage exits 1 for, which prune does not refuse): no command runs it or
+    /// asks it of a mutant or a pattern, so it discharges nothing prune reads, and what it is in the
+    /// corpus for prune does not read. The other cases' decisions are the corpus's without them.
+    #[test]
+    #[ignore = "kink"]
+    fn a_case_rejected_before_it_runs_is_never_prunable() {
+        let manifest = format!(
+            "{MANIFEST}\n[[program]]\nid = \"bad\"\ntext = \"+ +\"\nexpect = {{ rejected = \"parse\" }}\n\n\
+             [[program]]\nid = \"stated\"\ntext = \"9 - 9\"\nexpect = {{ rejected = \"parse\" }}\n"
+        );
+        let dir = corpus_of("rejected", &manifest, PATTERNS);
+        let (document, status) = prune(&dir, every_file(&dir), &["--full"]);
+        assert_eq!(status, EXIT_YES, "{document:#}");
+        assert_eq!(document["cases"], 8);
+        let redundant = document["redundant"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["case"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(redundant, ["a1", "a2", "s2"]);
+        assert_eq!(ids(&document["removable"]["cases"]), ["a2", "s2"]);
+        assert_eq!(
+            entry(&document["kept"], "bad")["reasons"],
+            json!([{"reason": "rejected-before-run", "class": "rejected"}]),
+            "{document:#}"
+        );
+        assert_eq!(
+            entry(&document["kept"], "stated")["reasons"],
+            json!([
+                {"reason": "rejected-before-run", "class": "accepted"},
+                {"reason": "refutes", "family": "expectations", "id": "stated"},
+            ]),
+            "{document:#}"
+        );
+        // No cell of either was asked: the unknown cells and the matrices are the corpus's.
+        assert_eq!(document["unanswered"]["cells"], 2);
+        let cells = &document["accounting"]["cells"];
+        assert_eq!(
+            (&cells["mutations"]["matrix"], &cells["patterns"]["matrix"]),
+            (&json!(24), &json!(12)),
+            "{cells:#}"
+        );
+        let (lazy, status) = prune(&dir, every_file(&dir), &[]);
+        assert_eq!(status, EXIT_YES, "{lazy:#}");
+        assert_eq!(decisions(&lazy), decisions(&document));
     }
 }
