@@ -14,6 +14,7 @@
 //!
 //! ```no_run
 //! # use k_rust::{backend::BackendOptions, krun::{KrunDefinition, KrunInputs, ProgramText}};
+//! # use k_rust::k_rust_backend::open_point::ReadingMode;
 //! # fn run(definition: KrunDefinition<'_>, programs: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 //! let grammar = definition.program_grammar()?;
 //! let mut assembler = definition.assembler(&grammar);
@@ -29,7 +30,7 @@
 //!         },
 //!         || Ok::<_, k_rust::kompile::ConfigurationError>(Vec::new()),
 //!     )?;
-//!     k_rust::krun::with_initial_term_on(&mut backend, &initial, |backend, term| {
+//!     k_rust::krun::with_initial_term_on(&mut backend, &initial, ReadingMode::Default, |backend, term| {
 //!         // run `term.pattern` on `backend`, for example with `Backend::run_cli`
 //! #       let _ = (backend, term);
 //!         Ok(())
