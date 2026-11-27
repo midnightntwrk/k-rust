@@ -521,11 +521,11 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "overload-uncovered-arguments",
             // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
             "constructor-term-value-count",
-            // Recorded nowhere on main, found by the follows audit; the first two share ticket
+            // Recorded nowhere on main, found by the follows audit; the first shares ticket
             // krust-ctor-value-count-load-reading, the last two are krust-start-counter-reading
-            // and krust-hookless-dv-reading.
+            // and krust-hookless-dv-reading. The audit's functional-attribute-meaning is
+            // recorded by the load now (`load_readings.rs`).
             "constructor-attribute-meaning",
-            "functional-attribute-meaning",
             "start-counter",
             "hookless-token-literal",
         ]

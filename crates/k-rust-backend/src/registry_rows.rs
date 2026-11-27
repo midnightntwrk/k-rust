@@ -364,6 +364,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::set reads hook-carries at an overlap and records it (OpenPoint::HOOK_AT_DECLARED_SORT)",
     ),
     row(
+        "functional-attribute-meaning",
+        "follows",
+        "definition.rs symbol_attributes reads functional{}() as a total function (functional-axiom), and BackendDefinition::load_readings records it wherever a symbol's one value rests on the attribute alone (definition::functional_attribute_alone: no written one-value sentence, no constructed role, not function{}() beside total{}(); open_point::FUNCTIONAL_AXIOM), so every default-mode run over the definition carries it; a strict run computes under it and names it nowhere, stopping at no step for it",
+    ),
+    row(
         "rule-with-two-priorities",
         "follows",
         "rule_order reads priority-smaller and records it (OpenPoint::RULE_WITH_TWO_PRIORITIES)",
@@ -706,14 +711,11 @@ pub const BLOCKED: &[BlockedRow] = &[
         row: "constructor-term-value-count",
         problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
     },
-    // The follows audit: the same defect at four more rows the table listed as follows.
+    // The follows audit: the same defect at four more rows the table listed as follows, of
+    // which functional-attribute-meaning is now recorded by the load and disposed follows.
     BlockedRow {
         row: "constructor-attribute-meaning",
         problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
-    },
-    BlockedRow {
-        row: "functional-attribute-meaning",
-        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function (SymbolType::Function(Total)), so term.rs SymbolAttributes::exactly_one_value is true and owes_definedness false at every application of a functional symbol, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
     },
     BlockedRow {
         row: "start-counter",

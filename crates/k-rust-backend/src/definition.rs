@@ -1232,9 +1232,20 @@ pub struct DischargeCounts {
 ///
 /// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
 /// and no run stops at it.
+///
+/// Beside them, a default krust takes where the attribute is read alone:
+/// `kk:t397-functional-attribute-alone#functional-axiom` where some symbol of `functionals`
+/// (declared `functional{}()`) has its one value from that attribute alone
+/// ([`functional_attribute_alone`]). Under the row's other reading, `stated-laws-only`, such a
+/// symbol is any relation its sentences allow, so every answer that takes one of its
+/// applications as exactly one value (defined, and equal wherever its arguments are) could
+/// change. A default-mode run records it; a strict run takes it as the symbol's attributes were
+/// built, computing its answers under it, and names it nowhere (`open_point::take_load_readings`
+/// takes no reading in strict mode, and no step stops at it).
 fn load_readings(
     value_productions: &BTreeSet<Name>,
     totals: &BTreeSet<Name>,
+    functionals: &BTreeSet<Name>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
 ) -> Vec<crate::open_point::ParameterReading> {
     let owes_definedness = |name: &Name| {
@@ -1257,8 +1268,35 @@ fn load_readings(
     }) {
         readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
     }
+    if functionals.iter().any(|name| {
+        symbols
+            .get(name)
+            .is_some_and(|symbol| functional_attribute_alone(symbol, totals.contains(name)))
+    }) {
+        readings.push(crate::open_point::FUNCTIONAL_AXIOM);
+    }
     readings.sort();
     readings
+}
+
+/// Whether `symbol`, declared `functional{}()` (and `total{}()` too where `declared_total`), has
+/// its one value at every argument from that attribute alone, so that its answers rest on
+/// `kk:t397-functional-attribute-alone`'s reading. Not where something else gives the one value:
+///
+/// - a written sentence of form F1 (`\exists V. V = f(X̄)`, `term::StatedSymbolFacts::one_value`),
+///   which states it whatever the attribute is read to state (kk:t397 reason (2)); kompile
+///   writes one for every K production it marks `functional`, so in a kompiled text this leaves
+///   the prelude's symbols declared without it;
+/// - `constructor{}()` or `sortInjection{}()`: krust reads the one value of a constructed symbol
+///   from that role (`term::SymbolAttributes::exactly_one_value`, the reading `one-value` of
+///   `constructor-term-value-count`, and injections' embedding), not from `functional{}()`;
+/// - `function{}()` beside `total{}()`, which states exactly one value by itself
+///   (kk:t465-total-with-function, settled).
+fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
+    let attributes = &symbol.attributes;
+    !attributes.stated_facts().one_value()
+        && !attributes.is_constructed()
+        && !(declared_total && attributes.declaration().declared_function)
 }
 
 /// A validated immutable semantic snapshot of a selected KORE module closure.
@@ -3602,6 +3640,7 @@ impl BackendDefinition {
         let load_readings = load_readings(
             &value_productions,
             &declared_with(KoreAttribute::Total),
+            &declared_with(KoreAttribute::Functional),
             &symbols,
         );
         let impure_symbols = declared_with(KoreAttribute::Impure);
@@ -3933,6 +3972,13 @@ impl BackendDefinition {
     /// a functional axiom, which is a translation mutant of kompile's (KK-ANYWHERE-VALUE), not
     /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text
     /// and is recorded nowhere.
+    ///
+    /// And `functional-axiom` of `functional-attribute-meaning`
+    /// (kk:t397-functional-attribute-alone#functional-axiom), the row's default, recorded where
+    /// the signature has a symbol declared `functional{}()` whose one value nothing else gives
+    /// (no written one-value sentence, no constructed role, not `function{}()` beside
+    /// `total{}()`), such as the prelude's `append`. A strict run computes under
+    /// it and names it nowhere.
     pub fn load_readings(&self) -> &[crate::open_point::ParameterReading] {
         &self.load_readings
     }

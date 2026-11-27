@@ -11,6 +11,10 @@
 //! (a partial function included). They are recorded and folded into default runs,
 //! and no run stops at them (orchestrator ruling 2026-11-27); the tests at the end cover them.
 //!
+//! One is a row's default that no step stops at: `kk:t397-functional-attribute-alone#functional-axiom`,
+//! recorded where a symbol's one value rests on `functional{}()` alone. A strict run computes
+//! under it, as the symbol's attributes were built, and names it nowhere; the last tests cover it.
+//!
 //! The reading a step rests on is `kk:t491-anywhere-production-value#is-value`: an irreducible
 //! application of a `value-production` head whose definedness no written sentence states is
 //! defined (`BackendDefinition::irreducible_application_is_defined`), which the load's discharge
@@ -503,6 +507,15 @@ const ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
 /// `else-j` do the same at `qj` for `j(z)`. Whether `ask-t` (`ask-j`) applies is exactly whether
 /// `t(z)` (`j(z)`) is defined.
 fn attribute_definition(t_attributes: &str, j_attributes: &str) -> BackendDefinition {
+    attribute_definition_with(t_attributes, j_attributes, "")
+}
+
+/// [`attribute_definition`] with the written sentences `sentences` beside its rules.
+fn attribute_definition_with(
+    t_attributes: &str,
+    j_attributes: &str,
+    sentences: &str,
+) -> BackendDefinition {
     let rule = |label: &str, subject: &str, requires: &str, result: &str, attributes: &str| {
         format!(
             r#"  axiom{{}} \rewrites{{SortS{{}}}}(
@@ -545,7 +558,7 @@ module MAIN
   symbol qj{{}}() : SortS{{}} [constructor{{}}()]
   symbol t{{}}(SortNat{{}}) : SortS{{}} [{t_attributes}]
   symbol j{{}}(SortNat{{}}) : SortS{{}} [{j_attributes}]
-{rules}endmodule []"#
+{rules}{sentences}endmodule []"#
     );
     let syntax = parse_definition(&source).expect("the fixture parses");
     BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture internalizes")
@@ -621,8 +634,81 @@ fn an_injective_symbol_records_attribute_only_unless_it_has_exactly_one_value() 
     );
     let total = attribute_definition(t, "function{}(), total{}(), injective{}()");
     assert_eq!(total.load_readings(), []);
+    // `functional{}()` gives the one value, so `injective{}()` records nothing; that one value
+    // rests on `functional{}()` alone, no sentence stating it, which records the row's default
+    // (the tests below).
     let functional = attribute_definition(t, "functional{}(), injective{}()");
-    assert_eq!(functional.load_readings(), []);
+    assert_eq!(functional.load_readings(), [FUNCTIONAL_AXIOM]);
+}
+
+/// `kk:t397-functional-attribute-alone#functional-axiom`, the default krust takes of
+/// `functional{}()` where no written sentence states the one value.
+const FUNCTIONAL_AXIOM: ParameterReading = ParameterReading {
+    parameter: "functional-attribute-meaning",
+    reading: "functional-axiom",
+};
+
+/// The written one-value sentence (form F1) of `j`: exactly one value at every argument.
+const J_ONE_VALUE: &str = r"  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, j{}(K0:SortNat{}))) []
+";
+
+/// The load records `functional-axiom` exactly where a symbol's one value rests on
+/// `functional{}()` alone: alone, beside `function{}()` (the prelude's `append`), or beside
+/// `total{}()` without `function{}()`, which states no one value. Under the row's other reading,
+/// `stated-laws-only`, such a symbol is any relation, so whether `j(z)` is defined (whether
+/// `ask-j` applies) could change. Where something else gives the one value it records nothing:
+/// a written one-value sentence, which states it under every reading; `constructor{}()`, whose
+/// one value krust reads from the constructed role; and `function{}()` beside `total{}()`. `t`
+/// is a total function in every row, so only `j` can record.
+#[test]
+fn a_functional_symbol_records_its_default_unless_something_else_gives_its_one_value() {
+    let t = "function{}(), total{}()";
+    for alone in [
+        "functional{}()",
+        "function{}(), functional{}()",
+        "total{}(), functional{}()",
+    ] {
+        let definition = attribute_definition(t, alone);
+        assert_eq!(definition.load_readings(), [FUNCTIONAL_AXIOM], "{alone}");
+        assert_eq!(
+            definition.load_readings().iter().map(id).collect::<Vec<_>>(),
+            ["kk:t397-functional-attribute-alone#functional-axiom"],
+            "{alone}"
+        );
+    }
+    let written = attribute_definition_with(t, "functional{}()", J_ONE_VALUE);
+    assert_eq!(written.load_readings(), []);
+    let written_function = attribute_definition_with(t, "function{}(), functional{}()", J_ONE_VALUE);
+    assert_eq!(written_function.load_readings(), []);
+    let constructor = attribute_definition(t, "constructor{}(), functional{}()");
+    assert_eq!(constructor.load_readings(), []);
+    let total_function = attribute_definition(t, "function{}(), total{}(), functional{}()");
+    assert_eq!(total_function.load_readings(), []);
+}
+
+/// A default-mode run over a definition whose `j` is `functional{}()` alone carries the reading
+/// on its leaf, from `qj` (which reads `j(z)`) and from `qt` (which never meets `j`) alike: the
+/// record is per definition. Under it `j(z)` is defined, so `ask-j` applies. A strict run takes
+/// no reading of the row and stops nowhere for it: the one value is read where `j`'s attributes
+/// are built, so the strict run reaches the same end and names no reading. The contrast, `j`
+/// with its one-value sentence written, applies `ask-j` in the default mode without any reading.
+#[test]
+fn every_default_run_over_a_functional_alone_definition_carries_its_default() {
+    let t = "function{}(), total{}()";
+    let alone = attribute_definition(t, "functional{}()");
+    for subject in ["qj{}()", "qt{}()"] {
+        let leaf = run_from(&alone, subject, ReadingMode::Default);
+        assert_eq!(leaf.readings(), [FUNCTIONAL_AXIOM], "{subject}: {leaf:#?}");
+    }
+    let default = run_from(&alone, "qj{}()", ReadingMode::Default);
+    assert_eq!(trace(&default), ["ask-j"], "{default:#?}");
+    let strict = run_from(&alone, "qj{}()", ReadingMode::Strict);
+    assert_eq!(trace(&strict), ["ask-j"], "{strict:#?}");
+    assert_eq!(strict.readings(), [], "{strict:#?}");
+    let written = attribute_definition_with(t, "functional{}()", J_ONE_VALUE);
+    let contrast = run_from(&written, "qj{}()", ReadingMode::Default);
+    assert_eq!(trace(&contrast), ["ask-j"], "{contrast:#?}");
+    assert_eq!(contrast.readings(), [], "{contrast:#?}");
 }
 
 /// The definedness question `\ceil(head(z))` in a strict request over `definition`.

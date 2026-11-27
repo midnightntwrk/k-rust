@@ -549,8 +549,9 @@ impl SymbolAttributes {
     /// Every application has exactly one value wherever its arguments do. A constructor's (the
     /// reading built in today, kk:t400-ctor-functional, `docs/compatibility.md` "Backend
     /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`,
-    /// kk:t397-functional-attribute-alone's default reading) are attribute readings; a plain
-    /// symbol's is a written sentence, form F1, and nothing else.
+    /// kk:t397-functional-attribute-alone's default reading, which the load records where the
+    /// one value rests on `functional{}()` alone, `definition::load_readings`) are attribute
+    /// readings; a plain symbol's is a written sentence, form F1, and nothing else.
     #[must_use]
     pub fn exactly_one_value(&self) -> bool {
         match self.symbol_type {

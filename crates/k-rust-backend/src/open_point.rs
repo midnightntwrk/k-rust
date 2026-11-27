@@ -199,6 +199,19 @@ impl OpenPoint {
         parameter: "injective-attribute-meaning",
     };
 
+    /// kk:t397-functional-attribute-alone: what `functional{}()` states of a symbol's
+    /// applications where no written sentence states it. krust takes the default
+    /// `functional-axiom`, exactly one value at every argument (`definition::symbol_attributes`
+    /// reads the symbol as a total function); a definition with a symbol whose one value rests
+    /// on the attribute alone records it once, at load
+    /// ([`crate::definition::BackendDefinition::load_readings`]), and every default-mode run
+    /// over it carries it ([`take_load_readings`]). A strict run takes no reading of it and
+    /// stops nowhere for it: the one value is read where the symbol's attributes are built, so a
+    /// strict run computes it as a default-mode run does, and names it nowhere.
+    pub const FUNCTIONAL_ATTRIBUTE_MEANING: Self = Self {
+        parameter: "functional-attribute-meaning",
+    };
+
     /// kk:t491-anywhere-production-value: whether an application of a `value-production`
     /// symbol that no equation reduces denotes a value of its sort (`is-value`) or may denote
     /// nothing (`may-denote-nothing`). The definedness discharge of such an application at a
@@ -409,6 +422,14 @@ pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading = ParameterReading
 pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
     parameter: OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter,
     reading: "attribute-only",
+};
+/// kk:t397-functional-attribute-alone's reading `functional-axiom`, the registry's decided
+/// default: `functional{}()` states the pattern ∀x̄ ∃y. f(x̄) = y, exactly one value at every
+/// argument, as though that sentence were written. The load records it wherever a symbol's one
+/// value rests on the attribute alone (`definition::load_readings`).
+pub(crate) const FUNCTIONAL_AXIOM: ParameterReading = ParameterReading {
+    parameter: OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.parameter,
+    reading: "functional-axiom",
 };
 /// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
 /// of the literal syntax, of which the value at a zero field is to be a datum; the value at a
