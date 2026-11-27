@@ -19,5 +19,5 @@ stated; result restriction (3)); the element of b is in no left side (a and b sh
 stated), so it has no successor and is final (kk:t06-final-configuration). The end is {Lblb{}()}.
 '''
 
-[end]
+[[end]]
 finals = ["Lblb{}()"]

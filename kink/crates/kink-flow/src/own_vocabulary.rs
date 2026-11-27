@@ -1,5 +1,5 @@
 //! What kink-flow's own front end gives `compare` on a K flow ([`OwnVocabulary`]): an
-//! implementation compared by acceptance, by its metrics and, under `kink-implementation/5`, by
+//! implementation compared by acceptance, by its metrics and, under `kink-implementation/6`, by
 //! the K cells of its end (README, "Comparing implementations on a K flow").
 //!
 //! The protocol gives an implementation the program's inputs and, where it is given `start`, the
@@ -14,7 +14,7 @@
 //!
 //! A K flow's cell vocabulary is its K terms: a cell is named by its K name (`compare =
 //! ["credit"]`) and its content is K text. An end view of an implementation of
-//! `kink-implementation/5` compares the cells it names (`compare`), or, written inline without
+//! `kink-implementation/6` compares the cells it names (`compare`), or, written inline without
 //! `compare`, every cell the answer states; the answer's `cells` maps each such cell's K name to
 //! its content as K text, a JSON string. Each text is read as the content of its cell by the
 //! reader `[expect] ends` reads a pattern with (`crate::expect::ends`, [`EndMatcher::read_cell`]):
@@ -51,7 +51,7 @@
 //! the definition gives several refusals; an answer that is one of them is one answer against
 //! several, a question of inclusion (`several-ends`), as against several ends, and one that is
 //! none of them differs.
-//! Before `kink-implementation/5` it states no `reason`. Under `/5` its `reason` may be K text,
+//! Its `reason` (since `kink-implementation/5`, and under `/6`, kink's protocol) may be K text,
 //! read by the same reader as a ground term of the result sort of the declared end's reason
 //! function ([`KEnds::reason_reading`]: parsed in a pattern whose condition is the sort's predicate
 //! over the text as a strict cast to the sort, and taken from that condition), so a text of
@@ -111,7 +111,7 @@ fn is_metric(manifest: &FlowManifest, view: &ViewSection) -> bool {
 }
 
 /// Whether `implementation` declares an end view of K cells ([`refusal`] admits it on a K flow
-/// only under `kink-implementation/5`).
+/// only under `kink-implementation/6`).
 fn compares_cells(manifest: &FlowManifest, implementation: &ImplementationSection) -> bool {
     implementation
         .views
@@ -750,7 +750,7 @@ impl Vocabulary for OwnVocabulary<'_> {
         })?
     }
 
-    /// The refused ends by their K labels, and, where both answers state a reason (`/5`), the
+    /// The refused ends by their K labels, and, where both answers state a reason, the
     /// two reasons read as [`Self::judge_refusal`] reads one: they agree where their canonical
     /// forms are one term, and differ otherwise ([`Self::judge_reasons`]).
     fn judge_answer_refusals(
@@ -911,9 +911,9 @@ impl Vocabulary for OwnVocabulary<'_> {
     /// The answer's refused end against each end's declared class: the same refused end agrees,
     /// any other class (another refused end, a gap) differs, and at an end where the definition
     /// gives several refusals (`several-ends`) the answer's, where it is one of them, is one
-    /// answer against several (`several-ends`, as against several ends). Where the answer states a `reason`
-    /// (`kink-implementation/5`), it is compared too, as a term with the end's reason (module
-    /// documentation, "Refusals"), as a ground term in its canonical form.
+    /// answer against several (`several-ends`, as against several ends). Where the answer
+    /// states a `reason` (`kink-implementation/6`), it is compared too, as a term with the end's
+    /// reason (module documentation, "Refusals"), as a ground term in its canonical form.
     fn judge_refusal(&self, question: &RefusalQuestion<'_>) -> Result<RefusalJudged, String> {
         let stated = question
             .refused
@@ -926,7 +926,7 @@ impl Vocabulary for OwnVocabulary<'_> {
             .cloned()
             .flatten()
             .ok_or("the flow's declared ends are not resolved")?;
-        // The answer's reason, in its canonical form, where it states one (`/5`).
+        // The answer's reason, in its canonical form, where it states one.
         let reason = match question.refused.get("reason").and_then(Value::as_str) {
             None => None,
             Some(text) => {

@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c50-h2-int-bitrange-pow.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int"); symbols bits and sbits declared with
+#   hook{}("INT.bitRange") and hook{}("INT.signExtendBitRange") at (N, N, N) : N, and pow with
+#   hook{}("INT.pow") at (N, N) : N, each function{}() and no total{}(); constants go and c of four
+#   arguments at N; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0, .., X3))); and the rewrite axiom
+#   go => c(bits(13, 1, 2), sbits(13, 1, 2), pow(-2, 3), pow(10, 20)), each argument a \dv{N}. No name is
+#   read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. K's text states INT.bitRange and INT.signExtendBitRange at (Int, Int, Int) : Int
+#   (domains.md:1318-1319) and INT.pow at (Int, Int) : Int (domains.md:1250), and every sort of the three
+#   symbols is declared with INT.Int's sort hook, so each passes kk:t405-hook-attribute [ruling.kore]
+#   (2)'s test.
+#   The bit ranges, by kk:t201-int-bitrange, settled. bitRangeInt(I, IDX, LEN) is (I >>Int IDX) modInt
+#   (1 <<Int LEN) at every integer argument (domains.md:1438), with a value for IDX >= 0 and LEN >= 0;
+#   signExtendBitRangeInt(I, IDX, LEN) is (bitRangeInt(I, IDX, LEN) +Int (1 <<Int (LEN -Int 1))) modInt
+#   (1 <<Int LEN) -Int (1 <<Int (LEN -Int 1)) (domains.md:1440), with a value for IDX >= 0 and LEN >= 1.
+#   At 13, 1, 2 both have one: bitRangeInt(13, 1, 2) = (13 >>Int 1) modInt 4 = 6 modInt 4 = 2, and
+#   signExtendBitRangeInt(13, 1, 2) = (2 +Int 2) modInt 4 -Int 2 = -2 (t201's points; the shifts by
+#   kk:t200-int-shift-log2, the remainders by kk:t31-int-division).
+#   The powers. ^Int is the exponentiation of two integers (domains.md:1228); at B >= 0, A ^Int B is the
+#   integer A to the power B, what every reading of kk:t202-int-pow-negative shares (its (1): (-2) ^Int 3
+#   = -8). So pow(-2, 3) = -8 and pow(10, 20) = 100000000000000000000, an integer beyond every 64-bit
+#   width (Int is the integers, kk:t405-hook-attribute D). t202's point, B < 0, is not met.
+#   The step. go steps to c(2, -2, -8, 100000000000000000000), one element by c's one-value axiom, and to
+#   no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart
+#   axiom, so it is final (kk:t06-final-configuration).
+#   The end: that finals pattern, each value in its one spelling, Int2String's (domains.md:1822-1823). No
+#   unsettled entry bears.
+
+[inputs]
+DEF = { "$file" = "c50-h2-int-bitrange-pow.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C50-H2-INT-BITRANGE-POW"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"100000000000000000000\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

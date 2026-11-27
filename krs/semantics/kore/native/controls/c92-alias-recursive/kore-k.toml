@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c92-alias-recursive.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
+#   \not(\and(a, b)), the alias loop{}(X:SortS{}) := loop{}(X:SortS{}), whose right side applies loop
+#   itself, and the rewrite axiom a => loop(b). The text is valid: loop's left side is one variable of
+#   the declared sort, its right side is a pattern of the declared result sort, with no other free
+#   variable, and loop is declared in scope where its right side applies it (kore-syntax.md:310-314,
+#   323-329; kk:t417-undeclared-use (2), declared in scope rather than earlier in the text).
+#   The alias. An application of an alias denotes its right side with the arguments in place of the
+#   left side's variables (kk:t224-all-path-alias reason (2)). For loop that right side is again an
+#   application of loop, so the definition gives loop(b) no pattern other than loop(b) itself: what it
+#   denotes is kk:t481-recursive-alias's open point. Under its reading undefined the axiom a => loop(b)
+#   is no pattern and the text has no theory, under least-fixpoint loop(b) denotes nothing and the
+#   theory has the rule a => \bottom; the readings part the end, and kore.k computes neither, so it
+#   answers the alias's ticket rather than an end. The point bears wherever an axiom of the module's
+#   scope applies loop, whether or not the run reads that axiom; here the run reads it too.
+#   The end: unsupported("KK-WAVE0-S2-ALIAS-REC"), the ticket of an alias applied inside its own
+#   expansion (kore.k section 15, native/TICKETS.toml).
+
+[inputs]
+DEF = { "$file" = "c92-alias-recursive.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C92-ALIAS-RECURSIVE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ALIAS-REC\\\"\",\"String\"))" } }]

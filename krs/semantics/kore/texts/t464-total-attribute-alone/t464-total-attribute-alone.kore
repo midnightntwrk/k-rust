@@ -1,0 +1,7 @@
+[]
+module T464-TOTAL-ATTRIBUTE-ALONE
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // total alone: no function, no functional, no axiom of f
+  symbol Lblf{}(SortA{}) : SortA{} [total{}()]
+endmodule []

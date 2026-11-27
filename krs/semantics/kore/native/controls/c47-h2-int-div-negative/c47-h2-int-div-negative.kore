@@ -1,0 +1,20 @@
+[]
+module C47-H2-INT-DIV-NEGATIVE
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} []
+  // tdiv, tmod, ediv and emod are INT.tdiv, INT.tmod, INT.ediv and INT.emod by their hooks
+  hooked-symbol Lbltdiv{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tdiv")]
+  hooked-symbol Lbltmod{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tmod")]
+  hooked-symbol Lblediv{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.ediv")]
+  hooked-symbol Lblemod{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.emod")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}))) []
+  // go steps to c(tdiv(-7, 2), tmod(-7, 2), ediv(7, -2), emod(-7, 2)), points of kk:t31-int-division
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbltdiv{}(\dv{SortN{}}("-7"), \dv{SortN{}}("2")), Lbltmod{}(\dv{SortN{}}("-7"), \dv{SortN{}}("2")), Lblediv{}(\dv{SortN{}}("7"), \dv{SortN{}}("-2")), Lblemod{}(\dv{SortN{}}("-7"), \dv{SortN{}}("2")))) []
+endmodule []

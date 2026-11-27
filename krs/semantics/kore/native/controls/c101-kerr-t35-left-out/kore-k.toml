@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c101-kerr-t35-left-out.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort C declared with hook{}("SET.Set") whose element{}() attribute names el; cat, el and
+#   nil declared with hook{}("SET.concat") at (C, C) : C (cat also carrying idem{}()),
+#   hook{}("SET.element") at (SortKItem{}) : C and hook{}("SET.unit") at () : C; r at (C) : S, a and b at
+#   () : SortKItem{}; the one-value axioms of every r-term, a and b; a and b apart; and the axiom
+#   axiom{R} \equals{SortC{}, R}(cat(K:SortC{}, K:SortC{}), K:SortC{}) [idem{}()]. No rewrite axiom. The
+#   start is r(cat(el(a), el(b))). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c83-sameends-set-orders: C
+#   has kk:t34-collection-values's values, the finite sets of elements of SortKItem{}. No symbol is
+#   declared with cell{}(), so C is no cell collection's sort by (5)'s reader's test.
+#   The erratum. The axiom has kk:t35-set-concat-overlap [ruling.kore] (4)'s form: axiom{R}, unconditional,
+#   \equals{C, R}(f(K:C, K:C), K:C) with f declared with hook{}("SET.concat") at (C, C) : C, C passing
+#   (2)'s test and no cell collection's sort. Its attribute idem{}() is not part of the match. It is left
+#   out by t35's id. Read, it would leave the text with no model ((3)).
+#   The value. a and b are one element each and apart, so el(a) and el(b) are sets with no item in common,
+#   and cat(el(a), el(b)) is the set {a, b}, one element (kk:t35-set-concat-overlap [ruling]; t34). r of it
+#   is one element. With no rewrite axiom it is final (kk:t06-final-configuration). Written in
+#   ../SCHEMA.md 2.3's normal form of a library collection (a convention), el(a) before el(b) as in c83:
+#   the one final r(cat(el(a), el(b))). No unsettled entry bears.
+
+[inputs]
+DEF = { "$file" = "c101-kerr-t35-left-out.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C101-KERR-T35-LEFT-OUT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

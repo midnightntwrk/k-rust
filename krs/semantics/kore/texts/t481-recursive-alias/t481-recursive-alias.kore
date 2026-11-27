@@ -1,0 +1,10 @@
+[]
+module T481-RECURSIVE-ALIAS
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // loop{}(X) is defined by an application of loop itself
+  alias loop{}(SortS{}) : SortS{} where loop{}(X:SortS{}) := loop{}(X:SortS{}) []
+  // a => loop(b)
+  axiom{} \rewrites{SortS{}} (Lbla{}(), loop{}(Lblb{}())) []
+endmodule []

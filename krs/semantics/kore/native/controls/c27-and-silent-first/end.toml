@@ -27,5 +27,5 @@ true of the run, and kore.k names the lesser in String order (README.md, "Combin
 "KK-EQ-SILENT" before "KK-EQ-TOTAL-ATTR".
 '''
 
-[end]
+[[end]]
 unsupported = "KK-EQ-SILENT"

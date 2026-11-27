@@ -1,0 +1,94 @@
+id = "t462-requested-module-absent"
+kind = "text"
+subject = "A valid hand-written KORE text whose one module is T462-REQUESTED-MODULE-ABSENT, asked of under the module name T462-NO-SUCH-MODULE, which names none of its modules: what K's text states of the theory of that name, and so of a run or an end asked under it. The class: a module name given beside a definition as the module whose theory is read, where it is none of the definition's module names; whether such a request is a fault of the text, and what an implementation does with it."
+rests_on = ["kk:t108-kompile-options", "kk:t414-duplicate-declaration", "kk:t415-import-order", "kk:t416-undeclared-in-scope"]
+
+[text]
+files = ["t462-requested-module-absent.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+refuses = true
+statement = """(1) The text is a valid KORE definition. Its one module, T462-REQUESTED-MODULE-ABSENT, declares the sort SortA and the constant Lbla of sort SortA (t462-requested-module-absent.kore:4-5), and the text meets every validity condition. That module's theory is the sort SortA, the constant Lbla and no axiom. The run asked is at the module name T462-NO-SUCH-MODULE from the start Lbla{}() (start.kore), a valid pattern of the text's one module; the start changes nothing of what follows.
+(2) The question is of a pair: the text, and a module name given beside it as the module whose theory is read, here T462-NO-SUCH-MODULE, which names no module of the text. The pair denotes no theory. K's text gives a theory to a module of a definition: its signature is made of the declarations in scope in that module, those that appear in it and those in scope in the modules it imports, and its axioms are those in scope there likewise. The text has no module of that name, so nothing appears in it and it imports nothing; what is in scope in it is not given by the text, and neither its signature nor its theory is determined. So a run or an end asked of the pair (the finals reachable from a start, an open set, whether a model exists) has no answer under K's text: there is no theory for it to be asked of.
+(3) The pair is neither the empty theory nor another module's theory. The empty theory is the theory of another text, this one with a module T462-NO-SUCH-MODULE of no sentences added. The theory of the text's one module, of a module no other module imports, or of all the text's modules together is the theory of something the name does not name. No sentence of K's text makes any of these what a name that names no module stands for.
+(4) It is no fault of the text. The text is valid whatever name is given beside it: validity is a condition on the definition, and a name given beside the text is no sentence of it (kk:t108-kompile-options). So the form is means, not invalid, and no entry of the validity family is named. The fault is the request's.
+(5) The class: a module name given as the module whose theory is read that is none of the definition's module names, the names compared by whole-value equality. The definition having one module or several, and the name resembling one of theirs, changes nothing.
+(6) A request on an invalid text: the name is asked of the modules of a definition, and an invalid text is no valid definition, so the text's validity is decided first. An invalid text is refused naming the first entry of the validity family it fails (kk:t414-duplicate-declaration reason (5)), whatever name is given; only a valid text is asked whether the name names one of its modules.
+(7) What an implementation does. It refuses the request, naming this entry (kk:t462-requested-module-absent): the end is refused, by this entry. It may say that the name names no module of the text, so that no theory is asked of. It does not read the empty theory, another module's theory or the whole text's in its place, and it does not say that the text is invalid KORE."""
+reason = '''
+(1) The text. A valid KORE definition conforms to the grammar and to six conditions (kore-syntax.md:301). The text's one module declares the sort SortA and the symbol Lbla of no argument and result sort SortA, declared in scope in that module (condition 2b); no name is declared twice and the one module name is unique (conditions 3 and 5); it has no sort variable, alias or import (conditions 1, 4 and 6). So it is valid. A theory is a signature and a set of axioms (introduction-to-matching-logic.tex:697-698); the module's is the sort SortA, the constant Lbla and no axiom.
+(2) A module's theory, and a name that is none. A definition is a non-empty sequence of modules (kore-syntax.md:286), each a module name with its sentences (:292-293), and a declaration is in scope in a particular module if it appears in the module or is in scope, transitively, in a module it imports (:320). The scope, and with it the module's signature (kk:t416-undeclared-in-scope reason (2)) and its axioms, is so defined of a module the definition holds, from the sentences the text gives that module. kk:t415-import-order reason (2) rules the same rule at an import of a module the text does not define: the importing module's scope then holds the declarations in scope in a module the text does not give, so its signature, and its theory, are not determined. A name given beside the text is in the same case at the top: the text holds no module of that name, so no sentence appears in it and it imports nothing the text gives, and what is in scope in it is not determined, nor its signature, nor its theory. It is not an empty scope: "appears in the module" reads the sentences of the module named, and a module of no sentences is still a module the sequence would have to hold (:292-293), which this one does not. Reading the empty theory there reads another text, the one with that module added, as kk:t416-undeclared-in-scope reason (4) and kk:t415-import-order reason (2) find of reading a declaration out of scope or an import the text does not define.
+(3) No sentence gives the name another theory. kore-syntax.md, read whole, states the modules of a definition, imports, validity and scope (:284-321), and names no main module of a definition, no theory of a definition as a whole, and no rule that picks a module where a given name names none. introduction-to-matching-logic.tex, read whole, defines a theory as a signature and axioms (:697-698, 778-786) and has no modules: the word stands there only among a listing's keywords (:189-198). K's text states the main module of a K definition: the main semantics module and the modules it imports recursively determine the rules applied at runtime (05_modules/README.md:133-136), and a K file's main module is the one no other module of the file imports, its name the one given as main-module at compile time (02_basics/README.md:131-134). Those sentences are of a K definition, not a KORE one, and even there each reads a module the definition holds: the second ties the given name to that module and states nothing where the name names none. The tutorial's exercise renames the module COLOROF of colorOf.k and reports a compiler error, resolved by passing --main-module (05_modules/README.md:215-217); by default the main semantics module of kompile foo.k is FOO (:141-144), so, by inference from those two sentences, the error is met where the default name names no module, and the exercise describes no fall back to another module. In a KORE definition "the module no other imports" need not be one module (two modules neither of which imports the other), so it determines none in general. The manual lists the reading of KORE definitions and the initialization of a run among the features it does not yet document (user_manual.md:3152-3154, 3178-3179). So no sentence admits a second reading: the empty theory, a default module and the whole text each give the theory of something the name does not name, and the point is settled, not open.
+(4) Not invalid. The validity conditions are conditions on the definition (kore-syntax.md:301), each on its sentences or its modules (:303-318). The name given beside the text is no sentence of it and changes none: an input to a tool that is no sentence of the text is no part of what the text states, and the text is read by its own sentences (kk:t108-kompile-options). So the text is valid under every name, and this entry is no member of the validity family (kk:t414-duplicate-declaration reason (5)).
+(5) The order against the validity family. The name is asked of the modules of a definition. A text that fails a condition is no valid definition (kore-syntax.md:301), so it has no modules of a definition for the name to be asked of. So the text's validity is read first, as a property of the text alone, and only a valid text is asked whether the name names one of its modules. A text that is invalid and is asked of under a name that names none of its modules is refused naming the validity entry, which kk:t414-duplicate-declaration reason (5) orders.
+(6) What follows for an implementation. A request that names no module has no theory to run under, so no finals, open set or model question is its answer: its end is refused, by this entry, and an implementation refuses it naming this entry. The start does not enter: whatever pattern it is, there is no theory for it to be a pattern of. It may say that no theory is asked of, which (2) argues. It may not say that the text is invalid, which (4) shows false.
+(7) The text read, and its limit. Read whole: kore-syntax.md, introduction-to-matching-logic.tex, user_manual.md, cheat_sheet.md, and the tutorial's lessons 1.2 and 1.5. Located by a search for "main module", "main-module" or "main syntax module", and not read: the tutorial's lessons 1.3, 1.6, 1.8 and 1.15 and domains.md. The conclusion is scoped to the text read.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:286 (K 7.1.337)"
+quote = "A definition is a non-empty sequence of modules."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:292-293 (K 7.1.337)"
+quote = '''<module> ::= "module" <module-name> <sentences> "endmodule" "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:320 (K 7.1.337)"
+quote = "A declaration is in scope in a particular module if it appears in the module or if it is in scope (transitively) in any module imported by the module."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:315 (K 7.1.337)"
+quote = "5.  Module names are unique."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:697-698 (K 7.1.337)"
+quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S,\Sigma)$ is a signature and $A$ is a set of patterns called \emph{axioms}.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:133-136 (K 7.1.337)"
+quote = "The main semantics module, as well as all the modules it imports recursively, are used to determine the rules that can be applied at runtime in order to execute a program."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/02_basics/README.md:131-134 (K 7.1.337)"
+quote = "A K file consists of one or more **modules**, of which only one is the _main_ one, in the sense that no other module defined in that file **imports** it. The name of this _main_ module will also be the one given as argument to attribute `main-module` at compile time."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:141-144 (K 7.1.337)"
+quote = "While you can specify the entry point modules explicitly by passing the `--main-module` and `--syntax-module` flags to `kompile`, by default, if you type `kompile foo.k`, then the main semantics module will be `FOO` and the main syntax module will be `FOO-SYNTAX`."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:215-217 (K 7.1.337)"
+quote = "Modify the name of the `COLOROF` module, and then recompile the definition. Try to understand why you now get a compiler error. Then, resolve this compiler error by passing the `--main-module` and `--syntax-module` flags to kompile."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3152-3154, 3178-3179 (K 7.1.337)"
+quote = "Backend features not yet given documentation: ... * Parser of KORE terms and definitions ... * Stepping * initialization"
+
+[ruling.kore.end]
+refused = "kk:t462-requested-module-absent"
+
+[[note]]
+implementation = "kore.k"
+text = "Not run by this lane. native/README.md ('The theory of $MODULE', at main 19c29a1c82) puts a $MODULE that no module of the text has in <missing> and answers unsupported(\"KK-WAVE0-L2\"), a ticket it also answers at a start that is no valid pattern ('The step')."
+
+[[note]]
+implementation = "krust"
+text = "k-rust's KORE parser and validity check, through the prebuilt napi binding (KoreDefinition.parse, moduleNames, validity; 2026-11-27): the text parses, its module names are [\"T462-REQUESTED-MODULE-ABSENT\"] (T462-NO-SUCH-MODULE is not among them), and validity() is null, no condition failed. Control: t415's text gives ImportNotEarlier, kk:t415-import-order."

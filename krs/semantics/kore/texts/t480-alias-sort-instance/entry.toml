@@ -1,0 +1,62 @@
+id = "t480-alias-sort-instance"
+kind = "text"
+subject = "A hand-written KORE text whose alias fwd{A}(X:A, Y:A) := \\rewrites{A}(X:A, Y:A) is declared at the sort parameter A and applied at the sort SortS{} in an axiom: what an alias application with sort arguments denotes, the right side at the instance of the sort parameters, and of which sorts."
+rests_on = ["kk:t224-all-path-alias", "kk:t413-inj-no-subsort-pair", "kk:t419-alias-sentence"]
+
+[text]
+files = ["t480-alias-sort-instance.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(1) The axiom fwd{SortS{}}(Lbla{}(), Lblb{}()) (t480-alias-sort-instance.kore:9) denotes \\rewrites{SortS{}}(Lbla{}(), Lblb{}()): the right side of fwd (:7) with its sort parameter A at SortS{} everywhere it is written, the sort of \\rewrites and the sorts of X and Y included, and with Lbla{}() in place of X and Lblb{}() in place of Y. The axiom is the rewrite axiom a => b at SortS{}.
+(2) The class: an application g{S1, ..., Sk}(phi1, ..., phin) of an alias declared alias g{V1, ..., Vk}(A1, ..., An) : R where g{V1, ..., Vk}(X1, ..., Xn) := P, in a valid text, denotes P at the instance theta where each Vi is Si: every sort P writes (a connective's or an application's sort parameters, a variable's sort, a binder's variable's sort) with each Vi replaced by Si, all at once, and each free occurrence of Xi, a variable of sort theta(Ai), replaced by phii. The application is of sort theta(R).
+(3) The arguments are not instantiated: phii keeps its sorts, and a sort variable of the sentence where the application stands is not one of the Vi, even where it has one's name.
+(4) What happens to a replacement under a binder of P that binds a name free in some phii is not ruled here."""
+reason = '''
+(1) What the sentence defines. An alias sentence declares the alias with a list of sort variables, its sort parameters (kore-syntax.md:271, 281), and defines by := the application of the alias at those parameters, its left side g{V1, ..., Vk}(X1, ..., Xn), as its right side P (kk:t224-all-path-alias reason (2)). Every sort variable used in the sentence, P included, is in that list (kore-syntax.md:304, definition condition 1a), and the parameters are distinct sort variables (:307, 2a). So P is a pattern whose only sort variables are the Vi, and the definition is stated at the Vi, which range over sorts: it says, at every choice of sorts for the Vi, what the left side at those sorts denotes.
+(2) What an application writes. An application pattern writes sorts in the place of the declaration's sort parameters (kore-syntax.md:182), as many as the declaration has (:326, pattern condition 1a). An application of a declaration at the sorts S1, ..., Sk is of the declaration's instance where each Vi is Si, its argument sorts and result sort those of the declaration with the Vi replaced at once (kk:t413-inj-no-subsort-pair reason (2), said of a symbol; an alias's declaration states argument and result sorts at its parameters the same way, :271). For an alias, the instance at the Si of the definition in (1) is the left side at the Si defined as P at the Si: the one choice of sorts for the Vi that the application writes. So g{S1, ..., Sk}(phi1, ..., phin) denotes P with each Vi at Si wherever P writes a sort, and with each Xi replaced by phii (kk:t224-all-path-alias reason (2)). The Xi are of the sorts Ai (kore-syntax.md:312, 4b), so at the instance of the sorts theta(Ai), which are the sorts of the phii (:327, pattern condition 1b): the replacement puts each argument where a variable of its own sort stood. P is of sort R (:313, 4c), so its instance is of sort theta(R), the application's.
+(3) Why only the instance gives a pattern. Without the Vi replaced, fwd{SortS{}}(Lbla{}(), Lblb{}()) would stand for \\rewrites{A}(Lbla{}(), Lblb{}()), whose operands are of sort SortS{} where A is asked (:330, pattern condition 4): no pattern of the sorted grammar (kk:t419-alias-sentence reason (2)). Replacing the Vi in some places and not others gives no pattern either, for the same reason, unless P writes no sort at all.
+(4) The arguments. The Vi are the alias sentence's variables (1a: each sentence has its own list); the sentence where the application stands has its own list, and its sort variables are other variables even under one name. The phii are patterns of that sentence, so the instance replaces sorts in P only, never in the phii.
+(5) The text. fwd's right side \\rewrites{A}(X:A, Y:A) at A = SortS{} is \\rewrites{SortS{}}(X:SortS{}, Y:SortS{}), and with Lbla{}() for X and Lblb{}() for Y it is \\rewrites{SortS{}}(Lbla{}(), Lblb{}()): a rewrite axiom at SortS{}.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:271 (K 7.1.337)"
+quote = '''::= "alias" <alias> "(" <sorts> ")" ":" <sort> "where" <application-pattern> ":=" <pattern> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:281 (K 7.1.337)"
+quote = '''<symbol-or-alias> ::= <symbol-identifier> "{" <sort-variables> "}"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:182 (K 7.1.337)"
+quote = '''<symbol-identifier> "{" <sorts> "}" "(" <patterns> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:304 (K 7.1.337)"
+quote = "a. every sort variable used in the sentence appears in the sort variable list;"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:307 (K 7.1.337)"
+quote = "a. the sort parameters of the declared symbol or alias are distinct sort variables;"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:310-314 (K 7.1.337)"
+quote = "4.  In any alias sentence, a. the variables on the left-hand side are distinct, and b. their number and sorts agrees with the declaration of the alias; c. the pattern is valid and its sort agrees with the declared result sort; d. the pattern contains no free variables other than the declared variables."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:326-327 (K 7.1.337)"
+quote = "a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:330 (K 7.1.337)"
+quote = "4.  In any matching logic pattern, the sort of pattern arguments agrees with the specified argument sort parameter."

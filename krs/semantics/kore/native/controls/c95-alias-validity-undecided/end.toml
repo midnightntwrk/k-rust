@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c95-alias-validity-undecided (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C95-ALIAS-VALIDITY-UNDECIDED"
+argument = '''
+The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
+\not(\and(a, b)), the rewrite axiom a => b, and the alias fix{}(X:SortS{}) := \mu{}(@Z:SortS{},
+X:SortS{}), which no pattern of the text applies. The start is a.
+Validity. A valid alias sentence's right side is a valid pattern of the declared result sort
+(kore-syntax.md:313, definition condition 4c; kk:t419-alias-sentence (3)). A fixpoint's sort and
+its operand's sort are what kore.k does not read, so it does not decide 4c here: the text may be
+invalid, and an invalid text has no theory (kk:t412-ill-sorted-application (2)). Validity is a
+condition on the whole text, whatever a run reads (k-rust-a8's ruling, KK-ALIAS-2), so the alias
+bears though no pattern applies it: the reader answers that validity is undecided.
+The end: unsupported("KK-VALIDITY-UNDECIDED-4C"). Before KK-ALIAS-2 it was the fixpoint's
+construct ticket, KK-WAVE0-S2-FIXPOINT.
+'''
+
+[[end]]
+unsupported = "KK-VALIDITY-UNDECIDED-4C"

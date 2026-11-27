@@ -1,0 +1,9 @@
+[]
+module T463-START-NOT-VALID-PATTERN
+  // the start, start.kore, applies Lblf to Lblc{}(), of sort SortC, where Lblf's declaration asks for SortA
+  sort SortA{} []
+  sort SortC{} []
+  symbol Lbla{}() : SortA{} []
+  symbol Lblc{}() : SortC{} []
+  symbol Lblf{}(SortA{}) : SortA{} []
+endmodule []

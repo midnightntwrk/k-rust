@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c82-mainmod-t462-module-absent.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text and the start are kk:t462-requested-module-absent's, byte for byte (its .kore file and
+#   start.kore, copied): a valid text whose one module is T462-REQUESTED-MODULE-ABSENT, declaring SortA
+#   and Lbla, and the start Lbla{}(). The module asked of is T462-NO-SUCH-MODULE, the name the entry's
+#   subject and statement (1) give, which names none of the text's modules (MODULE_ABSENT: expect.ts
+#   checks it is not among them, through the binding's moduleNames).
+#   By kk:t462-requested-module-absent's statement: the text is valid (1), so no entry of the validity
+#   family is named and validity comes first only to find nothing (6); the pair of the text and a name
+#   that names none of its modules denotes no theory (2), neither the empty theory nor another module's
+#   (3), and the fault is the request's, not the text's (4). The end is refused, by that entry (7):
+#   refused("kk:t462-requested-module-absent").
+
+[inputs]
+DEF = { "$file" = "c82-mainmod-t462-module-absent.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T462-NO-SUCH-MODULE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t462-requested-module-absent\\\"\",\"String\"))" } }]

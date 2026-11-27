@@ -19,5 +19,5 @@ The end. The run reaches f(a) at d, so the end is no model, ruled by the settled
 kk:t12-eq-priority-owise: nomodel("kk:t12-eq-priority-owise") (../SCHEMA.md 2.3, `nomodel`).
 '''
 
-[end]
+[[end]]
 nomodel = "kk:t12-eq-priority-owise"

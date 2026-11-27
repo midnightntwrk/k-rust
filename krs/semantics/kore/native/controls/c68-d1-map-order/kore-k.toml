@@ -1,0 +1,57 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c68-d1-map-order.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M declared with hook{}("MAP.Map") whose element{}() attribute names bind; symbols
+#   merge, bind and empty declared with hook{}("MAP.concat") at (M, M) : M, hook{}("MAP.element") at
+#   (SortKItem{}, SortKItem{}) : M and hook{}("MAP.unit") at () : M; constructors go, r at (M), and
+#   constants p, q, v and w of SortKItem{}; the one-value axioms of every bind-term, go, every r-term and
+#   p, q, v and w (each \exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable arguments; none
+#   for merge: INTEG-E wrote one and INTEG-G dropped it, k-rust-a8's final ruling of 2026-11-27, since a
+#   total one-value sentence on merge contradicts MAP.concat having no value where its operands share a
+#   key, and the text then has no model); the apart axioms \not(\and(go, r(X0))) and \not(\and(p, q));
+#   and the rewrite axiom
+#   go => r(merge(bind(q, v), bind(p, w))). No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+#   to (3)).
+#   The signatures. M is declared with MAP.Map's sort hook and its element{}() symbol bind is declared at
+#   (SortKItem{}, SortKItem{}), so merge, bind and empty are MAP.concat, MAP.element and MAP.unit at sorts
+#   K's text states them at (kk:t405-hook-attribute [ruling.kore] (2)); M has
+#   kk:t34-collection-values's values, the finite maps from elements of SortKItem{} to elements of
+#   SortKItem{} (t405 [ruling.kore] (3), last paragraph; t34 [ruling.kore] (3)).
+#   The values. p, q, v and w are one element each, and p and q are different elements by their apart
+#   axiom. bind(q, v) and bind(p, w) are one element each by bind's written sentence (no attribute is
+#   read for it: bind's functional{}() alone is kk:t397-functional-attribute-alone's point), the maps of
+#   one binding each, with no key in common. Their merge-term is one element by merge's hook, no written
+#   sentence: at two maps with no key in common MAP.concat's value is the map of the pairs of both
+#   (kk:t36-map-concat [ruling], MAP.concat's counterpart of kk:t35-set-concat-overlap [ruling]'s union
+#   at no item in common), and the hook gives merge that value at every such pair of values, one element,
+#   at a signature that passes the test (kk:t405-hook-attribute [ruling] (A), and (B) for no value where
+#   a key is shared; [ruling.kore] (2), the graph stated over values, and (4), whose MAP.concat sentences
+#   are t36's [ruling.kore]). So merge(bind(q, v), bind(p, w)) is the map {p |-> w, q |-> v}. The text is
+#   consistent: it states no value of merge where t36 states none.
+#   Recorded gap (KK-GUARDED-FACT, not built): kore.k asks every applied symbol's one value of a written
+#   sentence alone (valuesIn), so it does not use the hook's one value at disjoint operands, and it
+#   answers unsupported("KK-WAVE0-L3-UNSTATED") here today; FLOW.toml waives this expectation until that
+#   ticket is built.
+#   The step. go steps to r of that map, one element by r's one-value axiom, and to no other
+#   (kk:t02-step-successors [ruling.kore] (2) and (3)); no r-term is go's element by the apart axiom, so
+#   it is final (kk:t06-final-configuration).
+#   The end: the finals pattern r(B), B that map. B is written in ../SCHEMA.md 2.3's normal form of a
+#   library collection (a convention, not a ruling; an end is matched by meaning through it): merge's two
+#   operands bind(q, v) and bind(p, w), flat and with no unit, compare by the first difference in SCHEMA
+#   2.3's order: one rank (application), one symbol bind, no sort parameters; then their children left to
+#   right, first the keys q and p, one rank, whose symbols' names first differ at their fourth byte, p
+#   (0x70) before q (0x71). So bind(p, w) comes first, whatever the values (v would come before w), and B
+#   is merge(bind(p, w), bind(q, v)), right-nested. merge(bind(q, v), bind(p, w)), the order written,
+#   denotes the same map (t34 [ruling.kore] (2)(b)) and is not the normal form; no key is merged or
+#   dropped. No unsettled entry bears: the end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c68-d1-map-order.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C68-D1-MAP-ORDER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblmerge\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
