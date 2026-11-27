@@ -4528,30 +4528,44 @@ fi
 /// overlapping Set-cell programs of `star-cell-heating-set` and `star-cell-map-nested-set`), a
 /// default-mode run warns that it took the reading `hook-carries` of `hook-at-declared-sort` (or
 /// `FAKE_READING`), as the real krust does, and a `--strict-readings` run halts naming the point
-/// unless `FAKE_STRICT_HALT=0`. Every `krun` logs its arguments as `krust-args ...`.
+/// unless `FAKE_STRICT_HALT=0`. At the `star-cell-map-nested-set` programs, whose `<classes>` keys
+/// are Id tokens of a sort with no hook, the run also takes `distinct-elements` of
+/// `hookless-token-literal` at an earlier key comparison, and a strict run halts there, naming
+/// that point. Every `krun` logs its arguments as `krust-args ...`.
 const FAKE_KRUST_OPEN_POINT_PROLOGUE: &str = r#"
 if [[ ${1:-} == krun ]]; then
   printf 'krust-args %s|\n' "$*" >>"$ENVIRONMENT_CALLS"
 fi
 strict=0
 listed=0
+hookless=0
 for argument in "$@"; do
   case $argument in
     --strict-readings) strict=1 ;;
-    */star-cell-heating/two.pgm | */star-cell-heating/two-late.pgm | \
-      */star-cell-map-nested-set/pos-two.pgm | */star-cell-map-nested-set/pos2-two.pgm | \
+    */star-cell-heating/two.pgm | */star-cell-heating/two-late.pgm)
+      listed=1
+      ;;
+    */star-cell-map-nested-set/pos-two.pgm | */star-cell-map-nested-set/pos2-two.pgm | \
       */star-cell-map-nested-set/two.pgm)
       listed=1
+      hookless=1
       ;;
   esac
 done
 if ((listed)); then
   if ((strict)); then
     if [[ ${FAKE_STRICT_HALT:-1} == 1 ]]; then
-      echo "error: rule r stopped at a step depending on hook-at-declared-sort, taking no reading of it (open-point halt open(hook-at-declared-sort))" >&2
+      if ((hookless)); then
+        echo "error: rule r stopped at a step depending on hookless-token-literal, taking no reading of it (open-point halt open(hookless-token-literal))" >&2
+      else
+        echo "error: rule r stopped at a step depending on hook-at-declared-sort, taking no reading of it (open-point halt open(hook-at-declared-sort))" >&2
+      fi
       exit 1
     fi
   else
+    if ((hookless)); then
+      echo "warning: the run took the reading distinct-elements of the open parameter hookless-token-literal, its default; under another reading the results may differ (--strict-readings stops at a step depending on hookless-token-literal, taking no reading of it)" >&2
+    fi
     echo "warning: the run took the reading ${FAKE_READING:-hook-carries} of the open parameter hook-at-declared-sort, its default; under another reading the results may differ (--strict-readings stops at a step depending on hook-at-declared-sort, taking no reading of it)" >&2
   fi
 fi
