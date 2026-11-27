@@ -8818,10 +8818,18 @@ endmodule
 /// equation writes, reads a byte, then needs the application's own value; the second reads a
 /// byte and gives its code. Whichever is listed first, the run reads `A` once, gives `"65"`, and
 /// writes nothing, the one outcome an evaluation of the definition has.
+///
+/// The `Unspecified` application is `tchr(-1)`, the definition's own `total` symbol hooked to
+/// `STRING.chr` at a number that is no code point: the registry row chr-ord-off-range decides
+/// `no-value` there, which the `total` declaration excludes, so the hook declines with a
+/// defined value it does not compute and takes no reading, the same in strict and default
+/// mode, and the equations run. Moved: the vehicle was `substrString` at a reversed range,
+/// which the registry row substr-start-after-end now decides as `""`, so the equations never
+/// ran there.
 #[test]
 fn krun_undoes_the_console_effects_of_a_failed_unspecified_attempt() {
-    const RECURRING: &str = r#"rule substrString(S, I, J) => keep(#write(2, "E1 wrote\n"), keep(#getc(#stdin), substrString(S, I, J))) requires J <Int I"#;
-    const READING: &str = r#"rule substrString(_, I, J) => code(#getc(#stdin)) requires J <Int I"#;
+    const RECURRING: &str = r#"rule tchr(I) => keep(#write(2, "E1 wrote\n"), keep(#getc(#stdin), tchr(I))) requires I <Int 0"#;
+    const READING: &str = r#"rule tchr(I) => code(#getc(#stdin)) requires I <Int 0"#;
     let (root, definition) = fixture();
     let input = root.join("a.attempt");
     fs::write(&input, "a").unwrap();
@@ -8845,54 +8853,71 @@ module ATTEMPT
   rule keep(_, X) => X
   syntax String ::= code(IOInt) [function]
   rule code(I:Int) => Int2String(I)
+  syntax String ::= tchr(Int) [function, total, hook(STRING.chr)]
   {}
   {}
-  rule <k> a => r(substrString("abc", n(2), n(1))) </k>
+  rule <k> a => r(tchr(n(-1))) </k>
 endmodule
 "#,
                 equations[0], equations[1]
             ),
         )
         .unwrap();
-        let output = output_with_stdin(
-            Command::new(env!("CARGO_BIN_EXE_krust")).args([
-                "krun",
-                definition.to_str().unwrap(),
-                "--main-module",
-                "ATTEMPT",
-                "--syntax-module",
-                "ATTEMPT",
-                "--sort",
-                "Pgm",
-                input.to_str().unwrap(),
-                "--io",
-                "on",
-            ]),
-            b"AB",
-        );
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(output.status.success(), "{order}: {stdout}{stderr}");
-        assert!(
-            stdout.contains(r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("65"))"#),
-            "{order}: {stdout}"
-        );
-        assert!(!stderr.contains("E1 wrote"), "{order}: {stderr}");
-        // The two equations are at `STRING.substr`, a hook the evaluator applies before any
-        // equation and for which the critical-pair check has no written meaning: each is named
-        // as not shown to agree with its hook (`UnmodelledHook`), and nothing else is warned.
-        let other_warnings = stderr
-            .lines()
-            .filter(|line| line.contains("warning"))
-            .filter(|line| !line.contains("is at a symbol hooked to `STRING.substr`"))
-            .collect::<Vec<_>>();
-        assert!(other_warnings.is_empty(), "{order}: {stderr}");
+        // The hook takes no reading at `tchr(-1)`: a strict run does not stop there, and runs
+        // as the default-mode run does.
+        for mode in [&[][..], &["--strict-readings"][..]] {
+            let output = output_with_stdin(
+                Command::new(env!("CARGO_BIN_EXE_krust"))
+                    .args([
+                        "krun",
+                        definition.to_str().unwrap(),
+                        "--main-module",
+                        "ATTEMPT",
+                        "--syntax-module",
+                        "ATTEMPT",
+                        "--sort",
+                        "Pgm",
+                        input.to_str().unwrap(),
+                        "--io",
+                        "on",
+                    ])
+                    .args(mode),
+                b"AB",
+            );
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{order} {mode:?}: {stdout}{stderr}");
+            assert!(
+                stdout.contains(r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("65"))"#),
+                "{order} {mode:?}: {stdout}"
+            );
+            assert!(!stderr.contains("E1 wrote"), "{order} {mode:?}: {stderr}");
+            assert!(!stderr.contains("took the reading"), "{order} {mode:?}: {stderr}");
+            // The two equations are at `STRING.chr`, a hook the evaluator applies before any
+            // equation and for which the critical-pair check has no written meaning: each is
+            // named as not shown to agree with its hook (`UnmodelledHook`), and nothing else is
+            // warned.
+            let other_warnings = stderr
+                .lines()
+                .filter(|line| line.contains("warning"))
+                .filter(|line| !line.contains("is at a symbol hooked to `STRING.chr`"))
+                .collect::<Vec<_>>();
+            assert!(other_warnings.is_empty(), "{order} {mode:?}: {stderr}");
+        }
     }
     fs::remove_dir_all(root).unwrap();
 }
 
 /// Run `krust krun` on the program `a` of the module `ATTEMPT` written to `definition` with
-/// `rules`, with the console on and `stdin` as its input.
+/// `rules`, with the console on and `stdin` as its input. The program is `r(tchr(-2))`, at the
+/// `Unspecified` application of `krun_undoes_the_console_effects_of_a_failed_unspecified_attempt`:
+/// `tchr` is the definition's own `total` symbol hooked to `STRING.chr`, and at a negative
+/// number the registry row chr-ord-off-range decides `no-value`, which the declaration excludes,
+/// so the hook declines, taking no reading in any mode, and `rules`' equations run. The tests'
+/// self-applications need that hooked application: at a plain function of the definition with
+/// the same equations, `keep(T, A)` re-applies `A`'s equations to itself without end. (Moved: it
+/// was `substrString` at a reversed range, which the registry row substr-start-after-end now
+/// decides as `""`, so the equations never ran there.)
 fn run_attempt_module(definition: &Path, input: &Path, rules: &str, stdin: &[u8]) -> Output {
     fs::write(
         definition,
@@ -8908,8 +8933,9 @@ module ATTEMPT
   rule n(I) => I
   syntax String ::= keep(K, String) [function]
   rule keep(_, X) => X
+  syntax String ::= tchr(Int) [function, total, hook(STRING.chr)]
   {rules}
-  rule <k> a => r(substrString("abc", n(2), n(1))) </k>
+  rule <k> a => r(tchr(n(-2))) </k>
 endmodule
 "#
         ),
@@ -8935,15 +8961,15 @@ endmodule
 
 /// A value an attempt computed with a console effect is computed again, effect included, when
 /// the next equation needs it: the failed attempt's effect was undone, so reusing the value
-/// without the effect would lose it. `T = substr("abc", 4, 1)` writes `T wrote` and is `"t"`;
-/// `A = substr("abc", 2, 1)` first tries `keep(T, A)`, which fails, then `keep(T, "v")`. The
-/// run ends with `"v"` and `T wrote` written once.
+/// without the effect would lose it. `T = tchr(-4)` writes `T wrote` and is `"t"`; `A =
+/// tchr(-2)` first tries `keep(T, A)`, which fails, then `keep(T, "v")`. The run ends with
+/// `"v"` and `T wrote` written once.
 #[test]
 fn krun_repeats_the_effects_of_a_value_a_failed_attempt_computed() {
     const RULES: &str = r#"
-  rule substrString(_, 4, J) => keep(#write(2, "T wrote\n"), "t") requires J <Int 4
-  rule substrString(S, 2, J) => keep(substrString(S, 4, J), substrString(S, 2, J)) requires J <Int 2
-  rule substrString(S, 2, J) => keep(substrString(S, 4, J), "v") requires J <Int 2
+  rule tchr(I) => keep(#write(2, "T wrote\n"), "t") requires I ==Int -4
+  rule tchr(I) => keep(tchr(-4), tchr(I)) requires I ==Int -2
+  rule tchr(I) => keep(tchr(-4), "v") requires I ==Int -2
 "#;
     let (root, definition) = fixture();
     let input = root.join("a.attempt");
@@ -8970,7 +8996,7 @@ fn krun_repeats_the_effects_of_a_value_a_failed_attempt_computed() {
 /// result when the budget runs out (`BudgetPolicy::KeepPartial`), and a rule condition is
 /// simplified failing then (`BudgetPolicy::Fail`). It fails only when that comparison is removed
 /// as well.
-/// `T = substr("abc", 4, 1)` reads standard input; `g`'s condition asks for `T`. Whether `A`
+/// `T = tchr(-4)` reads standard input; `g`'s condition asks for `T`. Whether `A = tchr(-2)`
 /// computes `T` before `g` (`g(T)`) or not (`g("")`), the condition is the same and `g` stays
 /// unevaluated.
 #[test]
@@ -8981,16 +9007,16 @@ fn krun_decides_a_condition_alike_whether_the_execution_computed_its_value_befor
   syntax String ::= rd(IOString) [function]
   rule rd(S:String) => S
   syntax String ::= g(String) [function]
-  rule g(_) => "seen" requires lengthString(substrString("abc", 4, 1)) ==Int 0
-  rule substrString(_, 4, J) => rd(#read(#stdin, 1)) requires J <Int 4
-  rule substrString(S, 2, J) => {a} requires J <Int 2
+  rule g(_) => "seen" requires lengthString(tchr(-4)) ==Int 0
+  rule tchr(I) => rd(#read(#stdin, 1)) requires I ==Int -4
+  rule tchr(I) => {a} requires I ==Int -2
 "#
         )
     };
     let (root, definition) = fixture();
     let input = root.join("a.attempt");
     fs::write(&input, "a").unwrap();
-    let results = ["g(substrString(S, 4, J))", r#"g("")"#].map(|a| {
+    let results = ["g(tchr(-4))", r#"g("")"#].map(|a| {
         let output = run_attempt_module(&definition, &input, &rules(a), b"");
         let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -9006,9 +9032,9 @@ fn krun_decides_a_condition_alike_whether_the_execution_computed_its_value_befor
 }
 
 /// A failed evaluation that read standard input is not reused once the console has moved on:
-/// its attempts read input that a later evaluation reads differently. `F = substr("abc", 4, 1)`
-/// is `g` of one byte read, with `g("x") = F +String ""` (no value: `F` is open) and `g("y") =
-/// "v"`; `A = substr("abc", 2, 1)` is `F +String (read +String F)` on the input `"xy"`. The
+/// its attempts read input that a later evaluation reads differently. `F = tchr(-4)` is `g` of
+/// one byte read, with `g("x") = F +String ""` (no value: `F` is open) and `g("y") = "v"`; `A =
+/// tchr(-2)` is `F +String (read +String F)` on the input `"xy"`. The
 /// first `F` reads `"x"` and fails, its read undone; the read in `A` takes `"x"`; the second `F`
 /// reads `"y"` and is `"v"`. Both evaluations of `F` are made by the execution's own
 /// simplification, under the same options, solver and assumptions, so only the console's checks
@@ -9020,10 +9046,10 @@ fn krun_does_not_reuse_a_failed_evaluation_that_read_stdin_after_the_console_mov
   syntax String ::= rd(IOString) [function]
   rule rd(S:String) => S
   syntax String ::= g(String) [function]
-  rule g(Z) => substrString("abc", 4, 1) +String "" requires Z ==String "x"
+  rule g(Z) => tchr(-4) +String "" requires Z ==String "x"
   rule g(Z) => "v" requires Z ==String "y"
-  rule substrString(_, 4, J) => g(rd(#read(#stdin, 1))) requires J <Int 4
-  rule substrString(S, 2, J) => substrString(S, 4, J) +String (rd(#read(#stdin, 1)) +String substrString(S, 4, J)) requires J <Int 2
+  rule tchr(I) => g(rd(#read(#stdin, 1))) requires I ==Int -4
+  rule tchr(I) => tchr(-4) +String (rd(#read(#stdin, 1)) +String tchr(-4)) requires I ==Int -2
 "#;
     let (root, definition) = fixture();
     let input = root.join("a.attempt");
