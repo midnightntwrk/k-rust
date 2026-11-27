@@ -474,6 +474,22 @@ def Num.least : Num → Nat
     | a :: as => as.foldl min a
   | .unread _ => 50
 
+/-- The registry's `equation-owise-beside-priority` policy for
+kk:t425-eq-owise-beside-another-priority (2)–(3). A single distinct explicit
+number beside owise selects the lesser stated number. Other open points keep their candidates. -/
+def Num.equationPolicy : Num → Num
+  | .clash [n] true => .is (min n 200)
+  | n => n
+
+/-- Below 200 the selected reading is the priority attribute. At or above 200
+the owise reading gives the least number. The choice is one of the two stated readings. -/
+theorem equationPolicy_reading (n : Nat) (larger : Bool) :
+    (Num.clash [n] true).under larger (decide (200 ≤ n)) =
+      some (Num.clash [n] true).equationPolicy.least := by
+  by_cases h : 200 ≤ n
+  · simp [Num.under, Num.equationPolicy, Num.least, h, Nat.min_eq_right h]
+  · simp [Num.under, Num.equationPolicy, Num.least, h, Nat.min_eq_left (by omega : n ≤ 200)]
+
 theorem foldl_min_mem (as : List Nat) (a : Nat) : as.foldl min a = a ∨ as.foldl min a ∈ as := by
   induction as generalizing a with
   | nil => exact .inl rfl
