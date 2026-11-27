@@ -1060,6 +1060,23 @@ The table below is KK-POSTL6's and C6-OWISE-200-CONTROL's (the 39 programs befor
 - t423 waits (expect.ts), so it is no program of the flow and was not compared. Since KORE-K-EQUATIONS t425 and t426 are compared on their entries' ends, which both legs reach.
 - An `open` or `nomodel` answer is `final`: kink compares the whole answer cell, a ground Set of ids for `open`, equal in any order.
 
+### Injections: PARAM
+
+Every kompiled start and rule side applies `inj{S, SortKItem{}}`, so before PARAM every catalogue case run on its raw kompiled text ended at `unsupported("KK-WAVE0-S2-PARAM")` (the gate's walk, `rhsGate`). kore.k section 16 (appended at the end of the file, so no earlier rule id moves) reads an injection by what KORE says of it:
+- **What an injection is.** A symbol declared with two different sort parameters, one argument of the first and a result of the second, carrying `sortInjection{}()` (K's prelude, `symbol inj{From, To}(From) : To`; `injSym`). Applied at S1, S2 it is an element of S1 seen at S2.
+- **The relation.** A text writes each subsort pair as the one-value sentence of that instance, `\exists{R}(Val:S2, \equals{S2, R}(Val, inj{S1, S2}(From:S1)))` (kk:t399-inj-coherence-convention [ruling.kore] (2)). `factInst` keeps the one-value sentence of any instance at sort arguments as `inst(F, Ss)`; the written pairs of an injection are its relation's pairs (`injAt`).
+- **The conventions.** Along the relation each injection is one-to-one, and at a chain S1 < S2 < S3 `inj{S2,S3}(inj{S1,S2}(x)) = inj{S1,S3}(x)` (kk:t399 [ruling] (3), kk:t298-inj-triangle-chains). The prelude's own triangle axiom carries `simplification{}()` and is a claim, so `factsOf` reads nothing of it.
+- **Where kore.k reads them.** The gate and the term readers read `inj{S1,S2}(P)` where P is read (`ctorOther`, `fnOther`, `lhsParamGate`, `rhsParamGate`). Its one value and one way hold at a written pair (`oneValueAt`, `oneWayAt`, read by `valuesIn`, `someIn`, `oneWayIn` and `oneWayBelow`). Its value is the injection of its argument's value, a value `inj{X,A}(W)` injected along A < B written as `inj{X,B}(W)` where X < B is written too (`evParam`, `injOne`). A pattern `inj{A,S}(P)` against a value `inj{D,S}(V)`, D < A and A < S written, is P against `inj{D,A}(V)` (kk:t16-match-inj's ruling; `matchOther`). The same-head match now asks the same sort arguments on both sides.
+- **Written pairs, not the closure.** The closure needs a walk over the Set of written instances, and no rule of kore.k matches a Set pattern (FLOW.toml, `[spec]`). So a pair of the closure that is not written, or two injections into one sort whose source sorts are not written below one another (kk:t401-inj-ctor-distinct's convention (2), coherence through a common lower sort), answer the new ticket `KK-WAVE0-S2-INJ` (`ticketInj`, section 16). Any other sort-parameterised application keeps `KK-WAVE0-S2-PARAM`. An injection against a constructor of its target sort asks `apartWhy`, whose answer is `KK-WAVE0-L3-UNSTATED` until kk:t401's convention (1) is read.
+- **No mutant.** Each rule is a fact the text or a settled entry states (the one-value sentence, the conventions of t399 and t298, t16's ruling), with no reading to choose. The composed form `inj{X,B}(W)` is the one element the triangle names, written one way; it is no choice of meaning.
+
+| control | the text | end |
+| --- | --- | --- |
+| `c440-param-inj-step` | S < T written; inj(a) => inj(b) at T; start inj(a) | {inj{S,T}(b)}: an injection read in both sides and the start, apart through its one way |
+| `c441-param-other-symbol` | f{A}(A) : A with no sortInjection; start f{S}(a) | `unsupported("KK-WAVE0-S2-PARAM")` |
+| `c442-param-inj-unwritten-pair` | c440 without its subsort sentence | `unsupported("KK-WAVE0-S2-INJ")` |
+| `c443-param-inj-triangle` | S < T < U, S < U written; inj{T,U}(inj{S,T}(b)) => inj{T,U}(inj{S,T}(a)); start inj{S,U}(b) | {inj{S,U}(a)}: the triangle in the match and in the value |
+
 ## Next
 
 - The corpus texts of K3 to K6 (lane L4) reach `done` only with the written one-value and apart sentences of their constants. Without them they answer t396, t397 or `KK-WAVE0-L3-UNSTATED`. ATTR-LAWS's D-NEXT-r as designed, with attributes and functional axioms but no apart sentence, gives `open("kk:t396-ctor-attribute-alone")`.
