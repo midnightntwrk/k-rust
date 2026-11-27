@@ -934,6 +934,29 @@ mod tests {
         assert!(parse_kore("X:S", None).unwrap().contains("EVar"));
     }
 
+    /// `parseKore` reads KORE text, so the string literal grammar holds of it
+    /// (`kore-syntax.md`:17-29): a literal that writes U+00E9 as itself makes it no KORE text,
+    /// refused naming the entry, the literal's node and the character. The contrast is the code
+    /// point written as an escape, which is read.
+    #[test]
+    fn parse_kore_refuses_a_raw_non_ascii_literal_and_reads_its_escape() {
+        let raw = format!(r#"\dv{{SortString{{}}}}("caf{}")"#, '\u{e9}');
+        let error = parse_kore(&raw, None).expect_err("a raw U+00E9 is no KORE text");
+        for part in [
+            "invalid KORE (kk:t492-raw-non-ascii-literal): pattern node 1:",
+            "U+00E9",
+            "kore-syntax.md:17-29",
+            "kore-syntax.md:323",
+        ] {
+            assert!(error.contains(part), "{error:?} does not contain {part:?}");
+        }
+        assert!(
+            parse_kore(r#"\dv{SortString{}}("caf\xe9")"#, None)
+                .unwrap()
+                .contains("DV")
+        );
+    }
+
     #[test]
     fn parses_programs_through_virtual_requires() {
         let result = parse_program(
