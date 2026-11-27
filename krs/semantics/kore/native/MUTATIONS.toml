@@ -3,7 +3,9 @@
 #
 # The invariant this list is written for, which kink.lock records (native/README.md "The kink
 # flow"): every mutation is killed by a program of FLOW.toml, or is
-# marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`. The
+# marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`, or survives
+# under a FLOW.toml mutation waiver tied by `while_waived` to the expectation waivers that keep its
+# killer from counting (h1-domain-sort-by-name, while c80's KK-WAVE0-S2-DV waiver stands). The
 # premises below are the rulings kore.k reads (README.md); which of them each mutation breaks is
 # carried by native/PREMISES.toml alone, keyed by mutation id and checked by native/tools/premises.ts
 # (a8's ruling, 2026-11-27). The prose `[premise: ...]` tags the misunderstandings once ended with
