@@ -119,7 +119,7 @@ const F_RULES: &str = "  syntax Int ::= f(Int) [function]\n  rule [calc-f]: <k> 
 /// The baseline's finding at `f-open`, named as a premise: strict mode decides no overlap on the
 /// open literal.
 const F_FINDING: &str =
-    "assume_joined = [\"equation:OPEN.f-open#cf13f43abd360341122eabeb4a495fc3\"]\n";
+    "assume_joined = [\"equation:OPEN.f-open#f9d4a8010c32e853e81a4a4e75762ad9\"]\n";
 
 /// `go(5)` appends 5 to the observed log `out`, passes the point `said` and ends in 5.
 /// `say-louder` makes it append 6, pass `said` and step to `mid(5)`, whose end is open.
