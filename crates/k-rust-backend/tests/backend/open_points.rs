@@ -253,10 +253,11 @@ fn the_parameters_mirror_kcores_registry() {
 /// How `parameter` fails to state the readings of `entry`, its catalogue entry's TOML: a
 /// reading mirrored twice, mirrored readings other than the entry's at its point
 /// ([`readings_at`]), and a default or policy pick that is none of them. On a departure row
-/// ([`RowKind::Departure`]) a default `rest` is the decision's reserved outcome, no reading of
-/// the entry, and needs none: the registry lets a departure name it where the text gives a
-/// value and the decision is rest. A row without `kind` has no such outcome, so there `rest` is
-/// a reading like any other and must be the entry's.
+/// ([`RowKind::Departure`]) `rest`, as the default or as a policy's pick, is the decision's
+/// reserved outcome, no reading of the entry, and needs none: the registry lets a departure name
+/// it where the text gives a value and the decision is rest (at every instance, or at those
+/// where the policy picks it). A row without `kind` has no such outcome, so there `rest` is a
+/// reading like any other and must be the entry's.
 fn reading_problems(parameter: &Parameter, entry: &toml::Table) -> Vec<String> {
     let mut problems = Vec::new();
     let readings = readings_at(entry, parameter.point);
@@ -277,7 +278,11 @@ fn reading_problems(parameter: &Parameter, entry: &toml::Table) -> Vec<String> {
     let chosen: Vec<&str> = match &parameter.choice {
         Choice::Default("rest") if departure => Vec::new(),
         Choice::Default(default) => vec![default],
-        Choice::Policy { picks, .. } => picks.to_vec(),
+        Choice::Policy { picks, .. } => picks
+            .iter()
+            .copied()
+            .filter(|pick| !(departure && *pick == "rest"))
+            .collect(),
         Choice::Undecided => Vec::new(),
     };
     for reading in chosen {
@@ -592,6 +597,36 @@ fn a_choice_row_defaulting_to_rest_needs_a_rest_reading() {
     let choice = Parameter {
         kind: RowKind::Choice,
         ..fixture_departure()
+    };
+    assert_eq!(
+        reading_problems(&choice, &entry),
+        vec![
+            r#"search-below-zero: rest is not one of kk:t901-two-points's readings {"bound-at-or-before"}"#
+                .to_owned()
+        ]
+    );
+}
+
+/// A departure's policy may pick `rest` beside a reading of the entry with no `rest` reading
+/// (replace-empty-needle's `description-within-length-else-rest`); the contrast: the same
+/// policy on a row without `kind` names `rest` as a reading, which the entry lacks.
+#[test]
+fn a_departure_policy_may_pick_rest_with_no_rest_reading() {
+    let entry: toml::Table = FIXTURE_ENTRY.parse().expect("the fixture is TOML");
+    let departure = Parameter {
+        choice: Choice::Policy {
+            name: "bound-within-else-rest",
+            picks: &["bound-at-or-before", "rest"],
+        },
+        ..fixture_departure()
+    };
+    assert_eq!(
+        reading_problems(&departure, &entry),
+        Vec::<String>::new()
+    );
+    let choice = Parameter {
+        kind: RowKind::Choice,
+        ..departure
     };
     assert_eq!(
         reading_problems(&choice, &entry),

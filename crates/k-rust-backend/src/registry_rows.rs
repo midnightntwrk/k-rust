@@ -560,12 +560,12 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "count-empty-needle",
         "follows",
-        "builtin::string reads description at countAllOccurrences(S, \"\"), every S, with search-at-length's rest, records both and computes nothing: the application stays unevaluated, defined where its arguments are (OpenPoint::COUNT_EMPTY_NEEDLE, string::empty_needle)",
+        "builtin::string reads rest at countAllOccurrences(S, \"\"), every S, with search-at-length's rest, records both and computes nothing: the application stays unevaluated, defined where its arguments are (OpenPoint::COUNT_EMPTY_NEEDLE, string::empty_needle)",
     ),
     row(
         "replace-empty-needle",
         "refuses",
-        "STRING.replace has no evaluator (builtin::evaluated NOT_EVALUATED): on values where no equation of the definition applies the step is the unsupported-hook refusal, naming this row; where domains.md's replace equations are loaded they run, and at the empty needle on a nonempty haystack at k >= 2 they give the equation reading, unrecorded. replaceAll(S, \"\", R) has an evaluator, which reads description with count-empty-needle's description and search-at-length's rest, records the three and computes nothing (string::empty_needle)",
+        "STRING.replace has no evaluator (builtin::evaluated NOT_EVALUATED): on values where no equation of the definition applies the step is the unsupported-hook refusal, naming this row; where domains.md's replace equations are loaded they run, and at the empty needle on a nonempty haystack at k >= 2 they give the equation mutant, unrecorded. replaceAll(S, \"\", R) has an evaluator, which reads the policy's rest (no description states a value at the count, itself rest) with count-empty-needle's rest and search-at-length's rest, records the three and computes nothing (string::empty_needle)",
     ),
     row(
         "rfind-direction",

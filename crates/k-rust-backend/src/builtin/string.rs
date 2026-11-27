@@ -275,9 +275,9 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// first occurrence and continue on the rest of `S` after it. For an empty `N` those equations
 /// give `countAllOccurrences(S, "") = 1 +Int countAllOccurrences(S, "")` (the empty needle is
 /// found at 0 and nothing is consumed), which no integer satisfies, against the prose's count:
-/// the registry row count-empty-needle, read at [`empty_needle`] whatever `S` is, a symbolic
-/// one included; the unevaluated application also keeps the simplifier from applying the
-/// diverging equations.
+/// the registry row count-empty-needle, a departure decided `rest`, read at [`empty_needle`]
+/// whatever `S` is, a symbolic one included; the unevaluated application also keeps the
+/// simplifier from applying the diverging equations.
 ///
 /// Matching the UTF-8 of `N` in the UTF-8 of `S` finds exactly the occurrences that start and end
 /// on code point boundaries, since no code point's encoding starts inside another's.
@@ -345,14 +345,18 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// `countAllOccurrences(S, "")` (`point` count-empty-needle) or `replaceAll(S, "", R)` (`point`
 /// replace-empty-needle, `also` count-empty-needle: it is `replace` at that count,
 /// `domains.md`:1917), at every `S`, a symbolic one included; `None` at a needle that is not
-/// the empty string. The row's default `description` counts, or replaces, the occurrences of
-/// `""`, which defers to where `""` occurs: search-at-length's one shared choice, decided
-/// `rest`, whose two live senses (`""` at the length or not) give different counts at every
-/// `S`. So the application has the value of each interpretation (`rest`): a default-mode run
-/// records the row's reading, `also`'s and search-at-length's, and leaves the application
-/// unevaluated, defined (the symbols are `total`) where its arguments are; a strict run stops at
-/// `point` (`super::at_open_points`). Under another reading (an Explore assignment) krust
-/// computes nothing here, a gap.
+/// the empty string. Both rows are departures that take `rest` here, coupled to where `""`
+/// occurs: search-at-length's one shared choice, decided `rest`, whose two live senses (`""` at
+/// the length or not) give different counts at every `S` (`n + 1` by the text, `n` by LLVM).
+/// count-empty-needle's default is `rest`; replace-empty-needle's policy
+/// `description-within-length-else-rest` picks `rest` at `replaceAll`, whose count is that rest
+/// (no `description` states a value here, `chosen_reading`'s `stated` false). So the
+/// application has the value of each interpretation: a default-mode run records the rows'
+/// `rest` and search-at-length's, and leaves the application unevaluated, defined (the symbols
+/// are `total`) where its arguments are; a strict run stops at `point`
+/// (`super::at_open_points`). Under an Explore assignment of `description` it defers to
+/// search-at-length's rest, and computes nothing either; under another reading krust computes
+/// nothing here, a gap.
 fn empty_needle(
     point: crate::open_point::OpenPoint,
     also: &[crate::open_point::OpenPoint],
@@ -1313,23 +1317,25 @@ mod tests {
     /// length), decided rest: in default mode every site of the group records it and computes
     /// no value, `findString(S, "", n)` (the empty haystack's `(0)` included), `rfindString(S,
     /// "", I)` at `I >= n` (with rfind-direction), `countAllOccurrences(S, "")` (with its own row
-    /// count-empty-needle) and `replaceAll(S, "", R)` (with replace-empty-needle and
-    /// count-empty-needle, being `replace` at the count); a strict run stops at each, at the
-    /// site's own row. Mixing their answers would break equations 1896, 1904 and 1915. The
+    /// count-empty-needle's `rest`) and `replaceAll(S, "", R)` (with replace-empty-needle's and
+    /// count-empty-needle's `rest`, being `replace` at the count); a strict run stops at each, at
+    /// the site's own row. Mixing their answers would break equations 1896, 1904 and 1915. The
     /// contrast: `findString` at the empty needle below the length, and a nonempty needle, take
     /// no reading; `rfindString` at the empty needle below the length reads rfind-direction
     /// alone.
+    ///
+    /// Moved: count-empty-needle and replace-empty-needle recorded `description` here (cause:
+    /// KCore's release 4 restates both as departures, count-empty-needle decided `rest` and
+    /// replace-empty-needle under `description-within-length-else-rest`, `rest` at `replaceAll`).
     #[test]
     fn the_at_length_group_reads_one_shared_choice() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{
-            AT_OR_BEFORE, DESCRIPTION, OpenPoint, ParameterReading, REST, ReadingMode,
-        };
+        use crate::open_point::{AT_OR_BEFORE, OpenPoint, ParameterReading, REST, ReadingMode};
         let at = |hook: &'static str, arguments: Vec<Term>| {
             move || super::evaluate(hook, &arguments, declared(None))
         };
         let shared = ParameterReading::of(OpenPoint::SEARCH_AT_LENGTH, REST);
-        let count = ParameterReading::of(OpenPoint::COUNT_EMPTY_NEEDLE, DESCRIPTION);
+        let count = ParameterReading::of(OpenPoint::COUNT_EMPTY_NEEDLE, REST);
         let s = |text: &str| string_term(text);
         let i = |index: i64| int_term(index.into());
         for (site, evaluation, halt, readings) in [
@@ -1365,7 +1371,7 @@ mod tests {
                 at("STRING.replaceAll", vec![s("ab"), s(""), s("x")]),
                 OpenPoint::REPLACE_EMPTY_NEEDLE,
                 vec![
-                    ParameterReading::of(OpenPoint::REPLACE_EMPTY_NEEDLE, DESCRIPTION),
+                    ParameterReading::of(OpenPoint::REPLACE_EMPTY_NEEDLE, REST),
                     count,
                     shared,
                 ],

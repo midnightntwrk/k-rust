@@ -267,17 +267,18 @@ impl OpenPoint {
         parameter: "find-negative-index",
     };
 
-    /// kk:t176-count-empty-needle: `countAllOccurrences(S, "")`, every `S`. Its default
-    /// `description` counts the occurrences of `""`, which [`Self::SEARCH_AT_LENGTH`] decides
-    /// (`builtin::string`).
+    /// kk:t176-count-empty-needle: `countAllOccurrences(S, "")`, every `S`. A departure decided
+    /// `rest`, coupled to [`Self::SEARCH_AT_LENGTH`]: the text counts `n + 1` occurrences of
+    /// `""`, LLVM `n` (`builtin::string`).
     pub const COUNT_EMPTY_NEEDLE: Self = Self {
         parameter: "count-empty-needle",
     };
 
-    /// kk:t186-replace-empty-needle: `replace(S, "", R, K)` at `K >= 2` on a non-empty `S`, and
-    /// `replaceAll(S, "", R)`, which is `replace` at the count (`domains.md`:1917). Its default
-    /// `description` replaces the first `K` occurrences of `""`, which
-    /// [`Self::SEARCH_AT_LENGTH`] decides past the length (`builtin::string`).
+    /// kk:t186-replace-empty-needle: `replace(S, "", R, K)` at `K >= 2`, the empty `S` included
+    /// (the entry's (7)), and `replaceAll(S, "", R)`, which is `replace` at the count
+    /// (`domains.md`:1917). A departure under the policy `description-within-length-else-rest`:
+    /// `description` (`R` before each of the first `K` code points) at `K <= n`, `rest` past the
+    /// length and at `replaceAll`, coupled to [`Self::SEARCH_AT_LENGTH`] (`builtin::string`).
     pub const REPLACE_EMPTY_NEEDLE: Self = Self {
         parameter: "replace-empty-needle",
     };
@@ -579,6 +580,13 @@ pub(crate) const NEG_KEEPS_ZERO: &str = "neg-keeps-zero";
 /// `no-value` elsewhere.
 const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
 
+/// The policy `description-within-length-else-rest` (kk:t186-replace-empty-needle):
+/// `description` where it states a value at the instance (`replace(S, "", R, K)` at
+/// `1 <= K <= n`, the occurrences replaced being those at `0` to `K - 1` whether or not `""`
+/// occurs at the length), and `rest` elsewhere (past the length, and `replaceAll` at the empty
+/// needle, whose count is rest), coupled to search-at-length.
+const DESCRIPTION_WITHIN_LENGTH_ELSE_REST: &str = "description-within-length-else-rest";
+
 /// The reading a step at `point` reads where `stated` says whether a reading among the picks of
 /// its parameter's policy states a value at the instance (read only by a policy that asks).
 ///
@@ -586,7 +594,8 @@ const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
 /// whatever `stated` says: an entry's reading speaks of every instance alike. Elsewhere, an
 /// unassigned parameter under Explore included, the reading the parameter's choice takes: its
 /// default; `stated-value-else-none`'s pick (the pick other than `no-value` where `stated`,
-/// `no-value` elsewhere); `None` for an undecided parameter or a policy this build does not
+/// `no-value` elsewhere); `description-within-length-else-rest`'s (`description` where
+/// `stated`, `rest` elsewhere); `None` for an undecided parameter or a policy this build does not
 /// know, which no step reads. Under Explore an unassigned parameter is never read, whatever this
 /// gives ([`answer`]); it is given so that work that concludes without taking a reading (the
 /// total guard, `builtin::at_open_point`) concludes as in strict mode.
@@ -606,6 +615,10 @@ fn registry_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
             .iter()
             .copied()
             .find(|pick| (*pick == NO_VALUE) != stated),
+        Choice::Policy { name, picks } if *name == DESCRIPTION_WITHIN_LENGTH_ELSE_REST => picks
+            .iter()
+            .copied()
+            .find(|pick| (*pick == REST) != stated),
         Choice::Policy { .. } | Choice::Undecided => None,
     }
 }
@@ -1155,16 +1168,79 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t176-count-empty-needle",
         point: None,
         readings: &[DESCRIPTION, "1898-holds", REST],
-        kind: RowKind::Choice,
-        choice: Choice::Default(DESCRIPTION),
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "two sentences: description gives n + 1, 1898-holds gives no value",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t176-count-empty-needle/entry.toml"),
+                    mutant: Some("description"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "n at a string of length n",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.llvm.out:2",
+                    ),
+                    mutant: Some("below-length"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "no value: the equations loop",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.haskell.err",
+                    ),
+                    mutant: Some("1898-holds"),
+                },
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default(REST),
     },
     Parameter {
         name: "replace-empty-needle",
         entry: "kk:t186-replace-empty-needle",
         point: None,
         readings: &[DESCRIPTION, "equation"],
-        kind: RowKind::Choice,
-        choice: Choice::Default(DESCRIPTION),
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "two sentences: description gives R after the last character at k > n, equation gives R k times before S",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t186-replace-empty-needle/entry.toml"),
+                    mutant: Some("description-past-length"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "R before each index below min(k, n); none after the last character",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.llvm.out:5",
+                    ),
+                    mutant: Some("not-past-length"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "R repeated k times, then S",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.haskell.out:2",
+                    ),
+                    mutant: Some("equation"),
+                },
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Policy {
+            name: DESCRIPTION_WITHIN_LENGTH_ELSE_REST,
+            picks: &[DESCRIPTION, REST],
+        },
     },
     Parameter {
         name: "rfind-direction",
