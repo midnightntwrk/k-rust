@@ -7483,6 +7483,16 @@ module KORE-NATIVE
   rule fMant(true, _, Mn, X, _, _, Pt) => dvLitFloat(fMaybe(ticketFloatForm()))
     requires Pt ==Int 0 andBool fDigits(substrString(Mn, 1, lengthString(Mn))) andBool fExpOk(X)
   rule fMant(_, _, _, _, _, _, _) => dvLitNone [owise]
+  // Why this part is computed in K (fClass, fClassQ, fBuild here; the writer fDatText below), when
+  // HOOK-PLAN 6.2 (a) leaves a function to the host unless its entry shows a dispute inside it.
+  // Reading a literal is a catalogue point: which strings are literals is t90's and t290's, and
+  // which datum a decimal names is t90 (2) and (3)'s. There the implementations part: KCore's PROBE3
+  // measured LLVM admitting an out-of-range literal as a finite value outside its format, krust
+  // giving it +-Infinity or +0, and KCore's own reader giving it no value. So kore.k owns the
+  // reading in K, and the host is handed only the integers of a datum the text states, with
+  // ticketFloatRound (FLOAT-ROUND) and ticketFloatRange (FLOAT-RANGE) at the open points. Writing a
+  // value back as its exact decimal (fDatText) is kore.k's own written form of a Float in a term,
+  // not arithmetic.
   // The value (1478-1483; t90 (2)): the digits D times 10^X, the rational q, rounded to the nearest
   // value of the suffix's format. kore.k tests q before the host reads the literal (fClass, below):
   // where q is a datum or lies nearer one datum than any other, the text states the value, that
@@ -7574,8 +7584,9 @@ module KORE-NATIVE
   // Float, is not called: kink admits that hook at a token sort with no sort hook alone.) A zero is
   // written 0.0pNxM; a negative zero has no literal both readings read as it (t290):
   // ticketFloatNegZero. A NaN and an infinity: their tickets (which NaN, and which value the token
-  // names, are open).
-  syntax EvRes ::= floatDv(KoreSort, Float)                     [function, total, symbol(floatDv)]
+  // names, are open). This spelling is kore.k's own written form, not arithmetic (why it is in K: the
+  // note before the literal's value, above).
+  syntax EvRes ::= floatDv(KoreSort, Float)                    [function, total, symbol(floatDv)]
                  | floatDvBy(KoreSort, Float, Bool, Bool, Bool) [function, total, symbol(floatDvBy)]   // NaN, beyond the largest, zero
   syntax KorePattern ::= fZeroDv(KoreSort, Int, Int) [function, total, symbol(fZeroDv)]
                        | fTextDv(KoreSort, String)   [function, total, symbol(fTextDv)]
