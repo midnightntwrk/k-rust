@@ -1,0 +1,130 @@
+[
+  {
+    "name": "substr-off-range",
+    "point": "substrString off 0 <= start <= end <= length, or an empty range strictly inside"
+  },
+  {
+    "name": "find-start-off-range",
+    "point": "findString and rfindString from a start outside [0, length]"
+  },
+  {
+    "name": "find-char-off-range",
+    "point": "findChar and rfindChar from a start outside [0, length]"
+  },
+  {
+    "name": "empty-needle",
+    "point": "countAllOccurrences and replaceAll at an empty needle"
+  },
+  {
+    "name": "string-to-int-off-syntax",
+    "point": "String2Int of a text off INT's syntax"
+  },
+  {
+    "name": "radix-conversion-off-domain",
+    "point": "String2Base and Base2String at a radix outside 2..36, or digits off the radix's syntax"
+  },
+  {
+    "name": "string-to-token-no-element",
+    "point": "String2Token of a text that names no element of the sort"
+  },
+  {
+    "name": "chr-surrogate",
+    "point": "chrChar at a surrogate code point U+D800..U+DFFF"
+  },
+  {
+    "name": "decode-bytes-undecodable",
+    "point": "decodeBytes of a byte sequence its encoding does not decode"
+  },
+  {
+    "name": "string-to-bytes-wide-char",
+    "point": "String2Bytes of a string holding a code point above 255"
+  },
+  {
+    "name": "int-to-bytes-negative-length",
+    "point": "Int2Bytes at a negative length"
+  },
+  {
+    "name": "float-root-off-domain",
+    "point": "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0"
+  },
+  {
+    "name": "float-to-int-non-finite",
+    "point": "Float2Int of a NaN or an infinity"
+  },
+  {
+    "name": "float-abs-zero",
+    "point": "absFloat of +0.0"
+  },
+  {
+    "name": "float-rem-off-domain",
+    "point": "%Float where the text gives no value"
+  },
+  {
+    "name": "float-min-value-off-domain",
+    "point": "minValueFloat where the text gives no value"
+  },
+  {
+    "name": "list-fill-negative-length",
+    "point": "fillList at a negative length alone"
+  },
+  {
+    "name": "rangemap-improper-range",
+    "point": "RangeMap's elementRng, updateRng, removeRng and removeAll at an improper range"
+  },
+  {
+    "name": "ecdsa-off-domain",
+    "point": "ECDSAPubKey and ECDSARecover outside their documented inputs"
+  },
+  {
+    "name": "bn128-off-domain",
+    "point": "BN128Add, BN128Mul and BN128AtePairing at an argument that is no point"
+  },
+  {
+    "name": "mint-sort-without-width",
+    "point": "a MINT hook at a sort MInt{..} that names no width"
+  },
+  {
+    "name": "float-destination",
+    "point": "the result format of a Float operation over a binary32 and a binary64 operand"
+  },
+  {
+    "name": "nan-sign",
+    "point": "the sign bit signFloat gives of a NaN"
+  },
+  {
+    "name": "letter-case",
+    "point": "the case of Base2String's letter digits"
+  },
+  {
+    "name": "signed-zero",
+    "point": "minFloat and maxFloat of +0.0 and -0.0"
+  },
+  {
+    "name": "fresh-name",
+    "point": "the names of the binders substOne traverses"
+  },
+  {
+    "name": "effect-order",
+    "point": "whether a decided andBool, orBool, impliesBool or #if performs its irrelevant operand's effects"
+  },
+  {
+    "name": "fresh-association",
+    "point": "which of a rule's two or more ! names gets which offset from the generated counter"
+  },
+  {
+    "name": "float-rounding",
+    "point": "Float2Int at a tie"
+  },
+  {
+    "name": "total-attribute-meaning",
+    "point": "a symbol declared total{}() without function{}() or functional{}() facts that give it a value"
+  },
+  {
+    "name": "injective-attribute-meaning",
+    "point": "what injective{}() alone states of a symbol: one value at every argument, or distinct values at distinct arguments"
+  },
+  {
+    "name": "anywhere-production-value",
+    "point": "an application of a non-function production under an anywhere rule, at arguments with values"
+  }
+]
