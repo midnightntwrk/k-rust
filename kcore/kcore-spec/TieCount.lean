@@ -5,7 +5,8 @@
   - `read`: `ok`, `read-error` (the KORE does not parse) or `refused` (the reader refuses it). A
     refused text carries `refusals`: each refusal's reason (`RefusalReason.name`), kind
     (`RefusalReason.kind`: `no-meaning`, `open` or `unsupported`) and ticket (`RefusalReason.ticket`),
-    as `kcore gen --refusals-json` prints them.
+    as `kcore gen --refusals-json` prints them. A proved function-bound conflict also carries
+    the specFull rejection. Its uncertified count is null because the reader produced no items.
   - `readings`: the finite readings `tieCheck` is run under, `Spec.lean`'s (`ReadingId`) and the
     conventions' (`ConvReading`). Default: `kk:t396-ctor-attribute-alone#no-confusion`, `kk:t397-functional-attribute-alone#functional-axiom`,
     `kk:t03-applied-rule-blocks#applied-blocks`, `kk:t396-ctor-attribute-alone#constructors-for-sort` (no placeholder, and one of the two t03
@@ -319,6 +320,14 @@ def collAtsJson (k : Kore.Definition) : Json :=
 def verdictJson (acc : Bool) (uncertified : Nat) (reject : Json) : Json :=
   Json.mkObj [("accepted", toJson acc), ("uncertified", toJson uncertified), ("reject", reject)]
 
+/-- One representation for a witnessed contradiction, including at a reader stop. -/
+def conflictJson (source : NoModelCheck.ConflictScope) : Json :=
+  let (part, what) := match source with
+    | .specFull => ("specFull", "contradiction derived")
+    | .reading C => ("reading", "no model under " ++ C.key)
+    | .specReading R => ("reading", "no model under " ++ R.key)
+  Json.mkObj [("part", toJson part), ("kind", toJson Parse.RefusalKind.unsupported.name), ("what", toJson what)]
+
 private def locationJson (w : Reverse.WrittenAt) : Json := Json.mkObj [
   ("module", toJson w.module), ("sentence_index", toJson w.sentenceIndex),
   ("axiom_index", toJson w.axiomIndex)]
@@ -387,7 +396,13 @@ def run (Ks : List Key) (file : String) : IO Json := do
   match Parse.parse k with
   | .error r =>
     let rs := Parse.refusals k
-    return Json.mkObj (base ++ [("read", toJson "refused"), ("reason", toJson (r.toText.take 160).toString),
+    let verdicts :=
+      if r.reason == .functionBoundConflict then
+        let reject := conflictJson .specFull
+        let verdict := Json.mkObj [("accepted", toJson false), ("uncertified", Json.null), ("reject", reject)]
+        [("accepted", toJson false), ("sound", verdict), ("complete", verdict), ("unsupported", Json.arr #[reject])]
+      else []
+    return Json.mkObj (base ++ verdicts ++ [("read", toJson "refused"), ("reason", toJson (r.toText.take 160).toString),
       ("refusals", Json.arr (rs.map fun r => Json.mkObj [("reason", toJson r.reason.name),
         ("kind", toJson r.reason.kind.name), ("ticket", toJson r.reason.ticket)]).toArray)])
   | .ok d =>
@@ -417,12 +432,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
     -- `tieCheckSound`, by `tieCheckSound_eq_witness`: every own item of `partsSound` has a witness
     let scope := NoModelCheck.conflictScope? Rs Cs k
     let conflict := scope.isSome
-    let conflictJ := scope.elim Json.null fun source =>
-      let (part, what) := match source with
-        | .specFull => ("specFull", "contradiction derived")
-        | .reading C => ("reading", "no model under " ++ C.key)
-        | .specReading R => ("reading", "no model under " ++ R.key)
-      Json.mkObj [("part", toJson part), ("kind", toJson Parse.RefusalKind.unsupported.name), ("what", toJson what)]
+    let conflictJ := scope.elim Json.null conflictJson
     let accS := !conflict && det && firstS.isNone
     -- `tieCheckComplete`, by `closurePass_eq_witness`: and the closure's item, if own, has one
     let accC := accS && (psC.findSome? (·.2.2.2)).isNone

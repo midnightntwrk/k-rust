@@ -111,7 +111,13 @@ def refusals (k : Kore.Definition) : List Refusal :=
               | [] => [toR f]
           | .ok _ => []
         else ps ++ rs
-    pre ++ cls ++ stages
+    match pre, cls, stages with
+    | [], [], r :: rest =>
+      let verdict := r.checkFunctionBound k
+      if verdict.reason == .functionBoundConflict then
+        verdict :: rest.filter (fun q => q.reason != .manyValuedRightSide)
+      else stages
+    | _, _, _ => pre ++ cls ++ stages
 
 /-- A sort's projection `project:X` whose name the registry numbers is that registry symbol: an
 equation of it that `predProjOK?` accepts is accounted only where no premise of `Γ` names the
