@@ -7691,6 +7691,16 @@ fn a_case_expectation_is_checked_through_its_views_as_krs_run_checks_it() {
         };
         let (run, stderr) = run_case_verdict(&project, "kink/cases/views.toml", name);
         assert_eq!(run, Some(word), "krs run --case of `{name}`:\n{stderr}");
+        // The run of `met` reads a hookless domain value at t440's decided default: the
+        // expectation is met through it, and the verdict lists it.
+        if name == "met" {
+            assert!(
+                stderr.contains(
+                    "decided readings of `KCore`'s registry: hookless-token-literal = distinct-elements"
+                ),
+                "krs run --case of `{name}`:\n{stderr}"
+            );
+        }
     }
     let row = |name: &str| program_row(&results, &format!("cases/views.toml#{name}"));
     assert_eq!(

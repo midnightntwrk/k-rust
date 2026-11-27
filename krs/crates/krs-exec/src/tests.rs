@@ -1470,6 +1470,49 @@ fn a_result_resting_on_readings_labels_each_reading() {
     );
 }
 
+/// A reading is decided where the registry krust is built with decides its parameter and gives
+/// it there (t440's default `hookless-token-literal = distinct-elements`); another reading of a
+/// decided parameter, a reading at a pending row, and an unknown name are not. Only the undecided
+/// ones give a reason a result may end otherwise, and only the decided ones are listed as such.
+#[test]
+fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
+    let reading = |parameter: &str, reading: &str| super::ReadingOutput {
+        parameter: parameter.to_owned(),
+        reading: reading.to_owned(),
+    };
+    let decided = reading(
+        "hookless-token-literal",
+        k_rust::k_rust_backend::open_point::DISTINCT_ELEMENTS,
+    );
+    let other = reading("hookless-token-literal", "unconstrained");
+    let pending = reading(
+        k_rust::k_rust_backend::registry_rows::SUBSTR_OFF_RANGE,
+        "some-reading",
+    );
+    let unknown = reading("no-such-row", "some-reading");
+    assert!(super::decided_reading(&decided));
+    for undecided in [&other, &pending, &unknown] {
+        assert!(!super::decided_reading(undecided), "{undecided:?}");
+    }
+    assert_eq!(super::undecided_readings(&[]), None);
+    assert_eq!(super::undecided_readings(&[decided.clone()]), None);
+    assert_eq!(
+        super::decided_readings(&[decided.clone()]),
+        ["hookless-token-literal = distinct-elements"]
+    );
+    let readings = [decided, other, pending];
+    let reason = super::undecided_readings(&readings).unwrap();
+    assert!(
+        reason
+            .contains("(hookless-token-literal = unconstrained, substr-off-range = some-reading)"),
+        "{reason}"
+    );
+    assert_eq!(
+        super::decided_readings(&readings),
+        ["hookless-token-literal = distinct-elements"]
+    );
+}
+
 /// A search or proof document that took no reading and stopped at no step depending on a
 /// parameter keeps its version and its keys (no `readings`, `open_points` or `reading_mode`); one
 /// that took a reading, or stopped at such a step in strict mode, is of its readings version and

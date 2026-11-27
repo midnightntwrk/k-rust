@@ -950,9 +950,10 @@ fn other_ends_of_a_counted_run_are_looked_for_past_its_earlier_stops() {
     });
 }
 
-/// A run whose end rests on a reading of a parameter of `KCore`'s registry may or may not end
-/// otherwise under another reading: its other ends name the reading, labelled `parameter = reading`,
-/// where the same run with no reading chose nothing.
+/// A run whose end rests on a reading of a parameter of `KCore`'s registry that the registry does
+/// not decide may or may not end otherwise under another reading: its other ends name the
+/// reading, labelled `parameter = reading`, where the same run with no reading chose nothing. A
+/// reading the registry decides gives no other end, as no reading does.
 #[test]
 fn other_ends_of_a_run_that_took_a_reading_name_it() {
     on(branching(), |semantics| {
@@ -977,15 +978,33 @@ fn other_ends_of_a_run_that_took_a_reading_name_it() {
             (report.schema(false), report.schema(true)),
             ("krs-exec/10", "krs-exec/11")
         );
-        report.readings = vec![krs_exec::ReadingOutput {
+        // The registry's decided default at its parameter: every run under the registry reads
+        // the step so, so it gives no other end.
+        let decided = krs_exec::ReadingOutput {
             parameter: "rule-with-two-priorities".to_owned(),
             reading: "priority-smaller".to_owned(),
-        }];
+        };
+        report.readings = vec![decided.clone()];
+        assert_eq!(semantics.other_ends(&start, &first, &report).unwrap(), None);
+        // A reading at a row the registry does not carry yet (a pending row) is undecided: the
+        // other ends name it, and not the decided one beside it.
+        let pending = k_rust::k_rust_backend::registry_rows::SUBSTR_OFF_RANGE;
+        assert!(
+            k_rust::k_rust_backend::registry_rows::pending(pending).is_some()
+                && k_rust::k_rust_backend::open_point::Parameter::named(pending).is_none()
+        );
+        report.readings = vec![
+            decided,
+            krs_exec::ReadingOutput {
+                parameter: pending.to_owned(),
+                reading: "some-reading".to_owned(),
+            },
+        ];
         let reason = semantics.other_ends(&start, &first, &report).unwrap();
         assert!(
-            reason.as_deref().is_some_and(
-                |reason| reason.contains("rule-with-two-priorities = priority-smaller")
-            ),
+            reason.as_deref().is_some_and(|reason| reason
+                .contains(&format!("({pending} = some-reading)"))
+                && !reason.contains("rule-with-two-priorities")),
             "{reason:?}"
         );
     });
