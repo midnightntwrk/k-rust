@@ -1172,5 +1172,118 @@ class RatchetRecorded(unittest.TestCase):
         self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
 
 
+def frontend(*rows):
+    """FRONTEND-TESTS.toml's [[frontend]] rows, each (reading, test) or a dict of its keys."""
+    out = ''
+    for r in rows:
+        keys = r if isinstance(r, dict) else {'reading': r[0], 'test': r[1]}
+        out += '[[frontend]]\n' + ''.join(f'{k} = {json.dumps(v)}\n' for k, v in keys.items())
+    return out
+
+
+class Frontend(unittest.TestCase):
+    """FRONTEND-TESTS.toml (a8, FRONTCOV): the reading ids of a point kore.k cannot speak to, each
+    covered by a krs parser test, counted apart from kore.k's coverage and from UNMUTATED.toml."""
+    TEST = 'krs/crates/krs-exec/tests/frontend_readings.rs::t91_first'
+    FIRST, SECOND, THIRD = (f'kk:t91-one-point#{r}' for r in ('first', 'second', 'third'))
+
+    def package(self, rows, **kw):
+        p = Package([ONE, SEVERAL], **kw)
+        p.write(check.FRONTEND_FILE, rows)
+        return p
+
+    def test_covered_ids_are_counted_on_a_line_of_their_own(self):
+        second = self.TEST.replace('first', 'second')
+        p = self.package(frontend((self.FIRST, self.TEST), (self.SECOND, second)))
+        report = p.report()
+        status = {r['id']: r['status'] for r in report['ids']}
+        self.assertEqual(status[self.FIRST], f'covered-by-krs-case({self.TEST})')
+        self.assertEqual(status[self.SECOND], f'covered-by-krs-case({second})')
+        # every reading id of an entry a row names is a frontend id; one no row covers is uncovered
+        self.assertEqual(status[self.THIRD], f'uncovered({check.NO_KRS_CASE})')
+        self.assertEqual(report['frontend']['ids'], [self.FIRST, self.SECOND, self.THIRD])
+        self.assertEqual(report['frontend']['covered'], {self.FIRST: self.TEST, self.SECOND: second})
+        self.assertEqual(report['frontend']['faults'], [])
+        # kore.k's counts and families hold SEVERAL's three ids alone
+        self.assertEqual(sum(report['counts'].values()), 3)
+        self.assertNotIn('family', {r['id']: r for r in report['ids']}[self.THIRD])
+        seen = check.ratchet(report, None)
+        lines = check.readings_lines(report, seen)
+        self.assertTrue(lines[0].startswith('readings: 3 reading ids, '), lines[0])
+        self.assertIn('frontend: 3 frontend ids, 2 covered by krs cases (FRONTEND-TESTS.toml), 0 faults', lines)
+        self.assertFalse(check.readings_fail(report, seen))
+
+    def test_no_file_and_header_only_file(self):
+        for rows in (None, '# a header and no rows\n'):
+            p = Package([ONE, SEVERAL]) if rows is None else self.package(rows)
+            report = p.report()
+            self.assertEqual(report['frontend'], {'ids': [], 'covered': {}, 'faults': []})
+            lines = check.readings_lines(report, check.ratchet(report, None))
+            self.assertIn('frontend: 0 frontend ids, 0 covered by krs cases (FRONTEND-TESTS.toml), 0 faults', lines)
+            self.assertTrue(lines[0].startswith('readings: 6 reading ids, '), lines[0])
+
+    def test_row_faults_fail_the_run(self):
+        p = self.package(frontend(
+            {'reading': self.FIRST, 'test': self.TEST, 'status': 'awaits'},
+            {'reading': self.FIRST},
+            (self.FIRST, 'frontend_readings.rs'),
+            (self.FIRST, '/abs/x.rs::t'),
+            (self.FIRST, 'krs/x.rs::not-an-ident'),
+            ('kk:t91-gone#x', self.TEST),
+            (self.SECOND, self.TEST),
+            (self.SECOND, self.TEST),
+            (self.THIRD, self.TEST)), mutations=mutation('t91-third-taken', 'x'))
+        report = p.report()
+        where = 'FRONTEND-TESTS.toml [[frontend]]'
+        self.assertEqual(report['frontend']['faults'], [
+            f'{where} 1: unknown key status',
+            f'{where} 2: test is no non-empty string',
+            f"{where} 3: test 'frontend_readings.rs' is not <path>.rs::<test name>",
+            f"{where} 4: test '/abs/x.rs::t' is not <path>.rs::<test name>",
+            f"{where} 5: test 'krs/x.rs::not-an-ident' is not <path>.rs::<test name>",
+            f'{where} 6: kk:t91-gone#x is no reading id of the catalogue (check.py --reading-ids)',
+            f'{where} 8: another row (7) covers {self.SECOND}',
+            f'{where} 9: {self.THIRD} is taken by a mutant: t91-third-taken'])
+        # the one row without a fault makes t91 a frontend entry
+        self.assertEqual(report['frontend']['covered'], {self.SECOND: self.TEST})
+        seen = check.ratchet(report, None)
+        self.assertTrue(check.readings_fail(report, seen))
+        lines = check.readings_lines(report, seen)
+        self.assertIn(f'frontend: FAIL {where} 1: unknown key status', lines)
+        self.assertIn('frontend: 3 frontend ids, 1 covered by krs cases (FRONTEND-TESTS.toml), 8 faults', lines)
+
+    def test_file_faults(self):
+        for text, fault in (('[[frontend]\n', 'FRONTEND-TESTS.toml does not parse: '),
+                            ('other = 1\n', 'FRONTEND-TESTS.toml: unknown key other'),
+                            ('frontend = 1\n', 'FRONTEND-TESTS.toml: frontend is not an array of tables')):
+            faults = self.package(text).report()['frontend']['faults']
+            self.assertEqual(len(faults), 1, faults)
+            self.assertTrue(faults[0].startswith(fault), faults)
+
+    def test_a_record_of_a_frontend_id_is_a_fault(self):
+        p = self.package(frontend((self.FIRST, self.TEST)), unmutated=record(self.SECOND))
+        report = p.report()
+        self.assertEqual(report['unmutated'], {'records': [], 'faults': [
+            f'UNMUTATED.toml [[unmutated]] 1: {self.SECOND} is a frontend id (FRONTEND-TESTS.toml): kore.k does '
+            'not speak to its point, a krs case covers it']})
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}[self.SECOND], f'uncovered({check.NO_KRS_CASE})')
+        self.assertTrue(check.readings_fail(report, check.ratchet(report, None)))
+
+    def test_ratchet(self):
+        held = Ratchet.baseline(None, ''.join(
+            f'"{i}" = {{ status = "uncovered", waits_on = "FRONTCOV" }}\n' for i in (self.FIRST, self.SECOND, self.THIRD)))
+        p = self.package(frontend((self.FIRST, self.TEST)), baseline=held)
+        _, seen = p.verdict()
+        # uncovered to covered-by-krs-case is a stale row, never a fault
+        self.assertIn(f'{self.FIRST}: uncovered, covered-by-krs-case now', seen['stale'])
+        self.assertFalse(any(f.startswith(self.FIRST) for f in seen['faults']), seen['faults'])
+        # the writer records the class; a covered id whose row is dropped is a fault
+        p.main(['--readings-baseline'])
+        self.assertEqual(check.load_baseline(p.root)['reading'][self.FIRST], {'status': 'covered-by-krs-case'})
+        p.write(check.FRONTEND_FILE, frontend((self.SECOND, self.TEST)))
+        _, seen = p.verdict()
+        self.assertIn(f'{self.FIRST}: covered-by-krs-case in the baseline, uncovered now', seen['faults'])
+
+
 if __name__ == '__main__':
     unittest.main()

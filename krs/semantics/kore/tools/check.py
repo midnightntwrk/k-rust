@@ -17,7 +17,8 @@
   check.py --readings-report             print, as JSON, the coverage of every reading id: its status
                                          covered-by-default, covered-with-recorded (its recorded
                                          alternatives listed), covered-by-mutant(<names>),
-                                         recorded-no-mutation or uncovered(<why>), an uncovered
+                                         recorded-no-mutation, covered-by-krs-case(<test>) (a
+                                         frontend id) or uncovered(<why>), an uncovered
                                          id's family (its entry's
                                          `family`, else unclassified) and its premise families (of
                                          native/PREMISES.toml, of the mutants at its point, else
@@ -64,12 +65,24 @@ the pick's condition holds; a pick with none leaves it uncovered(pick-without-co
 default nor a pick is covered by a mutant of its own. Any other reading id is covered-by-mutant
 where such a killed mutant takes it; else it is uncovered, with why. A mutant that a FLOW.toml
 `[[waiver]] check = "mutation"` carries kills nothing, whatever kink.lock records: the reading it
-takes stays uncovered, its why `waived (ticket <the waiver's ticket>)` (a8). A reading that no
-in-place edit of kore.k can express is recorded-no-mutation, neither covered nor uncovered, where a
-row of native/UNMUTATED.toml records it (`reading`, its full reading id; `argument`, why no edit
-expresses it; `reopens_if`, what would make one): a record whose reading is no reading id of the
-catalogue, is recorded twice, is its point's default or a policy pick, or is taken by a mutant is a
-fault, and fails the run. A default (or a policy's picks) whose conditions hold with every
+takes stays uncovered, its why `waived (ticket <the waiver's ticket>)` (a8). A reading of a point
+kore.k speaks to, which no in-place edit of kore.k can express, is recorded-no-mutation, neither
+covered nor uncovered, where a row of native/UNMUTATED.toml records it (`reading`, its full reading
+id; `argument`, why no edit expresses it; `reopens_if`, what would make one): a record whose
+reading is no reading id of the catalogue, is recorded twice, is its point's default or a policy
+pick, is taken by a mutant, or is a frontend id (below) is a fault, and fails the run. A point
+kore.k cannot speak to at all is no such reading: a lexer point whose text kompile rejects has no
+KORE, so there is nothing for an edit of kore.k to express or fail to express (a8, FRONTCOV, graph
+v104). Its readings are frontend ids, outside kore.k's coverage and outside UNMUTATED.toml, each
+covered by a krs parser test that tells it apart from its entry's other readings: FRONTEND-TESTS.toml
+at the package's root holds one [[frontend]] row per covered id (`reading`, its full reading id;
+`test`, `<path from the checkout's root>.rs::<test name>`), and a Rust test beside the named tests
+checks that the rows are exactly the tests that cite a reading. Every reading id of an entry a row
+names is a frontend id: covered-by-krs-case(<test>) where a row names it, else uncovered (no krs
+case). A row of the wrong form, naming no reading id of the catalogue, naming one twice, or naming
+one a mutant takes, is a fault, and fails the run. Whether the reading krs implements is the
+decided one is the test's to state, from its entry and the registry: the index records no
+decision. A default (or a policy's picks) whose conditions hold with every
 alternative killed or recorded-no-mutation, at least one recorded, is covered-with-recorded (a8), a
 status of its own that lists the recorded alternatives. A mutant takes a reading
 where its id is the reading's mutant name (--mutant-name), or that name and `-<site>`, one
@@ -97,6 +110,9 @@ apart, covered iff killed. A READINGS.toml row covers nothing.
              --readings-baseline rewrites the file, keeping `strict` and every node.
   unmutated  a row of native/UNMUTATED.toml of the wrong form, or naming no reading it may record,
              fails the run.
+  frontend   a row of FRONTEND-TESTS.toml of the wrong form, or naming no reading it may cover,
+             fails the run; the frontend ids are counted on a line of their own, `N frontend ids,
+             M covered by krs cases`, and out of the readings line's counts.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -1402,9 +1418,21 @@ TAKEN = '-taken'
 COVERED_BY_DEFAULT = 'covered-by-default'
 COVERED_BY_MUTANT = 'covered-by-mutant'
 UNCOVERED = 'uncovered'
-# a reading no in-place edit of kore.k can express, recorded with its argument in native/UNMUTATED.toml
-# (a8): neither covered nor uncovered
+# a reading of a point kore.k speaks to that no in-place edit of kore.k can express, recorded with its
+# argument in native/UNMUTATED.toml (a8): neither covered nor uncovered. A point kore.k cannot speak
+# to, a lexer point whose text has no KORE, is no such reading: its ids are frontend ids
+# (FRONTEND_FILE), never recorded
 RECORDED_NO_MUTATION = 'recorded-no-mutation'
+# a frontend id a krs parser test tells apart (a8, FRONTCOV): its status is
+# covered-by-krs-case(<test>), outside kore.k's counts
+COVERED_BY_KRS_CASE = 'covered-by-krs-case'
+# the index of the krs parser tests that cover the frontend ids, at the package's root: one
+# [[frontend]] row per covered reading id, `test` the test's `<path from the checkout's root>.rs::<name>`;
+# a Rust test beside the named tests checks the rows against the tests that exist
+FRONTEND_FILE = 'FRONTEND-TESTS.toml'
+FRONTEND_KEYS = ('reading', 'test')
+# the why of a frontend id no row covers
+NO_KRS_CASE = f'no krs case ({FRONTEND_FILE})'
 # a default (or a policy's picks) whose alternatives are each killed or recorded-no-mutation, at least
 # one recorded (a8): a status of its own, never plain covered-by-default
 COVERED_WITH_RECORDED = 'covered-with-recorded'
@@ -1525,12 +1553,71 @@ def unmutated_rows(package):
     return rows, None
 
 
-def unmutated_check(rows, ids):
+def frontend_rows(package):
+    """(rows, fault): FRONTEND-TESTS.toml's [[frontend]] rows, [] where there is no file; a file that
+    does not parse, holds another top-level key, or whose `frontend` is no array of tables, is the
+    fault."""
+    try:
+        data = load_toml_or_none(os.path.join(package, FRONTEND_FILE))
+    except tomllib.TOMLDecodeError as err:
+        return [], f'{FRONTEND_FILE} does not parse: {err}'
+    data = data or {}
+    other = sorted(set(data) - {'frontend'})
+    if other:
+        return [], f'{FRONTEND_FILE}: unknown key {", ".join(other)}'
+    rows = data.get('frontend', [])
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        return [], f'{FRONTEND_FILE}: frontend is not an array of tables'
+    return rows, None
+
+
+def is_test_path(text):
+    """Whether `text` is `<path>.rs::<name>`: a relative path to a Rust file and a Rust identifier.
+    Which test it names is checked by the Rust test beside it, never here."""
+    path, sep, name = text.partition('::')
+    return (bool(sep) and path.endswith('.rs') and not path.startswith('/') and '..' not in path.split('/')
+            and name.isidentifier() and name.isascii())
+
+
+def frontend_check(rows, ids):
+    """(cases, faults) of FRONTEND-TESTS.toml's rows against the report's `ids` (each with its
+    `mutants`): cases, reading id -> its test, of the rows without a fault. A row's keys are
+    FRONTEND_KEYS, each a non-empty string, `test` of the form `<path>.rs::<name>`; its reading is a
+    reading id of the catalogue, covered once, and taken by no mutant (one that takes it is a kore.k
+    edit that speaks to it, so its entry is not out of kore.k's reach)."""
+    by_id = {r['id']: r for r in ids}
+    cases, faults, seen = {}, [], {}
+    for i, row in enumerate(rows):
+        where = f'{FRONTEND_FILE} [[frontend]] {i + 1}'
+        own = [f'unknown key {k}' for k in sorted(set(row) - set(FRONTEND_KEYS))]
+        own += [f'{k} is no non-empty string' for k in FRONTEND_KEYS if not is_text(row.get(k))]
+        if not own and not is_test_path(row['test']):
+            own.append(f'test {row["test"]!r} is not <path>.rs::<test name>')
+        if not own:
+            hid = row['reading']
+            r = by_id.get(hid)
+            if r is None:
+                own.append(f'{hid} is no reading id of the catalogue (check.py --reading-ids)')
+            elif hid in seen:
+                own.append(f'another row ({seen[hid]}) covers {hid}')
+            elif r['mutants']:
+                own.append(f'{hid} is taken by a mutant: {", ".join(r["mutants"])}')
+            seen.setdefault(hid, i + 1)
+        if own:
+            faults += [f'{where}: {f}' for f in own]
+        else:
+            cases[row['reading']] = row['test']
+    return cases, faults
+
+
+def unmutated_check(rows, ids, frontend=()):
     """(records, faults) of UNMUTATED.toml's rows against the report's `ids`: records, reading id ->
     its row, of the rows without a fault. A row's keys are UNMUTATED_KEYS, each a non-empty string;
     its reading is a reading id of the catalogue, recorded once, neither its point's default nor a
-    policy pick (a choice rule covers those, never a mutant, so no record applies), and taken by no
-    mutant (one that takes it is an in-place edit that expresses it, the record's claim refuted)."""
+    policy pick (a choice rule covers those, never a mutant, so no record applies), taken by no
+    mutant (one that takes it is an in-place edit that expresses it, the record's claim refuted),
+    and no frontend id of `frontend` (kore.k does not speak to its point at all, so no claim about
+    kore.k's edits applies to it: a krs case covers it)."""
     by_id = {r['id']: r for r in ids}
     records, faults, seen = {}, [], {}
     for i, row in enumerate(rows):
@@ -1549,6 +1636,9 @@ def unmutated_check(rows, ids):
                            + ', covered by a choice rule, never by a mutant')
             elif r['mutants']:
                 own.append(f'{hid} is taken by a mutant: {", ".join(r["mutants"])}')
+            elif hid in frontend:
+                own.append(f'{hid} is a frontend id ({FRONTEND_FILE}): kore.k does not speak to its point, '
+                           'a krs case covers it')
             seen.setdefault(hid, i + 1)
         if own:
             faults += [f'{where}: {f}' for f in own]
@@ -1907,10 +1997,13 @@ def loaded_entries(package):
 
 def reading_coverage(package, registry=None):
     """The readings report: per reading id of every entry, its status (covered-by-default,
-    covered-by-mutant(<names>), recorded-no-mutation or uncovered(<why>)); the evidence mutants;
-    PREMCHECK's result; UNMUTATED.toml's records and faults; and the names that break the mechanical
-    rule. `registry` is the registry's rows (None: read open_points_path, or none where it is
-    absent). Nothing here fails a run but PREMCHECK's and UNMUTATED.toml's faults."""
+    covered-by-mutant(<names>), recorded-no-mutation, covered-by-krs-case(<test>) or
+    uncovered(<why>)); the evidence mutants; PREMCHECK's result; UNMUTATED.toml's records and
+    faults; FRONTEND-TESTS.toml's frontend ids, the ones its rows cover and its faults; and the names
+    that break the mechanical rule. `counts` and `families` are kore.k's coverage, without the
+    frontend ids. `registry` is the registry's rows (None: read open_points_path, or none where it
+    is absent). Nothing here fails a run but PREMCHECK's, UNMUTATED.toml's and FRONTEND-TESTS.toml's
+    faults."""
     if registry is None:
         registry, _ = load_open_points(open_points_path(package))
     rows = readings_rows(package)
@@ -1962,7 +2055,17 @@ def reading_coverage(package, registry=None):
         row['killed'] = [m for m in row['mutants'] if m in killed]
         # a8 (KDINTEG Q1): a reading is covered by its mutants only where every one is killed
         row['all_killed'] = bool(row['mutants']) and len(row['killed']) == len(row['mutants'])
-    records, record_faults = unmutated_check(unmutated, ids)
+    # the frontend ids (a8, FRONTCOV): every reading id of an entry a FRONTEND-TESTS.toml row covers
+    # a reading of, outside kore.k's coverage
+    frontend_raw, frontend_fault = frontend_rows(package)
+    cases, frontend_faults = frontend_check(frontend_raw, ids)
+    if frontend_fault:
+        frontend_faults.insert(0, frontend_fault)
+    frontend_entries = {r['entry'] for r in ids if r['id'] in cases}
+    for row in ids:
+        row['frontend'] = row['entry'] in frontend_entries
+    frontend_ids = [r['id'] for r in ids if r['frontend']]
+    records, record_faults = unmutated_check(unmutated, ids, set(frontend_ids))
     if unmutated_fault:
         record_faults.insert(0, unmutated_fault)
 
@@ -1979,6 +2082,12 @@ def reading_coverage(package, registry=None):
 
     for row in ids:
         why = []
+        if row['frontend']:
+            # a frontend id: a krs parser test covers it, or nothing does; never a kore.k choice
+            # rule, mutant or record
+            row['status'] = (f'{COVERED_BY_KRS_CASE}({cases[row["id"]]})' if row['id'] in cases
+                             else f'{UNCOVERED}({NO_KRS_CASE})')
+            continue
         if row['id'] in records:
             row['status'] = RECORDED_NO_MUTATION
             row['argument'] = records[row['id']]['argument']
@@ -2057,16 +2166,18 @@ def reading_coverage(package, registry=None):
         elif claimed:
             other_claimers.append({'mutant': mid, 'claims': claimed,
                                    'rule_names': sorted({expected[h] for h in claimed})})
+    # the counts and families are kore.k's coverage: a frontend id is counted apart (`frontend`)
     counts = dict.fromkeys(STATUS_CLASSES, 0)
     for row in ids:
-        counts[status_class(row['status'])] += 1
+        if not row['frontend']:
+            counts[status_class(row['status'])] += 1
     # the family of an uncovered id is its entry's `family` (UNCLASSIFIED where it has none); its
     # premise families, by the mutants at its point, are a secondary detail
     premise_of = premise_families_of(ids, package)
     families, premise_families = {}, {}
     for row in ids:
         family = row.pop(FAMILY)
-        if status_class(row['status']) == UNCOVERED:
+        if status_class(row['status']) == UNCOVERED and not row['frontend']:
             row[FAMILY] = family
             row['premise_families'] = premise_of[row['point']]
             families[family] = families.get(family, 0) + 1
@@ -2082,6 +2193,8 @@ def reading_coverage(package, registry=None):
             'evidence_mutants': evidence_rows,
             'premcheck': prem,
             'unmutated': {'records': sorted(records), 'faults': record_faults},
+            'frontend': {'ids': frontend_ids, 'covered': {h: cases[h] for h in frontend_ids if h in cases},
+                         'faults': frontend_faults},
             'hypotheses_without_readings_row': [h for h in hypothesis_ids if h not in rows],
             'mismatched_taken_names': mismatched,
             'claimers_without_taken_suffix': other_claimers,
@@ -2090,8 +2203,8 @@ def reading_coverage(package, registry=None):
 
 
 def status_class(status):
-    """covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation or
-    uncovered: a status without its parenthesis."""
+    """covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation,
+    covered-by-krs-case or uncovered: a status without its parenthesis."""
     return status.split('(', 1)[0]
 
 
@@ -2105,7 +2218,8 @@ def status_class(status):
 # change to it, and a recorded id the baseline does not hold, is a fault, since a record takes an id
 # out of the uncovered count by hand; so is a change from it to anything but covered-by-mutant (its
 # record dropped and its reading not killed, or a mutant that takes it surviving). covered-with-
-# recorded is a covered class like the others. The faults fail the run only where the baseline's
+# recorded is a covered class like the others, and so is covered-by-krs-case (a frontend id, a8
+# FRONTCOV): one that is uncovered now, its row dropped, is a fault. The faults fail the run only where the baseline's
 # `strict` is true (a8 sets it once the KD slices finish); otherwise each is printed and the run
 # goes on.
 
@@ -2127,7 +2241,7 @@ def baseline_text(report, old, waits_on=None):
         '# `python3 -I tools/check.py --readings-baseline [--waits-on NODE]` and compared by every run',
         '# of check.py (tools/check.py, "the ratchet"). [reading] maps each reading id to its status',
         '# class (covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation,',
-        '# uncovered) and, for an uncovered id, the node of the goal graph it waits on; [evidence] maps',
+        '# covered-by-krs-case, uncovered) and, for an uncovered id, the node of the goal graph it waits on; [evidence] maps',
         '# each evidence mutant to covered (killed) or uncovered. A covered id that becomes uncovered',
         '# fails, a change to recorded-no-mutation (native/UNMUTATED.toml), or from it to anything but',
         '# covered-by-mutant, fails, and so does an uncovered id this',
@@ -2208,10 +2322,10 @@ def ratchet(report, baseline):
 
 
 def readings_fail(report, verdict):
-    """Whether the readings fail the run: a PREMCHECK fault, an UNMUTATED.toml fault, or a ratchet
-    fault under `strict`."""
+    """Whether the readings fail the run: a PREMCHECK fault, an UNMUTATED.toml fault, a
+    FRONTEND-TESTS.toml fault, or a ratchet fault under `strict`."""
     return (bool(report['premcheck']['faults']) or bool(report['unmutated']['faults'])
-            or (verdict['strict'] and bool(verdict['faults'])))
+            or bool(report['frontend']['faults']) or (verdict['strict'] and bool(verdict['faults'])))
 
 
 def readings_lines(report, verdict):
@@ -2219,7 +2333,9 @@ def readings_lines(report, verdict):
     c = report['counts']
     mode = 'strict' if verdict['strict'] else 'report only'
     prem = report['premcheck']
-    lines = [f'readings: {len(report["ids"])} reading ids, {c[COVERED_BY_DEFAULT]} covered-by-default, '
+    frontend = report['frontend']
+    # the readings line is kore.k's coverage: the frontend ids are counted on their own line
+    lines = [f'readings: {len(report["ids"]) - len(frontend["ids"])} reading ids, {c[COVERED_BY_DEFAULT]} covered-by-default, '
              f'{c[COVERED_WITH_RECORDED]} covered-with-recorded, '
              f'{c[COVERED_BY_MUTANT]} covered-by-mutant, {c[RECORDED_NO_MUTATION]} recorded-no-mutation, '
              f'{c[UNCOVERED]} uncovered; '
@@ -2244,7 +2360,10 @@ def readings_lines(report, verdict):
     lines += [f'unmutated: FAIL {f}' for f in unmutated['faults']]
     lines.append(f'unmutated: {len(unmutated["records"])} readings recorded with no mutation '
                  f'(native/{UNMUTATED_FILE}), {len(unmutated["faults"])} faults')
-    word = 'FAIL' if verdict['strict'] else 'would fail'
+    lines += [f'frontend: FAIL {f}' for f in frontend['faults']]
+    lines.append(f'frontend: {len(frontend["ids"])} frontend ids, {len(frontend["covered"])} covered by krs cases '
+                 f'({FRONTEND_FILE}), {len(frontend["faults"])} faults')
+    word ='FAIL' if verdict['strict'] else 'would fail'
     # report only, an uncovered id with no node is counted, not listed (--readings-report lists it)
     nodeless = [f for f in verdict['faults'] if f.endswith(NO_NODE)]
     shown = verdict['faults'] if verdict['strict'] else [f for f in verdict['faults'] if f not in nodeless]

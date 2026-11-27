@@ -1,0 +1,59 @@
+# The krs parser tests that cover the frontend ids (k-rust-a8, FRONTCOV, graph v104): the reading
+# ids of the lexer points kompile rejects the texts of, which have no KORE, so kore.k cannot speak
+# to them (tools/check.py, "the readings coverage"). One [[frontend]] row per covered reading id:
+# `reading`, its full reading id (check.py --reading-ids), and `test`, the test that tells it apart
+# from its entry's other readings, as `<path from the checkout's root>.rs::<test name>`. Every
+# reading id of an entry a row names is a frontend id, counted on check.py's own line
+# ("N frontend ids, M covered by krs cases") and out of kore.k's counts and of native/UNMUTATED.toml.
+# The test `the_index_names_exactly_the_tests_that_cover_a_reading` of
+# krs/crates/krs-exec/tests/frontend_readings.rs checks that these rows are exactly the tests there
+# that cover a reading. A row records no decision: whether the reading krs implements is the decided
+# one is the test's to state, from its entry and KCore's registry.
+#
+# kk:t431-literal-keyword-and-token#per-production-arbitrary has no row: every outcome it admits is
+# per-production-keyword's or per-production-token's, so no input tells it apart (the test
+# t431_per_production_arbitrary_is_not_told_apart_by_any_input states so).
+
+[[frontend]]
+reading = "kk:t430-literal-two-prec#per-production"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_per_production"
+
+[[frontend]]
+reading = "kk:t430-literal-two-prec#one-terminal"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t430_one_terminal"
+
+[[frontend]]
+reading = "kk:t431-literal-keyword-and-token#per-production-keyword"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_keyword"
+
+[[frontend]]
+reading = "kk:t431-literal-keyword-and-token#per-production-token"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_per_production_token"
+
+[[frontend]]
+reading = "kk:t431-literal-keyword-and-token#one-terminal"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t431_one_terminal"
+
+[[frontend]]
+reading = "kk:t433-literal-own-prec-before-regex#literal-first"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_literal_first"
+
+[[frontend]]
+reading = "kk:t433-literal-own-prec-before-regex#prec-order"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t433_prec_order"
+
+[[frontend]]
+reading = "kk:t434-literal-equal-prec-regex#literal-first"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_literal_first"
+
+[[frontend]]
+reading = "kk:t434-literal-equal-prec-regex#prec-order"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t434_prec_order"
+
+[[frontend]]
+reading = "kk:t435-literal-rule-view#literal-first"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_literal_first"
+
+[[frontend]]
+reading = "kk:t435-literal-rule-view#prec-order"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_prec_order"
