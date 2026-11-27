@@ -289,11 +289,11 @@ misunderstanding = "a configuration to which no rule applies steps to itself, so
 
 [[mutation]]
 id = "t410-priority-larger-taken"
-misunderstanding = "kk:t410-two-priority-attributes's reading priority-larger is taken: of the numbers one axiom's priority attributes state, the larger is its number (against the registry's decided default priority-smaller, parameter rule-with-two-priorities: the smaller). The edit is ruleNum's rule of t410's form, which gives the span's largest; owise{}() beside two or more numbers is of that form, 200 among its candidates (t424 reason (6)). Renamed from priority-larger-wins (KD-PRIO), whose edit at numOfMarks also reached equations; this one reaches rewrite axioms alone. native/controls/c6-t424-6-inside kills it (r of 40, 60 and owise's 200 beside 100: the default gives r 40 and the end {b}; taken, r has 200 and the end is {c}), and so does texts/t410-two-priority-attributes (40 and 60 beside 50: {b}, taken {c})"
+misunderstanding = "kk:t410-two-priority-attributes's reading priority-larger is taken: of the numbers one axiom's priority attributes state, the larger is its number (against the registry's decided default priority-smaller, parameter rule-with-two-priorities: the smaller). The edit is ruleNum's rule of t410's form, which gives the span's largest; owise{}() beside two or more numbers is of that form, 200 among its candidates (t424 reason (6)). Renamed from priority-larger-wins (KD-PRIO), whose edit at numOfMarks also reached equations; this one reaches rewrite axioms alone. native/controls/c6-t424-6-inside kills it (r of 40, 60 and owise's 200 beside 100: the default gives r 40 and the end {b}; taken, r has 200 and the end is {c}). texts/t410-two-priority-attributes changes too (40 and 60 beside 50: {b}, taken {c}), but its document states the entry's open [ruling.kore.end], which the strict run no longer reaches, so it is no killer until that expectation is settled"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule ruleNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2"
-  replace = "rule ruleNum(nums(N, _, Sp)) => mostOf(Sp) requires size(N) >=Int 2"
+  find = "rule [t410-priority-default]: ruleNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2"
+  replace = "rule [t410-priority-default]: ruleNum(nums(N, _, Sp)) => mostOf(Sp) requires size(N) >=Int 2"
 
 # --- t424's decided default (KDEFAULTS, KD-PRIO; k-rust-a8's ruling of 2026-11-27) ---------------
 #
@@ -305,16 +305,16 @@ id = "t424-priority-attribute-taken"
 misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading priority-attribute is taken where the registry's policy picks priority-owise: owise{}() beside a priority attribute of a number n above 200 gives the axiom n (against the policy least-candidate, parameter rule-owise-beside-priority: the least of n and 200, here 200). Below 200 the two agree. Renamed from owise-pair-has-attribute-number (KD-PRIO), whose edit at numOfMarks took priority-attribute at every n and reached equations too; this one is ruleNum's n > 200 rule. native/controls/c120-kdprio-t424-above-200 kills it (r of owise and 300 beside 250: the policy gives r 200 and the end {b}; taken, r has 300 and the end is {c})"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule ruleNum(withOwise(_, Sp)) => 200 requires numLess(200, leastOf(Sp))"
-  replace = "rule ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(200, leastOf(Sp))"
+  find = "rule [t424-priority-default-owise]: ruleNum(withOwise(_, Sp)) => 200 requires numLess(200, leastOf(Sp))"
+  replace = "rule [t424-priority-default-owise]: ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(200, leastOf(Sp))"
 
 [[mutation]]
 id = "t424-priority-owise-taken"
-misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading priority-owise is taken where the registry's policy picks priority-attribute: owise{}() beside a priority attribute of a number n below 200 gives the axiom 200 (against the policy least-candidate, parameter rule-owise-beside-priority: the least of n and 200, here n). Above 200 the two agree. Renamed from owise-pair-has-200 (KD-PRIO), whose edit at numOfMarks took priority-owise at every n and reached equations too; this one is ruleNum's n < 200 rule. native/controls/c38-t424-ends-differ kills it (r of owise and 40 beside 100: the policy gives r 40 and the end {b}; taken, r has 200 and the end is {c}), and so does texts/t424-rewrite-owise-beside-another-priority (owise and 40 beside 50: {b}, taken {c})"
+misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading priority-owise is taken where the registry's policy picks priority-attribute: owise{}() beside a priority attribute of a number n below 200 gives the axiom 200 (against the policy least-candidate, parameter rule-owise-beside-priority: the least of n and 200, here n). Above 200 the two agree. Renamed from owise-pair-has-200 (KD-PRIO), whose edit at numOfMarks took priority-owise at every n and reached equations too; this one is ruleNum's n < 200 rule. native/controls/c38-t424-ends-differ kills it (r of owise and 40 beside 100: the policy gives r 40 and the end {b}; taken, r has 200 and the end is {c}). texts/t424-rewrite-owise-beside-another-priority changes too (owise and 40 beside 50: {b}, taken {c}), but its document states the entry's open [ruling.kore.end], which the strict run no longer reaches, so it is no killer until that expectation is settled"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(leastOf(Sp), 200)"
-  replace = "rule ruleNum(withOwise(_, Sp)) => 200 requires numLess(leastOf(Sp), 200)"
+  find = "rule [t424-priority-default-attribute]: ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(leastOf(Sp), 200)"
+  replace = "rule [t424-priority-default-attribute]: ruleNum(withOwise(_, Sp)) => 200 requires numLess(leastOf(Sp), 200)"
 
 [[mutation]]
 id = "owise-200-not-a-candidate-beside-two"

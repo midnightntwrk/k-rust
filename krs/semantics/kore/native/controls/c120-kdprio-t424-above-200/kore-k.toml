@@ -24,8 +24,8 @@
 #   The end in a run with no hypotheses. The registry decides the entry's point (parameter
 #   rule-owise-beside-priority, policy least-candidate, picks priority-attribute and priority-owise; the
 #   entry's [default], entry.toml :107-112): "priority-attribute where N < 200, priority-owise where
-#   N > 200". kore.k computes that decision in every run (KDEFAULTS, k-rust-a8's ruling of 2026-11-27;
-#   kore.k section 2, ruleNum). N = 300 is above 200, so the pick is priority-owise,
+#   N > 200". By KDEFAULTS (k-rust-a8's ruling of 2026-11-27) a run
+#   with no hypotheses is that decision. N = 300 is above 200, so the pick is priority-owise,
 #   kk:t424-rewrite-owise-beside-another-priority#priority-owise: r has 200, and the end is that
 #   reading's, {Lblb{}()}.
 #   What this control tells. c38-t424-ends-differ and the entry's own text hold N below 200, where the

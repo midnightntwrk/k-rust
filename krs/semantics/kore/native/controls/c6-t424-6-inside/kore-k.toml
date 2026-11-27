@@ -39,8 +39,8 @@
 #   rule-with-two-priorities, default priority-smaller, kk:t410-two-priority-attributes's [default],
 #   entry.toml :82-86), and t424's row says "Owise beside two or more numbers takes
 #   rule-with-two-priorities' default" (kk:t424-rewrite-owise-beside-another-priority's [default],
-#   entry.toml :112). kore.k computes that decision in every run (KDEFAULTS, k-rust-a8's ruling of
-#   2026-11-27; kore.k section 2, ruleNum): kk:t410-two-priority-attributes#priority-smaller, "The
+#   entry.toml :112). By KDEFAULTS (k-rust-a8's ruling of 2026-11-27) a run
+#   with no hypotheses is that decision: kk:t410-two-priority-attributes#priority-smaller, "The
 #   smaller of the stated numbers holds", over the candidates 40, 60 and 200, gives r 40, and the end is
 #   that candidate's, {Lblb{}()}. Before KD-PRIO this control's end was the open point.
 #   What this control tells. Under the default it tells t410's priority-smaller from priority-larger:

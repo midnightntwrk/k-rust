@@ -1606,7 +1606,9 @@ module KORE-NATIVE
   //
   // Two open points of a rule's number the registry decides: kore.k computes the decided default,
   // in the strict run too, and each choice is one rule below, so that an alternative reading is an
-  // edit of that rule in place (MUTATIONS.toml, the "-taken" mutations). No hypothesis of either
+  // edit of that rule in place (MUTATIONS.toml, the "-taken" mutations). Each choice rule carries a
+  // label naming its entry and default (t410-priority-default, t424-priority-default-attribute,
+  // t424-priority-default-owise), by which a check of the citations finds it. No hypothesis of either
   // entry is read (KK-READINGS-UNREAD).
   //
   // kk:t410-two-priority-attributes, parameter rule-with-two-priorities, default priority-smaller:
@@ -1626,11 +1628,11 @@ module KORE-NATIVE
   // (mutations t424-priority-owise-taken below 200, t424-priority-attribute-taken above).
   syntax Int ::= ruleNum(Num) [function, total, symbol(ruleNum)]
   // rule-with-two-priorities: kk:t410-two-priority-attributes#priority-smaller.
-  rule ruleNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2
+  rule [t410-priority-default]: ruleNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2
   // rule-owise-beside-priority, n < 200: kk:t424-rewrite-owise-beside-another-priority#priority-attribute.
-  rule ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(leastOf(Sp), 200)
+  rule [t424-priority-default-attribute]: ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(leastOf(Sp), 200)
   // rule-owise-beside-priority, n > 200: kk:t424-rewrite-owise-beside-another-priority#priority-owise.
-  rule ruleNum(withOwise(_, Sp)) => 200 requires numLess(200, leastOf(Sp))
+  rule [t424-priority-default-owise]: ruleNum(withOwise(_, Sp)) => 200 requires numLess(200, leastOf(Sp))
   // One number, no choice: an axiom's one stated number, 50 or 200 by default, and badNum's 50
   // (section 1, candsOf), each the least of its span.
   rule ruleNum(M) => leastOf(spanOf(M)) [owise]
@@ -4768,8 +4770,11 @@ module KORE-NATIVE
   // guards that fork where a parameter is not yet fixed take that reading instead, so a fixed
   // parameter never forks, and a parameter no hypothesis fixes forks as before. With no hypothesis
   // the readings start empty, as before $READINGS, and every answer is the one the strict run gives.
-  // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
-  // gives under the readings it is handed.
+  // kore.k does not hold which reading is a default (NORTH-STAR): it computes what the written text
+  // gives under the readings it is handed. The exception is KDEFAULTS (k-rust-a8's ruling,
+  // 2026-11-27: a run with no hypotheses is the decision): at kk:t410-two-priority-attributes and
+  // kk:t424-rewrite-owise-beside-another-priority every run takes the registry's decided default
+  // (section 2, ruleNum), and no hypothesis of either entry is read.
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
   // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
   // with these by whole-value String equality; nothing reads inside it.
