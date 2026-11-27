@@ -888,12 +888,16 @@ mod tests {
     /// The two applications of the test above under an Explore assignment, recorded as the
     /// point's every answer is: unassigned, the hook stops there and the run needs the point;
     /// `hook-carries` assigned, the hook takes it and has no value; `dedup` or `rest` assigned,
-    /// the application is left unevaluated with its definedness unknown and the run records a
-    /// gap: krust computes no value under `dedup`, and `rest` names none.
+    /// the hook takes it, records it, and leaves the application unevaluated with its
+    /// definedness unknown. Under `dedup` that is a gap: the reading names a value, the set
+    /// holding the element once, which krust does not compute here. Under `rest` it is the
+    /// reading's answer, what holds under every interpretation, and no gap (moved: a gap,
+    /// `NamesNoValue`, before Explore answered `rest` as default mode does).
     #[test]
     fn an_overlap_at_a_cell_collection_sort_is_needed_read_or_a_gap_under_explore() {
         use crate::open_point::{
-            Assignment, ExploreGap, GapCause, HOOK_CARRIES, OpenPoint, ReadingMode, ReadingScope,
+            Assignment, ExploreGap, GapCause, HOOK_CARRIES, OpenPoint, ParameterReading,
+            ReadingMode, ReadingScope,
         };
         let point = OpenPoint::HOOK_AT_DECLARED_SORT;
         let cells = CollectionMetadata::Set(cell_set_definition());
@@ -942,9 +946,16 @@ mod tests {
                 );
                 assert_eq!((scope.needed(), scope.gaps()), (None, vec![]));
             }
-            for (reading, cause) in [
-                ("dedup", GapCause::NotComputed),
-                ("rest", GapCause::NamesNoValue),
+            for (reading, gaps) in [
+                (
+                    "dedup",
+                    vec![ExploreGap {
+                        point,
+                        reading: "dedup",
+                        cause: GapCause::NotComputed,
+                    }],
+                ),
+                ("rest", vec![]),
             ] {
                 let scope = ReadingScope::enter(assigned(reading));
                 assert!(matches!(
@@ -954,15 +965,8 @@ mod tests {
                     ))
                 ));
                 assert_eq!(
-                    (scope.needed(), scope.gaps()),
-                    (
-                        None,
-                        vec![ExploreGap {
-                            point,
-                            reading,
-                            cause,
-                        }]
-                    ),
+                    (scope.needed(), scope.gaps(), scope.readings()),
+                    (None, gaps, vec![ParameterReading::of(point, reading)]),
                     "{reading}"
                 );
             }

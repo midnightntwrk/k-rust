@@ -5164,7 +5164,16 @@ pub(crate) fn refuse_uncomputed_applications(
             if term.attributes().evaluated {
                 continue;
             }
-            if let Some(reason) = uncomputed_refusal(definition, &term)?
+            // A term read for its definedness alone is evaluated so (`path_facts::suspend`): what
+            // is refused there rests on its `\ceil` only, so the evaluation reads no value, takes
+            // no reading at a point where every reading gives the application one, and marks no
+            // chosen value (the rule of every discarded operand, `builtin::at_open_point`).
+            let refusal = if read == CarriedRead::Definedness {
+                crate::path_facts::suspend(|| uncomputed_refusal(definition, &term))?
+            } else {
+                uncomputed_refusal(definition, &term)?
+            };
+            if let Some(reason) = refusal
                 && (read == CarriedRead::Value || !uncomputed_ceil_holds(&term, &reason))
             {
                 let TermKind::Application { symbol, .. } = term.kind() else {

@@ -24,8 +24,9 @@
 //!   unassigned one stops as in strict mode and the scope records the point as needed
 //!   ([`ReadingScope::needed`]). Where the step's code computes no answer under the assigned
 //!   reading, the scope records a gap ([`ExploreGap`]) and the step goes on as work that must
-//!   hold in every reading does, taking none. Under the empty assignment a run stops exactly
-//!   where a strict run does.
+//!   hold in every reading does, taking none. An assigned `rest` that a hook's evaluator answers
+//!   by leaving the application unevaluated is an answer, recorded as default mode records it,
+//!   and no gap. Under the empty assignment a run stops exactly where a strict run does.
 //!
 //! A run stops so at an undecided parameter in strict and default mode. The mode is the innermost
 //! open [`ReadingScope`] on the thread; with none open a step stops so too, so that no step runs
@@ -314,8 +315,10 @@ pub(crate) const NO_VALUE: &str = "no-value";
 pub(crate) const IN_ORDER: &str = "in-order";
 /// The reading `rest` of an entry (kk:t13-fn-no-equation, kk:t448-replaceat-empty-off-range,
 /// among others): the text does not choose, each interpretation gives its own value or none, and
-/// only what holds under every choice is a consequence. It names no value, so it is no
-/// hypothesis a step can compute an answer from (`UNNAMED_VALUE_READINGS`).
+/// only what holds under every choice is a consequence. It names no value, so no step computes
+/// one from it; an application a hook's evaluator leaves unevaluated under it, its definedness
+/// unknown, is its answer, in default mode and under an Explore assignment alike
+/// (`UNNAMED_VALUE_READINGS`).
 pub(crate) const REST: &str = "rest";
 /// kk:t356-list-off-range's reading `from-back-update`: one from-end count holds for every
 /// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
@@ -864,10 +867,12 @@ pub struct ExploreGap {
 /// Why an assigned reading gives a step no answer ([`ExploreGap`]).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum GapCause {
-    /// The reading names no value at the instance (`rest`, `some-value`, or a reading that
-    /// leaves the instance as `rest` does): a run cannot go on with one unnamed value as if it
-    /// were the answer. A symbolic evaluator over every value the entry admits there would
-    /// answer it; krust has none yet.
+    /// The reading names no value at the instance (`some-value`, `empty-some-value`, or `rest`
+    /// at work that takes no reading of it, a match or a definedness walk): a run cannot go on
+    /// with one unnamed value as if it were the answer. A symbolic evaluator over every value
+    /// the entry admits there would answer it; krust has none yet. A hook's evaluator that takes
+    /// `rest` answers it, leaving the application unevaluated, and notes no gap; a reading that
+    /// states no value (`no-value`) is computed, `\bottom`, and is no gap either.
     NamesNoValue,
     /// The step's code computes another reading of the parameter, or none, at this instance.
     NotComputed,
@@ -1106,7 +1111,10 @@ pub(crate) fn note_gap(point: OpenPoint, cause: GapCause) {
 
 /// The readings of the registry's entries whose statement names no value where they speak, but
 /// each interpretation's own one: work cannot go on with one unnamed value as if it were the
-/// answer ([`GapCause::NamesNoValue`]).
+/// answer ([`GapCause::NamesNoValue`]). A hook's evaluator that takes `rest` and leaves the
+/// application unevaluated, its definedness unknown, notes no gap: that residual is `rest`'s
+/// answer (`builtin`'s `answered_at_open_point`). `some-value` and `empty-some-value` state a
+/// value, which that residual, of unknown definedness, does not.
 const UNNAMED_VALUE_READINGS: &[&str] = &[REST, "some-value", "empty-some-value"];
 
 /// Note that work at `point` that takes the reading the innermost scope's Explore assignment
@@ -1314,6 +1322,38 @@ pub(crate) fn decides_symbolically(point: OpenPoint, readings: &[Option<&'static
 /// serves it to work that reads the value, which must take a reading or stop there.
 pub(crate) fn holds_in_every_reading() {
     ANSWERED.set(ANSWERED.get().wrapping_add(1));
+}
+
+/// The points of an application at which every reading of the parameter's entry gives the
+/// application a value, as each reading's statement says ([`some_reading_gives_no_value`]):
+///
+/// - collection-member-order (kk:t451-collection-member-order): a collection of two or more
+///   items has a member and a listing in every reading; they differ only in which.
+/// - float-abs-zero and float-neg-zero (kk:t143-float-special-operands, points abs-zero and
+///   neg-zero): each zero reading names a zero, and `rest` gives each such point "some value"
+///   (only `/Float`, no point of these, may take none).
+/// - bytes-to-int-empty (kk:t445-bytes2int-empty): `zero` names 0, and `rest` says
+///   `Bytes2Int` is total, so `Bytes2Int(.Bytes, E, S)` is "some integer".
+const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
+    OpenPoint::COLLECTION_MEMBER_ORDER,
+    OpenPoint::FLOAT_ABS_ZERO,
+    OpenPoint::FLOAT_NEG_ZERO,
+    OpenPoint::BYTES_TO_INT_EMPTY,
+];
+
+/// Whether some reading of `point`'s entry leaves the application at the point with no value:
+/// a reading that states none (`no-value`, `letter` at kk:t448-replaceat-empty-off-range,
+/// `empty-no-value`, `hook-carries`), or a `rest` under which an interpretation may give none
+/// ("some value or none"). This decides whether work that reads only the application's
+/// definedness (an operand a decided `#if` discards) depends on the parameter: application is
+/// pointwise, so an argument that denotes nothing makes every strict application over it
+/// denote nothing, and the result's definedness rests on whether the operand has a value at
+/// all, which differs between the readings exactly where one of them gives none. True at every
+/// point but those of [`VALUED_IN_EVERY_READING`], so that a point not examined is read as one
+/// whose definedness the parameter decides: it records a reading (or stops) rather than
+/// conclude silently.
+pub(crate) fn some_reading_gives_no_value(point: OpenPoint) -> bool {
+    !VALUED_IN_EVERY_READING.contains(&point)
 }
 
 fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {

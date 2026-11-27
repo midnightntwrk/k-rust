@@ -2538,10 +2538,21 @@ pub(crate) fn declared_total() -> bool {
 /// in every reading leaves the application unevaluated with its definedness unknown; a strict
 /// run stops there ([`BuiltinError::OpenPoint`], at the application, `evaluate_with_context`).
 /// An Explore run takes the reading its assignment gives the parameter (`readings`, as
-/// [`crate::open_point::chosen_reading`] gives it there), or stops where it assigns none; where
-/// the reading taken states nothing here (`outcome` is `None`), that is a gap of the run
-/// (`open_point::note_unanswered`), and the application is left as work that holds in every
-/// reading leaves it.
+/// [`crate::open_point::chosen_reading`] gives it there), or stops where it assigns none, and
+/// records the reading it takes as default mode does. Where the reading taken is `rest` and
+/// `outcome` is `None`, the unevaluated application is `rest`'s answer, in either mode, and no
+/// gap; where another reading's `outcome` is `None`, krust computes nothing of what that reading
+/// states here, which is a gap of the run (`open_point::note_unanswered`), and the application
+/// is left as work that holds in every reading leaves it.
+///
+/// An evaluation that reads only the application's definedness (`crate::path_facts::suspend`:
+/// the operand a decided `#if`, `andThenBool` or `orElseBool` discards, or any operand whose
+/// value the result does not read) takes a reading, or stops, exactly where some reading the
+/// instance admits gives the application no value ([`definedness_holds_in_every_reading`]).
+/// Application is pointwise: an argument that denotes nothing makes every enclosing strict
+/// application denote nothing, so the result's definedness rests on whether the operand has a
+/// value at all, never on which value it has; that differs between the readings only where one
+/// of them gives none.
 ///
 /// At a symbol the definition declares `total` ([`declared_total`]), where the readings the
 /// choice takes give the application no value (`outcome` is `\bottom`): the declaration states
@@ -2560,6 +2571,18 @@ fn at_open_point(
     at: &Term,
     outcome: impl FnOnce() -> Option<BuiltinResult>,
 ) -> HookResult<BuiltinResult> {
+    if definedness_holds_in_every_reading(point) {
+        return Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "the application is at the open point {point}, where every reading the \
+                     instance admits gives it a value, and only its definedness is read"
+                ),
+                defined: true,
+                point: Some(point),
+            },
+        ));
+    }
     if declared_total() && readings.iter().all(Option::is_some) {
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
@@ -2584,6 +2607,26 @@ fn at_open_point(
     answered_at_open_point(point, readings, at, outcome)
 }
 
+/// Whether the evaluation of the hook application under way at `point` reads only its
+/// definedness (`crate::path_facts::suspended`) where every reading the instance admits gives it
+/// a value: the parameter's entry says so of every reading
+/// ([`crate::open_point::some_reading_gives_no_value`] is false), or the symbol is declared
+/// `total` ([`declared_total`]), a declaration that excludes every reading giving it none. What
+/// such an evaluation reads, a defined application, then holds in every reading: no step depends
+/// on the parameter there, so nothing is read, recorded or stopped at, in every mode, and the
+/// point counts as answered so that no cache serves the result to a read of the value
+/// ([`crate::open_point::holds_in_every_reading`]). Elsewhere, at a point where some reading
+/// gives no value, the definedness read differs between the readings, and the point is answered
+/// as at a step that reads the value.
+fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bool {
+    let holds = crate::path_facts::suspended()
+        && (declared_total() || !crate::open_point::some_reading_gives_no_value(point));
+    if holds {
+        crate::open_point::holds_in_every_reading();
+    }
+    holds
+}
+
 /// [`at_open_point`] where no declaration excludes the readings taken: the point is answered.
 fn answered_at_open_point(
     point: crate::open_point::OpenPoint,
@@ -2603,10 +2646,19 @@ fn answered_at_open_point(
     };
     match crate::open_point::answer_readings(point, readings) {
         crate::open_point::Answer::Read => Ok(outcome().unwrap_or_else(|| {
-            // The reading taken computes nothing here: a default `rest`, which names no value
-            // (replaceat-empty-off-range), or an Explore assignment's reading, which is a gap
-            // of the run.
-            crate::open_point::note_unanswered(point);
+            // The reading taken computes nothing here. Under `rest`, a default's
+            // (replaceat-empty-off-range) or an Explore assignment's alike, the application left
+            // unevaluated with its definedness unknown is the reading's answer: `rest` holds of
+            // the application only what holds under every interpretation, which is exactly
+            // that. The reading is recorded (above) and the run goes on, with no gap. Any other
+            // reading states a value, or its absence, that krust does not compute here: under
+            // an Explore assignment that is a gap of the run.
+            if !readings
+                .iter()
+                .all(|reading| *reading == Some(crate::open_point::REST))
+            {
+                crate::open_point::note_unanswered(point);
+            }
             unknown()
         })),
         crate::open_point::Answer::Withhold => Ok(unknown()),
@@ -2727,9 +2779,10 @@ fn member_order_site(hook: &str, arguments: &[Term]) -> Option<MemberOrder> {
 ///   chosen per application, which is no value-order: a default-mode run takes it, recording no
 ///   reading (and no mark); a strict run still stops.
 /// - An evaluation that reads only the application's definedness (`crate::path_facts::suspend`)
-///   reads what holds in every reading: it neither stops nor records, and counts as answering
-///   the point so that no cache serves its result to a read of the value
-///   (`open_point::holds_in_every_reading`).
+///   reads what holds in every reading, since every reading of the point gives the application
+///   a value ([`definedness_holds_in_every_reading`], the rule of every discarded operand): it
+///   neither stops nor records, and counts as answering the point so that no cache serves its
+///   result to a read of the value (`open_point::holds_in_every_reading`).
 ///
 /// The marks `order` and `item` ([`ChosenClass::Order`], [`ChosenClass::Item`]) are no longer
 /// noted by an execution: a mark no registry row names would be a silent pick. Outside an
@@ -2740,12 +2793,9 @@ fn member_order(
     site: MemberOrder,
     result: BuiltinResult,
 ) -> HookResult<BuiltinResult> {
-    use crate::open_point::{
-        Answer, OpenPoint, ParameterReading, VALUE_ORDER, answer, holds_in_every_reading,
-    };
+    use crate::open_point::{Answer, OpenPoint, ParameterReading, VALUE_ORDER, answer};
     let point = OpenPoint::COLLECTION_MEMBER_ORDER;
-    if crate::path_facts::suspended() {
-        holds_in_every_reading();
+    if definedness_holds_in_every_reading(point) {
         return Ok(result);
     }
     let sampled = choice_sampling::seed().is_some();
