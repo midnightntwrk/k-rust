@@ -1,5 +1,5 @@
 import KcoreSpec.RhsEntail
-import KcoreSpec.RuleMembership
+import KcoreSpec.RuleResult
 import KcoreSpec.RuleRequirement
 import KcoreSpec.TieEXReadB
 
@@ -101,9 +101,9 @@ private def reindexed (r : Rewrite) (env : List (EVar × EVar)) (base : Nat) : R
   ⟨reindex env base r.guards, reindex env base r.sort, reindex env base r.lhs, reindex env base r.rhs⟩
 
 private def strongerLeft (k : Kore.Definition) (s t : Rewrite) :=
-  s.sort == t.sort && s.rhs == t.rhs && (s.guards == (⊤ : P) || renLe acFuel [] [] t.guards s.guards) &&
+  s.sort == t.sort && (s.rhs == t.rhs || (RuleResult.readCut? k t.sort t.rhs).any (fun d => s.rhs == d.written)) && (s.guards == (⊤ : P) || renLe acFuel [] [] t.guards s.guards) &&
     (let gs := RuleInclusion.facts t.guards
-     let fs := gs ++ RuleInclusion.facts t.lhs ++ RuleMembership.cuts k t.sort gs t.lhs
+     let fs := (t.rhs,s.rhs) :: (gs ++ RuleInclusion.facts t.lhs ++ RuleMembership.cuts k t.sort gs t.lhs)
      (conjOps acFuel s.lhs).all fun q =>
        RuleInclusion.included acFuel fs t.lhs q || RuleRequirement.follows k t.lhs q)
 
@@ -118,6 +118,13 @@ private theorem strongerLeft_sound {M : Type} [Inhabited M] {I : Interpretation 
     rcases hg with hg | hg
     · simp [hg]
     · exact renLe_interp acFuel hg (agree_nil _) (agree_nil _) m hguards
+  have res (u : M) : t.rhs.interpret I e u ↔ s.rhs.interpret I e u := by
+    rcases hr with heq | hr
+    · rw [heq]
+    · simp only [Option.any_eq_true, beq_iff_eq] at hr
+      obtain ⟨d,hcut,heq⟩ := hr
+      rw [heq]
+      exact RuleResult.readCut?_equiv hI hcut e u
   have ax := (interp_equal hd).mp (hs e m hsg)
   apply (interp_equal hd).mpr
   intro v
@@ -129,12 +136,15 @@ private theorem strongerLeft_sound {M : Type} [Inhabited M] {I : Interpretation 
     rcases hl q hq with hinc | hreq
     · apply RuleInclusion.included_sound (fs := _) (e := e) _ _ hinc v hleft
       intro a b hm
+      rcases List.mem_cons.mp hm with hres | hm
+      · cases hres
+        exact fun u => (res u).mp
       rcases List.mem_append.mp hm with hmem | hcut
       · exact (List.mem_append.mp hmem).elim (gs a b ·) (RuleInclusion.facts_sound hd hleft a b ·)
       · exact RuleMembership.cuts_sound hI gs hv hleft a b hcut
     · exact RuleRequirement.follows_sound hI hreq e v hleft
-  rw [← hr]
-  exact (interp_sImp.mp ((ax v).mpr (hS ▸ hv))).2 lhs
+  obtain ⟨a,b,hnext,hrhs,hab⟩ := interp_app.mp ((interp_sImp.mp ((ax v).mpr (hS ▸ hv))).2 lhs)
+  exact interp_app.mpr ⟨a,b,hnext,(res b).mpr hrhs,hab⟩
 
 private def sourceMatch (k : Kore.Definition) (s t : Rewrite) : Bool :=
   let vs := sortedVars t
