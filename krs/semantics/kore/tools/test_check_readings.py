@@ -5,8 +5,9 @@ python3 tools/test_check_readings.py.
 Each test writes a package of TOML files only: texts/<id>/entry.toml (an entry's id, readings and
 default), native/READINGS.toml, native/controls/<c>/end.toml (blocks and the hypotheses they name),
 native/MUTATIONS.toml (a mutant's id and misunderstanding), native/kink.lock (its verdict),
-native/DEFAULTS.toml (the choice rules' citations), native/READINGS-BASELINE.toml (the ratchet) and
-a registry (open-points.toml). No file here holds KORE or K text: a block's end is a placeholder
+native/DEFAULTS.toml (the choice rules' citations, a policy row's controls per pick),
+native/READINGS-BASELINE.toml (the ratchet), native/PREMISES.toml (premise families) and a registry
+(open-points.toml). No file here holds KORE or K text: a block's end is a placeholder
 string and a rule label an opaque string, never read."""
 import contextlib
 import io
@@ -76,6 +77,25 @@ decided_by = "KCore"
 '''
 
 
+# a policy whose picks leave a reading out: rest is never picked
+POLICY_REST = '''id = "t94-policy-rest"
+kind = "text"
+[ruling]
+status = "unsettled"
+[[reading]]
+name = "low"
+[[reading]]
+name = "high"
+[[reading]]
+name = "rest"
+[default]
+parameter = "pick-rest-meaning"
+policy = "least-candidate"
+picks = ["low", "high"]
+decided_by = "KCore"
+'''
+
+
 def hypothesis(hid):
     return f'[[hypothesis]]\nid = "{hid}"\n'
 
@@ -101,10 +121,23 @@ def cite(entry, parameter, reading, labels=('KORE-NATIVE.choice',), point=None, 
     return out + (f'point = "{point}"\n' if point else '') + extra
 
 
-def row(name, entry, default=None, point=None, status='decided', policy=None):
+def cite_policy(entry, parameter, policy, picks, controls=None, labels=('KORE-NATIVE.choice',), extra=''):
+    """A policy row; `controls` (pick -> control dirs) is written as its [default.controls] table."""
+    names = ', '.join(f'"{label}"' for label in labels)
+    listed = ', '.join(f'"{p}"' for p in picks)
+    out = (f'[[default]]\nentry = "{entry}"\nparameter = "{parameter}"\npolicy = "{policy}"\n'
+           f'picks = [{listed}]\nlabels = [{names}]\n{extra}')
+    if controls is not None:
+        out += '[default.controls]\n' + ''.join(
+            f'"{p}" = [{", ".join(chr(34) + d + chr(34) for d in dirs)}]\n' for p, dirs in controls.items())
+    return out
+
+
+def row(name, entry, default=None, point=None, status='decided', policy=None, picks=()):
     out = f'[[parameter]]\nname = "{name}"\nentry = "{entry}"\nstatus = "{status}"\n'
     out += f'default = "{default}"\n' if default else ''
     out += f'policy = "{policy}"\n' if policy else ''
+    out += f'picks = [{", ".join(chr(34) + p + chr(34) for p in picks)}]\n' if picks else ''
     return out + (f'point = "{point}"\n' if point else '')
 
 
@@ -112,14 +145,15 @@ def row(name, entry, default=None, point=None, status='decided', policy=None):
 REGISTRY = (row('one-meaning', 'kk:t91-one-point', 'first')
             + row('left-meaning', 'kk:t92-several-points', 'left-own', point='left')
             + row('right-meaning', 'kk:t92-several-points', 'rest', point='right')
-            + row('pick-meaning', 'kk:t93-policy', policy='least-candidate'))
+            + row('pick-meaning', 'kk:t93-policy', policy='least-candidate', picks=('low', 'high'))
+            + row('pick-rest-meaning', 'kk:t94-policy-rest', policy='least-candidate', picks=('high', 'low')))
 KILL_ALTERNATIVES = (mutation('t91-second-taken', 'x') + mutation('t91-third-taken', 'x'),
                      verdict('t91-second-taken') + verdict('t91-third-taken'))
 
 
 class Package:
     def __init__(self, entries, readings='', controls=None, mutations='', lock='', defaults=None,
-                 registry=REGISTRY, baseline=None):
+                 registry=REGISTRY, baseline=None, premises=None):
         self.root = tempfile.mkdtemp()
         weakref.finalize(self, shutil.rmtree, self.root, True)
         for text in entries:
@@ -136,6 +170,8 @@ class Package:
             self.write('open-points.toml', registry)
         if baseline is not None:
             self.write('native/READINGS-BASELINE.toml', baseline)
+        if premises is not None:
+            self.write('native/PREMISES.toml', premises)
         self.env = mock.patch.dict(os.environ, {check.OPEN_POINTS_ENV: os.path.join(self.root, 'open-points.toml')})
 
     def write(self, rel, text):
@@ -251,7 +287,7 @@ class Default(unittest.TestCase):
         rows = {r['id']: r for r in p.report()['ids']}
         self.assertFalse(rows['kk:t93-policy#low']['default'])
         self.assertTrue(rows['kk:t93-policy#low']['policy_pick'])
-        self.assertEqual(rows['kk:t93-policy#low']['status'], 'uncovered(no-mutant)')
+        self.assertEqual(rows['kk:t93-policy#low']['status'], 'uncovered(no citing rule (native/DEFAULTS.toml))')
 
 
 class Premcheck(unittest.TestCase):
@@ -265,7 +301,7 @@ class Premcheck(unittest.TestCase):
         faults, report = self.faults(cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'))
         self.assertEqual(faults, [])
         self.assertEqual(report['premcheck']['cites'], {'kk:t91-one-point#first': ['KORE-NATIVE.choice']})
-        self.assertEqual(report['premcheck']['decided_without_row'], ['left-meaning', 'right-meaning'])
+        self.assertEqual(report['premcheck']['decided_without_row'], ['left-meaning', 'pick-meaning', 'pick-rest-meaning', 'right-meaning'])
 
     def test_reading_other_than_the_registry_default(self):
         registry = REGISTRY.replace('default = "first"', 'default = "second"')
@@ -318,7 +354,8 @@ class Premcheck(unittest.TestCase):
 
     def test_a_faulty_row_cites_no_registry_row(self):
         _, report = self.faults(cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#second'))
-        self.assertEqual(report['premcheck']['decided_without_row'], ['left-meaning', 'one-meaning', 'right-meaning'])
+        self.assertEqual(report['premcheck']['decided_without_row'],
+                         ['left-meaning', 'one-meaning', 'pick-meaning', 'pick-rest-meaning', 'right-meaning'])
 
     def test_two_rows_of_one_point(self):
         one = cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first')
@@ -334,6 +371,138 @@ class Premcheck(unittest.TestCase):
         verdict = {'strict': False, 'faults': [], 'stale': []}
         self.assertTrue(check.readings_fail(report, verdict))
         self.assertTrue(any(line.startswith('premcheck: FAIL ') for line in check.readings_lines(report, verdict)))
+
+
+class Policy(unittest.TestCase):
+    """A policy default covers its picks iff a policy row cites it, every reading it never picks has
+    a killed mutant, and each pick has a control in the row (a8, graph v79)."""
+    LOW, HIGH = 'kk:t93-policy#low', 'kk:t93-policy#high'
+    CONTROLS = {'c9-low': '', 'c9-high': ''}
+
+    def cite(self, controls):
+        return cite_policy('kk:t93-policy', 'pick-meaning', 'least-candidate', ['low', 'high'], controls)
+
+    def test_cited_with_a_control_per_pick(self):
+        p = Package([POLICY], controls=self.CONTROLS, defaults=self.cite({'low': ['c9-low'], 'high': ['c9-high']}))
+        report = p.report()
+        rows = {r['id']: r for r in report['ids']}
+        self.assertEqual(report['premcheck']['faults'], [])
+        self.assertEqual(rows[self.LOW]['status'], 'covered-by-default')
+        self.assertEqual(rows[self.HIGH]['status'], 'covered-by-default')
+        self.assertEqual(rows[self.HIGH]['pick_controls'], ['c9-high'])
+        self.assertEqual(rows[self.LOW]['labels'], ['KORE-NATIVE.choice'])
+        self.assertEqual(report['premcheck']['policies']['t93-policy']['controls'],
+                         {'low': ['c9-low'], 'high': ['c9-high']})
+        self.assertNotIn('pick-meaning', report['premcheck']['decided_without_row'])
+
+    def test_pick_without_control(self):
+        for controls in ({'low': ['c9-low']}, {'low': ['c9-low'], 'high': []}):
+            p = Package([POLICY], controls=self.CONTROLS, defaults=self.cite(controls))
+            self.assertEqual(p.report()['premcheck']['faults'], [])
+            for hid in (self.LOW, self.HIGH):
+                self.assertEqual(p.status(hid), 'uncovered(pick-without-control: high)')
+        p = Package([POLICY], defaults=self.cite(None))
+        self.assertEqual(p.status(self.LOW), 'uncovered(pick-without-control: low, high)')
+
+    def test_a_reading_never_picked_needs_a_killed_mutant(self):
+        cite = cite_policy('kk:t94-policy-rest', 'pick-rest-meaning', 'least-candidate', ['low', 'high'],
+                           {'low': ['c9-low'], 'high': ['c9-high']})
+        p = Package([POLICY_REST], controls=self.CONTROLS, defaults=cite)
+        self.assertEqual(p.status('kk:t94-policy-rest#low'), 'uncovered(readings the policy never picks without '
+                                                             'a killed mutant: kk:t94-policy-rest#rest)')
+        p = Package([POLICY_REST], controls=self.CONTROLS, defaults=cite,
+                    mutations=mutation('t94-rest-taken', 'x'), lock=verdict('t94-rest-taken'))
+        self.assertEqual(p.status('kk:t94-policy-rest#high'), 'covered-by-default')
+        self.assertEqual(p.status('kk:t94-policy-rest#rest'), 'covered-by-mutant(t94-rest-taken)')
+
+    def test_a_pick_is_never_covered_by_a_mutant_of_its_own(self):
+        p = Package([POLICY], mutations=mutation('t93-low-taken', 'x'), lock=verdict('t93-low-taken'))
+        rows = {r['id']: r for r in p.report()['ids']}
+        self.assertEqual(rows[self.LOW]['killed'], ['t93-low-taken'])
+        self.assertEqual(rows[self.LOW]['status'], 'uncovered(no citing rule (native/DEFAULTS.toml))')
+
+    def faults(self, defaults, entries=(ONE, POLICY), registry=REGISTRY):
+        return Package(list(entries), controls=self.CONTROLS, defaults=defaults, registry=registry).report()
+
+    def test_row_faults(self):
+        both = {'low': ['c9-low'], 'high': ['c9-high']}
+        cases = {
+            self.cite({'low': ['c9-absent']}):
+                "controls of low names 'c9-absent', no directory of native/controls",
+            self.cite({'middle': ['c9-low']}): "controls names 'middle', no pick of the row",
+            self.cite({'low': ['c9-low', 'c9-low']}): 'controls of low is no list of distinct strings',
+            cite_policy('kk:t93-policy', 'pick-meaning', 'least-candidate', ['low', 'low'], both):
+                'picks is no non-empty list of distinct strings',
+            cite_policy('kk:t93-policy', 'pick-meaning', 'least-candidate', ['low', 'high'], both,
+                        extra='reading = "kk:t93-policy#low"\n'): 'the row has both reading and policy',
+            cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first', extra='picks = ["first"]\n'):
+                'picks stands beside a reading, not a policy',
+            cite_policy('kk:t93-policy', 'pick-meaning', 'greatest-candidate', ['low', 'high'], both):
+                "policy greatest-candidate over ['high', 'low'] is not the registry's least-candidate over "
+                "['high', 'low']",
+            cite_policy('kk:t93-policy', 'pick-meaning', 'least-candidate', ['low'], {'low': ['c9-low']}):
+                "policy least-candidate over ['low'] is not the entry's least-candidate over ['high', 'low']",
+            cite_policy('kk:t91-one-point', 'one-meaning', 'least-candidate', ['first', 'second']):
+                'registry parameter one-meaning decides no policy',
+        }
+        for defaults, fault in cases.items():
+            faults = self.faults(defaults)['premcheck']['faults']
+            self.assertIn(f'DEFAULTS.toml [[default]] 1: {fault}', faults, defaults)
+        faults = self.faults(cite_policy('kk:t91-one-point', 'one-meaning', 'least-candidate',
+                                         ['first', 'second']))['premcheck']['faults']
+        self.assertIn('DEFAULTS.toml [[default]] 1: kk:t91-one-point has no [default] policy', faults)
+
+    def test_picks_agree_as_a_set(self):
+        # the registry writes t94's picks high, low; the entry low, high
+        report = self.faults(cite_policy('kk:t94-policy-rest', 'pick-rest-meaning', 'least-candidate',
+                                         ['high', 'low']), entries=(POLICY_REST,))
+        self.assertEqual(report['premcheck']['faults'], [])
+        self.assertEqual(list(report['premcheck']['policies']), ['t94-policy-rest'])
+
+    def test_registry_picks_differ(self):
+        registry = REGISTRY.replace('picks = ["low", "high"]', 'picks = ["low", "other"]')
+        faults = self.faults(self.cite(None), registry=registry)['premcheck']['faults']
+        self.assertEqual(faults, ["DEFAULTS.toml [[default]] 1: policy least-candidate over ['high', 'low'] is not "
+                                  "the registry's least-candidate over ['low', 'other']"])
+
+    def test_ratchet_names_a_pick_that_was_covered_by_its_own_mutant(self):
+        p = Package([POLICY], mutations=mutation('t93-low-taken', 'x'), lock=verdict('t93-low-taken'),
+                    baseline='strict = false\n[reading]\n'
+                             '"kk:t93-policy#low" = { status = "covered-by-mutant" }\n'
+                             '"kk:t93-policy#high" = { status = "uncovered", waits_on = "KDEFAULTS" }\n[evidence]\n')
+        _, seen = p.verdict()
+        self.assertEqual(seen['faults'], ['kk:t93-policy#low: covered-by-mutant in the baseline, uncovered now'])
+
+
+class Family(unittest.TestCase):
+    """An uncovered id's family: the PREMISES.toml families of the mutants at its point."""
+    PREMISES = ('premises = ["ends", "order", "collections"]\n[mutations]\n'
+                't91-second-taken = ["collections", "ends"]\nsecond-wins = ["order"]\n')
+
+    def test_families_by_the_mutants_at_the_point(self):
+        p = Package([ONE, SEVERAL], mutations=mutation('t91-second-taken', 'x'), premises=self.PREMISES)
+        report = p.report()
+        rows = {r['id']: r for r in report['ids']}
+        # the mutant takes second; first and third are of its point
+        self.assertEqual(rows['kk:t91-one-point#first']['family'], 'ends+collections')
+        self.assertEqual(rows['kk:t91-one-point#third']['family'], 'ends+collections')
+        self.assertEqual(rows['kk:t92-several-points/left#rest']['family'], 'unclassified')
+        self.assertEqual(report['families'], {'unclassified': 3, 'ends+collections': 3})
+        lines = check.readings_lines(report, check.ratchet(report, None))
+        self.assertIn('readings families of the uncovered ids: ends+collections 3, unclassified 3 '
+                      '(native/PREMISES.toml, by the mutants at each point)', lines)
+
+    def test_covered_ids_have_none(self):
+        text = "kk:t91-one-point's reading second taken as the ruling"
+        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'),
+                    premises=self.PREMISES)
+        rows = {r['id']: r for r in p.report()['ids']}
+        self.assertNotIn('family', rows['kk:t91-one-point#second'])
+        self.assertEqual(rows['kk:t91-one-point#first']['family'], 'order')
+
+    def test_no_premises_file(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x'))
+        self.assertEqual(p.report()['families'], {'unclassified': 3})
 
 
 class Mutant(unittest.TestCase):

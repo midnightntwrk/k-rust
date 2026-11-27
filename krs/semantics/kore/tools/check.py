@@ -16,8 +16,10 @@
                                          exit 1 for an id that is no reading id of the catalogue
   check.py --readings-report             print, as JSON, the coverage of every reading id: its status
                                          covered-by-default, covered-by-mutant(<names>) or
-                                         uncovered(<why>), and the mutant names off the rule above
-                                         and the ratchet's verdict
+                                         uncovered(<why>), an uncovered id's family (the premise
+                                         families of native/PREMISES.toml of the mutants at its
+                                         point, else unclassified) and the count per family, the
+                                         mutant names off the rule above and the ratchet's verdict
   check.py --readings-baseline [--waits-on NODE]
                                          write native/READINGS-BASELINE.toml for the present tree,
                                          keeping `strict` and each id's node; an uncovered id with no
@@ -50,14 +52,21 @@ choice rule that implements it, cites it: its entry, parameter, point and readin
 the registry's decided row and the entry's [default] (PREMCHECK; native/tools/defaults.ts checks
 through the napi binding that the row's rule labels are kore.k's), and (ii) every other reading of
 its point has a mutant of native/MUTATIONS.toml that takes it and that native/kink.lock records
-killed, with a killer. Any other reading id is covered-by-mutant where such a killed mutant takes
-it; else it is uncovered, with why. A mutant takes a reading where its id is the reading's mutant
-name (--mutant-name) or where the prose route reads a claim in its misunderstanding
+killed, with a killer. A policy default (a8, graph v79) covers its picks together iff a policy row
+of DEFAULTS.toml cites it (its policy and picks the registry row's and the entry's [default]'s),
+every reading of its point the policy never picks has such a killed mutant, and each pick has at
+least one control the row names (`controls`, pick -> native/controls dirs, which must exist) where
+the pick's condition holds; a pick with none leaves it uncovered(pick-without-control). Neither a
+default nor a pick is covered by a mutant of its own. Any other reading id is covered-by-mutant
+where such a killed mutant takes it; else it is uncovered, with why. A mutant takes a reading
+where its id is the reading's mutant name (--mutant-name) or where the prose route reads a claim
+in its misunderstanding
 (`<kk:entry or tNNN>'s reading <name> taken as the ruling` or `... is taken`); an evidence mutant
 (its misunderstanding leads `An evidence mutant of kk:<entry>`) takes no reading and is listed
 apart, covered iff killed. A READINGS.toml row covers nothing.
-  premcheck  a DEFAULTS.toml row of the wrong form, or disagreeing with the registry or the
-             entry, fails the run; a decided registry row that no row cites is reported.
+  premcheck  a DEFAULTS.toml row of the wrong form, disagreeing with the registry or the entry, or
+             naming a control directory that does not exist, fails the run; a decided registry row
+             (of a default or a policy) that no row cites is reported.
   ratchet    native/READINGS-BASELINE.toml holds each reading id's status class (and each
              evidence mutant's), an uncovered one with the node of the goal graph it waits on. A
              covered id that is uncovered now, and an uncovered id the baseline does not hold or
@@ -1184,9 +1193,12 @@ def mutation_ids(package):
 # entry, parameter, point and reading id, and agrees with the registry's decided row and the entry's
 # [default]) and (ii) every other reading of its point has a mutant that takes it and that kink.lock
 # records killed. A default is never covered by a mutant of its own. Any other reading id is
-# covered-by-mutant where a mutant that takes it is killed. A mutant takes a reading where its id is
-# the reading's mutant name (mutant_name), or where the prose route says so (prose_route). A READINGS
-# row covers nothing: it is reported for the ids a control's hypothesis block names.
+# covered-by-mutant where a mutant that takes it is killed. A policy default (a8, graph v79) covers
+# its picks iff a policy row cites it, every reading it never picks has a killed mutant, and each
+# pick has a control in the row (pick-without-control otherwise); a pick's own mutant covers nothing.
+# A mutant takes a reading where its id is the reading's mutant name (mutant_name), or where the
+# prose route says so (prose_route). A READINGS row covers nothing: it is reported for the ids a
+# control's hypothesis block names.
 # That the labels of a DEFAULTS.toml row are rules of kore.k is checked through the napi binding by
 # native/tools/defaults.ts, never here: the coverage is a function of the TOML alone.
 NATIVE = 'native'
@@ -1199,8 +1211,15 @@ COVERED_BY_MUTANT = 'covered-by-mutant'
 UNCOVERED = 'uncovered'
 STATUS_CLASSES = (COVERED_BY_DEFAULT, COVERED_BY_MUTANT, UNCOVERED)
 DEFAULTS_FILE = 'DEFAULTS.toml'
-DEFAULTS_ROW_KEYS = {'entry', 'parameter', POINT, 'reading', 'labels'}
+DEFAULTS_ROW_KEYS = {'entry', 'parameter', POINT, 'reading', 'policy', 'picks', 'labels', 'controls'}
+# a policy row's table of the controls that exercise each pick (a8, graph v79): pick -> control dirs
+CONTROLS = 'controls'
+# the reason a policy default is uncovered where a pick has no control in its row
+PICK_WITHOUT_CONTROL = 'pick-without-control'
 BASELINE_FILE = 'READINGS-BASELINE.toml'
+PREMISES_FILE = 'PREMISES.toml'
+# the family of an uncovered id no mutant at its point gives a premise family to
+UNCLASSIFIED = 'unclassified'
 # the node of an uncovered id the baseline does not know yet (--readings-baseline without
 # --waits-on): written visibly, and a ratchet fault until a node replaces it
 UNASSIGNED = 'UNASSIGNED'
@@ -1267,6 +1286,31 @@ def killers(package):
             if isinstance(m, dict) and m.get('status') == 'killed' and is_text(m.get('killer'))}
 
 
+def premise_families(package):
+    """(order, mutant id -> its premises) of native/PREMISES.toml: `premises`, the declared premise
+    families in order, and [mutations], each mutation's premises; empty where there is no file."""
+    data = load_toml_or_none(os.path.join(package, NATIVE, PREMISES_FILE)) or {}
+    order = data.get('premises') if is_texts(data.get('premises')) else []
+    table = data.get('mutations') if isinstance(data.get('mutations'), dict) else {}
+    return order, {m: ps for m, ps in table.items() if is_texts(ps)}
+
+
+def families_of(ids, package):
+    """point name -> the family of its readings (a8, graph v79): the premise families
+    (native/PREMISES.toml) of the mutants that take a reading id of the point, joined by '+' in the
+    declared order, else UNCLASSIFIED. Neither entry.toml nor a registry row has a field that
+    classifies an entry, so this is the one structural route; no prose is read."""
+    order, premises = premise_families(package)
+    rank = {p: i for i, p in enumerate(order)}
+    found = {}
+    for row in ids:
+        mine = found.setdefault(row['point'], set())
+        for mid in row['mutants']:
+            mine.update(premises.get(mid, ()))
+    return {point: '+'.join(sorted(fs, key=lambda f: (rank.get(f, len(rank)), f))) or UNCLASSIFIED
+            for point, fs in found.items()}
+
+
 def default_reading(entry, point):
     """The reading the entry's default names at `point` (None at an entry of one point), None where
     its default there is a policy over picks (no one reading is the default) or it has none."""
@@ -1278,10 +1322,16 @@ def default_reading(entry, point):
 
 def policy_picks(entry, point):
     """The picks of the entry's policy default at `point`, empty where it has none."""
+    return (default_policy(entry, point) or (None, []))[1]
+
+
+def default_policy(entry, point):
+    """(policy, picks) of the entry's policy default at `point`, None where its default there is no
+    policy over picks or it has none."""
     for d in defaults_of(entry):
         if d.get(POINT) == point and is_text(d.get('policy')) and is_texts(d.get('picks')):
-            return d['picks']
-    return []
+            return d['policy'], d['picks']
+    return None
 
 
 # --- the prose route (to be deleted when the KD slices finish renaming) ---------------------------
@@ -1340,6 +1390,13 @@ def prose_route(mutations, catalogue_ids, reading_refs):
 # registry row's name), `point` (at an entry of several points only), `reading` (the full reading id
 # of the reading the rule implements) and `labels` (the KORE `label` attribute of each choice rule,
 # `KORE-NATIVE.<label>`, compared whole; native/tools/defaults.ts checks each through the binding).
+# A policy default's row (a8, graph v79) mirrors the registry: `policy` and `picks` in place of
+# `reading`, and `controls`, a table from each pick to the control directories (native/controls/<c>)
+# in which the policy's condition for that pick holds. Neither the registry nor the entry states a
+# pick's condition but in prose (`reason`), and a control's [[end]] `readings` names a hypothesis
+# assumed, not a pick the policy makes, so the row states the tie: check.py checks only that each
+# named directory exists, and the lane that writes the control fills it in. A pick with no control
+# leaves the policy default uncovered (pick-without-control), and is no fault of the row's form.
 
 
 def defaults_rows(package):
@@ -1356,19 +1413,54 @@ def defaults_rows(package):
     return rows, None
 
 
-def defaults_row_faults(row, entries, registry):
+def distinct_texts(value):
+    """Whether `value` is a non-empty list of distinct non-empty strings."""
+    return is_texts(value) and bool(value) and len(set(value)) == len(value)
+
+
+def policy_row_faults(row, control_dirs):
+    """The form faults of a policy row's `picks` and `controls` (`control_dirs`, the directories of
+    native/controls): picks a non-empty list of distinct strings; controls, where present, a table
+    whose keys are picks, each a list of distinct names of control directories (possibly empty)."""
+    picks = row.get('picks')
+    if not distinct_texts(picks):
+        return ['picks is no non-empty list of distinct strings']
+    controls = row.get(CONTROLS, {})
+    if not isinstance(controls, dict):
+        return ['controls is no table of picks']
+    faults = []
+    for pick, dirs in controls.items():
+        if pick not in picks:
+            faults.append(f'controls names {pick!r}, no pick of the row')
+        elif not is_texts(dirs) or len(set(dirs)) != len(dirs):
+            faults.append(f'controls of {pick} is no list of distinct strings')
+        else:
+            faults += [f'controls of {pick} names {d!r}, no directory of native/controls'
+                       for d in dirs if d not in control_dirs]
+    return faults
+
+
+def defaults_row_faults(row, entries, registry, control_dirs=frozenset()):
     """The faults of one DEFAULTS.toml row against the catalogue (`entries`, kk: id -> entry) and the
     registry's rows (None where there is no registry): its keys and their form; the entry; the point,
     present exactly at an entry of several points and one of its [[default]] points; the registry's
     one row of that parameter, of that entry and point, decided, with a default; and the reading id,
     composed from the entry, the point and the default (the registry's, and the entry's [default] at
-    the point), equal to the row's `reading`."""
+    the point), equal to the row's `reading`. A policy row (`policy` in place of `reading`) has
+    instead its policy and picks equal to the registry row's and the entry's [default] at the point
+    (picks compared as sets), and each directory its `controls` names one of `control_dirs`."""
     faults = [f'unknown key {k}' for k in sorted(set(row) - DEFAULTS_ROW_KEYS)]
-    for k in ('entry', 'parameter', 'reading'):
+    policy = 'policy' in row
+    if policy and 'reading' in row:
+        faults.append('the row has both reading and policy')
+    for k in ('entry', 'parameter', 'policy' if policy else 'reading'):
         if not is_text(row.get(k)):
             faults.append(f'{k} is no non-empty string')
-    labels = row.get('labels')
-    if not is_texts(labels) or not labels or len(set(labels)) != len(labels):
+    if policy:
+        faults += policy_row_faults(row, control_dirs)
+    else:
+        faults += [f'{k} stands beside a reading, not a policy' for k in ('picks', CONTROLS) if k in row]
+    if not distinct_texts(row.get('labels')):
         faults.append('labels is no non-empty list of distinct strings')
     if faults:
         return faults
@@ -1382,6 +1474,8 @@ def defaults_row_faults(row, entries, registry):
     if not several and point is not None:
         return [f'{row["entry"]} is of one point and the row names point {point!r}']
     eid = entry['id']
+    if policy:
+        return policy_agreement_faults(row, entry, point, registry)
     if registry is not None:
         own = [r for r in registry if r.get('name') == row['parameter']]
         if len(own) != 1:
@@ -1403,31 +1497,76 @@ def defaults_row_faults(row, entries, registry):
     return faults
 
 
+def policy_agreement_faults(row, entry, point, registry):
+    """A policy row's agreement: the registry's one row of its parameter, of its entry and point,
+    decided by a policy, and the entry's [default] at the point, each with the row's policy and
+    picks (as sets)."""
+    faults = []
+    if registry is not None:
+        own = [r for r in registry if r.get('name') == row['parameter']]
+        if len(own) != 1:
+            faults.append(f'{len(own)} registry rows name parameter {row["parameter"]}')
+        else:
+            r = own[0]
+            if r.get('entry') != row['entry'] or (r.get(POINT) if is_text(r.get(POINT)) else None) != point:
+                faults.append(f'registry parameter {row["parameter"]} is of another entry or point')
+            elif r.get('status') != 'decided' or not is_text(r.get('policy')):
+                faults.append(f'registry parameter {row["parameter"]} decides no policy')
+            elif r['policy'] != row['policy'] or as_set(r.get('picks')) != as_set(row['picks']):
+                faults.append(f'policy {row["policy"]} over {as_set(row["picks"])} is not the registry\'s '
+                              f'{r["policy"]} over {as_set(r.get("picks"))}')
+    mine = default_policy(entry, point)
+    if mine is None:
+        faults.append(f'{row["entry"]} has no [default] policy' + (f' at point {point}' if point else ''))
+    elif mine[0] != row['policy'] or as_set(mine[1]) != as_set(row['picks']):
+        faults.append(f'policy {row["policy"]} over {as_set(row["picks"])} is not the entry\'s '
+                      f'{mine[0]} over {as_set(mine[1])}')
+    return faults
+
+
+def control_dirs_of(package):
+    """The names of the directories of native/controls."""
+    root = os.path.join(package, NATIVE, 'controls')
+    if not os.path.isdir(root):
+        return frozenset()
+    return frozenset(c for c in os.listdir(root) if os.path.isdir(os.path.join(root, c)))
+
+
 def premcheck(package, loaded, registry):
-    """PREMCHECK over native/DEFAULTS.toml: {'faults': [...], 'cites': {reading id: labels} of the rows
-    without a fault, 'decided_without_row': the registry's decided rows with a default that no row
-    cites}. A fault fails the run; a decided row without a citation is reported (it leaves its
-    default uncovered)."""
+    """PREMCHECK over native/DEFAULTS.toml: {'faults': [...], 'cites': {reading id: labels} of the
+    reading rows without a fault, 'policies': {point name: its row} of the policy rows without a
+    fault (the point name as reading_ids gives it; the row's parameter, policy, picks, labels and
+    controls, pick -> control dirs, empty for a pick the row's table omits), 'decided_without_row':
+    the registry's decided rows, of a default or of a policy, that no row cites}. A fault fails the
+    run; a decided row without a citation is reported (it leaves its default uncovered)."""
     rows, fault = defaults_rows(package)
     faults = [fault] if fault else []
     entries = {f'kk:{e["id"]}': e for e in loaded}
-    cites, keys, cited = {}, {}, set()
+    dirs = control_dirs_of(package)
+    cites, policies, keys, cited = {}, {}, {}, set()
     for i, row in enumerate(rows):
         where = f'{DEFAULTS_FILE} [[default]] {i + 1}'
-        own = defaults_row_faults(row, entries, registry)
+        own = defaults_row_faults(row, entries, registry, dirs)
         key = (row.get('entry'), row.get(POINT))
         if not own and key in keys:
             own = [f'another row ({keys[key]}) cites the same point']
         keys.setdefault(key, i + 1)
         if own:
             faults += [f'{where}: {f}' for f in own]
+        elif 'policy' in row:
+            eid, point = entries[row['entry']]['id'], row.get(POINT)
+            controls = row.get(CONTROLS, {})
+            policies[eid if point is None else f'{eid}/{point}'] = {
+                'parameter': row['parameter'], 'policy': row['policy'], 'picks': row['picks'],
+                'labels': row['labels'], CONTROLS: {p: list(controls.get(p, [])) for p in row['picks']}}
+            cited.add(key)
         else:
             cites[row['reading']] = row['labels']
             cited.add(key)
     without = sorted(r.get('name') for r in (registry or [])
-                     if r.get('status') == 'decided' and is_text(r.get('default'))
+                     if r.get('status') == 'decided' and (is_text(r.get('default')) or is_text(r.get('policy')))
                      and (r.get('entry'), r.get(POINT) if is_text(r.get(POINT)) else None) not in cited)
-    return {'faults': faults, 'cites': cites, 'decided_without_row': without}
+    return {'faults': faults, 'cites': cites, 'policies': policies, 'decided_without_row': without}
 
 
 def loaded_entries(package):
@@ -1487,7 +1626,27 @@ def reading_coverage(package, registry=None):
         row['killed'] = [m for m in row['mutants'] if m in killed]
     for row in ids:
         why = []
-        if row['default']:
+        if row['policy_pick']:
+            # a policy default (a8, graph v79): its picks are covered together, by the row that cites
+            # the policy, a killed mutant of every reading it never picks, and a control per pick;
+            # never by a mutant of a pick's own
+            policy = prem['policies'].get(row['point'])
+            if policy is None:
+                why.append('no citing rule (native/DEFAULTS.toml)')
+            never = [r['id'] for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
+                     and not r['policy_pick'] and not r['killed']]
+            if never:
+                why.append(f'readings the policy never picks without a killed mutant: {", ".join(never)}')
+            if policy is not None:
+                bare = [p for p in policy['picks'] if not policy[CONTROLS][p]]
+                if bare:
+                    why.append(f'{PICK_WITHOUT_CONTROL}: {", ".join(bare)}')
+            if not why:
+                row['status'] = COVERED_BY_DEFAULT
+                row['labels'] = policy['labels']
+                row['pick_controls'] = policy[CONTROLS][row['reading']]
+                continue
+        elif row['default']:
             alternatives = [r for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
                             and r is not row]
             if row['id'] in prem['cites']:
@@ -1530,11 +1689,18 @@ def reading_coverage(package, registry=None):
     counts = dict.fromkeys(STATUS_CLASSES, 0)
     for row in ids:
         counts[status_class(row['status'])] += 1
+    family_of = families_of(ids, package)
+    families = {}
+    for row in ids:
+        if status_class(row['status']) == UNCOVERED:
+            row['family'] = family_of[row['point']]
+            families[row['family']] = families.get(row['family'], 0) + 1
     evidence_rows = {mid: {'entry': evidence[mid], 'killed': mid in killed,
                            'status': 'covered' if mid in killed else UNCOVERED}
                      for mid, _ in mutations if mid in evidence}
     hypothesis_ids = sorted(blocks)
     return {'counts': counts, 'ids': ids,
+            'families': dict(sorted(families.items(), key=lambda kv: (-kv[1], kv[0]))),
             'evidence_mutants': evidence_rows,
             'premcheck': prem,
             'hypotheses_without_readings_row': [h for h in hypothesis_ids if h not in rows],
@@ -1660,8 +1826,12 @@ def readings_lines(report, verdict):
              f'{len(report["evidence_mutants"])} evidence mutants; '
              f'{len(report["mismatched_taken_names"])} -taken mutant names off the rule '
              '(check.py --readings-report)']
+    lines.append('readings families of the uncovered ids: '
+                 + (', '.join(f'{f} {n}' for f, n in report['families'].items()) or 'none')
+                 + ' (native/PREMISES.toml, by the mutants at each point)')
     lines += [f'premcheck: FAIL {f}' for f in prem['faults']]
-    lines.append(f'premcheck: {len(prem["cites"])} defaults cited by a kore.k choice rule '
+    lines.append(f'premcheck: {len(prem["cites"])} defaults and {len(prem["policies"])} policies '
+                 'cited by a kore.k choice rule '
                  f'(native/{DEFAULTS_FILE}), {len(prem["decided_without_row"])} decided registry rows '
                  f'with no citation, {len(prem["faults"])} faults')
     word = 'FAIL' if verdict['strict'] else 'would fail'
