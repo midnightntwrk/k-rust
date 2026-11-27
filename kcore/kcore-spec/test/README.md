@@ -275,6 +275,8 @@ large.
 
 ## The `kk_step` artifact: `kk/`
 
+*Amended 2026-11-27.* The catalogue deleted its encoded `krs/semantics/kore/kore.k`. KCore pins its copy in `kk/kk.k` (`kk/PIN.toml`) and checks the committed kompiled text in `examples/ref-kk` against `test/kk-kompile.toml`.
+
 `kk/kk.k` is the K text the statement `kk_step` is about: `krs/semantics/kore/kore.k` (the Kore-in-K
 catalogue's interpreter) at the commit its first line names, with that line added. The catalogue may
 change its `kore.k`; `kk.k` changes only by a ticket of its own. `kk/PIN.toml` records `kk.k`'s
@@ -304,6 +306,8 @@ its `kore.k` reaches by a route the text excludes). `catalogue-differences.toml`
 ## The kore-in-k corpus: `kk/agree-kore-in-k.jsonl`
 
 Retired on 2026-11-24 (`test/RETIRED.toml`): `kk/agree-kore-in-k.py`, which built this file through the corpus's Python encoder, is deleted; the committed file and `.expected` preserve the encoded input and verdicts. The historical commands and results below apply to that flow. Job 20261124-043611-q-fbland at `c85d7dc98` reproduced the case-file bytes. KKPIN phase 2 recorded the expected verdicts.
+
+*Amended 2026-11-27.* The catalogue also deleted `tools/case.py` and `tools/korek.py`. The case file and verdicts below survive as records of that run.
 
 An external case file: the 52 cases of the kore-in-k corpus (`krs/semantics/kore` on the kore-in-k
 branch, its README), each a small K definition chosen by mutation testing of a KORE interpreter to
