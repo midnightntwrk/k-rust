@@ -1664,6 +1664,43 @@ mod tests {
         reading: SMALLER_PRIORITY,
     };
 
+    /// `Choice::admits`, over choices built here (no shipped row): a default admits its one
+    /// reading and no other reading of the entry nor any non-reading; a policy admits exactly
+    /// its picks, not an entry reading it does not pick; an undecided parameter admits none of
+    /// its own readings and no other string.
+    #[test]
+    fn a_choice_admits_exactly_the_readings_it_chooses() {
+        let default = Choice::Default("first");
+        assert!(default.admits("first"));
+        assert!(!default.admits("second"));
+        assert!(!default.admits("no-such-reading"));
+        assert!(!default.admits(""));
+
+        let policy = Choice::Policy {
+            name: "some-policy",
+            picks: &["first", "second"],
+        };
+        assert!(policy.admits("first"));
+        assert!(policy.admits("second"));
+        assert!(!policy.admits("third"));
+        assert!(!policy.admits("some-policy"));
+        assert!(!policy.admits(""));
+
+        let undecided = Parameter {
+            name: "some-parameter",
+            entry: "kk:some-entry",
+            point: None,
+            readings: &["first", "second", "third"],
+            choice: Choice::Undecided,
+        };
+        for reading in undecided.readings {
+            assert!(!undecided.choice.admits(reading), "{reading}");
+        }
+        for other in ["no-such-reading", "some-parameter", ""] {
+            assert!(!undecided.choice.admits(other), "{other}");
+        }
+    }
+
     #[test]
     fn a_step_takes_a_reading_in_default_mode_only_and_the_scope_records_it() {
         assert!(!takes_readings(
