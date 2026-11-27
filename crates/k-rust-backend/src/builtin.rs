@@ -706,11 +706,12 @@ impl<'a> HookOutcome<'a> {
 ///   one code point and `chrChar` of a number that is no code point are no class: they are the
 ///   parameters list-off-range and chr-ord-off-range, `list::off_range` and
 ///   `string::off_the_characters`); and the value the evaluator
-///   gives where the description gives none: `substrString` of an empty range strictly inside its
-///   string, outside its valid indices (`startIndex < endIndex`) and reached by no
-///   `domains.md` rule (`string::takes_an_empty_range`); and `findString` and
+///   gives where the description gives none: `findString` from a negative start and
 ///   `rfindString` from a start that is no position of the haystack
-///   (`string::starts_outside_the_haystack`); and the IEEE 754 values the evaluator gives at the
+///   (`string::starts_outside_the_haystack`; `substrString` at `startIndex > endIndex` and at an
+///   empty range strictly inside, and `findString` past the length, are no class: they are the
+///   parameters substr-start-after-end, substr-empty-range-inside and find-past-end); and the
+///   IEEE 754 values the evaluator gives at the
 ///   points of kk:t143-float-special-operands where the description states none: `absFloat`,
 ///   `--Float` and `floorFloat` of an infinity and `/Float` at a zero divisor
 ///   (`float::special_operand_outside_domain`; rows `float-abs-infinity`, `float-neg-infinity`,
@@ -752,13 +753,13 @@ pub fn chosen_value(
         }
         // Every other `\bottom` is the application's value in every model.
         _ if matches!(outcome, HookOutcome::Bottom(_)) => None,
-        "STRING.substr" => fires(
+        "STRING.find" => fires(
             ChosenClass::OutsideDomain,
-            string::takes_an_empty_range(arguments),
+            string::starts_outside_the_haystack(arguments, false),
         ),
-        "STRING.find" | "STRING.rfind" => fires(
+        "STRING.rfind" => fires(
             ChosenClass::OutsideDomain,
-            string::starts_outside_the_haystack(arguments),
+            string::starts_outside_the_haystack(arguments, true),
         ),
         "MAP.keys_list" | "MAP.values" => {
             fires(ChosenClass::Order, map::lists_several_items(arguments))
@@ -6599,24 +6600,19 @@ mod tests {
         }
     }
 
-    /// GAP K2 fix round 2: `substrString` of an empty range strictly inside its string, which
-    /// its valid indices (`startIndex < endIndex`) leave out and no `domains.md` rule reaches, and
-    /// `findString`/`rfindString` from a start that is no position of the haystack, are k-rust's
-    /// values, `outside-domain`: defined at the `total` `substrString`, of open definedness at the
-    /// partial searches. Elsewhere, the empty ranges at 0 and at the length (which the
-    /// `replaceFirst` rule of `domains.md` fixes) and a start at the length included, they are no
-    /// class.
+    /// GAP K2 fix round 2: `findString` from a negative start and `rfindString` from a start that
+    /// is no position of the haystack are k-rust's values, `outside-domain`, of open definedness
+    /// at the partial searches; a start at the length is no class.
+    ///
+    /// Moved: `substrString` of an empty range strictly inside its string and `findString` past
+    /// the length were `outside-domain` here; they are the registry rows
+    /// substr-empty-range-inside and find-past-end, read as open points by the evaluator
+    /// (`string::empty_range_inside`, `string::past_end`), and no class.
     #[test]
     fn a_string_value_outside_its_description_is_outside_domain() {
         let empty = Term::string("");
         let substr = |start: i64, end: i64| [Term::string("abc"), Term::int(start), Term::int(end)];
-        for (start, end, open) in [
-            (1, 1, true),
-            (2, 2, true),
-            (0, 0, false),
-            (3, 3, false),
-            (1, 2, false),
-        ] {
+        for (start, end) in [(1, 1), (2, 2), (0, 0), (3, 3), (1, 2)] {
             let chosen = chosen_value(
                 "STRING.substr",
                 &substr(start, end),
@@ -6624,14 +6620,19 @@ mod tests {
                 true,
             );
             assert_eq!(
-                chosen.map(|chosen| (chosen.class, chosen.defined, chosen.withheld_in_proof)),
-                open.then_some((ChosenClass::OutsideDomain, true, true)),
+                chosen.map(|chosen| chosen.class),
+                None,
                 "substrString(abc, {start}, {end})"
             );
         }
         let found = Term::int(0);
         for hook in ["STRING.find", "STRING.rfind"] {
-            for (start, open) in [(-1, true), (4, true), (3, false), (0, false)] {
+            for (start, open) in [
+                (-1, true),
+                (4, hook == "STRING.rfind"),
+                (3, false),
+                (0, false),
+            ] {
                 let arguments = [Term::string("abc"), Term::string("a"), Term::int(start)];
                 let chosen = chosen_value(hook, &arguments, HookOutcome::Value(&found), false);
                 assert_eq!(

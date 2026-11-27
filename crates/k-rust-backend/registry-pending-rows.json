@@ -1,19 +1,15 @@
 [
   {
     "name": "substr-off-range",
-    "point": "substrString off 0 <= start <= end <= length, or an empty range strictly inside"
+    "point": "substrString at start <= end with end past the length or a negative start"
   },
   {
     "name": "find-start-off-range",
-    "point": "findString and rfindString from a start outside [0, length]"
+    "point": "findString from a negative start, and rfindString from a start outside [0, length]"
   },
   {
     "name": "find-char-off-range",
-    "point": "findChar and rfindChar from a start outside [0, length]"
-  },
-  {
-    "name": "empty-needle",
-    "point": "countAllOccurrences and replaceAll at an empty needle"
+    "point": "findChar from a negative start, and rfindChar from a start outside [0, length]"
   },
   {
     "name": "string-to-int-off-syntax",

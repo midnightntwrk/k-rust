@@ -192,6 +192,32 @@ impl OpenPoint {
         parameter: "rewrite-free-set-variable",
     };
 
+    /// kk:t170-substr-invalid-indices: `substrString(S, START, END)` at `START > END`, every such
+    /// pair, below 0 or past the length included (`builtin::string`).
+    pub const SUBSTR_START_AFTER_END: Self = Self {
+        parameter: "substr-start-after-end",
+    };
+
+    /// kk:t171-substr-empty-range: `substrString(S, I, I)` at `0 < I < lengthString(S)`, an empty
+    /// range strictly inside the string; at `0` and at the length the value is `""` in every
+    /// reading (`builtin::string`).
+    pub const SUBSTR_EMPTY_RANGE_INSIDE: Self = Self {
+        parameter: "substr-empty-range-inside",
+    };
+
+    /// kk:t172-find-out-of-range: `findString(S, N, I)` at `I > lengthString(S)`, a start past the
+    /// end; `findChar` reaches it through its equations (`builtin::string`).
+    pub const FIND_PAST_END: Self = Self {
+        parameter: "find-past-end",
+    };
+
+    /// kk:t176-count-empty-needle: `countAllOccurrences(S, "")`, and `replaceAll(S, "", R)`, which
+    /// shares the point (`builtin::string`). Its default `rest` names no value: a default-mode
+    /// run takes it, records it, and leaves the application unevaluated.
+    pub const COUNT_EMPTY_NEEDLE: Self = Self {
+        parameter: "count-empty-needle",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -304,6 +330,20 @@ pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range and
 /// kk:t442-float-nonpositive-format-field: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
+/// The reading `rest` of an entry (kk:t176-count-empty-needle, among others): the text does not
+/// choose, each interpretation gives its own value or none, and only what holds under every
+/// choice is a consequence. It names no value, so no step computes an answer from it
+/// (`UNNAMED_VALUE_READINGS`).
+pub(crate) const REST: &str = "rest";
+/// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
+/// `START > END` is `""`, the interval `[START..END)` holding no index.
+pub(crate) const EMPTY_STRING: &str = "empty-string";
+/// kk:t171-substr-empty-range's reading `empty-range`: an empty range strictly inside the string
+/// is `""`.
+pub(crate) const EMPTY_RANGE: &str = "empty-range";
+/// kk:t172-find-out-of-range's reading `not-found`: `findString` from a start past the end finds
+/// nothing, and is -1.
+pub(crate) const NOT_FOUND: &str = "not-found";
 /// kk:t356-list-off-range's reading `from-back-update`: one from-end count holds for every
 /// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
 /// replaced length) replaces from the end; of the other points the reading states nothing.
@@ -720,6 +760,34 @@ pub const PARAMETERS: &[Parameter] = &[
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
         choice: Choice::Default("rest"),
     },
+    Parameter {
+        name: "substr-start-after-end",
+        entry: "kk:t170-substr-invalid-indices",
+        point: None,
+        readings: &[EMPTY_STRING, REST],
+        choice: Choice::Default(EMPTY_STRING),
+    },
+    Parameter {
+        name: "substr-empty-range-inside",
+        entry: "kk:t171-substr-empty-range",
+        point: None,
+        readings: &[EMPTY_RANGE, REST],
+        choice: Choice::Default(EMPTY_RANGE),
+    },
+    Parameter {
+        name: "find-past-end",
+        entry: "kk:t172-find-out-of-range",
+        point: None,
+        readings: &[NOT_FOUND, REST],
+        choice: Choice::Default(NOT_FOUND),
+    },
+    Parameter {
+        name: "count-empty-needle",
+        entry: "kk:t176-count-empty-needle",
+        point: None,
+        readings: &["letter", REST],
+        choice: Choice::Default(REST),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
@@ -1094,7 +1162,7 @@ pub(crate) fn note_gap(point: OpenPoint, cause: GapCause) {
 /// The readings of the registry's entries whose statement names no value where they speak, but
 /// each interpretation's own one: work cannot go on with one unnamed value as if it were the
 /// answer ([`GapCause::NamesNoValue`]).
-const UNNAMED_VALUE_READINGS: &[&str] = &["rest", "some-value", "empty-some-value"];
+const UNNAMED_VALUE_READINGS: &[&str] = &[REST, "some-value", "empty-some-value"];
 
 /// Note that work at `point` that takes the reading the innermost scope's Explore assignment
 /// gives it computes no answer there ([`note_gap`]): [`GapCause::NamesNoValue`] where that

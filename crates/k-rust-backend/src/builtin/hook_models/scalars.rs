@@ -682,28 +682,31 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         ("STRING.length", [Str(value)]) => Spec::value(Val::int(units(value).len())),
         // `[startIndex..endIndex)` on valid indices `0 <= start < end <= length`, and `""` on
         // the empty ranges at 0 and at the length, which `domains.md`'s `replaceFirst` rule
-        // fixes. The symbol is declared total, so elsewhere it has a value the documentation
-        // does not give; on an empty range strictly inside the string the hook computes one, of
-        // class `outside-domain`.
+        // fixes. At `start > end` (the open point substr-start-after-end) and at an empty range
+        // strictly inside the string (substr-empty-range-inside), the defaults `empty-string`
+        // and `empty-range`, which the models' default-mode scope takes, give `""`. The symbol
+        // is declared total, so elsewhere it has a value the documentation does not give.
         ("STRING.substr", [Str(value), Int(start), Int(end)]) => {
+            if start > end {
+                return Spec::value(Str(Vec::new()));
+            }
             let units = units(value);
-            match at_most(end, units.len())
-                .zip(start.to_usize())
-                .filter(|(end, start)| start <= end)
-            {
-                Some((end, start)) if start < end || start == 0 || start == units.len() => {
-                    Spec::value(Str(units[start..end].concat()))
-                }
-                Some(_) => Spec::open(),
+            match at_most(end, units.len()).zip(start.to_usize()) {
+                Some((end, start)) => Spec::value(Str(units[start..end].concat())),
                 None => Spec::unspecified(),
             }
         }
         // The first occurrence at or after `index` (`find`), or the last at or before it
         // (`rfind`), in code points; -1 if there is none. The index is a position
-        // `0..=length` of the haystack; from any other the search is not described, and the
-        // hook's value there is of class `outside-domain`.
+        // `0..=length` of the haystack. `find` past the length is the open point find-past-end,
+        // whose default `not-found`, which the models' default-mode scope takes, gives -1; from
+        // any other start the search is not described, and the hook's value there is of class
+        // `outside-domain`.
         ("STRING.find" | "STRING.rfind", [Str(haystack), Str(needle), Int(start)]) => {
             let units = units(haystack);
+            if hook == "STRING.find" && *start > BigInt::from(units.len()) {
+                return Spec::value(Val::int(-1));
+            }
             if start.is_negative() || *start > BigInt::from(units.len()) {
                 return Spec::open();
             }
