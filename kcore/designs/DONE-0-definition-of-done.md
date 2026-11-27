@@ -553,3 +553,24 @@ Job `20261124-045732-q-n2` checked a different kompilation (919 sentences, text 
 The C14 rows also qualify C10.1’s “tied” and C13’s whole-text review. Three other KK class checks still have a manual driver in `test/kk-tie-atvalues.sh`.
 
 The evidence for all 74 parts, including the surviving checks within mixed parts, is in `kcore-reset-2026-11-24/lanes/DONEAUDIT-out/parts.md` in draft-personal.
+
+## Amendment 2026-11-27 — what an accepted census row establishes
+
+For C14, an accepted row records `tieCheck Rs Cs k c = true` for the text, parsed semantics and readings on that row.
+Given `SchemaDvArity`, `SchemaDomains` and `SchemaFallback` at that pair, every interpretation on an inhabited carrier satisfying the selected text theory satisfies Γown (`ClosureMatch.lean`, `own_of_tieCheck`).
+This implication supplies no model-existence witness.
+The detached registry has a separate guarantee. Under `coreOK`, `FnDet` and `detachedB`, each Γown model extends along an injection to a model of the full theory that preserves the own symbols and application on the image (`ConsConservative.lean`, `registry_conservative`).
+
+The step guarantee (`SpecSoundStep.lean`, `specSound_tieCheck`) requires all three schemas for every accepted pair under the selected readings.
+Its remaining premises concern this semantics (`coreOK`, `FnDet`), the particular step (`StepBy`), and the rule and clause condition decisions.
+It concludes that the source has a successor in the rule family and that the target belongs to the family.
+The last conjunct gives that target as a successor when the rule has no existential variables.
+
+In `tiecount`, `hypotheses` gives each premise's discharge status and evidence, `undischarged` lists the remaining premises, and `guarantee` names the accepted row's model claim.
+The local schema columns concern this pair. The columns with suffix `_all` concern every accepted pair.
+`schemaDvArity` supplies literal arity at both scopes.
+`Inhabited`, `modelOfTheory` and `StepBy` record inputs quantified over by the theorems.
+`verdict` is unconditional when every premise is discharged and conditional when an accepted row has outstanding premises.
+The census summary counts only accepted rows.
+At main `197a758884`, the 110 accepted rows give **0 unconditional / 110 conditional**.
+All 110 still require the full domains and fallback schemas at their own pair. Individual certified literal graphs, singleton denotations and distinctions cover parts of the domains schema.
