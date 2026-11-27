@@ -1154,8 +1154,9 @@ mod kink_tier {
     /// quotient divides by (`FLOAT.div` `outside-domain`), before `signFloat` of the NaN it
     /// computes. Each is excluded by its list as before, so no verdict moves; their controls at
     /// N = 2 subtract 2.0 from 4.0, divide by 2.0 and read no zero, and list nothing. `mz` and `mx`
-    /// negate binary64's `+0.0`, whose negation `-0.0` :1554 states, so they meet no point
-    /// `float-neg-zero` either.
+    /// negate the zero difference, `+0.0` by k-rust's marked pick: binary64's `--Float 0.0`,
+    /// whose value `-0.0` :1554 states, is no point `float-neg-zero`, so they record no reading
+    /// (where the pick were `-0.0` the negation would be that point).
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {

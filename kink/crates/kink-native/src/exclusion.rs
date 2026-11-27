@@ -355,7 +355,9 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// encoding), the logging hooks (`IO.log`, `IO.logString`, `IO.traceTerm`, which return `.K`),
 /// `#sort` and `getsymbol` (read off the term), `Float2Int`, `replace` with a negative count and
 /// `memsetBytes` out of range (undefined there, which is no value; k-rust leaves them
-/// unevaluated), and the Float and `MInt` operations (IEEE 754 and two's-complement results).
+/// unevaluated), and the Float and `MInt` operations (IEEE 754 and two's-complement results;
+/// where a Float value is left open, k-rust's classes name it and a run marks it, as at the `rest`
+/// rows of `kk:t143-float-special-operands` since floatrows, so no census entry is needed).
 pub const DOMAINS_OPEN_HOOKS: &[(&str, &str, &str)] = &[
     (
         "BYTES.string2bytes",

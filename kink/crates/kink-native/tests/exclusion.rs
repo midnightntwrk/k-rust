@@ -212,8 +212,11 @@ fn k_rust_backend() -> PathBuf {
 /// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` is exactly the set of hooks for which k-rust's
 /// classifier `chosen_value` (k-rust-backend `builtin.rs`) can return `Some`, read from the
 /// k-rust source the workspace builds against: its match arms, the hooks of the binary Float
-/// operations `float::mixed_destination` accepts (`BinaryOperation::of`), the one hook
-/// `float::nan_sign` reads, and the two `float::signed_zeros` reads. The arms' other helpers
+/// operations `float::mixed_destination` accepts (`BinaryOperation::of`), the hooks
+/// `float::nan_sign` reads (`FLOAT.sign`, and since floatrows `FLOAT.abs` and `FLOAT.neg`), the
+/// two `float::signed_zeros` reads, and since floatrows the four
+/// `float::special_operand_outside_domain` reads and the one `float::zero_difference` reads
+/// (with the K1, K2 and floatrows hooks the lists below name). The arms' other helpers
 /// (`lists_several_items`, `writes_a_letter_digit`, `substitutes_under_a_binder`, `read_string`)
 /// only narrow when an arm's hook fires, so they do not change the set. `IMPLEMENTATION_CHOSEN_HOOKS`
 /// is that list and the kink-side `DOMAINS_OPEN_HOOKS`, `BUILTIN_OPEN_HOOKS` and
