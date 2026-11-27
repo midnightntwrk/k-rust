@@ -75,7 +75,10 @@ theorem not_schemaDomains_all_parameters {p : ParamSig}
   intro allH
   have sat (H : HookParams) (rhs : P) (hg : domainsSchema (c.withHooks H) (app ≡ rhs))
       (ho : own k c (app ≡ rhs) = true) : I ⊧ᴵ (app ≡ rhs) := by
-    apply allH H M inferInstance I hI _ hg
+    -- an equality is no token-domain premise: its head is a definedness application
+    have notTok : ¬ tokenDomainPremise (c.withHooks H) (claimedTokenSorts k (c.withHooks H)) (app ≡ rhs) := by
+      rintro ⟨_, _, _, h | ⟨_, _, h⟩⟩ <;> cases h
+    apply allH H M inferInstance I hI _ ⟨hg, notTok⟩
     intro sym hmem hdet
     exact DetachedB.clean_spec ho ⟨sym, hmem, hdet⟩
   have hn := sat .none ⊥ (graph _ _ (by rw [read]; rfl)) ownNone
