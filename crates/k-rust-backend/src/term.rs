@@ -1591,8 +1591,11 @@ impl Term {
         term
     }
 
-    /// The `Int` domain value of `value`, at the sort `SortInt`, which has the `Int` kind by its
-    /// name whether or not a definition hooks it (`shared_domain_value_contract` C2).
+    /// The `Int` domain value of `value`, at the sort `SortInt` (`shared_domain_value_contract`
+    /// C2). It is a value of that sort only where the definition hooks `SortInt` `INT.Int`
+    /// (`BackendDefinition::reads_as`): the kind is the hook's, never the name's, and an
+    /// unhooked `SortInt` holds hookless literals, not integers (kk:t405-hook-attribute D), so a
+    /// caller building a term for a definition asks that first.
     pub fn int(value: impl Into<BigInt>) -> Self {
         Self::domain_value_of(
             DomainKind::Int,
@@ -1628,8 +1631,10 @@ impl Term {
         )
     }
 
-    /// The `Bool` domain value `true` or `false`, at the sort `SortBool`, which has the `Bool`
-    /// kind by its name whether or not a definition hooks it.
+    /// The `Bool` domain value `true` or `false`, at the sort `SortBool`. It is a Boolean of that
+    /// sort only where the definition hooks `SortBool` `BOOL.Bool` (`BackendDefinition::reads_as`):
+    /// at an unhooked `SortBool` the texts `true` and `false` are hookless literals, not Booleans
+    /// (kk:t405-hook-attribute D), and this value, built with the kind `Bool`, is none of them.
     pub fn bool(value: bool) -> Self {
         Self::domain_value_of(
             DomainKind::Bool,

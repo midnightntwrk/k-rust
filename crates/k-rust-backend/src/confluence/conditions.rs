@@ -5,7 +5,8 @@
 //! not use are decided here, on the conjuncts it leaves. A conjunct states a Boolean literal when
 //! it requires a term equal to a domain value of a sort whose domain kind is the Booleans
 //! (`\equals(b, true)`), its negation, or a Bool-sorted term itself. A sort of that kind
-//! (`SortBool`, or a sort hooked `BOOL.Bool`; `DomainKind::of_declared_sort`) has exactly the
+//! (a sort hooked `BOOL.Bool`, whatever its name; `DomainKind::of_declared_sort`, which reads
+//! the hook and never the name, so a `SortBool` declared without it is not one) has exactly the
 //! domain values `true` and `false`, so a term of it equal to neither is no value, and the two
 //! requirements on one term are complementary. A domain value of any other sort is never read as
 //! a Boolean, whatever its spelling: a token or a `String` spelled `"true"` is one value of its
