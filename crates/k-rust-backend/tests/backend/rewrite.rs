@@ -7227,16 +7227,24 @@ fn run_equation_requires_budget(
 }
 
 /// `dispatch` rewrites to the unevaluated partial `prepare(S)`: its successor carries
-/// `\ceil(prepare(S))`, and the instances where that fails are an undefined step reported first.
+/// `\ceil(prepare(S))`, and the instances where that fails are reported first. The run has no
+/// solver, so nothing shows that those instances exist: their leaf ends `Indeterminate` for the
+/// missing solver, naming `dispatch`, never a `Trivial` undefined step.
 fn assert_indeterminate_on_unevaluated_prepare(result: &ExecutionResult) {
     let [undefined, leaf] = result.leaves.as_slice() else {
         panic!(
-            "expected an undefined step and one execution leaf, found {:?}",
+            "expected an undecided undefined part and one execution leaf, found {:?}",
             result.leaves
         );
     };
     assert!(
-        matches!(&undefined.halt_reason, HaltReason::Trivial { depth: 1, rule_id: Some(rule), .. } if rule == "dispatch"),
+        matches!(
+            &undefined.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            }) if rule_id == "dispatch"
+        ),
         "{undefined:?}"
     );
     assert!(
@@ -7424,16 +7432,23 @@ fn terminal_rule_keeps_a_partial_result_after_budget_exhaustion() {
         },
     );
 
-    // `expand` is partial, so the instances where `expand(X)` is undefined are an undefined
-    // step, and the terminal rule still stops the one successor.
+    // `expand` is partial, so the instances where `expand(X)` is undefined would be an undefined
+    // step, but the run has no solver to show they exist: their leaf ends `Indeterminate` for
+    // the missing solver, naming `stop`. The terminal rule still stops the one successor.
     let [undefined, leaf] = result.leaves.as_slice() else {
         panic!(
-            "expected an undefined step and one failed terminal result, found {:?}",
+            "expected an undecided undefined part and one failed terminal result, found {:?}",
             result.leaves
         );
     };
     assert!(
-        matches!(&undefined.halt_reason, HaltReason::Trivial { rule_id: Some(rule), .. } if rule == "stop"),
+        matches!(
+            &undefined.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            }) if rule_id == "stop"
+        ),
         "{undefined:?}"
     );
     assert_not_iteration_limit(&leaf.halt_reason);
@@ -15290,6 +15305,9 @@ fn an_untaken_partial_branch_splits_execution_into_a_guarded_leaf_and_a_trivial_
     // `go() => done(#if true #then "1" #else undef() #fi)` with a partial `undef` that has no
     // equation: the conditional is strict, so the step's result is `done("1")` where `undef()`
     // is defined and no state where it is not. Execution reports both parts and nothing else.
+    // Without a solver nothing shows that instances where `undef()` is undefined exist, so that
+    // part's leaf ends `Indeterminate` for the missing solver, never `Trivial`
+    // (`undecided_feasibility` has the contrast with a solver that decides the part).
     let definition = definition(
         r#"
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -15315,20 +15333,26 @@ fn an_untaken_partial_branch_splits_execution_into_a_guarded_leaf_and_a_trivial_
     let [first, second] = result.leaves.as_slice() else {
         panic!("expected two leaves, found {:#?}", result.leaves);
     };
-    let (trivial, guarded) = if matches!(first.halt_reason, HaltReason::Trivial { .. }) {
+    let (undecided, guarded) = if matches!(first.halt_reason, HaltReason::Indeterminate(_)) {
         (first, second)
     } else {
         (second, first)
     };
     assert!(
-        matches!(&trivial.halt_reason, HaltReason::Trivial { depth: 1, rule_id: Some(rule), .. } if rule == "go"),
-        "{trivial:#?}"
+        matches!(
+            &undecided.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            }) if rule_id == "go"
+        ),
+        "{undecided:#?}"
     );
-    assert_eq!(trivial.pattern.term, initial.term);
+    assert_eq!(undecided.pattern.term, initial.term);
     assert_eq!(
-        trivial.pattern.constraints,
+        undecided.pattern.constraints,
         vec![Predicate::Not(Arc::new(obligation.clone()))],
-        "{trivial:#?}"
+        "{undecided:#?}"
     );
     assert!(
         matches!(guarded.halt_reason, HaltReason::Stuck),
@@ -15393,14 +15417,33 @@ fn a_discarded_operand_keeps_its_definedness_obligation_at_every_leaf() {
 
         let explored = execute(&definition, initial.clone(), ExecutionOptions::default());
         assert!(!explored.leaves.is_empty());
-        // Where the obligation fails, the step is undefined: one leaf on the initial state for
-        // the step, whether one rule or both are undefined there.
-        let (undefined, explored_leaves): (Vec<_>, Vec<_>) = explored
+        // Where the obligation fails, the step is undefined, but without a solver nothing shows
+        // that such instances exist: one leaf on the initial state, whether one rule or both are
+        // undefined there, ends `Indeterminate` for the missing solver, naming the first rule,
+        // never `Trivial`.
+        let (undecided, explored_leaves): (Vec<_>, Vec<_>) = explored
             .leaves
             .iter()
-            .partition(|leaf| matches!(leaf.halt_reason, HaltReason::Trivial { .. }));
-        assert_eq!(undefined.len(), 1, "{explored:#?}");
-        for leaf in undefined {
+            .partition(|leaf| matches!(leaf.halt_reason, HaltReason::Indeterminate(_)));
+        let rules = undecided
+            .iter()
+            .map(|leaf| match &leaf.halt_reason {
+                HaltReason::Indeterminate(IndeterminateReason::Smt {
+                    rule_id,
+                    error: SmtError::Unavailable,
+                }) => rule_id.as_str(),
+                other => panic!("{other:#?}"),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(rules, ["left"], "{explored:#?}");
+        assert!(
+            !explored
+                .leaves
+                .iter()
+                .any(|leaf| matches!(leaf.halt_reason, HaltReason::Trivial { .. })),
+            "{explored:#?}"
+        );
+        for leaf in undecided {
             assert_eq!(leaf.pattern.term, initial.term);
             assert_eq!(
                 leaf.pattern.constraints,

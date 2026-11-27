@@ -95,6 +95,8 @@ mod tentative_bindings;
 mod term_order;
 #[path = "backend/text_validity.rs"]
 mod text_validity;
+#[path = "backend/undecided_feasibility.rs"]
+mod undecided_feasibility;
 #[path = "backend/unification.rs"]
 mod unification;
 #[path = "backend/unimplemented_partial_hooks.rs"]

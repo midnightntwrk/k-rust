@@ -717,10 +717,8 @@ fn search_claim(
                     solver,
                 ) {
                     Ok(ProofUndefined::Leaves(undefined)) => {
-                        for (undefined, contradicted_total) in undefined {
-                            if let Some(outcome) =
-                                vacuous_outcome(&undefined, options, ProofLeafOutcome::Trivial)
-                            {
+                        for (undefined, outcome, contradicted_total) in undefined {
+                            if let Some(outcome) = undefined_outcome(&undefined, options, outcome) {
                                 record_leaf!(
                                     undefined
                                         .leaf(outcome)
@@ -1279,9 +1277,10 @@ fn search_claim(
                     match decision {
                         Ok(UndefinedDecision::Groups(groups, _)) => {
                             for group in groups {
-                                let (undefined, contradicted_total) = state.undefined_group(group);
+                                let (undefined, outcome, contradicted_total) =
+                                    state.undefined_group(group);
                                 if let Some(outcome) =
-                                    vacuous_outcome(&undefined, options, ProofLeafOutcome::Trivial)
+                                    undefined_outcome(&undefined, options, outcome)
                                 {
                                     record_leaf!(
                                         undefined
@@ -2104,11 +2103,16 @@ impl ProofState {
 
     /// The proof state of one group of a step's undefined step taken from `self`: the
     /// configuration under the group's conditions, one rewrite step below, on the path through
-    /// the remainder simplifications its first part went through, naming that part's rule.
+    /// the remainder simplifications its first part went through, naming that part's rule, with
+    /// its leaf's outcome before the vacuity policy: `Trivial`. A group whose emptiness the
+    /// solver left undecided (an `Indeterminate` halt, `execute::undecided_part_halt`) is no
+    /// undefined step: whether its instances exist is not known, so its leaf is that state, not
+    /// stepped, ending `Indeterminate` with the halt's reason, never `Trivial` and never read by
+    /// the vacuity policy.
     fn undefined_group(
         &self,
         group: UndefinedGroup,
-    ) -> (ProofState, Option<Box<ContradictedTotal>>) {
+    ) -> (ProofState, ProofLeafOutcome, Option<Box<ContradictedTotal>>) {
         let mut undefined = ProofState {
             producer: None,
             origin: StateOrigin::Successor,
@@ -2127,6 +2131,12 @@ impl ProofState {
                         unique_id,
                     }),
             );
+        }
+        if let HaltReason::Indeterminate(reason) = group.halt {
+            undefined.pattern = group.pattern;
+            let outcome =
+                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(reason));
+            return (undefined, outcome, None);
         }
         let (rule_id, label, contradicted_total) = match group.halt {
             HaltReason::Trivial {
@@ -2159,7 +2169,7 @@ impl ProofState {
             label,
             unique_id: rule_id.unwrap_or_else(|| "trivial".into()),
         });
-        (undefined, contradicted_total)
+        (undefined, ProofLeafOutcome::Trivial, contradicted_total)
     }
 }
 
@@ -3000,8 +3010,9 @@ fn is_proven(leaf: &ProofLeaf) -> bool {
 
 /// What a proof state that denotes no state comes to ([`proof_undefined_step`]).
 enum ProofUndefined {
-    /// The undefined step of the step that produced it: its `Trivial` states.
-    Leaves(Vec<(ProofState, Option<Box<ContradictedTotal>>)>),
+    /// The undefined step of the step that produced it: its states, each with its leaf's outcome
+    /// before the vacuity policy ([`ProofState::undefined_group`]).
+    Leaves(Vec<(ProofState, ProofLeafOutcome, Option<Box<ContradictedTotal>>)>),
     /// No instance is left undefined: another candidate or the remainder takes every instance,
     /// or an earlier decision of the step already reported its instances.
     Covered,
@@ -3126,6 +3137,21 @@ fn state_is_bottom(state: &ProofState, solver: &dyn SmtSolver) -> Stoppable<bool
 ///   means the other side took every configuration. No path ends here and there is nothing for
 ///   the vacuity policy to reject, whatever `allow_vacuous` says: the part is no leaf.
 #[deny(clippy::wildcard_enum_match_arm)]
+/// The leaf outcome of `state`, a group of an undefined step ([`ProofState::undefined_group`])
+/// whose outcome before the vacuity policy is `outcome`: the policy grades a `Trivial` one
+/// ([`vacuous_outcome`]); an undecided one is its leaf as it is, since whether its instances
+/// exist is not known.
+fn undefined_outcome(
+    state: &ProofState,
+    options: ProofOptions,
+    outcome: ProofLeafOutcome,
+) -> Option<ProofLeafOutcome> {
+    match outcome {
+        ProofLeafOutcome::Trivial => vacuous_outcome(state, options, outcome),
+        undecided => Some(undecided),
+    }
+}
+
 fn vacuous_outcome(
     state: &ProofState,
     options: ProofOptions,
@@ -8666,14 +8692,31 @@ mod tests {
         .expect("the claim should execute");
 
         // `partial(b())` is an unevaluated function application: the leaf may be empty. The
-        // step carries its definedness, so the instances where it is undefined are a `Trivial`
-        // leaf of their own. Both are reported, at one depth with one status, the `Stuck` leaf
-        // first by outcome ([`LeafKey`]).
+        // step carries its definedness, so the instances where it is undefined are a leaf of
+        // their own. Without a solver nothing shows that they exist, so that leaf is the state
+        // the step was taken from, `Indeterminate` for the missing solver and naming the rule,
+        // never `Trivial`. Both are reported.
         assert_eq!(result.status, ProofStatus::Failed, "{result:#?}");
-        let [leaf, undefined] = result.leaves.as_slice() else {
+        let [first, second] = result.leaves.as_slice() else {
             panic!("expected two leaves, found {:?}", result.leaves);
         };
-        assert_eq!(undefined.outcome, ProofLeafOutcome::Trivial);
+        let (leaf, undefined) = if first.outcome == ProofLeafOutcome::Stuck {
+            (first, second)
+        } else {
+            (second, first)
+        };
+        assert!(
+            matches!(
+                &undefined.outcome,
+                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(
+                    IndeterminateReason::Smt {
+                        rule_id,
+                        error: SmtError::Unavailable,
+                    }
+                )) if rule_id == "step"
+            ),
+            "{undefined:#?}"
+        );
         assert_eq!(leaf.outcome, ProofLeafOutcome::Stuck);
         assert_eq!(
             leaf.pattern.term,

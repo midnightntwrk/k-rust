@@ -1474,7 +1474,9 @@ fn a_bool_fact_of_a_disequality_is_read_in_either_operand_order() {
 /// The step of `a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality`,
 /// without a solver: under the path condition `X =/=Int Y`, or `notBool(X ==Int Y)`, the rule
 /// steps to its one successor in both modes, with no trivial leaf and no reading, and with no
-/// path condition it keeps the trivial leaf beside the successor. The run simplifies the start's
+/// path condition the instances where the items are equal are left undecided beside the
+/// successor: without a solver nothing shows that they exist, so their leaf ends `Indeterminate`
+/// for the missing solver, never a trivial leaf. The run simplifies the start's
 /// constraints before the step, which states the fact as `\not(X = Y)` there, so the step reads
 /// the disequality the fact states whichever way it is written.
 #[test]
@@ -1521,16 +1523,20 @@ fn a_member_or_listing_of_two_symbolic_items_steps_under_their_disequality_witho
             let mut halts = free
                 .leaves
                 .iter()
-                .map(|leaf| match leaf.halt_reason {
+                .map(|leaf| match &leaf.halt_reason {
                     HaltReason::Trivial { .. } => "trivial",
                     HaltReason::Stuck => "stuck",
+                    HaltReason::Indeterminate(IndeterminateReason::Smt {
+                        error: k_rust_backend::smt::SmtError::Unavailable,
+                        ..
+                    }) => "undecided without a solver",
                     _ => "other",
                 })
                 .collect::<Vec<_>>();
             halts.sort_unstable();
             assert_eq!(
                 halts,
-                ["stuck", "trivial"],
+                ["stuck", "undecided without a solver"],
                 "{wrap} {mode:?}: {:#?}",
                 summary(&free)
             );
