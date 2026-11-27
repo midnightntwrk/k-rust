@@ -96,6 +96,10 @@
 #     open point: the run takes it there and does not fork on it; a point no hypothesis names
 #     forks as in the strict run, and no hypothesis gives the strict answer (kore.k section 14;
 #     README.md, "The interface", (a), (b) and (d); DD-S1)
+#   request: a request a valid text cannot answer is refused, naming the entry that rules it: a
+#     $MODULE no module of the text has is refused by kk:t462-requested-module-absent, where no
+#     construct ticket stands beside it (../SCHEMA.md 2.3, `refused`, widened by k-rust-a8's MAINMOD
+#     ruling (a), 2026-11-27; README.md, "The theory of $MODULE"; INTEG-E)
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -771,3 +775,13 @@ misunderstanding = "a sort is Int's domain by its name: a sort named SortInt is 
   file = "kore.k"
   find = '''rule domainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => hookIs(At, N, D)'''
   replace = '''rule domainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => hookIs(At, N, D) orBool (D ==String "INT.Int" andBool N ==K #token("SortInt", "KoreId"))'''
+
+# --- a request a valid text cannot answer (MAINMOD, INTEG-E) --------------------------------------
+
+[[mutation]]
+id = "t462-module-absent-unsupported"
+misunderstanding = "a $MODULE no module of a valid text has is a construct not read: the verdict answers the reader's interim ticket unsupported(\"KK-WAVE0-L2\") there, as before INTEG-E (against kk:t462-requested-module-absent, settled: such a request has no answer, and its ruled end is refused naming t462, ../SCHEMA.md 2.3 `refused` as widened by k-rust-a8's MAINMOD ruling (a), 2026-11-27). native/controls/c82-mainmod-t462-module-absent kills it: its stated end is refused(\"kk:t462-requested-module-absent\"), unwaived since INTEG-E (that kore.k answers it is not yet confirmed by a run)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''<answer> _ => refused(requestedModuleAbsent()) </answer>'''
+  replace = '''<answer> _ => unsupported(T) </answer>'''
