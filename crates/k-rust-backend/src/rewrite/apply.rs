@@ -2927,15 +2927,16 @@ mod tests {
         let source = r#"[]
             module MAIN
                 sort SortS{} [hasDomainValues{}()]
-                symbol wrap{}(SortS{}) : SortS{}
-                    [function{}(), total{}(), injective{}(), no-evaluators{}()]
-                axiom{} \rewrites{SortS{}}(
-                    \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                    \and{SortS{}}(\dv{SortS{}}("discarded"), \bottom{SortS{}}())
+                sort SortC{} []
+                symbol wrap{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                    \and{SortC{}}(done{}(\dv{SortS{}}("discarded")), \bottom{SortC{}}())
                 ) [label{}("trivial")]
-                axiom{} \rewrites{SortS{}}(
-                    \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                    \dv{SortS{}}("survivor")
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                    done{}(\dv{SortS{}}("survivor"))
                 ) [label{}("survivor")]
             endmodule []"#;
         let definition = BackendDefinition::internalize(

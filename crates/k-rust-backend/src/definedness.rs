@@ -2673,7 +2673,7 @@ mod tests {
     /// The definedness walk keeps its pending subterms on the heap, so it finds the obligations
     /// of a term of any height on a small stack: here chains of 20,000 applications on a
     /// 256 KiB thread, where a recursion per level overflowed in every build. `partial` emits
-    /// its ceil at every level, in pre-order; `wrap` is total, so its chain is `ceil_free`, which
+    /// its ceil at every level, in pre-order; `link` is total, so its chain is `ceil_free`, which
     /// `ceil_term` skips (in debug builds after `check_ceil_free` walked it) and the walk without
     /// the shortcut walks to the end. The chains are built and dropped on a larger thread, since
     /// dropping a term recurses over it.
@@ -2707,7 +2707,7 @@ mod tests {
                     })
                 };
                 let partial = chain("partial");
-                let wrap = chain("wrap");
+                let wrap = chain("link");
                 assert!(!partial.attributes().ceil_free());
                 assert!(wrap.attributes().ceil_free());
                 let mut expected = Vec::with_capacity(LEVELS);
@@ -2751,10 +2751,10 @@ mod tests {
         let definition = definition("");
         let wrap = |term: Term| {
             definition
-                .internalize_term(&parse_pattern("wrap{}(X:SortS{})").unwrap(), &[])
+                .internalize_term(&parse_pattern("link{}(X:SortS{})").unwrap(), &[])
                 .map(|application| {
                     let TermKind::Application { symbol, .. } = application.kind() else {
-                        panic!("wrap should be an application");
+                        panic!("link should be an application");
                     };
                     Term::application(symbol.clone(), Vec::new(), vec![term])
                 })
@@ -2777,12 +2777,15 @@ mod tests {
         let source = r#"[]
             module MAIN
                 sort SortS{} [hasDomainValues{}()]
-                symbol wrap{}(SortS{}) : SortS{}
+                sort SortC{} []
+                symbol wrap{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+                symbol done{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+                symbol link{}(SortS{}) : SortS{}
                     [function{}(), total{}(), injective{}(), no-evaluators{}()]
                 symbol partial{}(SortS{}) : SortS{} [function{}()]
-                axiom{} \rewrites{SortS{}}(
-                    \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
-                    partial{}(X:SortS{})
+                axiom{} \rewrites{SortC{}}(
+                    \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
+                    done{}(partial{}(X:SortS{}))
                 ) [label{}("uses-partial")]
                 $EXTRA
             endmodule []"#
@@ -3619,7 +3622,12 @@ mod tests {
         };
         assert_eq!(
             applied.pattern.term,
-            Term::raw_domain_value(Sort::simple("SortS"), "value")
+            definition
+                .internalize_term(
+                    &parse_pattern(r#"done{}(\dv{SortS{}}("value"))"#).unwrap(),
+                    &[]
+                )
+                .unwrap()
         );
     }
 
