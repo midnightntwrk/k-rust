@@ -435,7 +435,16 @@ fn float_letter_case_and_substitution_values_computed_at_run_time_are_marked() {
         "mixed(0.1f)",
         &[mark("FLOAT.add", "float-destination")],
     );
-    assert_marked(VALUES, "nan(0.0)", &[mark("FLOAT.sign", "nan-sign")]);
+    // `0.0 /Float 0.0` is t143 float-zero-divisor: rest, marked (outside-domain) where the run
+    // computes the NaN, before `signFloat` of that NaN is marked.
+    assert_marked(
+        VALUES,
+        "nan(0.0)",
+        &[
+            mark("FLOAT.div", "outside-domain"),
+            mark("FLOAT.sign", "nan-sign"),
+        ],
+    );
     assert_marked(
         VALUES,
         "b2s(255)",
@@ -447,6 +456,60 @@ fn float_letter_case_and_substitution_values_computed_at_run_time_are_marked() {
         VALUES,
         "sub(lam(y, app(x, y)), 1, x)",
         &[mark("SUBSTITUTION.substOne", "fresh-name")],
+    );
+}
+
+/// A mark names its registry row on the wire (`registry_rows::chosen_row`): each leaf's
+/// `implementation-chosen-value` diagnostic and each entry of the result's list carry `row`
+/// beside `hook` and `class`. The contrast, a run that reads no open value, carries no mark and
+/// so no row.
+#[test]
+fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
+    let rows = |entries: Vec<&Value>| {
+        entries
+            .into_iter()
+            .map(|entry| entry["row"].clone())
+            .collect::<Vec<_>>()
+    };
+    for (program, row) in [
+        ("b2s(255)", "letter-case"),
+        ("mixed(0.1f)", "float-destination"),
+    ] {
+        let (kore, initial) = compile(VALUES, program);
+        let result = execute(&kore, &initial, ResultModalityOutput::PathSet);
+        let leaf_marks = leaves(&result)
+            .iter()
+            .flat_map(|leaf| leaf["diagnostics"].as_array().into_iter().flatten())
+            .filter(|diagnostic| diagnostic["kind"] == "implementation-chosen-value")
+            .collect::<Vec<_>>();
+        assert!(!leaf_marks.is_empty(), "{program}: {result:#}");
+        assert!(
+            rows(leaf_marks).iter().all(|found| *found == row),
+            "{program}: {result:#}"
+        );
+        let listed = result["implementationChosenValues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>();
+        assert_eq!(rows(listed), [row], "{program}: {result:#}");
+    }
+    let (kore, initial) = compile(VALUES, "b2s(9)");
+    let unmarked = execute(&kore, &initial, ResultModalityOutput::PathSet);
+    assert!(!leaves(&unmarked).is_empty(), "{unmarked:#}");
+    for leaf in leaves(&unmarked) {
+        assert!(
+            leaf["diagnostics"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .all(|diagnostic| diagnostic.get("row").is_none()),
+            "{unmarked:#}"
+        );
+    }
+    assert!(
+        unmarked.get("implementationChosenValues").is_none(),
+        "{unmarked:#}"
     );
 }
 

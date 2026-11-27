@@ -1533,6 +1533,7 @@ fn dirty_reach(clean: bool) -> crate::exec::AnyStateRun {
             k_rust::backend::BackendDiagnosticOutput::ImplementationChosenValue {
                 hook: "STRING.base2string".to_owned(),
                 class: "letter-case".to_owned(),
+                row: None,
             },
         ],
         ..reach

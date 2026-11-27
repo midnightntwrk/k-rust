@@ -3,7 +3,7 @@
 //   bun  native/tools/expect.ts --binding BINDING --definition DIR [--check]
 //   node native/tools/expect.ts --binding BINDING --definition DIR [--check]
 //   bun  native/tools/expect.ts --binding BINDING --definition DIR --canonical
-//   bun  native/tools/expect.ts --self-test
+//   bun  native/tools/expect.ts --self-test [--binding BINDING --definition DIR]
 //
 // BINDING is the napi binding's entry, crates/k-rust-napi/dist/index.js of a checkout that holds
 // the built binding. DIR is `krust kcompile native/kore.k --main-module KORE-NATIVE
@@ -53,6 +53,31 @@
 // what kore.k reaches today in the program's expectation waiver (`[[waiver]] check = "expectation"`,
 // its `reaches`), with the work that closes it as its `ticket`.
 //
+// DEFAULT_MODE_DOCUMENT (a8's ruling (D), 2: kore.k's no-hypothesis run answers each decided
+// point's default, ruling (A)): an entry with a `[default]` (or `[[default]]`) and a
+// `[ruling.kore.default_end]` has the end of its no-hypothesis document, `kore-k.toml` with
+// readings{}(), taken from default_end (its one end key; `readings` names the defaults it is under
+// and is not a hypothesis passed). An entry without a default keeps its strict `[ruling.kore].end`,
+// whatever default_end it states for the defaults of the entries it rests on. A default_end beside
+// an end that is not `open` is refused (../SCHEMA.md 2.3, "The default-mode end"). The strict end
+// stays the text column, compared by tools/check.py, not by kink. Documents of blocks with readings
+// are unchanged.
+// DEFAULT_END_RESTATES (a8's ruling (D), 1): default_end is a checked restatement, not a second
+// decision. At an entry with a default, where default_end is stated under exactly one reading, of
+// the entry's own default (its `reading`, or the pick of its `policy` that `readings` names), it must
+// equal that reading's end. The comparand is the reading's structured end, `[reading.end]` (a
+// `[[reading]]`'s `end`, in the form of `[ruling.kore].end`): a field PROPOSED with this check and
+// not yet in ../SCHEMA.md, so that no catalogue entry carries it yet. A reading without it, or a
+// default_end under several readings, is named on stdout as `unchecked` and fails nothing; a
+// disagreement is named as `mismatch` with the entry, the default and both ends, and fails `--check`
+// (and makes a write write nothing). Ends are compared by meaning through the binding (ENDS_AGREE).
+// ENDS_AGREE: two ends agree where they have one key and, for `open`, one set of ids; for `nomodel`,
+// `refused` and `unsupported`, one id or ticket; for `finals`, lists of one length matched one to one,
+// each pattern taken to k-rust-kore's canonical form (`KoreDefinition.orderCollections`, keyed on the
+// text's hook attributes), read at KorePattern by kore.k's grammar, and compared as terms by the
+// binding (`kastFirstDifference`), the comparison kink makes of an answer; the order of the list
+// does not count.
+//
 // An `open` end is one id or a list of ids, a set (../SCHEMA.md 2.3); either is written as
 // kore.k's `open(S)`, S the ground K Set of the ids as Strings, each once, in code-unit order. A
 // `nomodel` end is written `nomodel("<id>")`.
@@ -79,10 +104,20 @@
 //     refused, and `--check` names a document left beside it as unwritten. Any other end with such
 //     readings, or that end with admissible readings, is refused (exit 2). A hypothesis is never
 //     passed and ignored.
+// At an entry of several points (../SCHEMA.md 2.4, "Several points": its default is [[default]], or
+// a [[reading]] of it has points), a row's point is entry + "/" + p, p one of the reading's points,
+// and its id "kk:" + entry + "/" + p + "#" + reading (SCHEMA.md 2.4, "Reading ids"); a reading of
+// no point there has no row. Its part of a document's name is entry.p.reading.
 // `--self-test` reads the read-table alone (no binding) and checks those rules, and END_BLOCKS's
 // shape, on fixed cases: an unknown id, a t411 id, an id listed twice, two readings of one point,
 // each reading alone, none; no block, a plain [end], two strict blocks, none strict, one set twice,
-// `readings` outside a block. Exit 0 when every case comes out as stated, 1 otherwise.
+// `readings` outside a block; and rows of an entry of several points (t143's shape, and t143
+// itself) in each id form, with classify over them. It checks DEFAULT_MODE_DOCUMENT and
+// DEFAULT_END_RESTATES on fixture entries (tables as entry.toml parses to); the fixtures that
+// compare finals need the binding, and run only where `--binding` and `--definition` are given
+// (their patterns are typed KORE JSON printed by the binding, read against t410's text). Exit 0
+// when every case comes out as stated, 1
+// otherwise.
 //
 // With --check it writes nothing: it builds every document again and compares it byte for byte
 // with the file, and also names a `kore-k.toml` it would not write. Exit 0 when all agree, 1 when
@@ -170,6 +205,18 @@ const READINGS_SYMBOL = "readings";
 const CANONICAL_FIXED_POINT =
   "every finals pattern an end states is its own canonical form under k-rust-kore's orderCollections, keyed on its text's hook attributes; one that moves is a disagreement, reported, neither side patched";
 
+// The rules of the default-mode end (the head of this file).
+const DEFAULT_MODE_DOCUMENT =
+  "an entry with a [default] has its no-hypothesis document from [ruling.kore.default_end], else from [ruling.kore].end";
+const DEFAULT_END_RESTATES =
+  "default_end restates the end of the reading its default names (a policy's: the pick its readings name), a checked restatement";
+const ENDS_AGREE =
+  "two ends agree by key, by id set, or by finals matched one to one as canonical terms through the binding";
+// The comparand of DEFAULT_END_RESTATES: a [[reading]]'s structured end (PROPOSED, not in ../SCHEMA.md).
+const READING_END = "end";
+// The text DEFAULT_END_RESTATES's finals fixtures are read against, relative to the corpus root.
+const FIXTURE_TEXT = "texts/t410-two-priority-attributes/t410-two-priority-attributes.kore";
+
 // A term: an application of symbols to terms, a variable, or a domain value. Any other node is a
 // connective, and a finals pattern holding one carries a condition.
 function isTerm(p: KorePattern): boolean {
@@ -198,6 +245,104 @@ interface Program {
   end: End;
   readings: string[];  // the hypotheses, admitted, in code-unit order; [] for the strict run
   argument?: string;   // a control's, CONTROLS_ARGUE_THEIR_END
+  defaultMode?: boolean; // an entry's end taken from default_end (DEFAULT_MODE_DOCUMENT)
+}
+
+// ---------------------------------------------------------------- the default-mode end
+
+// The entry's default tables: its [default], or each table of its [[default]]; empty where none.
+function defaultsOf(entry: Record<string, unknown>): Record<string, unknown>[] {
+  const d = entry.default;
+  if (Array.isArray(d)) return d.filter((t) => typeof t === "object" && t !== null) as Record<string, unknown>[];
+  if (typeof d === "object" && d !== null) return [d as Record<string, unknown>];
+  return [];
+}
+
+// default_end split into its one end key and its readings table (../SCHEMA.md 2.3).
+function defaultEndOf(value: unknown, where: string): { end: End; readings: Record<string, string> } {
+  const t = { ...table(value, where) };
+  const readings = t.readings;
+  delete t.readings;
+  if (typeof readings !== "object" || readings === null || Array.isArray(readings)
+    || Object.keys(readings).length === 0 || !Object.values(readings).every((r) => typeof r === "string")) {
+    throw new Refusal(`${where}.readings: not a non-empty table of parameter = reading`);
+  }
+  return { end: endOf(t, where), readings: readings as Record<string, string> };
+}
+
+// DEFAULT_MODE_DOCUMENT: the end of an entry's no-hypothesis document, and whether it is default_end.
+// `where` names the entry's file.
+function noHypothesisEnd(entry: Record<string, unknown>, where: string): { end: End; defaultMode: boolean } {
+  const kore = table(table(entry.ruling ?? {}, `${where} ruling`).kore, `${where} ruling.kore`);
+  const strict = endOf(kore.end, `${where} ruling.kore.end`);
+  if (kore.default_end === undefined) return { end: strict, defaultMode: false };
+  const stated = defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
+  if (strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
+  if (defaultsOf(entry).length === 0) return { end: strict, defaultMode: false };
+  return { end: stated.end, defaultMode: true };
+}
+
+// ENDS_AGREE. `canonicalTerm` reads a finals pattern as its canonical term; it is called only where
+// both ends are finals.
+function endsAgree(a: End, b: End, canonicalTerm: (pattern: string, where: string) => Kast, kastDiff: (x: Kast, y: Kast) => unknown, where: string): boolean {
+  const key = (e: End): string => Object.keys(e).filter((k) => (e as Record<string, unknown>)[k] !== undefined)[0];
+  if (key(a) !== key(b)) return false;
+  if (a.open !== undefined) return JSON.stringify(a.open) === JSON.stringify(b.open);
+  if (a.finals === undefined) return JSON.stringify(a) === JSON.stringify(b);
+  const left = a.finals.map((p, i) => canonicalTerm(p, `${where} left finals[${i}]`));
+  const right = (b.finals as string[]).map((p, i) => canonicalTerm(p, `${where} right finals[${i}]`));
+  if (left.length !== right.length) return false;
+  const used = new Set<number>();
+  return left.every((l) => {
+    const j = right.findIndex((r, k) => !used.has(k) && kastDiff(l, r) === null);
+    if (j < 0) return false;
+    used.add(j);
+    return true;
+  });
+}
+
+// One entry's outcome under DEFAULT_END_RESTATES: none (no default, or no default_end), unchecked
+// (with why), agrees, or a mismatch (with the default and both ends).
+type Restatement =
+  | { kind: "none" }
+  | { kind: "unchecked"; why: string }
+  | { kind: "agrees"; reading: string }
+  | { kind: "mismatch"; parameter: string; reading: string; defaultEnd: End; readingEnd: End };
+
+function restatement(entry: Record<string, unknown>, where: string, agree: (a: End, b: End, where: string) => boolean): Restatement {
+  const own = defaultsOf(entry);
+  const kore = table(table(entry.ruling ?? {}, `${where} ruling`).kore ?? {}, `${where} ruling.kore`);
+  if (own.length === 0 || kore.default_end === undefined) return { kind: "none" };
+  const stated = defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
+  const parameters = Object.keys(stated.readings).sort();
+  const mine = new Map(own.map((d) => [d.parameter as string, d]));
+  if (parameters.length !== 1 || !mine.has(parameters[0])) {
+    return { kind: "unchecked", why: `default_end is stated under ${parameters.length} readings (${parameters.join(", ")}); a reading's end restates one, of the entry's own default` };
+  }
+  const parameter = parameters[0];
+  const reading = stated.readings[parameter];
+  const d = mine.get(parameter) as Record<string, unknown>;
+  const allowed = typeof d.reading === "string" ? [d.reading] : Array.isArray(d.picks) ? d.picks : [];
+  if (!allowed.includes(reading)) throw new Refusal(`${where} ruling.kore.default_end.readings: ${parameter} = ${reading}, which is not the default's reading or a pick`);
+  const readings = Array.isArray(entry.reading) ? entry.reading as Record<string, unknown>[] : [];
+  const r = readings.find((x) => x?.name === reading);
+  if (r === undefined) throw new Refusal(`${where}: no [[reading]] named ${reading}`);
+  if (r[READING_END] === undefined) {
+    return { kind: "unchecked", why: `the reading ${reading} states no structured end (the proposed [reading.${READING_END}], in the form of [ruling.kore].end)` };
+  }
+  const readingEnd = endOf(r[READING_END], `${where} reading ${reading}.${READING_END}`);
+  return agree(stated.end, readingEnd, `${where} default_end against ${reading}`)
+    ? { kind: "agrees", reading }
+    : { kind: "mismatch", parameter, reading, defaultEnd: stated.end, readingEnd };
+}
+
+// The text an entry's finals are read against for canonical forms: its one .kore file, else a
+// case's kore.txt; undefined where it has neither.
+function entryText(entry: Record<string, unknown>, dir: string): string | undefined {
+  const files = (typeof entry.text === "object" && entry.text !== null ? (entry.text as Record<string, unknown>).files : undefined);
+  const kore = Array.isArray(files) ? files.filter((f) => typeof f === "string" && f.endsWith(".kore")) : [];
+  if (kore.length === 1) return path.join(dir, kore[0] as string);
+  return fs.existsSync(path.join(corpusRoot, dir, "kore.txt")) ? path.join(dir, "kore.txt") : undefined;
 }
 
 class Refusal extends Error {}
@@ -206,7 +351,7 @@ const corpusRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 
 function usage(message: string): never {
   process.stderr.write(`expect.ts: ${message}\n`);
-  process.stderr.write("usage: expect.ts --binding BINDING --definition DIR [--check | --canonical] | expect.ts --self-test\n");
+  process.stderr.write("usage: expect.ts --binding BINDING --definition DIR [--check | --canonical] | expect.ts --self-test [--binding BINDING --definition DIR]\n");
   process.exit(2);
 }
 
@@ -259,12 +404,47 @@ function sortedDirs(dir: string): string[] {
 // ---------------------------------------------------------------- the hypotheses
 
 // One row of the read-table: the hypothesis id, the open point it is of, and its entry and reading,
-// each a whole name.
+// each a whole name; at an entry of several points (../SCHEMA.md 2.4, "Several points"), also
+// `at`, the entry's name of the point, one of the reading's `points`, the point being entry/at.
 interface Hypothesis {
   id: string;
   point: string;
   entry: string;
   reading: string;
+  at?: string;
+}
+
+// Whether an entry (its entry.toml, parsed) is of several open points (../SCHEMA.md 2.4, "Several
+// points"): its default is [[default]], or a [[reading]] of it has points.
+function severalPoints(e: Record<string, unknown>): boolean {
+  const readings = Array.isArray(e.reading) ? (e.reading as Record<string, unknown>[]) : [];
+  return Array.isArray(e.default) || readings.some((r) => r !== null && typeof r === "object" && "points" in r);
+}
+
+// One row of the read-table checked against its entry `e` (its entry.toml, parsed). The reading is
+// one of the entry's [[reading]] names. At an entry of one point the id is "kk:" + entry + "#" +
+// reading. At an entry of several the point is entry + "/" + p for a p of the reading's points, and
+// the id is "kk:" + entry + "/" + p + "#" + reading (../SCHEMA.md 2.4, "Reading ids"): both composed
+// from the row's fields and the entry's points, never cut out of an id; a reading there with no
+// points is of no point yet, and has no row.
+function hypothesisOf(row: Record<string, string>, e: Record<string, unknown>, where: string): Hypothesis {
+  const { id, entry, reading, point } = row;
+  if (e.id !== entry) throw new Refusal(`${where}: texts/${entry}/entry.toml has another id`);
+  const readings = Array.isArray(e.reading) ? (e.reading as Record<string, unknown>[]) : [];
+  const r = readings.find((x) => x?.name === reading);
+  if (r === undefined) throw new Refusal(`${where}: ${reading} is no [[reading]] name of texts/${entry}`);
+  if (!severalPoints(e)) {
+    if (id !== `kk:${entry}#${reading}`) throw new Refusal(`${where}: id is not "kk:" + entry + "#" + reading`);
+    return { id, point, entry, reading };
+  }
+  const points = Array.isArray(r.points) ? (r.points as unknown[]).filter((p): p is string => typeof p === "string") : [];
+  if (points.length === 0) throw new Refusal(`${where}: ${reading} is a reading of no point of texts/${entry}, an entry of several points, so it has no row`);
+  const at = points.find((p) => point === `${entry}/${p}`);
+  if (at === undefined) {
+    throw new Refusal(`${where}: point is not entry + "/" + one of ${reading}'s points (${points.join(", ")}), texts/${entry} being an entry of several points`);
+  }
+  if (id !== `kk:${entry}/${at}#${reading}`) throw new Refusal(`${where}: id is not "kk:" + entry + "/" + ${at} + "#" + reading`);
+  return { id, point, entry, reading, at };
 }
 
 // The read-table, its rows checked against their catalogue entries.
@@ -286,16 +466,11 @@ function readingsTable(): Map<string, Hypothesis> {
     for (const k of ["id", "entry", "reading", "point"]) {
       if (typeof row[k] !== "string" || row[k] === "") throw new Refusal(`${where}.${k}: not a non-empty string`);
     }
-    const { id, entry, reading, point } = row as Record<string, string>;
-    if (id !== `kk:${entry}#${reading}`) throw new Refusal(`${where}: id is not "kk:" + entry + "#" + reading`);
+    const { id, entry } = row as Record<string, string>;
     if (out.has(id)) throw new Refusal(`${where}: ${id} listed twice`);
     const entryFile = path.join(corpusRoot, "texts", entry, "entry.toml");
     if (!fs.existsSync(entryFile)) throw new Refusal(`${where}: no catalogue entry texts/${entry}`);
-    const e = readToml(entryFile);
-    if (e.id !== entry) throw new Refusal(`${where}: texts/${entry}/entry.toml has another id`);
-    const names = Array.isArray(e.reading) ? (e.reading as Record<string, unknown>[]).map((r) => r?.name) : [];
-    if (!names.includes(reading)) throw new Refusal(`${where}: ${reading} is no [[reading]] name of texts/${entry}`);
-    out.set(id, { id, point, entry, reading });
+    out.set(id, hypothesisOf(row as Record<string, string>, readToml(entryFile), where));
   });
   return out;
 }
@@ -312,6 +487,13 @@ function readingIds(value: unknown, where: string): string[] {
   return ids;
 }
 
+// A hypothesis's part of a document's name (README.md (b), "Documents"), from the row's fields:
+// entry.reading at an entry of one point, entry.at.reading at an entry of several, where one reading
+// (rest) is of several points and its rows would otherwise give one name.
+function documentPart(r: Hypothesis): string {
+  return r.at === undefined ? `${r.entry}.${r.reading}` : `${r.entry}.${r.at}.${r.reading}`;
+}
+
 function classify(tableOf: Map<string, Hypothesis>, value: unknown, where: string): Readings {
   const ids = readingIds(value, where);
   const points = new Map<string, string>();
@@ -325,7 +507,7 @@ function classify(tableOf: Map<string, Hypothesis>, value: unknown, where: strin
   const sorted = [...ids].sort();
   const document = sorted.length === 0
     ? STRICT_DOCUMENT
-    : `kore-k.${sorted.map((id) => { const r = tableOf.get(id) as Hypothesis; return `${r.entry}.${r.reading}`; }).join("+")}.toml`;
+    : `kore-k.${sorted.map((id) => documentPart(tableOf.get(id) as Hypothesis)).join("+")}.toml`;
   return { readings: sorted, document };
 }
 
@@ -426,13 +608,13 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     }
     const modules = binding.KoreDefinition.parse(read(path.join(id, files[0]))).moduleNames();
     if (modules.length !== 1) throw new Refusal(`${id}/${files[0]}: ${modules.length} modules; the module is the text's one module`);
-    const where = `${id}/entry.toml ruling.kore.end`;
-    const parsed = endOf(end, where);
+    const { end: parsed, defaultMode } = noHypothesisEnd(entry, `${id}/entry.toml`);
+    const where = `${id}/entry.toml ruling.kore.${defaultMode ? "default_end" : "end"}`;
     if (conditioned(binding, parsed, where)) {
       waiting.set(id, CONDITIONED_END_WAITS);
       continue;
     }
-    out.push({ id, document: STRICT_DOCUMENT, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: parsed, readings: [] });
+    out.push({ id, document: STRICT_DOCUMENT, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: parsed, readings: [], defaultMode });
   }
   for (const name of sortedDirs("malformed")) {
     const id = `malformed/${name}`;
@@ -550,6 +732,7 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     `# A kink case of the native kore.k (native/FLOW.toml): ${p.id}.`,
     `# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.`,
     `# Written by native/tools/expect.ts from ${path.basename(p.source)}; do not edit it by hand.`,
+    ...(p.defaultMode ? [`# Its end is [ruling.kore.default_end]: the entry has a [default] (expect.ts's rule DEFAULT_MODE_DOCUMENT).`] : []),
     ...argument,
     ``,
     `[inputs]`,
@@ -612,11 +795,165 @@ function canonicalCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefi
   return moved + unordered;
 }
 
+// ---------------------------------------------------------------- DEFAULT_END_RESTATES
+
+// The reader of ENDS_AGREE's finals: a pattern's canonical form under the text `textFile`, read at
+// KorePattern by kore.k's grammar.
+function canonicalReader(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, textFile: string | undefined): (pattern: string, where: string) => Kast {
+  let def: ReturnType<Binding["KoreDefinition"]["parse"]> | undefined;
+  return (pattern, where) => {
+    if (textFile === undefined) throw new Refusal(`${where}: no text to read a finals pattern against`);
+    def ??= binding.KoreDefinition.parse(read(textFile));
+    try {
+      return kore.parseProgram(def.orderCollections(pattern), { sort: "KorePattern" }).kast;
+    } catch (e) {
+      throw new Refusal(`${where}: no canonical form kore.k's grammar reads: ${e}`);
+    }
+  };
+}
+
+// DEFAULT_END_RESTATES over every text and case entry: each mismatch and each unchecked entry named
+// on stdout; the count of mismatches.
+function restatementCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>): number {
+  let mismatches = 0;
+  let agreed = 0;
+  let unchecked = 0;
+  for (const dir of ["texts", "cases"]) {
+    for (const name of sortedDirs(dir)) {
+      const id = `${dir}/${name}`;
+      const file = path.join(corpusRoot, id, "entry.toml");
+      if (!fs.existsSync(file)) continue;
+      const entry = readToml(file);
+      const reader = canonicalReader(binding, kore, entryText(entry, id));
+      const r = restatement(entry, `${id}/entry.toml`, (a, b, w) => endsAgree(a, b, reader, binding.kastFirstDifference, w));
+      if (r.kind === "unchecked") {
+        unchecked++;
+        process.stdout.write(`unchecked: ${id} (${r.why})\n`);
+      } else if (r.kind === "agrees") {
+        agreed++;
+      } else if (r.kind === "mismatch") {
+        mismatches++;
+        process.stdout.write(`mismatch: ${id}: default ${r.parameter} = ${r.reading}: default_end ${JSON.stringify(r.defaultEnd)}, the reading's end ${JSON.stringify(r.readingEnd)} (${DEFAULT_END_RESTATES})\n`);
+      }
+    }
+  }
+  process.stdout.write(`default_end restatements: ${agreed} agree, ${mismatches} mismatch, ${unchecked} unchecked (${DEFAULT_END_RESTATES})\n`);
+  return mismatches;
+}
+
 // ---------------------------------------------------------------- --self-test
+
+// DEFAULT_MODE_DOCUMENT and DEFAULT_END_RESTATES on fixture entries. The finals fixtures need the
+// binding and kore.k's grammar (`run`); without them they are skipped and named so. The count of
+// failures, and of cases run, are returned.
+function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDefinition"]["open"]> }): { failed: number; cases: number } {
+  const own = "kk:t90-fixture";
+  const other = "kk:t91-fixture";
+  const openOwn = { open: own };
+  const entryOf = (end: unknown, defaultEnd: unknown, def: unknown, readings: Record<string, unknown>[] = []): Record<string, unknown> => {
+    const kore: Record<string, unknown> = { end };
+    if (defaultEnd !== undefined) kore.default_end = defaultEnd;
+    const out: Record<string, unknown> = { id: "t90-fixture", ruling: { status: "unsettled", kore }, reading: readings };
+    if (def !== undefined) out.default = def;
+    return out;
+  };
+  const single = { parameter: "fixture-point", reading: "first", decided_by: "KCore", reason: "r" };
+  const policy = { parameter: "fixture-point", policy: "least-candidate", picks: ["first", "second"], decided_by: "KCore", reason: "r" };
+  const several = [{ ...single, point: "one" }, { parameter: "fixture-other", point: "two", reading: "second", decided_by: "KCore", reason: "r" }];
+  const nomodelEnd = { nomodel: "kk:t92-fixture" };
+  let failed = 0;
+  let cases = 0;
+  const report = (ok: boolean, name: string, got: string, want: string): void => {
+    cases++;
+    if (!ok) failed++;
+    process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}: ${got}${ok ? "" : `, expected ${want}`}\n`);
+  };
+  // DEFAULT_MODE_DOCUMENT: which end the no-hypothesis document takes, or "refused".
+  const modes: [string, Record<string, unknown>, string][] = [
+    ["a [default] and a default_end: default_end", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single), JSON.stringify({ end: nomodelEnd, defaultMode: true })],
+    ["[[default]] and a default_end: default_end", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, several), JSON.stringify({ end: nomodelEnd, defaultMode: true })],
+    ["a policy default and a default_end: default_end", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, policy), JSON.stringify({ end: nomodelEnd, defaultMode: true })],
+    ["a [default] and no default_end: the strict end", entryOf(openOwn, undefined, single), JSON.stringify({ end: { open: [own] }, defaultMode: false })],
+    ["no [default] and a default_end: the strict end", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined), JSON.stringify({ end: { open: [own, other] }, defaultMode: false })],
+    ["no default and no default_end: the strict end", entryOf(nomodelEnd, undefined, undefined), JSON.stringify({ end: nomodelEnd, defaultMode: false })],
+    ["a default_end beside an end that is not open", entryOf(nomodelEnd, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single), "refused"],
+    ["a default_end with no readings", entryOf(openOwn, { ...nomodelEnd }, single), "refused"],
+  ];
+  for (const [name, entry, want] of modes) {
+    let got: string;
+    try {
+      got = JSON.stringify(noHypothesisEnd(entry, name));
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      got = "refused";
+    }
+    report(got === want, `default-mode document: ${name}`, got, want);
+  }
+  // DEFAULT_END_RESTATES without the binding: ends of keys other than finals, and the outcome's kind.
+  const noFinals = (a: End, b: End, w: string): boolean => endsAgree(a, b, () => { throw new Refusal(`${w}: finals read without the binding`); }, () => null, w);
+  const kindOf = (r: Restatement): string => r.kind === "agrees" ? `agrees:${r.reading}` : r.kind === "mismatch" ? `mismatch:${r.reading}` : r.kind;
+  const reading = (name: string, end?: unknown): Record<string, unknown> => end === undefined ? { name } : { name, [READING_END]: end };
+  const restates: [string, Record<string, unknown>, string][] = [
+    ["no default: none", entryOf(openOwn, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined, [reading("first", nomodelEnd)]), "none"],
+    ["no default_end: none", entryOf(openOwn, undefined, single, [reading("first", nomodelEnd)]), "none"],
+    ["the reading's end is default_end's", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", nomodelEnd), reading("second", { refused: "kk:t93-fixture" })]), "agrees:first"],
+    ["the reading's end is another", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { refused: "kk:t93-fixture" }), reading("second", nomodelEnd)]), "mismatch:first"],
+    ["open ends agree as sets", entryOf(openOwn, { open: [other, "kk:t94-fixture"], readings: { "fixture-point": "first" } }, single, [reading("first", { open: ["kk:t94-fixture", other] })]), "agrees:first"],
+    ["a policy: the pick readings names", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, policy, [reading("first", { refused: "kk:t93-fixture" }), reading("second", nomodelEnd)]), "agrees:second"],
+    ["a policy: the pick's end is another", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, policy, [reading("first", nomodelEnd), reading("second", { refused: "kk:t93-fixture" })]), "mismatch:second"],
+    ["a reading with no structured end", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first")]), "unchecked"],
+    ["under two readings", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first", "other-point": "x" } }, single, [reading("first", nomodelEnd)]), "unchecked"],
+    ["under another entry's default only", entryOf(openOwn, { ...nomodelEnd, readings: { "other-point": "x" } }, single, [reading("first", nomodelEnd)]), "unchecked"],
+    ["a reading that is not the default's", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, single, [reading("second", nomodelEnd)]), "refused"],
+  ];
+  for (const [name, entry, want] of restates) {
+    let got: string;
+    try {
+      got = kindOf(restatement(entry, name, noFinals));
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      got = "refused";
+    }
+    report(got === want, `restates: ${name}`, got, want);
+  }
+  // ENDS_AGREE over finals, through the binding: patterns built as typed KORE JSON of t410's
+  // constants and printed by the binding.
+  if (run === undefined) {
+    process.stdout.write(`skipped: the finals fixtures of ${ENDS_AGREE.split(" by ")[0]} (they need --binding and --definition)\n`);
+    return { failed, cases };
+  }
+  const constant = (name: string): string => run.binding.printKore({ format: "KORE", version: 1, term: { tag: "App", name, sorts: [], args: [] } });
+  const [b, c] = ["Lblb", "Lblc"].map(constant);
+  const reader = canonicalReader(run.binding, run.kore, FIXTURE_TEXT);
+  const agree = (x: End, y: End, w: string): boolean => endsAgree(x, y, reader, run.binding.kastFirstDifference, w);
+  const finals: [string, End, End, boolean][] = [
+    ["one final, the same", { finals: [b] }, { finals: [b] }, true],
+    ["one final, another", { finals: [b] }, { finals: [c] }, false],
+    ["two finals in two orders", { finals: [b, c] }, { finals: [c, b] }, true],
+    ["one final against two", { finals: [b] }, { finals: [b, c] }, false],
+    ["one final repeated against two", { finals: [b, b] }, { finals: [b, c] }, false],
+    ["no final against none", { finals: [] }, { finals: [] }, true],
+    ["finals against open", { finals: [b] }, { open: [own] }, false],
+  ];
+  for (const [name, x, y, want] of finals) {
+    const got = agree(x, y, name);
+    report(got === want, `${ENDS_AGREE.split(" by ")[0]}: ${name}`, got ? "agree" : "differ", want ? "agree" : "differ");
+  }
+  const t410Like = (defaultEnd: string[], readingEnd: string[]): Record<string, unknown> =>
+    entryOf(openOwn, { finals: defaultEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { finals: readingEnd }), reading("second", { finals: [c] })]);
+  for (const [name, entry, want] of [
+    ["finals: default_end is the reading's", t410Like([b], [b]), "agrees:first"],
+    ["finals: default_end is another reading's", t410Like([c], [b]), "mismatch:first"],
+  ] as [string, Record<string, unknown>, string][]) {
+    const got = kindOf(restatement(entry, name, agree));
+    report(got === want, `restates: ${name}`, got, want);
+  }
+  return { failed, cases };
+}
 
 // The rules UNKNOWN_HYPOTHESIS and READINGS_INADMISSIBLE on fixed cases, against the read-table.
 // Each case: the ids, and what classify must give: the admitted ids, "inadmissible", or "refused".
-function selfTest(): number {
+function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDefinition"]["open"]> }): number {
   const tableOf = readingsTable();
   const blocks = "kk:t03-applied-rule-blocks#applied-blocks";
   const noBlock = "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block";
@@ -692,8 +1029,82 @@ function selfTest(): number {
     if (!ok) failed++;
     process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}: ${JSON.stringify(got)}${ok ? "" : `, expected ${JSON.stringify(want)}`}\n`);
   }
-  process.stdout.write(`${cases.length + shapes.length + keyCases.length} cases, ${failed} failed\n`);
+  // Reading ids at an entry of several points (../SCHEMA.md 2.4, "Reading ids"): rows checked
+  // against an entry of t143's shape, given here as its parsed entry.toml, and against the
+  // committed t143 itself; then classify over the rows admitted.
+  const E = "t143-float-special-operands";
+  const ALL = ["abs-zero", "abs-infinity", "abs-nan", "neg-zero", "neg-infinity", "neg-nan"];
+  const shaped: Record<string, unknown> = {
+    id: E,
+    default: [{ parameter: "float-abs-zero", point: "abs-zero", reading: "abs-positive-zero" }],
+    reading: [
+      { name: "signed-limits" },
+      { name: "rest", points: ALL },
+      { name: "abs-positive-zero", points: ["abs-zero"] },
+      { name: "keeps-zero", points: ["abs-zero"] },
+      { name: "neg-flip-zero", points: ["neg-zero"] },
+    ],
+  };
+  const oneShaped: Record<string, unknown> = { id: "t03-applied-rule-blocks", reading: [{ name: "applied-blocks" }] };
+  const row = (id: string, entry: string, reading: string, point: string) => ({ id, entry, reading, point });
+  const at = (p: string, r: string) => row(`kk:${E}/${p}#${r}`, E, r, `${E}/${p}`);
+  const committed = readToml(path.join(corpusRoot, "texts", E, "entry.toml"));
+  const rowCases: [string, Record<string, string>, Record<string, unknown>, boolean][] = [
+    ["a reading at its point", at("abs-zero", "abs-positive-zero"), shaped, true],
+    ["rest at abs-zero", at("abs-zero", "rest"), shaped, true],
+    ["rest at neg-nan", at("neg-nan", "rest"), shaped, true],
+    ["rest at abs-zero, the committed t143", at("abs-zero", "rest"), committed, true],
+    ["neg-flip-zero at neg-zero, the committed t143", at("neg-zero", "neg-flip-zero"), committed, true],
+    ["a reading at a point it is not of", at("neg-zero", "abs-positive-zero"), shaped, false],
+    ["a reading of no point", at("abs-zero", "signed-limits"), shaped, false],
+    ["the one-point id at an entry of several", row(`kk:${E}#rest`, E, "rest", `${E}/abs-zero`), shaped, false],
+    ["the one-point id and point at an entry of several", row(`kk:${E}#rest`, E, "rest", E), shaped, false],
+    ["id and point of two points", row(`kk:${E}/abs-zero#rest`, E, "rest", `${E}/neg-zero`), shaped, false],
+    ["the several-point id at an entry of one", row("kk:t03-applied-rule-blocks/p#applied-blocks", "t03-applied-rule-blocks", "applied-blocks", "t03-applied-rule-blocks/p"), oneShaped, false],
+    ["the one-point id at an entry of one", row("kk:t03-applied-rule-blocks#applied-blocks", "t03-applied-rule-blocks", "applied-blocks", "t03-applied-rule-blocks"), oneShaped, true],
+  ];
+  const several = new Map<string, Hypothesis>();
+  for (const [name, r, e, want] of rowCases) {
+    let got = true;
+    try {
+      const h = hypothesisOf(r, e, name);
+      if (e === shaped) several.set(h.id, h);
+    } catch (err) {
+      if (!(err instanceof Refusal)) throw err;
+      got = false;
+    }
+    if (got !== want) failed++;
+    process.stdout.write(`${got === want ? "ok" : "FAIL"}: ${name}: ${got ? "admitted" : "refused"}\n`);
+  }
+  const zero = `kk:${E}/abs-zero#abs-positive-zero`, restZero = `kk:${E}/abs-zero#rest`, restNan = `kk:${E}/neg-nan#rest`;
+  const severalCases: [string, string[], string | "inadmissible"][] = [
+    ["two readings of one point, abs-zero", [zero, restZero], "inadmissible"],
+    ["rest at two points", [restZero, restNan], `kore-k.${E}.abs-zero.rest+${E}.neg-nan.rest.toml`],
+    ["readings of two points", [restNan, zero], `kore-k.${E}.abs-zero.abs-positive-zero+${E}.neg-nan.rest.toml`],
+    ["rest at one point", [restNan], `kore-k.${E}.neg-nan.rest.toml`],
+  ];
+  for (const [name, ids, want] of severalCases) {
+    const r = classify(several, ids, name);
+    const got = "inadmissible" in r ? "inadmissible" : r.document;
+    const ok = got === want;
+    if (!ok) failed++;
+    process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}: ${got}${ok ? "" : `, expected ${want}`}\n`);
+  }
+  const defaults = defaultEndSelfTest(run);
+  failed += defaults.failed;
+  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + defaults.cases;
+  process.stdout.write(`${total} cases, ${failed} failed\n`);
   return failed === 0 ? 0 : 1;
+}
+
+// The binding and kore.k's compiled grammar, checked to be KORE-NATIVE over KORE-NATIVE-SYNTAX.
+function openKore(bindingPath: string, definition: string): { binding: Binding; kore: ReturnType<Binding["RunnableDefinition"]["open"]> } {
+  const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
+  const kore = binding.RunnableDefinition.open(path.resolve(definition));
+  if (kore.mainModule !== "KORE-NATIVE" || kore.syntaxModule !== "KORE-NATIVE-SYNTAX") {
+    usage(`${definition} is ${kore.mainModule} over ${kore.syntaxModule}, not KORE-NATIVE over KORE-NATIVE-SYNTAX`);
+  }
+  return { binding, kore };
 }
 
 function main(): number {
@@ -713,9 +1124,10 @@ function main(): number {
   }
   if (check && canonical) usage("--check and --canonical are two runs");
   if (self) {
-    if (bindingPath !== undefined || definition !== undefined || check || canonical) usage("--self-test takes no other argument");
+    if (check || canonical) usage("--self-test takes no other run");
+    if ((bindingPath === undefined) !== (definition === undefined)) usage("--self-test takes --binding and --definition together, or neither");
     try {
-      return selfTest();
+      return selfTest(bindingPath === undefined || definition === undefined ? undefined : openKore(bindingPath, definition));
     } catch (e) {
       if (e instanceof Refusal) {
         process.stderr.write(`expect.ts: ${e.message}\n`);
@@ -725,12 +1137,9 @@ function main(): number {
     }
   }
   if (bindingPath === undefined || definition === undefined) usage("--binding and --definition are required");
-  const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
-  const kore = binding.RunnableDefinition.open(path.resolve(definition));
-  if (kore.mainModule !== "KORE-NATIVE" || kore.syntaxModule !== "KORE-NATIVE-SYNTAX") {
-    usage(`${definition} is ${kore.mainModule} over ${kore.syntaxModule}, not KORE-NATIVE over KORE-NATIVE-SYNTAX`);
-  }
+  const { binding, kore } = openKore(bindingPath, definition);
   let progs: Program[];
+  let mismatches = 0;
   const docs = new Map<string, string>();
   const waiting = new Map<string, string>();
   const refused = new Map<string, string>();
@@ -743,6 +1152,7 @@ function main(): number {
       if (docs.has(file)) throw new Refusal(`${file}: written twice`);
       docs.set(file, documentOf(binding, kore, p));
     }
+    mismatches = restatementCheck(binding, kore);
   } catch (e) {
     if (e instanceof Refusal) {
       process.stderr.write(`expect.ts: ${e.message}\n`);
@@ -755,11 +1165,15 @@ function main(): number {
   for (const [id, why] of elsewhere) process.stdout.write(`elsewhere: ${id} (${why})\n`);
   const counts = `${waiting.size} waiting, ${refused.size} refused, ${elsewhere.size} elsewhere`;
   if (!check) {
+    if (mismatches > 0) {
+      process.stdout.write(`wrote nothing: ${mismatches} default_end mismatch (${DEFAULT_END_RESTATES})\n`);
+      return 1;
+    }
     for (const [file, text] of docs) fs.writeFileSync(path.join(corpusRoot, file), text);
     process.stdout.write(`wrote ${docs.size} documents, ${counts}\n`);
     return 0;
   }
-  let differ = 0;
+  let differ = mismatches;
   for (const [file, text] of docs) {
     const full = path.join(corpusRoot, file);
     if (!fs.existsSync(full)) {

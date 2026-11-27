@@ -369,8 +369,11 @@ pub const MAX_RULE_PRIORITY: u64 = (1 << 53) - 1;
 /// [`MAX_RULE_PRIORITY`]. `None` for every other string.
 ///
 /// A priority ranks the rules of a group: a rule applies only where no rule of a smaller rank
-/// does. The frontend rejects, at the sentence, every attribute value this function does not
-/// read, so a compiled definition carries only readable ranks.
+/// does. The empty string reads as the default for a `simplification` attribute only: a
+/// `priority` that states no decimal numeral of digits only, the empty string included, is the
+/// registry row priority-not-a-numeral, which the frontend refuses at the sentence before this
+/// function reads it and the backend refuses at load, reading the axiom's attributes itself.
+/// The frontend refuses at the sentence every other value this function does not read.
 pub fn rule_priority(value: &str) -> Option<u64> {
     if value.is_empty() {
         Some(DEFAULT_RULE_PRIORITY)

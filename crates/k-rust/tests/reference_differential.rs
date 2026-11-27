@@ -7472,34 +7472,49 @@ fn execution_comparator_renames_rule_existentials_without_a_search_pattern() {
     fs::remove_dir_all(directory).unwrap();
 }
 
-/// N10: the execution gate refuses an oracle exception whose committed k-rust expectation the
-/// comparator accepts against the recorded reference result, because then the exception excuses
-/// nothing. Both are committed files, so this is checked on every push, not only when the gate runs
-/// the reference. The gate compares them as `executed_kore_matches_the_reference_backend` does
-/// without an initial pattern; here no definition is at hand, so the implication oracle (N15) is
-/// unavailable. A term that pairs with no disjunct of the other side is a difference with or
-/// without it, but two results that pair only through it cannot be told apart here and fail.
-/// Each open-point program's committed reference result is a KORE pattern, and names a parameter
-/// of KCore's registry (`open_point::PARAMETERS`); the gate checks the reference's live result
-/// against it.
+/// The execution cases' two per-program tables of KCore's open points (N53) agree with the
+/// registry krust runs under (`open_point::PARAMETERS`), and at least one program is listed. An
+/// `open-point` row names an undecided parameter, at which a run takes no reading, and one of its
+/// readings, and its committed reference result is a KORE pattern; the gate checks the
+/// reference's live result against it. A `decided-reading` row names a decided parameter and a
+/// reading a default-mode run may take of it, and its optional `reference-reading` is another of
+/// the parameter's readings; the gate requires the readings the run records to be the rows. A
+/// parameter the registry decides moves its programs from the first table to the second, so the
+/// two together are what stays listed.
 #[test]
-fn committed_execution_open_point_references_parse() {
+fn committed_execution_open_point_tables_agree_with_the_registry() {
+    use k_rust::k_rust_backend::open_point::{Choice, Parameter};
     let manifest = include_str!("../../../scripts/reference-differential.toml")
         .parse::<toml::Value>()
         .expect("valid differential TOML");
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let rows = |entry: &toml::Value, table: &str| {
+        entry
+            .get(table)
+            .and_then(toml::Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let parameter = |row: &toml::Value| {
+        let name = row["parameter"].as_str().expect("row parameter");
+        Parameter::named(name)
+            .unwrap_or_else(|| panic!("{name} is no parameter of KCore's registry"))
+    };
     let mut checked = 0;
     for entry in manifest["execution"].as_array().expect("execution cases") {
-        for open in entry
-            .get("open-point")
-            .and_then(toml::Value::as_array)
-            .into_iter()
-            .flatten()
-        {
-            let parameter = open["parameter"].as_str().expect("open point parameter");
+        for open in rows(entry, "open-point") {
+            let parameter = parameter(&open);
+            assert_eq!(
+                parameter.choice,
+                Choice::Undecided,
+                "the open point {} is decided: its programs belong in the decided-reading table",
+                parameter.name
+            );
+            let reading = open["reading"].as_str().expect("open point reading");
             assert!(
-                k_rust::k_rust_backend::open_point::Parameter::named(parameter).is_some(),
-                "{parameter} is no parameter of KCore's registry"
+                parameter.readings.contains(&reading),
+                "{reading} is no reading of {}",
+                parameter.name
             );
             let value = open["reference"].as_str().expect("open point reference");
             let relative = value
@@ -7510,10 +7525,39 @@ fn committed_execution_open_point_references_parse() {
             parse_pattern(&source).unwrap_or_else(|error| panic!("{relative}: {error:?}"));
             checked += 1;
         }
+        for decided in rows(entry, "decided-reading") {
+            let parameter = parameter(&decided);
+            let reading = decided["reading"].as_str().expect("decided reading");
+            assert!(
+                parameter.choice.admits(reading),
+                "a default-mode run does not take the reading {reading} of {} ({:?})",
+                parameter.name,
+                parameter.choice
+            );
+            if let Some(other) = decided.get("reference-reading") {
+                let other = other.as_str().expect("reference reading");
+                assert!(
+                    other != reading && parameter.readings.contains(&other),
+                    "the reference reading {other} is no other reading of {}",
+                    parameter.name
+                );
+            }
+            checked += 1;
+        }
     }
-    assert!(checked > 0, "no execution open point was checked");
+    assert!(
+        checked > 0,
+        "no execution program is listed at an open point or a decided reading"
+    );
 }
 
+/// N10: the execution gate refuses an oracle exception whose committed k-rust expectation the
+/// comparator accepts against the recorded reference result, because then the exception excuses
+/// nothing. Both are committed files, so this is checked on every push, not only when the gate runs
+/// the reference. The gate compares them as `executed_kore_matches_the_reference_backend` does
+/// without an initial pattern; here no definition is at hand, so the implication oracle (N15) is
+/// unavailable. A term that pairs with no disjunct of the other side is a difference with or
+/// without it, but two results that pair only through it cannot be told apart here and fail.
 #[test]
 fn committed_execution_oracle_exceptions_are_not_equivalent() {
     let manifest = include_str!("../../../scripts/reference-differential.toml")

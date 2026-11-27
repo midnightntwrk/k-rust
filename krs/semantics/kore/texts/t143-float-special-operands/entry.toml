@@ -99,70 +99,144 @@ quote = "The `total` attribute indicates that a symbol cannot be equal to matchi
 
 [[reading]]
 name = "signed-limits"
+points = ["zero-result-sign", "zero-divisor", "floor-infinity"]
 statement = "A zero divisor gives the infinity of the quotient's sign, an infinite operand of floorFloat gives itself, and a zero difference of equal finite operands is positive zero."
 answer = "1.0 /Float 0.0 is Infinity, floorFloat(Infinity) is Infinity, 1.0 -Float 1.0 is 0.0."
 consequence = "Each such point has one value, an infinity or a positive zero."
 
 [[reading]]
 name = "nan-and-negative-zero"
+points = ["zero-result-sign", "zero-divisor", "floor-infinity"]
 statement = "A zero divisor and an infinite operand of floorFloat give NaN, and a zero difference of equal finite operands is negative zero."
 answer = "1.0 /Float 0.0 is NaN, floorFloat(Infinity) is NaN, 1.0 -Float 1.0 is -0.0."
 consequence = "Each such point has one value, NaN or a negative zero."
 
 [[reading]]
 name = "rest"
+points = ["abs-zero", "abs-infinity", "abs-nan", "neg-zero", "neg-infinity", "neg-nan", "zero-result-sign", "zero-divisor", "floor-infinity"]
 statement = "The text does not choose: in each interpretation each such point takes some value, or for /Float none, and the text holds of it only what holds under every choice."
 answer = "1.0 /Float 0.0: the value an interpretation gives, or none (/Float is not total); it is not stated to have none, FLOAT writing no #False. floorFloat(Infinity): a value exists (total) and the text does not say which. 1.0 -Float 1.0: a value an interpretation gives, the text naming no sign of a zero result here."
 consequence = "Each such point takes the value an interpretation gives; none of them is the bottom form, since FLOAT writes no #False."
 
 [[reading]]
 name = "abs-positive-zero"
+points = ["abs-zero"]
 statement = "Of absFloat at a zero only: the absolute value of a float is the datum of its format without its sign, so at either zero it is the positive zero of the operand's format. The other points are as their readings take them."
 answer = "absFloat(-0.0) is 0.0 and absFloat(0.0) is 0.0; absFloat(-0.0f) and absFloat(0.0f) are 0.0f."
 consequence = "absFloat has one value at each zero, the positive zero of the operand's format; at binary64 it is the datum 0.0 -Float 0.0 is (1553)."
 
 [[reading]]
 name = "keeps-zero"
+points = ["abs-zero"]
 statement = "Of absFloat at a zero only: the absolute value of a float x is x where x is not below 0, and each zero is not below 0 (-0.0 <Float 0.0 is false, kk:t144-float-comparisons), so absFloat gives back each zero itself. The other points are as their readings take them."
 answer = "absFloat(-0.0) is -0.0 and absFloat(0.0) is 0.0; absFloat(-0.0f) is -0.0f and absFloat(0.0f) is 0.0f."
 consequence = "absFloat is the identity at both zeros of every format: its value at -0.0 is a negative zero, which ==Float finds equal to 0.0 (1638)."
 
 [[reading]]
 name = "abs-infinity"
+points = ["abs-infinity"]
 statement = "Of absFloat at an infinity only: the absolute value of either infinity is the datum without its sign, the infinity the token Infinity of the operand's format writes. The other points are as their readings take them."
 answer = "absFloat(Infinity) is Infinity and absFloat(-Infinity) is Infinity; absFloat(-Infinityf) is Infinityf."
 consequence = "absFloat has one value at each infinity, the datum of the token Infinity of the operand's format, whichever value the readings of kk:t144-float-comparisons give that token."
 
 [[reading]]
 name = "abs-nan"
+points = ["abs-nan"]
 statement = "Of absFloat at a NaN only: the absolute value of a NaN is a NaN of the operand's format. The other points are as their readings take them."
 answer = "absFloat(NaN) is a NaN of binary64, and absFloat(NaNf) a NaN of binary32; which NaN datum is not said."
 consequence = "absFloat at a NaN compares unequal to every value, itself included (1636-1638), as every NaN does."
 
 [[reading]]
 name = "neg-flip-zero"
+points = ["neg-zero"]
 statement = "Of --Float at a zero only: the unary negation of a float is the datum of its format with the other sign, so at either zero it is the zero of the other sign, at every format. The other points are as their readings take them."
 answer = "--Float -0.0 is 0.0, and --Float 0.0 is -0.0, as 1554 states; --Float 0.0f is -0.0f and --Float -0.0f is 0.0f."
 consequence = "--Float has one value at each zero, the zero of the other sign of the operand's format, so it undoes itself at the zeros; at binary64's 0.0 it gives the stated value."
 
 [[reading]]
 name = "neg-keeps-zero"
+points = ["neg-zero"]
 statement = "Of --Float at a zero only, wherever the text does not state it: the unary negation of a float x is a datum of value -x, and at a zero that value is 0, which the operand already has, so --Float gives back the zero itself. At binary64's 0.0 the stated value, -0.0 (1554), stands. The other points are as their readings take them."
 answer = "--Float -0.0 is -0.0; --Float 0.0f is 0.0f and --Float -0.0f is -0.0f; --Float 0.0 is -0.0, as 1554 states."
 consequence = "At binary64 --Float gives -0.0 at both zeros, so --Float applied twice to 0.0 gives -0.0; at every other format --Float is the identity at both zeros."
 
 [[reading]]
 name = "neg-infinity"
+points = ["neg-infinity"]
 statement = "Of --Float at an infinity only: the unary negation of either infinity is the datum with the other sign, the infinity the token of the other sign of the operand's format writes. The other points are as their readings take them."
 answer = "--Float Infinity is -Infinity and --Float -Infinity is Infinity; --Float Infinityf is -Infinityf."
 consequence = "--Float has one value at each infinity, the datum of the token of the other sign of the operand's format, whichever value the readings of kk:t144-float-comparisons give the tokens."
 
 [[reading]]
 name = "neg-nan"
+points = ["neg-nan"]
 statement = "Of --Float at a NaN only: the unary negation of a NaN is a NaN of the operand's format. The other points are as their readings take them."
 answer = "--Float NaN is a NaN of binary64, and --Float NaNf a NaN of binary32; which NaN datum is not said."
 consequence = "--Float at a NaN compares unequal to every value, itself included (1636-1638), as every NaN does."
 
 [[note]]
 implementation = "kore.k"
-text = "The readings of absFloat (abs-positive-zero, keeps-zero, abs-infinity, abs-nan) and of --Float (neg-flip-zero, neg-keeps-zero, neg-infinity, neg-nan) at a special operand are uncovered until the FLOAT slice (H24): kore.k has no FLOAT, so no run of kore.k meets these points, and native/READINGS.toml holds no row of them."
+text = "The readings of absFloat (abs-positive-zero, keeps-zero, abs-infinity, abs-nan) and of --Float (neg-flip-zero, neg-keeps-zero, neg-infinity, neg-nan) at a special operand are uncovered until the FLOAT slice (H24): kore.k has no FLOAT, so no run of kore.k meets these points, and native/READINGS.toml holds no row of them, nor mutants or controls. The rows that slice adds take the ids of an entry of several points, kk:t143-float-special-operands/<point>#<reading>, one per reading per point its points list names (rest at each of the six). Its alternative-reading mutants, one per reading of a point other than that point's default, are of the hypotheses kk:t143-float-special-operands/abs-zero#keeps-zero, kk:t143-float-special-operands/abs-zero#rest, kk:t143-float-special-operands/abs-infinity#abs-infinity, kk:t143-float-special-operands/abs-nan#abs-nan, kk:t143-float-special-operands/neg-zero#neg-keeps-zero, kk:t143-float-special-operands/neg-zero#rest, kk:t143-float-special-operands/neg-infinity#neg-infinity and kk:t143-float-special-operands/neg-nan#neg-nan."
+
+[[default]]
+parameter = "float-abs-zero"
+point = "abs-zero"
+reading = "abs-positive-zero"
+decided_by = "KCore"
+reason = '''absFloat is function and total (domains.md:1608), so it has a value at both zeros and no-value is no reading. The text states the absolute value (1578); at 0.0 and -0.0 the value is 0 (1638), and kk:t143-float-special-operands names two readings of "absolute value" that part there: not below 0 (kk:t144-float-comparisons) admits either zero, and the operand without its sign gives the positive zero. The positive zero of the operand's format, at every format alike (kk:t141-float-thin-formats), is the one datum inside every reading's set. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-abs-infinity"
+point = "abs-infinity"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons, ends or rest), and under neither does a sentence state the absolute value of an infinity (kk:t143-float-special-operands). Infinity is no datum common to the readings: under kk:t144-float-comparisons's rest a token may name a value whose absolute value is another datum, and reading the infinities as extended reals is the reading kk:t143-float-special-operands withdrew. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-abs-nan"
+point = "abs-nan"
+reading = "rest"
+decided_by = "KCore"
+reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands, "what a NaN gives"), and the text keeps a NaN's identity open (kk:t90-float-literal-forms, kk:t405-hook-attribute, row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-neg-zero"
+point = "neg-zero"
+reading = "neg-flip-zero"
+decided_by = "KCore"
+reason = '''--Float is function and total (domains.md:1562). --Float 0.0 at binary64 is stated negative zero (1554, an example stating its own instance); this point is every other zero: -0.0 at binary64 and both zeros at every other format (kk:t141-float-thin-formats). The value is 0 and its negation is 0, which both zeros have (1638), so negation read as a value admits either zero; negation read as the datum of the other sign gives the zero of the other sign. The zero of the other sign is the one datum inside every reading's set, and is the datum 1554 states at binary64's positive zero. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-neg-infinity"
+point = "neg-infinity"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons) and no sentence states the negation of an infinity (kk:t143-float-special-operands): an order states no arithmetic of its ends, and reading --Float Infinity as -Infinity reads the infinities as extended reals, which kk:t143-float-special-operands withdrew. No datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-neg-nan"
+point = "neg-nan"
+reading = "rest"
+decided_by = "KCore"
+reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands) and a NaN's identity is open (row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-zero-result-sign"
+point = "zero-result-sign"
+reading = "rest"
+decided_by = "KCore"
+reason = '''At equal finite operands the difference has value zero (domains.md 1559), and the two zeros have that same value (1638). The example in 1553 gives the sign at two positive binary64 zeros only (1485–1486). At every other such difference the candidate readings select opposite signs. Neither sign is common to them. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-zero-divisor"
+point = "zero-divisor"
+reading = "rest"
+decided_by = "KCore"
+reason = '''The quotient sentence (domains.md 1556–1558) supplies no quotient at a zero divisor. Unlike integer division (1233–1234), /Float writes no #False there. Its declaration (1566) is partial. The candidate infinity and NaN differ; an interpretation may also leave the application undefined. No one of those answers follows. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-floor-infinity"
+point = "floor-infinity"
+reading = "rest"
+decided_by = "KCore"
+reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''

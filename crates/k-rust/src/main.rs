@@ -294,6 +294,7 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
         Command::CheckHookLaws(options) => {
             check_hook_laws(options.into()).map(|()| ExitCode::SUCCESS)
         }
+        Command::CheckReadings(options) => check_readings(options),
         Command::Fuzz(options) => Ok(fuzz(options)),
     }
 }
@@ -444,10 +445,38 @@ enum Command {
     /// Sample the equations a definition states about its provided hooks against the providers
     /// that serve them, and report each instance that refutes one.
     CheckHookLaws(CheckHookLawsArgs),
+    /// Check a conformance run's readings.tsv: every reading names a registry row and one of
+    /// that row's readings (exits 1 naming each line that does not).
+    #[command(hide = true)]
+    CheckReadings(CheckReadingsArgs),
     /// Craft input values that make a program reach a target, with the `krust-fuzz` executable
     /// installed beside krust (`krust fuzz --help` shows its options).
     #[command(disable_help_flag = true)]
     Fuzz(FuzzArgs),
+}
+
+#[derive(Debug, Args)]
+struct CheckReadingsArgs {
+    /// The `readings.tsv` a conformance run wrote (`<log>\t<parameter>\t<reading>` lines).
+    #[arg(value_name = "READINGS_TSV")]
+    readings: PathBuf,
+}
+
+/// `krust check-readings READINGS_TSV`: the problems of a conformance run's readings
+/// (`k_rust_backend::registry_rows::readings_tsv_problems`), one per line on standard error, and
+/// status 1 when there is one.
+fn check_readings(options: CheckReadingsArgs) -> Result<ExitCode, Box<dyn Error>> {
+    let text = fs::read_to_string(&options.readings)
+        .map_err(|error| format!("{}: {error}", options.readings.display()))?;
+    let problems = k_rust_backend::registry_rows::readings_tsv_problems(&text);
+    for problem in &problems {
+        eprintln!("{}: {problem}", options.readings.display());
+    }
+    Ok(if problems.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
 #[derive(Debug, Args)]
