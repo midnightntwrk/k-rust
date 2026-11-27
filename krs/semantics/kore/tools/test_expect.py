@@ -1,20 +1,15 @@
 #!/usr/bin/env python3
-"""Tests of expect.py and kcore.py: python3 tools/test_expect.py (needs no K, no kink and no kcore:
-kcore is stood in for by a script that prints a given answer)."""
+"""Tests of expect.py and PATTERNS.toml. The oracle adapter tests run with Bun in kcore.test.mts."""
 import io
 import json
 import os
-import stat
 import sys
-import tempfile
 import tomllib
 import unittest
-from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import expect  # noqa: E402
-import kcore  # noqa: E402
 
 SYMS = {'symbols': {'Lblf': 1, 'Lblg': 2}, 'sorts': {'SortInt': 1, 'SortS': 10, 'SortKItem': 11, 'SortMap': 12,
                                                     'SortString': 13},
@@ -57,13 +52,13 @@ class Readings(unittest.TestCase):
     ruling_canonical and symbols.json, and every reading but `rest` has one."""
 
     def load(self, cid):
-        d = os.path.join(kcore.PACKAGE, 'cases', cid)
+        d = os.path.join(expect.PACKAGE, 'cases', cid)
         return (json.load(open(os.path.join(d, 'evidence.json')))['ruling_canonical'],
                 json.load(open(os.path.join(d, 'symbols.json'))))
 
     def test_patterns_are_the_readings(self):
         got = {p['id']: p['pattern'] for p in
-               tomllib.load(open(os.path.join(kcore.PACKAGE, 'PATTERNS.toml'), 'rb'))['pattern']}
+               tomllib.load(open(os.path.join(expect.PACKAGE, 'PATTERNS.toml'), 'rb'))['pattern']}
         c11, s11 = self.load('c11-fn-no-equation')
         c42, s42 = self.load('c42-total-no-equation')
         self.assertEqual(sorted(c11['readings']), ['closure-none+applied-blocks', 'closure-none+undefined-rhs-does-not-block'])
@@ -82,150 +77,10 @@ class Readings(unittest.TestCase):
     def test_notes_name_every_reading_but_rest(self):
         stated = expect.patterned()
         for cid in ('c11-fn-no-equation', 'c42-total-no-equation'):
-            entry = tomllib.load(open(os.path.join(kcore.PACKAGE, 'cases', cid, 'entry.toml'), 'rb'))
+            entry = tomllib.load(open(os.path.join(expect.PACKAGE, 'cases', cid, 'entry.toml'), 'rb'))
             readings = {r['name'] for r in entry['reading']}
             self.assertEqual({n for c, n in stated if c == cid}, readings - {'rest'}, cid)
         self.assertEqual({c for c, _ in stated}, {'c11-fn-no-equation', 'c42-total-no-equation'})
-
-
-class KCore(unittest.TestCase):
-    CASE = 'c03-nondet'
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        for name in ('BUILD', 'KCORE', 'initial', 'TIMEOUT_S'):
-            self.addCleanup(setattr, kcore, name, getattr(kcore, name))
-        self.directory = os.path.join(kcore.PACKAGE, 'cases', self.CASE)
-        pgm = open(os.path.join(self.directory, 'kore.pgm')).read()
-        self.request = {'protocol': 'kink-implementation/5', 'inputs': {'PGM': {'$text': pgm}}}
-
-    def fake_kcore(self, line):
-        path = os.path.join(self.tmp.name, 'kcore')
-        with open(path, 'w') as f:
-            f.write('#!/bin/sh\ncat <<\'EOF\'\n' + json.dumps(line) + '\nEOF\n')
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
-        kcore.KCORE = path
-
-    def build(self, stamp=None):
-        kcore.BUILD = self.tmp.name
-        hs = os.path.join(self.tmp.name, self.CASE, 'hs')
-        os.makedirs(hs)
-        open(os.path.join(hs, 'definition.kore'), 'w').write('[]\n')
-        key = stamp or {'def.k': kcore.sha(os.path.join(self.directory, 'def.k')),
-                        'pgm': kcore.sha(os.path.join(self.directory, 'pgm'))}
-        json.dump(key, open(os.path.join(self.tmp.name, self.CASE, 'inputs.json'), 'w'))
-        kcore.initial = lambda defn, pgm: 'INIT'
-
-    def answer(self):
-        try:
-            return kcore.answer(self.request)
-        except kcore.NotApplied as err:
-            return {'end': 'could-not-apply', 'reason': str(err)}
-        except kcore.Unavailable as err:
-            return {'end': 'unavailable', 'reason': str(err)}
-
-    def main_answer(self):
-        """kcore.py's whole answer, as kink reads it from its stdout."""
-        out = io.StringIO()
-        with mock.patch('sys.stdin', io.StringIO(json.dumps(self.request))), mock.patch('sys.stdout', out):
-            self.assertEqual(kcore.main(), 0)
-        return json.loads(out.getvalue())
-
-    def test_accepts(self):
-        self.build()
-        self.fake_kcore({'id': self.CASE, 'oracle': True, 'N': []})
-        self.assertEqual(self.answer(), {'end': 'final'})
-
-    def test_reader_refusal_rejects(self):
-        self.build()
-        self.fake_kcore({'id': self.CASE, 'oracle': False,
-                         'reason': 'the text is refused by the reader (sentence 31 (SortId): registrySortName (Id))'})
-        a = self.answer()
-        self.assertEqual(a['end'], 'rejected')
-        self.assertIn('registrySortName', a['message'])
-        self.assertNotIn('refused', a)
-
-    def test_owise_priority_names_kore_k_end(self):
-        self.build()
-        self.fake_kcore({'id': self.CASE, 'oracle': False,
-                         'reason': "the text is refused by the reader (sentence 363 (Lblf): owisePriority)"})
-        a = self.answer()
-        self.assertEqual((a['end'], a['refused']), ('rejected', {'end': 'refusedOwisePriority'}))
-
-    def test_rule_owise_priority_names_kore_k_end(self):
-        self.build()
-        self.fake_kcore({'id': self.CASE, 'oracle': False,
-                         'reason': 'the text is refused by the reader (sentence 307 (Lbl): ruleAttribute (owise and '
-                                   'priority{}("40") on a \\rewrites axiom: two priorities))'})
-        self.assertEqual(self.answer()['refused'], {'end': 'refusedOwisePriority'})
-
-    def test_other_rule_attribute_names_no_end(self):
-        self.build()
-        self.fake_kcore({'id': self.CASE, 'oracle': False,
-                         'reason': 'the text is refused by the reader (sentence 307 (Lbl): ruleAttribute (anywhere on a \\rewrites axiom))'})
-        self.assertNotIn('refused', self.answer())
-
-    def test_malformed_program_not_applied(self):
-        malformed = os.path.join(kcore.PACKAGE, 'malformed', 'n18-hook-code', 'kore.pgm')
-        self.request['inputs'] = {'PGM': {'$text': open(malformed).read()}}
-        a = self.answer()
-        self.assertEqual(a['end'], 'could-not-apply')
-        self.assertIn("the request's PGM is no case's kore.pgm", a['reason'])
-
-    def test_no_answer_is_not_a_rejection(self):
-        self.build()
-        self.fake_kcore({'id': self.CASE, 'oracle': False, 'reason': 'ran out of fuel (outOfFuel)'})
-        self.assertEqual(self.answer()['end'], 'could-not-apply')
-
-    def test_stale_kompiled_text_not_used(self):
-        self.build(stamp={'def.k': '0', 'pgm': '0'})
-        self.fake_kcore({'id': self.CASE, 'oracle': True})
-        a = self.answer()
-        self.assertEqual(a['end'], 'unavailable')
-        self.assertIn('no kompiled text', a['reason'])
-
-    def test_no_kcore_unavailable(self):
-        self.build()
-        kcore.KCORE = os.path.join(self.tmp.name, 'no-kcore')
-        a = self.main_answer()
-        self.assertEqual(sorted(a), ['end', 'reason'])
-        self.assertEqual(a['end'], 'unavailable')
-        self.assertIn('no kcore at', a['reason'])
-
-    def test_no_build_directory_unavailable(self):
-        self.fake_kcore({'id': self.CASE, 'oracle': True})
-        kcore.BUILD = os.path.join(self.tmp.name, 'no-build')
-        a = self.main_answer()
-        self.assertEqual((sorted(a), a['end']), (['end', 'reason'], 'unavailable'))
-        self.assertIn('no build directory', a['reason'])
-
-    def test_oracle_timeout_unavailable(self):
-        # the wall clock is the host's speed; KCore's own bound is its fuel (outOfFuel: could-not-apply)
-        self.build()
-        path = os.path.join(self.tmp.name, 'kcore')
-        with open(path, 'w') as f:
-            f.write('#!/bin/sh\nexec sleep 5\n')
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
-        kcore.KCORE, kcore.TIMEOUT_S = path, 0.2
-        a = self.main_answer()
-        self.assertEqual((sorted(a), a['end']), (['end', 'reason'], 'unavailable'))
-        self.assertIn('timeout', a['reason'])
-
-    def test_kcore_that_cannot_start_unavailable(self):
-        self.build()
-        path = os.path.join(self.tmp.name, 'kcore')
-        with open(path, 'w') as f:
-            f.write('not a program\n')
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
-        kcore.KCORE = path
-        self.assertEqual(self.answer()['end'], 'unavailable')
-
-    def test_inputs_not_the_case(self):
-        self.build()
-        self.fake_kcore({'id': self.CASE, 'oracle': True})
-        self.request['inputs']['PGM']['$text'] = 'pgm(def(.Subs, .Fns, .Rules), iv(0))'
-        self.assertEqual(self.answer()['end'], 'could-not-apply')
 
 
 if __name__ == '__main__':
