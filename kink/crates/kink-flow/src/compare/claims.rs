@@ -344,22 +344,36 @@ fn specification_standing(
 
 /// The standing of a definition run that refuses the program at every end, from its end
 /// summaries: one refusal (its refused end and reason, where its summaries state them); several
-/// that the projection tells apart; or `incomplete` where every end is one the flow declares so.
+/// that the projection tells apart, at several ends or at one where the definition gives several
+/// (`several-ends`); or `incomplete` where every refusal is at an end the flow declares so.
 fn specification_refusal(summaries: &[Value], incomplete: &[&str]) -> Standing {
+    // A refusal's end and reason, from a summary of a refused end or an entry of a
+    // `several-ends` end's `declared_ends` (`refused`: whether it names a refused end).
+    let refusal = |summary: &Value, refused: bool| {
+        let end = summary["declared_by"]
+            .as_str()
+            .filter(|_| refused)
+            .map(str::to_owned);
+        // A front end that reads the definition at its own level writes the reason as a
+        // document (`reason`), kink-flow's own as K text (`reason_text`): either states it.
+        let reason = [&summary["reason"], &summary["reason_text"]]
+            .into_iter()
+            .find(|reason| !reason.is_null())
+            .cloned();
+        (end, reason)
+    };
+    // An end of several refusals gives each of them, told apart below as refusals at several
+    // ends are.
     let refusals = summaries
         .iter()
-        .map(|summary| {
-            let end = summary["declared_by"]
-                .as_str()
-                .filter(|_| summary["declared"] == "refused")
-                .map(str::to_owned);
-            // A front end that reads the definition at its own level writes the reason as a
-            // document (`reason`), kink-flow's own as K text (`reason_text`): either states it.
-            let reason = [&summary["reason"], &summary["reason_text"]]
-                .into_iter()
-                .find(|reason| !reason.is_null())
-                .cloned();
-            (end, reason)
+        .flat_map(|summary| match summary["declared"].as_str() {
+            Some("several-ends") => summary["declared_ends"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice)
+                .iter()
+                .map(|each| refusal(each, true))
+                .collect(),
+            word => vec![refusal(summary, word == Some("refused"))],
         })
         .collect::<Vec<_>>();
     let incomplete_ends = refusals
@@ -1827,6 +1841,51 @@ mod tests {
     use crate::manifest::{Given, ImplementationSection, Program, ViewSection, WaiverOutcome};
     use k_rust::kore::ast::Pattern;
     use serde_json::{Value, json};
+
+    /// The specification refuses at an end where the definition gives several refusals
+    /// (`several-ends`): it stands beside the classes (`several-ends`), never with the first
+    /// refusal's value; where every one of them is at an `incomplete` end, it is `incomplete`.
+    #[test]
+    fn several_refusals_at_one_end_stand_beside_the_classes() {
+        let refusal = |end: &str, reason: &str| json!({"declared_by": end, "reason": null, "reason_text": reason});
+        let several = |ends: Vec<Value>| {
+            [json!({"halt": "own", "declared": "several-ends", "declared_ends": ends})]
+        };
+        let standing = |summaries: &[Value], incomplete: &[&str]| match super::specification_refusal(
+            summaries, incomplete,
+        ) {
+            super::Standing::Beside(reason, _) => json!(["beside", reason]),
+            super::Standing::Value(reading) => json!(["value", reading.value]),
+        };
+        let other_reasons = several(vec![refusal("a", "1"), refusal("b", "2")]);
+        assert_eq!(
+            standing(&other_reasons, &[]),
+            json!(["beside", "several-ends"])
+        );
+        // One reason, two ends: the end names the refusal.
+        let one_reason = several(vec![refusal("a", "1"), refusal("b", "1")]);
+        assert_eq!(
+            standing(&one_reason, &[]),
+            json!(["beside", "several-ends"])
+        );
+        assert_eq!(
+            standing(&one_reason, &["a"]),
+            json!(["beside", "several-ends"])
+        );
+        assert_eq!(
+            standing(&one_reason, &["a", "b"]),
+            json!(["beside", "incomplete"])
+        );
+        // One refusal is its value.
+        let one = [
+            json!({"halt": "own", "declared": "refused", "declared_by": "a",
+                          "reason": null, "reason_text": "1"}),
+        ];
+        assert_eq!(
+            standing(&one, &[]),
+            json!(["value", {"rejects": {"end": "a", "reason": "1"}}])
+        );
+    }
 
     /// A front end with only what every front end has: it overrides none of the comparisons of
     /// two answers, so each is the trait's default.
