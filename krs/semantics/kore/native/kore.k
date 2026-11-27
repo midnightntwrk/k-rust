@@ -1616,7 +1616,8 @@ module KORE-NATIVE
   //     the closure differ (t409 [ruling.kore], "Where it bears"; t02 (1)). Alone at S its guard is
   //     \bottom under every candidate and the step runs, with the number spanOf gives it, 50;
   //   kk:t410-two-priority-attributes, a rule stating two numbers, where the order at S differs
-  //     between them (orderVaries), and kk:t424-rewrite-owise-beside-another-priority, owise{}()
+  //     between them (another axiom's number in its interval), and
+  //     kk:t424-rewrite-owise-beside-another-priority, owise{}()
   //     beside one other number, likewise: no end of their own. The registry decides both
   //     (rule-with-two-priorities, kk:t410-two-priority-attributes#priority-smaller;
   //     rule-owise-beside-priority, kk:t424-rewrite-owise-beside-another-priority#priority-attribute

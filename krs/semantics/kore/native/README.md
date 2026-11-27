@@ -677,8 +677,8 @@ c7 to c24 (KORE-K-EQUATIONS) hold equation axioms of a function symbol f; most r
 | `c16-t214-nonexec` | n (non-executable, 50) f(a) = b; e (owise) f(X0) = c | `open` of `kk:t214-eq-nonexec-owise` ({b} or no model) |
 | `c17-t07-start-empty` | e f(a) = \bottom; start f(a) | {} (`kk:t07-undefined-initial-term`) |
 | `c18-undefined-premise` | g(a) = \bottom; e (50) f(X0) = b where g(X0) = a; e' (owise) f(X0) = c | {c} (`kk:c14-fn-undef-requires`'s analogue) |
-| `c19-two-open-points` | e1 (owise, 40) f(a) = b; e2 (50) f(a) = c ensures a = b | `open` of t03 and t425 (one reading constant, the other varying) |
-| `c20-ends-undecided` | t425's text with no apart fact for b and c | `unsupported("KK-EQ-ENDS-UNDECIDED")`, the interim |
+| `c19-two-open-points` | e1 (owise, 40) f(a) = b; e2 (50) f(a) = c ensures a = b | {b} (the strict ruling is `open` of t03 and t425, one reading constant, the other varying; under KDEFAULTS t425's least-candidate gives e1 40, f(a) = b, and t03's point is not met) |
+| `c20-ends-undecided` | t425's text with no apart fact for b and c | {b} (`unsupported("KK-EQ-ENDS-UNDECIDED")`, the interim, before KDEFAULTS; t425's least-candidate now makes no fork, so no two ends are compared) |
 | `c21-t409-equation` | e (`priority{}("-1")`) f(a) = b; e' (50) f(a) = c | `open` of `kk:t409-priority-not-numeral` |
 | `c22-bare-equals-conflict` | e f(a) = b; bare `\equals(f(a), c)` | `nomodel("kk:t12-eq-priority-owise")` |
 | `c23-bare-equals-value` | e f(b) = b; bare `\equals(c, f(a))` | {c} (the equality states the value) |
@@ -701,7 +701,7 @@ c37 and c38 (NOC) hold t425's and t424's own form, `owise{}()` beside one priori
 
 | control | the text | end |
 | --- | --- | --- |
-| `c37-t425-ends-differ` | e1 (owise, 40) f(a) = b; e2 (50) f(a) = c; d => f(a) (c8's text without b => e and c => e) | `open` of `kk:t425-eq-owise-beside-another-priority` ({b} under 40, {c} under 200) |
+| `c37-t425-ends-differ` | e1 (owise, 40) f(a) = b; e2 (50) f(a) = c; d => f(a) (c8's text without b => e and c => e) | {b} ({b} under 40, {c} under 200: the strict ruling is `open` of `kk:t425-eq-owise-beside-another-priority`; under KDEFAULTS the policy's pick below 200, priority-attribute, gives e1 40; kills `t425-priority-owise-taken`) |
 | `c38-t424-ends-differ` | r = a => b (owise, 40), beside r' = a => c of 100 | {b} (100 in [40, 200]; {b} under 40, {c} under 200; the strict ruling is `open` of `kk:t424-rewrite-owise-beside-another-priority`, and since KD-PRIO the run takes the policy's pick below 200, priority-attribute; kills `t424-priority-owise-taken`) |
 
 c97 to c104 (KERR) hold the errata forms kore.k leaves out (section "errata": `erratumOf`) and t100's unit law (`unitOf`, `evUnit`). c97 to c99 hold `kk:t100-ctor-unit`'s sentences (texts/t100-ctor-unit/kore.txt:2, 4, 8, 12, 16, 18, 20, 24, 26, 28, 30, 32), their declarations carrying plus's `unit{}()` alone, so that no symbol carries `constructor{}()` and `kk:t396-ctor-attribute-alone`'s point, which t100 (5) leaves open beside `unit{}()`, is met nowhere. c100 and c102 are the variants just outside a form, which stay in the theory.
