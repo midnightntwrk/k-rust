@@ -5,7 +5,7 @@
 //
 //   bun adapters/reference-k-kore-k.mts      (kink runs it in native/, one request on stdin)
 //
-// kink-implementation/5, `given = "inputs"`: the request's `inputs` are DEF (a KoreDefinition),
+// kink-implementation/6, `given = "inputs"`: the request's `inputs` are DEF (a KoreDefinition),
 // PGM (a KorePattern), MODULE (a KoreId) and READINGS (a KorePattern, the hypotheses, kore.k
 // section 14), each `{"$text": ..}`. The adapter writes them to files of a temporary directory and
 // runs reference
@@ -34,6 +34,22 @@
 // any other content (done(..), open(..), nomodel(..), or a cell holding no answer) is
 //   {"end": "final", "cells": {"answer": <the content as K text>}},
 // so that a run that ends with no answer is compared as it is, never read as a refusal.
+//
+// Readings (kink-implementation/6, kink-flow README "The protocol": every answer, whatever its
+// end, lists `readings`, the ids `kk:<entry>#<reading>` of the readings its run took, each once, `[]`
+// for none; an input-level hypothesis the request's document rests on is listed alike). The
+// reference run takes exactly the hypotheses of READINGS: kore.k holds them in <readings>, which no
+// rule rewrites, reads every one of them into the readings its step begins with (section 14,
+// readingsMap), and refuses any it does not read rather than ignoring it (KK-READINGS-UNREAD); the
+// backend is given no reading of its own. So `readings` is READINGS's ids: the input read by the
+// binding (parseKoreNative) as `readings{}(S1, .., Sn)`, each Si a KORE string literal whose value
+// is one id, sorted in code-unit order. `readings{}()`, the strict run, gives `[]`. A READINGS of
+// another form, or one naming an id twice, is a malformed request (exit 2, no answer), read before
+// any run. The list says which hypotheses the end was taken under; whether the run met their open
+// point is not observable from the answer cell (README "The interface" (d)), so a hypothesis at a
+// point the run never met is listed all the same. `unavailable`, where kore.k gave no answer,
+// states `[]`. A request of another protocol, /5 among them, is refused (exit 2, naming the
+// protocol, no answer): a /5 answer has no `readings`.
 //
 // Symbol identity, a hard failure (exit 3, no answer): kore.k's two compilations must name each
 // symbol alike, or the binding's reading of the reference output through krust's signature is not
@@ -86,6 +102,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEPTH = 100000; // FLOW.toml's [budget] max_depth: the definition's own step bound
+const PROTOCOL = "kink-implementation/6";
+const READINGS_SYMBOL = "readings"; // the head of READINGS's pattern (kore.k section 14)
 const K_OPTS =
   "-Xmx8192m -Xss1m -XX:+UseSerialGC -XX:CompressedClassSpaceSize=128m -XX:MaxMetaspaceSize=256m " +
   "-XX:ReservedCodeCacheSize=128m -Dscala.concurrent.context.numThreads=2 -Dscala.concurrent.context.maxThreads=2";
@@ -213,7 +231,7 @@ function readRequest(stdin: string): Map<string, string> {
   } catch (e) {
     fail(2, `the request is no JSON: ${e}`);
   }
-  if (request.protocol !== "kink-implementation/5") fail(2, `the request's protocol is ${JSON.stringify(request.protocol)}`);
+  if (request.protocol !== PROTOCOL) fail(2, `the request's protocol is ${JSON.stringify(request.protocol)}`);
   const inputs = new Map<string, string>();
   for (const [name] of VARIABLES) {
     const text = request.inputs?.[name]?.$text;
@@ -349,6 +367,27 @@ function checkIdentity(s: Setup, outputJson: string): void {
 
 const kastDocument = (term: unknown) => JSON.stringify({ format: "KAST", version: 4, term });
 
+// The ids of READINGS (header, "Readings"): its pattern read by the binding, each argument a KORE
+// string literal, sorted; any other form, or an id named twice, is a malformed request.
+function hypotheses(binding: Binding, text: string): string[] {
+  let term: { tag?: unknown; name?: unknown; sorts?: unknown; args?: unknown };
+  try {
+    term = JSON.parse(binding.parseKoreNative(text).json).term;
+  } catch (e) {
+    fail(2, `the request's READINGS is no KORE pattern: ${e}`);
+  }
+  const args = term.args;
+  if (term.tag !== "App" || term.name !== READINGS_SYMBOL || !Array.isArray(term.sorts) || term.sorts.length !== 0 || !Array.isArray(args)) {
+    fail(2, `the request's READINGS is not ${READINGS_SYMBOL}{}(..)`);
+  }
+  const ids = args.map((arg: { tag?: unknown; value?: unknown }, i: number) => {
+    if (arg?.tag !== "String" || typeof arg.value !== "string") fail(2, `the request's READINGS argument ${i} is no string literal`);
+    return arg.value;
+  });
+  if (new Set(ids).size !== ids.length) fail(2, "the request's READINGS names a hypothesis twice");
+  return ids.sort();
+}
+
 // The answer to one request: a value of the protocol, or a thrown Failure (no answer).
 function respond(stdin: string): unknown {
   const inputs = readRequest(stdin);
@@ -356,9 +395,16 @@ function respond(stdin: string): unknown {
   try {
     s = setup();
   } catch (e) {
-    if (e instanceof Unavailable) return { end: "unavailable", reason: e.message };
+    if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
     throw e;
   }
+  const readings = hypotheses(s.binding, inputs.get("READINGS") as string);
+  const answer = referenceRun(s, stdin, inputs) as { end: string };
+  return { ...answer, readings: answer.end === "unavailable" ? [] : readings };
+}
+
+// The reference run of one request, answered without `readings` (respond adds them).
+function referenceRun(s: Setup, stdin: string, inputs: Map<string, string>): unknown {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-kore-k-"));
   try {
     fs.mkdirSync(path.join(dir, "parsers"));

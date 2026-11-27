@@ -157,7 +157,7 @@ kink compares `done(Set)` as a ground term up to the `Set`'s structure and reads
 
 **Controls** (`controls/c75-*`, `c77-*`, `c79-*`, each argued in its `end.toml`, one `[[end]]` block per assignment, (b)): c75 is c12's text, its strict block c12's `open("kk:t03-applied-rule-blocks")` and one block under each t03 reading, ending {} and {d}; c77 is c11's text, where the point is never met, ending c11's {b} in its strict block and under each t03 reading; c79 is c12's text, its strict block c12's end and a block with both readings, which expect.ts refuses (`KK-READINGS-INADMISSIBLE`), so that block has no document. (DD-S1 wrote c76 and c78 as controls of their own; INTEG-B folded them into c75 and c77, and their ids stay unused, as c70 and c74 do; c80 is reserved.) Mutations (premise `readings`): `dd-assume-ignored` (the hypotheses never read) and `dd-assume-t03-swapped` (the two readings swapped), each killed by c75's two reading documents.
 
-**Not in slice 1.** t425's pick at `numNeed` and t410 and t424 by `ruleList` by reading (slice 2), t396's and t397's facts (later), `[ruling.kore.default_end].readings` of case entries, a policy's per-instance pick where it differs between two instances of one text (it has no catalogue spelling), hypotheses discharged where an input is written (t439's `start-counter`, which needs kink's /6 to reach a record), and a record's `readings` field (kink-implementation/6, the integration lane's).
+**Not in slice 1.** t425's pick at `numNeed` and t410 and t424 by `ruleList` by reading (slice 2), t396's and t397's facts (later), `[ruling.kore.default_end].readings` of case entries, a policy's per-instance pick where it differs between two instances of one text (it has no catalogue spelling), and hypotheses discharged where an input is written (t439's `start-counter`, which needs kink's /6 to reach a record). The reference leg's answers carry kink-implementation/6's `readings`: the ids of `$READINGS`, the hypotheses its run was taken under (`adapters/reference-k-kore-k.mts`, "Readings").
 
 **The fork machinery, unchanged by slice 1.**
 - The readings are a Map, `Sg`, carried as an argument of the step's items (`begin`, `explore`, `judged`, `stepAt`, `stepped`). It starts as the readings `$READINGS` fixes (`prepared(ready(..))`, `readingsMap`): `.Map` for the strict run.
@@ -171,7 +171,7 @@ So in a strict run the answer cell holds the combination only, and which end bel
 
 ### (e) The L0 vocabulary
 
-The catalogue's ends (`../tools/check.py` `END_KEYS`: finals, open, nomodel, refused, unsupported; `../SCHEMA.md` 2.3), with the budget's `exhausted`, each map onto one declared end (FLOW.toml `[[end]]`) and one answer of the reference leg under `kink-implementation/5`:
+The catalogue's ends (`../tools/check.py` `END_KEYS`: finals, open, nomodel, refused, unsupported; `../SCHEMA.md` 2.3), with the budget's `exhausted`, each map onto one declared end (FLOW.toml `[[end]]`) and one answer of the reference leg under `kink-implementation/6`:
 
 | L0 end | kore.k's answer | declared end | /5 answer | NORTH-STAR |
 | --- | --- | --- | --- | --- |
@@ -800,7 +800,7 @@ The reference leg is a second implementation of the flow: the same `kore.k`, kom
   - Each ran in its keyed directory: the kompile over byte copies of the two files, a parser with `kompiled` a symlink to the kompile's.
   - Each had its own systemd user scope (MemoryMax 16G, 8G for a parser, no swap), an 8 GiB JVM heap and `GHCRTS=-M8G`, under nice 19.
   - The kompile of KK-POSTL6's kore.k took 7.5 s, scope peak 1.61 GB, with one warning: `_KORE-NATIVE-SYNTAX_#Layout` defined but not used. Each parser took 1.1 to 1.2 s, peak at most 0.18 GB. The builds of the earlier kore.k stay in the cache, and no row names them (kompiled.toml's header).
-- **`adapters/reference-k-kore-k.mts`** (bun): `kink-implementation/5`, `given = "inputs"`. Its header is its specification (below).
+- **`adapters/reference-k-kore-k.mts`** (bun): `kink-implementation/6`, `given = "inputs"`. Its header is its specification (below).
 - **`answers/`**: the answers, committed records (R15), one per program (80 since H1's c39 to c45; 73 since NOC's c37 and c38; 71 since H0b's Addendum 1).
   - A host without the reference reads them, so `compare --locked` needs no reference K.
   - The identity is the adapter, the pin, `kore.k` and `kore-syntax.k` (R16, R17), so an edit of any of them orphans every record (R2). kink lists no orphaned record as stale; delete the old ones by hand.
