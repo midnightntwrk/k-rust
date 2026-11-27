@@ -538,7 +538,8 @@ pub fn search_answer<K: Clone>(
             Reason::Unsupported(tickets::CHOSEN_VALUE),
             format!(
                 "an implementation-chosen value of {} ({})",
-                chosen.hook, chosen.class
+                chosen.hook,
+                class_and_row(&chosen.class, chosen.row.as_deref())
             ),
         ));
     }
@@ -689,10 +690,22 @@ fn diagnostic_name<K>(diagnostic: &BackendDiagnosticOutput<K>) -> String {
         BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
             "undefined-initial-instances".to_owned()
         }
-        BackendDiagnosticOutput::ImplementationChosenValue { hook, class } => {
-            format!("implementation-chosen-value {hook} ({class})")
+        BackendDiagnosticOutput::ImplementationChosenValue { hook, class, row } => {
+            format!(
+                "implementation-chosen-value {hook} ({})",
+                class_and_row(class, row.as_deref())
+            )
         }
         BackendDiagnosticOutput::ContradictedClaim(_) => "contradicted-claim".to_owned(),
+    }
+}
+
+/// A mark's class, then the registry row it names where it names one: `order, row
+/// collection-member-order`.
+fn class_and_row(class: &str, row: Option<&str>) -> String {
+    match row {
+        Some(row) => format!("{class}, row {row}"),
+        None => class.to_owned(),
     }
 }
 

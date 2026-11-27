@@ -3731,6 +3731,7 @@ mod tests {
             vec![ChosenValueOutput {
                 hook: "MAP.keys_list".into(),
                 class: "order".into(),
+                row: None,
             }]
         };
         let mut complete = response(vec![], vec![]);

@@ -899,9 +899,13 @@ pub enum BackendDiagnosticOutput<K = Value> {
     /// marks in a run with `maxWork` or `maxBreadth`, and under `state-set` when a leaf of another
     /// halt class may stand for it (a `depth-bound` or other unexplored or undecided leaf, and with
     /// `terminalRules` a `stuck` or `terminal` one) (docs/compatibility.md, "Marks in executions").
+    /// `row` is the registry row the mark names (`registry_rows::chosen_row`), omitted for an
+    /// `outside-domain` value of a hook the shared row set has no row for.
     ImplementationChosenValue {
         hook: String,
         class: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        row: Option<String>,
     },
     /// The path's decisions rest on an evaluation that found a claim of the definition
     /// contradicted by its own equations (`BackendDiagnostic::ContradictedClaim`): a condition
@@ -1930,6 +1934,7 @@ fn diagnostic_output<K: WireKore>(
         }
         BackendDiagnostic::ImplementationChosenValue { hook, class } => {
             BackendDiagnosticOutput::ImplementationChosenValue {
+                row: super::chosen_row(&hook, class),
                 hook,
                 class: class.name().to_owned(),
             }
@@ -3996,7 +4001,8 @@ mod tests {
             serde_json::json!({
                 "kind": "implementation-chosen-value",
                 "hook": "MAP.keys_list",
-                "class": "order"
+                "class": "order",
+                "row": "collection-member-order"
             })
         );
         assert_eq!(
@@ -4006,10 +4012,38 @@ mod tests {
             .unwrap(),
             value
         );
+        // A mark of a hook the shared row set has no row for writes none, and a mark written
+        // without one reads back as written.
+        let unrowed = serde_json::to_value(
+            diagnostic_output::<KorePattern>(
+                BackendDiagnostic::ImplementationChosenValue {
+                    hook: "MYHOOKS.off".into(),
+                    class: k_rust_backend::builtin::ChosenClass::OutsideDomain,
+                },
+                &sort,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            unrowed,
+            serde_json::json!({
+                "kind": "implementation-chosen-value",
+                "hook": "MYHOOKS.off",
+                "class": "outside-domain"
+            })
+        );
+        assert_eq!(
+            serde_json::to_value(
+                serde_json::from_value::<BackendDiagnosticOutput>(unrowed.clone()).unwrap()
+            )
+            .unwrap(),
+            unrowed
+        );
         assert_typescript_variant_fields(
             "BackendDiagnostic",
             "implementation-chosen-value",
-            &["hook", "class"],
+            &["hook", "class", "row?"],
         );
     }
 

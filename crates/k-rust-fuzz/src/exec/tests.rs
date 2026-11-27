@@ -1410,11 +1410,13 @@ fn run_facts_on_no_leaf_are_found() {
     let chosen = |hook: &str, class: &str| ChosenValueOutput {
         hook: hook.to_owned(),
         class: class.to_owned(),
+        row: None,
     };
     let mark = |hook: &str, class: &str| {
         BackendDiagnosticOutput::<KorePattern>::ImplementationChosenValue {
             hook: hook.to_owned(),
             class: class.to_owned(),
+            row: None,
         }
     };
     let letter_case = || chosen("STRING.base2string", "letter-case");
