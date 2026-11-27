@@ -92,7 +92,16 @@ open Faithful.Model in
 theorem names_fast_of (b : Bool) : namesApartFast (cOf b) = true := by cases b <;> decide +kernel
 
 open Faithful.Model in
-theorem ites_of (b : Bool) : itesApart (cOf b) = true := by cases b <;> decide_itesApart
+theorem ites_of (b : Bool) : itesApart (cOf b) = true := by
+  have fresh : (cOf b).symNames.any regSymNames.contains = false := by cases b <;> decide +kernel
+  have h : instIdxCD (cOf b) = [] := by
+    simp only [instIdxCD, instIdx, symCodesCD, numberedCodes, fresh, Bool.false_eq_true,
+      ↓reduceIte, idxWhere_append, regInstIdxCD, List.nil_append, regSymCodesCD_length]
+    cases b <;> decide +kernel
+  have noInstances : iteSyms (cOf b) [] = [] :=
+    List.filter_eq_nil_iff.mpr fun _ _ => Bool.false_ne_true
+  apply itesApart_of_codesCD
+  rw [h, itesApartC, noInstances, List.all_nil]
 
 set_option maxHeartbeats 1000000 in
 open Faithful.Model in
