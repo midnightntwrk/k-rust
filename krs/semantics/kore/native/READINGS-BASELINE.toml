@@ -117,10 +117,10 @@ strict = false
 "kk:t208-int-powmod-negative#integer-power" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t208-int-powmod-negative#no-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t208-int-powmod-negative#rest" = { status = "uncovered", waits_on = "KDEFAULTS" }
-"kk:t212-eq-owise-prio40#owise-200" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t212-eq-owise-prio40#priority-40" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t213-rule-owise-prio40#owise-200" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t213-rule-owise-prio40#priority-40" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t212-eq-owise-prio40#owise-200" = { status = "covered-by-default" }
+"kk:t212-eq-owise-prio40#priority-40" = { status = "covered-by-default" }
+"kk:t213-rule-owise-prio40#owise-200" = { status = "covered-by-default" }
+"kk:t213-rule-owise-prio40#priority-40" = { status = "covered-by-default" }
 "kk:t214-eq-nonexec-owise#in-order" = { status = "covered-by-mutant" }
 "kk:t214-eq-nonexec-owise#outside-order" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t230-claim-reading#claim-all-path" = { status = "uncovered", waits_on = "MUTCOV" }
