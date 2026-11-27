@@ -529,6 +529,12 @@ proptest! {
         let definition = overload_definition();
         let subject = indexed(&definition, head);
         let subject_index = subject_index(&definition, &subject);
+        // `app` overloads `appv`, a family closed under meets: separating an overloaded root
+        // from another is overload-equal's distinctness (overload-uncovered-arguments), which
+        // a match makes only in a default-mode scope, the run's, where the index is used.
+        let _scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
         for stored in old_candidates(&definition, &term_index(&subject)) {
             if !stored.index.covers(&subject_index) {
                 prop_assert!(matches!(

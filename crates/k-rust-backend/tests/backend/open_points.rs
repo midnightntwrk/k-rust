@@ -298,12 +298,5 @@ fn every_row_of_the_registry_and_the_pending_set_has_one_krust_disposition() {
 #[test]
 fn the_blocked_rows_are_exactly_the_known_ones() {
     let blocked: Vec<&str> = BLOCKED.iter().map(|entry| entry.row).collect();
-    assert_eq!(
-        blocked,
-        [
-            "overload-uncovered-arguments",
-            "cell-below-its-collection",
-            "float-abs-zero",
-        ]
-    );
+    assert_eq!(blocked, ["cell-below-its-collection", "float-abs-zero",]);
 }

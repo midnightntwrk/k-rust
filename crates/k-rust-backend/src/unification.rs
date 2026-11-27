@@ -317,6 +317,20 @@ impl Unifier<'_> {
                     UnifierStep::ArgumentLengthsDiffer => {
                         Err(UnificationFailure::ArgumentLengthsDiffer(left, right))
                     }
+                    // Two fixed roots one of which is an overloaded production: their clash is
+                    // `overload-equal`'s distinctness at uncovered arguments
+                    // (kk:t407-overload-uncovered), and where the family's reading does not
+                    // separate them the pair stays an equation.
+                    UnifierStep::Refute(_)
+                        if !crate::matching::separates_overloaded_roots(
+                            Some(self.definition),
+                            &left,
+                            &right,
+                        ) =>
+                    {
+                        self.equations.push((left, right));
+                        Ok(())
+                    }
                     UnifierStep::Refute(witness) => Err(UnificationFailure::DifferentSymbols(
                         HeadClash::new(witness, left, right),
                     )),

@@ -342,6 +342,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "literal.rs reads residue and records it (OpenPoint::MINT_LITERAL_OUT_OF_RANGE)",
     ),
     row(
+        "overload-uncovered-arguments",
+        "follows",
+        "for an overload family of constructor productions (a family with a function production is outside the row and unchanged), OverloadGraph::family classifies it at load as closed under meets or not, on the argument sorts and the subsort order alone; Matcher::resolve_overloads still lifts both sides to a common overload, a match of the lifted pair holding in every reading, and a refutation of the lifted pair, and a matcher or unifier refutation of an overloaded root against another root (Clash::OverloadFamily, or two fixed roots), is made only through open_point::separates_overload_family: a meet-closed family reads overload-equal and records it (OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS), a family that is not meet-closed (overload-equal-covered-only) separates nothing and names the point, the pair left undecided, and a strict match stops wherever a default one takes a reading; this holds of the matcher and the unifier only: a run's step can still separate an overloaded production elsewhere (a not-meet-closed family whose least productions are free constructors is still refuted by readers of constructor freeness, and rule selection offers a subject's fixed overloaded root only the rules of its own symbol), so a run does not yet always name the point; same-symbol decomposition of an overloaded production and the overload sort lowering (Matcher::lower_normalized_overload_to_sort, may_be_injected_from) take no reading",
+    ),
+    row(
         PRIORITY_NOT_A_NUMERAL,
         "refuses",
         "rule::RuleAttributes::parse refuses at load every axiom whose priority attribute states no decimal numeral of digits only (empty, another string, sort parameters, no argument or several, no string literal), naming this row (AxiomError::PriorityNotANumeral; following unstated is ticket krust-priority-unstated-follows)",
@@ -588,10 +593,6 @@ pub struct BlockedRow {
 
 /// The rows no disposition fits yet ([`BlockedRow`]).
 pub const BLOCKED: &[BlockedRow] = &[
-    BlockedRow {
-        row: "overload-uncovered-arguments",
-        problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
-    },
     BlockedRow {
         row: "cell-below-its-collection",
         problem: "apart, not the default one-cell-collection, unrecorded: inj{XCell, XCellSet}(c) stays an injection; a rule's collection pattern is refuted against it by term::head::compare_roots (DifferentSymbols) and, under inj into KItem, by Matcher::may_be_injected_from (DifferentSorts)",

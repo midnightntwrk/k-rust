@@ -91,7 +91,7 @@ use k_rust_kore::kore::silence::Silence;
 use k_rust_kore::measure::{self, Algorithm, Counter};
 
 use crate::{
-    definition::BackendDefinition,
+    definition::{BackendDefinition, FamilyClosure},
     instance_normal::InstanceNormal,
     substitution::{Substitution, substitute},
     term::{
@@ -1498,8 +1498,22 @@ impl<'a> Matcher<'a> {
             self.enqueue(pattern, right.clone());
             return Ok(());
         }
-        if let Some((pattern, subject)) = self.resolve_overloads(&pattern, &subject) {
-            self.enqueue(pattern, subject);
+        if let Some((lifted_pattern, lifted_subject)) = self.resolve_overloads(&pattern, &subject) {
+            // The lift is the overload equations' own statement, so a match of the lifted pair is
+            // one in every reading. Its refutation separates two productions of the family at the
+            // arguments the subject reduces to, which the more specific side does not cover
+            // (kk:t407-overload-uncovered): it is made only where the family's reading separates
+            // them, and the pair is left undecided elsewhere.
+            if let Some(meet_closed) = ruled_overload_family(self.definition, &[&pattern, &subject])
+                && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
+            {
+                return if crate::open_point::separates_overload_family(meet_closed) {
+                    Err(reason)
+                } else {
+                    self.defer(pattern, subject)
+                };
+            }
+            self.enqueue(lifted_pattern, lifted_subject);
             return Ok(());
         }
         if let TermKind::Variable(variable) = pattern.kind() {
@@ -1713,6 +1727,14 @@ impl<'a> Matcher<'a> {
             }
             (_, _) if self.can_narrow_overload(&pattern, &subject) => self.defer(pattern, subject),
             _ => match policy {
+                // Separating an application of an overloaded production from another root is
+                // `overload-equal`'s distinctness at uncovered arguments
+                // (kk:t407-overload-uncovered), made only where the family's reading separates them.
+                RootPolicy::Refute(_)
+                    if !separates_overloaded_roots(self.definition, &pattern, &subject) =>
+                {
+                    self.defer(pattern, subject)
+                }
                 RootPolicy::Refute(clash) => Err(FailReason::DifferentSymbols(
                     clash.between(pattern, subject),
                 )),
@@ -2106,6 +2128,30 @@ impl<'a> Matcher<'a> {
             self.normal_forms.given.overload_lift(lifted.clone());
         }
         Some((pattern, subject))
+    }
+
+    /// The refutation of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with
+    /// this matcher's mode and evidence and none of its bindings; `None` where it matches, is
+    /// undecided, or fails only past a tentative decomposition. A refutation the lifted pair meets
+    /// once the other pairs' bindings apply is not this one.
+    fn refutes_lifted(&self, pattern: &Term, subject: &Term) -> Option<FailReason> {
+        let mut nested = Matcher::new(
+            self.mode,
+            self.sorts,
+            self.definition,
+            [(pattern.clone(), subject.clone())],
+        );
+        nested.normal_forms.settled = self.normal_forms.settled;
+        nested
+            .normal_forms
+            .given
+            .0
+            .clone_from(&self.normal_forms.given.0);
+        nested.unread_frames = self.unread_frames;
+        match nested.run() {
+            Err(reason) if !nested.tentative_arguments => Some(reason),
+            Err(_) | Ok(()) => None,
+        }
     }
 
     /// Whether some production of the overload family of `pattern`'s head may build a value of
@@ -3622,6 +3668,39 @@ fn is_collection(kind: &TermKind) -> bool {
         kind,
         TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }
     )
+}
+
+/// Where some of `terms` is an application, directly or under one injection, of a production
+/// of an overload family that kk:t407-overload-uncovered rules (constructor productions only,
+/// [`FamilyClosure`]), whether every such family is closed under meets; `None` where none is.
+fn ruled_overload_family(definition: Option<&BackendDefinition>, terms: &[&Term]) -> Option<bool> {
+    let definition = definition?;
+    let mut ruled = None;
+    for term in terms {
+        let Some(symbol) = overload_head(term) else {
+            continue;
+        };
+        match definition.overloads().family(&symbol.name) {
+            Some(FamilyClosure::MeetClosed) => ruled = Some(ruled.unwrap_or(true)),
+            Some(FamilyClosure::NotMeetClosed) => ruled = Some(false),
+            Some(FamilyClosure::Unruled) | None => {}
+        }
+    }
+    ruled
+}
+
+/// Whether a refutation of `left` against `right` by their roots may be made, as far as
+/// kk:t407-overload-uncovered goes: where either is an application of a production of a ruled
+/// overload family, separating it from the other root is `overload-equal`'s distinctness at
+/// the uncovered arguments it reduces to, made only where the family's reading separates them
+/// (`open_point::separates_overload_family`); elsewhere the row has no say.
+pub(crate) fn separates_overloaded_roots(
+    definition: Option<&BackendDefinition>,
+    left: &Term,
+    right: &Term,
+) -> bool {
+    ruled_overload_family(definition, &[left, right])
+        .is_none_or(crate::open_point::separates_overload_family)
 }
 
 fn is_overload_head(definition: Option<&BackendDefinition>, kind: &TermKind) -> bool {
