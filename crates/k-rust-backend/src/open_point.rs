@@ -1279,11 +1279,19 @@ impl Assignment {
     }
 
     /// This assignment with `parameter` read as `reading`. `None` where `parameter` names no
-    /// parameter of the registry, `reading` is no reading of its entry ([`Parameter::readings`]),
-    /// or the assignment already reads `parameter`.
+    /// parameter of the registry, `reading` is nothing a run may record of it
+    /// ([`Parameter::records`]: a reading of its entry, or `rest` on a departure row, the
+    /// decision's reserved outcome), or the assignment already reads `parameter`.
     pub fn with(&self, parameter: &str, reading: &str) -> Option<Self> {
         let parameter = Parameter::named(parameter)?;
-        let reading = *parameter.readings.iter().find(|known| **known == reading)?;
+        if !parameter.records(reading) {
+            return None;
+        }
+        let reading = if reading == REST {
+            REST
+        } else {
+            *parameter.readings.iter().find(|known| **known == reading)?
+        };
         if self.0.contains_key(parameter.name) {
             return None;
         }

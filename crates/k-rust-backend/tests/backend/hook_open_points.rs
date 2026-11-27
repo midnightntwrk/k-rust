@@ -1200,12 +1200,18 @@ fn the_empty_strings_one_empty_range_is_empty_by_empty_range() {
 /// kk:t184-find-negative-index: `findString` from a negative start is the open point
 /// find-negative-index. Its default `rest` names no value: a default-mode run takes and records
 /// it, and the application stays unevaluated, its definedness unknown, so the step splits on it
-/// ([`assert_residual_beside`]); a strict run stops before the step. The contrast is the Explore
-/// run: `from-start` gives the first occurrence from 0 (`2`), `no-value` gives none (the one
-/// leaf `go()`, no gap), and `rest` and `some-value` compute nothing there, a gap whose cause is
-/// that they name no value, so the default's outcome is not `no-value`'s computed `\bottom`.
+/// ([`assert_residual_beside`]); a strict run stops before the step. The row is a departure
+/// (`kind = "depart"`): `rest` is its reserved outcome and its entry names no reading, so an
+/// Explore assignment of `rest` is the decision itself, answered as default mode answers it
+/// (the same two leaves, recorded, no gap), while the columns' mutants (`from-start`,
+/// `no-value`) are no readings and no assignment takes them.
+///
+/// Moved: Explore assigned `from-start`, `no-value`, `rest` and `some-value` here, with `rest` a
+/// gap (cause: KCore's row find-negative-index, a departure decided `rest`, whose entry has no
+/// readings; `rest` states nothing at the point, so it is answered with no gap).
 #[test]
 fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
+    use k_rust_backend::open_point::Assignment;
     let point = OpenPoint::FIND_NEGATIVE_INDEX;
     assert_eq!(
         point.parameter().reading_id("rest"),
@@ -1214,39 +1220,19 @@ fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
     let application = find("abc", "c", -1);
     assert_residual_beside(STRINGS, "doneI", &application, point, "rest");
     let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
-    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-    let start = printed("go{}()");
     let parameter = point.parameter;
     assert_eq!(
-        explored(&definition, "go{}()", &[(parameter, "from-start")]),
-        (
-            vec![(
-                printed(&format!("doneI{{}}({})", int(2))),
-                vec![(parameter, "from-start")],
-                None
-            )],
-            None,
-            vec![]
-        ),
-        "from-start"
+        explored(&definition, "go{}()", &[(parameter, "rest")]),
+        (leaves(&run(&definition, "go{}()", ReadingMode::Default)), None, vec![]),
+        "rest"
     );
-    assert_eq!(
-        explored(&definition, "go{}()", &[(parameter, "no-value")]),
-        (
-            vec![(start.clone(), vec![(parameter, "no-value")], None)],
-            None,
-            vec![]
-        ),
-        "no-value"
-    );
-    for reading in ["rest", "some-value"] {
-        let (_, needed, gaps) = explored(&definition, "go{}()", &[(parameter, reading)]);
-        assert_eq!(
-            (needed, gaps),
-            (None, vec![(point, reading, GapCause::NamesNoValue)]),
-            "{reading}"
+    for mutant in ["from-start", "no-value"] {
+        assert!(
+            Assignment::empty().with(parameter, mutant).is_none(),
+            "{mutant} is a mutant of the departure, no reading"
         );
     }
+    assert!(Assignment::empty().with(parameter, "rest").is_some());
 }
 
 /// The contrasts beside the `STRING` points take no reading in either mode: a valid range, the
