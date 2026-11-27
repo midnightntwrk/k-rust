@@ -1,14 +1,23 @@
 //! The expected ends of a catalogue entry, read from its `entry.toml`: the strict end,
 //! `[ruling.kore.end]`, and where one is stated beside an open end, the default-mode end,
-//! `[ruling.kore.default_end]` (`krs/semantics/kore/SCHEMA.md` 2.3).
+//! `[ruling.kore.default_end]` (`krs/semantics/kore/SCHEMA.md` 2.3). An entry that states no
+//! `[ruling.kore.end]` has no expected end, which is told apart from every stated end, the empty
+//! one (`finals = []`) included.
+//!
+//! The same reader reads the end a native control states in its `end.toml`
+//! (`krs/semantics/kore/native/README.md`, "Controls"): its `[end]`, of the same forms, under the
+//! hypotheses its optional `readings` key names, the strict run where it names none.
 //!
 //! The module uses no Node-API item, so `tests/expected_ends.rs` compiles it on its own: this
 //! crate's library has no test harness (its code links against Node's symbols).
 
 use std::{collections::BTreeMap, path::Path};
 
-use k_rust::kore::parser::parse_pattern;
-use serde_json::{Value, json};
+use k_rust::kore::{
+    ast::Pattern, json as kore_json, parser::parse_pattern, printer::Printer as KorePrinter,
+};
+use serde::Serialize;
+use serde_json::{json, value::RawValue};
 
 /// The form of an end, one key of `[ruling.kore.end]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,25 +64,29 @@ pub struct ExpectedEnd {
     /// `unsupported`; none for `finals`.
     pub ids: Vec<String>,
     /// The number of patterns of a `finals` end, each of which parses as a KORE pattern; 0 for
-    /// the other forms.
+    /// the other forms. It is `patterns.len()`.
     pub finals: usize,
+    /// The patterns of a `finals` end in written order, each as k-rust's KORE parser reads it;
+    /// none for the other forms.
+    pub patterns: Vec<Pattern>,
 }
 
 const END: &str = "[ruling.kore.end]";
 const DEFAULT_END: &str = "[ruling.kore.default_end]";
 
-/// The expected ends of the entry in `entry_dir`, as the JSON list `expected_ends` gives.
+/// The expected ends of the entry in `entry_dir`, as the JSON `expected_ends` gives: `null` where
+/// the entry states no end, else the list of its ends.
 pub fn read_entry_dir(entry_dir: &Path) -> Result<String, String> {
     let entry = entry_dir.display().to_string();
     let text = std::fs::read_to_string(entry_dir.join("entry.toml"))
         .map_err(|error| format!("{entry}: cannot read entry.toml: {error}"))?;
-    Ok(to_json(&expected_ends(&entry, &text)?))
+    to_json(expected_ends(&entry, &text)?.as_deref())
 }
 
-/// The expected ends that the `entry.toml` text `text` states: none where it has no
-/// `[ruling.kore.end]`, the strict end, and the default-mode end where one is stated. `entry`
-/// names the entry in errors.
-pub fn expected_ends(entry: &str, text: &str) -> Result<Vec<ExpectedEnd>, String> {
+/// The expected ends that the `entry.toml` text `text` states: `None` where it states no
+/// `[ruling.kore.end]`; otherwise the strict end, then the default-mode end where one is stated.
+/// `entry` names the entry in errors.
+pub fn expected_ends(entry: &str, text: &str) -> Result<Option<Vec<ExpectedEnd>>, String> {
     let root: toml::Table = text
         .parse()
         .map_err(|error| format!("{entry}: entry.toml is not valid TOML: {error}"))?;
@@ -82,7 +95,7 @@ pub fn expected_ends(entry: &str, text: &str) -> Result<Vec<ExpectedEnd>, String
         .transpose()?
         .flatten()
     else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
     let end = subtable(entry, kore, "end", END)?;
     let default_end = subtable(entry, kore, "default_end", DEFAULT_END)?;
@@ -90,7 +103,7 @@ pub fn expected_ends(entry: &str, text: &str) -> Result<Vec<ExpectedEnd>, String
         if default_end.is_some() {
             return Err(format!("{entry}: {DEFAULT_END} stands with no {END}"));
         }
-        return Ok(Vec::new());
+        return Ok(None);
     };
     let strict = read_end(entry, END, end, None)?;
     let mut ends = vec![strict];
@@ -104,24 +117,143 @@ pub fn expected_ends(entry: &str, text: &str) -> Result<Vec<ExpectedEnd>, String
         let readings = read_readings(entry, default_end)?;
         ends.push(read_end(entry, DEFAULT_END, default_end, Some(readings))?);
     }
-    Ok(ends)
+    Ok(Some(ends))
 }
 
-/// The JSON list of `ends`: per end, `assignment` (`null` or an object of strings), `kind`, `ids`
-/// and `finals`.
-pub fn to_json(ends: &[ExpectedEnd]) -> String {
-    let records: Vec<Value> = ends
-        .iter()
-        .map(|end| {
-            json!({
-                "assignment": end.assignment,
-                "kind": end.kind.key(),
-                "ids": end.ids,
-                "finals": end.finals,
-            })
+/// One end's JSON record.
+#[derive(Serialize)]
+struct EndRecord<'a> {
+    assignment: &'a Option<BTreeMap<String, String>>,
+    kind: &'static str,
+    ids: &'a [String],
+    finals: usize,
+    patterns: Vec<SerializedPattern>,
+}
+
+/// A pattern in the form the binding gives KORE in (`parseKore`'s `SerializedKore`): its
+/// canonical text, printed at the binding's default width, and its KORE JSON v1 document, placed
+/// in the record as written so no depth limit of a JSON value applies to it.
+#[derive(Serialize)]
+struct SerializedPattern {
+    text: String,
+    kore: Box<RawValue>,
+}
+
+/// The width the binding's KORE printer uses where no width is given.
+const KORE_WIDTH: usize = 100;
+
+fn serialized_pattern(pattern: &Pattern) -> Result<SerializedPattern, String> {
+    let kore = kore_json::to_string(pattern).map_err(|error| error.to_string())?;
+    Ok(SerializedPattern {
+        text: KorePrinter::pretty(KORE_WIDTH).print_pattern(pattern),
+        kore: RawValue::from_string(kore).map_err(|error| error.to_string())?,
+    })
+}
+
+/// The JSON of `ends`: `null` for no end, else the list of its records, per end `assignment`
+/// (`null` or an object of strings), `kind`, `ids`, `finals` and `patterns`, each final of a
+/// `finals` end in written order as `{text, kore}`.
+pub fn to_json(ends: Option<&[ExpectedEnd]>) -> Result<String, String> {
+    let records = ends
+        .map(|ends| {
+            ends.iter()
+                .map(|end| {
+                    Ok(EndRecord {
+                        assignment: &end.assignment,
+                        kind: end.kind.key(),
+                        ids: &end.ids,
+                        finals: end.finals,
+                        patterns: end
+                            .patterns
+                            .iter()
+                            .map(serialized_pattern)
+                            .collect::<Result<_, String>>()?,
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()
         })
-        .collect();
-    Value::Array(records).to_string()
+        .transpose()?;
+    serde_json::to_string(&records).map_err(|error| error.to_string())
+}
+
+/// The end a native control states in its `end.toml`, under the hypotheses it names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ControlEnd {
+    /// The hypotheses of the optional key `readings`, each a whole id (`kk:<entry>#<reading>`),
+    /// in written order: `None` where the key is absent. `Some([])` is the empty set of
+    /// hypotheses as written; the native README reads it, as it reads the absent key, as the
+    /// strict run, and this reader keeps the two apart as written.
+    pub hypotheses: Option<Vec<String>>,
+    /// The end, `[end]`; its `assignment` is `None`.
+    pub end: ExpectedEnd,
+}
+
+/// The keys an `end.toml` may hold: the module whose theory is read, the argument for the end,
+/// the end, and the hypotheses it is under.
+const CONTROL_KEYS: [&str; 4] = ["argument", "end", "module", "readings"];
+const CONTROL_END: &str = "[end]";
+
+/// The end of the control in `control_dir`, read from its `end.toml`, as the JSON
+/// [`control_end_json`] gives.
+pub fn read_control_dir(control_dir: &Path) -> Result<String, String> {
+    let control = control_dir.display().to_string();
+    let text = std::fs::read_to_string(control_dir.join("end.toml"))
+        .map_err(|error| format!("{control}: cannot read end.toml: {error}"))?;
+    Ok(control_end_json(&control_end(&control, &text)?))
+}
+
+/// The end that the `end.toml` text `text` states: its `[end]`, which it must state, of the forms
+/// of `[ruling.kore.end]`, and the hypotheses of its `readings`. A key other than `module`,
+/// `argument`, `end` and `readings` is an error, so no end is left unread. `control` names the
+/// control in errors.
+pub fn control_end(control: &str, text: &str) -> Result<ControlEnd, String> {
+    let root: toml::Table = text
+        .parse()
+        .map_err(|error| format!("{control}: end.toml is not valid TOML: {error}"))?;
+    if let Some(key) = root
+        .keys()
+        .find(|key| !CONTROL_KEYS.contains(&key.as_str()))
+    {
+        return Err(format!(
+            "{control}: end.toml has the unknown key {key:?}; its keys are module, argument, end and readings"
+        ));
+    }
+    let end = subtable(control, &root, "end", CONTROL_END)?
+        .ok_or_else(|| format!("{control}: end.toml states no {CONTROL_END}"))?;
+    let end = read_end(control, CONTROL_END, end, None)?;
+    let hypotheses = root
+        .get("readings")
+        .map(|value| read_hypotheses(control, value))
+        .transpose()?;
+    Ok(ControlEnd { hypotheses, end })
+}
+
+/// The JSON record of a control's end: `hypotheses` (`null` or a list of strings), `kind`, `ids`
+/// and `finals`.
+pub fn control_end_json(control: &ControlEnd) -> String {
+    json!({
+        "hypotheses": control.hypotheses,
+        "kind": control.end.kind.key(),
+        "ids": control.end.ids,
+        "finals": control.end.finals,
+    })
+    .to_string()
+}
+
+/// The hypotheses of an `end.toml`'s `readings`: a list of distinct strings, each kept whole.
+fn read_hypotheses(control: &str, value: &toml::Value) -> Result<Vec<String>, String> {
+    let values = array(control, "end.toml", "readings", value)?;
+    let mut hypotheses: Vec<String> = Vec::with_capacity(values.len());
+    for (index, value) in values.iter().enumerate() {
+        let hypothesis = string(control, "end.toml", &format!("readings[{index}]"), value)?;
+        if hypotheses.contains(&hypothesis) {
+            return Err(format!(
+                "{control}: end.toml readings names {hypothesis:?} twice"
+            ));
+        }
+        hypotheses.push(hypothesis);
+    }
+    Ok(hypotheses)
 }
 
 /// The table at `key` of `table`, `None` where the key is absent.
@@ -190,18 +322,19 @@ fn read_end(
             keys.len()
         ));
     };
-    let (ids, finals) = match kind {
+    let (ids, patterns) = match kind {
         EndKind::Finals => (Vec::new(), read_finals(entry, name, value)?),
-        EndKind::Open => (read_open(entry, name, value)?, 0),
+        EndKind::Open => (read_open(entry, name, value)?, Vec::new()),
         EndKind::Nomodel | EndKind::Refused | EndKind::Unsupported => {
-            (vec![string(entry, name, kind.key(), value)?], 0)
+            (vec![string(entry, name, kind.key(), value)?], Vec::new())
         }
     };
     Ok(ExpectedEnd {
         assignment,
         kind,
         ids,
-        finals,
+        finals: patterns.len(),
+        patterns,
     })
 }
 
@@ -230,16 +363,19 @@ fn array<'a>(
     }
 }
 
-/// The number of patterns of a `finals` end, each a string that parses as a KORE pattern.
-fn read_finals(entry: &str, name: &str, value: &toml::Value) -> Result<usize, String> {
-    let patterns = array(entry, name, "finals", value)?;
-    for (index, pattern) in patterns.iter().enumerate() {
-        let pattern = string(entry, name, &format!("finals[{index}]"), pattern)?;
-        parse_pattern(&pattern).map_err(|error| {
-            format!("{entry}: {name} finals[{index}] is not a KORE pattern: {error}")
-        })?;
-    }
-    Ok(patterns.len())
+/// The patterns of a `finals` end in written order, each a string that k-rust's KORE parser reads
+/// as a pattern; a string it does not read is refused, naming the end and the index.
+fn read_finals(entry: &str, name: &str, value: &toml::Value) -> Result<Vec<Pattern>, String> {
+    array(entry, name, "finals", value)?
+        .iter()
+        .enumerate()
+        .map(|(index, pattern)| {
+            let pattern = string(entry, name, &format!("finals[{index}]"), pattern)?;
+            parse_pattern(&pattern).map_err(|error| {
+                format!("{entry}: {name} finals[{index}] is not a KORE pattern: {error}")
+            })
+        })
+        .collect()
 }
 
 /// The ids of an `open` end, in written order: one string, or a non-empty list of distinct ones.

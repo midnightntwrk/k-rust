@@ -46,7 +46,10 @@
 //! is judged so too, and so is one of a program the definition rejects before it runs (its entry
 //! states `expect = { rejected = .. }` and admission rejected it there: [`Definition::Rejected`]),
 //! which has no end, no run and no start; a view that needs one of these is `not-compared`
-//! (`rejected-before-run`), and an implementation given `start` is not asked about it. A run of
+//! (`rejected-before-run`), and an implementation given `start` is not asked about it. Where a
+//! side ends at an end the flow declares incomplete, an acceptance or end view compares nothing:
+//! `agree-incomplete` where both do, `incomplete` where one does and the other answers, status 0
+//! (`compare/silence.rs`). A run of
 //! the implementation that exits non-zero, writes no answer the protocol reads, cannot be
 //! started, answers that it is not set up on this host (`unavailable`: a fact
 //! of the host, which says nothing of the program and is read as a command that cannot be
@@ -154,6 +157,7 @@ mod command;
 mod protocol;
 mod report;
 mod rows;
+mod silence;
 mod store;
 mod vocabulary;
 
@@ -161,6 +165,7 @@ pub use command::*;
 pub use protocol::*;
 pub use report::*;
 pub use rows::*;
+pub use silence::{AGREE_INCOMPLETE, INCOMPLETE_VERDICT, Silence};
 pub(crate) use store::*;
 pub use vocabulary::*;
 

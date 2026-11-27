@@ -115,11 +115,13 @@
 //! there on its own, so no rule applies there); an end reached at a stop is not known to be one,
 //! and has none.
 //! The summary of such an end of a definition that declares ends adds `declared` (`finished`,
-//! `refused`, `none` where no declared end holds, `undecided`, or `overlap` where ends of both
-//! classes hold), `declared_by` (the item of the declared end that holds), `reason` and
-//! `reason_text` (a refused end's reason, as the front end writes it; both null for an end
-//! without a reason function, which states none) and `declared_detail` (why
-//! it is undecided or of both classes).
+//! `refused`, `none` where no declared end holds, `undecided`, `overlap` where ends of both
+//! classes hold, or `several-ends` where refused ends that give different refusals hold),
+//! `declared_by` (the item of the declared end that holds), `reason` and `reason_text` (a
+//! refused end's reason, as the front end writes it; both null for an end without a reason
+//! function, which states none), `declared_ends` (each refusal of a `several-ends` end, as
+//! `{declared_by, reason, reason_text}`) and `declared_detail` (why it is undecided, of both
+//! classes, or of several refusals).
 //! The ends a front end is given are the slot's: where the slot leaves a cell out, that cell's
 //! content is not known, and a class that depends on it is undecided.
 //! The class is computed again by every command, from the ends a result record holds: it is in no
@@ -395,6 +397,12 @@ pub enum DeclaredEnd {
     Undecided(String),
     /// Ends of both classes hold, so the definition contradicts itself there: the first of each.
     Overlap { finished: String, refused: String },
+    /// Declared `refused` ends that give different refusals hold, and no `finished` one: the
+    /// definition gives several refusal answers there, each its end's item and its reason's text
+    /// (`None` where the end has no reason function), in the definition's order. The class is
+    /// `refused` (every end that holds rejects the program), but no one refusal is the
+    /// definition's: compare and checks read it as several ends (`several-ends`).
+    Several { ends: Vec<(String, Option<String>)> },
 }
 
 impl DeclaredEnd {
@@ -407,13 +415,15 @@ impl DeclaredEnd {
             Self::None => "none",
             Self::Undecided(_) => "undecided",
             Self::Overlap { .. } => "overlap",
+            Self::Several { .. } => "several-ends",
         }
     }
 
     /// Adds the class to an end summary (module documentation, "Declared ends"): `declared`,
     /// with `declared_by` for a finished or a refused end, `reason` and `reason_text` for a
-    /// refused one (each null where the end states no reason), and `declared_detail` for one
-    /// undecided or of both classes.
+    /// refused one (each null where the end states no reason), `declared_ends` for several
+    /// refusals (each `{declared_by, reason, reason_text}`, as a refused end's), and
+    /// `declared_detail` for one undecided, of both classes, or of several refusals.
     pub fn annotate(&self, summary: &mut Value) {
         summary["declared"] = json!(self.word());
         match self {
@@ -429,6 +439,22 @@ impl DeclaredEnd {
                 summary["declared_detail"] = json!(format!(
                     "the declared ends `{finished}` (finished) and `{refused}` (refused) both \
                      hold: an end is of one class, so the definition contradicts itself here"
+                ));
+            }
+            Self::Several { ends } => {
+                summary["declared_ends"] = ends
+                    .iter()
+                    .map(|(item, text)| {
+                        json!({"declared_by": item, "reason": null, "reason_text": text})
+                    })
+                    .collect();
+                summary["declared_detail"] = json!(format!(
+                    "the declared refused ends {} hold, each its own refusal (its end and its \
+                     reason): the definition gives several refusals here, not one",
+                    ends.iter()
+                        .map(|(item, _)| format!("`{item}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 ));
             }
         }

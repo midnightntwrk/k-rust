@@ -4,13 +4,15 @@
 //! Decoding checks the declaration's shape only: each entry is `{class, function, reason,
 //! incomplete}`, `class` `finished` or `refused`, `function` the K label of the end's `Bool`
 //! function of the configuration, `reason` (a `refused` end only) the K label of its reason
-//! function, `incomplete` (a `refused` end only) whether a run that ends there states that the
-//! definition gives the program no value yet, and no function is the end function of two
-//! entries.
+//! function, `incomplete` (a `refused` end only, with a `reason`, which gives the end's ticket)
+//! whether a run that ends there states that the definition gives the program no value yet, and
+//! no function is the end function of two entries.
 //!
-//! `incomplete` is a fact about the end, stated once on it, so every `[[check]]` reads it alike:
-//! a subject that ends there gives no value of a projection and splits nothing
-//! (`crate::compare::claims`). It changes no run, so it is in no digest or key. Whether the labels name functions of the
+//! `incomplete` is a fact about the end, stated once on it, so every reader reads it alike: a
+//! subject that ends there gives no value of a projection, so it splits no `[[check]]`
+//! (`crate::compare::claims`) and differs under no view (`crate::compare::silence`), and a
+//! program whose run ends there covers no obligation of `coverage` (`crate::results::covers`).
+//! It changes no run, so it is in no digest or key. Whether the labels name functions of the
 //! definition, with the configuration as their one parameter, is admission's
 //! (`crate::admit`, stage `ends`), which needs the compiled definition.
 
@@ -52,8 +54,9 @@ pub struct EndDeclaration {
     /// for an end without one, and for every `finished` end.
     pub reason: Option<String>,
     /// `incomplete`: a `refused` end at which the definition gives the program no value yet
-    /// (`unsupported`), read by checks between subjects only; false by default, and for every
-    /// `finished` end.
+    /// (`unsupported`), its reason the ticket of the work that would; false by default, and for
+    /// every `finished` end. Read by the checks between subjects, the views and `coverage`, never
+    /// by a run.
     pub incomplete: bool,
 }
 
@@ -106,6 +109,17 @@ pub(super) fn ends(value: &Value) -> Result<Vec<EndDeclaration>, ManifestError> 
                  definition gives the program no value yet",
             ));
         }
+        // A run that ends at an incomplete end names the work that would give the program a
+        // value (its ticket), and only the end's reason function can state it: without one,
+        // every such run would be silent with no ticket, which nothing could ever close.
+        if incomplete && reason.is_none() {
+            return Err(ManifestError::new(
+                join(&prefix, "reason"),
+                "an incomplete end names its ticket: `reason` must name the function that gives \
+                 it, since a run that ends there states that the definition gives the program no \
+                 value yet, and says which work would",
+            ));
+        }
         if let Some(first) = declared.iter().position(|end| end.function == function) {
             return Err(ManifestError::new(
                 join(&prefix, "function"),
@@ -156,7 +170,8 @@ mod tests {
             decoded(
                 "[[end]]\nclass = \"finished\"\nfunction = \"isDone\"\n\
                  [[end]]\nclass = \"refused\"\nfunction = \"isStuck\"\nreason = \"why\"\n\
-                 [[end]]\nclass = \"refused\"\nfunction = \"isOut\"\nincomplete = true\n"
+                 [[end]]\nclass = \"refused\"\nfunction = \"isOut\"\nreason = \"ticket\"\n\
+                 incomplete = true\n"
             ),
             Ok(vec![
                 EndDeclaration {
@@ -174,7 +189,7 @@ mod tests {
                 EndDeclaration {
                     class: EndClass::Refused,
                     function: "isOut".into(),
-                    reason: None,
+                    reason: Some("ticket".into()),
                     incomplete: true,
                 },
             ])
@@ -208,6 +223,10 @@ mod tests {
         refused(
             "[[end]]\nclass = \"refused\"\nfunction = \"f\"\nincomplete = \"yes\"\n",
             "end[0].incomplete",
+        );
+        refused(
+            "[[end]]\nclass = \"refused\"\nfunction = \"f\"\nincomplete = true\n",
+            "end[0].reason",
         );
         refused("end = 1\n", "end");
     }

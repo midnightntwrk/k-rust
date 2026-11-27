@@ -626,6 +626,8 @@ fn compared_selected(
     // Whether the definition declares a `finished` end, without which an end off the stop of no
     // declared `refused` class decides no acceptance ([`ends_acceptance_of`]).
     let finished = vocabulary.declares_finished_end();
+    // The ends the flow declares incomplete, at which a side gives the program no value yet.
+    let incomplete = manifest.incomplete_ends();
     let mut document = head(&record, Some(update.spec_digest.to_string()));
     let mut rows = Vec::new();
     let mut programs = Vec::new();
@@ -661,6 +663,9 @@ fn compared_selected(
                     .unwrap_or_default(),
             )
         };
+        // The baseline's end summaries, with their declared classes, which say whether the
+        // definition's run ends at an incomplete end (`silence`).
+        let summaries = row.row["ends"].as_array().map_or(&[][..], Vec::as_slice);
         // The request's parts every implementation shares: its inputs and the start, each
         // read once.
         let mut shared: Option<RequestParts> = None;
@@ -910,6 +915,18 @@ fn compared_selected(
                         )?),
                         _ => None,
                     };
+                // A rejection at an incomplete end names its ticket (`silence`).
+                if let (
+                    StatedEnd::Rejected {
+                        refused: Some(written),
+                        ..
+                    },
+                    Some(canonical),
+                ) = (&stated.end, &refused)
+                    && let Some(detail) = silence::unticketed(written, canonical, &incomplete)
+                {
+                    return Err(Failure::new("malformed", detail));
+                }
                 Ok((stated, refused))
             });
             match answer {
@@ -1072,6 +1089,19 @@ fn compared_selected(
                                 }
                                 _ => stated.clone(),
                             };
+                            // The sides that end at an incomplete end, whose views compare
+                            // nothing (`silence`).
+                            let silence = Silence::of(
+                                &incomplete,
+                                &definition,
+                                summaries,
+                                &acceptance,
+                                &stated,
+                                refused.as_ref(),
+                            );
+                            // Two tickets are never compared as two reasons.
+                            let compares_refusal =
+                                acceptance == Acceptance::Rejected && silence.is_none();
                             let refusal = match (&stated.end, refused, ends) {
                                 (
                                     StatedEnd::Rejected {
@@ -1080,7 +1110,7 @@ fn compared_selected(
                                     },
                                     Some(canonical),
                                     Some((ends, _)),
-                                ) if acceptance == Acceptance::Rejected => vocabulary
+                                ) if compares_refusal => vocabulary
                                     .judge_refusal(&RefusalQuestion {
                                         refused: written,
                                         ends,
@@ -1114,6 +1144,7 @@ fn compared_selected(
                                         definition: &acceptance,
                                         refused_everywhere,
                                         refusal: refusal.as_ref(),
+                                        silence: silence.as_ref(),
                                     }),
                                 )
                                 .map(|mut views| {
@@ -1208,6 +1239,9 @@ fn compared_selected(
                         definition: &acceptance,
                         refused_everywhere,
                         refusal: refusal.as_ref(),
+                        // A check judges only subjects that give a value: a silent one stands
+                        // beside its classes (`claims`), so no side here is silent.
+                        silence: None,
                     }),
                 )?;
                 // Judged again on the answer cut to the common part, a difference still carries
@@ -1312,7 +1346,12 @@ fn summarized(
     });
     let snapshots = snapshot_views(&declarations);
     let metrics = metric_views(&declarations);
-    let mut summary = summary(rows, &snapshots, &metrics);
+    let mut summary = summary(
+        rows,
+        &snapshots,
+        &metrics,
+        !manifest.incomplete_ends().is_empty(),
+    );
     let [check_counts, waiver_counts] = claims::counts(checks, waivers);
     if let Some(counts) = check_counts {
         summary[claims::CHECKS] = counts;

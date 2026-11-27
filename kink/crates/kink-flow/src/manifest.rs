@@ -1667,6 +1667,18 @@ impl FlowManifest {
         self.definition.is_none() && self.ends.iter().any(|end| end.class == EndClass::Finished)
     }
 
+    /// The ends the flow declares `incomplete` (`[[end]] incomplete = true`), each by the name an
+    /// end summary's `declared_by` gives it (its function's K label): a run that ends at one gives
+    /// the program no value yet.
+    #[must_use]
+    pub fn incomplete_ends(&self) -> Vec<&str> {
+        self.ends
+            .iter()
+            .filter(|end| end.incomplete)
+            .map(|end| end.function.as_str())
+            .collect()
+    }
+
     /// The projection named `name` among [`Self::projections`].
     #[must_use]
     pub fn projection(&self, name: &str) -> Option<ProjectionSection> {

@@ -8,6 +8,7 @@ const {
   compileDefinition,
   createBackend,
   kastApply,
+  kastStringValue,
   kastToken,
   parseKast,
   parseKore,
@@ -285,6 +286,16 @@ test('builds a K term from its parts, and its printed text reads back as that te
   assert.equal(built.term.node, 'KApply')
   assert.equal(built.term.label.name, 'done')
   assert.throws(() => kastToken('x', 'Not A Sort'))
+})
+
+test("decodes a K String token's value through k-rust's decoder, and refuses another sort", () => {
+  const literal = String.raw`"kk:\"t\"\\1\n\x41\u00e9"`
+  assert.equal(kastStringValue(kastToken(literal, 'String')), 'kk:"t"\\1\nA\u00e9')
+  // Contrast: the same text as a token of another sort is no String token.
+  assert.throws(() => kastStringValue(kastToken(literal, 'KoreId')), /not a String token: the token is of sort KoreId/)
+  assert.throws(() => kastStringValue(kastApply('done', [kastToken(literal, 'String')])), /not a String token: the term is no token/)
+  // An escape K's String literals do not define is refused, never dropped.
+  assert.throws(() => kastStringValue(kastToken(String.raw`"a\qb"`, 'String')), /the String token does not decode/)
 })
 
 test('round-trips KAST and KORE through typed JSON', () => {

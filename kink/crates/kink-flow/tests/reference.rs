@@ -253,8 +253,26 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
         kink_flow::expect::UNDECLARED_END,
         kink_flow::expect::END_UNDECIDED,
         kink_flow::expect::END_CLASSES_OVERLAP,
+        kink_flow::expect::UNTICKETED_END,
     ] {
         listed("declared-end", word);
+    }
+    // A view's verdicts (`compare/rows.rs` `row_statuses`; `not-compared` and `agree-up-to`
+    // state their status in the row): the words of a view on which a side ends at an
+    // incomplete end among them (`compare/silence.rs`).
+    for word in [
+        "equal",
+        "different",
+        "could-not-apply",
+        "pending",
+        "improved",
+        "stayed",
+        "regressed",
+        "measured",
+        kink_flow::compare::AGREE_INCOMPLETE,
+        kink_flow::compare::INCOMPLETE_VERDICT,
+    ] {
+        listed("view", word);
     }
     for check in ["expectation", "mutation-expectation", "pattern-expectation"] {
         for word in ["holds", "does-not-hold", "inconclusive"] {

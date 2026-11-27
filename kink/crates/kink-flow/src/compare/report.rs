@@ -362,11 +362,14 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
 
 /// The verdicts a summary counts, in the order its line gives them; `pending` only in one with a
 /// snapshot or a metric view (`snapshots`, `metrics`), since only those have that verdict, and `improved`, `regressed`,
-/// `stayed` and `measured` only in one with a metric view.
-fn counted(snapshots: bool, metrics: bool) -> impl Iterator<Item = &'static str> {
+/// `stayed` and `measured` only in one with a metric view; `agree-incomplete` and `incomplete`
+/// only in one of a flow that declares an incomplete end (`incomplete`).
+fn counted(snapshots: bool, metrics: bool, incomplete: bool) -> impl Iterator<Item = &'static str> {
     [
         "equal",
         "agree-up-to",
+        AGREE_INCOMPLETE,
+        INCOMPLETE_VERDICT,
         "different",
         "improved",
         "regressed",
@@ -380,6 +383,7 @@ fn counted(snapshots: bool, metrics: bool) -> impl Iterator<Item = &'static str>
     .filter(move |verdict| match *verdict {
         "pending" => snapshots || metrics,
         "improved" | "regressed" | "stayed" | "measured" => metrics,
+        AGREE_INCOMPLETE | INCOMPLETE_VERDICT => incomplete,
         _ => true,
     })
 }
@@ -582,10 +586,11 @@ pub(super) fn summary(
     rows: &[Value],
     snapshots: &[(String, String)],
     metrics: &[MetricView],
+    incomplete: bool,
 ) -> Value {
     let mut verdicts = Map::new();
     let mut required = Map::new();
-    for verdict in counted(!snapshots.is_empty(), !metrics.is_empty()) {
+    for verdict in counted(!snapshots.is_empty(), !metrics.is_empty(), incomplete) {
         let count = |only_required: bool| {
             rows.iter()
                 .flat_map(|row| row["views"].as_array().into_iter().flatten())
@@ -734,7 +739,11 @@ pub fn view_counts<'a>(entries: impl IntoIterator<Item = ViewEntry<'a>>) -> Vec<
                 counts.len() - 1
             }
         };
-        if !matches!(entry.verdict, "not-compared" | "pending") {
+        // A view on which a side gives no value yet (`silence`) compares nothing either.
+        if !matches!(
+            entry.verdict,
+            "not-compared" | "pending" | AGREE_INCOMPLETE | INCOMPLETE_VERDICT
+        ) {
             counts[index].3 += 1;
             if agrees(entry.verdict, &entry.horizon) {
                 counts[index].4 += 1;
@@ -855,7 +864,8 @@ pub fn text(document: &Value) -> Result<String, String> {
                     metric_text(&view["metric"]),
                     view["detail"].as_str().unwrap_or_default()
                 ),
-                "could-not-apply" | "not-compared" | "agree-up-to" | "pending" => view["detail"]
+                "could-not-apply" | "not-compared" | "agree-up-to" | "pending"
+                | AGREE_INCOMPLETE | INCOMPLETE_VERDICT => view["detail"]
                     .as_str()
                     .map(|detail| format!(": {detail}"))
                     .unwrap_or_default(),
@@ -899,6 +909,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             counted(
                 summary[member].get("pending").is_some(),
                 summary[member].get("measured").is_some(),
+                summary[member].get(AGREE_INCOMPLETE).is_some(),
             )
             .map(|verdict| format!("{} {verdict}", summary[member][verdict]))
             .collect::<Vec<_>>()

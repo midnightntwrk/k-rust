@@ -1116,6 +1116,338 @@ fn a_discarded_listing_is_no_step_at_collection_member_order() {
     }
 }
 
+/// `andBool`, beside the prelude's `Bool` hooks.
+const AND_BOOL: &str = r#"
+  hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+    [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+"#;
+
+/// The rewrite axiom `go() => doneI(1) requires condition`, labelled `go`.
+fn go_requires(condition: &str) -> String {
+    format!(
+        r#"axiom{{}} \rewrites{{SortC{{}}}}(
+            \and{{SortC{{}}}}(go{{}}(),
+                \equals{{SortBool{{}}, SortC{{}}}}({condition}, \dv{{SortBool{{}}}}("true"))),
+            doneI{{}}({})
+        ) [label{{}}("go")]"#,
+        int(1)
+    )
+}
+
+/// The leaves of a strict run from `go()` of `go_requires(condition)` (which checks that the
+/// empty Explore assignment reads alike), and the point an Explore run under the empty
+/// assignment needed.
+fn strict_from_go(condition: &str) -> (Vec<Leaf>, Option<OpenPoint>) {
+    let definition = definition(&format!("{AND_BOOL}\n{}", go_requires(condition)));
+    let strict = leaves(&run(&definition, "go{}()", ReadingMode::Strict));
+    let (_, needed, gaps) = crate::support::execute_explored(
+        &definition,
+        Pattern {
+            term: internal_term(&definition, "go{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions::default(),
+        &[],
+    );
+    assert_eq!(
+        gaps,
+        [],
+        "{condition}: the empty assignment assigns nothing"
+    );
+    (strict, needed)
+}
+
+/// A rule whose `requires` is false whatever an open point it reads gives does not depend on
+/// the point: `B andBool false` and `false andBool B` are `false` where `B` has a value and
+/// `\bottom` where it has none, so no instance satisfies the condition under any reading of
+/// int-pow-negative at `2 ^Int -1` (kk:t202-int-pow-negative), which `B` reads. A strict run
+/// does not stop at the step: the rule is refuted, and `go()` is a leaf of no open point, and
+/// an Explore run under the empty assignment needs no point. The contrast is the same rule with
+/// `true` for `false`, whose condition is `B`: it stops with open(int-pow-negative), naming
+/// the rule, and the Explore run needs that point.
+/// (Moved: the refuted rule stopped with open(int-pow-negative).)
+#[test]
+fn a_requires_false_in_every_reading_of_a_point_it_reads_does_not_stop() {
+    let reader = format!("eqInt{{}}(pow{{}}({}, {}), {})", int(2), int(-1), int(0));
+    let (f, t) = (r#"\dv{SortBool{}}("false")"#, r#"\dv{SortBool{}}("true")"#);
+    let start = |condition: &str| {
+        let definition = definition(&format!("{AND_BOOL}\n{}", go_requires(condition)));
+        format!("{:?}", internal_term(&definition, "go{}()"))
+    };
+    for condition in [
+        format!("andBool{{}}({reader}, {f})"),
+        format!("andBool{{}}({f}, {reader})"),
+    ] {
+        assert_eq!(
+            strict_from_go(&condition),
+            (vec![(start(&condition), vec![], None)], None),
+            "{condition}"
+        );
+    }
+    let contrast = format!("andBool{{}}({reader}, {t})");
+    assert_eq!(
+        strict_from_go(&contrast),
+        (
+            vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+            Some(OpenPoint::INT_POW_NEGATIVE)
+        ),
+        "{contrast}"
+    );
+}
+
+/// A rule whose work met an open point on a route that reads it as undecided, here the
+/// definedness of the operand `2 ^Int -1` a decided `ite` discards (int-pow-negative,
+/// kk:t202-int-pow-negative: whether the power has a value there is the point), and whose
+/// `requires` is false all the same, is refuted under every reading: a strict run does not stop
+/// at the step, and an Explore run under the empty assignment needs no point. The contrast is
+/// the same rule whose `requires` is the operand's definedness alone (`ite` is strict in its
+/// operands), which stops with open(int-pow-negative).
+/// (Moved: the refuted rule stopped with open(int-pow-negative).)
+#[test]
+fn a_rule_refuted_past_a_stop_read_as_undecided_does_not_stop() {
+    let discarded = format!(
+        "eqInt{{}}(ite{{}}(\\dv{{SortBool{{}}}}(\"true\"), {}, pow{{}}({}, {})), {})",
+        int(1),
+        int(2),
+        int(-1),
+        int(1)
+    );
+    let (f, t) = (r#"\dv{SortBool{}}("false")"#, r#"\dv{SortBool{}}("true")"#);
+    let start = |condition: &str| {
+        let definition = definition(&format!("{AND_BOOL}\n{}", go_requires(condition)));
+        format!("{:?}", internal_term(&definition, "go{}()"))
+    };
+    let refuted = format!("andBool{{}}({discarded}, {f})");
+    assert_eq!(
+        strict_from_go(&refuted),
+        (vec![(start(&refuted), vec![], None)], None),
+        "{refuted}"
+    );
+    let contrast = format!("andBool{{}}({discarded}, {t})");
+    assert_eq!(
+        strict_from_go(&contrast),
+        (
+            vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+            Some(OpenPoint::INT_POW_NEGATIVE)
+        ),
+        "{contrast}"
+    );
+}
+
+/// over-stop (accepted, named so that its open answer is visibly temporary): a function
+/// equation whose condition is false in every reading of a point it reads (`B andBool false`,
+/// `B` reading int-pow-negative at `2 ^Int -1`) still stops a strict run with
+/// open(int-pow-negative) when the run evaluates the function, where the same condition as a
+/// rewrite rule's `requires` does not stop (above). The cause is the point: the equation with
+/// the condition `false` alone does not stop.
+#[test]
+fn an_equation_condition_false_in_every_reading_still_stops_an_over_stop() {
+    let reader = format!("eqInt{{}}(pow{{}}({}, {}), {})", int(2), int(-1), int(0));
+    let points = |condition: &str| {
+        let equation = format!(
+            r#"axiom{{R}} \implies{{R}}(
+                \and{{R}}(\equals{{SortBool{{}}, R}}({condition}, \dv{{SortBool{{}}}}("true")),
+                    \and{{R}}(\in{{SortInt{{}}, R}}(X0:SortInt{{}}, VarX:SortInt{{}}), \top{{R}}())),
+                \equals{{SortInt{{}}, R}}(f{{}}(X0:SortInt{{}}), \and{{SortInt{{}}}}({}, \top{{SortInt{{}}}}()))
+            ) [label{{}}("f")]"#,
+            int(1)
+        );
+        let definition = definition(&format!(
+            "{AND_BOOL}\n{equation}\n{}",
+            go("go{}()", "doneI", &format!("f{{}}({})", int(0)))
+        ));
+        strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict))
+            .into_iter()
+            .map(|(_, _, point)| point)
+            .collect::<Vec<_>>()
+    };
+    let f = r#"\dv{SortBool{}}("false")"#;
+    assert_eq!(
+        points(&format!("andBool{{}}({reader}, {f})")),
+        [Some(OpenPoint::INT_POW_NEGATIVE)]
+    );
+    assert!(
+        points(f).iter().all(Option::is_none),
+        "the condition false alone stops at no point"
+    );
+}
+
+/// `^Int` and `==Int` with the `smt-hook`s `domains.md` gives them, beside the prelude's `pow`
+/// and `eqInt`, which have none: a solver reads `spow(A, B)` as the SMT power, and its domain,
+/// which no ceil equation states, as an opaque atom.
+const SMT_POWER: &str = r#"
+  hooked-symbol spow{}(SortInt{}, SortInt{}) : SortInt{}
+    [function{}(), hook{}("INT.pow"), smt-hook{}("^")]
+  hooked-symbol seqInt{}(SortInt{}, SortInt{}) : SortBool{}
+    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+"#;
+
+/// The rewrite axiom `go() => doneI(1) requires predicate`, `predicate` a KORE predicate of sort
+/// `SortC`, labelled `go`.
+fn go_requires_predicate(predicate: &str) -> String {
+    format!(
+        r#"axiom{{}} \rewrites{{SortC{{}}}}(
+            \and{{SortC{{}}}}(go{{}}(), {predicate}),
+            doneI{{}}({})
+        ) [label{{}}("go")]"#,
+        int(1)
+    )
+}
+
+/// The leaves of a strict run from `go()` of `go_requires_predicate(predicate)` beside `axioms`,
+/// each with whether it is stuck (no rule rewrites it: the rule was refuted), with no solver
+/// and (with the `z3` feature) with Z3, each run checked to read alike under the empty Explore
+/// assignment, and the leaves of the two equal.
+fn strict_from_go_predicate(axioms: &str, predicate: &str) -> Vec<(Leaf, bool)> {
+    let definition = definition(&format!(
+        "{AND_BOOL}\n{SMT_POWER}\n{axioms}\n{}",
+        go_requires_predicate(predicate)
+    ));
+    let strict = |solver: &dyn k_rust_backend::smt::SmtSolver| {
+        let result = crate::support::execute_checking_explore(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, "go{}()"),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                reading_mode: ReadingMode::Strict,
+                ..ExecutionOptions::default()
+            },
+            solver,
+        );
+        let stuck = result
+            .leaves
+            .iter()
+            .map(|leaf| leaf.halt_reason == HaltReason::Stuck);
+        (
+            leaves(&result).into_iter().zip(stuck).collect::<Vec<_>>(),
+            result.leaves,
+        )
+    };
+    let (without, detail) = strict(&k_rust_backend::smt::NoSolver);
+    #[cfg(feature = "z3")]
+    {
+        let z3 = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
+        let (with, z3_detail) = strict(&z3);
+        assert_eq!(
+            with, without,
+            "{predicate}: Z3 {z3_detail:#?}\nno solver {detail:#?}"
+        );
+    }
+    let _ = detail;
+    without
+}
+
+/// A KORE `requires` is refuted past an open-point stop only where it is `\bottom` whatever the
+/// stopped application gives, a value or none: work that takes no reading leaves the
+/// application as written with its definedness unknown, assuming neither.
+/// `\not(\ceil(2 ^Int -1))` is `\bottom` where the power has a value and `\top` where it has
+/// none (int-pow-negative, kk:t202-int-pow-negative), so the reading-free re-read of the stopped
+/// `requires` does not refute it: a strict run stops at the step with open(int-pow-negative),
+/// with no solver, and with the same outcome under Z3 (the power's `smt-hook` is a total
+/// operation; whether a query over it is posed is not checked here). So does the same `\ceil`
+/// under k-rust's own ceil equation of `^Int`, whose condition is the policy's reading and is not
+/// read there (the domain every reading gives, `-1 >=Int 0` or the opaque atom). The `\ceil` of `ite(true, 1, 2 ^Int -1)`, which `ite`'s strictness makes the
+/// discarded operand's definedness, meets the point on a route that reads it as undecided: the
+/// attempt ends undecided, not refuted, and stops there too. And `\not(\ceil(L[2]))` at a list
+/// `L` of two items, whose domain is the length bound or the opaque atom past it
+/// (list-off-range, kk:t356-list-off-range), stops with open(list-off-range).
+/// The contrast is each condition beside `B andBool false` (`B` reading int-pow-negative),
+/// `\bottom` in every reading: refuted, `go()` a stuck leaf of no point, as
+/// `a_requires_false_in_every_reading_of_a_point_it_reads_does_not_stop` shows of that conjunct
+/// alone.
+#[test]
+fn a_requires_not_ceil_of_a_stopped_application_stops_and_is_not_refuted() {
+    let power = format!("spow{{}}({}, {})", int(2), int(-1));
+    let not_ceil = |sort: &str, term: &str| {
+        format!(r#"\not{{SortC{{}}}}(\ceil{{{sort}{{}}, SortC{{}}}}({term}))"#)
+    };
+    let discarded = format!(
+        r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, {power})"#,
+        int(1)
+    );
+    let refuted_beside = |predicate: &str| {
+        format!(
+            r#"\and{{SortC{{}}}}({predicate}, \equals{{SortBool{{}}, SortC{{}}}}(andBool{{}}(seqInt{{}}({power}, {}), \dv{{SortBool{{}}}}("false")), \dv{{SortBool{{}}}}("true")))"#,
+            int(0)
+        )
+    };
+    let start = format!(
+        "{:?}",
+        internal_term(&definition(&format!("{AND_BOOL}\n{SMT_POWER}")), "go{}()")
+    );
+    let pow_with_equation = format!("pow{{}}({}, {})", int(2), int(-1));
+    let ceil_equation = power_ceil_equation();
+    let off_range = format!("get{{}}({}, {})", list(&[1, 2]), int(2));
+    for (axioms, predicate, point) in [
+        ("", not_ceil("SortInt", &power), OpenPoint::INT_POW_NEGATIVE),
+        (
+            ceil_equation.as_str(),
+            not_ceil("SortInt", &pow_with_equation),
+            OpenPoint::INT_POW_NEGATIVE,
+        ),
+        (
+            "",
+            not_ceil("SortInt", &discarded),
+            OpenPoint::INT_POW_NEGATIVE,
+        ),
+        (
+            "",
+            not_ceil("SortKItem", &off_range),
+            OpenPoint::LIST_OFF_RANGE,
+        ),
+    ] {
+        assert_eq!(
+            strict_from_go_predicate(axioms, &predicate),
+            [((start.clone(), vec![], Some(point)), false)],
+            "{predicate}"
+        );
+        let refuted = refuted_beside(&predicate);
+        assert_eq!(
+            strict_from_go_predicate(axioms, &refuted),
+            [((start.clone(), vec![], None), true)],
+            "{refuted}"
+        );
+    }
+}
+
+/// A `requires` that a solver reading the stopped application as a total function would refute
+/// is not refuted: with `B` the `Bool` term `2 ^Int -1 ==Int 0`, `\not(B = true) /\ \not(B =
+/// false)` is unsatisfiable where `B` has a value, but is `\top` where the power has none
+/// (int-pow-negative, kk:t202-int-pow-negative), since `\bottom` equals neither. A strict run
+/// stops at the step with open(int-pow-negative), with no solver, and with the same outcome
+/// under Z3, whose translation states each equality with its operand's domain (whether a query
+/// is posed is not checked here). The contrast is the same condition beside `B andBool false`,
+/// `\bottom` in every reading: refuted, `go()` a stuck leaf of no point.
+#[test]
+fn a_requires_bool_neither_true_nor_false_of_a_stopped_application_stops() {
+    let reader = format!("seqInt{{}}(spow{{}}({}, {}), {})", int(2), int(-1), int(0));
+    let neither = format!(
+        r#"\and{{SortC{{}}}}(\not{{SortC{{}}}}(\equals{{SortBool{{}}, SortC{{}}}}({reader}, \dv{{SortBool{{}}}}("true"))), \not{{SortC{{}}}}(\equals{{SortBool{{}}, SortC{{}}}}({reader}, \dv{{SortBool{{}}}}("false"))))"#
+    );
+    let refuted = format!(
+        r#"\and{{SortC{{}}}}({neither}, \equals{{SortBool{{}}, SortC{{}}}}(andBool{{}}({reader}, \dv{{SortBool{{}}}}("false")), \dv{{SortBool{{}}}}("true")))"#
+    );
+    let start = format!(
+        "{:?}",
+        internal_term(&definition(&format!("{AND_BOOL}\n{SMT_POWER}")), "go{}()")
+    );
+    assert_eq!(
+        strict_from_go_predicate("", &neither),
+        [(
+            (start.clone(), vec![], Some(OpenPoint::INT_POW_NEGATIVE)),
+            false
+        )],
+        "{neither}"
+    );
+    assert_eq!(
+        strict_from_go_predicate("", &refuted),
+        [((start, vec![], None), true)],
+        "{refuted}"
+    );
+}
+
 /// The predicate `\ceil(application)` simplifies to over `SCALARS` and `MEMBER_ORDER`, without a
 /// solver, knowing `\not(X = Y)` of the `Int` variables `X` and `Y` when `distinct`.
 fn member_order_ceil(application: &str, distinct: bool) -> Predicate {
