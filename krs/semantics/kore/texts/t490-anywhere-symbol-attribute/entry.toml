@@ -95,7 +95,7 @@ text = "Ticket ANYWHERE (2026-11-27): the ask that opened this entry says krust 
 
 [[note]]
 implementation = "kore.k"
-text = "Ticket ANYWHERE (2026-11-27): the native kore.k should read nothing from anywhere{}() on a symbol declaration, and at a symbol that also carries total{}() it should read total{}() as kk:t464-total-attribute-alone rules. What kore.k does today with the symbol attribute was not checked by this lane. Its README (native/README.md:291) answers KK-WAVE0-S2-ATTR at anywhere among a rule's attributes, which is the axiom attribute and not ruled here."
+text = "Ticket ANYWHERE (2026-11-27): the native kore.k should read nothing from anywhere{}() on a symbol declaration, and at a symbol that also carries total{}() it should read total{}() as kk:t464-total-attribute-alone rules. What kore.k does today with the symbol attribute was not checked by this lane. Its README (native/README.md:318) answers KK-WAVE0-S2-ATTR at anywhere among a rule's attributes, which is the axiom attribute and not ruled here."
 
 [[note]]
 implementation = "haskell"
