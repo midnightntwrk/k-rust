@@ -1,0 +1,301 @@
+# The ratchet of the readings coverage (MUTCHECK-2, k-rust-a8, graph v75), written by
+# `python3 -I tools/check.py --readings-baseline [--waits-on NODE]` and compared by every run
+# of check.py (tools/check.py, "the ratchet"). [reading] maps each reading id to its status
+# class (covered-by-default, covered-by-mutant, recorded-no-mutation, uncovered) and, for an
+# uncovered id, the node of the goal graph it waits on; [evidence] maps each evidence mutant
+# to covered (killed) or uncovered. A covered id that becomes uncovered fails, a change to or
+# from recorded-no-mutation (native/UNMUTATED.toml) fails, and so does an uncovered id this
+# file does not hold or holds with no node (UNASSIGNED). The run fails for these only
+# where strict is true; until then each is printed. A node is edited by hand; the writer
+# keeps it.
+strict = false
+
+[reading]
+"kk:c08-undef-rhs-blocks#applied-blocks" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c08-undef-rhs-blocks#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c10-strict-ite#applied-blocks" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c10-strict-ite#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c11-fn-no-equation#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c11-fn-no-equation#closure-none+applied-blocks" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c11-fn-no-equation#closure-none+undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c11-fn-no-equation#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c131-set-overlap-library-and-cell#dedup" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c131-set-overlap-library-and-cell#hook-carries" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c131-set-overlap-library-and-cell#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c36-cell-key-twice#applied-blocks" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c36-cell-key-twice#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c39-tokens-preds#element" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c39-tokens-preds#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c39-tokens-preds#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c42-total-no-equation#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c42-total-no-equation#value-false" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c42-total-no-equation#value-true" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c50-fn-ensures#applied-blocks" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c50-fn-ensures#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c51-fn-ensures-owise#applied-blocks" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c51-fn-ensures-owise#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c59-eq-owise-prio40#owise-200" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c59-eq-owise-prio40#priority-40" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t03-applied-rule-blocks#applied-blocks" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t03-applied-rule-blocks#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t104-kseq-attributes#free-sequences" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t104-kseq-attributes#stated-laws-only" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t125-req-or#can-evaluate-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t125-req-or#evaluates-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t13-fn-no-equation#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t13-fn-no-equation#closure-none" = { status = "covered-by-mutant" }
+"kk:t13-fn-no-equation#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t142-float-inexact-rounding#down" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t142-float-inexact-rounding#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t142-float-inexact-rounding#up" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t143-float-special-operands/abs-infinity#abs-infinity" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/abs-infinity#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/abs-nan#abs-nan" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/abs-nan#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/abs-zero#abs-positive-zero" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/abs-zero#keeps-zero" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/abs-zero#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/floor-infinity#nan-and-negative-zero" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/floor-infinity#rest" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/floor-infinity#signed-limits" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/neg-infinity#neg-infinity" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/neg-infinity#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/neg-nan#neg-nan" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/neg-nan#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/neg-zero#neg-flip-zero" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/neg-zero#neg-keeps-zero" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/neg-zero#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t143-float-special-operands/zero-divisor#nan-and-negative-zero" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-divisor#rest" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-divisor#signed-limits" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-result-sign#nan-and-negative-zero" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-result-sign#rest" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t143-float-special-operands/zero-result-sign#signed-limits" = { status = "uncovered", waits_on = "MUTCOV-float" }
+"kk:t144-float-comparisons#ends" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t144-float-comparisons#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t145-float-arith-two-formats#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t145-float-arith-two-formats#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t145-float-arith-two-formats#some-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t146-float-rem-tie#quotient-2" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t146-float-rem-tie#quotient-3" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t146-float-rem-tie#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t147-float-defined-ops#ends" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t147-float-defined-ops#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t170-substr-invalid-indices#empty-string" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t170-substr-invalid-indices#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t171-substr-empty-range#empty-range" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t171-substr-empty-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t172-find-out-of-range#not-found" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t172-find-out-of-range#rest" = { status = "recorded-no-mutation" }
+"kk:t173-string2base-sign#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t173-string2base-sign#signed" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t174-chr-off-range#no-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t174-chr-off-range#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t174-chr-off-range#some-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t175-replace-negative-count#no-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t175-replace-negative-count#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t175-replace-negative-count#some-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t176-count-empty-needle#letter" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t176-count-empty-needle#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t178-replaceat-end-bound#description" = { status = "uncovered", waits_on = "H24" }
+"kk:t178-replaceat-end-bound#letter" = { status = "uncovered", waits_on = "H24" }
+"kk:t178-replaceat-end-bound#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t179-memset-bounds#no-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t179-memset-bounds#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t181-pad-at-least#at-least" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t181-pad-at-least#fewest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t181-pad-at-least#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t197-overload-ctor#as-written" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t197-overload-ctor#distinct" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t197-overload-ctor#overload-equal" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t202-int-pow-negative#integer-power" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t202-int-pow-negative#no-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t202-int-pow-negative#rest" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t206-collection-order-choice#empty-no-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t206-collection-order-choice#empty-some-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t206-collection-order-choice#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t207-hook-result-sort#dedup" = { status = "uncovered", waits_on = "H24" }
+"kk:t207-hook-result-sort#hook-carries" = { status = "uncovered", waits_on = "H24" }
+"kk:t207-hook-result-sort#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t208-int-powmod-negative#integer-power" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t208-int-powmod-negative#no-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t208-int-powmod-negative#rest" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t212-eq-owise-prio40#owise-200" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t212-eq-owise-prio40#priority-40" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t213-rule-owise-prio40#owise-200" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t213-rule-owise-prio40#priority-40" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t214-eq-nonexec-owise#in-order" = { status = "covered-by-mutant" }
+"kk:t214-eq-nonexec-owise#outside-order" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t230-claim-reading#claim-all-path" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t230-claim-reading#claim-one-path" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t230-claim-reading#counter-any" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t230-claim-reading#counter-unchanged" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t245-rfind-direction#at-or-after" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t245-rfind-direction#at-or-before" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t245-rfind-direction#rest" = { status = "recorded-no-mutation" }
+"kk:t260-cell-collection-subsort#apart" = { status = "uncovered", waits_on = "S2" }
+"kk:t260-cell-collection-subsort#one-cell-collection" = { status = "uncovered", waits_on = "S2" }
+"kk:t290-float-literal-neg-zero#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t290-float-literal-neg-zero#written-sign" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t307-req-predicate-at-bool#can-evaluate-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t307-req-predicate-at-bool#evaluates-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t330-ovl-fun-ctor#distinct" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t330-ovl-fun-ctor#overload-equal" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t332-ovl-fun-lhs-int#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t332-ovl-fun-lhs-int#terms-only" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t344-pred-user-equation-false#functional-axiom" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t344-pred-user-equation-false#stated-laws-only" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t355-rangemap-off-domain#no-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t355-rangemap-off-domain#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t356-list-off-range#from-back-update" = { status = "uncovered", waits_on = "H24" }
+"kk:t356-list-off-range#no-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t356-list-off-range#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t357-endianness-extended#closed-sort" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t357-endianness-extended#described" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t357-endianness-extended#other" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t357-endianness-extended#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t359-rangemap-remove-absent#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t359-rangemap-remove-absent#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t359-rangemap-remove-absent#unchanged" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t396-ctor-attribute-alone#constructors-for-sort" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t396-ctor-attribute-alone#no-confusion" = { status = "recorded-no-mutation" }
+"kk:t396-ctor-attribute-alone#stated-laws-only" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t397-functional-attribute-alone#functional-axiom" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t397-functional-attribute-alone#stated-laws-only" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t400-ctor-functional#at-least-one" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t400-ctor-functional#one-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t407-overload-uncovered#as-written" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t407-overload-uncovered#distinct" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t407-overload-uncovered#overload-equal" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t407-overload-uncovered#overload-equal-covered-only" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t409-priority-not-numeral#as-integer" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t409-priority-not-numeral#unread-is-50" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t409-priority-not-numeral#unstated" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t410-two-priority-attributes#priority-larger" = { status = "covered-by-mutant" }
+"kk:t410-two-priority-attributes#priority-smaller" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t411-rewrite-free-set-variable#model-condition" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t411-rewrite-free-set-variable#outside-step" = { status = "uncovered", waits_on = "ROWS3KK" }
+"kk:t424-rewrite-owise-beside-another-priority#priority-attribute" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t424-rewrite-owise-beside-another-priority#priority-owise" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t425-eq-owise-beside-another-priority#priority-attribute" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t425-eq-owise-beside-another-priority#priority-owise" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t427-mint-literal-width#no-value" = { status = "uncovered", waits_on = "S2" }
+"kk:t427-mint-literal-width#residue" = { status = "uncovered", waits_on = "S2" }
+"kk:t427-mint-literal-width#rest" = { status = "uncovered", waits_on = "S2" }
+"kk:t430-literal-two-prec#one-terminal" = { status = "distinguishing-control" }
+"kk:t430-literal-two-prec#per-production" = { status = "distinguishing-control" }
+"kk:t430-literal-two-prec#rest" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#one-terminal" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#per-production-arbitrary" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#per-production-keyword" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#per-production-token" = { status = "distinguishing-control" }
+"kk:t431-literal-keyword-and-token#rest" = { status = "distinguishing-control" }
+"kk:t433-literal-own-prec-before-regex#literal-first" = { status = "distinguishing-control" }
+"kk:t433-literal-own-prec-before-regex#prec-order" = { status = "distinguishing-control" }
+"kk:t433-literal-own-prec-before-regex#rest" = { status = "distinguishing-control" }
+"kk:t434-literal-equal-prec-regex#literal-first" = { status = "distinguishing-control" }
+"kk:t434-literal-equal-prec-regex#prec-order" = { status = "distinguishing-control" }
+"kk:t435-literal-rule-view#literal-first" = { status = "distinguishing-control" }
+"kk:t435-literal-rule-view#prec-order" = { status = "distinguishing-control" }
+"kk:t435-literal-rule-view#rest" = { status = "distinguishing-control" }
+"kk:t439-kompiled-start#counter-unstated" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t439-kompiled-start#initializer-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t440-hookless-token-dv#distinct-elements" = { status = "uncovered", waits_on = "S2" }
+"kk:t440-hookless-token-dv#distinct-texts" = { status = "uncovered", waits_on = "S2" }
+"kk:t440-hookless-token-dv#every-string-one-element" = { status = "uncovered", waits_on = "S2" }
+"kk:t440-hookless-token-dv#unconstrained" = { status = "uncovered", waits_on = "S2" }
+"kk:t441-mint-division-by-zero#modulus-dividend" = { status = "uncovered", waits_on = "S2" }
+"kk:t441-mint-division-by-zero#no-value" = { status = "uncovered", waits_on = "S2" }
+"kk:t441-mint-division-by-zero#rest" = { status = "uncovered", waits_on = "S2" }
+"kk:t441-mint-division-by-zero#some-value" = { status = "uncovered", waits_on = "S2" }
+"kk:t442-float-nonpositive-format-field#no-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t442-float-nonpositive-format-field#productions" = { status = "uncovered", waits_on = "H24" }
+"kk:t442-float-nonpositive-format-field#prose-form" = { status = "uncovered", waits_on = "H24" }
+"kk:t442-float-nonpositive-format-field#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t442-float-nonpositive-format-field#some-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t443-hookless-token-beyond-regex#element" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t443-hookless-token-beyond-regex#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t443-hookless-token-beyond-regex#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t444-int2bytes-nolen-unsigned-negative#length-bound" = { status = "uncovered", waits_on = "H24" }
+"kk:t444-int2bytes-nolen-unsigned-negative#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t445-bytes2int-empty#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t445-bytes2int-empty#zero" = { status = "uncovered", waits_on = "H24" }
+"kk:t447-replaceat-memset-negative-start#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t447-replaceat-memset-negative-start#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t448-replaceat-empty-off-range#description" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t448-replaceat-empty-off-range#letter" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t448-replaceat-empty-off-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t450-memset-value-range#description" = { status = "uncovered", waits_on = "H24" }
+"kk:t450-memset-value-range#letter" = { status = "uncovered", waits_on = "H24" }
+"kk:t450-memset-value-range#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t451-collection-member-order#greatest-first" = { status = "uncovered", waits_on = "H24" }
+"kk:t451-collection-member-order#least-first" = { status = "uncovered", waits_on = "H24" }
+"kk:t451-collection-member-order#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t451-collection-member-order#value-order" = { status = "uncovered", waits_on = "H24" }
+"kk:t451-collection-member-order#values-once" = { status = "uncovered", waits_on = "H24" }
+"kk:t451-collection-member-order#values-per-key" = { status = "uncovered", waits_on = "H24" }
+"kk:t456-list-mint-variants-off-range#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t456-list-mint-variants-off-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t456-list-mint-variants-off-range#unsigned-index" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t459-memset-empty-off-range#description" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t459-memset-empty-off-range#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t459-memset-empty-off-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t460-memset-negative-count#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t460-memset-negative-count#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t461-bytes-string-char-map#latin1" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t461-bytes-string-char-map#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t464-total-attribute-alone#at-least-one" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t464-total-attribute-alone#states-nothing" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t466-string-int-conversions-off-syntax#lowercase" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t466-string-int-conversions-off-syntax#no-leading-zeros" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t466-string-int-conversions-off-syntax#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t466-string-int-conversions-off-syntax#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t466-string-int-conversions-off-syntax#signed" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t466-string-int-conversions-off-syntax#uppercase" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t468-rand-uuid-results#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t468-rand-uuid-results#closure-none" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t468-rand-uuid-results#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#as-written" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#choice-key" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#choice-range" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#empty-no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#empty-range-no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#empty-range-unit" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#empty-some-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#injective-gloss" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#injective-word" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#merged" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t469-rangemap-element-choice-writings#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t470-string2float-off-syntax#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t470-string2float-off-syntax#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t472-floatformat-mpfr-precision#minimal" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t472-floatformat-mpfr-precision#negative-sign" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t472-floatformat-mpfr-precision#negative-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t472-floatformat-mpfr-precision#own-precision" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t472-floatformat-mpfr-precision#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t472-floatformat-mpfr-precision#two-digit" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t475-json-string-conversions#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t475-json-string-conversions#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t476-substitution-capture-aware#position-rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t476-substitution-capture-aware#uncovered-no-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t476-substitution-capture-aware#uncovered-rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t476-substitution-capture-aware#variable-first" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t476-substitution-capture-aware#variable-last" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t478-memset-empty-in-range#description" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t478-memset-empty-in-range#letter" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t478-memset-empty-in-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t481-recursive-alias#least-fixpoint" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t481-recursive-alias#undefined" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t491-anywhere-production-value#is-value" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t491-anywhere-production-value#may-denote-nothing" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t493-injective-attribute-alone#attribute-only" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t493-injective-attribute-alone#injectivity-axiom" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t493-injective-attribute-alone#unique-output" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t495-bytes-foreign-enum-value#closed-sort" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t495-bytes-foreign-enum-value#described" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t495-bytes-foreign-enum-value#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t90-float-literal-forms#productions" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t90-float-literal-forms#prose-form" = { status = "uncovered", waits_on = "MUTCOV" }
+
+[evidence]
+"t112-not-a-definition-evidence" = { status = "uncovered" }

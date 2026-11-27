@@ -94,7 +94,10 @@ open Faithful.Model in
 theorem names_fast_of (b : Bool) : namesApartFast (cOf b) = true := by cases b <;> decide +kernel
 
 open Faithful.Model in
-theorem ites_of (b : Bool) : itesApart (cOf b) = true := by cases b <;> decide_itesApart
+theorem ites_of (b : Bool) : itesApart (cOf b) = true := by
+  -- Both overload lists have the same signatures and numbered names.
+  change itesApart (cOf false) = true
+  decide_itesApart
 
 set_option maxHeartbeats 1000000 in
 open Faithful.Model in
@@ -261,7 +264,7 @@ theorem no_model : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.
   obtain ⟨w, hw, -⟩ := e2.mp hx1
   -- `plusInt(0, 0)` is nothing, by `ΓFallback`: `plusInt` has no clause, so its guarded fallback
   -- equation's guard holds in every model (`restGuard_nil`) and the equation is its rest's graph
-  have hnn : NamesNumbered c := namesNumbered_spec (by decide_cheap)
+  have hnn : NamesNumbered c := namesNumbered_spec (faithCoreOK_parts faithCoreOK).1
   have h1 := fallback_den hI hnn plusInt_allFns sorts00
     (sat_rest hI plusInt_allFns sorts00 (fun _ h => absurd h List.not_mem_nil))
     (exclScoped_nil (c := c) rfl) (restGuard_nil rfl) KoreAML.val0 w

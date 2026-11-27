@@ -826,6 +826,7 @@ impl AlphaComparable for AppliedRule {
             || self.unique_id != other.unique_id
             || self.effects != other.effects
             || self.io != other.io
+            || self.instance_head != other.instance_head
         {
             return Err("non-pattern applied-rule fields differ".into());
         }
@@ -856,6 +857,7 @@ impl AlphaComparable for AppliedRule {
             bindings: Default::default(),
             diagnostics: self.diagnostics.rename_alpha(context)?,
             observations: self.observations.rename_alpha(context)?,
+            instance_head: self.instance_head.clone(),
         })
     }
 }

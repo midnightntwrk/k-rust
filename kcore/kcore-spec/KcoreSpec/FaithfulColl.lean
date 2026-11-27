@@ -50,14 +50,13 @@ theorem collOf_map (c : Semantics) : c.collOf Srt.map = some mapColl := by
 
 theorem noInst_reg_irs {c : Semantics} {f : Sym} (hf : f < nRegSyms) (h : instDecode? (regSymNames.getD f "") = none) :
     instDecode? (c.symName f) = none := by
-  unfold Semantics.symName; rw [if_pos hf]; exact h
+  unfold Semantics.symName; rw [if_pos hf]; exact registrySpelling_noInst h
 
-/-- The interpreted hooks have registry names, none of which the decoder reads as an instance. -/
-theorem hookSigs_noInst_irs : ∀ k ∈ hookSigs, k.name < nRegSyms ∧ instDecode? (regSymNames.getD k.name "") = none := by
-  decide +kernel
+theorem hookSigs_noInst_irs : ∀ k ∈ hookSigs, k.name < nRegSyms ∧ instDecode? (regSymNames.getD k.name "") = none :=
+  hookSig_registry
 
 theorem hook_noInst_irs {c : Semantics} {k : CtorSig} (hk : k ∈ hookSigs) : instDecode? (c.symName k.name) = none :=
-  noInst_reg_irs (hookSigs_noInst_irs k hk).1 (hookSigs_noInst_irs k hk).2
+  hookName_plain hk
 
 theorem noInst_mapUnit_irs (c : Semantics) : instDecode? (c.symName mapUnit) = none :=
   noInst_reg_irs (by decide) (by decide)
@@ -866,7 +865,7 @@ theorem exclusion_empty4 {fn : Fn} {cl : Clause} (hpre : cl.pre = .top)
   let vs := canonVars c cl.vars
   obtain ⟨hnd, hsrt⟩ := canon_binders hkeys
   have hm' : (KoreAML.tr ⟨tbl, []⟩ (KoreAML.existsAll KoreAML.R (vs.map KoreAML.Var.kore)
-      (premise (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))).interpret I e m := hm
+      (premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))).interpret I e m := hm
   obtain ⟨e', hag, hguard, hbody⟩ := existsAll_elim hD _ e m hnd hsrt hm'
   have hnotb : ∀ k, k ∈ tbl → (∀ i < cl.vars.length, k ≠ canonKey c cl.vars i) →
       ∀ b ∈ vs.map KoreAML.Var.kore, tbl.ev k ≠ tbl.ev (KoreAML.evarKey b) := by
@@ -929,7 +928,7 @@ theorem applies_empty4 {r : Rule} (hlhs : sortOfTerm c.patCtxAll r.vars r.lhs = 
   let vs := canonVars c r.vars
   obtain ⟨hnd, hsrt⟩ := canon_binders hkeys
   have hm' : (KoreAML.tr ⟨tbl, []⟩ (KoreAML.existsAll (srtOf c topCellSort) (vs.map KoreAML.Var.kore)
-      (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat (srtOf c topCellSort) (r.req.map (Term.kore c vs))]))).interpret
+      (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c vs))]))).interpret
         I e (elemOf c I x) := hm
   obtain ⟨e', -, hguard, hbody⟩ := existsAll_elim hD _ e _ hnd hsrt hm'
   rw [tr_and2, KoreAML.interp_sAnd] at hbody

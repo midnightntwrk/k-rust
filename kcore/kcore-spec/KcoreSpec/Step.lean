@@ -27,48 +27,87 @@ set_option autoImplicit false
 
 namespace KCore
 
-/-- `RuleReqFails c σ r`: the rule has a `requires` whose result under σ is not `true`, or its
+/-- Configurations whose top cell and its children are sorted at the execution table. -/
+abbrev ConfigAt (c : Semantics) (rows : List CellCollection.Row) :=
+  { v : GroundTerm // CellCollection.valueSort c rows v = some topCellSort }
+
+/-- `RuleReqFailsAt c rows σ r`: the rule has a `requires` whose result under σ is not `true`, or its
 premise predicate is false under σ. -/
-inductive RuleReqFails (c : Semantics) (σ : Subst) (r : Rule) : Prop where
-  | intro {t : Term} {v : Option GroundTerm} (ht : r.req = some t) (he : EvalTerm c σ t v)
-      (hv : v ≠ some (bool true)) : RuleReqFails c σ r
-  | pre (h : Holds c r.vars.length σ r.pre false) : RuleReqFails c σ r
+inductive RuleReqFailsAt (c : Semantics) (rows : List CellCollection.Row) (σ : Subst) (r : Rule) : Prop where
+  | intro {t : Term} {v : Option GroundTerm} (ht : r.req = some t) (he : EvalTermAt c rows σ t v)
+      (hv : v ≠ some (bool true)) : RuleReqFailsAt c rows σ r
+  | pre (h : HoldsAt c rows r.vars.length σ r.pre false) : RuleReqFailsAt c rows σ r
 
 /-- Rule r does not apply to x: under every σ that gives the variables of its left side and its
 conditions values of their sorts and under which its left side denotes x, a condition fails. -/
-def NotApplies (c : Semantics) (r : Rule) (x : GroundTerm) : Prop :=
-  ∀ σ, c.WellSortedAt r.vars r.leftVars σ → PatVal c σ r.lhs x → RuleReqFails c σ r
+def NotAppliesAt (c : Semantics) (rows : List CellCollection.Row) (r : Rule) (x : GroundTerm) : Prop :=
+  ∀ σ, c.WellSortedAt r.vars r.leftVars σ (CellCollection.valueSort c rows) → PatValAt c rows σ r.lhs x → RuleReqFailsAt c rows σ r
 
-inductive Step (c : Semantics) : Config c → Config c → Prop where
-  | rule {x y : Config c} (r : Rule) (mem : r ∈ c.rules) (σ : Subst)
-      (hσ : c.WellSorted r.vars σ)
-      (hmatch : PatVal c σ r.lhs x.val)
-      (hreq : ∀ t, r.req = some t → EvalTerm c σ t (some (bool true)))
-      (hpre : Holds c r.vars.length σ r.pre true)
-      (heval : EvalTerm c σ r.rhs (some y.val))
-      (hens : ∀ t, r.ens = some t → EvalTerm c σ t (some (bool true)))
-      (hpost : Holds c r.vars.length σ r.post true)
-      (hprio : ∀ r' ∈ c.rules, r'.prio < r.prio → NotApplies c r' x.val) : Step c x y
+inductive StepAt (c : Semantics) (rows : List CellCollection.Row) : ConfigAt c rows → ConfigAt c rows → Prop where
+  | rule {x y : ConfigAt c rows} (r : Rule) (mem : r ∈ c.rules) (σ : Subst)
+      (hσ : c.WellSorted r.vars σ (CellCollection.valueSort c rows))
+      (hmatch : PatValAt c rows σ r.lhs x.val)
+      (hreq : ∀ t, r.req = some t → EvalTermAt c rows σ t (some (bool true)))
+      (hpre : HoldsAt c rows r.vars.length σ r.pre true)
+      (heval : EvalTermAt c rows σ r.rhs (some y.val))
+      (hens : ∀ t, r.ens = some t → EvalTermAt c rows σ t (some (bool true)))
+      (hpost : HoldsAt c rows r.vars.length σ r.post true)
+      (hprio : ∀ r' ∈ c.rules, r'.prio < r.prio → NotAppliesAt c rows r' x.val) : StepAt c rows x y
 
 /-- `Step.rule`'s premises for the rule r and the substitution σ. -/
-structure StepBy (c : Semantics) (r : Rule) (σ : Subst) (x y : Config c) : Prop where
+structure StepByAt (c : Semantics) (rows : List CellCollection.Row) (r : Rule) (σ : Subst) (x y : ConfigAt c rows) : Prop where
   mem : r ∈ c.rules
-  hσ : c.WellSorted r.vars σ
-  hmatch : PatVal c σ r.lhs x.val
-  hreq : ∀ t, r.req = some t → EvalTerm c σ t (some (bool true))
-  hpre : Holds c r.vars.length σ r.pre true
-  heval : EvalTerm c σ r.rhs (some y.val)
-  hens : ∀ t, r.ens = some t → EvalTerm c σ t (some (bool true))
-  hpost : Holds c r.vars.length σ r.post true
-  hprio : ∀ r' ∈ c.rules, r'.prio < r.prio → NotApplies c r' x.val
+  hσ : c.WellSorted r.vars σ (CellCollection.valueSort c rows)
+  hmatch : PatValAt c rows σ r.lhs x.val
+  hreq : ∀ t, r.req = some t → EvalTermAt c rows σ t (some (bool true))
+  hpre : HoldsAt c rows r.vars.length σ r.pre true
+  heval : EvalTermAt c rows σ r.rhs (some y.val)
+  hens : ∀ t, r.ens = some t → EvalTermAt c rows σ t (some (bool true))
+  hpost : HoldsAt c rows r.vars.length σ r.post true
+  hprio : ∀ r' ∈ c.rules, r'.prio < r.prio → NotAppliesAt c rows r' x.val
 
-theorem step_iff_by {c : Semantics} {x y : Config c} : Step c x y ↔ ∃ r σ, StepBy c r σ x y :=
+abbrev RuleReqFails (c : Semantics) := RuleReqFailsAt c []
+abbrev NotApplies (c : Semantics) := NotAppliesAt c []
+abbrev Step (c : Semantics) := StepAt c []
+abbrev StepBy (c : Semantics) := StepByAt c []
+
+namespace RuleReqFails
+@[match_pattern] abbrev intro {c σ r} := @RuleReqFailsAt.intro c [] σ r
+@[match_pattern] abbrev pre {c σ r} := @RuleReqFailsAt.pre c [] σ r
+end RuleReqFails
+
+namespace Step
+@[match_pattern] abbrev rule {c} := @StepAt.rule c []
+abbrev rec {c} := @StepAt.rec c []
+end Step
+
+namespace StepBy
+export StepByAt (mk)
+
+variable {c : Semantics} {r : Rule} {σ : Subst} {x y : Config c} (h : StepBy c r σ x y)
+
+abbrev mem : r ∈ c.rules := StepByAt.mem h
+abbrev hσ : c.WellSorted r.vars σ := StepByAt.hσ h
+abbrev hmatch : PatVal c σ r.lhs x.val := StepByAt.hmatch h
+abbrev hreq : ∀ t, r.req = some t → EvalTerm c σ t (some (bool true)) := StepByAt.hreq h
+abbrev hpre : Holds c r.vars.length σ r.pre true := StepByAt.hpre h
+abbrev heval : EvalTerm c σ r.rhs (some y.val) := StepByAt.heval h
+abbrev hens : ∀ t, r.ens = some t → EvalTerm c σ t (some (bool true)) := StepByAt.hens h
+abbrev hpost : Holds c r.vars.length σ r.post true := StepByAt.hpost h
+abbrev hprio : ∀ r' ∈ c.rules, r'.prio < r.prio → NotApplies c r' x.val := StepByAt.hprio h
+end StepBy
+
+theorem step_iff_by_at {c : Semantics} {rows : List CellCollection.Row} {x y : ConfigAt c rows} :
+    StepAt c rows x y ↔ ∃ r σ, StepByAt c rows r σ x y :=
   ⟨fun h => by
     cases h with
     | rule r mem σ hσ hmatch hreq hpre heval hens hpost hprio =>
       exact ⟨r, σ, ⟨mem, hσ, hmatch, hreq, hpre, heval, hens, hpost, hprio⟩⟩,
    fun ⟨r, σ, ⟨mem, hσ, hmatch, hreq, hpre, heval, hens, hpost, hprio⟩⟩ =>
     .rule r mem σ hσ hmatch hreq hpre heval hens hpost hprio⟩
+
+theorem step_iff_by {c : Semantics} {x y : Config c} : Step c x y ↔ ∃ r σ, StepBy c r σ x y :=
+  step_iff_by_at
 
 /-- `RuleApplies c r x`: rule r applies to x: under some σ that gives the variables of its left side
 and its conditions values of their sorts, its left-hand side denotes x, its `requires` evaluates to
@@ -100,9 +139,12 @@ Where a rule's predicates are `\top` and its left side binds every variable, the
 are the ones without predicates over every variable. -/
 
 /-- `\top` holds, and is never false. -/
-theorem Holds.top_eq {c : Semantics} {n : Nat} {σ : Subst} {b : Bool} (h : Holds c n σ .top b) :
-    b = true := by
+theorem HoldsAt.top_eq {c : Semantics} {rows : List CellCollection.Row} {n : Nat} {σ : Subst}
+    {b : Bool} (h : HoldsAt c rows n σ .top b) : b = true := by
   cases h; rfl
+
+theorem Holds.top_eq {c : Semantics} {n : Nat} {σ : Subst} {b : Bool} (h : Holds c n σ .top b) :
+    b = true := HoldsAt.top_eq h
 
 /-- σ that gives every variable a value gives each listed one a value. -/
 theorem Semantics.WellSorted.at {c : Semantics} {vars : List Srt} {σ : Subst} (h : c.WellSorted vars σ)
@@ -154,12 +196,17 @@ theorem Rule.wellSortedAt_iff {c : Semantics} {r : Rule} (hb : binds r.vars.leng
 
 /-- A failing condition of a rule whose premise predicate is `\top` is a `requires` whose result
 is not `true`. -/
-theorem RuleReqFails.req_of_top {c : Semantics} {σ : Subst} {r : Rule} (hp : r.pre = .top)
-    (h : RuleReqFails c σ r) :
-    ∃ t v, r.req = some t ∧ EvalTerm c σ t v ∧ v ≠ some (bool true) := by
+theorem RuleReqFailsAt.req_of_top {c : Semantics} {rows : List CellCollection.Row} {σ : Subst} {r : Rule} (hp : r.pre = .top)
+    (h : RuleReqFailsAt c rows σ r) :
+    ∃ t v, r.req = some t ∧ EvalTermAt c rows σ t v ∧ v ≠ some (bool true) := by
   cases h with
   | intro ht he hv => exact ⟨_, _, ht, he, hv⟩
-  | pre h => rw [hp] at h; exact absurd (Holds.top_eq h) (by simp)
+  | pre h => rw [hp] at h; exact absurd h.top_eq (by simp)
+
+theorem RuleReqFails.req_of_top {c : Semantics} {σ : Subst} {r : Rule} (hp : r.pre = .top)
+    (h : RuleReqFails c σ r) :
+    ∃ t v, r.req = some t ∧ EvalTerm c σ t v ∧ v ≠ some (bool true) :=
+  RuleReqFailsAt.req_of_top hp h
 
 /-- `NotApplies` over every variable, for a rule whose left side binds every variable. -/
 theorem NotApplies.of_wellSorted {c : Semantics} {r : Rule} {x : GroundTerm}

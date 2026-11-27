@@ -293,7 +293,7 @@ theorem tr_pat (h : HypModelCore c) {P : Nat → Prop} {vs : List KoreAML.Var} {
             simp only [hh, if_true, Bool.and_eq_true] at hcp
             exact silentKey_of_collPatternHook hcp.2
           rw [Semantics.hookRes_of_notKey hcs] at hv
-          exact ⟨v, .coll hc' hcp hws (by rw [collVal_hook hh, hv]; rfl), rfl⟩
+          exact ⟨v, .coll hc' hcp hws (by rw [CellCollection.valueSort_nil, collVal_hook hh, hv]; rfl), rfl⟩
       rw [if_neg hh] at hr
       have hh' : isHook k.name = false := by simpa using hh
       by_cases ho : c.isOvl k.name = true
@@ -311,7 +311,7 @@ theorem tr_pat (h : HypModelCore c) {P : Nat → Prop} {vs : List KoreAML.Var} {
       have hp := collPat_param hcp hh'
       rw [if_pos hp] at hr
       obtain ⟨v, rfl, hv⟩ := hr
-      exact ⟨v, .coll hc' hcp hws (by rw [collVal_param hh', hv]), rfl⟩
+      exact ⟨v, .coll hc' hcp hws (by rw [CellCollection.valueSort_nil, collVal_param hh', hv]), rfl⟩
     · rintro ⟨v, hv, rfl⟩
       have key : ∀ (ws : List GroundTerm), PatVals c σ ts ws → result c k ws (.val v) →
           ∃ a, (symHead c k.name).interpret (stdI_T c T) e a ∧
@@ -343,13 +343,14 @@ theorem tr_pat (h : HypModelCore c) {P : Nat → Prop} {vs : List KoreAML.Var} {
       | coll hc hcp hts hv' =>
         subst hf
         by_cases hh : isHook k.name = true
-        · rw [collVal_hook hh, join_eq_some] at hv'
+        · rw [CellCollection.valueSort_nil, collVal_hook hh, join_eq_some] at hv'
           exact key _ hts ((result_hook hc hh _).mpr ⟨v, rfl, Semantics.hookRes_of_value hv'⟩)
         · have hh' : isHook k.name = false := by simpa using hh
-          rw [collVal_param hh'] at hv'
+          rw [CellCollection.valueSort_nil, collVal_param hh'] at hv'
           exact key _ hts ((result_param hc hh' (collPat_param hcp hh') _).mpr ⟨v, rfl, hv'⟩)
       | ovl _ ho hts hnv =>
         subst hf
+        rw [CellCollection.norm_nil] at hnv
         exact key _ hts ((result_ovl ho (OvlLaws.fnCover_none_of_not_fnOvl hnf _) _).mpr (by rw [hnv]))
 
 end AtT
@@ -839,17 +840,17 @@ namespace AtT
 variable {T : GroundTerm → GroundTerm → Prop}
 
 theorem tr_true {tbl : KoreAML.VarTable} (h : HypModelCore c) (e : Valuation Elem) (a : Elem) :
-    (KoreAML.tr ⟨tbl, []⟩ (.dv (KoreAML.srt "Bool") "true")).interpret (stdI_T c T) e a ↔ a = .val (bool true) := by
+    (KoreAML.tr ⟨tbl, []⟩ (.dv (KoreAML.srt (c.sortName Srt.bool)) "true")).interpret (stdI_T c T) e a ↔ a = .val (bool true) := by
   rw [KoreAML.tr_dv, ← KoreAML.tr_dv (t := [])]
   have := denGoal (T := T) h (bool true) Srt.bool (sortOf_bool true) e a
   unfold den KoreAML.den bool at this
-  rw [GroundTerm.kore, sortName_bool] at this
+  rw [GroundTerm.kore] at this
   exact this
 
 end AtT
 
 theorem tr_true {tbl : KoreAML.VarTable} (h : HypModelCore c) (e : Valuation Elem) (a : Elem) :
-    (KoreAML.tr ⟨tbl, []⟩ (.dv (KoreAML.srt "Bool") "true")).interpret (stdI c) e a ↔ a = .val (bool true) :=
+    (KoreAML.tr ⟨tbl, []⟩ (.dv (KoreAML.srt (c.sortName Srt.bool)) "true")).interpret (stdI c) e a ↔ a = .val (bool true) :=
   AtT.tr_true (c := c) (T := StepM c) (tbl := tbl) (h := h) (e := e) (a := a)
 
 namespace AtT
@@ -864,12 +865,12 @@ theorem reqPat_iff (h : HypModelCore c) {P : Nat → Prop} {vs : List KoreAML.Va
       ∃ v, σ.lookup i = some v ∧ m = .val v) {t : Term} (ht : TermOK c P t)
     {S : Kore.KSort} {σ' : Elem} (hS : ∀ a, (KoreAML.trSort tbl S).interpret (stdI_T c T) e a ↔ a = σ')
     (hσ' : KoreAML.IsSort (stdI_T c T) σ') (m : Elem) :
-    (KoreAML.tr ⟨tbl, []⟩ (reqPat S (some (Term.kore c vs t)))).interpret (stdI_T c T) e m ↔
+    (KoreAML.tr ⟨tbl, []⟩ (reqPat c S (some (Term.kore c vs t)))).interpret (stdI_T c T) e m ↔
       KoreAML.Inh (stdI_T c T) σ' m ∧ EvalTerm c σ t (some (bool true)) := by
   have hn := h.namesK
   have hmi := h.det
-  have hB : ∀ a, (KoreAML.trSort tbl (KoreAML.srt "Bool")).interpret (stdI_T c T) e a ↔ a = .srt Srt.bool := by
-    intro a; rw [trSort_srt, ← sortName_bool (c := c)]; exact sort_den hn bool_numbered e a
+  have hB : ∀ a, (KoreAML.trSort tbl (KoreAML.srt (c.sortName Srt.bool))).interpret (stdI_T c T) e a ↔ a = .srt Srt.bool := by
+    intro a; rw [trSort_srt]; exact sort_den hn bool_numbered e a
   have hBs : KoreAML.IsSort (stdI_T c T) (.srt Srt.bool) :=
     (isSort_iff _).mpr ⟨Srt.bool, List.mem_range.mpr bool_numbered, rfl⟩
   simp only [reqPat]
@@ -897,7 +898,7 @@ theorem reqPat_iff (h : HypModelCore c) {P : Nat → Prop} {vs : List KoreAML.Va
       ∃ v, σ.lookup i = some v ∧ m = .val v) {t : Term} (ht : TermOK c P t)
     {S : Kore.KSort} {σ' : Elem} (hS : ∀ a, (KoreAML.trSort tbl S).interpret (stdI c) e a ↔ a = σ')
     (hσ' : KoreAML.IsSort (stdI c) σ') (m : Elem) :
-    (KoreAML.tr ⟨tbl, []⟩ (reqPat S (some (Term.kore c vs t)))).interpret (stdI c) e m ↔
+    (KoreAML.tr ⟨tbl, []⟩ (reqPat c S (some (Term.kore c vs t)))).interpret (stdI c) e m ↔
       KoreAML.Inh (stdI c) σ' m ∧ EvalTerm c σ t (some (bool true)) :=
   AtT.reqPat_iff (c := c) (T := StepM c) (h := h) (P := P) (vs := vs) (tbl := tbl) (e := e) (σ := σ) (hvar := hvar) (t := t) (ht := ht) (S := S) (σ' := σ') (hS := hS) (hσ' := hσ') (m := m)
 

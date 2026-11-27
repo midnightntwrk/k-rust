@@ -1,5 +1,6 @@
 id = "t226-preserves-definedness"
 kind = "text"
+family = "attributes"
 subject = "The attribute preserves-definedness on a rewrite rule, c(X) => b(X) [preserves-definedness]: whether it states anything."
 retro = ["R9"]
 rests_on = ["kk:t02-step-successors"]

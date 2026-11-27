@@ -209,7 +209,7 @@ theorem famEx_of_right_ppCEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} 
   unfold Model.ruleRightBodyPP at hbody
   rw [interp_and (by simp)] at hbody
   have hyR := hbody (Term.kore c (canonVars c r.vars) r.rhs) (List.mem_append_left _ (List.mem_cons_self ..))
-  have hensR := hbody (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))
+  have hensR := hbody (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))
     (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
   have hpostR : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.post,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e'' b := fun φ hφ => hbody φ (List.mem_append_right _ hφ)
@@ -589,7 +589,7 @@ theorem not_applies_of_notApplies_heldCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵ
   have hlhsL : ∀ i ∈ varOccs r.lhs, i ∈ r.leftVars := fun i hi => List.mem_append_left _ hi
   have hltL : ∀ i ∈ varOccs r.lhs, i < n := Exec.sortOfTerm_vars hlhs
   have hlx1 := (tr_kore_congr r.lhs (fun i hi => (hoff1 i (hltL i hi) (hlhsL i hi)).symm) _).mp hlx
-  have hreq1 : ∀ t, r.req = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat C (some (Term.kore c vs t)))).interpret I e1
+  have hreq1 : ∀ t, r.req = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat c C (some (Term.kore c vs t)))).interpret I e1
       (elemOf c I x.val) := fun t ht => by
     rw [ht] at hreqx
     exact (tr_reqPat_congr hIΓ (fun i hi => (hoff1 i (Exec.sortOfTerm_vars (hreqS t ht) i hi)
@@ -616,7 +616,7 @@ theorem not_applies_of_notApplies_heldCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵ
     exact hσ i s (by rw [Rule.leftSorts_getElem? hlt hi]; exact hs)
   have hfin : ∀ (e2 : Valuation M), (∀ i < r.leftSorts.length, Witnessed c I tbl vs r.leftSorts e2 i) →
       (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs r.lhs)).interpret I e2 (elemOf c I x.val) →
-      (∀ t, r.req = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat C (some (Term.kore c vs t)))).interpret I e2
+      (∀ t, r.req = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat c C (some (Term.kore c vs t)))).interpret I e2
         (elemOf c I x.val) ∨ EvalTerm c (substOf c I tbl vs r.leftSorts e2) t (some (bool true))) →
       (∀ φ ∈ Cond.conj c vs C r.pre, (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e2 (elemOf c I x.val)) → False := by
     intro e2 hwit2 hl2 hr2 hpre2
@@ -848,14 +848,14 @@ theorem step_sound_heldCEx (h : c.coreOKEx = true)
   let C := srtOf c topCellSort
   let vs := canonVars c r.vars
   let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies c r' (canonRulePres r')
-  let left : List Kore.Pattern := [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))] ++
+  let left : List Kore.Pattern := [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))] ++
     Cond.conj c vs C r.pre
   have hcomp : ∀ r' ∈ c.rules, r'.prio < r.prio → applies c r' (canonRulePres r') ∈ comps := fun r' hr' hlt =>
     List.mem_map.mpr ⟨r', List.mem_filter.mpr ⟨hr', by simpa using hlt⟩, rfl⟩
   -- the left side and the `requires` at x's element, under a valuation that agrees with σ
   have hlr : ∀ (tbl : VarTable) (e' : Valuation M), Agrees c I tbl vs σ e' →
       (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs r.lhs)).interpret I e' (elemOf c I x.val) ∧
-      (KoreAML.tr ⟨tbl, []⟩ (reqPat C (r.req.map (Term.kore c vs)))).interpret I e' (elemOf c I x.val) :=
+      (KoreAML.tr ⟨tbl, []⟩ (reqPat c C (r.req.map (Term.kore c vs)))).interpret I e' (elemOf c I x.val) :=
     fun tbl e' hag =>
       ⟨(patVal_den4 hIΓ hnn.1 hph hsc.trans hσ (canonVars_length c r.vars) hag hmatch (Semantics.ruleSorted_lhs_nf c hs)).2 _ |>.mpr
         ((elemOf_spec hIΓ x.property e').1 _ |>.mpr rfl),
@@ -882,7 +882,7 @@ theorem step_sound_heldCEx (h : c.coreOKEx = true)
       (∀ k ∈ KoreAML.varsOf (Cond.kore c vs C r.pre), k ∈ KoreAML.varsOf (.and C ps)) := by
     intro ps hsub h3
     have h1 : Term.kore c vs r.lhs ∈ ps := hsub _ (by simp [left])
-    have h2 : reqPat C (r.req.map (Term.kore c vs)) ∈ ps := hsub _ (by simp [left])
+    have h2 : reqPat c C (r.req.map (Term.kore c vs)) ∈ ps := hsub _ (by simp [left])
     have hP : ∀ φ ∈ Cond.conj c vs C r.pre, φ ∈ ps := fun φ hφ => hsub _ (List.mem_append_right _ hφ)
     refine ⟨fun i hi => ?_, fun k hk => Model.varsOf_condConj hP hk⟩
     rcases hocc i hi with hL | ⟨t, ht, hit⟩ | hPr | hR | ⟨t, ht, hit⟩ | hPo

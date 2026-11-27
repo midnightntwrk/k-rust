@@ -319,8 +319,9 @@ fn mentioned_symbols(rule: &RewriteRule, everywhere: bool) -> BTreeSet<Name> {
 /// into an old element, partial symbols that are not declared functions). A sort parameter is
 /// read as every sort. Computed by one depth-first walk per sort asked, memoized.
 ///
-/// A symbol that model cannot interpret on new arguments at all (a total injective symbol into a
-/// hooked sort) is *pinned*: the heads its argument sorts reach get no claim (R1.4).
+/// A symbol that model cannot interpret on new arguments at all (a total algebraic or residual
+/// symbol into a hooked sort) is *pinned*: the heads its argument sorts reach get no claim
+/// (R1.4).
 pub(crate) struct SortReach {
     edges: FxHashMap<Sort, BTreeSet<Sort>>,
     heads_of: FxHashMap<Sort, BTreeSet<Name>>,
@@ -394,7 +395,7 @@ impl SortReach {
             // An edge from the result sort to the argument sorts exactly where the model of the
             // construction interprets an application holding a new element formally (R1.2).
             let reading = if switches.collapse_every_total {
-                revision_two_reading(definition, symbol)
+                revision_two_reading(symbol)
             } else {
                 sorts.on_new_arguments(definition, symbol)
             };
@@ -491,26 +492,15 @@ impl SortReach {
 }
 
 /// Test switch `collapse_every_total`: revision 2's reading (3.13 (l)), which keeps an edge only
-/// for constructors, equation heads and declared total injective functions into a sort that is not
-/// a builtin carrier.
-fn revision_two_reading(definition: &BackendDefinition, symbol: &Symbol) -> OnNewArguments {
-    let role = symbol.attributes.head_role();
-    let injective_total = matches!(
-        role,
-        HeadRole::Function {
-            injective: true,
-            ..
-        }
-    ) && symbol.attributes.is_total_function()
-        && symbol.attributes.hook.is_none()
-        && !definition
-            .sorts()
-            .get(match symbol.result_sort.node() {
-                SortNode::Application { name, .. } => name,
-                SortNode::Variable(_) => return OnNewArguments::Formal,
-            })
-            .is_some_and(|info| info.hook.is_some() || info.has_domain_values);
-    if matches!(role, HeadRole::FreeConstructor | HeadRole::EquationHead) || injective_total {
+/// for constructors and equation heads. Revision 2 also kept one for a declared total injective
+/// function into a sort that is not a builtin carrier; that rests on the injectivity-axiom
+/// reading of kk:t493, which krust does not take (unique-output states one value per
+/// application), so such a function collapses like any other total one.
+fn revision_two_reading(symbol: &Symbol) -> OnNewArguments {
+    if matches!(
+        symbol.attributes.head_role(),
+        HeadRole::FreeConstructor | HeadRole::EquationHead
+    ) {
         OnNewArguments::Formal
     } else {
         OnNewArguments::Opaque

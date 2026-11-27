@@ -45,6 +45,20 @@ def Gen.toK (c : Semantics) : Gen → KoreAML.Gen
   | .ctor k => .ctor (KCore.toK c k)
   | .inj a => .inj (c.sortName a)
 
+/-- Displacing a plain registry name preserves its nullary symbol head.
+A private name ends in Z, and every encoded instance ends in a closing brace. -/
+theorem registrySpelling_noInst {own : List String} {n : String} (hn : instDecode? n = none) :
+    instDecode? (registrySpelling own n) = none := by
+  unfold registrySpelling
+  split
+  · cases hd : instDecode? _ with
+    | none => rfl
+    | some p =>
+      obtain ⟨head, xs⟩ := p
+      have he := congrArg (fun s : String => s.toList.reverse.head?) (instDecode?_eq_some hd).2
+      simp [String.toList_append] at he
+  · exact hn
+
 /-- The definition holds `#KConfigValue` (its library is `kconfigModule`'s, `libOf`). -/
 def hasKconfig (c : Semantics) : Bool := c.lib.ctors.any (·.name == kconfigValue)
 
@@ -91,13 +105,13 @@ def kconfigDistinct (c : Semantics) (p : Presentation) : List Kore.Sentence :=
   (us.take p.kconfigPos).flatMap (fun k => (fixedKItemCtors c).map fun f => KoreAML.distinctnessAx (toK c k) (toK c f)) ++
   (fixedKItemCtors c).flatMap (fun f => (us.drop p.kconfigPos).map fun k => KoreAML.distinctnessAx (toK c f) (toK c k))
 
-/-- `\equals{SortBool{},S}(req, \dv{SortBool{}}("true"))`, or `\top{S}()` without a `requires`. -/
-def reqPat (S : Kore.KSort) : Option Kore.Pattern → Kore.Pattern
+/-- A guard equates the requirement with true at the registry Bool sort. An absent guard is top. -/
+def reqPat (c : Semantics) (S : Kore.KSort) : Option Kore.Pattern → Kore.Pattern
   | none => .top S
-  | some r => .equals (srt "Bool") S r (.dv (srt "Bool") "true")
+  | some r => .equals (srt (c.sortName Srt.bool)) S r (.dv (srt (c.sortName Srt.bool)) "true")
 
-def premise (args : List String) (req : Option Kore.Pattern) (pats : List Kore.Pattern) : Kore.Pattern :=
-  .and R [reqPat R req, argsConj 0 (args.zip pats)]
+def premise (c : Semantics) (args : List String) (req : Option Kore.Pattern) (pats : List Kore.Pattern) : Kore.Pattern :=
+  .and R [reqPat c R req, argsConj 0 (args.zip pats)]
 
 /-- No own symbol of `c` is named as an instance `n{…}` of the head `n` (`instDecode?`). `Γ`
 applies an instance-named symbol at its head (`Term.kore`), so a name that is no symbol's of `c` is
@@ -263,7 +277,7 @@ def exclusion (c : Semantics) (f : Fn) (cl : Clause) (cp : ClausePres) : Kore.Pa
   let ren := varList (cl.vars.map c.sortName) cp.exclNames
   let bound := (List.range cl.vars.length).filter cl.leftVars.contains |>.filterMap (ren[·]?)
   existsAll R (bound.map KoreAML.Var.kore)
-    (withPre c ren cl (premise (f.args.map c.sortName) (cl.req.map (Term.kore c ren)) (Term.koreList c ren cl.pats)))
+    (withPre c ren cl (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c ren)) (Term.koreList c ren cl.pats)))
 
 /-- An equation's priority as kompile writes it: `priority{}("n")` when the presentation says so,
 otherwise `owise{}()` for 200 and nothing for 50. -/
@@ -299,12 +313,12 @@ def clauseAx (c : Semantics) (p : Presentation) (f : Fn) (fp : FnPres) (cl : Cla
     Kore.Sentence :=
   let vs := varList (cl.vars.map c.sortName) cp.names
   let prem := withPre c vs cl
-    (premise (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats))
+    (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats))
   let comps := ((withPres f.clauses fp.clauses).filter fun x => !x.1.aside && x.1.prio < cl.prio).map fun (cl', cp') =>
     exclusion c f cl' cp'
   equationAx (c.symName f.label) (f.args.map c.sortName) (c.sortName f.result)
     (if writtenOwise cl cp then .and R [.not R (anyOf comps), prem] else prem)
-    (Term.kore c vs cl.rhs) (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c vs))) (clauseAttrs c p f cl cp)
+    (Term.kore c vs cl.rhs) (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c vs))) (clauseAttrs c p f cl cp)
 
 /-- The equation of a clause whose predicate is `\top` has the premise without a predicate,
 `⌈req = true⌉ ∧ X̄ ∈ p̄` (under `¬ ⋁ competitors` for an `[owise]` equation): the text `clauseAx`
@@ -313,12 +327,12 @@ theorem clauseAx_top {c : Semantics} {p : Presentation} {f : Fn} {fp : FnPres} {
     (h : cl.pre = .top) :
     clauseAx c p f fp cl cp =
       (let vs := varList (cl.vars.map c.sortName) cp.names
-       let prem := premise (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)
+       let prem := premise c (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)
        let comps := ((withPres f.clauses fp.clauses).filter fun x => !x.1.aside && x.1.prio < cl.prio).map fun (cl', cp') =>
          exclusion c f cl' cp'
        equationAx (c.symName f.label) (f.args.map c.sortName) (c.sortName f.result)
          (if writtenOwise cl cp then .and R [.not R (anyOf comps), prem] else prem)
-         (Term.kore c vs cl.rhs) (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c vs))) (clauseAttrs c p f cl cp)) := by
+         (Term.kore c vs cl.rhs) (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c vs))) (clauseAttrs c p f cl cp)) := by
   unfold clauseAx; simp only [withPre_top h]
 
 /-- A rule's condition `q` (its `requires` or its `ensures`) with a predicate of the rule, at the
@@ -340,9 +354,9 @@ existential variables bound in the order of `exs` (the first outermost) under th
 names; with no existential variable, the right side's `\and{C}` alone. -/
 def rulePattern (c : Semantics) (vs : List KoreAML.Var) (r : Rule) : Kore.Pattern :=
   let C := srtOf c topCellSort
-  .rewrites C (.and C [Term.kore c vs r.lhs, rulePredPat c vs C r.pre (reqPat C (r.req.map (Term.kore c vs)))])
+  .rewrites C (.and C [Term.kore c vs r.lhs, rulePredPat c vs C r.pre (reqPat c C (r.req.map (Term.kore c vs)))])
     ((r.exs.filterMap (vs[·]?)).foldr (fun v p => .exist C v.kore p)
-      (.and C [Term.kore c vs r.rhs, rulePredPat c vs C r.post (reqPat C (r.ens.map (Term.kore c vs)))]))
+      (.and C [Term.kore c vs r.rhs, rulePredPat c vs C r.post (reqPat c C (r.ens.map (Term.kore c vs)))]))
 
 /-- A rule whose predicates `pre` and `post` are `\top` is emitted as
 `\rewrites{C}(\and{C}(lhs, req), \exists{C}(?ē, \and{C}(rhs, ens)))`: the predicates add nothing to
@@ -351,9 +365,9 @@ theorem rulePattern_top (c : Semantics) (vs : List KoreAML.Var) (r : Rule) (hpre
     (hpost : r.post = .top) :
     rulePattern c vs r =
       .rewrites (srtOf c topCellSort)
-        (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat (srtOf c topCellSort) (r.req.map (Term.kore c vs))])
+        (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c vs))])
         ((r.exs.filterMap (vs[·]?)).foldr (fun v p => .exist (srtOf c topCellSort) v.kore p)
-          (.and (srtOf c topCellSort) [Term.kore c vs r.rhs, reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs))])) := by
+          (.and (srtOf c topCellSort) [Term.kore c vs r.rhs, reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c vs))])) := by
   simp only [rulePattern, rulePredPat_top hpre, rulePredPat_top hpost]
 
 /-- A rule with no existential variable is emitted as `\rewrites{C}(\and{C}(lhs, \and{C}(req, pre)),
@@ -362,9 +376,9 @@ theorem rulePattern_noExs (c : Semantics) (vs : List KoreAML.Var) (r : Rule) (h 
     rulePattern c vs r =
       .rewrites (srtOf c topCellSort)
         (.and (srtOf c topCellSort) [Term.kore c vs r.lhs,
-          rulePredPat c vs (srtOf c topCellSort) r.pre (reqPat (srtOf c topCellSort) (r.req.map (Term.kore c vs)))])
+          rulePredPat c vs (srtOf c topCellSort) r.pre (reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c vs)))])
         (.and (srtOf c topCellSort) [Term.kore c vs r.rhs,
-          rulePredPat c vs (srtOf c topCellSort) r.post (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs)))]) := by
+          rulePredPat c vs (srtOf c topCellSort) r.post (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c vs)))]) := by
   simp [rulePattern, h]
 
 def ruleAttrs (p : Presentation) (rp : RulePres) : List Kore.AppPattern :=
@@ -508,7 +522,7 @@ def initDecl (c : Semantics) (p : Presentation) (x : Cell) (total : Bool) : Kore
   match initFn? c p x with
   | some (f, _) => symbolDecl (x.initLabel c) (f.args.map c.sortName) (c.sortName x.sort) (if f.total then tot else [attr "function"])
   | none =>
-    if x.readsInit p then symbolDecl (x.initLabel c) ["Map"] (c.sortName x.sort) [attr "function"]
+    if x.readsInit p then symbolDecl (x.initLabel c) [c.sortName Srt.map] (c.sortName x.sort) [attr "function"]
     else if total then symbolDecl (x.initLabel c) [] (c.sortName x.sort) tot
     else symbolDecl (x.initLabel c) [] (c.sortName x.sort) [attr "function"]
 
@@ -558,15 +572,15 @@ def initBody (c : Semantics) (p : Presentation) (x : Cell) : Kore.Pattern :=
   | .leaf n s _ =>
     if p.pgmCell == some n then
       let S := c.pgmSort
-      let pgm := ap "LblMap'Coln'lookup" [ev "VarInit" (srt "Map"),
-        injP "KConfigVar" "KItem" (.dv (srt "KConfigVar") "$PGM")]
+      let pgm := ap (c.symName mapLookup) [ev "VarInit" (srtOf c Srt.map),
+        injP (c.sortName Srt.kconfigVar) (c.sortName Srt.kitem) (.dv (srtOf c Srt.kconfigVar) "$PGM")]
       -- the value of `$PGM` as a K term: krust's text unboxes `#KConfigValue`, K 7.1.337's (which
       -- has none) wraps it in `kseq`
       let v := ap (projLabel (c.sortName S)) [if hasKconfig c then ap "Lbl'Hash'unboxKConfigValue" [pgm] else kseq1 pgm]
       ap (c.symName x.label) [if s == S || S == Srt.k then v else if S == Srt.kitem then kseq1 v else asK (c.sortName S) v]
-    else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srt "Int") "0"]
+    else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srtOf c Srt.int) "0"]
     else ap (c.symName x.label)
-      [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", "Map"⟩])).getD (.top (srt "K"))]
+      [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", c.sortName Srt.map⟩])).getD (.top (srt "K"))]
   | .node _ cs _ => ap (c.symName x.label) (cs.map (Cell.initCall c p))
   | .coll _ => .top (srt "K")
 
@@ -575,7 +589,8 @@ def initAx (c : Semantics) (p : Presentation) (x : Cell) : Kore.Sentence :=
   let uid := uidAttr ((p.cellInits.lookup x.name).getD "")
   let body := initBody c p x
   if x.readsInit p then
-    equationAx (x.initLabel c) ["Map"] (c.sortName x.sort) (KoreAML.premise ["Map"] [ev "VarInit" (srt "Map")]) body
+    equationAx (x.initLabel c) [c.sortName Srt.map] (c.sortName x.sort)
+      (KoreAML.premise [c.sortName Srt.map] [ev "VarInit" (srtOf c Srt.map)]) body
       (.top (srt (c.sortName x.sort))) [uid]
   else equationAx (x.initLabel c) [] (c.sortName x.sort) (KoreAML.premise [] []) body (.top (srt (c.sortName x.sort))) [uid]
 

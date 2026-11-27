@@ -1,5 +1,6 @@
 id = "t11-eq-applies"
 kind = "text"
+family = "equations"
 subject = "Two equations of one function, f(0) => 10 and f(X) => 20 requires X >Int 5: where an equation states the value of an application, and where it states nothing."
 
 [text]

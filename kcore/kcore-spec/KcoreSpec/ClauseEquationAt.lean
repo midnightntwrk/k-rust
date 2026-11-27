@@ -41,7 +41,6 @@ theorem clause_eq_ax [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesN
   have hnum := hnn.2.2 fn hfnm
   obtain ⟨σr, hσr1, hσr2⟩ := sortSing hI (hnum fn.result (List.mem_cons_self ..))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   have hlen : ws.length = fn.args.length := sortsOf_length hws
   have hplen : (Term.koreList c (canonVars c cl.vars) cl.pats).length = (fn.args.map c.sortName).length := by
     rw [koreList_length, List.length_map]; exact sortsOfTerms_length hpats
@@ -187,7 +186,7 @@ theorem clause_eq_ax [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesN
           refine ⟨hm0, fun a _ => ?_⟩
           rw [ihreq tbl e' hag t hq a, KoreAML.tr_dv]
           unfold den KoreAML.den bool
-          rw [GroundTerm.kore, sortName_bool, KoreAML.tr_dv]
+          rw [GroundTerm.kore, KoreAML.tr_dv]
           exact Iff.rfl
       · intro k s w hk hw m'
         rw [Nat.zero_add]

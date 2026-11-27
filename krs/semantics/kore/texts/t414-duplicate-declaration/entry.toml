@@ -1,5 +1,6 @@
 id = "t414-duplicate-declaration"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text that declares the symbol Lbla{}() : SortA{} twice, with the same sorts: whether the text is a valid KORE definition, and whether it would have a meaning. The class of validity conditions of a KORE definition that ask a name to be given once (a sort variable in a sentence's list, a declared sort parameter, a sort, symbol or alias name in the definition, a module name), which of its cases would have a definite theory and which none, and what an implementation does with a text that gives a name twice."
 rests_on = ["kk:t412-ill-sorted-application", "kk:t413-inj-no-subsort-pair"]
 
@@ -98,4 +99,4 @@ text = "Cross-entry masking, confirmed by k-rust-a8 (2026-11-24, not rerun by th
 
 [[note]]
 implementation = "kompile"
-text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-definition.ts and census-sentences.ts: no text declares a sort, symbol or alias twice or shares a name between categories, none has two modules of one name, and none repeats a name in a sentence's sort variable list (0 of 193 for each; 79731 sentences). A control text with one fault of each kind is counted once for each."
+text = "Census of the 193 cached kompiled texts (K 7.1.337, each text's definition.kore in the kompiled cache's k-7.1.337-4a46d1231473 directory, KK_KOMPILED), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-definition.ts and census-sentences.ts: no text declares a sort, symbol or alias twice or shares a name between categories, none has two modules of one name, and none repeats a name in a sentence's sort variable list (0 of 193 for each; 79731 sentences). A control text with one fault of each kind is counted once for each."

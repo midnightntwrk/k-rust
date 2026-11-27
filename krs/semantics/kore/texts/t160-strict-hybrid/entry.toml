@@ -1,5 +1,6 @@
 id = "t160-strict-hybrid"
 kind = "text"
+family = "frontend"
 subject = "The attribute hybrid on a production strict in both arguments, pair(Exp, Exp) [hybrid, strict]: what it adds to the definition of isKResult."
 retro = ["S1"]
 origin = "kcore-spec fixture c3-strict-hybrid"

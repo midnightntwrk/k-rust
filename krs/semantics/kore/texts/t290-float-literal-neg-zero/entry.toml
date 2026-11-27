@@ -1,5 +1,6 @@
 id = "t290-float-literal-neg-zero"
 kind = "text"
+family = "float"
 subject = "The sign of the literal -0.0: which of the two zeros of its format a Float literal of value 0 names (-0.0, and with it 0.0, +0.0 and -0.0f)."
 rests_on = ["kk:t140-float-ieee-references", "kk:t32-keq-ite", "kk:t471-float2string-spelling"]
 

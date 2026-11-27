@@ -1,0 +1,21 @@
+[]
+module C265-STRSLICE-SET-DECODED-ORDER
+  sort SortS{} []
+  sort SortKItem{} []
+  // T is String's domain by its sort hook; C is a Set sort by its sort hook, its element el at KItem
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortC{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  symbol Lblr{}(SortC{}) : SortS{} []
+  symbol Lblk{}(SortT{}) : SortKItem{} []
+  // cat, el and nil are SET.concat, SET.element and SET.unit by their hooks; their names say nothing
+  hooked-symbol Lblcat{}(SortC{}, SortC{}) : SortC{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortC{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortC{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  // every el-term, every r-term and every k-term denote exactly one element; cat has no written
+  // one-value sentence (SET.concat has none where its operands share an item)
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblel{}(K0:SortKItem{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortC{}))) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblk{}(K0:SortT{}))) []
+  // k is injective
+  axiom{} \implies{SortKItem{}} (\and{SortKItem{}} (Lblk{}(X0:SortT{}), Lblk{}(Y0:SortT{})), Lblk{}(\and{SortT{}} (X0:SortT{}, Y0:SortT{}))) []
+endmodule []

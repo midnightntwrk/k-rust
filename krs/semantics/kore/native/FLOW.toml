@@ -99,14 +99,6 @@ cases = "native/controls/*/kore-k.*.toml"
 [citations]
 form = "kk"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c31-h0b-int-escape/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-S2-ADD-LIT"
-reason = "reason (11) of the ruling gives finals c(42): \\x37 decodes to the literal 7; no decoder reads the escape yet"
-
 # A start that is no valid pattern: its entry rules the end refused, by the entry itself
 # (../SCHEMA.md 2.3, refused, widened by a8's MAINMOD ruling). kore.k answers its wave ticket
 # KK-WAVE0-L2 there today (README.md, "The step"); unverified by a run when written (INTEG-B), the
@@ -147,6 +139,21 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-DV"
 reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAVE0-S2-DV) and expires with it: c80, the one program with a sort named SortInt, kills the mutant once its expectation holds, and until then counts towards no kill; by t405 [ruling.kore] (1) to (3) a sort is a hook's domain by its sort hook, never its name"
 
+# A survivor no program can kill yet (k-rust-a8's ruling, graph v85): t396-stated-laws-only-taken-apart
+# withholds the apart fact of two constructor{}() symbols of a sort where one of them carries the
+# unit law, and every text where that changes kore.k's answer has no model under the decided
+# default (t396 [ruling.kore] (4), reason (5)). kore.k does not decide that a theory has no model at
+# a fact, so no control can state an end that kore.k gives and the mutant does not. No waived
+# expectation stands behind it, so it has no `while_waived`. Its ticket names the work, not an
+# answer: node NOMODEL, kore.k detecting no model under the decided defaults (no TICKETS.toml row,
+# which holds the tickets of unsupported answers). The waiver lapses once a program kills it.
+[[waiver]]
+check = "mutation"
+mutation = "t396-stated-laws-only-taken-apart"
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "NOMODEL"
+reason = "the mutant parts from the default constructors-for-sort only on texts with two constructor{}() symbols of one sort, one with the unit law, which have no model under the default by t396 [ruling.kore] (4) and reason (5); kore.k does not detect that no model, so no program states an end that tells the two apart; waits on NOMODEL, no-model detection under the decided defaults, as c72 and c73 detect it across t12's readings"
+
 # The order controls c67-c69 and c83 had expectation waivers here (INTEG-G, ticket KK-GUARDED-FACT):
 # dropped by GUARD, which builds the guarded fact (kore.k section 12, headValueWhy), so they hold
 # their ordered finals.
@@ -161,6 +168,20 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-D
 cites = "kk:t440-hookless-token-dv"
 ticket = "KK-WAVE0-S2-DV"
 reason = "whether two hookless literals of different strings are different elements is t440's open point, so the guard does not hold on its own and the strict end is open on t440; kore.k's gate answers the \\dv's construct ticket first"
+
+# The malformed program n16-map-two-frames's point, carried by a control: a rewrite axiom whose left
+# side is a Map pattern of two frame variables, a(concat(M1, M2)) => b(M1), at the map 1 |-> 2,
+# 3 |-> 4. The text is valid and its end is the four finals over every split of the map
+# (kk:t38-collection-patterns [ruling.kore] (3)); kore.k's gate answers the construct ticket of a
+# hooked symbol in a left side (TICKETS.toml, KK-WAVE0-S2-HOOK-LHS) at concat, a run's answer when
+# written.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c278-n16-map-two-frames/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LHS\\\"\",\"String\"))" } }] }
+cites = "kk:t38-collection-patterns"
+ticket = "KK-WAVE0-S2-HOOK-LHS"
+reason = "statement (3) of the ruling.kore: a Map pattern of two frames is a valid pattern and denotes every split of the map into two disjoint maps, so a(1 |-> 2 3 |-> 4) has four final successors b(.Map), b(1 |-> 2), b(3 |-> 4) and b(1 |-> 2 3 |-> 4); by (4) an executor that does not match several frames answers unsupported, never refused; kore.k answers the ticket of a hooked symbol in a left side at concat"
 
 # t35's idempotency axiom under \implies{R}(\top{R}(), ..) (KERR): not of the erratum's form, so it
 # stays, and the theory has no model by kk:t35-set-concat-overlap (3) and (4). kore.k answers the

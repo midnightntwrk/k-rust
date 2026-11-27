@@ -1,5 +1,6 @@
 id = "t123-req-and"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose requires is X >Int 0 #And X <Int 5: what the matching-logic conjunction of two Bool terms states as a condition."
 retro = ["M4"]
 origin = "kcore-spec fixture e3-ml-req-and"

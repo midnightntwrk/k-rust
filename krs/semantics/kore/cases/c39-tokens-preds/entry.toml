@@ -1,5 +1,6 @@
 id = "c39-tokens-preds"
 kind = "case"
+family = "tokens"
 subject = "A token sort with literals, and sort predicates: a token literal in a left side matches only that token; tokens of two sorts with one text are two values; isS holds of a value of S and of a sort below S, and not of a value of another sort."
 rests_on = ["kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t16-match-inj", "kk:t19-token-sort-pred", "kk:t32-keq-ite", "kk:t127-rule-rhs-bottom", "kk:t231-generated-symbol-definition", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t439-kompiled-start", "kk:t440-hookless-token-dv", "kk:t443-hookless-token-beyond-regex"]
 

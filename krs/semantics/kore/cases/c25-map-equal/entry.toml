@@ -1,7 +1,8 @@
 id = "c25-map-equal"
 kind = "case"
+family = "collections"
 subject = "Map concatenation is commutative: A B and B A are one map, so the variable M seen twice in p(M, M) matches them."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t17-nonlinear", "kk:t34-collection-values", "kk:t36-map-concat"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t17-nonlinear", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -29,3 +30,41 @@ quote = "You can construct a new Map consisting of key/value pairs of two Maps. 
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:727 (K 7.1.337)"
 quote = '''\item $\overline{\rho}(x) = \{\rho(x)\}$, for all $x\in\Var_s$'''
+
+[ruling.kore]
+statement = '''The written axioms. The two rules are rewrite axioms at SortGeneratedTopCell{}, each with no priority mark and \top, each carrying the counter cell _DotVar0 through: from the configuration whose k cell holds go(A, B) to the one whose k cell holds p(_Map_(A, B), _Map_(B, A)) (kore.txt:101-104), and from the one whose k cell holds p(M, M), the one variable M at both places, to the one whose k cell holds same(M) (kore.txt:110-113). go, p and same are constructors of S with their written functional axioms (kore.txt:64, 82, 88), no-confusion axioms (kore.txt:66-70, 84-86, 90) and no-junk axiom (kore.txt:96).
+The maps. The program is go(3 |-> 4, 1 |-> 2), the integers injected into KItem (pgm.kore). _Map_ and _|->_ are hooked MAP.concat and MAP.element, declared in K's builtin modules, so kore.txt leaves them out. Their values are the ones domains.md states (kk:t405-hook-attribute (A)), with the sentences kk:t34-collection-values [ruling.kore] (2) adds at a sort hooked MAP.Map (kk:t405-hook-attribute (D)): the two maps have no key in common, so _Map_(3 |-> 4, 1 |-> 2) is one element, the map M13 of the bindings 1 |-> 2 and 3 |-> 4 (kk:t36-map-concat), and by the commutation sentence of t34 [ruling.kore] (2)(b), stated at every element, _Map_(1 |-> 2, 3 |-> 4) is that same element.
+The run. kk:t02-step-successors [ruling.kore]: the two axioms have number 50, and by its (1) neither is guarded by the other; by its (3), the result restriction, each enters with \ceil of its right side; by its (2), the closure, a state steps only by an axiom whose left side holds it, to its right side under the same valuation. Which left side holds a state: the cells' written no-confusion axioms (in the kompiled definition; an empty module's text holds them too, so kore.txt leaves them out), project:S's one equation and the bound of function{}() (kk:t244-eq-many-valued-no-functional) make the two S items share an element, which S's written axioms decide.
+- At the start, whose k cell holds go(3 |-> 4, 1 |-> 2), the axiom for go holds it at A = 3 |-> 4 and B = 1 |-> 2, go's same-constructor axiom (kore.txt:66) allowing no other valuation, and the axiom for p does not (kore.txt:68). Its right side is Q, the configuration whose k cell holds p(M13, M13), with the start's counter cell: both arguments denote the one element M13 (above).
+- At a state of Q the axiom for p holds it: an element variable denotes one element under a valuation (introduction-to-matching-logic.tex:727), and p(M, M) holds p(M13, M13) at M = M13 by p's same-constructor axiom (kore.txt:84; kk:t17-nonlinear). The axiom for go does not hold it (kore.txt:68). Its right side is P, the configuration whose k cell holds same(M13), with the start's counter cell.
+- At a state of P neither left side holds it: same's no-confusion axioms with go and with p deny it (kore.txt:70, 86). So it has no successor and is final (kk:t06-final-configuration).
+- The ruled errata are out of the theory by their form, wherever the text holds one (kk:t35-set-concat-overlap's idem axiom of the library Set, which every kompiled text holds; kk:t100-ctor-unit).
+The start (kk:t439-kompiled-start). t439 states the start as the constructor pattern <generatedTop>(<k>(kseq(inj{SortS{}, SortKItem{}}(go(3 |-> 4, 1 |-> 2)), dotk)), C), go(3 |-> 4, 1 |-> 2) the program (pgm.kore), under each of its readings and of kk:t440-hookless-token-dv's, with its counter C its one open point (t439 [ruling.kore] (4), (5)): C is <generatedCounter>(0) under initializer-value, and every counter, C quantified, under counter-unstated. initKCell's equation (kore.txt:116-132) looks $PGM up at a key whose element t440's readings may leave empty, but the start does not rest on that application (t439 [ruling.kore] (3), (4)), so t440 does not bear. The rewrite axioms carry the counter cell through unchanged.
+What the end turns on.
+- kk:t397-functional-attribute-alone. Q and P hold sequences the start does not hold, kseq{}(inj{SortS{}, SortKItem{}}(p(...)), dotk{}()) and kseq{}(inj{SortS{}, SortKItem{}}(same(...)), dotk{}()). kseq and dotk carry constructor{}(), functional{}() and injective{}(), and no sentence of the text states their values (t397 [ruling.kore] (1), reason (6)). Under its functional-axiom each sequence is one element, and so are Q and P, the cells, p, same, the injections, the integers and M13 being one element each: the end is P alone. Under its stated-laws-only the theory fixes no list of patterns: where dotk denotes two elements, Q may denote two states while the closure lets the start reach only one of them. So t397 bears.
+- kk:t396-ctor-attribute-alone's readings agree at kseq and dotk on injectivity, distinctness and at least one element each (its reason (4), (5)), and part only on no junk, which the derivation does not use; no reading of kk:t104-kseq-attributes adds a sentence to the written theory. Neither bears. Each sequence having at least one element, each right side above has a value in every model, so kk:t03-applied-rule-blocks, whose readings part only where a right side has none, does not bear.
+- kk:t439-kompiled-start bears: the final holds the start's counter, <generatedCounter>(0) under initializer-value and every counter under counter-unstated (t439 [ruling.kore] (6)).
+So [ruling.kore].end is open on kk:t397-functional-attribute-alone and kk:t439-kompiled-start, and the case rests on them at the KORE level only: [ruling], from K's text, holds under each of their readings, and gives the final configuration same(1 |-> 2 3 |-> 4).
+The default-mode end ([ruling.kore.default_end]) is the end under the registry's defaults for the two, functional-axiom and initializer-value: P alone, with kompile's symbol names, M13 written as _Map_ of its two bindings in the canonical order of SCHEMA.md 2.3, and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:104"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblp'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map'Unds'Map{}(Lbl'Unds'Map'Unds'{}(VarA:SortMap{},VarB:SortMap{}),Lbl'Unds'Map'Unds'{}(VarB:SortMap{},VarA:SortMap{}))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:110"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblp'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map'Unds'Map{}(VarM:SortMap{},VarM:SortMap{})),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:86"
+quote = '''axiom{}\not{SortS{}} (\and{SortS{}} (Lblp'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map'Unds'Map{}(X0:SortMap{}, X1:SortMap{}), Lblsame'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(Y0:SortMap{}))) [constructor{}()] // no confusion different constructors'''
+
+[ruling.kore.end]
+open = ["kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+
+[ruling.kore.default_end]
+finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblsame'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))),Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("4")))))),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
+readings = { functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }

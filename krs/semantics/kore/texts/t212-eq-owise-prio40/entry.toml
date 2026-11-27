@@ -1,5 +1,6 @@
 id = "t212-eq-owise-prio40"
 kind = "text"
+family = "priority"
 subject = "An equation with both owise and priority(40), f(_) => 0 [owise, priority(40)], beside f(X) => X requires X >Int 0 of the default priority: which priority the first has, and so what f(5) is."
 retro = ["P4"]
 origin = "kcore-spec fixture c3-eq-owise-prio40-sib"

@@ -292,6 +292,13 @@ pub enum MissingFact {
     /// denotes at most one, since `f(t, t)` is the union of `f(a, b)` over every `a` and `b` of
     /// `t`, `a` and `b` chosen independently.
     OneValue(Name),
+    /// The symbol is injective: equal applications of it have equal arguments, so a match of
+    /// `f(X)` against `f(t)` by the instance `X = t` is the only one. No sentence states it of
+    /// a non-free symbol: `injective{}()` states one value per application (kk:t493
+    /// unique-output), and a function's equations do not state it. A step by such an instance
+    /// exists, but a refutation by its conditions and the completeness of its successors need
+    /// the fact (`rewrite::step::with_instance_alternative`).
+    Injectivity(Name),
 }
 
 impl MissingFact {
@@ -299,7 +306,7 @@ impl MissingFact {
     #[must_use]
     pub fn silence(&self) -> Silence {
         match self {
-            Self::OneValue(_) => Silence::UNSTATED_SYMBOL_FACT,
+            Self::OneValue(_) | Self::Injectivity(_) => Silence::UNSTATED_SYMBOL_FACT,
         }
     }
 }
@@ -945,6 +952,7 @@ pub(crate) fn match_equation_in_definition(
         true,
         unread_frames,
         Scopes::Apart,
+        Instances::Taken,
     )
 }
 
@@ -1081,26 +1089,6 @@ fn match_terms_with_context(
     subject: &Term,
     equation_root: bool,
 ) -> MatchResult {
-    match_terms_with_context_reporting_bindings(
-        mode,
-        sorts,
-        definition,
-        pattern,
-        subject,
-        equation_root,
-    )
-    .0
-}
-
-/// [`match_terms_with_context`], with the [`Bindings`] of a successful match.
-fn match_terms_with_context_reporting_bindings(
-    mode: MatchMode,
-    sorts: &SortGraph,
-    definition: Option<&BackendDefinition>,
-    pattern: &Term,
-    subject: &Term,
-    equation_root: bool,
-) -> (MatchResult, Bindings) {
     match_terms_reporting_bindings(
         mode,
         sorts,
@@ -1110,7 +1098,55 @@ fn match_terms_with_context_reporting_bindings(
         equation_root,
         &NO_FRAMES,
         Scopes::Unknown,
+        Instances::Withheld,
     )
+    .0
+}
+
+/// [`match_terms_with_context`], taking a match by one instance at a non-free head
+/// ([`Matcher::instance_application`]) where `instances` allows it, with the [`Bindings`] of a
+/// successful match and the head of the instance it was found by (`None` where its bindings are
+/// forced, and for every `Sufficient` match of an equation's algebraic decomposition, which no
+/// instance pair gives). The collection solver is the one caller: each of its solutions carries
+/// both (`collections::CollectionSolution`), so an equation's instances and a rule's or a
+/// claim's collection solutions (`rewrite::apply`, `rewrite::recover`, `proof::apply_claim`)
+/// read them, as a rule's initial match does (`match_rule_reporting_instance`). The solver
+/// withholds the instance where its narrowing may answer the pair exactly, and takes it only
+/// where no exact answer is found (`collections::solve_term_pair_as_bound`).
+fn match_terms_with_context_reporting_bindings(
+    mode: MatchMode,
+    sorts: &SortGraph,
+    definition: Option<&BackendDefinition>,
+    pattern: &Term,
+    subject: &Term,
+    equation_root: bool,
+    instances: Instances,
+) -> (MatchResult, Bindings, Option<Name>) {
+    match_terms_reporting_instance(
+        mode,
+        sorts,
+        definition,
+        pattern,
+        subject,
+        equation_root,
+        &NO_FRAMES,
+        Scopes::Unknown,
+        instances,
+    )
+}
+
+/// Whether a match may succeed by one instance of a pair of applications of one non-free
+/// symbol, its bindings sufficient and not forced ([`Matcher::instance_application`]). Only a
+/// caller that reads the [`Bindings`] it is given, and the instance's head where it has to name
+/// the missing fact, takes such an instance; one that reads a [`MatchResult::Success`] alone as
+/// forced withholds it, and sees the pair open. A caller that may answer the open pair exactly
+/// (the collection solver's narrowing, which keeps it as a condition equivalent to the pair and
+/// so decomposes nothing) withholds the instance first, since its bindings only suffice, and
+/// takes it only where no exact answer is found.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Instances {
+    Taken,
+    Withheld,
 }
 
 /// How the bindings of a successful match relate to its subject.
@@ -1159,6 +1195,7 @@ fn match_terms_with_context_and_frames(
         equation_root,
         unread_frames,
         scopes,
+        Instances::Withheld,
     )
     .0
 }
@@ -1174,11 +1211,70 @@ fn match_terms_reporting_bindings(
     equation_root: bool,
     unread_frames: &BTreeSet<Variable>,
     scopes: Scopes,
+    instances: Instances,
 ) -> (MatchResult, Bindings) {
+    let (result, bindings, _) = match_terms_reporting_instance(
+        mode,
+        sorts,
+        definition,
+        pattern,
+        subject,
+        equation_root,
+        unread_frames,
+        scopes,
+        instances,
+    );
+    (result, bindings)
+}
+
+/// [`match_rule_in_definition`], taking a match by one instance at a non-free head
+/// ([`Matcher::instance_application`]), and returning that head, the symbol whose injectivity
+/// would make the instance's bindings the only ones (`None` for a match whose bindings are
+/// forced). A rule step by such a match exists, but another instance of the left-hand side may
+/// match the same subject, so the attempt withholds every claim that rests on the bindings being
+/// forced: a refutation by its conditions (`rewrite::apply`) and the completeness of its
+/// successors (`rewrite::step::with_instance_alternative`).
+pub(crate) fn match_rule_reporting_instance(
+    definition: &BackendDefinition,
+    pattern: &Term,
+    subject: &Term,
+) -> (MatchResult, Option<Name>) {
+    let (result, _, head) = match_terms_reporting_instance(
+        MatchMode::Rewrite,
+        definition.sort_graph(),
+        Some(definition),
+        pattern,
+        subject,
+        false,
+        &NO_FRAMES,
+        Scopes::Apart,
+        Instances::Taken,
+    );
+    (result, head)
+}
+
+/// [`match_terms_reporting_bindings`], and the head of the instance a `Sufficient` match was
+/// found by ([`Matcher::instance_head`]).
+#[allow(clippy::too_many_arguments)]
+fn match_terms_reporting_instance(
+    mode: MatchMode,
+    sorts: &SortGraph,
+    definition: Option<&BackendDefinition>,
+    pattern: &Term,
+    subject: &Term,
+    equation_root: bool,
+    unread_frames: &BTreeSet<Variable>,
+    scopes: Scopes,
+    instances: Instances,
+) -> (MatchResult, Bindings, Option<Name>) {
     let _span = measure::algorithm_span(Algorithm::BackendMatchingSyntactic);
     measure::bump(Counter::MatchingProblems);
     if pattern == subject {
-        return (MatchResult::Success(Substitution::new()), Bindings::Forced);
+        return (
+            MatchResult::Success(Substitution::new()),
+            Bindings::Forced,
+            None,
+        );
     }
     debug_assert!(
         scopes == Scopes::Unknown
@@ -1215,20 +1311,46 @@ fn match_terms_reporting_bindings(
             )),
             MatchMode::Implies => unreachable!(),
         };
-        return (result, Bindings::Forced);
+        return (result, Bindings::Forced, None);
     }
 
-    let mut matcher = Matcher::new(
-        mode,
-        sorts,
-        definition,
-        [(pattern.clone(), subject.clone())],
-    );
-    matcher.unread_frames = unread_frames;
-    if equation_root {
-        matcher.normal_forms.given.equation_root(subject.clone());
+    let matcher = |instance_arm: bool| {
+        let mut matcher = Matcher::new(
+            mode,
+            sorts,
+            definition,
+            [(pattern.clone(), subject.clone())],
+        );
+        matcher.unread_frames = unread_frames;
+        matcher.instance_arm = instance_arm;
+        if equation_root {
+            matcher.normal_forms.given.equation_root(subject.clone());
+        }
+        matcher
+    };
+    let original = || vec![(pattern.clone(), subject.clone())];
+    let (first, candidate) = matcher(false).finish_noting_instances(original);
+    // A pair of applications of one non-free symbol left the problem open. An equation holds
+    // at every instance of its left-hand side, and a rule's left-hand side written as `f(X)`
+    // has `f(t)` among its instances, so binding `X = t` gives an instance whatever `f` is: no
+    // injectivity is needed to apply by it. Equal applications of `f` need not have equal
+    // arguments, though, so other bindings may match the same subject: the instance is taken
+    // only as a whole success, reported `Sufficient`, and nothing that fails under it is a
+    // refutation, so every other outcome of the second run gives way to the first.
+    if instances == Instances::Withheld
+        || !candidate
+        || matches!(first.0, MatchResult::Success(_) | MatchResult::Failed(_))
+    {
+        return (first.0, first.1, None);
     }
-    matcher.finish_reporting_bindings(|| vec![(pattern.clone(), subject.clone())])
+    match matcher(true).finish_noting_instance_head(original) {
+        ((MatchResult::Success(substitution), _), head) => (
+            MatchResult::Success(substitution),
+            Bindings::Sufficient,
+            head,
+        ),
+        _ => (first.0, first.1, None),
+    }
 }
 
 static NO_FRAMES: BTreeSet<Variable> = BTreeSet::new();
@@ -1298,6 +1420,16 @@ struct Matcher<'a> {
     /// Algebraic function decomposition gives a sufficient instance only. Its bindings must
     /// not justify refutation elsewhere in this problem or escape an unresolved match.
     tentative_arguments: bool,
+    /// Whether a pair of applications of one non-free symbol ([`Matcher::instance_application`])
+    /// is compared by its arguments as an instance only, its bindings sufficient
+    /// ([`Bindings::Sufficient`]): set on the second run of [`match_terms_reporting_bindings`].
+    instance_arm: bool,
+    /// Whether such a pair was left open while `instance_arm` was off, so that a second run
+    /// with it on may find an instance.
+    instance_candidate: bool,
+    /// The symbol of the first pair `instance_arm` compared as an instance: the head whose
+    /// injectivity a caller of a match by it withholds the consequences of.
+    instance_head: Option<Name>,
     /// The oracle that classifies subject terms as the values they denote.
     normal_forms: SubjectNormalForms<'a>,
     /// Map frames of the pattern whose binding nothing reads ([`match_equation_in_definition`]).
@@ -1431,6 +1563,9 @@ impl<'a> Matcher<'a> {
             indeterminate: Vec::new(),
             undecided: None,
             tentative_arguments: false,
+            instance_arm: false,
+            instance_candidate: false,
+            instance_head: None,
             normal_forms: SubjectNormalForms {
                 definition,
                 given: GivenHeads::default(),
@@ -1455,10 +1590,39 @@ impl<'a> Matcher<'a> {
     /// only. Without a refutation, an undecided pair leaves the problem undecided, never
     /// reduced to the remainder of the pairs the matcher deferred, which does not hold it.
     fn finish_reporting_bindings(
-        mut self,
+        self,
         original: impl FnOnce() -> Vec<(Term, Term)>,
     ) -> (MatchResult, Bindings) {
+        self.finish_noting_instances(original).0
+    }
+
+    /// [`Matcher::finish_reporting_bindings`], and whether the run left open a pair that an
+    /// instance may decide ([`Matcher::instance_candidate`]).
+    fn finish_noting_instances(
+        mut self,
+        original: impl FnOnce() -> Vec<(Term, Term)>,
+    ) -> ((MatchResult, Bindings), bool) {
         let result = self.run();
+        let candidate = self.instance_candidate;
+        (self.conclude(result, original), candidate)
+    }
+
+    /// [`Matcher::finish_reporting_bindings`], and the head of the first pair compared as an
+    /// instance ([`Matcher::instance_head`]).
+    fn finish_noting_instance_head(
+        mut self,
+        original: impl FnOnce() -> Vec<(Term, Term)>,
+    ) -> ((MatchResult, Bindings), Option<Name>) {
+        let result = self.run();
+        let head = self.instance_head.take();
+        (self.conclude(result, original), head)
+    }
+
+    fn conclude(
+        mut self,
+        result: Result<(), FailReason>,
+        original: impl FnOnce() -> Vec<(Term, Term)>,
+    ) -> (MatchResult, Bindings) {
         let tentative = || {
             (
                 MatchResult::Indeterminate {
@@ -1617,6 +1781,12 @@ impl<'a> Matcher<'a> {
         // symbol likewise does not individuate its arguments or separate itself from other
         // roots. Each pair is left to the caller unless it is syntactically solved.
         let subject_head = classify_value(&subject, &mut self.normal_forms);
+        if self.instance_application(&pattern, &subject, subject_head) {
+            if self.instance_arm {
+                return self.match_instance_arguments(&pattern, &subject, subject_head);
+            }
+            self.instance_candidate = true;
+        }
         if let Head::Open(Open::EquationHead | Open::Uninterpreted) = subject_head {
             if pattern == subject {
                 return Ok(());
@@ -1826,6 +1996,78 @@ impl<'a> Matcher<'a> {
                 }
             },
         }
+    }
+
+    /// Whether `pattern` and `subject` are applications of one symbol that the root policy
+    /// leaves open, so that only an instance of the pattern may be found by their arguments: in
+    /// `Rewrite` mode a function (or a function-typed symbol without `function{}()`, such as a
+    /// kompile overload production, declared `functional` and `injective`), whose left-hand
+    /// side is otherwise not compared by its root; in `Evaluate` mode the latter alone, since an
+    /// equation's left-hand side is already compared by arguments with an application of a
+    /// declared function. Neither is free, so the arguments are those of one instance, never of
+    /// every value the subject denotes: `injective{}()` states one value per application
+    /// (kk:t493 unique-output), not that equal applications have equal arguments. An `Implies`
+    /// pattern is left as it is.
+    #[deny(clippy::wildcard_enum_match_arm)]
+    fn instance_application(&self, pattern: &Term, subject: &Term, subject_head: Head<'_>) -> bool {
+        let same_symbol = matches!(
+            (pattern.kind(), subject.kind()),
+            (
+                TermKind::Application { symbol: left, .. },
+                TermKind::Application { symbol: right, .. },
+            ) if left.name == right.name
+        );
+        same_symbol
+            && match self.mode {
+                MatchMode::Rewrite => matches!(
+                    subject_head,
+                    Head::Open(Open::Function { .. } | Open::Uninterpreted)
+                ),
+                MatchMode::Evaluate => matches!(subject_head, Head::Open(Open::Uninterpreted)),
+                MatchMode::Implies => false,
+            }
+    }
+
+    /// Compare an [`Matcher::instance_application`] pair by its arguments, as one instance of
+    /// the pattern: the bindings suffice and are not forced ([`Matcher::tentative_arguments`]),
+    /// so a clash under them refutes nothing.
+    fn match_instance_arguments(
+        &mut self,
+        pattern: &Term,
+        subject: &Term,
+        subject_head: Head<'_>,
+    ) -> Result<(), FailReason> {
+        self.tentative_arguments = true;
+        let (
+            TermKind::Application {
+                sort_arguments: pattern_sorts,
+                arguments: pattern_arguments,
+                ..
+            },
+            TermKind::Application {
+                sort_arguments: subject_sorts,
+                arguments: subject_arguments,
+                ..
+            },
+        ) = (pattern.kind(), subject.kind())
+        else {
+            unreachable!("an instance pair is a pair of applications")
+        };
+        if self.instance_head.is_none()
+            && let TermKind::Application { symbol, .. } = subject.kind()
+        {
+            self.instance_head = Some(symbol.name.clone());
+        }
+        if pattern_arguments.len() != subject_arguments.len()
+            || sort_list_relation(pattern_sorts, subject_sorts) != SortRelation::Equal
+        {
+            return self.defer(pattern.clone(), subject.clone());
+        }
+        self.match_subterms(
+            pattern_arguments,
+            ComparedSubject::of(subject_head, subject),
+        );
+        Ok(())
     }
 
     /// Pair the immediate subterms of a pattern with those of a subject with the same root,
@@ -3172,9 +3414,8 @@ enum ComparedSubject<'t> {
     /// Its root is fixed, so its subterms are those of every value it denotes.
     Fixed(Fixed<'t>),
     /// Its root is not fixed, and an arm of [`matcher_root_policy`] compares it as written: an
-    /// application of a function declared injective (open question Q5), of a function-typed
-    /// symbol in `Evaluate` mode, whose root is the one an equation is tried on, or of a macro
-    /// or alias in `Rewrite` mode (Q3).
+    /// application of a function-typed symbol in `Evaluate` mode, whose root is the one an
+    /// equation is tried on, or of a macro or alias in `Rewrite` mode (Q3).
     AsWritten(&'t Term),
 }
 
@@ -3209,9 +3450,10 @@ impl<'t> ComparedSubject<'t> {
 /// against a concrete equation-head subject with evidence of another symbol; so whether two
 /// ground normal forms are one value does not depend on which side wrote which. `Implies` never
 /// refutes an equation-head subject by its root (Q7), and reads no evidence for a pattern. In
-/// every mode an equation-head pattern, read up to equations outside `Rewrite`, and a function
-/// declared injective are compared by arguments with an application of their own symbol (Q1,
-/// Q5), and an overloaded root is refuted against a rigid one (Q2).
+/// every mode an equation-head pattern, read up to equations outside `Rewrite`, is compared by
+/// arguments with an application of its own symbol (Q1), a function declared `injective` is
+/// compared as any other function is (kk:t493 unique-output), and an overloaded root is refuted
+/// against a rigid one (Q2).
 #[must_use]
 #[deny(clippy::wildcard_enum_match_arm)]
 fn matcher_root_policy(
@@ -3256,14 +3498,16 @@ fn compares_applications(
     {
         return false;
     }
-    // Two free-constructor applications are equal exactly when their symbols and arguments are.
+    // Two free-constructor applications are equal exactly when their symbols and arguments are
+    // (kk:t396 constructors-for-sort, kk:t400 one-value).
     (is_free_constructor(pattern) && is_free_constructor(subject))
         // An equation-head pattern against an application of its own symbol, whose root is fixed
         // (the gate), so that its arguments are those of the normal form it denotes; the pattern
         // is read as written, although its instances need not be normal forms (Q1). A function
-        // declared injective, an axiom the backend does not check against the function's
-        // equations (Q5); the role keeps `injective` only for a function without `anywhere`.
-        || ((is_injective_function(pattern) || is_equation_head(pattern)) && facts.same_name())
+        // declared `injective` is not compared by its arguments here: the attribute states one
+        // value per application (the decided unique-output reading of kk:t493), not that equal
+        // values have equal arguments.
+        || (is_equation_head(pattern) && facts.same_name())
         || match mode {
             // A rule's left-hand side is matched as written: its fixed or residual root against
             // the subject's.
@@ -3458,17 +3702,6 @@ fn is_equation_head(head: Head<'_>) -> bool {
             Open::Variable | Open::And | Open::Function { .. } | Open::Uninterpreted => false,
         },
         Head::Residual => false,
-    }
-}
-
-#[deny(clippy::wildcard_enum_match_arm)]
-fn is_injective_function(head: Head<'_>) -> bool {
-    match head {
-        Head::Open(open) => match open {
-            Open::Function { injective, .. } => injective,
-            Open::Variable | Open::And | Open::EquationHead | Open::Uninterpreted => false,
-        },
-        Head::Fixed(_) | Head::Residual => false,
     }
 }
 
@@ -3693,14 +3926,25 @@ fn check_stored_duplicate_keys(
 /// records it, or an Explore scope assigning it (`open_point::answer_readings`). A strict run
 /// stops there, the `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
 /// `open_point::stopped_since`), as a match has no opaque atom to carry the split; an Explore
-/// scope that assigns nothing records the point as needed; one that assigns `dedup` or `rest`
-/// records a gap, since the matcher computes nothing of theirs; work that takes no reading
-/// leaves the match undecided.
+/// scope that assigns nothing records the point as needed; work that takes no reading leaves
+/// the match undecided.
+///
+/// Under `rest` the set's value at such an instance is "an element of the declared sort the
+/// interpretation chooses, or nothing" (kk:t207-hook-result-sort): whether it matches differs
+/// between the interpretations, so the pair left undecided, which states only what holds under
+/// every interpretation, is `rest`'s answer. The reading is taken and recorded, as default mode
+/// records a `rest`, and no gap is noted. Under `dedup` the set is the union of its elements,
+/// one value the match could decide, which the matcher does not compute: a gap
+/// (`open_point::note_unanswered`).
 fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
     let Some(point) = definition.set_kind.repeat_open_point() else {
         return true;
     };
     let reading = crate::open_point::chosen_reading(point, false);
+    if reading == Some(crate::open_point::REST) {
+        crate::open_point::answer_readings(point, &[reading]);
+        return false;
+    }
     if reading != Some(crate::open_point::HOOK_CARRIES) {
         crate::open_point::note_unanswered(point);
         return false;
@@ -3903,13 +4147,8 @@ mod tests {
     fn head_is_injective(flags: Flags, symbol: &Symbol) -> bool {
         match flags {
             Flags::Declared => symbol.attributes.declaration().injective,
-            Flags::Roles => matches!(
-                symbol.attributes.head_role(),
-                HeadRole::Function {
-                    injective: true,
-                    ..
-                }
-            ),
+            // No role carries injectivity (kk:t493 unique-output).
+            Flags::Roles => false,
         }
     }
 
@@ -4163,8 +4402,10 @@ mod tests {
 
     /// Whether the root of `term` is an application of a symbol whose role CBC-02-T2 changed
     /// (B1: `constructor` and `anywhere`; B2: a macro or alias; B3: `anywhere`, `function` and
-    /// `injective`), or FU-20-T1 changed (B4: uninterpreted), so that the declared flags and the
-    /// role disagree.
+    /// `injective`), or FU-20-T1 changed (B4: uninterpreted), or the kk:t493 ruling changed (a
+    /// declared function with `injective`, with or without `anywhere`: the attribute is the
+    /// unique-output reading, so the role no longer decomposes it), so that the declared flags
+    /// and the role disagree.
     fn changed_role(term: &Term) -> bool {
         symbol(term).is_some_and(|symbol| {
             let declared = symbol.attributes.declaration();
@@ -4175,8 +4416,7 @@ mod tests {
                 || (declared.anywhere
                     && !declared.declared_function
                     && declared.symbol_type == crate::term::SymbolType::Constructor)
-                || (declared.anywhere
-                    && declared.declared_function
+                || (declared.declared_function
                     && declared.injective
                     && symbol.attributes.is_computed())
         })

@@ -1,0 +1,19 @@
+[]
+module C262-STRSLICE-REPLACE-VALUES
+  sort SortS{} []
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}, SortT{}, SortT{}, SortT{}) : SortS{} []
+  // rpf and rpa are STRING.replaceFirst and STRING.replaceAll, by their hooks: function and total,
+  // as K's text declares them (domains.md:1852, 1854)
+  hooked-symbol Lblrpf{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceFirst")]
+  hooked-symbol Lblrpa{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceAll")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}, K2:SortT{}, K3:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}, X3:SortT{}))) []
+  // go steps to c of four replacements, at needles that are not empty
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrpf{}(\dv{SortT{}}("abab"), \dv{SortT{}}("ab"), \dv{SortT{}}("x")), Lblrpa{}(\dv{SortT{}}("abab"), \dv{SortT{}}("ab"), \dv{SortT{}}("x")), Lblrpa{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("aa"), \dv{SortT{}}("b")), Lblrpf{}(\dv{SortT{}}("abc"), \dv{SortT{}}("d"), \dv{SortT{}}("x")))) []
+endmodule []

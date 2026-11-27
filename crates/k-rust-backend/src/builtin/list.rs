@@ -14,7 +14,7 @@
 //! - `make`: a bulk load of the `n` copies, `O(n)`; `in`: a scan, `O(n)` (no summary orders the
 //!   items of a list by value).
 
-use super::Undefinedness;
+use super::{Stated, Undefinedness};
 use num_bigint::{BigInt, Sign};
 use num_traits::ToPrimitive;
 
@@ -34,13 +34,14 @@ use crate::{
 /// An application of a `LIST` operation off the indices or counts its prose describes, the open
 /// point list-off-range (kk:t356-list-off-range): every such point is open in K's text, and a
 /// negative index of an index-taking update is also read either way ((4)). `at` is the argument
-/// holding the index or count. `answer` gives what a reading of the parameter answers there
-/// (`None` where the reading states nothing); the reading taken is the parameter's choice
+/// holding the index or count. `answer` gives what a reading of the parameter states there
+/// ([`Stated::Nothing`] where it states nothing at the instance, `None` where krust computes
+/// nothing of what it states); the reading taken is the parameter's choice
 /// (`super::at_open_point`: a default-mode run takes and records it, a strict run stops, work
 /// that holds in every reading leaves the application unevaluated).
 fn off_range(
     at: &Term,
-    answer: impl FnOnce(&'static str) -> Option<BuiltinResult>,
+    answer: impl FnOnce(&'static str) -> Option<Stated>,
 ) -> HookResult<BuiltinResult> {
     let point = OpenPoint::LIST_OFF_RANGE;
     let reading = open_point::chosen_reading(point, false);
@@ -51,19 +52,25 @@ fn off_range(
     super::at_open_point(point, &[reading], at, || answer(answering?))
 }
 
-/// What `reading` answers at a list-off-range point where only the from-end count may state a
-/// value: `no-value` none (`\bottom`); `from-back-update` `from_end`, the update counted from the
-/// end, which it states in band (4) only ([`from_end_start`]; `None` elsewhere); any other
-/// reading nothing.
-fn read_off_range(
-    reading: &str,
-    from_end: impl FnOnce() -> Option<BuiltinResult>,
-) -> Option<BuiltinResult> {
+/// What `reading` states at a list-off-range point where only the from-end count may state a
+/// value: `no-value` none (`\bottom`); `from-back-update` `from_end`: the update counted from
+/// the end in band (4) ([`from_end_start`]), and elsewhere nothing ([`Stated::Nothing`]: "Of
+/// the other points the text states nothing", t356-list-off-range/entry.toml:176), or `None`
+/// where krust computes neither (an open list whose known tails do not hold the position,
+/// which may lie in band (4) or off the list); `rest` nothing, through `super::at_open_point`'s
+/// rule for it (`None`).
+fn read_off_range(reading: &str, from_end: impl FnOnce() -> Option<Stated>) -> Option<Stated> {
     match reading {
-        open_point::NO_VALUE => Some(BuiltinResult::Bottom(Undefinedness::Stated)),
+        open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
         open_point::FROM_BACK_UPDATE => from_end(),
         _ => None,
     }
+}
+
+/// `from-back-update` at a list-off-range point that is in no band (4), where the reading
+/// states nothing: `get`, `range` and `make` off their range, and an update at or past the end.
+fn nothing_from_the_end() -> Option<Stated> {
+    Some(Stated::Nothing)
 }
 
 /// kk:t356-list-off-range's band (4): where the `replaced` items an update writes from a
@@ -219,8 +226,13 @@ fn get(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     // Off the list, at an offset that is no position of it from either end, the sentence names
     // no element and K's text says nothing (kk:t356-list-off-range (1), (3)): list-off-range,
-    // where no reading but `no-value` answers. Every offset is off the empty list.
-    let off_the_list = || off_range(index, |reading| read_off_range(reading, || None));
+    // where `no-value` gives none and `from-back-update` states nothing, as `rest`. Every offset
+    // is off the empty list.
+    let off_the_list = || {
+        off_range(index, |reading| {
+            read_off_range(reading, nothing_from_the_end)
+        })
+    };
     if heads.is_empty() && rest.is_none() {
         return off_the_list();
     }
@@ -318,10 +330,12 @@ fn make(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<BuiltinR
         return Ok(BuiltinResult::NotApplicable);
     };
     // No list has a negative number of elements, and K's text says nothing at such a length
-    // (kk:t356-list-off-range (1), (3)): list-off-range, where no reading but `no-value`
-    // answers.
+    // (kk:t356-list-off-range (1), (3)): list-off-range, where `no-value` gives none and
+    // `from-back-update` states nothing, as `rest`.
     if length.sign() == Sign::Minus {
-        return off_range(&arguments[0], |reading| read_off_range(reading, || None));
+        return off_range(&arguments[0], |reading| {
+            read_off_range(reading, nothing_from_the_end)
+        });
     }
     let concrete_length = match bounded_list_length(&length) {
         Ok(length) => length,
@@ -382,9 +396,13 @@ fn range(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builtin
     // "removing `fromFront` elements from the front of the list and `fromBack` elements from
     // the back" describes removing counts the list holds; at a negative count, or at more
     // elements than the list has, it describes no list and K's text says nothing
-    // (kk:t356-list-off-range (1), (3)): list-off-range, where no reading but `no-value`
-    // answers.
-    let off_the_list = || off_range(from_front, |reading| read_off_range(reading, || None));
+    // (kk:t356-list-off-range (1), (3)): list-off-range, where `no-value` gives none and
+    // `from-back-update` states nothing, as `rest`.
+    let off_the_list = || {
+        off_range(from_front, |reading| {
+            read_off_range(reading, nothing_from_the_end)
+        })
+    };
     if front.sign() == Sign::Minus || back.sign() == Sign::Minus {
         return off_the_list();
     }
@@ -494,21 +512,28 @@ fn update(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
     // `-size(L) <= I <= -1` it is read either way ((4), band (4)), and below `-size(L)` the index
     // is off the list under either count (band (3)). Each is list-off-range; the from-end count
     // (`from-back-update`) gives the update at `size(L) + I` in band (4), the position
-    // counted from the end of an open list's known tails where they hold it.
+    // counted from the end of an open list's known tails where they hold it. Below `-size(L)` of
+    // a closed list it states nothing; on an open list whose tails do not hold the position,
+    // which may be in band (4) or off the list, krust computes nothing of it.
     if index.sign() == Sign::Minus {
         return off_range(&arguments[1], |reading| {
             read_off_range(reading, || {
                 let (at, in_tails) = match rest {
-                    None => (from_end_start(heads.len(), &index, 1)?, false),
+                    None => match from_end_start(heads.len(), &index, 1) {
+                        Some(at) => (at, false),
+                        None => return Some(Stated::Nothing),
+                    },
                     Some((_, tails)) => (tails.len().checked_sub((-&index).to_usize()?)?, true),
                 };
-                replaced(at, in_tails).map(BuiltinResult::Value)
+                replaced(at, in_tails).map(|value| Stated::Answer(BuiltinResult::Value(value)))
             })
         });
     }
     let off_the_end = || {
         if rest.is_none() {
-            off_range(&arguments[1], |reading| read_off_range(reading, || None))
+            off_range(&arguments[1], |reading| {
+                read_off_range(reading, nothing_from_the_end)
+            })
         } else {
             Ok(BuiltinResult::NotApplicable)
         }
@@ -571,13 +596,14 @@ fn update_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Bu
     // the sentence does not state: at `-K <= index` with `index + N <= 0` it is read either way
     // (band (4)), and elsewhere the index is off the list under either count (band (3)). Each is
     // list-off-range; the from-end count (`from-back-update`) gives the update from
-    // `K + index` in band (4).
+    // `K + index` in band (4), and states nothing in bands (2) and (3).
     let off_the_list = || {
         off_range(&arguments[1], |reading| {
-            read_off_range(reading, || {
-                from_end_start(size, &index, replaced)
-                    .and_then(spliced)
-                    .map(BuiltinResult::Value)
+            read_off_range(reading, || match from_end_start(size, &index, replaced) {
+                Some(start) => {
+                    spliced(start).map(|value| Stated::Answer(BuiltinResult::Value(value)))
+                }
+                None => Some(Stated::Nothing),
             })
         })
     };
@@ -1158,6 +1184,215 @@ mod tests {
             &[open(&["1", "2"]), integer(-3), item("9")],
             into(&items())
         ))));
+    }
+
+    /// Under an Explore assignment of `from-back-update`, a point it states nothing of ("Of the
+    /// other points the text states nothing", t356-list-off-range/entry.toml:176) is answered as
+    /// under `rest`: left unevaluated, the reading recorded, no gap (moved: each was a gap,
+    /// `NotComputed`). That covers `L[I]`, `range` and `makeList` off range, an update at or past
+    /// the end, and a closed list's band (3). The contrast: on an open list whose known tails do
+    /// not hold the from-end position, which may be in band (4), where the reading states the
+    /// update, or off the list, krust computes nothing of what the reading states, a gap.
+    #[test]
+    fn from_back_update_off_its_band_is_answered_as_rest_under_explore() {
+        use crate::open_point::{
+            Assignment, ExploreGap, GapCause, ParameterReading, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::LIST_OFF_RANGE;
+        let from_back = open_point::FROM_BACK_UPDATE;
+        let definition = definition();
+        let pair = Term::list(definition.clone(), vec![item("1"), item("2")], None);
+        let middle = Term::variable(Variable::new("REST", Sort::simple("SortItems")));
+        let open = Term::list(
+            definition,
+            vec![item("a")],
+            Some((middle, vec![item("1"), item("2")])),
+        );
+        let gap = vec![ExploreGap {
+            point,
+            reading: from_back,
+            cause: GapCause::NotComputed,
+        }];
+        // An evaluation and the gaps an Explore run notes at it.
+        type Case<'a> = (Box<dyn Fn() -> HookResult<BuiltinResult> + 'a>, Vec<ExploreGap>);
+        let cases: [Case<'_>; 6] = [
+            (Box::new(|| get(&[pair.clone(), integer(-3)])), vec![]),
+            (
+                Box::new(|| range(&[pair.clone(), integer(1), integer(2)], into(&items()))),
+                vec![],
+            ),
+            (
+                Box::new(|| make(&[integer(-1), item("0")], into(&items()))),
+                vec![],
+            ),
+            (
+                Box::new(|| update(&[pair.clone(), integer(2), item("9")], into(&items()))),
+                vec![],
+            ),
+            (
+                Box::new(|| update(&[pair.clone(), integer(-3), item("9")], into(&items()))),
+                vec![],
+            ),
+            (
+                Box::new(|| update(&[open.clone(), integer(-3), item("9")], into(&items()))),
+                gap,
+            ),
+        ];
+        for (index, (evaluation, gaps)) in cases.iter().enumerate() {
+            let scope = ReadingScope::enter(ReadingMode::explore(
+                Assignment::empty()
+                    .with(point.parameter, from_back)
+                    .expect("a reading of list-off-range"),
+            ));
+            assert!(
+                matches!(
+                    evaluation(),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified { defined: false, .. }
+                    ))
+                ),
+                "{index}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.gaps()),
+                (vec![ParameterReading::of(point, from_back)], gaps.clone()),
+                "{index}"
+            );
+        }
+    }
+
+    /// `LIST.get` at index 5 of a one-item list, at a symbol declared `total`, evaluated through
+    /// the dispatch (which enters the application's scope with its arguments): over a ground
+    /// item the application left unevaluated is defined at every site that leaves it so; over a
+    /// residual item, an application of a partial function that nothing evaluates, its
+    /// definedness is unknown at each. Application is pointwise: the list, and the `get` of it,
+    /// denote nothing wherever the item does, and the declaration, which gives a value at
+    /// arguments that have values (kk:t465's `function` and `total`), does not decide whether
+    /// it has one. The sites: a default-mode run, whose choice the declaration excludes (no
+    /// reading); `rest` and `from-back-update` ("of the other points the text states nothing",
+    /// `Stated::Nothing`) under Explore, each recorded with no gap; work that withholds, at the
+    /// exclusion and, answering `from-back-update` in place of the choice, at the withholding
+    /// arm; and an evaluation that reads only the definedness (`path_facts::suspend`). Each case
+    /// asserts the arm that answered (its detail). Only the item differs
+    /// between the case and its contrast. Moved: over the residual item each was `defined:
+    /// true`.
+    #[test]
+    fn a_total_list_get_over_a_residual_item_leaves_its_definedness_unknown() {
+        use crate::open_point::{
+            Assignment, FROM_BACK_UPDATE, ParameterReading, REST, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::LIST_OFF_RANGE;
+        let source = Sort::simple("SortS");
+        let mut partial =
+            crate::term::Symbol::constructor("partial", vec![source], Sort::simple("SortItem"));
+        partial
+            .attributes
+            .set_symbol_type(crate::term::SymbolType::Function(
+                crate::term::FunctionType::Partial,
+            ));
+        let residual = Term::application(
+            Arc::new(partial),
+            Vec::new(),
+            vec![Term::raw_domain_value(source, "a")],
+        );
+        assert!(!residual.attributes().ceil_free());
+        let at_total = |item: &Term| {
+            super::super::evaluate_hook_with_context(
+                "LIST.get",
+                &[
+                    Term::list(definition(), vec![item.clone()], None),
+                    integer(5),
+                ],
+                None,
+                ResultCollection::undeclared(None),
+                None,
+                None,
+                None,
+                None,
+                true,
+                &mut None,
+            )
+        };
+        // The arm that answered, by its detail, and the definedness it gives.
+        #[derive(Debug, PartialEq)]
+        enum Arm {
+            Excluded,
+            Answered,
+            DefinednessRead,
+        }
+        let left = |result: HookResult<BuiltinResult>| match result {
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined,
+                point: Some(at),
+                detail,
+                ..
+            })) if at == point => {
+                let arm = if detail.contains("excludes the reading") {
+                    Arm::Excluded
+                } else if detail.contains("no reading taken here gives") {
+                    Arm::Answered
+                } else if detail.contains("only its definedness is read") {
+                    Arm::DefinednessRead
+                } else {
+                    panic!("{detail}")
+                };
+                Some((arm, defined))
+            }
+            _ => None,
+        };
+        for (item, defined) in [(item("a"), true), (residual, false)] {
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                assert_eq!(
+                    left(at_total(&item)),
+                    Some((Arm::Excluded, defined)),
+                    "default: {item:?}"
+                );
+                assert_eq!(scope.readings(), vec![], "default: {item:?}");
+            }
+            for reading in [REST, FROM_BACK_UPDATE] {
+                let scope = ReadingScope::enter(ReadingMode::explore(
+                    Assignment::empty()
+                        .with(point.parameter, reading)
+                        .expect("a reading of list-off-range"),
+                ));
+                assert_eq!(
+                    left(at_total(&item)),
+                    Some((Arm::Answered, defined)),
+                    "{reading}: {item:?}"
+                );
+                assert_eq!(
+                    (scope.readings(), scope.gaps()),
+                    (vec![ParameterReading::of(point, reading)], vec![]),
+                    "{reading}: {item:?}"
+                );
+            }
+            {
+                // The registry's choice gives no value, which the declaration excludes even in
+                // work that withholds; answering with `from-back-update` (which states nothing
+                // here) in its place reaches the withholding arm itself.
+                let withholding = ReadingScope::withholding();
+                assert_eq!(
+                    left(at_total(&item)),
+                    Some((Arm::Excluded, defined)),
+                    "withheld, excluded: {item:?}"
+                );
+                ANSWERING.set(Some(FROM_BACK_UPDATE));
+                let withheld = at_total(&item);
+                ANSWERING.set(None);
+                assert_eq!(
+                    left(withheld),
+                    Some((Arm::Answered, defined)),
+                    "withheld: {item:?}"
+                );
+                assert_eq!(withholding.opened(), None, "withheld: {item:?}");
+            }
+            assert_eq!(
+                left(crate::path_facts::suspend(|| at_total(&item))),
+                Some((Arm::DefinednessRead, defined)),
+                "definedness read: {item:?}"
+            );
+        }
     }
 
     /// A length the list's tree cannot count is refused, and the refusal names the length and

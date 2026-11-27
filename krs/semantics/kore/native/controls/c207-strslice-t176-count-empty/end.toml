@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c207-strslice-t176-count-empty (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C207-STRSLICE-T176-COUNT-EMPTY"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); cnt
+declared with hook{}("STRING.countAllOccurrences") at (T, T) : N, function{}() and total{}();
+constants go and c of one argument at N; the one-value axioms of go and of every c-term; the apart
+axiom \not(\and(go, c(X0))); and the one rewrite axiom go => c(cnt("ab", "")). The run starts at go.
+No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
+by their sort hooks, and cnt passes t405 (2)'s test at the sorts K's text states
+STRING.countAllOccurrences at, (String, String) : Int (domains.md:1855).
+The value of cnt("ab", ""). The needle is empty: kk:t176-count-empty-needle's point, unsettled, its
+readings letter (the library's equations hold as written; at the empty needle the second states
+c = 1 + c, which no integer satisfies, so the text has no model) and rest (the equation is not read
+at the empty needle, and the value is one integer no sentence names). They give different ends:
+no model under letter, a c-term at an integer no sentence names under rest. So the point is open,
+and no registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-COUNT-EMPTY, the
+interim of that open end (kore.k section 11, STRSLICE).
+What this control tells. Under letter the run reaches no model, and since t176 is unsettled no
+settled id names it, so by k-rust-a8's ruling (a), 2026-11-25 (some reading's no model named by no
+settled id), as at c72, the answer is the interim unsupported("KK-EQ-NO-MODEL"). Under rest kore.k,
+which carries no value no sentence names, answers KK-WAVE0-S2-STR-UNNAMED. Neither is the point's
+ticket.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-COUNT-EMPTY"

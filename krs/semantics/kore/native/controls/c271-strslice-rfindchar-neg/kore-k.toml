@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c271-strslice-rfindchar-neg.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c270-strslice-t172-rfindchar-past's, with the rewrite axiom go => c(rfch("ab", "b", -1)).
+#   rfch is STRING.rfindChar at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test,
+#   as in c270.
+#   The value of rfch("ab", "b", -1). The search string is not empty, so 1894 does not apply, and by 1893
+#   rfindChar applies rfindString at its own index. -1 is below 0: kk:t494-rfind-out-of-range's point,
+#   whose reason (4) gives rfindChar its readings. They give different ends at go's step: read as a
+#   bound, at-or-before's gives {c(-1)} and at-or-after's the last position of b, {c(1)}; no-value gives
+#   go no successor, {}; some-value and rest no one end in every interpretation. So the point is open,
+#   and no registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-RFIND-RANGE (kore.k
+#   section 11, STRSLICE, rfindCharDom), as at c269-strslice-rfind-neg.
+#   What this control tells. A rfindChar that took -1 below 0, or searched from the end, would give a
+#   value ({c(-1)} or {c(1)}); neither is the ticket.
+
+[inputs]
+DEF = { "$file" = "c271-strslice-rfindchar-neg.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C271-STRSLICE-RFINDCHAR-NEG"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RFIND-RANGE\\\"\",\"String\"))" } }]

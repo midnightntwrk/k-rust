@@ -390,7 +390,7 @@ mutual
       rw [plainPat] at hpl
       have ih := patVal_den h hpl ht'
       refine ⟨sortOf_injNormal htr hab ih.1, fun m => ?_⟩
-      rw [Term.kore, KoreAML.tr_injP]
+      simp only [Term.kore, KoreAML.tr_injP, CellCollection.inject_nil]
       rcases injNormal_cases a b w with ⟨a', a'', w', rfl, hn⟩ | hn
       · rw [hn]
         obtain ⟨h1, -, h3, rfl⟩ := sortOf_inj.mp ih.1

@@ -1,5 +1,6 @@
 id = "t295-simplification-one-direction"
 kind = "text"
+family = "equations"
 subject = "Whether the => of a [simplification] rule states its two sides equal or only one direction, that the right side implies the left (where the right side holds, so does the left), here at domains.md 1392, #Ceil(@I1 /Int @I2) => {(@I2 =/=Int 0) #Equals true} #And #Ceil(@I1) #And #Ceil(@I2). The manual glosses the rule as 'defined if', and asks of a simplification only that its right side be #Bottom where its left side is."
 rests_on = ["kk:t91-set-variable-lemmas", "kk:t237-hook-eq-owed", "kk:t243-ceil-lemma-fn-undecided", "kk:t217-simp-ens"]
 
