@@ -97,7 +97,7 @@ strict = false
 "kk:t175-replace-negative-count#no-value" = { status = "uncovered", waits_on = "H24" }
 "kk:t175-replace-negative-count#rest" = { status = "uncovered", waits_on = "H24" }
 "kk:t175-replace-negative-count#some-value" = { status = "uncovered", waits_on = "H24" }
-"kk:t176-count-empty-needle#description" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t176-count-empty-needle#description" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t176-count-empty-needle#letter" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t176-count-empty-needle#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t178-replaceat-end-bound#description" = { status = "uncovered", waits_on = "H24" }
