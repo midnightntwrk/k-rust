@@ -31,6 +31,27 @@ pub const HEX_ESCAPES: [(char, usize); 3] = [('x', 2), ('u', 4), ('U', 8)];
 /// [`NAMED_ESCAPES`] names.
 pub const UNESCAPED: RangeInclusive<char> = ' '..='~';
 
+/// Why a literal cannot hold `character` as itself, `None` when it can (a `"` or `\` aside,
+/// which the reader takes as the literal's end or an escape before it gets here).
+/// `kore-syntax.md`, "String literals", admits as itself only printable ASCII:
+///
+/// ```text
+/// <char> ::= <escape-sequence> | <printable-ascii-char> except ['"', '\']
+/// <printable-ascii-char> ::= U+0020 through U+007E
+/// ```
+///
+/// so every other code point, an ASCII control or DEL as much as U+00E9 or U+2028, is written as an
+/// escape, and a literal holding one raw is not a literal.
+pub(crate) fn raw_character_refusal(character: char) -> Option<&'static str> {
+    if UNESCAPED.contains(&character) {
+        None
+    } else if character.is_ascii() {
+        Some("non-printable character in string")
+    } else {
+        Some("non-ASCII character in string; write it as an escape")
+    }
+}
+
 /// How a [`KoreString`] stores the code points of a literal.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LiteralEncoding {
@@ -177,8 +198,8 @@ fn unquote_reporting(
     while offset < body.len() {
         let character = body[offset..].chars().next().expect("offset is in bounds");
         if character != '\\' {
-            if character.is_control() {
-                return Err(error(offset, "non-printable character in string"));
+            if let Some(refusal) = raw_character_refusal(character) {
+                return Err(error(offset, refusal));
             }
             push(character, offset)?;
             offset += character.len_utf8();

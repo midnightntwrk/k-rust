@@ -10,7 +10,7 @@ use k_rust_kore::kore::printer::Printer;
 /// and element variables, every connective, a domain value and string with escapes, an
 /// associative application, and attributes on the definition, a module and sentences.
 const EVERY_SHAPE: &str = r#"
-[topAttribute{}("definition \"quoted\" é")]
+[topAttribute{}("definition \"quoted\" \xe9")]
 module FIRST
   sort SortNat{} [hasDomainValues{}()]
   hooked-sort SortMap{} [hook{}("MAP.Map")]

@@ -3,7 +3,7 @@
 use std::fmt;
 use std::ops::Range;
 
-use super::lexical;
+use super::{lexical, string};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TokenKind {
@@ -292,10 +292,10 @@ impl<'a> Lexer<'a> {
                         _ => return Err(error(self.offset, "unknown escape")),
                     }
                 }
-                character if character.is_control() => {
-                    return Err(error(self.offset, "non-printable character in string"));
-                }
-                _ => {
+                character => {
+                    if let Some(refusal) = string::raw_character_refusal(character) {
+                        return Err(error(self.offset, refusal));
+                    }
                     self.bump();
                 }
             }
