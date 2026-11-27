@@ -16,6 +16,7 @@ import KcoreSpec.ModelStep
 import KcoreSpec.SpecConv
 import KcoreSpec.Rename
 import KcoreSpec.TieAlphaOr
+import KcoreSpec.ClosureWitness
 
 set_option autoImplicit false
 
@@ -110,11 +111,15 @@ def guardWithBottom (r : Spec.RuleAx) (cs : List Spec.RuleAx) : Kore.Pattern :=
   let apps := cs.map fun q => Spec.existsAll r.sort (Spec.freeEVars q.lhs) q.lhs
   .and r.sort [r.lhs, .not r.sort (anyOfC r.sort apps), .ceil r.sort r.sort r.rhs]
 
+/-- Compare whole disjuncts by renaming, or introduce a typed application result at Γ's cut. -/
+def disjunctLe (k : Kore.Definition) (ee : List (EVar × EVar)) (p q : P) : Bool :=
+  Rename.renLe TieAlpha.acFuel ee [] p q || cutDisjunctLe k ee p q
+
 /-- **The match at the top cell's sort `C`**: `C` is a ground sort of the text; spec's closure at
 `C` is formed, its only free variable its `Y`, of sort `C`, and its sort `C`; and each of spec's
 disjuncts, its `\in` read as a membership (`specDisjunct`), is inside one of Γ's
-(`closureDisjuncts`), `Y` paired with Γ's `y` and the binders paired by position
-(`Rename.renLe`). For an applied-blocks guard the comparison may write the competitor list
+(`closureDisjuncts`), `Y` paired with Γ's `y`. The comparison can supply a typed witness
+when Γ names an application result. For an applied-blocks guard it may write the competitor list
 with its sorted bottom, as Γ does under the sorted negation. -/
 def topMatch (k : Kore.Definition) (c : Semantics) : Bool :=
   let C := srtOf c topCellSort
@@ -136,7 +141,7 @@ def topMatch (k : Kore.Definition) (c : Semantics) : Bool :=
         | some g =>
           let fits := fun guard =>
             let disj := specDisjunct t k.aliasNames (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs
-            ds.any (Rename.renLe TieAlpha.acFuel [(t.ev (evarKey Y), closureVar c)] [] disj)
+            ds.any (disjunctLe k [(t.ev (evarKey Y), closureVar c)] disj)
           fits g || (!cs.isEmpty && !(trSort t r.sort).isFreeEvar topVar && fits (guardWithBottom r cs))
   | _, _ => false
 

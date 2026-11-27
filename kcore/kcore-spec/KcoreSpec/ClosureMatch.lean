@@ -10,8 +10,8 @@
   - spec's sentence at `Y := b` puts `a` in one of spec's disjuncts (`sat_specClosure`);
   - that disjunct, its `\in{C,C}(Y, R)` read as the membership `Y ∈∈ R` (`specDisjunct`,
     `specDisjunct_of_tr`: what `⌈Y ∧ R⌉{C,C}` holds at some element gives, whatever the sorts);
-  - `Rename.renLe` puts it inside one of Γ's disjuncts, `Y` paired with `y` and the binders paired
-    by position (`topMatch`), so `a` is in Γ's disjunction (`Rename.renLe_interp`).
+  - `disjunctLe` puts it inside one of Γ's disjuncts, `Y` paired with `y`. A generated binder for
+    an application result takes its witness from the source context (`cutDisjunctLe_sound`).
   The direction is the opposite of the rule items': spec's guard `G_r` inside Γ's left side `L_r`,
   and under a negation Γ's competitors inside spec's.
 
@@ -259,15 +259,20 @@ theorem topMatch_sound : TopMatchSound topMatch := by
   rw [hY] at hda
   have hsd := specDisjunct_of_tr hD hda
   apply TieUnion.interp_disjList.mpr
-  suffices h : ∃ guard, ((closureDisjuncts c).any fun D => Rename.renLe TieAlpha.acFuel
-      [(t.ev (evarKey Y), closureVar c)] [] (specDisjunct t k.aliasNames
+  suffices h : ∃ guard, ((closureDisjuncts c).any fun D => disjunctLe k
+      [(t.ev (evarKey Y), closureVar c)] (specDisjunct t k.aliasNames
         (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs) D) = true ∧
       (specDisjunct t k.aliasNames (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs).interpret I e' a by
     obtain ⟨_, hm, hd⟩ := h
     obtain ⟨D, hmem, hle⟩ := List.any_eq_true.mp hm
-    exact ⟨D, hmem, Rename.renLe_interp (I := I) _ hle (e := e')
-      (e' := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
-      (Rename.lft_agree _ _) (Rename.agree_nil _) a hd⟩
+    refine ⟨D, hmem, ?_⟩
+    rcases Bool.or_eq_true_iff.mp hle with hren | hcut
+    · exact Rename.renLe_interp (I := I) _ hren (e := e')
+        (e' := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
+        (Rename.lft_agree _ _) (Rename.agree_nil _) a hd
+    · exact cutDisjunctLe_sound (fun φ hφ => hI φ (Or.inl hφ)) hcut (e := e')
+        (f := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
+        (Rename.lft_agree _ _) rfl hd
   simp only [Bool.or_eq_true] at hmr
   rcases hmr with hm | hm
   · exact ⟨g, hm, hsd⟩
