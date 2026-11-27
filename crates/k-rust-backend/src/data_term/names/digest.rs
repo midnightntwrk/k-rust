@@ -24,7 +24,10 @@
 //! attribute the backend keeps ([`SymbolAttributes`], read back as its declaration and
 //! destructured without `..`, so a field added later does not compile until it is hashed; the
 //! algebraic axioms, SMT attribute and collections by their `Debug` text, which writes every
-//! field). The attributes include the facts the definition's written sentences state of the
+//! field). An optional field (the SMT attribute, the hook, the collections, and a sentence's
+//! alternative and overload) is hashed by its presence first, the number 0 for none and 1 then
+//! its value for one, so that no value reads as absence: a hook named `none` is not the absent
+//! hook. Each attribute has its own tag. The attributes include the facts the definition's written sentences state of the
 //! symbol ([`StatedSymbolFacts`](crate::term::StatedSymbolFacts)): whether it has one value,
 //! whether it is one way, and whether a sentence states it apart from each symbol the finding
 //! applies, its apartness from symbols the finding does not apply being left out, as a
@@ -52,8 +55,8 @@ use crate::{
 
 /// The version of the digest's encoding: a change to what it reads, or how, changes every
 /// digest, so the names of the previous version are refused as `changed` once. v2 hashes each
-/// symbol attribute under its own tag and the stated facts as named facts, where v1 hashed the
-/// attributes' `Debug` text.
+/// symbol attribute under its own tag, an optional field by its presence then its value, and the
+/// stated facts as named facts, where v1 hashed the attributes' `Debug` text.
 pub const DIGEST_VERSION: &str = "k-rust-backend/finding-name/v2";
 
 /// The bytes a digest is computed from, each field tagged and length-prefixed so that two
@@ -87,6 +90,17 @@ impl Writer {
 
     pub(super) fn number(&mut self, tag: u8, number: u64) {
         self.bytes(tag, &number.to_le_bytes());
+    }
+
+    /// An optional field: the number 0 when absent; the number 1, then the text, when present.
+    fn optional(&mut self, tag: u8, text: Option<&str>) {
+        match text {
+            None => self.number(tag, 0),
+            Some(text) => {
+                self.number(tag, 1);
+                self.text(tag, text);
+            }
+        }
     }
 
     /// A symbol the finding names outside its sentences (a precondition row's), whose
@@ -127,8 +141,11 @@ impl Writer {
         self.text(b'S', "sentence");
         self.pattern(&externalize::term(lhs), &mut names);
         match lhs_alternative {
-            Some(alternative) => self.number(b'a', *alternative as u64),
-            None => self.text(b'a', "one"),
+            Some(alternative) => {
+                self.number(b'a', 1);
+                self.number(b'a', *alternative as u64);
+            }
+            None => self.number(b'a', 0),
         }
         let condition_sort = Sort::variable("R");
         match rhs {
@@ -255,12 +272,13 @@ impl Writer {
         }
         match overload {
             Some((greater, lesser)) => {
+                self.number(b'o', 1);
                 self.text(b'o', greater);
                 self.text(b'o', lesser);
                 self.symbols.insert(greater.to_string());
                 self.symbols.insert(lesser.to_string());
             }
-            None => self.text(b'o', "none"),
+            None => self.number(b'o', 0),
         }
     }
 
@@ -448,13 +466,20 @@ impl Writer {
             self.number(b'b', u64::from(flag));
         }
         self.text(b'g', &format!("{algebraic:?}"));
-        self.text(b'h', &format!("{smt:?}"));
-        match hook {
-            Some(hook) => self.text(b'h', &hook),
-            None => self.text(b'h', "none"),
-        }
-        self.text(b'l', &format!("{collection:?}"));
-        self.text(b'l', &format!("{result_collection:?}"));
+        self.optional(b'i', smt.map(|smt| format!("{smt:?}")).as_deref());
+        self.optional(b'h', hook.as_deref());
+        self.optional(
+            b'l',
+            collection
+                .map(|collection| format!("{collection:?}"))
+                .as_deref(),
+        );
+        self.optional(
+            b'l',
+            result_collection
+                .map(|collection| format!("{collection:?}"))
+                .as_deref(),
+        );
         self.number(b'f', u64::from(stated.one_value()));
         self.number(b'f', u64::from(stated.one_way()));
         self.number(b'f', symbols.len() as u64);
@@ -488,5 +513,43 @@ impl Renaming {
                 format!("V{index}")
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use sha2::Digest as _;
+
+    use super::Writer;
+    use crate::{smt::SmtType, term::SymbolAttributes};
+
+    /// The hash of one symbol's attributes as [`Writer::finish`] writes them.
+    fn hash(attributes: &SymbolAttributes) -> [u8; 32] {
+        let mut writer = Writer::new("test");
+        writer.attributes(attributes, &BTreeSet::new());
+        writer.hasher.finalize().into()
+    }
+
+    /// A hook named `none` is not the absent hook, and an SMT attribute is not a hook with the
+    /// same text: each optional field is hashed by its presence, under its own tag. The contrast:
+    /// equal attributes hash alike.
+    #[test]
+    fn presence_and_tag_tell_optional_attributes_apart() {
+        let plain = SymbolAttributes::constructor();
+        let mut hook_none = plain.clone();
+        hook_none.hook = Some("none".into());
+        assert_ne!(hash(&plain), hash(&hook_none));
+
+        let smt = SmtType::Lib("f".to_owned());
+        let mut with_smt = plain.clone();
+        with_smt.smt = Some(smt.clone());
+        let mut with_hook = plain.clone();
+        with_hook.hook = Some(format!("{smt:?}").into());
+        assert_ne!(hash(&with_smt), hash(&with_hook));
+
+        assert_eq!(hash(&hook_none), hash(&hook_none.clone()));
+        assert_eq!(hash(&plain), hash(&SymbolAttributes::constructor()));
     }
 }

@@ -28,7 +28,7 @@ use kink_native::data::{DataEnds, DataFacts, FindingVerdict, data_ends};
 
 /// The name of `kbf/listrow.k`'s precondition row (k-rust-fuzz's `tests/kink_names.rs` pins it
 /// too): an unlabelled rule, so `id:` and its `UNIQUE_ID`.
-const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#26e349786e3a4031b13808cdb16b4e58";
+const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#506f6d3f46a3f384519a0a16f1f8522c";
 
 fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()
