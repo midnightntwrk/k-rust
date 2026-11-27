@@ -51,3 +51,13 @@ entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
 labels = ["KORE-NATIVE.t207-hook-at-declared-sort"]
+
+# COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
+# a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
+# section 12, getAt and updAt). Controls: native/controls/c243-collslice-t356-get-off-range and
+# c244-collslice-t356-update-from-back.
+[[default]]
+entry = "kk:t356-list-off-range"
+parameter = "list-off-range"
+reading = "kk:t356-list-off-range#no-value"
+labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]

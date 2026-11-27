@@ -4365,6 +4365,8 @@ module KORE-NATIVE
   syntax CollSort ::= "collMap"   [symbol(collMap)]
                     | "collSet"   [symbol(collSet)]
                     | "collKItem" [symbol(collKItem)]
+                    | "collList"  [symbol(collList)]
+                    | "collInt"   [symbol(collInt)]
   syntax CollSig  ::= csig(List, CollSort) [symbol(csig)]   // the argument places, the result's
                     | "noCSig"             [symbol(noCSig)]
   syntax CollSig  ::= cSigOf(String) [function, total, symbol(cSigOf)]
@@ -4375,6 +4377,13 @@ module KORE-NATIVE
   rule cSigOf("SET.unit")    => csig(.List, collSet)
   rule cSigOf("SET.element") => csig(ListItem(collKItem), collSet)
   rule cSigOf("SET.concat")  => csig(ListItem(collSet) ListItem(collSet), collSet)
+  // LIST (domains.md:930-946, 968, 978, 1039): an Int place is a sort declared with INT.Int's sort hook.
+  rule cSigOf("LIST.unit")    => csig(.List, collList)
+  rule cSigOf("LIST.element") => csig(ListItem(collKItem), collList)
+  rule cSigOf("LIST.concat")  => csig(ListItem(collList) ListItem(collList), collList)
+  rule cSigOf("LIST.get")     => csig(ListItem(collList) ListItem(collInt), collKItem)
+  rule cSigOf("LIST.update")  => csig(ListItem(collList) ListItem(collInt) ListItem(collKItem), collList)
+  rule cSigOf("LIST.size")    => csig(ListItem(collList), collInt)
   rule cSigOf(_) => noCSig [owise]
   syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
   rule c1Hook(H) => cSigOf(H) =/=K noCSig
@@ -4398,7 +4407,8 @@ module KORE-NATIVE
   rule collSortsAre(_, _, _, _) => false [owise]
   rule collSortIs(_, _, S:KoreSort, collKItem) => S ==K kitemSort()
   rule collSortIs(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => collSortBy(hookIs(At, N, collDomain(D)), Sy, At, N, D)
-    requires D =/=K collKItem
+    requires D =/=K collKItem andBool D =/=K collInt
+  rule collSortIs(_, At, S:KoreSort, collInt) => domainSort(At, S, "INT.Int")
   rule collSortIs(_, _, _, _) => false [owise]
   rule collSortBy(true, Sy, At, N:KoreId, D) => elemPasses(Sy, elemOf({At[N]}:>List, noElem), D) requires N in_keys(At)
   rule collSortBy(_, _, _, _, _) => false [owise]
@@ -4406,10 +4416,13 @@ module KORE-NATIVE
   rule elemPasses(_, _, _) => false [owise]
   rule elemDeclPasses(sym(_, As:KoreSorts, _, _), collMap) => As ==K `kore'Sorts`(kitemSort(), `kore'Sorts`(kitemSort(), .KoreSorts))
   rule elemDeclPasses(sym(_, As:KoreSorts, _, _), collSet) => As ==K `kore'Sorts`(kitemSort(), .KoreSorts)
+  rule elemDeclPasses(sym(_, As:KoreSorts, _, _), collList) => As ==K `kore'Sorts`(kitemSort(), .KoreSorts)
   rule elemDeclPasses(_, _) => false [owise]
   syntax String ::= collDomain(CollSort) [function, total, symbol(collDomain)]
   rule collDomain(collMap)   => "MAP.Map"
   rule collDomain(collSet)   => "SET.Set"
+  rule collDomain(collList)  => "LIST.List"
+  rule collDomain(collInt)   => "INT.Int"
   rule collDomain(collKItem) => ""
   // The sort t405 [ruling.kore] (2) names at a collection's elements.
   syntax KoreSort ::= kitemSort() [function, total, symbol(kitemSort)]
@@ -4440,7 +4453,7 @@ module KORE-NATIVE
   rule c1Or(false, Sy, At, F:KoreSymbolId) => cellSym(Sy, At, F)
   rule cellSym(Sy, At, F:KoreSymbolId)
     => cellSig(Sy, At, {Sy[F]}:>SymDecl, collRole(collKindOf(hookOf(At, F)), hookOf(At, F)), collKindOf(hookOf(At, F)))
-    requires F in_keys(Sy)
+    requires F in_keys(Sy) andBool collKindOf(hookOf(At, F)) =/=K collList   // a List cell collection: t207's point, not (5)'s
   rule cellSym(_, _, _) => false [owise]
   rule cellSig(Sy, At, sym(.KoreSortVars, .KoreSorts, S:KoreSort, _), roleUnit, K) => cellSort(Sy, At, S, K)
   rule cellSig(Sy, At, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), S:KoreSort, _), roleConcat, K)
@@ -4504,6 +4517,7 @@ module KORE-NATIVE
   rule hookAt(false, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookApp(Cx, F, evArgs(Cx, Sg, Stk, Th, Ps))
   rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires listOp(H)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
@@ -4542,6 +4556,7 @@ module KORE-NATIVE
   rule collKindOf("SET.unit")    => collSet
   rule collKindOf("SET.element") => collSet
   rule collKindOf("SET.concat")  => collSet
+  rule collKindOf(H) => collList requires listOp(H) orBool H ==String "LIST.unit" orBool H ==String "LIST.element" orBool H ==String "LIST.concat"
   rule collKindOf(_) => collMap [owise]
   // No sentence of the text applies F (hookApp's test, section 9).
   syntax Bool ::= plainHook(Ctx, KoreSymbolId) [function, total, symbol(plainHook)]
@@ -4565,6 +4580,9 @@ module KORE-NATIVE
   rule collRole(collSet, "SET.unit")    => roleUnit
   rule collRole(collSet, "SET.element") => roleElem
   rule collRole(collSet, "SET.concat")  => roleConcat
+  rule collRole(collList, "LIST.unit")    => roleUnit
+  rule collRole(collList, "LIST.element") => roleElem
+  rule collRole(collList, "LIST.concat")  => roleConcat
   rule collRole(_, _) => roleOther [owise]
   syntax Dec ::= dec(CollSort, Ctx, Map, List, Map, KorePattern) [function, total, symbol(dec)]
                | decHead(CollSort, CollRole, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(decHead)]
@@ -4589,6 +4607,7 @@ module KORE-NATIVE
   rule decVal(E) => decStop(E) [owise]
   rule elemDec(collMap, argVals(`kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))) => decItems(ListItem(pr(K, V)))
   rule elemDec(collSet, argVals(`kore'Patterns`(E:KorePattern, .KorePatterns))) => decItems(ListItem(E))
+  rule elemDec(collList, argVals(`kore'Patterns`(E:KorePattern, .KorePatterns))) => decItems(ListItem(E))
   rule elemDec(_, argNone) => decNone
   rule elemDec(_, argStop(E)) => decStop(E)
   rule elemDec(_, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]
@@ -4599,7 +4618,10 @@ module KORE-NATIVE
   rule concatDec(_, _, decStop(E1), decStop(E2)) => decStop(worseEv(E1, E2))
   rule concatDec(_, _, decStop(E), decItems(_)) => decStop(E)
   rule concatDec(_, _, decItems(_), decStop(E)) => decStop(E)
-  rule concatDec(Fa, K, decItems(L1), decItems(L2)) => crossed(K, crossAll(Fa, keysOf(K, L1), keysOf(K, L2)), L1, L2)
+  rule concatDec(Fa, K, decItems(L1), decItems(L2)) => crossed(K, crossAll(Fa, keysOf(K, L1), keysOf(K, L2)), L1, L2) requires K =/=K collList
+  // A List's concatenation is total (domains.md:930): the items of the first, then the second's; no
+  // pair is crossed, a repeated item being two places of the sequence (kk:t34-collection-values).
+  rule concatDec(_, collList, decItems(L1), decItems(L2)) => decItems(L1 L2)
   rule crossed(collMap, kApart, L1, L2) => decItems(L1 L2)
   rule crossed(collMap, kSame, _, _) => decNone   // t36: a key in common, no value
   rule crossed(collSet, kApart, L1, L2) => decItems(L1 L2)
@@ -4619,6 +4641,8 @@ module KORE-NATIVE
   rule keysOf(collMap, ListItem(pr(K:KorePattern, _)) L) => ListItem(K) keysOf(collMap, L)
   rule keysOf(collMap, ListItem(_) L) => keysOf(collMap, L) [owise]
   rule keysOf(collKItem, _) => .List
+  rule keysOf(collList, _) => .List   // never crossed (concatDec)
+  rule keysOf(collInt, _) => .List
 
   // Two keys (items): kSame, one key; kApart, two; kUndec(W), the facts do not decide, W the
   // answer. Over several pairs (keyJoin): one key in common decides, then an undecided pair (the
@@ -4747,6 +4771,93 @@ module KORE-NATIVE
   rule lookAt(_, lookNone) => vals(.List)   // t37: no key of the map, no value
   rule lookAt(_, lookUndec(why(A:Answer))) => evStop(A)
   rule lookAt(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+
+  // LIST (node COLLSLICE, k-rust-a8's order; HOOK-PLAN 5 (b)). A List value is the finite sequence
+  // kk:t34-collection-values rules: the items of its unit, element and concatenation terms in their
+  // written order (dec, collList), so a nest of the concatenation or a unit among its operands
+  // changes no value. The values these hooks have at t405 [ruling.kore] (2)'s signature (cSigOf):
+  //   - the unit, the element and the concatenation are total: the empty sequence, the one item, the
+  //     items of the first then of the second (domains.md:930-946);
+  //   - size(L) is the number of L's items, an Int (1039);
+  //   - L[I] is the item at I, 0-indexed from the front where I >= 0 and -1-indexed from the end where
+  //     I < 0 (960-963); L[I <- V] is L with the item at I replaced by V, at 0 <= I < size(L) (974-975).
+  // At an index off the list, and at L[I <- V] with a negative I within the list's length, K's text
+  // states nothing: kk:t356-list-off-range's points, read at the registry's decided default no-value
+  // (parameter list-off-range; native/DEFAULTS.toml), each in a labelled rule of its own: L[I] off
+  // the list (t356-list-get-off-range), L[I <- V] off the list (t356-list-update-off-range), and
+  // L[I <- V] at -size(L) <= I < 0 (t356-list-update-from-back), where the reading from-back-update
+  // gives the item at size(L) + I replaced. The index is read as a literal of Int (litOf, t405
+  // [ruling.kore] (3)); another value is the hook's literal or argument ticket, as at H1's hooks.
+  // L[I <- V]'s value is written as L's own term, its element at I applied to V (replAt), so a
+  // result sort other than L's is not read (the gate's ticket). A sentence that applies the symbol is
+  // KK-WAVE0-S2-HOOK-EQ's, as at MAP.lookup.
+  syntax Bool ::= listOp(String) [function, total, symbol(listOp)]
+  rule listOp(H) => H ==String "LIST.get" orBool H ==String "LIST.update" orBool H ==String "LIST.size"
+  syntax IdxOf ::= idx(Int)        [symbol(idx)]
+                 | idxStop(EvRes)  [symbol(idxStop)]
+  syntax IdxOf ::= idxOf(Map, String, KorePattern) [function, total, symbol(idxOf)]
+                 | idxLit(String, DvLit)            [function, total, symbol(idxLit)]
+  rule idxOf(At, H, \dv { S:KoreSort } ( L:KoreString )) => idxLit(H, litOf(At, S, L))
+  rule idxOf(_, H, _) => idxStop(evStop(unsupported(argTicket(H)))) [owise]
+  rule idxLit(_, dvLitInt(I)) => idx(I)
+  rule idxLit(H, _) => idxStop(evStop(unsupported(litTicket(H)))) [owise]
+  syntax EvRes ::= listAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns)               [function, total, symbol(listAt)]
+                 | listBy(String, Ctx, Map, List, Map, KoreSymbolId, KorePattern, Dec, EvArgs)         [function, total, symbol(listBy)]
+                 | listVal(String, Ctx, Map, List, Map, KoreSymbolId, KorePattern, List, KorePatterns) [function, total, symbol(listVal)]
+                 | getAt(IdxOf, List)                                                                  [function, total, symbol(getAt)]
+                 | updAt(IdxOf, List, Map, KorePattern, KorePattern)                                   [function, total, symbol(updAt)]
+  rule listAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule listAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(L:KorePattern, Ps:KorePatterns))
+    => listBy(H, Cx, Sg, Stk, Th, F, L, dec(collList, Cx, Sg, Stk, Th, L), evArgs(Cx, Sg, Stk, Th, Ps))
+  rule listAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list argument, by the signature: none reaches it
+  rule listBy(_, _, _, _, _, _, _, _, argNone) => vals(.List)
+  rule listBy(_, _, _, _, _, _, _, decNone, A:EvArgs) => vals(.List) requires A =/=K argNone
+  rule listBy(_, _, _, _, _, _, _, decStop(E), argVals(_)) => E
+  rule listBy(_, _, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
+  rule listBy(_, _, _, _, _, _, _, decItems(_), argStop(E)) => E
+  rule listBy(H, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(Vs:KorePatterns)) => listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs)
+  rule listBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+  rule listVal("LIST.size", Cx, _, _, _, F:KoreSymbolId, _, Es, .KorePatterns) => vals(ListItem(intDv(resultOf({cxSy(Cx)[F]}:>SymDecl), size(Es))))
+    requires F in_keys(cxSy(Cx))
+  rule listVal("LIST.get", Cx, _, _, _, _, _, Es, `kore'Patterns`(I:KorePattern, .KorePatterns)) => getAt(idxOf(cxAt(Cx), "LIST.get", I), Es)
+  rule listVal("LIST.update", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(I:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => updAt(idxOf(cxAt(Cx), "LIST.update", I), Es, cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L), V)
+    requires F in_keys(cxSy(Cx)) andBool sameAsFirst({cxSy(Cx)[F]}:>SymDecl)
+  rule listVal("LIST.update", Cx, _, _, _, F:KoreSymbolId, _, _, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)))
+    => evStop(unsupported(ticketHook()))   // a result sort other than the list's
+    requires notBool (F in_keys(cxSy(Cx)) andBool sameAsFirst({cxSy(Cx)[F]}:>SymDecl))
+  rule listVal(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+  rule getAt(idxStop(E), _) => E
+  rule getAt(idx(I), Es) => vals(ListItem(Es[I])) requires 0 <=Int I andBool I <Int size(Es)
+  rule getAt(idx(I), Es) => vals(ListItem(Es[size(Es) +Int I])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I
+  rule [t356-list-get-off-range]: getAt(idx(I), Es) => vals(.List) requires size(Es) <=Int I orBool size(Es) +Int I <Int 0
+  rule updAt(idxStop(E), _, _, _, _) => E
+  rule updAt(idx(I), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, I, V)))) requires 0 <=Int I andBool I <Int size(Es)
+  rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List) requires I <Int 0 andBool 0 <=Int size(Es) +Int I
+  rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => vals(.List) requires size(Es) <=Int I orBool size(Es) +Int I <Int 0
+  syntax Bool ::= sameAsFirst(SymDecl) [function, total, symbol(sameAsFirst)]
+  rule sameAsFirst(sym(_, `kore'Sorts`(A:KoreSort, _:KoreSorts), R:KoreSort, _)) => A ==K R
+  rule sameAsFirst(_) => false [owise]
+  // A list term with the element at index N (counted over its items in order) applied to V: repl(T, M),
+  // M what is left of N after T's items (negative once the element is met).
+  syntax Repl ::= repl(KorePattern, Int) [symbol(repl)]
+  syntax Repl ::= replAt(Map, KorePattern, Int, KorePattern)                         [function, total, symbol(replAt)]
+                | replBy(CollRole, Map, KoreSymbolId, KorePatterns, Int, KorePattern) [function, total, symbol(replBy)]
+                | replCat(KoreSymbolId, Repl, Map, KorePattern, KorePattern)          [function, total, symbol(replCat)]
+                | replJoin(KoreSymbolId, KorePattern, Repl)                           [function, total, symbol(replJoin)]
+  syntax KorePattern ::= replOut(Repl) [function, total, symbol(replOut)]
+  rule replAt(At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), N, V:KorePattern) => replBy(collRole(collList, hookOf(At, G)), At, G, Ps, N, V)
+  rule replAt(_, P:KorePattern, N, _) => repl(P, N) [owise]
+  rule replBy(roleElem, _, G:KoreSymbolId, _, 0, V:KorePattern) => repl(`kore'App`(G, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), -1)
+  rule replBy(roleElem, _, G:KoreSymbolId, Ps:KorePatterns, N, _) => repl(`kore'App`(G, .KoreSorts, Ps), N -Int 1) requires N =/=Int 0
+  rule replBy(roleConcat, At, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)), N, V:KorePattern)
+    => replCat(G, replAt(At, A, N, V), At, B, V)
+  rule replBy(_, _, G:KoreSymbolId, Ps:KorePatterns, N, _) => repl(`kore'App`(G, .KoreSorts, Ps), N) [owise]   // the unit
+  rule replCat(G:KoreSymbolId, repl(A:KorePattern, N), At, B:KorePattern, V:KorePattern) => replJoin(G, A, replAt(At, B, N, V))
+  rule replCat(_, R, _, _, _) => R [owise]
+  rule replJoin(G:KoreSymbolId, A:KorePattern, repl(B:KorePattern, N)) => repl(`kore'App`(G, .KoreSorts, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns))), N)
+  rule replJoin(_, A:KorePattern, _) => repl(A, -1) [owise]
+  rule replOut(repl(P:KorePattern, _)) => P
 
   // ================================================================ 13. canonical order of comm collections in ends (D1)
   //

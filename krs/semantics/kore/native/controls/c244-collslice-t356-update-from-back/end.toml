@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c244-collslice-t356-update-from-back (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C244-COLLSLICE-T356-UPDATE-FROM-BACK"
+argument = '''
+Node COLLSLICE, the LIST increment: LIST.update at a negative index within the list's length,
+kk:t356-list-off-range (4)'s point, at the registry's decided default no-value (parameter
+list-off-range; native/DEFAULTS.toml).
+The text: c242's, read as there (t405 [ruling.kore] (2): upd is LIST.update at
+(L, N, SortKItem{}) : L). The start is r(upd(cat(el(k(1)), el(k(2))), -1, k(9)), k(0), 0).
+The point. cat(el(k(1)), el(k(2))) is the sequence k(1), k(2) (c242), of size 2, and -2 <= -1 < 0.
+L[I <- V] "creates a new List with a new value at a particular index" (domains.md:974-975) and does
+not say whether a negative index counts from the end, as L[I]'s sentence does (960-963); upd is
+declared function, not total (978). The readings (t356 (4) and (6)): no-value, the decided default,
+gives the application no value; from-back-update reads L[I]'s count into the update, so
+upd(L, -1, k(9)) is k(1), k(9); rest leaves the value to the interpretation.
+The end, under the default. upd's application has no value, so r applied to it has none (as at c230
+and c243): the start denotes no state, and the end is done of the empty set. Under from-back-update
+the start is r(cat(el(k(1)), el(k(9))), k(0), 0), one final; under rest kore.k answers a ticket. So
+the control kills t356-from-back-update-taken and t356-rest-taken.
+'''
+
+[[end]]
+finals = []

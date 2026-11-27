@@ -1029,3 +1029,27 @@ misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (5): K's
   file = "kore.k"
   find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
   replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decStop(evStop(unsupported(ticketHook())))'''
+
+[[mutation]]
+id = "t356-from-back-update-taken"
+misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken at (4): L[I <- V] reads a negative index from the end, as L[I] does, so at -size(L) <= I < 0 it replaces the item at size(L) + I (against the registry's decided default no-value, parameter list-off-range: no value there). The edit is at updAt's rule for that index (rule t356-list-update-from-back, kore.k section 12): it gives the list term with that item replaced in place of no value. native/controls/c244-collslice-t356-update-from-back kills it: under the default the start r(upd(cat(el(k(1)), el(k(2))), -1, k(9)), k(0), 0) has no value, done of the empty set; taken, upd's value is k(1), k(9), and the run ends with a final where none is due"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+  replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, size(Es) +Int I, V)))) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+
+[[mutation]]
+id = "t356-rest-taken"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text states no value of LIST.get or LIST.update off the list, nor of LIST.update at a negative index within its length, each interpretation giving its own value of the result sort or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edits are at the three labelled rules of the point (t356-list-get-off-range, t356-list-update-off-range, t356-list-update-from-back; kore.k section 12, getAt and updAt). native/controls/c243-collslice-t356-get-off-range kills it (L[2] at a list of two items: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c244-collslice-t356-update-from-back"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => vals(.List)'''
+  replace = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
