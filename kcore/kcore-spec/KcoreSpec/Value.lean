@@ -749,6 +749,44 @@ def embed? (c : Semantics) (es : List Row) (a b : Srt) (x : GroundTerm) :=
 def embed (c : Semantics) (es : List Row) (a b : Srt) (x : GroundTerm) :=
   (embed? c es a b x).getD (.inj a b x)
 
+/-- Project a subject already known to have sort `b`, using the pattern's source
+sort and the subject's origin. This path performs no recursive sort or signature check. -/
+def projectSorted (c : Semantics) (es : List Row) (a b : Srt) (v : GroundTerm) : Option GroundTerm :=
+  if es.isEmpty then
+    if c.lies a b v then some (strip a b v) else none
+  else present c es (origin es b v) a
+
+/-- Evaluate the strict injection written in a term. At current intake retain the
+total syntax operation even on unchecked terms. On a sorted strict edge it equals `embed`. -/
+def inject (c : Semantics) (rows : List Row) (a b : Srt) : GroundTerm → GroundTerm :=
+  if rows.isEmpty then injNormal a b else embed c rows a b
+
+/-- Recover an overload's argument tuple from already sorted arguments of the upper symbol. -/
+def projectArgsSorted (c : Semantics) (rows : List Row) :
+    List Srt → List Srt → List GroundTerm → Option (List GroundTerm)
+  | [], [], [] => some []
+  | a :: as, b :: bs, v :: vs => do
+    guard (c.le a b)
+    return (← projectSorted c rows a b v) :: (← projectArgsSorted c rows as bs vs)
+  | _, _, _ => none
+
+/-- Constructor overload normalization on witnessed values. A function overload
+is evaluated by the caller. -/
+def normN (c : Semantics) (rows : List Row) : Nat → Sym → List GroundTerm → GroundTerm
+  | 0, f, vs => .ctor f vs
+  | n + 1, f, vs =>
+    match c.lookupOvl f with
+    | none => .ctor f vs
+    | some o =>
+      match (c.ovlOver o).findSome? (fun g =>
+          (projectArgsSorted c rows g.args o.sig.args vs).map (g, ·)) with
+      | none => .ctor f vs
+      | some (g, us) => if c.ovlByFn g then .ctor f vs else
+          embed c rows g.result o.sig.result (normN c rows n g.name us)
+
+def norm (c : Semantics) (rows : List Row) (f : Sym) (vs : List GroundTerm) :=
+  if rows.isEmpty then c.norm f vs else normN c rows (c.ovls.length + 1) f vs
+
 /-- On already sorted overload arguments, membership is presentation of the
 origin at the overload's argument sort. -/
 def uncovered (c : Semantics) (es : List Row) (f : Sym) (vs : List GroundTerm) :=
@@ -810,12 +848,9 @@ mutual
 end
 end
 
-/-- Project a subject already known to have sort `b`, using the pattern's source
-sort and the subject's origin. This path performs no recursive sort or signature check. -/
-def projectSorted (c : Semantics) (es : List Row) (a b : Srt) (v : GroundTerm) : Option GroundTerm :=
-  if es.isEmpty then
-    if c.lies a b v then some (strip a b v) else none
-  else present c es (origin es b v) a
+/-- Sort filter used by execution. Current intake takes the original empty-table path. -/
+def valueSort (c : Semantics) (rows : List Row) : GroundTerm → Option Srt :=
+  if rows.isEmpty then c.sortOf else sortOf c rows
 
 end CellCollection
 

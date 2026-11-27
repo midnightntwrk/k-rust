@@ -456,6 +456,29 @@ theorem projectSorted_eq (H : Admitted c es) (tr : Trans c) {a b v}
     have no : present c es (origin es b v) a = none := by simp [present, ne, ha]
     simp [project, projectSorted, hn, ab, hv, no]
 
+theorem inject_eq_embed (H : Admitted c es) {a b v} (ab : (a,b) ∈ c.subsorts) :
+    inject c es a b v = embed c es a b v := by
+  cases es with
+  | nil => exact (embed_nil_injNormal (strict H ab) (OvlLaws.le_of_mem ab)).symm
+  | cons => rfl
+
+/-- Match an injection by projection at a sorted subject when the child pattern
+denotes values of its declared sort. -/
+theorem patVal_inj_iff_project (H : Admitted c es) (tr : Trans c) {σ p a b v}
+    (ab : (a,b) ∈ c.subsorts) (hv : sortOf c es v = some b)
+    (hp : ∀ {u}, PatValAt c es σ p u → sortOf c es u = some a) :
+    PatValAt c es σ (.inj a b p) v ↔ ∃ u, PatValAt c es σ p u ∧ project c es a b v = some u := by
+  have hl := OvlLaws.le_of_mem ab
+  constructor
+  · intro h
+    cases h with
+    | inj h =>
+      exact ⟨_, h, (project_iff H tr hl hv).mpr ⟨hp h, (inject_eq_embed H ab).symm⟩⟩
+  · rintro ⟨u, h, hu⟩
+    have he := (project_iff H tr hl hv).mp hu
+    rw [← he.2, ← inject_eq_embed H ab]
+    exact .inj h
+
 theorem value_laws (H : Admitted c es) (T : Trans c) : GraphLaw c es ∧ Triangle c es := by
   refine ⟨fun hl hv => project_iff H T hl hv, ?_⟩
   intro a b d x hab hbd hx

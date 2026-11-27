@@ -234,14 +234,15 @@ interpretation of the parameters is read as a sorted one. That a registry hook's
 of a symbol declared at another sort than the library's (`_AccountCellMap_` with `MAP.concat`,
 Hooks.lean) is a design rule, not a K sentence: no K text says what a `hook` attribute states of a
 symbol (user_manual.md:3053). -/
-def paramVal (f : Sym) (vs : List GroundTerm) : Option GroundTerm :=
+def paramVal (f : Sym) (vs : List GroundTerm)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Option GroundTerm :=
   match c.lookupParam f with
   | none => none
   | some k =>
     (match k.impl with
       | some g => (c.hookRes g (c.libArgs g vs)).join.map (GroundTerm.asSort c.lib k.sig.result)
       | none => if k.raw then some ((c.hooks.app f vs).getD (.ctor f vs)) else c.hooks.app f vs).filter
-        fun v => c.sortOf v == some k.sig.result
+        fun v => valueSort v == some k.sig.result
 
 /-- The parameters' signatures, looked up by number, are their declarations'. -/
 theorem lookupSig_params (f : Sym) :
@@ -314,8 +315,9 @@ theorem isCollPat_of_hook {f : Sym} (h : patternHooks.contains f = true) : c.isC
 /-- The value a collection pattern symbol builds from its arguments' values: the library symbol's
 (`hook`), or the parameter's (`paramVal`, of the collection's sort), read in the order `EvalTerm`
 reads a symbol, so that the pattern, read as a term, has the same value. -/
-def collVal (f : Sym) (vs : List GroundTerm) : Option GroundTerm :=
-  if isHook f then (hook f vs).join else c.paramVal f vs
+def collVal (f : Sym) (vs : List GroundTerm)
+    (valueSort : GroundTerm → Option Srt := c.sortOf) : Option GroundTerm :=
+  if isHook f then (hook f vs).join else c.paramVal f vs valueSort
 
 /-- An overloading symbol of `c` (`ovls`) of no other kind: not a constructor, an interpreted
 hook, a parameter symbol or a function, which are read first. Its applications denote normal
@@ -366,7 +368,7 @@ def allSome : List (Option GroundTerm) → Option (List GroundTerm)
 /-! ## Matching: the value a pattern denotes under σ -/
 
 mutual
-  /-- `PatVal c σ p v`: the left-hand-side pattern `p` denotes `v` under σ. Constructors build
+  /-- `PatValAt c rows σ p v`: the left-hand-side pattern `p` denotes `v` under σ. Constructors build
   constructor terms; the map symbols allowed in patterns (`.Map`, `|->`, `_Map_`) denote their
   values (`hook`), so `K |-> V M` denotes the union of the singleton with M, defined only when
   K is not a key of M: the matches modulo associativity, commutativity and unit are exactly the
@@ -376,31 +378,43 @@ mutual
   constructor's pattern keeps its constructor meaning (`hc`). An overloading symbol's pattern
   denotes the value its application denotes (`norm`), so `f(P, Ps)` denotes `lift (g(v, vs))` where
   the arguments' values are covered by an overload of g. -/
-  inductive PatVal (c : Semantics) (σ : Subst) : Term → GroundTerm → Prop where
-    | var {i : Nat} {v : GroundTerm} (h : σ.lookup i = some v) : PatVal c σ (.var i) v
-    | dv {s : Srt} {lit : Lit} : PatVal c σ (.dv s lit) (.dv s lit)
+  inductive PatValAt (c : Semantics) (rows : List CellCollection.Row) (σ : Subst) : Term → GroundTerm → Prop where
+    | var {i : Nat} {v : GroundTerm} (h : σ.lookup i = some v) : PatValAt c rows σ (.var i) v
+    | dv {s : Srt} {lit : Lit} : PatValAt c rows σ (.dv s lit) (.dv s lit)
     | ctor {f : Sym} {ps : List Term} {vs : List GroundTerm}
-        (h : c.isCtor f = true) (hs : PatVals c σ ps vs) : PatVal c σ (.app f ps) (.ctor f vs)
+        (h : c.isCtor f = true) (hs : PatValsAt c rows σ ps vs) : PatValAt c rows σ (.app f ps) (.ctor f vs)
     | hook {f : Sym} {ps : List Term} {vs : List GroundTerm} {v : GroundTerm}
-        (hp : patternHooks.contains f = true) (hs : PatVals c σ ps vs)
-        (hv : hook f vs = some (some v)) : PatVal c σ (.app f ps) v
-    | inj {a b : Srt} {p : Term} {w : GroundTerm} (h : PatVal c σ p w) :
-        PatVal c σ (.inj a b p) (injNormal a b w)
+        (hp : patternHooks.contains f = true) (hs : PatValsAt c rows σ ps vs)
+        (hv : hook f vs = some (some v)) : PatValAt c rows σ (.app f ps) v
+    | inj {a b : Srt} {p : Term} {w : GroundTerm} (h : PatValAt c rows σ p w) :
+        PatValAt c rows σ (.inj a b p) (CellCollection.inject c rows a b w)
     | coll {f : Sym} {ps : List Term} {vs : List GroundTerm} {v : GroundTerm}
-        (hc : c.isCtor f = false) (hp : c.isCollPat f = true) (hs : PatVals c σ ps vs)
-        (hv : c.collVal f vs = some v) :
-        PatVal c σ (.app f ps) v
-    | as {p : Term} {i : Nat} {v : GroundTerm} (h : PatVal c σ p v) (hi : σ.lookup i = some v) :
-        PatVal c σ (.as p i) v
+        (hc : c.isCtor f = false) (hp : c.isCollPat f = true) (hs : PatValsAt c rows σ ps vs)
+        (hv : c.collVal f vs (CellCollection.valueSort c rows) = some v) :
+        PatValAt c rows σ (.app f ps) v
+    | as {p : Term} {i : Nat} {v : GroundTerm} (h : PatValAt c rows σ p v) (hi : σ.lookup i = some v) :
+        PatValAt c rows σ (.as p i) v
     | ovl {f : Sym} {ps : List Term} {vs : List GroundTerm} {v : GroundTerm}
-        (hc : c.isCtor f = false) (ho : c.isOvl f = true) (hs : PatVals c σ ps vs)
-        (hv : c.norm f vs = v) :
-        PatVal c σ (.app f ps) v
-  inductive PatVals (c : Semantics) (σ : Subst) : List Term → List GroundTerm → Prop where
-    | nil : PatVals c σ [] []
+        (hc : c.isCtor f = false) (ho : c.isOvl f = true) (hs : PatValsAt c rows σ ps vs)
+        (hv : CellCollection.norm c rows f vs = v) :
+        PatValAt c rows σ (.app f ps) v
+  inductive PatValsAt (c : Semantics) (rows : List CellCollection.Row) (σ : Subst) : List Term → List GroundTerm → Prop where
+    | nil : PatValsAt c rows σ [] []
     | cons {p : Term} {ps : List Term} {v : GroundTerm} {vs : List GroundTerm}
-        (h : PatVal c σ p v) (hs : PatVals c σ ps vs) : PatVals c σ (p :: ps) (v :: vs)
+        (h : PatValAt c rows σ p v) (hs : PatValsAt c rows σ ps vs) : PatValsAt c rows σ (p :: ps) (v :: vs)
 end
+
+/-- The production pattern judgments specialize the shared relation to the intake table. -/
+abbrev PatVal (c : Semantics) := PatValAt c []
+abbrev PatVals (c : Semantics) := PatValsAt c []
+
+namespace PatVal
+export PatValAt (var dv ctor hook inj coll as ovl)
+end PatVal
+namespace PatVals
+export PatValsAt (nil cons)
+end PatVals
+
 
 /-! ## Evaluation -/
 
