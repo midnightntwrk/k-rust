@@ -28,8 +28,9 @@
 #   (2) and (3)), final by the apart axiom (kk:t06-final-configuration).
 #   The end. The finals pattern c(\dv{T}("k1"), \dv{K}("a b"), \dv{T}("A\n")), each \dv in the one
 #   spelling of its decoded string. It rests on the default's one-element fact: under unconstrained and
-#   distinct-texts a \dv argument of K is no token the hook reads (the literal ticket,
-#   KK-WAVE0-S2-HOOK-LIT), and \dv{K}("a b") may denote no element.
+#   distinct-texts \dv{K}("k\x31") may denote no element or several, so it is no token the hook reads
+#   (the literal ticket, KK-WAVE0-S2-HOOK-LIT; mutations t440-unconstrained-taken and
+#   t440-distinct-texts-taken), and \dv{K}("a b") may denote none. The apart fact is not needed.
 
 [inputs]
 DEF = { "$file" = "c362-tokslice-token-hooks.kore" }

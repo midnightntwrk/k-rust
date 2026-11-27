@@ -26,15 +26,13 @@
 #   them is empty (item at no element is empty, so c of it denotes nothing: kk:t10-fn-innermost (2)). The
 #   readings part in the end: finals [c(sconcat(item(k1), item(k2)))] under distinct-elements, none in
 #   the models where the two share an element or one denotes nothing.
-#   The end, strict: open on kk:t440-hookless-token-dv. The registry default of its parameter
-#   hookless-token-literal is distinct-elements (t440 [default]); no default block is written here, since
-#   kore.k does not read that reading (READINGS.toml has no row for t440; a block naming it would make
-#   expect.ts refuse the document). Under that reading the end would be the one final
+#   The end. The point is t440's, which the registry decides: parameter hookless-token-literal, default
+#   distinct-elements (t440 [default]), which kore.k computes in every run since TOKENSLICE (its choice
+#   rule t440-distinct-elements, DEFAULTS.toml). Under it k1 and k2 are two different elements, each one
+#   element, so the guard's pair is apart, sconcat has its value, and the end is the one final
 #   c(sconcat(item(\dv{KItem}("k1")), item(\dv{KItem}("k2")))), "k1" before "k2" in ../SCHEMA.md 2.3's
-#   order.
-#   Recorded gap: kore.k's gate does not read a \dv of a sort with no INT.Int or BOOL.Bool hook in a
-#   start (TICKETS.toml, KK-WAVE0-S2-DV), so what it reaches today is stated apart, as this program's
-#   expectation waiver in FLOW.toml.
+#   order. Before TOKENSLICE this document's end was open on kk:t440-hookless-token-dv, with an
+#   expectation waiver in FLOW.toml for kore.k's gate ticket KK-WAVE0-S2-DV; both are gone.
 
 [inputs]
 DEF = { "$file" = "c111-guard-hookless-items.kore" }
@@ -43,4 +41,4 @@ MODULE = "C111-GUARD-HOOKLESS-ITEMS"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t440-hookless-token-dv\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblitem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"k1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblitem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"k2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -35,4 +35,5 @@ t440-distinct-texts-taken), and \dv{K}("a b") may denote none. The apart fact is
 '''
 
 [[end]]
+defaults = { hookless-token-literal = "distinct-elements" }
 finals = ['''Lblc{}(\dv{SortT{}}("k1"), \dv{SortK{}}("a b"), \dv{SortT{}}("A\n"))''']

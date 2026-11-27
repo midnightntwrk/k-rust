@@ -25,4 +25,5 @@ one-element fact alone.
 '''
 
 [[end]]
+defaults = { hookless-token-literal = "distinct-elements" }
 finals = ['''\dv{SortK{}}("k2")''']

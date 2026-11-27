@@ -25,4 +25,5 @@ fact is not needed: no rule's left side is matched against a token.
 '''
 
 [[end]]
+defaults = { hookless-token-literal = "distinct-elements" }
 finals = ['''Lblc{}(\dv{SortK{}}("k1"), \dv{SortK{}}("k2"))''']
