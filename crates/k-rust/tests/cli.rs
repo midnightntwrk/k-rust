@@ -2,6 +2,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    ffi::OsString,
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -1585,6 +1586,156 @@ endmodule
         output.contains(r#"\dv{SortHidden{}}("$hidden")"#),
         "expected the macro module's private token to survive expansion: {output}"
     );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A definition run from two configuration variables alone (it declares no `$PGM`).
+const CONFIG_FILE_DEFINITION: &str = r#"
+module MAIN
+  syntax Word ::= r"[a-z]+" [token]
+  configuration <v> $V:Word </v> <w> $W:Word </w>
+endmodule
+"#;
+
+/// `krun` on `definition` with `arguments` after its fixed ones.
+fn krun_config_file_run(definition: &Path, arguments: &[OsString]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args(["krun"])
+        .arg(definition)
+        .args(["-m", "MAIN", "-s", "Word", "--depth", "0"])
+        .args(arguments)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap()
+}
+
+/// The `--config-file` argument `NAME=PATH`.
+fn config_file_assignment(name: &str, path: &Path) -> OsString {
+    let mut assignment = OsString::from(format!("{name}="));
+    assignment.push(path);
+    assignment
+}
+
+/// `--config-file NAME=PATH` binds `NAME` to the file's whole contents as `-c NAME=VALUE` binds
+/// it to `VALUE`: the same bytes give the same configuration, whichever flag carries them.
+#[test]
+fn krun_config_file_binds_the_value_a_config_var_binds() {
+    let (root, definition) = fixture();
+    fs::write(&definition, CONFIG_FILE_DEFINITION).unwrap();
+    let value = "\n  hello\n";
+    let file = root.join("v.txt");
+    fs::write(&file, value).unwrap();
+
+    let by_var = krun_config_file_run(
+        &definition,
+        &[
+            "-c".into(),
+            format!("V={value}").into(),
+            "-c".into(),
+            "W=world".into(),
+        ],
+    );
+    let by_file = krun_config_file_run(
+        &definition,
+        &[
+            "--config-file".into(),
+            config_file_assignment("V", &file),
+            "-c".into(),
+            "W=world".into(),
+        ],
+    );
+    let by_var = compact_success(&by_var);
+    assert_eq!(compact_success(&by_file), by_var);
+    assert!(by_var.contains(r#"\dv{SortWord{}}("hello")"#), "{by_var}");
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A value longer than Linux's 128 KiB limit on one argument, which `-c` cannot carry, is passed
+/// through a file.
+#[test]
+fn krun_config_file_carries_a_value_longer_than_one_argument() {
+    let (root, definition) = fixture();
+    fs::write(&definition, CONFIG_FILE_DEFINITION).unwrap();
+    let value = "a".repeat(200 * 1024);
+    let file = root.join("v.txt");
+    fs::write(&file, &value).unwrap();
+
+    let output = krun_config_file_run(
+        &definition,
+        &[
+            "--config-file".into(),
+            config_file_assignment("$V", &file),
+            "-c".into(),
+            "W=world".into(),
+        ],
+    );
+    let output = compact_success(&output);
+    assert!(
+        output.contains(&format!(r#"\dv{{SortWord{{}}}}("{value}")"#)),
+        "the long value is not in the configuration"
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A name set twice, by `-c` and `--config-file` or by `--config-file` twice, is refused as two
+/// `-c` of it are; a file that cannot be read or is not UTF-8 is refused by its path, before the
+/// definition is read.
+#[test]
+fn krun_config_file_refuses_a_repeated_name_and_an_unreadable_file() {
+    let (root, definition) = fixture();
+    fs::write(&definition, CONFIG_FILE_DEFINITION).unwrap();
+    let file = root.join("v.txt");
+    fs::write(&file, "hello").unwrap();
+    let from_file = config_file_assignment("V", &file);
+    let repeated = "error: configuration variable `$V` was provided more than once";
+    let cases: [[OsString; 4]; 3] = [
+        [
+            "-c".into(),
+            "V=hello".into(),
+            "--config-file".into(),
+            from_file.clone(),
+        ],
+        [
+            "--config-file".into(),
+            from_file.clone(),
+            "--config-file".into(),
+            from_file.clone(),
+        ],
+        ["-c".into(), "V=hello".into(), "-c".into(), "V=hello".into()],
+    ];
+    for case in cases {
+        let mut arguments = case.to_vec();
+        arguments.extend(["-c".into(), "W=world".into()]);
+        let output = krun_config_file_run(&definition, &arguments);
+        assert_eq!(output.status.code(), Some(1), "{arguments:?}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains(repeated), "{arguments:?}: {stderr}");
+    }
+
+    let missing = root.join("missing.txt");
+    let not_utf8 = root.join("not-utf8.txt");
+    fs::write(&not_utf8, b"hel\xfflo").unwrap();
+    // The definition is unreadable too: the file is refused before it is read.
+    fs::remove_file(&definition).unwrap();
+    for (path, reason) in [
+        (&missing, "cannot read configuration file"),
+        (&not_utf8, "is not UTF-8"),
+    ] {
+        let output = krun_config_file_run(
+            &definition,
+            &["--config-file".into(), config_file_assignment("V", path)],
+        );
+        assert_eq!(output.status.code(), Some(1), "{}", path.display());
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains(reason), "{stderr}");
+        assert!(
+            stderr.contains(&format!("`{}`", path.display())),
+            "the error does not name the path: {stderr}"
+        );
+    }
 
     fs::remove_dir_all(root).unwrap();
 }
