@@ -394,10 +394,14 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
 }
 
 /// Read an answer's `readings` (`member`, the value of the key where the answer has it): a JSON
-/// array of distinct strings, each the id of a reading the run took, `<entry>#<reading>`, its
-/// entry a catalogue entry's full id as a waiver cites one under `[citations] form = "kk"`
-/// ([`crate::manifest::is_catalogue_id`]) and its reading a nonblank name; an input-level
-/// hypothesis the request's document rests on is listed alike. `[]` says the run took none.
+/// array of distinct strings, each the id of a reading the run took, `kk:<entry dir>#<reading>`:
+/// `kk:` and the catalogue entry's directory name, its full id as a waiver cites one under
+/// `[citations] form = "kk"` ([`crate::manifest::is_catalogue_id`]), then `#` and the `name` of
+/// one of the entry's `[[reading]]` tables in its `entry.toml`, a nonblank name
+/// (`kk:t440-hookless-token-dv#distinct-elements`); an input-level hypothesis the request's
+/// document rests on is listed alike. `[]` says the run took none. kink checks the form, never
+/// that the catalogue holds the entry or the reading: the catalogue is the implementation's
+/// front end's, and no comparison reads the ids.
 ///
 /// Every answer states the member, whatever its `end`, because each says what the answer rests on
 /// and only the adapter knows it:
@@ -450,12 +454,14 @@ pub fn read_readings(member: Option<Value>) -> Result<BTreeSet<String>, String> 
 
 /// `difference`, a difference document of two subjects' answers, with both subjects' readings
 /// where their lists differ: `readings: {<first>: [...], <second>: [...]}`, `names` the members
-/// the difference names its subjects by (`["definition", "implementation"]`,
-/// `["implementation", "agrees_with"]`), each list sorted. Where the lists are equal, nothing is
+/// the difference names its subjects by (`["definition", "implementation"]` for a view's,
+/// `["first", "second"]` for a `kink-answers/1` difference of two implementations a check
+/// compares), each list sorted. Where the lists are equal, nothing is
 /// added: both answers rest on the same readings, so the readings do not tell them apart. The
 /// readings decide no verdict; they say what each side's answer rests on, so a reader can tell
-/// whether the two answers may differ because they rest on different readings. A difference that
-/// is no JSON object is left as it is.
+/// whether the two answers may differ because they rest on different readings. For the same
+/// reason a lock records a difference without them ([`super::verdict_rows`]), so readings alone
+/// never make `--locked` stale. A difference that is no JSON object is left as it is.
 pub fn with_readings(difference: &mut Value, names: [&str; 2], readings: [&BTreeSet<String>; 2]) {
     if readings[0] == readings[1] {
         return;

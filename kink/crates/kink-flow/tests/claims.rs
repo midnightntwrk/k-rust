@@ -1134,6 +1134,63 @@ mod kink_tier {
         assert!(!section.contains("compare.pair"), "{section}");
     }
 
+    /// An answer's `readings` decide no verdict, so the lock records none: a `[[compare.verdict]]`
+    /// row's `difference` is the difference without them and a `[[compare.check]]` row records
+    /// no difference. Two runs whose answers differ only in their readings write the same
+    /// section, byte for byte, and `--locked` finds the second unchanged, while its document
+    /// carries both sides' readings in each difference (`definition`/`implementation` in a view's,
+    /// `first`/`second` in a check's `kink-answers/1`).
+    #[test]
+    #[ignore = "kink"]
+    fn readings_alone_never_move_the_lock() {
+        const READING: &str = "kk:t440-hookless-token-dv#distinct-elements";
+        let dir = scratch("readings-lock");
+        let lock = dir.join("kink.lock");
+        let lock_arg = lock.to_str().unwrap().to_owned();
+        let read = [OTHER.print, OTHER.seen, OTHER.fail].map(|answer| {
+            answer.replace(
+                "\"readings\": []",
+                &format!("\"readings\": [\"{READING}\"]"),
+            )
+        });
+        let read = Answers {
+            print: &read[0],
+            seen: &read[1],
+            fail: &read[2],
+        };
+        let flow = |b: Answers<'_>| {
+            format!(
+                "{}{}{}",
+                subject(&dir, "a", RIGHT, ""),
+                subject(&dir, "b", b, ""),
+                check("legs", "out", "[\"a\", \"b\"]", ""),
+            )
+        };
+        let (written, status) = checked(&dir, &flow(OTHER), &["--lock", &lock_arg]);
+        assert_eq!(written["lock"]["status"], "created", "{written:#}");
+        let recorded = fs::read_to_string(&lock).unwrap();
+        assert!(recorded.contains("\ndifference = "), "{recorded}");
+        assert!(!recorded.contains("readings"), "{recorded}");
+
+        // The same answers but for `b`'s readings: each difference now carries both lists.
+        let (locked, again) = checked(&dir, &flow(read), &["--lock", &lock_arg, "--locked"]);
+        assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
+        assert_eq!(again, status, "{locked:#}");
+        assert_eq!(
+            entry(&locked, "b", "print", "out")["difference"]["readings"],
+            json!({"definition": [], "implementation": [READING]}),
+            "{locked:#}"
+        );
+        assert_eq!(
+            full_row(&locked, "legs", "print")["detail"]["difference"]["readings"],
+            json!({"first": [], "second": [READING]}),
+            "{locked:#}"
+        );
+        let (rewritten, _) = checked(&dir, &flow(read), &["--lock", &lock_arg]);
+        assert_eq!(rewritten["lock"]["status"], "unchanged", "{rewritten:#}");
+        assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
+    }
+
     /// `dir`'s definition with two more programs the definition gives no end: `pow -1 ;`, a power
     /// at a negative exponent, at which a strict run stops (the open point `int-pow-negative`),
     /// and `spin ;`, which never ends, so the clock (500 ms, the work budget too large to bind
