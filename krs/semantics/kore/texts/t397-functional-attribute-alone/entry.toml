@@ -136,6 +136,10 @@ text = "The backend's attribute documentation (haskell-backend/docs/attributes.m
 implementation = "kcore"
 text = "M0's Cons-Fun items for kseq and dotk are the reading functional-axiom. While this entry is unsettled they are a named hypothesis (kk:t397-functional-attribute-alone#functional-axiom), as M1-PLAN says. append is a third symbol functional by attribute alone, defined by cases on dotk and kseq."
 
+[[note]]
+implementation = "kore.k"
+text = "KDEFAULTS (k-rust-a8's ruling, 2026-11-27): the native kore.k computes this entry's default functional-axiom in every run, the strict run included (kore.k section 3, the decided defaults). oneValueWhy's rule labelled t397-functional-attribute-meaning holds at a symbol that carries functional{}() where no one-value sentence is written and kk:t493-injective-attribute-alone's default (injectiveOneValue) does not already give the one value: it gives the symbol its one value at every argument, as the written sentence would. Before KDEFAULTS kore.k answered openAt(kk:t397-functional-attribute-alone) there, which the answer gave as unsupported(\"KK-EQ-OPEN-SET-PARTIAL\"). At an application no equation covers, uncoveredBy's rule labelled t397-functional-uncovered reads functional{}() as adding nothing beyond oneValueWhy's fact (under the default it is not reached; it answered openAt of this entry before). The rules of oneValueWhy stay a partition: a written sentence or injective{}(), else functional{}() alone, else unsupported(\"KK-WAVE0-L3-UNSTATED\"). stated-laws-only is no hypothesis kore.k reads; it is the mutation t397-stated-laws-only-taken, the labelled rule answering unsupported(\"KK-WAVE0-L3-UNSTATED\"), as at a symbol carrying no such attribute. native/controls/c126-kdefaults-t397-functional-value (a => k(b), k with functional{}() alone: the end {k(b)}, k(b) one element) kills it. No hypothesis of this entry is in kore.k's read-table (native/READINGS.toml). This entry's own text has no start and is no program of the flow."
+
 [default]
 parameter = "functional-attribute-meaning"
 reading = "functional-axiom"

@@ -125,7 +125,9 @@
 #     symbol without function{}() states at least one value at every argument
 #     (kk:t464-total-attribute-alone, total-attribute-meaning, at-least-one),
 #     injective{}() states the symbol's one value and no injectivity
-#     (kk:t493-injective-attribute-alone, injective-attribute-meaning, unique-output), and
+#     (kk:t493-injective-attribute-alone, injective-attribute-meaning, unique-output),
+#     functional{}() states the symbol's one value (kk:t397-functional-attribute-alone,
+#     functional-attribute-meaning, functional-axiom), and
 #     constructor{}() states that its symbol is injective and builds no element in common with
 #     another symbol of its sort that carries it, whatever sentences stand
 #     (kk:t396-ctor-attribute-alone, constructor-attribute-meaning, constructors-for-sort) (kore.k
@@ -968,3 +970,11 @@ rule [t396-apart]: ctorApart(Sy, At, F:KoreSymbolId, G:KoreSymbolId)
     => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
        andBool (unitOf(Sy, At, F) ==K noUnit orBool unitOf(Sy, At, F) ==K unitOther orBool unitOf(Sy, At, F) ==K unitUndeclared)
        andBool (unitOf(Sy, At, G) ==K noUnit orBool unitOf(Sy, At, G) ==K unitOther orBool unitOf(Sy, At, G) ==K unitUndeclared)'''
+
+[[mutation]]
+id = "t397-stated-laws-only-taken"
+misunderstanding = "kk:t397-functional-attribute-alone's reading stated-laws-only is taken: functional{}() adds nothing to the text's theory, so a symbol carrying it with no written one-value sentence (and no injective{}(), which kk:t493-injective-attribute-alone's default reads first) has no one-value fact, as a symbol carrying no such attribute (against the registry's decided default functional-axiom, parameter functional-attribute-meaning: the attribute states the pattern for all x there is y with f(x) = y, as though written, introduction-to-matching-logic.tex:960-964). The edit is in place, at oneValueWhy's rule [t397-functional-attribute-meaning], whose right side becomes the third rule's; at an uncovered application uncoveredBy's rule [t397-functional-uncovered] then reads f as carrying no such attribute (total{}()'s ticket, else kk:t13-fn-no-equation's point), as stated-laws-only gives, with no edit of its own. native/controls/c126-kdefaults-t397-functional-value kills it: under the default a steps to k(b), the end {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => noWhy'''
+  replace = '''rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))'''
