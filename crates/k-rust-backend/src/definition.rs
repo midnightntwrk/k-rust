@@ -3045,8 +3045,10 @@ impl BackendDefinition {
         .and_then(|loaded| loaded)
         .map_err(|error| {
             // A definition deeper than any stack the backend provides cannot be loaded, whatever
-            // else is wrong with it, so that is the error it is refused with, as a request is
-            // (`with_stack_for`). The passes before verification measure only what they
+            // else the load refuses in it, so that is the error it is refused with, as a request
+            // is (`with_stack_for`); a whole text that is invalid is still refused as invalid,
+            // validity deciding first (`internalize_canonical`). The passes before verification
+            // measure only what they
             // descend through, and they or the verification of an earlier sentence can fail
             // before the deepest sentence is measured, so the whole definition is measured here,
             // only on that failure path.
@@ -6572,29 +6574,115 @@ mod tests {
         definition
     }
 
+    /// The refusal of a whole text at `M` that breaks a condition of validity: the violation,
+    /// whichever of the load's own checks met the text first.
+    fn whole_text_violation(
+        definition: &kore::Definition,
+    ) -> k_rust_kore::kore::validity::Violation {
+        match BackendDefinition::internalize(definition, "M") {
+            Err(DefinitionError::Invalid(violation)) => *violation,
+            other => panic!("the text is refused as invalid: {:?}", other.err()),
+        }
+    }
+
+    /// `definition`'s last axiom, sent instead as the RPC `add-module` `added` extending
+    /// `definition` without it. That load keeps the load's own error beside the extended text's
+    /// violation, so it shows which of the load's checks refuses the axiom. `definition` without
+    /// the axiom loads (the contrast).
+    fn added_axiom_refusal(
+        mut definition: kore::Definition,
+        added: &str,
+    ) -> (DefinitionError, k_rust_kore::kore::validity::Violation) {
+        let axiom = definition.modules[0]
+            .sentences
+            .pop()
+            .expect("the fixture ends with the axiom");
+        assert!(matches!(axiom, kore::Sentence::Axiom { .. }), "{axiom:?}");
+        BackendDefinition::internalize(&definition, "M").expect("M without the axiom loads");
+        let mut session = crate::session::BackendSession::new(definition, "M");
+        let module = k_rust_kore::kore::parser::parse_module(added).expect("module should parse");
+        match session.add_module(added, module, false) {
+            Err(crate::session::SessionError::InvalidText { error, violation }) => {
+                (*error, *violation)
+            }
+            other => panic!("the added module is refused with the load's error: {other:?}"),
+        }
+    }
+
+    /// An ignored (algebraic) axiom applying an undeclared symbol makes the text invalid
+    /// (pattern 3), and a whole-text load is refused with that violation. Sent as an added
+    /// module, whose load keeps its own error, the same axiom reaches the verification of
+    /// ignored axioms, which refuses the undeclared head.
     #[test]
     fn reference_rejects_undeclared_symbols_in_ignored_axioms() {
-        let error =
-            BackendDefinition::internalize(&algebraic_verification_fixture("undef", &["c"]), "M")
-                .expect_err("ignored axioms must be verified");
+        use k_rust_kore::kore::validity::Condition;
+        let definition = algebraic_verification_fixture("undef", &["c"]);
+        let violation = whole_text_violation(&definition);
+        assert_eq!(violation.condition, Condition::UndeclaredHead);
+        assert_eq!(violation.condition.entry(), "kk:t417-undeclared-use");
+        assert_eq!(
+            (violation.module.as_str(), violation.sentence),
+            ("M", Some(7))
+        );
+        assert!(
+            violation.message.contains("g is not declared"),
+            "{violation:?}"
+        );
+
+        let (error, violation) = added_axiom_refusal(
+            definition,
+            r"module ADDED
+                import M []
+                axiom{} \equals{SortA{}, SortA{}}(g{}(), c{}()) [assoc{}()]
+            endmodule []",
+        );
+        assert!(
+            matches!(error, DefinitionError::Verification(_)),
+            "{error:?}"
+        );
         assert!(
             format!("{error}").contains("Head 'g' not defined."),
             "{error}"
         );
+        assert_eq!(violation.condition, Condition::UndeclaredHead);
     }
 
+    /// An ignored (algebraic) axiom applying a symbol to too few arguments makes the text invalid
+    /// (pattern 1b), and a whole-text load is refused with that violation. Sent as an added
+    /// module, whose load keeps its own error, the same axiom reaches the verification of
+    /// ignored axioms, which refuses the arity.
     #[test]
     fn reference_rejects_arity_errors_in_ignored_axioms() {
-        let error = BackendDefinition::internalize(
-            &algebraic_verification_fixture("arity", &["c", "d"]),
-            "M",
-        )
-        .expect_err("ignored axioms must have their application arity verified");
+        use k_rust_kore::kore::validity::Condition;
+        let definition = algebraic_verification_fixture("arity", &["c", "d"]);
+        let violation = whole_text_violation(&definition);
+        assert_eq!(violation.condition, Condition::ArgumentCount);
+        assert_eq!(
+            violation.condition.entry(),
+            "kk:t412-ill-sorted-application"
+        );
+        assert_eq!(
+            (violation.module.as_str(), violation.sentence),
+            ("M", Some(3))
+        );
+
+        let (error, violation) = added_axiom_refusal(
+            definition,
+            r"module ADDED
+                import M []
+                axiom{} \equals{SortA{}, SortA{}}(d{}(), c{}()) [assoc{}()]
+            endmodule []",
+        );
+        assert!(
+            matches!(error, DefinitionError::Verification(_)),
+            "{error:?}"
+        );
         assert!(
             format!("{error}")
                 .contains("Expected 1 operands, but got 0. (kk:t412-ill-sorted-application)"),
             "{error}"
         );
+        assert_eq!(violation.condition, Condition::ArgumentCount);
     }
 
     #[test]
@@ -7413,8 +7501,14 @@ mod tests {
         ));
     }
 
+    /// Two modules importing each other: the first imports a later module, which breaks the import
+    /// order (definition 6a), so a whole-text load is refused with that violation. A module sent
+    /// as an RPC `add-module` to a session over that text, whose load keeps its own error, reaches
+    /// the load's cycle check through its import, which names the cycle's path. The same two
+    /// modules in import order load (the contrast).
     #[test]
     fn rejects_import_cycles_with_the_cycle_path() {
+        use k_rust_kore::kore::validity::Condition;
         let syntax = parse_definition(indoc! {"
             []
             module A
@@ -7426,10 +7520,45 @@ mod tests {
         "})
         .expect("definition should parse");
 
+        let Err(DefinitionError::Invalid(violation)) = BackendDefinition::internalize(&syntax, "A")
+        else {
+            panic!("the text is refused as invalid");
+        };
+        assert_eq!(violation.condition, Condition::ImportNotEarlier);
+        assert_eq!(violation.condition.entry(), "kk:t415-import-order");
         assert_eq!(
-            BackendDefinition::internalize(&syntax, "A").unwrap_err(),
+            (
+                violation.module.as_str(),
+                violation.module_position,
+                violation.sentence
+            ),
+            ("A", 0, Some(0))
+        );
+
+        let added = "module ADDED import A [] endmodule []";
+        let mut session = crate::session::BackendSession::new(syntax, "A");
+        let module = k_rust_kore::kore::parser::parse_module(added).expect("module should parse");
+        let Err(crate::session::SessionError::InvalidText { error, violation }) =
+            session.add_module(added, module, false)
+        else {
+            panic!("the added module is refused with the load's error");
+        };
+        assert_eq!(
+            *error,
             DefinitionError::ImportCycle(vec!["A".into(), "B".into(), "A".into()])
         );
+        assert_eq!(violation.condition, Condition::ImportNotEarlier);
+
+        let ordered = parse_definition(indoc! {"
+            []
+            module B
+            endmodule []
+            module A
+                import B []
+            endmodule []
+        "})
+        .expect("definition should parse");
+        BackendDefinition::internalize(&ordered, "A").expect("modules in import order load");
     }
 
     #[test]
