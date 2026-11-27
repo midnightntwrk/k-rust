@@ -1764,10 +1764,10 @@ pub enum DefinitionError {
     /// that is a matching-logic connective over terms denotes a set of values, and a term beside a
     /// predicate is no predicate, so no predicate the backend reads states what the equality
     /// states. Carries the axiom's name and position
-    /// ([`RuleAttributes::diagnostic_name`](crate::rule::RuleAttributes::diagnostic_name)) and
-    /// its sentence.
+    /// ([`RuleAttributes::written_name`](crate::rule::RuleAttributes::written_name), `None` when
+    /// it has neither) and its sentence.
     AxiomReadsTermAsPredicate {
-        axiom: String,
+        axiom: Option<String>,
         sentence: Box<SentenceKey>,
     },
     Claim(ClaimError),
@@ -2121,17 +2121,14 @@ impl fmt::Display for DefinitionError {
                 )
             }
             Self::RulePattern(error) => write!(formatter, "Invalid pattern: {error}"),
-            Self::AxiomReadsTermAsPredicate { axiom, sentence } => {
-                let (module, index) = sentence.as_ref();
-                write!(
-                    formatter,
-                    "Axiom {axiom} (sentence {index} of module {module}) has an equality whose \
-                     operand is a matching-logic connective over terms, or a predicate beside a \
-                     term; such an operand denotes a set of values, which the backend does not \
-                     read; write the connective at the root of the condition, or use a Bool \
-                     operation"
-                )
-            }
+            Self::AxiomReadsTermAsPredicate { axiom, sentence } => write!(
+                formatter,
+                "Axiom {} has an equality whose operand is a matching-logic connective over \
+                 terms, or a predicate beside a term; such an operand denotes a set of values, \
+                 which the backend does not read; write the connective at the root of the \
+                 condition, or use a Bool operation",
+                crate::rule::located_axiom(axiom.as_deref(), sentence)
+            ),
             Self::Claim(error) => write!(formatter, "Invalid claim: {error}"),
             Self::Verification(error) => write!(formatter, "{error}"),
             Self::UnstatedDefinedness(UnstatedDefinedness::Impure { hook, detail }) => write!(

@@ -304,9 +304,9 @@ fn flatten_connective(
     }
 }
 
-/// What [`order_collections`] needs of a definition: the concatenation symbols of its LIST, SET
-/// and MAP collection sorts that the collection laws hold of, each with the unit symbols of its
-/// sort.
+/// What [`order_collections`] and [`CollectionLaws::overlap`] need of a definition: the
+/// concatenation symbols of its LIST, SET and MAP collection sorts that the collection laws hold
+/// of, each with the unit and element symbols of its sort.
 ///
 /// Every fact is read from the hook attributes of the written declarations: the laws are the
 /// sentences kk:t34-collection-values [ruling.kore] (2)(b) states, which reach the written text
@@ -335,9 +335,11 @@ fn flatten_connective(
 /// - The elements: a symbol declared exactly once, without sort parameters, with the element hook
 ///   of `S`'s domain at the arity the hook gives it: `LIST.element` and `SET.element` at one
 ///   argument, `MAP.element` at two (a key and a value), each of any sort, of result sort `S`. No
-///   law here reads them; they are kept so that [`CollectionLaws::constructs`] names every symbol a
-///   collection of these sorts is written with. A symbol with the element hook at another arity
-///   is given no meaning by the hook, and is not named.
+///   law of [`order_collections`] reads them; they are kept so that
+///   [`CollectionLaws::constructs`] names every symbol a collection of these sorts is written
+///   with, and so that [`CollectionLaws::overlap`] tells a set's elements and a map's bindings
+///   among a concatenation's operands. A symbol with the element hook at another arity is given
+///   no meaning by the hook, and is not named.
 ///
 /// A name declared more than once makes the text invalid ("No sort, symbol, or alias may be
 /// declared more than once", `kore-syntax.md`, "Validity", 3), and its declarations give no law.
@@ -356,8 +358,12 @@ pub struct CollectionLaws {
 struct Concatenation {
     /// Whether it commutes: `SET.concat` and `MAP.concat` do, `LIST.concat` does not.
     commutative: bool,
+    /// Whether its sort is a MAP's, whose elements are bindings of a key to a value.
+    keyed: bool,
     /// The names of the unit symbols of its sort.
     units: BTreeSet<String>,
+    /// The names of the element symbols of its sort, each at its hook's arity.
+    elements: BTreeSet<String>,
 }
 
 impl CollectionLaws {
@@ -419,10 +425,11 @@ impl CollectionLaws {
         }
         let mut concatenations = Vec::<(&str, &str)>::new();
         let mut units = BTreeMap::<&str, BTreeSet<String>>::new();
+        let mut elements = BTreeMap::<&str, BTreeSet<String>>::new();
         let mut constructors = BTreeSet::new();
         // Invariant: `concatenations` holds each concatenation visited with its sort, `units`
-        // each unit visited under its sort, and `constructors` the name of each concatenation,
-        // unit and element visited.
+        // each unit visited under its sort, `elements` each element visited under its sort, and
+        // `constructors` the name of each concatenation, unit and element visited.
         for sentence in all() {
             let Sentence::SymbolDeclaration {
                 symbol,
@@ -466,6 +473,10 @@ impl CollectionLaws {
                 // A map element is a key and a value; a list or set element is one item.
                 let arity = if hooks.sort == "MAP.Map" { 2 } else { 1 };
                 if argument_sorts.len() == arity {
+                    elements
+                        .entry(sort)
+                        .or_default()
+                        .insert(symbol.name.clone());
                     constructors.insert(symbol.name.clone());
                 }
             }
@@ -477,7 +488,9 @@ impl CollectionLaws {
                     name.to_owned(),
                     Concatenation {
                         commutative: sorts[sort].sort != "LIST.List",
+                        keyed: sorts[sort].sort == "MAP.Map",
                         units: units.get(sort).cloned().unwrap_or_default(),
+                        elements: elements.get(sort).cloned().unwrap_or_default(),
                     },
                 )
             })
@@ -492,10 +505,83 @@ impl CollectionLaws {
     /// at: one of the symbols a collection of that sort is written with, each told from its hook
     /// attribute at its arity as the laws are, never from its name. It does not say that a term
     /// built from them is defined: a set or map concatenation of operands that share an element
-    /// or a key has no value (kk:t35-set-concat-overlap), and nothing here refuses one.
+    /// or a key has no value (kk:t35-set-concat-overlap); [`CollectionLaws::overlap`] finds the
+    /// overlaps that are certain.
     #[must_use]
     pub fn constructs(&self, name: &str) -> bool {
         self.constructors.contains(name)
+    }
+
+    /// An application, at any depth of `pattern`, of a SET or MAP concatenation of these laws
+    /// whose operands certainly overlap, where there is one: among the operands of its maximal
+    /// nest, two applications of an element symbol of its sort ([`CollectionLaws`]) that are
+    /// equal, for a SET, or that bind equal keys, for a MAP, whatever their values.
+    ///
+    /// Why a found overlap is certain. Equality is decided on [`order_collections`]'s form of
+    /// `pattern`, which is written in the same form first: that form keeps what a pattern
+    /// denotes, so two elements equal in it, such as two nested sets written in different
+    /// orders, are equal in meaning. The shared element or key is required to be a term, built
+    /// only from applications, domain values and element variables, and such a term denotes at
+    /// most one value under any valuation of its variables, reading each symbol, as a K
+    /// definition's symbols are read, as a constructor or a function, total or partial. Two equal
+    /// terms then denote the same value: a SET concatenation of operands that share an element,
+    /// or a MAP one of operands that bind one key, is undefined (SET.concat and MAP.concat are
+    /// defined only on disjoint operands, kk:t35-set-concat-overlap), and that concatenation
+    /// has no value; applications are strict, so a term with it as a subterm has none either.
+    /// The certainty does not reach past a connective or a set variable around it: an `\or` may
+    /// have a value through its other operand. An element or key that is no term, such as an
+    /// `\or` of two keys or a set variable, may denote several values, of which only some
+    /// coincide, and is never compared.
+    ///
+    /// Variables need no case of their own: two elements written with one variable, as
+    /// `SetItem(X)` twice, overlap under every valuation and are found. Two written with
+    /// different variables, as `SetItem(X)` and `SetItem(Y)`, are not: they overlap only where
+    /// `X` and `Y` are equal. Nor is an operand that is no element application, such as an opaque
+    /// rest written twice or a function application written twice, since either may be empty.
+    ///
+    /// Finding none proves no disjointness, and a caller must never read `None` as a fact:
+    /// `SetItem(f(1))` and `SetItem(2)` share an element where `f(1)` is `2`; two domain values
+    /// of different texts at a sort without a hook are apart only under kk:t440's reading; and
+    /// two nested collections that [`order_collections`] keeps in
+    /// different forms, differing only in the order of operands it cannot order without their
+    /// variable names, are not found equal. A caller uses it only to refuse a definite overlap.
+    ///
+    /// A LIST concatenation never overlaps: LIST.concat is defined on every pair of lists. When
+    /// several overlaps exist, which one is returned is not specified.
+    #[must_use]
+    pub fn overlap(&self, pattern: &Pattern) -> Option<Overlap> {
+        if self.concatenations.is_empty() {
+            return None;
+        }
+        let mut canonical = pattern.clone();
+        order_collections(&mut canonical, self);
+        let mut work = vec![&canonical];
+        // Invariant: every overlap of `canonical` is at a pattern in `work` or under one.
+        while let Some(pattern) = work.pop() {
+            let Some((symbol, concatenation)) = self.concatenation(pattern) else {
+                work.extend(super::walk::children(pattern));
+                continue;
+            };
+            let operands = concatenation_operands(symbol, pattern);
+            if concatenation.commutative {
+                let mut seen = BTreeSet::new();
+                // Invariant: `seen` holds the elements or keys of the operands visited, and no
+                // two of them are equal.
+                for operand in &operands {
+                    let Some(shared) = concatenation.identity(operand) else {
+                        continue;
+                    };
+                    if is_term(shared) && !seen.insert(shared) {
+                        return Some(Overlap {
+                            concatenation: symbol.name.clone(),
+                            shared: shared.clone(),
+                        });
+                    }
+                }
+            }
+            work.extend(operands);
+        }
+        None
     }
 
     /// The symbol `pattern` applies and its law, where it is an application of a concatenation of
@@ -520,6 +606,83 @@ impl CollectionLaws {
             .get(&symbol.name)
             .map(|concatenation| (symbol, concatenation))
     }
+}
+
+/// A certain overlap [`CollectionLaws::overlap`] found: an application of a SET or MAP
+/// concatenation that has no value, since two of its operands share an element or a key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Overlap {
+    /// The name of the concatenation symbol applied.
+    pub concatenation: String,
+    /// What two operands share, in [`order_collections`]'s form: for a SET, the element
+    /// application written twice; for a MAP, the key two bindings bind.
+    pub shared: Pattern,
+}
+
+impl Concatenation {
+    /// What decides whether `operand` overlaps another operand, where it is an application of
+    /// an element symbol of this concatenation's sort with no sort parameters at the hook's
+    /// arity: for a SET, the element application itself; for a MAP, the key it binds.
+    fn identity<'p>(&self, operand: &'p Pattern) -> Option<&'p Pattern> {
+        let Pattern::Application { symbol, arguments } = operand else {
+            return None;
+        };
+        if !symbol.sort_parameters.is_empty() || !self.elements.contains(&symbol.name) {
+            return None;
+        }
+        match (self.keyed, arguments.as_slice()) {
+            (true, [key, _]) => Some(key),
+            (false, [_]) => Some(operand),
+            _ => None,
+        }
+    }
+}
+
+/// The operands of the maximal nest of applications of the concatenation `symbol` at `pattern`,
+/// in order, as [`flatten_concatenation`] gives them, without taking `pattern` apart.
+fn concatenation_operands<'p>(symbol: &Symbol, pattern: &'p Pattern) -> Vec<&'p Pattern> {
+    let mut output = Vec::new();
+    let mut work = vec![pattern];
+    // Invariant: `output` followed by `work` reversed are the operands of the nest, in order,
+    // where each pattern in `work` stands for its own operands.
+    while let Some(pattern) = work.pop() {
+        match pattern {
+            Pattern::Application {
+                symbol: applied,
+                arguments,
+            } if applied == symbol && arguments.len() == 2 => {
+                work.extend(arguments.iter().rev());
+            }
+            Pattern::AssociativeApplication {
+                symbol: applied,
+                arguments,
+                ..
+            } if applied == symbol && arguments.len() >= 2 => {
+                work.extend(arguments.iter().rev());
+            }
+            _ => output.push(pattern),
+        }
+    }
+    output
+}
+
+/// Whether `pattern` is a term: built only from applications (written out or in the
+/// `\left-assoc` or `\right-assoc` notation for a nest of them), domain values and element
+/// variables, with no connective, quantifier or set variable anywhere in it.
+fn is_term(pattern: &Pattern) -> bool {
+    let mut work = vec![pattern];
+    // Invariant: every pattern of `pattern` visited and not in `work` is an application, a
+    // domain value or an element variable.
+    while let Some(pattern) = work.pop() {
+        match pattern {
+            Pattern::Application { arguments, .. }
+            | Pattern::AssociativeApplication { arguments, .. } => work.extend(arguments),
+            Pattern::DomainValue { .. } => {}
+            Pattern::Variable(variable) if variable.kind == VariableKind::Element => {}
+            _ => return false,
+        }
+    }
+    true
 }
 
 /// Write every collection in `pattern` in one form: two terms equal by kk:t34-collection-values

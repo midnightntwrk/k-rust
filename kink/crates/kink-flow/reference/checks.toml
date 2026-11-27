@@ -61,14 +61,14 @@ note = "comparable-prefix: compared by channels up to their horizons. A program 
 
 [[check]]
 name = "declared-end"
-proposition = "every end of the baseline is of exactly one declared class, or the case expects it"
+proposition = "every end of the baseline is of exactly one declared class, or the case expects it; an end the flow declares incomplete names its ticket"
 oracle = "the flow's [[end]] declarations"
 member = "programs[].declared_end.finding"
 stake = { coverage = "asserted" }
 rename = false
 words = { undeclared-end = "does-not-hold", end-undecided = "inconclusive" }
-not_run = { end-classes-overlap = 2 }
-note = "end-classes-overlap: the definition contradicts itself, which is its author's error."
+not_run = { end-classes-overlap = 2, unticketed-end = 2 }
+note = "end-classes-overlap: the definition contradicts itself, which is its author's error. unticketed-end: the run ends at an end the flow declares incomplete and its reason gives no ticket (no value, or a blank domain value), so the silence names no work that would close it; its author's error, which a run again does not fix."
 
 [[check]]
 name = "kill"
@@ -162,8 +162,8 @@ member = "rows[].views[].verdict"
 stake = { compare = "asserted" }
 rename = false
 words = { equal = "holds", different = "does-not-hold", could-not-apply = "does-not-hold", pending = "inconclusive", improved = "holds", stayed = "holds", regressed = "does-not-hold" }
-not_run = { measured = 0 }
-note = "Statuses are compare's own (compare/rows.rs `row_statuses`), not yet derived from this table. could-not-apply: the implementation declines the case. agree-up-to holds up to the horizon: status 0 where the definition bounds it, 3 where the implementation does. pending: no oracle yet, required views exit 0. regressed does not hold beyond max_regression, else holds. measured: a host-dependent metric, reported. not-compared exits by its reason: outside-domain and rejected-before-run 0; omitted, left-out, compared-nothing, unreadable, snapshot-unreadable, metric-unstated, no-finished-end 2; several-ends, several-paths, observed-nothing, domain-undecided, undecided, no-end 3. A view waiver ([[waiver]] check = \"view\") waives a different verdict (waiver.outcome waived); an equal verdict makes it lapsed (1), any other not-waived (the view's own status)."
+not_run = { measured = 0, agree-incomplete = 0, incomplete = 0 }
+note = "Statuses are compare's own (compare/rows.rs `row_statuses`), not yet derived from this table. could-not-apply: the implementation declines the case. agree-up-to holds up to the horizon: status 0 where the definition bounds it, 3 where the implementation does. pending: no oracle yet, required views exit 0. regressed does not hold beyond max_regression, else holds. measured: a host-dependent metric, reported. not-compared exits by its reason: outside-domain and rejected-before-run 0; omitted, left-out, compared-nothing, unreadable, snapshot-unreadable, metric-unstated, no-finished-end 2; several-ends, several-paths, observed-nothing, domain-undecided, undecided, no-end 3. A view waiver ([[waiver]] check = \"view\") waives a different verdict (waiver.outcome waived); an equal verdict makes it lapsed (1), any other not-waived (the view's own status). agree-incomplete and incomplete: a side ends at an end the flow declares incomplete ([[end]] incomplete = true), which gives the program no value yet, so the proposition relates nothing and is not decided either way: agree-incomplete where both sides do (they agree that the program has no value yet, whatever their tickets, which `incomplete` reports and nothing compares), incomplete where one does and the other answers (a gap, `incomplete` naming the silent side). Both exit 0: a run again gives no value the definition lacks and no input is wrong. Neither counts as compared in summary.views."
 
 [[check]]
 name = "subjects-equal"

@@ -1076,6 +1076,142 @@ mod kink_tier {
         );
         assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
     }
+
+    /// A definition whose `go N` prints `N` below 10 (`small`) and from 10 on moves to
+    /// `later(N)` (`large`), where no rule applies and the end `unsupported` holds, its reason
+    /// `ticket`. `large` tests `I >=Int 0` before `I >=Int 10`, so every run of `go N` with `N`
+    /// at least 0 reaches that atom true.
+    const GATE_K: &str = r#"
+module GATE-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "go" Int [symbol(go)]
+endmodule
+
+module GATE
+  imports GATE-SYNTAX
+  imports BASIC-K
+  imports INT
+  imports BOOL
+  imports STRING
+  configuration <T> <k> $PGM:Stmt </k> <out> 0 </out> </T>
+
+  syntax KItem ::= later(Int) [symbol(later)]
+
+  rule [small]: <k> go I => .K ... </k> <out> _ => I </out> requires I <Int 10
+  rule [large]: <k> go I => later(I) ... </k> requires I >=Int 0 andThenBool I >=Int 10
+
+  syntax Bool ::= done(TCell) [function, total, symbol(done)]
+  rule done(<T> <k> .K </k> _:OutCell </T>) => true
+  rule done(_) => false [owise]
+
+  syntax Bool ::= unsupported(TCell) [function, total, symbol(unsupported)]
+  rule unsupported(<T> <k> later(_) </k> _:OutCell </T>) => true
+  rule unsupported(_) => false [owise]
+
+  syntax String ::= ticket(TCell) [function, symbol(ticket)]
+  rule ticket(<T> <k> later(I) </k> _:OutCell </T>) => "KK-" +String Int2String(I)
+endmodule
+"#;
+
+    /// The flow of `GATE_K` for one test: `low` (`go 3`, finished) and `high` (`go 12`, at
+    /// `unsupported`), with `unsupported` declared incomplete where `incomplete` holds and a
+    /// plain refused end otherwise.
+    fn gate(test: &str, incomplete: bool) -> PathBuf {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("kink-flow-coverage-flips-{}", std::process::id()))
+            .join(test)
+            .join("gate");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("gate.k"), GATE_K).unwrap();
+        fs::write(
+            dir.join("FLOW.toml"),
+            format!(
+                "[spec]\nentry = \"gate.k\"\nmain_module = \"GATE\"\n\
+                 syntax_module = \"GATE-SYNTAX\"\n\n\
+                 [[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
+                 [[end]]\nclass = \"refused\"\nfunction = \"unsupported\"\n\
+                 reason = \"ticket\"\nincomplete = {incomplete}\n\n\
+                 [[program]]\nid = \"low\"\ntext = \"go 3\"\n\n\
+                 [[program]]\nid = \"high\"\ntext = \"go 12\"\n"
+            ),
+        )
+        .unwrap();
+        dir
+    }
+
+    /// A program whose run ends at an end the flow declares incomplete kills no flip in
+    /// `coverage`: the flip of `I >=Int 0` in `large` leaves `go 3` printing 3 (`small` still
+    /// applies, `large` still does not) and leaves `go 12` at `go 12` with no rule (neither
+    /// applies), so only `high` tells the mutant apart. With `unsupported` declared incomplete,
+    /// `high` covers nothing: the atom is reached by `low` alone, so the flip runs, and the search
+    /// asks only `low`, which agrees: `undistinguished`, no killer. With the same end a plain
+    /// refused one, `high` reaches the atom too and kills the flip: `distinguished` by `high`.
+    #[test]
+    #[ignore = "kink"]
+    fn a_program_at_an_incomplete_end_distinguishes_no_flip() {
+        const FLIP: &str = "flip--large--I>=Int0";
+        for (incomplete, reached_by, status, killer) in [
+            (true, json!(["low"]), "undistinguished", Value::Null),
+            (
+                false,
+                json!(["low", "high"]),
+                "distinguished",
+                json!("high"),
+            ),
+        ] {
+            let dir = gate(&format!("incomplete-{incomplete}"), incomplete);
+            let rules = baseline(&dir);
+            let list = DerivedList {
+                entries: vec![flip(
+                    &rules,
+                    FLIP,
+                    "I >=Int 0",
+                    vec![edit(
+                        "large",
+                        "I >=Int 0 andThenBool",
+                        "notBool (I >=Int 0) andThenBool",
+                    )],
+                    &[("large", "0.0")],
+                )],
+                ..DerivedList::default()
+            };
+            let (document, code) = coverage(&dir, &[], Derived::Flips(&list));
+            let high = document["programs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["id"] == "high")
+                .unwrap_or_else(|| panic!("{document:#}"));
+            assert_eq!(
+                high.get("incomplete").is_some(),
+                incomplete,
+                "{incomplete}: {high:#}"
+            );
+            let flip = item(&document, FLIP);
+            let occurrence = &flip["occurrences"][0];
+            assert_eq!(
+                json!([
+                    &occurrence["unplaced"],
+                    &occurrence["reached_by"],
+                    &occurrence["undecided_by"]
+                ]),
+                json!([null, reached_by, []]),
+                "{incomplete}: {flip:#}"
+            );
+            assert_eq!(
+                json!([&flip["status"], &flip["killer"]]),
+                json!([status, killer]),
+                "{incomplete}: {flip:#}"
+            );
+            assert!(flip["live_runs"].as_u64().unwrap() >= 1, "{flip:#}");
+            assert_eq!(
+                document["families"]["flips"]["counts"][status], 1,
+                "{incomplete}: {document:#}"
+            );
+            assert_eq!(code, EXIT_YES, "{incomplete}: {document:#}");
+        }
+    }
 }
 
 /// `fuzz --kill FLIP` where no list holds the id: a flip the front end's judge refused is refused

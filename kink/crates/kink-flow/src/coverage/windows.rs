@@ -176,7 +176,7 @@ pub(super) fn family(
         let Some(record) = &row.record else {
             continue;
         };
-        let slot = usize::from(!row.counts());
+        let slot = usize::from(!row.covers());
         for window in record["coverage"]["windows"]
             .as_array()
             .into_iter()

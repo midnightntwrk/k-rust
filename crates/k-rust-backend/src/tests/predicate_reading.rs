@@ -75,7 +75,7 @@ fn assert_refused_naming_the_axiom(requires: &str) {
     let error = load(&equation(requires)).expect_err(requires);
     assert!(
         matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, sentence }
-            if axiom == "eq" && sentence.0.as_ref() == "TEST"),
+            if axiom.as_deref() == Some("eq") && sentence.0.as_ref() == "TEST"),
         "{requires}: {error:?}"
     );
     let text = error.to_string();
@@ -221,7 +221,7 @@ fn an_encoding_shaped_equality_conjoined_to_a_matched_term_is_refused() {
     ))
     .expect_err("the conjoined equality is refused");
     assert!(
-        matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom == "rw"),
+        matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom.as_deref() == Some("rw")),
         "{error:?}"
     );
 }
@@ -250,7 +250,7 @@ fn an_encoding_shaped_equality_on_a_predicate_simplification_side_is_refused() {
         ))
         .expect_err(&lhs);
         assert!(
-            matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom == "lem"),
+            matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom.as_deref() == Some("lem")),
             "{lhs} => {rhs}: {error:?}"
         );
     }
@@ -283,7 +283,7 @@ fn an_encoding_shaped_equality_conjoined_to_an_equation_right_hand_side_is_refus
     ))
     .expect_err("the conjoined equality is refused");
     assert!(
-        matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom == "lem"),
+        matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom.as_deref() == Some("lem")),
         "{error:?}"
     );
 }
@@ -317,7 +317,7 @@ fn a_negated_configuration_names_the_axiom() {
         matches!(&error, DefinitionError::RulePattern(crate::rule::RulePatternError::NegatedConfiguration {
             axiom,
             sentence,
-        }) if axiom == "rw" && sentence.0.as_ref() == "TEST"),
+        }) if axiom.as_deref() == Some("rw") && sentence.0.as_ref() == "TEST"),
         "{error:?}"
     );
     assert!(error.to_string().contains("rewrite rw"), "{error}");
@@ -479,7 +479,7 @@ fn the_slot_of_one_argument_per_ensures_conjunct_is_no_wider_than_those_argument
     )))
     .expect_err("the author's equality is refused");
     assert!(
-        matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom == "rw"),
+        matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom.as_deref() == Some("rw")),
         "{error:?}"
     );
     let error = load(&equation_with(
@@ -491,7 +491,7 @@ fn the_slot_of_one_argument_per_ensures_conjunct_is_no_wider_than_those_argument
     ))
     .expect_err("an equation's right-hand side has no such slot");
     assert!(
-        matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom == "eq"),
+        matches!(&error, DefinitionError::AxiomReadsTermAsPredicate { axiom, .. } if axiom.as_deref() == Some("eq")),
         "{error:?}"
     );
 }

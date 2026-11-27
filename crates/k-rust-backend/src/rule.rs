@@ -926,10 +926,10 @@ pub enum RulePatternError {
     /// A component `\not(φ)` of a rewrite left-hand side, after alias unfolding, with a term
     /// pattern in a predicate position of `φ`: it states that the subject is outside a set of
     /// configurations, which no predicate of a rule expresses, so it would be misread. Carries
-    /// the refused axiom's name and position ([`RuleAttributes::diagnostic_name`]) and its
-    /// sentence.
+    /// the refused axiom's name and position ([`RuleAttributes::written_name`], `None` when it
+    /// has neither) and its sentence.
     NegatedConfiguration {
-        axiom: String,
+        axiom: Option<String>,
         sentence: Box<SentenceKey>,
     },
     /// A condition conjoined to a term (a non-term conjunct of a side or of a term-level `\and`,
@@ -940,8 +940,8 @@ pub enum RulePatternError {
     /// term, a connective over terms denotes a set of values of their sort (`(Int ∖ {3}) ∪ {4}`,
     /// `{false}`), not a condition: reading it as a predicate would read each of its terms as
     /// `t = true`. In a rewrite left-hand side a `\not` is [`Self::NegatedConfiguration`]. When
-    /// the connective is in a definition's axiom, carries the axiom's name and position
-    /// ([`RuleAttributes::diagnostic_name`]) and its sentence.
+    /// the connective is in a definition's axiom, carries its sentence, and the axiom's name
+    /// and position ([`RuleAttributes::written_name`]) if it has either.
     TermConnectiveInConjunction {
         connective: &'static str,
         axiom: Option<String>,
@@ -949,8 +949,8 @@ pub enum RulePatternError {
     },
     /// A term of another sort than `SortBool{}` (`sort`, in its KORE form) where a predicate is
     /// read: a term read as a predicate states that it is `true`, which has a meaning only for a
-    /// Boolean term. When the term is in a definition's axiom, carries the axiom's name and
-    /// position ([`RuleAttributes::diagnostic_name`]) and its sentence.
+    /// Boolean term. When the term is in a definition's axiom, carries its sentence, and the
+    /// axiom's name and position ([`RuleAttributes::written_name`]) if it has either.
     NonBoolTermAsPredicate {
         sort: Box<kore::Sort>,
         axiom: Option<String>,
@@ -1018,24 +1018,23 @@ impl std::fmt::Display for RulePatternError {
             ),
             Self::NegatedConfiguration { axiom, sentence } => write!(
                 formatter,
-                "the left-hand side of the rewrite {axiom} at sentence index {} (zero-based) of \
-                 module {} negates (\\not) a pattern with a term in a predicate position, which \
-                 states that the subject is outside a set of configurations, and no rule \
-                 condition states that",
-                sentence.1, sentence.0
+                "the left-hand side of the rewrite {} negates (\\not) a pattern with a term in a \
+                 predicate position, which states that the subject is outside a set of \
+                 configurations, and no rule condition states that",
+                located_axiom(axiom.as_deref(), sentence)
             ),
             Self::TermConnectiveInConjunction {
                 connective,
                 axiom,
                 sentence,
             } => {
-                match (axiom, sentence) {
-                    (Some(axiom), Some(sentence)) => write!(
+                match sentence {
+                    Some(sentence) => write!(
                         formatter,
-                        "the axiom {axiom} at sentence index {} (zero-based) of module {} ",
-                        sentence.1, sentence.0
+                        "the axiom {} ",
+                        located_axiom(axiom.as_deref(), sentence)
                     )?,
-                    _ => formatter.write_str("the pattern ")?,
+                    None => formatter.write_str("the pattern ")?,
                 }
                 write!(
                     formatter,
@@ -1054,13 +1053,13 @@ impl std::fmt::Display for RulePatternError {
                     "a term of sort {sort} is read as a predicate, which states that the term is \
                      true and has a meaning only for a term of sort SortBool{{}}"
                 )?;
-                match (axiom, sentence) {
-                    (Some(axiom), Some(sentence)) => write!(
+                match sentence {
+                    Some(sentence) => write!(
                         formatter,
-                        ", in the axiom {axiom} (sentence index {} of module {})",
-                        sentence.1, sentence.0
+                        ", in the axiom {}",
+                        located_axiom(axiom.as_deref(), sentence)
                     ),
-                    _ => Ok(()),
+                    None => Ok(()),
                 }
             }
             Self::TermInPredicatePosition {
@@ -2698,37 +2697,37 @@ pub(crate) fn located_axiom_error(
     attributes: &RuleAttributes,
     sentence: &SentenceKey,
 ) -> DefinitionError {
-    let axiom = || attributes.diagnostic_name(str::to_owned);
+    let name = || attributes.written_name(str::to_owned);
     let sentence = || Box::new(sentence.clone());
     match error {
         DefinitionError::NotSubsort { source, target } => DefinitionError::UnlicensedInjection {
             source,
             target,
-            axiom: axiom(),
+            axiom: attributes.diagnostic_name(str::to_owned),
             sentence: sentence(),
         },
         DefinitionError::UnstatedDefinedness(UnstatedDefinedness::TermReadAsPredicate) => {
             DefinitionError::AxiomReadsTermAsPredicate {
-                axiom: axiom(),
+                axiom: name(),
                 sentence: sentence(),
             }
         }
         DefinitionError::RulePattern(RulePatternError::NonBoolTermAsPredicate {
             sort,
-            axiom: None,
+            sentence: None,
             ..
         }) => DefinitionError::RulePattern(RulePatternError::NonBoolTermAsPredicate {
             sort,
-            axiom: Some(axiom()),
+            axiom: name(),
             sentence: Some(sentence()),
         }),
         DefinitionError::RulePattern(RulePatternError::TermConnectiveInConjunction {
             connective,
-            axiom: None,
+            sentence: None,
             ..
         }) => DefinitionError::RulePattern(RulePatternError::TermConnectiveInConjunction {
             connective,
-            axiom: Some(axiom()),
+            axiom: name(),
             sentence: Some(sentence()),
         }),
         error => error,
@@ -3416,7 +3415,7 @@ fn internalize_rule_pattern_with_position(
         if negates_configuration(&predicate) {
             return Err(DefinitionError::RulePattern(
                 RulePatternError::NegatedConfiguration {
-                    axiom: attributes.diagnostic_name(str::to_owned),
+                    axiom: attributes.written_name(str::to_owned),
                     sentence: Box::new(sentence.clone()),
                 },
             ));
@@ -5464,6 +5463,19 @@ impl RuleAttributes {
     /// one overload axiom per overloaded pair. The equations internalized from one axiom share
     /// its name, as they share its attributes.
     pub fn diagnostic_name(&self, symbol: impl Fn(&str) -> String) -> String {
+        self.written_name(symbol).unwrap_or_else(|| {
+            match self.origins.first().and_then(|origin| origin.sentence.as_ref()) {
+                Some(sentence) => sentence_location(sentence),
+                None => "with no name, position or sentence index".to_owned(),
+            }
+        })
+    }
+
+    /// [`Self::diagnostic_name`] without its last resort: what calls the axiom and where its
+    /// first sentence is written, `None` when it has neither. A diagnostic that states the
+    /// axiom's sentence itself names the axiom by this ([`located_axiom`]), so an axiom with
+    /// neither name nor position is located once.
+    pub fn written_name(&self, symbol: impl Fn(&str) -> String) -> Option<String> {
         let called = self
             .label
             .clone()
@@ -5480,16 +5492,25 @@ impl RuleAttributes {
         let origin = self.origins.first();
         let position = origin.and_then(RuleOrigin::written_position);
         match (called, position) {
-            (Some(called), Some(position)) => format!("{called} at {position}"),
-            (Some(called), None) => called,
-            (None, Some(position)) => format!("at {position}"),
-            (None, None) => match origin.and_then(|origin| origin.sentence.as_ref()) {
-                Some((module, index)) => {
-                    format!("at sentence index {index} (zero-based) of module {module}")
-                }
-                None => "with no name, position or sentence index".to_owned(),
-            },
+            (Some(called), Some(position)) => Some(format!("{called} at {position}")),
+            (Some(called), None) => Some(called),
+            (None, Some(position)) => Some(format!("at {position}")),
+            (None, None) => None,
         }
+    }
+}
+
+/// Where the sentence `sentence` is: its zero-based index in its module's sentence list.
+fn sentence_location((module, index): &SentenceKey) -> String {
+    format!("at sentence index {index} (zero-based) of module {module}")
+}
+
+/// An axiom as a diagnostic that carries its sentence names it: what calls it and where it is
+/// written (`name`, [`RuleAttributes::written_name`]), if anything, then its sentence, once.
+pub(crate) fn located_axiom(name: Option<&str>, sentence: &SentenceKey) -> String {
+    match name {
+        Some(name) => format!("{name} {}", sentence_location(sentence)),
+        None => sentence_location(sentence),
     }
 }
 
