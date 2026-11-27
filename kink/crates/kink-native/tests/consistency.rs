@@ -626,7 +626,13 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// (`AFTER_SIBLINGS_RANK`) is in its own group there as it is at the root. Outside k-rust's own
 /// tests every switch is off (`switches::active` is `Switches::default()` under `cfg(not(test))`),
 /// so the pairs the check runs, its verdicts and the counts kink reads are unchanged.
-const CONFLUENCE_RS: &str = "05c6145fe95a1cce575863e7565cd211fc9ca1c60f1c1561723a951497f63f8e";
+/// krust-confluence-complement: 05c6145f -> bf4e15ac: `conditions` also reads the conditions
+/// as written (instantiated by the pair's unifier) where the simplified conjunction would leave
+/// the pair open, and refutes it when two of them require one term `true` and `false`
+/// (`conditions.rs`, "guards as written"). No instance satisfies both, whatever the term unfolds
+/// to, so the refutation holds in every model. An open pair can only become refuted, and no
+/// refuted or joined pair moves: kink can only admit more, never a mutant with no model.
+const CONFLUENCE_RS: &str = "bf4e15ac92126a299abd4f72f131e2a25a225e33648201cd3a8437a9773125c1";
 
 /// The taint closure (`confluence/closure.rs`): `taintable`, which with `certified_root` decides
 /// the early return the probe head turns off (an equation head is taintable), by digest (re-pin
