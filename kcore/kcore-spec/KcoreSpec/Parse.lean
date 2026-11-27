@@ -305,17 +305,8 @@ inductive RefusalReason where
   (`openLawRead`): a unit law, for which `ParamSig` has no field and `lawHooks` no form. The detail
   names the symbol and the laws. -/
   | openLaw
-  /-- A rewrite axiom with a variable that a rule read from it would not hold, of a sort of which the
-  reader exhibits no value applying no open generator (`exhibit?`): one bound by `\exists` in the
-  left side and absent from its body (`existsAsVariable`), or one held by a disjunct of the left
-  side, or of a `requires A #Or B` (`orSplit`, `requiresOrSplit`), and by nothing else of the rule
-  read from another disjunct. The axiom holds for every element of the variable's sort, so where
-  the sort has none it states nothing, while the rule without the variable would step; `Γ` entails
-  neither an element of such a sort nor its emptiness. The text does entail an element: it is a
-  theory of sorted matching logic, whose models give every sort a nonempty carrier
-  (introduction-to-matching-logic.tex:705-707), and `Γ` does not state that. Where the sort has
-  an exhibited value, `Γ` entails an element of it (`Faithful.inhabited_of_value`) and the rule is
-  read. The detail names the variable, its sort and this reason. -/
+  /-- A split rule drops a variable whose sort the text does not declare as a nullary sort
+  and for which the reader exhibits no value. -/
   | unheldVariable
   /-- An equation whose right side holds, under applications, a connective of several elements or
   none at a point: `\or` (neither side `\bottom`) or `\exists` where the function is not `total`,
@@ -1189,7 +1180,7 @@ structure Names where
   collection sort, by name. A subsort axiom, a no-junk axiom and an application of `inj` at such a
   pair are a cell collection's injection (`UnreadReason.cellCollectionInjection`) -/
   cellPairs : List (String × String) := []
-  /-- Declarations used by the t446 sentence-form test. -/
+  /-- The source declarations for cell-collection sentences and the nonempty sorts of rule binders. -/
   cellText : Option Kore.Definition := none
   /-- the declarations scanned give the sort Bool no value beside its literals (`boolLitsOf`): an
   equation is read by cases over a Bool variable (`exRead`) only where this holds, and `coreOf`
@@ -1868,7 +1859,7 @@ reader reads those so, each with its note (`ReadingNote`), and refuses the other
   empty (`vacuous`) is dropped: `φ ∨ ⊥ = φ`. Both laws of `∀` need the variable's sort to have an
   element where the variable is in no rule read: a variable some disjunct's rule does not hold, or
   `∃y. φ` with y not in φ, stands as an `\exists` around that rule's left side (`splitRule`), and the
-  rule is read without it where the reader exhibits a value of its sort (`exhibit?`), refused
+  rule is read without it at a declared nullary sort or one with an exhibited value, refused
   `unheldVariable` otherwise (`unheldRefusal`).
 - `requires` (`requiresOrSplit`): `\equals{SortBool{},S}(\and{SortBool{}}(\or(A₁, …, Aₙ), G), true)`,
   G a Bool variable free nowhere else and each Aᵢ a term, is n rules, the i-th with `requires` Aᵢ
@@ -2423,8 +2414,8 @@ attributes:
   no part of its body (renamed apart), as an `\exists` around the rule's left side. The axiom's
   sentence for that rule is `∀x̄. (L → •R)` with x̄ not in L or R, which is `(∃x̄. L) → •R`, and
   `∃x. L` is L where x's sort has an element and empty where it has none. `coreOf` reads those
-  binders (`unheldBinders`): the rule is read without them where each sort has a value the reader
-  exhibits, and refused `unheldVariable` otherwise.
+  binders (`unheldBinders`): the rule is read without them where each sort has a nonempty carrier by
+  declaration or an exhibited value, and refused `unheldVariable` otherwise.
 Any other axiom as itself. -/
 def splitRule (a : Kore.Axiom) : List Kore.Axiom :=
   match a.pattern with
@@ -8436,27 +8427,23 @@ def openRefusal (c : Semantics) (r : Rule) (names : List String) : Option (Refus
         s!"{what i}: in a condition with a variable the left side binds{cut i}, of a sort the text leaves unconfined, in a rule of a priority below another's")
     else none
 
-/-! ### Exhibited values
+/-- A nullary sort declaration supplies the signature's nonempty item for this exact sort. -/
+def declaresBinderSort (k : Kore.Definition) : Kore.KSort → Bool
+  | .ctor h [] => k.sortDecls.any fun d => d.name == h.ident.name && d.params.isEmpty
+  | _ => false
 
-A rule read without a variable of the axiom it comes from (`splitRule`, `unheldBinders`) needs an
-element of the variable's sort. The reader asks the search of Exhibit.lean for a value (`exhibit?`):
-one applying no open generator, of which the built semantics gives the sort at every interpretation
-of the parameters, where `Γ` entails an element of the sort in every model
-(`Faithful.inhabited_of_exhibit_withHooks`). A sort without one found is refused
-(`unheldVariable`): the search may miss a value, and a refusal states nothing. -/
-
-/-- Why a rule read from a rewrite axiom without some of its variables (`unheldBinders` of its left
-side, `splitRule`) is not read: a variable whose sort has no value the reader exhibits
-(`exhibit?`), with the variable, its sort and the reason; `none` where every such sort has one. -/
+/-- A variable absent from a split rule needs an element of its sort to instantiate the source
+sentence. A declaration supplies one in every model of the text, including when no ground term
+denotes one. An exhibited value also suffices. -/
 def unheldRefusal (c : Semantics) (N : Names) (a : Kore.Axiom) : Option (RefusalReason × String) :=
   match a.pattern with
   | .rewrites _ (.and _ [l, _]) _ => match l with
     | .exist .. => (unheldBinders l).findSome? fun x =>
-      let ok := match N.sortOf? x.sort with
+      let ok := N.cellText.any (declaresBinderSort · x.sort) || match N.sortOf? x.sort with
         | some s => (exhibit? c s).isSome
         | none => false
       if ok then none else some (.unheldVariable,
-        s!"{x.var.ident.name}:{((sortName? x.sort).getD "?")}: a variable of the axiom that a rule read from it does not hold, of a sort of which the reader exhibits no value: the axiom holds for every element of the sort, so where the sort has none it states nothing while the rule would step, and Γ entails neither an element of the sort nor its emptiness (the text's sorted theory gives every sort an element, which Γ does not state)")
+        s!"{x.var.ident.name}:{((sortName? x.sort).getD "?")}: the split rule drops this variable, whose sort has neither a nullary declaration nor an exhibited value")
     | _ => none
   | _ => none
 
