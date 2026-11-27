@@ -111,7 +111,7 @@ quote = "Note that some functions in the K prelude functions are not total, that
 [[reading]]
 name = "productions"
 statement = "As kk:t90-float-literal-forms reads productions: a suffix with a zero field is a literal's, so a zero field names a format of the literal syntax, with an infinite and a NaN literal and no finite datum any sentence states. The value at a zero field, and at a negative field, is as rest leaves it."
-answer = "roundFloat(1.0, 0, 11) and Int2Float(1, 53, 0) are to be data of p0x11 and p53x0, and are what each interpretation gives: such a datum, or none; maxValueFloat(-1, 11) and minValueFloat(53, -1) are as under rest."
+answer = "roundFloat(1.0, 0, 11) and Int2Float(1, 53, 0) name the formats p0x11 and p53x0 and no datum of them, and are what each interpretation gives, as under rest: a datum of p0x11 and of p53x0, or none; maxValueFloat(-1, 11) and minValueFloat(53, -1) are as under rest."
 consequence = "A zero field names a format, and no value of the four at it is the text's."
 value = "some-or-none"
 
