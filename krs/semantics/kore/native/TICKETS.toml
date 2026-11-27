@@ -401,3 +401,14 @@ family = "KRS-RENDER"
 construct = "a several-ends entry's typed reasons"
 function = "none: not a kore.k point"
 prose = "NOT BUILT; no run answers this name. A `several-ends` entry (kink-flow README, `declared_ends`) carries each refusal's item and reason text, but its `reason` is null until kink's format carries each refusal's typed reason: krs-cli's kink/render.rs `declared_of_run_ends` keeps each refusal's item and EndReason.text and drops EndReason.document (RENDER-2, landed 433e13cbb7). RENDER-2's 76d5a37738 removed `declared_of_refusals`, which dropped it there too; its successor for the end document, `declared_class_of`, keeps each refusal's typed reason. Answered when kink's format carries each refusal's typed reason and the renderer passes EndReason.document into it."
+
+# A work ticket (COLLSLICE, a8's request of 2026-11-28): a debt slice C3 left, recorded before it is
+# paid. No run answers its name, and no function of kore.k produces it: it names a refactor of
+# kore.k's configuration.
+
+[[ticket]]
+ticket = "KK-COLLSLICE-CELLS-CELL"
+family = "COLLSLICE"
+construct = "the cell declarations kept in <attrs> under cellsKey"
+function = "none: not a kore.k point"
+prose = "NOT BUILT; no run answers this name. COLLSLICE (7cdb6e4384) keeps the text's cell declarations (cellDecls, section 3) in the attribute map <attrs> under the key cellsKey (judge: At[cellsKey <- Cs]), so that c1Sym's cell test (cellSym, cellSort, section 12) and section 13's writer (nfKindAt, cellSort) reach them through the At they already take. One map then holds two value types: every other key is a sort's or a symbol's name mapped to its attributes, cellsKey a List of CellDecl, and cellsIn reads it back with a cast ({At[cellsKey]}:>List). The readers of At by a name never meet cellsKey, so no answer moves, but the map's type no longer says what it holds. The fix: a dedicated <cells> cell holding Cs, judge writing it beside <attrs>, and Cs threaded as an argument through c1Sym (and cellSym, cellSort, concatKind), nfKindOf (and nfKindAt), canonP and endInOrder, with cellsKey and cellsIn deleted. Answered when that lands with every native document's answer unmoved."
