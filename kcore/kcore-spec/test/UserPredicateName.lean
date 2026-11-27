@@ -1,0 +1,29 @@
+import KcoreSpec.Parse
+
+namespace KCore.UserPredicateName
+
+open Parse KoreAML
+
+/-- A declaration read as the text's own goes through the ordinary production reader,
+which uses the written equations, unless it is a clauseless parameter or an overload. -/
+theorem mem_prodSyms_of_user {E : Env} {l : List Kore.Sentence} {s : Kore.SentenceSymbol}
+    (hm : .symbol s ∈ l) (hr : isReadIn (scanCtx l) (.symbol s) = true)
+    (hu : scanUserSym (scanCtx l).declaredSorts.contains (.symbol s) = some s)
+    (hc : s.symbol.ident.ident.name ∉ E.clauseless)
+    (ho : s.symbol.ident.ident.name ∉ E.ovlNames) :
+    s ∈ prodSyms (scan l) E := by
+  have hs : s ∈ (scan l).userSyms :=
+    List.mem_filterMap.mpr ⟨_, List.mem_filter.mpr ⟨hm, hr⟩, hu⟩
+  simp [prodSyms, hs, hc, ho]
+
+private def decl := symbolDecl "LblisWidget" ["K"] "Bool" [attr "function"]
+private def sortDecl : Kore.Sentence := .sort ⟨⟨⟨"SortWidget"⟩⟩, [], []⟩
+private def userNames (l : List Kore.Sentence) := (scan l).userSyms.map (·.symbol.ident.ident.name)
+private def generatedNames (l : List Kore.Sentence) := (scan l).genSyms.map (·.symbol.ident.ident.name)
+
+-- The symbol can precede its sort declaration. Only the sort declaration changes the reading.
+#guard userNames [decl] == ["LblisWidget"] && (generatedNames [decl]).isEmpty
+#guard (userNames [decl, sortDecl]).isEmpty && generatedNames [decl, sortDecl] == ["LblisWidget"]
+#guard (scanCtx []).declaredSorts.contains "KItem"
+
+end KCore.UserPredicateName

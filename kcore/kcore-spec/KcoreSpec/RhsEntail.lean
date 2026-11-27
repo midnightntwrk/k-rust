@@ -1,4 +1,6 @@
 import KcoreSpec.OwiseEntail
+import KcoreSpec.EquationUnionWitness
+import KcoreSpec.SetVarIn
 import KcoreSpec.TieRhs
 import KcoreSpec.TieInstArity
 
@@ -66,31 +68,31 @@ private abbrev named (s : String) : P := sym (.sort s)
 private def dv (s l : String) : P := sym (.dv l) ⬝ named s
 private def R : P := .evar ⟨1⟩
 
-private def declared (k : Kore.Definition) (s : String) :=
+def declared (k : Kore.Definition) (s : String) :=
   k.sortDecls.any fun d => d.name == s && d.params.isEmpty
 
-private def hookedBool (k : Kore.Definition) (s : String) :=
+def hookedBool (k : Kore.Definition) (s : String) :=
   (Spec.hookedSorts k "BOOL.Bool").any fun t => decide (t = Spec.namedSort s)
 
 section Models
 variable {k : Kore.Definition} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
 omit [Inhabited M] in
-private theorem definedLaw (hI : I ⊧ᴵP Spec.specFull k) : DefOK I :=
+theorem definedLaw (hI : I ⊧ᴵP Spec.specFull k) : DefOK I :=
   defOK_of fun x => hI _ (.inl (.inr ⟨x, rfl⟩))
 
 omit [Inhabited M] in
-private theorem signatureLaw (hI : I ⊧ᴵP Spec.specFull k) {it : Item}
+theorem signatureLaw (hI : I ⊧ᴵP Spec.specFull k) {it : Item}
     (h : it ∈ (Theory.ofDefinition k).signature) : I ⊧ᴵ it.pat :=
   hI _ (.inl (.inl ⟨_, List.mem_append_left _ (List.mem_append_left _ h), rfl⟩))
 
 omit [Inhabited M] in
-private theorem ceilLaw (hI : I ⊧ᴵP Spec.specFull k) : I ⊧ᴵ ceilDefItem.pat := by
+theorem ceilLaw (hI : I ⊧ᴵP Spec.specFull k) : I ⊧ᴵ ceilDefItem.pat := by
   apply signatureLaw hI
   simp only [Theory.ofDefinition, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
   exact .inl (.inl (.inr (.inr trivial)))
 
-private theorem carrier (hI : I ⊧ᴵP Spec.specFull k) {s : String} (h : declared k s = true) :
+theorem carrier (hI : I ⊧ᴵP Spec.specFull k) {s : String} (h : declared k s = true) :
     ∃ σ, IsSort I σ ∧ (∀ a, I.evalSymb (.sort s) a ↔ a = σ) ∧ ∃ n, Inh I σ n := by
   obtain ⟨d, hd, hn⟩ := List.any_eq_true.mp h
   simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hn
@@ -105,7 +107,7 @@ private theorem carrier (hI : I ⊧ᴵP Spec.specFull k) {s : String} (h : decla
   exact ⟨σ, hσ, hS, n, (interp_inhOf_of hS).mp hi⟩
 
 omit [Inhabited M] in
-private theorem boolLaw (hI : I ⊧ᴵP Spec.specFull k) {s : String} (hb : hookedBool k s = true)
+theorem boolLaw (hI : I ⊧ᴵP Spec.specFull k) {s : String} (hb : hookedBool k s = true)
     {ax : Kore.Axiom} (ha : ax ∈ Spec.boolAxioms (Spec.namedSort s)) :
     I ⊧ᴵ (Spec.readingItem k "kk:t405-hook-attribute" ax).pat := by
   apply hI _ (.inl (.inl ⟨_, List.mem_append_right _ (List.mem_append_left _
@@ -114,7 +116,7 @@ private theorem boolLaw (hI : I ⊧ᴵP Spec.specFull k) {s : String} (hb : hook
     ⟨_, (show Spec.namedSort s ∈ Spec.hookedSorts k "BOOL.Bool" by simpa [hookedBool, List.any_eq_true] using hb), List.mem_map.mpr ⟨ax, ha, rfl⟩⟩))
 
 /-- Bool coverage and apartness distinguish its literals at every inhabitant. -/
-private theorem falseEnsures {s t : String} (hI : I ⊧ᴵP Spec.specFull k)
+theorem falseEnsures {s t : String} (hI : I ⊧ᴵP Spec.specFull k)
     (hs : declared k s = true) (ht : declared k t = true) (hb : hookedBool k s = true)
     (e : Valuation M) (m : M) :
     ¬ (sEquals (named s) (named t) (dv s "false") (dv s "true")).interpret I e m := by
@@ -160,25 +162,7 @@ private theorem emptyMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs :
   exact ⟨fun h => (h.1.1 h.2).elim, fun h => (falseEnsures hI hb ht hook e a h.2).elim⟩
 
 
-private abbrev bindVal {M : Type} (e : Valuation M) (x : EVar) (a : M) : Valuation M :=
-  ⟨Function.update e.evalEvar x a, e.evalSvar⟩
-
-private theorem fresh {M : Type} {I : Interpretation KoreAML.Sym M} {p : P} {x : EVar}
-    (h : p.isFreeEvar x = false) (e : Valuation M) (a m : M) :
-    p.interpret I (bindVal e x a) m ↔ p.interpret I e m :=
-  only_free_var_relevant (φ := p) (Function.update e.evalEvar x a) e.evalEvar e.evalSvar e.evalSvar (fun y hy => Function.update_noteq (show y ≠ x from fun he => by
-    subst y; simp [h] at hy) ..) (fun _ _ => rfl) m
-
-private theorem existsAt {M : Type} {I : Interpretation KoreAML.Sym M} (hD : DefOK I)
-    {s : String} {x : EVar} {p : P} {e : Valuation M} {m : M} :
-    (sExists x (named s) p).interpret I e m ↔
-      ∃ a, (inhOf (named s)).interpret I e a ∧ p.interpret I (bindVal e x a) m := by
-  rw [interp_sExists]
-  apply exists_congr
-  intro a
-  rw [interp_member hD]
-  simp only [Function.update_same]
-  rfl
+open EquationBinders (bindVal fresh existsAt)
 
 private def singletonBody (s : String) (x : EVar) (p : P) : P :=
   sExists x (named s) (sEquals (named s) R (.evar x) p)
@@ -198,7 +182,7 @@ private theorem singletonAt {M : Type} [Inhabited M] {I : Interpretation KoreAML
   rw [← fresh hf e w a]
   simpa only [interp_evar, Function.update_same] using (eq a ha).symm
 
-private theorem literalAt {k : Kore.Definition} {M : Type} [Inhabited M]
+theorem literalAt {k : Kore.Definition} {M : Type} [Inhabited M]
     {I : Interpretation KoreAML.Sym M} {s l : String} {σ n : M}
     (hI : I ⊧ᴵP Spec.specFull k) (hb : hookedBool k s = true) (hl : l = "true" ∨ l = "false")
     (hs : IsSort I σ) (hS : ∀ a, I.evalSymb (.sort s) a ↔ a = σ) (hn : Inh I σ n)
@@ -422,6 +406,104 @@ private theorem boundedAtom_sound {k : Kore.Definition} {s : String} {guards ato
     exact interp_app.mpr ⟨a, _, head, (interp_member (definedLaw hI)).mp
       ((conjChain_interp m _ _).mp hg _ (List.contains_iff_mem.mp hx)), app⟩
 
+
+/-- A nonempty subset of a singleton contains its unique element. In a functional
+equation this is what permits selecting a defined disjunct of the right side. -/
+theorem singletonBranch {M : Type} {carrier lhs branch : M → Prop}
+    (one : ∃ w, ∀ a, carrier a → (lhs a ↔ a = w))
+    (sub : ∀ a, carrier a → branch a → lhs a)
+    (nonempty : ∃ a, carrier a ∧ branch a) {a : M} (ha : carrier a) : lhs a ↔ branch a := by
+  obtain ⟨w, hw⟩ := one
+  obtain ⟨b, hb, hit⟩ := nonempty
+  have bw := (hw b hb).mp (sub b hb hit)
+  exact ⟨fun h => ((hw a ha).mp h |>.trans bw.symm) ▸ hit, sub a ha⟩
+
+private inductive UnionBranch where
+  | left | right | empty (boolSort : String) (placeholder : P)
+
+private def UnionBranch.clause (q : Equation) (l r : P) : UnionBranch → P × P
+  | .left => (sAnd q.premise (sCeil q.sort R l), sAnd l (sTop q.sort))
+  | .right => (sAnd q.premise (sCeil q.sort R r), sAnd r (sTop q.sort))
+  | .empty b ph => (sAnd q.premise (sAnd (sNot R (sCeil q.sort R l)) (sNot R (sCeil q.sort R r))),
+      sAnd ph (sEquals (named b) q.sort (dv b "false") (dv b "true")))
+
+private def UnionBranch.evidence (k : Kore.Definition) (q : Equation) (x : EVar) : UnionBranch → Bool
+  | .left | .right => x != ⟨1⟩ && !q.lhs.isFreeEvar x && functional k q x
+  | .empty b _ => declared k b && hookedBool k b
+
+private def unionMatch (k : Kore.Definition) (q : Equation) (pre rhs : P) : Bool := Id.run do
+  let some (p, _) := conjParts q.rhs | return false
+  let some (_, l, r) := orParts p | return false
+  let some (ph, _) := conjParts rhs | return false
+  let x : EVar := ⟨2 + (freeOcc [] q.lhs).foldl (fun n v => max n v.val) 0⟩
+  let bs := [UnionBranch.left, .right] ++ (Spec.hookedSorts k "BOOL.Bool").filterMap fun
+    | .ctor C [] => some (.empty C.ident.name ph)
+    | _ => none
+  return q.predSort == R && (conjChain acFuel q.guards).contains (sortGuard ⟨1⟩) &&
+    declared k q.result && q.rhs == sAnd (sOr q.sort l r) (sTop q.sort) &&
+    boundedAtom k q.result q.guards l && boundedAtom k q.result q.guards r &&
+    bs.any fun b => b.clause q l r == (pre, rhs) && b.evidence k q x
+
+private theorem unionMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs : P}
+    (h : unionMatch k q pre rhs = true) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Spec.specFull k) (src : I ⊧ᴵ q.pat) :
+    I ⊧ᴵ ({ q with premise := pre, rhs := rhs } : Equation).pat := by
+  unfold unionMatch at h
+  dsimp only [Id.run, pure, Pure.pure] at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  rename_i l r _
+  split at h <;> try contradiction
+  simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, List.any_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨hR, guardR⟩, decl⟩, form⟩, bl⟩, br⟩, b, _, matchClause, evidence⟩ := h
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (show ((b.clause q l r).1, (b.clause q l r).2) = _ from matchClause)
+  apply replaceRhs (definedLaw hI) src (fun e v h => ?_)
+  · intro e m hg v hv pre a ha
+    obtain ⟨σ, hs, hS, _⟩ := carrier hI decl
+    rw [hR] at hv
+    have hρ := interp_sortsDomain.mp ((interp_member (definedLaw hI)).mp
+      ((conjChain_interp m _ _).mp hg _ guardR))
+    have hRval : ∀ u, R.interpret I e u ↔ u = e.evalEvar ⟨1⟩ := fun _ => Iff.rfl
+    have hv' := (interp_inhOf_of hRval).mp hv
+    have ha' := (interp_inhOf_of (S := q.sort) hS).mp ha
+    have ht := (interp_sTop (I := I) (s := q.sort) (e := e) (definedLaw hI) (by rfl) a).mpr ha
+    have hu (u) (hu : Inh I σ u) : q.rhs.interpret I e u ↔ l.interpret I e u ∨ r.interpret I e u := by
+      have hi := (interp_inhOf_of (S := q.sort) (e := e) hS).mpr hu
+      simp only [form, interp_sAnd, interp_sOr, interp_sTop (definedLaw hI) (by rfl : q.sort.isFreeEvar topVar = false), hi, true_and, and_true]
+    have ceil (p : P) (bound : boundedAtom k q.result q.guards p = true) :
+        (sCeil q.sort R p).interpret I e v ↔ ∃ u, p.interpret I e u := by
+      rw [interp_sCeil (S := q.sort) (definedLaw hI) (ceilLaw hI) hS hRval hs hρ
+        (fun u hp => (interp_inhOf_of hS).mp (boundedAtom_sound bound hI hg u hp)), and_iff_left hv']
+    have select (p : P) (hp : (sAnd q.premise (sCeil q.sort R p)).interpret I e v)
+        (bound : boundedAtom k q.result q.guards p = true)
+        (sub : ∀ u, p.interpret I e u → l.interpret I e u ∨ r.interpret I e u)
+        {x : EVar} (hx : x ≠ ⟨1⟩) (hf : q.lhs.isFreeEvar x = false) (fn : functional k q x = true) :
+        q.rhs.interpret I e a ↔ (sAnd p (sTop q.sort)).interpret I e a := by
+      obtain ⟨hw, defined⟩ := interp_sAnd.mp hp
+      have eqn := (interp_sImp.mp (((interp_equal (definedLaw hI)).mp (src e m hg) v).mpr (hR ▸ hv))).2 hw
+      rw [hR] at eqn
+      have he := ((interp_sEquals (S := q.sort) (definedLaw hI) (ceilLaw hI) hS hRval hs hρ v).mp eqn).2
+      obtain ⟨w, _, one⟩ := singletonAt (definedLaw hI) (ceilLaw hI) hs hS hρ hx hf (functionalAt fn hI hg hv)
+      obtain ⟨u, hit⟩ := (ceil p bound).mp defined
+      have within := (interp_inhOf_of hS).mp (boundedAtom_sound bound hI hg u hit)
+      rw [interp_sAnd, and_iff_left ht, ← he a ha']
+      exact singletonBranch ⟨w, one⟩ (fun z hz h => (he z hz).mpr ((hu z hz).mpr (sub z h))) ⟨u, within, hit⟩ ha'
+    cases b with
+    | left =>
+      simp only [UnionBranch.evidence, Bool.and_eq_true, bne_iff_ne, Bool.not_eq_true'] at evidence
+      exact select l pre bl (fun _ => Or.inl) evidence.1.1 evidence.1.2 evidence.2
+    | right =>
+      simp only [UnionBranch.evidence, Bool.and_eq_true, bne_iff_ne, Bool.not_eq_true'] at evidence
+      exact select r pre br (fun _ => Or.inr) evidence.1.1 evidence.1.2 evidence.2
+    | empty b ph =>
+      obtain ⟨hb, hook⟩ := Bool.and_eq_true_iff.mp evidence
+      obtain ⟨nl, nr⟩ := interp_sAnd.mp (interp_sAnd.mp pre).2
+      have no := fun h => ((hu a ha').mp h).elim
+        (fun hl => (interp_sNot.mp nl).1 ((ceil l bl).mpr ⟨a, hl⟩))
+        (fun hr => (interp_sNot.mp nr).1 ((ceil r br).mpr ⟨a, hr⟩))
+      exact ⟨fun h => (no h).elim, fun h => (falseEnsures hI hb decl hook e a (interp_sAnd.mp h).2).elim⟩
+  · cases b <;> exact (interp_sAnd.mp h).1
+
 /-- The written pattern and the predicate testing a result witness in it. A copied
 predicate is evaluated at the result itself. A nested ceil opens a second witness. -/
 private inductive Membership where
@@ -598,9 +680,116 @@ private theorem witnessMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs
     subst w
     exact iffAt.mp (interp_sAnd.mp post).2
 
+private def binderMatch (k : Kore.Definition) (q : Equation) (pre rhs : P) : Bool := Id.run do
+  let some (p, _) := conjParts q.rhs | return false
+  let some (t, _) := conjParts rhs | return false
+  return pre == q.premise && q.rhs == sAnd p (sTop q.sort) && rhs == sAnd t (sTop q.sort) &&
+    (((EquationBinders.readForm p t).any fun f => declared k (f.binderSort q.result) && f.valid &&
+        p == f.written q.sort && t == f.generated q.sort) ||
+      (declared k q.result && EquationUnionWitness.checks q.sort p t))
+
+private theorem binderMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs : P}
+    (h : binderMatch k q pre rhs = true) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Spec.specFull k) (src : I ⊧ᴵ q.pat) :
+    I ⊧ᴵ ({ q with premise := pre, rhs := rhs } : Equation).pat := by
+  unfold binderMatch at h
+  dsimp only [Id.run, pure, Pure.pure] at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, Option.any_eq_true] at h
+  obtain ⟨⟨⟨rfl, form⟩, rfl⟩, check⟩ := h
+  apply replaceRhs (definedLaw hI) src (fun _ _ hp => hp)
+  intro e _ _ _ _ _ a ha
+  rw [form, interp_sAnd, interp_sAnd]
+  apply and_congr_left
+  intro _
+  rcases check with ⟨f, _, ⟨⟨decl, valid⟩, rfl⟩, rfl⟩ | ⟨decl, union⟩
+  · exact f.interp (definedLaw hI) (ceilLaw hI) q.result valid (carrier hI decl) e a ha
+  · exact EquationUnionWitness.checks_sound (definedLaw hI) (ceilLaw hI) (carrier hI decl) union e a ha
+
+private structure SetArgs where
+  sort : String
+  set : SVar
+  first : EVar
+  second : EVar
+
+private def SetArgs.pre (a : SetArgs) : P :=
+  let mem := fun x => sIn (named a.sort) R (.evar x) (.svar a.set)
+  sAnd (sTop R) (sAnd (mem a.first) (sAnd (mem a.second) (sTop R)))
+
+private def readSetArgs (p : P) : Option SetArgs := do
+  let (_, args) ← conjParts p
+  let (first, rest) ← conjParts args
+  let (second, _) ← conjParts rest
+  let (.symbol (.sort s), _, .evar x, .svar set) ← Print.asSIn? first | none
+  let (_, _, .evar y, _) ← Print.asSIn? second | none
+  return ⟨s, set, x, y⟩
+
+private def SetArgs.guard (a : SetArgs) := (.svar a.set : P) ⊆⊆ inhOf (named a.sort)
+
+private def conclusion (q : Equation) := sEquals q.sort q.predSort q.lhs q.rhs
+
+/-- The universally quantified set can contain both argument elements. Guards copied
+to the instance and its conclusion must be independent of the set valuation. -/
+private def setArgsMatch (k : Kore.Definition) (s t : Equation) : Bool :=
+  (readSetArgs s.premise).any fun a =>
+    let gs := conjChain acFuel t.guards
+    s.premise == a.pre && s.predSort == R && t.predSort == R && conclusion s == conclusion t &&
+      !(conclusion t).isFreeSvar a.set && declared k a.sort &&
+      [sortGuard ⟨1⟩, a.first ∈∈ inhOf (named a.sort), a.second ∈∈ inhOf (named a.sort)].all gs.contains &&
+      (conjChain acFuel s.guards).all fun g => g == a.guard || (gs.contains g && !g.isFreeSvar a.set)
+
+private theorem setArgsMatch_sound {k : Kore.Definition} {s t : Equation} (h : setArgsMatch k s t = true)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Spec.specFull k)
+    (src : I ⊧ᴵ s.pat) : I ⊧ᴵ t.pat := by
+  simp only [setArgsMatch, Option.any_eq_true, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq,
+    Bool.not_eq_true', List.contains_iff_mem, List.all_eq_true] at h
+  obtain ⟨a, _, ⟨⟨⟨⟨⟨⟨form, sr⟩, tr⟩, eq⟩, freshSet⟩, decl⟩, args⟩, guards⟩ := h
+  obtain ⟨σ, hs, hS, _⟩ := carrier hI decl
+  have hD := definedLaw hI
+  intro e m hg
+  have member := fun g h => (conjChain_interp m _ _).mp hg g (args g h)
+  have hr : IsSort I (e.evalEvar ⟨1⟩) :=
+    interp_sortsDomain.mp ((interp_member hD).mp (member (sortGuard ⟨1⟩) (.head _)))
+  have inside (x : EVar) (hx : x ∈ [a.first, a.second]) : Inh I σ (e.evalEvar x) := by
+    apply (interp_inhOf_of (S := named a.sort) hS).mp
+    apply (interp_member hD).mp (member _ ?_)
+    exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨x, hx, rfl⟩ :
+      _ ∈ [a.first, a.second].map (fun v => v ∈∈ inhOf (named a.sort)))
+  have hR : ∀ v, R.interpret I e v ↔ v = e.evalEvar ⟨1⟩ := fun _ => Iff.rfl
+  apply (interp_equal hD).mpr
+  intro v
+  change (sImp t.predSort t.premise (conclusion t)).interpret I e v ↔ _
+  rw [tr, interp_sImp]
+  refine ⟨And.left, fun hv => ⟨hv, fun _ => ?_⟩⟩
+  have allSets (A : Set M) (hA : ∀ w, A w → Inh I σ w) :
+      (sImp R a.pre (conclusion t)).interpret I (svarAt_svin e a.set A) v := by
+    let f := svarAt_svin e a.set A
+    have srcGuards : s.guards.interpret I f m := by
+      apply (conjChain_interp m _ _).mpr
+      intro g hit
+      rcases guards g hit with rfl | ⟨mem, fresh⟩
+      · apply (interp_included hD).mpr
+        intro w hw
+        apply (interp_inhOf_of (S := named a.sort) hS).mpr
+        apply hA
+        simpa [f, svarAt_svin, Pattern.interpret] using hw
+      · exact (interp_svarAt_svin fresh _).mpr ((conjChain_interp _ _ _).mp hg g mem)
+    have row := (interp_equal hD).mp (src f m srcGuards) v
+    change (sImp s.predSort s.premise (conclusion s)).interpret I f v ↔ _ at row
+    rw [eq, sr, form] at row
+    exact row.mpr hv
+  have drop := (setvar_in_drop (Q := sTop R) (T := sTop R) hD (ceilLaw hI)
+    (S := named a.sort) hS hR hs hr (inside a.first (by simp)) (inside a.second (by simp))
+    rfl rfl rfl rfl freshSet v).mp allSets
+  have ht := (interp_sTop hD (by decide : R.isFreeEvar topVar = false) v).mpr hv
+  exact (interp_sImp.mp drop).2 (interp_sAnd.mpr ⟨ht, ht⟩)
+
 private def equationMatch (k : Kore.Definition) (s t : Equation) : Bool :=
-  ({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&
-    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs || witnessMatch k s t.premise t.rhs)
+  (({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&
+    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs ||
+      witnessMatch k s t.premise t.rhs || unionMatch k s t.premise t.rhs ||
+      binderMatch k s t.premise t.rhs)) || setArgsMatch k s t
 
 private def source (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩
@@ -619,7 +808,7 @@ theorem rhsEntailed_sound {k : Kore.Definition} {it : Item} (h : rhsEntailed k i
     {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Spec.specFull k) : I ⊧ᴵ it.pat := by
   simp only [rhsEntailed, equationMatch, Bool.and_eq_true, Option.any_eq_true, List.any_eq_true,
     beq_iff_eq] at h
-  obtain ⟨_, t, ht, r, hr, ⟨_, settled⟩, ax, hax, s, hs, heq, hm⟩ := h
+  obtain ⟨_, t, ht, r, hr, ⟨_, settled⟩, ax, hax, s, hs, result⟩ := h
   have hmem : (r.ad.index, ax) ∈ Spec.eqSpec k :=
     List.mem_filterMap.mpr ⟨r, hr, by simp [settled, hax]⟩
   have hc : source k r.ad.index ax ∈ Spec.convSentences k := by
@@ -628,11 +817,17 @@ theorem rhsEntailed_sound {k : Kore.Definition} {it : Item} (h : rhsEntailed k i
   have hsrc : I ⊧ᴵ s.pat := equation?_pat hs ▸ hI _ (.inl (.inl ⟨_, List.mem_append_right _ hc, rfl⟩))
   intro e m
   letI : Inhabited M := ⟨m⟩
-  rw [← equation?_pat ht, ← heq]
+  rw [← equation?_pat ht]
+  rcases Bool.or_eq_true_iff.mp result with result | setArgs
+  case inr => exact setArgsMatch_sound setArgs hI hsrc e m
+  obtain ⟨heq, hm⟩ := Bool.and_eq_true_iff.mp result
+  rw [← beq_iff_eq.mp heq]
   simp only [Bool.or_eq_true] at hm
-  rcases hm with (hm | hm) | hm
+  rcases hm with (((hm | hm) | hm) | hm) | hm
   · exact emptyMatch_sound hm hI hsrc e m
   · exact caseMatch_sound hm hI hsrc e m
   · exact witnessMatch_sound hm hI hsrc e m
+  · exact unionMatch_sound hm hI hsrc e m
+  · exact binderMatch_sound hm hI hsrc e m
 
 end KCore.RhsEntail

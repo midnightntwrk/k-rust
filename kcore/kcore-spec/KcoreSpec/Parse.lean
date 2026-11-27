@@ -157,11 +157,8 @@ inductive RefusalReason where
   | ruleShape
   /-- An `[owise]` equation's exclusion of the other equations not of kompile's form. -/
   | exclusionShape
-  /-- A function with an `[owise]` equation and another equation of priority 200 or more. The
-  text's `[owise]` premise excludes every other equation, so it orders the `[owise]` equation
-  after that one; the reading gives the `[owise]` equation priority 200, after the smaller
-  priorities only, and two equations of one priority are unordered. The two differ wherever
-  both equations apply. -/
+  /-- The reader cannot form the numbered equations with their written exclusions.
+  The detail identifies the unresolved number, non-executable sibling or argument pattern. -/
   | owisePriority
   /-- A rule's left side or a clause's argument pattern that applies a function symbol (a function
   or sort predicate of the definition, a parameter that is no open generator, a hooked symbol of the
@@ -829,7 +826,9 @@ inductive ReadingNote where
   An equation reads the conjunction as the strict conjunction of the Bᵢ (`conjTerms`), the K
   sequence of the Bᵢ `_==K_` that of as many `true`, which is `⌈B₁ = true⌉ ∧ … ∧ ⌈Bₙ = true⌉` under
   `_==K_`'s `functional` axiom and its sentence `((K1 ==K K2) = true) = (K1 = K2)`, which a text
-  declaring `_==K_` must hold (`hookEqualityUnstated`). An equation's `ensures`, and its `requires`
+  declaring `_==K_` must hold to use that encoding. Where the declaration lacks those sentences,
+  `eqnReqCut` reads an equation's `requires` conjunct by conjunct, omitting `true = true`.
+  An equation's `ensures`, and its `requires`
   under the negation of an `[owise]` or larger-priority equation, ask the converse of the
   entailment too, so an equation reads the conjunction only where every Bᵢ is `singleValued`
   (`eqnCondTerm`). -/
@@ -889,7 +888,8 @@ inductive ReadingNote where
   (`equationsUnderPriority`). -/
   | equationPriority
   /-- An `[owise]` equation, whose premise in the text negates one disjunct `∃ȳᵢ. ⌈reqᵢ⌉ ∧ X̄ ∈ p̄ᵢ`
-  for each other executable equation of the function, read as a clause of priority 200 (`eqnPrio`),
+  for each plain executable equation of the function. In the ordinary case its priority is 200
+  and every excluded equation is below it. Then it is read as a clause of priority 200 (`eqnPrio`),
   whose premise in `Γ` negates the executable clauses of a smaller priority (`prioEquation`). The two
   premises are one by what the reader checks (`fnFrom`, `fnPairs`, `excludes`): each disjunct is
   matched to the equation it excludes up to the names of its variables, the disjuncts are as many as
@@ -897,7 +897,9 @@ inductive ReadingNote where
   where a disjunct excludes an equation read through `setVarInDropped` and holds one element
   variable at both of its first two arguments (`svinExcl?`): there the text's premise is the wider
   and `Γ`'s the narrower (`owiseDisjunctNarrower`). A second `[owise]`
-  equation is a clause of priority 200 beside the first, its exclusion matched the same way. No
+  equation of the same priority has its exclusion matched the same way.
+  Where rank does not encode the written exclusion, `withWrittenExclusion` retains that
+  exclusion in the clause's own premise, at the number selected by its marks. No
   sentence is classified so: the account prints the number of `[owise]` equations read
   (`owiseEquations`). -/
   | owiseAsPriority
@@ -2601,15 +2603,31 @@ def condCuts (N : Names) (vs : List Var) (b : Kore.Pattern) :
     let (cs, vs) ← condCutMems N vs ms
     pure (ts, cs, ps, vs)
 
-/-- An equation's `requires` B: where `condCutTaken` holds, the strict conjunction of the terms
-`condCuts` gives (none for none) and its conditions, which are `Clause.pre`'s, refused
-`patternConnective` (`\and`) where two or more terms are read and a conjunct as cut is not
-`singleValued` (as `eqnCondOK`); otherwise `eqnCondTerm` and no condition. -/
+/-- The Bool literal `b`. -/
+def boolT (b : Bool) : Term := .dv Srt.bool (.bool b)
+
+/-- `\equals{Bool,_}(b, true)`: the Bool term b is true. -/
+def isTrueC (b : Term) : Cond := .equals Srt.bool b (boolT true)
+
+/-- A Boolean intersection whose strict conjunction would need an unstated K equality law. -/
+def needsDirectGuard (N : Names) (b : Kore.Pattern) : Bool :=
+  (boolConj b).length > 1 && !isPred b && (N.eqUnstated.lookup kEq).isSome
+
+/-- An equation's `requires` B. A cut contributes its memberships to `Clause.pre`.
+For a conjunction of single-valued Bool terms, their intersection is exactly the singleton
+`true` iff each term is exactly that singleton. When the text lacks the equality law needed
+by `conjTerms`, omit reflexive `true = true` tests, keep the first remaining term as the guard
+and the remaining equalities in `Clause.pre`.
+Both forms use the same single-valuedness check, also under a priority exclusion. -/
 def eqnReqCut (N : Names) (vs : List Var) (b : Kore.Pattern) :
     Rd (Option Term × List Cond × List Var) :=
-  if condCutTaken b then do
+  let direct := needsDirectGuard N b
+  if condCutTaken b || direct then do
     let (ts, cs, ps, vs) ← condCuts N vs b
     unless ps.length ≤ 1 || singleValuedList N ps do fail .patternConnective "\\and"
+    if direct then
+      let guards := ts.filter (!Term.beq · (boolT true))
+      return (guards.head?, guards.tail.map isTrueC ++ cs, vs)
     if ts.length > 1 then N.hookEqE kEq
     pure (conjTerms ts, cs, vs)
   else do
@@ -2720,6 +2738,14 @@ def lhsArgsOK_lhs (ls : List Kore.Pattern) (args : Kore.Pattern) : Bool :=
   | some xs => decide xs.Nodup && decide (ls = xs.map fun x => .var (.evar x))
   | none => false
 
+/-- A written exclusion tests the same free argument variables as the equation's left side.
+The disjunct's existential binders may bind its matching variables only. -/
+def exclusionArgsOK (ls : List Kore.Pattern) (d : Kore.Pattern) : Bool :=
+  match binders eqnFuel d with
+  | (bs, .and _ [_, args]) =>
+    lhsArgsOK_lhs ls args && !bs.any (fun b => ls.contains (.var (.evar b)))
+  | _ => false
+
 def rawEqn? (a : Kore.Axiom) : Option RawEqn :=
   match a.pattern with
   | .implies _ prem (.equals _ _ (.app f ss ls) (.and _ [rhs, en])) => do
@@ -2730,7 +2756,9 @@ def rawEqn? (a : Kore.Axiom) : Option RawEqn :=
     match prem with
     | .and _ [.not _ ds, .and _ [r, args]] => do
       guard (lhsArgsOK_lhs ls args)
-      pure ⟨fn, ← argPats eqnFuel args, ← req? r, some (← disjuncts eqnFuel ds), rhs, a.attributes, ens, false⟩
+      let excluded ← disjuncts eqnFuel ds
+      guard (excluded.all (exclusionArgsOK ls))
+      pure ⟨fn, ← argPats eqnFuel args, ← req? r, some excluded, rhs, a.attributes, ens, false⟩
     | .and _ [r, args] => do
       guard (lhsArgsOK_lhs ls args)
       pure ⟨fn, ← argPats eqnFuel args, ← req? r, none, rhs, a.attributes, ens, false⟩
@@ -3194,16 +3222,17 @@ def srcOver (msrc : String) (attrs : List Kore.AppPattern) : Option String :=
   | some s => if s == msrc then none else some s
   | none => some ""
 
-/-- An equation's priority, with it where the text writes it `priority{}("n")`
-(`ClausePres.prioAttr`): `priority{}("n")`'s n; otherwise 0 for a symbol-overload axiom
-(`overloadEqn?`, `overloadSyms?`: the attribute is its one attribute, which `emit` writes back,
-`ClausePres.overload`), 200
-for an `[owise]` equation (one with competitors) and 50 for the others. -/
+/-- The explicit number for the presentation and the number used for restriction.
+Owise states 200, and beside an explicit number the registry selects the lesser number.
+A selector-domain clause has its synthetic priority 200 and a symbol-overload clause has 0. -/
 def eqnPrio (e : RawEqn) : Option Nat × Nat :=
   -- `digitsVal`, not `String.toNat?` (`ruleBody`)
   let explicit := (attrStr? e.attrs "priority").bind fun s => digitsVal s.toList 0
-  (explicit, explicit.getD (if (overloadSyms? e.attrs).isSome then 0
-    else if e.competitors.isSome || e.dom then 200 else 50))
+  let prio := if (overloadSyms? e.attrs).isSome then 0
+    else if e.dom then explicit.getD 200
+    else if hasAttr e.attrs "owise" then (Spec.numOf e.attrs).equationPolicy.least
+    else explicit.getD 50
+  (explicit, prio)
 
 /-- The names of the two variables read in the set variable `X`'s place (`svinShape`): `X`'s name
 with primes and 0, 1, the fewest primes for which neither is an element variable the equation
@@ -3279,12 +3308,6 @@ def disjC : List Cond → Cond
   | p :: ps => .or p (disjC ps)
 
 /-! ## Shared -/
-
-/-- The Bool literal `b`. -/
-def boolT (b : Bool) : Term := .dv Srt.bool (.bool b)
-
-/-- `\equals{Bool,_}(b, true)`: the Bool term b is true. -/
-def isTrueC (b : Term) : Cond := .equals Srt.bool b (boolT true)
 
 /-- The text holds the `functional` sentence of the equation's function: the function has exactly
 one element at every argument list. -/
@@ -4744,7 +4767,9 @@ def clauseExclRead (N : Names) (msrc : String) (e : RawEqn) (excl : Option Kore.
         match ← need (req? r) .requiresShape with
         | none => pure (ps, evs)
         | some rq =>
-          if condCutTaken rq then do let (_, _, _, evs) ← condCuts N evs rq; pure (ps, evs)
+          if condCutTaken rq || needsDirectGuard N rq then do
+            let (_, _, _, evs) ← condCuts N evs rq
+            pure (ps, evs)
           else do let (_, evs) ← condTerm N evs rq; pure (ps, evs)
       | _ => fail .exclusionShape
     let π ← need (bs.mapM fun b => do
@@ -4913,6 +4938,45 @@ def fnClauses (N : Names) (msrc : String) (eqs : List RawEqn) (label : String) :
     Rd (List (List (Clause × ClausePres))) :=
   (fnPairs eqs label).mapM (clauseOf N msrc)
 
+/-- Read one written exclusion at the clause's argument variables. Its binders have a
+private numbering, so equal names in two disjuncts or in the clause cannot capture each other.
+When the argument patterns are distinct variables comprising exactly the binders,
+the memberships fix every witness to its argument and only the requires remains. -/
+def excludedAt (N : Names) (cl : Clause) (d : Kore.Pattern) : Rd Cond := do
+  let (bs, .and _ [req, args]) := binders eqnFuel d | fail .exclusionShape
+  let xs ← need (memberVars_lhs eqnFuel args) .exclusionShape
+  let ps ← need (argPats eqnFuel args) .exclusionShape
+  let actual ← cl.pats.mapM fun
+    | .var i | .as _ i => pure i
+    | _ => fail .owisePriority "written exclusion needs the matched argument variable"
+  unless xs.length == actual.length do fail .exclusionShape
+  let vars ← numberVarsCE [] bs
+  unless vars.length == bs.length do fail .exclusionShape
+  let (q, readVars) ← condOf N vars req
+  unless readVars.length == vars.length do fail .exclusionShape
+  let boundArgs := ps.mapM fun | .var (.evar x) => some x | _ => none
+  if let some ys := boundArgs then
+    if ys.isPerm bs && decide (ys.map (·.sort) = xs.map (·.sort)) then
+      let indices ← need (bs.mapM fun b => (ys.zip actual).lookup b) .exclusionShape
+      return Cond.reindex (fun i => indices.getD i i) q
+  let offset := cl.vars.length
+  let memberships ← (xs.zip (actual.zip ps)).mapM fun (x, i, pat) => do
+    let (t, used) ← termNoAnd N vars pat
+    unless used.length == vars.length do fail .exclusionShape
+    return Cond.mem (← N.sortE x.sort) (.var i) (Term.reindex (offset + ·) t)
+  return (← varSorts N vars).foldr Cond.ex (preConj (Cond.reindex (offset + ·) q) (conjC memberships))
+
+/-- Keep the entire written negative premise when numerical priority alone does not
+imply it. The usual priority restriction of the clause then also uses this premise
+when the clause itself competes with a higher-numbered sibling (t426, reason (6)). -/
+def withWrittenExclusion (N : Names) (ds : List Kore.Pattern) (x : Clause × ClausePres) :
+    Rd (Clause × ClausePres) := do
+  let (cl, cp) := x
+  let exclusion := Cond.not (disjC (← ds.mapM (excludedAt N cl)))
+  let pre := preConj cl.pre exclusion
+  canonBinderNameGuard cl.vars.length [pre] (cp.names ++ cp.exclNames)
+  return ({ cl with pre }, cp)
+
 /-- The function `label`, from its clauses `cl`, equation by equation (`fnClauses`, or a list
 proved equal to it). -/
 def fnFrom (N : Names) (msrc : String) (fsrc : Option String) (eqs : List RawEqn)
@@ -4928,26 +4992,42 @@ def fnFrom (N : Names) (msrc : String) (fsrc : Option String) (eqs : List RawEqn
   -- one it excludes, `fnPairs` for the first)
   let plain := own.filter (·.competitors.isNone)
   let exec := plain.filter (!nonExec ·)
+  let explicitGuards := match ows with
+    | [] => false
+    | e :: es =>
+      let n := (eqnPrio e).2
+      es.any (fun o => (eqnPrio o).2 != n) || exec.any (fun p => n ≤ (eqnPrio p).2)
+  -- The non-executable open point is independent. Preserve the reader's existing
+  -- treatment at ordinary ranks and require agreement where a marked rank changes.
+  let markedRank := own.any fun e =>
+    let (explicit, n) := eqnPrio e
+    if e.competitors.isSome then n != 200 || explicit.any (· != 200)
+    else hasAttr e.attrs "owise" && n != explicit.getD 50
+  for e in own do
+    if explicitGuards || hasAttr e.attrs "owise" then
+      if e.attrs.any (fun a => a.head.ident.name == "owise" && !(a.sorts.isEmpty && a.args.isEmpty)) then
+        Rd.within (.attrs e.attrs) (fail .owisePriority "malformed owise attribute")
+      unless ((Spec.numOf e.attrs).equationPolicy matches .is _) do
+        Rd.within (.attrs e.attrs) (fail .owisePriority "unresolved equation number")
+    if nonExec e && (markedRank || explicitGuards || (!ows.isEmpty && 200 ≤ (eqnPrio e).2)) &&
+        own.any (fun o => (eqnPrio o).2 != (eqnPrio e).2) then
+      Rd.within (.attrs e.attrs) (fail .owisePriority "non-executable sibling at another priority")
   for e in ows do
     unless (e.competitors.getD []).length == exec.length do
       Rd.within (.attrs e.attrs) (fail .exclusionShape)
-    -- the exclusion orders the `[owise]` equation after every other one; priority 200 orders it
-    -- after the smaller priorities only, so it must have priority 200 and no other 200 or more
-    unless (eqnPrio e).2 == 200 do
-      Rd.within (.attrs e.attrs) (fail .owisePriority)
-  if !ows.isEmpty then
-    if let some e' := plain.find? (fun e' => 200 ≤ (eqnPrio e').2) then
-      Rd.within (.attrs e'.attrs) (fail .owisePriority)
   -- the second and later `[owise]` equations' exclusions, matched by content as the first's is
-  -- (`fnPairs`, checked by `clauseBody`): an `[owise]` equation's premise negates the other
-  -- equations, not the other `[owise]` equations, so these are clauses of priority 200 beside the
-  -- first, unordered among themselves as any clauses of one priority are
+  -- (`fnPairs`, checked by `clauseBody`).
   for e in ows.drop 1 do
     let _ ← (pairExcl exec (e.competitors.getD [])).mapM (clauseOf N msrc)
   let clauses := (← cl).flatten
-  -- the `[owise]` equations: clauses of priority 200, after the others; one read by cases gives
-  -- its clauses, each under the equation's premise
-  let owise := (← ows.mapM fun e => clauses? N msrc e none).flatten
+  -- Each clause split from an equation retains the equation's negative premise.
+  let owise := (← ows.mapM fun e => do
+    let cls ← clauses? N msrc e none
+    -- A lower-numbered guarded sibling must carry its own exclusion when it blocks another
+    -- guarded equation. With mixed numbers, retain the written premises for the whole group.
+    if explicitGuards then
+      Rd.within (.attrs e.attrs) (cls.mapM (withWrittenExclusion N (e.competitors.getD [])))
+    else pure cls).flatten
   -- a selector-domain axiom: the projection's one equation is `project:X(kseq(inj{X,KItem}(V),
   -- dotk)) = V` without `requires`, and the axiom is one; then its clause, of priority 200, last
   if let some d := doms.head? then
@@ -6579,13 +6659,12 @@ lambda terms, by its name and signature: a sort's predicate `isX : K → Bool`, 
 `project:…` of one argument, a cell's initializer `init…Cell`, a cell's absent value `no…Cell` and
 unit `.…Cell` (no argument), a cell fragment `<x>-fragment`, a cell collection's key
 `…CellMapKey` (`…CellSetKey`, `…CellListKey`), the counter's getter `getGeneratedCounterCell`,
-`getExitCode`, a lambda `#lambda…`. Name and signature are the declaration's content: `envOf`
-reads such a declaration as the generated symbol (`Env.genSyms`, its `known` names) whoever wrote
-it. A user's production of another signature under such a name (`isPrecompiledAccount(Int,
-Schedule)`) is none. -/
-def genDeclShape (s : Kore.SentenceSymbol) : Bool :=
+`getExitCode`, a lambda `#lambda…`. For a predicate the scan also checks that the module declares
+the sort X. Without X the declaration and its equations describe the text's own symbol.
+Omitting `declaresSort` tests the shape alone. -/
+def genDeclShape (s : Kore.SentenceSymbol) (declaresSort : String → Bool := fun _ => true) : Bool :=
   let n := s.symbol.ident.ident.name
-  ((dropPrefix? "Lblis" n).isSome && sortName? s.sort == some "Bool" &&
+  ((dropPrefix? "Lblis" n).any declaresSort && sortName? s.sort == some "Bool" &&
     (match s.sorts with | [a] => sortName? a == some "K" | _ => false)) ||
   ((dropPrefix? "Lblproject'Coln" n).isSome && s.sorts.length == 1) ||
   ((dropPrefix? "Lblinit" n).isSome && nameEndsWith n "Cell") ||
@@ -6621,9 +6700,9 @@ is no sentence of the library's (`kBuiltinModule?`, `isKernelSentence`): a decla
 K-REFLECTION symbol (`isReflectionSentence`), a freezer (`isFreezer`), or any declaration that is
 no cell's and not of a generated symbol's form (`genDeclShape`, `scanGenSym`). Its place decides
 none of this. -/
-def scanUserSym : Kore.Sentence → Option Kore.SentenceSymbol
+def scanUserSym (declaresSort : String → Bool) : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol s => if (isReflectionSentence (.symbol s) || isFreezer s ||
-      (!hasAttr s.attributes "cell" && !genDeclShape s)) && !isKernelSentence (.symbol s) &&
+      (!hasAttr s.attributes "cell" && !genDeclShape s declaresSort)) && !isKernelSentence (.symbol s) &&
       !isLibrarySentence (.symbol s) && !regIteSymbol s then some s else none
   | _ => none
 
@@ -7366,6 +7445,8 @@ structure ScanCtx where
   pairs : List (String × String)
   macros : List String
   cellText : Option Kore.Definition := none
+  /-- The sorts of the fixed prelude and the whole module, including when scanning one segment. -/
+  declaredSorts : List String := []
 
 /-- A sentence's class with no names but the module's cell-collection pairs and macro symbols `P`
 (`scanCtx`): what the scan reads to tell the read sentences from the others. It differs from
@@ -7444,10 +7525,10 @@ def scanMacro : Kore.Sentence → Option String
 /-- A constructor or function declaration of a generated symbol's form (`genDeclShape`) or of the
 library's `KERNEL` text (`isKernelSentence`), neither a cell nor a freezer: read as the generated
 symbol it is (`Env.genSyms`), whatever its place. -/
-def scanGenSym : Kore.Sentence → Option Kore.SentenceSymbol
+def scanGenSym (declaresSort : String → Bool) : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol x => if !hasAttr x.attributes "cell" && !isFreezer x &&
       (hasAttr x.attributes "constructor" || hasAttr x.attributes "function") &&
-      (genDeclShape x || isKernelSentence (.symbol x)) && !isLibrarySentence (.symbol x) then some x else none
+      (genDeclShape x declaresSort || isKernelSentence (.symbol x)) && !isLibrarySentence (.symbol x) then some x else none
   | _ => none
 
 def scanRefused (P : ScanCtx) (s : Kore.Sentence) : Option (RefusalReason × String) :=
@@ -7474,11 +7555,13 @@ def scanCarried (P : ScanCtx) (s : Kore.Sentence) : Option Kore.Sentence :=
 classified read, and the refused ones. -/
 def scanWith (P : ScanCtx) (l : List Kore.Sentence) : Scan :=
   let r := l.filter (isReadIn P)
-  ⟨r.filterMap scanSym, r.filterMap scanEqn, r.filterMap scanPlainSort, r.filterMap scanUserSym,
+  ⟨r.filterMap scanSym, r.filterMap scanEqn, r.filterMap scanPlainSort,
+   r.filterMap (scanUserSym P.declaredSorts.contains),
    r.filterMap scanUserHooked, r.filterMap scanKBuiltin, r.filterMap scanSimpArg,
    r.flatMap scanRewrites,
    r.filterMap scanEvent, r.filterMap scanOr, r.filterMap scanColl, r.filterMap scanHeads,
-   r.filterMap scanLocSort, l.filterMap (scanRefused P), l.filterMap scanMacro, r.filterMap scanGenSym,
+   r.filterMap scanLocSort, l.filterMap (scanRefused P), l.filterMap scanMacro,
+   r.filterMap (scanGenSym P.declaredSorts.contains),
    r.filterMap scanTokenSort, l.filterMap scanParamDecl, r.filterMap scanCarrier, l.filterMap functionalSym?,
    l.filterMap hookEqFact?, l.filterMap (scanCarried P)⟩
 
@@ -7497,7 +7580,8 @@ def scanText (l : List Kore.Sentence) : Kore.Definition :=
   ⟨[], preludeModules ++ [⟨⟨⟨""⟩⟩, l, []⟩]⟩
 
 def scanCtx (l : List Kore.Sentence) : ScanCtx :=
-  ⟨cellCollPairs l, l.filterMap scanMacro, some (scanText l)⟩
+  let k := scanText l
+  ⟨cellCollPairs l, l.filterMap scanMacro, some k, k.sortDecls.filterMap (dropPrefix? "Sort" ·.name)⟩
 
 /-- The scan of a module's sentences: at the module's context (`scanCtx`). -/
 def scan (l : List Kore.Sentence) : Scan := scanWith (scanCtx l) l
