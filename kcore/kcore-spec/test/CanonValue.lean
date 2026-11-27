@@ -244,6 +244,7 @@ private def injPart := inConcat (.inj C Y (.var 0))
 private def elemPart := inConcat (.app entry [.var 0])
 private def parts : Subst := [(1,.set Y []), (0,x)]
 
+-- This non-ready pattern is unsupported, never a no-match verdict; milestone 5 files a row-edge injection as its canonical element.
 theorem concat_injected_part :
     admit (written false) setOps ss = true ∧
     sortOfTerm setOps.patCtxNF [C,Y] injPart = some Y ∧
