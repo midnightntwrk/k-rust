@@ -268,7 +268,7 @@ theorem famEx_eq_exNil (hok : c.sortedOK = true) {r : Rule} (hr : r ∈ c.rules)
       ((canonVars c r.vars).map KoreAML.Var.kore)
       (.and (srtOf c topCellSort) (fixK c r σ (List.range r.vars.length) ++
         [.and (srtOf c topCellSort) [Term.kore c (canonVars c r.vars) r.rhs,
-          reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]]))) := by
+          reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]]))) := by
   have hv := filterMap_range_getElem? (canonVars c r.vars)
   rw [canonVars_length] at hv
   have hf : (List.range r.vars.length).filter (fun _ => true) = List.range r.vars.length :=
@@ -388,9 +388,9 @@ theorem famOpen_eq_exNil (hok : c.sortedOK = true) {r : Rule} (hr : r ∈ c.rule
     famOpen c r σ = KoreAML.denB (KoreAML.existsAll (srtOf c topCellSort)
       ((canonVars c r.vars).map KoreAML.Var.kore)
       (.and (srtOf c topCellSort) (fixK c r σ (varOccs r.lhs) ++
-        [reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
+        [reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
         [.and (srtOf c topCellSort) [Term.kore c (canonVars c r.vars) r.rhs,
-          reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]]))) := by
+          reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]]))) := by
   have hv := filterMap_range_getElem? (canonVars c r.vars)
   rw [canonVars_length] at hv
   have hf : (List.range r.vars.length).filter (fun _ => true) = List.range r.vars.length :=
@@ -449,7 +449,7 @@ theorem famOpen_step (hpreTop : c.clausesPreTop = true) (h : HypSoundCore c) (hb
   -- a condition the element satisfies evaluates to `true`
   have htrue : ∀ (q : Option Term), (∀ t, q = some t →
       sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) r.vars t = some Srt.bool) →
-      (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (q.map (Term.kore c (canonVars c r.vars))))).interpret
+      (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (q.map (Term.kore c (canonVars c r.vars))))).interpret
         I e' m →
       ∀ t, q = some t → EvalTerm c σ t (some (bool true)) := by
     intro q hqs hqm t ht

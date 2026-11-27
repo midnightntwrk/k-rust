@@ -379,8 +379,8 @@ the right side is emitted under `\exists` binding X's name. -/
 example (vs : List KoreAML.Var) :
     rulePattern c vs ok1 =
       .rewrites (srtOf c topCellSort)
-        (.and (srtOf c topCellSort) [Term.kore c vs ok1.lhs, reqPat (srtOf c topCellSort) (ok1.req.map (Term.kore c vs))])
-        (.and (srtOf c topCellSort) [Term.kore c vs ok1.rhs, reqPat (srtOf c topCellSort) (ok1.ens.map (Term.kore c vs))]) := by
+        (.and (srtOf c topCellSort) [Term.kore c vs ok1.lhs, reqPat c (srtOf c topCellSort) (ok1.req.map (Term.kore c vs))])
+        (.and (srtOf c topCellSort) [Term.kore c vs ok1.rhs, reqPat c (srtOf c topCellSort) (ok1.ens.map (Term.kore c vs))]) := by
   rw [rulePattern_noExs c vs ok1 rfl, rulePredPat_top (p := ok1.pre) rfl, rulePredPat_top (p := ok1.post) rfl]
 
 example (v0 v1 v2 : KoreAML.Var) :

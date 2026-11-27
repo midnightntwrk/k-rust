@@ -368,7 +368,7 @@ theorem ltext0_empty (H : HookParams) {M : Type} [Inhabited M] {I : Interpretati
     (Nat.lt_of_lt_of_le (by decide : Srt.int < nRegSorts) (Nat.le_add_right _ _) : Srt.int < nRegSorts + (cH H).sortNames.length)
   rw [int_name] at hσI1
   obtain ⟨σB, hσB1, hσB2⟩ := TieRhs.sortSing_sig hD hSig (bool_numbered (c := cH H))
-  rw [sortName_bool] at hσB1
+  rw [sortName_bool (c := cH H) (by decide +kernel : "Bool" ∉ c.sortNames)] at hσB1
   have hSI : ∀ (e' : Valuation M) b, (trSort (tableOf [] p0) (KoreAML.srt "Int")).interpret I e' b ↔ b = σI := by
     intro e' b; rw [trSort_srt]; exact hσI1 b
   have hSB : ∀ (e' : Valuation M) b, (trSort (tableOf [] p0) (KoreAML.srt "Bool")).interpret I e' b ↔ b = σB := by

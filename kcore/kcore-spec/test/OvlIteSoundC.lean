@@ -577,7 +577,7 @@ abbrev C : Kore.KSort := srtOf c topCellSort
 theorem comps_nil : c.rules.filter (·.prio < r.prio) = [] := by decide +kernel
 
 theorem prioRuleK_eq : prioRuleK c r = .rewrites C
-    (.and C [Term.kore c (canonVars c r.vars) r.lhs, reqPat C none,
+    (.and C [Term.kore c (canonVars c r.vars) r.lhs, reqPat c C none,
       .ceil C C (.and C [Term.kore c (canonVars c r.vars) r.rhs, .top C])])
     (.and C [Term.kore c (canonVars c r.vars) r.rhs, .top C]) := by
   unfold prioRuleK; dsimp only; rw [comps_nil]; rfl

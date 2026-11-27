@@ -140,7 +140,7 @@ theorem kok_terms_mem (H : HeadsOK c ok) (vs : List KoreAML.Var) (ts : List Term
   (kokL_iff _).mp (kok_terms H vs ts)
 
 theorem kok_reqPat (H : HeadsOK c ok) (S : Kore.KSort) (vs : List KoreAML.Var) (r : Option Term) :
-    kok ok (reqPat S (r.map (Term.kore c vs))) = true := by
+    kok ok (reqPat c S (r.map (Term.kore c vs))) = true := by
   cases r with
   | none => rfl
   | some t => simp only [Option.map_some, reqPat, kok, kok_term H vs t, Bool.and_true]
@@ -172,7 +172,7 @@ theorem kok_condConj (H : HeadsOK c ok) (vs : List KoreAML.Var) (S : Kore.KSort)
   · simp only [kokL, kok_cond H S p vs, Bool.and_self]
 
 theorem kok_premise (H : HeadsOK c ok) (vs : List KoreAML.Var) (args : List String) (req : Option Term)
-    (pats : List Term) : kok ok (premise args (req.map (Term.kore c vs)) (Term.koreList c vs pats)) = true := by
+    (pats : List Term) : kok ok (premise c args (req.map (Term.kore c vs)) (Term.koreList c vs pats)) = true := by
   simp only [premise, kok, kokL, kok_reqPat H, Bool.true_and, Bool.and_true]
   exact kok_argsConj 0 _ fun x hx => kok_terms_mem H vs pats x.2 (List.of_mem_zip hx).2
 
@@ -691,7 +691,7 @@ the semantics is one of them (`symName_ne_of_unnumbered`) and no head `symApp` w
 symbol's name), so every item of the lists is good at `ok` excluding them, and the values and the
 symbols applied at values are named by the semantics' symbols, `inj` and those heads only. -/
 theorem nameFreeB_of_unnumbered (c : Semantics) (ns : List String)
-    (hn : ∀ n ∈ ns, (regSymNames ++ c.symNames).contains n = false ∧ n ≠ "" ∧ n ≠ "inj" ∧ n ≠ "Lblite" ∧
+    (hn : ∀ n ∈ ns, (Faithful.allSymNames c).contains n = false ∧ n ≠ "" ∧ n ≠ "inj" ∧ n ≠ "Lblite" ∧
       c.instHeadFree n = true) :
     nameFreeB c ns = true := by
   have hsym : ∀ f, (!ns.contains (c.symName f)) = true := fun f => by
@@ -733,12 +733,12 @@ own, nor the head of an instance-named symbol of the semantics (the conditions
 the premise `hfree` of `model_with_eqns`. -/
 theorem nameFree_of_argProj (c : Semantics) (h : c.coreOK = true) {n : String}
     (hp : (KoreAML.Parse.dropPrefix? "Lblproject'Coln" n).isSome = true)
-    (hr : regSymNames.contains n = false) (hs : c.symNames.contains n = false)
+    (hr : (regSymNames.map (registrySpelling c.symNames)).contains n = false) (hs : c.symNames.contains n = false)
     (hh : c.instHeadFree n = true) :
     ∀ φ, (Γc c ∪ Γstep c) φ → KoreAML.Sym.symbol n ∉ psyms φ :=
   nameFree_of_decided c [n] h (nameFreeB_of_unnumbered c [n] fun m hm => by
     rw [List.mem_singleton.mp hm]
-    refine ⟨by rw [List.contains_append, hr, hs]; rfl, ?_, ?_, ?_, hh⟩ <;>
+    refine ⟨by rw [Faithful.allSymNames, List.contains_append, hr, hs]; rfl, ?_, ?_, ?_, hh⟩ <;>
       · rintro rfl; revert hp; decide) n (List.mem_singleton_self _)
 
 /-- **The symbols the theory names.** Every symbol `.symbol n` that a premise of `Γc c ∪ Γstep c`
@@ -747,7 +747,7 @@ empty name of an unnumbered symbol), or is `inj` or `Lblite`, or is the head of 
 semantics named as an instance (`Semantics.instHeadFree` fails of it). -/
 theorem premise_symbols (c : Semantics) (h : c.coreOK = true) :
     ∀ φ, (Γc c ∪ Γstep c) φ → ∀ n, KoreAML.Sym.symbol n ∈ psyms φ →
-      n ∈ regSymNames ++ c.symNames ∨ n = "" ∨ n = "inj" ∨ n = "Lblite" ∨ c.instHeadFree n = false := by
+      n ∈ Faithful.allSymNames c ∨ n = "" ∨ n = "inj" ∨ n = "Lblite" ∨ c.instHeadFree n = false := by
   intro φ hφ n hn
   refine Classical.byContradiction fun hno => ?_
   simp only [not_or] at hno
@@ -764,7 +764,7 @@ such names from the arm's conditions (`nameFree_of_argProj`), and they resolve t
 theorem model_with_eqns_argProj (c : Semantics) (h : c.coreOK = true) (hf : FnHyp c) (N : String → Prop)
     (G : String → GroundTerm → Option GroundTerm)
     (hN : ∀ n, N n → (KoreAML.Parse.dropPrefix? "Lblproject'Coln" n).isSome = true ∧
-      regSymNames.contains n = false ∧ c.symNames.contains n = false ∧ c.instHeadFree n = true) :
+      (regSymNames.map (registrySpelling c.symNames)).contains n = false ∧ c.symNames.contains n = false ∧ c.instHeadFree n = true) :
     ∃ I : ML.Interpretation KoreAML.Sym Faithful.Model.Elem, (I ⊧ᴵP (Γc c ∪ Γstep c)) ∧
       (∀ n, N n → ∀ (w v : GroundTerm) (s s' : Srt), c.sortOf w = some s → c.sortOf v = some s' →
         G n w = some v → I ⊧ᴵ (symP n ⬝ den c w ≡ den c v)) ∧
@@ -780,7 +780,7 @@ the definition's own and the head of no instance-named symbol of it: the conditi
 theorem genEqClassOK_cases {E : Parse.Env} {d : Definition} {eqs : List Parse.RawEqn} {e : Parse.RawEqn}
     (h : Parse.genEqClassOK E d eqs e = true) :
     Parse.predProjAcc E.N E.src eqs d.sem e = true ∨
-      ((KoreAML.Parse.dropPrefix? "Lblproject'Coln" e.fn).isSome = true ∧ regSymNames.contains e.fn = false ∧
+      ((KoreAML.Parse.dropPrefix? "Lblproject'Coln" e.fn).isSome = true ∧ (Parse.registryIndex? regSymNames d.sem.symNames e.fn).isNone = true ∧
         d.sem.symNames.contains e.fn = false ∧ d.sem.instHeadFree e.fn = true) := by
   unfold Parse.genEqClassOK at h
   simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
@@ -797,7 +797,9 @@ theorem argProj_free_of_genEqClassOK {E : Parse.Env} {d : Definition} {eqs : Lis
     (∀ φ, (Γc d.sem ∪ Γstep d.sem) φ → KoreAML.Sym.symbol e.fn ∉ psyms φ) ∧ spareSymB d.sem e.fn = true := by
   rcases genEqClassOK_cases h with h' | ⟨h1, h2, h3, h4⟩
   · rw [hp] at h'; cases h'
-  · exact ⟨nameFree_of_argProj d.sem hc h1 h2 h3 h4, spareSymB_of_argProj d.sem h1 h2 h3⟩
+  · rw [Parse.registryIndex?_eq, Option.isNone_iff_eq_none, List.idxOf?_eq_none_iff] at h2
+    have hr := Bool.eq_false_iff.mpr (fun he => h2 (List.contains_iff_mem.mp he))
+    exact ⟨nameFree_of_argProj d.sem hc h1 hr h3 h4, spareSymB_of_argProj d.sem h1 hr h3⟩
 
 /-- **A sort's projection whose equation `predProjOK?` accepts, at a name the registry does not
 number, is free of the theory and resolves to no constant**: the arm checks that the name is none
@@ -806,7 +808,7 @@ of the semantics' own (`!c.symNames.contains`) and the head of no instance-named
 theorem sortProj_free_of_predProjOK {N : Parse.Names} {msrc : String} {eqs : List Parse.RawEqn} {c : Semantics}
     {e : Parse.RawEqn} (h : Parse.predProjOK? N msrc eqs c e = some true)
     (hX : (KoreAML.Parse.dropPrefix? "Lblproject'Coln'" e.fn).isSome = true)
-    (hr : regSymNames.contains e.fn = false) (hc : c.coreOK = true) :
+    (hr : (regSymNames.map (registrySpelling c.symNames)).contains e.fn = false) (hc : c.coreOK = true) :
     (∀ φ, (Γc c ∪ Γstep c) φ → KoreAML.Sym.symbol e.fn ∉ psyms φ) ∧
       Faithful.Model.resolve c e.fn [] = none ∧ spareSymB c e.fn = true := by
   have hs : c.symNames.contains e.fn = false ∧ c.instHeadFree e.fn = true := by
@@ -820,8 +822,8 @@ theorem sortProj_free_of_predProjOK {N : Parse.Names} {msrc : String} {eqs : Lis
       rw [hn] at hX
       cases hX
   obtain ⟨hs, hh⟩ := hs
-  have hu : (regSymNames ++ c.symNames).contains e.fn = false := by
-    rw [List.contains_append, hr, hs]; rfl
+  have hu : (Faithful.allSymNames c).contains e.fn = false := by
+    rw [Faithful.allSymNames, List.contains_append, hr, hs]; rfl
   have hne : e.fn ≠ "" ∧ e.fn ≠ "inj" ∧ e.fn ≠ "Lblite" := by
     refine ⟨?_, ?_, ?_⟩ <;>
       · intro he; rw [he] at hX; revert hX; decide
@@ -913,31 +915,30 @@ theorem sortProj_free_of_predProjAcc {N : Parse.Names} {msrc : String} {eqs : Li
   have hne : e.fn ≠ "" ∧ e.fn ≠ "inj" := by
     refine ⟨?_, ?_⟩ <;>
       · intro he; rw [he] at hX; revert hX; decide
-  cases hi : regSymNames.idxOf? e.fn with
+  cases hi : Parse.registryIndex? regSymNames c.symNames e.fn with
   | none =>
-    have hreg : regSymNames.contains e.fn = false := by
+    have hreg : (regSymNames.map (registrySpelling c.symNames)).contains e.fn = false := by
       rw [Bool.eq_false_iff]
       intro hm
-      rw [List.idxOf?_eq_none_iff] at hi
+      rw [Parse.registryIndex?_eq, List.idxOf?_eq_none_iff] at hi
       exact hi (List.contains_iff_mem.mp hm)
     exact sortProj_free_of_predProjOK hp hX hreg hc
   | some i =>
     have hd : freeB c [i] = true := by
       unfold Parse.regProjFree at hr
       simpa only [hX, ↓reduceIte, hi] using hr
+    rw [Parse.registryIndex?_eq] at hi
     obtain ⟨hlt', heq, -⟩ := List.idxOf?_eq_some_iff.mp hi
-    have hlt : i < nRegSyms := (show regSymNames.length = nRegSyms by decide +kernel) ▸ hlt'
+    have hlt : i < nRegSyms := by simpa only [List.length_map, Faithful.regSymNames_length] using hlt'
     have hname : c.symName i = e.fn := by
-      unfold Semantics.symName
-      rw [if_pos_walk hlt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt', Option.getD_some, heq]
+      rw [Faithful.symName_eq_getD, Faithful.allSymNames, List.getD_eq_getElem?_getD,
+        List.getElem?_append_left hlt', List.getElem?_eq_getElem hlt', Option.getD_some, heq]
     have hfree : ∀ φ, (Γc c ∪ Γstep c) φ → KoreAML.Sym.symbol e.fn ∉ psyms φ := by
       have := sym_free c [i] hc hd (List.mem_singleton_self _)
       rwa [hname] at this
     have hdec : instDecode? e.fn = none := by
       rw [← hname]
-      unfold Semantics.symName
-      rw [if_pos_walk hlt]
-      exact regSym_noInst_irs hlt
+      exact noInst_reg_irs hlt (regSym_noInst_irs hlt)
     exact ⟨hfree, resolve_nil_of_free hfree hdec, spareSymB_of_free hfree hne.2 hdec⟩
 
 end GenEqs

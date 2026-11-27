@@ -865,7 +865,7 @@ theorem sorts (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation Kore
   obtain ⟨σB, hB1, hB2⟩ := TieRhs.sortSing_sig hD hSig (bool_numbered (c := cH H))
   obtain ⟨σK, hK1, hK2⟩ := TieRhs.sortSing_sig hD hSig (k_numbered H)
   obtain ⟨σC, hC1, hC2⟩ := TieRhs.sortSing_sig hD hSig (top_numbered (c := cH H))
-  rw [sortName_bool] at hB1
+  rw [sortName_bool (c := cH H) (by decide +kernel : "Bool" ∉ c.sortNames)] at hB1
   rw [k_name] at hK1
   rw [top_name] at hC1
   exact ⟨σB, σK, σC, by rw [trSort_srt]; exact hB1, by rw [trSort_srt]; exact hK1,

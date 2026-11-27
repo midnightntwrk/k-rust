@@ -344,15 +344,15 @@ def vs1 : List KoreAML.Var := canonVars d hCl1.vars
 
 /-- The premise of each clause of `h`: `(⊤ ∧ X0 ∈ X) ∧ (⌈l(X)⌉ ∨ ¬⌈l(X)⌉)`. -/
 def premU : Kore.Pattern :=
-  .and R [premise hArgs none (Term.koreList d vs1 [.var 0]),
+  .and R [premise d hArgs none (Term.koreList d vs1 [.var 0]),
     .or R [.ceil (KoreAML.srt "Int") R (.app ⟨⟨"Lbll"⟩⟩ [] [KoreAML.varAt vs1 0]),
       .not R (.ceil (KoreAML.srt "Int") R (.app ⟨⟨"Lbll"⟩⟩ [] [KoreAML.varAt vs1 0]))]]
 
 /-- **`Γ`'s sentences for the two clauses of `h`** state `h(X0) = 1` and `h(X0) = 2` under the one
 premise `premU`, neither under an exclusion; both are among `h`'s equations. -/
 theorem sentences :
-    prioEquation d hFn hCl1 = eqnSentence d hFn premU (Term.kore d vs1 (iT 1)) (reqPat (srtOf d hFn.result) none) ∧
-    prioEquation d hFn hCl2 = eqnSentence d hFn premU (Term.kore d vs1 (iT 2)) (reqPat (srtOf d hFn.result) none) ∧
+    prioEquation d hFn hCl1 = eqnSentence d hFn premU (Term.kore d vs1 (iT 1)) (reqPat d (srtOf d hFn.result) none) ∧
+    prioEquation d hFn hCl2 = eqnSentence d hFn premU (Term.kore d vs1 (iT 2)) (reqPat d (srtOf d hFn.result) none) ∧
     prioEquation d hFn hCl1 ∈ Faithful.fnEquationsK d hFn ∧ prioEquation d hFn hCl2 ∈ Faithful.fnEquationsK d hFn :=
   ⟨by rfl, by rfl, List.mem_map.mpr ⟨hCl1, by simp [hFn], rfl⟩, List.mem_map.mpr ⟨hCl2, by simp [hFn], rfl⟩⟩
 

@@ -202,7 +202,7 @@ theorem ensFalse_empty [Inhabited M] (hD : DefOK I) {c : Semantics} [OvlOK c] (h
     ¬ (tr ⟨t, []⟩ (ensFalse s)).interpret I e b := by
   have hc : I ⊧ᴵ ceilDefItem.pat := hSig _ (Or.inl (Or.inl ⟨_, sig_ceilDef, rfl⟩))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing_sig hD hSig (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
+  rw [bool_name_of_den_false hdf] at hσB1
   have hSB : ∀ a, (trSort t (srt "Bool")).interpret I e a ↔ a = σB := by rw [trSort_srt]; exact hσB1
   unfold ensFalse
   simp only [tr]
@@ -213,7 +213,7 @@ theorem ensFalse_empty [Inhabited M] (hD : DefOK I) {c : Semantics} [OvlOK c] (h
     List.contains_iff_mem.mpr bool_distinct, hsf, hst,
     fun h => by have := GroundTerm.cmp_eq _ _ h; simp [KCore.bool] at this, rfl⟩)))) e a
   rw [interpret_neg, interpret_conj] at hne
-  rw [sortName_bool] at hai
+  rw [bool_name_of_den_false hdf] at hai
   have hia : Inh I σB a := (interp_inhOf_of (S := sortP "Bool") hσB1).mp hai
   have h3 := h a hia
   rw [trSort_srt] at h3

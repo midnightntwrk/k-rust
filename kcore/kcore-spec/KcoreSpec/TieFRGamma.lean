@@ -354,7 +354,7 @@ def compNotFG (c : Semantics) (f : Fn) (L : List Clause) : Kore.Pattern :=
 
 /-- `⌈req = true⌉ ∧ X̄ ∈ p̄` over the clauses' variables `vars`. -/
 def premFG (c : Semantics) (f : Fn) (vars : List Srt) (pats : List Term) (req : Option Term) : Kore.Pattern :=
-  KCore.premise (f.args.map c.sortName) (req.map (Term.kore c (canonVars c vars)))
+  KCore.premise c (f.args.map c.sortName) (req.map (Term.kore c (canonVars c vars)))
     (Term.koreList c (canonVars c vars) pats)
 
 /-- **The frame**: a clause's premise before its predicate, `premFG`, under the competitors'
@@ -460,7 +460,7 @@ theorem concl_subFG (hlen : pats.length = f.args.length) {rhs : Term} {ens : Opt
     (hrhs : ∀ i ∈ varOccs rhs, i ∈ varOccsList pats) (hens : ∀ t ∈ ens, ∀ i ∈ varOccs t, i ∈ varOccsList pats) :
     let C : Kore.Pattern := .equals (srtOf c f.result) R (headFG c f)
       (.and (srtOf c f.result) [Term.kore c (canonVars c vars) rhs,
-        reqPat (srtOf c f.result) (ens.map (Term.kore c (canonVars c vars)))])
+        reqPat c (srtOf c f.result) (ens.map (Term.kore c (canonVars c vars)))])
     (∀ k ∈ KoreAML.varsOf C, k ∈ KoreAML.varsOf (premFG c f vars pats req)) ∧
       ∀ k ∈ KoreAML.freeOf [] C, k ∈ KoreAML.freeOf [] (premFG c f vars pats req) := by
   intro C
@@ -473,9 +473,9 @@ theorem concl_subFG (hlen : pats.length = f.args.length) {rhs : Term} {ens : Opt
       fun k hk => by
         obtain ⟨i, hi, rfl⟩ := freeOf_kore c _ t hk
         exact (key_mem_premFG c f vars pats req hlen (ht i hi)).2⟩
-  have hE : (∀ k ∈ KoreAML.varsOf (reqPat (srtOf c f.result) (ens.map (Term.kore c (canonVars c vars)))),
+  have hE : (∀ k ∈ KoreAML.varsOf (reqPat c (srtOf c f.result) (ens.map (Term.kore c (canonVars c vars)))),
         k ∈ KoreAML.varsOf (premFG c f vars pats req)) ∧
-      ∀ k ∈ KoreAML.freeOf [] (reqPat (srtOf c f.result) (ens.map (Term.kore c (canonVars c vars)))),
+      ∀ k ∈ KoreAML.freeOf [] (reqPat c (srtOf c f.result) (ens.map (Term.kore c (canonVars c vars)))),
         k ∈ KoreAML.freeOf [] (premFG c f vars pats req) := by
     cases ens with
     | none => exact ⟨fun k hk => by simp [reqPat, KoreAML.varsOf, sortVarsOf_srtOf] at hk,
@@ -539,7 +539,7 @@ theorem clause_patFG (c : Semantics) (f : Fn) {cl : Clause} {vars : List Srt} {p
         (tr ⟨tblFG c f (lowerAtFG f prio) vars pats req, []⟩ (headFG c f))
         (sAnd (tr ⟨tblFG c f (lowerAtFG f prio) vars pats req, []⟩ (Term.kore c (canonVars c vars) cl.rhs))
           (tr ⟨tblFG c f (lowerAtFG f prio) vars pats req, []⟩
-            (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c vars)))))) := by
+            (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c vars)))))) := by
   subst hv hp hr hpr
   have hC := concl_subFG c f cl.vars cl.pats cl.req hlen hrhs hens
   have hpat : (prioAxFG c f cl).pattern = .implies R
@@ -548,7 +548,7 @@ theorem clause_patFG (c : Semantics) (f : Fn) {cl : Clause} {vars : List Srt} {p
         else .and R [compNotFG c f (lowerAtFG f cl.prio), .and R [premFG c f cl.vars cl.pats cl.req,
           Cond.kore c (canonVars c cl.vars) R cl.pre]])
       (.equals (srtOf c f.result) R (headFG c f) (.and (srtOf c f.result) [Term.kore c (canonVars c cl.vars) cl.rhs,
-        reqPat (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))])) := by
+        reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))])) := by
     unfold prioAxFG
     rw [withPre_notTopFG hpre, clauseRhs_nil hexs, lowerClauses_eqFG]
   have htbl : tableOf (prioAxFG c f cl).sortVars (prioAxFG c f cl).pattern =
@@ -603,7 +603,7 @@ theorem gamma_shapeFG (c : Semantics) (f : Fn) {s : Srt} {vars : List Srt} {pats
           (tr ⟨tblFG c f (lowerAtFG f prio) vars pats req, []⟩ (headFG c f))
           (sAnd (altP c (tblFG c f (lowerAtFG f prio) vars pats req) (canonVars c vars) (xs.headD (Parse.boolT false, [])))
             (tr ⟨tblFG c f (lowerAtFG f prio) vars pats req, []⟩
-              (reqPat (srtOf c f.result) (some (Term.kore c (canonVars c vars) (Parse.boolT false))))))] := by
+              (reqPat c (srtOf c f.result) (some (Term.kore c (canonVars c vars) (Parse.boolT false))))))] := by
   have hkey : ∀ {k : VarKey}, (k ∈ KoreAML.sortVarsOf R ∨
       ∃ i ∈ varOccsList pats, k = KoreAML.evarKey ((canonVars c vars).getD i default).kore) →
       k ∈ KoreAML.varsOf (premFG c f vars pats req) := by

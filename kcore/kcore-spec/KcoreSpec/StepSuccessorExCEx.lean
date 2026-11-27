@@ -47,7 +47,7 @@ theorem stepVals_of_right_exSSx (h : c.coreOKEx = true) (hft : FnTerminates c) (
       (e.evalEvar (tbl.ev (keyAt (canonVars c r.vars) i))))
     (x y : Config c)
     (hl : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e (elemOf c I x.val))
-    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e (elemOf c I x.val))
     (hy : (KoreAML.tr ⟨tbl, []⟩ (ruleRight c r)).interpret I e (elemOf c I y.val)) :
     ∃ σ, c.WellSorted r.vars σ ∧ PatVal c σ r.lhs x.val ∧ (∀ t, r.req = some t → EvalTerm c σ t (some (bool true))) ∧
@@ -89,7 +89,7 @@ theorem stepVals_of_right_exSSx (h : c.coreOKEx = true) (hft : FnTerminates c) (
       rw [hoffE i hi hx]; exact hin i hi hx
   have hlR : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I eR (elemOf c I x.val) :=
     (tr_kore_congr r.lhs (fun i hi => (hoffE i (hnxL i hi).1 (hnxL i hi).2).symm) _).mp hl
-  have hreqR : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+  have hreqR : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I eR (elemOf c I x.val) :=
     reqPat_transferSplit hIΓ (fun t ht i hi => (hoffE i (hnxQ t ht i hi).1 (hnxQ t ht i hi).2).symm) hreqm
       (reqPat_inhSplit hIΓ hreqm tbl eR)

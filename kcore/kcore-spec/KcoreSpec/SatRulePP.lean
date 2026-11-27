@@ -130,7 +130,7 @@ theorem ruleSorted_partsPP {r : Rule} (hs : c.ruleSorted r = true) :
 /-- The body of a rule's right side: `rhs ∧ ens ∧ post`, without the last where `post` is `\top`. -/
 def ruleRightBodyPP (c : Semantics) (r : Rule) : Kore.Pattern :=
   .and (srtOf c topCellSort) ([Term.kore c (canonVars c r.vars) r.rhs,
-    reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))] ++
+    reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))] ++
     Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.post)
 
 /-- A rule's right side is `∃ē. (rhs ∧ ens ∧ post)`. -/
@@ -156,7 +156,7 @@ theorem ruleRight_keysPP {r : Rule} (hs : c.ruleSorted r = true) :
   let vs := canonVars c r.vars
   let C := srtOf c topCellSort
   have hpostIn : ∀ {i}, i ∈ varOccsCond r.vars.length r.post →
-      Cond.kore c vs C r.post ∈ ([Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))] ++
+      Cond.kore c vs C r.post ∈ ([Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))] ++
         Cond.conj c vs C r.post) := fun {i} hi => by
     have hT : r.post.isTop = false := by
       cases hq : r.post
@@ -388,8 +388,8 @@ theorem rule_premise_pp (h : HypModelCore c)
     (termOK_of_sorted h fns_headsOK (hreqs t ht)).monoOpen (hreqP t ht)
   -- the keys of the parts
   have hreqK : ∀ {k : KoreAML.VarKey} {p : Kore.Pattern}, k ∈ KoreAML.freeOf [] p → k ∈ KoreAML.varsOf p →
-      k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (some p)) ∧
-        k ∈ KoreAML.varsOf (reqPat (srtOf c topCellSort) (some p)) := fun hf hv => by
+      k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (some p)) ∧
+        k ∈ KoreAML.varsOf (reqPat c (srtOf c topCellSort) (some p)) := fun hf hv => by
     simp only [reqPat]
     rw [KoreAML.freeOf, KoreAML.varsOf]
     exact ⟨List.mem_append_left _ hf, List.mem_append_left _ (List.mem_append_right _ hv)⟩
@@ -401,7 +401,7 @@ theorem rule_premise_pp (h : HypModelCore c)
      fun hk => by rw [KoreAML.varsOf]; exact List.mem_append_right _ hk⟩
   have hkeys : ∀ {ps : List Kore.Pattern},
       Term.kore c (canonVars c r.vars) r.lhs ∈ ps →
-      reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ∈ ps →
+      reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ∈ ps →
       (∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre, φ ∈ ps) →
       .ceil (srtOf c topCellSort) (srtOf c topCellSort) (ruleRight c r) ∈ ps →
       (∀ i < n, canonKey c r.vars i ∈ KoreAML.varsOf (.and (srtOf c topCellSort) ps)) ∧
@@ -533,12 +533,12 @@ theorem rule_premise_pp (h : HypModelCore c)
     fun _ _ _ _ hvar i hi => hvar i hi.1 hi.2
   by_cases hce : comps.isEmpty
   · obtain ⟨hKv, hKf⟩ := hkeys (ps := Term.kore c (canonVars c r.vars) r.lhs ::
-      reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ::
+      reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ::
       (Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre ++
         [.ceil (srtOf c topCellSort) (srtOf c topCellSort) (ruleRight c r)]))
       (List.mem_cons_self ..) (List.mem_cons_of_mem _ (List.mem_cons_self ..)) (fun φ hφ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hφ))) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_singleton_self _))))
     refine ⟨.and (srtOf c topCellSort) (Term.kore c (canonVars c r.vars) r.lhs ::
-      reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ::
+      reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ::
       (Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre ++
         [.ceil (srtOf c topCellSort) (srtOf c topCellSort) (ruleRight c r)])),
       by unfold prioRuleK; dsimp only; rw [if_pos hce]; simp only [List.cons_append, List.nil_append],
@@ -562,13 +562,13 @@ theorem rule_premise_pp (h : HypModelCore c)
     · rintro ⟨h1, h2, h3, h4⟩; exact ⟨h1, h2, h3, hnone, h4⟩
     · rintro ⟨h1, h2, h3, -, h4⟩; exact ⟨h1, h2, h3, h4⟩
   · obtain ⟨hKv, hKf⟩ := hkeys (ps := Term.kore c (canonVars c r.vars) r.lhs ::
-      reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ::
+      reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ::
       (Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre ++
         [.not (srtOf c topCellSort) (anyOfC (srtOf c topCellSort) comps),
           .ceil (srtOf c topCellSort) (srtOf c topCellSort) (ruleRight c r)]))
       (List.mem_cons_self ..) (List.mem_cons_of_mem _ (List.mem_cons_self ..)) (fun φ hφ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hφ))) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))))
     refine ⟨.and (srtOf c topCellSort) (Term.kore c (canonVars c r.vars) r.lhs ::
-      reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ::
+      reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))) ::
       (Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre ++
         [.not (srtOf c topCellSort) (anyOfC (srtOf c topCellSort) comps),
           .ceil (srtOf c topCellSort) (srtOf c topCellSort) (ruleRight c r)])),

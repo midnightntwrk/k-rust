@@ -102,7 +102,7 @@ theorem rhs_next (h : HypModelCore c) {r : Rule} (hr : r ∈ c.rules) (hpre : r.
     (hy : EvalTerm c σ r.rhs (some y)) (hens : ∀ t, r.ens = some t → EvalTerm c σ t (some (bool true))) :
     (KoreAML.sNext (KoreAML.tr ⟨tbl, []⟩ (.and (srtOf c topCellSort)
       [Term.kore c (canonVars c r.vars) r.rhs,
-        reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]))).interpret (stdI c) e (.val x) := by
+        reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars)))]))).interpret (stdI c) e (.val x) := by
   have hys := rhs_sorted_coreClEx h.hyp.1 h.hyp.2.1 h.ovlCase hr hσ hy
   have hensS := rule_ctx_ensClEx h.hyp.1 hr
   rw [sNext_iff]

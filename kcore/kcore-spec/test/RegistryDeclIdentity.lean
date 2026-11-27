@@ -94,4 +94,14 @@ theorem certificate_displaced_dv {c : Semantics} {s : Srt} (hs : s < nRegSorts)
     | .dv sort _ => sort
     | _ => KoreAML.R) he
 
+/-- A requirement still tests registry true when the text owns the name Bool. -/
+example (c : Semantics) (h : "Bool" ∈ c.sortNames) (S : Kore.KSort) (r : Kore.Pattern) :
+    reqPat c S (some r) ≠ .equals (KoreAML.srt "Bool") S r (KoreAML.dv "Bool" "true") := by
+  intro he
+  apply displaced_sort (s := Srt.bool) (by decide) h
+  apply Faithful.srt_inj
+  exact congrArg (fun p : Kore.Pattern => match p with
+    | .equals b _ _ _ => b
+    | _ => KoreAML.R) he
+
 end KCore.RegistryDeclIdentity

@@ -152,7 +152,7 @@ noncomputable def gShape (d : Semantics) : List P :=
      (sAnd (altPC d tblG (Faithful.canonVars d [Srt.bool]) (xLit false)) (sTop BoolP)),
    eqnPat ws rG (lastBQC d tblG (Faithful.canonVars d [Srt.bool]) Srt.bool prem [jB]) BoolP Ff
      (sAnd (altPC d tblG (Faithful.canonVars d [Srt.bool]) (xLit true))
-       (tr ⟨tblG, []⟩ (reqPat (srtOf d Srt.bool)
+       (tr ⟨tblG, []⟩ (reqPat d (srtOf d Srt.bool)
          (some (Term.kore d (Faithful.canonVars d [Srt.bool]) (Parse.boolT false))))))]
 
 theorem gamma_shape_fun : (fun Hk : HookParams => gShape (c.withHooks Hk)) = fun _ => spItems := by kernel_rfl
@@ -191,7 +191,7 @@ theorem facts (H : HookParams) (F : HoldsShape.NodeFacts (cH H) I) (hTS : Faithf
   obtain ⟨hvars, hg, hr, hBP, hal, hal'⟩ := lit_facts
   have hσ : ∀ (e : Valuation M) a, (trSort tblG (srtOf (cH H) Srt.bool)).interpret I e a ↔ a = β := fun e a => by
     have h := hβd e a
-    rw [srtOf, Faithful.sortName_bool, Faithful.trSort_srt]
+    rw [srtOf, Faithful.sortName_bool (c := cH H) (by decide +kernel : "Bool" ∉ c.sortNames), Faithful.trSort_srt]
     exact h
   have hd : ∀ (e : Valuation M) a, BoolP.interpret I e a ↔ a = β := fun e a => by rw [hBP]; exact hβd e a
   exact ⟨β, ⟨hd, hβ, by rw [hBP]; rfl⟩, hσ,
@@ -222,7 +222,7 @@ theorem sp_from_text_nodeFacts (H : HookParams) (F : HoldsShape.NodeFacts (cH H)
   have hl := ex_last_of_text F (tbl := tblG) (vs := Faithful.canonVars (cH H) [Srt.bool]) (s := Srt.bool)
       hS hG hr hσ X.hxr X.hinB X.hcondB X.hbodyB hT' hone
       (sAnd (altPC (cH H) tblG (Faithful.canonVars (cH H) [Srt.bool]) (xLit true))
-        (tr ⟨tblG, []⟩ (reqPat (srtOf (cH H) Srt.bool)
+        (tr ⟨tblG, []⟩ (reqPat (cH H) (srtOf (cH H) Srt.bool)
           (some (Term.kore (cH H) (Faithful.canonVars (cH H) [Srt.bool]) (Parse.boolT false))))))
   have hg : gShape (cH H) = spItems := congrFun gamma_shape_fun H
   intro φ hφ
@@ -259,7 +259,7 @@ theorem factsL (H : HookParams) (F : TieEXSig.LitFacts (cH H) I) (hTS : TieFRSig
   obtain ⟨hvars, hg, hr, hBP, hal, hal'⟩ := lit_facts
   have hσ : ∀ (e : Valuation M) a, (trSort tblG (srtOf (cH H) Srt.bool)).interpret I e a ↔ a = β := fun e a => by
     have h := hβd e a
-    rw [srtOf, Faithful.sortName_bool, Faithful.trSort_srt]
+    rw [srtOf, Faithful.sortName_bool (c := cH H) (by decide +kernel : "Bool" ∉ c.sortNames), Faithful.trSort_srt]
     exact h
   have hd : ∀ (e : Valuation M) a, BoolP.interpret I e a ↔ a = β := fun e a => by rw [hBP]; exact hβd e a
   exact ⟨β, ⟨hd, hβ, by rw [hBP]; rfl⟩, hσ,
@@ -293,7 +293,7 @@ theorem sp_of_litFacts (H : HookParams) (F : TieEXSig.LitFacts (cH H) I) (hTS : 
       (CGB := CGof I (cH H) tblG (vsBof (cH H) [Srt.bool]))
       hS hG hr hσ X.hxr X.hinB X.hcondB X.hbodyB hT' hone
       (sAnd (altPC (cH H) tblG (Faithful.canonVars (cH H) [Srt.bool]) (xLit true))
-        (tr ⟨tblG, []⟩ (reqPat (srtOf (cH H) Srt.bool)
+        (tr ⟨tblG, []⟩ (reqPat (cH H) (srtOf (cH H) Srt.bool)
           (some (Term.kore (cH H) (Faithful.canonVars (cH H) [Srt.bool]) (Parse.boolT false))))))
   have hg : gShape (cH H) = spItems := congrFun gamma_shape_fun H
   intro φ hφ

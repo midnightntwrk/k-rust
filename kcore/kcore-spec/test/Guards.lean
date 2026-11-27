@@ -177,7 +177,7 @@
     (`inertIteFunctional_everyH`: at the instance, the text's sentence being over a sort variable,
     which no value has for its sort); a rewrite axiom whose left side is empty is entailed
     (`inertVacuousLeft_everyH`). G4 for `vacuousLeftAtBool`, for every semantics with `coreOK` and
-    every H: a rewrite axiom whose left side holds `\floor{SortBool{}, SortBool{}}(x)` of an element
+    every H: a rewrite axiom whose left side holds `\floor{B, B}(x)` at the registry Bool sort B of an element
     variable is entailed by Γ, from Bool's two literals (`inertVacuousLeftAtBool_everyH`). The
     fixture sentences are in test/InertEvFixtures.lean.
   - `existentialClause` (`CeGuard`), for every semantics with `coreOK` and every H: an item of
@@ -1196,7 +1196,7 @@ def textRuleKAll (c : Semantics) (r : Rule) : Kore.Pattern :=
   let C := srtOf c topCellSort
   let vs := canonVars c r.vars
   let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies c r' (canonRulePres r')
-  let left := [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre
+  let left := [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre
   if comps.isEmpty then .rewrites C (.and C left) (ruleRight c r)
   else .rewrites C (.and C (left ++ [.not C (anyOfC C comps)])) (ruleRight c r)
 
@@ -3386,7 +3386,7 @@ semantics meeting `coreOK`. The proof reads definedness, `⌈_⌉`'s definition 
 theorem inertVacuousLeftAtBool_everyH (c : Semantics) (hcore : c.coreOK = true) (H : HookParams)
     {a : Kore.Axiom}
     (hv : (match a.pattern with
-      | .rewrites _ (.and _ [l, _]) _ => Parse.vacuousAtBool l
+      | .rewrites _ (.and _ [l, _]) _ => Parse.vacuousAtBool (srtOf c Srt.bool) l
       | _ => false) = true)
     (decls : List KoreAML.SymbolDecl) (i : Nat) (mod : String) :
     Γ (c.withHooks H) ⊧ (KoreAML.trAxiom decls [] ⟨i, mod, a⟩).pat :=
@@ -4598,7 +4598,7 @@ def inertReason : InertReason → GuardEntry
       guard := [.decl ``KCore.Guards.inertVacuousLeftAtBool_everyH, .test "test/InertEvFixtures.lean" "vacuous_lhs_floor",
         .test "test/Connectives.lean" "vacuousLeftAtBool"],
       invariant := [``KCore.Parse.vacuousAtBool, ``KCore.Faithful.ΓDomains],
-      note := "for every semantics with coreOK and every H, Γ entails a rewrite axiom whose left side Parse.vacuousAtBool accepts (\\floor{SortBool{}, SortBool{}}(x) of an element variable under applications and conjunctions): Bool is one sort with the two elements true and false in every model of ΓSig and ΓDomains (TieReqBool.boolTwo, its den hypotheses for every semantics by InertEv.den_boolLit), so the \\floor is empty (InertEv.floorVar_none) and with it the left side (InertEv.vacuousAtBool_none). Entailed by Γ, not valid: a model of matching logic with one element of Bool makes the left side non-empty, and a text that does not state the two literals apart may have such a model. The fixture is the rule of e3-ml-rule-lhs-floor (vacuous_lhs_floor). No companion (DONE-0 C6, amended 2026-11-21): the reading is that the sentence is not read, Γ already giving it for every H, so no unguarded reading has a value that an H could separate and there is no point a companion could show reached; that the guard is not vacuous is carried by the fixture sentences this entry names and by Consistent of that fixture (C14 closure (a))" }
+      note := "for every semantics with coreOK and every H, Γ entails a rewrite axiom whose left side Parse.vacuousAtBool accepts (a floor of an element variable at the registry Bool sort, under applications and conjunctions): registry Bool is one sort with the two elements true and false in every model of ΓSig and ΓDomains (TieReqBool.boolTwoAt, its den hypotheses for every semantics by InertEv.den_boolLit), so the \\floor is empty (InertEv.floorVar_none) and with it the left side (InertEv.vacuousAtBool_none). Entailed by Γ, not valid: a model of matching logic with one element of Bool makes the left side non-empty, and a text that does not state the two literals apart may have such a model. The fixture is the rule of e3-ml-rule-lhs-floor (vacuous_lhs_floor). No companion (DONE-0 C6, amended 2026-11-21): the reading is that the sentence is not read, Γ already giving it for every H, so no unguarded reading has a value that an H could separate and there is no point a companion could show reached; that the guard is not vacuous is carried by the fixture sentences this entry names and by Consistent of that fixture (C14 closure (a))" }
 
 def unreadReason : UnreadReason → GuardEntry
   | .erratum .cellCollectionNoJunk =>

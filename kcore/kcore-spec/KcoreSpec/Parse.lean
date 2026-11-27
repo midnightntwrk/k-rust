@@ -2032,14 +2032,14 @@ mutual
   `vacuous`, which is emptiness by matching logic alone: this is emptiness in the models of Γ
   (`InertReason.vacuousLeftAtBool`). An operand that may hold two elements (a disjunction, a set
   variable, an application) is not read here: `\floor{SortBool{}, S}(true ∨ false)` is all of S. -/
-  def vacuousAtBool : Kore.Pattern → Bool
-    | .floor s s' (.var (.evar _)) => decide (s = KoreAML.srt "Bool") && decide (s' = KoreAML.srt "Bool")
-    | .app _ _ ps | .and _ ps => anyVacuousAtBool ps
+  def vacuousAtBool (B : Kore.KSort) : Kore.Pattern → Bool
+    | .floor s s' (.var (.evar _)) => decide (s = B) && decide (s' = B)
+    | .app _ _ ps | .and _ ps => anyVacuousAtBool B ps
     | _ => false
     termination_by structural p => p
-  def anyVacuousAtBool : List Kore.Pattern → Bool
+  def anyVacuousAtBool (B : Kore.KSort) : List Kore.Pattern → Bool
     | [] => false
-    | p :: ps => vacuousAtBool p || anyVacuousAtBool ps
+    | p :: ps => vacuousAtBool B p || anyVacuousAtBool B ps
     termination_by structural ps => ps
 end
 
@@ -7323,7 +7323,7 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
       | .rewrites _ (.and _ [l, _]) _ => vacuous l
       | _ => false) then attrsOr .rule .ruleAttribute (.inert .vacuousLeft)
   else if (match a.pattern with
-      | .rewrites _ (.and _ [l, _]) _ => vacuousAtBool l
+      | .rewrites _ (.and _ [l, _]) _ => vacuousAtBool (KoreAML.srt (N.sortNameOf Srt.bool)) l
       | _ => false) then attrsOr .rule .ruleAttribute (.inert .vacuousLeftAtBool)
   -- the conjunction of an equation's or a rewrite axiom's right side with its `ensures`, of another
   -- sort than KORE gives it or with an operand of another sort (`bodyConjFault?`), and likewise
@@ -9070,6 +9070,34 @@ def registryIndex? (canonical own : List String) (n : String) : Option Nat :=
   if own.contains n then none
   else if n.startsWith "Z" then (canonical.map (registrySpelling own)).idxOf? n
   else canonical.idxOf? n
+
+/-- The lookup shortcut finds exactly the entry with the rendered spelling. -/
+theorem registryIndex?_eq (canonical own : List String) (n : String) :
+    registryIndex? canonical own n = (canonical.map (registrySpelling own)).idxOf? n := by
+  unfold registryIndex?
+  split
+  · rename_i ho
+    apply Eq.symm
+    apply List.idxOf?_eq_none_iff.mpr
+    rintro hm
+    obtain ⟨x, _, he⟩ := List.mem_map.mp hm
+    exact registrySpelling_ne_own own x (List.contains_iff_mem.mp ho) he
+  · rename_i ho
+    split
+    · rfl
+    · rename_i hz
+      simp only [List.idxOf?, List.findIdx?_map]
+      congr 1
+      funext x
+      by_cases hx : x ∈ own
+      · have hxn : x ≠ n := fun he => ho (List.contains_iff_mem.mpr (he ▸ hx))
+        have hsp : registrySpelling own x ≠ n := by
+          intro he
+          apply hz
+          rw [← he, String.startsWith_string_iff]
+          simp [registrySpelling, hx, List.replicate_succ, String.toList_append]
+        simp only [Function.comp_apply, beq_eq_false_iff_ne.mpr hxn, beq_eq_false_iff_ne.mpr hsp]
+      · simp [Function.comp_def, registrySpelling, hx]
 
 /-- `f` is a symbol `Γ` applies: one of the registry or of `c`, or the head at which `Γ` writes a
 symbol of `c` named as an instance of a sort-parametric symbol (`Semantics.instHeadFree`). -/

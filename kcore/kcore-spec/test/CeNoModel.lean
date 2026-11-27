@@ -130,7 +130,7 @@ theorem body_read (hI : I ⊧ᴵP Γ cCeU) {tbl : VarTable} {e : Valuation M} {m
   have hinh : ∀ {a : M}, InS I (cCeU.sortName Srt.bool) a → Inh I σr a := fun {a} ha =>
     (KoreAML.interp_inhOf_of (S := KoreAML.sym _) (e := e) hσr1).mp ((inS_iff e).mpr ha)
   have hb : clauseRhsBody cCeU fnR clR = .and (srtOf cCeU Srt.bool)
-      [Term.kore cCeU (canonVars cCeU clR.vars) (.var 0), reqPat (srtOf cCeU Srt.bool) none,
+      [Term.kore cCeU (canonVars cCeU clR.vars) (.var 0), reqPat cCeU (srtOf cCeU Srt.bool) none,
        .not (srtOf cCeU Srt.bool) (.in (srtOf cCeU Srt.bool) (srtOf cCeU Srt.bool)
          (Term.kore cCeU (canonVars cCeU clR.vars) (.var 0)) (symApp cCeU fC []))] := rfl
   have hF : ∀ a, (KoreAML.tr ⟨tbl, []⟩ (symApp cCeU fC [])).interpret I e a ↔ F I a := fun a => by
@@ -138,7 +138,7 @@ theorem body_read (hI : I ⊧ᴵP Γ cCeU) {tbl : VarTable} {e : Valuation M} {m
     unfold KoreAML.den
     rw [tr_symApp, tr_symApp]
     exact (symHead_closed (c := cCeU) fC).interp e KoreAML.val0 a
-  have htop : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf cCeU Srt.bool) none)).interpret I e m := by
+  have htop : (KoreAML.tr ⟨tbl, []⟩ (reqPat cCeU (srtOf cCeU Srt.bool) none)).interpret I e m := by
     simp only [reqPat]
     rw [KoreAML.tr, KoreAML.interp_sTop hD (by unfold srtOf; rw [trSort_srt]; rfl), KoreAML.interp_inhOf_of hS]
     exact hinh hm
@@ -207,7 +207,7 @@ theorem no_model (hI : I ⊧ᴵP Γ cCeU) : False := by
       rw [hsort 0 h0] at hn
       rw [← srt_inj hn]
       exact hBe ▸ hinT
-    · show (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf cCeU Srt.bool) none)).interpret I e' _
+    · show (KoreAML.tr ⟨tbl, []⟩ (reqPat cCeU (srtOf cCeU Srt.bool) none)).interpret I e' _
       simp only [reqPat]
       rw [KoreAML.tr, KoreAML.interp_sTop hD (by unfold srtOf; rw [trSort_srt]; rfl)]
       show (KoreAML.inhOf (KoreAML.trSort tbl (srtOf cCeU Srt.bool))).interpret I e' _

@@ -100,7 +100,7 @@ example (c : Semantics) (r : Rule) (σ : Subst) : famOpen c r σ =
      let vs := canonVars c r.vars
      let outer := (List.range r.vars.length).filter fun i => !r.exs.contains i
      KoreAML.denB (KoreAML.existsAll C ((outer.filterMap (vs[·]?)).map KoreAML.Var.kore)
-       (.and C (fixK c r σ (varOccs r.lhs) ++ [reqPat C (r.req.map (Term.kore c vs))] ++
+       (.and C (fixK c r σ (varOccs r.lhs) ++ [reqPat c C (r.req.map (Term.kore c vs))] ++
          Cond.conj c vs C r.pre ++ [ruleRight c r])))) := rfl
 
 example (c : Semantics) (r : Rule) (σ : Subst) (x : GroundTerm) : Unblocked c r σ x =
@@ -209,14 +209,14 @@ example (c : Semantics) (r : Rule) : r.condK c =
      let vs := canonVars c r.vars
      KoreAML.existsAll C
        ((((List.range r.vars.length).filter r.condVars.contains).filterMap (vs[·]?)).map KoreAML.Var.kore)
-       (.and C ([reqPat C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre))) := rfl
+       (.and C ([reqPat c C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre))) := rfl
 
 example (c : Semantics) (cl : Clause) : cl.condK c =
     (let B := srtOf c Srt.bool
      let vs := canonVars c cl.vars
      KoreAML.existsAll B
        ((((List.range cl.vars.length).filter cl.condVars.contains).filterMap (vs[·]?)).map KoreAML.Var.kore)
-       (.and B ([reqPat B (cl.req.map (Term.kore c vs))] ++ Cond.conj c vs B cl.pre))) := rfl
+       (.and B ([reqPat c B (cl.req.map (Term.kore c vs))] ++ Cond.conj c vs B cl.pre))) := rfl
 
 example (c : Semantics) (r : Rule) : r.Refuted c = (Γc c ⊧ ∼ KoreAML.denB (r.condK c)) := rfl
 example (c : Semantics) (cl : Clause) : cl.Refuted c = (Γc c ⊧ ∼ KoreAML.denB (cl.condK c)) := rfl
@@ -317,17 +317,17 @@ example (c : Semantics) (r : Rule) (rp : RulePres) : applies₀ c r rp =
     (let C := srtOf c topCellSort
      let vs := KoreAML.varList (r.vars.map c.sortName) rp.names
      KoreAML.existsAll C (vs.map KoreAML.Var.kore)
-       (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))])) := rfl
+       (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))])) := rfl
 
 example (c : Semantics) (r : Rule) : prioRuleK₀ c r =
     (let C := srtOf c topCellSort
      let vs := canonVars c r.vars
      let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies₀ c r' (canonRulePres r')
-     let right : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))]
+     let right : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))]
      let rightDef : Kore.Pattern := .ceil C C right
      if comps.isEmpty then
-       .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)), rightDef]) right
-     else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+       .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)), rightDef]) right
+     else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
          .not C (anyOfC C comps), rightDef]) right) := rfl
 
 /-! ## The tie's statement definitions (C14) and the classes' directions -/

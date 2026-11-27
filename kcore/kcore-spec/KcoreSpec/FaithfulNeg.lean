@@ -2303,24 +2303,22 @@ theorem reqFalse_empty {tbl : VarTable} {e : Valuation M} {S' : Kore.KSort} {σ'
     {tp : Kore.Pattern} {r : Option GroundTerm} (hr : r ≠ some (bool true))
     (hrs : ∀ v, r = some v → c.sortOf v = some Srt.bool)
     (ht : ∀ m, (KoreAML.tr ⟨tbl, []⟩ tp).interpret I e m ↔ Res c I e r m) (m : M) :
-    ¬ (KoreAML.tr ⟨tbl, []⟩ (reqPat S' (some tp))).interpret I e m := by
+    ¬ (KoreAML.tr ⟨tbl, []⟩ (reqPat c S' (some tp))).interpret I e m := by
   have hD := defOK hI
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   simp only [reqPat]
   rw [KoreAML.tr, KoreAML.interp_sEquals hD hc (by rw [trSort_srt]; exact hσB1) hS' hσB2 hσ']
   rintro ⟨-, hall⟩
   have hts := elemOf_spec hI (sortOf_bool (c := c) true) e
   have hin : Inh I σB (elemOf c I (bool true)) := by
     have := hts.2
-    rw [sortName_bool] at this
     exact (KoreAML.interp_inhOf_of (S := KoreAML.sym _) hσB1).mp this
   have h1 := (hall _ hin).mpr (by
     rw [KoreAML.tr_dv]
     have := (hts.1 (elemOf c I (bool true))).mpr rfl
     unfold den KoreAML.den bool at this
-    rw [GroundTerm.kore, sortName_bool, KoreAML.tr_dv] at this
+    rw [GroundTerm.kore, KoreAML.tr_dv] at this
     exact this)
   rw [ht] at h1
   cases r with
@@ -2479,7 +2477,7 @@ theorem exclusion_empty {fn : Fn} {cl : Clause} (hpre : cl.pre = .top)
   let vs := canonVars c cl.vars
   obtain ⟨hnd, hsrt⟩ := canon_binders hkeys
   have hm' : (KoreAML.tr ⟨tbl, []⟩ (KoreAML.existsAll KoreAML.R (vs.map KoreAML.Var.kore)
-      (premise (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))).interpret I e m := hm
+      (premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))).interpret I e m := hm
   obtain ⟨e', hag, hguard, hbody⟩ := existsAll_elim hD _ e m hnd hsrt hm'
   have hnotb : ∀ k, k ∈ tbl → (∀ i < cl.vars.length, k ≠ canonKey c cl.vars i) →
       ∀ b ∈ vs.map KoreAML.Var.kore, tbl.ev k ≠ tbl.ev (KoreAML.evarKey b) := by
@@ -2554,7 +2552,7 @@ theorem applies_empty {r : Rule} (hlhs : sortOfTerm c.patCtxAll r.vars r.lhs = s
   let vs := canonVars c r.vars
   obtain ⟨hnd, hsrt⟩ := canon_binders hkeys
   have hm' : (KoreAML.tr ⟨tbl, []⟩ (KoreAML.existsAll (srtOf c topCellSort) (vs.map KoreAML.Var.kore)
-      (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat (srtOf c topCellSort) (r.req.map (Term.kore c vs))]))).interpret
+      (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c vs))]))).interpret
         I e (elemOf c I x) := hm
   obtain ⟨e', -, hguard, hbody⟩ := existsAll_elim hD _ e _ hnd hsrt hm'
   rw [tr_and2, KoreAML.interp_sAnd] at hbody
@@ -3204,7 +3202,6 @@ theorem step_sound_stage1 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈
   obtain ⟨hplain, hcalls⟩ := hs.2.1 r hr
   obtain ⟨σC, hσC1, hσC2⟩ := sortSing hI (top_numbered (c := c))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   -- the rule's axiom is the one without competitors
   have hprio : prioRuleK c r = (ruleAxiom c r).pattern := by
     have hnil : c.rules.filter (·.prio < r.prio) = [] :=
@@ -3272,11 +3269,11 @@ theorem step_sound_stage1 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈
     show (KoreAML.inhOf (KoreAML.trSort tbl (srtOf c topCellSort))).interpret I e' a
     unfold srtOf; rw [trSort_srt]; exact has)
   have hP' : (KoreAML.tr ⟨tbl, []⟩ (.rewrites (srtOf c topCellSort)
-      (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat (srtOf c topCellSort) (r.req.map (Term.kore c vs)),
+      (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c vs)),
         .ceil (srtOf c topCellSort) (srtOf c topCellSort) (.and (srtOf c topCellSort) [Term.kore c vs r.rhs,
-          reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs))])])
+          reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c vs))])])
       (.and (srtOf c topCellSort) [Term.kore c vs r.rhs,
-        reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs))]))).interpret I e' a := hP
+        reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c vs))]))).interpret I e' a := hP
   have hrhsR := fun b => evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) hxs heval fns_headsOK hσ (canonVars_length c r.vars) hag hrhss
     (fun g hg => hcalls g (List.mem_append_left _ (List.mem_append_left _ hg))) b
   have hrightR := right_den hI hrhsR (fun a' ha' => reqPat_holds hI (fun t ht b =>
@@ -3308,7 +3305,7 @@ theorem step_sound_stage1 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈
         (fun g hg => hcalls g (List.mem_append_left _ (List.mem_append_right _ (by rw [hq]; exact hg)))) b, KoreAML.tr_dv]
       show (den c (bool true)).interpret I e' b ↔ _
       unfold den KoreAML.den bool
-      rw [GroundTerm.kore, sortName_bool, KoreAML.tr_dv]
+      rw [GroundTerm.kore, KoreAML.tr_dv]
       exact Iff.rfl)
   -- the successor
   obtain ⟨n, b, hn, hb, happ⟩ := KoreAML.interp_app.mp hL

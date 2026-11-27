@@ -76,7 +76,7 @@ theorem famEx_of_right_pp (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) {r : Rul
   unfold Model.ruleRightBodyPP at hbody
   rw [interp_and (by simp)] at hbody
   have hyR := hbody (Term.kore c (canonVars c r.vars) r.rhs) (List.mem_append_left _ (List.mem_cons_self ..))
-  have hensR := hbody (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))
+  have hensR := hbody (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))
     (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
   have hpostR : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.post,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e'' b := fun φ hφ => hbody φ (List.mem_append_right _ hφ)

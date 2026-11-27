@@ -88,8 +88,8 @@ end
 
 /-- `fnEqIdPat` is the pattern `equationAx` writes for a clause with one argument pattern, a
 variable, that variable as right side, no `requires` and no `ensures`. -/
-example (f s : String) :
-    KoreAML.equationAx f [s] s (premise [s] none [KoreAML.ev "VarA" (KoreAML.srt s)])
+example (c : Semantics) (f s : String) :
+    KoreAML.equationAx f [s] s (premise c [s] none [KoreAML.ev "VarA" (KoreAML.srt s)])
       (KoreAML.ev "VarA" (KoreAML.srt s)) (.top (KoreAML.srt s)) [] =
     .axiom { sortVars := [KoreAML.Rv], pattern := fnEqIdPat f s, attributes := [] } := rfl
 

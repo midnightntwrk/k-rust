@@ -279,9 +279,9 @@ theorem prioRuleK_preTop {r : Rule} (hpre : r.pre = .top) :
        let vs := canonVars c r.vars
        let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies c r' (canonRulePres r')
        if comps.isEmpty then
-         .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+         .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
            .ceil C C (ruleRight c r)]) (ruleRight c r)
-       else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+       else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
            .not C (anyOfC C comps), .ceil C C (ruleRight c r)]) (ruleRight c r)) := by
   simp only [prioRuleK, hpre, Cond.conj, Cond.isTop, if_true, List.append_nil, List.cons_append,
     List.nil_append]
@@ -328,7 +328,7 @@ theorem rule_premise_T (h : HypModelCore c)
     (termOK_of_sorted h fns_headsOK (hreqs t ht)).monoOpen (hreqP t ht)
   -- the keys of the parts
   have hreqK : ∀ {k : KoreAML.VarKey} {p : Kore.Pattern}, k ∈ KoreAML.freeOf [] p → k ∈ KoreAML.varsOf p →
-      k ∈ KoreAML.freeOf [] (reqPat C (some p)) ∧ k ∈ KoreAML.varsOf (reqPat C (some p)) := fun hf hv => by
+      k ∈ KoreAML.freeOf [] (reqPat c C (some p)) ∧ k ∈ KoreAML.varsOf (reqPat c C (some p)) := fun hf hv => by
     simp only [reqPat]
     rw [KoreAML.freeOf, KoreAML.varsOf]
     exact ⟨List.mem_append_left _ hf, List.mem_append_left _ (List.mem_append_right _ hv)⟩
@@ -338,7 +338,7 @@ theorem rule_premise_T (h : HypModelCore c)
     ⟨fun hk => by rw [KoreAML.freeOf]; exact hk,
      fun hk => by rw [KoreAML.varsOf]; exact List.mem_append_right _ hk⟩
   have hkeys : ∀ {ps : List Kore.Pattern},
-      Term.kore c vs r.lhs ∈ ps → reqPat C (r.req.map (Term.kore c vs)) ∈ ps → .ceil C C (ruleRight c r) ∈ ps →
+      Term.kore c vs r.lhs ∈ ps → reqPat c C (r.req.map (Term.kore c vs)) ∈ ps → .ceil C C (ruleRight c r) ∈ ps →
       (∀ i < n, canonKey c r.vars i ∈ KoreAML.varsOf (.and C ps)) ∧
       (∀ i < n, i ∉ r.exs → canonKey c r.vars i ∈ KoreAML.freeOf [] (.and C ps)) := by
     intro ps h1 h2 h3
@@ -438,10 +438,10 @@ theorem rule_premise_T (h : HypModelCore c)
         ∃ v, σ.lookup i = some v ∧ m = .val v :=
     fun _ _ _ _ hvar i hi => hvar i hi.1 hi.2
   by_cases hce : comps.isEmpty
-  · obtain ⟨hKv, hKf⟩ := hkeys (ps := [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+  · obtain ⟨hKv, hKf⟩ := hkeys (ps := [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
       .ceil C C (ruleRight c r)]) (List.mem_cons_self ..) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
-    refine ⟨.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)), .ceil C C (ruleRight c r)],
+    refine ⟨.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)), .ceil C C (ruleRight c r)],
       by rw [prioRuleK_preTop hpre₀]; dsimp only; rw [if_pos hce], hKv, hKf, ?_⟩
     intro T tbl e σ x hkL hx hσ hvar
     have hnone : ∀ r' ∈ c.rules, r'.prio < r.prio → ¬ RuleApplies c r' x := fun r' hr' hp' => by
@@ -454,11 +454,11 @@ theorem rule_premise_T (h : HypModelCore c)
     constructor
     · rintro ⟨h1, h2, h3⟩; exact ⟨h1, h2, fun r' hr' hp' => hnone r' hr' hp', h3⟩
     · rintro ⟨h1, h2, -, h3⟩; exact ⟨h1, h2, h3⟩
-  · obtain ⟨hKv, hKf⟩ := hkeys (ps := [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+  · obtain ⟨hKv, hKf⟩ := hkeys (ps := [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
       .not C (anyOfC C comps), .ceil C C (ruleRight c r)]) (List.mem_cons_self ..)
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
-    refine ⟨.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)), .not C (anyOfC C comps),
+    refine ⟨.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)), .not C (anyOfC C comps),
       .ceil C C (ruleRight c r)], by rw [prioRuleK_preTop hpre₀]; dsimp only; rw [if_neg hce], hKv, hKf, ?_⟩
     intro T tbl e σ x hkL hx hσ hvar
     have hkN : ∀ k ∈ KoreAML.varsOf (.not C (anyOfC C comps)), k ∈ tbl := fun k hk =>

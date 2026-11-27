@@ -144,7 +144,7 @@ def item2 : KoreAML.Item := KoreAML.trAxiom [] [] ⟨0, "kernel", clauseAxiom c 
 def axC : Kore.Axiom :=
   { sortVars := [KoreAML.Rv]
     pattern := .implies KoreAML.R
-      (competingPremise (fn.args.map c.sortName) [exclusion c fn cl1 (canonClausePres cl1)] none [])
+      (competingPremise c (fn.args.map c.sortName) [exclusion c fn cl1 (canonClausePres cl1)] none [])
       (clauseConcl c fn cl2)
     attributes := [] }
 

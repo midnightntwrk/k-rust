@@ -79,7 +79,7 @@ theorem clauseRightEx_read_T (h : HypModelCore c) {fn : Fn} {cl : Clause}
       c.sortOf y = some fn.result →
       (∀ i, i < n → ∀ m, (KoreAML.tr ⟨tbl, []⟩ (KoreAML.varAt vs i)).interpret (stdI_T c T) e' m ↔
         ∃ v, σ'.lookup i = some v ∧ m = .val v) →
-      (((KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c fn.result) (cl.ens.map (Term.kore c vs)))).interpret
+      (((KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c fn.result) (cl.ens.map (Term.kore c vs)))).interpret
           (stdI_T c T) e' (.val y) ↔ ∀ t, cl.ens = some t → EvalTerm c σ' t (some (bool true))) ∧
        ((∀ φ ∈ Cond.conj c vs (srtOf c fn.result) cl.post,
           (KoreAML.tr ⟨tbl, []⟩ φ).interpret (stdI_T c T) e' (.val y)) ↔ TrueV c n σ' cl.post)) := by

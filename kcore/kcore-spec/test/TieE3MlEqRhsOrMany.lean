@@ -829,7 +829,7 @@ theorem body_holds (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation
     · exact hfold _ _ (.inl hmem)
     · exact hfold _ _ (.inr hw)
   have hb : clauseRhsBody (cH H) fnK clK = .and (srtOf (cH H) Srt.int)
-      [Term.kore (cH H) (canonVars (cH H) clK.vars) (.var 1), reqPat (srtOf (cH H) Srt.int) none,
+      [Term.kore (cH H) (canonVars (cH H) clK.vars) (.var 1), reqPat (cH H) (srtOf (cH H) Srt.int) none,
        Cond.kore (cH H) (canonVars (cH H) clK.vars) (srtOf (cH H) Srt.int) postK] := rfl
   rw [hb, tr_and3, KoreAML.interp_sAnd, KoreAML.interp_sAnd]
   refine ⟨(hvar _).mpr rfl, ?_, hpost⟩
@@ -877,7 +877,7 @@ theorem inK (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation KoreAM
     rw [hsort 1 (by decide)] at hn
     rw [← srt_inj hn]
     exact hBe ▸ hinT
-  · show (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf (cH H) Srt.int) none)).interpret I e' _
+  · show (KoreAML.tr ⟨tbl, []⟩ (reqPat (cH H) (srtOf (cH H) Srt.int) none)).interpret I e' _
     simp only [reqPat]
     rw [KoreAML.tr, KoreAML.interp_sTop hD (by unfold srtOf; rw [trSort_srt]; rfl)]
     show (KoreAML.inhOf (KoreAML.trSort tbl (srtOf (cH H) Srt.int))).interpret I e' _

@@ -564,7 +564,7 @@ theorem fIsC_mem : fIsC ∈ c.allFns := List.mem_append_left _ (by rw [text]; si
 noncomputable abbrev axI : Kore.Axiom := clauseAxiom c fIsC ic1
 noncomputable def tblI : VarTable := KoreAML.tableOf axI.sortVars axI.pattern
 
-theorem shapesI : clausePrem c fIsC ic1 = .and KoreAML.R [reqPat KoreAML.R none,
+theorem shapesI : clausePrem c fIsC ic1 = .and KoreAML.R [reqPat c KoreAML.R none,
       .and KoreAML.R [.in (KoreAML.srt "S") KoreAML.R (.var (.evar xI)) (.app ⟨⟨"Lblc"⟩⟩ [] [.var (.evar yI)]), .top KoreAML.R]] ∧
     symApp c fIsC.label (KoreAML.vars (KoreAML.numbered "X" 0 (fIsC.args.map c.sortName))) =
       .app ⟨⟨"LblisC"⟩⟩ [] [.var (.evar xI)] ∧

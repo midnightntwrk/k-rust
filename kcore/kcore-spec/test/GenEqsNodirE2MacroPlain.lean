@@ -157,7 +157,7 @@ set_option maxHeartbeats 4000000 in
 /-- **The names are free of the theory**: each is no symbol of the semantics, or a
 registry-numbered projection free of the theory with an equation `predProjOK?` accepts. -/
 theorem names_ok : names.all (armNameB E.N E.src eqs c) = true := by
-  refine nod_names_reg (ks := nodRegKs names) (by decide +kernel) (by unfold freeB DetachedB.listsB DetachedB.valuesB DetachedB.graphsB; decide_cheap) ?_
+  refine nod_names_reg (ks := nodRegKs c names) (by decide +kernel) (by unfold freeB DetachedB.listsB DetachedB.valuesB DetachedB.graphsB; decide_cheap) ?_
   show names.all (fun n => nodNameB E.N E.src eqs c n) = true
   simp only [nodNameB, symNamesContains_regCD]
   decide_cheap 1

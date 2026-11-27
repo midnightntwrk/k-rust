@@ -134,9 +134,9 @@ example (c : Semantics) (vs : List KoreAML.Var) (r : Rule) (s : Srt) (t u : Term
     rulePattern c vs r =
       .rewrites (srtOf c topCellSort)
         (.and (srtOf c topCellSort) [Term.kore c vs r.lhs,
-          .and (srtOf c topCellSort) [reqPat (srtOf c topCellSort) (r.req.map (Term.kore c vs)),
+          .and (srtOf c topCellSort) [reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c vs)),
             .in (srtOf c s) (srtOf c topCellSort) (Term.kore c vs t) (Term.kore c vs u)]])
-        (.and (srtOf c topCellSort) [Term.kore c vs r.rhs, reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs))]) := by
+        (.and (srtOf c topCellSort) [Term.kore c vs r.rhs, reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c vs))]) := by
   rw [rulePattern_noExs c vs r hex, rulePredPat_top hpost, hpre]; rfl
 
 /-- Each rule of the text at `path`, emitted (`rulePattern`, under the presentation's names). -/

@@ -272,8 +272,8 @@ theorem kfrag_conj_fg (c : Semantics) (C : Kore.SortIdent) (vs : List KoreAML.Va
   · exact absurd hq List.not_mem_nil
   · rw [mem_one hq]; exact kfrag_cond_fg c C p vs
 
-theorem kfrag_reqPat_fg (C : Kore.SortIdent) : ∀ (r : Option Kore.Pattern), (∀ p, r = some p → KFrag p) →
-    KFrag (reqPat (.ctor C []) r)
+theorem kfrag_reqPat_fg {c : Semantics} (C : Kore.SortIdent) : ∀ (r : Option Kore.Pattern), (∀ p, r = some p → KFrag p) →
+    KFrag (reqPat c (.ctor C []) r)
   | none, _ => by rw [reqPat]; exact .top
   | some p, h => by rw [reqPat]; exact .equals (h p rfl) .dv
 
@@ -319,7 +319,7 @@ theorem kfrag_ruleRight_fg (c : Semantics) (r : Rule) : KFrag (ruleRight c r) :=
 /-- **A rule's axiom with its priority read is in the fragment.** -/
 theorem kfrag_prioRuleK_fg (c : Semantics) (r : Rule) : KFrag (prioRuleK c r) := by
   have hl : ∀ q ∈ [Term.kore c (canonVars c r.vars) r.lhs,
-      reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
+      reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
       Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre, KFrag q := fun q hq => by
     rcases List.mem_append.mp hq with hq | hq
     · rcases mem_two hq with rfl | rfl

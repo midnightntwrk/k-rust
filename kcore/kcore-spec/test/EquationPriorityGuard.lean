@@ -12,7 +12,8 @@ private def clause : Clause :=
   { vars := [Srt.bool, Srt.bool], pats := [.var 0, .var 1], req := none, rhs := .var 0, ens := none }
 
 private def excluded (binders : List Kore.EVar) (pats : List Kore.Pattern) : Kore.Pattern :=
-  binders.foldr (.exist R) (KCore.premise ["Bool", "Bool"] (some (.var (.evar a))) pats)
+  binders.foldr (.exist R) (.and R [
+    .equals boolSort R (.var (.evar a)) (.dv boolSort "true"), argsConj 0 (["Bool", "Bool"].zip pats)])
 
 -- Binding order differs from argument order. The requires tests the second argument.
 #guard match excludedAt names clause (excluded [a, b] [.var (.evar b), .var (.evar a)]) with

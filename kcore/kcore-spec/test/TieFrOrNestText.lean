@@ -175,7 +175,7 @@ noncomputable abbrev vsC (H : HookParams) : List KoreAML.Var := Faithful.canonVa
 
 /-- The last clause's right side `k(f(X)) ∧ (false = true)`. -/
 noncomputable def BNG (H : HookParams) : P := sAnd (altP (cH H) tblG (vsC H) (kfX, [bX]))
-  (tr ⟨tblG, []⟩ (reqPat (srtOf (cH H) Srt.int) (some (Term.kore (cH H) (vsC H) (Parse.boolT false)))))
+  (tr ⟨tblG, []⟩ (reqPat (cH H) (srtOf (cH H) Srt.int) (some (Term.kore (cH H) (vsC H) (Parse.boolT false)))))
 
 /-! The semantics is well sorted (`sortedOK`, a part of `coreOK`), for every H (kernel). -/
 kernel_rfl sortedH : ∀ H : HookParams, (cH H).sortedOK = true
@@ -309,7 +309,7 @@ theorem readingsG (H : HookParams) (F : HoldsShape.NodeFacts (cH H) I) (hTS : Fa
   have hT : ∀ e m, At I ws r e m → TightSem I tbl e pT :=
     tightSem_of_guardsB F hTS syms_eq sorts_eq rt_facts.1 (alignH H) rt_facts.2.2 (tightH H)
   have hr' : sortGuard (tblG.ev (sortVarKey Rv)) ∈ ws := by rw [gf_r]; exact hr
-  have R := readings_of_frT F (al := al) (prem := prem) frRead_eqT alias_free.1 alias_free.2 hr' hσ' hσS
+  have R := readings_of_frT F rfl (al := al) (prem := prem) frRead_eqT alias_free.1 alias_free.2 hr' hσ' hσS
     (by rw [gf_r]; exact hin) (by rw [gf_r]; exact hT) (en := enT) rfl (fun e a => hSA.den e a) (tr_ofReader H)
   rw [gf_r] at R
   exact ⟨σI, hSA, hσ', R⟩
@@ -375,7 +375,7 @@ theorem readingsS (H : HookParams) (F : TieFRSig.SigFacts (cH H) I) (hTS : TieFR
   have hT : ∀ e m, At I ws r e m → TightSem I tbl e pT :=
     TieFRSig.tightSem_of_guardsB_sig F hTS syms_eq sorts_eq rt_facts.1 (alignH H) rt_facts.2.2 (tightH H) tight_ni
   have hr' : sortGuard (tblG.ev (sortVarKey Rv)) ∈ ws := by rw [gf_r]; exact hr
-  have R := TieFRSig.readings_of_frT_sig F (al := al) (prem := prem) frRead_eqT alias_free.1 alias_free.2 hr' hσ' hσS
+  have R := TieFRSig.readings_of_frT_sig F rfl (al := al) (prem := prem) frRead_eqT alias_free.1 alias_free.2 hr' hσ' hσS
     (by rw [gf_r]; exact hin) (by rw [gf_r]; exact hT) (en := enT) rfl (fun e a => hSA.den e a) (tr_ofReader H)
   rw [gf_r] at R
   exact ⟨σI, hSA, R⟩

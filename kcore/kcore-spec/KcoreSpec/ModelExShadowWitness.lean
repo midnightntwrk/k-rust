@@ -296,7 +296,7 @@ theorem no_model : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.
   let m := elemOf c I vb
   have hinB : ∀ e : Valuation M, InS I (c.sortName fF.result) m := fun e =>
     (inS_iff e).mp (elemOf_spec hI vb_sort e).2
-  have htop : ∀ e : Valuation M, (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c fF.result) none)).interpret I e m := by
+  have htop : ∀ e : Valuation M, (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c fF.result) none)).interpret I e m := by
     intro e
     simp only [reqPat]
     rw [KoreAML.tr, KoreAML.interp_sTop hD (by unfold srtOf; rw [trSort_srt]; rfl), KoreAML.interp_inhOf_of (hS e)]

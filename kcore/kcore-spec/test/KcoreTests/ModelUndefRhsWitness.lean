@@ -112,10 +112,10 @@ def textRuleK (c : Semantics) (r : Rule) : Kore.Pattern :=
   let vs := canonVars c r.vars
   let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies c r' (canonRulePres r')
   if comps.isEmpty then
-    .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))])
-      (.and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))])
-  else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)), .not C (anyOfC C comps)])
-    (.and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))])
+    .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))])
+      (.and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))])
+  else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)), .not C (anyOfC C comps)])
+    (.and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))])
 
 def textRuleItem (c : Semantics) (r : Rule) : KoreAML.Item :=
   KoreAML.trAxiom [] [] ⟨0, "kernel", { sortVars := [], pattern := textRuleK c r, attributes := [] }⟩
@@ -132,12 +132,12 @@ theorem rule_mem : rule ∈ c.rules := List.mem_singleton_self _
 theorem comps_nil : c.rules.filter (·.prio < rule.prio) = [] := by decide +kernel
 
 theorem textRuleK_eq : textRuleK c rule = .rewrites (srtOf c topCellSort)
-    (.and (srtOf c topCellSort) [Term.kore c (canonVars c rule.vars) rule.lhs, reqPat (srtOf c topCellSort) none])
+    (.and (srtOf c topCellSort) [Term.kore c (canonVars c rule.vars) rule.lhs, reqPat c (srtOf c topCellSort) none])
     (.and (srtOf c topCellSort) [Term.kore c (canonVars c rule.vars) rule.rhs, .top (srtOf c topCellSort)]) := by
   unfold textRuleK; dsimp only; rw [comps_nil]; rfl
 
 theorem prioRuleK_eq : prioRuleK c rule = .rewrites (srtOf c topCellSort)
-    (.and (srtOf c topCellSort) [Term.kore c (canonVars c rule.vars) rule.lhs, reqPat (srtOf c topCellSort) none,
+    (.and (srtOf c topCellSort) [Term.kore c (canonVars c rule.vars) rule.lhs, reqPat c (srtOf c topCellSort) none,
       .ceil (srtOf c topCellSort) (srtOf c topCellSort)
         (.and (srtOf c topCellSort) [Term.kore c (canonVars c rule.vars) rule.rhs, .top (srtOf c topCellSort)])])
     (.and (srtOf c topCellSort) [Term.kore c (canonVars c rule.vars) rule.rhs, .top (srtOf c topCellSort)]) := by

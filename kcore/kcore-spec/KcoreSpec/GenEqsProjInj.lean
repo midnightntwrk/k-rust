@@ -45,23 +45,25 @@ def projInjPat (c : Semantics) (X : String) (φ : KoreAML.P) : KoreAML.P :=
 /-- The pattern of the projection of the sort named `X` at `φ`: `φ` for K, `kseq(φ, dotk)` for
 KItem, `kseq(inj{X,KItem}(φ), dotk)` otherwise. -/
 def projSelPat (c : Semantics) (X : String) (φ : KoreAML.P) : KoreAML.P :=
-  if X = "K" then φ else if X = "KItem" then projItemPat c φ else projInjPat c X φ
+  if X = c.sortName Srt.k then φ else if X = c.sortName Srt.kitem then projItemPat c φ else projInjPat c X φ
 
 /-- The sort named `X` is K, KItem or a sort of `c.sortsBelowKItem`, and K and KItem are
 constructor sorts. (`kseq` is a constructor, so it is never function-overloaded:
 `projKseq_fnOvl`.) -/
 def projBelowB (c : Semantics) (X : String) : Bool :=
   (consSorts c).contains Srt.k && (consSorts c).contains Srt.kitem &&
-    (X == "K" || X == "KItem" || c.sortsBelowKItem.any (c.sortName · == X))
+    (X == c.sortName Srt.k || X == c.sortName Srt.kitem || c.sortsBelowKItem.any (c.sortName · == X))
 
 section
 variable {c : Semantics}
 
-theorem projSortName_k : c.sortName Srt.k = "K" := by
-  unfold Semantics.sortName; simp only [show Srt.k < nRegSorts by decide, ↓reduceIte]; decide
+theorem projSortName_k (h : "K" ∉ c.sortNames) : c.sortName Srt.k = "K" := by
+  change registrySpelling c.sortNames "K" = "K"
+  simp [registrySpelling, h]
 
-theorem projSortName_kitem : c.sortName Srt.kitem = "KItem" := by
-  unfold Semantics.sortName; simp only [show Srt.kitem < nRegSorts by decide, ↓reduceIte]; decide
+theorem projSortName_kitem (h : "KItem" ∉ c.sortNames) : c.sortName Srt.kitem = "KItem" := by
+  change registrySpelling c.sortNames "KItem" = "KItem"
+  simp [registrySpelling, h]
 
 theorem projKseq_mem : projKseqSig ∈ c.ctorSigs := by
   unfold Semantics.ctorSigs; exact List.mem_append_left _ (List.mem_append_left _ (by simp [fixedCtors, projKseqSig]))
@@ -88,7 +90,7 @@ theorem projDotk_gen : Gen.ctor projDotkSig ∈ (c.gens Srt.k).filter (!c.isOpen
 /-- What `projBelowB` decides. -/
 theorem projBelowB_spec {X : String} (h : projBelowB c X = true) :
     Srt.k ∈ consSorts c ∧ Srt.kitem ∈ consSorts c ∧
-      (X = "K" ∨ X = "KItem" ∨ ∃ s, (s, Srt.kitem) ∈ c.subsorts ∧ c.sortName s = X) := by
+      (X = c.sortName Srt.k ∨ X = c.sortName Srt.kitem ∨ ∃ s, (s, Srt.kitem) ∈ c.subsorts ∧ c.sortName s = X) := by
   simp only [projBelowB, Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, beq_iff_eq,
     List.any_eq_true] at h
   obtain ⟨⟨hk, hki⟩, hX⟩ := h
@@ -222,18 +224,16 @@ theorem projPat_inj {X : Srt} (hX : (X, Srt.kitem) ∈ c.subsorts) (hK : Srt.k �
 sort, in every model of `Γ`. -/
 theorem projSel_fun {X : String} (hB : projBelowB c X = true) {e : Valuation M} {φ : KoreAML.P} {v : M}
     (hφ : ∀ m, φ.interpret I e m ↔ m = v) (hv : InS I X v) :
-    ∃ y, InS I "K" y ∧ ∀ m, (projSelPat c X φ).interpret I e m ↔ m = y := by
+    ∃ y, InS I (c.sortName Srt.k) y ∧ ∀ m, (projSelPat c X φ).interpret I e m ↔ m = y := by
   obtain ⟨hK, hKI, hX⟩ := projBelowB_spec hB
   unfold projSelPat
-  by_cases h1 : X = "K"
+  by_cases h1 : X = c.sortName Srt.k
   · subst h1; exact ⟨v, hv, by simpa using hφ⟩
-  by_cases h2 : X = "KItem"
+  by_cases h2 : X = c.sortName Srt.kitem
   · subst h2
     simp only [h1, ↓reduceIte]
-    rw [← projSortName_k (c := c)]
-    exact projItemPat_fun hI hK hφ (by rw [projSortName_kitem]; exact hv)
+    exact projItemPat_fun hI hK hφ hv
   simp only [h1, h2, ↓reduceIte]
-  rw [← projSortName_k (c := c)]
   obtain ⟨s, hs, rfl⟩ := hX.resolve_left h1 |>.resolve_left h2
   exact projPat_fun hI hs hK hKI hφ hv
 
@@ -245,15 +245,15 @@ theorem projSel_inj {X : String} (hB : projBelowB c X = true) {e e' : Valuation 
     (heq : ∀ m, (projSelPat c X φ).interpret I e m ↔ (projSelPat c X φ').interpret I e' m) : v = v' := by
   obtain ⟨hK, hKI, hX⟩ := projBelowB_spec hB
   unfold projSelPat at heq
-  by_cases h1 : X = "K"
+  by_cases h1 : X = c.sortName Srt.k
   · subst h1
     simp only [↓reduceIte] at heq
     exact (hφ' v).mp ((heq v).mp ((hφ v).mpr rfl))
-  by_cases h2 : X = "KItem"
+  by_cases h2 : X = c.sortName Srt.kitem
   · subst h2
     simp only [h1, ↓reduceIte] at heq
-    exact projItemPat_inj hI hK hφ hφ' (by rw [projSortName_kitem]; exact hv)
-      (by rw [projSortName_kitem]; exact hv') heq
+    exact projItemPat_inj hI hK hφ hφ' hv
+      hv' heq
   simp only [h1, h2, ↓reduceIte] at heq
   obtain ⟨s, hs, rfl⟩ := hX.resolve_left h1 |>.resolve_left h2
   exact projPat_inj hI hs hK hKI hφ hφ' hv hv' heq

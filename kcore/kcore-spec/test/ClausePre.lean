@@ -170,7 +170,7 @@ def vs1 : List KoreAML.Var := canonVars c gCl1.vars
 def vs2 : List KoreAML.Var := canonVars c gCl2.vars
 
 /-- The landed premise of `gCl1` under its own variables: `⊤ ∧ X0 ∈ X'`. -/
-def prem1 : Kore.Pattern := premise gArgs (gCl1.req.map (Term.kore c vs1)) (Term.koreList c vs1 gCl1.pats)
+def prem1 : Kore.Pattern := premise c gArgs (gCl1.req.map (Term.kore c vs1)) (Term.koreList c vs1 gCl1.pats)
 
 /-- `gCl1`'s exclusion without its predicate, `∃X'. (⊤ ∧ X0 ∈ X')`: the text before the sentences
 read `Clause.pre`, and the text of a clause like `gCl1` whose `pre` is `\top`. -/
@@ -184,8 +184,8 @@ def exclPre : Kore.Pattern :=
 /-- `gCl2`'s sentence over the exclusion `e` of `gCl1`: `¬ (e ∨ ⊥) ∧ (⊤ ∧ X0 ∈ X) → g(X0) = 0 ∧ ⊤`
 (`gCl2`'s own premise is the landed one: its `pre` is `\top`, CN-4 §4.9 `withPre`). -/
 def sentence2 (e : Kore.Pattern) : Kore.Sentence :=
-  eqnSentence c gFn (competingPremise gArgs [e] (gCl2.req.map (Term.kore c vs2)) (Term.koreList c vs2 gCl2.pats))
-    (Term.kore c vs2 gCl2.rhs) (reqPat (srtOf c gFn.result) (gCl2.ens.map (Term.kore c vs2)))
+  eqnSentence c gFn (competingPremise c gArgs [e] (gCl2.req.map (Term.kore c vs2)) (Term.koreList c vs2 gCl2.pats))
+    (Term.kore c vs2 gCl2.rhs) (reqPat c (srtOf c gFn.result) (gCl2.ens.map (Term.kore c vs2)))
 
 /-- The predicate as the sentence writes it: `\ceil{SortInt{}, R}(Lblu(X'))`, X' the clause's
 variable. -/
@@ -223,7 +223,7 @@ theorem sentence_pre : expectSentence :=
 def expectSentence1 : Prop :=
   prioEquation c gFn gCl1 =
     eqnSentence c gFn (.and R [prem1, Cond.kore c vs1 R gCl1.pre])
-      (Term.kore c vs1 gCl1.rhs) (reqPat (srtOf c gFn.result) (gCl1.ens.map (Term.kore c vs1)))
+      (Term.kore c vs1 gCl1.rhs) (reqPat c (srtOf c gFn.result) (gCl1.ens.map (Term.kore c vs1)))
 
 /-- The first clause's sentence has the premise `(⊤ ∧ X0 ∈ X) ∧ ⌈u(X)⌉`. -/
 theorem sentence1_pre : expectSentence1 := by unfold expectSentence1; rfl
@@ -243,7 +243,7 @@ sentence for it (`sentence1_pre`). -/
 theorem clauseAx_pre (p : Presentation) :
     clauseAx c p gFn (Faithful.canonFnPres gFn) gCl1 (canonClausePres gCl1) =
       KoreAML.equationAx "Lblg" gArgs "Int" (.and R [prem1, Cond.kore c vs1 R gCl1.pre])
-        (Term.kore c vs1 gCl1.rhs) (reqPat (srtOf c gFn.result) (gCl1.ens.map (Term.kore c vs1)))
+        (Term.kore c vs1 gCl1.rhs) (reqPat c (srtOf c gFn.result) (gCl1.ens.map (Term.kore c vs1)))
         (metaAttrs p (canonClausePres gCl1).info none none) := by rfl
 
 /-- With `gCl1`'s predicate `\top` the emitted equation has the premise `⊤ ∧ X0 ∈ X` alone
@@ -251,7 +251,7 @@ theorem clauseAx_pre (p : Presentation) :
 theorem clauseAx_top_plain (p : Presentation) :
     clauseAx c p gFn (Faithful.canonFnPres gFn) { gCl1 with pre := .top } (canonClausePres gCl1) =
       KoreAML.equationAx "Lblg" gArgs "Int" prem1
-        (Term.kore c vs1 gCl1.rhs) (reqPat (srtOf c gFn.result) (gCl1.ens.map (Term.kore c vs1)))
+        (Term.kore c vs1 gCl1.rhs) (reqPat c (srtOf c gFn.result) (gCl1.ens.map (Term.kore c vs1)))
         (metaAttrs p (canonClausePres gCl1).info none none) := by
   rw [clauseAx_top rfl]; rfl
 
@@ -273,8 +273,8 @@ for it (`sentence_pre`, `sentence2 exclPre`). -/
 theorem clauseAx_owise (p : Presentation) :
     clauseAx c p gFn (Faithful.canonFnPres gFn) gCl2 (canonClausePres gCl2) =
       KoreAML.equationAx "Lblg" gArgs "Int"
-        (competingPremise gArgs [exclPre] (gCl2.req.map (Term.kore c vs2)) (Term.koreList c vs2 gCl2.pats))
-        (Term.kore c vs2 gCl2.rhs) (reqPat (srtOf c gFn.result) (gCl2.ens.map (Term.kore c vs2)))
+        (competingPremise c gArgs [exclPre] (gCl2.req.map (Term.kore c vs2)) (Term.koreList c vs2 gCl2.pats))
+        (Term.kore c vs2 gCl2.rhs) (reqPat c (srtOf c gFn.result) (gCl2.ens.map (Term.kore c vs2)))
         (sortAttrs (metaAttrs p (canonClausePres gCl2).info none none ++ [KoreAML.attr "owise"])) := by rfl
 
 /-! ## The results -/
@@ -820,7 +820,7 @@ theorem sat_gCl1 (T : GroundTerm → GroundTerm → Prop) :
     stdI_T c T ⊧ᴵ (KoreAML.trAxiom [] [] ⟨0, "kernel", (⟨[KoreAML.Rv], .implies KoreAML.R
       (withPre c (canonVars c gCl1.vars) gCl1 (clausePrem c gFn gCl1))
       (fnConcl c gFn (Term.kore c (canonVars c gCl1.vars) gCl1.rhs)
-        (reqPat (srtOf c gFn.result) (gCl1.ens.map (Term.kore c (canonVars c gCl1.vars))))), []⟩ : Kore.Axiom)⟩).pat :=
+        (reqPat c (srtOf c gFn.result) (gCl1.ens.map (Term.kore c (canonVars c gCl1.vars))))), []⟩ : Kore.Axiom)⟩).pat :=
   AtT.sat_clauseEqPre hypModel gFn_all (clause_eqnFactsPre hypModel gFn_all gCl1_mem rfl (preOK_c _ gFn_mem _ gCl1_mem))
     (preDec_c _ gFn_mem _ gCl1_mem)
     fun σ ws hws happ => eval_of_decides hypModel gFn_all (fnSolves _) gCl1_mem rfl hws ⟨happ, fun cl' hcl' _ hlt => by
@@ -835,7 +835,7 @@ theorem sat_gCl2 (T : GroundTerm → GroundTerm → Prop) :
       (.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf ([gCl1].map fun cl' => exclusion c gFn cl' (canonClausePres cl'))),
         withPre c (canonVars c gCl2.vars) gCl2 (clausePrem c gFn gCl2)])
       (fnConcl c gFn (Term.kore c (canonVars c gCl2.vars) gCl2.rhs)
-        (reqPat (srtOf c gFn.result) (gCl2.ens.map (Term.kore c (canonVars c gCl2.vars))))), []⟩ : Kore.Axiom)⟩).pat :=
+        (reqPat c (srtOf c gFn.result) (gCl2.ens.map (Term.kore c (canonVars c gCl2.vars))))), []⟩ : Kore.Axiom)⟩).pat :=
   AtT.sat_competingEqPre hypModel gFn_all (clause_eqnFactsPre hypModel gFn_all gCl2_mem rfl (preOK_c _ gFn_mem _ gCl2_mem))
     (preDec_c _ gFn_mem _ gCl2_mem)
     (fun cl' hcl' => by

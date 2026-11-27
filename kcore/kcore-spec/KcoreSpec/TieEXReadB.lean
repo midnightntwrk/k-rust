@@ -329,14 +329,14 @@ structure ExFacts (I : Interpretation KoreAML.Sym M) (c : Semantics) (tbl : VarT
     (body.interpret I (updX e xB y) a ∧ ensT.interpret I e a ↔
       ∃ x ∈ xsOf b, (altPC c tbl vs x).interpret I e a ∧ altGC CG x e)
   hxr : tbl.ev (evarKey (binderB c vs).kore) ≠ tbl.ev (sortVarKey Rv)
-  hinB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf boolP).interpret I e y → ∀ x ∈ bs, ∀ a,
+  hinB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf (regBoolP c)).interpret I e y → ∀ x ∈ bs, ∀ a,
     (altPC c tbl (vs ++ [binderB c vs]) x).interpret I (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) a →
       Inh I σ a
-  hcondB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf boolP).interpret I e y → ∀ x ∈ bs,
+  hcondB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf (regBoolP c)).interpret I e y → ∀ x ∈ bs,
     ∀ p ∈ x.2, ((tr ⟨tbl, []⟩ (Cond.kore c (vs ++ [binderB c vs]) R p)).interpret I
         (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) m ↔
       CGB p (updX e (tbl.ev (evarKey (binderB c vs).kore)) y))
-  hbodyB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf boolP).interpret I e y → ∀ a, Inh I σ a →
+  hbodyB : ∀ e m, At I ws (tbl.ev (sortVarKey Rv)) e m → ∀ y, (inhOf (regBoolP c)).interpret I e y → ∀ a, Inh I σ a →
     (body.interpret I (updX e xB y) a ∧ ensT.interpret I e a ↔
       ∃ x ∈ bs, (altPC c tbl (vs ++ [binderB c vs]) x).interpret I
           (updX e (tbl.ev (evarKey (binderB c vs).kore)) y) a ∧
@@ -349,7 +349,7 @@ theorem ExFacts.readings {c : Semantics} (F : HoldsShape.NodeFacts c I) {tbl : V
     (X : ExFacts I c tbl vs ws σ xsOf bs body ensT xB CG CGB) (hcl : I ⊧ᴵ boolClosed c) {s : Srt} {prem : P}
     (hr : sortGuard (tbl.ev (sortVarKey Rv)) ∈ ws)
     (hσ : ∀ (e : Valuation M) a, (trSort tbl (srtOf c s)).interpret I e a ↔ a = σ) (hσS : IsSort I σ) :
-    Readings I ws (tbl.ev (sortVarKey Rv)) σ prem (sAnd (sExists xB boolP body) ensT)
+    Readings I ws (tbl.ev (sortVarKey Rv)) σ prem (sAnd (sExists xB (regBoolP c) body) ensT)
       (xsOf true ++ xsOf false) (altPC c tbl vs) (altGC CG)
       (clauseQC c tbl vs s prem) (lastBQC c tbl vs s prem bs) :=
   readings_exB F hcl hr hσ hσS X.hin X.hcond X.hbody X.hxr X.hinB X.hcondB X.hbodyB
@@ -366,7 +366,7 @@ theorem binder_core {N : Parse.Names} {c : Semantics} (F : HoldsShape.NodeFacts 
     (hσ : ∀ (e : Valuation M) a, (trSort tbl (srtOf c s)).interpret I e a ↔ a = σ)
     (hTab : tablesB c tbl tblT vars vsF Bv = true) (hBody : bodyB N c tbl tblT vars vsF Bv s bodyK j = true)
     {e : Valuation M} {m : M} (hat : At I ws (tbl.ev (sortVarKey Rv)) e m) {y : M}
-    (hy : (inhOf boolP).interpret I e y) :
+    (hy : (inhOf (regBoolP c)).interpret I e y) :
     (∀ a, (tr ⟨tblT, []⟩ bodyK).interpret I (updX e (tblT.ev (evarKey Bv.kore)) y) a ↔
       (altPC c tbl (vsBof c vars) j).interpret I (updX e (tblT.ev (evarKey Bv.kore)) y) a ∧
         ∀ z ∈ condPats c tbl (vsBof c vars) j.2, ∀ m', Inh I (e.evalEvar (tbl.ev (sortVarKey Rv))) m' →
@@ -455,7 +455,7 @@ theorem exFacts_of_exB {N : Parse.Names} {c : Semantics} (F : HoldsShape.NodeFac
   simp only [exReadB, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨hTab, hBody⟩, hEns⟩, hIT⟩, hIF⟩ := h
   have core := fun {e : Valuation M} {m : M} (hat : At I ws (tbl.ev (sortVarKey Rv)) e m) {y : M}
-      (hy : (inhOf boolP).interpret I e y) =>
+      (hy : (inhOf (regBoolP c)).interpret I e y) =>
     binder_core F hTS hsy hso (s := s) (bodyK := bodyK) (j := j) hvars hg hr hσ hTab hBody hat hy
   have hTab' := hTab
   simp only [tablesB, Bool.and_eq_true, decide_eq_true_eq] at hTab'
@@ -475,7 +475,7 @@ theorem exFacts_of_exB {N : Parse.Names} {c : Semantics} (F : HoldsShape.NodeFac
     · exact hIF
     · exact hIT
   have hlit : ∀ (e : Valuation M) (b : Bool) (y : M), (den c (bool b)).interpret I e y →
-      (inhOf boolP).interpret I e y ∧ ∀ (φ : P) (e' : Valuation M) (m : M),
+      (inhOf (regBoolP c)).interpret I e y ∧ ∀ (φ : P) (e' : Valuation M) (m : M),
         (φ.substEvar (tblT.ev (evarKey Bv.kore)) (den c (bool b))).interpret I e' m ↔
           φ.interpret I (updX e' (tblT.ev (evarKey Bv.kore)) y) m := by
     intro e b y hy

@@ -68,7 +68,7 @@ theorem ruleGuard_of_stepBy_held {H : Sym → Bool} (h : c.coreOK = true)
   let C := srtOf c topCellSort
   let vs := canonVars c r.vars
   let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies c r' (canonRulePres r')
-  let left : List Kore.Pattern := [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))] ++
+  let left : List Kore.Pattern := [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))] ++
     Cond.conj c vs C r.pre
   have hcomp : ∀ r' ∈ c.rules, r'.prio < r.prio → applies c r' (canonRulePres r') ∈ comps := fun r' hr' hlt =>
     List.mem_map.mpr ⟨r', List.mem_filter.mpr ⟨hr', by simpa using hlt⟩, rfl⟩
@@ -81,7 +81,7 @@ theorem ruleGuard_of_stepBy_held {H : Sym → Bool} (h : c.coreOK = true)
       (∀ k ∈ KoreAML.varsOf (Cond.kore c vs C r.pre), k ∈ KoreAML.varsOf (.and C ps)) := by
     intro ps hsub h3
     have h1 : Term.kore c vs r.lhs ∈ ps := hsub _ (by simp [left])
-    have h2 : reqPat C (r.req.map (Term.kore c vs)) ∈ ps := hsub _ (by simp [left])
+    have h2 : reqPat c C (r.req.map (Term.kore c vs)) ∈ ps := hsub _ (by simp [left])
     have hP : ∀ φ ∈ Cond.conj c vs C r.pre, φ ∈ ps := fun φ hφ => hsub _ (List.mem_append_right _ hφ)
     refine ⟨fun i hi => ?_, fun k hk => Model.varsOf_condConj hP hk⟩
     rcases hocc i hi with hL | ⟨t, ht, hit⟩ | hPr | hR | ⟨t, ht, hit⟩ | hPo
@@ -136,7 +136,7 @@ theorem ruleGuard_of_stepBy_held {H : Sym → Bool} (h : c.coreOK = true)
   have hval : ∀ i < r.vars.length, e'.evalEvar (tbl.ev (canonKey c r.vars i)) =
       elemOf c I ((σ.lookup i).getD default) := fun i hi => by rw [← hev]; exact overV_at hkeys hi
   have hag : Agrees c I tbl vs σ e' := by rw [← hev]; exact overV_agrees hIΓ hkeys hσ
-  have htake : (left ++ ext).take 2 = [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))] := by
+  have htake : (left ++ ext).take 2 = [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))] := by
     simp [left]
   have hdrop : (left ++ ext).drop 2 = Cond.conj c vs C r.pre ++ ext := by
     simp [left]

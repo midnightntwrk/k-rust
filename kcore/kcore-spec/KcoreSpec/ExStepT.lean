@@ -83,7 +83,7 @@ theorem freeOf_prio_T (hrules : ∀ r' ∈ c.rules, c.ruleSorted r' = true ∧ c
     obtain ⟨i, hi, rfl⟩ := freeOf_kore c _ r.lhs hk
     exact ⟨i, varOccs_lt r.lhs hlhs i hi, fun hx => (hexs i hx).2.1 hi, rfl⟩
   have hQ : ∀ {k : KoreAML.VarKey},
-      k ∈ KoreAML.freeOf [] (reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))) →
+      k ∈ KoreAML.freeOf [] (reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))) →
       ∃ i < r.vars.length, i ∉ r.exs ∧ k = canonKey c r.vars i := fun hk => by
     cases hq : r.req with
     | none => rw [hq] at hk; simp only [Option.map_none, reqPat] at hk; rw [KoreAML.freeOf] at hk; cases hk

@@ -6,7 +6,7 @@ open KCore KoreAML RhsEntail
 
 private def S := srt "S"
 private def arg := ev "v" S
-private def args := KCore.premise ["S"] none [arg]
+private def args := KoreAML.premise ["S"] [arg]
 private def alt (f : String) := ap f [arg]
 private def eqn (pre rhs post : Kore.Pattern) :=
   equationAx "h" ["S"] "S" pre rhs post []

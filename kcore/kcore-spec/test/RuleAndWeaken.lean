@@ -669,7 +669,7 @@ theorem prioRuleK_and_weaken [Inhabited M] (hD : DefOK I) (hc : I ⊧ᴵ ceilDef
     (hSB : ∀ a, (trSort cx.vars (srt "Bool")).interpret I e a ↔ a = σB)
     (hσC : IsSort I σC) (hσB : IsSort I σB)
     (hl : ∀ b, (tr cx (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e b →
-      (tr cx (reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e b →
+      (tr cx (reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e b →
       (tr cx l).interpret I e b)
     (hrhs : Term.kore c (canonVars c r.vars) r.rhs = (Parse.hoist rt).1)
     (hin : ∀ b, (tr cx rt).interpret I e b → Inh I σC b)

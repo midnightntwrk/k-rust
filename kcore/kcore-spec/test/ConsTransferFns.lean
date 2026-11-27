@@ -48,7 +48,7 @@ example {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I :
 /-- A competitor's exclusion binds its variables under the equation's own names: the pattern of a
 clause's equation is of the class whatever the clauses before it are, and whether or not the clause
 binds variables by `\exists` on its right side. -/
-example {c : Semantics} {S : String → Prop} (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Clause}
+example {c : Semantics} {S : String → Prop} (hB : S ("Sort" ++ c.sortName Srt.bool)) {f : Fn} {cl : Clause}
     (ha : ∀ s ∈ f.result :: f.args, S ("Sort" ++ c.sortName s))
     (hv : ∀ cl' ∈ f.clauses, ∀ s ∈ cl'.vars, S ("Sort" ++ c.sortName s))
     (hpre : ∀ cl' ∈ f.clauses, cl'.pre = .top) (hcl : cl ∈ f.clauses) :

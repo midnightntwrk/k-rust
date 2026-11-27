@@ -49,7 +49,7 @@ def applies₀ (c : Semantics) (r : Rule) (rp : RulePres) : Kore.Pattern :=
   let C := srtOf c topCellSort
   let vs := KoreAML.varList (r.vars.map c.sortName) rp.names
   KoreAML.existsAll C (vs.map KoreAML.Var.kore)
-    (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))])
+    (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))])
 
 
 open Faithful
@@ -59,33 +59,33 @@ def prioRuleK₀ (c : Semantics) (r : Rule) : Kore.Pattern :=
   let C := srtOf c topCellSort
   let vs := canonVars c r.vars
   let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies₀ c r' (canonRulePres r')
-  let right : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))]
+  let right : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))]
   let rightDef : Kore.Pattern := .ceil C C right
   if comps.isEmpty then
-    .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)), rightDef]) right
-  else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+    .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)), rightDef]) right
+  else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
       .not C (anyOfC C comps), rightDef]) right
 
 def exclusion₀ (c : Semantics) (f : Fn) (cl : Clause) (cp : ClausePres) : Kore.Pattern :=
   let ren := varList (cl.vars.map c.sortName) cp.exclNames
   existsAll R (ren.map KoreAML.Var.kore)
-    (premise (f.args.map c.sortName) (cl.req.map (Term.kore c ren)) (Term.koreList c ren cl.pats))
+    (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c ren)) (Term.koreList c ren cl.pats))
 
 /-- A clause with no competitor: `⌈req = true⌉ ∧ X̄ ∈ p̄ → f(X̄) = rhs ∧ ens`, the equation
 `clauseAx` writes; `ens` is `⌈E = true⌉` for an `ensures` E, `⊤` without one. -/
 def clauseEquation₀ (c : Semantics) (f : Fn) (cl : Clause) : Kore.Sentence :=
   let vs := canonVars c cl.vars
-  eqnSentence c f (premise (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats))
-    (Term.kore c vs cl.rhs) (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c vs)))
+  eqnSentence c f (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats))
+    (Term.kore c vs cl.rhs) (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c vs)))
 
 /-- A clause under the negation of the clauses `others`: it applies where none of them does, its
 own `requires` holds and its patterns match. Its right side is `rhs ∧ ens`, as `clauseEquation₀`'s. -/
 def competingEquation₀ (c : Semantics) (f : Fn) (others : List Clause) (cl : Clause) : Kore.Sentence :=
   let vs := canonVars c cl.vars
   eqnSentence c f
-    (competingPremise (f.args.map c.sortName) (others.map fun cl' => exclusion₀ c f cl' (canonClausePres cl'))
+    (competingPremise c (f.args.map c.sortName) (others.map fun cl' => exclusion₀ c f cl' (canonClausePres cl'))
       (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats))
-    (Term.kore c vs cl.rhs) (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c vs)))
+    (Term.kore c vs cl.rhs) (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c vs)))
 
 /-- The clauses of f of a smaller priority than cl's: those that apply before it. -/
 def lowerClauses₀ (f : Fn) (cl : Clause) : List Clause := f.clauses.filter (·.prio < cl.prio)

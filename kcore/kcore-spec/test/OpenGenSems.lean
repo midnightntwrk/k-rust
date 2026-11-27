@@ -209,7 +209,7 @@ def textCheck : IO Unit := do
         | .implies _ p (.equals _ _ (.app h _ _) r) => if h.ident.name == c.symName sameS then some (p, r) else none
         | _ => none
       | _ => none
-    IO.println s!"same's equation: {eqs.map fun (p, r) => (p == KCore.premise [c.sortName exp, c.sortName exp] none (Term.koreList c vc clSame.pats), r == Kore.Pattern.and (KoreAML.srt "Bool") [Term.kore c vc clSame.rhs, .top (KoreAML.srt "Bool")])}"
+    IO.println s!"same's equation: {eqs.map fun (p, r) => (p == KCore.premise c [c.sortName exp, c.sortName exp] none (Term.koreList c vc clSame.pats), r == Kore.Pattern.and (KoreAML.srt "Bool") [Term.kore c vc clSame.rhs, .top (KoreAML.srt "Bool")])}"
 
 /--
 info: parse: read; open generators [(Lbland, ([Exp, Exp], Exp))]; coreOK true; uninduced 0

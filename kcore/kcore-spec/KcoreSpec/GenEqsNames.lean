@@ -514,13 +514,10 @@ theorem getD_mem_of_ne {l : List String} {i : Nat} {n : String} (h : l.getD i ""
     exact List.mem_of_getElem? hg
 
 theorem symName_ne_of_unnumbered (c : Semantics) {n : String}
-    (hn : (regSymNames ++ c.symNames).contains n = false) (he : n ≠ "") (f : Sym) : c.symName f ≠ n := by
+    (hn : (Faithful.allSymNames c).contains n = false) (he : n ≠ "") (f : Sym) : c.symName f ≠ n := by
   intro h
-  have hm : n ∈ regSymNames ++ c.symNames := by
-    unfold Semantics.symName at h
-    split at h
-    · exact List.mem_append_left _ (getD_mem_of_ne h he)
-    · exact List.mem_append_right _ (getD_mem_of_ne h he)
+  rw [Faithful.symName_eq_getD] at h
+  have hm := getD_mem_of_ne h he
   rw [List.contains_iff_mem.mpr hm] at hn
   cases hn
 
@@ -529,12 +526,10 @@ registry's names decode as no instance (`regSym_noInst_irs`), nor does the empty
 that is not numbered. -/
 theorem instHeadFree_spec {c : Semantics} {n : String} (h : c.instHeadFree n = true) (f : Sym) {hd : String}
     {xs : List String} (hi : instDecode? (c.symName f) = some (hd, xs)) : hd ≠ n := by
-  unfold Semantics.symName at hi
-  split at hi
-  · rename_i hf
-    rw [Faithful.regSym_noInst_irs hf] at hi
+  by_cases hf : f < nRegSyms
+  · rw [Faithful.noInst_reg_irs hf (Faithful.regSym_noInst_irs hf)] at hi
     cases hi
-  · rw [List.getD_eq_getElem?_getD] at hi
+  · rw [Semantics.symName, if_neg hf, List.getD_eq_getElem?_getD] at hi
     cases hg : c.symNames[f - nRegSyms]? with
     | none =>
       have h0 : instDecode? "" = none := by decide
@@ -549,7 +544,7 @@ theorem instHeadFree_spec {c : Semantics} {n : String} (h : c.instHeadFree n = t
 /-- **A name no symbol bears resolves to no constant** (`spareSymB`): it is not `inj`'s, and no
 symbol of `kernelSyms` has it. -/
 theorem spareSymB_of_unnumbered (c : Semantics) {n : String}
-    (hn : (regSymNames ++ c.symNames).contains n = false) (he : n ≠ "") (hi : n ≠ "inj") :
+    (hn : (Faithful.allSymNames c).contains n = false) (he : n ≠ "") (hi : n ≠ "inj") :
     spareSymB c n = true := by
   have hres : resolve c n [] = none := by
     rw [resolve_nil, Option.map_eq_none_iff, List.find?_eq_none]
@@ -564,8 +559,8 @@ semantics' own (the conditions `Account.genEqClassOK` checks of it) meets `spare
 `hsym` of `model_with_eqns_choice` and `model_with_eqns_step`. -/
 theorem spareSymB_of_argProj (c : Semantics) {n : String}
     (hp : (KoreAML.Parse.dropPrefix? "Lblproject'Coln" n).isSome = true)
-    (hr : regSymNames.contains n = false) (hs : c.symNames.contains n = false) : spareSymB c n = true := by
-  refine spareSymB_of_unnumbered c (by rw [List.contains_append, hr, hs]; rfl) ?_ ?_
+    (hr : (regSymNames.map (registrySpelling c.symNames)).contains n = false) (hs : c.symNames.contains n = false) : spareSymB c n = true := by
+  refine spareSymB_of_unnumbered c (by rw [Faithful.allSymNames, List.contains_append, hr, hs]; rfl) ?_ ?_
   · rintro rfl; revert hp; decide
   · rintro rfl; revert hp; decide
 

@@ -1183,7 +1183,7 @@ noncomputable def gShape (d : Semantics) : List P :=
      (sAnd (altPC d tblG (Faithful.canonVars d [Srt.bool]) (xLit false)) (sTop BoolP)),
    eqnPat ws rG (lastBQC d tblG (Faithful.canonVars d [Srt.bool]) Srt.bool prem [jB]) BoolP Ff
      (sAnd (altPC d tblG (Faithful.canonVars d [Srt.bool]) (xLit true))
-       (tr ⟨tblG, []⟩ (reqPat (srtOf d Srt.bool)
+       (tr ⟨tblG, []⟩ (reqPat d (srtOf d Srt.bool)
          (some (Term.kore d (Faithful.canonVars d [Srt.bool]) (Parse.boolT false))))))]
 
 theorem gamma_shape_fun : (fun Hk : HookParams => gShape (c.withHooks Hk)) = fun _ => spItems := by kernel_rfl
@@ -1201,7 +1201,7 @@ theorem facts (H : HookParams) (F : HoldsShape.NodeFacts (cH H) I) (hTS : Faithf
   obtain ⟨hvars, hg, hr, hBP, hal, hal'⟩ := lit_facts
   have hσ : ∀ (e : Valuation M) a, (trSort tblG (srtOf (cH H) Srt.bool)).interpret I e a ↔ a = β := fun e a => by
     have h := hβd e a
-    rw [srtOf, Faithful.sortName_bool, Faithful.trSort_srt]
+    rw [srtOf, Faithful.sortName_bool (c := cH H) (by decide +kernel : "Bool" ∉ c.sortNames), Faithful.trSort_srt]
     exact h
   have hd : ∀ (e : Valuation M) a, BoolP.interpret I e a ↔ a = β := fun e a => by rw [hBP]; exact hβd e a
   exact ⟨β, ⟨hd, hβ, by rw [hBP]; rfl⟩, hσ,

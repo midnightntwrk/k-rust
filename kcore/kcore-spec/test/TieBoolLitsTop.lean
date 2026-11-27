@@ -138,7 +138,7 @@ theorem value_of {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (H 
   unfold valueItem
   rw [interp_sExists]
   refine ⟨a, ?_, ?_⟩
-  · rw [interp_member hD, sortName_bool, interp_inhOf_of (S := sortP "Bool") (σ := σB) (fun x => hB x)]
+  · rw [interp_member hD, sortName_bool (c := cH H) (by decide +kernel : "Bool" ∉ c.sortNames), interp_inhOf_of (S := sortP "Bool") (σ := σB) (fun x => hB x)]
     simp only [Function.update_same]
     exact ha
   · rw [interp_equal hD]
