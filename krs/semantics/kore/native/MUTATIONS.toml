@@ -111,9 +111,12 @@
 #     unit law"; KERR)
 #   defaults: where the registry decides an open point kore.k reads, kore.k computes the decided
 #     default in every run: total{}() on a symbol without function{}() states at least one value at
-#     every argument (kk:t464-total-attribute-alone, total-attribute-meaning, at-least-one), and
+#     every argument (kk:t464-total-attribute-alone, total-attribute-meaning, at-least-one),
 #     injective{}() states the symbol's one value and no injectivity
-#     (kk:t493-injective-attribute-alone, injective-attribute-meaning, unique-output) (kore.k
+#     (kk:t493-injective-attribute-alone, injective-attribute-meaning, unique-output), and
+#     constructor{}() states that its symbol is injective and builds no element in common with
+#     another symbol of its sort that carries it, whatever sentences stand
+#     (kk:t396-ctor-attribute-alone, constructor-attribute-meaning, constructors-for-sort) (kore.k
 #     section 3, "the decided defaults"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27)
 
 # --- validity ------------------------------------------------------------------------------
@@ -872,3 +875,22 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axio
   file = "kore.k"
   find = '''rule injectiveOneWay(_, _:KoreSymbolId) => false'''
   replace = '''rule injectiveOneWay(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+
+[[mutation]]
+id = "t396-stated-laws-only-taken"
+expect = "survive"
+misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is taken: constructor{}() states the injectivity of its symbol and its distinctness from the sort's other symbols that carry it only where no sentence equates the symbol's terms with others of its sort; at a symbol whose declaration gives the unit law (unitOf's unitLaw(E), kk:t100-ctor-unit [ruling.kore] (2)) it states neither (against the registry's decided default constructors-for-sort, parameter constructor-attribute-meaning: both facts at every symbol that carries the attribute, whatever sentences stand). The edit keys on the unit law alone; a written sentence that is no claim and equates constructor terms, which under the reading also withholds the facts of the pairs it speaks of, is not modelled. Marked to survive, an argument and no equivalence of answers: the two part only at a symbol whose terms a sentence equates, and there the default leaves the text no model (t396 [ruling.kore] (4) where the unit's e carries constructor{}(); reason (7) at a written sentence), or, at a unit law whose e carries no constructor{}(), only models where the sort has one element (t396 [ruling.kore] (4): e() then denotes every element, so the law puts c(x, u) inside x and inside u, while reason (5) gives it a value at every x and u), where no two terms that have values are apart. So every text on which the mutant changes kore.k's answer ends in no model under the default, an end kore.k computes under neither (whether the theory has a model is not decided at a fact, kore.k section 3's head); no control can state an end there that kore.k gives, and none kills it. native/controls/c124-kdefaults-t396-ctor-facts pins the default at symbols without unit{}(), where the readings agree"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t396-one-way]: ctorOneWay(_, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId"))'''
+  replace = '''rule [t396-one-way]: ctorOneWay(Sy, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId")) andBool (unitOf(Sy, At, F) ==K noUnit orBool unitOf(Sy, At, F) ==K unitOther orBool unitOf(Sy, At, F) ==K unitUndeclared)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule [t396-apart]: ctorApart(_, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))'''
+  replace = '''
+rule [t396-apart]: ctorApart(Sy, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+       andBool (unitOf(Sy, At, F) ==K noUnit orBool unitOf(Sy, At, F) ==K unitOther orBool unitOf(Sy, At, F) ==K unitUndeclared)
+       andBool (unitOf(Sy, At, G) ==K noUnit orBool unitOf(Sy, At, G) ==K unitOther orBool unitOf(Sy, At, G) ==K unitUndeclared)'''

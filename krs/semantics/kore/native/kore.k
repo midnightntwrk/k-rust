@@ -1206,14 +1206,18 @@ module KORE-NATIVE
   //   apart: that two symbols of a sort build no common element (a left side that does not match
   //     at a head);
   //   one way: that a symbol is injective (a left side that does not match below a head).
-  // A fact holds where the text writes its sentence, in the forms below. Where the step needs a fact
-  // the text does not write:
-  //   - the symbols carry constructor{}() (apart, one way): kk:t396-ctor-attribute-alone's open
-  //     point, openAt(SetItem("kk:t396-ctor-attribute-alone")), a named silence, which the
-  //     answer gives as unsupported("KK-EQ-OPEN-SET-PARTIAL") (outAnswer: a lower bound only);
+  // A fact holds where the text writes its sentence, in the forms below, or where a decided default
+  // states it (section 3, "the decided defaults"): in particular, where the symbols carry
+  // constructor{}() (apart, one way), kk:t396-ctor-attribute-alone's default constructors-for-sort
+  // states the fact (ctorApart, ctorOneWay; before KDEFAULTS, t396's open point). Where the step
+  // needs a fact the text does not write and no default states:
   //   - the symbol carries functional{}() (one value): openAt(SetItem("kk:t397-functional-attribute-alone")),
-  //     the same;
-  //   - neither: under every reading of both entries nothing states the fact (kk:t396 reason (6),
+  //     a named silence, which the answer gives as unsupported("KK-EQ-OPEN-SET-PARTIAL") (outAnswer:
+  //     a lower bound only);
+  //   - otherwise (one value without functional{}(); apart where one of the two symbols carries no
+  //     constructor{}(); one way where the symbol carries none, injective{}() aside, which states
+  //     none under t493's default):
+  //     under every reading of both entries nothing states the fact (kk:t396 reason (6),
   //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and the
   //     answer is unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id. What the
   //     ticket now covers differs by fact (apartWhy, oneWayWhy, oneValueWhy below):
@@ -1769,31 +1773,28 @@ module KORE-NATIVE
   // One value unstated: outside kk:t423-unstated-fact-conditional-end's ruling (its reason (7)).
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool F in Fu andBool notBool injectiveOneValue(At, F) andBool notBool symHas(At, F, #token("functional", "KoreId"))
-  rule apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy requires dpair(F, G) in Di
-  rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
-    requires notBool dpair(F, G) in Di
-             andBool symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+  // Apart: a written sentence, or ctorApart (below: both symbols carry constructor{}(), under
+  // kk:t396-ctor-attribute-alone's default constructors-for-sort). Two rules, one the negation of
+  // the other's guard.
+  rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => noWhy
+    requires dpair(F, G) in Di orBool ctorApart(Sy, At, F, G)
   // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
   // list, which no executor emits before its normal form is ruled, ../SCHEMA.md 2.3).
-  rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool dpair(F, G) in Di
-             andBool notBool (symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId")))
-  // One way: a written sentence, a symbol of no argument, or injectiveOneWay (below: false under
-  // kk:t493-injective-attribute-alone's default unique-output). Only then constructor{}()'s point.
+  rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
+    requires notBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
+  // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: false under
+  // kk:t493-injective-attribute-alone's default unique-output), or ctorOneWay (below: the symbol
+  // carries constructor{}(), under kk:t396-ctor-attribute-alone's default constructors-for-sort).
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => noWhy
-    requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F)
-  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
-    requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool notBool injectiveOneWay(At, F)
-             andBool symHas(At, F, #token("constructor", "KoreId"))
+    requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F)
   // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
   // proposal no entry rules.
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool notBool injectiveOneWay(At, F)
-             andBool notBool symHas(At, F, #token("constructor", "KoreId"))
+    requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F))
 
   // ---- the decided defaults kore.k reads (KDEFAULTS, k-rust-a8's ruling, 2026-11-27)
   //
-  // Two attributes whose meaning is an open point the registry decides: kore.k computes the
+  // Three attributes whose meaning is an open point the registry decides: kore.k computes the
   // decided default, in the strict run too, and each choice is one rule, so that an alternative
   // reading is an edit of that rule in place (MUTATIONS.toml, the "-taken" mutations). A
   // hypothesis naming the default is read (section 14) and fixes nothing more; a hypothesis of an
@@ -1814,6 +1815,30 @@ module KORE-NATIVE
                 | injectiveOneWay(Map, KoreSymbolId)   [function, total, symbol(injectiveOneWay)]
   rule injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))
   rule injectiveOneWay(_, _:KoreSymbolId) => false
+  //
+  // kk:t396-ctor-attribute-alone, parameter constructor-attribute-meaning, default
+  // constructors-for-sort. The reading's statement: constructor{}() "marks the symbol as one of the
+  // constructors for its result sort in matching logic's sense: no confusion with itself and with
+  // the sort's other symbols that carry the attribute, and no junk" (introduction-to-matching-logic.tex:
+  // 1011-1027). No confusion with itself is the one-way fact of this section's head: a symbol that
+  // carries the attribute is one way (ctorOneWay, rule t396-one-way). No confusion of two such
+  // symbols is the apart fact (ctorApart, rule t396-apart): apartWhy asks it only of two different
+  // symbols heading a left side and a term at one place of a match, which are of one sort, and t396
+  // states it within one result sort only (its reason (6)). Both hold at every symbol that carries
+  // the attribute, whatever sentences stand, one carrying unit{}() among them: there the unit law
+  // (kk:t100-ctor-unit [ruling.kore] (2)) and the default leave no model, or only one where the
+  // sort has one element (t396 [ruling.kore] (4)), and whether the theory has a model is not decided
+  // here (the head of this section). No junk is read by no rule (an uncovered application stays
+  // kk:t13-fn-no-equation's point). The facts were openAt(t396) before KDEFAULTS.
+  // The alternatives: stated-laws-only (mutation t396-stated-laws-only-taken: neither fact at a
+  // symbol whose terms the unit law, unitOf's unitLaw(E), equates with others of its sort) states
+  // them elsewhere; no-confusion states what the default states but no junk, which no rule here
+  // reads, so it changes no rule and has no mutation.
+  syntax Bool ::= ctorOneWay(Map, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // symbols, attributes
+                | ctorApart(Map, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApart)]
+  rule [t396-one-way]: ctorOneWay(_, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId"))
+  rule [t396-apart]: ctorApart(_, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
   //
   // kk:t464-total-attribute-alone, parameter total-attribute-meaning, default at-least-one. The
   // reading's statement: total{}() on a symbol that carries no function{}() "states that every
@@ -1846,8 +1871,8 @@ module KORE-NATIVE
   // is no application applies none, and its Why is noWhy. These replace oneWayAll and valuesWhy
   // over symsOf's Set of those symbols (kore.k before KK-POSTL6), which chose an element of the Set
   // and took the worse of its Why and the rest's. The Whys folded here are only oneWayWhy's (noWhy,
-  // why(openAt(SetItem(ctorAlone()))), why(unsupported(ticketUnstated())), ranks 0, 1, 3) or only
-  // oneValueWhy's (noWhy, why(openAt(SetItem(functionalAlone()))), why(unsupported(ticketUnstated())),
+  // why(unsupported(ticketUnstated())), ranks 0, 3; why(openAt(SetItem(ctorAlone()))), rank 1, before
+  // KDEFAULTS decided t396) or only oneValueWhy's (noWhy, why(openAt(SetItem(functionalAlone()))), why(unsupported(ticketUnstated())),
   // ranks 0, 1, 3). worse is commutative on every Why since KK-EQ-SILENT, and on these, where every
   // rank holds one Why, it is the maximum by rank, associative and idempotent, with noWhy its unit
   // (it was so on these before too, when it kept its first argument on a tie of rank). So the old
@@ -3191,6 +3216,7 @@ module KORE-NATIVE
   // default fixes them (section 14), so a second reading of the point is a clash.
                  | "pTotalAttr"      [symbol(pTotalAttr)]
                  | "pInjectiveAttr"  [symbol(pInjectiveAttr)]
+                 | "pCtorAttr"       [symbol(pCtorAttr)]
   syntax Map ::= withParam(Map, Param, KItem) [function, total, symbol(withParam)]
   rule withParam(Sg, pNum(I, Id), R) => Sg[pNum(I, Id) <- R][pAnyNum <- I]
   rule withParam(Sg, Pm, R) => Sg[Pm <- R] [owise]
@@ -3200,6 +3226,7 @@ module KORE-NATIVE
   rule entryOf(pBlocks) => appliedBlocks()
   rule entryOf(pTotalAttr) => "kk:t464-total-attribute-alone"
   rule entryOf(pInjectiveAttr) => "kk:t493-injective-attribute-alone"
+  rule entryOf(pCtorAttr) => ctorAlone()
 
   syntax KItem ::= withReading(KItem, Param, KItem) [function, symbol(withReading)]
   rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, withParam(Sg, Pm, R), P)
@@ -4792,9 +4819,9 @@ module KORE-NATIVE
   // the readings start empty, as before $READINGS, and every answer is the one the strict run gives.
   // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
   // gives under the readings it is handed. The exception is KDEFAULTS (k-rust-a8's ruling,
-  // 2026-11-27): at kk:t464-total-attribute-alone and kk:t493-injective-attribute-alone kore.k
-  // computes the registry's decided default in every run (section 3), and reads only the default's
-  // hypothesis.
+  // 2026-11-27): at kk:t464-total-attribute-alone, kk:t493-injective-attribute-alone and
+  // kk:t396-ctor-attribute-alone kore.k computes the registry's decided default in every run
+  // (section 3), and reads only the default's hypothesis.
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
   // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
   // with these by whole-value String equality; nothing reads inside it.
@@ -4817,15 +4844,19 @@ module KORE-NATIVE
   rule hypRhsNoBlock()    => "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
   // KDEFAULTS (k-rust-a8's ruling, 2026-11-27): the decided defaults kore.k computes (section 3),
   // each read as a hypothesis that assumes what the strict run already computes. It fixes its
-  // point's parameter (pTotalAttr, pInjectiveAttr), which no fork reads. The alternatives
-  // (states-nothing; attribute-only, injectivity-axiom) are no hypotheses read here.
+  // point's parameter (pTotalAttr, pInjectiveAttr, pCtorAttr), which no fork reads. The
+  // alternatives (states-nothing; attribute-only, injectivity-axiom; stated-laws-only,
+  // no-confusion) are no hypotheses read here.
   syntax String ::= hypTotalAtLeastOne()  [function, total, symbol(hypTotalAtLeastOne)]
                   | hypInjUniqueOutput()  [function, total, symbol(hypInjUniqueOutput)]
+                  | hypCtorsForSort()     [function, total, symbol(hypCtorsForSort)]
   rule hypTotalAtLeastOne() => "kk:t464-total-attribute-alone#at-least-one"
   rule hypInjUniqueOutput() => "kk:t493-injective-attribute-alone#unique-output"
+  rule hypCtorsForSort()    => "kk:t396-ctor-attribute-alone#constructors-for-sort"
   syntax Bool ::= hypRead(String) [function, total, symbol(hypRead)]
   rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock()
                      orBool T ==String hypTotalAtLeastOne() orBool T ==String hypInjUniqueOutput()
+                     orBool T ==String hypCtorsForSort()
   // The parameter a hypothesis read fixes, and its reading.
   syntax Param ::= hypParam(String) [function, symbol(hypParam)]
   syntax KItem ::= hypReading(String) [function, symbol(hypReading)]
@@ -4837,6 +4868,8 @@ module KORE-NATIVE
   rule hypParam(T) => pInjectiveAttr requires T ==String hypInjUniqueOutput()
   rule hypReading(T) => T requires T ==String hypTotalAtLeastOne()
   rule hypReading(T) => T requires T ==String hypInjUniqueOutput()
+  rule hypParam(T) => pCtorAttr requires T ==String hypCtorsForSort()
+  rule hypReading(T) => T requires T ==String hypCtorsForSort()
 
   // The check, before the text is read: rdPass, or the ticket that refuses the input. An unread
   // hypothesis is told first, so that a clash is only looked for among readings read; either is
