@@ -659,6 +659,27 @@ pub const PARAMETERS: &[Parameter] = &[
         readings: &["rest", "neg-nan"],
         choice: Choice::Default("rest"),
     },
+    Parameter {
+        name: "float-zero-result-sign",
+        entry: "kk:t143-float-special-operands",
+        point: Some("zero-result-sign"),
+        readings: &["rest", "signed-limits", "nan-and-negative-zero"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-zero-divisor",
+        entry: "kk:t143-float-special-operands",
+        point: Some("zero-divisor"),
+        readings: &["rest", "signed-limits", "nan-and-negative-zero"],
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-floor-infinity",
+        entry: "kk:t143-float-special-operands",
+        point: Some("floor-infinity"),
+        readings: &["rest", "signed-limits", "nan-and-negative-zero"],
+        choice: Choice::Default("rest"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
