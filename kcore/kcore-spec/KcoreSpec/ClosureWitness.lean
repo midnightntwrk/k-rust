@@ -91,4 +91,79 @@ def cutDisjunctLe (k : Kore.Definition) (ee : List (EVar × EVar)) (p q : P) : B
     d.valid k && OwiseEntail.branchLe ee p (bindAll d.binders d.written) &&
       OwiseEntail.branchLe [] (bindAll d.binders d.expanded) q
 
+section
+variable {M : Type} {I : Interpretation KoreAML.Sym M}
+
+private theorem contextFresh_sound (x : EVar) : ∀ c, contextFresh x c = true → c.Fresh I x
+  | .hole, _ => trivial
+  | .fn c p, h => by
+    simp only [contextFresh, Bool.and_eq_true, Bool.not_eq_true'] at h
+    exact ⟨contextFresh_sound x c h.2, EquationBinders.fresh h.1⟩
+  | .arg p c, h => by
+    simp only [contextFresh, Bool.and_eq_true, Bool.not_eq_true'] at h
+    exact ⟨EquationBinders.fresh h.1, contextFresh_sound x c h.2⟩
+
+private theorem bindAll_mono {p q : P}
+    (sub : ∀ (e : Valuation M) m, p.interpret I e m → q.interpret I e m) :
+    ∀ bs (e : Valuation M) m, (bindAll bs p).interpret I e m → (bindAll bs q).interpret I e m
+  | [], e, m, h => sub e m h
+  | (x,s) :: bs, e, m, h => by
+    change (sExists x s (bindAll bs p)).interpret I e m at h
+    change (sExists x s (bindAll bs q)).interpret I e m
+    obtain ⟨w, hw, hb⟩ := interp_sExists.mp h
+    exact interp_sExists.mpr ⟨w, hw, bindAll_mono sub bs _ m hb⟩
+
+/-- Choose the result that the application context actually used.
+The declaration's arity puts this result in the carrier of the new binder.
+Freshness transports the side conditions and the entire successor membership to that valuation. -/
+private theorem ApplicationCut.expand [Inhabited M] {k : Kore.Definition} (d : ApplicationCut)
+    (hI : I ⊧ᴵP Spec.specFull k) (ok : d.valid k = true) (e : Valuation M) (m : M)
+    (hw : d.written.interpret I e m) : d.expanded.interpret I e m := by
+  simp only [ApplicationCut.valid, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_true, beq_iff_eq] at ok
+  obtain ⟨⟨⟨⟨⟨⟨⟨hf, hop⟩, hreq⟩, hside⟩, hsucc⟩, hrange⟩, hcell⟩, sd, hsd, har⟩ := ok
+  have hD := RhsEntail.definedLaw hI
+  have ar := RhsEntail.signatureLaw hI (arity_mem_sig hsd)
+  rw [har] at ar
+  obtain ⟨σ, hσ, hS, _⟩ := RhsEntail.carrier hI hrange
+  obtain ⟨τ, hτ, hT, _⟩ := RhsEntail.carrier hI hcell
+  simp only [ApplicationCut.written, interpret_conj] at hw
+  obtain ⟨⟨⟨⟨hterm, req⟩, side⟩, succ⟩, hg, ht⟩ := hw
+  obtain ⟨w, operand, term⟩ := (cut_sem d.witness d.operand d.ctx
+    (contextFresh_sound _ _ hf) e m).mp hterm
+  have inRange : (inhOf (named d.range)).interpret I e w := by
+    apply (interp_included hD).mp (ar e m) w
+    obtain ⟨a, b, ha, hb, hab⟩ := interp_app.mp operand
+    refine interp_app.mpr ⟨a, b, ha, ?_, hab⟩
+    rw [interp_evar.mp hb]
+    exact (interp_member hD).mp hg
+  have hwσ : Inh I σ w := (interp_inhOf_of (S := named d.range) hS).mp inRange
+  have hmτ : Inh I τ m := (interp_inhOf_of (S := named d.cell) hT).mp
+    ((interp_sTop (s := named d.cell) hD (by rfl) m).mp ht)
+  let e' := EquationBinders.bindVal e d.witness w
+  have val : ∀ a, (Pattern.evar d.witness : P).interpret I e' a ↔ a = w := by
+    intro a
+    simp only [interp_evar, e', EquationBinders.bindVal, Function.update_same]
+  have mem : (sIn (named d.range) (named d.cell) (.evar d.witness) d.operand).interpret I e' m := by
+    apply (interp_sIn (e := e') (S := named d.range) (S' := named d.cell)
+      (φ := .evar d.witness) (ψ := d.operand) hD (RhsEntail.ceilLaw hI) hS hT hσ hτ
+      (fun a ha => (val a).mp ha ▸ hwσ) m).mpr
+    exact ⟨⟨w, (val w).mpr rfl, (EquationBinders.fresh hop e w w).mpr operand⟩, hmτ⟩
+  unfold ApplicationCut.expanded
+  apply (EquationBinders.existsAt (s := d.range) hD).mpr
+  refine ⟨w, inRange, ?_⟩
+  simp only [interpret_conj]
+  exact ⟨⟨term, (EquationBinders.fresh hreq e w m).mpr req, mem,
+    (EquationBinders.fresh hside e w m).mpr side⟩, (EquationBinders.fresh hsucc e w m).mpr succ⟩
+
+/-- Pointwise inclusion of disjuncts under the given correspondence of successor variables. -/
+theorem cutDisjunctLe_sound [Inhabited M] {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k)
+    {ee : List (EVar × EVar)} {p q : P} (h : cutDisjunctLe k ee p q = true)
+    {e f : Valuation M} (he : Rename.Agree ee e.evalEvar f.evalEvar) (hs : e.evalSvar = f.evalSvar)
+    {m : M} (hp : p.interpret I e m) : q.interpret I f m := by
+  simp only [cutDisjunctLe, Option.any_eq_true, Bool.and_eq_true] at h
+  obtain ⟨d, _, ⟨ok, src⟩, dst⟩ := h
+  exact OwiseEntail.branchLe_interp dst (Rename.agree_nil _) rfl
+    (bindAll_mono (d.expand hI ok) d.binders f m (OwiseEntail.branchLe_interp src he hs hp))
+end
+
 end KCore.ClosureEntail
