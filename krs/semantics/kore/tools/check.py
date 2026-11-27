@@ -1957,6 +1957,182 @@ def reading_coverage(package, registry=None):
             'number_collisions': {n: es for n, es in sorted(numbers.items()) if len(es) > 1}}
 
 
+# --- END_DEFAULTS (k-rust-a8's ruling 2, 2026-11-28) ---------------------------------------------
+# A control's strict [[end]] block may state `defaults = {parameter = reading}`, the decided readings
+# its end rests on, and `[[end.spurious]]` markers (`mutant`, `reason`); native/tools/expect.ts checks
+# their shape and writes the same documents. Here they are checked against the kills, both ways:
+#   (a) each listed parameter has an alternative mutant this control kills;
+#   (b) a control that kills a decided parameter's alternative mutant lists the parameter, unless it
+#       marks that kill spurious, with a reason.
+# A decided parameter is one an entry's [default] (or [[default]] table) names: its point, and its
+# default reading or its policy's picks. Its alternative mutants, against a reading R it lists, are
+# the mutants that take another reading than R at its point (reading_coverage's takers, by name or
+# by prose), waived mutants out (a waived mutant kills nothing). A policy's alternatives, for (b),
+# are the mutants of every reading at its point, a pick's own among them: taking one pick at every
+# instance parts from the policy wherever it picks the other.
+# The kill evidence is native/kink.lock, TOML read as plumbing: kink-flow records one killer per
+# mutant, the first it finds (`run --lock`; `killed_by`, every killer, is only in `run --full`'s
+# report, which is not committed). So a kill is attested only where it is the recorded one, and the
+# check is three-valued:
+#   held           (a) the control is a listed parameter's alternative mutant's recorded killer;
+#   pending record kink.lock predates the evidence: an alternative mutant has no [[run.mutation]] row,
+#                  or the control has no document in its [compare] rows (it is newer than the lock);
+#   unattested     every alternative mutant is recorded, and each one killed is killed by another
+#                  document: this control's kill is neither recorded nor refuted.
+# None of the three is a fault. A fault: a listed parameter no entry decides, or a reading that is
+# not its default or a pick; a parameter with no alternative mutant, or whose recorded alternatives
+# all survive; a marker of a mutant that is no decided parameter's alternative; and (b), which binds
+# only the recorded killer (a kill of a control kink.lock does not name is not seen).
+# Every document of a control counts as its kill: kore.k computes the decided defaults in every
+# run (KDEFAULTS), so a block with readings rests on them as the strict block does, and the strict
+# block states them for the control.
+END_DEFAULTS = 'defaults'
+SPURIOUS = 'spurious'
+HELD = 'held'
+PENDING_RECORD = 'pending record'
+UNATTESTED = 'unattested'
+CONTROLS_DIR = f'{NATIVE}/controls/'
+
+
+def control_of(document):
+    """The control dir of a kink document path native/controls/<dir>/<file>, None for another."""
+    if not is_text(document) or not document.startswith(CONTROLS_DIR):
+        return None
+    rest = document[len(CONTROLS_DIR):].split('/')
+    return rest[0] if len(rest) == 2 and rest[0] else None
+
+
+def control_end_defaults(package):
+    """control dir -> {'defaults': {parameter: reading}, 'spurious': {mutant: reason}}, from the
+    blocks of its end.toml that state them (expect.ts admits them on the strict block only)."""
+    root = os.path.join(package, NATIVE, 'controls')
+    out = {}
+    if not os.path.isdir(root):
+        return out
+    for c in sorted(os.listdir(root)):
+        data = load_toml_or_none(os.path.join(root, c, 'end.toml')) or {}
+        defaults, spurious = {}, {}
+        for block in data.get('end', []) if isinstance(data.get('end'), list) else []:
+            if not isinstance(block, dict):
+                continue
+            if isinstance(block.get(END_DEFAULTS), dict):
+                defaults.update(block[END_DEFAULTS])
+            for s in block.get(SPURIOUS, []) if isinstance(block.get(SPURIOUS), list) else []:
+                if isinstance(s, dict) and is_text(s.get('mutant')):
+                    spurious[s['mutant']] = s.get('reason')
+        out[c] = {'defaults': defaults, 'spurious': spurious}
+    return out
+
+
+def decided_parameters(loaded):
+    """parameter -> {'entry', 'point' (reading_ids' whole point name), 'readings' (the default's
+    reading, or the policy's picks), 'policy' (bool)}, from each entry's [default] tables."""
+    out = {}
+    for entry in loaded:
+        several = several_points(entry)
+        for d in defaults_of(entry):
+            p = d.get('parameter')
+            if not is_text(p):
+                continue
+            point = entry['id'] + (f'/{d[POINT]}' if several and is_text(d.get(POINT)) else '')
+            if is_text(d.get('reading')):
+                out[p] = {'entry': entry['id'], 'point': point, 'readings': [d['reading']], 'policy': False}
+            elif is_texts(d.get('picks')):
+                out[p] = {'entry': entry['id'], 'point': point, 'readings': list(d['picks']), 'policy': True}
+    return out
+
+
+def lock_evidence(package):
+    """({mutant: {'status', 'killer', 'control'}} for every [[run.mutation]] row of native/kink.lock,
+    the set of controls with a document in its [compare] rows)."""
+    data = load_toml_or_none(os.path.join(package, NATIVE, 'kink.lock')) or {}
+    run = data.get('run') if isinstance(data.get('run'), dict) else {}
+    rows = {m['id']: {'status': m.get('status'), 'killer': m.get('killer'), 'control': control_of(m.get('killer'))}
+            for m in run.get('mutation', []) if isinstance(m, dict) and is_text(m.get('id'))}
+    compare = data.get('compare') if isinstance(data.get('compare'), dict) else {}
+    verdicts = compare.get('verdict') if isinstance(compare.get('verdict'), list) else []
+    known = {control_of(v.get('program')) for v in verdicts if isinstance(v, dict)} - {None}
+    return rows, known
+
+
+def end_defaults_check(controls, decided, takers_at, lock, known, mutants):
+    """The END_DEFAULTS check over structured inputs: controls (control_end_defaults), decided
+    (decided_parameters), takers_at ({(point, reading): [mutant]}, waived mutants out), lock and
+    known (lock_evidence), mutants (MUTATIONS.toml's ids). {'rows': [(control, parameter, reading,
+    status, detail)], 'faults': [str]}."""
+    rows, faults = [], []
+
+    def alternatives(p, reading):
+        point = decided[p]['point']
+        return sorted({m for (pt, r), ms in takers_at.items() if pt == point and r != reading for m in ms})
+
+    alt_of = {}
+    for p, d in decided.items():
+        for m in alternatives(p, None if d['policy'] else d['readings'][0]):
+            alt_of.setdefault(m, []).append(p)
+    for c in sorted(controls):
+        info = controls[c]
+        for p, r in sorted(info['defaults'].items()):
+            where = f'{c}: defaults {p} = {r}'
+            if p not in decided:
+                faults.append(f'{where}: {p} is no parameter an entry\'s [default] decides')
+                continue
+            if r not in decided[p]['readings']:
+                faults.append(f'{where}: {r} is not its default reading or a pick '
+                              f'({", ".join(decided[p]["readings"])})')
+                continue
+            alts = alternatives(p, r)
+            if not alts:
+                faults.append(f'{where}: no mutant takes another reading at kk:{decided[p]["point"]}')
+                continue
+            own = [m for m in alts if m in lock and lock[m]['status'] == 'killed' and lock[m]['control'] == c]
+            absent = [m for m in alts if m not in lock]
+            if own:
+                rows.append((c, p, r, HELD, ', '.join(f'{m} killed by {lock[m]["killer"]}' for m in own)))
+            elif absent or c not in known:
+                why = [f'no kink.lock row for {", ".join(absent)}'] if absent else []
+                if c not in known:
+                    why.append('the control has no document in kink.lock')
+                rows.append((c, p, r, PENDING_RECORD, '; '.join(why)))
+            elif any(lock[m]['status'] == 'killed' for m in alts):
+                rows.append((c, p, r, UNATTESTED, ', '.join(
+                    f'{m} killed by {lock[m]["killer"]}' for m in alts if lock[m]['status'] == 'killed')))
+            else:
+                faults.append(f'{where}: every alternative mutant survives in kink.lock ({", ".join(alts)})')
+        for m, reason in sorted(info['spurious'].items()):
+            if m not in mutants:
+                faults.append(f'{c}: spurious {m}: no mutant of MUTATIONS.toml')
+            elif m not in alt_of:
+                faults.append(f'{c}: spurious {m}: no decided parameter\'s alternative mutant')
+            elif not is_text(reason) or not reason.strip():
+                faults.append(f'{c}: spurious {m}: no reason')
+    for m in sorted(alt_of):
+        rec = lock.get(m)
+        if not rec or rec['status'] != 'killed' or rec['control'] is None:
+            continue
+        c = rec['control']
+        info = controls.get(c, {'defaults': {}, 'spurious': {}})
+        if m in info['spurious']:
+            continue
+        for p in alt_of[m]:
+            if p not in info['defaults']:
+                faults.append(f'{c}: kills {m} ({rec["killer"]}), an alternative mutant of the decided '
+                              f'parameter {p}, and lists no defaults {p} and no spurious marker of it')
+    return {'rows': rows, 'faults': faults}
+
+
+def end_defaults_report(package, report):
+    """end_defaults_check over the package's files and the readings report's takers."""
+    waived = mutation_waivers(package)
+    takers_at = {}
+    for row in report['ids']:
+        takers_at.setdefault((row['point'], row['reading']), []).extend(
+            m for m in row['mutants'] if m not in waived)
+    lock, known = lock_evidence(package)
+    return end_defaults_check(control_end_defaults(package), decided_parameters(loaded_entries(package)),
+                              takers_at, lock, known, {m for m, _ in native_mutations(package)})
+
+
 def status_class(status):
     """covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation or
     uncovered: a status without its parenthesis."""
@@ -2554,7 +2730,17 @@ def main(args, package=PACKAGE):
     for line in readings_lines(report, verdict):
         print(line)
     readings_fine = not readings_fail(report, verdict)
-    fine = passed == len(entries) and registry_fine and readings_fine
+    # END_DEFAULTS: a control's `defaults` and spurious markers against kink.lock's kills; a fault
+    # fails the run, held, pending record and unattested are reported
+    ends = end_defaults_report(package, report)
+    for c, p, r, status, detail in ends['rows']:
+        print(f'end defaults: {c}: {p} = {r}: {status}' + (f' ({detail})' if detail else ''))
+    for f in ends['faults']:
+        print(f'end defaults: FAIL {f}')
+    counted_ends = {s: sum(1 for row in ends['rows'] if row[3] == s) for s in (HELD, PENDING_RECORD, UNATTESTED)}
+    print('end defaults: ' + ', '.join(f'{n} {s}' for s, n in counted_ends.items())
+          + f', {len(ends["faults"])} faults (kink.lock records one killer per mutant)')
+    fine = passed == len(entries) and registry_fine and readings_fine and not ends['faults']
     own = differences.pop(INTERPRETER, 0)
     counted = ', '.join(f'{n} {s}' for s, n in statuses.items())
     recorded = ', '.join(f'{impl} {n}' for impl, n in sorted(differences.items())) or 'none'
