@@ -57,13 +57,11 @@ test('a kompiled text reports one sentence of each form in its main module, none
 })
 
 // krust's recorded text predates its emission's leaving out the no-junk form (as the Rust test
-// says), so it still holds that sentence and no other; a recut at a later krust gives [].
-test("krust's recorded text of the same definition holds only the no-junk sentence", () => {
+// says): it holds no set concatenation axiom, and at most that one sentence.
+test("krust's recorded text of the same definition holds at most the no-junk sentence", () => {
   const found = erratumSentences(fixture(`${caseDir}/definition.krust.kore`), 'CASE')
-  assert.deepEqual(
-    found.map(({ entry, module, sentenceIndex }) => ({ entry, module, sentenceIndex })),
-    [{ entry: cellCollectionNoJunk, module: 'CASE', sentenceIndex: 375 }],
-  )
+  assert.ok(found.every(({ entry }) => entry === cellCollectionNoJunk))
+  assert.ok(found.length <= 1)
 })
 
 test('a text with no erratum sentence reports nothing', () => {

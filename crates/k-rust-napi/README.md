@@ -249,9 +249,10 @@ it, the module that writes it, its position among that module's sentences (from 
 counted, as `KoreDefinition.sentences` counts), and its print by `printKore`'s printer. Modules
 come in the text's order and sentences in their module's; a text with no such sentence gives
 `[]`. A text that does not parse, a module name the text does not declare, and an import of a
-module the text does not declare throw. The matcher is the one krust's emission calls to leave a
-sentence out, so the list is what krust's emission leaves out, both forms, and an erratum the
-matcher learns to name is reported without a change here. The backend, loading a text, leaves out
+module the text does not declare throw. The matcher is the one krust's emission calls, on the
+axioms it generates in the theory it emits, to leave a sentence out, so in a text krust writes
+the list is expected to be empty (a text recorded before the matcher named a form may still hold
+it), and an erratum the matcher learns to name is reported without a change here. The backend, loading a text, leaves out
 through the same matcher only the cell collection no-junk sentences; it keeps the idempotent set
 concatenation axiom, which it drops by its `idem` tag instead.
 

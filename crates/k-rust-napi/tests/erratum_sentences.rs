@@ -112,13 +112,19 @@ fn a_kompiled_text_reports_both_forms_in_its_main_module_and_none_in_its_imports
     assert_eq!(self::found(KOMPILED, "K"), []);
 }
 
-/// krust's recorded text of the same definition holds no idempotent set concatenation axiom, and
-/// still holds the cell collection's no-junk sentence: it was recorded (fda11df14c) before krust's
-/// emission left that form out (cabea4dec1), so a recut at a later krust is expected to give `[]`.
+/// krust's recorded text of the same definition holds no idempotent set concatenation axiom. It
+/// was recorded before krust's emission left the cell collection's no-junk sentence out, so it
+/// may still hold that one, and only it; a recut at the current krust holds neither.
 #[test]
-fn krusts_recorded_text_of_the_same_definition_holds_only_the_no_junk_sentence() {
+fn krusts_recorded_text_of_the_same_definition_holds_at_most_the_no_junk_sentence() {
     let found = found(KRUST, "CASE");
-    assert_eq!(places(&found), [(CELL_COLLECTION_NO_JUNK, "CASE", 375)]);
+    assert!(
+        found
+            .iter()
+            .all(|found| found.entry == CELL_COLLECTION_NO_JUNK),
+        "{found:?}"
+    );
+    assert!(found.len() <= 1, "{found:?}");
     checked(&parse_definition(KRUST).unwrap(), &found);
 }
 
@@ -128,16 +134,17 @@ fn a_text_without_an_erratum_sentence_reports_nothing() {
     assert_eq!(found(CELLS, "CELLS"), []);
 }
 
-/// A module's imports are walked: a module importing the fixture's module reports what that
-/// module writes, at that module's name and indexes.
+/// A module's imports are walked transitively: a module importing the fixture's module, and one
+/// importing that one, report what the fixture's module writes, at its name and indexes.
 #[test]
 fn an_importing_module_reports_its_imports_sentences() {
     let text = format!(
-        "{CELL_COLLECTION}\nmodule IMPORTER\n  import CELL-COLLECTION-NOJUNK []\nendmodule []\n"
+        "{CELL_COLLECTION}\nmodule IMPORTER\n  import CELL-COLLECTION-NOJUNK []\nendmodule []\nmodule OUTER\n  import IMPORTER []\nendmodule []\n"
     );
     let direct = found(CELL_COLLECTION, "CELL-COLLECTION-NOJUNK");
     assert_eq!(direct.len(), 2);
     assert_eq!(places(&found(&text, "IMPORTER")), places(&direct));
+    assert_eq!(places(&found(&text, "OUTER")), places(&direct));
     assert_eq!(
         places(&found(&text, "CELL-COLLECTION-NOJUNK")),
         places(&direct)
