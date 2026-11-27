@@ -127,9 +127,12 @@ Where a rule's predicates are `\top` and its left side binds every variable, the
 are the ones without predicates over every variable. -/
 
 /-- `\top` holds, and is never false. -/
-theorem Holds.top_eq {c : Semantics} {n : Nat} {σ : Subst} {b : Bool} (h : Holds c n σ .top b) :
-    b = true := by
+theorem HoldsAt.top_eq {c : Semantics} {rows : List CellCollection.Row} {n : Nat} {σ : Subst}
+    {b : Bool} (h : HoldsAt c rows n σ .top b) : b = true := by
   cases h; rfl
+
+theorem Holds.top_eq {c : Semantics} {n : Nat} {σ : Subst} {b : Bool} (h : Holds c n σ .top b) :
+    b = true := HoldsAt.top_eq h
 
 /-- σ that gives every variable a value gives each listed one a value. -/
 theorem Semantics.WellSorted.at {c : Semantics} {vars : List Srt} {σ : Subst} (h : c.WellSorted vars σ)

@@ -728,14 +728,19 @@ abbrev rec {c : Semantics} := @InstIsAt.rec c []
 end InstIs
 
 /-- A function with a result is a function, so no overloading symbol. -/
-theorem Eval.isOvl_false {c : Semantics} {f : Sym} {vs : List GroundTerm} {r : Option GroundTerm}
-    (h : Eval c f vs r) : c.isOvl f = false := by
+theorem EvalAt.isOvl_false {c : Semantics} {rows : List CellCollection.Row}
+    {f : Sym} {vs : List GroundTerm} {r : Option GroundTerm}
+    (h : EvalAt c rows f vs r) : c.isOvl f = false := by
   cases h with
   | clause hfn _ _ _ _ _ _ _ _ _ _ => exact c.isOvl_of_lookupFn hfn
   | rest hfn _ => exact c.isOvl_of_lookupFn hfn
   | ensFails hfn _ _ _ _ _ _ _ _ _ _ => exact c.isOvl_of_lookupFn hfn
   | clauseEx hfn _ _ _ _ _ _ _ _ _ _ _ => exact c.isOvl_of_lookupFn hfn
   | exNone hfn _ _ _ _ _ _ _ _ _ => exact c.isOvl_of_lookupFn hfn
+
+theorem Eval.isOvl_false {c : Semantics} {f : Sym} {vs : List GroundTerm} {r : Option GroundTerm}
+    (h : Eval c f vs r) : c.isOvl f = false :=
+  EvalAt.isOvl_false h
 
 /-- An extension of a match is the match on the variables of the left side, so the match is well
 sorted there where the extension is well sorted. -/

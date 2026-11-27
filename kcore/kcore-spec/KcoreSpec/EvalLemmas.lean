@@ -9,6 +9,19 @@ set_option autoImplicit false
 
 namespace KCore
 
+/-! At current intake, inversion of a witnessed judgment exposes these operations
+with an empty table. Reduce them also under partially applied maps and binds. -/
+namespace CellCollection
+
+@[simp] theorem inject_nil (c : Semantics) : inject c [] = injNormal := rfl
+@[simp] theorem fnCover_nil (c : Semantics) : fnCover c [] = c.fnCover := rfl
+@[simp] theorem coveredArgs_nil (c : Semantics) : coveredArgs c [] = stripAll := rfl
+@[simp] theorem liftResult_nil (c : Semantics) : liftResult c [] = lift := rfl
+@[simp] theorem norm_nil (c : Semantics) : norm c [] = c.norm := rfl
+@[simp] theorem valueSort_nil (c : Semantics) : valueSort c [] = c.sortOf := rfl
+
+end CellCollection
+
 variable {c : Semantics} {σ : Subst}
 
 /-- A constructor's pattern (not a pattern hook) denotes exactly the terms of its constructor whose
