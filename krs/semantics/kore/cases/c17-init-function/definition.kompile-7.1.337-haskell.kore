@@ -7,6 +7,7 @@ module BASIC-K
   sort SortK{} []
 endmodule []
 module KSEQ
+  import BASIC-K []
   axiom{R}
     \implies{R}(
       \and{R}(
@@ -37,7 +38,6 @@ module KSEQ
       )
     )
     []
-  import BASIC-K []
   symbol append{}(SortK{}, SortK{}) : SortK{} [function{}(), functional{}()]
   symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
   symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
@@ -49,13 +49,14 @@ module INJ
   symbol inj{From, To}(From) : To [sortInjection{}()]
 endmodule []
 module K
+  import INJ []
+  import KSEQ []
   alias allPathGlobally{A}(A) : A where allPathGlobally{A}(@X:A) := @X:A []
   alias weakAlwaysFinally{A}(A) : A where weakAlwaysFinally{A}(@X:A) := @X:A []
   alias weakExistsFinally{A}(A) : A where weakExistsFinally{A}(@X:A) := @X:A []
-  import INJ []
-  import KSEQ []
 endmodule []
 module CASE
+  import K []
   axiom{R, SortSort}
     \exists{R}(
       Val:SortSort,
@@ -5192,7 +5193,6 @@ module CASE
       "Source(NIX-STORE/include/kframework/builtin/domains.md)"
     )
   ]
-  import K []
   sort SortGeneratedCounterCellOpt{} []
   sort SortGeneratedCounterCell{} []
   sort SortGeneratedTopCellFragment{} []
