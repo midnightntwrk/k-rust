@@ -520,6 +520,41 @@ fn every_mark_of_the_response_has_its_answer() {
     );
 }
 
+/// A mark's answer names the registry row the mark carries, on a path and in the run's list; a
+/// mark written without one is named by its class alone.
+#[test]
+fn a_marks_answer_names_its_row() {
+    let cause = |extra: Value, finals: Value| match classify(&response(finals, json!([]), extra))
+        .unwrap()
+    {
+        DirectAnswer::Unsupported { cause, .. } => cause,
+        other => panic!("{other:?}"),
+    };
+    let listed = |entry: Value| {
+        cause(
+            json!({"implementationChosenValues": [entry]}),
+            json!([state("a")]),
+        )
+    };
+    assert!(
+        listed(json!({"hook": "STRING.base2string", "class": "letter-case", "row": "letter-case"}))
+            .contains("(letter-case, row letter-case)")
+    );
+    let unrowed = listed(json!({"hook": "MYHOOKS.off", "class": "outside-domain"}));
+    assert!(unrowed.contains("(outside-domain)"), "{unrowed}");
+    assert!(!unrowed.contains("row"), "{unrowed}");
+    let on_path = cause(
+        json!({}),
+        json!([{"state": "a", "depth": 1, "trace": [], "diagnostics": [{
+            "kind": "implementation-chosen-value", "hook": "STRING.substr",
+            "class": "outside-domain", "row": "substr-off-range"}]}]),
+    );
+    assert!(
+        on_path.contains("(outside-domain, row substr-off-range)"),
+        "{on_path}"
+    );
+}
+
 /// A default run past chrChar's range takes the registry's reading of chr-ord-off-range and the
 /// record names it by its full id; the same text in strict mode stops there and the record
 /// names no reading.

@@ -1667,11 +1667,15 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 /// compiler's association of a rule's two or more `!` names with counter offsets, `hook` is that
 /// rule's `UNIQUE_ID`; for `literal`, the element of a literal the literal rules leave open, the
 /// `UNIQUE_ID` of the rule or equation holding it, or a request's own literal as written.
+/// `row` is the registry row the value names (`registry_rows::chosen_row`), omitted for an
+/// `outside-domain` value of a hook the shared row set has no row for.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ChosenValueOutput {
     pub hook: String,
     pub class: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row: Option<String>,
 }
 
 impl From<&k_rust_backend::builtin::ChosenValue> for ChosenValueOutput {
@@ -1679,8 +1683,18 @@ impl From<&k_rust_backend::builtin::ChosenValue> for ChosenValueOutput {
         Self {
             hook: chosen.hook.to_string(),
             class: chosen.class.name().to_owned(),
+            row: chosen_row(&chosen.hook, chosen.class),
         }
     }
+}
+
+/// The registry row a value of `hook` of class `class` names, as the wire writes it
+/// ([`ChosenValueOutput::row`], `BackendDiagnosticOutput::ImplementationChosenValue`).
+pub(crate) fn chosen_row(
+    hook: &str,
+    class: k_rust_backend::builtin::ChosenClass,
+) -> Option<String> {
+    k_rust_backend::registry_rows::chosen_row(hook, class).map(str::to_owned)
 }
 
 /// The rules and equations an execution used, by `UNIQUE_ID`, each list sorted and without

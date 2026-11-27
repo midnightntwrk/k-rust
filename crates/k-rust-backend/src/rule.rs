@@ -1405,17 +1405,29 @@ impl std::fmt::Display for AxiomError {
                  number the wire carries exactly (ticket krust-priority-numbers); the text is \
                  valid KORE"
             ),
-            Self::EquationSeveralNumbers(numbers) => write!(
-                formatter,
-                "unsupported: the marks of an equation state the numbers {}, and no catalogue \
-                 entry rules an equation of several numbers (ticket equation-several-priorities); \
-                 the text is valid KORE",
-                numbers
+            Self::EquationSeveralNumbers(numbers) => {
+                let stated = numbers
                     .iter()
                     .map(u64::to_string)
                     .collect::<Vec<_>>()
-                    .join(", ")
-            ),
+                    .join(", ");
+                if numbers.len() == 2 && numbers.contains(&OWISE_NUMBER) {
+                    write!(
+                        formatter,
+                        "unsupported: the marks of an equation state the numbers {stated}: \
+                         owise beside another number is the registry row {}, whose policy \
+                         k-rust does not read, so it refuses the equation; the text is valid KORE",
+                        crate::registry_rows::EQUATION_OWISE_BESIDE_PRIORITY
+                    )
+                } else {
+                    write!(
+                        formatter,
+                        "unsupported: the marks of an equation state the numbers {stated}, and no \
+                         catalogue entry rules an equation of several numbers (ticket \
+                         equation-several-priorities); the text is valid KORE"
+                    )
+                }
+            }
             Self::InvalidConcreteness(text) => write!(
                 formatter,
                 "the concreteness constraint '{text}' is not a variable name and sort written \
@@ -6679,6 +6691,15 @@ mod tests {
             ),
             Err(AxiomError::EquationSeveralNumbers(vec![40, OWISE_NUMBER]))
         );
+        // The refusal of owise beside another number names its registry row; two stated
+        // numbers without owise are no row's point, and the refusal names none.
+        let owise = AxiomError::EquationSeveralNumbers(vec![40, OWISE_NUMBER]).to_string();
+        assert!(
+            owise.contains("registry row equation-owise-beside-priority"),
+            "{owise}"
+        );
+        let numbers = AxiomError::EquationSeveralNumbers(vec![40, 60]).to_string();
+        assert!(!numbers.contains("registry row"), "{numbers}");
         assert_eq!(
             classify(
                 r#"axiom{R} \implies{R}(\top{R}(), \equals{S{}, R}(f{}(), g{}()))

@@ -6,6 +6,9 @@
 use std::path::{Path, PathBuf};
 
 use k_rust_backend::open_point::{Choice, PARAMETERS};
+use k_rust_backend::registry_rows::{
+    BLOCKED, DISPOSITIONS, DispositionProblem, PENDING_ROWS, disposition_problems,
+};
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -304,4 +307,97 @@ fn no_parameter_name_is_a_catalogue_id() {
         );
         assert!(names.insert(name), "{name} is named twice");
     }
+}
+
+/// The registry file's row names, in order.
+fn registry_rows() -> Vec<String> {
+    let registry = read_toml(&repository().join("kcore/open-points.toml"));
+    registry["parameter"]
+        .as_array()
+        .expect("[[parameter]] tables")
+        .iter()
+        .map(|table| {
+            string(table.as_table().expect("a [[parameter]] table"), "name")
+                .expect("a row has a name")
+                .to_owned()
+        })
+        .collect()
+}
+
+/// A pending row (`registry_rows::PENDING_ROWS`) is one the registry file does not carry yet: a
+/// name both pending and in the file (or in `PARAMETERS`) fails, so the list shrinks as KCore's
+/// batch lands. Pending names follow the registry's name rule and are unique.
+#[test]
+fn a_pending_row_is_in_neither_the_registry_nor_its_mirror() {
+    let file = registry_rows();
+    let mut names = std::collections::BTreeSet::new();
+    let mut problems = Vec::new();
+    for pending in PENDING_ROWS {
+        let name = pending.name;
+        if file.iter().any(|row| row == name) {
+            problems.push(format!(
+                "{name} is in kcore/open-points.toml: drop it from PENDING_ROWS"
+            ));
+        }
+        if PARAMETERS.iter().any(|parameter| parameter.name == name) {
+            problems.push(format!("{name} is in PARAMETERS"));
+        }
+        let catalogue_id = name.contains("kk:")
+            || name.split(['-', '_', ':', '#']).any(|part| {
+                part.len() > 1
+                    && part.starts_with('t')
+                    && part[1..].bytes().all(|byte| byte.is_ascii_digit())
+            });
+        if catalogue_id {
+            problems.push(format!("{name} names a catalogue id"));
+        }
+        if !names.insert(name) {
+            problems.push(format!("{name} is pending twice"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// krust's disposition table (`registry_rows::DISPOSITIONS`) covers the shared set, the registry
+/// file's rows and the pending ones, exactly: a row without a disposition, a disposition naming
+/// no row, and a `differs` each fail (`registry_rows`' unit tests give each cause its mutant).
+#[test]
+fn every_row_of_the_registry_and_the_pending_set_has_one_krust_disposition() {
+    let file = registry_rows();
+    let rows: Vec<&str> = file
+        .iter()
+        .map(String::as_str)
+        .chain(PENDING_ROWS.iter().map(|pending| pending.name))
+        .collect();
+    let problems = disposition_problems(&rows, DISPOSITIONS, BLOCKED);
+    assert!(
+        problems.is_empty(),
+        "krust's dispositions do not cover the shared rows:\n{problems:#?}"
+    );
+    // Against the file's rows alone, a pending row's disposition names no known row: the
+    // contrast with the passing set above.
+    let file_only: Vec<&str> = file.iter().map(String::as_str).collect();
+    let problems = disposition_problems(&file_only, DISPOSITIONS, BLOCKED);
+    assert!(
+        problems.contains(&DispositionProblem::UnknownRow("nan-sign".to_owned())),
+        "{problems:#?}"
+    );
+}
+
+/// The rows no disposition fits yet (`registry_rows::BLOCKED`), pinned: the list may only
+/// shrink, as krust's behaviour is changed to conform to a ruling, so a new entry needs this
+/// test changed too.
+#[test]
+fn the_blocked_rows_are_exactly_the_known_five() {
+    let blocked: Vec<&str> = BLOCKED.iter().map(|entry| entry.row).collect();
+    assert_eq!(
+        blocked,
+        [
+            "overload-uncovered-arguments",
+            "priority-not-a-numeral",
+            "rewrite-free-set-variable",
+            "cell-below-its-collection",
+            "float-abs-zero",
+        ]
+    );
 }

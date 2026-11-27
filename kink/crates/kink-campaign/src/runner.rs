@@ -7249,6 +7249,7 @@ mod tests {
                     .push(k_rust::backend::ChosenValueOutput {
                         hook: "MAP.keys_list".into(),
                         class: "order".into(),
+                        row: None,
                     });
                 let mut listed_refusal = raw();
                 listed_refusal
