@@ -122,35 +122,6 @@ fn rows(document: &Value) -> Vec<(String, String, bool)> {
         .collect()
 }
 
-/// The ids of the `unknown` program rows, each asserted to be the baseline's strict stop at an
-/// open point at depth 0 (k-rust t491 Q1(b), open(anywhere-production-value)) and nothing else:
-/// exactly that cause, no solver unknowns, no short-circuit readings and no specification
-/// diagnostics. kink-flow's baseline cause prints the leaf's halt and depth but not its
-/// open-point parameter, so this is as exact as the document allows.
-fn strict_stop_unknowns(document: &Value) -> Vec<&str> {
-    const STRICT_STOP: &str = "the campaign runner refused the baseline run \
-        (BaselineOracleFailed: a baseline declaration-scoped oracle gate rejected); a path did \
-        not end; leaves: indeterminate at depth 0";
-    document["programs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|program| program["class"] == "unknown")
-        .map(|program| {
-            assert_eq!(program["cause"], STRICT_STOP, "{program:#}");
-            assert_eq!(program["smt_unknowns"], 0, "{program:#}");
-            assert_eq!(program["decider_smt_unknowns"], 0, "{program:#}");
-            assert_eq!(program["short_circuit_readings"], json!([]), "{program:#}");
-            assert_eq!(
-                program["specification_diagnostics"],
-                json!([]),
-                "{program:#}"
-            );
-            program["id"].as_str().unwrap()
-        })
-        .collect()
-}
-
 fn expect(rows: &[(&str, &str, bool)]) -> Vec<(String, String, bool)> {
     rows.iter()
         .map(|(id, class, cached)| ((*id).to_owned(), (*class).to_owned(), *cached))
@@ -1369,15 +1340,6 @@ endmodule
     /// of it matches `a[1]` (the receiver is an `Id`, not a `Val`): the application is a normal
     /// form in every context and a value of its sort, the list over it is data, and the program
     /// is comparable.
-    ///
-    /// Re-pin k-rust t491 Q1(b): krust's kompile writes `_[_]` as `function` + `value-production`
-    /// with no `functional`, so its definedness rests on
-    /// `kk:t491-anywhere-production-value#is-value`; kink runs strict, so the baseline stops at
-    /// open(anywhere-production-value) at depth 0 and `arr-decl` is `unknown`. The program row's
-    /// cause names only an indeterminate leaf at depth 0, not the parameter (kink-flow's baseline
-    /// cause does not print a leaf's open-point cause), so the assertion pins that exact text and
-    /// that `arr-decl` is the only unknown. The test's point is suspended until kink runs in
-    /// default reading mode (KDEFRUN, branch kink-default-readings).
     #[test]
     #[ignore = "kink"]
     fn an_array_declaration_is_comparable() {
@@ -1400,12 +1362,10 @@ text = 'function main() { var a[1]; }'
 "#,
         );
         let (document, status) = run(&manifest, false);
-        assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        assert_eq!(rows(&document), expect(&[("arr-decl", "unknown", false)]));
+        assert_eq!(status, EXIT_YES, "{document:#}");
         assert_eq!(
-            strict_stop_unknowns(&document),
-            ["arr-decl"],
-            "{document:#}"
+            rows(&document),
+            expect(&[("arr-decl", "comparable", false)])
         );
     }
 

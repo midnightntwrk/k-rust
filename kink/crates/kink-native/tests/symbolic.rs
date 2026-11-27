@@ -2679,49 +2679,6 @@ mod kink_tier {
                 seq(load(wrap(z()), nat("W")), halt()),
             )
         };
-        // The one leaf of a run that stops at open(anywhere-production-value) at depth 0, taking
-        // no reading of it: `wrap` is an `[anywhere]` production, which krust's kompile writes as
-        // `function` + `value-production` with no `functional`, so its definedness rests on
-        // `kk:t491-anywhere-production-value#is-value`, and kink runs strict.
-        let open_point_stop = |run: &Run| {
-            let leaves = run.execution.leaves();
-            assert_eq!(
-                leaves
-                    .iter()
-                    .map(|leaf| (leaf.halt, leaf.branch.depth))
-                    .collect::<Vec<_>>(),
-                [(HaltClass::Indeterminate, 0)]
-            );
-            assert!(
-                matches!(
-                    &leaves[0].cause,
-                    Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. })
-                        if parameter == "anywhere-production-value"
-                ),
-                "{:?}",
-                leaves[0].cause
-            );
-            let paths = &run.bridged.paths;
-            let [path] = paths.as_slice() else {
-                panic!("one path: {paths:?}")
-            };
-            assert_eq!(run.bridged.collection.stop, CollectionStop::BackendLimit);
-            assert_eq!(path.path_key, Some("leaf:0".to_owned()));
-            assert!(!path.complete, "{path:?}");
-            assert_eq!(path.stop, PathStop::BackendLimit);
-            assert_eq!(
-                path.execution_stop,
-                kink_pattern::ExecutionStop::BackendLimit
-            );
-            assert!(path.execution_terminal.is_none());
-            assert!(path.events.is_empty());
-            assert_eq!(
-                path.path_predicate,
-                Pattern::Top {
-                    sort: kore_sort("SortGeneratedTopCell"),
-                }
-            );
-        };
         // Re-pin R0a (findings C-15, E-14; k-rust KINK-11 8113ed089, e4766a728, ffd80eb64): at
         // 927b9ce6 withheld value-production definedness left the ground instance Unknown in both
         // profiles (precision loss, VI-03F, k-rust 4d80cea6). At 501f18b9 `ceil(wrap(z))` is known,
@@ -2730,20 +2687,39 @@ mod kink_tier {
         // through those equal payloads, with no relation assumption (never NoMatch, never an
         // Unequal relation decision). Same in both profiles (decision 3: k-rust executes the
         // definition correctly).
-        // Re-pin k-rust t491 Q1(b): the ground run stops at open(anywhere-production-value) at
-        // depth 0, before any event, so the outcome is Unknown with no witness, where it was Match
-        // (still never NoMatch). The test's point is suspended until kink runs in default reading
-        // mode (KDEFRUN, branch kink-default-readings).
         let (mut ground, vocabulary) = run(Fixture::Wrap, program(s(z())), BUDGET);
         let plan = wl_after(&vocabulary);
         let evaluation = decided(&mut ground, &plan);
-        assert_eq!(evaluation.outcome, PatternOutcome::Unknown);
-        assert_ne!(evaluation.outcome, PatternOutcome::NoMatch);
-        assert!(evaluation.witnesses.is_empty());
-        open_point_stop(&ground);
+        assert_eq!(evaluation.outcome, PatternOutcome::Match);
+        assert!(!evaluation.witnesses.is_empty());
+        assert!(
+            evaluation
+                .witnesses
+                .iter()
+                .all(|witness| witness.assumptions.is_empty())
+        );
+        assert_eq!(
+            ground
+                .execution
+                .leaves()
+                .iter()
+                .map(|leaf| (leaf.halt, leaf.branch.depth))
+                .collect::<Vec<_>>(),
+            [(HaltClass::Stuck, 2)]
+        );
         let [path] = ground.bridged.paths.as_slice() else {
             panic!("one ground path")
         };
+        assert!(path.complete);
+        let addresses = path
+            .events
+            .iter()
+            .map(|event| (event.constructor.as_str(), event.payload[0].clone()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            addresses,
+            [("memoryWrite", wrap(z())), ("memoryLoad", wrap(z()))]
+        );
         let relation = ground
             .backend
             .with_solver(None, |definition, solver| {
@@ -2773,11 +2749,22 @@ mod kink_tier {
         // carrying an `UndefinedInitialInstances` diagnostic (`\ceil(wrap(s(X)))`), so its path is
         // BackendLimit, still incomplete: without Z3 an Indeterminate leaf before any event, with
         // Z3 a Stuck leaf under the predicate `\ceil(wrap(s(X)))` after both events.
-        // Re-pin k-rust t491 Q1(b): the symbolic run too stops at open(anywhere-production-value)
-        // at depth 0, before any event, its leaf still carrying the `UndefinedInitialInstances`
-        // diagnostic; measured under Z3, and the stop precedes any solver call, so the portable
-        // profile is expected to stop there too.
-        open_point_stop(&symbolic);
+        let paths = &symbolic.bridged.paths;
+        let [path] = paths.as_slice() else {
+            panic!("one symbolic path: {paths:?}")
+        };
+        assert_eq!(
+            symbolic.bridged.collection.stop,
+            CollectionStop::BackendLimit
+        );
+        assert_eq!(path.path_key, Some("leaf:0".to_owned()));
+        assert!(!path.complete, "{path:?}");
+        assert_eq!(path.stop, PathStop::BackendLimit);
+        assert_eq!(
+            path.execution_stop,
+            kink_pattern::ExecutionStop::BackendLimit
+        );
+        assert!(path.execution_terminal.is_none());
         assert!(
             symbolic.execution.leaves()[0]
                 .diagnostics
@@ -2787,6 +2774,39 @@ mod kink_tier {
                     k_rust::backend::BackendDiagnosticOutput::UndefinedInitialInstances { .. }
                 ))
         );
+        if cfg!(feature = "z3") {
+            assert_eq!(symbolic.execution.leaves()[0].halt, HaltClass::Stuck);
+            assert_eq!(
+                path.path_predicate,
+                Pattern::Ceil {
+                    operand_sort: Box::new(kore_sort("SortAddress")),
+                    result_sort: kore_sort("SortGeneratedTopCell"),
+                    argument: Box::new(wrap(s(nat("X")))),
+                }
+            );
+            assert_eq!(path.events.len(), 2);
+            assert_eq!(path.events[0].constructor, "memoryWrite");
+            assert_eq!(path.events[1].constructor, "memoryLoad");
+            assert_eq!(path.events[0].payload, vec![wrap(s(nat("X"))), nat("V")]);
+            assert_eq!(path.events[1].payload, vec![wrap(z()), nat("W")]);
+            assert!(
+                path.events
+                    .iter()
+                    .all(|event| event.presence == kink_pattern::EventPresence::Certain)
+            );
+        } else {
+            assert_eq!(
+                symbolic.execution.leaves()[0].halt,
+                HaltClass::Indeterminate
+            );
+            assert!(path.events.is_empty());
+            assert_eq!(
+                path.path_predicate,
+                Pattern::Top {
+                    sort: kore_sort("SortGeneratedTopCell"),
+                }
+            );
+        }
         // A clash below the free `addr` constructor (P7) is still proved.
         let (mut free, free_vocabulary) = run(Fixture::Sym, p7(), BUDGET);
         assert_eq!(

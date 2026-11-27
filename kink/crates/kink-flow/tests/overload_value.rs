@@ -29,11 +29,11 @@ mod flow_support;
 use flow_support::copy_dir;
 use kink_flow::{
     FlowManifest, MutationList,
-    cli::{EXIT_UNANSWERED, EXIT_YES, coverage},
+    cli::{EXIT_YES, coverage},
     coverage::CoverageOptions,
     search::{RunOptions, run},
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -53,50 +53,16 @@ fn fixture(test: &str) -> PathBuf {
 /// `kink-flow coverage` of `manifest`, its status checked.
 #[track_caller]
 fn classes(manifest: &Path) -> Value {
-    let (document, status) = classes_and_status(manifest);
-    assert_eq!(status, EXIT_YES, "{document:#}");
-    document
-}
-
-/// `kink-flow coverage` of `manifest` and its status, unchecked.
-fn classes_and_status(manifest: &Path) -> (Value, u8) {
-    coverage(
+    let (document, status) = coverage(
         manifest,
         &CoverageOptions {
             verify: false,
             cache: None,
             ..CoverageOptions::default()
         },
-    )
-}
-
-/// The ids of the `unknown` program rows, each asserted to be the baseline's strict stop at an
-/// open point at depth 0 (k-rust t491 Q1(b), open(anywhere-production-value)) and nothing else:
-/// exactly that cause, no solver unknowns, no short-circuit readings and no specification
-/// diagnostics. kink-flow's baseline cause prints the leaf's halt and depth but not its
-/// open-point parameter, so this is as exact as the document allows.
-fn strict_stop_unknowns(document: &Value) -> Vec<&str> {
-    const STRICT_STOP: &str = "the campaign runner refused the baseline run \
-        (BaselineOracleFailed: a baseline declaration-scoped oracle gate rejected); a path did \
-        not end; leaves: indeterminate at depth 0";
-    document["programs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|program| program["class"] == "unknown")
-        .map(|program| {
-            assert_eq!(program["cause"], STRICT_STOP, "{program:#}");
-            assert_eq!(program["smt_unknowns"], 0, "{program:#}");
-            assert_eq!(program["decider_smt_unknowns"], 0, "{program:#}");
-            assert_eq!(program["short_circuit_readings"], json!([]), "{program:#}");
-            assert_eq!(
-                program["specification_diagnostics"],
-                json!([]),
-                "{program:#}"
-            );
-            program["id"].as_str().unwrap()
-        })
-        .collect()
+    );
+    assert_eq!(status, EXIT_YES, "{document:#}");
+    document
 }
 
 /// `(id, class)` of every program row.
@@ -266,33 +232,22 @@ mod kink_tier {
     /// `value-production`, executable plain equations), and neither of its rules matches an
     /// application whose receiver is an `Id` (`Id` is not below `Val`), so `a[i]`, `m[1][2]` and
     /// `m[2, 3]` are normal forms in every context and values: all eleven are comparable.
-    ///
-    /// Re-pin k-rust t491 Q1(b): krust's kompile writes `_[_]` as `function` + `value-production`
-    /// with no `functional`, so its definedness rests on
-    /// `kk:t491-anywhere-production-value#is-value`; kink runs strict, so the baselines of `array`
-    /// and `matrix` stop at open(anywhere-production-value) at depth 0 and are `unknown`; the
-    /// other nine stay comparable. The program rows' cause names only an indeterminate leaf at
-    /// depth 0, not the parameter (kink-flow's baseline cause does not print a leaf's open-point
-    /// cause), so the assertion pins that exact text and that {array, matrix} are exactly the
-    /// unknowns. The test's point is suspended until kink runs in default reading mode (KDEFRUN,
-    /// branch kink-default-readings).
     #[test]
     #[ignore = "kink"]
     fn the_trial2_corpus_programs_are_comparable() {
         let dir = fixture("corpus");
-        let (document, status) = classes_and_status(&dir.join("FLOW-corpus.toml"));
-        assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+        let document = classes(&dir.join("FLOW-corpus.toml"));
         let expected = [
             ("arith", "comparable"),
             ("cmp", "comparable"),
             ("loop", "comparable"),
-            ("array", "unknown"),
+            ("array", "comparable"),
             ("fact", "comparable"),
             ("strings", "comparable"),
             ("exc", "comparable"),
             ("threads", "comparable"),
             ("locks", "comparable"),
-            ("matrix", "unknown"),
+            ("matrix", "comparable"),
             ("higher", "comparable"),
         ];
         assert_eq!(
@@ -300,11 +255,6 @@ mod kink_tier {
             expected
                 .map(|(id, class)| (id.to_owned(), class.to_owned()))
                 .to_vec(),
-            "{document:#}"
-        );
-        assert_eq!(
-            strict_stop_unknowns(&document),
-            ["array", "matrix"],
             "{document:#}"
         );
     }

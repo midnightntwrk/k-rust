@@ -2935,13 +2935,6 @@ mod kink_tier {
     /// normalized, but the search reads it up to equations (k-rust's `Implies` matching never
     /// compares an equation-head root as written), so a state compared there leaves the match
     /// undecided: `unknown`, never `no`. Its reduct's shape, `lookup(_)`, is a hit.
-    ///
-    /// Re-pin k-rust t491 Q1(b): krust's kompile writes `_[_]` as `function` + `value-production`
-    /// with no `functional`, so its definedness rests on
-    /// `kk:t491-anywhere-production-value#is-value`; kink runs strict, so the run stops at
-    /// open(anywhere-production-value) and both rows are `unknown` for that cause and nothing else
-    /// (still never `no`). The test's point is suspended until kink runs in default reading mode
-    /// (KDEFRUN, branch kink-default-readings).
     #[test]
     #[ignore = "kink"]
     fn a_pattern_holding_a_reducible_array_access_is_never_no() {
@@ -2977,31 +2970,16 @@ pattern = "<k> lookup(_) ~> _ </k>"
         );
         let (document, status) = plain(&dir.join("FLOW.toml"), &dir.join("PATTERNS.toml"));
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        // Every row is `unknown`, each for the stop at open(anywhere-production-value) only.
-        let open = "the exploration did not complete: a step depending on \
-                    anywhere-production-value, taking no reading of it (open-point)";
-        let unknown = document["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|row| {
-                (
-                    row["pattern"].as_str().unwrap(),
-                    row["program"].as_str().unwrap(),
-                    row["answer"].as_str().unwrap(),
-                    row["cause"].as_str(),
-                )
-            })
-            .collect::<Vec<_>>();
-        assert_eq!(
-            unknown,
-            [
-                ("reducible-read", "array", "unknown", Some(open)),
-                ("lookup-read", "array", "unknown", Some(open)),
-            ],
+        let reducible = row(&document, "reducible-read", "array");
+        assert_eq!(reducible["answer"], "unknown", "{document:#}");
+        assert!(
+            reducible["cause"]
+                .as_str()
+                .unwrap()
+                .contains("match against the pattern was left undecided"),
             "{document:#}"
         );
-        assert_ne!(row(&document, "reducible-read", "array")["answer"], "no");
+        assert_eq!(row(&document, "lookup-read", "array")["answer"], "hit");
     }
 
     /// Flow F-18: answers feed no verdict store. A query writes result records and pattern records

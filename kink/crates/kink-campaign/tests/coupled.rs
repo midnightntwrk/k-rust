@@ -6009,12 +6009,7 @@ mod kink_tier {
                     // 927b9ce6 every slot was Unknown (withheld value-production definedness). At
                     // 501f18b9 the whole-term slot is decided and agrees; the pattern slots stay
                     // Unknown, so the status stays Unknown and nothing kills.
-                    // Re-pin k-rust t491 Q1(b): the `[anywhere]` mutant's definedness rests on
-                    // `kk:t491-anywhere-production-value#is-value` (krust's kompile writes
-                    // `function` + `value-production`, no `functional`), and kink runs strict, so
-                    // the run stops at open(anywhere-production-value) and the whole-term slot is
-                    // Unknown again. The status stays Unknown and nothing kills.
-                    assert_eq!(outcomes(&run), vec![vec![U, U, U]]);
+                    assert_eq!(outcomes(&run), vec![vec![A, U, U]]);
                 }
             }
         });
