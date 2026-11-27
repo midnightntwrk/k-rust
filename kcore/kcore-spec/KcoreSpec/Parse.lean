@@ -6579,13 +6579,12 @@ lambda terms, by its name and signature: a sort's predicate `isX : K → Bool`, 
 `project:…` of one argument, a cell's initializer `init…Cell`, a cell's absent value `no…Cell` and
 unit `.…Cell` (no argument), a cell fragment `<x>-fragment`, a cell collection's key
 `…CellMapKey` (`…CellSetKey`, `…CellListKey`), the counter's getter `getGeneratedCounterCell`,
-`getExitCode`, a lambda `#lambda…`. Name and signature are the declaration's content: `envOf`
-reads such a declaration as the generated symbol (`Env.genSyms`, its `known` names) whoever wrote
-it. A user's production of another signature under such a name (`isPrecompiledAccount(Int,
-Schedule)`) is none. -/
-def genDeclShape (s : Kore.SentenceSymbol) : Bool :=
+`getExitCode`, a lambda `#lambda…`. For a predicate the scan also checks that the module declares
+the sort X. Without X the declaration and its equations describe the text's own symbol.
+Omitting `declaresSort` tests the shape alone. -/
+def genDeclShape (s : Kore.SentenceSymbol) (declaresSort : String → Bool := fun _ => true) : Bool :=
   let n := s.symbol.ident.ident.name
-  ((dropPrefix? "Lblis" n).isSome && sortName? s.sort == some "Bool" &&
+  ((dropPrefix? "Lblis" n).any declaresSort && sortName? s.sort == some "Bool" &&
     (match s.sorts with | [a] => sortName? a == some "K" | _ => false)) ||
   ((dropPrefix? "Lblproject'Coln" n).isSome && s.sorts.length == 1) ||
   ((dropPrefix? "Lblinit" n).isSome && nameEndsWith n "Cell") ||
@@ -6621,9 +6620,9 @@ is no sentence of the library's (`kBuiltinModule?`, `isKernelSentence`): a decla
 K-REFLECTION symbol (`isReflectionSentence`), a freezer (`isFreezer`), or any declaration that is
 no cell's and not of a generated symbol's form (`genDeclShape`, `scanGenSym`). Its place decides
 none of this. -/
-def scanUserSym : Kore.Sentence → Option Kore.SentenceSymbol
+def scanUserSym (declaresSort : String → Bool) : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol s => if (isReflectionSentence (.symbol s) || isFreezer s ||
-      (!hasAttr s.attributes "cell" && !genDeclShape s)) && !isKernelSentence (.symbol s) &&
+      (!hasAttr s.attributes "cell" && !genDeclShape s declaresSort)) && !isKernelSentence (.symbol s) &&
       !isLibrarySentence (.symbol s) && !regIteSymbol s then some s else none
   | _ => none
 
@@ -7366,6 +7365,8 @@ structure ScanCtx where
   pairs : List (String × String)
   macros : List String
   cellText : Option Kore.Definition := none
+  /-- The sorts declared in the whole module, including when scanning one segment. -/
+  declaredSorts : List String := []
 
 /-- A sentence's class with no names but the module's cell-collection pairs and macro symbols `P`
 (`scanCtx`): what the scan reads to tell the read sentences from the others. It differs from
@@ -7444,10 +7445,10 @@ def scanMacro : Kore.Sentence → Option String
 /-- A constructor or function declaration of a generated symbol's form (`genDeclShape`) or of the
 library's `KERNEL` text (`isKernelSentence`), neither a cell nor a freezer: read as the generated
 symbol it is (`Env.genSyms`), whatever its place. -/
-def scanGenSym : Kore.Sentence → Option Kore.SentenceSymbol
+def scanGenSym (declaresSort : String → Bool) : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol x => if !hasAttr x.attributes "cell" && !isFreezer x &&
       (hasAttr x.attributes "constructor" || hasAttr x.attributes "function") &&
-      (genDeclShape x || isKernelSentence (.symbol x)) && !isLibrarySentence (.symbol x) then some x else none
+      (genDeclShape x declaresSort || isKernelSentence (.symbol x)) && !isLibrarySentence (.symbol x) then some x else none
   | _ => none
 
 def scanRefused (P : ScanCtx) (s : Kore.Sentence) : Option (RefusalReason × String) :=
@@ -7474,11 +7475,13 @@ def scanCarried (P : ScanCtx) (s : Kore.Sentence) : Option Kore.Sentence :=
 classified read, and the refused ones. -/
 def scanWith (P : ScanCtx) (l : List Kore.Sentence) : Scan :=
   let r := l.filter (isReadIn P)
-  ⟨r.filterMap scanSym, r.filterMap scanEqn, r.filterMap scanPlainSort, r.filterMap scanUserSym,
+  ⟨r.filterMap scanSym, r.filterMap scanEqn, r.filterMap scanPlainSort,
+   r.filterMap (scanUserSym P.declaredSorts.contains),
    r.filterMap scanUserHooked, r.filterMap scanKBuiltin, r.filterMap scanSimpArg,
    r.flatMap scanRewrites,
    r.filterMap scanEvent, r.filterMap scanOr, r.filterMap scanColl, r.filterMap scanHeads,
-   r.filterMap scanLocSort, l.filterMap (scanRefused P), l.filterMap scanMacro, r.filterMap scanGenSym,
+   r.filterMap scanLocSort, l.filterMap (scanRefused P), l.filterMap scanMacro,
+   r.filterMap (scanGenSym P.declaredSorts.contains),
    r.filterMap scanTokenSort, l.filterMap scanParamDecl, r.filterMap scanCarrier, l.filterMap functionalSym?,
    l.filterMap hookEqFact?, l.filterMap (scanCarried P)⟩
 
@@ -7497,7 +7500,11 @@ def scanText (l : List Kore.Sentence) : Kore.Definition :=
   ⟨[], preludeModules ++ [⟨⟨⟨""⟩⟩, l, []⟩]⟩
 
 def scanCtx (l : List Kore.Sentence) : ScanCtx :=
-  ⟨cellCollPairs l, l.filterMap scanMacro, some (scanText l)⟩
+  let declaredSorts := l.filterMap fun
+    | .sort s => dropPrefix? "Sort" s.sort.ident.name
+    | .hookedSort s => dropPrefix? "Sort" s.sort.ident.name
+    | _ => none
+  ⟨cellCollPairs l, l.filterMap scanMacro, some (scanText l), declaredSorts⟩
 
 /-- The scan of a module's sentences: at the module's context (`scanCtx`). -/
 def scan (l : List Kore.Sentence) : Scan := scanWith (scanCtx l) l
