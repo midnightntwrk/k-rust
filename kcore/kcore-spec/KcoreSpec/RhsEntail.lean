@@ -1,5 +1,6 @@
 import KcoreSpec.OwiseEntail
 import KcoreSpec.EquationUnionWitness
+import KcoreSpec.SetVarIn
 import KcoreSpec.TieRhs
 import KcoreSpec.TieInstArity
 
@@ -706,9 +707,89 @@ private theorem binderMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs 
   · exact f.interp (definedLaw hI) (ceilLaw hI) q.result valid (carrier hI decl) e a ha
   · exact EquationUnionWitness.checks_sound (definedLaw hI) (ceilLaw hI) (carrier hI decl) union e a ha
 
+private structure SetArgs where
+  sort : String
+  set : SVar
+  first : EVar
+  second : EVar
+
+private def SetArgs.pre (a : SetArgs) : P :=
+  let mem := fun x => sIn (named a.sort) R (.evar x) (.svar a.set)
+  sAnd (sTop R) (sAnd (mem a.first) (sAnd (mem a.second) (sTop R)))
+
+private def readSetArgs (p : P) : Option SetArgs := do
+  let (_, args) ← conjParts p
+  let (first, rest) ← conjParts args
+  let (second, _) ← conjParts rest
+  let (.symbol (.sort s), _, .evar x, .svar set) ← Print.asSIn? first | none
+  let (_, _, .evar y, _) ← Print.asSIn? second | none
+  return ⟨s, set, x, y⟩
+
+private def SetArgs.guard (a : SetArgs) := (.svar a.set : P) ⊆⊆ inhOf (named a.sort)
+
+private def conclusion (q : Equation) := sEquals q.sort q.predSort q.lhs q.rhs
+
+/-- The universally quantified set can contain both argument elements. Guards copied
+to the instance and its conclusion must be independent of the set valuation. -/
+private def setArgsMatch (k : Kore.Definition) (s t : Equation) : Bool :=
+  (readSetArgs s.premise).any fun a =>
+    let gs := conjChain acFuel t.guards
+    s.premise == a.pre && s.predSort == R && t.predSort == R && conclusion s == conclusion t &&
+      !(conclusion t).isFreeSvar a.set && declared k a.sort &&
+      [sortGuard ⟨1⟩, a.first ∈∈ inhOf (named a.sort), a.second ∈∈ inhOf (named a.sort)].all gs.contains &&
+      (conjChain acFuel s.guards).all fun g => g == a.guard || (gs.contains g && !g.isFreeSvar a.set)
+
+private theorem setArgsMatch_sound {k : Kore.Definition} {s t : Equation} (h : setArgsMatch k s t = true)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Spec.specFull k)
+    (src : I ⊧ᴵ s.pat) : I ⊧ᴵ t.pat := by
+  simp only [setArgsMatch, Option.any_eq_true, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq,
+    Bool.not_eq_true', List.contains_iff_mem, List.all_eq_true] at h
+  obtain ⟨a, _, ⟨⟨⟨⟨⟨⟨form, sr⟩, tr⟩, eq⟩, freshSet⟩, decl⟩, args⟩, guards⟩ := h
+  obtain ⟨σ, hs, hS, _⟩ := carrier hI decl
+  have hD := definedLaw hI
+  intro e m hg
+  have member := fun g h => (conjChain_interp m _ _).mp hg g (args g h)
+  have hr : IsSort I (e.evalEvar ⟨1⟩) :=
+    interp_sortsDomain.mp ((interp_member hD).mp (member (sortGuard ⟨1⟩) (.head _)))
+  have inside (x : EVar) (hx : x ∈ [a.first, a.second]) : Inh I σ (e.evalEvar x) := by
+    apply (interp_inhOf_of (S := named a.sort) hS).mp
+    apply (interp_member hD).mp (member _ ?_)
+    exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨x, hx, rfl⟩ :
+      _ ∈ [a.first, a.second].map (fun v => v ∈∈ inhOf (named a.sort)))
+  have hR : ∀ v, R.interpret I e v ↔ v = e.evalEvar ⟨1⟩ := fun _ => Iff.rfl
+  apply (interp_equal hD).mpr
+  intro v
+  change (sImp t.predSort t.premise (conclusion t)).interpret I e v ↔ _
+  rw [tr, interp_sImp]
+  refine ⟨And.left, fun hv => ⟨hv, fun _ => ?_⟩⟩
+  have allSets (A : Set M) (hA : ∀ w, A w → Inh I σ w) :
+      (sImp R a.pre (conclusion t)).interpret I (svarAt_svin e a.set A) v := by
+    let f := svarAt_svin e a.set A
+    have srcGuards : s.guards.interpret I f m := by
+      apply (conjChain_interp m _ _).mpr
+      intro g hit
+      rcases guards g hit with rfl | ⟨mem, fresh⟩
+      · apply (interp_included hD).mpr
+        intro w hw
+        apply (interp_inhOf_of (S := named a.sort) hS).mpr
+        apply hA
+        simpa [f, svarAt_svin, Pattern.interpret] using hw
+      · exact (interp_svarAt_svin fresh _).mpr ((conjChain_interp _ _ _).mp hg g mem)
+    have row := (interp_equal hD).mp (src f m srcGuards) v
+    change (sImp s.predSort s.premise (conclusion s)).interpret I f v ↔ _ at row
+    rw [eq, sr, form] at row
+    exact row.mpr hv
+  have drop := (setvar_in_drop (Q := sTop R) (T := sTop R) hD (ceilLaw hI)
+    (S := named a.sort) hS hR hs hr (inside a.first (by simp)) (inside a.second (by simp))
+    rfl rfl rfl rfl freshSet v).mp allSets
+  have ht := (interp_sTop hD (by decide : R.isFreeEvar topVar = false) v).mpr hv
+  exact (interp_sImp.mp drop).2 (interp_sAnd.mpr ⟨ht, ht⟩)
+
 private def equationMatch (k : Kore.Definition) (s t : Equation) : Bool :=
-  ({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&
-    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs || witnessMatch k s t.premise t.rhs || unionMatch k s t.premise t.rhs || binderMatch k s t.premise t.rhs)
+  (({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&
+    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs ||
+      witnessMatch k s t.premise t.rhs || unionMatch k s t.premise t.rhs ||
+      binderMatch k s t.premise t.rhs)) || setArgsMatch k s t
 
 private def source (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩
@@ -727,7 +808,7 @@ theorem rhsEntailed_sound {k : Kore.Definition} {it : Item} (h : rhsEntailed k i
     {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Spec.specFull k) : I ⊧ᴵ it.pat := by
   simp only [rhsEntailed, equationMatch, Bool.and_eq_true, Option.any_eq_true, List.any_eq_true,
     beq_iff_eq] at h
-  obtain ⟨_, t, ht, r, hr, ⟨_, settled⟩, ax, hax, s, hs, heq, hm⟩ := h
+  obtain ⟨_, t, ht, r, hr, ⟨_, settled⟩, ax, hax, s, hs, result⟩ := h
   have hmem : (r.ad.index, ax) ∈ Spec.eqSpec k :=
     List.mem_filterMap.mpr ⟨r, hr, by simp [settled, hax]⟩
   have hc : source k r.ad.index ax ∈ Spec.convSentences k := by
@@ -736,7 +817,11 @@ theorem rhsEntailed_sound {k : Kore.Definition} {it : Item} (h : rhsEntailed k i
   have hsrc : I ⊧ᴵ s.pat := equation?_pat hs ▸ hI _ (.inl (.inl ⟨_, List.mem_append_right _ hc, rfl⟩))
   intro e m
   letI : Inhabited M := ⟨m⟩
-  rw [← equation?_pat ht, ← heq]
+  rw [← equation?_pat ht]
+  rcases Bool.or_eq_true_iff.mp result with result | setArgs
+  case inr => exact setArgsMatch_sound setArgs hI hsrc e m
+  obtain ⟨heq, hm⟩ := Bool.and_eq_true_iff.mp result
+  rw [← beq_iff_eq.mp heq]
   simp only [Bool.or_eq_true] at hm
   rcases hm with (((hm | hm) | hm) | hm) | hm
   · exact emptyMatch_sound hm hI hsrc e m

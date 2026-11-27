@@ -589,11 +589,50 @@ private theorem instanceEquation_sound {k : Kore.Definition} {s t : GuardedEq} (
   · obtain ⟨q, hq, hc⟩ := (by simpa only [Option.any_eq_true] using h)
     exact equationLeWith_sound hc hD (fun hp => instanceLe_interp hD hI hp) (combined_sat hq hD hS)
 
+/-- The clause's own matching assignment witnesses a disjunct of its exclusion. Each
+binder guard must already hold at the outer valuation. Such a clause has no applicable tuple. -/
+private def excludesOwn (q : GuardedEq) : Bool :=
+  (orChain (inhOf q.sort) acFuel q.applications).any fun disj =>
+    let s := peel acFuel disj
+    s.body == q.premise && s.guards.all fun g => (conjChain acFuel q.memberships).contains g &&
+      (Print.asMember? g).any fun (x, sort) => g == (x ∈∈ sort)
+
+private theorem excludesOwn_sound {q : GuardedEq} (h : excludesOwn q = true)
+    {M : Type} {I : Interpretation KoreAML.Sym M} (hD : DefOK I) : I ⊧ᴵ q.pat false := by
+  simp only [excludesOwn, List.any_eq_true, List.all_eq_true, Bool.and_eq_true, beq_iff_eq,
+    Option.any_eq_true, List.contains_iff_mem] at h
+  obtain ⟨disj, hd, body, guards⟩ := h
+  intro e m hg
+  apply (interp_equal hD).mpr
+  intro v
+  rw [interp_sImp]
+  refine ⟨And.left, fun hv => ⟨hv, fun hp => False.elim ?_⟩⟩
+  obtain ⟨hn, own⟩ := interp_sAnd.mp hp
+  apply (interp_sNot.mp hn).1
+  apply ((orChain_interp (I := I) (e := e) _ v acFuel _).mpr ⟨⟨disj, hd, ?_⟩, hv⟩).1
+  apply (peel_interp v acFuel disj).mp
+  refine ⟨e, ⟨fun _ _ => rfl, rfl⟩, ?_, body ▸ own⟩
+  intro g hit
+  obtain ⟨mem, ⟨x, s⟩, _, eq⟩ := guards g hit
+  rw [eq] at mem ⊢
+  exact (interp_member hD).mpr ((interp_member hD).mp ((conjChain_interp m _ _).mp hg _ mem))
+
+/-- Certifies only the generated clause's vacuous implication. It supplies no witness
+for a written owise equation that the specification leaves open. -/
+def vacuousEquation (it : Item) : Bool :=
+  it.rule == "T-axiom" && (equation? false it.pat).any excludesOwn
+
+theorem vacuousEquation_sound {it : Item} (h : vacuousEquation it = true)
+    {M : Type} {I : Interpretation KoreAML.Sym M} (hD : DefOK I) : I ⊧ᴵ it.pat := by
+  obtain ⟨_, q, hq, blocked⟩ := (by simpa only [vacuousEquation, Bool.and_eq_true, Option.any_eq_true] using h)
+  rw [← equation?_pat hq]
+  exact excludesOwn_sound blocked hD
+
 private def sourceItem (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩
 
 /-- Search the settled, restricted equations whose function occurs in Γ's conclusion. -/
-def owiseEntailed (k : Kore.Definition) (it : Item) : Bool :=
+private def restrictedEquation (k : Kore.Definition) (it : Item) : Bool :=
   it.rule == "T-axiom" && (equation? false it.pat).any fun t =>
     let names := psymsAcc t.conclusion []
     let es := Spec.eqns k
@@ -602,11 +641,18 @@ def owiseEntailed (k : Kore.Definition) (it : Item) : Bool :=
       (Spec.eqAxiom? es r).any fun ax =>
         (equation? true (sourceItem k r.ad.index ax).pat).any (instanceEquation k · t)
 
-/-- Every certified item follows from the settled equation sentence in the text's
-theory. Definedness, used to read the outer AML equality, is also in that theory. -/
+/-- A generated exclusion either blocks the clause on its own or covers every
+competitor of a settled equation in the convention. -/
+def owiseEntailed (k : Kore.Definition) (it : Item) := vacuousEquation it || restrictedEquation k it
+
+/-- An impossible premise suffices by definedness. Otherwise the checker transports
+the settled equation using the declaration arities and its two exclusions. -/
 theorem owiseEntailed_sound {k : Kore.Definition} {it : Item} (h : owiseEntailed k it = true)
     {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Spec.specFull k) : I ⊧ᴵ it.pat := by
-  simp only [owiseEntailed, Bool.and_eq_true, Option.any_eq_true, List.any_eq_true] at h
+  have hD : DefOK I := defOK_of fun x => hI _ (.inl (.inr ⟨x, rfl⟩))
+  rcases Bool.or_eq_true_iff.mp h with vacuous | h
+  · exact vacuousEquation_sound vacuous hD
+  simp only [restrictedEquation, Bool.and_eq_true, Option.any_eq_true, List.any_eq_true] at h
   obtain ⟨_, t, ht, r, hr, ⟨⟨_, _⟩, hsettled⟩, ax, hax, s, hs, hm⟩ := h
   have hmem : (r.ad.index, ax) ∈ Spec.eqSpec k := by
     apply List.mem_filterMap.mpr
@@ -615,7 +661,6 @@ theorem owiseEntailed_sound {k : Kore.Definition} {it : Item} (h : owiseEntailed
     unfold Spec.convSentences
     simp only [List.mem_append]
     exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (List.mem_map.mpr ⟨_, hmem, rfl⟩))))))
-  have hD : DefOK I := defOK_of fun x => hI _ (.inl (.inr ⟨x, rfl⟩))
   rw [← equation?_pat ht]
   apply instanceEquation_sound hm hD hI
   rw [equation?_pat hs]

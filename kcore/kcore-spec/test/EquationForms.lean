@@ -1,4 +1,4 @@
-import KcoreSpec.RhsEntail
+import KcoreSpec.TieCheck
 import KcoreSpec.Kore.Build
 
 namespace EquationFormsTest
@@ -31,6 +31,9 @@ private def defined (f : String) := Kore.Pattern.ceil S R (alt f)
     let selected := item (eqn pre (alt n) (.top S))
     unless rhsEntailed (unionText true) selected do throw (IO.userError s!"missing defined branch {n}")
     if rhsEntailed (unionText false) selected then throw (IO.userError "selected from a many-valued union")
+  let leftOnly := Kore.Pattern.and R [args, defined "l"]
+  if rhsEntailed (unionText true) (item (eqn leftOnly (alt "r") (.top S))) then
+    throw (IO.userError "selected the untested disjunct")
   let neither := Kore.Pattern.and R [.not R (defined "l"), .not R (defined "r")]
   let empty := Kore.Pattern.equals (srt "Bool") S (dv "Bool" "false") (dv "Bool" "true")
   unless rhsEntailed (unionText false) (item (eqn (.and R [args, neither]) (alt "l") empty)) do
@@ -92,5 +95,31 @@ private def predExample (innerSort : String) : Kore.Definition × Item := Id.run
   unless OwiseEntail.owiseEntailed k goal do throw (IO.userError "missing constructor instance")
   let (k, goal) := predExample "Bool"
   if OwiseEntail.owiseEntailed k goal then throw (IO.userError "instance has wrong result sort")
+
+private def setExample (setOnRight : Bool) : Kore.Definition × Item := Id.run do
+  let set : Kore.Pattern := .var (.svar ⟨⟨⟨"@set"⟩⟩, S⟩)
+  let result := if setOnRight then set else ap "one" []
+  let clause := fun ps => equationAx "f" ["S", "S"] "S" (KoreAML.premise ["S", "S"] ps) result (.top S) []
+  let decls := [Kore.Sentence.sort ⟨⟨⟨"SortS"⟩⟩, [], []⟩, symbolDecl "one" [] "S" [],
+    symbolDecl "f" ["S", "S"] "S" [attr "function"]]
+  return (⟨[], [⟨⟨⟨"M"⟩⟩, decls ++ [clause [set, set]], []⟩]⟩,
+    item (clause [ev "x" S, ev "y" S]))
+
+private def blocked (sameBinder : Bool) :=
+  let x := ev "x" S
+  let y := ev "y" S
+  let pre := fun a b => KoreAML.premise ["S", "S"] [a,b]
+  let bind := fun n => Kore.Pattern.exist R (evar n S)
+  let excluded := if sameBinder then bind "x" (pre x x) else bind "x" (bind "y" (pre x y))
+  let guard := Kore.Pattern.and R [.not R (anyOf [excluded]), pre x y]
+  item (equationAx "f" ["S", "S"] "S" guard (ap "two" []) (.top S) [])
+
+#eval show IO Unit from do
+  let (k, target) := setExample false
+  unless rhsEntailed k target do throw (IO.userError "one set may contain two arguments")
+  let (k, target) := setExample true
+  if rhsEntailed k target then throw (IO.userError "set escapes to the conclusion")
+  unless OwiseEntail.vacuousEquation (blocked false) do throw (IO.userError "two independent witnesses")
+  if OwiseEntail.vacuousEquation (blocked true) then throw (IO.userError "diagonal has off-diagonal points")
 
 end EquationFormsTest

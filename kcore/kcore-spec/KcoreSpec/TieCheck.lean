@@ -1062,7 +1062,8 @@ private def witnessItemWith (find : KP → Option (String × Checker))
     match ctor it with
     | some s => some (s, .consEntailed)
     | none => if iteArity k c it then some ("KEQUAL.ite", .iteArity)
-      else if owiseEntailed k it then some ("conv", .owiseEntailed)
+      else if owiseEntailed k it then
+        some ((if OwiseEntail.vacuousEquation it then "spec" else "conv"), .owiseEntailed)
       else if rhsEntailed k it then some ("conv", .rhsEntailed)
       else (coll it).map (·, .collAxEntailed)
 
@@ -1191,7 +1192,8 @@ def itemOKIdx (I : TieIndex) (X : ConsIndex) (k : Kore.Definition) (c : Semantic
 /-- An item passes: it names a detached name (it is not `Γown`'s), or family 1 certifies it, or
 it is a constructor item whose premises family 1 certifies (`consEntailed`), or a collection axiom
 item t34's sentences entail (`collAxEntailed`), the verified arity of a conditional instance,
-or a guarded equation entailed by its settled sentence (`owiseEntailed` or `rhsEntailed`). -/
+or a guarded equation entailed by its settled sentence or by its impossible antecedent
+(`owiseEntailed` or `rhsEntailed`). -/
 def itemOK (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
     (it : KoreAML.Item) : Bool :=
   itemOKIdx (index G) X k c (own k c) it
