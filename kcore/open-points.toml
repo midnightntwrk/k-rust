@@ -474,6 +474,130 @@ status = "decided"
 lean = "FLOAT.floor at either infinity has no fixed value. The model supplies its graph subject to the symbol's totality."
 
 [[parameter]]
+name = "substr-start-after-end"
+entry = "kk:t170-substr-invalid-indices"
+default = "empty-string"
+reason = "Common-value: empty-string gives \"\" at every pair with startIndex > endIndex, and rest gives each interpretation's string, \"\" among them; \"\" is the one value both allow. A value exists, since substrString is total (domains.md:1758), and the range sentence (1751-1752) names the interval [startIndex..endIndex), which holds no index there. No reading gives no value (kk:t170-substr-invalid-indices (4))."
+status = "decided"
+lean = "A differ, weaker than the default: KStr.substrString (StringDomain.lean:45, via substr :37) gives none off 0 <= a <= b <= length and silentTable marks STRING.substr silent (Hooks.lean:977), so the value is the interpretation's. Fix: substrString gives the empty string at every a > b, not silent there."
+
+[[parameter]]
+name = "substr-empty-range-inside"
+entry = "kk:t171-substr-empty-range"
+default = "empty-range"
+reason = "Two written sentences of K's text conflict at an empty range (NORTH-STAR, \"Two sentences of K's text in conflict\", as at kk:t178-replaceat-end-bound): the prose excludes startIndex = endIndex from the valid indices (domains.md:1753-1755: \"only defined on valid indices (i.e., it is defined when `startIndex < endIndex` ...)\"), which gives no value, and substrString is declared total (its syntax line), which gives one. The point is open between them, with readings \"the prose holds\" (no value) and \"total holds\" (a value); each is that sentence holding by itself, and neither is dropped by the model check. Evidence (owner's evidence ruling via a8, 2026-11-28): both backends compute \"\" at every empty range 0 <= a = b <= n, the empty string's (0, 0) included: LLVM's hook_STRING_substr through hook_BYTES_substr (llvm-backend runtime/strings/bytes.cpp:184-200) and Haskell's evalSubstr (kore/src/Kore/Builtin/String.hs:258-272) [source]. The prose-holds reading has no implementation behind it and is the row's mutant. Default empty-range: \"\" at every empty range. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "A differ, weaker than the default: KStr.substrString gives none at 0 < a = b < length (StringDomain.lean:45-46), silent (Hooks.lean:977). Fix: the empty string at every a = b, not silent there."
+
+[[parameter]]
+name = "substr-end-past-length"
+entry = "kk:t182-substr-past-length"
+default = "characters-in-range"
+reason = "Model check: both readings have models, and neither gives substrString no value; it is declared total (domains.md:1758). Common-value: characters-in-range gives the characters of the string at the interval's indices, which is substrString(S, B, n) where B < n and \"\" where B >= n, and rest gives each interpretation's string, that one among them. So it is the one value both allow. The range sentence (1751-1752) names the interval; indices at which the string has no character give none."
+status = "decided"
+lean = "A differ, weaker than the default: KStr.substrString gives none at 0 <= a < b with b beyond the length (StringDomain.lean:37, substr's b <= length), and STRING.substr is silent there (Hooks.lean:977), so under the parsed default (HookParams.none) KCore gives no value, which no model of the text has. Fix: an endIndex beyond the length acts as the length, not silent there."
+
+[[parameter]]
+name = "substr-negative-start"
+entry = "kk:t183-substr-negative-start"
+default = "characters-in-range"
+reason = "Model check: both readings have models, and substrString is total (domains.md:1758). Common-value: characters-in-range gives the characters at the interval's indices, so a negative startIndex acts as 0 (substrString(S, 0, E) where 0 < E <= n, \"\" where E <= 0, S where E > n), and rest gives each interpretation's string, that one among them. So it is the one value both allow. No sentence counts an index from the end of a string, so a negative index names no character."
+status = "decided"
+lean = "A differ, weaker than the default: KStr.substrString gives none at a < 0 (StringDomain.lean:37, substr's 0 <= a), and STRING.substr is silent there (Hooks.lean:977), so under HookParams.none KCore gives no value, which no model of the text has. Fix: a negative startIndex acts as 0, not silent there. With substr-start-after-end, substr-empty-range-inside and substr-end-past-length, substrString then has no silent point: the characters of S at the indices in [startIndex..endIndex)."
+
+[[parameter]]
+name = "find-negative-index"
+entry = "kk:t184-find-negative-index"
+default = "rest"
+reason = "Text against an implementation (a8, 2026-11-28: where the text and a backend disagree, the answer is rest). The text column gives from-start: 1763-1765 read as a bound, the first occurrence at or after a negative index being the first from 0 (kk:t184-find-negative-index). Haskell gives the same, findString(\"abc\", \"c\", -1) = 2 [measured: HOOKPROBE case 33, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.* and evidence-exceptions.*]; LLVM's gs throws at a negative index (strings.cpp:72-77) [measured, same case], and an LLVM throw counts as no-value (owner's evidence ruling via a8, 2026-11-28). The two disagree, so the decision is rest: each interpretation gives its own value or none. The prelude's note that a function off its domain behaves undefined (domains.md:14-16) names no input of findString. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore follows the decision: KStr.find gives none at a negative index and STRING.find is silent there (Hooks.lean:978), so the value is the interpretation's, and ⊥ at HookParams.none is one of the outcomes rest allows for a symbol that is not total. findChar takes the same answer through its equation (domains.md:1891)."
+kind = "depart"
+columns = [
+  { source = "text", relation = "departs", outcome = "from-start: the first occurrence from 0", mutant = "from-start", evidence = "krs/semantics/kore/texts/t184-find-negative-index/entry.toml" },
+  { source = "llvm", relation = "departs", outcome = "throws: no value", mutant = "no-value", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err" },
+  { source = "haskell", relation = "departs", outcome = "from-start: findString(\"abc\", \"c\", -1) = 2", mutant = "from-start", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.out" },
+  { source = "kompile", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
+
+[[parameter]]
+name = "count-empty-needle"
+entry = "kk:t176-count-empty-needle"
+default = "rest"
+kind = "depart"
+reason = "Two written sentences of K's text conflict at the empty needle (NORTH-STAR, \"Two sentences of K's text in conflict\"): the prose (1848-1849) with the total declaration (1855) counts the occurrences of the empty string, n + 1 at a string of length n by kk:t185-find-empty-needle (5) (description), and the second equation of countAllOccurrences (domains.md:1898-1899), c = 1 + c, holds only where the application has no value (1898-holds). LLVM's hook counts the empty string at each index below n, giving n: 3, 0 and 1 at (\"abc\", \"\"), (\"\", \"\") and (\"a\", \"\") [measured]. Haskell has no evaluator and runs the equations, looping at depth 0 on all three [measured]: 1898-holds executed. Where the empty string occurs is search-at-length's point, decided rest (the text's occurrence at n against LLVM's none). So the text's value and LLVM's part at every S, and countAllOccurrences(S, \"\") is rest at every S, coupled to that one choice, not a wildcard: its live values are n + 1 and n. Each column's alternative is a mutant: description (n + 1), below-length (n) and 1898-holds (no value). replaceAll at the empty needle is replace at that count (1917), so rest too. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore agrees: KStr.countAll gives none at the empty needle (StringDomain.lean:119-120) and the point is silent (Hooks.lean:984), which is rest. The second equation is libLeft and refuted at the empty needle on a nonempty haystack (test/LibEvCountAllEmptyFlt.lean s294_refuted). The live values are to come from search-at-length's one shared choice (whether the empty string occurs at index n), a later node."
+columns = [
+  { source = "text", outcome = "two sentences: description gives n + 1, 1898-holds gives no value", relation = "departs", mutant = "description", evidence = "krs/semantics/kore/texts/t176-count-empty-needle/entry.toml" },
+  { source = "llvm", outcome = "n at a string of length n", relation = "departs", mutant = "below-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.llvm.out:2" },
+  { source = "haskell", outcome = "no value: the equations loop", relation = "departs", mutant = "1898-holds", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.haskell.err" },
+  { source = "kompile", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
+
+[[parameter]]
+name = "replace-empty-needle"
+entry = "kk:t186-replace-empty-needle"
+policy = "description-within-length-else-rest"
+picks = ["description", "rest"]
+kind = "depart"
+reason = "Two written sentences of K's text conflict at the empty needle on a nonempty haystack at a count of at least 2 (NORTH-STAR, \"Two sentences of K's text in conflict\"): the prose replaces the first k occurrences (domains.md:1845; description), and the replace equation (1911-1914) with its owise equation (1915-1916) puts R before the whole of S k times (equation). The policy picks description at 1 <= k <= n: the occurrences replaced are those at 0 to k - 1 whether or not the empty string occurs at n, so replace(\"ab\", \"\", \"x\", 1) = \"xab\" and (..., 2) = \"xaxb\", as LLVM gives [measured]. It picks rest at k > n, the empty haystack at k >= 1 included: description adds R after the last character (\"xaxbx\" at k = 3) and LLVM does not (\"xaxb\" [measured]), which is search-at-length's point, decided rest, and this rest stays coupled to it. Haskell runs the equations and gives \"xab\", \"xxab\", \"xxxab\" [measured]: equation executed, the mutant killed by replace(\"ab\", \"\", \"x\", 2) = \"xaxb\". At count 0 the readings agree (S). replaceAll is replace at the count (1917), and the count is rest (count-empty-needle), so replaceAll is rest; replaceFirst(\"ab\", \"\", \"x\") = \"xab\" under every reading and on both backends [measured]. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "A differ: KCore follows equation on main. KStr.replaceN (StringDomain.lean:97-101) finds the empty needle at index 0 at every step and gives R repeated k times, then S, and fnReplace_holds, fnReplace_ev and fo_hv_stringReplace state the written equation. Fix (DECIDESTRL): at the empty needle and 1 <= k <= n, R before each of the first k indices; silent at k > n (the empty haystack at k >= 1 included); 1911 is libLeft and refuted at the empty needle with 2 <= k <= n. The values past the length are to come from search-at-length's one shared choice, a later node."
+columns = [
+  { source = "text", outcome = "two sentences: description gives R after the last character at k > n, equation gives R k times before S", relation = "departs", mutant = "description-past-length", evidence = "krs/semantics/kore/texts/t186-replace-empty-needle/entry.toml" },
+  { source = "llvm", outcome = "R before each index below min(k, n); none after the last character", relation = "departs", mutant = "not-past-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.llvm.out:5" },
+  { source = "haskell", outcome = "R repeated k times, then S", relation = "departs", mutant = "equation", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.haskell.out:2" },
+  { source = "kompile", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
+
+[[parameter]]
+name = "rfind-direction"
+entry = "kk:t245-rfind-direction"
+point = "direction"
+default = "at-or-before"
+reason = "The text leaves a choice (a8, 2026-11-28: where the text itself leaves a choice, take the sense the evaluating backend does and make the other a mutant, as at base2string-letter-case). 1763-1765's \"last ... occurrence of a substring, starting at a certain `index`\" reads both ways: at-or-before and at-or-after are its two text readings (kk:t245-rfind-direction (2)). LLVM's hook_STRING_rfind searches [0, min(I + |T|, n)) for the last occurrence, the last at or before I (llvm-backend runtime/strings/strings.cpp:123-138) [measured: HOOKPROBE case 07, rfindString(\"abab\", \"ab\", 3) = 2, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*]; Haskell has no STRING.rfind evaluator. Default at-or-before; at-or-after is the text-reading mutant, killed by rfindString(\"abab\", \"ab\", 3) = 2. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore is weaker than the default: KStr.rfind computes only where the two directions agree (StringDomain.lean:54-64), none elsewhere, silent. Fix: rfind computes the last occurrence at a position <= I."
+
+[[parameter]]
+name = "search-at-length"
+entry = "kk:t245-rfind-direction"
+point = "length"
+default = "rest"
+reason = "Text against an implementation (a8, 2026-11-28: where the text and a backend disagree, the decision is rest). The point is where the empty string occurs at the length. The text column has it occur at every index 0 to n (kk:t185-find-empty-needle (2)), so findString(S, \"\", n) = n and findString(\"\", \"\", 0) = 0 (kk:t245-rfind-direction (4), (5)). LLVM's find gives -1 at every index at or past the length, the empty haystack included (findString(\"abc\", \"\", 3) and findString(\"\", \"\", 0) are -1 [measured: HOOKPROBE cases 02 and 03]), consistently with its own count, which counts n occurrences [measured: evidence-empty-needle]: no defect, a sense of its own. Haskell gives 0 at both [measured]: at (\"\", \"\", 0) the text's value, and at n > 0 its un-rebased offset, a recorded differ (docs/compatibility.md, the STRING.find bullet), not a reading. The decision is rest at findString(S, \"\", n) for every S, (\"\", \"\", 0) included. It is ONE shared choice, whether the empty string occurs at index n, and not an independent silence at each application: occurs-at-length (the text) and not-at-length (LLVM) each fix the whole group together, and an interpretation that mixes them (LLVM's find with the text's count) breaks equations 1896, 1904 and 1915 at (\"\", \"\"). By the composition rule the choice fixes: rfindString(S, \"\", I) at I >= n under at-or-before (n or n - 1), rfindString(\"\", \"\", 0), countAllOccurrences(S, \"\") (n + 1 or n; count-empty-needle), replaceAll(S, \"\", R), replace(S, \"\", R, k) at k > n (replace-empty-needle), and replaceFirst(\"\", \"\", R) (R or \"\"). Outside the point: at a nonempty needle at the length every reading and both backends agree (findString -1; rfindString the last occurrence, at-or-before), and rfindString(S, \"\", I) = I for 0 <= I < n is rfind-direction's pick (at-or-before; the same under either notion of occurrence, while at-or-after would give the last occurrence at or after I), recorded as that row's reading; LLVM's -1 there contradicts its own find(\"abc\", \"\", 1) = 1, a defect. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "A differ, stronger than the decision: isPos admits I = length (StringDomain.lean:32), so KStr.find gives n at the empty needle at n, and 0 at (\"\", \"\", 0), which is occurs-at-length; countAllOccurrences at the empty needle is silent independently. Fix (a later node, after DECIDESTRL3): one shared interpretation choice, whether the empty string occurs at index n, from which find, rfind, count, replace, replaceAll and replaceFirst at the empty needle are computed together; independent silences admit mixed interpretations that break 1896, 1904 and 1915."
+kind = "depart"
+columns = [
+  { source = "text", relation = "departs", outcome = "findString(S, \"\", n) = n and findString(\"\", \"\", 0) = 0", mutant = "occurs-at-length", evidence = "krs/semantics/kore/texts/t245-rfind-direction/entry.toml" },
+  { source = "llvm", relation = "departs", outcome = "findString(S, \"\", n) = -1, the empty haystack included", mutant = "not-at-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.llvm.out" },
+  { source = "haskell", relation = "departs", outcome = "0 at both: the text's value at (\"\", \"\", 0), the un-rebased offset at n > 0", mutant = "un-rebased-offset", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.out" },
+  { source = "kompile", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
+
+[[parameter]]
+name = "rfind-below-zero"
+entry = "kk:t494-rfind-out-of-range"
+point = "below-zero"
+default = "rest"
+reason = "Text against an implementation (a8, 2026-11-28). Under the decided direction (rfind-direction, at-or-before) the text gives -1 below 0: no occurrence starts at or before a negative index (kk:t494-rfind-out-of-range). LLVM's gs throws at a negative index (strings.cpp:72-77, called at :128): rfindString(\"abc\", \"b\", -1) throws [measured: HOOKPROBE case 34], and an LLVM throw counts as no-value (owner's evidence ruling via a8, 2026-11-28). Haskell has no STRING.rfind evaluator. The two disagree, so the decision is rest: each interpretation gives its own value or none. rfindChar takes the same answer through its equation (1893). Past the length the entry has no row: its answer is rfind-direction's pick (at-or-before, the last occurrence), on which the text and LLVM agree. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore follows the decision on main: KStr.rfind gives none at I < 0 and the point is silent (Hooks.lean:978), which is rest."
+kind = "depart"
+columns = [
+  { source = "text", relation = "departs", outcome = "-1 under at-or-before", mutant = "below-zero-not-found", evidence = "krs/semantics/kore/texts/t494-rfind-out-of-range/entry.toml" },
+  { source = "llvm", relation = "departs", outcome = "throws: no value", mutant = "below-zero-no-value", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err" },
+  { source = "haskell", outcome = "unmeasured" },
+  { source = "kompile", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
+
+[[parameter]]
 name = "literal-equal-prec-regex"
 entry = "kk:t434-literal-equal-prec-regex"
 default = "literal-first"

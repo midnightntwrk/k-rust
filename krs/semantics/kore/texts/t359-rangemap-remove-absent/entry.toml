@@ -8,10 +8,20 @@ declaration = { source = "builtin-module", locator = "k-distribution/include/kfr
 kompile = "not-run"
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "hook-value"
+hook = ["RANGEMAP.removeRng", "RANGEMAP.removeAll"]
+statement = '''At a range map M and a proper range R no key of which M binds, M [ R <- undef ] is M, and removeAll(M, S) is M where no key of any range of S is bound in M: ([0, 2) r|-> 1) [ [5, 7) <- undef ] = [0, 2) r|-> 1 and removeAll([0, 2) r|-> 1, SetItem([5, 7))) = [0, 2) r|-> 1. Removal removes the part of each range that is present, which here is no key, and no sentence states that either operation has no value there.'''
+points = [
+  { at = '([0, 2) r|-> 1) [ [5, 7) <- undef ]', value = '[0, 2) r|-> 1' },
+  { at = 'removeAll([0, 2) r|-> 1, SetItem([5, 7)))', value = '[0, 2) r|-> 1' },
+]
 reason = '''
-What is stated. A range [a, b) holds the keys from a inclusive to b exclusive (domains.md:498-499): [5, 7) holds 5 and 6, and the map [0, 2) r|-> 1 holds the keys 0 and 1. M [ R <- undef ] removes a range/value pair, and if all or any part of the range is present in the range map, it will be removed (domains.md:574-576). removeAll(M, S) removes a set of ranges: for every range in the set, all or any part of it that is present in the range map will be removed (domains.md:610-613). Neither is declared total (domains.md:579, 616).
-Where the readings part. Here no part of [5, 7) is present. The first sentence is a conditional on a part being present and says nothing where none is. The second, read for each range of the set, removes the part present, which here is no key; read so, it gives the map unchanged, and it is the same sentence that gives removeAll(M, .Set) = M, where the set has no range. But neither sentence says that the operation has a value at a range none of which is present, and a non-total function invoked on an input it is not defined on has undefined behaviour (domains.md:14-16), which names no value and no absence of one. So the text does not decide between the unchanged map, no value, and the choice left to each interpretation. K's library holds no rule of RANGEMAP's symbols (the module RANGEMAP, domains.md:478-683, declares them and states no equation or lemma), so no library sentence bears on the readings.'''
+(1) What is stated. A range [a, b) holds the keys from a inclusive to b exclusive (domains.md:498-499): [5, 7) holds 5 and 6, and the map [0, 2) r|-> 1 holds the keys 0 and 1, so no key of [5, 7) is bound in it. Neither removal is declared total (579, 616): each has at most one value at each argument, and no sentence asks for one at every argument. K's library holds no rule of RANGEMAP's symbols (the module RANGEMAP, domains.md:478-683, declares them and states no equation or lemma), so the sentences of its prose are all the text says of them.
+(2) removeAll. "You can remove a `Set` of ranges from a `RangeMap` ... For every range in the set, all or any part of it that is present in the range map will be removed" (610-613). The sentence speaks of every range of the set, with no condition on its presence: of each it removes the part present. At SetItem([5, 7)) the part of [5, 7) present in [0, 2) r|-> 1 is no key, so removing it removes no binding, and removeAll([0, 2) r|-> 1, SetItem([5, 7))) = [0, 2) r|-> 1. The same sentence gives removeAll(M, .Set) = M, where the set has no range: the two are one reading of one sentence.
+(3) Removal of one range. "You can remove a range/value pair from a `RangeMap` ... If all or any part of the range is present in the range map, it will be removed" (574-576). The first sentence describes the operation, removal of the range from the map; the second says what is removed, the range wherever all or any part of it is present, so that partial presence removes the part present. Read so, the description names M with the keys of R removed at every proper R, and at a range no key of which M binds that is M: ([0, 2) r|-> 1) [ [5, 7) <- undef ] = [0, 2) r|-> 1, the value (2) gives removeAll at the set of that one range. The second sentence's condition is not met here, and it states nothing at such a range, neither a value nor the absence of one, so it does not contest the description.
+(4) What is not a reading. No sentence states that either removal has no value at a range none of which is present. K's text states the absence of a value in words where it means it, #False at a key missing from a Map (265-268), and RANGEMAP writes an exception of a run where it means one, at the concatenation of overlapping maps and at a lookup off the map (502-504, 533-535; kk:t355-rangemap-off-domain); at the removals it writes neither. The prelude's note on the functions that are not total (14-16) names no input of either removal, as it names none of findString's (kk:t184-find-negative-index (3)); a declaration without total allows a function no value somewhere and names no place. So no value is no reading of the text, and neither is the choice left to each interpretation, which no sentence leaves; the text column holds one value at each removal, and the entry is settled on it.
+(5) The step most open to reversal. (3) reads 574-576's description as speaking at every proper range, the condition saying what is removed. Read instead as restricting the description to ranges all or part of which is present, the sentence would say nothing of removal at an absent range; no sentence would then give M [ R <- undef ] a value there or deny it one, and the point would be unstated for removal of one range alone, removeAll staying settled by (2). Against that reading stand the first sentence's unconditioned description, and 610-613, which says of the removal of a set of ranges, with the same words "all or any part ... present ... removed", what (3) says of one.'''
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -43,24 +53,33 @@ source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
 quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
 
-[[reading]]
-name = "unchanged"
-statement = "Removing the part of a range that is present removes nothing where no part is present: the map is unchanged."
-answer = "([0, 2) r|-> 1) [ [5, 7) <- undef ] and removeAll([0, 2) r|-> 1, SetItem([5, 7))) are [0, 2) r|-> 1."
-consequence = "Removal has a value at every proper range, the map with the present part of the range removed."
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:265-268 (K 7.1.337)"
+quote = "You can look up the value associated with the key of a map in O(log(N)) time. ... The value is `#False` if the key is not in the map (in particular, this will yield an exception during concrete execution)."
 
-[[reading]]
-name = "no-value"
-statement = "The sentences describe removal only of a range all or part of which is present; elsewhere the non-total operation is not defined and has no value."
-answer = "([0, 2) r|-> 1) [ [5, 7) <- undef ] and removeAll([0, 2) r|-> 1, SetItem([5, 7))) denote nothing."
-consequence = "A rule that removes an absent range gives no successor there."
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:502-504 (K 7.1.337)"
+quote = '''You can construct a new `RangeMap` consisting of range/value pairs of two
+RangeMaps. If the RangeMaps have overlapping ranges an exception will be
+thrown during concrete execution.'''
 
-[[reading]]
-name = "rest"
-statement = "The text does not choose: in each interpretation removal at a range none of which is present takes some range map or none, as the interpretation gives, and the text holds of it only what holds under every choice."
-answer = "([0, 2) r|-> 1) [ [5, 7) <- undef ] and removeAll([0, 2) r|-> 1, SetItem([5, 7))) are what each interpretation gives: [0, 2) r|-> 1, another range map, or none."
-consequence = "A consumer may compute removal only where part of the range is present; elsewhere a value it computes is one interpretation's, not the text's."
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:533-535 (K 7.1.337)"
+quote = '''You can look up the value associated with a key of a `RangeMap` in O(log(N))
+time (where N is the size of the `RangeMap`). This will yield an exception
+during concrete execution if the key is not in the range map.'''
+
+[[note]]
+implementation = "llvm"
+text = "Measured (an observation, outside the reason): K 7.1.337's LLVM backend gives ([0, 2) r|-> 1) [ [5, 7) <- undef ] = [0, 2) r|-> 1, the settled value (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:97, sample(37) of evidence-kkreg-hooks.k:61; KCore's kkreg-meas batch, 2026-11-28). removeAll was not measured. The Haskell backend has no RANGEMAP builtin."
 
 [[note]]
 implementation = "kcore"
-text = "KCore (kcore-spec 915a09c07, KcoreSpec/Hooks.lean, silentTable) keeps RANGEMAP.removeRng and RANGEMAP.removeAll silent at a proper range no part of which is in the map: the value is the interpretation's (the reading rest), the docstring citing that 'the sentences speak of a range of which all or any part is present', neither operation being total. Recorded 2026-11-17 by FIX-core.hooks-rangemap as F2, unstated, 'hook should give none' (TICKETS-2026-11-11.toml:430), and by its rule for siblings that the restriction reading (the unchanged map) applies only to operations declared total (TICKETS-2026-11-11.toml:418)."
+text = "KCore (kcore-spec 915a09c07, KcoreSpec/Hooks.lean, silentTable) keeps RANGEMAP.removeRng and RANGEMAP.removeAll silent at a proper range no part of which is in the map, the value left to the interpretation; FIX-core.hooks-rangemap recorded it 2026-11-17 as F2, unstated, 'hook should give none' (TICKETS-2026-11-11.toml:430). Both are weaker than the settled text, which gives the map unchanged; KCore's kkreg-meas notes (2026-11-28) say both are to be fixed to unchanged, and its registry carries no row for this entry (settled text that the decision follows takes none)."
+
+[[note]]
+implementation = "kore.k"
+text = "no-value and rest, struck 2026-11-28 (no K sentence reads either, and no implementation measured behaves as no-value), are no readings and take no reading id. no-value is worth keeping only as a probe mutant of native/kore.k, a removal with no value at a range none of which is present, killed by a control whose end is the map unchanged; it can be built once COLLSLICE gives kore.k a rule that computes the RANGEMAP removals (today no RANGEMAP hook passes h1Sym)."

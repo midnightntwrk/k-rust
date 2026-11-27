@@ -303,11 +303,12 @@ labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
 # members give the least member (key) under the total order on KItem kore.k names, ../SCHEMA.md
 # 2.3's order of patterns (patOrder, section 13) on named values (\dv literals of Int, Bool and
 # String, constructor terms of named values at an unhooked sort); a member that is no named value
-# answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); the
-# greatest member under the same order, t451-choice-greatest-taken (c422, c423, c424). least-first
-# and greatest-first fix integer members only, which reach choice under an injection, not read yet;
-# values-per-key and values-once bear on MAP.values alone, not read yet (increment 2). Set2List,
-# keys_list and values are not computed yet, so this row's labels cover choice only.
+# answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); and a
+# probe, no reading: the greatest member under the same order, nd-choice-greatest-in-kore-order (c422,
+# c423, c424). least-first and greatest-first fix integer members only, which reach choice under an
+# injection, not read yet. t451's readings are value-order, least-first, greatest-first and rest;
+# Set2List, keys_list and values are not computed yet (increment 2), so this row's labels cover
+# choice only.
 [[default]]
 entry = "kk:t451-collection-member-order"
 parameter = "collection-member-order"
