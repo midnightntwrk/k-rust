@@ -7102,7 +7102,7 @@ def isNoPredName (N : Names) (n : String) : Bool :=
     | some i => (predOf i).isNone && (N.sym? n).isNone &&
       !N.cellText.any fun k =>
         let sorts := declaredSortNames k
-        k.modules.any fun m => m.sentences.any fun s =>
+        !sorts.contains X || k.modules.any fun m => m.sentences.any fun s =>
           ((scanPlainSort s == some X || (scanLocSort s).map Prod.fst == some X) && !isLibrarySentence s) ||
           (scanUserSym sorts.contains s).any (·.symbol.ident.ident.name == n)
     | none => false

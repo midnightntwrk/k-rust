@@ -31,5 +31,6 @@ private def generatedNames (l : List Kore.Sentence) := (scan l).genSyms.map (·.
 -- this function belongs to the text even during the scan, before it receives a number.
 private def isMint := symbolDecl "LblisMInt" ["K"] "Bool" [attr "function"]
 #guard userNames [isMint] == ["LblisMInt"] && (generatedNames [isMint]).isEmpty
+#guard !isNoPredName { Names.empty with cellText := some (scanText []) } "LblisMInt"
 
 end KCore.UserPredicateName
