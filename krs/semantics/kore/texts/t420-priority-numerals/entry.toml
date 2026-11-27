@@ -1,5 +1,6 @@
 id = "t420-priority-numerals"
 kind = "text"
+family = "priority"
 subject = "A hand-written KORE text with three rewrite axioms at one sort, a => b with priority{}(\"100\"), a => c with no priority attribute and a => d with priority{}(\"060\"), over four constants each stated to denote one element, no two the same: the end of the run from a. Which rule steps a when the attributes are read as decimal numerals compared as numbers, a leading zero included."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration"]
 

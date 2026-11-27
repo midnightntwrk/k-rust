@@ -1,5 +1,6 @@
 id = "t07-undefined-initial-term"
 kind = "text"
+family = "steps"
 subject = "An initial term with no value (a division by zero inside a function it applies) is no configuration: there is no run and no final configuration."
 
 [text]

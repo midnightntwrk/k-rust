@@ -1,5 +1,6 @@
 id = "t369-rule-owise-prio200-sibling-rejected"
 kind = "text"
+family = "validity"
 subject = "A rewrite rule carrying both owise and priority(200), beside a second rewrite rule over the same left side: whether the K text has a KORE text."
 origin = "kcore-spec fixture c3-rule-prio-owise-one-comp, at n = 200"
 rests_on = ["kk:t246-owise-prio200-agree"]
@@ -18,7 +19,7 @@ reason = """
 (1) The manual: the priority of a rule is given by the priority attribute, and the owise rule of its example may equivalently be written with priority(200) (user_manual.md:1732-1736); owise implicitly sets the priority of the rule to 200 (user_manual.md:1739-1741).
 (2) The text's first rule carries both marks, and both state 200. By kk:t246-owise-prio200-agree, such a rule has the one priority 200, whether it is alone or beside rules of smaller priority. The second rewrite rule, with no attribute of priority, is one such rule; nothing in the sentences of (1) makes the text's two rules together an error.
 (3) So no passage excludes the form: the manual gives the rule the meaning of (2), and that meaning is the manual's; no sentence of a KORE text states it here, since kompile refuses the text (kompile.txt), and the frontend difference is recorded in [text].
-(4) kk:t112-prio-owise-written-rejected is the same refusal at priority(40), where the two marks state different numbers. It leaves open both which of the two marks holds and whether a text kompile writes and then refuses is a definition at all; this entry rules neither point, only that no passage excludes the text at 200 and that the frontend delivers none."""
+(4) kk:t112-prio-owise-written-rejected is the same refusal at priority(40), where the two marks state different numbers. That entry is settled: its K text is a definition, its two rules as written, and that a text kompile writes and then refuses is no definition is no reading of it but the evidence mutant t112-not-a-definition-evidence (FRONTEND-TESTS.toml), a consumer that refuses the text as kompile does. Which of the two marks holds is the point of a rule that carries both (retro row P5), which neither entry rules; this entry rules only that no passage excludes the text at 200 and that the frontend delivers none."""
 
 [[ruling.basis]]
 source = "manual"

@@ -1,5 +1,6 @@
 id = "t12-eq-priority-owise"
 kind = "text"
+family = "priority"
 subject = "Three equations of one function at three priorities, f(X) => 1 requires X >Int 0 [priority(40)], f(X) => 2 requires X >Int 10 (priority 50), f(_) => 3 [owise]: which equation gives the value where several apply, and what premise kompile writes for each."
 retro = ["P1"]
 rests_on = ["kk:t02-step-successors", "kk:t11-eq-applies"]

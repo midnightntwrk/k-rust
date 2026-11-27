@@ -33,11 +33,8 @@ that value at every such pair of values, one element, at a signature that passes
 both cat-terms are the set {a, b} (t34 [ruling.kore] (2)(b): the order written is no part of the
 value). The text is consistent: it states no value of cat where t35 states none. f(a) has no value:
 f's one equation states \bottom at a (kk:t128-eq-rhs-bottom, as in c17-t07-start-empty).
-Recorded gap (KK-GUARDED-FACT, not built): kore.k asks every applied symbol's one value of a written
-sentence alone (valuesIn), so it does not use the hook's one value at disjoint operands, and it
-answers unsupported("KK-WAVE0-L3-UNSTATED") here today; FLOW.toml waives this expectation until that
-ticket is built, and until then this control kills no mutant (a waived expectation counts towards no
-kill, kink-flow's README, "Waived expectations").
+KK-GUARDED-FACT, built by GUARD (FLOW.toml): kore.k reads the hook's one value of a cat-term at
+disjoint operands as a guarded fact (kore.k section 12), so this expectation is not waived.
 The step at go. Both rules of number 50 match go, and each right side is one element (m by its
 one-value axiom; r of the set by r's, el's, a's and b's sentences and cat's hook): go steps to m and to r({a, b})
 (kk:t02-step-successors [ruling.kore] (2) and (3)). r({a, b}) is final: no left side holds an r-term,
@@ -53,10 +50,15 @@ The two readings give one end, the one set of finals {r({a, b})}, so t03's point
 and the end is that set, with no open point (../SCHEMA.md 2.3, `open`: open only where the readings
 give different ends). Written in ../SCHEMA.md 2.3's normal form of a library collection (a convention,
 not a ruling): el(a) and el(b) differ first at their children's symbols, a (0x61) before b (0x62), so
-the set is cat(el(a), el(b)), and the end is the one final r(cat(el(a), el(b))). The two readings'
-finals, as built, are written in two operand orders; compared before they are written in that form, a
-match of el(a) against el(b) needs el's one-way fact, which the text does not state (only el's one
-value is written), and the end would not be told the same (the mutation ends-compared-before-order).
+the set is cat(el(a), el(b)), and the end is the one final r(cat(el(a), el(b))).
+The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t03's point: parameter
+rule-blocks-with-undefined-result, default applied-blocks, which kore.k computes in every run
+(blocksDefault). So the strict run takes applied-blocks at m and makes no fork: m has no successor,
+the one final is r(cat(el(a), el(b))), reached from go, and the end is unchanged. No ends are
+compared, so the readings' finals as built in two operand orders (r(cat(el(b), el(a))) under
+undefined-rhs-does-not-block) no longer meet: before KDEFAULTS this control killed the mutation
+ends-compared-before-order, a match of el(a) against el(b) needing el's one-way fact, which the text
+does not state; it kills it no more (MUTATIONS.toml, ends-compared-before-order).
 No other unsettled entry bears: the end is the same in every model of the text.
 '''
 

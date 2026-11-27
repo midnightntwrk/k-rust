@@ -1,5 +1,6 @@
 id = "t228-ctor-distinct"
 kind = "text"
+family = "attributes"
 subject = "Two constructor productions of one sort, a(Int) and b(Int): whether a term built by a is ever the element a term built by b is, and whether a(m) and a(n) at different integers are one element."
 
 [text]

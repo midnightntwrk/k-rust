@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c125-kdefaults-t396-unit-one-way.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S; constants e, x and r, which carry no attribute; c of (S, S) to S, which
+#   carries constructor{}() and unit{}(e()), the one symbol of S that carries constructor{}(); the
+#   one-value axioms of x and of every c-term, each \exists{R}(Val, \equals(Val, h(K0, ..))) with
+#   distinct variable arguments; the apart axiom \not(\and(r, x)); and the rewrite axiom c(r, x) => x.
+#   The start is c(x, x).
+#   The unit law. c is c : S, S -> S, declared with no sort parameter and exactly one unit attribute,
+#   unit{}(e()), e of no argument and result S: kk:t100-ctor-unit [ruling.kore] (2)'s convention adds
+#   c(K, e()) = K and c(e(), K) = K. No argument of the start or of the rule's sides is e(), so no term
+#   the step reaches is rewritten by it.
+#   The step at c(x, x). c(x, x) is one element (c's and x's written axioms). Whether c(r, x)'s rule
+#   applies at that element is whether it is c(r, x)'s (kk:t02-step-successors [ruling.kore] (1) and
+#   (2)). r and x are apart (written), so the two share no element where c is injective, the no
+#   confusion of c with itself (introduction-to-matching-logic.tex:1017-1027): their meet is in
+#   c(r and x, x), and c of the empty set is empty. No sentence writes c's injectivity; it is
+#   kk:t396-ctor-attribute-alone's, c carrying constructor{}().
+#   Under t396's registry default constructors-for-sort (parameter constructor-attribute-meaning) the
+#   attribute states that no confusion at every symbol that carries it, whatever sentences stand, a
+#   symbol with unit{}() among them (t396 [ruling.kore] (4), "The readings do reach the symbol"). So no
+#   rule applies at c(x, x), which is final (kk:t06-final-configuration): the end is the finals c(x, x),
+#   in every model of the theory under the default.
+#   The theory has such a model. Where e carries no constructor{}(), t396 [ruling.kore] (4) finds models
+#   of the default with the unit law only where e() denotes every element of S. Then the law puts c(a, b)
+#   inside c(a, e()), which is a, and inside c(e(), b), which is b, while t396 reason (5) gives c(a, b) at
+#   least one element at all elements a and b: so S has one element. The model S = {0}, e = x = {0},
+#   c(0, 0) = {0} and r empty (the apart axiom, x being {0}) satisfies every sentence and the default: the
+#   one values of x and of each c-term, the apart axiom, the unit law, c's injectivity and its value at
+#   every argument; the rule's left side c(r, x) is empty there.
+#   The strict run. kore.k computes the decided default in every run (KDEFAULTS): ctorOneWay gives c one
+#   way (kore.k section 3, rule t396-one-way), and the written apart axiom makes r and x apart. The end is
+#   the finals c(x, x).
+#   Under the hypothesis kk:t396-ctor-attribute-alone#constructors-for-sort the run is the same, and the
+#   end is the finals c(x, x).
+#   Under stated-laws-only (no hypothesis kore.k reads; the mutation t396-stated-laws-only-taken) the
+#   unit law equates c's terms with others of S, and the attribute states no no confusion of c (t396
+#   [reading] stated-laws-only). c's injectivity is then silent: in the model S = {0, 1}, e = r = {0},
+#   x = {1}, c(1, 1) = {0} and the law's values elsewhere, c(r, x) is {1} and c(x, x) is {0}, final; with
+#   c(1, 1) = {1} instead, c(x, x) is c(r, x)'s element and steps. The ends differ by models, and kore.k
+#   answers unsupported("KK-WAVE0-L3-UNSTATED"), which is not the finals c(x, x). This control kills the
+#   mutation, whose one edit is at rule t396-one-way (stated-laws-only at the apart fact, rule
+#   t396-apart, is the mutation t396-stated-laws-only-taken-apart, which no program kills yet: FLOW.toml
+#   waives it, ticket NOMODEL; c's apart fact against another symbol is never asked here, c being the
+#   one symbol of S that carries constructor{}()).
+
+[inputs]
+DEF = { "$file" = "c125-kdefaults-t396-unit-one-way.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C125-KDEFAULTS-T396-UNIT-ONE-WAY"
+READINGS = "readings{}(\"kk:t396-ctor-attribute-alone#constructors-for-sort\")"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

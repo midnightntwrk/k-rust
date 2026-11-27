@@ -1747,6 +1747,7 @@ fn group_counts_name_the_refuted_pair() {
     assert_eq!((load.equations, load.root_pairs), (2, 0), "{load:?}");
 }
 
+mod complements;
 mod hooks;
 mod review_one;
 mod review_two;

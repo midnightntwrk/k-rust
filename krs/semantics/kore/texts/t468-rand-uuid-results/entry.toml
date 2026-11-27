@@ -1,5 +1,6 @@
 id = "t468-rand-uuid-results"
 kind = "text"
+family = "integers"
 subject = '''randInt, srandInt and newUUID (INT.rand, INT.srand, STRING.uuid), each declared function, impure and not total: which results a text that applies them admits, here randInt(5), randInt(5) ==Int randInt(5), srandInt(1) and newUUID. The prose speaks of a pseudorandom integer and a seeded generator on some implementations and of uninterpreted functions on others; newUUID has no describing sentence.'''
 rests_on = ["kk:t13-fn-no-equation", "kk:t405-hook-attribute"]
 

@@ -1,5 +1,6 @@
 id = "c57-string-lt-prefix"
 kind = "case"
+family = "strings"
 subject = "<String at a proper prefix, at a string and itself, and at the longer string first."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t244-eq-many-valued-no-functional", "kk:t33-string-bool-compare", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

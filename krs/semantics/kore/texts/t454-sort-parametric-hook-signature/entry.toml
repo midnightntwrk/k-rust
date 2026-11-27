@@ -1,5 +1,6 @@
 id = "t454-sort-parametric-hook-signature"
 kind = "text"
+family = "attributes"
 subject = "A hooked symbol declared with sort parameters at the library's signature: KEQUAL.ite at {Sort}, LIST.getMInt, LIST.updateMInt and LIST.sizeMInt at {Width}, and the MINT hooks at {Width} or {Width1, Width2}. How its sort parameter passes kk:t405-hook-attribute [ruling.kore] (2)'s test, and what the symbol convention states at its instances. The same test at a text's own sort-parametric symbol with one of these hooks (kk:t336-ite-own-hook, kk:t337-ite-pick-hook)."
 rests_on = ["kk:t405-hook-attribute", "kk:t32-keq-ite", "kk:t195-ite-other-sort", "kk:t336-ite-own-hook", "kk:t337-ite-pick-hook", "kk:t453-k-kitem-sort-hooks"]
 
