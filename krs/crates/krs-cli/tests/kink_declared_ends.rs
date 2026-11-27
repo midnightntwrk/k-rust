@@ -419,71 +419,115 @@ fn several_refused_ends_that_hold_list_every_refusal() {
     assert_eq!(trap.get("declared_end"), None, "{trap:#}");
 }
 
-/// Only `rejecting` ([`FAKE`]), on acceptance: it rejects `n = 1` naming `crate::trapped`,
-/// reason 1.
-const REJECTING: &str = "[[implementation]]\nname = \"rejecting\"\n\
+/// A third refused end, `idle`, which holds at a rest alone, not at the trap.
+const IDLE: &str = r#"
+/// A rest is refused, with `n`.
+#[k::end(refused)]
+pub fn idle(
+    n: Term<Int>,
+    k::cells! {
+        k: k::configuration::KCell(Step::Rest(), ..),
+        n: k::configuration::Cell(n),
+        ..
+    }: Machine,
+) -> Term<Int> {
+    n
+}
+"#;
+
+/// An implementation that rejects every program naming `crate::idle`.
+const ELSEWHERE: &str = "#!/bin/sh\ncat >/dev/null\nprintf '{\"end\":\"rejected\",\"refused\":{\"end\":\"crate::idle\"}}\\n'\n";
+
+/// On acceptance alone: `rejecting` ([`FAKE`]) names `crate::trapped` with reason 1 at `n = 1`,
+/// `wrong-reason` names it with reason 2, and `elsewhere` ([`ELSEWHERE`]) names `crate::idle`.
+const THREE_REJECTIONS: &str = "[[implementation]]\nname = \"rejecting\"\n\
      command = [\"sh\", \"fake.sh\", \"rejects\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
+     views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n\n\
+     [[implementation]]\nname = \"wrong-reason\"\n\
+     command = [\"sh\", \"fake.sh\", \"wrong-reason\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
+     views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n\n\
+     [[implementation]]\nname = \"elsewhere\"\n\
+     command = [\"sh\", \"elsewhere.sh\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
      views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n";
 
-/// Where two refused ends hold at one end, the declared class an expectation and an answer's
-/// refusal are compared with is several refusals, every one reported in the definition's order
-/// (`crate::caught` before `crate::trapped`, the reverse of the source's order): an
-/// expectation naming one of them is inconclusive, its detail naming each; one stating the
-/// class alone holds, since each is `refused`; and a rejection naming one of them is not
-/// compared, as one refusal against several, its detail naming each.
+/// Where two refused ends hold at one end (`crate::caught` and `crate::trapped`, each reason
+/// 1), the declared class an expectation and an answer's refusal are compared with is every
+/// refusal:
+/// - an expectation is checked as `krs run --case` checks it: naming a refusal among them with
+///   its reason holds, naming one with another reason does not, and stating the class alone
+///   holds;
+/// - a rejection that agrees with one of them is not compared (one answer against several
+///   refusals is inclusion); one naming one of them with another reason, or naming a refused
+///   end that does not hold there, is different.
 #[test]
-fn several_refused_ends_are_reported_where_a_class_is_compared() {
+fn several_refused_ends_are_compared_as_every_refusal() {
+    let expect = |stated: &str| {
+        format!(
+            "[inputs]\nn = 1\n\n[expect]\nhalt = \"stuck\"\n{stated}compare = [\"n\"]\ncells = {{ n = 1 }}\n"
+        )
+    };
     let package = Package::with_implementations(
         &[
-            (
-                "trap",
-                "[inputs]\nn = 1\n\n[expect]\nhalt = \"stuck\"\nclass = \"refused\"\nend = \"crate::trapped\"\nreason = 1\ncompare = [\"n\"]\ncells = { n = 1 }\n",
-            ),
-            (
-                "class",
-                "[inputs]\nn = 1\n\n[expect]\nhalt = \"stuck\"\nclass = \"refused\"\ncompare = [\"n\"]\ncells = { n = 1 }\n",
-            ),
+            ("trap", &expect("end = \"crate::trapped\"\nreason = 1\n")),
+            ("other", &expect("end = \"crate::trapped\"\nreason = 2\n")),
+            ("class", &expect("class = \"refused\"\n")),
         ],
-        REJECTING,
+        THREE_REJECTIONS,
         None,
     );
-    package.write("src/lib.rs", &LIBRARY.replace("/*ASSUMED*/", CAUGHT));
-    // Each refusal, in the definition's order, as a detail names it.
-    let in_order = |detail: &str| {
-        let caught = detail.find("`crate::caught` (reason `1`)");
-        let trapped = detail.find("`crate::trapped` (reason `1`)");
-        caught
-            .zip(trapped)
-            .is_some_and(|(caught, trapped)| caught < trapped)
-    };
+    package.write(
+        "src/lib.rs",
+        &LIBRARY.replace("/*ASSUMED*/", &format!("{CAUGHT}{IDLE}")),
+    );
+    package.write("kink/elsewhere.sh", ELSEWHERE);
 
     let document = json_of(&package.kink("coverage", &[]));
-    let trap = program(&document, "cases/trap.toml");
-    assert_eq!(trap["ends"][0]["declared"], "several-ends", "{trap:#}");
-    let expectation = &trap["expectation"];
-    assert_eq!(expectation["verdict"], "inconclusive", "{trap:#}");
-    assert!(
-        expectation["detail"].as_str().is_some_and(in_order),
-        "{trap:#}"
-    );
-    let class = program(&document, "cases/class.toml");
-    assert_eq!(class["expectation"]["verdict"], "holds", "{class:#}");
+    for (case, verdict) in [
+        ("trap", "holds"),
+        ("other", "does-not-hold"),
+        ("class", "holds"),
+    ] {
+        let row = program(&document, &format!("cases/{case}.toml"));
+        assert_eq!(row["ends"][0]["declared"], "several-ends", "{row:#}");
+        assert_eq!(row["expectation"]["verdict"], verdict, "{case}: {row:#}");
+    }
 
     let document = json_of(&package.kink("compare", &[]));
-    let accepts = document["rows"]
-        .as_array()
-        .unwrap_or_else(|| panic!("{document:#}"))
-        .iter()
-        .find(|row| row["program"] == "cases/trap.toml")
-        .and_then(|row| row["views"].as_array())
-        .and_then(|views| views.iter().find(|view| view["view"] == "accepts"))
-        .unwrap_or_else(|| panic!("no accepts view of trap: {document:#}"));
-    assert_eq!(accepts["verdict"], "not-compared", "{accepts:#}");
-    assert_eq!(accepts["reason"], "several-ends", "{accepts:#}");
+    let accepts = |implementation: &str| {
+        document["rows"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{document:#}"))
+            .iter()
+            .find(|row| {
+                row["implementation"] == implementation && row["program"] == "cases/trap.toml"
+            })
+            .and_then(|row| row["views"].as_array())
+            .and_then(|views| views.iter().find(|view| view["view"] == "accepts"))
+            .unwrap_or_else(|| panic!("no accepts view of {implementation}: {document:#}"))
+            .clone()
+    };
+    let among = accepts("rejecting");
+    assert_eq!(among["verdict"], "not-compared", "{among:#}");
+    assert_eq!(among["reason"], "several-ends", "{among:#}");
     assert!(
-        accepts["detail"].as_str().is_some_and(in_order),
-        "{accepts:#}"
+        among["detail"]
+            .as_str()
+            .is_some_and(|detail| detail
+                .contains("`crate::trapped` agrees with one of the several refusals")),
+        "{among:#}"
     );
+    let wrong = accepts("wrong-reason");
+    assert_eq!(wrong["verdict"], "different", "{wrong:#}");
+    assert_eq!(wrong["difference"]["at"], "class", "{wrong:#}");
+    let elsewhere = accepts("elsewhere");
+    assert_eq!(elsewhere["verdict"], "different", "{elsewhere:#}");
+    assert_eq!(elsewhere["difference"]["at"], "class", "{elsewhere:#}");
+    // The definition's side states every refusal, in the definition's order.
+    for different in [&wrong, &elsewhere] {
+        let refusals = &different["difference"]["left"]["class"]["refusals"];
+        assert_eq!(refusals[0]["end"], "crate::caught", "{different:#}");
+        assert_eq!(refusals[1]["end"], "crate::trapped", "{different:#}");
+    }
 }
 
 /// A gap is no finding where an expectation the flow checks states `class = "none"`, the

@@ -76,6 +76,16 @@ pub const CASES_SCHEMA: &str = "krs-cases/4";
 /// A definition that declares no end keeps [`CASES_SCHEMA`], and its records their bytes.
 pub const CASES_SCHEMA_DECLARED_ENDS: &str = "krs-cases/5";
 
+/// The schema a record names whose run ended where two or more declared `refused` ends hold
+/// (`refusals`, [`krs_exec::RunReport::refusals`]).
+///
+/// Each is a refusal of its own, so the record's `end` states the class `refused` alone and
+/// `refusals` lists every refusal, in the definition's order, as `krs run --output json` reports
+/// them (`krs-exec/14`). A version 5 reader knows `end` as the one declared end that holds and does
+/// not know `refusals`, so such a record is a format of its own version; every other record, and
+/// the summary, keeps [`CASES_SCHEMA_DECLARED_ENDS`] and its bytes.
+pub const CASES_SCHEMA_DECLARED_ENDS_REFUSALS: &str = "krs-cases/6";
+
 /// The schema of the records of a definition that declares ends (`declares_ends`) or none:
 /// [`CASES_SCHEMA_DECLARED_ENDS`] or [`CASES_SCHEMA`].
 #[must_use]
@@ -312,6 +322,11 @@ impl Record {
     }
 
     fn json(&self, schema: &str) -> serde_json::Value {
+        let schema = if self.refusals.is_empty() {
+            schema
+        } else {
+            CASES_SCHEMA_DECLARED_ENDS_REFUSALS
+        };
         let mut document = json!({
             "schema": schema,
             "case": self.id,
@@ -1242,6 +1257,49 @@ mod tests {
         tally.count(&Record::refused("b.toml".to_owned(), "no".to_owned()));
         assert_eq!(tally.status(), 2);
         assert_eq!(tally.json()["status"], 2);
+    }
+
+    /// A case whose run ended where two refused ends hold records every refusal, in the order
+    /// given (the definition's), in `refusals` and in its human line, and names `krs-cases/6`,
+    /// a format of its own; its `end` is the class alone.
+    #[test]
+    fn a_record_of_several_refusals_lists_each() {
+        let refused = |item: &str, text: &str| krs_exec::RunEnd {
+            class: krs_exec::DeclaredClass::Refused,
+            item: Some(item.to_owned()),
+            reason: Some(krs_exec::EndReason {
+                value: krs_exec::Value::String(text.to_owned()),
+                document: Some(serde_json::json!(text)),
+                text: text.to_owned(),
+            }),
+        };
+        let record = Record {
+            run: Some((Halt::Stuck, 0)),
+            end: Some(krs_exec::RunEnd {
+                class: krs_exec::DeclaredClass::Refused,
+                item: None,
+                reason: None,
+            }),
+            refusals: vec![
+                refused("crate::caught", "5"),
+                refused("crate::trapped", "4"),
+            ],
+            ..Record::of("a.toml#trap".to_owned(), Verdict::Ran)
+        };
+        let json = record.json(super::CASES_SCHEMA_DECLARED_ENDS);
+        assert_eq!(json["schema"], "krs-cases/6", "{json}");
+        assert_eq!(
+            json["end"],
+            serde_json::json!({"class": "refused"}),
+            "{json}"
+        );
+        assert_eq!(json["refusals"][0]["item"], "crate::caught", "{json}");
+        assert_eq!(json["refusals"][1]["item"], "crate::trapped", "{json}");
+        assert_eq!(
+            record.human(),
+            "a.toml#trap: ran, refused after 0 steps, at several refused ends, each its own \
+             refusal: `crate::caught`: `5`, `crate::trapped`: `4`\n"
+        );
     }
 
     /// In a definition that declares ends, a case that states no expectation and ends in no

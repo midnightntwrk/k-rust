@@ -263,7 +263,7 @@ pub fn finished(
 
 /// A definition at whose `trap CODE` two refused ends hold, `trapped` (reason `CODE`) and then
 /// `caught` (reason `CODE + 1`) in the source, and in the reverse order of item names, the
-/// order krs declares ends in.
+/// order krs declares ends in; a third, `rested`, holds at `rest` alone.
 const TWO_REFUSALS: &str = r#"
 use k::builtin::{Int, KSequence};
 use k::{KItem, Term};
@@ -276,18 +276,35 @@ k::sorts! {
 pub enum ExpSyntax {
     #[k::syntax("trap {code}")]
     Trap { code: Int },
+    #[k::syntax("rest")]
+    Rest(),
 }
 
 #[k::configuration]
 pub struct Machine {
     #[k::cell]
     pub k: KSequence,
+    #[k::cell]
+    pub n: Int,
+}
+
+/// A rest is refused, with `n`.
+#[k::end(refused)]
+pub fn rested(
+    n: Term<Int>,
+    k::cells! {
+        k: k::configuration::KCell(ExpSyntax::Rest(), ..),
+        n: k::configuration::Cell(n),
+        ..
+    }: Machine,
+) -> Term<Int> {
+    n
 }
 
 impl Machine {
     #[k::init]
     pub fn init(pgm: Exp) -> Self {
-        Self { k: k::k![pgm] }
+        Self { k: k::k![pgm], n: 0 }
     }
 }
 
@@ -453,8 +470,13 @@ fn run(name: &str, program: &str, arguments: &[&str]) -> Output {
 
 /// `krs run --case` on the definition that declares ends, the case document `case`.
 fn run_case(name: &str, case: &str, arguments: &[&str]) -> Output {
+    run_case_in("declaring", DECLARING, name, case, arguments)
+}
+
+/// `krs run --case` on the package `package` in `member`, the case document `case`.
+fn run_case_in(member: &str, package: &str, name: &str, case: &str, arguments: &[&str]) -> Output {
     let project = project();
-    let root = project.directory.path().join("declaring");
+    let root = project.directory.path().join(member);
     let file = root.join(format!("{name}.toml"));
     fs::write(&file, case).unwrap();
     let mut process = krs_command!();
@@ -462,7 +484,7 @@ fn run_case(name: &str, case: &str, arguments: &[&str]) -> Output {
     process
         .current_dir(&root)
         .arg("run")
-        .args(["--package", DECLARING, "--definition", "main"])
+        .args(["--package", package, "--definition", "main"])
         .arg("--case")
         .arg(&file)
         .args(arguments)
@@ -660,18 +682,26 @@ fn the_json_report_states_the_class_of_the_end() {
 }
 
 /// Where two refused ends hold at a run's end, each is a refusal of its own (its end and its
-/// reason): the status line names every one with its reason, and the JSON report lists each
-/// (`refusals`), in the order krs declares ends in (`caught` before `trapped`, the reverse of
-/// the source's), with `end` the first of them.
+/// reason), in the order krs declares ends in (`caught` before `trapped`, the reverse of the
+/// source's), and every place `krs run` reports the end states each:
+/// - the status line names every one with its reason;
+/// - the JSON report (`krs-exec/14`, a format of its own) lists each in `refusals`, its `end`
+///   the class `refused` alone, naming no one of them;
+/// - the end document lists each in `refusals` and reads back as an expectation the run meets;
+/// - an expectation naming one refusal is met where it is among them with the stated reason,
+///   and unmet where it has another reason or is none of them (`rested`, which holds elsewhere).
 #[test]
 fn a_run_reports_every_refusal_where_several_hold() {
-    let output = run_in(
-        "two-refusals",
-        TWO_REFUSALS_PACKAGE,
-        "two-refusals",
-        "trap 4",
-        &[],
-    );
+    let run_two = |name: &str, arguments: &[&str]| {
+        run_in(
+            "two-refusals",
+            TWO_REFUSALS_PACKAGE,
+            name,
+            "trap 4",
+            arguments,
+        )
+    };
+    let output = run_two("two-refusals", &[]);
     assert_eq!(
         status_line(&output),
         "krs run: refused after 0 steps, at several refused ends, each its own refusal: \
@@ -681,17 +711,13 @@ fn a_run_reports_every_refusal_where_several_hold() {
     );
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
 
-    let output = run_in(
-        "two-refusals",
-        TWO_REFUSALS_PACKAGE,
-        "two-refusals-json",
-        "trap 4",
-        &["--output", "json"],
-    );
+    let output = run_two("two-refusals-json", &["--output", "json"]);
     let document: Json = serde_json::from_slice(&output.stdout)
         .unwrap_or_else(|error| panic!("{error}: {}", text(&output.stderr)));
+    assert_eq!(document["schema"], "krs-exec/14", "{document:#}");
     let run = &document["run"];
     assert_eq!(run["halt"], "stuck", "{run:#}");
+    assert_eq!(run["end"], json!({"class": "refused"}), "{run:#}");
     assert_eq!(
         run["refusals"],
         json!([
@@ -700,7 +726,89 @@ fn a_run_reports_every_refusal_where_several_hold() {
         ]),
         "{run:#}"
     );
-    assert_eq!(run["end"], run["refusals"][0], "{run:#}");
+
+    let output = run_two("two-refusals-end", &["--output", "end"]);
+    let mut document: Json = serde_json::from_slice(&output.stdout)
+        .unwrap_or_else(|error| panic!("{error}: {}", text(&output.stderr)));
+    document.as_object_mut().unwrap().remove("cells");
+    assert_eq!(
+        document,
+        json!({"halt": "stuck", "class": "refused", "refusals": [
+            {"end": "crate::caught", "reason": 5},
+            {"end": "crate::trapped", "reason": 4},
+        ]}),
+    );
+
+    let expectations = [
+        // The end document's statement, its refusals in another order: every refusal.
+        (
+            "every",
+            "class = \"refused\"\nrefusals = [{ end = \"crate::trapped\", reason = 4 }, { end = \"crate::caught\", reason = 5 }]\n",
+            0,
+        ),
+        ("among", "end = \"crate::trapped\"\nreason = 4\n", 0),
+        ("among-end", "end = \"crate::caught\"\n", 0),
+        ("among-reason", "reason = 5\n", 0),
+        ("class", "class = \"refused\"\n", 0),
+        ("other-reason", "end = \"crate::trapped\"\nreason = 5\n", 1),
+        ("not-among", "end = \"crate::rested\"\n", 1),
+        (
+            "fewer",
+            "refusals = [{ end = \"crate::trapped\", reason = 4 }, { end = \"crate::rested\", reason = 0 }]\n",
+            1,
+        ),
+    ];
+    for (name, expect, code) in expectations {
+        let case = format!(
+            "inputs.pgm = {{ \"$text\" = \"trap 4\" }}\n\n[expect]\nhalt = \"stuck\"\n{expect}compare = [\"n\"]\ncells = {{ n = 0 }}\n"
+        );
+        let output = run_case_in(
+            "two-refusals",
+            TWO_REFUSALS_PACKAGE,
+            &format!("two-refusals-{name}"),
+            &case,
+            &["--output", "none"],
+        );
+        assert_eq!(
+            output.status.code(),
+            Some(code),
+            "{name}: {}",
+            text(&output.stderr)
+        );
+    }
+    // An unmet expectation's difference is at the class, the run's side stating every refusal.
+    let case = "inputs.pgm = { \"$text\" = \"trap 4\" }\n\n[expect]\nhalt = \"stuck\"\nend = \"crate::rested\"\ncompare = [\"n\"]\ncells = { n = 0 }\n";
+    let output = run_case_in(
+        "two-refusals",
+        TWO_REFUSALS_PACKAGE,
+        "two-refusals-unmet",
+        case,
+        &["--output", "json"],
+    );
+    let document: Json = serde_json::from_slice(&output.stdout)
+        .unwrap_or_else(|error| panic!("{error}: {}", text(&output.stderr)));
+    let difference = &document["expectation"]["difference"];
+    assert_eq!(difference["at"], "class", "{document:#}");
+    let listed = difference
+        .as_object()
+        .into_iter()
+        .flat_map(|object| object.values())
+        .find_map(|side| side.get("class")?.get("refusals").cloned())
+        .unwrap_or_else(|| panic!("no side lists refusals: {document:#}"));
+    assert_eq!(listed[0]["end"], "crate::caught", "{document:#}");
+    assert_eq!(listed[1]["end"], "crate::trapped", "{document:#}");
+    let output = run_case_in(
+        "two-refusals",
+        TWO_REFUSALS_PACKAGE,
+        "two-refusals-unmet-text",
+        case,
+        &[],
+    );
+    assert!(
+        text(&output.stderr).contains("refusals `crate::caught`, `crate::trapped`"),
+        "{}",
+        text(&output.stderr)
+    );
 }
 
 /// The end document states the class, the end and the reason, and reads back as an expectation

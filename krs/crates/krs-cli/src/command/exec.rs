@@ -2293,6 +2293,21 @@ pub(super) fn write_difference(output: &mut String, head: &str, difference: &Dif
                 if let Some(reason) = &declared.reason {
                     let _ = write!(text, ", reason `{}`", reason.text);
                 }
+                // Several refusals, each stated, in the definition's order.
+                if !declared.refusals.is_empty() {
+                    let each = declared
+                        .refusals
+                        .iter()
+                        .map(|refusal| match (&refusal.end, &refusal.reason) {
+                            (Some(item), Some(reason)) => format!("`{item}` `{}`", reason.text),
+                            (Some(item), None) => format!("`{item}`"),
+                            (None, Some(reason)) => format!("`{}`", reason.text),
+                            (None, None) => "a refusal".to_owned(),
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let _ = write!(text, ", refusals {each}");
+                }
             }
             text
         };

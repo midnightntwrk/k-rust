@@ -819,7 +819,7 @@ fn checked_expectation(
     let read = if halt == HaltCheck::Compared {
         match with_declared_classes(semantics, ends, read, &expectation.end.class, left_out) {
             Ok(read) => read,
-            Err(not_read) => return Ok(CheckedExpectation::inconclusive(not_read.detail())),
+            Err(reason) => return Ok(CheckedExpectation::inconclusive(reason)),
         }
     } else {
         read
@@ -1011,6 +1011,9 @@ fn declared_of_run_ends(mut ends: Vec<krs_exec::RunEnd>) -> DeclaredEnd {
                     end.class.as_str()
                 ));
             };
+            // Each refusal keeps its item and its reason's text; its typed reason (the value
+            // and its document) is dropped, since kink's format does not yet carry each
+            // refusal's typed reason: a `several-ends` entry's `reason` stays null until it does.
             several.push((item, end.reason.map(|reason| reason.text)));
         }
         return DeclaredEnd::Several { ends: several };
@@ -1098,60 +1101,22 @@ fn with_variables(pattern: &Pattern, fresh: &mut usize) -> Pattern {
     }
 }
 
-/// Why [`with_declared_classes`] gives the ends no declared class.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) enum ClassesNotRead {
-    /// An end's class is not decided, or ends of both classes hold there: why.
-    Undecided(String),
-    /// At an end, two or more declared `refused` ends hold, each a refusal of its own (its end
-    /// and its reason): each end's item and its reason's text, in the definition's order, as
-    /// [`DeclaredEnd::Several`] lists them. The definition gives several refusals there and
-    /// none of them is the end's alone, so no one declared class stands for the end.
-    Several(Vec<(String, Option<String>)>),
-}
-
-impl ClassesNotRead {
-    /// The detail a verdict that is not decided writes: for several refusals, every one, in the
-    /// definition's order.
-    pub(super) fn detail(&self) -> String {
-        match self {
-            Self::Undecided(reason) => reason.clone(),
-            Self::Several(ends) => format!(
-                "at an end the declared refused ends {} hold, each its own refusal (its end and \
-                 its reason): the definition gives several refusals there, not one, so one \
-                 refusal against them is a question of inclusion",
-                ends.iter()
-                    .map(|(item, text)| match text {
-                        Some(text) => format!("`{item}` (reason `{text}`)"),
-                        None => format!("`{item}` (no reason)"),
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        }
-    }
-}
-
 /// Each end of `ends` with its declared class, read as [`declared_of`] reads it, where the
 /// definition declares ends and the expectation `expected` states a part of the class; else
 /// `ends` as they are. An end whose class is not decided, or of both classes, leaves the
-/// expectation's class undecided: its reason. An end at which several refused ends hold is
-/// several refusals ([`ClassesNotRead::Several`], every one in the definition's order), unless
-/// `expected` states the class alone, which each of them is ([`declared_of_refusals`]).
+/// expectation's class undecided: its reason. An end at which several refused ends hold states
+/// every refusal, in the definition's order ([`declared_class_of`]), so an expectation is
+/// checked against them all as `krs run --case` checks it.
 pub(super) fn with_declared_classes(
     semantics: &mut Semantics,
     configurations: &BTreeSet<Pattern>,
     mut ends: Vec<End>,
     expected: &EndClass,
     left_out: bool,
-) -> Result<Vec<End>, ClassesNotRead> {
-    let Some(stated) = &expected.declared else {
-        return Ok(ends);
-    };
-    if !semantics.declares_ends() {
+) -> Result<Vec<End>, String> {
+    if expected.declared.is_none() || !semantics.declares_ends() {
         return Ok(ends);
     }
-    let class_alone = stated.end.is_none() && stated.reason.is_none();
     for (end, configuration) in ends.iter_mut().zip(configurations) {
         let declared = match run_end(
             semantics,
@@ -1159,17 +1124,15 @@ pub(super) fn with_declared_classes(
             left_out,
             Semantics::declared_refusals,
         ) {
-            Ok(Ok(runs)) => declared_of_refusals(runs, class_alone)?,
+            Ok(Ok(runs)) => declared_class_of(runs)?,
             Ok(Err(reason)) => {
-                return Err(ClassesNotRead::Undecided(format!(
-                    "an end's declared class is not decided: {reason}"
-                )));
+                return Err(format!("an end's declared class is not decided: {reason}"));
             }
             Err((finished, refused)) => {
-                return Err(ClassesNotRead::Undecided(format!(
+                return Err(format!(
                     "at an end the declared ends `{finished}` (finished) and `{refused}` \
                      (refused) both hold, so the definition contradicts itself there"
-                )));
+                ));
             }
         };
         end.class.declared = Some(declared);
@@ -1177,50 +1140,41 @@ pub(super) fn with_declared_classes(
     Ok(ends)
 }
 
-/// The declared class [`with_declared_classes`] gives an end whose run ends krs-exec gives as
-/// [`Semantics::declared_refusals`] does. One run end is the end's class, its item and its
-/// reason. Two or more are refused ends that each hold, each a refusal of its own: where the
-/// expectation states the class alone (`class_alone`), that class is `refused` for every one
-/// of them, so the end states it and nothing else; else no one of them is the end's, and they
-/// are [`ClassesNotRead::Several`], listed by [`declared_of_run_ends`] in the definition's
-/// order.
-fn declared_of_refusals(
-    mut runs: Vec<krs_exec::RunEnd>,
-    class_alone: bool,
-) -> Result<krs_exec::DeclaredEnd, ClassesNotRead> {
+/// The declared class of an end whose run ends krs-exec gives as
+/// [`Semantics::declared_refusals`] does, as an end document states it. One run end is the
+/// end's class, its item and its reason. Two or more are refused ends that each hold, each a
+/// refusal of its own (its end and its typed reason): the class `refused`, naming no one end,
+/// with every refusal in the definition's order ([`krs_exec::DeclaredEnd::refusals`]).
+fn declared_class_of(mut runs: Vec<krs_exec::RunEnd>) -> Result<krs_exec::DeclaredEnd, String> {
     if runs.len() > 1 {
-        if class_alone
-            && runs
-                .iter()
-                .all(|run| run.class == krs_exec::DeclaredClass::Refused)
-        {
-            return Ok(krs_exec::DeclaredEnd {
-                class: Some(krs_exec::DeclaredClass::Refused),
-                end: None,
-                reason: None,
-            });
-        }
-        // Each refusal keeps its item and its reason's text. Its typed reason (the value and
-        // its document) is dropped: kink's format does not yet carry each refusal's typed
-        // reason, so a `several-ends` entry's `reason` stays null until it does.
-        return Err(match declared_of_run_ends(runs) {
-            DeclaredEnd::Several { ends } => ClassesNotRead::Several(ends),
-            DeclaredEnd::Undecided(reason) => ClassesNotRead::Undecided(reason),
-            other => ClassesNotRead::Undecided(format!(
-                "several declared ends hold at an end, read as `{}`",
-                other.word()
-            )),
+        let refusals = runs
+            .into_iter()
+            .map(|run| match (run.class, run.item) {
+                (krs_exec::DeclaredClass::Refused, Some(item)) => Ok(krs_exec::Refusal {
+                    end: Some(item),
+                    reason: run.reason,
+                }),
+                (class, _) => Err(format!(
+                    "several declared ends hold at an end, one of them a `{}` end that names no \
+                     refused end",
+                    class.as_str()
+                )),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok(krs_exec::DeclaredEnd {
+            class: Some(krs_exec::DeclaredClass::Refused),
+            refusals,
+            ..krs_exec::DeclaredEnd::default()
         });
     }
-    let Some(run) = runs.pop() else {
-        return Err(ClassesNotRead::Undecided(
-            "no declared class of the end was given".to_owned(),
-        ));
-    };
+    let run = runs
+        .pop()
+        .ok_or_else(|| "no declared class of the end was given".to_owned())?;
     Ok(krs_exec::DeclaredEnd {
         class: Some(run.class),
         end: run.item,
         reason: run.reason,
+        refusals: Vec::new(),
     })
 }
 
@@ -1408,49 +1362,50 @@ mod tests {
     }
 
     /// Where two refused ends hold at an end, the class an expectation or a refusal is compared
-    /// with is several refusals, each its item and its reason's text, in the order krs-exec
-    /// gives (the definition's), and the detail a verdict writes names every one in that order;
-    /// an expectation that states the class alone reads `refused`, the class of each; one
-    /// refused end is the end's class, its item and its reason.
+    /// with is `refused`, naming no one end, with every refusal, its item and its typed reason,
+    /// in the order krs-exec gives (the definition's); one refused end is the end's class, its
+    /// item and its reason.
     #[test]
-    fn declared_classes_of_several_refusals_report_every_refusal() {
-        let two = || {
-            vec![
-                refused("crate::caught", Some("2")),
-                refused("crate::trapped", Some("1")),
-            ]
-        };
-        let not_read = declared_of_refusals(two(), false).unwrap_err();
+    fn declared_classes_of_several_refusals_state_every_refusal() {
+        let several = declared_class_of(vec![
+            refused("crate::caught", Some("2")),
+            refused("crate::trapped", Some("1")),
+        ])
+        .unwrap_or_else(|reason| panic!("{reason}"));
+        assert_eq!(several.class, Some(krs_exec::DeclaredClass::Refused));
+        assert_eq!(several.end, None);
+        assert_eq!(several.reason, None);
+        let listed = several
+            .refusals
+            .iter()
+            .map(|refusal| {
+                (
+                    refusal.end.as_deref(),
+                    refusal.reason.as_ref().map(|reason| reason.text.as_str()),
+                )
+            })
+            .collect::<Vec<_>>();
         assert_eq!(
-            not_read,
-            ClassesNotRead::Several(vec![
-                ("crate::caught".to_owned(), Some("2".to_owned())),
-                ("crate::trapped".to_owned(), Some("1".to_owned())),
-            ])
+            listed,
+            [
+                (Some("crate::caught"), Some("2")),
+                (Some("crate::trapped"), Some("1"))
+            ]
         );
-        let detail = not_read.detail();
-        let caught = detail.find("`crate::caught` (reason `2`)");
-        let trapped = detail.find("`crate::trapped` (reason `1`)");
         assert!(
-            caught
-                .zip(trapped)
-                .is_some_and(|(caught, trapped)| caught < trapped),
-            "{detail}"
+            several.refusals.iter().all(|refusal| refusal
+                .reason
+                .as_ref()
+                .is_some_and(|r| r.document.is_some())),
+            "{several:?}"
         );
 
-        assert_eq!(
-            declared_of_refusals(two(), true),
-            Ok(krs_exec::DeclaredEnd {
-                class: Some(krs_exec::DeclaredClass::Refused),
-                end: None,
-                reason: None,
-            })
-        );
-        let one = declared_of_refusals(vec![refused("crate::trapped", Some("1"))], false)
-            .unwrap_or_else(|not_read| panic!("{}", not_read.detail()));
+        let one = declared_class_of(vec![refused("crate::trapped", Some("1"))])
+            .unwrap_or_else(|reason| panic!("{reason}"));
         assert_eq!(one.class, Some(krs_exec::DeclaredClass::Refused));
         assert_eq!(one.end.as_deref(), Some("crate::trapped"));
         assert_eq!(one.reason.map(|reason| reason.text), Some("1".to_owned()));
+        assert!(one.refusals.is_empty());
     }
 
     /// A difference keeps krs-exec's document but states no class; equal ends, and an

@@ -59,6 +59,15 @@
 //!   document at the declared result type of the end's reason function.
 //!   [`Semantics::end_document`] writes `class` for every `stuck` end of such a definition, with
 //!   `end` where an end holds and `reason` where it is refused.
+//!   Where two or more declared refused ends hold, each is a refusal of its own (its end and its
+//!   reason), so the class names no one of them: the document writes `class = "refused"` and
+//!   `refusals`, every refusal as a table of `end` and `reason`, in the order of declaring
+//!   package, module and item name ([`DeclaredEnd::refusals`]). A document that states
+//!   `refusals` lists two or more, with no `end` or `reason` beside them, and is read in that
+//!   order whatever its own; it is met by an end with exactly those refusals. A document that
+//!   names one refusal (`end`, `reason`) is met by an end of several refusals where one of them
+//!   has every part it names ([`DeclaredEnd`]'s `narrowed_against`), and differs from it where
+//!   none has.
 //!   A document may state any of the three, and each it states narrows the ends that meet it as
 //!   an expectation ("Results", below): `halt = "stuck"` alone is met by an end of any class.
 //!   A document also states a part its class or its `end` leaves no room for, as absent: `class
@@ -287,6 +296,27 @@ pub struct DeclaredEnd {
     /// A refused end's reason.
     #[serde(flatten)]
     pub reason: Option<EndReason>,
+    /// Where two or more declared `refused` ends hold, each of them, its end and its reason, in
+    /// the order of declaring package, module and item name; `end` and `reason` are then `None`
+    /// and `class` is `refused`. Empty (omitted) otherwise.
+    ///
+    /// Each refused end that holds is a refusal of its own, since a refusal names the end it
+    /// refuses at: the definition gives several refusals there, and none of them is the end's
+    /// alone, so the class names no one of them as its `end`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub refusals: Vec<Refusal>,
+}
+
+/// One of several refusals at an end ([`DeclaredEnd::refusals`]): each part `None` where it is
+/// not stated, as [`DeclaredEnd`]'s.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
+pub struct Refusal {
+    /// The declared refused end that holds, by its item.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end: Option<String>,
+    /// Its reason; `None` for an end with no reason function.
+    #[serde(flatten)]
+    pub reason: Option<EndReason>,
 }
 
 impl DeclaredEnd {
@@ -294,20 +324,78 @@ impl DeclaredEnd {
     /// `compared` names: what a comparison that compares those parts compares of the end.
     /// `None` where it compares none, so that every end compared on nothing of its declared
     /// class is alike there.
+    #[cfg(test)]
     fn narrowed(actual: Option<&Self>, compared: ClassParts) -> Option<Self> {
+        Self::narrowed_against(actual, compared, None)
+    }
+
+    /// [`Self::narrowed`], for a comparison with `stated`, an expectation's statement of the
+    /// class. Where several refusals hold at `actual` and `stated` names one refusal (an `end`,
+    /// a `reason`, or both, and no `refusals`), `actual` keeps the refusal among its own that
+    /// agrees with every part `stated` names, as the end's narrowed class; where none agrees,
+    /// it keeps every refusal, which no one refusal equals.
+    ///
+    /// An expectation is compared on what it states, as it is on the cells it states: stating
+    /// `end` and `reason` states that a refusal with that end and that reason holds at the end,
+    /// which is true of the end where that refusal is among those that hold. The other
+    /// refusals are parts of the end the expectation does not state, as an unstated cell is; an
+    /// expectation states every refusal by listing them (`refusals`). So such an end meets the
+    /// expectation, and an end none of whose refusals has the stated end and reason differs
+    /// from it; neither is inconclusive, since what the expectation states is decided at the
+    /// end.
+    fn narrowed_against(
+        actual: Option<&Self>,
+        compared: ClassParts,
+        stated: Option<&Self>,
+    ) -> Option<Self> {
         if !compared.any() {
             return None;
         }
+        let class = actual
+            .and_then(|actual| actual.class)
+            .filter(|_| compared.class);
+        let several = actual.map_or(&[][..], |actual| actual.refusals.as_slice());
+        if let Some(stated) = stated
+            && !several.is_empty()
+            && stated.refusals.is_empty()
+            && (stated.end.is_some() || stated.reason.is_some())
+            && let Some(refusal) = several.iter().find(|refusal| {
+                stated
+                    .end
+                    .as_ref()
+                    .is_none_or(|end| refusal.end.as_ref() == Some(end))
+                    && stated
+                        .reason
+                        .as_ref()
+                        .is_none_or(|reason| refusal.reason.as_ref() == Some(reason))
+            })
+        {
+            return Some(Self {
+                class,
+                end: refusal.end.clone().filter(|_| compared.end),
+                reason: refusal.reason.clone().filter(|_| compared.reason),
+                refusals: Vec::new(),
+            });
+        }
         Some(Self {
-            class: actual
-                .and_then(|actual| actual.class)
-                .filter(|_| compared.class),
+            class,
             end: actual
                 .and_then(|actual| actual.end.clone())
                 .filter(|_| compared.end),
             reason: actual
                 .and_then(|actual| actual.reason.clone())
                 .filter(|_| compared.reason),
+            refusals: if compared.end || compared.reason {
+                several
+                    .iter()
+                    .map(|refusal| Refusal {
+                        end: refusal.end.clone().filter(|_| compared.end),
+                        reason: refusal.reason.clone().filter(|_| compared.reason),
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            },
         })
     }
 }
@@ -322,12 +410,21 @@ struct ClassParts {
 }
 
 impl ClassParts {
-    /// The parts `declared` writes.
+    /// The parts `declared` writes: several refusals write the end, and the reason where one of
+    /// them has one (each keeps its own, none for an end with no reason function).
     fn written(declared: Option<&DeclaredEnd>) -> Self {
-        declared.map_or_else(Self::default, |declared| Self {
-            class: declared.class.is_some(),
-            end: declared.end.is_some(),
-            reason: declared.reason.is_some(),
+        declared.map_or_else(Self::default, |declared| {
+            let several = !declared.refusals.is_empty();
+            Self {
+                class: declared.class.is_some(),
+                end: declared.end.is_some() || several,
+                reason: declared.reason.is_some()
+                    || (several
+                        && declared
+                            .refusals
+                            .iter()
+                            .any(|refusal| refusal.reason.is_some())),
+            }
         })
     }
 
@@ -1089,10 +1186,19 @@ impl Semantics {
                     .and_then(|rule| self.rules.class_name(&rule.rule_id))
             })
             .flatten();
+        // Several refused ends that hold are several refusals, each stated (`refusals`).
         let declared = report.end.as_ref().map(|end| DeclaredEnd {
             class: Some(end.class),
             end: end.item.clone(),
             reason: end.reason.clone(),
+            refusals: report
+                .refusals
+                .iter()
+                .map(|refusal| Refusal {
+                    end: refusal.item.clone(),
+                    reason: refusal.reason.clone(),
+                })
+                .collect(),
         });
         let class = EndClass {
             halt,
@@ -1412,14 +1518,14 @@ impl Semantics {
         let declares = !self.ends.is_empty();
         if let Some(key) = object.keys().find(|key| match key.as_str() {
             "halt" | "rule" | "cells" => false,
-            "class" | "end" | "reason" => !declares,
+            "class" | "end" | "reason" | "refusals" => !declares,
             _ => true,
         }) {
             return Err(refuse(
                 key,
                 if declares {
-                    "an end document holds `halt`, `rule`, `class`, `end`, `reason` and `cells` only".to_owned()
-                } else if matches!(key.as_str(), "class" | "end" | "reason") {
+                    "an end document holds `halt`, `rule`, `class`, `end`, `reason`, `refusals` and `cells` only".to_owned()
+                } else if matches!(key.as_str(), "class" | "end" | "reason" | "refusals") {
                     format!(
                         "an end document holds `halt`, `rule` and `cells` only: `{key}` states the declared class of an end, and the definition declares no end (`#[k::end(..)]`)"
                     )
@@ -1611,13 +1717,13 @@ impl Semantics {
             position: position.to_owned(),
             message,
         };
-        let stated = ["class", "end", "reason"].map(|key| object.get(key));
-        let [class, end, reason] = stated;
+        let stated = ["class", "end", "reason", "refusals"].map(|key| object.get(key));
+        let [class, end, reason, several] = stated;
         if stated.iter().all(Option::is_none) {
             return Ok(None);
         }
         if halt != Halt::Stuck {
-            let key = ["class", "end", "reason"]
+            let key = ["class", "end", "reason", "refusals"]
                 .into_iter()
                 .find(|key| object.contains_key(*key))
                 .unwrap_or("class");
@@ -1692,11 +1798,122 @@ impl Semantics {
                 Some(self.end_reason(value, Some(&ty), None))
             }
         };
+        let refusals = match several {
+            None => Vec::new(),
+            Some(several) => self.read_refusals(
+                several,
+                class,
+                end.is_some() || reason.is_some(),
+                from,
+                files,
+            )?,
+        };
         Ok(Some(DeclaredEnd {
             class,
             end: end.map(|end| end.item.clone()),
             reason,
+            refusals,
         }))
+    }
+
+    /// An end document's `refusals`: two or more tables, each `end` naming a declared refused
+    /// end and its `reason` where it states one, at that end's reason type, as `end` and
+    /// `reason` are read; given in the order of declaring package, module and item name, the
+    /// order of [`DeclaredEnd::refusals`], whatever the document's. They state the class
+    /// `refused` and no one `end` or `reason` (`one`), so either is refused beside them.
+    fn read_refusals(
+        &self,
+        several: &Json,
+        class: Option<DeclaredClass>,
+        one: bool,
+        from: Option<&str>,
+        files: &mut dyn InputFiles,
+    ) -> Result<Vec<Refusal>, EndError> {
+        let refuse = |position: String, message: String| EndError::Document { position, message };
+        let Json::Array(entries) = several else {
+            return Err(refuse(
+                "refusals".to_owned(),
+                "the refusals are an array of `{end, reason}` tables".to_owned(),
+            ));
+        };
+        if entries.len() < 2 {
+            return Err(refuse(
+                "refusals".to_owned(),
+                "`refusals` lists two or more refusals; one refusal is stated by `end` and `reason`"
+                    .to_owned(),
+            ));
+        }
+        if one || class.is_some_and(|class| class != DeclaredClass::Refused) {
+            return Err(refuse(
+                "refusals".to_owned(),
+                "several refusals are of the class `refused` and name no one `end` or `reason`"
+                    .to_owned(),
+            ));
+        }
+        let mut refusals = Vec::with_capacity(entries.len());
+        for (index, entry) in entries.iter().enumerate() {
+            let at = |key: &str| format!("refusals[{index}].{key}");
+            let Json::Object(entry) = entry else {
+                return Err(refuse(
+                    format!("refusals[{index}]"),
+                    "a refusal is a table of `end` and `reason`".to_owned(),
+                ));
+            };
+            if let Some(key) = entry
+                .keys()
+                .find(|key| !matches!(key.as_str(), "end" | "reason"))
+            {
+                return Err(refuse(
+                    at(key),
+                    "a refusal holds `end` and `reason` only".to_owned(),
+                ));
+            }
+            let Some(Json::String(item)) = entry.get("end") else {
+                return Err(refuse(
+                    at("end"),
+                    "a refusal names its declared refused end's item, a string".to_owned(),
+                ));
+            };
+            let found = self
+                .ends
+                .iter()
+                .enumerate()
+                .find(|(_, end)| end.item == *item);
+            let Some((position, declared)) =
+                found.filter(|(_, end)| DeclaredClass::of(end.class) == DeclaredClass::Refused)
+            else {
+                return Err(refuse(
+                    at("end"),
+                    format!("`{item}` is no declared refused end of the definition"),
+                ));
+            };
+            let reason = match entry.get("reason") {
+                None => None,
+                Some(document) => {
+                    let ty = self
+                        .reason_type(Some(declared))
+                        .map_err(|message| refuse(at("reason"), message))?;
+                    let value = decode_value_in(&self.values, files, from, document, &ty)
+                        .map_err(|error| refuse(at("reason"), error.to_string()))?;
+                    Some(self.end_reason(value, Some(&ty), None))
+                }
+            };
+            refusals.push((
+                position,
+                Refusal {
+                    end: Some(item.clone()),
+                    reason,
+                },
+            ));
+        }
+        refusals.sort_by_key(|(position, _)| *position);
+        if refusals.windows(2).any(|pair| pair[0].0 == pair[1].0) {
+            return Err(refuse(
+                "refusals".to_owned(),
+                "each refusal names another end".to_owned(),
+            ));
+        }
+        Ok(refusals.into_iter().map(|(_, refusal)| refusal).collect())
     }
 
     fn read_document_cells(
@@ -1901,6 +2118,42 @@ impl<'s> Lens<'s> {
                         tagged("$kore", Json::String(reason.text.clone())),
                     );
                 }
+            }
+            if !declared.refusals.is_empty() {
+                let mut refusals = Vec::with_capacity(declared.refusals.len());
+                for (index, refusal) in declared.refusals.iter().enumerate() {
+                    let mut entry = JsonMap::new();
+                    if let Some(item) = &refusal.end {
+                        entry.insert("end".to_owned(), Json::String(item.clone()));
+                    }
+                    match refusal
+                        .reason
+                        .as_ref()
+                        .map(|reason| (reason, &reason.document))
+                    {
+                        None => {}
+                        Some((_, Some(document))) => {
+                            entry.insert("reason".to_owned(), document.clone());
+                        }
+                        Some((reason, None)) if strict => {
+                            return Err(EndError::Document {
+                                position: format!("refusals[{index}].reason"),
+                                message: format!(
+                                    "the reason `{}` has a part with no document at the type of the end's reason",
+                                    reason.text
+                                ),
+                            });
+                        }
+                        Some((reason, None)) => {
+                            entry.insert(
+                                "reason".to_owned(),
+                                tagged("$kore", Json::String(reason.text.clone())),
+                            );
+                        }
+                    }
+                    refusals.push(Json::Object(entry));
+                }
+                object.insert("refusals".to_owned(), Json::Array(refusals));
             }
         }
         if end.class.halt != Halt::Undefined || !end.cells.is_empty() {
@@ -2812,12 +3065,14 @@ impl Lens<'_> {
     /// A side's ends projected onto the selected cells and narrowed to the `compared` parts of
     /// their declared class, in the order of the canonical text of their documents (ends with
     /// equal texts, which only values with no document can have, in the order the producer gave
-    /// them), each once.
+    /// them), each once. Against an expectation's statement of the class, `stated`, an end of
+    /// several refusals is narrowed as [`DeclaredEnd::narrowed_against`] narrows it.
     fn projected(
         &self,
         selection: &[Selection],
         side: Side<'_>,
         compared: ClassParts,
+        stated: Option<&DeclaredEnd>,
     ) -> Result<Vec<(String, End)>, EndError> {
         let mut ends = side
             .ends
@@ -2825,7 +3080,8 @@ impl Lens<'_> {
             .iter()
             .map(|end| {
                 let mut end = self.project(selection, end, side.name)?;
-                end.class.declared = DeclaredEnd::narrowed(end.class.declared.as_ref(), compared);
+                end.class.declared =
+                    DeclaredEnd::narrowed_against(end.class.declared.as_ref(), compared, stated);
                 Ok((canonical_text(&self.end_json(&end, false)?), end))
             })
             .collect::<Result<Vec<_>, EndError>>()?;
@@ -2945,7 +3201,7 @@ impl Semantics {
         // The expectation compares what it states of the declared class, as it compares the
         // cells it states: each end keeps the parts of its own that the expectation states.
         let compared = ClassParts::written(x.class.declared.as_ref());
-        let projected = lens.projected(&selection, actual, compared)?;
+        let projected = lens.projected(&selection, actual, compared, x.class.declared.as_ref())?;
         if let Some(reason) = Lens::unnamed_stop(expected).or_else(|| Lens::unnamed_stop(actual)) {
             return Ok(Compared::Inconclusive(reason));
         }
@@ -3003,8 +3259,8 @@ impl Semantics {
             .fold(ClassParts::ALL, |compared, end| {
                 compared.and(self.class_parts(end))
             });
-        let left_ends = lens.projected(&selection, left, compared)?;
-        let right_ends = lens.projected(&selection, right, compared)?;
+        let left_ends = lens.projected(&selection, left, compared, None)?;
+        let right_ends = lens.projected(&selection, right, compared, None)?;
         for (side, ends) in [(left, &left_ends), (right, &right_ends)] {
             if ends.is_empty() {
                 return Ok(Compared::Inconclusive(match &side.ends.incomplete {
@@ -3125,6 +3381,7 @@ mod tests {
             class: Some(class),
             end: item.map(str::to_owned),
             reason: None,
+            refusals: Vec::new(),
         }
     }
 
