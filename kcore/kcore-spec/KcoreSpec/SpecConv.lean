@@ -797,11 +797,12 @@ conventions' readings (`eqReading`) or neither (`eqOpen`).
   that carries it has no competitor). Elsewhere it is open under the entry (`EqOpen.nonExec`), and
   each reading states its own (`eqReading`; `ConvReading.eqNonExecInOrder`,
   `ConvReading.eqNonExecOutsideOrder`).
-- **Its number** is `numOf`'s, as a rule's (kk:t426-eq-owise-beside-numbered-sibling `[ruling]`).
+- **Its number** comes from `numOf`, as a rule's does (kk:t426-eq-owise-beside-numbered-sibling).
+  For owise beside one explicit number N, the registry's decided equation policy selects min N 200.
 - **Its competitors** (`eqCompAt`, `eqState`) are the other equation axioms of `f` of a smaller
-  number (`below`). Where the numbers' readings part, the sentence is open: owise beside one
-  priority number is kk:t425-eq-owise-beside-another-priority's point (`eqClashKeys`).
-  Each of its two named readings gives its own restriction through `eqNumberReading`.
+  number (`below`) after the policy is applied to both equations. Other unresolved numbers
+  can still leave a sentence open. `eqNumberReading` also gives the sentences specific
+  to either named catalogue reading of kk:t425-eq-owise-beside-another-priority.
 - **The sentence** (`eqAxiom?`): `\implies{R}(\and{R}(P, \not{R}(A_p)), \equals{S,R}(f(T̄), Q))`,
   `A_p` the disjunction over the competitors of `\exists x'. \and{R}(P', \in{Sᵢ,R}(Tᵢ, Tᵢ')…)`
   (`eqApp`), the competitor's element variables renamed apart (`renE`: every one, binders
@@ -924,7 +925,7 @@ def eqFormOK (r c : EqAx) : Bool :=
 
 /-- Whether `c` is a competitor of `r`: another equation axiom of the same function, of a smaller
 number. Every sibling counts by its number alone. -/
-def eqCompAt (r c : EqAx) (number : Num → Num := id) : Comp :=
+def eqCompAt (r c : EqAx) (number : Num → Num := Num.equationPolicy) : Comp :=
   if c.ad.index = r.ad.index then .no
   else if c.fn.ident.name = r.fn.ident.name then
     match below (number (numOf c.ad.ax.attributes)) (number (numOf r.ad.ax.attributes)) with
@@ -933,7 +934,7 @@ def eqCompAt (r c : EqAx) (number : Num → Num := id) : Comp :=
   else .no
 
 /-- The competitors of `r`, or why its sentence is open. -/
-def eqState (es : List EqAx) (r : EqAx) (number : Num → Num := id) : Except OpenWhy (List EqAx) :=
+def eqState (es : List EqAx) (r : EqAx) (number : Num → Num := Num.equationPolicy) : Except OpenWhy (List EqAx) :=
   match es.find? (fun c => eqCompAt r c number = .unsure) with
   | some c =>
     .error (if below (number (numOf c.ad.ax.attributes)) (number (numOf r.ad.ax.attributes)) = .unsure then
@@ -964,7 +965,7 @@ def eqApp (r c : EqAx) : Kore.Pattern :=
   existsAll r.R ((freeEVars (.and r.R (c.prem :: c.args))).map (sufE suf)) body
 
 /-- The restricted equation sentence; `none` where it is open. -/
-def eqAxiom? (es : List EqAx) (r : EqAx) (number : Num → Num := id) : Option Kore.Axiom :=
+def eqAxiom? (es : List EqAx) (r : EqAx) (number : Num → Num := Num.equationPolicy) : Option Kore.Axiom :=
   match eqState es r number with
   | .ok [] => some r.ad.ax
   | .ok cs => some ⟨r.ad.ax.sortVars,
@@ -1045,7 +1046,7 @@ def eqAxiomOut? (es : List EqAx) (r : EqAx) : Option Kore.Axiom :=
 
 /-- `r`'s sentence is formed and is not kk:t214-eq-nonexec-owise's point: no competitor carries
 `non-executable{}()`, and `r` carries it only where it has no competitor. -/
-def eqSettled (es : List EqAx) (r : EqAx) (number : Num → Num := id) : Bool :=
+def eqSettled (es : List EqAx) (r : EqAx) (number : Num → Num := Num.equationPolicy) : Bool :=
   match eqState es r number with
   | .ok cs => cs.all (!·.nonExec) && (!r.nonExec || cs.isEmpty)
   | .error _ => false
@@ -1087,7 +1088,7 @@ Only sentences that this choice settles independently of the non-executable read
 def eqNumberReading (k : Kore.Definition) (number : Num → Num) : List (Nat × Kore.Axiom) :=
   let es := eqns k
   es.filterMap fun r =>
-    if (eqState es r).isOk || !eqSettled es r number then none
+    if (eqState es r id).isOk || !eqSettled es r number then none
     else (eqAxiom? es r number).map (r.ad.index, ·)
 
 /-- The readings of kk:t214-eq-nonexec-owise. -/
@@ -1121,7 +1122,7 @@ def EqOpen.keys (k : Kore.Definition) : EqOpen → List String
   | .state _ (.clash ns ow) => eqClashKeys ns ow
   | .state _ .unread => unreadKeys
   | .state _ (.dependsOn i) => match (eqns k).find? (·.ad.index = i) with
-    | some c => eqNumKeys (numOf c.ad.ax.attributes)
+    | some c => eqNumKeys (numOf c.ad.ax.attributes).equationPolicy
     | none => []
   | .state _ _ => []
   | .nonExec _ => nonExecKeys
@@ -1245,12 +1246,24 @@ theorem specFull_functionBound {k : Kore.Definition} {d : SymDecl}
     specFull k (readingItem k "kk:t244-eq-many-valued-no-functional" (functionBoundAxiom d)).pat :=
   .inr (.inr (.inr (.inr ⟨_, List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨hd, hf⟩, rfl⟩, rfl⟩)))
 
-/-- The text's theory under the registry's equation-number policy. Each equation with
-owise and one explicit number uses its least candidate, including in a text with numbers
-on both sides of 200. The common theory retains the sentences shared by all readings. -/
-def specWithEquationPolicy (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
-  specFull k φ ∨ itemsPremises ((eqNumberReading k Num.equationPolicy).map fun (i, ax) =>
-    axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩) φ
+/-- Every equation resolved by the registry's least-candidate pick is a premise of the
+theory used by the tie. Its axiom index and its entire restricted sentence are preserved. -/
+theorem specFull_equationPolicy {k : Kore.Definition} {i : Nat} {ax : Kore.Axiom}
+    (h : (i, ax) ∈ eqNumberReading k Num.equationPolicy) :
+    specFull k (axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩).pat := by
+  obtain ⟨r, hr, hrow⟩ := List.mem_filterMap.mp h
+  split at hrow
+  · cases hrow
+  · rename_i hformed
+    have hs : eqSettled (eqns k) r = true := by
+      cases hs : eqSettled (eqns k) r with
+      | false => simp [hs] at hformed
+      | true => rfl
+    have hmem : (i, ax) ∈ eqSpec k :=
+      List.mem_filterMap.mpr ⟨r, hr, by simpa only [hs, ↓reduceIte] using hrow⟩
+    refine .inl (.inl ⟨_, List.mem_append_right _ ?_, rfl⟩)
+    simp only [convSentences, List.mem_append, List.mem_map]
+    exact .inl (.inl (.inl (.inl (.inl (.inr ⟨(i, ax), hmem, rfl⟩)))))
 
 /-- The singleton reading at a Set instance, and at a Map instance constructor
 whose first field is the key (kk:t260-cell-collection-subsort). -/
@@ -1905,10 +1918,6 @@ private def eqText (axs : List Kore.Sentence) : Kore.Definition :=
     sym1 "c" [] S [ap "constructor"], sym1 "f" [S] S [ap "function"]] ++ axs, []⟩]⟩
 private def eqSents (k : Kore.Definition) : List (Option Kore.Pattern) :=
   (eqns k).map fun e => (eqAxiom? (eqns k) e).map (·.pattern)
-private def eqWhy (k : Kore.Definition) : List (Option OpenWhy) :=
-  (eqns k).map fun e => match eqState (eqns k) e with
-    | .error w => some w
-    | .ok _ => none
 /-- A sibling with the same premise applies at `X0` under some matching. -/
 private def sib : Kore.Pattern := .exist S (evarK "X0'''" S) (.and S [isA X0r, .in S S X0 X0r])
 private def restricted (rhs : String) (sibs : Kore.Pattern) : Kore.Pattern :=
@@ -1918,14 +1927,6 @@ private def restricted (rhs : String) (sibs : Kore.Pattern) : Kore.Pattern :=
 which is unchanged. -/
 example : eqSents (eqText [eqn "b" [p "250"], eqn "c" [ap "owise"]]) =
     [some (restricted "b" sib), some (written "c")] := by decide +kernel
-
-/-- kk:t425-eq-owise-beside-another-priority's shape: owise and `priority{}("40")` on e, beside e'
-of 50. Both sentences are open, e by its two numbers. -/
-example : eqSents (eqText [eqn "b" [ap "owise", p "40"], eqn "c" [p "50"]]) = [none, none] ∧
-    (eqWhy (eqText [eqn "b" [ap "owise", p "40"], eqn "c" [p "50"]])).head? =
-      some (some (.clash [40] true)) ∧
-    eqClashKeys [40] true = ["kk:t425-eq-owise-beside-another-priority#priority-attribute",
-      "kk:t425-eq-owise-beside-another-priority#priority-owise"] := by decide +kernel
 
 /-- Each named reading of a doubly marked equation keeps its own premise and restricts
 exactly the larger-numbered sibling. -/
@@ -1976,11 +1977,12 @@ example :
     (droppedAxioms k).map (·.2) = ["kk:t12-eq-priority-owise", "kk:t12-eq-priority-owise"] := by
   decide +kernel
 
-/-- kk:t425-eq-owise-beside-another-priority's shape: both sentences open, under its readings. -/
+/-- In one text the policy selects the attribute at 40 and owise at 250.
+The equation at 40 keeps its premise. Its sibling at 200 is restricted by that premise. -/
 example :
-    let k := eqText [eqn "b" [ap "owise", p "40"], eqn "c" [p "50"]]
-    eqSpec k = [] ∧ eqOpen k = [.state 1 (.clash [40] true), .state 2 (.dependsOn 1)] ∧
-    (eqOpen k).map (·.keys k) = List.replicate 2 (eqClashKeys [40] true) := by decide +kernel
+    let k := eqText [eqn "b" [ap "owise", p "40"], eqn "c" [p "250", ap "owise"], eqn "a" [p "200"]]
+    (eqSpec k).map (·.2.pattern) = [written "b", restricted "c" sib, restricted "a" sib] ∧
+    eqOpen k = [] := by decide +kernel
 
 /-- A bare `\equals` with `priority{}("40")` is no equation axiom: it is not ranked, and the
 equation of 50 beside it is as written. A simplification axiom likewise. -/

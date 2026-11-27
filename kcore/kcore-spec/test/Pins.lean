@@ -460,7 +460,7 @@ example (s : String) : digitsNat s =
      else some (cs.foldl (fun a ch => a * 10 + (ch.toNat - 48)) 0)) := rfl
 
 example (as : List Kore.AppPattern) : prioOf as =
-    (if has as "owise" then 200 else match (strArg as "priority").bind digitsNat with
+    (if has as "owise" then (Spec.numOf as).equationPolicy.least else match (strArg as "priority").bind digitsNat with
       | some n => n
       | none => 50) := rfl
 

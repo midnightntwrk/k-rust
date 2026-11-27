@@ -157,12 +157,11 @@ def digitsNat (s : String) : Option Nat :=
   if cs.isEmpty || !cs.all Char.isDigit then none
   else some (cs.foldl (fun a ch => a * 10 + (ch.toNat - 48)) 0)
 
-/-- The priority an equation's attributes state: 200 for `owise`, n for `priority{}("n")`, 50
-otherwise. The equations' check (`prios`, `findEqn`) reads it; the reader refuses an equation whose
-`owise` stands beside another number (`owisePriority`), so of a read equation it is the one number
-stated. A rewrite axiom's number is read by `rewritePrioOf`, as the reader reads it. -/
+/-- The equation number checked by `prios` and `findEqn`. Owise states 200 and
+beside a single explicit number N uses the registry's min N 200, as in `Parse.eqnPrio`.
+An ordinary equation uses its explicit number or the default 50. -/
 def prioOf (as : List Kore.AppPattern) : Nat :=
-  if has as "owise" then 200 else match (strArg as "priority").bind digitsNat with
+  if has as "owise" then (Spec.numOf as).equationPolicy.least else match (strArg as "priority").bind digitsNat with
     | some n => n
     | none => 50
 
