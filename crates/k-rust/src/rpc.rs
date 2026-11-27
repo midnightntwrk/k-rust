@@ -47,6 +47,7 @@ use k_rust::backend::{
 };
 use k_rust::kore::{
     ast::Pattern as KorePattern, codec as kore_codec, json as kore_json, parser::parse_module,
+    validity::Violation,
 };
 use k_rust::names::WellKnownSymbol;
 use k_rust_backend::{
@@ -1211,10 +1212,9 @@ impl RpcService {
             .backend
             .add_parsed_module(&source, module, name_as_id)
             .map_err(|error| match error {
-                SessionError::Definition(DefinitionError::NoSuchModule(module)) => {
-                    RpcFault::invalid_module(ErrorDetail::message(format!(
-                        "Module {module} not found."
-                    )))
+                SessionError::Definition(error) => added_module_fault(&error, None, &error_module),
+                SessionError::InvalidText { error, violation } => {
+                    added_module_fault(&error, Some(&violation), &error_module)
                 }
                 SessionError::DuplicateModuleName(module) => {
                     RpcFault::duplicate_module_name(module)
@@ -1230,9 +1230,6 @@ impl RpcService {
                         "Module introduces new symbols: {}",
                         symbols.join(", ")
                     )))
-                }
-                SessionError::Definition(error) => {
-                    RpcFault::invalid_module(module_verification_detail(&error, &error_module))
                 }
             })?;
         Ok(json!({ "module": id }))
@@ -1661,6 +1658,36 @@ fn verification_detail(error: &DefinitionError, pattern: &KorePattern) -> ErrorD
         context: None,
         term: term.and_then(|term| encode_kore(term).ok()),
     }
+}
+
+/// The `Invalid module` fault of an `add-module` whose load failed with `error`: the protocol's
+/// code, message and detail (`error`, and `term` where the error is located in `module`), which
+/// are the executor's contract and stay as they are whether or not the extended text is valid.
+/// Where it is not, the detail also carries the k-rust extension member `validity`, the `entry`
+/// and `citation` of the first condition the text breaks (`violation`), which a whole-text load
+/// would refuse it with; a valid text's detail has no such member.
+fn added_module_fault(
+    error: &DefinitionError,
+    violation: Option<&Violation>,
+    module: &k_rust::kore::ast::Module,
+) -> RpcFault {
+    let detail = match error {
+        DefinitionError::NoSuchModule(missing) => {
+            ErrorDetail::message(format!("Module {missing} not found."))
+        }
+        error => module_verification_detail(error, module),
+    };
+    let mut data = serde_json::to_value(detail).expect("error details are serializable");
+    if let (Some(violation), Value::Object(members)) = (violation, &mut data) {
+        members.insert(
+            "validity".into(),
+            json!({
+                "entry": violation.condition.entry(),
+                "citation": violation.condition.citation(),
+            }),
+        );
+    }
+    RpcFault::backend_error(BackendErrorKind::InvalidModule, data)
 }
 
 #[deny(clippy::wildcard_enum_match_arm)]
@@ -6360,12 +6387,21 @@ endmodule
             "add-module",
             json!({ "module": "module EXTRA import MISSING [] endmodule []" }),
         );
+        // The extended text imports a module it does not define, so it is invalid (an import
+        // names an earlier module): the protocol's code, message and error stand, and the detail
+        // carries the condition's entry and citation beside them.
         assert_eq!(
             unknown_import["error"],
             json!({
                 "code": 8,
                 "message": "Invalid module",
-                "data": { "error": "Module MISSING not found." },
+                "data": {
+                    "error": "Module MISSING not found.",
+                    "validity": {
+                        "entry": "kk:t415-import-order",
+                        "citation": "kore-syntax.md Validity, definition 6a",
+                    },
+                },
             })
         );
 
@@ -6458,6 +6494,54 @@ endmodule
         assert!(
             unknown_symbol["error"]["data"]["term"].is_object(),
             "{unknown_symbol:#}"
+        );
+        // The axiom applies a symbol no module in its scope declares: invalid, the use of an
+        // undeclared head.
+        assert_eq!(
+            unknown_symbol["error"]["data"]["validity"],
+            json!({
+                "entry": "kk:t417-undeclared-use",
+                "citation": "kore-syntax.md Validity, pattern 3",
+            }),
+            "{unknown_symbol:#}"
+        );
+
+        // Contrast: a valid text whose load fails. A rewrite rule whose right side holds a set
+        // variable its left side does not bind is valid KORE, and the load refuses it (a step
+        // would put a free set variable in the state); the detail is the load's error alone.
+        let unbound_set_variable = request(
+            &mut service,
+            7,
+            "add-module",
+            json!({
+                "module": r#"module UNBOUND-SET-VARIABLE
+                    import TEST []
+                    axiom{} \rewrites{SortState{}}(
+                        \and{SortState{}}(next{}(), \top{SortState{}}()),
+                        @Y:SortState{}
+                    ) [label{}("unbound-set-variable")]
+                endmodule []"#,
+            }),
+        );
+        assert_eq!(
+            unbound_set_variable["error"]["code"], 8,
+            "{unbound_set_variable:#}"
+        );
+        assert_eq!(
+            unbound_set_variable["error"]["message"], "Invalid module",
+            "{unbound_set_variable:#}"
+        );
+        assert!(
+            unbound_set_variable["error"]["data"]["error"]
+                .as_str()
+                .is_some_and(|error| error.contains("@Y")),
+            "{unbound_set_variable:#}"
+        );
+        assert!(
+            unbound_set_variable["error"]["data"]
+                .get("validity")
+                .is_none(),
+            "{unbound_set_variable:#}"
         );
     }
 
