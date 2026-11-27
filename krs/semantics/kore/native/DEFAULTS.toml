@@ -265,3 +265,28 @@ entry = "kk:t440-hookless-token-dv"
 parameter = "hookless-token-literal"
 reading = "kk:t440-hookless-token-dv#distinct-elements"
 labels = ["KORE-NATIVE.t440-distinct-elements"]
+
+# NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at an empty
+# collection have no value. Alternative rest: t206-rest-taken (c421-nd-t206-choice-empty);
+# empty-some-value's mutant (the unnamed application as the value) is owed: choiceOf does not hold
+# the application, so its edit is not in place yet (NDHOOKS increment 2).
+[[default]]
+entry = "kk:t206-collection-order-choice"
+parameter = "collection-order-and-choice"
+reading = "kk:t206-collection-order-choice#empty-no-value"
+labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
+
+# NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at two or more
+# members give the least member (key) under the total order on KItem kore.k names, ../SCHEMA.md
+# 2.3's order of patterns (patOrder, section 13) on named values (\dv literals of Int, Bool and
+# String, constructor terms of named values at an unhooked sort); a member that is no named value
+# answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); the
+# greatest member under the same order, t451-choice-greatest-taken (c422, c423, c424). least-first
+# and greatest-first fix integer members only, which reach choice under an injection, not read yet;
+# values-per-key and values-once bear on MAP.values alone, not read yet (increment 2). Set2List,
+# keys_list and values are not computed yet, so this row's labels cover choice only.
+[[default]]
+entry = "kk:t451-collection-member-order"
+parameter = "collection-member-order"
+reading = "kk:t451-collection-member-order#value-order"
+labels = ["KORE-NATIVE.t451-choice-value-order"]

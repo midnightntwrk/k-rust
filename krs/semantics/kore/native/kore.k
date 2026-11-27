@@ -5537,6 +5537,9 @@ module KORE-NATIVE
   rule cSigOf("LIST.get")     => csig(ListItem(collList) ListItem(collInt), collKItem)
   rule cSigOf("LIST.update")  => csig(ListItem(collList) ListItem(collInt) ListItem(collKItem), collList)
   rule cSigOf("LIST.size")    => csig(ListItem(collList), collInt)
+  // NDHOOKS (section 12b): choice at (Map) : KItem and at (Set) : KItem (domains.md:393, 804).
+  rule cSigOf("MAP.choice")   => csig(ListItem(collMap), collKItem)
+  rule cSigOf("SET.choice")   => csig(ListItem(collSet), collKItem)
   rule cSigOf(_) => noCSig [owise]
   syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
   rule c1Hook(H) => cSigOf(H) =/=K noCSig
@@ -5677,6 +5680,7 @@ module KORE-NATIVE
   rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires listOp(H)
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => choiceAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, Ps) requires choiceOp(H)   // section 12b
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
@@ -6037,6 +6041,114 @@ module KORE-NATIVE
   rule replJoin(G:KoreSymbolId, A:KorePattern, repl(B:KorePattern, N)) => repl(`kore'App`(G, .KoreSorts, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns))), N)
   rule replJoin(_, A:KorePattern, _) => repl(A, -1) [owise]
   rule replOut(repl(P:KorePattern, _)) => P
+
+  // ================================================================ 12b. the hooks whose value K's text leaves open (NDHOOKS)
+  //
+  // Node NDHOOKS, increment 1: SET.choice and MAP.choice, by their own hook attribute (hookOf) at
+  // t405 [ruling.kore] (2)'s signature, (Set) : KItem and (Map) : KItem (cSigOf, section 12), read in a
+  // right side or the start as section 12's hooks are (hookAt, collAt). The collection is read from
+  // its term (dec): its items (a Map's keys, keysOf), each pair already decided apart, or no value, or
+  // the answer of a pair or an operand dec could not decide. What is computed:
+  //   - no value of the collection: none of choice (kk:t10-fn-innermost);
+  //   - one member (key): that member. choice of a set (map) is a member (key) of it (domains.md:
+  //     388-390, 799-801; kk:t206-collection-order-choice (1), kk:t451-collection-member-order (1)), so
+  //     at a collection of one every reading of t206 and t451 gives that one; no choice is made;
+  //   - no member: kk:t206-collection-order-choice (4), the registry's decided default empty-no-value
+  //     (parameter collection-order-and-choice; native/DEFAULTS.toml): no value, rule
+  //     [t206-choice-empty-no-value];
+  //   - two or more: kk:t451-collection-member-order (2), the registry's decided default value-order
+  //     (parameter collection-member-order; native/DEFAULTS.toml), rule [t451-choice-value-order]:
+  //     choice gives the least member (key) under one total order on KItem, which the reading leaves
+  //     to the consumer to name. The order kore.k names: ../SCHEMA.md 2.3's order of patterns
+  //     (patOrder, section 13) on the named values below. An Int is the numeral of its one spelling,
+  //     so 10 comes before 9 (the numerals' code points), and not the integers' order: least-first is
+  //     an instance of value-order this order is not.
+  // A named value is a \dv of a sort hooked INT.Int or BOOL.Bool (a literal: ev wrote it in its one
+  // spelling, section 11, evOther) or STRING.String (the order reads its decoded string, ordText), or
+  // an application of a symbol with no sort parameter that carries constructor{}(), whose result sort
+  // carries no hook (kk:t103-ctor-hooked-sort's question kept out), at named values. An order of
+  // patterns is an order of elements where two named values that are two patterns are two elements:
+  // two literals of different values are apart (kk:t405-hook-attribute (D), [ruling.kore] (3)); two
+  // applications of different constructors of one sort are apart, and one constructor is one way
+  // (kk:t396-ctor-attribute-alone's decided default constructors-for-sort, section 3), each term one
+  // element (kk:t400-ctor-functional's one-value); two spellings of one string compare equal, and
+  // denote one element. So the order holds across every collection of a run, as value-order asks
+  // (one order fixed for every collection). A member that is no named value (an unnamed value, a
+  // residual, a collection term, an injection) is not placed: choice answers KK-NDHOOKS-CHOICE-UNNAMED
+  // at a collection of two or more holding one (native/TICKETS.toml).
+  // A sentence of the text that applies the symbol is KK-WAVE0-S2-HOOK-EQ's, as at section 12's hooks.
+  //
+  // Where the readings agree, nothing is chosen: a collection of one, as above; a choice read only
+  // for its membership in the collection it was chosen from is a member under every reading. Set2List,
+  // keys_list and values (t451's order and values' multiplicity) are not read yet (the gate's ticket).
+
+  syntax String ::= ticketChoiceUnnamed() [function, total, symbol(ticketChoiceUnnamed)]   // choice at two or more members, one no named value
+  rule ticketChoiceUnnamed() => "KK-NDHOOKS-CHOICE-UNNAMED"
+
+  syntax Bool ::= choiceOp(String) [function, total, symbol(choiceOp)]
+  rule choiceOp(H) => H ==String "SET.choice" orBool H ==String "MAP.choice"
+  syntax CollSort ::= choiceKind(String) [function, total, symbol(choiceKind)]
+  rule choiceKind("MAP.choice") => collMap
+  rule choiceKind(H) => collSet requires H =/=String "MAP.choice"
+  syntax EvRes ::= choiceAt(String, Bool, Ctx, Map, List, Map, KorePatterns) [function, total, symbol(choiceAt)]
+                 | choiceBy(Ctx, CollSort, Dec)                              [function, total, symbol(choiceBy)]
+                 | choiceOf(Ctx, List)                                       [function, total, symbol(choiceOf)]
+                 | choiceLeast(Bool, List)                                   [function, total, symbol(choiceLeast)]
+  rule choiceAt(H, false, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule choiceAt(H, true, Cx, Sg, Stk, Th, `kore'Patterns`(C:KorePattern, .KorePatterns))
+    => choiceBy(Cx, choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
+  rule choiceAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
+  rule choiceBy(_, _, decNone) => vals(.List)
+  rule choiceBy(_, _, decStop(E)) => E
+  rule choiceBy(Cx, K, decItems(L)) => choiceOf(Cx, keysOf(K, L))
+  rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)
+  rule choiceOf(_, ListItem(M:KorePattern)) => vals(ListItem(M))
+  rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
+    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)
+  rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns: none reaches it
+  rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))
+  rule choiceLeast(true, ListItem(M:KorePattern) Ms) => choiceOut(choiceFold(M, Ms))
+  rule choiceLeast(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+
+  // The least of the members under patOrder: the first member, and each next one taken where it is less.
+  syntax ChoiceV ::= chosen(KorePattern) [symbol(chosen)]
+                   | chStop(String)      [symbol(chStop)]
+  syntax ChoiceV ::= choiceFold(KorePattern, List)               [function, total, symbol(choiceFold)]
+                   | choicePick(KorePattern, KorePattern, List, Ord) [function, total, symbol(choicePick)]
+  syntax EvRes ::= choiceOut(ChoiceV) [function, total, symbol(choiceOut)]
+  rule choiceFold(M:KorePattern, .List) => chosen(M)
+  rule choiceFold(M:KorePattern, ListItem(N:KorePattern) Ms) => choicePick(M, N, Ms, patOrder(N, M))
+  rule choiceFold(_, _) => chStop(ticketUnbuilt()) [owise]
+  rule choicePick(_, N:KorePattern, Ms, ordLt) => choiceFold(N, Ms)
+  rule choicePick(M:KorePattern, _, Ms, ordGt) => choiceFold(M, Ms)
+  rule choicePick(M:KorePattern, _, Ms, ordEq) => choiceFold(M, Ms)
+  rule choicePick(_, _, _, ordStop(T)) => chStop(T)
+  rule choiceOut(chosen(M:KorePattern)) => vals(ListItem(M))
+  rule choiceOut(chStop(T)) => evStop(unsupported(T))
+
+  // A named value (above), by its declaration and attributes, never by a name.
+  syntax Bool ::= nvIs(Map, Map, KorePattern)           [function, total, symbol(nvIs)]
+                | nvAll(Map, Map, List)               [function, total, symbol(nvAll)]
+                | nvArgs(Map, Map, KorePatterns)      [function, total, symbol(nvArgs)]
+                | nvLit(DvLit)                        [function, total, symbol(nvLit)]
+                | nvCtor(Map, Map, KoreSymbolId)      [function, total, symbol(nvCtor)]
+                | nvCtorSort(Map, SymDecl)            [function, total, symbol(nvCtorSort)]
+  rule nvIs(_, At, \dv { S:KoreSort } ( L:KoreString )) => nvLit(litOf(At, S, L)) orBool domainSort(At, S, "STRING.String")
+  rule nvIs(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => nvCtor(Sy, At, F) andBool nvArgs(Sy, At, Ps)
+  rule nvIs(_, _, _) => false [owise]
+  rule nvAll(_, _, .List) => true
+  rule nvAll(Sy, At, ListItem(P:KorePattern) Ps) => nvIs(Sy, At, P) andBool nvAll(Sy, At, Ps)
+  rule nvAll(_, _, _) => false [owise]
+  rule nvArgs(_, _, .KorePatterns) => true
+  rule nvArgs(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => nvIs(Sy, At, P) andBool nvArgs(Sy, At, Ps)
+  rule nvLit(dvLitInt(_)) => true
+  rule nvLit(dvLitBool(_)) => true
+  rule nvLit(_) => false [owise]
+  rule nvCtor(Sy, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId")) andBool nvCtorSort(At, {Sy[F]}:>SymDecl)
+    requires F in_keys(Sy)
+  rule nvCtor(_, _, _) => false [owise]
+  rule nvCtorSort(At, sym(.KoreSortVars, _, `kore'Sort'App`(N:KoreId, .KoreSorts), _)) => hookOf(At, N) ==String ""
+  rule nvCtorSort(_, _) => false [owise]
 
   // ================================================================ 13. canonical order of comm collections in ends (D1)
   //

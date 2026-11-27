@@ -580,6 +580,13 @@ construct = "STRING point"
 function = "ticketString2BaseDigits"
 prose = "String2Base at a radix in 2 to 36 and a string that, after an optional sign, is empty or holds a character that is no digit of the radix (\"12\" at 2, \"g\" at 16, \"\"), kk:t466-string-int-conversions-off-syntax (8)'s point (undecided: no-value, rest); a sign before such a string is open under t173 too, and this ticket is answered there (kore.k section 11, STRSLICE, string2BaseDom; HOOK-PLAN 6.1 (c))."
 
+[[ticket]]
+ticket = "KK-NDHOOKS-CHOICE-UNNAMED"
+family = "NDHOOKS"
+construct = "choice at a collection of two or more members, one of which is no named value"
+function = "ticketChoiceUnnamed"
+prose = "SET.choice or MAP.choice at a Set (Map) of two or more members (keys), each pair decided apart, where a member (key) is no named value: no \\dv literal of a sort hooked INT.Int, BOOL.Bool or STRING.String, and no application of a constructor{}() symbol with no sort parameter at an unhooked result sort whose arguments are named values (an unnamed value, a residual, a collection term, an injection). kk:t451-collection-member-order's decided default value-order gives the least member under one total order on KItem fixed for every collection; the order kore.k names is ../SCHEMA.md 2.3's order of patterns, an order of elements only where two named values that are two patterns are two elements, so a member outside that class is not placed (kore.k section 12b, choiceLeast; control c425-nd-choice-unnamed). Answered when an order on such values is built (injections of integers first: least-first and greatest-first bear there)."
+
 # A work ticket (k-rust-a8's ruling 3, 2026-11-28): written before it is built. No run answers its
 # name, and no function of kore.k produces it: it names a change to how kore.k combines the tickets of
 # checks it makes together.
