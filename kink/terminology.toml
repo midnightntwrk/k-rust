@@ -120,13 +120,13 @@ status = 'proposed'
 [[term]]
 name = 'relation'
 definition = '''The rule by which a check compares projected values: equality up to the definition's structure, agreement up to a horizon, membership in a set of admitted values, distance within a tolerance. It need not be an equivalence.'''
-in_kink = '[[projection]] relation (P1); binary, against the specification only'
+in_kink = '[[projection]] relation (P1); binary, against the specification only; [[check]] relation (equal), among subjects'
 status = 'proposed'
 
 [[term]]
 name = 'check'
 definition = 'A computation that applies an expectation to projected values under a relation and produces one determination.'
-in_kink = 'expectation check (coverage, run, query); compare row; kill test; pair'
+in_kink = 'expectation check (coverage, run, query); compare row; kill test; [[check]]'
 status = 'rename'
 
 [[term]]
@@ -231,7 +231,7 @@ side = 'subject'
 producer = '''subject (P1's sense), or search (the corpus-growing sense)'''
 generator = 'search'
 measure = 'projection, or objective when a search climbs it'
-pair = 'check between implementations; agrees_with goes'
+pair = 'check between subjects ([[check]]); agrees_with is refused'
 partition = 'a view of a relation that is an equivalence'
 variant = '''mutant: "variant" names enum variants throughout kink's code and messages'''
 verdict = 'determination'

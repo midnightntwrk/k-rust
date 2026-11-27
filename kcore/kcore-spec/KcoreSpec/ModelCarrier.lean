@@ -92,8 +92,8 @@ def HypFnModel (c : Semantics) : Prop :=
 
 /-- `HypSoundCore` with `sortedOKClEx` in place of `sortedOK`: what the value model reads of the
 conditions step soundness reads. -/
-def HypSoundModel (c : Semantics) : Prop :=
-  c.sortedOKClEx = true ∧ c.srReady = true ∧ NamesNumbered c ∧ genWf c = true ∧ patHooksApart c = true ∧
+def HypSoundModel (c : Semantics) (generators : Bool := genWf c) : Prop :=
+  c.sortedOKClEx = true ∧ c.srReady = true ∧ NamesNumbered c ∧ generators = true ∧ patHooksApart c = true ∧
     collSortsOK c = true ∧ collsOK c = true ∧ patHeadsOK c = true ∧ OvlOK c
 
 theorem HypSoundCore.model {c : Semantics} (h : HypSoundCore c) : HypSoundModel c :=
@@ -102,9 +102,9 @@ theorem HypSoundCore.model {c : Semantics} (h : HypSoundCore c) : HypSoundModel 
 /-- `HypModel` with `HypFnModel` and `HypSoundModel` in place of `Hyp` and `HypSound`: what the
 model's proofs read of the clauses and rules is that they are well sorted with each variable
 occurring (`sortedOKClEx`), and of the functions `FnDet`. -/
-structure HypModelCore (c : Semantics) : Prop where
+structure HypModelCore (c : Semantics) (generators : Bool := genWf c) : Prop where
   hyp : HypFnModel c
-  sound : HypSoundModel c
+  sound : HypSoundModel c generators
   names : namesApartK c = true
   lits : LitsApart c = true
   ids : c.idsOK = true
@@ -225,18 +225,20 @@ def result (k : CtorSig) (vs : List GroundTerm) : Set Elem := fun x =>
 
 /-- The head named `n` applied to `args`: a partial application while arguments are missing, the
 symbol's result once all are there (on values only), nothing beyond. -/
-def symAt (n : String) (args : List Elem) : Set Elem :=
+def symAtWith (res : CtorSig → List GroundTerm → Set Elem) (n : String) (args : List Elem) : Set Elem :=
   match resolve c n args with
   | some (k, p) =>
     if args.length < p + k.args.length then fun x => x = .app (.sym n) args
     else if args.length = p + k.args.length then
       match vals (args.drop p) with
-      | some vs => result c k vs
+      | some vs => res k vs
       | none => fun _ => False
     else fun _ => False
   | none => if args = [] then fun x => x = .app (.sym n) [] else
       -- the head of an instance before all its sort arguments resolves late
       if instPrefix c n args then fun x => x = .app (.sym n) args else fun _ => False
+
+def symAt (n : String) (args : List Elem) : Set Elem := symAtWith c (result c) n args
 
 /-- The model's step: a rule whose left-hand side denotes `x` under a well-sorted σ, whose
 `requires` and `ensures` evaluate to `true`, whose predicates `pre` and `post` hold (`Holds … true`)
@@ -260,40 +262,46 @@ def StepE_T (T : GroundTerm → GroundTerm → Prop) : Elem → Elem → Prop
 def StepE : Elem → Elem → Prop := StepE_T c (StepM c)
 
 /-- Application in the model, `next` read through the transition `T`. -/
-def evalApp_T (T : GroundTerm → GroundTerm → Prop) : Elem → Elem → Set Elem
+def evalAppWith (inh : Srt → Set Elem) (inj : Srt → Srt → GroundTerm → GroundTerm)
+    (step : Elem → Elem → Prop) (res : CtorSig → List GroundTerm → Set Elem) : Elem → Elem → Set Elem
   | .app .defined [], _ => fun _ => True
-  | .app .inh [], .srt s => InSort c s
+  | .app .inh [], .srt s => inh s
   | .app .inh [], .app .sortSort [] => fun x => ∃ s ∈ kernelSorts c, x = .srt s
   | .app .ceil [], b => fun x => x = .app .ceil [b]
   | .app .ceil [a], b => fun x => x = .app .ceil [a, b]
-  | .app .ceil [_, .srt s'], _ => InSort c s'
-  | .app .next [], y => fun x => StepE_T c T x y
+  | .app .ceil [_, .srt s'], _ => inh s'
+  | .app .next [], y => fun x => step x y
   | .app (.dv lit) [], .srt s => fun x => ∃ l, x = .val (.dv s l) ∧ l.text = lit ∧ dvOK c.lib s l = true
   | .app .inj [], b => fun x => x = .app .inj [b]
   | .app .inj [a], b => fun x => x = .app .inj [a, b]
-  | .app .inj [.srt a, .srt b], .val v => fun x => x = .val (injNormal a b v)
-  | .app (.sym n) args, b => symAt c n (args ++ [b])
+  | .app .inj [.srt a, .srt b], .val v => fun x => x = .val (inj a b v)
+  | .app (.sym n) args, b => symAtWith c res n (args ++ [b])
   | _, _ => fun _ => False
+
+def evalApp_T (T : GroundTerm → GroundTerm → Prop) : Elem → Elem → Set Elem :=
+  evalAppWith c (InSort c) injNormal (StepE_T c T) (result c)
 
 /-- Application in the model: `evalApp_T` at the transition `StepM`. -/
 def evalApp : Elem → Elem → Set Elem := evalApp_T c (StepM c)
 
 /-- The interpretation of the symbols: each head as itself, a sort by its name, a symbol by its
 name (a constant is its value: a symbol of no arguments is applied to none). -/
-def evalSymb : KoreAML.Sym → Set Elem
+def evalSymbWith (res : CtorSig → List GroundTerm → Set Elem) : KoreAML.Sym → Set Elem
   | .defined => fun x => x = .app .defined []
   | .inh => fun x => x = .app .inh []
   | .sortSort => fun x => x = .app .sortSort []
   | .sort n => fun x => ∃ s, sortOfName c n = some s ∧ x = .srt s
   | .symbol "inj" => fun x => x = .app .inj []
   | .symbol n => match resolve c n [] with
-    | some (k, 0) => if k.args = [] then result c k [] else fun x => x = .app (.sym n) []
+    | some (k, 0) => if k.args = [] then res k [] else fun x => x = .app (.sym n) []
     | _ => fun x => x = .app (.sym n) []
   | .ceil => fun x => x = .app .ceil []
   | .next => fun x => x = .app .next []
   | .dv lit => fun x => x = .app (.dv lit) []
   | .str _ => fun _ => False
   | .untranslated _ => fun _ => False
+
+def evalSymb : KoreAML.Sym → Set Elem := evalSymbWith c (result c)
 
 /-- **The value model at the transition `T`**: the symbols as in `evalSymb`, `next` applied to `y`
 the configurations `x` with `T x y`. -/

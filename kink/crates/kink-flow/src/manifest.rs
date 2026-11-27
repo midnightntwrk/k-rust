@@ -67,6 +67,7 @@
 
 mod case_document;
 mod case_pattern;
+mod check;
 mod ends;
 mod implementation;
 mod pattern_sources;
@@ -76,11 +77,11 @@ mod waiver;
 use crate::admit::InputDecoder;
 use crate::evidence::{EndRenderer, Renderer};
 use case_pattern::CasePattern;
+pub use check::{CheckRelation, CheckSection, CheckWaiver, SPECIFICATION};
 pub(crate) use ends::symbol as end_symbol;
 pub use ends::{EndClass, EndDeclaration};
 pub use implementation::{
-    DifferenceSection, Given, IdentitySection, ImplementationSection, ViewSection, agreement_pairs,
-    pairable, paired_views,
+    DifferenceSection, Given, IdentitySection, ImplementationSection, ViewSection,
 };
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
@@ -169,6 +170,11 @@ pub struct FlowManifest {
     /// on every program and compares with the definition ([`ImplementationSection`]), in the
     /// order written. No run of the definition reads them, so they are in no digest or key.
     pub implementations: Vec<ImplementationSection>,
+    /// `[[check]]`: the checks between subjects ([`CheckSection`]), each comparing the values its
+    /// subjects (the specification and implementations) give of one projection, in the order
+    /// written, each with its waivers. No run of the definition reads them, so they are in no
+    /// digest or key.
+    pub checks: Vec<CheckSection>,
     /// `[[waiver]] check = "mutation"`: the survivors the flow accounts for, each by the row id
     /// `run` gives its mutation ([`MutationWaiver`]), in the order written. `run` reads them
     /// against its list ([`crate::mutation::MutationList::check_waivers`]); they are in no digest,
@@ -1101,6 +1107,8 @@ pub struct ManifestFile {
     pub coverage: CoverageSection,
     /// `[[implementation]]`, as [`FlowManifest::implementations`].
     pub implementations: Vec<ImplementationSection>,
+    /// `[[check]]`, as [`FlowManifest::checks`].
+    pub checks: Vec<CheckSection>,
     /// `[[waiver]] check = "mutation"`, as [`FlowManifest::mutation_waivers`].
     pub mutation_waivers: Vec<MutationWaiver>,
     /// `[[end]]`, as [`FlowManifest::ends`].
@@ -1242,6 +1250,7 @@ impl ManifestFile {
                 "coverage",
                 "program",
                 "implementation",
+                "check",
                 "end",
                 "patterns",
                 "mutations",
@@ -1345,6 +1354,21 @@ impl ManifestFile {
             }
         }
         coverage.citations = waiver::citation_form(top.get("citations"))?;
+        // Checks before waivers: a waiver's `check` names a check kink-flow answers itself or one
+        // of the flow's, and decode refuses a flow check of a built-in's name, so the lookup is
+        // never ambiguous.
+        let mut checks = top
+            .get("check")
+            .map(|value| {
+                check::checks(
+                    value,
+                    &effective_projections(&projections, observe.as_ref()),
+                    &implementations,
+                    &waiver::builtin_checks(),
+                )
+            })
+            .transpose()?
+            .unwrap_or_default();
         let mut mutation_waivers = Vec::new();
         if let Some(waivers) = top.get("waiver") {
             waiver::distribute(
@@ -1352,15 +1376,12 @@ impl ManifestFile {
                 coverage.citations,
                 &mut programs,
                 &mut implementations,
+                &mut checks,
                 &mut coverage,
                 &mut mutation_waivers,
             )?;
         }
         projection::domains_hold(&projections, &programs)?;
-        implementation::claims_hold(
-            &implementations,
-            &effective_projections(&projections, observe.as_ref()),
-        )?;
         Ok(Self {
             directory: directory.to_path_buf(),
             corpus,
@@ -1374,6 +1395,7 @@ impl ManifestFile {
             observe,
             coverage,
             implementations,
+            checks,
             mutation_waivers,
             ends,
             patterns,
@@ -1440,6 +1462,7 @@ impl ManifestFile {
             observe: self.observe,
             coverage: self.coverage,
             implementations: self.implementations,
+            checks: self.checks,
             mutation_waivers: self.mutation_waivers,
             patterns: self.patterns,
             mutation_lists: self.mutation_lists,
@@ -1642,6 +1665,18 @@ impl FlowManifest {
     #[must_use]
     pub fn declares_finished_end(&self) -> bool {
         self.definition.is_none() && self.ends.iter().any(|end| end.class == EndClass::Finished)
+    }
+
+    /// The ends the flow declares `incomplete` (`[[end]] incomplete = true`), each by the name an
+    /// end summary's `declared_by` gives it (its function's K label): a run that ends at one gives
+    /// the program no value yet.
+    #[must_use]
+    pub fn incomplete_ends(&self) -> Vec<&str> {
+        self.ends
+            .iter()
+            .filter(|end| end.incomplete)
+            .map(|end| end.function.as_str())
+            .collect()
     }
 
     /// The projection named `name` among [`Self::projections`].

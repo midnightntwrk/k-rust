@@ -5,10 +5,12 @@
 #[path = "../../k-rust-wasm/src/campaign.rs"]
 mod campaign;
 pub mod direct_answer;
+mod erratum_sentences;
 mod expected_ends;
 pub mod fuzz;
 mod lexical_census;
 pub mod pattern_reading;
+mod ruling_status;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -471,6 +473,15 @@ pub fn kast_token_native(text: String, sort: String) -> Result<String> {
     kast_json::to_string(&term).map_err(napi_error)
 }
 
+/// The value of a K `String` token given as KAST JSON v4, its escapes decoded by k-rust's decoder
+/// of K's `String` literals (`k_rust::kast::string_value`). A term that is no token, a token of
+/// another sort than K's `String`, and an undecodable literal throw, each naming its cause.
+#[napi]
+pub fn kast_string_value_native(token: String) -> Result<String> {
+    let term = kast_json::from_str(&token).map_err(napi_error)?;
+    k_rust::kast::string_value(&term).map_err(napi_error)
+}
+
 /// Convert KAST JSON v4 into canonical textual KAST.
 #[napi]
 pub fn print_kast_native(json: String) -> Result<String> {
@@ -753,11 +764,33 @@ pub fn parse_kore_sentences_native(source: String) -> Result<String> {
 /// The expected ends of the catalogue entry in `entry_dir`, read from its `entry.toml`
 /// (`krs/semantics/kore/SCHEMA.md` 2.3), as a JSON list: the strict end, `[ruling.kore.end]`,
 /// with `assignment` null, and where `[ruling.kore.default_end]` stands, the default-mode end with
-/// its readings as `assignment`. Each record has `kind`, `ids` and `finals`, the number of
-/// patterns, each parsed as a KORE pattern. An entry with no end gives `[]`.
+/// its readings as `assignment`. Each record has `kind`, `ids`, `finals`, the number of patterns,
+/// and `patterns`, each final in written order as read by k-rust's KORE parser, given as
+/// `{text, kore}`: its canonical text and its KORE JSON v1 document (empty for an end of another
+/// kind). A final the parser does not read is refused, naming the end and the index. An entry
+/// that states no `[ruling.kore.end]` gives `null`, never a list: a stated empty end
+/// (`finals = []`) is one record with `finals` 0.
 #[napi]
 pub fn entry_expected_ends_native(entry_dir: String) -> Result<String> {
     expected_ends::read_entry_dir(Path::new(&entry_dir)).map_err(napi_error)
+}
+
+/// The `status` of the `[ruling]` table of the catalogue entry or case in `entry_dir`, read from
+/// its `entry.toml`, as written: `None` where there is no `[ruling]` table or it has no `status`.
+/// A missing or invalid `entry.toml`, a `[ruling]` that is no table and a `status` that is no
+/// string are errors, naming the entry.
+#[napi]
+pub fn entry_ruling_status_native(entry_dir: String) -> Result<Option<String>> {
+    ruling_status::read_entry_dir(Path::new(&entry_dir)).map_err(napi_error)
+}
+
+/// The end the native control in `control_dir` states in its `end.toml`
+/// (`krs/semantics/kore/native/README.md`, "Controls"), read by the reader of
+/// `entry_expected_ends_native`, as a JSON record: `hypotheses`, the ids of its `readings` key in
+/// written order (`null` where it has none), and its `[end]`'s `kind`, `ids` and `finals`.
+#[napi]
+pub fn control_expected_end_native(control_dir: String) -> Result<String> {
+    expected_ends::read_control_dir(Path::new(&control_dir)).map_err(napi_error)
 }
 
 /// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,
@@ -903,6 +936,17 @@ impl NativeRunnableDefinition {
         self.artifact.syntax_module.clone()
     }
 
+    /// The program parser of the syntax module, built on first use.
+    fn program_parser(&self) -> Result<&ProgramParser> {
+        self.parser
+            .get_or_init(|| {
+                ProgramParser::from_resolved(self.grammar.resolved(), &self.artifact.syntax_module)
+                    .map_err(|error| error.to_string())
+            })
+            .as_ref()
+            .map_err(napi_error)
+    }
+
     /// A program text at `sort`, parsed with the syntax module, as KAST.
     #[napi]
     pub fn parse_program(
@@ -911,14 +955,7 @@ impl NativeRunnableDefinition {
         sort: String,
         source_name: Option<String>,
     ) -> Result<NativeSerializedTerm> {
-        let parser = self
-            .parser
-            .get_or_init(|| {
-                ProgramParser::from_resolved(self.grammar.resolved(), &self.artifact.syntax_module)
-                    .map_err(|error| error.to_string())
-            })
-            .as_ref()
-            .map_err(napi_error)?;
+        let parser = self.program_parser()?;
         let sort = parse_sort(&sort).map_err(napi_error)?;
         let file = source_name.unwrap_or_else(|| PROGRAM_SOURCE.to_owned());
         let program = parser.present(parser.parse_file(&sort, &text, &file).map_err(napi_error)?);
@@ -926,6 +963,28 @@ impl NativeRunnableDefinition {
             text: program.to_kast_text(),
             json: program.to_kast_json().map_err(napi_error)?,
         })
+    }
+
+    /// The KORE pattern a KAST JSON v4 term at `sort` spells as text of the syntax module's
+    /// grammar (`k_rust::unparse::kore_pattern_of`): the term written back through that grammar's
+    /// productions, read back by the program parser as the same term, and parsed as KORE. For a
+    /// definition whose syntax module is `kore-syntax.k`'s, at `KorePattern`, this is the KORE
+    /// pattern a native kore.k answer's element encodes. Not the `$PGM` conversion
+    /// ([`Self::program_kore`]), which is the term's own KORE.
+    #[napi]
+    pub fn kore_pattern_of(
+        &self,
+        kast: String,
+        sort: String,
+        width: Option<u32>,
+    ) -> Result<NativeSerializedTerm> {
+        let parser = self.program_parser()?;
+        let sort = parse_sort(&sort).map_err(napi_error)?;
+        let term = kast_json::from_str(&kast).map_err(napi_error)?;
+        let pattern =
+            k_rust::unparse::kore_pattern_of(self.grammar.resolved(), parser, &term, &sort)
+                .map_err(napi_error)?;
+        serialized_kore(&pattern, width)
     }
 
     /// The KORE pattern a program text at `sort` denotes, typed and converted as krun converts
@@ -1314,4 +1373,40 @@ pub fn hook_parts_native(hook: String) -> Option<NativeHookParts> {
 #[napi]
 pub fn kore_lexical_census_native(text: String) -> Result<String> {
     lexical_census::census(&text).map_err(napi_error)
+}
+
+/// A sentence k-rust-kore's errata matcher (`kore::errata::matching`) names.
+#[napi(object)]
+pub struct NativeErratumSentence {
+    /// The id of the catalogue entry that rules the erratum.
+    pub entry: String,
+    /// The module that writes the sentence.
+    pub module: String,
+    /// The sentence's position among its module's sentences, from 0, every kind counted.
+    pub sentence_index: u32,
+    /// The sentence as `printKore`'s printer prints it.
+    pub text: String,
+}
+
+/// The sentences of the module `module_name` of the KORE definition `definition_text`, and of
+/// every module it imports, transitively, that the errata matcher names, in the text's order
+/// (`erratum_sentences::erratum_sentences`). A text that does not parse, a module name it does not
+/// declare, and an import of a module it does not declare are errors.
+#[napi]
+pub fn erratum_sentences_native(
+    definition_text: String,
+    module_name: String,
+) -> Result<Vec<NativeErratumSentence>> {
+    erratum_sentences::erratum_sentences(&definition_text, &module_name, kore_printer(None))
+        .map_err(napi_error)?
+        .into_iter()
+        .map(|found| {
+            Ok(NativeErratumSentence {
+                entry: found.entry.to_owned(),
+                module: found.module,
+                sentence_index: u32::try_from(found.sentence_index).map_err(napi_error)?,
+                text: found.text,
+            })
+        })
+        .collect()
 }

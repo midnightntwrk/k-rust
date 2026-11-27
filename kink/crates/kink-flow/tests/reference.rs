@@ -111,6 +111,13 @@ const RENAMED_PROBES: &[(&str, &str, &str, &str)] = &[
         "spec.gap",
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n[[spec.gap]]\nprogram = \"p\"\n",
     ),
+    (
+        "FLOW.toml",
+        "implementation.agrees_with",
+        "implementation[0].agrees_with",
+        "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n[[implementation]]\nname = \
+         \"a\"\nagrees_with = \"b\"\n",
+    ),
 ];
 
 /// Each row of `[renamed]` is what the reader of its file says of the key, at the key, in place
@@ -246,8 +253,26 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
         kink_flow::expect::UNDECLARED_END,
         kink_flow::expect::END_UNDECIDED,
         kink_flow::expect::END_CLASSES_OVERLAP,
+        kink_flow::expect::UNTICKETED_END,
     ] {
         listed("declared-end", word);
+    }
+    // A view's verdicts (`compare/rows.rs` `row_statuses`; `not-compared` and `agree-up-to`
+    // state their status in the row): the words of a view on which a side ends at an
+    // incomplete end among them (`compare/silence.rs`).
+    for word in [
+        "equal",
+        "different",
+        "could-not-apply",
+        "pending",
+        "improved",
+        "stayed",
+        "regressed",
+        "measured",
+        kink_flow::compare::AGREE_INCOMPLETE,
+        kink_flow::compare::INCOMPLETE_VERDICT,
+    ] {
+        listed("view", word);
     }
     for check in ["expectation", "mutation-expectation", "pattern-expectation"] {
         for word in ["holds", "does-not-hold", "inconclusive"] {
@@ -266,11 +291,15 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
     for word in ["unchanged", "written", "stale", "undecided", "not-written"] {
         listed("lock", word);
     }
+    for word in kink_flow::compare::claims::CHECK_VERDICTS {
+        listed("subjects-equal", word);
+    }
     for (name, row) in checks {
         assert!(!row.words.is_empty(), "check {name} has no words");
         for command in row.stakes.keys() {
             assert!(
-                ["coverage", "run", "query", "check", "compare"].contains(&command.as_str()),
+                ["coverage", "run", "query", "check", "compare", "admit"]
+                    .contains(&command.as_str()),
                 "check {name}: {command} is no command"
             );
         }

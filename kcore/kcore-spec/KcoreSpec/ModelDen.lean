@@ -114,16 +114,22 @@ theorem resolve_sym (hn : NamesApartK c) {k : CtorSig} (hk : k ∈ kernelSyms c)
     (h : ∀ s, args.head? ≠ some (.srt s)) : resolve c (c.symName k.name) args = some (k, 0) := by
   rw [resolve_plain _ _ h, find_name hn hk]; rfl
 
+theorem evalSymb_symbolWith {res : CtorSig → List GroundTerm → Set Elem} {n : String} (h : n ≠ "inj") :
+    evalSymbWith c res (.symbol n) = match resolve c n [] with
+      | some (k, 0) => if k.args = [] then res k [] else fun x => x = .app (.sym n) []
+      | _ => fun x => x = .app (.sym n) [] := by
+  rw [evalSymbWith.eq_6]
+  exact evalSymbWith.match_4.eq_6 _ _ _ _ _ _ _ _ _ _ _ _ _ h
+
 theorem evalSymb_symbol {n : String} (h : n ≠ "inj") :
     evalSymb c (.symbol n) = match resolve c n [] with
       | some (k, 0) => if k.args = [] then result c k [] else fun x => x = .app (.sym n) []
-      | _ => fun x => x = .app (.sym n) [] := by
-  rw [evalSymb.eq_6]
-  exact evalSymb.match_4.eq_6 _ _ _ _ _ _ _ _ _ _ _ _ _ h
+      | _ => fun x => x = .app (.sym n) [] :=
+  evalSymb_symbolWith h
 
 
 theorem evalSymb_inj (x : Elem) : evalSymb c (.symbol "inj") x ↔ x = .app .inj [] := by
-  rw [evalSymb.eq_5]; exact Iff.rfl
+  rfl
 
 /-- A set chosen by a condition, at an element. -/
 theorem ite_mem {p : Prop} [h : Decidable p] (a b : Set Elem) (x : Elem) :
@@ -136,24 +142,35 @@ theorem evalSymb_sym (hn : NamesApartK c) {k : CtorSig} (hk : k ∈ kernelSyms c
   rw [evalSymb_symbol (hn.2.1 k hk), resolve_sym hn hk [] (by simp)]
   exact ite_mem _ _ x
 
-theorem symAt_partial {n : String} {args : List Elem} {k : CtorSig} {p : Nat}
+theorem symAt_partialWith {res : CtorSig → List GroundTerm → Set Elem} {n : String} {args : List Elem} {k : CtorSig} {p : Nat}
     (hr : resolve c n args = some (k, p)) (hl : args.length < p + k.args.length) (x : Elem) :
-    symAt c n args x ↔ x = .app (.sym n) args := by
-  unfold symAt
+    symAtWith c res n args x ↔ x = .app (.sym n) args := by
+  unfold symAtWith
   rw [hr]
   refine (ite_mem _ _ x).trans ?_
   rw [if_pos hl]
 
-theorem symAt_full {n : String} {args : List Elem} {k : CtorSig} {p : Nat} {vs : List GroundTerm}
+theorem symAt_partial {n : String} {args : List Elem} {k : CtorSig} {p : Nat}
+    (hr : resolve c n args = some (k, p)) (hl : args.length < p + k.args.length) (x : Elem) :
+    symAt c n args x ↔ x = .app (.sym n) args :=
+  symAt_partialWith hr hl x
+
+theorem symAt_fullWith {res : CtorSig → List GroundTerm → Set Elem} {n : String} {args : List Elem} {k : CtorSig} {p : Nat} {vs : List GroundTerm}
     (hr : resolve c n args = some (k, p)) (hl : args.length = p + k.args.length)
     (hv : vals (args.drop p) = some vs) (x : Elem) :
-    symAt c n args x ↔ result c k vs x := by
-  unfold symAt
+    symAtWith c res n args x ↔ res k vs x := by
+  unfold symAtWith
   rw [hr]
   refine (ite_mem _ _ x).trans ?_
   rw [if_neg (by omega)]
   refine (ite_mem _ _ x).trans ?_
   rw [if_pos hl, hv]
+
+theorem symAt_full {n : String} {args : List Elem} {k : CtorSig} {p : Nat} {vs : List GroundTerm}
+    (hr : resolve c n args = some (k, p)) (hl : args.length = p + k.args.length)
+    (hv : vals (args.drop p) = some vs) (x : Elem) :
+    symAt c n args x ↔ result c k vs x :=
+  symAt_fullWith hr hl hv x
 
 /-- No arguments: `resolve` reads the name alone. -/
 theorem resolve_nil (n : String) :
@@ -165,7 +182,7 @@ arguments and those after its sort arguments are values, a result of that symbol
 theorem symAt_cases {n : String} {args : List Elem} {x : Elem} (hx : symAt c n args x) :
     x = .app (.sym n) args ∨
       ∃ k p vs, resolve c n args = some (k, p) ∧ vals (args.drop p) = some vs ∧ result c k vs x := by
-  unfold symAt at hx
+  unfold symAt symAtWith at hx
   cases hr : resolve c n args with
   | none =>
     rw [hr] at hx
@@ -204,7 +221,7 @@ theorem symAt_none_app {n : String} {args : List Elem} {x : Elem} (hr : resolve 
 are sorts, fewer than and the first of the sorts of an instance of the head (`instPrefix`). -/
 theorem symAt_none_late {n : String} {args : List Elem} {x : Elem} (hr : resolve c n args = none)
     (ha : args ≠ []) (hx : symAt c n args x) : instPrefix c n args = true := by
-  unfold symAt at hx
+  unfold symAt symAtWith at hx
   rw [hr] at hx
   have hx' := (ite_mem _ _ _).mp hx
   rw [if_neg ha] at hx'
@@ -216,7 +233,7 @@ theorem symAt_none_late {n : String} {args : List Elem} {x : Elem} (hr : resolve
 /-- The head of an instance before all its sort arguments is its partial application. -/
 theorem symAt_instPrefix {n : String} {args : List Elem} (hr : resolve c n args = none) (ha : args ≠ [])
     (hp : instPrefix c n args = true) (x : Elem) : symAt c n args x ↔ x = .app (.sym n) args := by
-  unfold symAt
+  unfold symAt symAtWith
   rw [hr]
   show (if args = [] then (fun x => x = Elem.app (.sym n) []) else
     if instPrefix c n args = true then (fun x => x = Elem.app (.sym n) args) else fun _ => False) x ↔ _
@@ -236,22 +253,23 @@ namespace AtT
 variable {T : GroundTerm → GroundTerm → Prop}
 
 /-- A symbol applied to the elements of values, one at a time, from a partial application. -/
-theorem appE_sym {n : String} {k : CtorSig}
+theorem appE_sym_with {J : Interpretation KoreAML.Sym Elem} {res : CtorSig → List GroundTerm → Set Elem}
+    (app : ∀ n args v m, J.evalApp (.app (.sym n) args) (.val v) m ↔ symAtWith c res n (args ++ [.val v]) m) {n : String} {k : CtorSig}
     (hres : ∀ args : List Elem, (∀ s, args.head? ≠ some (.srt s)) → resolve c n args = some (k, 0)) :
     ∀ (pre rest : List GroundTerm), pre.length < k.args.length → pre.length + rest.length = k.args.length →
-      ∀ m, AppE (stdI_T c T) (.app (.sym n) (pre.map Elem.val)) (rest.map Elem.val) m ↔ result c k (pre ++ rest) m
+      ∀ m, AppE J (.app (.sym n) (pre.map Elem.val)) (rest.map Elem.val) m ↔ res k (pre ++ rest) m
   | pre, [], hlt, hlen, _ => by simp at hlen; omega
   | pre, w :: rest, hlt, hlen, m => by
     have hv2 : pre.map Elem.val ++ [Elem.val w] = (pre ++ [w]).map Elem.val := by simp
     have hr := hres ((pre ++ [w]).map Elem.val) (by intro s; cases pre <;> simp)
     have hl2 : ((pre ++ [w]).map Elem.val).length = pre.length + 1 := by simp
-    have hev : ∀ x, (stdI_T c T).evalApp (.app (.sym n) (pre.map Elem.val)) (.val w) x ↔
-        symAt c n ((pre ++ [w]).map Elem.val) x := fun x => by rw [← hv2]; exact Iff.rfl
+    have hev : ∀ x, J.evalApp (.app (.sym n) (pre.map Elem.val)) (.val w) x ↔
+        symAtWith c res n ((pre ++ [w]).map Elem.val) x := fun x => by rw [← hv2]; exact app ..
     simp only [List.map_cons, AppE, hev]
     by_cases hl : pre.length + 1 < k.args.length
-    · have ih := appE_sym hres (pre ++ [w]) rest (by simpa using hl) (by simp at hlen ⊢; omega) m
+    · have ih := appE_sym_with app hres (pre ++ [w]) rest (by simpa using hl) (by simp at hlen ⊢; omega) m
       simp only [List.append_assoc, List.singleton_append] at ih
-      simp only [symAt_partial hr (by rw [hl2]; omega)]
+      simp only [symAt_partialWith hr (by rw [hl2]; omega)]
       constructor
       · rintro ⟨a', ha', h⟩; rw [ha'] at h; exact ih.mp h
       · intro h; exact ⟨_, rfl, ih.mpr h⟩
@@ -260,12 +278,19 @@ theorem appE_sym {n : String} {k : CtorSig}
         | nil => rfl
         | cons _ _ => simp at hlen; omega
       subst hrest
-      simp only [symAt_full hr (by rw [hl2]; omega) (by rw [List.drop_zero, vals_map])]
+      simp only [symAt_fullWith hr (by rw [hl2]; omega) (by rw [List.drop_zero, vals_map])]
       simp only [AppE, List.map_nil]
       constructor
       · rintro ⟨a', ha', rfl⟩; exact ha'
       · intro h; exact ⟨m, h, rfl⟩
 
+
+/-- A symbol applied to the elements of values, one at a time, from a partial application. -/
+theorem appE_sym {n : String} {k : CtorSig}
+    (hres : ∀ args : List Elem, (∀ s, args.head? ≠ some (.srt s)) → resolve c n args = some (k, 0)) :
+    ∀ (pre rest : List GroundTerm), pre.length < k.args.length → pre.length + rest.length = k.args.length →
+      ∀ m, AppE (stdI_T c T) (.app (.sym n) (pre.map Elem.val)) (rest.map Elem.val) m ↔ result c k (pre ++ rest) m :=
+  appE_sym_with (fun _ _ _ _ => Iff.rfl) hres
 end AtT
 
 /-- A symbol applied to the elements of values, one at a time, from a partial application. -/
@@ -281,14 +306,19 @@ variable {T : GroundTerm → GroundTerm → Prop}
 
 /-- **A symbol of the semantics, at values**: the symbol of a name, applied to the elements of
 values, gives what the symbol gives on the values (`result`). -/
-theorem symE_vals (hn : NamesApartK c) {k : CtorSig} (hk : k ∈ kernelSyms c) {vs : List GroundTerm}
+theorem symE_vals_with {J : Interpretation KoreAML.Sym Elem} {res : CtorSig → List GroundTerm → Set Elem}
+    (app : ∀ n args v m, J.evalApp (.app (.sym n) args) (.val v) m ↔ symAtWith c res n (args ++ [.val v]) m)
+    (head : J.evalSymb = evalSymbWith c res) (hn : NamesApartK c) {k : CtorSig} (hk : k ∈ kernelSyms c) {vs : List GroundTerm}
     (hl : vs.length = k.args.length) (m : Elem) :
-    SymE (stdI_T c T) (c.symName k.name) (vs.map Elem.val) m ↔ result c k vs m := by
+    SymE J (c.symName k.name) (vs.map Elem.val) m ↔ res k vs m := by
   have hinj : c.symName k.name ≠ "inj" := hn.2.1 k hk
   have hres := resolve_sym hn hk
+  have atHead (x : Elem) : J.evalSymb (.symbol (c.symName k.name)) x ↔
+      if k.args = [] then res k [] x else x = .app (.sym (c.symName k.name)) [] := by
+    rw [head, evalSymb_symbolWith hinj, resolve_sym hn hk [] (by simp)]
+    exact ite_mem _ _ x
   unfold SymE
-  show (∃ a, evalSymb c (.symbol _) a ∧ _) ↔ _
-  simp only [evalSymb_sym hn hk]
+  simp only [atHead]
   by_cases h0 : k.args = []
   · simp only [if_pos h0]
     rw [h0] at hl
@@ -298,12 +328,19 @@ theorem symE_vals (hn : NamesApartK c) {k : CtorSig} (hk : k ∈ kernelSyms c) {
     · rintro ⟨a, ha, rfl⟩; exact ha
     · intro h; exact ⟨m, h, rfl⟩
   · simp only [if_neg h0]
-    have := appE_sym (T := T) hres [] vs (by simp; exact List.length_pos_iff.mpr h0) (by simpa using hl) m
+    have := appE_sym_with app hres [] vs (by simp; exact List.length_pos_iff.mpr h0) (by simpa using hl) m
     simp only [List.map_nil, List.nil_append] at this
     constructor
     · rintro ⟨a, ha, h⟩; rw [ha] at h; exact this.mp h
     · intro h; exact ⟨_, rfl, this.mpr h⟩
 
+
+/-- **A symbol of the semantics, at values**: the symbol of a name, applied to the elements of
+values, gives what the symbol gives on the values (`result`). -/
+theorem symE_vals (hn : NamesApartK c) {k : CtorSig} (hk : k ∈ kernelSyms c) {vs : List GroundTerm}
+    (hl : vs.length = k.args.length) (m : Elem) :
+    SymE (stdI_T c T) (c.symName k.name) (vs.map Elem.val) m ↔ result c k vs m :=
+  symE_vals_with (fun _ _ _ _ => Iff.rfl) rfl hn hk hl m
 end AtT
 
 /-- **A symbol of the semantics, at values**: the symbol of a name, applied to the elements of

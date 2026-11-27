@@ -1763,10 +1763,10 @@ pub enum DefinitionError {
     /// that is a matching-logic connective over terms denotes a set of values, and a term beside a
     /// predicate is no predicate, so no predicate the backend reads states what the equality
     /// states. Carries the axiom's name and position
-    /// ([`RuleAttributes::diagnostic_name`](crate::rule::RuleAttributes::diagnostic_name)) and
-    /// its sentence.
+    /// ([`RuleAttributes::written_name`](crate::rule::RuleAttributes::written_name), `None` when
+    /// it has neither) and its sentence.
     AxiomReadsTermAsPredicate {
-        axiom: String,
+        axiom: Option<String>,
         sentence: Box<SentenceKey>,
     },
     Claim(ClaimError),
@@ -2120,17 +2120,14 @@ impl fmt::Display for DefinitionError {
                 )
             }
             Self::RulePattern(error) => write!(formatter, "Invalid pattern: {error}"),
-            Self::AxiomReadsTermAsPredicate { axiom, sentence } => {
-                let (module, index) = sentence.as_ref();
-                write!(
-                    formatter,
-                    "Axiom {axiom} (sentence {index} of module {module}) has an equality whose \
-                     operand is a matching-logic connective over terms, or a predicate beside a \
-                     term; such an operand denotes a set of values, which the backend does not \
-                     read; write the connective at the root of the condition, or use a Bool \
-                     operation"
-                )
-            }
+            Self::AxiomReadsTermAsPredicate { axiom, sentence } => write!(
+                formatter,
+                "Axiom {} has an equality whose operand is a matching-logic connective over \
+                 terms, or a predicate beside a term; such an operand denotes a set of values, \
+                 which the backend does not read; write the connective at the root of the \
+                 condition, or use a Bool operation",
+                crate::rule::located_axiom(axiom.as_deref(), sentence)
+            ),
             Self::Claim(error) => write!(formatter, "Invalid claim: {error}"),
             Self::Verification(error) => write!(formatter, "{error}"),
             Self::UnstatedDefinedness(UnstatedDefinedness::Impure { hook, detail }) => write!(
@@ -5110,10 +5107,19 @@ fn symbol_attributes(
         .string(KoreAttribute::SmtHook)?
         .map(str::to_owned);
     let smtlib = attributes.string(KoreAttribute::Smtlib)?.map(str::to_owned);
-    let smt = if let Some(hook) = smt_hook {
-        Some(SmtType::Hook(SExpr::parse(&hook).map_err(|error| {
-            DefinitionError::MalformedAttribute(format!("invalid smt-hook {hook:?}: {error}"))
-        })?))
+    let hook = attributes.string(KoreAttribute::Hook)?;
+    let smt = if let Some(smt_hook) = smt_hook {
+        let template = SExpr::parse(&smt_hook).map_err(|error| {
+            DefinitionError::MalformedAttribute(format!("invalid smt-hook {smt_hook:?}: {error}"))
+        })?;
+        // The solver reads `^%Int` by its value, the t-division remainder of the power, not by
+        // the `smt-hook` written on it (`smt::power_remainder_encoding`): the hook names the
+        // operation, whatever template its declaration gives it.
+        Some(SmtType::Hook(if hook == Some("INT.powmod") {
+            crate::smt::power_remainder_encoding()
+        } else {
+            template
+        }))
     } else {
         smtlib.map(SmtType::Lib)
     };
@@ -5133,7 +5139,7 @@ fn symbol_attributes(
             || attributes.has(KoreAttribute::Alias),
         has_evaluators: !attributes.has(KoreAttribute::NoEvaluators),
         smt,
-        hook: attributes.string(KoreAttribute::Hook)?.map(Into::into),
+        hook: hook.map(Into::into),
         // Both are decided once every sort is known (`attach_collection_metadata`).
         collection: None,
         result_collection: None,
@@ -7928,6 +7934,10 @@ mod tests {
                     [function{}(), total{}(), smtlib{}("opaque_int")]
                 symbol hookWins{}(SortInt{}) : SortInt{}
                     [function{}(), total{}(), smt-hook{}("+"), smtlib{}("ignored")]
+                hooked-symbol powmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.powmod"), smt-hook{}("(mod (^ #1 #2) #3)")]
+                symbol euclideanPowmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), smt-hook{}("(mod (^ #1 #2) #3)")]
             endmodule []
         "#})
         .expect("definition should parse");
@@ -7947,6 +7957,22 @@ mod tests {
         assert_eq!(
             definition.symbols["hookWins"].attributes.smt,
             Some(SmtType::Hook(SExpr::atom("+")))
+        );
+        // `^%Int`'s hook is read by its value, the t-division remainder of the power, in place
+        // of `domains.md`'s `smt-hook`, SMT-LIB's Euclidean `mod` (kk:t203-int-powmod (5));
+        // the same template on a symbol without that hook is read as written.
+        assert_eq!(
+            definition.symbols["powmod"].attributes.smt,
+            Some(SmtType::Hook(crate::smt::power_remainder_encoding()))
+        );
+        assert_eq!(
+            crate::smt::power_remainder_encoding(),
+            SExpr::parse("(ite (>= (^ #1 #2) 0) (mod (^ #1 #2) #3) (- (mod (- (^ #1 #2)) #3)))")
+                .unwrap()
+        );
+        assert_eq!(
+            definition.symbols["euclideanPowmod"].attributes.smt,
+            Some(SmtType::Hook(SExpr::parse("(mod (^ #1 #2) #3)").unwrap()))
         );
     }
 
