@@ -54,9 +54,5 @@ reading = "kk:c42-total-no-equation#rest"
 argument = "As value-true: the theory itself, recorded as a reading by the case schema's limit (c42 [ruling] reason (4)); no reading of c42 changes what kore.k reads ([ruling.kore], open on t397 and t439 alone)."
 
 [[equivalent]]
-reading = "kk:t104-kseq-attributes#free-sequences"
-argument = "No reading of the point adds a sentence to the written theory: every text declares kseq and dotk with constructor{}(), functional{}() and injective{}() and no sentence states the free-sequence laws, so what the written KORE carries of them is kk:t396-ctor-attribute-alone's and kk:t397-functional-attribute-alone's points (t104 [ruling.kore]; c08 [ruling.kore] cites its fourth and fifth bullets). kore.k reads the same text under both readings, so no reading changes what it reads. K's text does not determine the point (t104, reading stated-laws-only)."
-
-[[equivalent]]
 reading = "kk:t104-kseq-attributes#stated-laws-only"
-argument = "As free-sequences: neither reading adds a sentence to the written KORE, whose attributes of kseq and dotk are t396's and t397's points (t104 [ruling.kore]), so kore.k reads the same text under both."
+argument = "No reading of the point adds a sentence to the written theory: every text declares kseq and dotk with constructor{}(), functional{}() and injective{}() and no sentence states the free-sequence laws, so what the written KORE carries of them is kk:t396-ctor-attribute-alone's and kk:t397-functional-attribute-alone's points (t104 [ruling.kore]; c08 [ruling.kore] cites its fourth and fifth bullets). kore.k reads the same text under both readings, so no reading changes what it reads. K's text does not determine the point (t104, reading stated-laws-only). free-sequences, the point's default (row k-sequence-freeness), takes the class from its point and has no row."
