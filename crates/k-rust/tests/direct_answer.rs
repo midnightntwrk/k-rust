@@ -65,16 +65,16 @@ fn compact(text: &str) -> String {
 
 /// Every malformed program of the native flow is refused naming the entry its `end.toml` states:
 /// the first entry, in the family's order, of a condition its text breaks
-/// (kk:t414-duplicate-declaration reason (5)). Seventeen of them are refused first by a check of
-/// the load whose error names no entry (a duplicate declaration, an import of no module, a sort
+/// (kk:t414-duplicate-declaration reason (5)). Its cause is that validity violation too, for
+/// every program: on any load error the load consults validity first, so a check of the load
+/// that fires first on an invalid text (a duplicate declaration, an import of no module, a sort
 /// or symbol out of scope, a sort variable repeated or unlisted, an alias's free, repeated or
-/// ill-sorted variables, ...): the load reads plain symbols, so it reaches its own checks on
-/// these texts. The answer is still the entry, since validity is read from the text
-/// before the load's error decides anything.
+/// ill-sorted variables, ...) does not name the cause. The contrast, a valid text whose load
+/// fails, keeps the load's own cause
+/// (`a_valid_text_whose_load_fails_answers_the_loads_own_cause`).
 #[test]
 fn every_malformed_native_program_is_refused_naming_its_entry() {
     let mut seen = 0;
-    let mut by_load_check = Vec::new();
     for directory in fs::read_dir(catalogue().join("malformed")).unwrap() {
         let directory = directory.unwrap().path();
         let document = directory.join("kore-k.toml");
@@ -90,39 +90,48 @@ fn every_malformed_native_program_is_refused_naming_its_entry() {
         match answer(&definition, &module, &start) {
             DirectAnswer::Refused { entry, cause } => {
                 assert_eq!(entry, expected, "{}: {cause}", directory.display());
-                if !cause.contains("kk:t4") {
-                    by_load_check.push(directory.file_name().unwrap().to_owned());
-                }
+                assert!(
+                    cause.contains(&format!("invalid KORE ({expected})")),
+                    "{}: the cause is the validity violation: {cause}",
+                    directory.display()
+                );
             }
             other => panic!("{}: {other:?}", directory.display()),
         }
         seen += 1;
     }
     assert_eq!(seen, 26, "the native flow's malformed programs");
-    by_load_check.sort();
+}
+
+/// A valid text whose load fails is no refusal: validity names no entry, so the load's own error
+/// decides, and the cause is the load's. Here the load reads an `\or` axiom without
+/// `constructor{}()` as no axiom it supports.
+#[test]
+fn a_valid_text_whose_load_fails_answers_the_loads_own_cause() {
+    let text = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  axiom{} \or{SortS{}}(Lbla{}(), \bottom{SortS{}}()) []
+endmodule []
+";
     assert_eq!(
-        by_load_check,
-        [
-            "n22-ill-unimported",
-            "n23-dup-module",
-            "n23-dup-sort",
-            "n23-dup-symbol",
-            "n23-dup-unimported",
-            "n23-name-shared",
-            "n24-import-undefined",
-            "n25-hooked-out-of-scope",
-            "n25-sort-arity",
-            "n25-sort-undeclared",
-            "n26-sortvar-repeated",
-            "n27-param-repeated",
-            "n28-sortvar-unlisted",
-            "n29-binder-sort",
-            "n32-alias-free-variable",
-            "n32-alias-lhs-repeated",
-            "n32-alias-lhs-sorts"
-        ],
-        "the programs a load check refuses before validity names an entry"
+        k_rust::kore::validity::first_violation(
+            &k_rust::kore::parser::parse_definition(text).unwrap()
+        ),
+        None
     );
+    match answer(text, "M", "Lbla{}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::AXIOM, "{cause}");
+            assert!(
+                cause.starts_with("the load refuses the text: ") && !cause.contains("invalid KORE"),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 // The rewrite axioms write their left side as `\and(L, \top)`; a bare left side, as the

@@ -2955,17 +2955,26 @@ impl BackendDefinition {
         // A text that breaks a condition of validity is no valid KORE definition, whichever module
         // holds the violation, every module read in its own scope (`k_rust_kore::kore::validity`,
         // refused naming the entry that rules the condition: kk:t412 and kk:t414 to kk:t419).
-        // The load's own checks run first and keep their messages, which are the reference
-        // backend's for the module the request selects and the modules it imports, with the
-        // entry's id appended (`verify`); this one refuses what they do not read, the rest of the
-        // text. A symbol the backend does not execute is refused as unsupported only in a text
-        // that is valid.
+        // Validity is a property of the text alone, so it decides before anything the load does:
+        // whichever of the load's checks failed, and for whatever reason, an invalid text is
+        // refused as invalid, naming the first condition it breaks in the family's order
+        // (`first_violation`), and a load that succeeded is refused the same way when the rest of
+        // the text, which the load does not read, is invalid. Only on a valid text does the load's
+        // own error stand: a symbol the backend does not execute, say, is refused as unsupported
+        // only in a text that is valid. Validity is read once either way, after the load; its
+        // walks keep their own stacks, so it is decided even where the load ran out of stack.
+        //
+        // A load that an RPC `add-module` extended (`added` not empty) keeps the load's own
+        // errors, which are the RPC protocol's answers for the module the request writes
+        // ("Module M not found.", "Unknown symbol 'f'" located at its term), naming the module
+        // as the request names it; there validity first decides only the plain-symbol refusal.
         let invalid = || {
             k_rust_kore::kore::validity::first_violation(definition)
                 .map(|violation| DefinitionError::Invalid(Box::new(violation)))
         };
         let loaded = match loaded {
             Ok(loaded) => invalid().map_or(Ok(loaded), Err),
+            Err(error) if added.is_empty() => Err(invalid().unwrap_or(error)),
             Err(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)) => {
                 Err(invalid().unwrap_or(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)))
             }

@@ -10,35 +10,53 @@ fn load(text: &str, module: &str) -> Result<BackendDefinition, DefinitionError> 
 }
 
 /// kk:t412-ill-sorted-application's own text: its symbols are plain, which the backend loads, so
-/// the load's own sort check reads the selected module and refuses the ill-sorted application,
-/// naming the condition and its entry. The text-wide check gives the same condition at the same
-/// sentence.
+/// the load's own sort check reads the selected module and fails on the ill-sorted application.
+/// On that error the load consults validity first, so the refusal is the text-wide check's
+/// violation, the condition and its entry at the sentence, not the sort check's message.
 #[test]
 fn t412s_text_is_refused_as_invalid_naming_its_entry() {
     let text = include_str!(
         "../../../../krs/semantics/kore/texts/t412-ill-sorted-application/t412-ill-sorted-application.kore"
     );
     let loaded = load(text, "T412-ILL-SORTED-APPLICATION");
-    let Err(DefinitionError::Verification(error)) = loaded else {
-        panic!(
-            "t412's text is refused by the load's sort check: {:?}",
-            loaded.err()
-        );
+    let Err(DefinitionError::Invalid(violation)) = loaded else {
+        panic!("t412's text is refused as invalid: {:?}", loaded.err());
     };
-    assert_eq!(error.condition, Some(Condition::ArgumentSort));
-    let message = error.to_string();
-    assert!(
-        message.contains("kk:t412-ill-sorted-application")
-            && message.contains("Expecting sort SortA{} but got SortC{}"),
-        "{message}"
+    assert_eq!(
+        Some(&*violation),
+        k_rust_kore::kore::validity::first_violation(&parse_definition(text).unwrap()).as_ref()
     );
-    let violation = k_rust_kore::kore::validity::first_violation(&parse_definition(text).unwrap())
-        .expect("the text breaks a condition of validity");
     assert_eq!(violation.condition, Condition::ArgumentSort);
-    let invalid = DefinitionError::Invalid(Box::new(violation)).to_string();
+    let invalid = DefinitionError::Invalid(violation).to_string();
     assert!(
-        invalid.contains("module 'T412-ILL-SORTED-APPLICATION', sentence 6"),
+        invalid.contains("kk:t412-ill-sorted-application")
+            && invalid.contains("module 'T412-ILL-SORTED-APPLICATION', sentence 6"),
         "{invalid}"
+    );
+}
+
+/// A valid text whose load fails keeps the load's own error: validity consulted on the error
+/// finds no violation. Here the load reads an `\or` axiom without `constructor{}()` as no axiom
+/// it supports.
+#[test]
+fn a_valid_text_whose_load_fails_keeps_the_loads_error() {
+    let text = r"[] module M
+  sort SortS{} []
+  symbol a{}() : SortS{} [constructor{}()]
+  axiom{} \or{SortS{}}(a{}(), \bottom{SortS{}}()) []
+endmodule []";
+    assert_eq!(
+        k_rust_kore::kore::validity::first_violation(&parse_definition(text).unwrap()),
+        None
+    );
+    let loaded = load(text, "M");
+    assert!(
+        matches!(
+            loaded,
+            Err(DefinitionError::Axiom(k_rust_backend::rule::AxiomError::Unexpected))
+        ),
+        "{:?}",
+        loaded.err()
     );
 }
 
