@@ -214,10 +214,9 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # the two adapter files, the pin, and kore-syntax.k, whose grammar reads each final at KorePattern
 # (through KORE_K_KRUST_DEFINITION), so the answer's text is a function of it; kore.k's own
 # sentences do not enter the answer. time_ms is above [budget]'s 60000: a reference run of a kompiled
-# case takes minutes. The adapter reads DEF as a path to the definition.kore; a case document binds
-# DEF by `$file` (tools/expect.ts), whose text kink hands every subject, so on such a document this
-# leg answers unavailable until the L2 cases' DEF route is settled. The pair claim with
-# reference-k-kore-k is a [[check]] (kink-flow's README, "Checks between subjects"), not written yet.
+# case takes minutes. It is given the inputs as every implementation here is: DEF is the text the
+# case document's `$file` names (tools/expect.ts), which the adapter writes to its own temporary
+# directory. Its pair claim with reference-k-kore-k is the [[check]] l2-agrees-with-l1 below.
 [[implementation]]
 name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
@@ -235,3 +234,12 @@ command = ["bun", "../tools/kcore.mts"]
 given = "inputs"
 time_ms = 60000
 views = [{ projection = "kore-text", required = true }]
+
+# L2 against L1 (kink-flow's README, "Checks between subjects"): reference K run directly on a case's
+# text and reference K running kore.k on it give one answer cell. A leg that gives no value of the
+# projection (could-not-apply, unavailable, a failed run) stands beside the classes and splits
+# nothing, so the check bears only where both legs answer; there a split is a finding.
+[[check]]
+name = "l2-agrees-with-l1"
+projection = "answer"
+subjects = ["reference-k-kore-k", "reference-k-direct"]
