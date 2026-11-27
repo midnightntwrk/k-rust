@@ -70,7 +70,8 @@ theorem kseqItem_den (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.su
     (KoreAML.tr ⟨tbl, []⟩ (kseqItemR c.registryNames s x)).interpret I e m ↔ (den c (wrapK s v)).interpret I e m := by
   have hw : wrapK s v = .ctor kseq [injNormal s Srt.kitem v, .ctor dotk []] := by
     unfold wrapK; simp only [hk, hki, ↓reduceIte]
-  have hsn : c.sortName s = c.registryNames.sortName s := by unfold Semantics.sortName; simp only [hsr, ↓reduceIte]
+  have hsn : c.sortName s = c.registryNames.sortName s := by
+    simp only [Semantics.sortName, hsr, ↓reduceIte, Semantics.registryNames]
   have hkseq : c.symName kseq = c.registryNames.symName kseq := symName_reg c (by decide)
   have hkn : c.sortName Srt.kitem = c.registryNames.sortName Srt.kitem := rfl
   rw [hw, den_ctor, hkseq]
