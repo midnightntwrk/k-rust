@@ -23,4 +23,5 @@ element variables only); the mutation t411-outside-step-taken, r no rule of the 
 '''
 
 [[end]]
+defaults = {rewrite-free-set-variable = "model-condition"}
 finals = ["Lblb{}()"]

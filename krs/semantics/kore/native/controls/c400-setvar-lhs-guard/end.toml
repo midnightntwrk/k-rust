@@ -22,4 +22,5 @@ reading that took r's left side as empty (no valuation holding a) would end {c} 
 '''
 
 [[end]]
+defaults = {rewrite-free-set-variable = "model-condition"}
 finals = ["Lblb{}()"]
