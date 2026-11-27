@@ -6,6 +6,9 @@
 #   env_note  the end of the instance's doc: why it does not state `envOf m S = .ok E`
 
 # test/GenEqsNodirRdrConfigDeep.lean: its cuts and prose as the file was written and measured
+# At 33660ea328, --self-test regenerates this fixture and differs only in gSymCodes.
+# 9cb008cf29 removed the fixed Lblite signature from hookSigs. This text declares no KEQUAL.ite family, so its 544 codes omit the old entry at index 529.
+# The regenerated file retained all 273 listed sentences and reached the 12 GiB limit during elaboration. The tracked pin still has 545 codes.
 ["rdr-config-deep"]
 cuts = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500, 1550, 1600, 1650, 1700, 1750, 1800, 1850, 1900, 1943, 1977, 2010, 2050, 2100, 2150, 2200, 2250, 2300, 2350, 2400, 2415, 2465, 2515, 2565, 2617]
 lacked = "the hooked map functions"
@@ -53,5 +56,8 @@ header = '''
   `KoreAML.Distinct.strCode`), read the names' sorts from a table checked once (`tbl_ok`,
   `GenEqs.nodR_eq_tbl`) rather than reading the tree below each name again, and are cut into blocks.'''
 
+# At 33660ea328 the probe refuses this fixture at iteFree. Since 9cb008cf29 its written axioms contribute the concrete instances Lblite{Int} and Lblite{K}.
+# A generator for this text must account for their sorted heads in listed_absent and their decoded head in lacked_codes.
+# The tracked file also contains the handwritten kio_instance proof. Generate into a scratch directory when comparing it.
 ["e2-cells-stream"]
 about = '`configuration <t> <k> $PGM:Exp </k> <in stream="stdin"> .List </in> <out stream="stdout"> .List </out> </t>`'
