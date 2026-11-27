@@ -472,7 +472,9 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
             .collect::<Vec<_>>()
     };
     for (program, row) in [
-        ("b2s(255)", "letter-case"),
+        // The class keeps its name, letter-case; its registry row is base2string-letter-case
+        // (registry_rows::chosen_row, since the row landed under that name).
+        ("b2s(255)", "base2string-letter-case"),
         ("mixed(0.1f)", "float-destination"),
     ] {
         let (kore, initial) = compile(VALUES, program);

@@ -8726,8 +8726,10 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
         );
     }
 
-    // substrString outside its valid indices has a value `domains.md` does not give, so it stays
-    // unevaluated with the indices it was given.
+    // Moved: substrString outside its valid indices was left unevaluated. KCore's rows now
+    // decide each of the three: substr-negative-start (-2, 3) and substr-end-past-length
+    // (1, 10) take characters-in-range ("hel", "ello"), and substr-start-after-end (3, 1) takes
+    // empty-string, so no substrString application is left.
     let substring = Regex::new(
         r#"LblsubstrString[^{]*\{\}\(\s*\\dv\{SortString\{\}\}\(\"hello\"\),\s*\\dv\{SortInt\{\}\}\(\"(-?[0-9]+)\"\),\s*\\dv\{SortInt\{\}\}\(\"(-?[0-9]+)\"\)"#,
     )
@@ -8741,7 +8743,14 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
             )
         })
         .collect::<Vec<_>>();
-    assert_eq!(unevaluated, vec![(-2, 3), (1, 10), (3, 1)], "{stdout}");
+    assert_eq!(unevaluated, Vec::<(i64, i64)>::new(), "{stdout}");
+    for parameter in [
+        "substr-negative-start",
+        "substr-end-past-length",
+        "substr-start-after-end",
+    ] {
+        assert!(stderr.contains(parameter), "{parameter}: {stderr}");
+    }
 }
 
 #[test]
