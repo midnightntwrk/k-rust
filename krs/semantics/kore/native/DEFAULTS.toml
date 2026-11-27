@@ -40,7 +40,20 @@
 # native/tools/defaults.ts checks, through the napi binding, that every label is the label of a
 # sentence of kore.k as compiled; labels are compared whole, never read apart.
 #
-# No row yet: at this commit no choice rule of kore.k carries a label. Each KDEFAULTS slice that
-# writes a decided default into kore.k labels its choice rule(s) (`rule [<label>]: ...`) and adds
-# its row here in the same commit (kdefaults1's injectiveOneValue and totalAtLeastOne, section 3,
-# are the design example: they cite their rows in comments only).
+# The rows. KD-DECIDE4 wrote the first two (t214's and t13's choice rules); the earlier KDEFAULTS
+# slices' labelled rules (t202, t208, t03, t425, t410, t424, t396, t397, t400 and the others) wait on
+# a lane that adds their rows, and check.py reports their defaults as cited by no row until then.
+# kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have no row: kore.k
+# reads no BYTES hook, so no rule of it computes their defaults (README.md, "The decided defaults").
+
+[[default]]
+entry = "kk:t214-eq-nonexec-owise"
+parameter = "equation-nonexecutable-beside-owise"
+reading = "kk:t214-eq-nonexec-owise#in-order"
+labels = ["KORE-NATIVE.t214-in-order"]
+
+[[default]]
+entry = "kk:t13-fn-no-equation"
+parameter = "function-application-without-equation"
+reading = "kk:t13-fn-no-equation#rest"
+labels = ["KORE-NATIVE.t13-rest"]

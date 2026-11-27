@@ -12,22 +12,22 @@
 #   carries function{}(), so f(c) denotes at most one element (t13 [ruling.kore], the bound
 #   kk:t244-eq-many-valued-no-functional (5) keys on function{}()); whether it denotes none or one,
 #   and which, is open, and no written sentence decides it.
-#   The open set. t13's readings part the ends: under closure-none f(c) denotes nothing, and the
-#   rule's right side has no value at d (kk:t02-step-successors [ruling.kore] (3)); under any-member
-#   f(c) is one element the text does not name, and d steps to it. So t13 is in the set of entries
-#   whose readings give different ends (../SCHEMA.md 2.3, `open`). It is not the whole set, as far as
-#   anything here shows: under closure-none the empty right side also meets
-#   kk:t03-applied-rule-blocks's point (its readings give {} and {d}), and under any-member the run
-#   goes on from an element no sentence names, where another entry may bear, and no end that holds
-#   such an element is carried.
-#   The end, an interim. The open set is known only from below, {t13} or more. Ruling (a) of
-#   k-rust-a8 with KCore on open-set completeness: where only a lower bound on the open set is known,
-#   the answer is unsupported("KK-EQ-OPEN-SET-PARTIAL"), and no id is added because a reading could
-#   not be run. An end that carries the unnamed application does not close it: under any-member d
-#   steps to f(c)'s element, and whether d => f(c) applies to it again asks whether that element is
-#   d's, which no sentence states (c14-t14-silent's step). That end is conditioned
-#   (kk:t423-unstated-fact-conditional-end's kind), whose normal form is not ruled (../SCHEMA.md 2.3,
-#   "The patterns"), so the set stays known from below until it is.
+#   The decided default. KCore's registry decides t13's point (parameter
+#   function-application-without-equation, default rest; KDEFAULTS, k-rust-a8's ruling (A) of
+#   2026-11-27: kore.k's no-hypothesis run is the decision), so no fork is made and the point is no
+#   open id. Under rest f(c) is, in each interpretation, none or one element. Where it is none, the
+#   rule's right side has no value at d (kk:t02-step-successors [ruling.kore] (3)), d is no final
+#   under t03's decided default applied-blocks, and there is no final configuration; where it is one
+#   element, d steps to it, and whether d => f(c) applies to it again asks whether that element is
+#   d's, which no sentence states (c14-t14-silent's step). The end is so conditioned on f(c)'s
+#   definedness and on which element it is (kk:t423-unstated-fact-conditional-end's kind), whose
+#   normal form is not ruled (../SCHEMA.md 2.3, "The patterns"): the interim of a conditioned end,
+#   unsupported("KK-EQ-SILENT"). (Before KD-DECIDE4 the point was a named silence whose open set was
+#   known only from below, unsupported("KK-EQ-OPEN-SET-PARTIAL").)
+#   The alternatives part from it: under closure-none f(c) denotes nothing and the end is finals []
+#   (mutation t13-closure-none-taken); under any-member d steps to the unnamed application f(c), and
+#   the next step's match against it, with no one-value fact written, answers another ticket
+#   (mutation t13-any-member-taken: KK-WAVE0-L3-UNSTATED).
 
 [inputs]
 DEF = { "$file" = "c13-t13-uncovered.kore" }
@@ -36,4 +36,4 @@ MODULE = "C13-T13-UNCOVERED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OPEN-SET-PARTIAL\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]

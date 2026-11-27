@@ -54,3 +54,9 @@ quote = '''axiom{}\not{SortFoo{}} (\and{SortFoo{}} (Lbla{}(), Lblb{}())) [constr
 source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
 quote = "The meaning of particular attributes is implementation-defined."
+
+[default]
+parameter = "equation-nonexecutable-beside-owise"
+reading = "in-order"
+decided_by = "KCore"
+reason = '''The model check decides it. Under outside-order the [owise] equation's premise skips the non-executable equation, so at choose(b,a) both it and the [owise] equation apply with values a and b, which the text states distinct: the text has no model (kk:t214-eq-nonexec-owise [ruling.kore]). in-order has one (choose(b,a) = a, choose(x,y) = y elsewhere). non-executable is an attribute about a backend's use and no sentence gives it meaning in the theory, so kk:t12-eq-priority-owise's restriction applies to every equation by number.'''

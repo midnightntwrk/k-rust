@@ -2378,7 +2378,9 @@ module KORE-NATIVE
   //     is the application itself (unnamedValue), and where nothing inspects it the end holds it.
   //     Where a match reads which element it is (section 4), the end would be conditioned on it
   //     (kk:t423-unstated-fact-conditional-end's kind), and the ticket waits on the ruling of a
-  //     conditioned pattern's normal form (../SCHEMA.md 2.3, "The patterns") (silentAnswer).
+  //     conditioned pattern's normal form (../SCHEMA.md 2.3, "The patterns") (silentAnswer). Since
+  //     KD-DECIDE4 also kk:t13-fn-no-equation's point under its decided default rest, whose end is
+  //     conditioned on the application's definedness and value (rule [t13-rest]).
   //   KK-EQ-TOTAL-ATTR: an uncovered application of f carrying the attribute total{}() with no
   //     one-value fact written, which no entry rules (Q7 of the design note).
   //   KK-EQ-ENDS-UNDECIDED: the readings of a parameter that bears gave ends this definition
@@ -2405,14 +2407,10 @@ module KORE-NATIVE
   rule ticketOpenPartial()   => "KK-EQ-OPEN-SET-PARTIAL"
 
   // The entries the equation slice names.
-  syntax String ::= fnNoEquation()       [function, total, symbol(fnNoEquation)]
-                  | eqOwiseBeside()      [function, total, symbol(eqOwiseBeside)]
-                  | eqNonExec()          [function, total, symbol(eqNonExec)]
+  syntax String ::= eqOwiseBeside()      [function, total, symbol(eqOwiseBeside)]
                   | appliedBlocks()      [function, total, symbol(appliedBlocks)]
                   | eqPriorityOwise()    [function, total, symbol(eqPriorityOwise)]
-  rule fnNoEquation()    => "kk:t13-fn-no-equation"
   rule eqOwiseBeside()   => "kk:t425-eq-owise-beside-another-priority"
-  rule eqNonExec()       => "kk:t214-eq-nonexec-owise"
   rule appliedBlocks()   => "kk:t03-applied-rule-blocks"
   rule eqPriorityOwise() => "kk:t12-eq-priority-owise"
 
@@ -2427,21 +2425,19 @@ module KORE-NATIVE
 
   // The answer where the run inspects such a value (match, section 4), produced here alone: the end
   // there would be conditioned on which element it is, and waits on the normal form of a
-  // conditioned pattern. Never open: no unsettled entry's readings part it.
+  // conditioned pattern. Never open: no unsettled entry's readings part it. It is also the answer
+  // at kk:t13-fn-no-equation's point under its decided default rest (rule [t13-rest], section 7),
+  // where the end is conditioned on whether the application has a value and which.
   syntax Answer ::= silentAnswer() [function, total, symbol(silentAnswer)]
   rule silentAnswer() => unsupported(ticketSilent())
 
   // The answer where kore.k knows only a lower bound on the open set (k-rust-a8 with KCore,
   // open-set completeness, ruling (a)), produced here alone: an open point named at the point it
-  // is met, without a fork that runs each reading to its end. kk:t13-fn-no-equation at an uncovered
-  // application is one: its reading any-member gives the application an unnamed element, whose end
-  // this definition cannot carry, so whether another entry bears under it is not known; so are
-  // kk:t397-functional-attribute-alone and kk:t396-ctor-attribute-alone where a fact is missing, and
-  // a fork one of whose readings ends in such a silence (endsOf). No id is put in the set because a
-  // reading could not be run or compared. The unnamed value (unnamedValue) lets any-member be run
-  // with the application's one unnamed element, but that gives an exact set only where its run
-  // inspects nothing: where the next step matches a left side against the element (c13, c24), the
-  // any-member end is conditioned, and waits as KK-EQ-SILENT does. So no t13 point is forked here.
+  // is met, without a fork that runs each reading to its end: kk:t397-functional-attribute-alone and
+  // kk:t396-ctor-attribute-alone where a fact is missing, and a fork one of whose readings ends in
+  // such a silence (endsOf). No id is put in the set because a reading could not be run or compared.
+  // (kk:t13-fn-no-equation at an uncovered application was one until KD-DECIDE4; the registry now
+  // decides it, rest, rule [t13-rest].)
   syntax Answer ::= partialAnswer() [function, total, symbol(partialAnswer)]
   rule partialAnswer() => unsupported(ticketOpenPartial())
 
@@ -2603,7 +2599,6 @@ module KORE-NATIVE
   syntax Bool ::= anyEqNum(List, Num)   [function, total, symbol(anyEqNum)]
                 | anyEqOpen(List)       [function, total, symbol(anyEqOpen)]
                 | isNonExec(EqAx)       [function, total, symbol(isNonExec)]
-                | anyNonExec(List)      [function, total, symbol(anyNonExec)]
   rule eqNum(eqn(_, _, _, _, _, As)) => numOf(As)
   rule anyEqNum(.List, _) => false
   rule anyEqNum(ListItem(E:EqAx) Es, M) => eqNum(E) ==K M orBool anyEqNum(Es, M)
@@ -2612,8 +2607,6 @@ module KORE-NATIVE
   rule anyEqOpen(.List) => false
   rule anyEqOpen(ListItem(E:EqAx) Es) => size(candsOf(eqNum(E))) >=Int 2 orBool anyEqOpen(Es)
   rule isNonExec(eqn(_, _, _, _, _, As)) => hasNamed(As, #token("non-executable", "KoreId"))
-  rule anyNonExec(.List) => false
-  rule anyNonExec(ListItem(E:EqAx) Es) => isNonExec(E) orBool anyNonExec(Es)
 
   // The number an equation has in the run: the reading Sg gives it where its number is open
   // (pNum, section 8), else its one candidate, or the decided default's candidate (eqDecidedNum).
@@ -2903,11 +2896,12 @@ module KORE-NATIVE
     => applyEqs(Cx, Sg, Stk ListItem(`kore'App`(F, .KoreSorts, Vs)), F, Vs, cxEqs(Cx, F))
 
   // The equations' marks first: an unread number (an escape, owise of another form, anywhere) is
-  // unsupported. Then the parameters the value rests on, each forked on where no reading of Sg
-  // fixes it yet (section 8): an equation whose number is open (numOpen: t425's or t409's form;
-  // two such at once are unsupported, KK-EQ-S1), then non-executable equations
-  // (kk:t214-eq-nonexec-owise). Fork whenever f has such an equation: the end comparison of
-  // section 8 removes the forks that do not bear, and none that bears is missed.
+  // unsupported. Then the parameter the value rests on, forked on where no reading of Sg fixes it
+  // yet (section 8): an equation whose number is open (numOpen: t409's form; two such at once are
+  // unsupported, KK-EQ-S1). Fork whenever f has such an equation: the end comparison of section 8
+  // removes the forks that do not bear, and none that bears is missed. A non-executable equation
+  // (kk:t214-eq-nonexec-owise) is no fork since KD-DECIDE4: the registry decides its point, and
+  // valued takes the default (nonExecInOrder, below).
   rule applyEqs(_, _, _, _, _, Es) => evStop(unsupported(ticketEqS1()))
     requires anyEqNum(Es, unreadNum)
   rule applyEqs(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => numNeed(Cx, Sg, Stk, F, Vs, Es, openOf(Es, .List))
@@ -2919,31 +2913,25 @@ module KORE-NATIVE
   rule openOf(ListItem(E:EqAx) Es, A) => openOf(Es, #if numOpen(E) #then A ListItem(E) #else A #fi)
 
   syntax EvRes ::= numNeed(Ctx, Map, List, KoreSymbolId, KorePatterns, List, List)  [function, total, symbol(numNeed)]
-                 | execNeed(Ctx, Map, List, KoreSymbolId, KorePatterns, List)       [function, total, symbol(execNeed)]
-  rule numNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, .List) => execNeed(Cx, Sg, Stk, F, Vs, Es)
+  rule numNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, .List) => valued(Cx, Sg, Stk, F, Vs, Es)
   rule numNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, ListItem(E:EqAx))
     => numNeedBy(numParam(E) in_keys(Sg), (Sg[pAnyNum] orDefault placeOf(E)) =/=K placeOf(E), Cx, Sg, Stk, F, Vs, Es, E)
   rule numNeed(_, _, _, _, _, _, ListItem(_) ListItem(_) _) => evStop(unsupported(ticketEqS1()))
   // Dispatch by rule (memberValBy): read already, another open number read, or fork.
   syntax EvRes ::= numNeedBy(Bool, Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List, EqAx) [function, total, symbol(numNeedBy)]
-  rule numNeedBy(true, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, _) => execNeed(Cx, Sg, Stk, F, Vs, Es)
+  rule numNeedBy(true, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, _) => valued(Cx, Sg, Stk, F, Vs, Es)
   rule numNeedBy(false, true, _, _, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
   rule numNeedBy(false, false, _, Sg, _, _, _, Es, E:EqAx) => evNeeds(numParam(E), numReadings(E, Es, Sg))
-  rule execNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
-    => execNeedBy(anyNonExec(Es), pNonExec in_keys(Sg), Cx, Sg, Stk, F, Vs, Es)
-  // A non-executable equation of f, and whether a reading of t214 is fixed.
-  syntax EvRes ::= execNeedBy(Bool, Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(execNeedBy)]
-  rule execNeedBy(true, false, _, _, _, _, _, _) => evNeeds(pNonExec, ListItem(true) ListItem(false))
-  rule execNeedBy(false, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => valued(Cx, Sg, Stk, F, Vs, Es)
-  rule execNeedBy(true, true, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => valued(Cx, Sg, Stk, F, Vs, Es)
   syntax Int ::= placeOf(EqAx) [function, total, symbol(placeOf)]
   rule placeOf(eqn(I, _, _, _, _, _)) => I
 
   // The value of f at Vs under the readings of Sg.
-  //   - In order (no non-executable equation, or t214's in-order): the walk over every equation.
-  //     Outside the order (t214's outside-order): the walk over the executable ones, and each
-  //     non-executable equation whose premise holds adds its right side's value, neither
-  //     restricted nor restricting.
+  //   - In order (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder): the walk
+  //     over every equation, a non-executable one numbered as any. Outside the order (t214's
+  //     outside-order, which only the mutation t214-outside-order-taken reaches): the walk over the
+  //     executable ones, and each non-executable equation whose premise holds adds its right
+  //     side's value, neither restricted nor restricting. Without a non-executable equation the
+  //     two are one walk.
   //   - The terms once each, one at most (oneOf).
   //   - The equalities of f that apply at Vs, each a sentence as written: the value they state
   //     is the value (equalities).
@@ -2953,8 +2941,16 @@ module KORE-NATIVE
                  | outside(Ctx, Map, List, KorePatterns, List, EvRes)          [function, total, symbol(outside)]
                  | oneOf(Ctx, EvRes)                                           [function, total, symbol(oneOf)]
                  | settled(Ctx, KoreSymbolId, KorePatterns, EvRes)             [function, total, symbol(settled)]
-  syntax Bool ::= inOrder(Map) [function, total, symbol(inOrder)]
-  rule inOrder(Sg) => (Sg[pNonExec] orDefault true) ==K true
+  // kk:t214-eq-nonexec-owise's decided default (KDEFAULTS, KD-DECIDE4; k-rust-a8's ruling (A) of
+  // 2026-11-27: the no-hypothesis run is the decision): parameter
+  // equation-nonexecutable-beside-owise, default in-order. non-executable{}() is an attribute about
+  // a backend's use, and no sentence gives it meaning in the theory, so kk:t12-eq-priority-owise
+  // [ruling.kore]'s restriction reaches a non-executable equation by its number as it reaches any
+  // other; under outside-order the owise equation's premise would skip it, and t214's text has no
+  // model at choose(b, a) (t214 reason (3)). Computed in every run, the strict run included; no
+  // hypothesis of t214 is read. The alternative is one edit of this rule (t214-outside-order-taken).
+  syntax Bool ::= nonExecInOrder() [function, total, symbol(nonExecInOrder)]
+  rule [t214-in-order]: nonExecInOrder() => true
   syntax List ::= execOnly(List) [function, total, symbol(execOnly)]
                 | nonExecOnly(List) [function, total, symbol(nonExecOnly)]
   rule execOnly(.List) => .List
@@ -2962,7 +2958,7 @@ module KORE-NATIVE
   rule nonExecOnly(.List) => .List
   rule nonExecOnly(ListItem(E:EqAx) Es) => #if isNonExec(E) #then ListItem(E) nonExecOnly(Es) #else nonExecOnly(Es) #fi
   rule valued(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
-    => settled(Cx, F, Vs, withEqualities(Cx, Sg, Stk, Vs, cxEqualities(Cx, F), oneOf(Cx, ordered(inOrder(Sg), Cx, Sg, Stk, F, Vs, Es))))
+    => settled(Cx, F, Vs, withEqualities(Cx, Sg, Stk, Vs, cxEqualities(Cx, F), oneOf(Cx, ordered(nonExecInOrder(), Cx, Sg, Stk, F, Vs, Es))))
   syntax EvRes ::= ordered(Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(ordered)]
   rule ordered(true, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => walk(Cx, Sg, Stk, F, Vs, Es, noLeast)
   rule ordered(false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
@@ -3148,9 +3144,19 @@ module KORE-NATIVE
   //     openAt of t397.);
   //   - f carries total{}() and no fact is written: no entry rules it (KK-EQ-TOTAL-ATTR);
   //   - otherwise f(Vs) denotes at most one element (function{}()), and whether none or which is
-  //     kk:t13-fn-no-equation's open point.
-  // The open point here is a named silence, not forked: the run's answer gives it as
-  // unsupported("KK-EQ-OPEN-SET-PARTIAL") (partialAnswer), a lower bound only.
+  //     kk:t13-fn-no-equation's point, which the registry decides (rule [t13-rest], below).
+  // kk:t13-fn-no-equation's decided default (KDEFAULTS, KD-DECIDE4; k-rust-a8's ruling (A) of
+  // 2026-11-27): parameter function-application-without-equation, default rest. No sentence closes
+  // f's graph to its equations and none gives the application a value, so in each interpretation
+  // f(Vs) is none or one element, as that interpretation gives, and the text holds only what holds
+  // under every choice. The end of a run that reaches the application is then conditioned on its
+  // definedness, \ceil(f(Vs)), and where it has a value on which element it is
+  // (kk:t423-unstated-fact-conditional-end's kind); a conditioned pattern's normal form is not ruled
+  // (../SCHEMA.md 2.3, "The patterns"), so the answer is silentAnswer's, the interim of a
+  // conditioned end. Computed in every run, the strict run included; no hypothesis of t13 is read.
+  // The alternatives are edits of the rule: closure-none (no value, t13-closure-none-taken) and
+  // any-member (the one unnamed element, t13-any-member-taken). Before KD-DECIDE4 this answered
+  // openAt of t13, KK-EQ-OPEN-SET-PARTIAL.
   syntax EvRes ::= uncovered(Ctx, KoreSymbolId, KorePatterns) [function, total, symbol(uncovered)]
   rule uncovered(Cx, F:KoreSymbolId, Vs:KorePatterns)
     => uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,
@@ -3162,7 +3168,7 @@ module KORE-NATIVE
   rule [t397-functional-uncovered]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, true, T:Bool)
     => uncoveredBy(F, Vs, false, false, false, T)
   rule uncoveredBy(_, _, false, false, false, true) => evStop(unsupported(ticketTotalAttr()))
-  rule uncoveredBy(_, _, false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))
+  rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => evStop(silentAnswer())
 
   // ---- premises
   //
@@ -3327,9 +3333,8 @@ module KORE-NATIVE
   //     reason (6)). Its readings are numbers (numReadings). Marks stating two or more numbers
   //     (kk:t410-two-priority-attributes, kk:t425-eq-owise-beside-another-priority) take the
   //     registry's decided defaults, the least candidate, and fork on none (eqDecidedNum, section 6);
-  //   pNonExec: kk:t214-eq-nonexec-owise's in-order (true: a non-executable equation is numbered
-  //     as any) or outside-order (false: it neither restricts nor is restricted), one reading
-  //     for the text;
+  //   (pNonExec, kk:t214-eq-nonexec-owise's fork, is gone since KD-DECIDE4: the registry decides
+  //     the point, in-order, and valued computes it, nonExecInOrder, section 7;)
   //   pBlocks: kk:t03-applied-rule-blocks's applied-blocks (true) or undefined-rhs-does-not-block
   //     (false), one reading for the text. Only a hypothesis fixes it (section 14); with none the
   //     run takes the registry's decided default, applied-blocks (blocksDefault, at the step's
@@ -3337,7 +3342,6 @@ module KORE-NATIVE
   // A fork is made wherever the parameter may bear (an over-approximation): the comparison of
   // the ends then tells where it does, and none that bears is missed.
   syntax Param ::= pNum(Int, String) [symbol(pNum)]
-                 | "pNonExec"        [symbol(pNonExec)]
                  | "pBlocks"         [symbol(pBlocks)]
   // pAnyNum is no parameter: the readings hold under it the place of the equation whose number a
   // reading fixed, so that a second open number is told without reading the keys in an order
@@ -3353,7 +3357,6 @@ module KORE-NATIVE
   rule withParam(Sg, Pm, R) => Sg[Pm <- R] [owise]
   syntax String ::= entryOf(Param) [function, total, symbol(entryOf)]
   rule entryOf(pNum(_, Id)) => Id
-  rule entryOf(pNonExec) => eqNonExec()
   rule entryOf(pBlocks) => appliedBlocks()
   rule entryOf(pTotalAttr) => "kk:t464-total-attribute-alone"
   rule entryOf(pInjectiveAttr) => "kk:t493-injective-attribute-alone"

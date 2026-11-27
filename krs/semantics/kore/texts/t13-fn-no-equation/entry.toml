@@ -124,4 +124,10 @@ quote = "Attributes are hints to the backend, often collected by the frontend. .
 
 [[note]]
 implementation = "kcore"
-text = "KCore states the interpretation's value at such a point, none where the interpretation gives none (Eval.rest, Semantics.fnRest): the reading rest; at HookParams.none this is closure-none. kore.k computes closure-none (bot)."
+text = "KCore states the interpretation's value at such a point, none where the interpretation gives none (Eval.rest, Semantics.fnRest): the reading rest; at HookParams.none this is closure-none. kore.k computes the decided default rest (rule t13-rest): the end there is conditioned on the application's definedness and value, and it answers that interim, unsupported KK-EQ-SILENT."
+
+[default]
+parameter = "function-application-without-equation"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Common-value: closure-none gives an uncovered application no value, any-member gives it one unnamed element, and no outcome is allowed by both, so the default is rest: each interpretation gives its own element or none. KORE writes no sentence closing a function's graph to its equations (no analogue of kk:t02-step-successors's step closure), so closure-none would add a sentence the text does not state, and any-member would assert a value no sentence gives. rest states only what the equations state.'''
