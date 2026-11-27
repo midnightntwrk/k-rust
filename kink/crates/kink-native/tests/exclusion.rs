@@ -361,13 +361,17 @@ fn k_rust_backend() -> PathBuf {
 /// `replaceAtBytes` at a negative index whose end is an index (`0 <= I + N <= L`), the one input
 /// that arm classified, is now, by compatibility.md's regions of `replaceAtBytes`, the open point
 /// `bytes-negative-start` where a nonempty replacement ends below the length (`N >= 1`,
-/// `0 <= I + N < L`; `kk:t447-replaceat-memset-negative-start`): since k-rust `84e555cebc` a run
-/// stops there in both modes with an `open(<parameter>)` halt and takes no reading, the
-/// application is no longer listed on `unsupportedHooks`, and outside a run it is left
-/// unevaluated with its definedness unknown (an empty replacement off the bytes, `N = 0` with
-/// `I < 0` or `I > L`, is the point `replaceat-empty-off-range`,
-/// `kk:t448-replaceat-empty-off-range`, read alike); and undefined, determined, where the end is
-/// the length (`#False`, no sentence naming a value: `\bottom` in
+/// `0 <= I + N < L`; `kk:t447-replaceat-memset-negative-start`): since k-rust `84e555cebc` a
+/// strict run stops there with an `open(<parameter>)` halt and takes no reading, the application
+/// is no longer listed on `unsupportedHooks`, and outside a run it is left unevaluated with its
+/// definedness unknown; until k-rust's DECIDE4 a default-mode run stopped there too, and since it
+/// takes the decided default `no-value` and records it, so a step that depends on the
+/// application has no successor (an empty replacement off the bytes, `N = 0` with `I < 0` or
+/// `I > L`, is the point `replaceat-empty-off-range`, `kk:t448-replaceat-empty-off-range`, read
+/// alike by a strict run and outside a run; a default-mode run, since DECIDE4, records its
+/// default `rest`, which names no value, and leaves the application unevaluated with its
+/// definedness unknown: compatibility.md, the point's bullet); and undefined, determined, where
+/// the end is the length (`#False`, no sentence naming a value: `\bottom` in
 /// every model, no mark needed). Its end bound from a nonnegative index,
 /// which GAP A1 read as determined (AM-7), is the open point `replaceat-end-bound`
 /// (`kk:t178-replaceat-end-bound`), decided `description`: a strict stop, read and recorded by a
