@@ -657,8 +657,14 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
                 "{other:?}"
             );
         } else {
-            assert!(matches!(same, MatchResult::Indeterminate { .. }), "{same:?}");
-            assert!(matches!(other, MatchResult::Indeterminate { .. }), "{other:?}");
+            assert!(
+                matches!(same, MatchResult::Indeterminate { .. }),
+                "{same:?}"
+            );
+            assert!(
+                matches!(other, MatchResult::Indeterminate { .. }),
+                "{other:?}"
+            );
         }
     }
     let pattern = application("anywhereHead", Term::variable(variable.clone()));
@@ -822,7 +828,10 @@ fn widening_injection_case(anywhere_attributes: &str) {
     let refuted = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &unlike);
     if rigid {
         assert!(
-            matches!(refuted, MatchResult::Failed(FailReason::DifferentSymbols(..))),
+            matches!(
+                refuted,
+                MatchResult::Failed(FailReason::DifferentSymbols(..))
+            ),
             "{refuted:?}"
         );
     } else {
@@ -877,14 +886,21 @@ fn widening_injection_case(anywhere_attributes: &str) {
         &definition,
         r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
     );
-    let narrow = match_terms_in_definition(MatchMode::Rewrite, &definition, &narrow_pattern, &positive);
+    let narrow =
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &narrow_pattern, &positive);
     if rigid {
         assert!(
-            matches!(narrow, MatchResult::Failed(FailReason::DifferentSymbols(..))),
+            matches!(
+                narrow,
+                MatchResult::Failed(FailReason::DifferentSymbols(..))
+            ),
             "{narrow:?}"
         );
     } else {
-        assert!(matches!(narrow, MatchResult::Indeterminate { .. }), "{narrow:?}");
+        assert!(
+            matches!(narrow, MatchResult::Indeterminate { .. }),
+            "{narrow:?}"
+        );
     }
     assert!(matches!(
         match_terms_in_definition(MatchMode::Evaluate, &definition, &narrow_pattern, &positive,),
