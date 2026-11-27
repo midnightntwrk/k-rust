@@ -6020,9 +6020,11 @@ def projUidOf (_syms : List Kore.SentenceSymbol) (eqs : List RawEqn) (X : String
   | some e => Rd.within (.attrs e.attrs) (need (attrStr? e.attrs "UNIQUE'Unds'ID") .sentenceInfo)
   | none => pure ""
 
-def sortUidOf (syms : List Kore.SentenceSymbol) (eqs : List RawEqn) (X : String) : Rd SortUids := do
-  pure ⟨← projUidOf syms eqs X, ← uidOf eqs (KoreAML.isLabel X) false,
-        ← uidOf eqs (KoreAML.isLabel X) true⟩
+def sortUidOf (syms : List Kore.SentenceSymbol) (eqs : List RawEqn) (c : Semantics) (X : Srt) : Rd SortUids := do
+  let proj ← projUidOf syms eqs (c.sortName X)
+  match c.sortPredicate? X with
+  | none => pure ⟨proj, "", ""⟩
+  | some p => pure ⟨proj, ← uidOf eqs (c.symName p) false, ← uidOf eqs (c.symName p) true⟩
 
 /-- The pattern holds the configuration variable `$PGM`, `\dv{SortKConfigVar{}}("$PGM")` (fuel: the
 depth searched). -/
@@ -8651,7 +8653,12 @@ def coreBase (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × Rul
          pgmSort := pgm, rules := rules.map (·.1)
          params := usedLibParams E.imports (fns.map (·.1)) (rules.map (·.1)) ++ E.params.map (·.1)
          colls := E.colls, ovls := E.ovls, writtenKItem := writtenKItemOf S E }
-  pure core
+  -- A reserved symbol number fixes the numbering of later declarations even when
+  -- this sort has no predicate. Only a declared predicate contributes a function.
+  let preds := (S.syms.map (·.symbol.ident.ident.name)).filter (·.startsWith "Lblis")
+  let absent := core.sortsBelowKItem.filter fun X =>
+    (predOf X).any fun p => !preds.contains (core.symName p)
+  pure { core with absentSortPreds := absent }
 
 /-- The character `c` as it is written inside a string literal: `\n`, `\t`, `\\` and `\"` escaped,
 another character below 32 and DEL as `\x` and two hexadecimal digits, any other as itself. -/
@@ -9466,8 +9473,8 @@ def cellPartsOf (S : Scan) (E : Env) (core : Semantics) : Rd CellParts := do
   let pgmCell := (cells.findSome? fun x => match x with
     | .leaf n _ _ => if (eqs.find? (·.fn == x.initLabel core)).any (holdsPgm 16 ·.rhs) then some n else none
     | _ => none)
-  pure { sortUids := ← E.userSortNames.mapM (sortUidOf S.syms eqs)
-         cellUids := ← (Cell.topSorts E.config).mapM fun X => do pure (X, ← sortUidOf S.syms eqs (core.sortName X))
+  pure { sortUids := ← E.userSorts.mapM (sortUidOf S.syms eqs core)
+         cellUids := ← (Cell.topSorts E.config).mapM fun X => do pure (X, ← sortUidOf S.syms eqs core X)
          cellInits := ← cells.mapM fun x => do pure (x.name, ← initUidOf eqs (x.initLabel core))
          cellValues := cells.filterMap fun x => match x with
            | .leaf n _ _ => if pgmCell == some n || n == "generatedCounter" then none

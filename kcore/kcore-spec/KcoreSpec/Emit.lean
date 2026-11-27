@@ -628,18 +628,18 @@ def helperSorts (c : Semantics) : List Srt := c.userSorts
 
 /-- `isX` and `projectX` declared, `isX` under the name of its number (`predOf`), when X has one. -/
 def helperDecls (c : Semantics) (X : Srt) : List Kore.Sentence × Kore.Sentence :=
-  ((predOf X).toList.map fun p =>
+  ((c.sortPredicate? X).toList.map fun p =>
      symbolDecl (c.symName p) ["K"] "Bool" [attr "function", attr "functional", attr "total"],
    symbolDecl (projLabel (c.sortName X)) ["K"] (c.sortName X) [attr "function"])
 
 /-- The functional axiom of X's predicate, when X has one. -/
 def predFunctionalAx (c : Semantics) (X : Srt) : List Kore.Sentence :=
-  (predOf X).toList.map fun p => functionalAx (c.symName p) ["K"] "Bool"
+  (c.sortPredicate? X).toList.map fun p => functionalAx (c.symName p) ["K"] "Bool"
 
 /-- `isX(kseq(inj(x), dotk)) = true`, and `isX(K) = false [owise]` (F0's `isEquations`, under the
 name of X's predicate; none when X has no predicate). -/
 def isEquations (c : Semantics) (X : Srt) (uTrue uFalse : String) : List Kore.Sentence :=
-  match predOf X with
+  match c.sortPredicate? X with
   | none => []
   | some p =>
     let n := c.sortName X
@@ -655,7 +655,7 @@ def isEquations (c : Semantics) (X : Srt) (uTrue uFalse : String) : List Kore.Se
 /-- X's predicate as a function of `c.fns`, with its presentation, where the reader holds it there
 (the text's equations of it are not exactly `Semantics.sortPreds`' clauses); `none` otherwise. -/
 def predFnOfPE (c : Semantics) (p : Presentation) (X : Srt) : Option (Fn × FnPres) :=
-  (predOf X).bind fun l => (withPres c.fns p.fns).find? (·.1.label == l)
+  (c.sortPredicate? X).bind fun l => (withPres c.fns p.fns).find? (·.1.label == l)
 
 /-- A clause's equation (`clauseAx`) with the attributes of an equation kompile generates: its id,
 and `owise{}()` where it is of priority 200 (`clausePrioAttrs`). -/
