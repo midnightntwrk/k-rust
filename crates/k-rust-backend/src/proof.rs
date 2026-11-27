@@ -2429,6 +2429,21 @@ fn apply_claim_noting_instance(
                                 Some([collection]) => {
                                     // One solution by one instance is the claim's match at
                                     // that instance ([`apply_claim`]).
+                                    //
+                                    // Soundness of a `ClaimApplication::Applied` with remainder
+                                    // `None` reached from here: where Lσ = S as patterns (L the
+                                    // claim's left side, S the subject), σ binds only the
+                                    // claim's variables, and the equality holds syntactically or
+                                    // by the collection laws the text states, S is exactly an
+                                    // instance of L. The claim then gives Rσ and S is fully
+                                    // covered, so no remainder is owed; another instance σ'
+                                    // only adds conclusions that are also true.
+                                    //
+                                    // "An instance gives sufficiency, never coverage" holds
+                                    // where the bindings constrain the subject: unification
+                                    // binding the subject's variables, or a symbolic
+                                    // configuration at the initial match. That case is left
+                                    // withholding (ticket krust-proof-initial-instance).
                                     instance.clone_from(&collection.instance_head);
                                     let mut matched = MatchSolution::from_parts(
                                         collection.matched.substitution().clone(),
