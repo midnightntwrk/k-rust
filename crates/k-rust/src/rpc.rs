@@ -1665,7 +1665,9 @@ fn verification_detail(error: &DefinitionError, pattern: &KorePattern) -> ErrorD
 /// are the executor's contract and stay as they are whether or not the extended text is valid.
 /// Where it is not, the detail also carries the k-rust extension member `validity`, the `entry`
 /// and `citation` of the first condition the text breaks (`violation`), which a whole-text load
-/// would refuse it with; a valid text's detail has no such member.
+/// would refuse it with; a valid text's detail has no such member. A module refused before the
+/// load (one that does not parse, or declares sorts or symbols, or repeats a name) is refused
+/// before the extended text exists, and its detail carries no entry.
 fn added_module_fault(
     error: &DefinitionError,
     violation: Option<&Violation>,
@@ -6531,16 +6533,24 @@ endmodule
             unbound_set_variable["error"]["message"], "Invalid module",
             "{unbound_set_variable:#}"
         );
-        assert!(
-            unbound_set_variable["error"]["data"]["error"]
-                .as_str()
-                .is_some_and(|error| error.contains("@Y")),
+        assert_eq!(
+            unbound_set_variable["error"]["data"]["error"],
+            "Invalid pattern: the rewrite rule unbound-set-variable holds the set variable `@Y`, \
+             which its left-hand side does not bind; a step would put it in the state free, where \
+             it may denote several elements or none, while the backend reads each term as \
+             denoting at most one element; use an element variable",
             "{unbound_set_variable:#}"
         );
-        assert!(
+        // The detail is the load's error located at its rule, and nothing beside it.
+        assert_eq!(
             unbound_set_variable["error"]["data"]
-                .get("validity")
-                .is_none(),
+                .as_object()
+                .map(|data| data.keys().map(String::as_str).collect::<Vec<_>>()),
+            Some(vec!["error", "term"]),
+            "{unbound_set_variable:#}"
+        );
+        assert_eq!(
+            unbound_set_variable["error"]["data"]["term"]["term"]["tag"], "Rewrites",
             "{unbound_set_variable:#}"
         );
     }
