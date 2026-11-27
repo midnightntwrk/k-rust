@@ -702,9 +702,10 @@ theorem readApp_isSome_kel {d : Semantics} {f : Sym} {a a' p p' : Option (List T
   | none =>
     rw [hcs] at h
     simp only at h ⊢
-    by_cases hk : isHook f = true
-    · rw [ite_eq_left hk] at h ⊢
-      cases ho : opOf f with
+    cases hk : appHook d f with
+    | some g =>
+      simp only [hk] at h ⊢
+      cases ho : opOf g with
       | some o => rw [ho] at h; simp only [Option.isSome_map] at h ⊢; exact ha h
       | none =>
         rw [ho] at h
@@ -714,8 +715,9 @@ theorem readApp_isSome_kel {d : Semantics} {f : Sym} {a a' p p' : Option (List T
         | some x =>
           obtain ⟨y, rfl⟩ := Option.isSome_iff_exists.mp (ha rfl)
           simp only [Option.bind_some] at h ⊢
-          rw [derivedHook_isSome_kel f y x]; exact h
-    · rw [ite_eq_right hk] at h ⊢
+          rw [derivedHook_isSome_kel g y x]; exact h
+    | none =>
+      simp only [hk] at h ⊢
       by_cases hpm : d.isParam f = true
       · rw [ite_eq_left hpm] at h; cases h
       · rw [ite_eq_right hpm] at h ⊢

@@ -3441,12 +3441,24 @@ fn a_skipped_operand_no_other_operand_evaluates_stays_flagged() {
         assert!(leaf.branch.state.to_string().contains(r#""3""#));
         assert_eq!(exclusions.run_exclusion(&value), None);
         let undefined = run(&side, &module, support::app("Lblgo", vec![support::int(3)]));
+        // The leaf for the instances where `pd(3)` is undefined: an undefined step (`Trivial`)
+        // with Z3, which shows that set nonempty (no equation decides `pd(3)`); without a solver
+        // its emptiness is undecided and, since k-rust 10db054222, the step ends `Indeterminate`
+        // rather than being kept on no evidence. The claim checked below, that the run is not
+        // excluded for the short-circuit reading, holds of the run either way.
+        let residue = if SolverProfile::BUILD == SolverProfile::Z3 {
+            HaltClass::Trivial
+        } else {
+            HaltClass::Indeterminate
+        };
         assert!(
+            undefined.leaves().iter().any(|leaf| leaf.halt == residue),
+            "go(3): {residue:?} for the undefined step: {:?}",
             undefined
                 .leaves()
                 .iter()
-                .any(|leaf| leaf.halt == HaltClass::Trivial),
-            "go(3): an undefined step"
+                .map(|leaf| leaf.halt)
+                .collect::<Vec<_>>()
         );
         assert_ne!(
             exclusions.run_exclusion(&undefined),

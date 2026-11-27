@@ -322,6 +322,9 @@ inductive ReadingId where
   (`HookReadingId.cellCollHookCarries`) are alternatives: together they have no model where a cell
   Set has an element. -/
   | cellSetDedup
+  /-- kk:t440-hookless-token-dv, entry.toml:24–27, 106: one element per decoded string at a
+  nullary hookless token sort, with different strings apart. -/
+  | tokenDistinctElements
   deriving Repr, DecidableEq
 
 def ReadingId.key : ReadingId → String
@@ -329,6 +332,7 @@ def ReadingId.key : ReadingId → String
   | .ctorsForSort => "kk:t396-ctor-attribute-alone#constructors-for-sort"
   | .functionalAttr => "kk:t397-functional-attribute-alone#functional-axiom"
   | .cellSetDedup => "kk:t207-hook-result-sort#dedup"
+  | .tokenDistinctElements => "kk:t440-hookless-token-dv#distinct-elements"
 
 /-- No finite reading is a placeholder today. -/
 def ReadingId.placeholder : ReadingId → Bool
@@ -416,6 +420,7 @@ def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
   | .ctorsForSort => seqCtorAxioms k
   | .functionalAttr => ((symDecls k).filter (hasAttr ·.attrs "functional")).map functionalAxiom
   | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (·.ax)
+  | .tokenDistinctElements => [] -- the strings range over an infinite schema below
 
 /-- The items of a finite reading. `kk:t207-hook-result-sort#dedup` gives back the held-open axioms, each
 translated exactly as `spec` would have. -/
@@ -922,10 +927,27 @@ theorem hookLitAxiom?_silent (d : SymDecl) (ls : List Lit) (h : Sym) (sig : Ctor
 
 /-! ## The readings, together -/
 
+/-- Nullary sorts declared with the marker `hasDomainValues{}()` and without a hook, by
+either sort keyword (kk:t440-hookless-token-dv, [ruling.kore] (3)). -/
+def hooklessTokenSorts (k : Kore.Definition) : List Kore.KSort :=
+  let token (s : Kore.SortIdent) (params : List Kore.SortVar) (attrs : List Kore.AppPattern) :=
+    if params.isEmpty && attrs.any (fun a => a.head.ident.name == "hasDomainValues" &&
+      a.sorts.isEmpty && a.args.isEmpty) && !hasAttr attrs "hook" then some (Kore.KSort.ctor s []) else none
+  k.modules.flatMap fun m => m.sentences.filterMap fun
+    | .sort s | .hookedSort s => token s.sort s.sortVars s.attributes
+    | _ => none
+
+/-- Both sentences of distinct-elements, at every decoded string, including unwritten ones. -/
+def hooklessTokenSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
+  ∃ S ∈ hooklessTokenSorts k, ∃ l : String,
+    φ = (readingItem k ReadingId.tokenDistinctElements.key (dvOneAx S l)).pat ∨
+    ∃ r : String, l ≠ r ∧ φ = (readingItem k ReadingId.tokenDistinctElements.key (dvApartAx S l r)).pat
+
 /-- The sentences of the chosen readings, for the M1 statements' `spec k ∪ readings k`. There is
 no union of all of them: some are alternatives, so a statement names the readings it assumes. -/
 def readingsP (k : Kore.Definition) (Rs : List ReadingId) (Hs : List HookReadingId) :
     Premises KoreAML.Sym := fun φ =>
-  (∃ R ∈ Rs, itemsPremises (readings k R) φ) ∨ ∃ H ∈ Hs, hookPremises k H φ
+  (∃ R ∈ Rs, itemsPremises (readings k R) φ ∨ R = .tokenDistinctElements ∧ hooklessTokenSentences k φ) ∨
+    ∃ H ∈ Hs, hookPremises k H φ
 
 end KCore.Spec

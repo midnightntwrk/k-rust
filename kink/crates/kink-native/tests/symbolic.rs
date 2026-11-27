@@ -1147,6 +1147,14 @@ fn leaf_rows(run: &Run) -> Vec<(HaltClass, LeafFeasibility, PathStop)> {
 /// perform the write and the load, and then no defined step exists. With a shared address the
 /// write/load pattern is a `match` on it under `X = Y`; with disjoint addresses every leaf is
 /// complete and the result is `no-match`. Without Z3 neither leaf is shown feasible: `unknown`.
+///
+/// Without Z3 the first leaf is `Indeterminate`, not `Trivial`: the emptiness of the instances
+/// under the sole constraint `X = Y` over two free `Int`s is undecided without a solver, and
+/// since k-rust 10db054222 an undecided feasibility query ends the step undecided rather than
+/// keeping the entry on no evidence. Its path is the same incomplete `SolverUnknown` one, so the
+/// portable result is `unknown` as before. This is a precision gap in k-rust (ticket
+/// krust-solved-form-satisfiability-witness: `X = Y` over free variables is evidently
+/// satisfiable); when it lands the portable halt returns to `Trivial`.
 #[test]
 fn apart_undefined_step_is_complete_evidence() {
     let disjoint = || {
@@ -1167,7 +1175,7 @@ fn apart_undefined_step_is_complete_evidence() {
             leaf_rows(&run),
             [
                 (
-                    HaltClass::Trivial,
+                    by_profile(HaltClass::Indeterminate, HaltClass::Trivial),
                     by_profile(LeafFeasibility::Unknown, LeafFeasibility::Solver),
                     by_profile(PathStop::SolverUnknown, PathStop::UndefinedStep),
                 ),
@@ -2884,7 +2892,13 @@ mod kink_tier {
     /// to be exactly `\top`. `pin` pins `X = z` and `Y = s(z)` after the write/load events, so
     /// `X = Y` is infeasible with the leaf predicate; k-rust keeps both equations in the leaf
     /// predicate rather than substituting them away, so the leaf is `SolverUnknown` and the result
-    /// stays `unknown`. Instances with an undefined `pin` result have a separate `Trivial` leaf.
+    /// stays `unknown`. Instances with an undefined `pin` result have a separate leaf: `Trivial`
+    /// with Z3, which shows them to exist; `Indeterminate` without a solver, where the emptiness
+    /// of `¬(X ==K z ∧ Y ==K s(z))` over `Nat` is undecided and, since k-rust 10db054222, an
+    /// undecided feasibility query ends the step undecided rather than keeping it on no evidence.
+    /// The claim (the successor's witness stays `unknown`) is the same in both profiles. The
+    /// portable halt is a k-rust precision gap and returns to `Trivial` when ticket
+    /// krust-solved-form-satisfiability-witness lands.
     #[test]
     #[ignore = "kink"]
     fn ensures_constraint_keeps_a_later_witness_unknown() {
@@ -2896,7 +2910,10 @@ mod kink_tier {
             ),
         );
         let (mut run, vocabulary) = run(Fixture::Ensures, program, BUDGET);
-        assert_eq!(run.execution.leaves()[0].halt, HaltClass::Trivial);
+        assert_eq!(
+            run.execution.leaves()[0].halt,
+            by_profile(HaltClass::Indeterminate, HaltClass::Trivial)
+        );
         let path = run.bridged.paths.last().expect("successor path");
         assert_eq!(path.stop, PathStop::SolverUnknown);
         assert!(!matches!(path.path_predicate, Pattern::Top { .. }));
@@ -2989,6 +3006,18 @@ mod kink_tier {
     /// whose `ensures` is refuted, and the `apart` rule for `apart(X, Y)` under `X = Y`, whose
     /// `ensures` is carried. The id is the one the rule catalog gives the rule. The rule is named
     /// whether or not the leaf is shown feasible, and every other path's `undefined_rule` is null.
+    ///
+    /// Without Z3, `symbolic-apart` has no undefined step to name: the emptiness of its instances
+    /// under the sole constraint `X = Y` over two free `Int`s is undecided without a solver, and
+    /// since k-rust 10db054222 an undecided feasibility query ends the step `Indeterminate` rather
+    /// than keeping the entry on no evidence. An undecided leaf is not an undefined step, so it
+    /// names no rule and its path's `undefined_rule` is null; that is asserted in that profile.
+    /// The naming of a symbolic undefined step with a carried `ensures` is therefore checked only
+    /// with Z3 for now (`ground-stop` checks the naming in both profiles), and "whether or not the
+    /// leaf is shown feasible" is unexercised: the portable `symbolic-apart` row was the one
+    /// undefined-step leaf not shown feasible, and both named leaves left are. This is a k-rust
+    /// precision gap: when ticket krust-solved-form-satisfiability-witness lands, the portable
+    /// leaf returns to `Trivial` and this row to the Z3 expectation.
     #[test]
     #[ignore = "kink"]
     fn undefined_step_names_its_rule_in_the_report() {
@@ -3010,11 +3039,21 @@ mod kink_tier {
                     .as_ref()
                     .map(|rule| (rule.id.clone(), rule.label.clone()))
             };
+            // Whether the first leaf is an undefined step in this profile (above).
+            let undefined_step = id == "ground-stop" || PROFILE == SolverProfile::Z3;
             let leaves = run.execution.leaves().to_vec();
-            assert_eq!(leaves[0].halt, HaltClass::Trivial, "{id}");
+            assert_eq!(
+                leaves[0].halt,
+                if undefined_step {
+                    HaltClass::Trivial
+                } else {
+                    HaltClass::Indeterminate
+                },
+                "{id}"
+            );
             assert_eq!(
                 named(&leaves[0]),
-                Some((catalog_id.clone(), Some(label.to_owned()))),
+                undefined_step.then(|| (catalog_id.clone(), Some(label.to_owned()))),
                 "{id}"
             );
             assert!(
@@ -3037,7 +3076,11 @@ mod kink_tier {
             assert_eq!(paths.len(), leaves.len(), "{id}");
             assert_eq!(
                 paths[0]["undefined_rule"],
-                serde_json::json!({ "id": catalog_id, "label": label }),
+                if undefined_step {
+                    serde_json::json!({ "id": catalog_id, "label": label })
+                } else {
+                    serde_json::Value::Null
+                },
                 "{id}"
             );
             assert!(
