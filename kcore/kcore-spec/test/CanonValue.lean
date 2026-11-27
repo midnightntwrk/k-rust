@@ -123,10 +123,11 @@ theorem singleton_call_weight :
     sortOfTerm recursiveSet.patCtx [K] callPattern = some Y ∧
     sortOfTerm (recursiveSet.rhsCtx [⟨recur.label, [Y], Y⟩]) [K] (.app recur.label [callArgument]) = some Y ∧
     recursiveSet.decreasingOKL recur (some 0) = true ∧
+    recursiveSet.decreasingOKL recur (some 0) ss = false ∧
     sortOf recursiveSet ss k₀ = some K ∧ sortOf recursiveSet ss x = some C ∧
     embed? recursiveSet ss C Y x = some sx ∧ embed? recursiveSet ss K Y k₀ = some singleton ∧
     sortOf recursiveSet ss sx = some Y ∧ sortOf recursiveSet ss singleton = some Y ∧
-    sx.weight = 1 ∧ singleton.weight = 1 ∧
+    sx ≠ singleton ∧ sx.weight = 1 ∧ singleton.weight = 1 ∧
     (embed recursiveSet [] K Y k₀).weight < (embed recursiveSet [] C Y x).weight := by
   decide +kernel
 
@@ -135,6 +136,32 @@ theorem singleton_call_weight :
 theorem singleton_lift_weight :
     rowAt ss D = none ∧ embed? lower ss Y D sx = some (.inj C D x) ∧
     sortOf lower ss (.inj C D x) = some D ∧ sx.weight + 1 < (GroundTerm.inj C D x).weight := by
+  decide +kernel
+
+-- Both injections in f(inj{D,I}(wrap(y))) = f(inj{Y,I}(y)) target I.
+-- With y = SetItem(cell(k₀)), the lifted call argument exposes cell(k₀), while
+-- the pattern keeps the singleton under wrap. They weigh three each.
+private def wrap : CtorSig := ⟨nRegSyms + 6, [Y], D⟩
+private def liftPattern := Term.inj D I (.app wrap.name [.var 0])
+private def liftArgument := Term.inj Y I (.var 0)
+private def liftCall : Fn :=
+  let f := nRegSyms + 7
+  { label := f, args := [I], result := I, clauses := [
+    { vars := [Y], pats := [liftPattern], req := none, rhs := .app f [liftArgument], ens := none }] }
+private def liftSet := { s with ctors := wrap :: s.ctors, fns := [liftCall], symNames := s.symNames ++ ["wrap","f"] }
+private def wrapped := GroundTerm.ctor wrap.name [sx]
+
+theorem singleton_call_at_ordinary_target :
+    admit (written false) liftSet ss = true ∧ rowAt ss I = none ∧
+    sortOfTerm liftSet.patCtx [Y] liftPattern = some I ∧
+    sortOfTerm (liftSet.rhsCtx [liftCall.sig]) [Y] (.app liftCall.label [liftArgument]) = some I ∧
+    liftSet.decreasingOKL liftCall (some 0) ss = true ∧
+    sortOf liftSet ss sx = some Y ∧ sortOf liftSet ss wrapped = some D ∧
+    project liftSet ss D I (.inj D I wrapped) = some wrapped ∧
+    embed? liftSet ss D I wrapped = some (.inj D I wrapped) ∧
+    embed? liftSet ss Y I sx = some (.inj C I x) ∧
+    (GroundTerm.inj D I wrapped).weight = 3 ∧ (GroundTerm.inj C I x).weight = 3 ∧
+    (embed liftSet [] Y I sx).weight < (embed liftSet [] D I wrapped).weight := by
   decide +kernel
 
 -- The curried application in the witnessed model follows the same graph.
