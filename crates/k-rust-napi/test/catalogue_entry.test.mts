@@ -15,8 +15,9 @@ import binding from '../dist/index.js'
 const { entryExpectedEnds, entryRulingStatus, parseKore } = binding
 
 const entry = (name: string): string => path.join(import.meta.dirname, 'fixtures/entries', name)
-const catalogue = (relative: string): string =>
-  path.join(import.meta.dirname, '../../../krs/semantics/kore', relative)
+// The entries under `fixtures/catalogue` are frozen copies of krs catalogue entries (copied at
+// c21cb6e922), so that a krs decision moving an entry's status does not move this test of the reader.
+const catalogue = (relative: string): string => path.join(import.meta.dirname, 'fixtures/catalogue', relative)
 
 test("a finals end gives each final's pattern as parseKore reads it", () => {
   const ends = entryExpectedEnds(entry('final-pattern'))
@@ -41,7 +42,7 @@ test('no ruling gives no end, a stated empty end gives no pattern, and a malform
 test("a ruling's status is the string written", () => {
   assert.equal(entryRulingStatus(entry('final-pattern')), 'settled')
   assert.equal(entryRulingStatus(entry('malformed-final')), 'unsettled')
-  assert.equal(entryRulingStatus(catalogue('cases/c01-fn-prio')), 'settled')
+  assert.equal(entryRulingStatus(catalogue('texts/t01-rule-applies')), 'settled')
   assert.equal(entryRulingStatus(catalogue('cases/c08-undef-rhs-blocks')), 'unsettled')
   assert.equal(entryRulingStatus(catalogue('texts/t420-priority-numerals')), 'settled')
 })
