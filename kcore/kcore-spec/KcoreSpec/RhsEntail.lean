@@ -422,6 +422,104 @@ private theorem boundedAtom_sound {k : Kore.Definition} {s : String} {guards ato
     exact interp_app.mpr ⟨a, _, head, (interp_member (definedLaw hI)).mp
       ((conjChain_interp m _ _).mp hg _ (List.contains_iff_mem.mp hx)), app⟩
 
+
+/-- A nonempty subset of a singleton contains its unique element. In a functional
+equation this is what permits selecting a defined disjunct of the right side. -/
+theorem singletonBranch {M : Type} {carrier lhs branch : M → Prop}
+    (one : ∃ w, ∀ a, carrier a → (lhs a ↔ a = w))
+    (sub : ∀ a, carrier a → branch a → lhs a)
+    (nonempty : ∃ a, carrier a ∧ branch a) {a : M} (ha : carrier a) : lhs a ↔ branch a := by
+  obtain ⟨w, hw⟩ := one
+  obtain ⟨b, hb, hit⟩ := nonempty
+  have bw := (hw b hb).mp (sub b hb hit)
+  exact ⟨fun h => ((hw a ha).mp h |>.trans bw.symm) ▸ hit, sub a ha⟩
+
+private inductive UnionBranch where
+  | left | right | empty (boolSort : String) (placeholder : P)
+
+private def UnionBranch.clause (q : Equation) (l r : P) : UnionBranch → P × P
+  | .left => (sAnd q.premise (sCeil q.sort R l), sAnd l (sTop q.sort))
+  | .right => (sAnd q.premise (sCeil q.sort R r), sAnd r (sTop q.sort))
+  | .empty b ph => (sAnd q.premise (sAnd (sNot R (sCeil q.sort R l)) (sNot R (sCeil q.sort R r))),
+      sAnd ph (sEquals (named b) q.sort (dv b "false") (dv b "true")))
+
+private def UnionBranch.evidence (k : Kore.Definition) (q : Equation) (x : EVar) : UnionBranch → Bool
+  | .left | .right => x != ⟨1⟩ && !q.lhs.isFreeEvar x && functional k q x
+  | .empty b _ => declared k b && hookedBool k b
+
+private def unionMatch (k : Kore.Definition) (q : Equation) (pre rhs : P) : Bool := Id.run do
+  let some (p, _) := conjParts q.rhs | return false
+  let some (_, l, r) := orParts p | return false
+  let some (ph, _) := conjParts rhs | return false
+  let x : EVar := ⟨2 + (freeOcc [] q.lhs).foldl (fun n v => max n v.val) 0⟩
+  let bs := [UnionBranch.left, .right] ++ (Spec.hookedSorts k "BOOL.Bool").filterMap fun
+    | .ctor C [] => some (.empty C.ident.name ph)
+    | _ => none
+  return q.predSort == R && (conjChain acFuel q.guards).contains (sortGuard ⟨1⟩) &&
+    declared k q.result && q.rhs == sAnd (sOr q.sort l r) (sTop q.sort) &&
+    boundedAtom k q.result q.guards l && boundedAtom k q.result q.guards r &&
+    bs.any fun b => b.clause q l r == (pre, rhs) && b.evidence k q x
+
+private theorem unionMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs : P}
+    (h : unionMatch k q pre rhs = true) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Spec.specFull k) (src : I ⊧ᴵ q.pat) :
+    I ⊧ᴵ ({ q with premise := pre, rhs := rhs } : Equation).pat := by
+  unfold unionMatch at h
+  dsimp only [Id.run, pure, Pure.pure] at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  rename_i l r _
+  split at h <;> try contradiction
+  simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, List.any_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨hR, guardR⟩, decl⟩, form⟩, bl⟩, br⟩, b, _, matchClause, evidence⟩ := h
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (show ((b.clause q l r).1, (b.clause q l r).2) = _ from matchClause)
+  apply replaceRhs (definedLaw hI) src (fun e v h => ?_)
+  · intro e m hg v hv pre a ha
+    obtain ⟨σ, hs, hS, _⟩ := carrier hI decl
+    rw [hR] at hv
+    have hρ := interp_sortsDomain.mp ((interp_member (definedLaw hI)).mp
+      ((conjChain_interp m _ _).mp hg _ guardR))
+    have hRval : ∀ u, R.interpret I e u ↔ u = e.evalEvar ⟨1⟩ := fun _ => Iff.rfl
+    have hv' := (interp_inhOf_of hRval).mp hv
+    have ha' := (interp_inhOf_of (S := q.sort) hS).mp ha
+    have ht := (interp_sTop (I := I) (s := q.sort) (e := e) (definedLaw hI) (by rfl) a).mpr ha
+    have hu (u) (hu : Inh I σ u) : q.rhs.interpret I e u ↔ l.interpret I e u ∨ r.interpret I e u := by
+      have hi := (interp_inhOf_of (S := q.sort) (e := e) hS).mpr hu
+      simp only [form, interp_sAnd, interp_sOr, interp_sTop (definedLaw hI) (by rfl : q.sort.isFreeEvar topVar = false), hi, true_and, and_true]
+    have ceil (p : P) (bound : boundedAtom k q.result q.guards p = true) :
+        (sCeil q.sort R p).interpret I e v ↔ ∃ u, p.interpret I e u := by
+      rw [interp_sCeil (S := q.sort) (definedLaw hI) (ceilLaw hI) hS hRval hs hρ
+        (fun u hp => (interp_inhOf_of hS).mp (boundedAtom_sound bound hI hg u hp)), and_iff_left hv']
+    have select (p : P) (hp : (sAnd q.premise (sCeil q.sort R p)).interpret I e v)
+        (bound : boundedAtom k q.result q.guards p = true)
+        (sub : ∀ u, p.interpret I e u → l.interpret I e u ∨ r.interpret I e u)
+        {x : EVar} (hx : x ≠ ⟨1⟩) (hf : q.lhs.isFreeEvar x = false) (fn : functional k q x = true) :
+        q.rhs.interpret I e a ↔ (sAnd p (sTop q.sort)).interpret I e a := by
+      obtain ⟨hw, defined⟩ := interp_sAnd.mp hp
+      have eqn := (interp_sImp.mp (((interp_equal (definedLaw hI)).mp (src e m hg) v).mpr (hR ▸ hv))).2 hw
+      rw [hR] at eqn
+      have he := ((interp_sEquals (S := q.sort) (definedLaw hI) (ceilLaw hI) hS hRval hs hρ v).mp eqn).2
+      obtain ⟨w, _, one⟩ := singletonAt (definedLaw hI) (ceilLaw hI) hs hS hρ hx hf (functionalAt fn hI hg hv)
+      obtain ⟨u, hit⟩ := (ceil p bound).mp defined
+      have within := (interp_inhOf_of hS).mp (boundedAtom_sound bound hI hg u hit)
+      rw [interp_sAnd, and_iff_left ht, ← he a ha']
+      exact singletonBranch ⟨w, one⟩ (fun z hz h => (he z hz).mpr ((hu z hz).mpr (sub z h))) ⟨u, within, hit⟩ ha'
+    cases b with
+    | left =>
+      simp only [UnionBranch.evidence, Bool.and_eq_true, bne_iff_ne, Bool.not_eq_true'] at evidence
+      exact select l pre bl (fun _ => Or.inl) evidence.1.1 evidence.1.2 evidence.2
+    | right =>
+      simp only [UnionBranch.evidence, Bool.and_eq_true, bne_iff_ne, Bool.not_eq_true'] at evidence
+      exact select r pre br (fun _ => Or.inr) evidence.1.1 evidence.1.2 evidence.2
+    | empty b ph =>
+      obtain ⟨hb, hook⟩ := Bool.and_eq_true_iff.mp evidence
+      obtain ⟨nl, nr⟩ := interp_sAnd.mp (interp_sAnd.mp pre).2
+      have no := fun h => ((hu a ha').mp h).elim
+        (fun hl => (interp_sNot.mp nl).1 ((ceil l bl).mpr ⟨a, hl⟩))
+        (fun hr => (interp_sNot.mp nr).1 ((ceil r br).mpr ⟨a, hr⟩))
+      exact ⟨fun h => (no h).elim, fun h => (falseEnsures hI hb decl hook e a (interp_sAnd.mp h).2).elim⟩
+  · cases b <;> exact (interp_sAnd.mp h).1
+
 /-- The written pattern and the predicate testing a result witness in it. A copied
 predicate is evaluated at the result itself. A nested ceil opens a second witness. -/
 private inductive Membership where
@@ -600,7 +698,7 @@ private theorem witnessMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs
 
 private def equationMatch (k : Kore.Definition) (s t : Equation) : Bool :=
   ({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&
-    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs || witnessMatch k s t.premise t.rhs)
+    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs || witnessMatch k s t.premise t.rhs || unionMatch k s t.premise t.rhs)
 
 private def source (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩
@@ -630,9 +728,10 @@ theorem rhsEntailed_sound {k : Kore.Definition} {it : Item} (h : rhsEntailed k i
   letI : Inhabited M := ⟨m⟩
   rw [← equation?_pat ht, ← heq]
   simp only [Bool.or_eq_true] at hm
-  rcases hm with (hm | hm) | hm
+  rcases hm with ((hm | hm) | hm) | hm
   · exact emptyMatch_sound hm hI hsrc e m
   · exact caseMatch_sound hm hI hsrc e m
   · exact witnessMatch_sound hm hI hsrc e m
+  · exact unionMatch_sound hm hI hsrc e m
 
 end KCore.RhsEntail
