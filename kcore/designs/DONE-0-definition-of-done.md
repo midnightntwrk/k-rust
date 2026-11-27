@@ -472,3 +472,50 @@ F24 is one finding with six items; each is answered so that none is lost.
 | KFIX size | accepted | KFIX: one K text may serve several rows, each naming its sentence |
 | E6 unit | accepted | E6: the unit is the hooked declaration, keyed by hook name then symbol |
 | C4 part 2 | accepted | C4 part 2: a function over an enumeration of the E2 keys with no wildcard; a name outside it refused |
+
+## Amendment 2026-11-27 — which release claims a land checks
+
+The relayed a8 ruling on DONEAUDIT (2026-11-27) applies to the release claims at `80348a7d09`. **A** means checked on every land, including reuse when the stage inputs are unchanged. **L** means checked by hand, by a lane, or by a conditional gate. A green revision belongs to the stated check. A run can pass that check even if another row fails. All earlier “met” verdicts retain the limits, texts and revisions recorded with them.
+
+| Criterion | Evidence and frequency |
+|---|---|
+| C1 enumeration | **L**, last green at `317f0b5cc` for the eight-list extraction and construct-table checks (KKPIN3). The independent completion-gate recount was last green at `d2d6130146` (FINAL3, GATE-DONE §3.1). |
+| C2 statuses and evidence | **L**, last green at `317f0b5cc` for the construct table and at `c85d7dc98` for the fresh zero-missing-evidence report (FBLAND). Each count retains the recorded exceptions for its revision. **A** covers the tracked stage 2 fixture hashes and the assertions in the stage 2 tests listed below. |
+| C3 interactions | **L**, last green at `317f0b5cc` for the computed 177-pair comparison. The gate's three independent triples were last green at `d2d6130146` (GATE-DONE §3.4). |
+| C4 closed-world reader | **A** for the standard refusal, validity and registry tests. **L**, last green at `317f0b5cc` for the construct-side closed-reader checks and at `c93a7f5ad4` for the integration corpus and attribute-closure checks (INTEG2). The stated limits on attribute classes and cached texts still apply. |
+| C5 statements, axioms and cone | **A** for elaboration of the library's import closure, including the headline statements. **L**, last green at `c93a7f5ad4` for the IMP pins, library and package axiom rows and tripwire, at `cc8e2b5c93` for the KK pins, and at `c85d7dc98` for the cone comparison. The complete test-file axiom sweep was last green at `d2d6130146`. INTEG2 failed that sweep on six files. The four one-off pin mutations are historical. |
+| C6 guards | **A** for elaborating `test/Guards.lean`, checking the guard tables and locating external pointers. **L** for elaborating pointed-to proofs outside the standard stages. The full sweep at FINAL3 was last green at `d2d6130146`; for later additions without a dated run, last green: unknown. |
+| C7 provenance | **L**, last green at `c85d7dc98` for the provenance script and `d2d6130146` for the gate's three independent re-derivations. The historical encoded agreement counts belong to their pinned comparison. |
+| C8 robustness | **A** for the witness declarations in the library closure. **L**, last green at `d2d6130146` for the full reader mutant run, at `602adb70d` for the kernel mutant checks and at `317f0b5cc` for the five selected reader mutants. The witness inventory passed at `c93a7f5ad4` with the recorded missing witnesses. Encoded premise tags are retired. The waived encoded survivor still fails part 3 as worded. Native premise coverage is **L** (certification), last green at `8ac603be79` for the native README’s 52-mutation check. |
+| C9 IMP | **L** for each package cell below. For the reading, kompile and pending-reading account, last green at `c93a7f5ad4` (INTEG2). See C14 for the tie. |
+| C10 KORE in K | **L** for each package cell below. Last green at `cc8e2b5c93` for the KKPIN phase 2 pin and text account (`light1.out` records that kompile itself was not rerun), and at `c85d7dc98` for the encoder coverage table (FBLAND, 1,130 entries). The old encoded agreement counts, catalogue comparisons and per-sentence tie describe their pinned texts. Part 7's wording review was last green in substance at `d2d6130146`, with the recorded limit. |
+| C11 one table and the cone prose | **L**, last green at `c85d7dc98` for the generated construct report (FBLAND log, line 4830). The gate reviewed the layer prose with the correction at `c7292205b` (GATE-DONE §6.1). For a review of all subsequent layer changes, last green: unknown. |
+| C12 goal and scoreboard | **L**, last green at `d2d6130146` for comparison with the release tables (GATE-DONE §§1, 3.3, 6.1). The gate's final note records the later wording correction. |
+| C13 completion gate | **L**, last green at `d2d6130146` for the complete run. The gate accepted the four prose-file changes and named `1e139fbf5` as T_DONE. Its final note identifies the targeted rerun. |
+| C14 tie to the text | **A** for the generic tie declarations in the library closure and the exact acceptance assertions in stage 2. **L** for applying a tie to other texts, the directions, premises, remainders and consistency at a particular interpretation. Last green at `d2d6130146` for the completion gate's full per-text sweep with its stated limits, and at `c85d7dc98` for FBLAND's targeted IMP, peano and native-claims ties. The old kore.k per-sentence account of 915 sentences is archived (KKPIN phase 2 at `ec0f3f0eba`, retired at `253223ff2f`). |
+
+Stage 1 builds the `KcoreSpec` closure, `tiecount` and `kcore`, and runs `test/guards.sh` (including `test/closure.sh`). Stage 2 runs `RefusalTickets`, `IllSortedRefusal`, `ValidityRefusal`, `FloatLib` and `CollsPin` through `lean_tests`, checks fixture hashes and `kk-ids`, and checks the catalogue registry with `check.py --no-run`. These are the A assertions wherever the criteria cite them. A fixture's hash establishes its identity. The check of a guard pointer establishes that the cited text exists. Results for the removed example ties, L1 judge, encoded corpus and frozen ruling hashes remain historical.
+
+### Interim status of the eleven release cells
+
+The a8 ruling makes `release-checks.sh` a standard stage after KKREF and K10-5 land. At this base, all eleven cells rely on package checks. At `80348a7d09`, C10.4 fails because the reader's ref-kimp semantics fails the encoder's parameter check. C10.2 fails because ref-kk's `hookArgs_float_kst` is false at `kIte`. The C10.4 evaluation and the C10.2 signature use symbol **531**, as pinned in `User/KimpInst.lean` and `test/PinsKk.lean`. Symbol 510 belonged to the earlier ref-kk pin checked by INTEG2.
+
+| Cell | Theorem | Last complete cell check |
+|---|---|---|
+| C10.4 consumer | `KCore.KK.KimpInst.step_named` | L, not checked on land; last green at cc8e2b5c93 |
+| C9.5 consumer | `RefKimp.Claims.sum_spec_holds` | L, not checked on land; last green at c93a7f5ad4 |
+| C9.2 coreOK | `RefKimp.coreOK_defn` | L, not checked on land; last green at c93a7f5ad4 |
+| C9.3 consistency | `RefKimp.consistent` | L, not checked on land; last green at c93a7f5ad4 |
+| C9.3 soundness | `RefKimp.sound_at` | L, not checked on land; last green at c93a7f5ad4 |
+| C9.3 completeness | `RefKimp.complete_at` | L, not checked on land; last green at c93a7f5ad4 |
+| C9.3 exact execution | `RefKimp.run_exact` | L, not checked on land; last green at c93a7f5ad4 |
+| C9.4 total functions | `RefKimp.totals_withHooks` | L, not checked on land; last green at c93a7f5ad4 |
+| C10.1 coreOK | `RefKk.coreOK_defn` | L, not checked on land; last green at cc8e2b5c93 |
+| C10.2 simulator statements | `KCore.KK.kk_step` | L, not checked on land; last green at cc8e2b5c93 |
+| C10.8 consistency at `HookParams.none` | `KK.consistent` | L, not checked on land; last green at cc8e2b5c93 |
+
+**IMP record.** Job `20261123-121806-q-integ2` checked its checkout at line 2 of the runner log. The release table at lines 4288–4299 records `examples`, `axioms-sumspec` (13 declarations) and `axioms-refkimp` (7). The integration exception list and the orchestrator's run notes identify the six unrelated failing test files and confirm the remaining integration rows passed, including `pins-kimp` (claim regeneration, equality and signature pins). The later K10-5 stage 3 run built `User.SumSpecInstance` before stopping at `User.KKEncSamples`. It supplies a package build, without all the checks of the IMP cells. See the runner log of job `20261123-121806-q-integ2`, `progress/ORCH-NOTES.md` entries for INTEG2 on 2026-11-24, and job `20261127-112106-q-k10s5`.
+
+**KORE-in-K record.** KKPIN phase 2 ran the paired package build, pins and axiom checks on `cc8e2b5c93` on 2026-11-23. In the KKPIN phase 2 row logs, `user.log` records `User.KimpInst` exit 0 and ends with “all built”, `pins-kk.log` passes the 34-module pin, and `axioms-refkk.log` and `axioms-kkinst.log` list the four and three allowed-axiom declarations respectively. `heavy1.out` records all four exits as zero. These rows finished at 13:49–13:55 JST, between the 13:28 merge `cc8e2b5c93` and the 13:59 TieKk edit `8b23673170`. The orchestrator's phase 2 hand-back names `ec0f3f0eba` as the reporting head. The run predates the sorted conditional change `9cb008cf29`.
+
+**Other run records.** FINAL3 is `20261122-040024-q-final3`; the independent reviews and their limits are in `k-semantics-core-2026-11/findings/GATE-DONE.md`. KKPIN3 checks are in jobs `20261124-015716-q-kkpin3` and `20261124-033730-q-kkpin3`. FBLAND's named rows are in `20261124-043611-q-fbland`. Runner logs are kept by job id in the land runner's run directory. The stage inventory and the 23 retired citations are in `kcore-reset-2026-11-24/lanes/DONEAUDIT-out/{audit,n-rows}.md` in draft-personal.

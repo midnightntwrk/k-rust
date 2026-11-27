@@ -3,6 +3,10 @@
 Beside the release run (`test/release.sh`, section "The release run"). The judge, the L1 packages,
 syn30/syn100 and the ties of every example package but peano are retired (section "Retired").
 
+**Release evidence at `80348a7d09` (2026-11-27).** A covers the standard library and executable builds, closure, the proofs in `Guards.lean` and its pointer checks, and the five stage 2 tests, fixture hashes and registry checks listed in DONE-0's land amendment. The remaining live integration and release rows are L. Each timing or verdict below belongs to the run named with it. For the full historical suite, L, last green at `d2d6130146` (FINAL3). For an individual check with no identified green revision here or in DONE-0, L, last green: unknown.
+
+The C9 cells are **L, not checked on land; last green at c93a7f5ad4** (INTEG2). The C10 cells are **L, not checked on land; last green at cc8e2b5c93** (KKPIN phase 2). C10.4 and C10.2 are red at this base. The retirement notices apply throughout the tables, including the example ties, encoded comparison and mutation records.
+
 | What | File | Run (from kcore-spec, library and `kcore` built) | Time |
 |---|---|---|---|
 | The headline statements restated in full (`SoundC`, `CompleteC`, `ExactC`, `OutIs`, `OutFn`, `Outcome.pat`, `famEx`, `famOpen`, `Unblocked`, `StepDecided`, `FnHyp`, `OpenDecided`, `OpenLaws`, the conditions' `needsWitness`, `Witnessed`, `condK`, `Refuted`, `CondDecided`, `Γc`, `Γcl`, `Semantics.plain`, `SoundC₀`, `CompleteC₀`, `Consistent`, `StepIs`, `StepFn`, `Semantics.coreOK` and the old texts by `rfl` against their bodies, `StepBy` by its fields; every root of the review cone (v) (test/roots.toml) by `rfl` against its body, a structure by its constructor; `sound_hyp`, `complete_hyp`, `exact_hyp`, `sound_at`, `complete_at`, `consistent_of`, `has_model_choice`, `famEx_values`, `famOpen_values` and the lemmas that relate the plain texts by their proof terms at the written types) and the axioms of every theorem pinned, exactly `propext`, `Classical.choice`, `Quot.sound` (`#guard_msgs`) | `test/Pins.lean` | `lake env lean test/Pins.lean` | 1 s |
@@ -37,9 +41,9 @@ rsn) and imp-programs.kore, which is not a definition. Of those, ens-owise and p
 now and are `differs`; the other four are still `cannot`. No text was or is `modulo`: each text
 with a `readAs` or `unread` sentence also differs elsewhere.
 
-A pin fails on a change of meaning: checked by mutating the restated body (swapping the step's
+The one-off negative controls recorded in the INT-A0 snapshot (`63412cf2ad`) mutated the restated body (swapping the step's
 configurations, dropping a conjunct of `coreOK`, dropping a hypothesis of `sound_hyp`, dropping an
-axiom from the expected list); each mutation makes the file fail. What the restated bodies mention
+axiom from the expected list). Each made the pin file fail in that experiment. The four mutations have no recurring check. What the restated bodies mention
 (`Γ`, `Γstep`, `den`, `Step`, `Eval`, `coreOK`'s conjuncts) is pinned by the review cone (v), not here.
 
 ## The integration run: `test/integration.sh`
@@ -256,6 +260,8 @@ directory kompile runs in.
 of the KORE `Pattern` (53 rows); the rows of the attributes the catalogue's encoder reads stay in the
 catalogue. The catalogue reads nothing of `kk/`.
 
+The following describes the comparison retired at `253223ff2f`. The last recorded catalogue comparison used `cc8e2b5c93` (61 cases, `kk/PIN.toml`).
+
 `python3 -I kk/compare.py CATALOGUE` (CATALOGUE `krs/semantics/kore` of a k-rust checkout; `KRUST`,
 and `kcore` built) makes two comparisons over the catalogue's cases (its docstring says how):
 `kk.k`, run by krust, against `kcore oracle` on the case's kompiled text, where a difference is a
@@ -272,7 +278,7 @@ its `kore.k` reaches by a route the text excludes). `catalogue-differences.toml`
 
 ## The kore-in-k corpus: `kk/agree-kore-in-k.jsonl`
 
-Retired on 2026-11-24 (`test/RETIRED.toml`): `kk/agree-kore-in-k.py`, which built this file through the corpus's Python encoder, is deleted; the committed file is the record of its last build.
+Retired on 2026-11-24 (`test/RETIRED.toml`): `kk/agree-kore-in-k.py`, which built this file through the corpus's Python encoder, is deleted; the committed file and `.expected` preserve the encoded input and verdicts. The historical commands and results below apply to that flow. Job 20261124-043611-q-fbland at `c85d7dc98` reproduced the case-file bytes. KKPIN phase 2 recorded the expected verdicts.
 
 An external case file: the 52 cases of the kore-in-k corpus (`krs/semantics/kore` on the kore-in-k
 branch, its README), each a small K definition chosen by mutation testing of a KORE interpreter to
@@ -1389,6 +1395,8 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
 
 ## Retired (2026-11-14): what each removed thing checked, and what checks it now
 
+The 2026-11-14 results below survive in the INT-A0 snapshot (`63412cf2ad`). The twelve `NS.tied` witnesses, the syn30/syn100 builds and the L1 judge have no current release verdict.
+
 Removed in one commit (so it can be reverted alone), decided by the project's orchestrator after the
 last full run above measured them; everything removed is in the tree of that commit's parent. The
 test system is now `test/integration.sh` per merged batch and `test/release.sh` for a release.
@@ -1646,7 +1654,7 @@ table above, on the tree before String and Bytes). Not investigated here.
   `silentTable`; 1.9 GiB, 2 s). Peaks are the process's maximum RSS. Each file runs from a copy in
   .lake/axioms-tests with `#axioms_here` appended: every declaration of the file within `propext`,
   `Classical.choice`, `Quot.sound`, and a run without that verdict fails.
-- `test/kk-tie.toml`, `test/kk-tie.sh`: row KORE in K's tie, per class of the account of kore.k's
+- Historical KKPIN evidence for the old kore.k (915 sentences at `ec0f3f0eba`, per-text proofs retired at `253223ff2f`). `test/kk-tie.toml`, `test/kk-tie.sh` recorded row KORE in K's tie, per class of the account of kore.k's
   user module (test/TieKk.lean): the count, the direction, how many are kernel-checked in it on
   kore.k's pinned text (proved, at values, under a named condition on H, refuted, without
   direction) with the theorems, and the remainder with its reason (none); `Consistent` at

@@ -42,7 +42,7 @@ The text is `examples/ref-kk/RefKk/definition.kore`: 915 sentences of its user m
 - `test/TieKkSig.lean`: `sig_origin`, `sig_sizes`
 - `test/TotalsAgreeKk.lean`: `totals_eq`, `totals_agree`, `examples/ref-kk/RefKk/CoreOK.lean::fns_length`
 
-The record's `note`: the package is generated with --core: coreOK_defn (decided in the kernel), not wf; the registry family's guard detachedB is decided on the text (registry_detached), and kk_registry_everyH gives the family's conservativity at every H meeting FnHyp
+The record's `note`: Historical per-text evidence. The 915-sentence KKPIN account was reported at ec0f3f0eba. Its proof files were retired at 253223ff2f. For the separate C10 package theorems, L, not checked on land; last green at cc8e2b5c93 (KKPIN phase 2). At that pin the package is generated with --core: coreOK_defn (decided in the kernel), not wf; the registry family's guard detachedB is decided on the text (registry_detached), and kk_registry_everyH gives the family's conservativity at every H meeting FnHyp
 
 The record's `totals_note`: AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test/TotalsAgreeKk.lean's totals_agree. On this text it ranges over the 90 functions of c.fns (fns_length), and none is total. Counted from the text, not stated in the kernel: module KORE declares 90 function symbols whose label is KORE's own (Lbl…KORE…, [function{}()]), none with total{}() or functional{}(), and none of the 90 heads a functional sentence of the text (the 34 of the class function functional are the sort predicates'); that these 90 are c.fns rests on the equal count (fns_length). With that, totals_agree gives every total flag of c.fns false
 
