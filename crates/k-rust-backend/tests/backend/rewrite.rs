@@ -107,6 +107,9 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `SymbolAttributes::cell_collection_instance`, added later: these pins'
                         // definitions have no cell collection, so it is false at every symbol.
                         | "cell_collection_instance: false,"
+                        // `SymbolAttributes::overload_family`, added later: these pins'
+                        // definitions have no overload relation, so it is None at every symbol.
+                        | "overload_family: None,"
                 )
         })
         .collect::<Vec<_>>()

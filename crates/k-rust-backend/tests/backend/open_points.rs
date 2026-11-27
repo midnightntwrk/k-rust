@@ -866,6 +866,9 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
     assert_eq!(
         blocked,
         [
+            // Read at most separating sites, not yet at three (the matcher's same-symbol
+            // decomposition, the overload sort lowering, the instance-normal scan's root test);
+            // branch krust-blocked-overload.
             "overload-uncovered-arguments",
             // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
             "constructor-term-value-count",

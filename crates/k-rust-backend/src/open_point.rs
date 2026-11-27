@@ -303,6 +303,18 @@ impl OpenPoint {
         parameter: "rfind-below-zero",
     };
 
+    /// kk:t407-overload-uncovered: whether an application of a production of an overload family
+    /// of constructor productions shares an element with a term of another root (another
+    /// production of the family, a constructor outside it, an injection) at the arguments no more
+    /// specific production covers. The overload equations equate the productions at covered
+    /// arguments in every reading; separating them is `overload-equal`'s distinctness, which the
+    /// policy `meet-closed-family` picks for a family closed under meets
+    /// ([`crate::definition::OverloadGraph::family`]), and `overload-equal-covered-only`, which
+    /// states nothing there, picks otherwise (`matching`, `unification`).
+    pub const OVERLOAD_UNCOVERED_ARGUMENTS: Self = Self {
+        parameter: "overload-uncovered-arguments",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -579,6 +591,18 @@ pub(crate) const NEG_KEEPS_ZERO: &str = "neg-keeps-zero";
 /// the reading that states a value where one of its picks states one at the instance, and
 /// `no-value` elsewhere.
 const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
+/// kk:t407-overload-uncovered's reading `overload-equal`: the overload equations hold at covered
+/// arguments, and each production of a family is distinct, from the other productions, the
+/// constructors of its sort outside every family and the injections into it, at the arguments no
+/// more specific production covers.
+pub(crate) const OVERLOAD_EQUAL: &str = "overload-equal";
+/// kk:t407-overload-uncovered's reading `overload-equal-covered-only`: the overload equations
+/// hold at covered arguments, and nothing is stated of a family's terms at uncovered arguments
+/// beyond what holds of every element.
+pub(crate) const OVERLOAD_EQUAL_COVERED_ONLY: &str = "overload-equal-covered-only";
+/// The policy `meet-closed-family` (kk:t407-overload-uncovered): `overload-equal` for a family
+/// closed under meets, which has a model of it, and `overload-equal-covered-only` otherwise.
+const MEET_CLOSED_FAMILY: &str = "meet-closed-family";
 
 /// The policy `description-within-length-else-rest` (kk:t186-replace-empty-needle):
 /// `description` where it states a value at the instance (`replace(S, "", R, K)` at
@@ -587,8 +611,11 @@ const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
 /// needle, whose count is rest), coupled to search-at-length.
 const DESCRIPTION_WITHIN_LENGTH_ELSE_REST: &str = "description-within-length-else-rest";
 
-/// The reading a step at `point` reads where `stated` says whether a reading among the picks of
-/// its parameter's policy states a value at the instance (read only by a policy that asks).
+/// The reading a step at `point` reads where `stated` is the fact of the instance its
+/// parameter's policy reads (read only by a policy that asks): for `stated-value-else-none` and
+/// `description-within-length-else-rest`, whether a reading among its picks states a value at
+/// the instance; for `meet-closed-family`, whether the instance's overload family is closed under
+/// meets.
 ///
 /// In an [`ReadingMode::Explore`] scope that assigns the parameter, its assigned reading,
 /// whatever `stated` says: an entry's reading speaks of every instance alike. Elsewhere, an
@@ -619,6 +646,14 @@ fn registry_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
             .iter()
             .copied()
             .find(|pick| (*pick == REST) != stated),
+        Choice::Policy { name, picks } if *name == MEET_CLOSED_FAMILY => {
+            let pick = if stated {
+                OVERLOAD_EQUAL
+            } else {
+                OVERLOAD_EQUAL_COVERED_ONLY
+            };
+            picks.contains(&pick).then_some(pick)
+        }
         Choice::Policy { .. } | Choice::Undecided => None,
     }
 }
@@ -2382,6 +2417,72 @@ pub(crate) fn decides_by_reading(point: OpenPoint, readings: &[Option<&'static s
     } else {
         decides_symbolically(point, readings)
     }
+}
+
+/// Whether work may separate an application of a production of an overload family of
+/// constructor productions from a term of another root, where `meet_closed` says whether every
+/// family the two roots belong to is closed under meets ([`OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS`]).
+///
+/// Every such separation is `overload-equal`'s distinctness at the arguments the term reduces to
+/// through the overload equations, which no more specific production covers: the equations
+/// themselves equate the productions at covered arguments in every reading, so a match they give
+/// asks nothing here. Where the policy picks `overload-equal` (a meet-closed family) a
+/// default-mode run separates the two and records the reading. Where it picks
+/// `overload-equal-covered-only`, which states nothing of the terms there, nothing is
+/// separated and the work names the point: a run stops there (`open(<parameter>)`), as a strict
+/// run does under either pick, and work that takes no reading withholds. An Explore scope
+/// separates under an assigned `overload-equal`, records an assigned `overload-equal-covered-only`
+/// and separates nothing, and records a gap for another reading, whose answer is not computed.
+pub(crate) fn separates_overload_family(meet_closed: bool) -> bool {
+    let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
+    let reading = chosen_reading(point, meet_closed);
+    if reading == Some(OVERLOAD_EQUAL) {
+        return answer_readings(point, &[reading]) == Answer::Read;
+    }
+    if reading == Some(OVERLOAD_EQUAL_COVERED_ONLY) && assigned(point) == reading {
+        let _ = answer_readings(point, &[reading]);
+    } else {
+        let _ = answer_readings(point, &[None]);
+    }
+    false
+}
+
+/// Where some of `terms` is an application, directly or under one injection, of a production
+/// of an overload family that kk:t407-overload-uncovered rules (constructor productions only,
+/// [`crate::definition::FamilyClosure`], carried by the symbol as
+/// `SymbolAttributes::overload_family`), whether every such family is closed under meets;
+/// `None` where none is. Structural: it reads the two roots alone, so every site that separates
+/// or decomposes two terms by their roots asks the one question.
+pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<bool> {
+    use crate::definition::FamilyClosure;
+    use crate::term::TermKind;
+    let mut ruled = None;
+    for term in terms {
+        let application = match term.kind() {
+            TermKind::Injection { term, .. } => term,
+            _ => *term,
+        };
+        let TermKind::Application { symbol, .. } = application.kind() else {
+            continue;
+        };
+        match symbol.attributes.overload_family {
+            Some(FamilyClosure::MeetClosed) => ruled = Some(ruled.unwrap_or(true)),
+            Some(FamilyClosure::NotMeetClosed) => ruled = Some(false),
+            Some(FamilyClosure::Unruled) | None => {}
+        }
+    }
+    ruled
+}
+
+/// Whether work may take `left` and `right` apart by their roots, or decompose two applications
+/// of one symbol into their arguments, as far as kk:t407-overload-uncovered goes: where either
+/// is an application, directly or under one injection, of a production of a ruled overload
+/// family, doing so is `overload-equal`'s distinctness (or injectivity, the same sentence's
+/// "does not produce the same value at different arguments") at the arguments it reduces to,
+/// made only where the family's reading separates them ([`separates_overload_family`], which
+/// records the reading or names the point); elsewhere the row has no say and nothing is read.
+pub(crate) fn separates_overloaded(left: &crate::term::Term, right: &crate::term::Term) -> bool {
+    ruled_overload_family(&[left, right]).is_none_or(separates_overload_family)
 }
 
 /// Whether a step takes `readings` at `point` ([`answer`] is [`Answer::Read`]); a rewrite step

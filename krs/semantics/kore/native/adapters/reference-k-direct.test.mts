@@ -35,7 +35,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
-import { Failure, memoryHalt, runLeg, type Answer, type Backend, type Binding, type Premise, type Transcript } from "./reference-k-direct.mts";
+import { Failure, memoryHalt, runLeg, START_READING, type Answer, type Backend, type Binding, type Premise, type Transcript } from "./reference-k-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const native = path.resolve(here, "..");
@@ -130,7 +130,7 @@ const cell = (a: Answer) => {
 describe("a final answer", () => {
   test.skipIf(!definitions.c100)("c100: one final, ok(1), from simplify's start", async () => {
     const { answer, premise } = await replay("c100", definitions.c100!, fixture("c100.init.kore"));
-    expect(answer.readings).toEqual([]);
+    expect(answer.readings).toEqual([START_READING]);
     expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.final.kore"))).toBe(true);
     expect(premise?.start_by).toBe("simplify");
     expect(premise?.init.sha256).toMatch(/^[0-9a-f]{64}$/);
@@ -159,12 +159,14 @@ describe("no answer of the program", () => {
     const { answer, premise } = await replay("c100-init-unevaluated", definitions.c100!, fixture("c100.init.kore"));
     expect(answer.end).toBe("could-not-apply");
     expect(premise).toBeUndefined();
+    expect(answer.readings).toEqual([]);
   });
 
   test.skipIf(!definitions.c100)("a solution with a successor (the search cut at depth 0) is exhausted", async () => {
     const { answer } = await replay("c100-search-depth-0", definitions.c100!, fixture("c100.init.kore"));
     expect(answer.end).toBe("exhausted");
     if (answer.end === "exhausted") expect(answer.reason).toContain('"depth-bound"');
+    expect(answer.readings).toEqual([START_READING]);
   });
 
   test("a load refusal is could-not-apply with the backend's message kept raw", async () => {
@@ -244,17 +246,19 @@ describe("the request", () => {
     expect(r.stdout).toBe("");
   });
 
-  test("a DEF that is not on this host is unavailable", () => {
+  test("a DEF that does not read as a KORE definition is could-not-apply, resting on no start", () => {
     const r = run(request("kink-implementation/6", "no-such-definition.kore", t410.pgm, t410.module));
     expect(r.status).toBe(0);
-    expect(JSON.parse(r.stdout).end).toBe("unavailable");
+    const answer = JSON.parse(r.stdout);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([]);
   });
 });
 
 test.skipIf(process.env.REFERENCE_K_DIRECT_LIVE !== "1" || !definitions.c100)("live: c100 end to end on the reference", async () => {
   const row = index.entry.find((e) => e.id === CASES.c100)!;
   const def = path.join(process.env.KK_KOMPILED_ROOT ?? "/artifacts/kk-kompiled", index.pin, row.key, "definition.kore");
-  const r = run(request("kink-implementation/6", def, fixture("c100.init.kore"), "CASE"));
+  const r = run(request("kink-implementation/6", fs.readFileSync(def, "utf8"), fixture("c100.init.kore"), "CASE"));
   expect(r.status).toBe(0);
   const answer = JSON.parse(r.stdout) as Answer;
   expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.final.kore"))).toBe(true);

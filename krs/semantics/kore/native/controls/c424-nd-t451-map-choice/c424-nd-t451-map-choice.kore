@@ -1,0 +1,17 @@
+[]
+module C424-ND-T451-MAP-CHOICE
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; M is Map's domain by its sort hook, its element bind at (KItem, KItem)
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblr{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // merge, bind, empty and ch are MAP.concat, MAP.element, MAP.unit and MAP.choice by their hooks;
+  // their names say nothing
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblch{}(SortM{}) : SortKItem{} [function{}(), hook{}("MAP.choice")]
+endmodule []
