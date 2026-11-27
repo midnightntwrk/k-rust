@@ -64,6 +64,7 @@ import KcoreSpec.CollEntail
 import KcoreSpec.CollAxEntail
 import KcoreSpec.OwiseEntail
 import KcoreSpec.RuleEntail
+import KcoreSpec.InfinityLiteral
 import KcoreSpec.ClosureCheck
 import Std.Data.HashMap
 
@@ -1075,6 +1076,7 @@ private def witnessItemWith (find : KP → Option (String × Checker))
         some ((if OwiseEntail.vacuousEquation it then "spec" else "conv"), .owiseEntailed)
       else if rhsEntailed k it then some ("conv", .rhsEntailed)
       else if ruleEntailed k it then some ("conv", .ruleEntailed)
+      else if InfinityLiteral.ruleMatch k it then some ("conv+spec", .ruleEntailed)
       else match competingWitnessWith find k it with
         | some source => some (source, .ruleEntailed)
         | none => (coll it).map (·, .collAxEntailed)
@@ -1103,7 +1105,8 @@ theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (k : K
     (c : Semantics) (it : KoreAML.Item) :
     (witnessItem G X k c it).isSome =
       (certifyG G (kp it.pat) || consEntailed G X it || collAxEntailed G k c it || iteArity k c it ||
-       owiseEntailed k it || rhsEntailed k it || ruleEntailed k it || (competingWitnessWith (witness G) k it).isSome) := by
+       owiseEntailed k it || rhsEntailed k it || ruleEntailed k it || InfinityLiteral.ruleMatch k it ||
+       (competingWitnessWith (witness G) k it).isSome) := by
   rw [← witness_isSome]
   rw [witnessItem, witnessItemIdx_eq]
   unfold witnessItemScan witnessItemWith consEntailed collAxEntailed
@@ -1113,6 +1116,7 @@ theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (k : K
   cases owiseEntailed k it <;> simp
   cases rhsEntailed k it <;> simp
   cases ruleEntailed k it <;> simp
+  cases InfinityLiteral.ruleMatch k it <;> simp
   cases competingWitnessWith (witness G) k it <;> simp
 
 /-! ## The text's theory -/
@@ -1205,6 +1209,7 @@ def itemOKIdx (I : TieIndex) (X : ConsIndex) (k : Kore.Definition) (c : Semantic
     (isOwn : KoreAML.P → Bool) (it : KoreAML.Item) : Bool :=
   !isOwn it.pat || (certifyGIdx I (kp it.pat) || (consWitnessIdx I X it).isSome ||
     (collAxWitnessIdx I k c it).isSome || iteArity k c it || owiseEntailed k it || rhsEntailed k it || ruleEntailed k it ||
+    InfinityLiteral.ruleMatch k it ||
     (competingWitnessWith (witnessIdx I) k it).isSome)
 
 /-- An item passes: it names a detached name (it is not `Γown`'s), or family 1 certifies it, or
@@ -1221,7 +1226,8 @@ theorem itemOK_eq_scan (G : List (String × List KP)) (X : ConsIndex) (k : Kore.
     (c : Semantics) (it : KoreAML.Item) :
     itemOK G X k c it = (!own k c it.pat || (certifyG G (kp it.pat) ||
       consEntailed G X it || collAxEntailed G k c it || iteArity k c it || owiseEntailed k it ||
-      rhsEntailed k it || ruleEntailed k it || (competingWitnessWith (witness G) k it).isSome)) := by
+      rhsEntailed k it || ruleEntailed k it || InfinityLiteral.ruleMatch k it ||
+      (competingWitnessWith (witness G) k it).isSome)) := by
   simp only [itemOK, itemOKIdx, certifyGIdx_eq, consWitnessIdx_eq, collAxWitnessIdx_eq,
     consEntailed, collAxEntailed, funext (witnessIdx_eq G)]
 
@@ -1364,7 +1370,7 @@ theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     rw [certifyG_kgroups] at hφ
     exact certify1_sound hφ (sat_textSentences hI)
   simp only [itemOK_eq_scan, Bool.or_eq_true, Bool.not_eq_true'] at h
-  rcases h with h | ((((((h | h) | h) | h) | h) | h) | h) | h
+  rcases h with h | (((((((h | h) | h) | h) | h) | h) | h) | h) | h
   · rw [own_of_clean hcl] at h; cases h
   · exact hG _ h
   · exact consEntailed_sound h (KoreAML.defOK_of (sat_definedness hI)) hG
@@ -1376,6 +1382,7 @@ theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
   · exact owiseEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))
   · exact rhsEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))
   · exact ruleEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))
+  · exact InfinityLiteral.ruleMatch_sound h (fun φ hφ => hI φ (Or.inl hφ))
   · obtain ⟨_, hw⟩ := Option.isSome_iff_exists.mp h
     obtain ⟨p, hm, hs⟩ := List.exists_of_findSome?_eq_some hw
     obtain ⟨_, hp, _⟩ := Option.map_eq_some_iff.mp hs

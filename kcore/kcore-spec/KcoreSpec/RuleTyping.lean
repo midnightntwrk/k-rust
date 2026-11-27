@@ -35,7 +35,8 @@ private theorem leftBound_sound {M : Type} [Inhabited M] {I : Interpretation Kor
     · exact RhsEntail.signatureLaw hI hit
     · exact hI _ (.inl (.inr ⟨x,rfl⟩))
 
-private theorem literal_bound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+/-- G-dv-arity confines each spelling to its declared result sort. -/
+theorem literal_bound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) (s l : String)
     (hs : RhsEntail.declared k s = true) (e : Valuation M) (u : M) :
     (sym (.dv l) ⬝ named s).interpret I e u → (inhOf (named s)).interpret I e u := by
