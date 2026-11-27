@@ -5011,6 +5011,10 @@ fn normalize_injection_equality(
 /// cover it. An effect is the error at once: left unevaluated, later steps would run before it,
 /// and a constraint must never hold one. (An operand that `#if`, `andThenBool` or `orElseBool`
 /// discards is never simplified, so neither applies to it; `crate::deferred`.)
+///
+/// An argument of a sort that carries no hook the hook reads it by (`ArgumentSortUnhooked`) is
+/// deferred as `NotImplemented` is: the hook's description states nothing there, neither a
+/// value nor the application's definedness, so its `\ceil` at a partial symbol is unknown.
 fn defers_uncomputed(
     definition: &BackendDefinition,
     symbol: &Symbol,
@@ -5020,22 +5024,31 @@ fn defers_uncomputed(
     !definition.is_impure(&symbol.name)
         && !hook.starts_with("IO.")
         && (symbol.attributes.is_total_function()
-            || matches!(reason, UnsupportedHookReason::NotImplemented))
+            || matches!(
+                reason,
+                UnsupportedHookReason::NotImplemented
+                    | UnsupportedHookReason::ArgumentSortUnhooked { .. }
+            ))
 }
 
 /// Why a hooked application on constructor-like arguments that neither its evaluator (whose
 /// `outcome` is `None` for `NotApplicable`) nor an equation reduced has a value this backend
-/// does not compute: no evaluator and no equations (`NotImplemented`), arguments the evaluator
+/// does not compute: no evaluator and no equations (`NotImplemented`), an argument of a sort
+/// without the hook's kind and no equations (`ArgumentSortUnhooked`), arguments the evaluator
 /// does not support (`ArgumentOutOfRange`), an evaluator that did not reduce constructor-like
 /// arguments, or a result above a size bound (`ResultTooLarge`). `None` when the definition
-/// leaves the value open (`Unspecified`) or the symbol's equations define it (a hook without an
-/// evaluator but with equations is an ordinary function).
+/// leaves the value open (`Unspecified`) or the symbol's equations define it (a hook whose
+/// description states nothing at these arguments, but with equations, is an ordinary function
+/// there).
 fn uncomputed_reason(
     outcome: Option<UnsupportedHookReason>,
     has_equations: bool,
 ) -> Option<UnsupportedHookReason> {
     match outcome {
-        Some(UnsupportedHookReason::NotImplemented) if has_equations => None,
+        Some(
+            UnsupportedHookReason::NotImplemented
+            | UnsupportedHookReason::ArgumentSortUnhooked { .. },
+        ) if has_equations => None,
         Some(UnsupportedHookReason::Unspecified { .. }) => None,
         Some(reason) => Some(reason),
         None => Some(UnsupportedHookReason::ArgumentOutOfRange {

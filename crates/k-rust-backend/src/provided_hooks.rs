@@ -240,10 +240,15 @@ impl Drop for Evaluation<'_> {
 /// Recorded, so: a value and a `\bottom`, the provider's or the entry's declared mismatch
 /// outcome; a failure or a stop of the evaluation; an unspecified result defined at a partial
 /// symbol, a definedness learned from the provider; and every other unsupported result, which a
-/// reader may take as defined (`ResultTooLarge`) or which the table does not give today.
+/// reader may take as defined (`ResultTooLarge`) or which the table does not give today. An
+/// argument of an unhooked sort (`ArgumentSortUnhooked`) is refused from the declarations before
+/// any provider is consulted, so it reads nothing of one and is not recorded.
 pub(crate) fn records(result: &HookResult<BuiltinResult>, total: bool) -> bool {
     match result {
-        Ok(BuiltinResult::NotApplicable) => false,
+        Ok(
+            BuiltinResult::NotApplicable
+            | BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentSortUnhooked { .. }),
+        ) => false,
         Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { defined, .. })) => {
             *defined != total
         }

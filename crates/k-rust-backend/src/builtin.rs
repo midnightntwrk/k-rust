@@ -185,6 +185,20 @@ pub enum UnsupportedHookReason {
     /// would is this unsupported-hook error, naming the hook
     /// (`simplify::refuse_uncomputed_applications`). An effect's application is the error at once.
     NotImplemented,
+    /// An argument the hook reads as a builtin value is of a sort that carries no hook giving it
+    /// the builtin's kind, though the sort's name is the builtin's (an unhooked `SortInt`,
+    /// `SortString`, `SortBytes`, ...; `misread_by_name`). A hook's description states its value
+    /// only at arguments of the sorts its hook names (kk:t405-hook-attribute [ruling.kore] (2)),
+    /// so at this argument the value is not of the hook's domain, and the description states
+    /// nothing: neither a value nor the application's definedness. It is deferred as
+    /// [`NotImplemented`](Self::NotImplemented) is: term simplification leaves an application of
+    /// a pure hook unevaluated, its `\ceil` taken to hold only at a `total` symbol, and the
+    /// symbol's equations still give it the value they state; a run refuses a step whose outcome
+    /// depends on it; an effect's application is the error at once. `sort` is the argument's sort,
+    /// as KORE text.
+    ArgumentSortUnhooked {
+        sort: String,
+    },
     ArgumentOutOfRange {
         detail: String,
     },
@@ -258,6 +272,12 @@ impl fmt::Display for UnsupportedHookReason {
         match self {
             Self::NotImplemented => formatter.write_str(
                 "no evaluator in this backend, and no equation of the definition applies",
+            ),
+            Self::ArgumentSortUnhooked { sort } => write!(
+                formatter,
+                "an argument is of the sort {sort}, which carries no hook the hook reads it by, so \
+                 the argument is not of the hook's domain and its description states no value \
+                 there"
             ),
             Self::ArgumentOutOfRange { detail } | Self::ResultTooLarge { detail } => {
                 formatter.write_str(detail)
@@ -340,7 +360,8 @@ pub(crate) fn evaluate_in_definition(
 ///   (`builtin_value_operands`) whose sort's name makes the readers take it for a builtin's
 ///   value while the facts give the sort another kind (`misread_by_name`): an unhooked
 ///   `SortInt`, `SortBool`, `SortString`, `SortFloat` or `SortMInt{Sort8{}}` is a sort with no
-///   hook whose texts are its own values, which no reader takes for the builtin's;
+///   hook whose texts are its own values, which no reader takes for the builtin's; the outcome is
+///   [`UnsupportedHookReason::ArgumentSortUnhooked`], naming the sort;
 /// - runs the hook's evaluator with the declared result sort and the facts;
 /// - keeps a value only if every domain value the hook built has the kind the facts give its
 ///   sort (a builtin hook declared at a sort whose hook gives its values another kind gives no
@@ -1333,13 +1354,21 @@ fn evaluate_composed(
     // (`true`, `07` and `7`, `01p8` and `1p8`) are its own, and a reader would take them for
     // values they are not, so that `07 ==Int 7` would hold of two terms the definition keeps
     // apart. A hook's description states its value only at arguments of the sorts it names
-    // (kk:t405-hook-attribute [ruling.kore] (2)), so the application is not evaluated. This one
-    // check stands for every reader and every namespace (`builtin_value_operands` says which
-    // arguments each hook reads as builtin values).
+    // (kk:t405-hook-attribute [ruling.kore] (2)), so at such an argument it states nothing: the
+    // application is not evaluated, and its outcome says why (`ArgumentSortUnhooked`, naming the
+    // sort), so that it is deferred as an application without a description is, and not read as
+    // arguments an evaluator failed to reduce. No symbolic identity of the hook applies either.
+    // This one check stands for every reader and every namespace (`builtin_value_operands` says
+    // which arguments each hook reads as builtin values).
     if let Some(facts) = facts
-        && builtin_value_operands(hook, arguments).any(|argument| misread_by_name(argument, facts))
+        && let Some(argument) =
+            builtin_value_operands(hook, arguments).find(|argument| misread_by_name(argument, facts))
     {
-        return evaluation.exit(Ok(BuiltinResult::NotApplicable));
+        return evaluation.exit(Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::ArgumentSortUnhooked {
+                sort: crate::externalize::sort(&argument_sort(argument)).to_string(),
+            },
+        )));
     }
     // With a definition's declarations, every domain value the hook builds is recorded with the
     // kind it is built with, for the checks below.
