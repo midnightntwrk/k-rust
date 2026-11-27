@@ -1472,7 +1472,8 @@ fn a_result_resting_on_readings_labels_each_reading() {
 
 /// A reading is decided where the registry krust is built with decides its parameter and gives
 /// it there (t440's default `hookless-token-literal = distinct-elements`); another reading of a
-/// decided parameter, a reading at a pending row, and an unknown name are not. Only the undecided
+/// decided parameter, a reading at a pending row, and an unknown name are not. A pick a policy row
+/// takes is decided too, since the policy fixes one answer per case. Only the undecided
 /// ones give a reason a result may end otherwise, and only the decided ones are listed as such.
 #[test]
 fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
@@ -1495,12 +1496,24 @@ fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
         assert!(!super::decided_reading(undecided), "{undecided:?}");
     }
     assert_eq!(super::undecided_readings(&[]), None);
-    assert_eq!(super::undecided_readings(&[decided.clone()]), None);
     assert_eq!(
-        super::decided_readings(&[decided.clone()]),
+        super::undecided_readings(std::slice::from_ref(&decided)),
+        None
+    );
+    assert_eq!(
+        super::decided_readings(std::slice::from_ref(&decided)),
         ["hookless-token-literal = distinct-elements"]
     );
-    let readings = [decided, other, pending];
+    // A policy fixes one answer per case: each pick it takes is decided, and listed as one.
+    let policy =
+        k_rust::k_rust_backend::open_point::Parameter::named("rule-owise-beside-priority").unwrap();
+    assert!(matches!(
+        policy.choice,
+        k_rust::k_rust_backend::open_point::Choice::Policy { .. }
+    ));
+    let pick = reading(policy.name, "priority-owise");
+    assert!(super::decided_reading(&pick));
+    let readings = [decided, pick, other, pending];
     let reason = super::undecided_readings(&readings).unwrap();
     assert!(
         reason
@@ -1509,7 +1522,10 @@ fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
     );
     assert_eq!(
         super::decided_readings(&readings),
-        ["hookless-token-literal = distinct-elements"]
+        [
+            "hookless-token-literal = distinct-elements",
+            "rule-owise-beside-priority = priority-owise"
+        ]
     );
 }
 
