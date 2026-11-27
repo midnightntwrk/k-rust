@@ -1243,14 +1243,12 @@ module KORE-NATIVE
                   | owiseBeside()         [function, total, symbol(owiseBeside)]
                   | freeSetVariable()     [function, total, symbol(freeSetVariable)]
                   | ctorAlone()           [function, total, symbol(ctorAlone)]
-                  | functionalAlone()     [function, total, symbol(functionalAlone)]
   rule ticketUnstated()     => "KK-WAVE0-L3-UNSTATED"
   rule priorityNotNumeral() => "kk:t409-priority-not-numeral"
   rule twoPriorities()      => "kk:t410-two-priority-attributes"
   rule owiseBeside()        => "kk:t424-rewrite-owise-beside-another-priority"
   rule freeSetVariable()    => "kk:t411-rewrite-free-set-variable"
   rule ctorAlone()          => "kk:t396-ctor-attribute-alone"
-  rule functionalAlone()    => "kk:t397-functional-attribute-alone"
 
   // ---------------------------------------------------------------- attributes by name
   //
@@ -1826,7 +1824,9 @@ module KORE-NATIVE
   // functional{}() with no written one-value sentence has its one value. The choice is the rule
   // [t397-functional-attribute-meaning] of oneValueWhy (above): where neither a written sentence nor
   // injectiveOneValue gives the one value and the symbol carries functional{}(), it answers noWhy
-  // (kore.k answered openAt(SetItem(functionalAlone())) there before KDEFAULTS). The alternative
+  // (kore.k answered openAt of t397 there before KDEFAULTS, through a ticket function, functionalAlone,
+  // that KDEFAULTS removed with its last use; so did uncoveredBy, now [t397-functional-uncovered],
+  // section 7). The alternative
   // stated-laws-only (mutation t397-stated-laws-only-taken: that rule answers
   // why(unsupported(ticketUnstated()))) states nothing, so the symbol's one value is unstated, as at
   // a symbol carrying no such attribute (oneValueWhy's third rule).
@@ -1864,7 +1864,7 @@ module KORE-NATIVE
   // and took the worse of its Why and the rest's. The Whys folded here are only oneWayWhy's (noWhy,
   // why(openAt(SetItem(ctorAlone()))), why(unsupported(ticketUnstated())), ranks 0, 1, 3) or only
   // oneValueWhy's (noWhy, why(unsupported(ticketUnstated())), ranks 0, 3; its openAt of
-  // functionalAlone(), rank 1, went with KDEFAULTS's t397 default). worse is commutative on every Why since KK-EQ-SILENT, and on these, where every
+  // t397, rank 1, went with KDEFAULTS's t397 default). worse is commutative on every Why since KK-EQ-SILENT, and on these, where every
   // rank holds one Why, it is the maximum by rank, associative and idempotent, with noWhy its unit
   // (it was so on these before too, when it kept its first argument on a tie of rank). So the old
   // folds gave one answer whatever element was chosen first, the maximum over the set of symbols;
@@ -3007,12 +3007,18 @@ module KORE-NATIVE
   //     (kk:t14-total-no-equation). The value is the unnamed application itself (unnamedValue),
   //     which the run carries; a match that reads which element it is answers silentAnswer
   //     (section 4);
-  //   - f carries functional{}() and no fact is written: whether the attribute states one,
-  //     t13's point or t14's, is kk:t397-functional-attribute-alone's point first;
+  //   - f carries functional{}() and oneValueWhy gives no one-value fact: the attribute adds nothing
+  //     more here, and the tests below decide (rule [t397-functional-uncovered]). Under
+  //     kk:t397-functional-attribute-alone's default functional-axiom, which kore.k computes
+  //     (section 3, "the decided defaults"), oneValueWhy gives the fact wherever f carries the
+  //     attribute, so the second test holds first and this rule is not reached; under the
+  //     alternative stated-laws-only (mutation t397-stated-laws-only-taken) the attribute states
+  //     nothing, and f is read as if it did not carry it. (Before KDEFAULTS this answered
+  //     openAt of t397.);
   //   - f carries total{}() and no fact is written: no entry rules it (KK-EQ-TOTAL-ATTR);
   //   - otherwise f(Vs) denotes at most one element (function{}()), and whether none or which is
   //     kk:t13-fn-no-equation's open point.
-  // The two open points here are named silences, not forked: the run's answer gives them as
+  // The open point here is a named silence, not forked: the run's answer gives it as
   // unsupported("KK-EQ-OPEN-SET-PARTIAL") (partialAnswer), a lower bound only.
   syntax EvRes ::= uncovered(Ctx, KoreSymbolId, KorePatterns) [function, total, symbol(uncovered)]
   rule uncovered(Cx, F:KoreSymbolId, Vs:KorePatterns)
@@ -3022,7 +3028,8 @@ module KORE-NATIVE
   syntax EvRes ::= uncoveredBy(KoreSymbolId, KorePatterns, Bool, Bool, Bool, Bool) [function, total, symbol(uncoveredBy)]
   rule uncoveredBy(_, _, true, _, _, _) => evStop(unsupported(ticketOffForm()))
   rule uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, true, _, _) => unnamedValue(F, Vs)
-  rule uncoveredBy(_, _, false, false, true, _) => evStop(openAt(SetItem(functionalAlone())))
+  rule [t397-functional-uncovered]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, true, T:Bool)
+    => uncoveredBy(F, Vs, false, false, false, T)
   rule uncoveredBy(_, _, false, false, false, true) => evStop(unsupported(ticketTotalAttr()))
   rule uncoveredBy(_, _, false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))
 
