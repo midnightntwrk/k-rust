@@ -1974,12 +1974,16 @@ note = "narrows the pattern to a nonzero second argument"
         );
         assert!(!ok);
         assert_eq!(document["job"]["status"], "not-admitted");
-        assert_eq!(document["job"]["reason"], "inconsistent-mutant");
+        // `consistency-open`, not `inconsistent-mutant`: `pos` widened to `I >=Int -5` and `neg`'s
+        // `I <Int 0` both hold at -1 with the values 1 and -1, but k-rust's check neither refutes
+        // the conjunction of the two guards nor shows it to hold on every instance, so it
+        // reports the pair as `ConditionOpen`, not shown to differ (kink-native `consistency`,
+        // `a_widened_guard_whose_overlap_the_check_leaves_open_is_not_shown_to_differ`).
+        assert_eq!(document["job"]["reason"], "consistency-open");
+        let pairs = document["job"]["inconsistent_pairs"].as_array().unwrap();
+        assert!(!pairs.is_empty(), "{document:#}");
         assert!(
-            !document["job"]["inconsistent_pairs"]
-                .as_array()
-                .unwrap()
-                .is_empty(),
+            pairs.iter().all(|pair| pair["differs"] == false),
             "{document:#}"
         );
     }

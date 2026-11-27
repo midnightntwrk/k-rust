@@ -292,13 +292,22 @@ fn drop_owise(baseline: &Baseline, rule: &str) -> Patch {
     .unwrap()
 }
 
-/// The mutant is refused as inconsistent before any test runs, in both schedules alike, and its
-/// report names exactly the pair `first`/`second` (either order).
-fn assert_inconsistent(mutant: &MutantRun, first: &str, second: &str) {
+/// The mutant is refused for consistency before any test runs, in both schedules alike, as
+/// `failure` (`InconsistentMutant` when the pair is shown to differ, `ConsistencyOpen` when the
+/// check left it open), and its report names exactly the pair `first`/`second` (either order),
+/// with `differs` as the failure says.
+fn assert_inconsistent(mutant: &MutantRun, failure: MutantScopeFailure, first: &str, second: &str) {
     assert_eq!(mutant.report.status, MutantStatus::NotAdmitted);
-    assert_eq!(
-        mutant.plan.mutant_failure,
-        Some(MutantScopeFailure::InconsistentMutant)
+    assert_eq!(mutant.plan.mutant_failure, Some(failure));
+    let differs = failure == MutantScopeFailure::InconsistentMutant;
+    assert!(
+        mutant
+            .report
+            .inconsistent_pairs
+            .iter()
+            .all(|pair| pair.differs == differs),
+        "{:?}",
+        mutant.report.inconsistent_pairs
     );
     assert!(mutant.plan.tests.is_empty() && mutant.evidence.is_empty());
     assert!(mutant.report.killing_test_ids.is_empty());
@@ -317,11 +326,16 @@ fn assert_inconsistent(mutant: &MutantRun, first: &str, second: &str) {
     assert_eq!(pairs, [expected], "{:?}", mutant.report.inconsistent_pairs);
 }
 
-/// Re-pin R0c-fix-3: an inconsistent mutant is invalid, like one that does not compile.
+/// Re-pin R0c-fix-3: an inconsistent mutant is invalid, like one that does not compile; so is
+/// one whose pairs the check could not decide (`consistency-open`): neither has a verdict.
 #[test]
 fn an_inconsistent_mutant_is_invalid() {
     assert_eq!(
         MutantScopeFailure::InconsistentMutant.status(),
+        MutantStatus::NotAdmitted
+    );
+    assert_eq!(
+        MutantScopeFailure::ConsistencyOpen.status(),
         MutantStatus::NotAdmitted
     );
 }
@@ -525,10 +539,14 @@ mod kink_tier {
     /// values, so the mutant has no model and k-rust's verdict on it is its listing order (it takes
     /// `fpos`, listed first). At 0233618 the mutant `fpos` 0 -> -5 was killed by `go(-1)` (baseline
     /// `val(2)`, mutant `val(1)`) and the mirror mutant `fneg` 0 -> 5 survived `go(1)`. Both are now
-    /// refused as `inconsistent-mutant`, naming the pair: k-rust's critical-pair check, on the
-    /// claim-free mutant, does not refute the overlap of `I >=Int -5` and `I <Int 0` (or of
-    /// `I >=Int 0` and `I <Int 5`) and the two results differ. The baseline's guards are
-    /// complementary, so its pair is refuted, and the baseline runs.
+    /// refused, naming the pair: k-rust's critical-pair check, on the claim-free mutant, does not
+    /// refute the overlap of `I >=Int -5` and `I <Int 0` (or of `I >=Int 0` and `I <Int 5`). The
+    /// reason is `consistency-open`, not `inconsistent-mutant`: the results 1 and 2 differ and both
+    /// guards hold at -1 (or 1), but the check reads the conjunction of the `requires` only to
+    /// refute it or to show it holds on every instance, does neither, and so reports the pair as
+    /// `ConditionOpen`, not shown to differ (kink-native `consistency`,
+    /// `the_probe_head_makes_k_rust_check_every_pair`). The baseline's guards are complementary,
+    /// so its pair is refuted, and the baseline runs.
     #[test]
     #[ignore = "kink"]
     fn an_edit_that_makes_two_equations_overlap_refuses_the_mutant() {
@@ -564,7 +582,12 @@ mod kink_tier {
                     let [mutant] = run.mutants.as_slice() else {
                         panic!("one mutant")
                     };
-                    assert_inconsistent(mutant, "NOMATCH.fpos", "NOMATCH.fneg");
+                    assert_inconsistent(
+                        mutant,
+                        MutantScopeFailure::ConsistencyOpen,
+                        "NOMATCH.fpos",
+                        "NOMATCH.fneg",
+                    );
                     assert_eq!(
                         named(baseline, "NOMATCH", &mutant.report.claims.withdrawn),
                         [("f".to_owned(), "total".to_owned())]
@@ -576,8 +599,12 @@ mod kink_tier {
 
     /// Re-pin R0c-fix-3 deliverable 1, `drop-owise` (`r0c/owise.k`): without `owise`, `f(_) => 2`
     /// joins `f(0) => 1`'s priority group and both apply to 0 with different values, so the mutant is
-    /// refused; `g(_) => 1` beside `g(0) => 1` agrees with it on 0, so the pair joins and the mutant
-    /// runs (and survives: `g` has the same values).
+    /// refused as `inconsistent-mutant`: neither equation has a `requires`, so the join at `f(0)`
+    /// ends in 1 and 2 under no condition, which the check reports as shown to differ
+    /// (`DifferentResults`; kink-native `consistency`,
+    /// `a_dropped_owise_beside_another_value_is_shown_to_differ`); `g(_) => 1` beside `g(0) => 1`
+    /// agrees with it on 0, so the pair joins and the mutant runs (and survives: `g` has the same
+    /// values).
     #[test]
     #[ignore = "kink"]
     fn drop_owise_is_refused_only_where_the_owise_value_differs() {
@@ -594,7 +621,12 @@ mod kink_tier {
                     &drop_owise(baseline, "OWISE.fother"),
                 );
                 let run = run_campaign(&campaign, &differs, schedule).unwrap();
-                assert_inconsistent(&run.mutants[0], "OWISE.fzero", "OWISE.fother");
+                assert_inconsistent(
+                    &run.mutants[0],
+                    MutantScopeFailure::InconsistentMutant,
+                    "OWISE.fzero",
+                    "OWISE.fother",
+                );
 
                 let agrees = generation(
                     baseline,

@@ -230,13 +230,22 @@ fn named(baseline: &Baseline, module: &str, claims: &[Claim]) -> Vec<(String, St
     names
 }
 
-/// The mutant is refused as inconsistent before any test runs, in both schedules alike, and its
-/// report names exactly the pair `first`/`second` (either order).
-fn assert_inconsistent(mutant: &MutantRun, first: &str, second: &str) {
+/// The mutant is refused for consistency before any test runs, in both schedules alike, as
+/// `failure` (`InconsistentMutant` when the pair is shown to differ, `ConsistencyOpen` when the
+/// check left it open), and its report names exactly the pair `first`/`second` (either order),
+/// with `differs` as the failure says.
+fn assert_inconsistent(mutant: &MutantRun, failure: MutantScopeFailure, first: &str, second: &str) {
     assert_eq!(mutant.report.status, MutantStatus::NotAdmitted);
-    assert_eq!(
-        mutant.plan.mutant_failure,
-        Some(MutantScopeFailure::InconsistentMutant)
+    assert_eq!(mutant.plan.mutant_failure, Some(failure));
+    let differs = failure == MutantScopeFailure::InconsistentMutant;
+    assert!(
+        mutant
+            .report
+            .inconsistent_pairs
+            .iter()
+            .all(|pair| pair.differs == differs),
+        "{:?}",
+        mutant.report.inconsistent_pairs
     );
     assert!(mutant.plan.tests.is_empty() && mutant.evidence.is_empty());
     assert!(mutant.report.killing_test_ids.is_empty());
@@ -259,14 +268,29 @@ fn start() -> TestCase {
     test("start", support::app("Lblstart", vec![]))
 }
 
-/// `mutant` is refused as inconsistent for the self pair of one equation (a map pattern that
+/// `mutant` is refused for consistency for the self pair of one equation (a map pattern that
 /// matches one subject in several ways, with a result that reads the choice): `equation`, or a
 /// generated lambda's (`None`; it has no label or position, so it is named by its unique id).
+/// The reason is `consistency-open`: the check reports such a pair as `Unresolved(SeveralMatches)`
+/// because the result reads a variable whose value the matching chooses, and shows no two
+/// matchings of one subject that give different results, so the pair is not shown to differ
+/// (kink-native `consistency`, `the_probe_head_makes_k_rust_classify_self_pairs`). On the
+/// mutants here the matchings of `(1 |-> 10) (2 |-> 20)` do give 10 and 20, so they have no model;
+/// the check does not show it.
 fn assert_self_pair(mutant: &MutantRun, equation: Option<&str>) {
     assert_eq!(mutant.report.status, MutantStatus::NotAdmitted);
     assert_eq!(
         mutant.plan.mutant_failure,
-        Some(MutantScopeFailure::InconsistentMutant)
+        Some(MutantScopeFailure::ConsistencyOpen)
+    );
+    assert!(
+        mutant
+            .report
+            .inconsistent_pairs
+            .iter()
+            .all(|pair| !pair.differs),
+        "{:?}",
+        mutant.report.inconsistent_pairs
     );
     assert!(mutant.plan.tests.is_empty() && mutant.evidence.is_empty());
     assert!(mutant.report.killing_test_ids.is_empty());
@@ -426,7 +450,14 @@ mod kink_tier {
                         "{rule} {to} {schedule:?}"
                     );
                     if refused {
-                        assert_inconsistent(mutant, "CFGF.fpos", "CFGF.fneg");
+                        // `consistency-open`, as on `nomatch.k`: the same guards, and the check
+                        // neither refutes their conjunction nor shows it to hold everywhere.
+                        assert_inconsistent(
+                            mutant,
+                            MutantScopeFailure::ConsistencyOpen,
+                            "CFGF.fpos",
+                            "CFGF.fneg",
+                        );
                     } else {
                         assert_eq!(mutant.plan.mutant_failure, None, "{rule} {to} {schedule:?}");
                         assert!(mutant.report.inconsistent_pairs.is_empty());

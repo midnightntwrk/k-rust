@@ -2460,7 +2460,7 @@ fn a_set_names_its_forms_and_their_ids_are_kept_by_an_edit_elsewhere() {
 /// for `syntax Exp ::= Exp Exp [symbol(juxt)]` include their `initStdinCell` and
 /// `initStdoutCell`, which the compiled definition does not declare. They head no compiled
 /// equation, so kink-native's admission leaves them out of the checked heads instead of
-/// refusing the mutant (`not-admitted`, `inconsistent-mutant`).
+/// refusing the mutant (`not-admitted`, `inconsistent-mutant` or `consistency-open`).
 #[test]
 fn a_written_insertion_over_the_prelude_reaches_a_verdict() {
     let dir = calc_copy("grammar-insertion");
@@ -2488,6 +2488,7 @@ fn a_written_insertion_over_the_prelude_reaches_a_verdict() {
         "{juxt:#}"
     );
     assert_ne!(juxt["reason"], "inconsistent-mutant", "{juxt:#}");
+    assert_ne!(juxt["reason"], "consistency-open", "{juxt:#}");
 }
 
 /// PJ-34 (FX2): a written deletion of a production a rule still applies leaves the rule's term
