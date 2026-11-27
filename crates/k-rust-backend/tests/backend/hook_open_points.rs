@@ -20,6 +20,7 @@ use k_rust_backend::rewrite::{
 };
 use k_rust_backend::rule::Predicate;
 use k_rust_backend::simplify::SimplificationError;
+use k_rust_backend::smt::SmtError;
 use k_rust_backend::term::Term;
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -201,9 +202,11 @@ fn assert_refused(wrap: &str, application: &str, hook: &str) {
 }
 
 /// The run from `start` of `left => wrap(application)` splits on the application's definedness
-/// in both reading modes: a trivial leaf under `¬⌈instance⌉` and the successor under
+/// in both reading modes: the instances under `¬⌈instance⌉` and the successor under
 /// `⌈instance⌉`, the application kept unevaluated (`instance`: `application` as the step
-/// instantiates it).
+/// instantiates it). The run has no solver, so nothing shows that the undefined instances
+/// exist: their leaf ends `Indeterminate` for the missing solver, naming the rule, never a
+/// trivial leaf.
 fn assert_splits_on_definedness(
     left: &str,
     start: &str,
@@ -224,13 +227,6 @@ fn assert_splits_in(
     application: &str,
     mode: ReadingMode,
 ) {
-    let initial = Pattern {
-        term: internal_term(definition, start),
-        constraints: Vec::new(),
-    };
-    let applied = internal_term(definition, application);
-    // The opaque `\ceil` of an application whose operand is symbolic.
-    let obligation = Predicate::Ceil(applied.clone());
     let result = run(definition, start, mode);
     let [first, second] = result.leaves.as_slice() else {
         panic!(
@@ -238,20 +234,31 @@ fn assert_splits_in(
             result.leaves
         );
     };
-    let (trivial, guarded) = if matches!(first.halt_reason, HaltReason::Trivial { .. }) {
+    let undecided_part = |halt: &HaltReason| {
+        matches!(
+            halt,
+            HaltReason::Indeterminate(IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            }) if rule_id == "go"
+        )
+    };
+    let (undefined, guarded) = if undecided_part(&first.halt_reason) {
         (first, second)
     } else {
         (second, first)
     };
     assert!(
-        matches!(&trivial.halt_reason, HaltReason::Trivial { depth: 1, rule_id: Some(rule), .. } if rule == "go"),
-        "{application}: {trivial:#?}"
+        undecided_part(&undefined.halt_reason),
+        "{application}: {undefined:#?}"
     );
-    assert_eq!(trivial.pattern.term, initial.term, "{application}");
-    assert_eq!(
-        trivial.pattern.constraints,
-        vec![Predicate::Not(Arc::new(obligation.clone()))],
-        "{application}: {trivial:#?}"
+    assert!(
+        !result
+            .leaves
+            .iter()
+            .any(|leaf| matches!(leaf.halt_reason, HaltReason::Trivial { .. })),
+        "{application}: {:#?}",
+        result.leaves
     );
     assert!(
         matches!(guarded.halt_reason, HaltReason::Stuck),
