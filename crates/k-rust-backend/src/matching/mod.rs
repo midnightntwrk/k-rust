@@ -1379,9 +1379,11 @@ fn match_terms_reporting_instance(
 
 /// Add to `open` the variables of `pattern`, compared as one instance, that another instance of
 /// it may bind otherwise: every variable of it except one conjoined with a variable-free term
-/// (`\and(t, X)`, as `minimize_term_construction` shares a constant of a rule). Every instance
-/// that matches binds such an `X` to `t`'s value: an instance binding it to another value gives
-/// the conjunction no value, and the pattern then none either, so it matches no subject.
+/// that denotes at most one value (`\and(t, X)`, as `minimize_term_construction` shares a
+/// constant of a rule; [`missing_one_value`]). Every instance that matches binds such an `X` to
+/// `t`'s value: an instance binding it to another value gives the conjunction no value, and the
+/// pattern then none either, so it matches no subject. A `t` that may denote several values
+/// leaves `X` open, as each of them is a binding.
 fn collect_open_instance_variables(pattern: &Term, open: &mut BTreeSet<Variable>) {
     if pattern.attributes().variables.is_empty() {
         return;
@@ -1394,6 +1396,7 @@ fn collect_open_instance_variables(pattern: &Term, open: &mut BTreeSet<Variable>
             let pinned = |conjunct: &Term, other: &Term| {
                 matches!(conjunct.kind(), TermKind::Variable(_))
                     && other.attributes().variables.is_empty()
+                    && missing_one_value(other).is_none()
             };
             if !pinned(left, right) && !pinned(right, left) {
                 collect_open_instance_variables(left, open);
