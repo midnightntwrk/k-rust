@@ -160,13 +160,19 @@ mutual
     termination_by structural p => p
 end
 
+/-- Project a subject already known to have sort `b`, using the pattern's source
+sort and the subject's origin. This path performs no recursive sort or signature check. -/
+def projectSorted (c : Semantics) (es : List Row) (a b : Srt) (v : GroundTerm) : Option GroundTerm :=
+  if es.isEmpty then
+    if c.lies a b v then some (strip a b v) else none
+  else present c es (origin es b v) a
+
 /-- The candidate must be sorted and must re-embed to the subject. -/
 def project (c : Semantics) (es : List Row) (a b : Srt) (v : GroundTerm) : Option GroundTerm := do
   if !(c.le a b) || sortOf c es v != some b then none
-  else if es.isEmpty then
-    if c.lies a b v then some (strip a b v) else none
+  else if es.isEmpty then projectSorted c es a b v
   else
-    let u ← present c es (origin es b v) a
+    let u ← projectSorted c es a b v
     if sortOf c es u = some a ∧ embed? c es a b u = some v then some u else none
 
 def Trans (c : Semantics) := ∀ a b d, (a,b) ∈ c.subsorts → (b,d) ∈ c.subsorts → (a,d) ∈ c.subsorts
@@ -439,7 +445,7 @@ theorem embed_nil_injNormal {a b x} (hne : a ≠ b) (hl : c.le a b = true) :
 
 theorem project_nil {a b v} (hv : c.sortOf v = some b) (hl : c.le a b = true) :
     project c [] a b v = (if c.lies a b v then some (strip a b v) else none) := by
-  simp [project, hl, sortOf_nil, hv]
+  simp [project, projectSorted, hl, sortOf_nil, hv]
 
 /-- The empty-table fast path implements the same presentation on admitted
 semantics. This identifies the two implementations at their computed result. -/
@@ -540,7 +546,7 @@ theorem project_iff (H : Admitted c es) (T : Trans c) {a b v u} (hl : c.le a b =
         simp [strip, injNormal, eq, strict H hda]
       | _ => simp [strip, injNormal, eq]
   have hn : es.isEmpty = false := List.isEmpty_eq_false_iff.mpr empty
-  simp only [project, hn, hl, hv, bne_self_eq_false, Bool.not_true, Bool.or_self, Bool.false_eq_true,
+  simp only [project, projectSorted, hn, hl, hv, bne_self_eq_false, Bool.not_true, Bool.or_self, Bool.false_eq_true,
     ite_false, Option.bind_eq_bind, Option.bind_eq_some_iff]
   constructor
   · rintro ⟨x, _, hx⟩
@@ -553,6 +559,24 @@ theorem project_iff (H : Admitted c es) (T : Trans c) {a b v u} (hl : c.le a b =
     have hp := (decompose H T hu).2.2
     simp only [embed, hw, Option.getD_some, ho, hp, Option.some.injEq, exists_eq_left', hu, and_self,
       ite_true]
+
+/-- The hot path gives exactly the checked inverse on a sorted subject. -/
+theorem projectSorted_eq (H : Admitted c es) (tr : Trans c) {a b v}
+    (ab : c.le a b = true) (hv : sortOf c es v = some b) :
+    projectSorted c es a b v = project c es a b v := by
+  by_cases empty : es = []
+  · subst es
+    exact (project_nil (by simpa only [sortOf_nil] using hv) ab).symm
+  have hn := List.isEmpty_eq_false_iff.mpr empty
+  rw [projectSorted, if_neg (by simp [hn])]
+  obtain ⟨base, _, rebuild⟩ := decompose H tr hv
+  by_cases ha : c.le (origin es b v).1 a = true
+  · obtain ⟨u, hu, hs, ho⟩ := present_total H base ha
+    rw [hu, eq_comm, project_iff H tr ab hv]
+    exact ⟨hs, by simp only [embed, embed?_present H tr hs ab, ho, rebuild, Option.getD_some]⟩
+  · have ne : (origin es b v).1 ≠ a := fun h => ha (h ▸ OvlLaws.le_refl _)
+    have no : present c es (origin es b v) a = none := by simp [present, ne, ha]
+    simp [project, projectSorted, hn, ab, hv, no]
 
 theorem value_laws (H : Admitted c es) (T : Trans c) : GraphLaw c es ∧ Triangle c es := by
   refine ⟨fun hl hv => project_iff H T hl hv, ?_⟩
