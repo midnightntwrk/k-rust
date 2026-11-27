@@ -154,6 +154,21 @@ def intArgs3 (vs : List GroundTerm) (f : Int → Int → Int → Option GroundTe
 their own inverses, so throughout this domain the value is `a ^ b.natAbs`. -/
 abbrev hasIntegerPower (a b : Int) : Prop := 0 ≤ b ∨ a = 1 ∨ a = -1
 
+/-- Value on `hasIntegerPower`. Only parity is needed for a negative exponent of a unit,
+including when its magnitude exceeds the runtime limit for `Nat.pow`. -/
+def integerPowerVal (a b : Int) : Int :=
+  a ^ (if b < 0 then b.natAbs % 2 else b.natAbs)
+
+theorem integerPowerVal_eq {a b : Int} (h : hasIntegerPower a b) :
+    integerPowerVal a b = a ^ b.natAbs := by
+  unfold integerPowerVal
+  split
+  · rcases h with hb | rfl | rfl
+    · omega
+    · simp only [Int.one_pow]
+    · simpa only [Int.one_pow, Int.mul_one] using (Int.neg_pow (m := 1) (n := b.natAbs)).symm
+  · rfl
+
 /-- `bitRangeInt(x, idx, len)` at `idx ≥ 0` and `len ≥ 0`: the right side of its equation
 (domains.md 1438), `(x >>Int idx) modInt (1 <<Int len)`, with the shifts' values. -/
 def bitRangeVal (x i l : Int) : Int := (x.fdiv (2 ^ i.toNat)).emod (2 ^ l.toNat)
@@ -199,12 +214,12 @@ def intHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
      | _ => none),
    (intPowMod, fun vs => intArgs3 vs fun a b m =>
      if m = 0 ∨ ¬ hasIntegerPower a b then none
-     else some (int ((a ^ b.natAbs).tmod m))),
+     else some (int ((integerPowerVal a b).tmod m))),
    (intBitRange, fun vs => intArgs3 vs fun x i l => if i < 0 ∨ l < 0 then none else some (int (bitRangeVal x i l))),
    (intSignExtBitRange, fun vs =>
      intArgs3 vs fun x i l => if i < 0 ∨ l < 1 then none else some (int (signExtVal x i l))),
    (intPow, fun vs => int2 vs fun a b =>
-     if ¬ hasIntegerPower a b then none else some (int (a ^ b.natAbs)))]
+     if ¬ hasIntegerPower a b then none else some (int (integerPowerVal a b)))]
 
 def kHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
   [(kEq, fun vs => match vs with | [a, b] => some (bool (GroundTerm.cmp a b == .eq)) | _ => none),
