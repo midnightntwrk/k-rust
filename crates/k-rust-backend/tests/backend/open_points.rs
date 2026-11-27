@@ -46,8 +46,11 @@ fn row(
 /// the names of all its `[[reading]]` tables; at `Some(point)`, an entry of several points, the
 /// names of the `[[reading]]` tables whose `points` name `point`, so that a reading whose
 /// `points` list several points (as `rest` lists every one) is a reading of each, and the
-/// file's order of the tables means nothing. Every reading of an entry of several points carries
-/// `points`; one without it is a defect of the entry, not a reading of no point.
+/// file's order of the tables means nothing. A reading of an entry of several points without
+/// `points` answers points no registry row names yet (krs/semantics/kore/SCHEMA.md 2.4: a
+/// `points` name is a registered point), so it is a reading of none of the registered points. A
+/// mirrored reading left untagged by mistake still fails: the mirror's readings must equal this
+/// set ([`every_default_and_pick_is_a_reading_of_its_entry`]).
 fn readings_at<'a>(
     entry: &'a toml::Table,
     point: Option<&str>,
@@ -63,9 +66,10 @@ fn readings_at<'a>(
         .filter(|table| {
             let Some(point) = point else { return true };
             let name = string(table, "name");
-            table
-                .get("points")
-                .unwrap_or_else(|| panic!("{name:?}, a reading of several points, has points"))
+            let Some(points) = table.get("points") else {
+                return false;
+            };
+            points
                 .as_array()
                 .unwrap_or_else(|| panic!("{name:?}: points is an array"))
                 .iter()
@@ -262,22 +266,24 @@ points = ["abs-special"]
     );
 }
 
-/// A reading of an entry of several points without `points` is a defect of the entry, not a
-/// reading of no point.
+/// A reading of an entry of several points without `points` answers a point no registry row
+/// names yet, so it is a reading of no registered point; the tagged reading beside it, the
+/// contrast, is still the point's.
 #[test]
-#[should_panic(expected = "has points")]
-fn a_reading_of_several_points_without_points_is_refused() {
+fn a_reading_without_points_belongs_to_no_registered_point() {
     let entry: toml::Table = r#"
 [[reading]]
 name = "neg-flips"
 points = ["neg-special"]
 
 [[reading]]
-name = "rest"
+name = "signed-limits"
 "#
     .parse()
     .expect("the fixture is TOML");
-    readings_at(&entry, Some("neg-special"));
+    let at_point = readings_at(&entry, Some("neg-special"));
+    assert!(!at_point.contains("signed-limits"), "{at_point:?}");
+    assert_eq!(at_point, ["neg-flips"].into_iter().collect());
 }
 
 /// A parameter's name is a stable descriptive name, never a catalogue id: it does not contain
