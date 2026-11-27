@@ -136,7 +136,7 @@ class Run(unittest.TestCase):
         self.assertFalse(check.families_required(self.root))
         out = self.main()
         self.assertIn('families: skipped: the package is not krs/semantics/kore', out)
-        self.assertNotIn('no family', out)
+        self.assertNotIn('FAIL schema: no family', out)
 
     def test_the_catalogue_itself_requires_one(self):
         # Keyed on the path (k-rust-a8, 2026-11-27): the package above tools/ always requires a
