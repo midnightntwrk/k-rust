@@ -535,7 +535,7 @@ subject = "T[A / B] and T[M] (SUBSTITUTION.substOne, substMany; sort-parametric,
 found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G13; written by GGAP-13"
 ruling = "kk:t476-substitution-capture-aware"
 reason = "A declaration entry with no K text of its own. A text applying a SUBSTITUTION hook is refused by the encoder: SUBSTITUTION.substOne and substMany are outside its hook list (tools/korek.py, HOOKS), and the hooks are sort-parametric. The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k reading SUBSTITUTION and sort parameters (native/HOOK-PLAN.md section 7), until which every control here answers open in strict mode; then native controls, on a text declaring substitution.md's binder production at 70, at x[x |-> y y |-> z], ending in y, and at (lambda x . x)[y / x], ending in lambda x . x, under every reading (both resting on the entry's step (5)(b)); and at x[y / x], y under variable-last and x under variable-first. No control fixes the term a prevented capture gives."
+trigger = "Native kore.k reading SUBSTITUTION and sort parameters (native/HOOK-PLAN.md section 7), until which every control here answers open in strict mode; then native controls, on a text declaring substitution.md's binder production at 70, at x[x |-> y y |-> z], ending in y, and at (lambda x . x)[y / x], ending in lambda x . x, under every reading (both resting on the entry's steps (5)(a) and (5)(b), the second also on (5)(c)); and at x[y / x], y under variable-last and x under variable-first (resting on (5)(a) to (5)(c)). No control fixes the term a prevented capture gives."
 
 [[edge]]
 id = "k1b-x7-private-makerat"
