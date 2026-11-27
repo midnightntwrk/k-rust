@@ -45,6 +45,20 @@ def Gen.toK (c : Semantics) : Gen → KoreAML.Gen
   | .ctor k => .ctor (KCore.toK c k)
   | .inj a => .inj (c.sortName a)
 
+/-- Displacing a plain registry name preserves its nullary symbol head.
+A private name ends in Z, and every encoded instance ends in a closing brace. -/
+theorem registrySpelling_noInst {own : List String} {n : String} (hn : instDecode? n = none) :
+    instDecode? (registrySpelling own n) = none := by
+  unfold registrySpelling
+  split
+  · cases hd : instDecode? _ with
+    | none => rfl
+    | some p =>
+      obtain ⟨head, xs⟩ := p
+      have he := congrArg (fun s : String => s.toList.reverse.head?) (instDecode?_eq_some hd).2
+      simp [String.toList_append] at he
+  · exact hn
+
 /-- The definition holds `#KConfigValue` (its library is `kconfigModule`'s, `libOf`). -/
 def hasKconfig (c : Semantics) : Bool := c.lib.ctors.any (·.name == kconfigValue)
 

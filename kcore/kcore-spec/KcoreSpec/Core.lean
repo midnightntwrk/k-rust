@@ -328,10 +328,10 @@ def genSyms : List Sym := [topLabel, topFragLabel, counterLabel, noCounter]
 
 /-- The spelling of a registry identity in the extended signature.
 The text owns every name in `own`. A displaced library entry gets a private spelling longer than every own name.
-The initial Z distinguishes the fresh identifiers from canonical library sort and symbol names. -/
+The initial Z distinguishes the fresh identifiers from canonical names. The final Z excludes sort instances, which end in a brace. -/
 def registrySpelling (own : List String) (n : String) : String :=
   if own.contains n then
-    String.ofList (List.replicate ((own.map String.length).foldr max 0 + 1) 'Z') ++ n
+    String.ofList (List.replicate ((own.map String.length).foldr max 0 + 1) 'Z') ++ n ++ "Z"
   else n
 
 /-- Each registry entry and each text declaration have distinct names in the extended signature. -/
