@@ -82,6 +82,8 @@ private def conventions (locs : Array WrittenAt) (k : Kore.Definition) : List Oc
   (Spec.ctorApartAxioms k).map (generated "constructor-injection apartness" "ctorApartAxioms" "kk:t401-inj-ctor-distinct") ++
   (Spec.nextArityItems k).map (labelled "next arity") ++
   (Spec.domainAxioms k).map (fun (key, ax) => generated ("domain " ++ key) "domainAxioms" key ax) ++
+  ((Spec.emptyMapSizeItems k).map fun it =>
+    ⟨{ family := "empty map size", generator := "emptyMapSizeItems", declaration := some it.label }, it⟩) ++
   Spec.sortedStepItems.map (labelled "sorted step")
 
 /-- Every finite list in the selected theory, in emission order within each list. Equal patterns
