@@ -50,7 +50,7 @@ private def canonApp (k : Kore.Definition) (f a : P) : P :=
     match Spec.infinityValue? l with
     | some v =>
       if l != v.text && Spec.infinityValue? v.text == some v &&
-          RhsEntail.declared k s && (Spec.hookedSorts k "FLOAT.Float").contains (Spec.namedSort s)
+          RhsEntail.declared k s && (Spec.hookedSorts k "FLOAT.Float").any (fun t => decide (t = Spec.namedSort s))
       then literal s v.text else f ⬝ a
     | none => f ⬝ a
   | _, _ => f ⬝ a
@@ -64,8 +64,8 @@ private theorem canonApp_interp {k : Kore.Definition} {M : Type} [Inhabited M]
   split <;> try exact Iff.rfl
   split <;> try exact Iff.rfl
   rename_i h
-  simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at h
-  exact (same_denotation hI h.1.2 h.2 (by assumption) h.1.1.2 e m).symm
+  simp only [Bool.and_eq_true, beq_iff_eq] at h
+  exact (same_denotation hI h.1.2 (by simpa [List.any_eq_true] using h.2) (by assumption) h.1.1.2 e m).symm
 
 /-- Canonicalize infinity applications throughout a translated sentence, including under binders. -/
 def normalize (k : Kore.Definition) : P → P
