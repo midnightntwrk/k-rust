@@ -5,7 +5,6 @@ import { accessSync, constants, readFileSync, readdirSync, statSync } from "node
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import profile from "./kcore-readings.json";
 
 const root = resolve(import.meta.dir, "..");
 const defaults = {
@@ -39,8 +38,6 @@ function readings(value: unknown): string[] {
   return value;
 }
 
-// The saved output of 'kcore oracle --readings' describes this leg on a host where no
-// oracle can run. Once an oracle starts, its executable supplies the mode for that run.
 class Unavailable extends Error {}
 
 async function runOracle(kcore: string, args: string[], deadline: number) {
@@ -111,7 +108,10 @@ export async function respond(request: unknown, options = defaults) {
   if (!isObject(request) || request.protocol !== "kink-implementation/6") {
     throw new Error("expected kink-implementation/6");
   }
-  let mode = readings(profile.readings);
+  // /6 requires readings even for unavailable. Before KCore reports its mode, the
+  // only hypothesis we can name is the input convention: --pgm requests the
+  // value of the definition's top-cell initializer.
+  let mode = ["kk:t439-kompiled-start#initializer-value"];
   try {
     const id = caseOf(options.cases, request.inputs);
     const dir = join(options.cases, id);

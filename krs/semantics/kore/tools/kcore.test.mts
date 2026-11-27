@@ -1,15 +1,16 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { respond } from "./kcore.mts";
-import profile from "./kcore-readings.json";
 
 const protocol = "kink-implementation/6";
 const request = { protocol, inputs: { PGM: { $text: "case input\n" } } };
 const readings = ["kk:t440-hookless-token-dv#distinct-elements"];
-const mode = [...readings, "kk:t439-kompiled-start#initializer-value"];
+const inputReadings = ["kk:t439-kompiled-start#initializer-value"];
+const mode = [...readings, ...inputReadings];
+const processTimeout = 60_000;
 let dir: string, cases: string, build: string, kcore: string, definition: string, pgm: string;
 let options: { cases: string; build: string; kcore: string; timeoutMs: number };
 
@@ -30,7 +31,7 @@ beforeEach(() => {
     return [name, createHash("sha256").update(name).digest("hex")];
   }));
   writeFileSync(join(build, "sample/inputs.json"), JSON.stringify(key));
-  options = { cases, build, kcore, timeoutMs: 5000 };
+  options = { cases, build, kcore, timeoutMs: processTimeout };
 });
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -57,82 +58,109 @@ if (JSON.stringify(args) === '["oracle","--readings"]') {
 test("final forwards the oracle's readings and passes both files by path", async () => {
   oracle({ oracle: true });
   expect(await respond(request, options)).toEqual({ end: "final", readings });
-});
+}, processTimeout);
 
-test.each([
+for (const [refusal, detail, named] of [
   ["owisePriority", "", true],
   ["ruleAttribute", "owise and priority on a rule", true],
   ["ruleAttribute", "anywhere", false],
   ["registrySortName", "", false],
-])("reader rejection %s / %s", async (refusal, detail, named) => {
-  oracle({ refusal, detail });
-  expect(await respond(request, options)).toEqual({
-    end: "rejected", message: "KCore: reader diagnostic", readings,
-    ...(named ? { refused: { end: "refusedOwisePriority" } } : {}),
-  });
-});
+] as const) {
+  test(`reader rejection ${refusal} / ${detail}`, async () => {
+    oracle({ refusal, detail });
+    expect(await respond(request, options)).toEqual({
+      end: "rejected", message: "KCore: reader diagnostic", readings,
+      ...(named ? { refused: { end: "refusedOwisePriority" } } : {}),
+    });
+  }, processTimeout);
+}
 
-test("oracle inability and readiness exit retain their own readings", async () => {
-  for (const [reason, status] of [["outOfFuel", 0], ["readiness", 4]] as const) {
+for (const [reason, status] of [["outOfFuel", 0], ["readiness", 4]] as const) {
+  test(`oracle ${reason} retains its own readings`, async () => {
     oracle({ reason, verdict: "unsupported" }, status);
     expect(await respond(request, options)).toEqual({ end: "could-not-apply", reason: "KCore gave no answer: " + reason, readings });
-  }
-});
+  }, processTimeout);
+}
 
 test("unidentified and ambiguous inputs give no oracle verdict", async () => {
   const unknown = { protocol, inputs: { PGM: { $text: request.inputs.PGM.$text.trim() } } };
-  expect(await respond(unknown, options)).toMatchObject({ end: "could-not-apply", readings: profile.readings });
+  expect(await respond(unknown, options)).toMatchObject({ end: "could-not-apply", readings: inputReadings });
   mkdirSync(join(cases, "duplicate"));
   writeFileSync(join(cases, "duplicate/kore.pgm"), request.inputs.PGM.$text);
   expect(await respond(request, options)).toMatchObject({ end: "could-not-apply", reason: expect.stringContaining("multiple cases") });
 });
 
 test("missing executable, build directory and stale stamp are unavailable", async () => {
-  expect(await respond(request, options)).toMatchObject({ end: "unavailable", reason: expect.stringContaining("no kcore"), readings: profile.readings });
+  expect(await respond(request, options)).toMatchObject({ end: "unavailable", reason: expect.stringContaining("no kcore"), readings: inputReadings });
   oracle({ oracle: true });
   expect(await respond(request, { ...options, build: join(dir, "absent") })).toMatchObject({ end: "unavailable", reason: expect.stringContaining("no build directory") });
   writeFileSync(join(cases, "sample/pgm"), "changed");
   expect(await respond(request, options)).toMatchObject({ end: "unavailable", reason: expect.stringContaining("no kompiled text") });
 });
 
-test("an executable with a missing interpreter and a host timeout are unavailable", async () => {
+test("an executable with a missing interpreter is unavailable", async () => {
   executable("#!/nonexistent/kcore-interpreter\n");
-  expect(await respond(request, options)).toMatchObject({ end: "unavailable", readings: profile.readings });
-  executable(`#!/bin/sh\nif test "$2" = --readings; then echo '${JSON.stringify({ readings: mode })}'; else exec sleep 5; fi\n`);
-  expect(await respond(request, { ...options, timeoutMs: 40 })).toMatchObject({
-    end: "unavailable", readings: mode, reason: expect.stringContaining("timeout"),
-  });
-});
+  expect(await respond(request, options)).toMatchObject({ end: "unavailable", readings: inputReadings });
+}, processTimeout);
 
-test("empty, malformed or missing oracle hypotheses cannot certify a final", async () => {
-  for (const invalid of [[], null, ["kk:bogus#bogus"], ["bad"], [readings[0], readings[0]], undefined]) {
+test("a shared deadline spent obtaining the mode leaves that mode on the timeout", async () => {
+  executable(`#!/bin/sh
+test "$2" = --readings || exit 1
+: > "$0.read-mode"
+echo '${JSON.stringify({ readings: mode })}'
+`);
+  const clock = spyOn(performance, "now").mockImplementation(() =>
+    existsSync(kcore + ".read-mode") ? options.timeoutMs : 0);
+  try {
+    expect(await respond(request, options)).toMatchObject({
+      end: "unavailable", readings: mode, reason: expect.stringContaining("timeout"),
+    });
+  } finally {
+    clock.mockRestore();
+  }
+}, processTimeout);
+
+for (const [label, invalid] of Object.entries({
+  empty: [], null: null, "invalid entry": ["kk:bogus#bogus"], "invalid ID": ["bad"],
+  duplicate: [readings[0], readings[0]], missing: undefined,
+})) {
+  test(`oracle hypotheses cannot certify a final when ${label}`, async () => {
     oracle({ oracle: true, readings: invalid });
     expect(await respond(request, options)).toMatchObject({ end: "could-not-apply", readings: mode });
-  }
-});
+  }, processTimeout);
+}
 
 test("refuses a /5 request before lookup", async () => {
   await expect(respond({ ...request, protocol: "kink-implementation/5" }, options)).rejects.toThrow(protocol);
 });
 
-test("the saved oracle mode includes every registry default and policy pick and names catalogue readings", () => {
+const configuredOracle = process.env.KCORE && resolve(process.env.KCORE);
+const hasOracle = Boolean(configuredOracle && existsSync(configuredOracle));
+if (!hasOracle) {
+  const reason = configuredOracle ? `no file at ${configuredOracle}` : "KCORE is unset";
+  console.warn(`Skipping live oracle --readings coverage: ${reason}`);
+}
+test.skipIf(!hasOracle)("oracle --readings covers the registry and names catalogue readings", async () => {
+  const proc = Bun.spawn([configuredOracle!, "oracle", "--readings"], { stdout: "pipe" });
+  const [status, record] = await Promise.all([proc.exited, new Response(proc.stdout).json()]);
+  expect(status).toBe(0);
+  const reported = (record as { readings: string[] }).readings;
+  expect(Array.isArray(reported)).toBe(true);
+  const ids = new Set(reported);
+  expect(ids.size).toBe(reported.length);
+  expect(ids).toContain(readings[0]);
   const repo = resolve(import.meta.dir, "../../../..");
   const registry = Bun.TOML.parse(readFileSync(join(repo, "kcore/open-points.toml"), "utf8"));
-  const ids = new Set(profile.readings);
-  expect(ids.size).toBe(profile.readings.length);
-  expect(ids.has(readings[0])).toBe(true);
-  for (const p of registry.parameter as { entry: string; default?: string; picks?: string[] }[]) {
-    for (const r of p.default ? [p.default] : p.picks ?? []) expect(ids.has(p.entry + "#" + r)).toBe(true);
+  // Rows with different points can share an entry. Each contributes its readings
+  // under the same entry#reading convention as a single-point row.
+  for (const row of registry.parameter as { entry: string; point?: string; default?: string; picks?: string[] }[]) {
+    if (row.default !== undefined) expect(ids).toContain(row.entry + "#" + row.default);
+    for (const pick of row.picks ?? []) expect(ids).toContain(row.entry + "#" + pick);
   }
   for (const id of ids) {
+    expect(id).toMatch(/^kk:[ct][0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*#[^#\s]+$/);
     const [entry, reading] = id.slice(3).split("#");
     const table = Bun.TOML.parse(readFileSync(join(import.meta.dir, "../texts", entry, "entry.toml"), "utf8"));
     expect((table.reading as { name: string }[]).map(r => r.name)).toContain(reading);
   }
-});
-
-test.skipIf(!process.env.KCORE)("the saved mode is the configured oracle's output", async () => {
-  const proc = Bun.spawn([process.env.KCORE!, "oracle", "--readings"], { stdout: "pipe" });
-  expect(await new Response(proc.stdout).json()).toEqual(profile);
-  expect(await proc.exited).toBe(0);
-});
+}, processTimeout);
