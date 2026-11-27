@@ -23,6 +23,12 @@ root = "GammaD"
 [[lean_exe]]
 name = "kcore"
 root = "KcoreGen"
+needs = ["oracleRegistry"]
+
+[[input_file]]
+name = "oracleRegistry"
+path = "../open-points.toml"
+text = true
 
 [[lean_exe]]
 name = "tiecount"
