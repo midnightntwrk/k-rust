@@ -16,7 +16,8 @@ use napi_derive::napi;
 /// `answer` one of `finals`, `refused`, `unsupported`, `exhausted`; each final a KORE JSON v1
 /// document (a string); `reason` the entry's full id or the ticket as `{value, kast, text}` (the
 /// K `String` token kore.k's answer holds, as KAST JSON v4 and as K text); `readings` the full
-/// ids (`kk:<entry>#<reading>`) of the readings the run used, sorted, each once.
+/// ids (`kk:<entry>#<reading>`, or `kk:<entry>/<point>#<reading>` for a parameter with a point)
+/// of the readings the run used, sorted, each once.
 ///
 /// A run that gives no answer (a stop of the host, a defect of krust) throws, with the reason.
 #[napi]

@@ -989,17 +989,28 @@ pub fn census_clause(census: &LeafCensus) -> String {
         if total == 1 { "leaf" } else { "leaves" },
         census.deepest.unwrap_or_default()
     );
-    for (parameter, count) in &census.open_points {
-        clause.push_str(&format!(
-            "; {count} {} at a step depending on {parameter}, taking no reading of it",
-            if *count == 1 {
-                "leaf stopped"
-            } else {
-                "leaves stopped"
-            },
-        ));
-    }
+    clause.push_str(&open_point_clause(&census.open_points));
     clause
+}
+
+/// What a run's open-point leaves say, by the parameter each stopped at (`LeafCensus::open_points`,
+/// counted from each `Indeterminate` leaf's `SearchFailureOutput::OpenPoint` cause): `; 2 leaves
+/// stopped at a step depending on P, taking no reading of it` for each parameter, in name order,
+/// and nothing for a run without one.
+pub fn open_point_clause(open_points: &BTreeMap<String, usize>) -> String {
+    open_points
+        .iter()
+        .map(|(parameter, count)| {
+            format!(
+                "; {count} {} at a step depending on {parameter}, taking no reading of it",
+                if *count == 1 {
+                    "leaf stopped"
+                } else {
+                    "leaves stopped"
+                },
+            )
+        })
+        .collect()
 }
 
 /// What [`executed_cause`] reads of a mutant's run beyond the runner's evidence, when the session

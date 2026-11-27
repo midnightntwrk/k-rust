@@ -20,7 +20,7 @@ use kink_flow::{
 };
 use kink_native::{
     exclusion::{DefinitionExclusions, HookReference},
-    execution::SolverProfile,
+    execution::{READING_MODE, SolverProfile},
 };
 use serde_json::{Value, json};
 use std::{
@@ -1809,7 +1809,8 @@ fn execute_request(state: Pattern, max_depth: u64) -> ExecuteRequest {
         match_states: None,
         collect_committed: false,
         collect_windows: None,
-        reading_mode: k_rust::backend::ReadingModeArg::Strict,
+        // The mode kink's own runs read in, so the walk steps as they do.
+        reading_mode: READING_MODE,
         schema_version: BACKEND_SCHEMA_VERSION,
     }
 }
@@ -1884,7 +1885,7 @@ impl Stepper {
                     max_breadth: None,
                     max_results: Some(1),
                     max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
-                    reading_mode: k_rust::backend::ReadingModeArg::Strict,
+                    reading_mode: READING_MODE,
                     schema_version: BACKEND_SCHEMA_VERSION,
                 })
                 .unwrap();

@@ -3,6 +3,8 @@
 # KcoreSpec/Parse.lean, KcoreSpec/Kore/Read.lean; Pattern from kore-lean's KoreParser/AST.lean, which
 # KcoreSpec reads as Kore.Pattern). The rows indexed by an attribute stay with the catalogue's
 # encoder, in krs/semantics/kore/COVERAGE.toml.
+# 2026-11-27: the catalogue deleted tools/korek.py and its COVERAGE.toml. The rows below are frozen
+# evidence of what kk/kk.k (kk/PIN.toml) read through that encoder.
 #
 # status = "covered": kk.k (through the catalogue's encoder, krs/semantics/kore/tools/korek.py) reads
 #          it; `rules` names the kk.k rules that read it and `cases` the catalogue's cases that

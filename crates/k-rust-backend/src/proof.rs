@@ -1010,7 +1010,7 @@ fn search_claim(
 
         if let ProofStateKind::Remaining(undecided) = state.kind.clone() {
             let outcome = match undecided {
-                Some(UndecidedStep::Indeterminate(reason)) => {
+                Some(UndecidedStep::Indeterminate(reason) | UndecidedStep::Incomplete(reason)) => {
                     ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(reason))
                 }
                 Some(UndecidedStep::Simplification(error)) => {
@@ -1110,7 +1110,7 @@ fn search_claim(
                         if let Some(remainder) = remainder
                             && extend_frontier(
                                 &mut pending,
-                                std::iter::once(state.remaining(remainder)),
+                                std::iter::once(state.remaining(*remainder)),
                                 options.breadth_limit,
                                 horizon_depth,
                                 &mut unexplored.beyond_horizon,
@@ -2273,7 +2273,8 @@ enum ClaimApplication {
     /// the claim matched only under a condition on the subject.
     Applied {
         patterns: Vec<Pattern>,
-        remainder: Option<RemainderBranch>,
+        // Boxed: a remainder branch is far larger than the other variants.
+        remainder: Option<Box<RemainderBranch>>,
     },
     Indeterminate(ClaimIndeterminateReason),
 }
@@ -2648,7 +2649,7 @@ fn apply_claim(
     }
     Ok(ClaimApplication::Applied {
         patterns,
-        remainder,
+        remainder: remainder.map(Box::new),
     })
 }
 

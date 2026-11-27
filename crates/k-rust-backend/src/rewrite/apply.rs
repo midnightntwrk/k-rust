@@ -219,6 +219,7 @@ fn trivial_application(
         diagnostics: Vec::new(),
         remainder_simplifications: Vec::new(),
         contradicted_total,
+        binds_set_variable: crate::definedness::holds_set_variable(&rule.lhs),
     }
 }
 
@@ -234,6 +235,7 @@ pub(super) fn undefined_successor_application(
     contradicted_total: Option<Box<ContradictedTotal>>,
 ) -> TrivialApplication {
     let applicability = application.defined.undefined_after_all();
+    let binds_set_variable = application.applied.identity.binds_set_variable;
     TrivialApplication {
         rule_id: application.applied.unique_id,
         label: application.applied.label,
@@ -249,6 +251,7 @@ pub(super) fn undefined_successor_application(
         diagnostics: Vec::new(),
         remainder_simplifications: application.applied.remainder_simplifications,
         contradicted_total,
+        binds_set_variable,
     }
 }
 
@@ -278,6 +281,7 @@ fn carried_trivial_application(
         diagnostics: Vec::new(),
         remainder_simplifications: Vec::new(),
         contradicted_total: None,
+        binds_set_variable: crate::definedness::holds_set_variable(&rule.lhs),
     }
 }
 
@@ -404,6 +408,110 @@ pub(super) struct MapNotInKeysSplit {
     pub(super) map: Term,
 }
 
+/// The reading a step through a rewrite axiom whose left side holds a set variable takes of
+/// `rewrite-free-set-variable` (kk:t411-rewrite-free-set-variable): its default
+/// `model-condition`, under which a step is an instance of the rule at some valuation, set
+/// variables included.
+pub(super) fn model_condition() -> crate::open_point::ParameterReading {
+    crate::open_point::ParameterReading::of(
+        crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
+        crate::open_point::MODEL_CONDITION,
+    )
+}
+
+/// `lhs` with each occurrence of a set variable replaced by an element variable of its own, of
+/// the same sort, named apart from the variables of `lhs` and `subject`.
+///
+/// Whatever `lhs` matches at some valuation of its set variables, this pattern matches too: an
+/// instance of a set-variable occurrence at a set holding the subterm `t` there, read with the
+/// occurrence's own element variable at `t`, is an instance of it. So where it fails to match,
+/// the rule has no instance at the subject in any model.
+fn set_variables_as_elements(lhs: &Term, subject: &Term) -> Term {
+    let taken = lhs
+        .attributes()
+        .variables
+        .iter()
+        .chain(subject.attributes().variables.iter())
+        .map(|variable| variable.name.clone())
+        .collect::<BTreeSet<_>>();
+    let mut next = 0usize;
+    let mut fresh = |sort: crate::term::Sort| loop {
+        let name = crate::term::Name::from(format!("VarSetOccurrence{next}"));
+        next += 1;
+        if !taken.contains(&name) {
+            return Term::variable(Variable::new(name, sort));
+        }
+    };
+    fn walk(term: &Term, fresh: &mut impl FnMut(crate::term::Sort) -> Term) -> Term {
+        if let TermKind::Variable(variable) = term.kind() {
+            return if variable.kind == crate::term::VariableKind::Set {
+                fresh(term.sort())
+            } else {
+                term.clone()
+            };
+        }
+        if !crate::definedness::holds_set_variable(term) {
+            return term.clone();
+        }
+        term.try_map_children::<std::convert::Infallible>(|child| Ok(walk(child, fresh)))
+            .unwrap_or_else(|never| match never {})
+    }
+    walk(lhs, &mut fresh)
+}
+
+/// How an attempt of `rule` at `pattern` answers the registry row rewrite-free-set-variable
+/// (kk:t411-rewrite-free-set-variable, decided default `model-condition`), where `rule`'s left
+/// side holds a set variable; `None` for any other rule, and where the attempt goes on.
+///
+/// First, whether the rule may have an instance at the subject in some model: where its left
+/// side, each set-variable occurrence read as an element variable of its own
+/// ([`set_variables_as_elements`]), fails to match, it has none in any, and the attempt is
+/// refuted, taking no reading. Otherwise the step rests on the parameter: a run in default mode
+/// takes `model-condition` ([`model_condition`], recorded on the run's scope and path) and the
+/// attempt goes on, binding each set variable to one element, which gives the diagonal
+/// successors every model has; the step adds the successors other models have as an open
+/// alternative (`step::with_set_variable_alternative`), and an attempt that finds no diagonal
+/// instance names the point (`apply_rule_reporting`). Strict mode, or any route outside a run,
+/// stops the attempt there (`open(rewrite-free-set-variable)`).
+fn set_variable_answer(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+    pattern: &Pattern,
+) -> Option<RuleAttempt> {
+    if !crate::definedness::holds_set_variable(&rule.lhs) {
+        return None;
+    }
+    let renamed = rename_apart(
+        rule,
+        &pattern.term.attributes().variables,
+        &pattern.constraints,
+    );
+    let lhs = renamed
+        .as_ref()
+        .map_or(&rule.lhs, |(renamed, _)| &renamed.lhs);
+    let refuted = matches!(
+        crate::matching::match_terms_in_definition(
+            crate::matching::MatchMode::Rewrite,
+            definition,
+            &set_variables_as_elements(lhs, &pattern.term),
+            &pattern.term,
+        ),
+        MatchResult::Failed(_)
+    );
+    if refuted {
+        measure::bump(Counter::RewriteMatchFailures);
+        return Some(RuleAttempt::NotApplicable);
+    }
+    let point = crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE;
+    if crate::open_point::takes_readings(point, &[model_condition()]) {
+        return None;
+    }
+    Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
+        rule_id: rule.attributes.unique_id.clone(),
+        point,
+    }))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply_rule(
     definition: &BackendDefinition,
@@ -445,6 +553,9 @@ pub(super) fn apply_rule_reporting(
     ground_halt: bool,
     site: Option<&Cell<RefutationSite>>,
 ) -> Stoppable<RuleAttempt> {
+    if let Some(answer) = set_variable_answer(definition, rule, pattern) {
+        return Ok(answer);
+    }
     let mark = crate::open_point::stops();
     let attempt = apply_rule_with_match(
         definition,
@@ -489,7 +600,19 @@ pub(super) fn apply_rule_reporting(
             attempt @ RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint { .. }) => attempt,
             RuleAttempt::NotApplicable => {
                 crate::open_point::withdraw_stops(mark);
-                RuleAttempt::NotApplicable
+                // A rule whose left side holds a set variable reached this attempt only where
+                // its left side, each set-variable occurrence read as an element variable of
+                // its own, matches the subject, and the run took model-condition
+                // (`set_variable_answer`). The attempt binds each set variable to one element,
+                // the diagonal; finding no diagonal instance (`f(@X, @X)` at `f(c, d)`, or a
+                // `requires` that fails there) refutes nothing: under model-condition a model may
+                // still have a step there, witnessed by a larger set. The step names the point
+                // and gives no successors.
+                if crate::definedness::holds_set_variable(&rule.lhs) {
+                    open(crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE)
+                } else {
+                    RuleAttempt::NotApplicable
+                }
             }
             attempt => match crate::open_point::stopped_since(&mark) {
                 Some(point) => open(point),

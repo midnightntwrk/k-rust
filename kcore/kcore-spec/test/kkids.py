@@ -18,6 +18,16 @@ Kinds:
   reg-name       a parameter name repeats, or contains "kk:" or a t<digits> id
   reg-unlisted   a reading id KCore's Lean emits whose entry has no parameter
   reg-bare       a reason or note cites an entry by a bare t<digits>/c<digits>, not by kk:<dir>
+  reg-kind       kind and columns do not occur together, or kind is unknown
+  reg-depart-status    a departure lacks a decided default or policy with picks
+  reg-columns    columns is not an array of tables, or a column has an unknown field
+  reg-source     a column's source is missing, unknown or repeated
+  reg-outcome    a column has no nonempty string outcome
+  reg-unmeasured an unmeasured column carries a relation, mutant or evidence
+  reg-relation   a measured column lacks a recognized relation
+  reg-evidence   a measured column lacks an existing repo-relative evidence file (optionally :line)
+  reg-mutant     a departure lacks a mutant id, or a supplied id is not a nonempty string
+  reg-no-departure    no measured column departs from the decision
   no-point       kk:<dir>/<point>#<reading> names a point no registry row of that entry carries
   reg-point      rows of one entry without distinct points (an entry of several points has one row
                  per point, each with `point`, never two of one point; SCHEMA.md 2.4 "Several
@@ -32,6 +42,7 @@ import os
 import re
 import sys
 import tomllib
+from pathlib import Path
 
 catalogue, registry, emitted_path, expected_path, *scanned = sys.argv[1:]
 
@@ -97,6 +108,83 @@ def check_id(d, pt, r):
 
 findings = set()
 
+REPO = Path(__file__).resolve().parents[3]
+
+
+def nonempty(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def evidence_file(locator):
+    """Check a repo-relative file locator without opening the evidence."""
+    if not nonempty(locator):
+        return False
+    path, sep, line = locator.partition(":")
+    if sep and not re.fullmatch(r"[1-9][0-9]*", line):
+        return False
+    if Path(path).is_absolute():
+        return False
+    try:
+        target = (REPO / path).resolve(strict=True)
+        return target.is_relative_to(REPO) and target.is_file()
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def depart_findings(row, where):
+    """Yield the finding and location for each departure-schema violation."""
+    if "kind" not in row and "columns" not in row:
+        return
+    if row.get("kind") != "depart" or "columns" not in row:
+        yield "reg-kind", where
+        return
+    if "policy" in row:
+        picks = row.get("picks")
+        choice = ("default" not in row and nonempty(row["policy"])
+                  and isinstance(picks, list) and bool(picks) and all(map(nonempty, picks)))
+    else:
+        choice = nonempty(row.get("default")) and "picks" not in row
+    if row.get("status") != "decided" or not choice:
+        yield "reg-depart-status", where
+    columns = row["columns"]
+    if not isinstance(columns, list):
+        yield "reg-columns", where
+        return
+    seen = set()
+    departs = False
+    for index, column in enumerate(columns):
+        place = f"{where}.columns[{index}]"
+        if not isinstance(column, dict):
+            yield "reg-columns", place
+            continue
+        if column.keys() - {"source", "relation", "outcome", "mutant", "evidence"}:
+            yield "reg-columns", place
+        source = column.get("source")
+        if source not in ("text", "kompile", "haskell", "llvm", "krust") or source in seen:
+            yield "reg-source", place
+        else:
+            seen.add(source)
+        outcome = column.get("outcome")
+        if not nonempty(outcome):
+            yield "reg-outcome", place
+            continue
+        if outcome == "unmeasured":
+            if column.keys() & {"relation", "mutant", "evidence"}:
+                yield "reg-unmeasured", place
+            continue
+        relation = column.get("relation")
+        if relation not in ("agrees", "departs", "unsettled"):
+            yield "reg-relation", place
+        if not evidence_file(column.get("evidence")):
+            yield "reg-evidence", place
+        if relation == "departs":
+            departs = True
+        if ("mutant" in column or relation == "departs") and not nonempty(column.get("mutant")):
+            yield "reg-mutant", place
+    if not departs:
+        yield "reg-no-departure", where
+
+
 # The ids test/KkIds.lean prints.
 lean_readings = set()
 with open(emitted_path) as f:
@@ -133,13 +221,19 @@ for p in reg.get("parameter", []):
         findings.add(("reg-name", name, where))
     names.add(name)
     entry = p.get("entry", "")
+    for kind, place in depart_findings(p, where):
+        findings.add((kind, entry, place))
     d = entry[3:] if entry.startswith("kk:") else None
     if d is None or "#" in entry or d not in dirs:
         findings.add(("reg-entry", entry, where))
         continue
     param_entries.add(d)
     status = p.get("status")
-    picks = ([p["default"]] if "default" in p else []) + p.get("picks", [])
+    picks = [p["default"]] if "default" in p else []
+    if isinstance(p.get("picks", []), list):
+        picks.extend(p.get("picks", []))
+    else:
+        findings.add(("reg-default", entry, where))
     if status == "decided" and not ("default" in p or "policy" in p):
         findings.add(("reg-status", entry, where))
     if status == "undecided" and ("default" in p or "policy" in p):
