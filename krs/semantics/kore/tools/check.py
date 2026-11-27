@@ -10,6 +10,13 @@
                                          point, kk:<id>/<point>#<reading> per point a reading's
                                          `points` names at an entry of several (SCHEMA.md 2.4,
                                          "Reading ids"); writes nothing
+  check.py --mutant-name ID...           print `ID NAME` per reading id: the name of the mutant that
+                                         takes it (kk:<entry>#<reading> -> <tNNN>-<reading>-taken,
+                                         kk:<entry>/<point>#<reading> -> <tNNN>-<point>-<reading>-taken);
+                                         exit 1 for an id that is no reading id of the catalogue
+  check.py --readings-report             print, as JSON, the coverage of every reading id: its status
+                                         covered-by-default, covered-by-mutant(<names>) or
+                                         uncovered(<why>), and the mutant names off the rule above
 
 An entry is a directory with a hand-written entry.toml (SCHEMA.md) and tool-written evidence.
 This script writes neither. An entry fails for one of four causes, and for nothing else:
@@ -30,6 +37,15 @@ This script writes neither. An entry fails for one of four causes, and for nothi
            table and of no registry row of the entry; or a reading of its
            [ruling.kore.default_end] is not the default of a decided parameter. Checked after
            schema.
+
+Beside the four causes, every run reports the coverage of the readings, and fails for none of it
+(report only, until the ratchet is set): a reading id is covered-by-default where it is its point's
+[default] reading, native/READINGS.toml has its row, and a control of native/controls states an
+[[end]] block under it (its `readings` names the id, the block not refusing them together);
+covered-by-mutant where a mutant of native/MUTATIONS.toml names it (its id is the reading's mutant
+name, or its misunderstanding writes `<kk:entry or tNNN>'s reading <name> taken as the ruling` or
+`... is taken`) and native/kink.lock records that mutant killed, with its killer; uncovered
+otherwise, with why. A policy default's picks are no one reading's default. Only TOML is read.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -1135,6 +1151,222 @@ def mutation_ids(package):
         return {m.get('id') for m in tomllib.load(f).get('mutation', [])}
 
 
+# --- reading coverage (MUTCHECK) -----------------------------------------------------------------
+# Every reading id (reading_ids) is covered, and the coverage is checked from TOML alone: no KORE or
+# K text is read. The sources, relative to the package: native/READINGS.toml (the hypotheses kore.k
+# reads), native/controls/*/end.toml (the [[end]] blocks of a control and the hypotheses each names
+# in `readings`), native/MUTATIONS.toml (each mutant's id and misunderstanding) and native/kink.lock
+# (kink's verdict per mutant, [[run.mutation]] `status` and `killer`: the record MUTATIONS.toml's
+# header names for its kills; MUTATIONS.toml carries no killer field, and kink-flow admits none).
+NATIVE = 'native'
+# the `unsupported` of a control block whose hypotheses are refused together (native/README.md (b)):
+# it states no end under them, so it expects nothing of a reading
+READINGS_INADMISSIBLE = 'KK-READINGS-INADMISSIBLE'
+# how a mutant's misunderstanding claims a reading today: `<ref>'s reading <name>` then one of these,
+# <ref> the entry's kk: id (or kk:<entry>/<point> at an entry of several points) or its number
+CLAIM_ENDS = (' taken as the ruling', ' is taken')
+TAKEN = '-taken'
+COVERED_BY_DEFAULT = 'covered-by-default'
+
+
+def number_of(eid):
+    """The number prefix of a catalogue id: t143 of t143-float-special-operands."""
+    return eid.split('-', 1)[0]
+
+
+def mutant_name(eid, reading, point=None):
+    """The mutant name a reading id derives (a8, MUTCHECK): kk:<eid>#<reading> gives
+    <tNNN>-<reading>-taken, kk:<eid>/<point>#<reading> gives <tNNN>-<point>-<reading>-taken."""
+    num = number_of(eid)
+    return f'{num}-{reading}{TAKEN}' if point is None else f'{num}-{point}-{reading}{TAKEN}'
+
+
+def load_toml_or_none(path):
+    if not os.path.exists(path):
+        return None
+    with open(path, 'rb') as f:
+        return tomllib.load(f)
+
+
+def readings_rows(package):
+    """The ids of native/READINGS.toml's [[hypothesis]] rows."""
+    data = load_toml_or_none(os.path.join(package, NATIVE, 'READINGS.toml')) or {}
+    return {r.get('id') for r in data.get('hypothesis', []) if isinstance(r, dict)}
+
+
+def control_blocks(package):
+    """hypothesis id -> the controls with an [[end]] block stated under it: a block whose `readings`
+    names the id, other than one that refuses its hypotheses together (READINGS_INADMISSIBLE)."""
+    root = os.path.join(package, NATIVE, 'controls')
+    out = {}
+    if not os.path.isdir(root):
+        return out
+    for c in sorted(os.listdir(root)):
+        data = load_toml_or_none(os.path.join(root, c, 'end.toml')) or {}
+        for block in data.get('end', []):
+            if not isinstance(block, dict) or block.get('unsupported') == READINGS_INADMISSIBLE:
+                continue
+            names = block.get(READINGS)
+            if is_texts(names):
+                for h in names:
+                    out.setdefault(h, set()).add(c)
+    return out
+
+
+def native_mutations(package):
+    """native/MUTATIONS.toml's [[mutation]] rows, as (id, misunderstanding)."""
+    data = load_toml_or_none(os.path.join(package, NATIVE, 'MUTATIONS.toml')) or {}
+    return [(m.get('id'), m.get('misunderstanding') if is_text(m.get('misunderstanding')) else '')
+            for m in data.get('mutation', []) if isinstance(m, dict)]
+
+
+def killers(package):
+    """mutant id -> its killer, for each [[run.mutation]] of native/kink.lock that is killed and
+    names one."""
+    data = load_toml_or_none(os.path.join(package, NATIVE, 'kink.lock')) or {}
+    run = data.get('run') if isinstance(data.get('run'), dict) else {}
+    return {m.get('id'): m.get('killer') for m in run.get('mutation', [])
+            if isinstance(m, dict) and m.get('status') == 'killed' and is_text(m.get('killer'))}
+
+
+def default_reading(entry, point):
+    """The reading the entry's default names at `point` (None at an entry of one point), None where
+    its default there is a policy over picks (no one reading is the default) or it has none."""
+    for d in defaults_of(entry):
+        if d.get(POINT) == point and is_text(d.get('reading')):
+            return d['reading']
+    return None
+
+
+def policy_picks(entry, point):
+    """The picks of the entry's policy default at `point`, empty where it has none."""
+    for d in defaults_of(entry):
+        if d.get(POINT) == point and is_text(d.get('policy')) and is_texts(d.get('picks')):
+            return d['picks']
+    return []
+
+
+def claims_in(text, ref, reading):
+    """Whether a misunderstanding claims `reading` of `ref` in today's form (CLAIM_ENDS), with no
+    id character before ref (t10's is not inside t410's)."""
+    for end in CLAIM_ENDS:
+        phrase = f"{ref}'s reading {reading}{end}"
+        at = text.find(phrase)
+        while at >= 0:
+            if at == 0 or not (text[at - 1].isalnum() or text[at - 1] in '-:/'):
+                return True
+            at = text.find(phrase, at + 1)
+    return False
+
+
+def reading_coverage(package):
+    """The readings report: per reading id of every entry, its status (covered-by-default,
+    covered-by-mutant(<names>) or uncovered(<why>)), with the names that break the mechanical rule.
+    Report only: nothing here fails a run."""
+    rows = readings_rows(package)
+    blocks = control_blocks(package)
+    mutations = native_mutations(package)
+    killed = killers(package)
+    loaded = []
+    for d in entries_of(package):
+        entry, _ = load(d)
+        if entry is not None and is_text(entry.get('id')):
+            loaded.append(entry)
+    numbers = {}
+    for entry in loaded:
+        numbers.setdefault(number_of(entry['id']), []).append(entry['id'])
+    ids, claims, by_name = [], {}, {}
+    for entry in loaded:
+        eid = entry['id']
+        several = several_points(entry)
+        short = number_of(eid) if len(numbers[number_of(eid)]) == 1 else None
+        for hypothesis, point_name, reading in reading_ids(entry):
+            point = point_name.split('/', 1)[1] if several else None
+            refs = [f'kk:{point_name}'] + ([] if several or short is None else [short])
+            name = mutant_name(eid, reading, point)
+            by_name.setdefault(name, []).append(hypothesis)
+            named = []
+            for mid, text in mutations:
+                if mid == name or any(claims_in(text, ref, reading) for ref in refs):
+                    named.append(mid)
+                    claims.setdefault(mid, []).append(hypothesis)
+            default = default_reading(entry, point)
+            ids.append({'id': hypothesis, 'entry': eid, 'point': point_name, 'reading': reading,
+                        'default': default == reading,
+                        'policy_pick': reading in policy_picks(entry, point),
+                        'mutant_name': name, 'mutants': named})
+    for row in ids:
+        why = []
+        if row['default']:
+            if row['id'] not in rows:
+                why.append('no-readings-row')
+            elif not blocks.get(row['id']):
+                why.append('no-default-control')
+            else:
+                row['controls'] = sorted(blocks[row['id']])
+                row['status'] = COVERED_BY_DEFAULT
+                continue
+        caught = [m for m in row['mutants'] if m in killed]
+        if caught:
+            row['status'] = f'covered-by-mutant({", ".join(caught)})'
+            row['killers'] = {m: killed[m] for m in caught}
+            continue
+        if row['mutants']:
+            why.append(f'mutant without killer: {", ".join(row["mutants"])}')
+        else:
+            why.append('no-mutant')
+        row['status'] = f'uncovered({"; ".join(why)})'
+    expected = {r['id']: r['mutant_name'] for r in ids}
+    mismatched, unclaimed_rule, other_claimers = [], [], []
+    for mid, _ in mutations:
+        claimed = claims.get(mid, [])
+        if mid.endswith(TAKEN):
+            names = sorted({expected[h] for h in claimed})
+            if names != [mid]:
+                mismatched.append({'mutant': mid, 'claims': claimed, 'rule_names': names})
+        elif claimed:
+            other_claimers.append({'mutant': mid, 'claims': claimed,
+                                   'rule_names': sorted({expected[h] for h in claimed})})
+    counts = {'covered-by-default': 0, 'covered-by-mutant': 0, 'uncovered': 0}
+    for row in ids:
+        counts[row['status'].split('(', 1)[0]] += 1
+    return {'counts': counts, 'ids': ids,
+            'mismatched_taken_names': mismatched,
+            'claimers_without_taken_suffix': other_claimers,
+            'name_collisions': {n: hs for n, hs in sorted(by_name.items()) if len(hs) > 1},
+            'number_collisions': {n: es for n, es in sorted(numbers.items()) if len(es) > 1}}
+
+
+def print_mutant_names(ids, package):
+    """One line per reading id: `ID NAME`, the mutant name it derives; exit 1 when an id is no reading
+    id of the catalogue (reading_ids), which is checked by composing the entry's ids, never by
+    reading the id apart."""
+    known = {}
+    for d in entries_of(package):
+        entry, _ = load(d)
+        if entry is not None and is_text(entry.get('id')):
+            several = several_points(entry)
+            for hypothesis, point_name, reading in reading_ids(entry):
+                point = point_name.split('/', 1)[1] if several else None
+                known[hypothesis] = mutant_name(entry['id'], reading, point)
+    bad = 0
+    for i in ids:
+        if i in known:
+            print(f'{i} {known[i]}')
+        else:
+            print(f'{i}: is no reading id of the catalogue (check.py --reading-ids)', file=sys.stderr)
+            bad += 1
+    return 1 if bad else 0
+
+
+def readings_line(report):
+    c = report['counts']
+    return (f'readings: report only: {len(report["ids"])} reading ids, {c["covered-by-default"]} '
+            f'covered-by-default, {c["covered-by-mutant"]} covered-by-mutant, {c["uncovered"]} uncovered; '
+            f'{len(report["mismatched_taken_names"])} -taken mutant names off the rule '
+            '(check.py --readings-report)')
+
+
 def evidence_of(directory):
     """The entry's evidence.json, or None."""
     path = os.path.join(directory, 'evidence.json')
@@ -1446,6 +1678,13 @@ def main(args, package=PACKAGE):
         if len(args) < 2:
             sys.exit(__doc__)
         return print_reading_ids(args[1:], package)
+    if args[:1] == ['--mutant-name']:
+        if len(args) < 2:
+            sys.exit(__doc__)
+        return print_mutant_names(args[1:], package)
+    if args == ['--readings-report']:
+        print(json.dumps(reading_coverage(package), indent=1, ensure_ascii=False))
+        return 0
     flags = {a for a in args if a.startswith('--')}
     if flags - {'--no-run'}:
         sys.exit(__doc__)
@@ -1491,6 +1730,8 @@ def main(args, package=PACKAGE):
         for impl in differing:
             differences[impl] = differences.get(impl, 0) + 1
         print(line)
+    # the readings cause is a report: it never fails the run (MUTCHECK; the ratchet is a8's to set)
+    print(readings_line(reading_coverage(package)))
     fine = passed == len(entries) and registry_fine
     own = differences.pop(INTERPRETER, 0)
     counted = ', '.join(f'{n} {s}' for s, n in statuses.items())
