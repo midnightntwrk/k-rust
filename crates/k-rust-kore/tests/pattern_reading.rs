@@ -6,7 +6,7 @@ use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
 use k_rust_kore::kore::json as kore_json;
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use k_rust_kore::kore::validity::{
-    Condition, PatternReading, ReadPatternError, first_violation, pattern_reading_node,
+    Condition, PatternReading, ReadPatternError, Site, first_violation, pattern_reading_node,
     read_pattern, read_sort_json,
 };
 
@@ -222,9 +222,13 @@ fn a_raw_character_in_a_text_pattern_is_reported_at_its_literal() {
     let violation = reading.violation.expect("a raw U+00E9 is no KORE text");
     assert_eq!(violation.condition, Condition::RawCharacterInLiteral);
     assert_eq!(violation.condition.entry(), "kk:t492-raw-non-ascii-literal");
+    // A pattern read alone is valid only if it conforms to the grammar of <pattern>, so the
+    // violation is cited to that statement beside the string literal grammar's.
+    assert_eq!(violation.site, Site::Pattern);
     assert_eq!(
-        violation.condition.citation(),
-        "kore-syntax.md:17-29, String literals"
+        violation.citation(),
+        "kore-syntax.md:17-29, String literals; \
+         kore-syntax.md:323, a valid pattern conforms to the grammar of <pattern>"
     );
     assert_eq!(
         (

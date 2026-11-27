@@ -17,7 +17,7 @@ use k_rust_kore::kore::lexer::lex;
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use k_rust_kore::kore::string::unquote;
 use k_rust_kore::kore::validity::{
-    Condition, PatternTextError, first_violation, pattern_from_text, pattern_text_violation,
+    Condition, PatternTextError, Site, first_violation, pattern_from_text, pattern_text_violation,
 };
 use k_rust_kore::kore::{codec, json as kore_json};
 
@@ -146,8 +146,12 @@ fn validity_reports_a_raw_character_where_the_text_holds_it() {
             "{place}"
         );
         assert_eq!(
-            violation.condition.citation(),
-            "kore-syntax.md:17-29, String literals"
+            (violation.site, violation.citation()),
+            (
+                Site::Definition,
+                "kore-syntax.md:17-29, String literals".to_owned()
+            ),
+            "{place}"
         );
         assert_eq!(
             (violation.module.as_str(), violation.sentence),
@@ -251,9 +255,13 @@ fn a_text_pattern_with_a_raw_character_is_refused_naming_the_condition_and_the_l
     let violation = pattern_text_violation(&read).expect("a raw U+00E9 is no KORE text");
     assert_eq!(violation.condition, Condition::RawCharacterInLiteral);
     assert_eq!(violation.condition.entry(), "kk:t492-raw-non-ascii-literal");
+    // Found in a pattern read alone, it is cited to the grammar of <pattern> as well, which a
+    // definition's violation is not (`validity_reports_a_raw_character_where_the_text_holds_it`).
+    assert_eq!(violation.site, Site::Pattern);
     assert_eq!(
-        violation.condition.citation(),
-        "kore-syntax.md:17-29, String literals"
+        violation.citation(),
+        "kore-syntax.md:17-29, String literals; \
+         kore-syntax.md:323, a valid pattern conforms to the grammar of <pattern>"
     );
     assert_eq!((violation.node, violation.sentence), (3, None));
     assert!(violation.message.contains("U+00E9"), "{violation:?}");

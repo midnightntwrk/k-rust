@@ -134,9 +134,23 @@ const RAW_CHARACTER_ENTRY: &str = "kk:t492-raw-non-ascii-literal";
 
 /// The statement a pattern read on its own from KORE text is checked against beside the string
 /// literal grammar ([`pattern_from_text`]): a valid pattern conforms to the grammar of
-/// `<pattern>`, whose string literals are those of `kore-syntax.md`:17-29.
-pub const PATTERN_GRAMMAR_CITATION: &str =
+/// `<pattern>`, whose string literals are those of `kore-syntax.md`:17-29. It is part of the
+/// citation of a string literal violation found in such a pattern ([`Condition::citation_at`]).
+const PATTERN_GRAMMAR_CITATION: &str =
     "kore-syntax.md:323, a valid pattern conforms to the grammar of <pattern>";
+
+/// Where a violation was found, which decides the statements it is cited to
+/// ([`Condition::citation_at`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Site {
+    /// In a definition's text: a sentence, a module, or the definition's own attributes.
+    Definition,
+    /// In a pattern read on its own, outside any sentence ([`read_pattern`],
+    /// [`pattern_text_violation`]). Such a pattern is valid only if it conforms to the grammar of
+    /// `<pattern>` (`kore-syntax.md`:323), so a condition of that grammar it breaks is cited to
+    /// that statement as well.
+    Pattern,
+}
 
 /// The entries in the order a text's first violation is chosen by (the family's ruling).
 const ENTRY_RANK: [&str; 8] = [
@@ -179,6 +193,21 @@ impl Condition {
             Self::AliasResultSort => "kore-syntax.md Validity, definition 4c",
             Self::AliasFreeVariable => "kore-syntax.md Validity, definition 4d",
             Self::RawCharacterInLiteral => "kore-syntax.md:17-29, String literals",
+        }
+    }
+
+    /// The statements a text breaking this condition at `site` is cited to: [`Self::citation`],
+    /// and, for a condition of the grammar of `<pattern>` found in a pattern read on its own
+    /// ([`Site::Pattern`]), the statement that such a pattern conforms to that grammar
+    /// (`kore-syntax.md`:323). The Validity section's conditions are cited alike wherever they
+    /// are found.
+    #[must_use]
+    pub fn citation_at(self, site: Site) -> String {
+        match (self, site) {
+            (Self::RawCharacterInLiteral, Site::Pattern) => {
+                format!("{}; {PATTERN_GRAMMAR_CITATION}", self.citation())
+            }
+            _ => self.citation().to_owned(),
         }
     }
 
@@ -256,6 +285,17 @@ pub struct Violation {
     /// pattern read alone ([`read_pattern`], [`pattern_text_violation`]), the node's pre-order
     /// position in it, from 1 at the root.
     pub node: usize,
+    /// Where the violation was found: in the definition's text, or in a pattern read alone.
+    pub site: Site,
+}
+
+impl Violation {
+    /// The statements the violation is cited to, chosen by where it was found
+    /// ([`Condition::citation_at`]).
+    #[must_use]
+    pub fn citation(&self) -> String {
+        self.condition.citation_at(self.site)
+    }
 }
 
 /// Every violation of `definition`, in the order its first is chosen by: by the rank of the
@@ -456,7 +496,11 @@ pub fn read_pattern(
     found.sort_by_key(choice_key);
     Ok(PatternReading {
         sort,
-        violation: found.into_iter().next(),
+        // Every violation here is the pattern's, which is read alone, outside any sentence.
+        violation: found.into_iter().next().map(|violation| Violation {
+            site: Site::Pattern,
+            ..violation
+        }),
     })
 }
 
@@ -527,10 +571,7 @@ pub fn violation_node(violation: &Violation) -> Node {
             "condition".to_owned(),
             Node::String(format!("{:?}", violation.condition)),
         ),
-        (
-            "citation".to_owned(),
-            Node::String(violation.condition.citation().to_owned()),
-        ),
+        ("citation".to_owned(), Node::String(violation.citation())),
     ];
     members.push((
         "entry".to_owned(),
@@ -570,6 +611,7 @@ fn violation(
         sentence,
         message,
         node,
+        site: Site::Definition,
     }
 }
 
@@ -590,6 +632,7 @@ fn raw_characters(definition: &Definition, found: &mut Vec<Violation>) {
             sentence,
             message: raw_character_message(character),
             node: 0,
+            site: Site::Definition,
         });
     };
     if let Some((character, _)) = first_raw_character(&definition.attributes.0) {
@@ -677,6 +720,7 @@ pub fn pattern_text_violation(pattern: &Pattern) -> Option<Violation> {
         sentence: None,
         message: raw_character_message(character),
         node,
+        site: Site::Pattern,
     })
 }
 
@@ -695,11 +739,11 @@ impl std::fmt::Display for PatternTextError {
             Self::Parse(error) => write!(formatter, "{error}"),
             Self::Invalid(violation) => write!(
                 formatter,
-                "invalid KORE ({}): pattern node {}: {} ({}; {PATTERN_GRAMMAR_CITATION})",
+                "invalid KORE ({}): pattern node {}: {} ({})",
                 violation.condition.entry(),
                 violation.node,
                 violation.message,
-                violation.condition.citation()
+                violation.citation()
             ),
         }
     }
