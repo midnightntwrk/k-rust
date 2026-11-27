@@ -93,11 +93,14 @@ REFUSED = 'refused'
 UNSUPPORTED = 'unsupported'
 
 TOP_KEYS = {'id', 'kind', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling', 'reading',
-            'default', 'disposition', 'observe', 'note', 'external_quote'}
-# [[external_quote]], a passage of a pinned specification an entry relies on (SCHEMA.md 2.2, "A value
-# stated by reference"): every key is required; `verified` is a bool, the other three are text
+            'default', 'disposition', 'observe', 'note'}
+# [[ruling.external_quote]], a passage of a pinned specification an entry relies on (SCHEMA.md 2.2,
+# "A value stated by reference"), inside [ruling] and so inside the ruling hash, but for `verified`,
+# which records a tool's check (ruling_hash): every key is required; `verified` is a bool, the other
+# three are text
 EXTERNAL_QUOTE_KEYS = ('pin', 'locator', 'text', 'verified')
-# a citation of one in [ruling].reason or [ruling.kore].statement, by its index in the array from 0
+# a citation of one in [ruling].reason, [ruling].statement, [ruling.kore].statement or a [[reading]]'s
+# statement, answer or consequence, by its index in the array from 0
 EXTERNAL_QUOTE_CITE = re.compile(r'external_quote\[(\d+)\]')
 # the manifest of the pins, relative to the package: check.py reads the names of its [[spec]] rows,
 # and never a pinned copy
@@ -105,7 +108,7 @@ SPECS = os.path.join('specs', 'SPECS.toml')
 TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference'}
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
                'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates',
-               'refuses'}
+               'refuses', 'external_quote'}
 # [ruling].refuses: a settled text entry of form means that rules a request on a valid text to have no
 # answer carries refuses = true, and only then may its refused end name the entry itself (SCHEMA.md
 # 2.1, 2.3 and 3). The field is read as written, never inferred from the statement or the reason.
@@ -154,10 +157,18 @@ def answer_hash(entry):
 
 def ruling_hash(entry):
     """The SHA-256 of an entry's ruling (SCHEMA.md, "The ruling hash"): its [ruling] table, which
-    holds [ruling.kore] and [[ruling.basis]], and its [[reading]] blocks, serialized as
-    answer_hash serializes the answer. Dispositions, notes, observe pointers and the other fields
-    are outside it, so a row that cites the entry stays current when only they change."""
-    ruling = {'ruling': entry.get('ruling', {}), 'reading': entry.get('reading', [])}
+    holds [ruling.kore], [[ruling.basis]] and [[ruling.external_quote]], and its [[reading]] blocks,
+    serialized as answer_hash serializes the answer. Dispositions, notes, observe pointers and the
+    other fields are outside it, so a row that cites the entry stays current when only they change.
+    So is each external quote's `verified`: it records a tool's check of the quote, not the ruling.
+    The entry is not changed: the hash is taken of a copy."""
+    ruling = entry.get('ruling', {})
+    quotes = ruling.get('external_quote') if isinstance(ruling, dict) else None
+    if isinstance(quotes, list):
+        ruling = dict(ruling)
+        ruling['external_quote'] = [{k: v for k, v in q.items() if k != 'verified'}
+                                    if isinstance(q, dict) else q for q in quotes]
+    ruling = {'ruling': ruling, 'reading': entry.get('reading', [])}
     text = json.dumps(ruling, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -441,7 +452,7 @@ def spec_names(package):
     fault): only the manifest is read, never a pinned copy it names."""
     path = os.path.join(package, SPECS)
     if not os.path.exists(path):
-        return None, f'no {SPECS} in the package, whose [[spec]] rows external_quote pins name'
+        return None, f'no {SPECS} in the package, whose [[spec]] rows ruling.external_quote pins name'
     try:
         with open(path, 'rb') as f:
             specs = tomllib.load(f).get('spec', [])
@@ -453,20 +464,22 @@ def spec_names(package):
 
 
 def external_quote_faults(entry, package):
-    """The faults of the entry's [[external_quote]] tables (SCHEMA.md 2.2, "A value stated by
-    reference"): their keys and types, each pin a [[spec]] name of specs/SPECS.toml, and each
-    citation external_quote[N] in [ruling].reason or [ruling.kore].statement an index of the array.
-    A quote's text is not compared with its pin: no pinned copy is read."""
-    quotes = entry.get('external_quote', [])
+    """The faults of the entry's [[ruling.external_quote]] tables (SCHEMA.md 2.2, "A value stated
+    by reference"): their keys and types, each pin a [[spec]] name of specs/SPECS.toml, and each
+    citation external_quote[N] in [ruling].reason, [ruling].statement (a settled text entry's),
+    [ruling.kore].statement or a [[reading]]'s statement, answer or consequence an index of the
+    array. A quote's text is not compared with its pin: no pinned copy is read."""
+    ruling = entry.get('ruling', {})
+    quotes = ruling.get('external_quote', [])
     if not isinstance(quotes, list) or not all(isinstance(q, dict) for q in quotes):
-        return ['external_quote is an array of tables']
+        return ['ruling.external_quote is an array of tables']
     out = []
     if quotes:
         names, fault = spec_names(package)
         if fault:
             out.append(fault)
         for i, q in enumerate(quotes):
-            where = f'external_quote[{i}]'
+            where = f'ruling.external_quote[{i}]'
             for k in sorted(set(q) - set(EXTERNAL_QUOTE_KEYS)):
                 out.append(f'unknown field {where}.{k}')
             for k in EXTERNAL_QUOTE_KEYS:
@@ -479,11 +492,15 @@ def external_quote_faults(entry, package):
                     out.append(f'{where}.{k} is not a text')
             if names is not None and is_text(q.get('pin')) and q['pin'] not in names:
                 out.append(f'{where}.pin {q["pin"]} names no [[spec]] of {SPECS}')
-    ruling = entry.get('ruling', {})
     kore = ruling.get('kore')
-    cited = [('ruling.reason', ruling.get('reason'))]
+    cited = [('ruling.reason', ruling.get('reason')), ('ruling.statement', ruling.get('statement'))]
     if isinstance(kore, dict):
         cited.append(('ruling.kore.statement', kore.get('statement')))
+    readings = entry.get('reading', [])
+    if isinstance(readings, list):
+        for i, r in enumerate(readings):
+            if isinstance(r, dict):
+                cited += [(f'reading[{i}].{k}', r.get(k)) for k in ('statement', 'answer', 'consequence')]
     for where, prose in cited:
         if not isinstance(prose, str):
             continue
@@ -491,7 +508,7 @@ def external_quote_faults(entry, package):
                           if int(m.group(1)) >= len(quotes)})
         for n in missing:
             out.append(f'{where} cites external_quote[{n}], and the entry has {len(quotes)} '
-                       'external_quote tables')
+                       'ruling.external_quote tables')
     return out
 
 

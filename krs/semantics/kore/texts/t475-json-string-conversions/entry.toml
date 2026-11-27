@@ -1,0 +1,82 @@
+id = "t475-json-string-conversions"
+kind = "text"
+subject = '''JSON2String and String2JSON (hook(JSON.json2string), hook(JSON.string2json); function, neither total), which json.md says convert to and from "the actual syntax of JSON": what K's text states of JSON2String's string at a term of the JSON sort as JSON-SYNTAX declares it, here JSON2String(null), JSON2String([ 1 , "a" ]) and JSON2String({ "k" : true }); and String2JSON at a string not written in valid JSON. What "the actual syntax of JSON" admits rests on a source no version of which is read.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t14-total-no-equation"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/json.md:43-45 (K 7.1.337)", quote = "syntax String ::= JSON2String(JSON) [function, symbol(JSON2String), hook(JSON.json2string)] syntax JSON ::= String2JSON(String) [function, symbol(String2JSON), hook(JSON.string2json)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of json.md; "manual" is user_manual.md; "domains" is domains.md.
+What is stated, under every reading.
+(1) The declarations. JSON2String and String2JSON are declared function, and neither is total (43, 45): at most one value at each argument (manual:540-544). The hooks give each production the operation as K's text states it, at every argument at which K's text states its value, and nothing else (kk:t405-hook-attribute A). The JSON sort is JSON-SYNTAX's (15-28): null, a String, an Int, a Float, a Bool, an entry of a String key, ":" and a JSON, and an object "{" JSONs "}" and a list "[" JSONs "]", JSONs being a comma-separated list of JSON.
+(2) What the file says the conversions are. The JSON-SYNTAX module "is not precisely the syntax of JSON", using K's syntax for strings, integers and floating-point numbers "rather than the syntax used by JSON", and the two hooks "convert directly to/from the actual syntax of JSON" (8-12). So JSON2String's value at a term is a string in the actual syntax of JSON to which the term is converted, and String2JSON's argument, where the file states a value, is a string in that syntax, its value the term the string is converted to. "Given a string written in valid JSON, you can convert it to the `JSON` sort with the `String2JSON` function" (34-35): at such a string a value exists, and by (1) exactly one. "Assuming the user has not extended the syntax of the `JSON` sort with their own constructors, any term of sort `JSON` can also be converted to a `String` using the `JSON2String` function" (35-37): at every term of the sort as JSON-SYNTAX declares it, a value exists, and by (1) exactly one. That "can be converted" states that a value exists, and not only that the operation is offered for such terms, is the entry's step most open to reversal ((5)).
+(3) JSON2String's string. No sentence names the string JSON2String gives at any term: the file shows no converted string, and it states no round trip between the two conversions. So at each term of the unextended sort, JSON2String's value is one string, which K's text says is in JSON's actual syntax and names none of (kk:t14-total-no-equation's shape; SCHEMA.md 2.2, "A value the text leaves open"). Each candidate string is a hypothesis, not a reading, and the point is settled: JSON2String(null), JSON2String([ 1 , "a" ]) and JSON2String({ "k" : true }) are each one string no sentence names. Whether two terms give two strings, and whether String2JSON(JSON2String(J)) is J, no sentence states, and this entry states neither.
+What rests on a source not read.
+(4) "The actual syntax of JSON" names no document, and no version of one is read for this entry: specs/SPECS.toml pins no specification of JSON. Which strings are written in valid JSON, which term a valid string converts to, and whether JSON's syntax has a string to which each term of the sort converts (the file says that the sort's syntax is not precisely JSON's, 8-10) rest on that unread source, and are pending (SCHEMA.md 2.2, "Pending"): strict mode answers open there, and no claim of this entry rests on them. So this entry names no instance of a string that is not valid JSON, and states (2)'s values at terms only in the file's words: whether at some term JSON's syntax has no string for the term to convert to, so that the file would state a value no string of that syntax is, rests on the unread source, and this entry does not rule it.
+What the text does not determine.
+(5) The step most open to reversal. (2) reads "can be converted" (35-37) as stating that JSON2String has a value at every term of the unextended sort. Reversed, the sentence would say only that the operation is offered for those terms, JSON2String's value at a term would be unstated with readings of (6)'s kind, and (3)'s point would be open; the entry stays unsettled either way, by (6).
+(6) String2JSON at a string not written in valid JSON. The file says which strings String2JSON converts, those "written in valid JSON" (34), and names no term at any other string; it writes no #False there. K's text states the absence of a value in words where it means it, as #False at a zero divisor (domains:1233-1234), and json.md writes none. So K's text says nothing at those strings: kk:t405-hook-attribute B's third kind, as at String2Float off Float's syntax (kk:t470-string2float-off-syntax (4)). The sentence says which strings it covers; that is no statement that the others have no value. So the point is open, with two readings: no-value, the absence of a value at every string not written in valid JSON, the candidate no sentence states; and rest, a term or none at each such string, as each interpretation chooses.
+(7) Not ruled. Which term String2JSON gives at a string written in valid JSON (whether a number converts to an Int or a Float, how a string's escapes convert): it rests on the unread source of (4). JSON2String and String2JSON in a text whose JSON sort has constructors of its own: the assumption of 35-36 sets such a text aside, and this entry states nothing of it. The KORE level: the entry has no [ruling.kore].
+Coverage: read json.md whole (1-47). Located by file name only, over K's builtin directory and docs/: JSON.json2string in json.md alone.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:8-12 (K 7.1.337)"
+quote = '''K provides builtin support for reading/writing to JSON. While the `JSON-SYNTAX`
+module is not precisely the syntax of JSON (utilizing K's syntax for strings,
+integers, and floating point numbers rather than the syntax used by JSON),
+you can still convert directly to/from the actual syntax of JSON using
+the `JSON2String` and `String2JSON` hooks.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:34-37 (K 7.1.337)"
+quote = '''Given a string written in valid JSON, you can convert it to the `JSON`
+sort with the `String2JSON` function. Assuming the user has not extended
+the syntax of the `JSON` sort with their own constructors, any term of sort
+`JSON` can also be converted to a `String` using the `JSON2String` function.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:21-27 (K 7.1.337)"
+quote = '''    syntax JSONs   ::= List{JSON,","}      [symbol(JSONs)]
+    syntax JSONKey ::= String
+    syntax JSON    ::= "null"              [symbol(JSONnull)]
+                     | String | Int | Float | Bool
+                     | JSONKey ":" JSON    [symbol(JSONEntry)]
+                     | "{" JSONs "}"       [symbol(JSONObject)]
+                     | "[" JSONs "]"       [symbol(JSONList)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:43-45 (K 7.1.337)"
+quote = '''    syntax String ::= JSON2String(JSON) [function, symbol(JSON2String), hook(JSON.json2string)]
+
+    syntax JSON ::= String2JSON(String) [function, symbol(String2JSON), hook(JSON.string2json)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = '''* Compute the quotient `/Int` or modulus `%Int` of two integers using
+  t-division, which rounds towards zero. Division by zero is `#False`.'''
+
+[[reading]]
+name = "no-value"
+statement = "Of (6) only: String2JSON has no value at a string not written in valid JSON. No sentence states it; it is the candidate that reads the file's description as holding of every value, so that none is left where it names none."
+answer = "String2JSON denotes nothing at each string not written in valid JSON (which strings those are rests on the unread source of reason (4)); JSON2String(null), JSON2String([ 1 , \"a\" ]) and JSON2String({ \"k\" : true }) are each one string no sentence names, as under every reading."
+consequence = "Strict mode answers open here. Under this reading, a rule whose right side applies String2JSON at such a string gives no successor there, naming this reading."
+
+[[reading]]
+name = "rest"
+statement = "Of (6) only: the text does not choose: at each string not written in valid JSON, each interpretation gives String2JSON some term of the JSON sort or none. The text holds of these only what holds under every choice."
+answer = "String2JSON at each string not written in valid JSON is what each interpretation gives: a term of the JSON sort or none. JSON2String(null), JSON2String([ 1 , \"a\" ]) and JSON2String({ \"k\" : true }) are each one string no sentence names, as under every reading."
+consequence = "Strict mode answers open here. A consumer may compute String2JSON only at strings written in valid JSON, and which term it gives there rests on the unread source of reason (4); any value it computes at another string is one interpretation's."

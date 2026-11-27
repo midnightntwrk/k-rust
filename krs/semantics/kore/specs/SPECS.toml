@@ -1,11 +1,12 @@
 # Pinned specification documents that catalogue entries quote by reference (SCHEMA.md 2.2,
 # "A value stated by reference", the pin). No copy is committed. Each [[spec]] names a local copy
 # at `path` (relative to krs/semantics/kore, gitignored), the upstream file it holds, and the
-# SHA-256 of the copy as it was read. Entries quote the passages they rely on in [[external_quote]]
-# tables whose `pin` is a row's `name`, and cite them from `reason` (SCHEMA.md 2.2, "External
-# quotes"), by line numbers of the copy's text, or, for a PDF, by printed page and paragraph
-# (SCHEMA.md 2.2, "PDF locators"; such quotes are transcribed, `verified = false`). A row whose copy
-# could not be read says so (`read`), and no entry quotes it.
+# SHA-256 of the copy as it was read. Entries quote the passages they rely on in
+# [[ruling.external_quote]] tables (inside the ruling hash, but for `verified`) whose `pin` is a row's `name`, and cite
+# them from `reason` or a reading (SCHEMA.md 2.2, "External quotes"). A table's `locator` is the
+# line numbers of the copy's text, or, for a PDF, the printed page and paragraph (SCHEMA.md 2.2,
+# "PDF locators"; such quotes are transcribed, `verified = false`), never with the pin's name. A row
+# whose copy could not be read says so (`read`), and no entry quotes it.
 
 [[spec]]
 name = "mpfr-manual-4.2.2"
@@ -31,7 +32,7 @@ edition = "a draft, not the published standard; MPFR's manual names no edition o
 regenerate = [
   "curl -L -o specs/local/n1570/n1570.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
 ]
-cited_as = "N1570 page:paragraph, the printed page number (the PDF page is 18 more), section 7.21.6.1"
+cited_as = "page:paragraph, the printed page number (the PDF page is 18 more), section 7.21.6.1"
 quoted_by = ["kk:t472-floatformat-mpfr-precision"]
 
 [[spec]]
@@ -41,7 +42,7 @@ upstream = "WG14 N2176, the C17 draft of ISO/IEC 9899:2018, as open-std.org publ
 sha256 = "da52749b2db9c0248793ad7029fea82b9a4079b75e460e9e0474681a97d70dd9"
 taken_from = "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf, fetched 2026-11-27 with the user's approval (HTTP 200, 3829417 bytes)"
 read = "no: the file is password-protected (the PDF reader asks a password and opens no page), so no page was read and no entry quotes it. Its title and identity as C17's draft are as the WG14 document number gives them, not read from the file. Not decrypted, and no other copy (a mirror, another draft) was taken in its place."
-edition = "C17, the edition between N1570's (C11) and N3220's (C23); while it is unread, a point t472 relies on is not shown the same across the three editions, and stays pending"
+edition = "C17, the edition between N1570's (C11) and N3220's (C23); unread, and listed so by the entries that read the other two: two editions read that state a point alike settle it without this one (SCHEMA.md 2.2, the reference chain; a8, 2026-11-27)"
 regenerate = [
   "curl -L -o specs/local/n2176/n2176.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf, then check sha256 against this row.",
 ]
@@ -57,5 +58,5 @@ edition = "a working draft, not the published standard: its abstract says work o
 regenerate = [
   "curl -L -o specs/local/n3220/n3220.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
 ]
-cited_as = "N3220 page:paragraph, the printed page number (the PDF page is 13 more), section 7.23.6.1"
+cited_as = "page:paragraph, the printed page number (the PDF page is 13 more), section 7.23.6.1"
 quoted_by = ["kk:t472-floatformat-mpfr-precision"]
