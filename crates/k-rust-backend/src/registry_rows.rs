@@ -654,16 +654,16 @@ pub const BLOCKED: &[BlockedRow] = &[
     // silent-decision defect, so no disposition fits.
     BlockedRow {
         row: "constructor-term-value-count",
-        problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+        problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
     },
     // The follows audit: the same defect at four more rows the table listed as follows.
     BlockedRow {
         row: "constructor-attribute-meaning",
-        problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+        problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
     },
     BlockedRow {
         row: "functional-attribute-meaning",
-        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function (SymbolType::Function(Total)), so term.rs SymbolAttributes::exactly_one_value is true and owes_definedness false at every application of a functional symbol, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function (SymbolType::Function(Total)), so term.rs SymbolAttributes::exactly_one_value is true and owes_definedness false at every application of a functional symbol, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
     },
     BlockedRow {
         row: "start-counter",
