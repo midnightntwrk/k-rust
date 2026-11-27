@@ -148,16 +148,10 @@ reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAV
 # dropped by GUARD, which builds the guarded fact (kore.k section 12, headValueWhy), so they hold
 # their ordered finals.
 #
-# KK-GUARDED-FACT's unsettled control (GUARD): two hookless literals as set items, kk:t440's point;
-# the strict end is open on t440. kore.k's gate answers the construct ticket of a \dv of a sort not
-# hooked INT.Int or BOOL.Bool in the start (TICKETS.toml, KK-WAVE0-S2-DV) before any pair is crossed.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c111-guard-hookless-items/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
-cites = "kk:t440-hookless-token-dv"
-ticket = "KK-WAVE0-S2-DV"
-reason = "whether two hookless literals of different strings are different elements is t440's open point, so the guard does not hold on its own and the strict end is open on t440; kore.k's gate answers the \\dv's construct ticket first"
+# c111-guard-hookless-items had an expectation waiver here (GUARD, ticket KK-WAVE0-S2-DV, citing
+# kk:t440-hookless-token-dv): dropped by TOKENSLICE, which reads a hookless \dv and computes t440's
+# decided default distinct-elements (kore.k, choice rule t440-distinct-elements), so c111 holds the
+# default's finals.
 
 # The malformed program n16-map-two-frames's point, carried by a control: a rewrite axiom whose left
 # side is a Map pattern of two frame variables, a(concat(M1, M2)) => b(M1), at the map 1 |-> 2,
@@ -226,6 +220,24 @@ identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kor
 answers = "answers/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
+# L2, reference K run directly (adapters/reference-k-direct.mts): a case's kompiled definition.kore
+# run by the pinned Haskell backend from the reference's own initialization of PGM, no kore.k in
+# between, its finals written as kore.k's answer cell (adapters/finals-answer.mts). Its identity is
+# the two adapter files, the pin, and kore-syntax.k, whose grammar reads each final at KorePattern
+# (through KORE_K_KRUST_DEFINITION), so the answer's text is a function of it; kore.k's own
+# sentences do not enter the answer. time_ms is above [budget]'s 60000: a reference run of a kompiled
+# case takes minutes. It is given the inputs as every implementation here is: DEF is the text the
+# case document's `$file` names (tools/expect.ts), which the adapter writes to its own temporary
+# directory. Its pair claim with reference-k-kore-k is the [[check]] l2-agrees-with-l1 below.
+[[implementation]]
+name = "reference-k-direct"
+command = ["bun", "adapters/reference-k-direct.mts"]
+given = "inputs"
+time_ms = 300000
+identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
+answers = "answers-l2/"
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
 # KCore reports acceptance under its own reading IDs. Run the configured oracle
 # for each request since its build and mode can vary between hosts.
 [[implementation]]
@@ -234,3 +246,12 @@ command = ["bun", "../tools/kcore.mts"]
 given = "inputs"
 time_ms = 60000
 views = [{ projection = "kore-text", required = true }]
+
+# L2 against L1 (kink-flow's README, "Checks between subjects"): reference K run directly on a case's
+# text and reference K running kore.k on it give one answer cell. A leg that gives no value of the
+# projection (could-not-apply, unavailable, a failed run) stands beside the classes and splits
+# nothing, so the check bears only where both legs answer; there a split is a finding.
+[[check]]
+name = "l2-agrees-with-l1"
+projection = "answer"
+subjects = ["reference-k-kore-k", "reference-k-direct"]

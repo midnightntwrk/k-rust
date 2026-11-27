@@ -7,10 +7,12 @@
 //
 // kink-implementation/6, `given = "inputs"`: the request's `inputs` are DEF, PGM and MODULE, each
 // `{"$text": ..}`:
-//   DEF     a path to the case's definition.kore, as given (relative to the working directory,
-//           kink's manifest directory). Nothing here checks which file it is: the program
-//           document's manifest does (L2-DESIGN, "Hold check"). Its sha256 is recorded as the
-//           identity of the text that ran (evidence, below).
+//   DEF     the case's kompiled definition.kore, as text (the program document binds it with
+//           `$file`, as every native implementation reads it). The adapter writes it to a file of
+//           its temporary directory for the reference tools. Nothing here checks which text it is:
+//           the program document's manifest does (L2-DESIGN, "Hold check"). Its sha256 is recorded
+//           as the identity of the text that ran (evidence, below). A DEF the binding cannot read
+//           as a KORE definition is could-not-apply.
 //   PGM     the init application, `LblinitGeneratedTopCell{}(..)` over the case's $PGM map, as
 //           reference krun prints it at --depth 0.
 //   MODULE  the module whose theory runs (CASE).
@@ -56,9 +58,14 @@
 //                        search's DEPTH cut it), or the GHC heap bound (below): only bounds the
 //                        definition and the adapter's fixed limits decide, so the answer is a
 //                        function of the request and the build and may be cached.
-// `readings` is `[]`: the backend is given no reading of an open parameter, and this leg takes the
-// start as the reference computes it, a premise recorded in the evidence, not a reading of an
-// entry's (whether kk:t439-kompiled-start#initializer-value belongs here is KRS's question).
+// `readings`: every answer that rests on the start lists START_READING,
+// `kk:t439-kompiled-start#initializer-value`: on a kompiled case the start is the value of the
+// top cell's initializer with the counter at 0, which is that reading of t439 (an input-level
+// hypothesis, kink-flow README "readings"). That is each answer given once the start is built:
+// final, exhausted, and could-not-apply of a start that does not read. An answer given before
+// there is a start (a DEF or PGM that does not read, a load refusal, the server's heap bound while
+// loading, an init application the reference leaves unevaluated) rests on no start and lists `[]`.
+// The backend is given no reading of an open parameter.
 //
 // A run that gives no answer exits 1 with its reason on stderr, which kink reports as a failed run:
 // kore-exec exiting nonzero or outliving LIFETIME_S, an empty search result, a kill at the scope's
@@ -199,7 +206,9 @@ export interface Run {
 }
 
 // The head symbol of PGM, and whether PGM reads against MODULE.
-function readInit(r: Run): { json: string; text: string; head: string } | Answer {
+type Init = { json: string; text: string; head: string };
+
+function readInit(r: Run): Init | Answer {
   let init: { text: string; json: string };
   try {
     init = r.binding.parseKoreNative(r.pgm);
@@ -251,6 +260,10 @@ async function start(r: Run, init: { json: string; head: string }): Promise<{ js
   return { json: executedState, by: "execute" };
 }
 
+export const START_READING = "kk:t439-kompiled-start#initializer-value";
+
+const onStart = (a: Answer): Answer => (a.end === "unavailable" ? a : { ...a, readings: [START_READING] });
+
 export async function runLeg(r: Run): Promise<Answer> {
   const init = readInit(r);
   if ("end" in init) return init;
@@ -259,6 +272,11 @@ export async function runLeg(r: Run): Promise<Answer> {
   if ("refused" in opened) return couldNotApply(opened.refused);
   const begun = await start(r, init);
   if ("end" in begun) return begun;
+  return onStart(await fromStart(r, init, begun));
+}
+
+// Steps 3 to 5, from a built start: every answer here rests on it (START_READING).
+async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplify" | "execute" }): Promise<Answer> {
   const startReading = readAgainst(r, begun.json, "the reference's start");
   if (startReading.answer) return startReading.answer;
   if (startReading.sort === null || startReading.sort === undefined) fail(1, "the reference's start has no sort the binding can know");
@@ -533,7 +551,9 @@ function readRequest(stdin: string): Map<string, string> {
 
 async function respond(stdin: string): Promise<Answer> {
   const inputs = readRequest(stdin);
-  const definition = path.resolve(inputs.get("DEF")!);
+  const defText = inputs.get("DEF")!;
+  const defBytes = Buffer.from(defText, "utf8");
+  let object: ObjectDefinition;
   let binding: Binding;
   let found: Tools;
   try {
@@ -541,19 +561,23 @@ async function respond(stdin: string): Promise<Answer> {
     const krust = process.env.KORE_K_KRUST_DEFINITION;
     if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("KORE_K_BINDING does not name the binding's .node file");
     if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
-    if (!fs.existsSync(definition)) throw new Unavailable(`DEF ${definition} is not on this host`);
     binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
     for (const f of ["appliedSymbolsNative", "searchSolutionsNative", "parseKoreDefinitionNative"] as const) {
       if (typeof binding[f] !== "function") throw new Unavailable(`the binding ${bindingPath} has no ${f}`);
+    }
+    try {
+      object = binding.parseKoreDefinitionNative(defText);
+    } catch (e) {
+      return couldNotApply(`DEF does not read as a KORE definition: ${e instanceof Error ? e.message : e}`);
     }
     found = tools();
   } catch (e) {
     if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
     throw e;
   }
-  const defBytes = fs.readFileSync(definition);
-  const object = binding.parseKoreDefinitionNative(defBytes.toString("utf8"));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-"));
+  const definition = path.join(dir, "definition.kore");
+  fs.writeFileSync(definition, defBytes);
   const live = new LiveBackend(found, dir, definition, inputs.get("MODULE")!);
   const backend = process.env.REFERENCE_K_DIRECT_RECORD ? new RecordingBackend(live) : live;
   let premise: Premise | undefined;
