@@ -1367,6 +1367,220 @@ fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
     );
 }
 
+/// A definition where several declared refused ends hold at one end: `both N` is refused by
+/// `failed` (reason `why`) and by `lost` (reason `lost_why`), two refusals of other ends and
+/// other reasons; `twin N` by `failed` and by `gone`, whose reason function is `failed`'s and
+/// whose reason there is the same value; `fail N` by `failed` alone.
+const SEVERAL_K: &str = r#"
+module SEVERAL-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "print" Int ";" [symbol(print)]
+                | "fail" Int [symbol(fail)]
+                | "both" Int [symbol(both)]
+                | "twin" Int [symbol(twin)]
+endmodule
+
+module SEVERAL
+  imports SEVERAL-SYNTAX
+  imports BASIC-K
+  imports INT
+  imports BOOL
+  imports STRING
+  configuration <T> <k> $PGM:Stmt </k> </T>
+
+  rule [run]: <k> print _ ; => .K ... </k>
+
+  syntax Bool ::= done(TCell) [function, total, symbol(done)]
+  rule done(<T> <k> .K </k> </T>) => true
+  rule done(_) => false [owise]
+
+  syntax Bool ::= failed(TCell) [function, total, symbol(failed)]
+  rule failed(<T> <k> fail _ </k> </T>) => true
+  rule failed(<T> <k> both _ </k> </T>) => true
+  rule failed(<T> <k> twin _ </k> </T>) => true
+  rule failed(_) => false [owise]
+
+  syntax Bool ::= lost(TCell) [function, total, symbol(lost)]
+  rule lost(<T> <k> both _ </k> </T>) => true
+  rule lost(_) => false [owise]
+
+  syntax Bool ::= gone(TCell) [function, total, symbol(gone)]
+  rule gone(<T> <k> twin _ </k> </T>) => true
+  rule gone(_) => false [owise]
+
+  syntax String ::= why(TCell) [function, symbol(why)]
+  rule why(<T> <k> fail I </k> </T>) => "fail " +String Int2String(I)
+  rule why(<T> <k> both I </k> </T>) => "both " +String Int2String(I)
+  rule why(<T> <k> twin I </k> </T>) => "twin " +String Int2String(I)
+
+  syntax String ::= lostWhy(TCell) [function, symbol(lost_why)]
+  rule lostWhy(<T> <k> both I </k> </T>) => "lost " +String Int2String(I)
+endmodule
+"#;
+
+/// An implementation of `SEVERAL_K`, the script `<name>.sh` beside the flow, answering `both`
+/// for `both 1` and `fail` for any other program, with a view of the `accepts` projection.
+fn several_subject(dir: &Path, name: &str, both: &str, fail: &str) -> String {
+    let script = format!("{name}.sh");
+    write(
+        &dir.join(&script),
+        &format!(
+            "req=$(cat)\ncase \"$req\" in\n  *'\"$text\":\"both 1\"'*) printf '%s\\n' '{both}' \
+             ;;\n  *) printf '%s\\n' '{fail}' ;;\nesac\n"
+        ),
+    );
+    format!(
+        "[[implementation]]\nname = \"{name}\"\ngiven = \"inputs\"\n\
+         command = [\"sh\", \"{script}\"]\nviews = [{{ projection = \"accepts\", required = true \
+         }}]\n\n"
+    )
+}
+
+/// Where several declared refused ends hold at one end, the definition gives several refusals
+/// there, and kink-flow reads them all, never the first in the order written: `both 1` (other
+/// ends, other reasons) and `twin 2` (other ends, one reason: the end names the refusal) are
+/// `several-ends`, each refusal in `declared_ends`, and no `declared_end` finding (the class is
+/// `refused`), while `fail 4` is one refusal. `compare` judges acceptance by the class (every
+/// end that holds rejects) and the refusal against the several: an answer that is one of them is
+/// one answer against several (`not-compared`, `several-ends`), one that is none of them differs.
+/// A `[[check]]` sets the specification beside the classes (`several-ends`).
+#[test]
+fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
+    let dir = scratch("several");
+    write(&dir.join("several.k"), SEVERAL_K);
+    let rejects = |end: &str, reason: Option<&str>| match reason {
+        Some(reason) => format!(
+            r#"{{"end": "rejected", "refused": {{"end": "{end}", "reason": "\"{reason}\""}}}}"#
+        ),
+        None => format!(r#"{{"end": "rejected", "refused": {{"end": "{end}"}}}}"#),
+    };
+    let fail = rejects("failed", Some("fail 4"));
+    let subjects = [
+        ("first", rejects("failed", Some("both 1"))),
+        ("second", rejects("lost", Some("lost 1"))),
+        ("unstated", rejects("lost", None)),
+        ("reason", rejects("failed", Some("both 2"))),
+        ("absent", rejects("gone", None)),
+    ]
+    .map(|(name, both)| several_subject(&dir, name, &both, &fail))
+    .concat();
+    let ends = "[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
+                [[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"why\"\n\n\
+                [[end]]\nclass = \"refused\"\nfunction = \"lost\"\nreason = \"lost_why\"\n\n\
+                [[end]]\nclass = \"refused\"\nfunction = \"gone\"\nreason = \"why\"\n\n\
+                [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n\n";
+    let programs = [
+        program("both", "both 1"),
+        program("twin", "twin 2"),
+        program("fail", "fail 4"),
+    ]
+    .concat();
+    let head = format!(
+        "[spec]\nentry = \"several.k\"\nmain_module = \"SEVERAL\"\nsyntax_module = \
+         \"SEVERAL-SYNTAX\"\n\n{ends}{programs}"
+    );
+    let several = |row: &Value| {
+        let end = &row["ends"][0];
+        json!([
+            end["declared"],
+            end["declared_by"],
+            end["declared_ends"],
+            row["declared_end"]
+        ])
+    };
+    write(&dir.join("FLOW.toml"), &head);
+    let (document, status) = coverage(&dir);
+    assert_eq!(
+        several(program_row(&document, "both")),
+        json!(["several-ends", null,
+               [{"declared_by": "failed", "reason": null, "reason_text": "\"both 1\""},
+                {"declared_by": "lost", "reason": null, "reason_text": "\"lost 1\""}],
+               null]),
+        "{document:#}"
+    );
+    assert_eq!(
+        several(program_row(&document, "twin")),
+        json!(["several-ends", null,
+               [{"declared_by": "failed", "reason": null, "reason_text": "\"twin 2\""},
+                {"declared_by": "gone", "reason": null, "reason_text": "\"twin 2\""}],
+               null]),
+        "{document:#}"
+    );
+    assert_eq!(
+        declared(program_row(&document, "fail")),
+        json!(["refused", "failed", "\"fail 4\"", null]),
+        "{document:#}"
+    );
+    assert_eq!(status, EXIT_YES, "{document:#}");
+
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "{head}{subjects}[[check]]\nname = \"acc\"\nprojection = \"accepts\"\nsubjects = \
+             \"all\"\n"
+        ),
+    );
+    let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let entry = |name: &str, program: &str| {
+        let view = &compare_row(&document, name, program)["views"][0];
+        json!([view["verdict"], view["reason"]])
+    };
+    for name in ["first", "second", "unstated"] {
+        assert_eq!(
+            entry(name, "both"),
+            json!(["not-compared", "several-ends"]),
+            "{name}: {document:#}"
+        );
+    }
+    assert_eq!(
+        entry("first", "fail"),
+        json!(["equal", null]),
+        "{document:#}"
+    );
+    let difference = |name: &str| compare_row(&document, name, "both")["views"][0].clone();
+    assert_eq!(
+        json!([
+            difference("reason")["verdict"],
+            difference("reason")["difference"]
+        ]),
+        json!(["different",
+               {"format": "kink-k-refusal/1",
+                "definition": {"class": "refused", "end": "failed", "reason": "\"both 1\""},
+                "implementation": {"class": "refused", "end": "failed",
+                                   "reason": "\"both 2\""}}]),
+        "{document:#}"
+    );
+    assert_eq!(
+        json!([
+            difference("absent")["verdict"],
+            difference("absent")["difference"]
+        ]),
+        json!(["different",
+               {"format": "kink-k-refusal/1",
+                "definition": {"class": "several-ends", "end": ["failed", "lost"]},
+                "implementation": {"class": "refused", "end": "gone"}}]),
+        "{document:#}"
+    );
+    let row = document["checks"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .find(|row| row["check"] == "acc" && row["program"] == "both")
+        .unwrap_or_else(|| panic!("{document:#}"));
+    let beside = row["beside"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|beside| json!([beside["subject"], beside["reason"]]))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        beside,
+        vec![json!(["specification", "several-ends"])],
+        "{row:#}"
+    );
+}
+
 mod kink_tier {
     use super::*;
 

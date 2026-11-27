@@ -29,10 +29,22 @@
 //! - else where ends of both classes hold the definition contradicts itself: `overlap`, naming
 //!   the first of each;
 //! - else where none holds the end is a gap: `none`;
-//! - else the class of the first that holds, in the order written. A `refused` end's reason is
-//!   its reason function's value there, decided where the evaluation ends at a term that no longer
-//!   applies the reason function, and `undecided` otherwise: a reason that does not evaluate is
-//!   no reason the definition gives.
+//! - else where `finished` ends hold, `finished`. Which of them holds decides no verdict (an
+//!   accepted end is compared by its cells, never by the end that accepts it), so the summary
+//!   names the first, in the order written;
+//! - else `refused` ends hold, each giving its own refusal: its end and its reason, the answer a
+//!   refusal gives. A `refused` end's reason is its reason function's value there, decided where
+//!   the evaluation ends at a term that no longer applies the reason function, and `undecided`
+//!   otherwise: a reason that does not evaluate is no reason the definition gives, so where the
+//!   reason of any end that holds is undecided, the end is. Where one holds, its refusal is the
+//!   end's (`refused`). Where several hold, they are several ends of one item each (decoding
+//!   gives a function one entry), so several refusals, even where their reasons are one value:
+//!   the end names the refusal, as an implementation's answer names the end it refuses at. The
+//!   definition then gives several refusal answers at one configuration, and picking one by the
+//!   order written would be a choice it does not make: the outcome is `several-ends`, naming
+//!   each refusal in the order written. Its class is `refused` (every end that holds rejects the
+//!   program), so acceptance reads it as a rejection; compare and checks read it as several
+//!   ends, as a run with ends they tell apart (`several-ends`).
 //!
 //! The ends a command reads are the slot's: each cell the slot leaves out is `\top` of its sort.
 //! Each such placeholder becomes a fresh variable of its sort before the functions are applied,
@@ -514,38 +526,50 @@ impl KEnds {
         let Some(end_held) = held.first() else {
             return (DeclaredEnd::None, kept);
         };
-        let item = end_held.item.clone();
         if end_held.class == EndClass::Finished {
-            return (DeclaredEnd::Finished { item }, kept);
-        }
-        let Some(reason) = &end_held.reason else {
+            // Every end that holds is finished: the class is `finished` whichever holds, and no
+            // verdict reads which, so the item named is the first (module documentation).
             return (
-                DeclaredEnd::Refused {
-                    item,
-                    reason: None,
-                    text: None,
+                DeclaredEnd::Finished {
+                    item: end_held.item.clone(),
                 },
                 kept,
             );
-        };
-        let answer = self.reason(&end, reason);
-        kept &= answer.kept;
-        match answer.value {
-            Ok(text) => (
-                DeclaredEnd::Refused {
-                    item,
-                    reason: None,
-                    text: Some(text),
-                },
-                kept,
-            ),
-            Err(why) => (
-                DeclaredEnd::Undecided(format!(
-                    "the declared end `{item}` holds, and the evaluation of its reason {why}{cells}"
-                )),
-                kept,
-            ),
         }
+        // Every end that holds is refused, each giving its own refusal: its end and its reason.
+        let mut refusals = Vec::with_capacity(held.len());
+        for declared in &held {
+            let item = declared.item.clone();
+            let Some(reason) = &declared.reason else {
+                refusals.push((item, None));
+                continue;
+            };
+            let answer = self.reason(&end, reason);
+            kept &= answer.kept;
+            match answer.value {
+                Ok(text) => refusals.push((item, Some(text))),
+                Err(why) => {
+                    return (
+                        DeclaredEnd::Undecided(format!(
+                            "the declared end `{item}` holds, and the evaluation of its reason \
+                             {why}{cells}"
+                        )),
+                        kept,
+                    );
+                }
+            }
+        }
+        // Decoding gives each function one entry, so two ends that hold are two items, and two
+        // refusals: the definition gives several here, not one.
+        let class = match <[_; 1]>::try_from(refusals) {
+            Ok([(item, text)]) => DeclaredEnd::Refused {
+                item,
+                reason: None,
+                text,
+            },
+            Err(ends) => DeclaredEnd::Several { ends },
+        };
+        (class, kept)
     }
 
     /// Whether `function`, a declared end's, holds at `end`.

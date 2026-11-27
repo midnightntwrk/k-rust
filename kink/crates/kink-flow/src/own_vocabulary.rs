@@ -44,6 +44,10 @@
 //! A `rejected` answer's `refused` names a declared refused end of the flow by its function's K
 //! label, as a summary's `declared_by` does. Where the definition rejects the program, it is
 //! compared with each end's declared class: the same refused end agrees, any other class differs.
+//! At an end where several declared refused ends hold (`several-ends`, `crate::declared_ends`)
+//! the definition gives several refusals; an answer that is one of them is one answer against
+//! several, a question of inclusion (`several-ends`), as against several ends, and one that is
+//! none of them differs.
 //! Before `kink-implementation/5` it states no `reason`. Under `/5` its `reason` may be K text,
 //! read by the same reader as a ground term of the result sort of the declared end's reason
 //! function ([`KEnds::reason_reading`]: parsed in a pattern whose condition is the sort's predicate
@@ -419,6 +423,15 @@ impl<'m> OwnVocabulary<'m> {
 }
 
 /// How two reasons stand ([`OwnVocabulary::judge_reasons`]).
+/// The answer's refusal against one declared refused end the answer names, at one end
+/// (`judge_refusal`).
+enum Against {
+    Agrees,
+    /// The reasons differ, each printed: the definition's, the answer's.
+    Differs(String, String),
+    Undecided(String),
+}
+
 enum Reasons {
     One,
     /// Two values, each printed.
@@ -851,7 +864,9 @@ impl Vocabulary for OwnVocabulary<'_> {
     }
 
     /// The answer's refused end against each end's declared class: the same refused end agrees,
-    /// any other class (another refused end, a gap) differs. Where the answer states a `reason`
+    /// any other class (another refused end, a gap) differs, and at an end where the definition
+    /// gives several refusals (`several-ends`) the answer's, where it is one of them, is one
+    /// answer against several (`several-ends`, as against several ends). Where the answer states a `reason`
     /// (`kink-implementation/5`), it is compared too, as a term with the end's reason (module
     /// documentation, "Refusals"), as a ground term in its normal form.
     fn judge_refusal(&self, question: &RefusalQuestion<'_>) -> Result<RefusalJudged, String> {
@@ -876,52 +891,75 @@ impl Vocabulary for OwnVocabulary<'_> {
         };
         let configurations = question.ends.iter().cloned().collect::<Vec<_>>();
         let classes = ends.classes(&configurations, question.not_compared);
+        // The answer's reason against the declared refused end `item`'s at `end`, `item` being
+        // the end the answer states: they agree where the answer states none.
+        let against = |end: &Pattern, item: &str| -> Result<Against, String> {
+            let Some(answer) = &reason else {
+                return Ok(Against::Agrees);
+            };
+            // The definition's reason at the end, as a term, in the same normal form.
+            let value = match ends.reason_value(end, item) {
+                Some(Ok(value)) => self.with_cells(|reader| reader.matcher.normal_form(&value))?,
+                Some(Err(why)) => Err(why),
+                None => Err("the declared end has no reason function".to_owned()),
+            };
+            let value = match value {
+                Ok(value) => value,
+                Err(why) => {
+                    return Ok(Against::Undecided(format!(
+                        "the definition's reason at its end is not decided ({why}), so the \
+                         answer's reason is compared with nothing"
+                    )));
+                }
+            };
+            Ok(match self.judge_reasons(&value, answer)? {
+                Reasons::One => Against::Agrees,
+                Reasons::Two(definition, implementation) => {
+                    Against::Differs(definition, implementation)
+                }
+                Reasons::Undecided(detail) => Against::Undecided(format!(
+                    "the definition's reason and the answer's: {detail}"
+                )),
+            })
+        };
         let mut agree = 0;
+        // Ends where the definition gives several refusals, the answer's among them.
+        let mut among = 0;
         let mut first_difference = None;
+        let reason_difference = |item: &str, printed: (String, String)| {
+            json!({
+                "format": K_REFUSAL_DIFFERENCE_FORMAT,
+                "definition": {"class": "refused", "end": item, "reason": printed.0},
+                "implementation": {"class": "refused", "end": stated, "reason": printed.1},
+            })
+        };
         for (class, end) in classes.iter().zip(&configurations) {
             match class {
-                DeclaredEnd::Refused { item, .. } if item == stated => {
-                    let Some(answer) = &reason else {
-                        agree += 1;
-                        continue;
-                    };
-                    // The definition's reason at the end, as a term, in the same normal form.
-                    let value = match ends.reason_value(end, item) {
-                        Some(Ok(value)) => {
-                            self.with_cells(|reader| reader.matcher.normal_form(&value))?
+                DeclaredEnd::Refused { item, .. } if item == stated => match against(end, item)? {
+                    Against::Agrees => agree += 1,
+                    Against::Differs(definition, implementation) => {
+                        first_difference.get_or_insert_with(|| {
+                            reason_difference(item, (definition, implementation))
+                        });
+                    }
+                    Against::Undecided(detail) => return Ok(RefusalJudged::Undecided(detail)),
+                },
+                // The definition gives several refusals at this end: the answer's, where it is
+                // one of them, is among its answers there and is not its only one.
+                DeclaredEnd::Several { ends: several }
+                    if several.iter().any(|(item, _)| item == stated) =>
+                {
+                    match against(end, stated)? {
+                        Against::Agrees => among += 1,
+                        Against::Differs(definition, implementation) => {
+                            first_difference.get_or_insert_with(|| {
+                                reason_difference(stated, (definition, implementation))
+                            });
                         }
-                        Some(Err(why)) => Err(why),
-                        None => Err("the declared end has no reason function".to_owned()),
-                    };
-                    let value = match value {
-                        Ok(value) => value,
-                        Err(why) => {
-                            return Ok(RefusalJudged::Undecided(format!(
-                                "the definition's reason at its end is not decided ({why}), so \
-                                 the answer's reason is compared with nothing"
-                            )));
+                        Against::Undecided(detail) => {
+                            return Ok(RefusalJudged::Undecided(detail));
                         }
-                    };
-                    let printed = match self.judge_reasons(&value, answer)? {
-                        Reasons::One => {
-                            agree += 1;
-                            continue;
-                        }
-                        Reasons::Two(definition, implementation) => (definition, implementation),
-                        Reasons::Undecided(detail) => {
-                            return Ok(RefusalJudged::Undecided(format!(
-                                "the definition's reason and the answer's: {detail}"
-                            )));
-                        }
-                    };
-                    first_difference.get_or_insert_with(|| {
-                        json!({
-                            "format": K_REFUSAL_DIFFERENCE_FORMAT,
-                            "definition": {"class": "refused", "end": item, "reason": printed.0},
-                            "implementation": {"class": "refused", "end": stated,
-                                               "reason": printed.1},
-                        })
-                    });
+                    }
                 }
                 DeclaredEnd::Undecided(reason) => {
                     return Ok(RefusalJudged::Undecided(reason.clone()));
@@ -935,6 +973,9 @@ impl Vocabulary for OwnVocabulary<'_> {
                         let end = match other {
                             DeclaredEnd::Finished { item } | DeclaredEnd::Refused { item, .. } => {
                                 json!(item)
+                            }
+                            DeclaredEnd::Several { ends } => {
+                                json!(ends.iter().map(|(item, _)| item).collect::<Vec<_>>())
                             }
                             _ => Value::Null,
                         };
@@ -952,11 +993,23 @@ impl Vocabulary for OwnVocabulary<'_> {
             }
         }
         Ok(match first_difference {
-            None => RefusalJudged::Agree,
-            Some(difference) if agree == 0 => RefusalJudged::Different(difference),
-            Some(_) => RefusalJudged::SeveralEnds(format!(
+            None if among == 0 => RefusalJudged::Agree,
+            Some(difference) if agree == 0 && among == 0 => RefusalJudged::Different(difference),
+            None => RefusalJudged::SeveralEnds(format!(
+                "the answer's refusal `{stated}` is one of several refusals the definition gives \
+                 at {among} of its {} ends: one answer against several refusals is a question \
+                 of inclusion",
+                classes.len()
+            )),
+            Some(_) if among == 0 => RefusalJudged::SeveralEnds(format!(
                 "the answer's refusal `{stated}` is the refusal of {agree} of the definition's \
                  {} ends: one answer against several ends is a question of inclusion",
+                classes.len()
+            )),
+            Some(_) => RefusalJudged::SeveralEnds(format!(
+                "the answer's refusal `{stated}` is the refusal of {agree} of the definition's \
+                 {} ends, and one of several it gives at {among}: one answer against several \
+                 ends is a question of inclusion",
                 classes.len()
             )),
         })

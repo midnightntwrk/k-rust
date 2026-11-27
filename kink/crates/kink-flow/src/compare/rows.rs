@@ -124,16 +124,20 @@ pub(super) fn definition_side(
 }
 
 /// Whether the definition refuses a program whose baseline ends are `summaries` (a program row's
-/// `ends`) at every end, each of a declared `refused` class: its end views then compare the
+/// `ends`) at every end, each of a declared `refused` class (one refusal, or several:
+/// `several-ends`): its end views then compare the
 /// answer by acceptance ([`acceptance_row`]), since the definition states no end to compare an
 /// answer's cells with, only that it rejects the program. Where it also states another end, an
 /// answer is compared with the ends as before, since a refusal on one path does not answer for
 /// another.
 pub(super) fn refused_everywhere(summaries: &[Value]) -> bool {
     !summaries.is_empty()
-        && summaries
-            .iter()
-            .all(|summary| summary["declared"] == "refused")
+        && summaries.iter().all(|summary| {
+            matches!(
+                summary["declared"].as_str(),
+                Some("refused" | "several-ends")
+            )
+        })
 }
 
 /// The definition's observation record of one program, which its trace views are compared

@@ -454,7 +454,10 @@ pub const END_CLASSES_OVERLAP: &str = "end-classes-overlap";
 /// `none` that the case does not expect (no expectation the flow checks states `class = "none"`)
 /// is [`UNDECLARED_END`], since the definition has no rule there and does not call the state an
 /// end; one of both classes is [`END_CLASSES_OVERLAP`]; one whose class is not decided is
-/// [`END_UNDECIDED`]. Where several ends are findings the row names the first of the most severe
+/// [`END_UNDECIDED`]. An end where several refusals hold (`several-ends`) is of one class,
+/// `refused`, so it is no finding: the definition contradicts nothing there, it gives several
+/// answers of one class, which compare and checks read as several ends, as they read a run with
+/// several ends. Where several ends are findings the row names the first of the most severe
 /// (overlap, then a gap, then an undecided class), by exit status. A row of a definition that declares no end, and one with no
 /// ends, is left as it is. `stop` is whether the corpus has a `[stop]`: an end then has a class
 /// only where its `halt` is `own`. `classes` gives the declared classes of ends
@@ -537,6 +540,8 @@ pub(crate) fn with_declared(
                 END_UNDECIDED,
                 format!("end {index}: whether a declared end holds is not decided: {detail}"),
             )),
+            // One class, `refused`, of several refusals: no finding (above).
+            DeclaredEnd::Several { .. } => None,
             _ => None,
         };
         if let Some(found) = found
