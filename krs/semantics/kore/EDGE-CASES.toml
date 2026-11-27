@@ -474,6 +474,14 @@ reason = "A declaration entry with no K text of its own. A text applying the hoo
 trigger = "Native kore.k gaining FLOAT and STRING.floatFormat (native/HOOK-PLAN.md 6.2, E4), until which every control here answers open in strict mode; once the cross-version check of the MPFR passages is done, a native control at Float2String(85.0, \"%.0RNe\") and one at Float2String(95.0, \"%.0RNe\"), ending in \"8e+01\" and \"1e+02\" under two-digit and in \"8e+1\" and \"1e+2\" under minimal (t472 (5)(d)), which a reader that writes the other count fails; one at Float2String(--Float 0.0, \"%.1Rf\"), \"-0.0\" under negative-sign and \"0.0\" under negative-value (t472 (5)(e)); one at Float2String(1.5, \"%Re\") counting 16 digits after the point under own-precision; and one at Float2String(Infinity, \"%Re\") ending in \"inf\" under every reading. No control is filled from what an implementation prints."
 
 [[edge]]
+id = "t473-mint-bytes-conversion"
+subject = "MInt2Bytes(MInt{Width}) and Bytes2MInt(Bytes) (both total, at every width): at a width other than 256, and Bytes2MInt at every width, one value no sentence names (t296), the \"Currently we only support\" sentence stating no absence (t454 (3)); at width 256 the format clause \"in a Big Endian format\" states MInt2Bytes's value or is a remark on implementations: big-endian (MInt2Bytes(1p256) = 31 bytes 0x00 and then 0x01, the 32-byte length being the entry's step most open to reversal) and rest."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G8"
+ruling = "kk:t473-mint-bytes-conversion"
+reason = "A declaration entry with no K text of its own. A text applying either hook is refused by the encoder: the MINT hooks are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining MINT and BYTES (native/HOOK-PLAN.md 6.2, E4) and a ruled KORE width (t454 [ruling.kore] (4), t427 (4)); then a native control at lengthBytes(MInt2Bytes(1p256)), 32 under big-endian and the Int each interpretation gives under rest, and one at MInt2Bytes(1p256)[31], 1 under big-endian. No control at another width or at Bytes2MInt fixes a value: there the value is unnamed under every reading."
+
+[[edge]]
 id = "t453-k-kitem-sort-hooks"
 subject = "The sort hooks K.K and K.KItem, and how t405 [ruling.kore] (2)'s test tells K and KItem: by the whole names SortK{} and SortKItem{}, the prelude's sorts, which carry no attribute (prelude.kore:2-3), whatever attributes a text writes on them; on K and KItem the hooks add no sentence, and a sort of another name declared with hook{}(\"K.K\") or hook{}(\"K.KItem\") is left unruled."
 found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 4(c)'s gap G2"
