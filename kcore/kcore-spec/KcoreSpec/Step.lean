@@ -82,7 +82,19 @@ abbrev rec {c} := @StepAt.rec c []
 end Step
 
 namespace StepBy
-export StepByAt (mk mem hσ hmatch hreq hpre heval hens hpost hprio)
+export StepByAt (mk)
+
+variable {c : Semantics} {r : Rule} {σ : Subst} {x y : Config c} (h : StepBy c r σ x y)
+
+abbrev mem : r ∈ c.rules := StepByAt.mem h
+abbrev hσ : c.WellSorted r.vars σ := StepByAt.hσ h
+abbrev hmatch : PatVal c σ r.lhs x.val := StepByAt.hmatch h
+abbrev hreq : ∀ t, r.req = some t → EvalTerm c σ t (some (bool true)) := StepByAt.hreq h
+abbrev hpre : Holds c r.vars.length σ r.pre true := StepByAt.hpre h
+abbrev heval : EvalTerm c σ r.rhs (some y.val) := StepByAt.heval h
+abbrev hens : ∀ t, r.ens = some t → EvalTerm c σ t (some (bool true)) := StepByAt.hens h
+abbrev hpost : Holds c r.vars.length σ r.post true := StepByAt.hpost h
+abbrev hprio : ∀ r' ∈ c.rules, r'.prio < r.prio → NotApplies c r' x.val := StepByAt.hprio h
 end StepBy
 
 theorem step_iff_by_at {c : Semantics} {rows : List CellCollection.Row} {x y : ConfigAt c rows} :
