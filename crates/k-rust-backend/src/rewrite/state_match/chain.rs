@@ -98,6 +98,7 @@ use super::{
     Incomplete, MatchMark, StateMatch, StateReader, UndecidedMatchReason, clean,
     holds_term_conjunction, isolated,
 };
+use crate::open_point::ReadingMode;
 use crate::rewrite::{Pattern, predicates::pattern_free_variables};
 
 /// A chain a run matches its states against: its steps, in order, and the most partials one
@@ -591,7 +592,10 @@ impl<'a> ChainMatcher<'a> {
         Self {
             steps,
             partial_cap,
-            reader: StateReader::new(proof_agreement, solver, max_iterations),
+            // A chain's match takes no reading in any mode (`state_match`'s module
+            // documentation): a completion would rest on the readings of every step and unless
+            // that made it, which it does not carry.
+            reader: StateReader::new(proof_agreement, solver, max_iterations, ReadingMode::Strict),
             found: ChainMatches::default(),
             frozen: Rc::new(Progress::new(BTreeMap::new(), false, true, true)),
         }
@@ -620,11 +624,16 @@ impl<'a> ChainMatcher<'a> {
         if self.done() {
             return (Rc::clone(&self.frozen), MatchMark::Other);
         }
-        let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
         let empty = BTreeMap::new();
         let partials = parent.map_or(&empty, |parent| &parent.partials);
-        let (outcome, matching_stops) =
-            isolated(|| self.process(definition, partials, depth, &normalized));
+        let ((normalized, normalizing_stops, outcome, matching_stops), readings) =
+            self.reader.apart(|| {
+                let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
+                let (outcome, matching_stops) =
+                    isolated(|| self.process(definition, partials, depth, &normalized));
+                (normalized, normalizing_stops, outcome, matching_stops)
+            });
+        debug_assert!(readings.is_empty(), "a strict scope takes no reading");
         self.found.stack_stops += normalizing_stops + matching_stops;
         self.found.states += 1;
         self.found.evaluations += outcome.evaluations;
@@ -633,6 +642,7 @@ impl<'a> ChainMatcher<'a> {
                 depth,
                 pattern: normalized.clone(),
                 diagnostics: diagnostics.to_vec(),
+                readings: Vec::new(),
                 term_conjunction: false,
             });
         }
@@ -722,6 +732,7 @@ impl<'a> ChainMatcher<'a> {
         }
         MatchMark::Reach {
             term_conjunction: best.term_conjunction,
+            readings: Vec::new(),
         }
     }
 
@@ -1182,7 +1193,8 @@ mod tests {
             assert_eq!(
                 seen[3].1,
                 MatchMark::Reach {
-                    term_conjunction: false
+                    term_conjunction: false,
+                    readings: Vec::new(),
                 }
             );
             assert_eq!(witness(&chain), Some(vec![0, 3]));
@@ -1634,6 +1646,8 @@ mod tests {
                 },
                 &solver,
                 100,
+                // The chain matcher withholds, as a strict run's state matcher does.
+                ReadingMode::Strict,
             );
             let mut chain = matcher(vec![step(target.clone(), &[], &[])], 256, proof);
             let mut parent: Option<Rc<Progress>> = None;
@@ -1652,6 +1666,7 @@ mod tests {
                 depth: completion.steps[0].depth,
                 pattern: completion.steps[0].pattern.clone(),
                 diagnostics: completion.diagnostics.clone(),
+                readings: Vec::new(),
                 term_conjunction: completion.term_conjunction,
             };
             assert!(single.first_clean_reach.is_some());
@@ -1746,7 +1761,8 @@ mod tests {
         assert_eq!(
             mark,
             MatchMark::Reach {
-                term_conjunction: false
+                term_conjunction: false,
+                readings: Vec::new(),
             }
         );
         assert!(chain.done());

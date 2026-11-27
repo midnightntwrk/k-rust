@@ -618,6 +618,7 @@ impl<'a> Execution<'a> {
                     match_states,
                     match_solver,
                     options.max_simplification_iterations,
+                    options.reading_mode,
                 );
                 (Some(matcher), chain)
             }

@@ -75,8 +75,9 @@ pub(crate) use collections::{
 pub(crate) use collections::cancel_common_opaque_chunks;
 use collections::{
     CommonKeys, MapRemainder, PairRemainder, PatternMapRemainder, binds_each_key_once,
-    find_common_elements, find_common_keys, is_opaque_concat, list_update_cannot_match,
-    pair_prefix, pair_suffix, prepend,
+    element_held_by_no_subject_element, find_common_elements, find_common_keys, is_opaque_concat,
+    list_update_cannot_match, match_collection_part, pair_prefix, pair_suffix, prepend,
+    set_elements_pairwise_apart, set_side_may_repeat,
 };
 
 use std::{
@@ -1122,7 +1123,7 @@ fn match_terms_with_context_reporting_bindings(
     equation_root: bool,
     instances: Instances,
 ) -> (MatchResult, Bindings, Option<Name>) {
-    match_terms_reporting_instance(
+    let (result, bindings, instance) = match_terms_reporting_instance(
         mode,
         sorts,
         definition,
@@ -1132,7 +1133,8 @@ fn match_terms_with_context_reporting_bindings(
         &NO_FRAMES,
         Scopes::Unknown,
         instances,
-    )
+    );
+    (result, bindings, instance.map(|instance| instance.head))
 }
 
 /// Whether a match may succeed by one instance of a pair of applications of one non-free
@@ -1234,12 +1236,20 @@ fn match_terms_reporting_bindings(
 /// match the same subject, so the attempt withholds every claim that rests on the bindings being
 /// forced: a refutation by its conditions (`rewrite::apply`) and the completeness of its
 /// successors (`rewrite::step::with_instance_alternative`).
+///
+/// Another instance differs from this one only in the variables it may bind otherwise
+/// ([`TakenInstance::open`]); every other binding is forced. Where the rule reads none of them
+/// (each is among `unread`, the rule's `ComputedRuleAttributes::unread_variables`: its value
+/// reaches no `requires`, `ensures` or right-hand side), every instance gives the same
+/// conditions and the same successor, so this instance decides the attempt as a forced match
+/// does: the head is `None`.
 pub(crate) fn match_rule_reporting_instance(
     definition: &BackendDefinition,
     pattern: &Term,
     subject: &Term,
+    unread: &BTreeSet<Variable>,
 ) -> (MatchResult, Option<Name>) {
-    let (result, _, head) = match_terms_reporting_instance(
+    let (result, _, instance) = match_terms_reporting_instance(
         MatchMode::Rewrite,
         definition.sort_graph(),
         Some(definition),
@@ -1250,11 +1260,26 @@ pub(crate) fn match_rule_reporting_instance(
         Scopes::Apart,
         Instances::Taken,
     );
+    let head = instance
+        .filter(|instance| {
+            instance
+                .open
+                .iter()
+                .any(|variable| !unread.contains(variable))
+        })
+        .map(|instance| instance.head);
     (result, head)
 }
 
-/// [`match_terms_reporting_bindings`], and the head of the instance a `Sufficient` match was
-/// found by ([`Matcher::instance_head`]).
+/// The instance a `Sufficient` match took at a non-free head ([`Matcher::instance_application`]).
+pub(crate) struct TakenInstance {
+    /// The head of the first pair compared as an instance ([`Matcher::instance_head`]).
+    pub(crate) head: Name,
+    /// The variables another instance may bind otherwise ([`Matcher::instance_open`]).
+    pub(crate) open: BTreeSet<Variable>,
+}
+
+/// [`match_terms_reporting_bindings`], and the instance a `Sufficient` match was found by.
 #[allow(clippy::too_many_arguments)]
 fn match_terms_reporting_instance(
     mode: MatchMode,
@@ -1266,7 +1291,7 @@ fn match_terms_reporting_instance(
     unread_frames: &BTreeSet<Variable>,
     scopes: Scopes,
     instances: Instances,
-) -> (MatchResult, Bindings, Option<Name>) {
+) -> (MatchResult, Bindings, Option<TakenInstance>) {
     let _span = measure::algorithm_span(Algorithm::BackendMatchingSyntactic);
     measure::bump(Counter::MatchingProblems);
     if pattern == subject {
@@ -1343,13 +1368,47 @@ fn match_terms_reporting_instance(
     {
         return (first.0, first.1, None);
     }
-    match matcher(true).finish_noting_instance_head(original) {
-        ((MatchResult::Success(substitution), _), head) => (
+    match matcher(true).finish_noting_instance(original) {
+        ((MatchResult::Success(substitution), _), instance) => (
             MatchResult::Success(substitution),
             Bindings::Sufficient,
-            head,
+            instance,
         ),
         _ => (first.0, first.1, None),
+    }
+}
+
+/// Add to `open` the variables of `pattern`, compared as one instance, that another instance of
+/// it may bind otherwise: every variable of it except one conjoined with a variable-free term
+/// that denotes at most one value (`\and(t, X)`, as `minimize_term_construction` shares a
+/// constant of a rule; [`missing_one_value`]). Every instance that matches binds such an `X` to
+/// `t`'s value: an instance binding it to another value gives the conjunction no value, and the
+/// pattern then none either, so it matches no subject. A `t` that may denote several values
+/// leaves `X` open, as each of them is a binding.
+fn collect_open_instance_variables(pattern: &Term, open: &mut BTreeSet<Variable>) {
+    if pattern.attributes().variables.is_empty() {
+        return;
+    }
+    match pattern.kind() {
+        TermKind::Variable(variable) => {
+            open.insert(variable.clone());
+        }
+        TermKind::And(left, right) => {
+            let pinned = |conjunct: &Term, other: &Term| {
+                matches!(conjunct.kind(), TermKind::Variable(_))
+                    && other.attributes().variables.is_empty()
+                    && missing_one_value(other).is_none()
+            };
+            if !pinned(left, right) && !pinned(right, left) {
+                collect_open_instance_variables(left, open);
+                collect_open_instance_variables(right, open);
+            }
+        }
+        kind => {
+            for child in crate::term::immediate_children(kind) {
+                collect_open_instance_variables(child, open);
+            }
+        }
     }
 }
 
@@ -1430,6 +1489,9 @@ struct Matcher<'a> {
     /// The symbol of the first pair `instance_arm` compared as an instance: the head whose
     /// injectivity a caller of a match by it withholds the consequences of.
     instance_head: Option<Name>,
+    /// The variables of every pattern `instance_arm` compared as an instance that another
+    /// instance may bind otherwise ([`collect_open_instance_variables`]).
+    instance_open: BTreeSet<Variable>,
     /// The oracle that classifies subject terms as the values they denote.
     normal_forms: SubjectNormalForms<'a>,
     /// Map frames of the pattern whose binding nothing reads ([`match_equation_in_definition`]).
@@ -1566,6 +1628,7 @@ impl<'a> Matcher<'a> {
             instance_arm: false,
             instance_candidate: false,
             instance_head: None,
+            instance_open: BTreeSet::new(),
             normal_forms: SubjectNormalForms {
                 definition,
                 given: GivenHeads::default(),
@@ -1607,15 +1670,19 @@ impl<'a> Matcher<'a> {
         (self.conclude(result, original), candidate)
     }
 
-    /// [`Matcher::finish_reporting_bindings`], and the head of the first pair compared as an
-    /// instance ([`Matcher::instance_head`]).
-    fn finish_noting_instance_head(
+    /// [`Matcher::finish_reporting_bindings`], and the instance the pairs compared as instances
+    /// took: the head of the first ([`Matcher::instance_head`]) and the variables of all of them
+    /// another instance may bind otherwise ([`Matcher::instance_open`]).
+    fn finish_noting_instance(
         mut self,
         original: impl FnOnce() -> Vec<(Term, Term)>,
-    ) -> ((MatchResult, Bindings), Option<Name>) {
+    ) -> ((MatchResult, Bindings), Option<TakenInstance>) {
         let result = self.run();
-        let head = self.instance_head.take();
-        (self.conclude(result, original), head)
+        let instance = self.instance_head.take().map(|head| TakenInstance {
+            head,
+            open: std::mem::take(&mut self.instance_open),
+        });
+        (self.conclude(result, original), instance)
     }
 
     fn conclude(
@@ -2058,6 +2125,7 @@ impl<'a> Matcher<'a> {
         {
             self.instance_head = Some(symbol.name.clone());
         }
+        collect_open_instance_variables(pattern, &mut self.instance_open);
         if pattern_arguments.len() != subject_arguments.len()
             || sort_list_relation(pattern_sorts, subject_sorts) != SortRelation::Equal
         {
@@ -2841,7 +2909,7 @@ impl<'a> Matcher<'a> {
                 check_stored_duplicate_elements(&definition, subject_elements, &subject_rest)
             })
         {
-            if repeat_matches_nothing(&definition) {
+            if elements_read_distinct(&definition) {
                 return Err(repeat);
             }
             // The collection solver claims no solution for a set holding an element twice
@@ -2856,6 +2924,84 @@ impl<'a> Matcher<'a> {
         // order, in which the subject's are stored.
         pattern_elements.sort();
         let found = find_common_elements(&pattern_elements, subject_elements);
+
+        // Every answer below reads each side's fixed elements as distinct elements, none of them
+        // in its rest: the elements both sides hold cancel, an exhausted pattern's rest takes
+        // the subject's other elements only, the pattern's other elements take distinct subject
+        // elements, and the item counts left refute (`ContentsClash`). That is the reading
+        // `hook-carries` at a Set sort other than the library's ([`elements_read_distinct`]):
+        // under `dedup`, `{X} REST` also matches `{a}` with `REST` holding `a`, and `{a}` matches
+        // `{a, B}` where `B = a`. Where no instance of either side may hold an element twice
+        // (`collections::set_side_may_repeat`) every reading agrees, and so it does where the
+        // pattern fixes no element and has a rest, which takes the whole subject, and where the
+        // two sides are the same closed set. Where the subject may hold no element twice and the
+        // pattern has no rest and pairwise apart elements
+        // (`collections::set_elements_pairwise_apart`), so that no instance of either side does,
+        // a pattern element held by no subject element refutes the match in every reading
+        // (`collections::element_held_by_no_subject_element`), and is asked first; the pairs are
+        // tried apart from this problem, under its bindings so far, unless those are a
+        // sufficient instance only (`tentative_arguments`). Elsewhere, unless `hook-carries` is
+        // read, the pair stays undecided, which the collection solver answers alike.
+        let concat = &definition.symbols.concat;
+        let pattern_symbolic = pattern_elements
+            .iter()
+            .filter(|element| !element.attributes().constructor_like)
+            .count();
+        let same_closed_set = pattern_rest.is_none()
+            && subject_rest.is_none()
+            && found.pattern_only.is_empty()
+            && pattern_elements.len() == subject_elements.len();
+        let subject_may_repeat = set_side_may_repeat(
+            subject_elements.len(),
+            subject_elements.symbolic_keys(),
+            subject_rest.as_ref(),
+            concat,
+        );
+        let may_overlap = !(pattern_elements.is_empty() && pattern_rest.is_some())
+            && !same_closed_set
+            && (subject_may_repeat
+                || set_side_may_repeat(
+                    pattern_elements.len(),
+                    pattern_symbolic,
+                    pattern_rest.as_ref(),
+                    concat,
+                ));
+        if may_overlap
+            && !subject_may_repeat
+            && subject_rest.is_none()
+            && pattern_rest.is_none()
+            && !self.tentative_arguments
+            && definition.set_kind.repeat_open_point().is_some()
+            && set_elements_pairwise_apart(&pattern_elements, self.sorts)
+            && let Some(element) = element_held_by_no_subject_element(
+                &found.pattern_only,
+                subject_elements,
+                |element, candidate| {
+                    self.definition.is_some_and(|backend| {
+                        matches!(
+                            match_collection_part(
+                                self.mode,
+                                backend,
+                                element,
+                                candidate,
+                                Instances::Withheld,
+                            )
+                            .0,
+                            MatchResult::Failed(_)
+                        )
+                    })
+                },
+            )
+        {
+            return Err(FailReason::KeyNotFound(element.clone()));
+        }
+        if may_overlap && !elements_read_distinct(&definition) {
+            let pattern_elements = self.unalias_elements(pattern_elements)?;
+            return self.defer(
+                Term::set(definition.clone(), pattern_elements, pattern_rest),
+                Term::set_of_items(definition, subject_elements.clone(), subject_rest),
+            );
+        }
         let set = |elements, rest| Term::set(definition.clone(), elements, rest);
 
         // A constructor-like pattern element that the subject does not hold syntactically,
@@ -3915,19 +4061,25 @@ fn check_stored_duplicate_keys(
     ))
 }
 
-/// Whether a set of `definition`'s sort that holds an element twice matches nothing and is
-/// matched by nothing, so that the repeat refutes the match.
+/// Whether matching reads a set of `definition`'s sort as holding no element twice: a set that
+/// holds one twice matches nothing and is matched by nothing, so that the repeat refutes the
+/// match, and a defined instance of a set term holds the elements it fixes as distinct
+/// elements, none of them in its rest.
 ///
-/// At the library's Set sort such a set is `\bottom` (kk:t35-set-concat-overlap: the
-/// concatenation of sets with an element in common has no value), whatever the reading mode. At
-/// any other `SET.Set` sort that is the reading `hook-carries` of hook-at-declared-sort
-/// (`SetSortKind`); under `dedup` the set is the one holding the element once, which may match.
-/// So the refutation is made only where a step takes `hook-carries`, a default-mode run, which
-/// records it, or an Explore scope assigning it (`open_point::answer_readings`). A strict run
-/// stops there, the `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
+/// At the library's Set sort a set holding an element twice is `\bottom`
+/// (kk:t35-set-concat-overlap: the concatenation of sets with an element in common has no
+/// value), whatever the reading mode. At any other `SET.Set` sort that is the reading
+/// `hook-carries` of hook-at-declared-sort (`SetSortKind`); under `dedup` the set is the one
+/// holding the element once, which may match, and `rest` names no value for it. So a match that
+/// rests on it, a refutation or the claim that its solutions are all the solutions, is made
+/// only where a step takes `hook-carries`, a default-mode run, which records it, or an Explore
+/// scope assigning it (`open_point::answer_readings`). A strict run stops there, the
+/// `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
 /// `open_point::stopped_since`), as a match has no opaque atom to carry the split; an Explore
 /// scope that assigns nothing records the point as needed; work that takes no reading leaves
-/// the match undecided.
+/// the match undecided. A caller asks only where its answer depends on it (a repeat it found,
+/// or a side that [`collections::set_side_may_repeat`]), so that a match no reading changes
+/// takes none, and reads `false` as the match left undecided, never as another answer.
 ///
 /// Under `rest` the set's value at such an instance is "an element of the declared sort the
 /// interpretation chooses, or nothing" (kk:t207-hook-result-sort): whether it matches differs
@@ -3936,7 +4088,7 @@ fn check_stored_duplicate_keys(
 /// records a `rest`, and no gap is noted. Under `dedup` the set is the union of its elements,
 /// one value the match could decide, which the matcher does not compute: a gap
 /// (`open_point::note_unanswered`).
-fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
+pub(super) fn elements_read_distinct(definition: &crate::term::SetDefinition) -> bool {
     let Some(point) = definition.set_kind.repeat_open_point() else {
         return true;
     };
@@ -3953,7 +4105,7 @@ fn repeat_matches_nothing(definition: &crate::term::SetDefinition) -> bool {
 }
 
 /// A set that holds an element twice: at the library's Set sort it is `\bottom`, so it matches
-/// nothing and nothing matches it ([`repeat_matches_nothing`] says where it is so at other
+/// nothing and nothing matches it ([`elements_read_distinct`] says where it is so at other
 /// sorts). The pattern's elements are checked after the substitution so far, which can make two
 /// of them equal. The failure reuses `FailReason::DuplicateKeys`: a set's elements are its keys.
 fn check_duplicate_elements(

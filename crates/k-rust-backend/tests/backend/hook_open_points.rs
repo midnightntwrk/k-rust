@@ -4251,6 +4251,44 @@ mod set_overlap_readings {
   symbol mkI{}(SortInt{}, SortInt{}) : SortC{} [constructor{}()]
   symbol builtK{}(SortSet{}) : SortC{} [constructor{}()]
   symbol builtI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol dropK{}(SortSet{}) : SortC{} [constructor{}()]
+  symbol dropI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol oneI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol got{}(SortInt{}) : SortC{} [constructor{}()]
+  sort SortT{} []
+  symbol tag{}(SortInt{}, SortInt{}) : SortT{} [constructor{}()]
+  hooked-sort SortTSet{}
+    [hook{}("SET.Set"), unit{}(tsetUnit{}()), element{}(tsetItem{}()), concat{}(tsetConcat{}())]
+  hooked-symbol tsetUnit{}() : SortTSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol tsetItem{}(SortT{}) : SortTSet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol tsetConcat{}(SortTSet{}, SortTSet{}) : SortTSet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  symbol dropT{}(SortTSet{}) : SortC{} [constructor{}()]
+  symbol builtT{}(SortTSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(dropT{}(tsetConcat{}(tsetItem{}(tag{}(\dv{SortInt{}}("1"), X:SortInt{})),
+      R:SortTSet{})), \top{SortC{}}()),
+    builtT{}(R:SortTSet{})) [label{}("drop-t")]
+  symbol pairT{}(SortTSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(pairT{}(tsetConcat{}(tsetItem{}(tag{}(\dv{SortInt{}}("1"), X:SortInt{})),
+      tsetItem{}(tag{}(\dv{SortInt{}}("2"), Y:SortInt{})))), \top{SortC{}}()),
+    done{}()) [label{}("pair-t")]
+  symbol meetT{}(SortTSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(meetT{}(tsetConcat{}(tsetItem{}(tag{}(\dv{SortInt{}}("1"), X:SortInt{})),
+      tsetItem{}(tag{}(Y:SortInt{}, \dv{SortInt{}}("2"))))), \top{SortC{}}()),
+    done{}()) [label{}("meet-t")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(dropK{}(setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(X:SortInt{})),
+      R:SortSet{})), \top{SortC{}}()),
+    builtK{}(R:SortSet{})) [label{}("drop-k")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(dropI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{})), \top{SortC{}}()),
+    builtI{}(R:SortISet{})) [label{}("drop-i")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(oneI{}(isetItem{}(X:SortInt{})), \top{SortC{}}()),
+    got{}(X:SortInt{})) [label{}("one-i")]
   axiom{} \rewrites{SortC{}}(
     \and{SortC{}}(pickK{}(X:SortInt{}, setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(X:SortInt{})),
       setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))), \top{SortC{}}()),
@@ -4316,7 +4354,15 @@ mod set_overlap_readings {
     }
 
     fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<Leaf> {
-        leaves(&crate::support::execute_checking_explore(
+        leaves(&executed(definition, initial, mode))
+    }
+
+    fn executed(
+        definition: &BackendDefinition,
+        initial: &str,
+        mode: ReadingMode,
+    ) -> k_rust_backend::rewrite::ExecutionResult {
+        crate::support::execute_checking_explore(
             definition,
             Pattern {
                 term: internal_term(definition, initial),
@@ -4327,7 +4373,7 @@ mod set_overlap_readings {
                 ..ExecutionOptions::default()
             },
             &k_rust_backend::smt::NoSolver,
-        ))
+        )
     }
 
     /// What an Explore run gives: its leaves, the point it first needed, and its gaps' (point,
@@ -4567,5 +4613,743 @@ mod set_overlap_readings {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(run(&definition, library, mode), split, "{mode:?}");
         }
+    }
+
+    /// `drop-i`'s pattern `dropI({X} R)` against `dropI({1, 2})`: under `hook-carries` `X` takes
+    /// one element and `R` the other, two successors, a default-mode run recording the reading;
+    /// under `dedup` `R` may also hold the element `X` took, so those two are all the solutions
+    /// only under `hook-carries`. A strict run stops at the step, naming the point and the rule;
+    /// an Explore run with nothing assigned needs it, one assigning `dedup` or `rest` records a
+    /// gap and leaves the step undecided, and one assigning `hook-carries` reads it. The
+    /// contrasts: `one-i`'s `oneI({X})`
+    /// against `oneI({1})` has the one solution in every reading and takes none, in strict mode
+    /// too; `drop-k`, the frame rule at the library's Set, gives the two successors in every
+    /// mode, taking no reading (kk:t35-set-concat-overlap).
+    #[test]
+    fn a_set_pattern_with_a_frame_beside_an_element_is_the_point() {
+        let definition = definition();
+        let initial = format!(
+            "dropI{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})))",
+            int(1),
+            int(2)
+        );
+        let start = printed(&definition, &initial);
+        let kept = |value| {
+            printed(
+                &definition,
+                &format!("builtI{{}}(isetItem{{}}({}))", int(value)),
+            )
+        };
+        let read = sorted(vec![
+            (kept(1), vec![], vec![CARRIES], None),
+            (kept(2), vec![], vec![CARRIES], None),
+        ]);
+        let stopped = || Some(("drop-i".to_owned(), POINT));
+        assert_eq!(
+            run(&definition, &initial, ReadingMode::Strict),
+            [(start.clone(), vec![], vec![], stopped())]
+        );
+        assert_eq!(run(&definition, &initial, ReadingMode::Default), read);
+        assert_eq!(
+            explored(&definition, &initial, &[]),
+            (
+                vec![(start.clone(), vec![], vec![], stopped())],
+                Some(POINT),
+                vec![]
+            )
+        );
+        // Under `dedup` or `rest` the matcher computes no solution set and leaves the step
+        // undecided at `drop-i`, giving no successor. Under `dedup` that is a gap (the union is
+        // one value the matcher does not compute); under `rest` the match left undecided is the
+        // reading's answer, what holds under every interpretation, so the run records `rest`
+        // and notes no gap. No set is built that holds an element twice, so no other site reads
+        // the point (unlike `pick-i`'s, whose remainder builds `{1, 1}`).
+        for (reading, recorded, gaps_expected) in [
+            (
+                "dedup",
+                vec![],
+                vec![(POINT, "dedup", GapCause::NotComputed)],
+            ),
+            ("rest", vec![(POINT.parameter, "rest")], vec![]),
+        ] {
+            let (result, needed, gaps) = crate::support::execute_explored(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, &initial),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions::default(),
+                &[(POINT.parameter, reading)],
+            );
+            assert_eq!(
+                (
+                    leaves(&result),
+                    needed,
+                    gaps.iter()
+                        .map(|gap| (gap.point, gap.reading, gap.cause))
+                        .collect::<Vec<_>>()
+                ),
+                (
+                    vec![(start.clone(), vec![], recorded, None)],
+                    None,
+                    gaps_expected
+                ),
+                "{reading}"
+            );
+            assert!(
+                matches!(
+                    &result.leaves[0].halt_reason,
+                    k_rust_backend::rewrite::HaltReason::Indeterminate(
+                        k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
+                    ) if rule_id == "drop-i"
+                ),
+                "{reading}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+        assert_eq!(
+            explored(&definition, &initial, &[CARRIES]),
+            (read, None, vec![])
+        );
+
+        let single = format!("oneI{{}}(isetItem{{}}({}))", int(1));
+        assert_eq!(
+            run(&definition, &single, ReadingMode::Strict),
+            [(
+                printed(&definition, &format!("got{{}}({})", int(1))),
+                vec![],
+                vec![],
+                None
+            )]
+        );
+
+        let item = |value| {
+            format!(
+                "setItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({}))",
+                int(value)
+            )
+        };
+        let library = format!("dropK{{}}(setConcat{{}}({}, {}))", item(1), item(2));
+        let split = sorted(
+            [1, 2]
+                .map(|value| {
+                    (
+                        printed(&definition, &format!("builtK{{}}({})", item(value))),
+                        vec![],
+                        vec![],
+                        None,
+                    )
+                })
+                .to_vec(),
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(run(&definition, &library, mode), split, "{mode:?}");
+        }
+    }
+
+    /// `matchStates` over `dropI({1, 2})` with the pattern `dropI({X} R)`, `drop-i`'s frame
+    /// beside an element, at depth zero: the run takes no step, so only the match reads the
+    /// point. The match is part of the run's answer and reads in the run's mode, apart from the
+    /// run. A default run's match takes `hook-carries` and reaches, and the verdict lists that
+    /// reading while the run's leaf lists none. A strict run's match withholds and leaves the
+    /// state undecided. An Explore run's match follows its assignment: with nothing assigned it
+    /// is undecided, as strict, and the run records no needed point; with `dedup` assigned it is
+    /// undecided, and the run records no gap; with `hook-carries` assigned it reaches under it.
+    /// In every mode every other field of the result is the field of the run without
+    /// `matchStates`.
+    #[test]
+    fn a_state_match_of_a_frame_beside_an_element_reads_in_the_run_s_mode() {
+        use k_rust_backend::rewrite::{StateMatchOptions, StateMatches, UndecidedMatchReason};
+
+        let definition = definition();
+        let pattern = |source: &str| Pattern {
+            term: internal_term(&definition, source),
+            constraints: Vec::new(),
+        };
+        let initial = format!(
+            "dropI{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})))",
+            int(1),
+            int(2)
+        );
+        let start = pattern(&initial);
+        let target = pattern("dropI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{}))");
+        let options = |matching: bool, mode: ReadingMode, proof_agreement: bool| ExecutionOptions {
+            max_depth: 0,
+            reading_mode: mode,
+            match_states: matching.then(|| StateMatchOptions {
+                target: target.clone(),
+                proof_agreement,
+                chain: None,
+            }),
+            ..ExecutionOptions::default()
+        };
+        // The run's one leaf, as the run without `matchStates` gives it: no reading.
+        let unread = vec![(printed(&definition, &initial), vec![], vec![], None)];
+        // The matches of a run in `mode`, after checking that the rest of its result is the
+        // result without `matchStates`.
+        let matched = |mode: ReadingMode, proof_agreement: bool| -> StateMatches {
+            let run = |matching| {
+                crate::support::execute_checking_explore(
+                    &definition,
+                    start.clone(),
+                    options(matching, mode, proof_agreement),
+                    &k_rust_backend::smt::NoSolver,
+                )
+            };
+            let plain = run(false);
+            let mut with = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{mode:?}");
+            assert_eq!(leaves(&plain), unread, "{mode:?}");
+            found
+        };
+        // The same under the Explore mode of `assignment`, with what the run's scope recorded.
+        let explored = |assignment: &[(&str, &str)]| -> StateMatches {
+            let run = |matching| {
+                crate::support::execute_explored(
+                    &definition,
+                    start.clone(),
+                    options(matching, ReadingMode::Default, false),
+                    assignment,
+                )
+            };
+            let (plain, plain_needed, plain_gaps) = run(false);
+            let (mut with, needed, gaps) = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{assignment:?}");
+            assert_eq!(
+                (needed, &gaps),
+                (plain_needed, &plain_gaps),
+                "{assignment:?}"
+            );
+            assert_eq!(
+                (needed, gaps, leaves(&plain)),
+                (None, vec![], unread.clone())
+            );
+            found
+        };
+        let reach_readings = |found: &StateMatches| {
+            assert_eq!(found.matched, 1, "{found:?}");
+            let reach = found.first_clean_reach.as_ref().expect("a clean reach");
+            assert!(found.undecided.is_empty(), "{found:?}");
+            reach
+                .readings
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+        let undecided = |found: &StateMatches| {
+            assert_eq!(found.matched, 1, "{found:?}");
+            assert!(found.first_clean_reach.is_none() && found.first_dirty_reach.is_none());
+            let [entry] = found.undecided.as_slice() else {
+                panic!("one undecided state: {found:?}");
+            };
+            assert_eq!(entry.first.readings, []);
+            entry.reason
+        };
+
+        // With proof agreement the proof-mode match reads the point in the run's mode too.
+        for proof_agreement in [false, true] {
+            assert_eq!(
+                reach_readings(&matched(ReadingMode::Default, proof_agreement)),
+                [CARRIES]
+            );
+            assert_eq!(
+                undecided(&matched(ReadingMode::Strict, proof_agreement)),
+                UndecidedMatchReason::UndecidedMatch
+            );
+        }
+        assert_eq!(
+            undecided(&explored(&[])),
+            UndecidedMatchReason::UndecidedMatch
+        );
+        assert_eq!(
+            undecided(&explored(&[(POINT.parameter, "dedup")])),
+            UndecidedMatchReason::UndecidedMatch
+        );
+        assert_eq!(reach_readings(&explored(&[CARRIES])), [CARRIES]);
+    }
+
+    /// `matchStates` over `dropT({tag(2, 5), tag(3, 6)})` at depth zero, where only the match
+    /// reads. With the pattern `dropT({tag(1, X)} R)`, `drop-t`'s element beside a frame, the
+    /// refutation rests on `hook-carries`: an instance whose `R` holds `tag(1, X)` concatenates
+    /// two sets with an element in common, whose value the reading `rest` leaves to the
+    /// interpretation, possibly the subject's set
+    /// (`a_set_pattern_element_beside_a_frame_no_subject_element_matches_reads_the_point`). So a
+    /// default run's match refutes the state and lists the reading among the refutations'
+    /// readings, and a strict run's match, which takes no reading, leaves the state
+    /// `undecided-match` and refutes nothing, with proof agreement or without. An Explore run's
+    /// match follows its assignment: with nothing or `dedup` assigned it is undecided, as strict,
+    /// and with `hook-carries` assigned it refutes, listing it. The contrast: the pattern
+    /// `builtT(R)` clashes with the state's constructor, which no reading changes, so it refutes
+    /// the state in every mode and lists no reading. In every case every other field of the
+    /// result is the field of the run without `matchStates`.
+    #[test]
+    fn a_state_match_refutation_lists_the_readings_it_rests_on() {
+        use k_rust_backend::rewrite::{StateMatchOptions, StateMatches, UndecidedMatchReason};
+
+        let definition = definition();
+        let pattern = |source: &str| Pattern {
+            term: internal_term(&definition, source),
+            constraints: Vec::new(),
+        };
+        let tag =
+            |key: i64, value: i64| format!("tsetItem{{}}(tag{{}}({}, {}))", int(key), int(value));
+        let initial = format!("dropT{{}}(tsetConcat{{}}({}, {}))", tag(2, 5), tag(3, 6));
+        let start = pattern(&initial);
+        let unread = vec![(printed(&definition, &initial), vec![], vec![], None)];
+        let options = |target: &str, matching: bool, mode: ReadingMode, proof_agreement: bool| {
+            ExecutionOptions {
+                max_depth: 0,
+                reading_mode: mode,
+                match_states: matching.then(|| StateMatchOptions {
+                    target: pattern(target),
+                    proof_agreement,
+                    chain: None,
+                }),
+                ..ExecutionOptions::default()
+            }
+        };
+        let matched = |target: &str, mode: ReadingMode, proof_agreement: bool| -> StateMatches {
+            let run = |matching: bool| {
+                crate::support::execute_checking_explore(
+                    &definition,
+                    start.clone(),
+                    options(target, matching, mode, proof_agreement),
+                    &k_rust_backend::smt::NoSolver,
+                )
+            };
+            let plain = run(false);
+            let mut with = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{target} {mode:?}");
+            assert_eq!(leaves(&plain), unread, "{target} {mode:?}");
+            found
+        };
+        let explored = |target: &str, assignment: &[(&str, &str)]| -> StateMatches {
+            let run = |matching: bool| {
+                crate::support::execute_explored(
+                    &definition,
+                    start.clone(),
+                    options(target, matching, ReadingMode::Default, false),
+                    assignment,
+                )
+            };
+            let (plain, plain_needed, plain_gaps) = run(false);
+            let (mut with, needed, gaps) = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{target} {assignment:?}");
+            assert_eq!(
+                (needed, gaps, leaves(&plain)),
+                (plain_needed, plain_gaps, unread.clone()),
+                "{target} {assignment:?}"
+            );
+            found
+        };
+        let refuted = |found: &StateMatches| {
+            assert_eq!((found.matched, found.refuted), (1, 1), "{found:?}");
+            assert!(found.undecided.is_empty(), "{found:?}");
+            assert_eq!(found.count_readings.dirty_reaches, []);
+            assert_eq!(found.count_readings.matched, found.count_readings.refuted);
+            found
+                .count_readings
+                .refuted
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+
+        let undecided = |found: &StateMatches| {
+            assert_eq!((found.matched, found.refuted), (1, 0), "{found:?}");
+            assert!(found.count_readings.is_empty(), "{found:?}");
+            let [entry] = found.undecided.as_slice() else {
+                panic!("one undecided state: {found:?}");
+            };
+            assert_eq!(entry.first.readings, []);
+            (entry.reason, entry.count)
+        };
+
+        let frame = format!(
+            "dropT{{}}(tsetConcat{{}}(tsetItem{{}}(tag{{}}({}, X:SortInt{{}})), R:SortTSet{{}}))",
+            int(1)
+        );
+        for proof_agreement in [false, true] {
+            assert_eq!(
+                refuted(&matched(&frame, ReadingMode::Default, proof_agreement)),
+                [CARRIES]
+            );
+            assert_eq!(
+                undecided(&matched(&frame, ReadingMode::Strict, proof_agreement)),
+                (UndecidedMatchReason::UndecidedMatch, 1)
+            );
+        }
+        for assignment in [&[][..], &[(POINT.parameter, "dedup")]] {
+            assert_eq!(
+                undecided(&explored(&frame, assignment)),
+                (UndecidedMatchReason::UndecidedMatch, 1),
+                "{assignment:?}"
+            );
+        }
+        assert_eq!(refuted(&explored(&frame, &[CARRIES])), [CARRIES]);
+
+        let clash = "builtT{}(R:SortTSet{})";
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(refuted(&matched(clash, mode, false)), [], "{mode:?}");
+        }
+        for assignment in [&[][..], &[CARRIES]] {
+            assert_eq!(refuted(&explored(clash, assignment)), [], "{assignment:?}");
+        }
+    }
+
+    /// `matchStates` over a run of `dropI({1, 2, 3})`, whose one step, `drop-i`, takes
+    /// `hook-carries` in a default run
+    /// (`a_set_pattern_with_a_frame_beside_an_element_is_the_point`) and gives three states at
+    /// depth one, `builtI` of each pair, each on a prefix that is not clean. The state at depth
+    /// zero is refuted by its constructor, taking no reading. Each count lists the readings of
+    /// the states it counts that have no entry of their own:
+    ///
+    /// - With the pattern `builtI({X} R)`, a frame beside an element, each state at depth one
+    ///   reaches under `hook-carries`, its match's own reading: the first is `firstDirtyReach`,
+    ///   listing it, and the two after it list it once under `dirtyReaches` and under `matched`. The refutation at
+    ///   depth zero took none, so `refuted` lists nothing.
+    /// - With the pattern `builtI({7} R)` each state at depth one is refuted under
+    ///   `hook-carries` (an instance whose `R` holds `7` concatenates two sets with an element in
+    ///   common), so `refuted` and `matched` list it, once, over four refutations, and with no
+    ///   dirty reach `dirtyReaches` lists nothing.
+    /// - The contrast `builtI(R)` reaches each state at depth one with no reading of its own
+    ///   (the path's `hook-carries` is the run's), so no count lists one.
+    ///
+    /// Over `dropI({1, 2})` with the pattern `builtI({1} R)` the one dirty reach,
+    /// `builtI({1})`, lists `hook-carries` on its entry and none under `dirtyReaches`, and the
+    /// refutation of `builtI({2})` lists it under `refuted` and `matched`. In every case every other field of
+    /// the result is the field of the run without `matchStates`.
+    #[test]
+    fn a_state_match_count_lists_the_readings_of_the_states_it_counts_without_an_entry() {
+        use k_rust_backend::rewrite::{CountReadings, StateMatchOptions, StateMatches};
+
+        let definition = definition();
+        let pattern = |source: &str| Pattern {
+            term: internal_term(&definition, source),
+            constraints: Vec::new(),
+        };
+        let set = |values: &[i64]| {
+            let items = values
+                .iter()
+                .map(|value| format!("isetItem{{}}({})", int(*value)))
+                .collect::<Vec<_>>();
+            items[1..].iter().fold(items[0].clone(), |set, item| {
+                format!("isetConcat{{}}({set}, {item})")
+            })
+        };
+        let matched = |values: &[i64], target: &str, proof_agreement: bool| -> StateMatches {
+            let start = pattern(&format!("dropI{{}}({})", set(values)));
+            let run = |matching: bool| {
+                crate::support::execute_checking_explore(
+                    &definition,
+                    start.clone(),
+                    ExecutionOptions {
+                        match_states: matching.then(|| StateMatchOptions {
+                            target: pattern(target),
+                            proof_agreement,
+                            chain: None,
+                        }),
+                        ..ExecutionOptions::default()
+                    },
+                    &k_rust_backend::smt::NoSolver,
+                )
+            };
+            let plain = run(false);
+            let mut with = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{target}");
+            assert!(
+                leaves(&plain)
+                    .iter()
+                    .all(|leaf| leaf.2 == [CARRIES] && leaf.3.is_none()),
+                "{target}: {:?}",
+                leaves(&plain)
+            );
+            found
+        };
+        let listed = |readings: &[k_rust_backend::open_point::ParameterReading]| {
+            readings
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+        let frame = "builtI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{}))";
+        let apart = format!(
+            "builtI{{}}(isetConcat{{}}(isetItem{{}}({}), R:SortISet{{}}))",
+            int(7)
+        );
+        let one = format!(
+            "builtI{{}}(isetConcat{{}}(isetItem{{}}({}), R:SortISet{{}}))",
+            int(1)
+        );
+        let clash = "builtI{}(R:SortISet{})";
+
+        for proof_agreement in [false, true] {
+            let found = matched(&[1, 2, 3], frame, proof_agreement);
+            assert_eq!(
+                (found.matched, found.refuted, found.dirty_reaches),
+                (4, 1, 3),
+                "{found:?}"
+            );
+            assert!(found.first_clean_reach.is_none() && found.undecided.is_empty());
+            let first = found.first_dirty_reach.as_ref().expect("a dirty reach");
+            assert_eq!(listed(&first.readings), [CARRIES]);
+            assert_eq!(listed(&found.count_readings.dirty_reaches), [CARRIES]);
+            assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
+            assert_eq!(found.count_readings.refuted, []);
+
+            let found = matched(&[1, 2, 3], &apart, proof_agreement);
+            assert_eq!(
+                (found.matched, found.refuted, found.dirty_reaches),
+                (4, 4, 0),
+                "{found:?}"
+            );
+            assert!(found.first_dirty_reach.is_none() && found.undecided.is_empty());
+            assert_eq!(listed(&found.count_readings.refuted), [CARRIES]);
+            assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
+            assert_eq!(found.count_readings.dirty_reaches, []);
+
+            let found = matched(&[1, 2, 3], clash, proof_agreement);
+            assert_eq!(
+                (found.matched, found.refuted, found.dirty_reaches),
+                (4, 1, 3),
+                "{found:?}"
+            );
+            assert_eq!(found.first_dirty_reach.as_ref().unwrap().readings, []);
+            assert_eq!(found.count_readings, CountReadings::default());
+
+            let found = matched(&[1, 2], &one, proof_agreement);
+            assert_eq!(
+                (found.matched, found.refuted, found.dirty_reaches),
+                (3, 2, 1),
+                "{found:?}"
+            );
+            let first = found.first_dirty_reach.as_ref().expect("a dirty reach");
+            assert_eq!(listed(&first.readings), [CARRIES]);
+            assert_eq!(found.count_readings.dirty_reaches, []);
+            assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
+            assert_eq!(listed(&found.count_readings.refuted), [CARRIES]);
+        }
+    }
+
+    /// The one leaf of an execution, stuck: no rule applies to it.
+    fn stuck(result: &k_rust_backend::rewrite::ExecutionResult) -> bool {
+        result.leaves.len() == 1
+            && matches!(
+                result.leaves[0].halt_reason,
+                k_rust_backend::rewrite::HaltReason::Stuck
+            )
+    }
+
+    /// `pair-t`'s pattern `pairT({tag(1, X), tag(2, Y)})` against `pairT({tag(3, 5), tag(4, 6)})`:
+    /// the pattern's set has no rest and its elements are apart (their first arguments are two
+    /// different domain values), and the subject's, of two different constructor terms and no
+    /// rest, holds no element twice either. So no instance of either side concatenates two sets
+    /// with an element in common, every reading of hook-at-declared-sort gives each the set of its
+    /// elements' values, and `tag(1, X)`, an instance of neither subject element, refutes the rule
+    /// without reading the point: the run is stuck at the start in strict, default and every
+    /// Explore mode, recording no reading, needing no point and recording no gap. The contrast:
+    /// `meet-t`'s `meetT({tag(1, X), tag(Y, 2)})`, whose two elements are both `tag(1, 2)` where
+    /// `X = 2` and `Y = 1`, has an instance that concatenates `{tag(1, 2)}` with itself, whose
+    /// value the reading `rest` leaves to the interpretation; so against the same subject a
+    /// strict run stops at `meet-t`, naming the point, and a default run is stuck, recording
+    /// `hook-carries`.
+    #[test]
+    fn a_closed_set_pattern_of_apart_elements_no_subject_element_matches_refutes_in_every_reading()
+    {
+        let definition = definition();
+        let tag =
+            |key: i64, value: i64| format!("tsetItem{{}}(tag{{}}({}, {}))", int(key), int(value));
+        let subject =
+            |head: &str| format!("{head}{{}}(tsetConcat{{}}({}, {}))", tag(3, 5), tag(4, 6));
+        let refuted = subject("pairT");
+        let start = printed(&definition, &refuted);
+        let pattern = || Pattern {
+            term: internal_term(&definition, &refuted),
+            constraints: Vec::new(),
+        };
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let result = crate::support::execute_checking_explore(
+                &definition,
+                pattern(),
+                ExecutionOptions {
+                    reading_mode: mode,
+                    ..ExecutionOptions::default()
+                },
+                &k_rust_backend::smt::NoSolver,
+            );
+            assert_eq!(
+                leaves(&result),
+                [(start.clone(), vec![], vec![], None)],
+                "{mode:?}"
+            );
+            assert!(
+                stuck(&result),
+                "{mode:?}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+        let assignments: [&[(&str, &str)]; 4] = [
+            &[],
+            &[CARRIES],
+            &[(POINT.parameter, "dedup")],
+            &[(POINT.parameter, "rest")],
+        ];
+        for assignment in assignments {
+            let (result, needed, gaps) = crate::support::execute_explored(
+                &definition,
+                pattern(),
+                ExecutionOptions::default(),
+                assignment,
+            );
+            assert_eq!(
+                (leaves(&result), needed, gaps.len()),
+                (vec![(start.clone(), vec![], vec![], None)], None, 0),
+                "{assignment:?}"
+            );
+            assert!(
+                stuck(&result),
+                "{assignment:?}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+
+        let coinciding = subject("meetT");
+        let start = printed(&definition, &coinciding);
+        assert_eq!(
+            run(&definition, &coinciding, ReadingMode::Strict),
+            [(
+                start.clone(),
+                vec![],
+                vec![],
+                Some(("meet-t".to_owned(), POINT))
+            )]
+        );
+        let result = executed(&definition, &coinciding, ReadingMode::Default);
+        assert_eq!(leaves(&result), [(start, vec![], vec![CARRIES], None)]);
+        assert!(stuck(&result), "{:?}", result.leaves[0].halt_reason);
+    }
+
+    /// `drop-t`'s pattern `dropT({tag(1, X)} R)` against `dropT({tag(2, 5), tag(3, 6)})`: the
+    /// element `tag(1, X)` is an instance of neither subject element, but an instance of the
+    /// pattern's set whose `R` holds `tag(1, X)` concatenates two sets with an element in common,
+    /// whose value the reading `rest` of hook-at-declared-sort leaves to the interpretation,
+    /// possibly the subject's set. So the refutation reads the point: a strict run stops at
+    /// `drop-t`, naming the point; a default run is stuck, recording `hook-carries`; an Explore
+    /// run needs the point where it assigns nothing, is stuck where it assigns `hook-carries`,
+    /// and leaves the step undecided at `drop-t` where it assigns `dedup`, a gap, or `rest`,
+    /// whose answer that is, recorded with no gap. The contrasts: `pair-t`'s closed pattern of apart elements is refuted in every
+    /// reading (`a_closed_set_pattern_of_apart_elements_no_subject_element_matches_refutes_in_every_reading`);
+    /// against `dropT({tag(1, 5), tag(3, 6)})` the element takes `tag(1, 5)` and `R` the other
+    /// element only under `hook-carries` (under `dedup` `R` may hold `tag(1, 5)` again), so a
+    /// strict run stops at `drop-t` and a default run steps, recording the reading.
+    #[test]
+    fn a_set_pattern_element_beside_a_frame_no_subject_element_matches_reads_the_point() {
+        let definition = definition();
+        let tag =
+            |key: i64, value: i64| format!("tsetItem{{}}(tag{{}}({}, {}))", int(key), int(value));
+        let subject = |first: i64| {
+            format!(
+                "dropT{{}}(tsetConcat{{}}({}, {}))",
+                tag(first, 5),
+                tag(3, 6)
+            )
+        };
+        let refuted = subject(2);
+        let start = printed(&definition, &refuted);
+        let stopped = || Some(("drop-t".to_owned(), POINT));
+        assert_eq!(
+            run(&definition, &refuted, ReadingMode::Strict),
+            [(start.clone(), vec![], vec![], stopped())]
+        );
+        let result = executed(&definition, &refuted, ReadingMode::Default);
+        assert_eq!(
+            leaves(&result),
+            [(start.clone(), vec![], vec![CARRIES], None)]
+        );
+        assert!(stuck(&result), "{:?}", result.leaves[0].halt_reason);
+        assert_eq!(
+            explored(&definition, &refuted, &[]),
+            (
+                vec![(start.clone(), vec![], vec![], stopped())],
+                Some(POINT),
+                vec![]
+            )
+        );
+        assert_eq!(
+            explored(&definition, &refuted, &[CARRIES]),
+            (
+                vec![(start.clone(), vec![], vec![CARRIES], None)],
+                None,
+                vec![]
+            )
+        );
+        for (reading, recorded, gaps_expected) in [
+            (
+                "dedup",
+                vec![],
+                vec![(POINT, "dedup", GapCause::NotComputed)],
+            ),
+            ("rest", vec![(POINT.parameter, "rest")], vec![]),
+        ] {
+            let (result, needed, gaps) = crate::support::execute_explored(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, &refuted),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions::default(),
+                &[(POINT.parameter, reading)],
+            );
+            assert_eq!(
+                (
+                    leaves(&result),
+                    needed,
+                    gaps.iter()
+                        .map(|gap| (gap.point, gap.reading, gap.cause))
+                        .collect::<Vec<_>>()
+                ),
+                (
+                    vec![(start.clone(), vec![], recorded, None)],
+                    None,
+                    gaps_expected
+                ),
+                "{reading}"
+            );
+            assert!(
+                matches!(
+                    &result.leaves[0].halt_reason,
+                    k_rust_backend::rewrite::HaltReason::Indeterminate(
+                        k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
+                    ) if rule_id == "drop-t"
+                ),
+                "{reading}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+
+        let matching = subject(1);
+        assert_eq!(
+            run(&definition, &matching, ReadingMode::Strict),
+            [(
+                printed(&definition, &matching),
+                vec![],
+                vec![],
+                Some(("drop-t".to_owned(), POINT))
+            )]
+        );
+        assert_eq!(
+            run(&definition, &matching, ReadingMode::Default),
+            [(
+                printed(&definition, &format!("builtT{{}}({})", tag(3, 6))),
+                vec![],
+                vec![CARRIES],
+                None
+            )]
+        );
     }
 }
