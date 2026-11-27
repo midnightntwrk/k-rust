@@ -99,7 +99,7 @@ theorem identity_model : singleton ⊧ᴵP Spec.specFull identityText := by
         (fun i => truth i.pat == some true) = true := by decide
     exact beq_iff_eq.mp (List.all_eq_true.mp h _ hi)
   · exact sat (by rfl)
-  · rcases hh with ⟨d, hd, hr, _⟩ | ⟨s, hs, _⟩ | ⟨s, hs, _⟩ | ⟨c, hc, _⟩ | ⟨d, hd, b, hb, _⟩
+  · rcases hh with ⟨d, hd, hr, _⟩ | ⟨s, hs, _⟩ | ⟨s, hs, _⟩ | ⟨c, hc, _⟩ | ⟨d, hd, b, hb, _⟩ | ⟨s, hs, _⟩
     · have h : (Spec.symDecls identityText).all (fun d => Spec.hookReach? identityText d == none) = true := by decide
       rw [beq_iff_eq.mp (List.all_eq_true.mp h _ hd)] at hr
       contradiction
@@ -109,6 +109,7 @@ theorem identity_model : singleton ⊧ᴵP Spec.specFull identityText := by
     · have h : (Spec.symDecls identityText).all (fun d => (Spec.iteCondition? identityText d).isNone) = true := by decide
       rw [Option.isNone_iff_eq_none.mp (List.all_eq_true.mp h _ hd)] at hb
       contradiction
+    · change s ∈ ([] : List Kore.KSort) at hs; contradiction
   · obtain ⟨s, hs, ha | ⟨ax, _, hx, rfl⟩⟩ := hcl
     · obtain ⟨_, rfl⟩ := ha
       cases ground hs
