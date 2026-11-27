@@ -8,14 +8,22 @@
 #   as in c267.
 #   The value of fch("ab", "b", -1). The search string is not empty, so 1892 does not apply, and
 #   findChar's equation (domains.md:1891) is findString("ab", "b", -1) and findChar("ab", "", -1)
-#   combined. findString is described at an index of its first argument (1763-1765), and -1 is none.
-#   kk:t172-find-out-of-range's point is an index at or past the end, and its readings (not-found:
-#   every index past the end gives -1; rest) state nothing below 0; no other entry rules an index below
-#   0. So K's text names no value here and no reading of an entry supplies one: a point of its own, which
-#   kore.k answers by its ticket, KK-WAVE0-S2-FIND-NEG (kore.k section 11, STRSLICE, findCharDom
-#   through findDom; TICKETS.toml).
-#   What this control tells. A findChar that took -1 below 0 (as t172's not-found does past the end), or
-#   searched from 0, would end at {c(-1)} or {c(1)}; neither is the ticket.
+#   combined; the second is -1 at every index (1892), so the value is findString's at -1, which is
+#   kk:t184-find-negative-index's point. Read as a bound, the first occurrence at or after -1 is the
+#   first from 0, 1; read as an index, -1 names no position of "ab" and the search none. The text fixes
+#   neither against the other, and the decision is rest (KCore's staged registry row
+#   find-negative-index): each interpretation gives the application its own value or none, and kore.k
+#   computes nothing there, the application staying a residual of unknown definedness (kore.k section
+#   11, [t184-find-negative-rest], through findCharDom; hookRestBy, as [t13-rest] at an uncovered
+#   function). go's rule has no requires, so it applies at go under t03's decided default
+#   applied-blocks; where fch("ab", "b", -1) is one element v, c(v) is go's one successor, a c-term no
+#   rule rewrites, final (kk:t06-final-configuration); where it is none, c of it is none
+#   (kk:t10-fn-innermost (2)) and go has no successor and no final. So in every model the pattern
+#   c(fch("ab", "b", -1)) denotes exactly the finals; its definedness condition is absorbed, the
+#   residual occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
+#   c182-t13-residual-in-successor. The end is that one final, unconditioned.
+#   What this control tells. t184-from-start-taken (the answer at 0, findChar's at 0) gives {c(1)};
+#   t184-no-value-taken gives go no successor, {}. Neither is the residual.
 
 [inputs]
 DEF = { "$file" = "c268-strslice-findchar-neg.kore" }
@@ -24,4 +32,4 @@ MODULE = "C268-STRSLICE-FINDCHAR-NEG"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FIND-NEG\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfch\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ab\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"b\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
