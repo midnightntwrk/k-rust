@@ -11,11 +11,14 @@
 strict = false
 
 [reading]
-"kk:c08-undef-rhs-blocks#applied-blocks" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:c08-undef-rhs-blocks#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:c10-strict-ite#applied-blocks" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:c10-strict-ite#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "MUTCOV" }
-# c11, c42, c50, c51 (cases/): the native kore.k is run on no catalogue case yet (native/FLOW.toml's
+# c08, c10, c50, c51 (cases/): reading aliases (same_as) of kk:t03-applied-rule-blocks's readings
+# and c59's of kk:t425-eq-owise-beside-another-priority's (COVSPLIT ruling 1, a8, 2026-11-28): each
+# row is its target's status and node.
+"kk:c08-undef-rhs-blocks#applied-blocks" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:c08-undef-rhs-blocks#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:c10-strict-ite#applied-blocks" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:c10-strict-ite#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "KDEFAULTS" }
+# c11, c42 (cases/): the native kore.k is run on no catalogue case yet (native/FLOW.toml's
 # programs are texts/, malformed/ and native/controls/ only; native/tools/expect.ts writes no case
 # document), and on kdretire2 the case documents are not written either, so no route to a mutant and
 # killer can be confirmed: they wait on RETIRE2, the native case runner node.
@@ -34,12 +37,12 @@ strict = false
 "kk:c42-total-no-equation#rest" = { status = "equivalent" }
 "kk:c42-total-no-equation#value-false" = { status = "equivalent" }
 "kk:c42-total-no-equation#value-true" = { status = "equivalent" }
-"kk:c50-fn-ensures#applied-blocks" = { status = "uncovered", waits_on = "RETIRE2" }
-"kk:c50-fn-ensures#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "RETIRE2" }
-"kk:c51-fn-ensures-owise#applied-blocks" = { status = "uncovered", waits_on = "RETIRE2" }
-"kk:c51-fn-ensures-owise#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "RETIRE2" }
-"kk:c59-eq-owise-prio40#owise-200" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:c59-eq-owise-prio40#priority-40" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c50-fn-ensures#applied-blocks" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:c50-fn-ensures#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:c51-fn-ensures-owise#applied-blocks" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:c51-fn-ensures-owise#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:c59-eq-owise-prio40#owise-200" = { status = "covered-by-default" }
+"kk:c59-eq-owise-prio40#priority-40" = { status = "covered-by-default" }
 "kk:t03-applied-rule-blocks#applied-blocks" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t104-kseq-attributes#free-sequences" = { status = "equivalent" }
