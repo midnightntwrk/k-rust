@@ -247,7 +247,7 @@ pub(crate) fn admit_expectation(
                     detail,
                 };
                 reader
-                    .with(spec, |matcher| matcher.admit(&expectation))
+                    .with(spec, |matcher| matcher.admit(spec, &expectation))
                     .map_err(|why| refused(format!("{key}: {why}")))?
                     .map_err(|why| refused(format!("{key}.{why}")))?;
             }

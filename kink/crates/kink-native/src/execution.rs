@@ -73,8 +73,8 @@ use k_rust::backend::{
 pub use k_rust::backend::{
     BinderSelection, BindingCollection, BindingsOutput, CellHandle, ChainPartOutput, ChainRequest,
     ChainStepRequest, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbeMark,
-    ProbePath, ProbeRules, ProbeState, StateMatchRequest, StopArrival, StopCondition, StopDecision,
-    StopSide, UndecidedMatchReasonOutput, UnlessRequest,
+    ProbePath, ProbeRules, ProbeState, ReadingModeArg, ReadingOutput, StateMatchRequest,
+    StopArrival, StopCondition, StopDecision, StopSide, UndecidedMatchReasonOutput, UnlessRequest,
 };
 use k_rust::kore::ast::Pattern;
 use k_rust_backend::stop::{CancellationToken, StopCause};
@@ -798,6 +798,68 @@ pub struct AdaptedLeaf {
     /// that made a mark, on the mark's own leaf of halt `ProbeMark` ([`AdaptedMark::leaf`]); the
     /// leaf's state is the point's observed state.
     pub probe: Option<ProbeEnd>,
+    /// The ids of the readings of KCore's open parameters the leaf's path took
+    /// ([`reading_id`]), as k-rust's leaf lists them (`readings`: sorted, each once): the leaf
+    /// is those readings' answer. kink's requests read in default mode ([`READING_MODE`]), so a
+    /// path that steps on a decided parameter lists the reading it took, and an empty list says
+    /// the path took none, so the leaf holds under every reading. Every reading listed here is
+    /// decided ([`reading_decided`]): a leaf of k-rust's that lists another is adapted as an
+    /// open-point leaf (`AdaptedLeaf::of`), whose `readings` stays the list k-rust gave. It is
+    /// carried from the result, not assumed, so a reader that states what a definition's end
+    /// rests on (kink-flow `compare`) reads it from the run.
+    pub readings: Vec<String>,
+}
+
+/// The reading mode of every request kink sends for a run it judges or stores: k-rust's default
+/// mode, in which a step on a decided parameter of KCore's registry takes the parameter's
+/// registry default or its policy's pick there and records it on the path
+/// (`ParameterReading{parameter, reading}`, a leaf's `readings`), and a step on an undecided one
+/// stops, taking no reading of it (an `open-point` cause), as in strict mode. A verdict then
+/// holds under the decided readings its leaves recorded (kink `trust.md`, "What every verdict
+/// holds under"). Baseline and mutant are run by adapters made alike
+/// ([`ExecutionAdapter::with_profile`]), so both sides of a comparison read in this one mode;
+/// [`EXECUTION_REQUEST_VERSION`] names it, so a store made in another mode misses.
+pub const READING_MODE: ReadingModeArg = ReadingModeArg::Default;
+
+/// Whether `reading` is decided: the registry row of its parameter has a choice that takes it,
+/// its `default`, or one of its policy's `picks` (k-rust-backend `Choice::admits`). This is the
+/// one test k-rust's default mode applies before it takes and records a reading
+/// (`open_point::answer`), so a default-mode run records no other; k-rust's own test
+/// `the_parameters_mirror_kcores_registry` holds `PARAMETERS` to `kcore/open-points.toml` row by
+/// row, so the answer is the registry's. A parameter this build's registry does not hold is not
+/// decided.
+#[must_use]
+pub fn reading_decided(reading: &ReadingOutput) -> bool {
+    k_rust_backend::open_point::Parameter::named(&reading.parameter)
+        .is_some_and(|parameter| parameter.choice.admits(&reading.reading))
+}
+
+/// The first reading of `readings` that is not decided ([`reading_decided`]), if any.
+#[must_use]
+pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
+    readings.iter().find(|reading| !reading_decided(reading))
+}
+
+/// The id of a reading of a parameter of KCore's registry as a reader cites one,
+/// `<entry>#<reading>`: the catalogue entry that rules on the parameter (its registry `entry`,
+/// `kk:t440-hookless-token-dv`) and the entry's reading the step took (`distinct-elements`);
+/// for a parameter that decides one point of an entry of several, `<entry>/<point>#<reading>`
+/// (`open_point::Parameter::reading_id`).
+///
+/// # Errors
+///
+/// Why it has none: the result names a parameter this build's registry does not hold, so the
+/// result is not of this build's backend.
+pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
+    k_rust_backend::open_point::Parameter::named(&reading.parameter)
+        .map(|parameter| parameter.reading_id(&reading.reading))
+        .ok_or_else(|| {
+            format!(
+                "a leaf took the reading `{}` of the parameter `{}`, which KCore's registry does \
+                 not hold",
+                reading.reading, reading.parameter
+            )
+        })
 }
 
 impl AdaptedLeaf {
@@ -809,15 +871,45 @@ impl AdaptedLeaf {
         halt: HaltClass,
         feasibility: LeafFeasibility,
     ) -> Result<Self, ExecutionAdapterFailure> {
+        let readings = leaf
+            .readings
+            .iter()
+            .map(reading_id)
+            .collect::<Result<_, _>>()
+            .map_err(ExecutionAdapterFailure::Backend)?;
+        // A leaf whose path took a reading no registry choice takes is not compared: its end is
+        // an end under a reading that is not decided, a kore.k mutant's, not the definition's.
+        // It is open, as a stop at that parameter is: never a kill and never a survivor, and,
+        // beside settled leaves, a path whose end under the decided readings is unknown, which
+        // can only add ends. k-rust's default mode records no such reading (`open_point::answer`
+        // takes and records a reading only where `Choice::admits` it), so this answers a result
+        // of another mode or build, never a run kink requests. A probe's leaf and a mark's are no
+        // end of a path, so none is read as one either way, and each keeps its halt.
+        let probe = matches!(
+            halt,
+            HaltClass::ProbeMark | HaltClass::ProbeDifference | HaltClass::ProbeDone
+        );
+        let (halt, cause) = match undecided_reading(&leaf.readings).filter(|_| !probe) {
+            Some(reading) => (
+                HaltClass::Indeterminate,
+                Some(SearchFailureOutput::OpenPoint {
+                    parameter: reading.parameter.clone(),
+                    rule: None,
+                    term: None,
+                }),
+            ),
+            None => (halt, leaf.cause),
+        };
         let proposal = StopProposal::of(halt, leaf.candidates.as_deref())?;
         Ok(Self {
             halt,
             feasibility,
             proposal,
             probe: None,
+            readings,
             undefined_rule: UndefinedStepRule::of(halt, leaf.rule_id, leaf.rule_label),
             contradicted_total: leaf.contradicted_total,
-            cause: leaf.cause,
+            cause,
             diagnostics: leaf.diagnostics,
             candidate_diagnostics: leaf
                 .candidates
@@ -1481,7 +1573,8 @@ impl ChainCompletion {
         let ChainCompletionOutput {
             steps,
             diagnostics,
-            // kink runs in strict mode (`request`), which takes no reading.
+            // A chain's completion is read only for whether it holds; what it rests on is not
+            // reported per verdict yet ([`READING_MODE`] records readings on the run's leaves).
             readings: _,
             term_conjunction,
         } = output;
@@ -1544,7 +1637,8 @@ impl MatchedState {
             depth,
             state,
             diagnostics,
-            // kink runs in strict mode (`request`), which takes no reading.
+            // A chain step's match is read only for whether it holds; what it rests on is not
+            // reported per verdict yet ([`READING_MODE`] records readings on the run's leaves).
             readings: _,
             term_conjunction,
         } = output;
@@ -1878,7 +1972,12 @@ pub enum ExecutionAdapterFailure {
 ///
 /// Step timeouts stay off: a step deadline is host-dependent, which an Execute-promise run must
 /// not be (finding A-03).
-fn request(state: Pattern, budget: ExecutionBudget, requested: Requested<'_>) -> ExecuteRequest {
+fn request(
+    state: Pattern,
+    budget: ExecutionBudget,
+    requested: Requested<'_>,
+    reading_mode: ReadingModeArg,
+) -> ExecuteRequest {
     let stop_count = requested.stop_count();
     let Requested {
         run,
@@ -1920,12 +2019,12 @@ fn request(state: Pattern, budget: ExecutionBudget, requested: Requested<'_>) ->
         match_states: matching.cloned(),
         collect_committed: true,
         collect_windows: depth,
-        // A step whose successors depend on a parameter strict mode reads stops there, taking
-        // no reading of it ([`EXECUTION_REQUEST_VERSION`] v10), so a verdict holds under every
-        // reading of those parameters at the sites strict mode stops at, and under krust's
-        // built-in behaviour elsewhere (kink `trust.md`, "The readings of K's open points a
-        // verdict holds under").
-        reading_mode: k_rust::backend::ReadingModeArg::Strict,
+        // The adapter's mode, [`READING_MODE`] for every run kink judges or stores: a step on a
+        // decided parameter takes its default or policy pick and records it on the path, and one
+        // on an undecided parameter stops there, taking no reading of it
+        // ([`EXECUTION_REQUEST_VERSION`] v11), so a verdict holds under the decided readings its
+        // leaves recorded (kink `trust.md`, "What every verdict holds under").
+        reading_mode,
         schema_version: BACKEND_SCHEMA_VERSION,
     }
 }
@@ -2007,7 +2106,16 @@ fn request(state: Pattern, budget: ExecutionBudget, requested: Requested<'_>) ->
 /// a machine-integer literal its width cannot hold with the residue, marking the run (class
 /// `literal`); such a run now stops there, taking no reading of mint-literal-out-of-range, so
 /// its leaves differ.
-pub const EXECUTION_REQUEST_VERSION: &str = "kink-native/execution-request/v10";
+/// v11 (KDEFRUN): every request reads in k-rust's default mode ([`READING_MODE`],
+/// `readingMode: "default"`): a step on a decided parameter of KCore's registry takes the
+/// registry default or its policy's pick and records it on the path (a leaf's `readings`); a step
+/// on an undecided parameter still stops, taking no reading of it. Where v10 stopped at a decided
+/// parameter, a v11 run goes on, so its leaves differ there; a leaf that lists a reading no
+/// registry choice takes is adapted as an open-point leaf (`AdaptedLeaf::of`). The adapter
+/// carries the mode ([`ExecutionAdapter::reading_mode`]), and every run kink judges or stores
+/// is made in [`READING_MODE`], so this version keys every store by the mode: a v10 (strict)
+/// record misses under v11 and is never read as a default-mode one.
+pub const EXECUTION_REQUEST_VERSION: &str = "kink-native/execution-request/v11";
 
 /// The request of a stepped run: an observed path set without a work budget or stop rules.
 const STEPPED: Requested<'static> = Requested::unstopped(ResultRun {
@@ -2113,10 +2221,13 @@ impl DefinitionTables {
     }
 }
 
-/// Event-free and stepped execution in one expected solver profile.
+/// Event-free and stepped execution in one expected solver profile and one reading mode.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExecutionAdapter {
     profile: SolverProfile,
+    /// The reading mode every request of this adapter sends ([`READING_MODE`] unless a caller
+    /// asks for another, [`Self::with_reading_mode`]).
+    reading_mode: ReadingModeArg,
 }
 
 impl ExecutionAdapter {
@@ -2127,16 +2238,37 @@ impl ExecutionAdapter {
     }
 
     /// An adapter that expects `profile`; a backend of the other profile is
-    /// [`ExecutionAdapterFailure::SolverProfileMismatch`].
+    /// [`ExecutionAdapterFailure::SolverProfileMismatch`]. Its requests read in [`READING_MODE`].
     #[must_use]
     pub const fn with_profile(profile: SolverProfile) -> Self {
-        Self { profile }
+        Self {
+            profile,
+            reading_mode: READING_MODE,
+        }
+    }
+
+    /// This adapter with every request read in `mode`. Every run kink judges or stores is made
+    /// by an adapter in [`READING_MODE`], which kink's semantics identity names through
+    /// [`EXECUTION_REQUEST_VERSION`]; another mode is for a check that compares the two modes on
+    /// one run (kink-flow's admission tests), whose result no store keeps.
+    #[must_use]
+    pub const fn with_reading_mode(self, mode: ReadingModeArg) -> Self {
+        Self {
+            reading_mode: mode,
+            ..self
+        }
     }
 
     /// The solver profile this adapter accepts.
     #[must_use]
     pub const fn profile(&self) -> SolverProfile {
         self.profile
+    }
+
+    /// The reading mode this adapter's requests send.
+    #[must_use]
+    pub const fn reading_mode(&self) -> ReadingModeArg {
+        self.reading_mode
     }
 
     fn check_profile(&self, backend: &Backend) -> Result<(), ExecutionAdapterFailure> {
@@ -2420,7 +2552,7 @@ impl ExecutionAdapter {
             backend,
             state,
             budget,
-            requested,
+            (requested, self.reading_mode),
             condition,
             probe,
             &built.inhabitation,
@@ -2436,7 +2568,7 @@ impl ExecutionAdapter {
         backend: &mut Backend,
         state: &Pattern,
         budget: ExecutionBudget,
-        requested: Requested<'_>,
+        (requested, reading_mode): (Requested<'_>, ReadingModeArg),
         condition: Option<&mut dyn StopCondition>,
         probe: Option<RequestProbe<'_>>,
         inhabitation: &Inhabitation,
@@ -2454,6 +2586,7 @@ impl ExecutionAdapter {
                 state.clone(),
                 budget,
                 requested,
+                reading_mode,
                 Backend::execute_kore,
             ),
             (Some(condition), None) => execute_with_watchdog(
@@ -2461,6 +2594,7 @@ impl ExecutionAdapter {
                 state.clone(),
                 budget,
                 requested,
+                reading_mode,
                 |backend, request| backend.execute_kore_with_condition(request, condition),
             ),
             (condition, Some(RequestProbe { rules, probe })) => {
@@ -2471,6 +2605,7 @@ impl ExecutionAdapter {
                     state.clone(),
                     budget,
                     requested,
+                    reading_mode,
                     |backend, request| {
                         backend.execute_kore_with_probe(
                             request,
@@ -2628,13 +2763,19 @@ impl ExecutionAdapter {
             Err(failure) => return Ok(Err(failure)),
         };
         let recorded = RecordedRun::of(backend, state);
-        let (result, timed_out) =
-            execute_with_watchdog(backend, encoded, budget, STEPPED, |backend, request| {
+        let (result, timed_out) = execute_with_watchdog(
+            backend,
+            encoded,
+            budget,
+            STEPPED,
+            self.reading_mode,
+            |backend, request| {
                 backend.execute_observed_kore(ObservedRequest {
                     request,
                     rules: Some(ids),
                 })
-            })?;
+            },
+        )?;
         if timed_out {
             let feasibility = vec![LeafFeasibility::Unknown; result.leaves.len()];
             let mut result = result;
@@ -2700,8 +2841,14 @@ impl ExecutionAdapter {
         let rewrites = with_definition(backend, |definition| Ok(rewrite_unique_ids(definition)))?;
         let encoded = state.clone();
         let recorded = RecordedRun::of(backend, state);
-        let (result, timed_out) =
-            execute_with_watchdog(backend, encoded, budget, STEPPED, Backend::execute_kore)?;
+        let (result, timed_out) = execute_with_watchdog(
+            backend,
+            encoded,
+            budget,
+            STEPPED,
+            self.reading_mode,
+            Backend::execute_kore,
+        )?;
         let mut result = result;
         // A timed-out run has no facts: it is a timeout before it is anything else.
         let facts = if timed_out {
@@ -3356,6 +3503,7 @@ fn execute_with_watchdog(
     state: Pattern,
     budget: ExecutionBudget,
     requested: Requested<'_>,
+    reading_mode: ReadingModeArg,
     execute: impl FnOnce(&mut Backend, ExecuteRequest) -> Result<KoreExecutionResult, BackendError>,
 ) -> Result<(KoreExecutionResult, bool), ExecutionAdapterFailure> {
     let token = CancellationToken::new();
@@ -3393,7 +3541,7 @@ fn execute_with_watchdog(
         outer: CLOCK.with(|current| current.replace(Some(Arc::clone(&clock)))),
         clock,
     };
-    let outcome = token.scope(|| execute(backend, request(state, budget, requested)));
+    let outcome = token.scope(|| execute(backend, request(state, budget, requested, reading_mode)));
     // Stop the watchdog, then read whether it fired before the run ended.
     drop(watched);
     watchdog.join().expect("watchdog thread does not panic");
@@ -3623,6 +3771,137 @@ mod tests {
     use super::*;
 
     use k_rust::kore::ast::Symbol;
+
+    /// A leaf's reading is cited by its parameter's catalogue entry and the reading, and a
+    /// parameter the registry does not hold is no reading of this build's backend.
+    #[test]
+    fn a_reading_is_cited_by_its_entry_and_reading() {
+        let reading = |parameter: &str, reading: &str| k_rust::backend::ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        };
+        assert_eq!(
+            reading_id(&reading("hookless-token-literal", "distinct-elements")),
+            Ok("kk:t440-hookless-token-dv#distinct-elements".to_owned())
+        );
+        assert_eq!(
+            reading_id(&reading("start-counter", "initializer-value")),
+            Ok("kk:t439-kompiled-start#initializer-value".to_owned())
+        );
+        assert!(reading_id(&reading("no-such-parameter", "x")).is_err());
+    }
+
+    /// C1 (KDEFRUN): a reading is decided exactly where its registry row's choice takes it, its
+    /// default or one of a decided policy's picks; a leaf whose path took any other reading is
+    /// adapted as an open-point leaf naming the parameter, whatever k-rust's halt, so no comparison
+    /// reads its end. A leaf with decided readings, or none, keeps its halt and cause.
+    #[test]
+    fn a_leaf_with_a_reading_that_is_not_decided_is_open() {
+        let reading = |parameter: &str, reading: &str| ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        };
+        // A default, and each pick of a policy.
+        assert!(reading_decided(&reading(
+            "hookless-token-literal",
+            "distinct-elements"
+        )));
+        assert!(reading_decided(&reading("int-pow-negative", "no-value")));
+        assert!(reading_decided(&reading(
+            "int-pow-negative",
+            "integer-power"
+        )));
+        assert!(reading_decided(&reading(
+            "overload-uncovered-arguments",
+            "overload-equal"
+        )));
+        assert!(reading_decided(&reading(
+            "overload-uncovered-arguments",
+            "overload-equal-covered-only"
+        )));
+        // Another reading of a row decided by a policy, and of rows decided by a default, and a
+        // parameter the registry does not hold. No reading of an undecided row is pinned here:
+        // KCore is deciding every row, and `Choice::admits` takes no reading of one.
+        assert!(!reading_decided(&reading("int-pow-negative", "rest")));
+        assert!(!reading_decided(&reading(
+            "overload-uncovered-arguments",
+            "distinct"
+        )));
+        assert!(!reading_decided(&reading(
+            "hookless-token-literal",
+            "unconstrained"
+        )));
+        assert!(!reading_decided(&reading(
+            "rule-blocks-with-undefined-result",
+            "undefined-rhs-does-not-block"
+        )));
+        assert!(!reading_decided(&reading("no-such-parameter", "x")));
+
+        let state = Pattern::Application {
+            symbol: Symbol {
+                name: "Lblunit".into(),
+                sort_parameters: Vec::new(),
+            },
+            arguments: Vec::new(),
+        };
+        let leaf = |readings: Vec<ReadingOutput>| KoreExecutionLeaf {
+            state: state.clone(),
+            diagnostics: Vec::new(),
+            readings,
+            candidates: None,
+            remainder: None,
+            depth: 1,
+            reason: HaltReasonOutput::Stuck,
+            rule_id: None,
+            rule_label: None,
+            contradicted_total: None,
+            cause: None,
+            detail: None,
+            trace: Vec::new(),
+            branch: Vec::new(),
+            effects: Vec::new(),
+            observations: Vec::new(),
+            stops: None,
+            arrivals: None,
+        };
+        let adapted = |readings| {
+            AdaptedLeaf::of(leaf(readings), HaltClass::Stuck, LeafFeasibility::Unknown).unwrap()
+        };
+        let decided = adapted(vec![reading("int-pow-negative", "no-value")]);
+        assert_eq!(decided.halt, HaltClass::Stuck);
+        assert_eq!(decided.cause, None);
+        assert_eq!(decided.readings, ["kk:t202-int-pow-negative#no-value"]);
+        assert_eq!(adapted(Vec::new()).halt, HaltClass::Stuck);
+        let open = adapted(vec![
+            reading("hookless-token-literal", "distinct-elements"),
+            reading("int-pow-negative", "rest"),
+        ]);
+        assert_eq!(open.halt, HaltClass::Indeterminate);
+        assert_eq!(
+            open.cause,
+            Some(SearchFailureOutput::OpenPoint {
+                parameter: "int-pow-negative".to_owned(),
+                rule: None,
+                term: None,
+            })
+        );
+        assert_eq!(
+            open.readings,
+            [
+                "kk:t440-hookless-token-dv#distinct-elements",
+                "kk:t202-int-pow-negative#rest"
+            ]
+        );
+        assert!(crate::bridge::open_point_leaf(&open));
+        // A probe's leaf is no end, and keeps its halt.
+        let probe = AdaptedLeaf::of(
+            leaf(vec![reading("int-pow-negative", "rest")]),
+            HaltClass::ProbeMark,
+            LeafFeasibility::Unknown,
+        )
+        .unwrap();
+        assert_eq!(probe.halt, HaltClass::ProbeMark);
+    }
 
     /// A run's watchdog expires once its budget has passed on its clock: the time this thread
     /// spends off it extends the deadline and never fires it, and time on it does.
@@ -3929,6 +4208,7 @@ mod tests {
                 state.clone(),
                 budget,
                 Requested::unstopped(ResultRun::default()),
+                READING_MODE,
             ))
         });
         let error = cancelled
@@ -3951,6 +4231,7 @@ mod tests {
             unknown.clone(),
             budget,
             Requested::unstopped(ResultRun::default()),
+            READING_MODE,
         ));
         let error = failed.as_ref().expect_err("an unknown symbol fails");
         assert_eq!(error.stop_cause(), None);
@@ -3963,7 +4244,8 @@ mod tests {
                 backend.execute_kore(request(
                     unknown,
                     budget,
-                    Requested::unstopped(ResultRun::default())
+                    Requested::unstopped(ResultRun::default()),
+                    READING_MODE,
                 )),
                 true,
                 ResultModality::StateSet
@@ -3976,6 +4258,7 @@ mod tests {
                 state.clone(),
                 budget,
                 Requested::unstopped(ResultRun::default()),
+                READING_MODE,
             ))
             .unwrap();
         assert!(
@@ -4089,8 +4372,10 @@ mod tests {
                         depth: None,
                         matching: None,
                     },
+                    READING_MODE,
                 );
                 assert_eq!(request.stop_count, sent);
+                assert_eq!(request.reading_mode, ReadingModeArg::Default);
                 assert_eq!(request.result_modality, run.modality.output());
                 assert_eq!(request.max_work, run.max_work);
                 assert_eq!(request.max_polls, run.max_polls);
@@ -5228,6 +5513,7 @@ mod tests {
                 constant("a"),
                 budget,
                 Requested::unstopped(ResultRun::default()),
+                READING_MODE,
             ))
             .unwrap();
         for (reason, halt) in [
@@ -5275,6 +5561,7 @@ mod tests {
                     contradicted_total: None,
                     proposal: None,
                     probe: None,
+                    readings: Vec::new(),
                 })
                 .collect(),
             effects: Vec::new(),
@@ -5410,8 +5697,14 @@ mod tests {
                             matching: None,
                         };
                         assert_eq!(
-                            format!("{:?}", request(constant("a"), budget, requested(true))),
-                            format!("{:?}", request(constant("a"), budget, requested(false))),
+                            format!(
+                                "{:?}",
+                                request(constant("a"), budget, requested(true), READING_MODE)
+                            ),
+                            format!(
+                                "{:?}",
+                                request(constant("a"), budget, requested(false), READING_MODE)
+                            ),
                         );
                     }
                 }

@@ -1,0 +1,17 @@
+[]
+module C53-H3-LHS-INT-ONE-VALUE
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblc{}(SortN{}, SortN{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // d and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}))) []
+  // no element is both a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}, X1:SortN{}), Lbld{}())) []
+  // c is one way: two c-terms meet only in the c-term of their arguments' meets
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}, X1:SortN{}), Lblc{}(Y0:SortN{}, Y1:SortN{})), Lblc{}(\and{SortN{}} (X0:SortN{}, Y0:SortN{}), \and{SortN{}} (X1:SortN{}, Y1:SortN{}))) []
+  // r: c(7, +07) => d, two literals in the left side, the second not in Int2String's spelling
+  axiom{} \rewrites{SortS{}} (Lblc{}(\dv{SortN{}}("7"), \dv{SortN{}}("+07")), Lbld{}()) []
+endmodule []

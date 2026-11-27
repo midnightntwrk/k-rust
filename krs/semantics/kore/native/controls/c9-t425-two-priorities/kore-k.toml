@@ -1,28 +1,37 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c9-t425-two-priorities.
-# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
 #   priority{}("40") and priority{}("60"); e2, f(X0) = c where X0 is a, with no priority mark; the
 #   rewrite axiom d => f(a). Each constant denotes one element, and no two share one.
-#   e1's form. Two priority attributes stating two numbers: kk:t410-two-priority-attributes's form
-#   on an equation axiom, which kk:t425-eq-owise-beside-another-priority's form covers ([ruling.kore],
-#   "The form": "or two or more priority attributes stating two or more numbers"; reason (3): every
-#   stated number a candidate). Its candidates are 40 and 60. e2 has 50 (kk:t12-eq-priority-owise
+#   e1's form. Two priority attributes stating two numbers on an equation axiom, no owise{}():
+#   kk:t410-two-priority-attributes's form, which covers rewrite and equation axioms ([ruling.kore],
+#   "The form"; KCore's extension, approved by k-rust-a8, 2026-11-27, after which
+#   kk:t425-eq-owise-beside-another-priority's form no longer holds this case). Its candidates are 40
+#   and 60 (t410 (3): every stated number a candidate). e2 has 50 (kk:t12-eq-priority-owise
 #   [ruling.kore]: neither mark, 50), a fixed number in [40, 60], and its premise holds with e1's at a:
-#   t425's "Where it bears" is met.
+#   t410's "Where it bears", read of f's equation axioms, is met. (The control's name keeps t425,
+#   whose form held the case when it was written.)
 #   The end. Under the priority restriction of equations (kk:t12-eq-priority-owise [ruling.kore]):
 #   with 40, e1 is unchanged and restricts e2 at a, f(a) = b, and d steps to b; with 60, e2 is
 #   unchanged and restricts e1 at a, f(a) = c, and d steps to c (kk:t02-step-successors [ruling.kore]:
 #   d steps to the element f(a) denotes). b and c have no successor, and they are apart, so the two
-#   candidates give the ends {b} and {c}, which differ: the end is t425's open point,
-#   open("kk:t425-eq-owise-beside-another-priority") (../SCHEMA.md 2.3, `open`).
+#   candidates give the ends {b} and {c}, which differ: the point bears, and the end t410's ruling
+#   states is its open point, open("kk:t410-two-priority-attributes") (../SCHEMA.md 2.3, `open`).
+#   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t410's point: parameter
+#   rule-with-two-priorities, default priority-smaller ("The smaller of the stated numbers holds,
+#   whatever the order of the attributes"), whose reason names equation axioms: an equation's number
+#   restricts its premise as a rule's does. So e1 has 40, the least stated number, restricts e2 at a,
+#   f(a) = b, and d steps to b: the end is {b}, {Lblb{}()}. Under priority-larger e1 would have 60 and
+#   the end would be {c} (mutation t410-priority-larger-taken-equation).
 
 [inputs]
 DEF = { "$file" = "c9-t425-two-priorities.kore" }
 PGM = { "$file" = "start.kore" }
 MODULE = "C9-T425-TWO-PRIORITIES"
+READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t425-eq-owise-beside-another-priority\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

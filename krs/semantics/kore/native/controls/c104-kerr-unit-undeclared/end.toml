@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c104-kerr-unit-undeclared (README.md, "Controls";
+# KERR): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C104-KERR-UNIT-UNDECLARED"
+argument = '''
+The text: c97-kerr-t100-unit's, with plus declared with unit{}(Lbly{}()), Lbly declared nowhere in
+the text. The start is x, which applies no symbol carrying a unit attribute.
+Valid. An attribute is no pattern of the theory, and kore-syntax.md's validity conditions (:299-331)
+name no attribute (kk:t396-ctor-attribute-alone (1)); the k-rust binding's validity() gives null for
+this text. So the undeclared Lbly inside unit{}() is not refused.
+The unit attribute names nothing. Lbly has no declaration, so c(K, Lbly()) is no pattern of the text:
+neither t100 [ruling.kore] (2)'s law nor whether plus carries unit{}(e()), (4)'s erratum condition,
+is read (a8's ruling on KERR Q3, 2026-11-27). The sentences :18, :26 and :28 have (4)(a)'s and (b)'s
+form at plus alone, so whether they are errata rests on that condition. The theory read answers the
+ticket: unsupported("KK-UNIT-UNDECLARED") (TICKETS.toml).
+What this control tells. The ticket is answered by the theory read (errataCheck at judge), not by
+the step at an application of plus: the start applies none. Reading the attribute as a unit gives
+{x}; reading the three as facts gives {x} as well.
+'''
+
+[[end]]
+unsupported = "KK-UNIT-UNDECLARED"

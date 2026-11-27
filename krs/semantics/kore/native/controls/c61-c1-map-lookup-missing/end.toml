@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c61-c1-map-lookup-missing (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C61-C1-MAP-LOOKUP-MISSING"
+argument = '''
+HOOK-PLAN.md section 5 (e)'s second control of slice C1: a missing key gives no value.
+The text: c60-c1-map-lookup-present's sorts and hooked symbols (KItem declared with
+hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem declared at (KItem, KItem); unit,
+elem, concat and lookup by their MAP hooks at the library's signature), a constant c of one argument
+at KItem, and no axiom. The start is c(lookup(elem(1, 2), 5)).
+The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c60, so lookup is MAP.lookup
+there and elem MAP.element; \dv{KItem}("1"), ("2") and ("5") are the integers 1, 2 and 5, one element
+each, 1 and 5 apart (kk:t405-hook-attribute [ruling.kore] (3)).
+The value. elem(1, 2) is the map of the one pair 1 |-> 2 (kk:t34-collection-values). 5 is no key of
+it: its one key is 1, apart from 5. So lookup(elem(1, 2), 5) has no value (kk:t37-map-lookup-missing:
+"The value is #False if the key is not in the map", domains.md:265-268; its point (1 |-> 2) [5] is
+no value). c at an argument with no value has none (kk:t10-fn-innermost (2)), so the start denotes
+nothing.
+The end: a start that denotes nothing has no element and so no final configuration
+(kk:t07-undefined-initial-term): done of the empty set. It holds no Map. No unsettled entry bears.
+'''
+
+[[end]]
+finals = []

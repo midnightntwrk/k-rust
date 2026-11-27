@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c272-strslice-rfind-empty-needle (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C272-STRSLICE-RFIND-EMPTY-NEEDLE"
+argument = '''
+The text: c269-strslice-rfind-neg's, with the rewrite axiom go => c(rfnd("ab", "", 1)). rfnd is
+STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c269.
+The value of rfnd("ab", "", 1). 1 is an index kk:t245-rfind-direction reads (0 to the length), and
+t245's values are positions of the needle in the haystack. Which positions the empty string occupies
+is stated by no sentence of K's text (rfindString's description, domains.md:1763-1765, speaks of an
+occurrence of a string) and settled by no entry: kk:t176-count-empty-needle's reason asserts
+findString(S, "", 0) = 0 from its occurrence premise, but t176 is unsettled and rules
+countAllOccurrences alone. Until the empty needle's positions are named, t245's direction has no
+positions to choose among (at or before 1 would give 1, at or after it 2, only if every position
+held one). So kore.k answers the empty needle's own ticket, KK-WAVE0-S2-STR-EMPTY-NEEDLE, as findString
+does at an index of the haystack (kore.k section 11, STRSLICE, rfindDom).
+What this control tells. A host rfind, or a reading of t176's premise, would give a value ({c(1)} or
+{c(2)}); a direction ticket would mean t245's point was asked before the needle's positions were.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-STR-EMPTY-NEEDLE"

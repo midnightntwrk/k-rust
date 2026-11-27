@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c46-h2-int-div-zero (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C46-H2-INT-DIV-ZERO"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); a symbol tdiv declared with hook{}("INT.tdiv")
+at (N, N) : N, function{}() and no total{}(); constants go and c of one argument at N; the one-value
+axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0))); and the one rewrite axiom
+go => c(tdiv(\dv{N}("1"), \dv{N}("0"))). The run starts at go. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signature. K's text states INT.tdiv at (Int, Int) : Int (domains.md:1256-1258), and every sort of
+tdiv is declared with INT.Int's sort hook, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s
+test: tdiv is t-division's operation where K's text states its value.
+The value of tdiv(1, 0). kk:t31-int-division, settled: at B = 0 none of /Int, %Int, divInt and modInt
+has a value (domains.md:1233-1234, division by zero is #False, which the module writes of a result
+that does not exist, its reason (3)). So tdiv(1, 0) denotes nothing, and c(tdiv(1, 0)) denotes
+nothing, an application to an argument that has no value having none (kk:t10-fn-innermost;
+kk:t07-undefined-initial-term reason (2)).
+The step at go. The rule's left side holds go and its right side has no value. That is
+kk:t03-applied-rule-blocks's point (the right side empty by an operation with no value there, its
+reason (5)), whose readings part on whether the rule applies at go:
+- applied-blocks: the rule applies and gives go no successor; a rule applies to go, so go is no final
+  configuration (kk:t06-final-configuration; ../SCHEMA.md 2.3: a state where a rule applies with a
+  result that has no value is no end): the end is {};
+- undefined-rhs-does-not-block: the rule has been tried and failed; no other rule stands at S, so no
+  rule applies to go, and go is final: the end is {go}.
+The two readings give the ends {} and {Lblgo{}()}, which differ, and no other entry bears (t31 is
+settled, and no unnamed value is reached), so t03's point bears: the end the entries' rulings
+state is its open point, open("kk:t03-applied-rule-blocks") (../SCHEMA.md 2.3, `open`).
+The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t03's point: parameter
+rule-blocks-with-undefined-result, default applied-blocks. The strict run takes it, so go has no
+successor and is no final configuration: the end is {}, done of the empty set. The zero divisor
+is still read: were tdiv(1, 0) given a value, go would step to a c-term, not end in {}.
+'''
+
+[[end]]
+finals = []

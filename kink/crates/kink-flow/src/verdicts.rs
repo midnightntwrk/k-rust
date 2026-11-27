@@ -2,8 +2,10 @@
 //! verdicts`): what the corpus and the specification decide, and nothing that depends on the
 //! host, the build, the cache or the order the work was done in. A rendering is the corpus
 //! record's header and the command's section ([`crate::lock`]): it is the format of recorded
-//! outputs and, without `killed_by`, of the section of `kink.lock` its command writes (`run
-//! --lock`, `coverage --lock`, `compare --lock`; [`lock_section`], [`lock_text`]), so that a
+//! outputs and of the section of `kink.lock` its command writes (`run --lock`, `coverage --lock`,
+//! `compare --lock`; [`lock_section`], [`lock_text`]; a run section states each attested
+//! `killed_by` sorted, under [`KILLED_BY_LEGEND`], where the rendering lists it in corpus order,
+//! [`crate::lock`], "Every killer"), so that a
 //! change of a verdict shows in review and an unchanged corpus renders the same bytes.
 //!
 //! ```toml
@@ -249,13 +251,15 @@ pub const COMPARE_LEGEND: &[&str] = &[
     "equal (its end agrees with the definition's under the view; for a trace view, both subjects",
     "close every channel after the same elements), agree-up-to (a trace view: no difference up",
     "to `horizon`, which names per channel the elements that agree and the subject that states no",
-    "more), different (`difference`, the first difference), could-not-apply (it declined the",
-    "program, a disagreement whose reason is reported, never recorded) or not-compared (`reason`",
-    "says why). An acceptance view compares whether each subject accepts the program (`refused`,",
-    "the parts of a rejection both subjects stated). A trace view is a test at equal indices:",
-    "that the implementation's element k is its state at the definition's",
-    "point k is the implementation's claim. `request_sha256` names the request it was given, and",
-    "`identity_sha256` its build (its `identity` file); a run that gave no answer keeps its rows.",
+    "more), different (`difference`, the first difference), agree-incomplete (both subjects end at",
+    "an end the flow declares incomplete), incomplete (one does and the other answers: a gap of",
+    "coverage, never a difference), could-not-apply (it declined the program, a disagreement whose",
+    "reason is reported, never recorded) or not-compared (`reason` says why). An acceptance view",
+    "compares whether each subject accepts the program (`refused`, the parts of a rejection both",
+    "subjects stated). A trace view is a test at equal indices: that the implementation's element",
+    "k is its state at the definition's point k is the implementation's claim. `request_sha256`",
+    "names the request it was given, and `identity_sha256` its build (its `identity` file); a run",
+    "that gave no answer keeps its rows.",
 ];
 
 /// The comment before a compare section's first `[[compare.check]]`: what a check row is.
@@ -303,6 +307,17 @@ pub const MUTATIONS_LEGEND: &[&str] = &[
     "`horizon`, those that agreed only up to an observation horizon), equivalent or unkillable (no",
     "program can tell the mutant apart), timeout, unknown or error (no verdict), invalid-mutation",
     "or not-admitted (its author must fix it; `reason` says why).",
+];
+
+/// The comment after [`MUTATIONS_LEGEND`] in a lock section some row of which states
+/// `killed_by` (a run that compared every program on it, `run --full`): what the set is, and what
+/// a row without one says. A section with no such row has no such line, so a section a
+/// first-kill run wrote is the bytes it was.
+pub const KILLED_BY_LEGEND: &[&str] = &[
+    "A killed row's `killed_by`, where it has one, is every program whose comparison",
+    "distinguished the mutant in a run that compared every program on it (`run --full`), sorted;",
+    "its `killer` is one of them. A row without `killed_by` is not attested: the run that wrote",
+    "it did not compare every program (a first-kill run), so it says nothing of the others.",
 ];
 
 /// The comment after [`MUTATIONS_LEGEND`] in a section whose rows carry `projections` (a flow
@@ -353,11 +368,12 @@ pub const FLIPS_NOT_RUN: &[&str] =
 /// document (`kink-flow-report`), why there is none, so that `report --output verdicts` states
 /// the reason where the rendering would have been.
 pub fn verdicts(document: &Value) -> Result<String, String> {
-    render(document, true)
+    render(document, false)
 }
 
-/// The text of a lock that holds only `document`'s section: the rendering without `killed_by`
-/// (a run's), so that a first-kill and a full run of the same inputs write the same bytes, and for
+/// The text of a lock that holds only `document`'s section: the rendering with each killed row's
+/// `killed_by` sorted and its legend ([`KILLED_BY_LEGEND`]) where some row has one, so that a
+/// first-kill and a full run of the same inputs write the same bytes apart from those lines, and for
 /// a first-kill run `run --output verdicts` and `report --output verdicts` are the bytes of a lock
 /// only `run` has written; `coverage --output verdicts` those of a lock only `coverage` has. The
 /// error names what the document is when it is neither.
@@ -417,7 +433,7 @@ pub fn lock_section_with(
         );
     }
     let kind = section_name(document)?;
-    Ok(section(document, kind, false, assumed, hook_modules))
+    Ok(section(document, kind, true, assumed, hook_modules))
 }
 
 /// The header of a record, before its first section: [`RECORD_PREAMBLE`], `schema`, and
@@ -443,12 +459,12 @@ fn definition_of(document: &Value) -> Option<&str> {
     document["definition"]["name"].as_str()
 }
 
-fn render(document: &Value, killed_by: bool) -> Result<String, String> {
+fn render(document: &Value, lock: bool) -> Result<String, String> {
     let kind = section_name(document)?;
     Ok(format!(
         "{}\n{}",
         record_header(definition_of(document)),
-        section(document, kind, killed_by, &[], &[])
+        section(document, kind, lock, &[], &[])
     ))
 }
 
@@ -482,7 +498,7 @@ fn section_name(document: &Value) -> Result<&'static str, String> {
 fn section(
     document: &Value,
     kind: &str,
-    killed_by: bool,
+    lock: bool,
     assumed: &[(String, String)],
     hook_modules: &[String],
 ) -> String {
@@ -559,7 +575,7 @@ fn section(
         "coverage" => coverage(&mut text, document),
         "compare" => compare(&mut text, document),
         "query" => obligations(&mut text, document),
-        _ => mutations(&mut text, document, killed_by),
+        _ => mutations(&mut text, document, lock),
     }
     if let Some(stopped) = document["stopped"].as_object() {
         let _ = write!(text, "\n[{kind}.stopped]\n");
@@ -820,6 +836,23 @@ pub fn rendered_reason(row: &Value) -> Value {
     }
 }
 
+/// A run row's `killed_by` as a lock states and compares it: where the row is `killed` and holds a
+/// `killed_by` array, its program ids sorted, without a repeat; `None` otherwise (module
+/// documentation; [`crate::lock`], "Every killer").
+#[must_use]
+pub fn rendered_killed_by(row: &Value) -> Option<Vec<String>> {
+    if row["status"] != "killed" {
+        return None;
+    }
+    let set = row["killed_by"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect::<std::collections::BTreeSet<_>>();
+    Some(set.into_iter().collect())
+}
+
 /// A run row's `projections` entry as a lock compares and the rendering writes it: `{name,
 /// status, killer}`, `killer` null unless the status is `killed` (module documentation).
 #[must_use]
@@ -835,14 +868,18 @@ pub fn rendered_projection(entry: &Value) -> Value {
 /// a killed mutation's `killer`, with `killed_by` a full row's `killed_by`, and its entries
 /// under the projections its row carries; then, where rows carry them, the counts per
 /// projection (module documentation).
-fn mutations(text: &mut String, document: &Value, killed_by: bool) {
+fn mutations(text: &mut String, document: &Value, lock: bool) {
     let rows = document["mutations"]
         .as_array()
         .map_or(&[][..], Vec::as_slice);
     let projected = rows.iter().any(|row| row["projections"].is_array());
+    let attested = lock && rows.iter().any(|row| rendered_killed_by(row).is_some());
     if !rows.is_empty() {
         text.push('\n');
         comment(text, MUTATIONS_LEGEND);
+        if attested {
+            comment(text, KILLED_BY_LEGEND);
+        }
         if projected {
             comment(text, PROJECTIONS_LEGEND);
         }
@@ -871,12 +908,19 @@ fn mutations(text: &mut String, document: &Value, killed_by: bool) {
             if let Some(killer) = row["killer"].as_str() {
                 line(text, "killer", &string(killer));
             }
-            if killed_by && let Some(killers) = row["killed_by"].as_array() {
-                let killers = killers
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .map(str::to_owned)
-                    .collect::<Vec<_>>();
+            // A lock states the set sorted; the verdicts rendering lists it in corpus order.
+            let killers = if lock {
+                rendered_killed_by(row)
+            } else {
+                row["killed_by"].as_array().map(|killers| {
+                    killers
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect()
+                })
+            };
+            if let Some(killers) = killers {
                 line(text, "killed_by", &strings(&killers));
             }
         }

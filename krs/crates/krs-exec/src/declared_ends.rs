@@ -121,7 +121,10 @@ pub struct RunEnd {
     pub class: DeclaredClass,
     /// The declared end that holds, by its item as `ends.json` names it (`crate::machine::halt`
     /// for an item of the definition's main package, `core::trap` for a dependency's): the first
-    /// in the order of declaring package, module and item name. `None` (omitted) for a gap.
+    /// in the order of declaring package, module and item name. `None` (omitted) for a gap, and
+    /// for a run's end at which several `refused` ends hold, which names no one of them
+    /// ([`crate::RunReport::refusals`] lists each; [`crate::Semantics::declared_refusals`] gives
+    /// each of a configuration's).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item: Option<String>,
     /// A `refused` end's reason; `None` (omitted) for the other classes.

@@ -48,10 +48,10 @@ theorem ceilInt_apart {c : Semantics} (h : c.coreOK = true) (f g : Sym) :
 /-- **The lemma is refuted at values**: where `f(p, q)` has a value and `g(z, 0)` is `false`, in
 every model of `Γ c` it fails at `@I1 = {p}`, `@I2 = {q, z}`: the left side holds and `g(@I2, 0)`
 denotes `false`, which is not `true`. -/
-theorem ceilInt_refuted_at {c : Semantics} (h : c.coreOK = true) (f g : Sym) (hr : (ceilIntEqn f g).regular = true)
+theorem ceilInt_refuted_at {c : Semantics} (h : c.coreOK = true) (f g : Sym) (hr : (ceilIntEqn f g).regular c.registryNames = true)
     (ht : (ceilIntEqn f g).typed c = true) (p q z : Int) (hf : ∃ r, c.hv f [int p, int q] = some r)
     (hg : c.hv g [int z, int 0] = some (bool false)) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (ceilIntEqn f g).patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
+    (hp : ad.ax.pattern = (ceilIntEqn f g).patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) :
     ∃ e : Valuation M, AtValues c I e ad.ax ∧ SetVarsAtValues c I e ad.ax ∧
       ¬ (KoreAML.trAxiom [] [] ad).pat.interpret I e default := by
@@ -77,10 +77,10 @@ theorem ceilInt_refuted_at {c : Semantics} (h : c.coreOK = true) (f g : Sym) (hr
 /-- **The companion**: where `f(x, y)` has a value exactly where `g(y, 0)` is `true`, the lemma holds at every valuation at values whose set variables hold at
 most one element. -/
 theorem ceilInt_one {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (f g : Sym)
-    (hr : (ceilIntEqn f g).regular = true) (ht : (ceilIntEqn f g).typed c = true)
+    (hr : (ceilIntEqn f g).regular c.registryNames = true) (ht : (ceilIntEqn f g).typed c = true)
     (hfg : ∀ x y, (∃ r, c.hv f [int x, int y] = some r) ↔ c.hv g [int y, int 0] = some (bool true))
     (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = (ceilIntEqn f g).patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
+    (hp : ad.ax.pattern = (ceilIntEqn f g).patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
     SvAtMostOne c ad (KoreAML.trAxiom [] [] ad).pat := by
   haveI : OvlOK c := ovlOK_of_core h
   have hint : apartSort c Srt.int = true := apart_of_distinct int_distinct
@@ -199,12 +199,12 @@ end
 /-- **The lemma is refuted at values**: in every model of `Γ c`, at `@K0 = {k}`, `@K1 = {v}` and
 `@Rest` the maps `m0` without the key `k` and `m1` with it, the left side holds (`k |-> v` and `m0`
 have a union) and `@K0 in_keys(@Rest)` denotes `true`, which is not `false`. -/
-theorem ceilMap_refuted_at {c : Semantics} (h : c.coreOK = true) (hr : ceilMapEqn.regular = true)
+theorem ceilMap_refuted_at {c : Semantics} (h : c.coreOK = true) (hr : ceilMapEqn.regular c.registryNames = true)
     (ht : ceilMapEqn.typed c = true) (k v : GroundTerm) (m0 m1 : Entries)
     (hk : c.sortOf k = some Srt.kitem) (hv : c.sortOf v = some Srt.kitem)
     (hm0 : c.sortOf (.map Srt.map m0) = some Srt.map) (hm1 : c.sortOf (.map Srt.map m1) = some Srt.map)
     (h0 : hasKey k m0 = false) (h1 : hasKey k m1 = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = ceilMapEqn.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
+    (hp : ad.ax.pattern = ceilMapEqn.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v])
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) :
     ∃ e : Valuation M, AtValues c I e ad.ax ∧ SetVarsAtValues c I e ad.ax ∧
       ¬ (KoreAML.trAxiom [] [] ad).pat.interpret I e default := by
@@ -239,8 +239,8 @@ theorem ceilMap_refuted_at {c : Semantics} (h : c.coreOK = true) (hr : ceilMapEq
 values are maps (`shapesOK`): `k |-> v` and a map `m` have a union exactly where `k` is no key of
 `m`. -/
 theorem ceilMap_one {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true)
-    (hr : ceilMapEqn.regular = true) (ht : ceilMapEqn.typed c = true) (hkap : apartSort c Srt.map = true)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ceilMapEqn.patR) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
+    (hr : ceilMapEqn.regular c.registryNames = true) (ht : ceilMapEqn.typed c = true) (hkap : apartSort c Srt.map = true)
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = ceilMapEqn.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) :
     SvAtMostOne c ad (KoreAML.trAxiom [] [] ad).pat := by
   haveI : OvlOK c := ovlOK_of_core h
   have hki : apartSort c Srt.kitem = true := by simp [apartSort]

@@ -8,7 +8,7 @@
 //! is the same, so it is evaluated in every mode.
 
 use k_rust_backend::{
-    builtin::BuiltinEffect,
+    builtin::{BuiltinEffect, UnsupportedHookReason},
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     evaluation::{EvaluationMode, current, with_evaluation},
@@ -69,6 +69,7 @@ module MAIN
 
   symbol dotk{}() : SortK{} [constructor{}()]
   hooked-symbol log{}(SortString{}) : SortK{} [function{}(), total{}(), hook{}("IO.logString")]
+  symbol partial{}(SortKItem{}) : SortKItem{} [function{}()]
 endmodule []"#;
 
 fn definition() -> BackendDefinition {
@@ -309,6 +310,90 @@ fn a_listing_of_a_map_with_symbolic_values_is_as_defined_as_the_map() {
         .expect("the definedness of a listing simplifies");
         assert_eq!(simplified, Predicate::True, "{source}");
     }
+}
+
+/// The `UnsupportedHookUnevaluated` warnings `diagnostics` names for `hook`.
+fn warnings_for<'a>(
+    diagnostics: &'a [BackendDiagnostic],
+    hook: &str,
+) -> Vec<&'a BackendDiagnostic> {
+    diagnostics
+        .iter()
+        .filter(|diagnostic| {
+            matches!(
+                diagnostic,
+                BackendDiagnostic::UnsupportedHookUnevaluated { hook: warned, .. } if warned == hook
+            )
+        })
+        .collect()
+}
+
+/// A value only an execution chooses is left unevaluated outside one by design, so the
+/// simplifier warns of it nowhere, over an argument that may denote nothing too: `keys_list` of
+/// a map one of whose values is an application of a partial function nothing evaluates
+/// (`partial`) is the withheld listing, of unknown definedness there (application is pointwise,
+/// so the map and its listing denote nothing wherever that value does), and it is warned of no
+/// more than the listing over defined values is. Its definedness being unknown is the
+/// argument's, not a gap of the hook. Contrast: an outcome whose definedness is unknown even at
+/// defined arguments, a failed `ecdsaRecover` at a partial symbol (class `outside-domain`,
+/// where `\bottom` is a model too), is still warned of, as it was.
+///
+/// (Moved: over the residual value the listing carried `defined: false` since it is left of
+/// unknown definedness, and the warning, which was suppressed only for `defined: true`, fired;
+/// it is now suppressed for every outcome defined at defined arguments.)
+#[test]
+fn a_chosen_value_over_an_argument_that_may_denote_nothing_is_not_warned_of() {
+    let definition = definition();
+    assert_eq!(current(), EvaluationMode::Proof);
+    let map = |second: &str| {
+        format!(
+            "Lbl'Unds'Map'Unds'{{}}(Lbl'UndsPipe'-'-GT-Unds'{{}}({}, {}), Lbl'UndsPipe'-'-GT-Unds'{{}}({}, {second}))",
+            int(1),
+            int(10),
+            int(2)
+        )
+    };
+    let residual = format!("keysList{{}}({})", map(&format!("partial{{}}({})", int(3))));
+    let ground = format!("keysList{{}}({})", map(&int(20)));
+    for (source, defined) in [(&ground, true), (&residual, false)] {
+        let (term, diagnostics) = simplified(&definition, source);
+        assert_eq!(term, internal_term(&definition, source), "{source}");
+        assert_eq!(
+            warnings_for(&diagnostics, "MAP.keys_list"),
+            Vec::<&BackendDiagnostic>::new(),
+            "{source}"
+        );
+        let ceil = unstopped::simplify_predicate_with_solver(
+            &definition,
+            &Predicate::Ceil(term),
+            &[],
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .expect("the definedness of a listing simplifies");
+        assert_eq!(ceil == Predicate::True, defined, "{source}: {ceil:?}");
+    }
+
+    let syntax = parse_definition(OPEN_OUTCOMES).expect("the fixture parses");
+    let open = BackendDefinition::internalize(&syntax, "MAIN").expect("it internalizes");
+    let empty = r#"\dv{SortBytes{}}("")"#;
+    let failed = format!(r#"rec{{}}({empty}, \dv{{SortInt{{}}}}("29"), {empty}, {empty})"#);
+    let (term, diagnostics) = simplified(&open, &failed);
+    assert_eq!(term, internal_term(&open, &failed));
+    assert!(
+        matches!(
+            warnings_for(&diagnostics, "KRYPTO.ecdsaRecover").as_slice(),
+            [BackendDiagnostic::UnsupportedHookUnevaluated {
+                reason: UnsupportedHookReason::Unspecified {
+                    defined: false,
+                    defined_at_defined_arguments: false,
+                    ..
+                },
+                ..
+            }]
+        ),
+        "{diagnostics:?}"
+    );
 }
 
 /// GAP K1: hooks whose outcome the declaring text leaves open, at partial and `total` symbols.
@@ -835,8 +920,9 @@ endmodule []"#;
 /// (`chrChar(-1)` was false, the end bound true by AM-7). `replaceAtBytes` at a negative index
 /// whose end is an index is the open point bytes-negative-start
 /// (kk:t447-replaceat-memset-negative-start), no longer an `outside-domain` `\bottom`: it was
-/// refused while the entry had no registry row, and its parameter is now named and undecided,
-/// so outside a run its `\ceil` is neither true nor false in either evaluation mode too.
+/// refused while the entry had no registry row; its parameter is now named (default `no-value`,
+/// which only a default-mode run takes), so outside a run its `\ceil` is neither true nor false
+/// in either evaluation mode too.
 #[test]
 fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_execution() {
     let syntax = parse_definition(OUTSIDE_BOTTOMS).expect("the fixture parses");

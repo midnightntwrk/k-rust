@@ -998,21 +998,16 @@ pub(super) fn program_checks(
                             common.declaration(second_implementation, view),
                         ];
                         let cut = [common.cut(one), common.cut(other)];
-                        match judge(
-                            vocabulary,
-                            view,
-                            [&declarations[0], &declarations[1]],
-                            [&cut[0], &cut[1]],
-                            not_compared,
-                        )? {
-                            Judgement::Agree => Compared::Agree,
-                            Judgement::Disagree(difference) => Compared::Differ(difference),
-                            Judgement::NoAnswer(detail) => Compared::Undecided(detail),
-                            Judgement::NotCompared(NotCompared::ComparedNothing(detail)) => {
-                                Compared::Nothing(detail)
-                            }
-                            Judgement::NotCompared(reason) => Compared::Undecided(reason.detail()),
-                        }
+                        answers_compared(
+                            judge(
+                                vocabulary,
+                                view,
+                                [&declarations[0], &declarations[1]],
+                                [&cut[0], &cut[1]],
+                                not_compared,
+                            )?,
+                            [&one.0.readings, &other.0.readings],
+                        )
                     }
                     (Subject::Specification, Subject::Specification) => continue,
                 };
@@ -1220,6 +1215,24 @@ const fn accepts(stated: &Stated) -> Option<&'static str> {
         StatedEnd::Ended(_) => Some("accepts"),
         StatedEnd::Rejected { .. } => Some("rejects"),
         StatedEnd::Horizon | StatedEnd::CouldNotApply(_) => None,
+    }
+}
+
+/// Two implementations' answers as a check compares them, from their judgement ([`judge`]): a
+/// difference carries both answers' readings (`readings`, the first's and the second's) where
+/// their lists differ, under the names the `kink-answers/1` difference gives its sides (`first`,
+/// `second`; [`super::with_readings`]). The readings are not judged: the judgement is the same
+/// whatever either answer lists, so they never move a class or a verdict.
+fn answers_compared(judgement: Judgement, readings: [&BTreeSet<String>; 2]) -> Compared {
+    match judgement {
+        Judgement::Agree => Compared::Agree,
+        Judgement::Disagree(mut difference) => {
+            super::with_readings(&mut difference, ["first", "second"], readings);
+            Compared::Differ(difference)
+        }
+        Judgement::NoAnswer(detail) => Compared::Undecided(detail),
+        Judgement::NotCompared(NotCompared::ComparedNothing(detail)) => Compared::Nothing(detail),
+        Judgement::NotCompared(reason) => Compared::Undecided(reason.detail()),
     }
 }
 
@@ -1830,8 +1843,8 @@ pub(super) fn waiver_lines(document: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Compared, Contradiction, Judgement, Partition, check_status, judge, partition,
-        waiver_outcome,
+        Compared, Contradiction, Judgement, Partition, answers_compared, check_status, judge,
+        partition, waiver_outcome,
     };
     use crate::admit::InputFiles;
     use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES};
@@ -1841,6 +1854,48 @@ mod tests {
     use crate::manifest::{Given, ImplementationSection, Program, ViewSection, WaiverOutcome};
     use k_rust::kore::ast::Pattern;
     use serde_json::{Value, json};
+
+    /// The specification stands beside the classes where the definition's run gives no end:
+    /// `no-end` for a class with none, whatever its cause (here `unknown`, the class of a run
+    /// stopped at an open point, which no default-mode run is since k-rust's DECIDE4; kink-flow
+    /// `tests/claims.rs`, `a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one`)
+    /// and for a run cut by its bounds (`comparable-prefix`), and `no-answer` where the clock
+    /// stopped the run on this host, whatever the class.
+    #[test]
+    fn a_definition_with_no_end_or_no_answer_stands_beside_the_classes() {
+        use super::{Acceptance, Definition, Specification, Standing, specification_standing};
+        let judge = |_: &ImplementationSection, _: &Stated, _: Option<&Value>| Ok(Value::Null);
+        let unknown = Definition::None {
+            class: "unknown".to_owned(),
+            cause: Some(
+                "a path did not end; 1 leaf stopped at a step depending on bytes-negative-start, \
+                 taking no reading of it"
+                    .to_owned(),
+            ),
+        };
+        let standing = |definition: &Definition, baseline_stopped: bool| {
+            let specification = Specification {
+                definition,
+                acceptance: &Acceptance::Accepted,
+                baseline_stopped,
+                summaries: &[],
+                judge: &judge,
+            };
+            match specification_standing(&specification, &[], false) {
+                Standing::Beside(reason, detail) => json!([reason, detail]),
+                Standing::Value(reading) => json!(["value", reading.value]),
+            }
+        };
+        assert_eq!(
+            standing(&unknown, false),
+            json!([
+                "no-end",
+                "the definition's run of the program is `unknown`: it has no end"
+            ])
+        );
+        assert_eq!(standing(&Definition::Prefix, false)[0], "no-end");
+        assert_eq!(standing(&unknown, true)[0], "no-answer");
+    }
 
     /// The specification refuses at an end where the definition gives several refusals
     /// (`several-ends`): it stands beside the classes (`several-ends`), never with the first
@@ -1947,6 +2002,7 @@ mod tests {
                 cells: Some(cells),
                 observations: None,
                 metrics: None,
+                readings: Default::default(),
             },
             None,
         )
@@ -1962,6 +2018,7 @@ mod tests {
                 cells: None,
                 observations: None,
                 metrics: None,
+                readings: Default::default(),
             },
             Some(refused),
         )
@@ -1985,6 +2042,53 @@ mod tests {
                 json!(["not-compared", reason.reason(), reason.status()])
             }
         }
+    }
+
+    /// A check's comparison of two answers does not move with their readings, and a difference
+    /// carries both lists where they differ, sorted, by the names `kink-answers/1` gives its
+    /// sides (`first`, `second`).
+    #[test]
+    fn two_answers_ignore_readings_and_a_difference_carries_both_lists() {
+        let read = |mut side: (Stated, Option<Value>), ids: &[&str]| {
+            side.0.readings = ids.iter().map(|id| (*id).to_owned()).collect();
+            side
+        };
+        let (a, b) = (implementation("a"), implementation("b"));
+        let accepting = view(true);
+        let compared = |one: &(Stated, Option<Value>), other: &(Stated, Option<Value>)| {
+            answers_compared(
+                judge(&Defaults, &accepting, [&a, &b], [one, other], &[]).unwrap(),
+                [&one.0.readings, &other.0.readings],
+            )
+        };
+        let accepts = ended(json!({}));
+        let rejects = rejected(json!({"end": "failed"}));
+        // Agreement stays agreement whatever either side lists.
+        assert_eq!(
+            compared(&read(accepts.clone(), &["kk:t1-a#x"]), &accepts),
+            Compared::Agree
+        );
+        // Equal lists tell the answers no further apart: the difference is the judgement's.
+        assert_eq!(
+            compared(
+                &read(accepts.clone(), &["kk:t1-a#x"]),
+                &read(rejects.clone(), &["kk:t1-a#x"])
+            ),
+            Compared::Differ(json!({"format": "kink-answers/1", "at": "accepts",
+                                    "first": "accepts", "second": "rejects"}))
+        );
+        let both = compared(
+            &read(accepts, &["kk:t1-a#x"]),
+            &read(rejects, &["kk:t2-b#y", "kk:t1-a#x"]),
+        );
+        let Compared::Differ(difference) = &both else {
+            panic!("{both:?}")
+        };
+        assert_eq!(difference["at"], "accepts");
+        assert_eq!(
+            difference["readings"],
+            json!({"first": ["kk:t1-a#x"], "second": ["kk:t1-a#x", "kk:t2-b#y"]})
+        );
     }
 
     /// A front end that compares no two answers' cells (the default, as krs's is) refuses a

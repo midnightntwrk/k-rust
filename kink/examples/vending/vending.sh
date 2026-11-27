@@ -2,7 +2,7 @@
 # vending.sh: another implementation of the vending machine vending.k defines, an interpreter of
 # one session in POSIX sh and awk, for `kink-flow compare` (FLOW.toml, `[[implementation]]`).
 #
-# kink runs it once per case, writes one JSON request of kink-implementation/5 on its stdin, and
+# kink runs it once per case, writes one JSON request of kink-implementation/6 on its stdin, and
 # reads one JSON answer from its stdout. The request gives the session's text as
 # `inputs.PGM["$text"]`, and no case id; the answer is
 # - `{"end": "final", "cells": {"credit": "C", "vended": "V"}, ...}`: the machine ran every
@@ -15,6 +15,8 @@
 #   exactly (awk's numbers are doubles);
 # - `{"end": "unavailable", "reason": "..."}`: awk is not on this host's PATH, so nothing ran.
 # Every answer but the last two states `metrics.commands`, the commands the interpreter executed.
+# Every answer states `readings`, the ids of the readings of K's open points its run took: `[]`,
+# since this interpreter is no K tool and takes none.
 #
 # A session is commands separated by `;` (`coin N`, `slug N`, `buy P`, `refund`), N and P
 # integers (`[+-]?[0-9]+`), between which spaces, tabs, line breaks and `//` and `/* */`
@@ -22,7 +24,7 @@
 # one, and this implementation is the machine that returns it.
 
 if ! command -v awk >/dev/null 2>&1; then
-  printf '%s\n' '{"end": "unavailable", "reason": "vending.sh needs awk, which is not on PATH"}'
+  printf '%s\n' '{"end": "unavailable", "readings": [], "reason": "vending.sh needs awk, which is not on PATH"}'
   exit 0
 fi
 
@@ -65,7 +67,7 @@ function unescaped(json, at,    out, c, e) {
 function answer(text) { print text; exit 0 }
 
 function rejected(message) {
-  answer("{\"end\": \"rejected\", \"message\": " quoted(message) ", \"metrics\": {\"commands\": 0}}")
+  answer("{\"end\": \"rejected\", \"readings\": [], \"message\": " quoted(message) ", \"metrics\": {\"commands\": 0}}")
 }
 
 # Split `text` into tokens: words[1..n], each a keyword, `;` or an integer; rejected where a
@@ -131,7 +133,7 @@ function amount(word,    digits) {
 }
 
 function beyond(what) {
-  answer("{\"end\": \"could-not-apply\", \"reason\": " quoted(what " has more than 15 digits, beyond the integers awk holds exactly") "}")
+  answer("{\"end\": \"could-not-apply\", \"readings\": [], \"reason\": " quoted(what " has more than 15 digits, beyond the integers awk holds exactly") "}")
 }
 
 { request = request $0 "\n" }
@@ -139,7 +141,7 @@ function beyond(what) {
 END {
   key = "\"PGM\":{\"$text\":\""
   at = index(request, key)
-  if (at == 0) answer("{\"end\": \"could-not-apply\", \"reason\": \"the request has no session text (inputs.PGM)\"}")
+  if (at == 0) answer("{\"end\": \"could-not-apply\", \"readings\": [], \"reason\": \"the request has no session text (inputs.PGM)\"}")
   lex(unescaped(request, at + length(key)))
   parse()
   credit = 0
@@ -151,13 +153,13 @@ END {
     else if (commands[i] == "buy") {
       price = amount(amounts[i])
       if (price > credit)
-        answer("{\"end\": \"rejected\", \"message\": \"short by " sprintf("%.0f", price - credit) "\", \"refused\": {\"end\": \"unpaid\"}, \"metrics\": {\"commands\": " ran "}}")
+        answer("{\"end\": \"rejected\", \"readings\": [], \"message\": \"short by " sprintf("%.0f", price - credit) "\", \"refused\": {\"end\": \"unpaid\"}, \"metrics\": {\"commands\": " ran "}}")
       credit -= price
       vended++
     } else credit = 0
     if (credit > 999999999999999 || credit < -999999999999999) beyond("the credit after command " i)
     ran++
   }
-  answer("{\"end\": \"final\", \"cells\": {\"credit\": \"" sprintf("%.0f", credit) "\", \"vended\": \"" vended "\"}, \"metrics\": {\"commands\": " ran "}}")
+  answer("{\"end\": \"final\", \"readings\": [], \"cells\": {\"credit\": \"" sprintf("%.0f", credit) "\", \"vended\": \"" vended "\"}, \"metrics\": {\"commands\": " ran "}}")
 }
 '

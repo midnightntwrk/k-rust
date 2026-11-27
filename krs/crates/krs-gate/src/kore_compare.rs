@@ -17,7 +17,7 @@ use std::{ffi::OsString, path::PathBuf};
 use k_rust::kore::ast::{Attributes, Definition, Module, Pattern, Sentence};
 use k_rust::kore::canonical::{
     alpha_normalize_sentence, normalize_sort_variables, order_connective_operands,
-    renumber_generated_variables, sentence_multiset, sort_attributes,
+    order_module_sentences, renumber_generated_variables, sentence_multiset, sort_attributes,
 };
 use k_rust::kore::parser::parse_definition;
 use k_rust::kore::printer::Printer;
@@ -178,13 +178,14 @@ pub fn run_canonicalize(
 /// Each Nix store object path in an attribute string becomes `NIX-STORE` (`store_paths`).
 /// Given `source_root`, the directory the tool compiled the definition in, each `Source` attribute path at or below it becomes `SOURCE-ROOT` followed by the path below it, and any `Source` path left that begins with neither `NIX-STORE` nor `SOURCE-ROOT` is an error naming it (`source_root`), so that the result names no host path; without it, `Source` paths other than store paths are kept as written.
 /// In each sentence, the generated variables (`Var'Unds'Gen<n>`) are renamed in order of first occurrence, as the comparator's per-sentence alpha normalization names them.
-/// Within each module, the generated lambda symbols of each `#lambda<hint1>_<hint2>_` family are renumbered by content, as the comparator pairs them, and the sentences are ordered by their printed form.
+/// Within each module, the generated lambda symbols of each `#lambda<hint1>_<hint2>_` family are renumbered by content, as the comparator pairs them, and the sentences are put in the one canonical sentence order (`order_module_sentences`): the imports first, then the other sentences, each part ordered by printed form.
+/// Imports come first because a module whose import follows another sentence is not valid KORE (kk:t415-import-order), and the stored form must stay valid.
 /// The comparator drops source attributes, reads a module as a sentence multiset of alpha-normalized sentences, and names lambdas by content, so it reads the result as it reads the input.
 /// The result is the stored form of a K tool's KORE, whose digest a gate pins, so none of these may vary between runs of one tool invocation.
 /// Java K numbers a lambda family by a hash that includes the source path, so the numbering differs between checkouts (upstream k/resolvefun-lambda-label-nondeterminism); it also writes a module's imports, and numbers the generated variables of a sentence such as an `owise` rule's negated condition, in an order that can differ between runs; and `kprove` writes claims in an order that differs between runs.
 ///
 /// `output` prints the result. The pretty print breaks a line by the width of what it holds, so its layout follows the lengths of the paths in source attributes; the compact print, one sentence per line, does not.
-/// The order is the same in either print: it compares sentences printed pretty at width 100.
+/// The order is the same in either print: within the imports and within the other sentences, it compares sentences printed pretty at width 100.
 ///
 /// # Errors
 ///
@@ -212,7 +213,7 @@ pub fn canonicalize_definition(
         // attributes order only sentences that are otherwise equal.
         let mut normalized = module.clone();
         normalize_module(&mut normalized, &ComparePolicy::default())?;
-        let mut keyed = std::mem::take(&mut module.sentences)
+        let keyed = std::mem::take(&mut module.sentences)
             .into_iter()
             .zip(normalized.sentences)
             .map(|(sentence, normal)| {
@@ -225,8 +226,7 @@ pub fn canonicalize_definition(
                 )
             })
             .collect::<Vec<_>>();
-        keyed.sort_by(|left, right| left.0.cmp(&right.0));
-        module.sentences = keyed.into_iter().map(|(_, sentence)| sentence).collect();
+        module.sentences = order_module_sentences(keyed);
     }
     Ok(output.print_definition(&definition))
 }
@@ -930,6 +930,14 @@ mod tests {
         let written = module(&["import Z []", "import B []", b, a]);
         let other = module(&["import B []", a, "import Z []", b]);
         assert_eq!(compact_canonical(&written), compact_canonical(&other));
+        // The imports come first, so the canonical text stays valid KORE.
+        let canonical = parse_definition(&compact_canonical(&written)).unwrap();
+        let imports = canonical.modules[0]
+            .sentences
+            .iter()
+            .map(|sentence| matches!(sentence, Sentence::Import { .. }))
+            .collect::<Vec<_>>();
+        assert_eq!(imports, [true, true, false, false]);
         assert_eq!(
             canonicalize_definition(&written, None, Printer::pretty(100)).unwrap(),
             canonicalize_definition(&other, None, Printer::pretty(100)).unwrap()

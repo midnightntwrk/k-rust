@@ -14,4 +14,4 @@ simplify.predicate_nodes_visited = 26
 simplify.conjunct_nodes = 7
 smt.solver_runs = 5
 smt.rlimit_count = 351
-term.constructed = 14
+term.constructed = 11

@@ -52,7 +52,7 @@ def famOpenPatEx (c : Semantics) (r : Rule) (σ : Subst) : Kore.Pattern :=
     (((List.range r.vars.length).filter fun i => !r.exs.contains i).map
       fun i => ((canonVars c r.vars).getD i default).kore)
     (.and (srtOf c topCellSort) (fixK c r σ (varOccs r.lhs) ++
-      [reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
+      [reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
       [KoreAML.existsAll (srtOf c topCellSort) (Model.ruleExBinders c r) (Model.ruleRightBody c r)]))
 
 /-- The pattern `famOpen` reads, for a rule whose predicates are `\top` (not asked to be one of the
@@ -134,7 +134,7 @@ theorem rule_partsEx {M : Type} {I : Interpretation KoreAML.Sym M}
         canonKey c r'.vars i ∈ KoreAML.varsOf L) ∧
       ∀ (tbl : VarTable) (e : Valuation M) (a : M), (KoreAML.tr ⟨tbl, []⟩ L).interpret I e a →
         (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e a ∧
-        (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))))).interpret
+        (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars))))).interpret
           I e a ∧
         ∀ r' ∈ c.rules, r'.prio < r.prio →
           ¬ (KoreAML.tr ⟨tbl, []⟩ (applies c r' (canonRulePres r'))).interpret I e a := by
@@ -149,7 +149,7 @@ theorem rule_partsEx {M : Type} {I : Interpretation KoreAML.Sym M}
     List.mem_map.mpr ⟨r', List.mem_filter.mpr ⟨hr', by simpa using hlt⟩, rfl⟩
   -- the keys of the parts
   have hreqK : ∀ {k : KoreAML.VarKey} {p : Kore.Pattern}, k ∈ KoreAML.freeOf [] p → k ∈ KoreAML.varsOf p →
-      k ∈ KoreAML.freeOf [] (reqPat C (some p)) ∧ k ∈ KoreAML.varsOf (reqPat C (some p)) := fun hf hv => by
+      k ∈ KoreAML.freeOf [] (reqPat c C (some p)) ∧ k ∈ KoreAML.varsOf (reqPat c C (some p)) := fun hf hv => by
     simp only [reqPat]
     rw [KoreAML.freeOf, KoreAML.varsOf]
     exact ⟨List.mem_append_left _ hf, List.mem_append_left _ (List.mem_append_right _ hv)⟩
@@ -159,7 +159,7 @@ theorem rule_partsEx {M : Type} {I : Interpretation KoreAML.Sym M}
     ⟨fun hk => by rw [KoreAML.freeOf]; exact hk,
      fun hk => by rw [KoreAML.varsOf]; exact List.mem_append_right _ hk⟩
   have hkeys : ∀ {ps : List Kore.Pattern},
-      Term.kore c vs r.lhs ∈ ps → reqPat C (r.req.map (Term.kore c vs)) ∈ ps → .ceil C C (ruleRight c r) ∈ ps →
+      Term.kore c vs r.lhs ∈ ps → reqPat c C (r.req.map (Term.kore c vs)) ∈ ps → .ceil C C (ruleRight c r) ∈ ps →
       (∀ i < n, canonKey c r.vars i ∈ KoreAML.varsOf (.and C ps)) ∧
       (∀ i < n, i ∉ r.exs → canonKey c r.vars i ∈ KoreAML.freeOf [] (.and C ps)) := by
     intro ps h1 h2 h3
@@ -184,14 +184,14 @@ theorem rule_partsEx {M : Type} {I : Interpretation KoreAML.Sym M}
       have := hcomp r' hr' hlt
       rw [List.isEmpty_iff.mp hce] at this
       exact absurd this List.not_mem_nil
-    obtain ⟨hk1, hk2⟩ := hkeys (ps := [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+    obtain ⟨hk1, hk2⟩ := hkeys (ps := [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
       .ceil C C (ruleRight c r)]) (List.mem_cons_self ..) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
     refine ⟨_, by rw [Model.prioRuleK_preTop hpre₀]; dsimp only; rw [if_pos hce], hk1, hk2,
       fun r' hr' hlt => absurd hlt (hnone r' hr'), fun tbl e a h => ?_⟩
     rw [tr_and3, KoreAML.interp_sAnd, KoreAML.interp_sAnd] at h
     exact ⟨h.1, h.2.1, fun r' hr' hlt => absurd hlt (hnone r' hr')⟩
-  · obtain ⟨hk1, hk2⟩ := hkeys (ps := [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+  · obtain ⟨hk1, hk2⟩ := hkeys (ps := [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
       .not C (anyOfC C comps), .ceil C C (ruleRight c r)]) (List.mem_cons_self ..)
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
@@ -233,7 +233,7 @@ theorem step_successor_axiomEx
       (∀ i < r.vars.length, i ∉ r.exs → InS I (c.sortName (r.vars.getD i 0))
         (e2.evalEvar (tbl.ev (keyAt (canonVars c r.vars) i)))) ∧
       (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e2 (elemOf c I x.val) ∧
-      (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+      (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
         (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e2 (elemOf c I x.val) ∧
       (∀ r' ∈ c.rules, r'.prio < r.prio →
         ¬ (KoreAML.tr ⟨tbl, []⟩ (applies c r' (canonRulePres r'))).interpret I e2 (elemOf c I x.val)) ∧

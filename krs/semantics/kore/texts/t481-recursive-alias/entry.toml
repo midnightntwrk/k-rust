@@ -1,0 +1,49 @@
+id = "t481-recursive-alias"
+kind = "text"
+family = "validity"
+subject = "A hand-written KORE text whose alias loop{}(X:SortS{}) := loop{}(X:SortS{}) applies itself in its own right side, and whose axiom a => loop(b) applies it: whether the text is valid, and what an application of an alias that is reached again in its own expansion (directly or through other aliases) denotes."
+rests_on = ["kk:t224-all-path-alias", "kk:t417-undeclared-use", "kk:t419-alias-sentence", "kk:t480-alias-sort-instance"]
+
+[text]
+files = ["t481-recursive-alias.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The text is valid. Its alias sentence (t481-recursive-alias.kore:7) has one variable on its left side, of the declared argument sort, and a right side of the declared result sort SortS{} with no free variable but X:SortS{} (kore-syntax.md:310-314, definition condition 4). The right side applies loop, and every symbol and alias applied is declared before being used (:329), which is declared in scope in the module (kk:t417-undeclared-use (2)): loop's own sentence is in its module, and its left side applies loop as well. No other condition of the definition (:303-318) or of the pattern (:325-331) speaks of an alias applied in its own right side, directly or through other aliases. So the text is no invalid text, and its meaning is asked.
+(2) What the sentence says. An alias application denotes the right side with the arguments in place of the left side's variables (kk:t224-all-path-alias reason (2)), at the instance of the sort parameters (kk:t480-alias-sort-instance). For loop{}(Lblb{}()) that is loop{}(Lblb{}()) again: the replacement gives back the pattern it started from, and repeating it never reaches a pattern without loop. The definition by := names a pattern only where replacing every application by its definition ends; for an alias reached again in its own expansion it does not end, and the text says nothing of such a definition. The point is open.
+(3) What holds under every reading. An alias is no symbol: it adds no symbol to the signature (definition condition 3 keeps the categories apart, :309) and no axiom; its sentence says what a pattern applying it stands for. So a pattern that applies no recursive alias, directly or through the right sides of the aliases it applies, is the same pattern under every reading, and a text no axiom of which applies one has the same theory under every reading: there the alias does not bear. A reading that adds loop to the signature as a symbol constrained by the equation loop(X) = loop(X) reads another text, one with a symbol sentence and an axiom, and is no reading of this one.
+(4) Where it bears. Where an axiom of a module's theory applies a recursive alias, the readings below part the theory: under undefined that axiom is no pattern, and the module has no theory (as an ill-sorted pattern gives none, kk:t419-alias-sentence reason (2)); under least-fixpoint it is a pattern, and the theory has the axiom. Every end of a run under that theory is then parted, whether or not the run reads the axiom.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:271 (K 7.1.337)"
+quote = '''::= "alias" <alias> "(" <sorts> ")" ":" <sort> "where" <application-pattern> ":=" <pattern> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:310-314 (K 7.1.337)"
+quote = "4.  In any alias sentence, a. the variables on the left-hand side are distinct, and b. their number and sorts agrees with the declaration of the alias; c. the pattern is valid and its sort agrees with the declared result sort; d. the pattern contains no free variables other than the declared variables."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:329 (K 7.1.337)"
+quote = "3.  All sorts, symbols, and aliases are declared before being used."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:309 (K 7.1.337)"
+quote = "3.  Every sort, symbol, and alias must have a unique (in the definition) name. No sort, symbol, or alias may be declared more than once. Names may not be shared between categories; i.e. the same name may not be used for a sort and a symbol."
+
+[[reading]]
+name = "undefined"
+statement = "An application of an alias reached again in its own expansion stands for no pattern: the definition by := names a pattern only where the replacement ends. A pattern that applies such an alias, directly or through other aliases' right sides, is not determined, and neither is a theory one of whose axioms is that pattern, as for an alias sentence that fails a condition of definition 4 (kk:t419-alias-sentence reason (2))."
+answer = "The axiom a => loop(b) is no pattern; the module T481-RECURSIVE-ALIAS has no theory, and a run of it no end. An implementation refuses the text where an axiom of the theory read applies a recursive alias."
+consequence = "A text whose only recursive alias no axiom applies keeps its theory; one axiom applying it, read by a run or not, takes the theory away."
+
+[[reading]]
+name = "least-fixpoint"
+statement = "The alias sentence defines the alias's applications as the least solution of its defining equation: the least assignment, by inclusion of sets at every argument, of a set to each application of the aliases on the cycle such that each application's set is that of its right side under the assignment, where the right sides are monotone in those applications; an application denotes its set under that assignment."
+answer = "loop(X) denotes the empty set at every X (the least solution of loop(X) = loop(X)), so the axiom is \\rewrites{SortS{}}(Lbla{}(), \\bottom{SortS{}}()): the element of a has no successor in an empty result, and whether a then is final or blocked is kk:t03-applied-rule-blocks's point."
+consequence = "The text has a theory; loop(b) is \\bottom{SortS{}}()."

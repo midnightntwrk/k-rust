@@ -226,7 +226,7 @@ variable {c : Semantics}
 
 theorem premise_varsCl {fn : Fn} {cl : Clause} (hpats : sortsOfTerms c.patCtxAll cl.vars cl.pats = some fn.args)
     (hreqv : ∀ t, cl.req = some t → ∀ i ∈ varOccs t, i < cl.vars.length) :
-    let prem := premise (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
+    let prem := premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
       (Term.koreList c (canonVars c cl.vars) cl.pats)
     (∀ (j : Nat) s, (fn.args.map c.sortName)[j]? = some s →
       VarKey.evar ("X" ++ toString j) (KoreAML.srt s) ∈ KoreAML.varsOf prem) ∧
@@ -240,7 +240,7 @@ theorem premise_varsCl {fn : Fn} {cl : Clause} (hpats : sortsOfTerms c.patCtxAll
   have hplen : (Term.koreList c vs cl.pats).length = (fn.args.map c.sortName).length := by
     rw [koreList_length, List.length_map]; exact sortsOfTerms_length hpats
   have hA : ∀ k, k ∈ KoreAML.varsOf (KoreAML.argsConj 0 l) → k ∈ KoreAML.varsOf prem := fun k hk => by
-    show k ∈ KoreAML.varsOf (premise _ _ _)
+    show k ∈ KoreAML.varsOf (premise c _ _ _)
     unfold premise
     rw [KoreAML.varsOf, KoreAML.varsOfList, KoreAML.varsOfList, KoreAML.varsOfList]
     exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hk))
@@ -258,7 +258,7 @@ theorem premise_varsCl {fn : Fn} {cl : Clause} (hpats : sortsOfTerms c.patCtxAll
       rw [List.map_snd_zip (Nat.le_of_eq hplen)]; exact hp'
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp''
     exact hA _ (varsOf_argsConj_pat l 0 hq hk)
-  · change k ∈ KoreAML.freeOf [] (premise _ _ _) at hk
+  · change k ∈ KoreAML.freeOf [] (premise c _ _ _) at hk
     unfold premise at hk
     rw [KoreAML.freeOf, KoreAML.freeOfList, KoreAML.freeOfList, KoreAML.freeOfList] at hk
     simp only [List.append_nil, List.mem_append] at hk
@@ -341,7 +341,7 @@ theorem exclusion_canon_mapCl (c : Semantics) (fn : Fn) (cl : Clause) (hpre : cl
     exclusion c fn cl (canonClausePres cl) = KoreAML.existsAll KoreAML.R
       ((((List.range cl.vars.length).filter cl.leftVars.contains).map ((canonVars c cl.vars).getD · default)).map
         KoreAML.Var.kore)
-      (premise (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
+      (premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
         (Term.koreList c (canonVars c cl.vars) cl.pats)) := by
   rw [exclusion_canonCl _ _ _ hpre, filterMap_getElem?_of_lt _ _ (fun i hi => by
     rw [canonVars_length]; exact List.mem_range.mp (List.mem_filter.mp hi).1)]
@@ -353,7 +353,7 @@ theorem exclusion_canon_mapPre (c : Semantics) (fn : Fn) (cl : Clause) :
       ((((List.range cl.vars.length).filter cl.leftVars.contains).map ((canonVars c cl.vars).getD · default)).map
         KoreAML.Var.kore)
       (withPre c (canonVars c cl.vars) cl
-        (premise (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
+        (premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
           (Term.koreList c (canonVars c cl.vars) cl.pats))) := by
   rw [exclusion_canonPre, filterMap_getElem?_of_lt _ _ (fun i hi => by
     rw [canonVars_length]; exact List.mem_range.mp (List.mem_filter.mp hi).1)]
@@ -383,7 +383,7 @@ theorem freeOf_exclusionCl {fn : Fn} {cl : Clause} (hpreOK : c.condOK cl.vars cl
   let vs := canonVars c cl.vars
   let l := (List.range cl.vars.length).filter cl.leftVars.contains
   obtain ⟨bound', hb', hk⟩ := freeOf_existsAll (S := KoreAML.R)
-    (body := withPre c vs cl (premise (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))
+    (body := withPre c vs cl (premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))
     ((l.map (vs.getD · default)).map KoreAML.Var.kore) hk
   have hbound : ∀ i < cl.vars.length, i ∈ cl.leftVars → bound'.contains (canonKey c cl.vars i) = true :=
     fun i hi hil => (hb' _).mpr (Or.inl (List.mem_map.mpr ⟨(vs.getD i default).kore,
@@ -455,7 +455,7 @@ theorem clauseEquation_nilPre {f : Fn} {cl : Clause} (hex : cl.exs = []) :
     clauseEquation c f cl =
       eqnSentence c f (withPre c (canonVars c cl.vars) cl (clausePrem c f cl))
         (Term.kore c (canonVars c cl.vars) cl.rhs)
-        (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
+        (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
   unfold clauseEquation clausePrem; simp only [clauseRhs_nil hex]
 
 /-- The competing equation of a clause without existential variables: no competitor applies and
@@ -466,7 +466,7 @@ theorem competingEquation_nilPre {f : Fn} {others : List Clause} {cl : Clause} (
         (.and KoreAML.R [.not KoreAML.R (KoreAML.anyOf (others.map fun cl' => exclusion c f cl' (canonClausePres cl'))),
           withPre c (canonVars c cl.vars) cl (clausePrem c f cl)])
         (Term.kore c (canonVars c cl.vars) cl.rhs)
-        (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
+        (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
   unfold competingEquation clausePrem; simp only [clauseRhs_nil hex]
 
 end

@@ -1,0 +1,18 @@
+[]
+module C134-KD400-T464-TOTAL-UNSELECTED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // f carries total{}() and anywhere{}(): no function{}(), no functional{}(), no axiom of its own;
+  // anywhere{}() leaves f out of kk:t400-ctor-functional's reader's test
+  symbol Lblf{}(SortS{}) : SortS{} [anywhere{}(), total{}()]
+  symbol Lblg{}() : SortS{} [function{}()]
+  // a and b each denote exactly one element, and not the same one
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // g() = b where f(a) is defined
+  axiom{R} \implies{R} (\ceil{SortS{}, R} (Lblf{}(Lbla{}())), \equals{SortS{}, R} (Lblg{}(), Lblb{}())) []
+  // a steps to g()
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblg{}()) []
+endmodule []

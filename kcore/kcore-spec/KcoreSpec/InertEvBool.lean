@@ -4,7 +4,7 @@
   with `OvlOK`.
 
   - `den_boolLit`: the denotation of each Bool literal is the domain value of its text at
-    `SortBool{}`, for every semantics (the two `den` hypotheses of `TieReqBool.boolTwo`).
+    the registry Bool sort of that semantics.
   - `floorVar_none`: `\floor{SortBool{}, S}(x)` of an element variable holds of no element where
     Bool has two elements and S is a sort: x denotes one element, so some element of Bool is
     outside it, and the `\ceil` of x's complement in Bool is all of S.
@@ -13,7 +13,7 @@
   - `vacuousLeftAtBool_entailed`: a rewrite axiom whose left side `Parse.vacuousAtBool` accepts
     holds in every model of `Γ c`. It reads `ΓSig` (definedness, `⌈_⌉`'s definition, Bool one sort)
     and `ΓDomains` (the two literals, each one element of Bool, and apart), through
-    `TieReqBool.boolTwo`; it does not hold in every model of matching logic, where Bool may have one
+    `TieReqBool.boolTwoAt`; it does not hold in every model of matching logic, where Bool may have one
     element.
 -/
 import KcoreSpec.InertEv
@@ -27,25 +27,25 @@ namespace InertEv
 
 open ML Faithful KoreAML
 
-/-- **The denotation of a Bool literal**, for every semantics: `\dv{SortBool{}}` of its text. -/
+/-- **The denotation of a Bool literal**, at the registry Bool sort of the semantics. -/
 theorem den_boolLit (c : Semantics) (b : Bool) :
-    den c (KCore.bool b) = sym (.dv (if b then "true" else "false")) ⬝ sym (.sort "SortBool") := by
-  cases b <;> (unfold den KCore.bool; rw [GroundTerm.kore, sortName_bool]; rfl)
+    den c (KCore.bool b) = sym (.dv (if b then "true" else "false")) ⬝ sym (.sort ("Sort" ++ c.sortName Srt.bool)) := by
+  cases b <;> (unfold den KCore.bool; rw [GroundTerm.kore]; rfl)
 
 section
-variable {M : Type} {I : Interpretation KoreAML.Sym M}
+variable {M : Type} {I : Interpretation KoreAML.Sym M} {B : Kore.KSort}
 
 /-- **`\floor{SortBool{}, S}(x)` of an element variable is empty** where Bool is a sort with two
 elements and S is a sort: the complement of x in Bool holds one of the two, so the `\ceil` of that
 complement is all of S, and the `\floor` is its complement in S. -/
 theorem floorVar_none [Inhabited M] (hD : DefOK I) (hc : I ⊧ᴵ ceilDefItem.pat) {t : VarTable}
     {e : Valuation M} {S : Kore.KSort} {σS σB aF aT : M} (hS : ∀ a, (trSort t S).interpret I e a ↔ a = σS)
-    (hσS : IsSort I σS) (hSB : ∀ a, (trSort t (srt "Bool")).interpret I e a ↔ a = σB) (hσB : IsSort I σB)
+    (hσS : IsSort I σS) (hSB : ∀ a, (trSort t B).interpret I e a ↔ a = σB) (hσB : IsSort I σB)
     (hne : aF ≠ aT) (hF : Inh I σB aF) (hT : Inh I σB aT) (x : Kore.EVar) (m : M) :
-    ¬ (tr ⟨t, []⟩ (.floor (srt "Bool") S (.var (.evar x)))).interpret I e m := by
-  have hTr : tr ⟨t, []⟩ (.floor (srt "Bool") S (.var (.evar x))) =
-      sFloor (trSort t (srt "Bool")) (trSort t S) (.evar (t.ev (evarKey x))) := by rw [tr]; rfl
-  have hin : ∀ a, (sNot (trSort t (srt "Bool")) (.evar (t.ev (evarKey x)) : P)).interpret I e a → Inh I σB a :=
+    ¬ (tr ⟨t, []⟩ (.floor B S (.var (.evar x)))).interpret I e m := by
+  have hTr : tr ⟨t, []⟩ (.floor B S (.var (.evar x))) =
+      sFloor (trSort t B) (trSort t S) (.evar (t.ev (evarKey x))) := by rw [tr]; rfl
+  have hin : ∀ a, (sNot (trSort t B) (.evar (t.ev (evarKey x)) : P)).interpret I e a → Inh I σB a :=
     fun a ha => (interp_inhOf_of hSB).mp (interp_sNot.mp ha).2
   rw [hTr]
   unfold sFloor
@@ -62,9 +62,9 @@ theorem floorVar_none [Inhabited M] (hD : DefOK I) (hc : I ⊧ᴵ ceilDefItem.pa
 mutual
   /-- **A pattern `Parse.vacuousAtBool` accepts is empty** where Bool is a sort with two elements. -/
   theorem vacuousAtBool_none [Inhabited M] (hD : DefOK I) (hc : I ⊧ᴵ ceilDefItem.pat) {t : VarTable}
-      {e : Valuation M} {σB aF aT : M} (hSB : ∀ a, (trSort t (srt "Bool")).interpret I e a ↔ a = σB)
+      {e : Valuation M} {σB aF aT : M} (hSB : ∀ a, (trSort t B).interpret I e a ↔ a = σB)
       (hσB : IsSort I σB) (hne : aF ≠ aT) (hF : Inh I σB aF) (hT : Inh I σB aT) : ∀ (p : Kore.Pattern),
-      Parse.vacuousAtBool p = true → ∀ (m : M), ¬ (tr ⟨t, []⟩ p).interpret I e m
+      Parse.vacuousAtBool B p = true → ∀ (m : M), ¬ (tr ⟨t, []⟩ p).interpret I e m
     | .floor s s' p, hv, m => by
       cases p with
       | var v =>
@@ -107,9 +107,9 @@ mutual
   termination_by structural p => p
   /-- An application one of whose arguments is empty there is empty. -/
   theorem anyVacuousAtBool_none [Inhabited M] (hD : DefOK I) (hc : I ⊧ᴵ ceilDefItem.pat) {t : VarTable}
-      {e : Valuation M} {σB aF aT : M} (hSB : ∀ a, (trSort t (srt "Bool")).interpret I e a ↔ a = σB)
+      {e : Valuation M} {σB aF aT : M} (hSB : ∀ a, (trSort t B).interpret I e a ↔ a = σB)
       (hσB : IsSort I σB) (hne : aF ≠ aT) (hF : Inh I σB aF) (hT : Inh I σB aT) : ∀ (ps : List Kore.Pattern),
-      Parse.anyVacuousAtBool ps = true → ∀ (acc : P) (m : M), ¬ (trArgs ⟨t, []⟩ acc ps).interpret I e m
+      Parse.anyVacuousAtBool B ps = true → ∀ (acc : P) (m : M), ¬ (trArgs ⟨t, []⟩ acc ps).interpret I e m
     | [], hv, _, _ => by simp [Parse.anyVacuousAtBool] at hv
     | p :: ps, hv, acc, m => by
       rw [Parse.anyVacuousAtBool, Bool.or_eq_true] at hv
@@ -122,9 +122,9 @@ mutual
   termination_by structural ps => ps
   /-- A conjunction one of whose operands is empty there is empty. -/
   theorem anyVacuousAtBool_and_none [Inhabited M] (hD : DefOK I) (hc : I ⊧ᴵ ceilDefItem.pat) {t : VarTable}
-      {e : Valuation M} {σB aF aT : M} (hSB : ∀ a, (trSort t (srt "Bool")).interpret I e a ↔ a = σB)
+      {e : Valuation M} {σB aF aT : M} (hSB : ∀ a, (trSort t B).interpret I e a ↔ a = σB)
       (hσB : IsSort I σB) (hne : aF ≠ aT) (hF : Inh I σB aF) (hT : Inh I σB aT) : ∀ (ps : List Kore.Pattern),
-      Parse.anyVacuousAtBool ps = true → ∀ (s : P) (m : M), ¬ (trAndList ⟨t, []⟩ s ps).interpret I e m
+      Parse.anyVacuousAtBool B ps = true → ∀ (s : P) (m : M), ¬ (trAndList ⟨t, []⟩ s ps).interpret I e m
     | [], hv, _, _ => by simp [Parse.anyVacuousAtBool] at hv
     | p :: ps, hv, s, m => by
       rw [Parse.anyVacuousAtBool, Bool.or_eq_true] at hv
@@ -145,11 +145,11 @@ end
 `Parse.vacuousAtBool` accepts (the condition of `classifyAxiom`), the translation of the axiom, with
 any declarations and no alias, holds in every model of `Γ c`. It reads definedness, `⌈_⌉`'s
 definition and Bool's sort item from `ΓSig`, and the items of the literals `false` and `true` and
-their distinctness from `ΓDomains` (`TieReqBool.boolTwo`, its hypotheses discharged for every
+their distinctness from `ΓDomains` (`TieReqBool.boolTwoAt`, its hypotheses discharged for every
 semantics by `sortOf_bool` and `den_boolLit`). No hook, rule or function is read. -/
 theorem vacuousLeftAtBool_entailed (c : Semantics) [OvlOK c] {a : Kore.Axiom}
     (hv : (match a.pattern with
-      | .rewrites _ (.and _ [l, _]) _ => Parse.vacuousAtBool l
+      | .rewrites _ (.and _ [l, _]) _ => Parse.vacuousAtBool (srtOf c Srt.bool) l
       | _ => false) = true)
     (decls : List KoreAML.SymbolDecl) (i : Nat) (mod : String) :
     Γ c ⊧ (KoreAML.trAxiom decls [] ⟨i, mod, a⟩).pat := by
@@ -173,8 +173,8 @@ theorem vacuousLeftAtBool_entailed (c : Semantics) [OvlOK c] {a : Kore.Axiom}
     rw [KoreAML.interp_sImp]
     refine ⟨fun h => h.1, fun hb => ⟨hb, fun hl => ?_⟩⟩
     rw [KoreAML.tr] at hl
-    obtain ⟨σB, aF, aT, hSB, hσB, -, -, hne, hF, hT⟩ := TieReqBool.boolTwo hD hSig hDom
-      (sortOf_bool false) (sortOf_bool true) (den_boolLit c false) (den_boolLit c true) _ e
+    obtain ⟨σB, aF, aT, hSB, hσB, -, -, hne, hF, hT⟩ := TieReqBool.boolTwoAt hD hSig hDom
+      (sortOf_bool false) (sortOf_bool true) rfl (den_boolLit c false) (den_boolLit c true) _ e
     exact (vacuousAtBool_none hD hc hSB hσB hne hF hT l hv b (trAndList_cons_of hl).1).elim
   · cases hv
 

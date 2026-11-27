@@ -1,5 +1,6 @@
 id = "t409-priority-not-numeral"
 kind = "text"
+family = "priority"
 subject = "A rule whose priority attribute's argument is no non-negative decimal numeral, here priority(-1), beside a rule with no priority attribute: what number the rule has, and so which rule steps a(n). The point kk:t02-step-successors [ruling.kore] (1) leaves open for every priority{}(\"N\") whose N is not digits only (\"-1\", \"+5\", \"x1\", \"\"), and for a priority attribute with no argument, several, or one that is no string literal. Since 2026-11-25 the form covers equation axioms too, whose number kk:t12-eq-priority-owise [ruling.kore] reads as kk:t02-step-successors [ruling.kore] (1) reads a rule's (reason (6))."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
 
@@ -63,7 +64,7 @@ locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:185-18
 quote = "In this example, we have explicitly expressed the order in which the rules of this function are tried. Since rules are tried in increasing numerical priority, we first try the rule with priority 50, then 51, then 52, 53, and finally 54."
 
 [ruling.kore]
-statement = '''kompile writes each rule as one rewrite axiom at SortGeneratedTopCell{}, the first with the attribute priority{}("-1") and the second with no priority attribute (the kompiled text cached as /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/cc20884c50b08aa9c2a0cc4c8916da8e1a313cf86391cdb6836a4000a14d6f1f/definition.kore, its main module's sentence #297, listed through k-rust-kore). The exact form of the point: a rewrite axiom \rewrites{S}(L, R), or an equation axiom of a function symbol f, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)) with no simplification attribute (kk:t12-eq-priority-owise [ruling.kore]), whose attributes hold priority{}(A) where A is a string literal whose string, after its escapes, is not one or more of the digits 0 to 9 and nothing else, or a priority attribute with no argument, several, or one that is no string literal (kk:t02-step-successors [ruling.kore] (1)). The form held rewrite axioms only until 2026-11-25; it is widened to equation axioms, with the same readings, by reason (6). At such an axiom r, of sort S where it is a rewrite axiom and of f where it is an equation axiom:
+statement = '''kompile writes each rule as one rewrite axiom at SortGeneratedTopCell{}, the first with the attribute priority{}("-1") and the second with no priority attribute (the kompiled text cached in the kk-kompiled cache at k-7.1.337-4a46d1231473/cc20884c50b08aa9c2a0cc4c8916da8e1a313cf86391cdb6836a4000a14d6f1f/definition.kore, its main module's sentence #297, listed through k-rust-kore). The exact form of the point: a rewrite axiom \rewrites{S}(L, R), or an equation axiom of a function symbol f, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)) with no simplification attribute (kk:t12-eq-priority-owise [ruling.kore]), whose attributes hold priority{}(A) where A is a string literal whose string, after its escapes, is not one or more of the digits 0 to 9 and nothing else, or a priority attribute with no argument, several, or one that is no string literal (kk:t02-step-successors [ruling.kore] (1)). The form held rewrite axioms only until 2026-11-25; it is widened to equation axioms, with the same readings, by reason (6). At such an axiom r, of sort S where it is a rewrite axiom and of f where it is an equation axiom:
 - unread-is-50: r's number is 50; where owise{}() stands beside the attribute, the attribute indicates no priority and owise{}() alone states r's number, 200;
 - unstated: r has a number no sentence names, fixed by each interpretation; the guards A_p at S and the closure at S, or the restrictions A_p of f's equation axioms (kk:t12-eq-priority-owise [ruling.kore]), are those of that number; where owise{}() stands beside the attribute, the candidates are still every number, 200 among them;
 - as-integer: where A is an optional sign followed by digits, r's number is that integer ("-1" is -1, tried before 0); any other form is open under this reading as well; where owise{}() stands beside the attribute, the marks state two numbers, the integer and 200, and the number is open under this reading as kk:t424-rewrite-owise-beside-another-priority and kk:t425-eq-owise-beside-another-priority rule for two stated numbers.
@@ -84,19 +85,28 @@ name = "unread-is-50"
 statement = "An attribute that states no number indicates no priority: the first rule has 50."
 answer = "Both rules have 50 and apply at a(n): a(n) has the successors b(n) and c(n)."
 consequence = "A malformed priority is a rule of the default number; a text cannot lower a rule's number below 0 by writing one."
+value = "not-a-value"
 
 [[reading]]
 name = "unstated"
 statement = "The first rule has a number the text does not name; each interpretation fixes it."
 answer = "Per interpretation: where its number is below 50, a(n) steps to b(n) alone; at 50, to b(n) and c(n); above 50, to c(n) alone."
 consequence = "No ground answer: a(n)'s successors are one of three sets, which the text does not choose."
+value = "not-a-value"
 
 [[reading]]
 name = "as-integer"
 statement = "An integer numeral with a sign is that integer: the first rule has -1, tried before 0."
 answer = "-1 is below 50: the first rule blocks the second, and a(n) steps to b(n) alone."
 consequence = "K's order of trying rules, from zero up, is extended below zero; \"+5\" is 5; a form that is no integer stays open."
+value = "not-a-value"
 
 [[note]]
 implementation = "kompile"
 text = "kompile 7.1.337 accepts priority(-1) and writes priority{}(\"-1\") on the axiom; it refuses priority(x1) at the K text, exit 113, with \"Invalid value for priority attribute: x1. Must be an integer.\" (a scratch kompile of the same text with x1, this lane's progress log). kore.txt is the excerpt tools/excerpt.ts writes from the cached definition.kore (kompiled.toml row t409-priority-not-numeral), and evidence.json records its hash. Sentence #297 of a k-rust-kore listing (0-based) is the excerpt's `//@ 298` (kore.txt:411-446), at definition.kore:635-641. The cached definition.kore is the evidence of the written form."
+
+[default]
+parameter = "priority-not-a-numeral"
+reading = "unstated"
+decided_by = "KCore"
+reason = '''K's text gives each rule and equation a natural-number priority, tried in increasing order starting at zero, a rule with no attribute indicating its priority being assigned 50 (user_manual.md:1726-1730, 1748-1749), and names no number for an attribute whose argument is no natural numeral ("-1", "+5", ""). Reading such an attribute as no indication (unread-is-50) or as a signed integer (as-integer) each supplies a rank no sentence names. unstated reads exactly what is written: the axiom has some rank each interpretation fixes. It has a model at every rank. Under it a consumer computes a result exactly where the rank does not change it, a lone axiom keeping its guard under every rank, and withholds the result where it does (priority(-1) beside a priority-50 competitor: {b(n)}, {b(n), c(n)} or {c(n)} by rank). A default names a hypothesis; it discharges nothing.'''

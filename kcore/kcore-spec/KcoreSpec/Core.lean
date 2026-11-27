@@ -326,6 +326,36 @@ def genSorts : List Srt := [Srt.top, Srt.topFrag, Srt.counter, Srt.counterOpt]
 configuration has among its constructors (`Semantics.ctors`); `idsOK` does not ask it. -/
 def genSyms : List Sym := [topLabel, topFragLabel, counterLabel, noCounter]
 
+/-- The spelling of a registry identity in the extended signature.
+The text owns every name in `own`. A displaced library entry gets a private spelling longer than every own name.
+The initial Z distinguishes the fresh identifiers from canonical names. The final Z excludes sort instances, which end in a brace. -/
+def registrySpelling (own : List String) (n : String) : String :=
+  if own.contains n then
+    String.ofList (List.replicate ((own.map String.length).foldr max 0 + 1) 'Z') ++ n ++ "Z"
+  else n
+
+/-- Each registry entry and each text declaration have distinct names in the extended signature. -/
+theorem registrySpelling_ne_own (own : List String) (n : String) {u : String} (hu : u ∈ own) :
+    registrySpelling own n ≠ u := by
+  unfold registrySpelling
+  split
+  · intro he
+    have bound : u.length ≤ (own.map String.length).foldr max 0 := by
+      rename_i found
+      clear he found n
+      induction own with
+      | nil => cases hu
+      | cons x xs ih =>
+        obtain rfl | hm := List.mem_cons.mp hu
+        · exact Nat.le_max_left _ _
+        · exact Nat.le_trans (ih hm) (Nat.le_max_right _ _)
+    have he' := congrArg String.length he
+    simp only [String.length_append, String.length_ofList, List.length_replicate] at he'
+    omega
+  · intro he
+    subst u
+    exact ‹¬ own.contains n = true› (List.contains_iff_mem.mpr hu)
+
 namespace Semantics
 variable (c : Semantics)
 
@@ -404,10 +434,32 @@ def collOf (s : Srt) : Option CollSig := c.allColls.find? (·.sort == s)
 /-! ## Names (read by `emit` and the translation only) -/
 
 def sortName (s : Srt) : String :=
-  if s < nRegSorts then regSortNames.getD s "" else c.sortNames.getD (s - nRegSorts) ""
+  if s < nRegSorts then registrySpelling c.sortNames (regSortNames.getD s "")
+  else c.sortNames.getD (s - nRegSorts) ""
 
 def symName (f : Sym) : String :=
-  if f < nRegSyms then regSymNames.getD f "" else c.symNames.getD (f - nRegSyms) ""
+  if f < nRegSyms then registrySpelling c.symNames (regSymNames.getD f "")
+  else c.symNames.getD (f - nRegSyms) ""
+
+/-- An in-range user sort and a registry sort have different names in the theory. -/
+theorem sortName_reg_ne_own {r i : Srt} (hr : r < nRegSorts) (hi : i < c.sortNames.length) :
+    c.sortName r ≠ c.sortName (nRegSorts + i) := by
+  simpa [sortName, hr, Nat.not_lt.mpr (Nat.le_add_right nRegSorts i),
+    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi] using
+    registrySpelling_ne_own c.sortNames (regSortNames.getD r "") (List.getElem_mem hi)
+
+/-- An in-range user symbol and a registry symbol have different names in the theory. -/
+theorem symName_reg_ne_own {r i : Sym} (hr : r < nRegSyms) (hi : i < c.symNames.length) :
+    c.symName r ≠ c.symName (nRegSyms + i) := by
+  simpa [symName, hr, Nat.not_lt.mpr (Nat.le_add_right nRegSyms i),
+    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi] using
+    registrySpelling_ne_own c.symNames (regSymNames.getD r "") (List.getElem_mem hi)
+
+/-- The fixed hooks used in Γ's graph items never name an allocated user symbol. -/
+theorem hookName_ne_own {k : CtorSig} (hk : k ∈ hookSigs) {i : Nat} (hi : i < c.symNames.length) :
+    c.symName k.name ≠ c.symName (nRegSyms + i) := by
+  have bounded : ∀ sig ∈ hookSigs, sig.name < nRegSyms := by decide +kernel
+  exact c.symName_reg_ne_own (bounded k hk) hi
 
 end Semantics
 

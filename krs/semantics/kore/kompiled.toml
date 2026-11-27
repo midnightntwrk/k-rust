@@ -2819,3 +2819,15 @@ exit = 0
 definition_kore_sha256 = "361dadb1c03aebcda33027f84df40e2bf78466f4aa1bcf5c3e466ab0d227ed89"
 wall_s = 2.7
 peak_kib = 456004
+
+[[entry]]
+id = "t491-anywhere-production-value"
+dir = "texts/t491-anywhere-production-value"
+key = "15386d55ee31894305a1d13c14a12392a9fde14459874a8d8f8ac4c5c2bed9bd"
+command = "kompile --backend llvm t491-anywhere-production-value.k -o out"
+files = ["t491-anywhere-production-value.k"]
+file_sha256 = ["6871fc653f2d56a0db4e52958d4ab34916164bdc3fbc43f13733c17d6a703a78"]
+exit = 0
+definition_kore_sha256 = "8b07192931b157c6039570c15b8c1705baf779d7dd59b891ee4fa863f889eefc"
+wall_s = 12.4
+excerpt = "tools/excerpt.ts"

@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c84-kplain-one-value-unstated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S; constants go and d of S, neither carrying an attribute; go's one-value axiom
+#   \exists{R}(Val, \equals(Val, go)); the apart axiom \not(\and(go, d)); and the rewrite axiom
+#   go => d. No sentence written states how many elements d denotes.
+#   The step at go. go is one element (its axiom) and go's rule is the only rule; its left side is go
+#   itself, so it applies (kk:t02-step-successors [ruling.kore] (1) and (2)). Its result d is a successor
+#   only as far as d denotes exactly one element (t02 [ruling.kore] (3), the result restriction). That is
+#   d's one-value fact, the one fact this step needs that the text does not write: the start's one
+#   value, and d's apartness from go (which would make d final), are written.
+#   The fact. d carries no attribute, so neither kk:t397-functional-attribute-alone's point
+#   (functional{}() alone), kk:t493-injective-attribute-alone's (injective{}() alone) nor
+#   kk:t464-total-attribute-alone's (total{}() alone) is met. kk:t400-ctor-functional's reader's test
+#   ([ruling.kore] (3)) selects d: it is declared by a symbol sentence, not a hooked-symbol sentence, its
+#   result sort S is not SortK, and its attributes hold none of function{}(), sortInjection{}(),
+#   anywhere{}(), macro{}(), macro-rec{}(), alias{}() and alias-rec{}(). t400 is unsettled, and the
+#   registry decides it at its default one-value (parameter constructor-term-value-count; k-rust-a8's
+#   ruling (A): kore.k's no-hypothesis run is the decision). Under one-value d has, as a sentence,
+#   \exists Val. Val = d() ([ruling.kore] (4)), whether or not it is written: d is one element.
+#   The strict run. go steps to d, and d has no successor: go's rule's left side go and d are apart by
+#   the written axiom, so no rule applies (kk:t06-final-configuration). The end is {d}.
+#   Under at-least-one (no hypothesis kore.k reads; the mutation t400-at-least-one-taken) d has at least
+#   one value and no upper bound, so d may be several elements, and go's written one-value axiom stands
+#   for its at-least part alone ([ruling.kore] (1), (4)): the result restriction is not met in every
+#   model, kk:t423-unstated-fact-conditional-end (7) rules that such a text has no end of the
+#   conditioned kind, and kore.k answers the missing fact's ticket, unsupported("KK-WAVE0-L3-UNSTATED"),
+#   which is not {d}. Before KD-T400 that ticket was this control's end under every reading, kore.k
+#   reading no t400 default.
+
+[inputs]
+DEF = { "$file" = "c84-kplain-one-value-unstated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C84-KPLAIN-ONE-VALUE-UNSTATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

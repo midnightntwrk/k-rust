@@ -26,5 +26,5 @@ The end: the finals pattern c(\dv{B}("true")). No unsettled entry bears: the end
 every model.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortB{}}("true"))''']

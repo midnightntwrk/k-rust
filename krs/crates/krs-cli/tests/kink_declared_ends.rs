@@ -124,16 +124,16 @@ mode=${1:-final}
 request=$(cat)
 n=$(printf '%s' "$request" | sed -n 's/.*"inputs":{"n":\(-\{0,1\}[0-9]*\)}.*/\1/p')
 if [ "$mode" = crash ]; then echo "fake: crashed" >&2; exit 3; fi
-if [ "$mode" = off ]; then printf '{"end":"final","cells":{"n":%s}}\n' "$((n + 1))"; exit 0; fi
+if [ "$mode" = off ]; then printf '{"end":"final","readings":[],"cells":{"n":%s}}\n' "$((n + 1))"; exit 0; fi
 if [ "$mode" = final ] || [ "$n" -le 0 ]; then
-  printf '{"end":"final","cells":{"n":%s}}\n' "$n"; exit 0
+  printf '{"end":"final","readings":[],"cells":{"n":%s}}\n' "$n"; exit 0
 fi
 case "$mode:$n" in
-  rejects:1) printf '{"end":"rejected","message":"trap at %s","refused":{"end":"crate::trapped","reason":1}}\n' "$n";;
-  wrong-reason:1) printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":2}}\n';;
-  misnamed:1) printf '{"end":"rejected","refused":{"end":"crate::halted"}}\n';;
-  call:1) printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":{"$call":{"Same":{"x":1}}}}}\n';;
-  *) printf '{"end":"rejected","message":"no rule for %s"}\n' "$n";;
+  rejects:1) printf '{"end":"rejected","readings":[],"message":"trap at %s","refused":{"end":"crate::trapped","reason":1}}\n' "$n";;
+  wrong-reason:1) printf '{"end":"rejected","readings":[],"refused":{"end":"crate::trapped","reason":2}}\n';;
+  misnamed:1) printf '{"end":"rejected","readings":[],"refused":{"end":"crate::halted"}}\n';;
+  call:1) printf '{"end":"rejected","readings":[],"refused":{"end":"crate::trapped","reason":{"$call":{"Same":{"x":1}}}}}\n';;
+  *) printf '{"end":"rejected","readings":[],"message":"no rule for %s"}\n' "$n";;
 esac
 "#;
 
@@ -417,6 +417,151 @@ fn several_refused_ends_that_hold_list_every_refusal() {
     assert_eq!(refusals[1]["reason_text"], "1", "{trap:#}");
     // Several refusals of one class contradict nothing: no declared-end finding.
     assert_eq!(trap.get("declared_end"), None, "{trap:#}");
+}
+
+/// A third refused end, `idle`, which holds at a rest alone, not at the trap.
+const IDLE: &str = r#"
+/// A rest is refused, with `n`.
+#[k::end(refused)]
+pub fn idle(
+    n: Term<Int>,
+    k::cells! {
+        k: k::configuration::KCell(Step::Rest(), ..),
+        n: k::configuration::Cell(n),
+        ..
+    }: Machine,
+) -> Term<Int> {
+    n
+}
+"#;
+
+/// An implementation that rejects every program naming `crate::idle`.
+const ELSEWHERE: &str = "#!/bin/sh\ncat >/dev/null\nprintf '{\"end\":\"rejected\",\"readings\":[],\"refused\":{\"end\":\"crate::idle\"}}\\n'\n";
+
+/// On acceptance alone: `rejecting` ([`FAKE`]) names `crate::trapped` with reason 1 at `n = 1`,
+/// `wrong-reason` names it with reason 2, and `elsewhere` ([`ELSEWHERE`]) names `crate::idle`.
+const THREE_REJECTIONS: &str = "[[implementation]]\nname = \"rejecting\"\n\
+     command = [\"sh\", \"fake.sh\", \"rejects\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
+     views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n\n\
+     [[implementation]]\nname = \"wrong-reason\"\n\
+     command = [\"sh\", \"fake.sh\", \"wrong-reason\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
+     views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n\n\
+     [[implementation]]\nname = \"elsewhere\"\n\
+     command = [\"sh\", \"elsewhere.sh\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
+     views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n";
+
+/// Where two refused ends hold at one end (`crate::caught` and `crate::trapped`, each reason
+/// 1), the declared class an expectation and an answer's refusal are compared with is every
+/// refusal:
+/// - an expectation is checked as `krs run --case` checks it: listing every refusal holds,
+///   each entry's reason compared where it states one; naming a single refusal does not, even
+///   one of them with its reason, since the end's answer is both; stating the class alone
+///   holds;
+/// - a rejection that agrees with one of them is not compared (one answer against several
+///   refusals is inclusion), and the compare summary counts it (`krs.several_ends`); one naming
+///   one of them with another reason, or naming a refused end that does not hold there, is
+///   different.
+#[test]
+fn several_refused_ends_are_compared_as_every_refusal() {
+    let expect = |stated: &str| {
+        format!(
+            "[inputs]\nn = 1\n\n[expect]\nhalt = \"stuck\"\n{stated}compare = [\"n\"]\ncells = {{ n = 1 }}\n"
+        )
+    };
+    let package = Package::with_implementations(
+        &[
+            (
+                "trap",
+                &expect(
+                    "refusals = [{ end = \"crate::trapped\", reason = 1 }, { end = \"crate::caught\", reason = 1 }]\n",
+                ),
+            ),
+            (
+                "partial",
+                &expect(
+                    "refusals = [{ end = \"crate::trapped\", reason = 1 }, { end = \"crate::caught\" }]\n",
+                ),
+            ),
+            ("one", &expect("end = \"crate::trapped\"\nreason = 1\n")),
+            ("other", &expect("end = \"crate::trapped\"\nreason = 2\n")),
+            ("class", &expect("class = \"refused\"\n")),
+        ],
+        THREE_REJECTIONS,
+        None,
+    );
+    package.write(
+        "src/lib.rs",
+        &LIBRARY.replace("/*ASSUMED*/", &format!("{CAUGHT}{IDLE}")),
+    );
+    package.write("kink/elsewhere.sh", ELSEWHERE);
+
+    let document = json_of(&package.kink("coverage", &[]));
+    for (case, verdict) in [
+        ("trap", "holds"),
+        ("partial", "holds"),
+        ("one", "does-not-hold"),
+        ("other", "does-not-hold"),
+        ("class", "holds"),
+    ] {
+        let row = program(&document, &format!("cases/{case}.toml"));
+        assert_eq!(row["ends"][0]["declared"], "several-ends", "{row:#}");
+        assert_eq!(row["expectation"]["verdict"], verdict, "{case}: {row:#}");
+    }
+
+    let document = json_of(&package.kink("compare", &[]));
+    let accepts = |implementation: &str| {
+        document["rows"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{document:#}"))
+            .iter()
+            .find(|row| {
+                row["implementation"] == implementation && row["program"] == "cases/trap.toml"
+            })
+            .and_then(|row| row["views"].as_array())
+            .and_then(|views| views.iter().find(|view| view["view"] == "accepts"))
+            .unwrap_or_else(|| panic!("no accepts view of {implementation}: {document:#}"))
+            .clone()
+    };
+    let among = accepts("rejecting");
+    assert_eq!(among["verdict"], "not-compared", "{among:#}");
+    assert_eq!(among["reason"], "several-ends", "{among:#}");
+    assert!(
+        among["detail"]
+            .as_str()
+            .is_some_and(|detail| detail
+                .contains("`crate::trapped` agrees with one of the several refusals")),
+        "{among:#}"
+    );
+    // The summary counts the views not compared at several ends: `rejecting`'s on each case,
+    // every one at the trap, its view required.
+    let cases = document["programs"].as_array().map_or(0, Vec::len);
+    assert_eq!(cases, 5, "{document:#}");
+    assert_eq!(
+        document["summary"]["krs"]["several_ends"],
+        json!({"not_compared": cases, "required": cases}),
+        "{:#}",
+        document["summary"]
+    );
+    let text = String::from_utf8(package.kink("compare", &["--output", "text"]).stdout).unwrap();
+    assert!(
+        text.contains(&format!(
+            "not compared at several ends (one answer against several of the definition's, \
+             which compare does not decide): {cases} ({cases} required)"
+        )),
+        "{text}"
+    );
+    let wrong = accepts("wrong-reason");
+    assert_eq!(wrong["verdict"], "different", "{wrong:#}");
+    assert_eq!(wrong["difference"]["at"], "class", "{wrong:#}");
+    let elsewhere = accepts("elsewhere");
+    assert_eq!(elsewhere["verdict"], "different", "{elsewhere:#}");
+    assert_eq!(elsewhere["difference"]["at"], "class", "{elsewhere:#}");
+    // The definition's side states every refusal, in the definition's order.
+    for different in [&wrong, &elsewhere] {
+        let refusals = &different["difference"]["left"]["class"]["refusals"];
+        assert_eq!(refusals[0]["end"], "crate::caught", "{different:#}");
+        assert_eq!(refusals[1]["end"], "crate::trapped", "{different:#}");
+    }
 }
 
 /// A gap is no finding where an expectation the flow checks states `class = "none"`, the
@@ -1247,13 +1392,13 @@ request=$(cat)
 printf '%s\n' "$request" >> requests.log
 n=$(printf '%s' "$request" | sed -n 's/.*"inputs":{"n":\(-\{0,1\}[0-9]*\)}.*/\1/p')
 if [ "$n" -le 0 ]; then
-  printf '{"end":"final","cells":{"n":%s},"metrics":{"steps":1}}\n' "$n"
+  printf '{"end":"final","readings":[],"cells":{"n":%s},"metrics":{"steps":1}}\n' "$n"
 else
-  printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":1},"metrics":{"steps":2}}\n'
+  printf '{"end":"rejected","readings":[],"refused":{"end":"crate::trapped","reason":1},"metrics":{"steps":2}}\n'
 fi
 "#;
 
-/// Reply W5 (6b): a `kink-implementation/5` request carries `observe` only for a trace view, so an
+/// Reply W5 (6b): a `kink-implementation/6` request carries `observe` only for a trace view, so an
 /// implementation that declares none is never asked for a trace, even in a flow that declares
 /// `[observe]`, and its answers, which state no `observations`, are read and compared under its
 /// end, acceptance and metric views. A request names no program.
@@ -1288,7 +1433,7 @@ fn an_answer_with_no_trace_view_states_no_observations() {
         .collect::<Vec<_>>();
     assert_eq!(requests.len(), 2, "{requests:#?}");
     for request in &requests {
-        assert_eq!(request["protocol"], "kink-implementation/5", "{request:#}");
+        assert_eq!(request["protocol"], "kink-implementation/6", "{request:#}");
         assert_eq!(request.get("observe"), None, "{request:#}");
         assert_eq!(request.get("program"), None, "{request:#}");
     }

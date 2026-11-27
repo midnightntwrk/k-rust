@@ -174,9 +174,12 @@ impl Scanner {
                         // whether a literal may have two precedences or how it then lexes
                         // (`kk:t430-literal-two-prec`, `kk:t431-literal-keyword-and-token`, both
                         // unsettled); the text is valid under each reading, so the export keeps
-                        // the first precedence and its scanner halts at the literal's tokens, as
-                        // the in-process scanner does (`HaltReason::TwoPrecedences`), taking no
-                        // reading.
+                        // the first precedence and its scanner halts at the literal's tokens
+                        // (`HaltReason::TwoPrecedences`), taking no reading. The in-process
+                        // scanner leaves one case to the parse's outcome, two token productions
+                        // that write `prec` with one sort at the top and no regex at the token
+                        // (`TokenLexing::DecidedByParse`); a generated scanner cannot see the
+                        // parse, so it halts there too (docs/compatibility.md).
                         let precedence = token_precedence(&key, declared);
                         // The in-process program grammar reads no `#Layout` production as a
                         // token, so the check does not count one either.

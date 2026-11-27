@@ -33,7 +33,7 @@
 //! A kind's version must change when a reader of its old version would read a document of the new shape falsely, a field that keeps its name and changes what it denotes included.
 //! Each document kind (run, search, proof) carries the version of its own last change, and the numbers are one sequence shared by every kind: a change to any kind's shape takes the number after the highest any kind uses, never a number another kind already uses.
 //! A version therefore names one shape of each kind, whatever kind a reader expects.
-//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter of `KCore`'s registry, or stopped at a step depending on one, taking no reading of it, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), and every other document keeps the version and the bytes it had.
+//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter of `KCore`'s registry, or stopped at a step depending on one, taking no reading of it, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), a document at whose end several refused ends hold is of a refusals version (`krs-exec/14` and `/15`, [`RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS`]), and every other document keeps the version and the bytes it had.
 
 mod cell_types;
 mod claims;
@@ -108,7 +108,8 @@ pub use declared_ends::{
 pub use encode::{EncodeError, EncodeErrorKind, canonical_text, decode, encode};
 pub use ends::{
     CellInfo, Compared, Comparison, DIFFERENCE_FORMAT, DeclaredEnd, Difference, DifferenceAt,
-    DifferenceSide, End, EndCell, EndCells, EndClass, EndError, Ends, Rendered, Side, VALUE_CAP,
+    DifferenceSide, End, EndCell, EndCells, EndClass, EndError, Ends, Refusal, Rendered, Side,
+    VALUE_CAP,
 };
 pub use inputs::{
     Case, CaseDocument, CaseProvenance, CaseRun, Expectation, InputError, InputFiles, InputType,
@@ -140,7 +141,8 @@ pub use report::{
     Capabilities, ClaimInfo, ConfigVariable, Coverage, CoveredRule, Crash, Halt, Modality,
     NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_READINGS, PassedStop,
     ProofLeaf, ProofReport, ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS,
-    RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS, RUN_REPORT_SCHEMA_READINGS, ReadingModeReport,
+    RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS, RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS_REFUSALS,
+    RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS, RUN_REPORT_SCHEMA_READINGS, ReadingModeReport,
     RuleKind, RunReport, SEARCH_REPORT_SCHEMA, SEARCH_REPORT_SCHEMA_READINGS, SearchReport,
     Solution, SolverBuild, SolverReport, SourceSpan, Step, StepOrigin, Stop, StopAt, Term,
     Undecided, Verdict, prove_report_schema, run_report_schema,
@@ -733,6 +735,17 @@ pub enum ExecError {
     Compile(DefinitionCompileError),
     /// The backend rejected an operation.
     Backend(String),
+    /// The loaded definition declares a sort under a builtin domain's KORE name without that
+    /// domain's hook ([`BUILTIN_SORT_HOOKS`]): krs-exec reads values of that name as the
+    /// domain's, and a builtin domain is the sort its hook names, not the sort its name spells.
+    BuiltinSortHook {
+        /// The KORE sort name, such as `SortBool`.
+        sort: String,
+        /// The hook the definition gives it, or `None` for a sort without one.
+        hook: Option<String>,
+        /// The builtin domain's hook, such as `BOOL.Bool`.
+        expected: &'static str,
+    },
     /// FILE was given but the `#[k::init]` has no main parameter for it to bind.
     StrayProgram {
         /// Every parameter, in declaration order, to bind by name instead.
@@ -950,6 +963,19 @@ impl fmt::Display for ExecError {
             | Self::Observe(message)
             | Self::Case(message) => {
                 formatter.write_str(message)
+            }
+            Self::BuiltinSortHook {
+                sort,
+                hook,
+                expected,
+            } => {
+                let carries = hook
+                    .as_deref()
+                    .map_or_else(|| "no hook".to_owned(), |hook| format!("hook `{hook}`"));
+                write!(
+                    formatter,
+                    "the definition declares the sort `{sort}` with {carries}, where the builtin domain of that name has hook `{expected}`; krs-exec reads a value of `{sort}` as that domain's only under that hook, so it refuses the definition (ticket {BUILTIN_SORT_HOOK_TICKET})"
+                )
             }
             Self::EndClassesOverlap {
                 finished,
@@ -2213,7 +2239,7 @@ impl Semantics {
         if let Some(key) = end_document.keys().find(|key| {
             !matches!(
                 key.as_str(),
-                "halt" | "rule" | "cells" | "class" | "end" | "reason"
+                "halt" | "rule" | "cells" | "class" | "end" | "reason" | "refusals"
             )
         }) {
             return Err(refuse(
@@ -2221,7 +2247,7 @@ impl Semantics {
                 if self.ends.is_empty() {
                     "an expected end holds `halt`, `rule`, `cells`, `compare`, `views` and `observer` only"
                 } else {
-                    "an expected end holds `halt`, `rule`, `class`, `end`, `reason`, `cells`, `compare`, `views` and `observer` only"
+                    "an expected end holds `halt`, `rule`, `class`, `end`, `reason`, `refusals`, `cells`, `compare`, `views` and `observer` only"
                 },
             ));
         }
@@ -3408,13 +3434,24 @@ impl Semantics {
         // The declared ends are asked only where no rule applies: a state a bound or a stop
         // ended the run at is not known to be one, so it has no class.
         let taken_steps = leaf.depth.saturating_add(u64::from(taken.is_some()));
-        let (halt, end, end_undecided) = if halt == Halt::Stuck && !self.ends.is_empty() {
-            match self.declared_end(&reached, taken_steps, options.condition_budget)? {
-                Ok(end) => (halt, Some(end), None),
-                Err(undecided) => (Halt::EndUndecided, None, Some(undecided)),
+        // Each refused end that holds is a refusal of its own (its end and its reason), so every
+        // one is read: where two or more hold, the report lists each (`refusals`).
+        let (halt, end, refusals, end_undecided) = if halt == Halt::Stuck && !self.ends.is_empty() {
+            match self.declared_ends_held(&reached, taken_steps, options.condition_budget, true)? {
+                // Several refusals name no one end: `end` states their class alone.
+                Ok(ends) if ends.len() > 1 => {
+                    let end = RunEnd {
+                        class: DeclaredClass::Refused,
+                        item: None,
+                        reason: None,
+                    };
+                    (halt, Some(end), ends, None)
+                }
+                Ok(ends) => (halt, ends.into_iter().next(), Vec::new(), None),
+                Err(undecided) => (Halt::EndUndecided, None, Vec::new(), Some(undecided)),
             }
         } else {
-            (halt, None, None)
+            (halt, None, Vec::new(), None)
         };
         // The one path ends at the arrival the condition was last left undecided at.
         let undecided = oracle
@@ -3474,6 +3511,7 @@ impl Semantics {
             passed_stops,
             observations,
             end,
+            refusals,
             end_undecided,
             resume,
         })
@@ -5395,13 +5433,77 @@ fn backend_in_item_order(
 /// The sort hooks of the definition `backend` runs, by KAST sort name: a result's domain value
 /// is a token whose text depends on its sort's hook (a `BYTES.Bytes` value is a byte string,
 /// not UTF-8 text, and a `STRING.String` value is quoted), and only the definition states them.
+///
+/// It refuses a definition in which a sort of a builtin domain's KORE name lacks that domain's
+/// hook ([`check_builtin_sort_hooks`]), before any value is read.
 fn result_sort_hooks(backend: &mut Backend) -> Result<HashMap<String, String>, ExecError> {
     let definition = backend
         .select_definition(None)
         .map_err(|error| ExecError::Backend(error.to_string()))?;
+    check_builtin_sort_hooks(
+        definition
+            .sorts()
+            .iter()
+            .map(|(name, sort)| (name.as_ref(), sort.hook.as_deref())),
+    )?;
     Ok(sort_hooks(definition.sorts().iter().filter_map(
         |(name, sort)| Some((name.as_ref(), sort.hook.as_deref()?)),
     )))
+}
+
+/// The work ticket a [`ExecError::BuiltinSortHook`] refusal names (krs/semantics/kore/native/
+/// TICKETS.toml).
+pub const BUILTIN_SORT_HOOK_TICKET: &str = "KRS-SORTNAME-HOOK";
+
+/// The KORE sort names krs-exec reads by name as a builtin domain, each with the hook that makes
+/// a sort that domain.
+///
+/// A sort hook states that the sort is the domain K's text names for it, and in a KORE text the
+/// written sentences carry that only by the attribute, keyed on its string
+/// (`kk:t405-hook-attribute`, [ruling] D, [ruling.kore] (1) and (3)); the sort's name states
+/// nothing. krs-exec reads these names as the domains: a `\dv` of `SortInt` as an integer
+/// (`console::exit_value`, the `#ostream` descriptor), of `SortBool` as a truth value
+/// (`declared_ends::bool_value`), of `SortString` as text (`console`), and every name here as
+/// its [`krs_ir::BuiltinSort`] in the value index (`values::ValueIndex::new`, the KORE name of
+/// a builtin's K name; a collection's builders by their result sort). Those reads are the
+/// domain's exactly where the sort of that name carries the domain's hook.
+pub const BUILTIN_SORT_HOOKS: [(&str, &str); 8] = [
+    ("SortInt", "INT.Int"),
+    ("SortBool", "BOOL.Bool"),
+    ("SortString", "STRING.String"),
+    ("SortBytes", "BYTES.Bytes"),
+    ("SortFloat", "FLOAT.Float"),
+    ("SortMap", "MAP.Map"),
+    ("SortList", "LIST.List"),
+    ("SortSet", "SET.Set"),
+];
+
+/// Refuses a definition that declares a sort of a name in [`BUILTIN_SORT_HOOKS`] with no hook or
+/// another hook. `sorts` is every declared sort with its hook, hookless sorts included; a
+/// definition that declares no sort of such a name (one that imports no `INT`) passes.
+///
+/// # Errors
+///
+/// Returns [`ExecError::BuiltinSortHook`] for the first such sort.
+pub(crate) fn check_builtin_sort_hooks<'a>(
+    sorts: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
+) -> Result<(), ExecError> {
+    for (name, hook) in sorts {
+        let Some((_, expected)) = BUILTIN_SORT_HOOKS
+            .iter()
+            .find(|(builtin, _)| *builtin == name)
+        else {
+            continue;
+        };
+        if hook != Some(*expected) {
+            return Err(ExecError::BuiltinSortHook {
+                sort: name.to_owned(),
+                hook: hook.map(str::to_owned),
+                expected,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// A backend result's pattern as a term, converted to KAST with its definition's `sort_hooks`.

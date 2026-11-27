@@ -54,13 +54,13 @@ const RUN: &str = r#"#!/bin/sh
 req=$(cat); mode=$(cat mode)
 case "$mode:$req" in
   malformed:*) echo 'no answer' ;;
-  refusal:*) echo '{"end": "rejected", "refused": {"end": "nope"}}' ;;
+  refusal:*) echo '{"end": "rejected", "readings": [], "refused": {"end": "nope"}}' ;;
   exit:*) exit 3 ;;
   timeout:*) exec sleep 5 ;;
-  unavailable:*) echo '{"end": "unavailable", "reason": "no toolchain"}' ;;
-  exhausted:*) echo '{"end": "exhausted", "reason": "out of fuel"}' ;;
-  *'"print 3 ;"'*) echo '{"end": "final", "cells": {"out": "3"}}' ;;
-  *) echo '{"end": "rejected", "refused": {"end": "failed"}, "message": "fails"}' ;;
+  unavailable:*) echo '{"end": "unavailable", "readings": [], "reason": "no toolchain"}' ;;
+  exhausted:*) echo '{"end": "exhausted", "readings": [], "reason": "out of fuel"}' ;;
+  *'"print 3 ;"'*) echo '{"end": "final", "readings": [], "cells": {"out": "3"}}' ;;
+  *) echo '{"end": "rejected", "readings": [], "refused": {"end": "failed"}, "message": "fails"}' ;;
 esac
 "#;
 

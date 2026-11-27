@@ -1,0 +1,11 @@
+[]
+module C48-H2-INT-SHR-NEGATIVE
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // shr is INT.shr by its hook; it is declared function, not total
+  hooked-symbol Lblshr{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.shr")]
+  // every c-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+endmodule []

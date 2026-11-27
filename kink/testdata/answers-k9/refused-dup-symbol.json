@@ -8,7 +8,7 @@
   "end": "rejected",
   "format": "kink-k9-answer/1",
   "program": "malformed/n23-dup-symbol/kore-k.toml",
-  "protocol": "kink-implementation/5",
+  "protocol": "kink-implementation/6",
   "refused": {
     "canonical": {
       "end": "answerRefused",

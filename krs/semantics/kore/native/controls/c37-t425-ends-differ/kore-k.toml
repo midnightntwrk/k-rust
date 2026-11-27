@@ -1,5 +1,5 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c37-t425-ends-differ.
-# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
@@ -22,17 +22,23 @@
 #   kk:t02-step-successors's conventions, d steps to the element f(a) denotes, so to b under 40 and to
 #   c under 200. b and c have no successor, no rewrite axiom's left side holding either
 #   (kk:t06-final-configuration). The two candidates give the ends {b} and {c}, and b and c are apart
-#   (stated), so the ends differ: the end is t425's open point,
+#   (stated), so the ends differ: the point bears, and the end t425's ruling states is its open point,
 #   open("kk:t425-eq-owise-beside-another-priority") (../SCHEMA.md 2.3, `open`).
+#   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
+#   equation-owise-beside-priority, policy least-candidate, picks priority-attribute where N < 200 and
+#   priority-owise where N > 200. Here N = 40, so e1 has 40, restricts e2 at a, f(a) = b, and d steps
+#   to b: the end is {b}, {Lblb{}()}.
 #   What this control tells. It is the case c8-t425-ends-agree's "What this control tells" contrasts
 #   with: the same point with the same values at f(a), and no later step that joins them, so the
-#   readings' ends differ and the point is open. It is the shape of an owise equation with one
-#   priority N other than 200 beside an overlapping sibling of a number between N and 200.
+#   readings' ends differ and the point bears. It is the shape of an owise equation with one
+#   priority N other than 200 beside an overlapping sibling of a number between N and 200. The
+#   mutation t425-priority-owise-taken (owise's 200 at every N) gives f(a) = c here and the end {c}.
 
 [inputs]
 DEF = { "$file" = "c37-t425-ends-differ.kore" }
 PGM = { "$file" = "start.kore" }
 MODULE = "C37-T425-ENDS-DIFFER"
+READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t425-eq-owise-beside-another-priority\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

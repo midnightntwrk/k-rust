@@ -14,9 +14,10 @@ escapes of a string literal), so the literal's decoded string is "7", a literal 
 to c(42), as at c29-h0-int-add: at c(42) no rule applies (the apart axiom), so it is final
 (kk:t06-final-configuration).
 The end: the finals pattern c(\dv{N}("42")), in Int2String's one spelling (domains.md:1822-1823).
-kore.k decodes no escape yet (native/HOOK-PLAN.md section 4 (a)), so what it reaches today is stated
-apart, as this program's expectation waiver in native/FLOW.toml, not here.
+kore.k reads an Int literal from its decoded string (kore.k section 11, litOf through decodeLit;
+native/HOOK-PLAN.md section 6.1 (c)), so it reaches this end, and the expectation waiver this
+program had in native/FLOW.toml while no decoder read the escape is gone.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortN{}}("42"))''']

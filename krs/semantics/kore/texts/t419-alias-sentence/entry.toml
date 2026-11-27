@@ -1,5 +1,6 @@
 id = "t419-alias-sentence"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text whose alias sentence declares Lblg{}(SortA{}) : SortB{} and defines it by the right side X:SortA{}, a pattern of sort SortA{}: whether the text is a theory at all. The validity condition on alias sentences (the left side's variables distinct and of the declared number and sorts, the right side of the declared result sort and with no free variable the left side does not have) and what an implementation does with a text that fails it."
 rests_on = ["kk:t412-ill-sorted-application", "kk:t417-undeclared-use", "kk:t418-variable-binding"]
 
@@ -51,4 +52,4 @@ text = "k-rust's validity check (kore::validity, main b6d783810, through the nap
 
 [[note]]
 implementation = "kompile"
-text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-sentences.ts: of the 579 alias sentences (three per text, each with a set variable as its left side's argument), none fails 4a, 4b, 4c or 4d (0 of 193 texts for each). The control text native/evidence/validity-census/controls/sentences is counted once for each condition but the left side's number."
+text = "Census of the 193 cached kompiled texts (K 7.1.337, each text's definition.kore in the kompiled cache's k-7.1.337-4a46d1231473 directory, KK_KOMPILED), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-sentences.ts: of the 579 alias sentences (three per text, each with a set variable as its left side's argument), none fails 4a, 4b, 4c or 4d (0 of 193 texts for each). The control text native/evidence/validity-census/controls/sentences is counted once for each condition but the left side's number."

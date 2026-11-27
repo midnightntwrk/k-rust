@@ -1,0 +1,54 @@
+# The end the native kore.k must give the control c67-d1-set-order (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C67-D1-SET-ORDER"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); a sort C declared with hook{}("SET.Set") whose
+element{}() attribute names el; symbols cat, el and nil declared with hook{}("SET.concat") at
+(C, C) : C, hook{}("SET.element") at (SortKItem{}) : C and hook{}("SET.unit") at () : C; constructors
+go, r at (C) and k at (N) : SortKItem{}; the one-value axioms of every el-term, go, every r-term and
+every k-term (each \exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable arguments; none
+for cat: INTEG-E wrote one and INTEG-G dropped it, k-rust-a8's final ruling of 2026-11-27, since a
+total one-value sentence on cat contradicts SET.concat having no value where its operands share an
+item, and the text then has no model), the apart axiom \not(\and(go, r(X0))), k's one-way axiom, and
+the rewrite axiom
+go => r(cat(el(k(\dv{N}("9"))), el(k(\dv{N}("10")))). No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)).
+The signatures. C is declared with SET.Set's sort hook and its element{}() symbol el is declared at
+(SortKItem{}), so cat, el and nil are SET.concat, SET.element and SET.unit at sorts K's text states
+them at (kk:t405-hook-attribute [ruling.kore] (2)); C has kk:t34-collection-values's values, the
+finite sets of elements of SortKItem{} (t405 [ruling.kore] (3), last paragraph; t34 [ruling.kore] (3)).
+The literals. "9" and "10" are literals of Int, of the integers 9 and 10, apart (t405 [ruling] (D),
+[ruling.kore] (3); reason (11)). So k(9) and k(10) are one element each (k's one-value axiom) and
+different: an element of both would be k of an element of \and(9, 10) by k's one-way axiom, and that
+conjunction is empty. el(k(9)) and el(k(10)) are one element each by el's written sentence (no
+attribute is read for it: el's functional{}() alone is kk:t397-functional-attribute-alone's point),
+the sets of one item each, with no item in common. Their cat-term is one element by cat's hook, no
+written sentence: at two sets with no item in common SET.concat's value is the set of the items of
+both (kk:t35-set-concat-overlap [ruling]), and the hook gives cat that value at every such pair of
+values, one element, at a signature that passes the test (kk:t405-hook-attribute [ruling] (A), and
+(B) for no value where an item is shared; [ruling.kore] (2), the graph stated over values, and (4),
+its sentence at two sets with no element in common). So cat(el(k(9)), el(k(10))) is the set
+{k(9), k(10)}. The text is consistent: it states no value of cat where t35 states none.
+Recorded gap (KK-GUARDED-FACT, not built): kore.k asks every applied symbol's one value of a written
+sentence alone (valuesIn), so it does not use the hook's one value at disjoint operands, and it
+answers unsupported("KK-WAVE0-L3-UNSTATED") here today; FLOW.toml waives this expectation until that
+ticket is built.
+The step. go steps to r of that set, one element by r's one-value axiom, and to no other
+(kk:t02-step-successors [ruling.kore] (2) and (3)); no r-term is go's element by the apart axiom, so
+it is final (kk:t06-final-configuration).
+The end: the finals pattern r(S), S that set. S is written in ../SCHEMA.md 2.3's normal form of a
+library collection (a convention, not a ruling; an end is matched by meaning through it): cat's two
+operands el(k(\dv{N}("9"))) and el(k(\dv{N}("10"))), flat and with no unit, compare by the first
+difference in SCHEMA 2.3's order: one rank (application), one symbol el, no sort parameters; their
+children k(..) and k(..), one symbol; their children two \dv of one sort N, whose strings' code points
+first differ at their first, 1 (U+0031) before 9 (U+0039). So el(k(\dv{N}("10"))) comes first, and S
+is cat(el(k(\dv{N}("10"))), el(k(\dv{N}("9")))), right-nested. "9" and "10" are Int2String's one
+spelling of 9 and 10 (domains.md:1822-1823). cat(el(k(9)), el(k(10))), the order written, denotes the
+same set (t34 [ruling.kore] (2)(b)) and is not the normal form. No unsettled entry bears: the end is
+the same in every model.
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("10"))), Lblel{}(Lblk{}(\dv{SortN{}}("9")))))''']

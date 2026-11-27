@@ -190,6 +190,7 @@ fn symmetrically_unifies_a_closed_list_with_an_open_list() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 }
@@ -220,6 +221,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -231,6 +233,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         },
     ];
     expected.sort();
@@ -276,6 +279,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -291,6 +295,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         },
     ];
     expected.sort();
@@ -301,8 +306,13 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
     );
 }
 
+/// `nested` is declared `function`, `total` and `injective`. The map entry's key is bound, and
+/// the value pair `nested(ELEMENT REST) = nested(...)` is kept as the one condition of the one
+/// solution, not descended into: `injective` states one value per application (kk:t493
+/// unique-output), never that equal applications have equal arguments. Before that ruling the
+/// pair was decomposed and the two-element subject gave two solutions.
 #[test]
-fn nested_collection_remainder_is_solved_by_the_collection_solver() {
+fn a_nested_collection_under_a_declared_injective_function_is_kept_as_a_condition() {
     let definition = collection_definition();
     let first = r#"\dv{SortElement{}}("first")"#;
     let second = r#"\dv{SortElement{}}("second")"#;
@@ -322,12 +332,18 @@ fn nested_collection_remainder_is_solved_by_the_collection_solver() {
         &format!("mapItem{{}}({key}, nested{{}}(setItem{{}}({first})))"),
     );
 
-    let two_solutions = solve_with_test_frames(&definition, &[(pattern.clone(), two)])
-        .expect("the nested Set pair should be handled by the collection solver");
-    assert_eq!(two_solutions.len(), 2, "{two_solutions:#?}");
-    let one_solutions = solve_with_test_frames(&definition, &[(pattern, one)])
-        .expect("the one-element nested Set pair should be decidable");
-    assert_eq!(one_solutions.len(), 1, "{one_solutions:#?}");
+    for subject in [two, one] {
+        let solutions = solve_with_test_frames(&definition, &[(pattern.clone(), subject)])
+            .expect("the map pair should be handled by the collection solver");
+        assert_eq!(solutions.len(), 1, "{solutions:#?}");
+        let matched = &solutions[0].matched;
+        assert_eq!(
+            matched.substitution().keys().cloned().collect::<Vec<_>>(),
+            vec![variable("KEY", Sort::simple("SortKey"))],
+            "{solutions:#?}"
+        );
+        assert_eq!(matched.conditions().len(), 1, "{solutions:#?}");
+    }
 }
 
 /// A pattern binding with a variable key, `KEY |-> VALUE REST`, against a closed `n`-entry map
@@ -458,6 +474,7 @@ fn cancels_common_opaque_set_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 }
@@ -493,6 +510,7 @@ fn cancels_common_opaque_map_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 }
@@ -799,6 +817,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -813,6 +832,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -848,6 +868,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -872,6 +893,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -923,6 +945,7 @@ fn solves_one_sided_residuals_between_variable_list_frames() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -3009,4 +3032,193 @@ fn rule_application_does_not_scan_lists() {
     }
     assert!(solve_with_test_frames(&definition, &pairs).is_none());
     assert!(list_ways(&definition, &pattern, &subject).complete);
+}
+
+/// `injective{}()` on a declared function licenses no decomposition and no clash in matching:
+/// the decided reading of `injective-attribute-meaning` (kk:t493, unique-output) states one
+/// value per application, and comparing `f(a)` with `f(b)` by their arguments is the
+/// alternative injectivity-axiom reading. Cause: in `Rewrite` and `Implies`, `f` (`function`,
+/// `total`, `injective`) answers exactly as `g`, the same declaration without the attribute:
+/// `f(X)` against `f(b)` binds nothing, and `f(a)` against `f(b)` is not refuted. Contrast: a
+/// free constructor (kk:t396 constructors-for-sort, kk:t400 one-value) and a sort injection
+/// (injection injectivity) are still compared by their arguments.
+#[test]
+fn a_declared_injective_function_is_not_matched_by_its_arguments() {
+    let syntax = parse_definition(
+        r#"[]
+        module MAIN
+            sort SortS{} []
+            sort SortSub{} []
+            symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+            symbol a{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol b{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol sa{}() : SortSub{} [constructor{}(), functional{}(), injective{}()]
+            symbol c{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol f{}(SortS{}) : SortS{} [function{}(), total{}(), injective{}()]
+            symbol g{}(SortS{}) : SortS{} [function{}(), total{}()]
+            axiom{R} \exists{R}(Value:SortS{},
+                \equals{SortS{}, R}(Value:SortS{}, inj{SortSub{}, SortS{}}(From:SortSub{})))
+                [subsort{SortSub{}, SortS{}}()]
+        endmodule []"#,
+    )
+    .expect("the definition parses");
+    let definition =
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes");
+    let run = |mode: MatchMode, pattern: &str, subject: &str| {
+        match_terms_in_definition(
+            mode,
+            &definition,
+            &internal_term(&definition, pattern),
+            &internal_term(&definition, subject),
+        )
+    };
+    let x = variable("X", Sort::simple("SortS"));
+    for mode in [MatchMode::Rewrite, MatchMode::Implies] {
+        // Cause: the attribute changes no answer.
+        for ((pattern, subject), (plain_pattern, plain_subject)) in [
+            (
+                ("f{}(X:SortS{})", "f{}(b{}())"),
+                ("g{}(X:SortS{})", "g{}(b{}())"),
+            ),
+            (("f{}(a{}())", "f{}(b{}())"), ("g{}(a{}())", "g{}(b{}())")),
+        ] {
+            let with = run(mode, pattern, subject);
+            let without = run(mode, plain_pattern, plain_subject);
+            assert!(with.refutation().is_none(), "{mode:?} {pattern}: {with:?}");
+            assert!(
+                !matches!(&with, MatchResult::Success(substitution) if substitution.get(&x).is_some()),
+                "{mode:?} {pattern}: {with:?}"
+            );
+            assert_eq!(
+                std::mem::discriminant(&with),
+                std::mem::discriminant(&without),
+                "{mode:?} {pattern}: {with:?} against {without:?}"
+            );
+        }
+        // Contrast: a free constructor and a sort injection are compared by their arguments.
+        assert_eq!(
+            run(mode, "c{}(X:SortS{})", "c{}(b{}())"),
+            MatchResult::Success(Substitution::from([(
+                x.clone(),
+                internal_term(&definition, "b{}()")
+            )]))
+        );
+        assert!(run(mode, "c{}(a{}())", "c{}(b{}())").refutation().is_some());
+        let y = variable("Y", Sort::simple("SortSub"));
+        assert_eq!(
+            run(
+                mode,
+                "inj{SortSub{}, SortS{}}(Y:SortSub{})",
+                "inj{SortSub{}, SortS{}}(sa{}())"
+            ),
+            MatchResult::Success(Substitution::from([(
+                y,
+                internal_term(&definition, "sa{}()")
+            )]))
+        );
+    }
+}
+
+/// A `Rewrite`-mode collection pair whose values are applications of a declared function `f`,
+/// `K |-> f(X) REST` against `k1 |-> f(a) k2 |-> f(c)`, solved without narrowing (as a claim's
+/// match solves it, `proof::apply_claim`), where the open pair `f(X) = f(a)` has no exact
+/// answer: it is solved by one instance at each entry, the solutions `X = a` and `X = c`, each
+/// with bindings that only suffice and naming `f` as the head whose injectivity would make them
+/// the only ones. With narrowing (rule application's), the exact answer comes first: each entry's
+/// pair is kept as the solution's one condition, `X` unbound, its bindings forced and no head
+/// named. Contrast: through the constructor `g` the solutions `X = a` and `X = c` are forced and
+/// name no head either way.
+#[test]
+fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
+    let syntax = parse_definition(
+        r#"[]
+        module MAIN
+            sort SortKey{} [hasDomainValues{}()]
+            sort SortS{} []
+            hooked-sort SortMap{}
+                [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+            hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+            hooked-symbol mapItem{}(SortKey{}, SortS{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+            hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+            symbol a{}() : SortS{} [constructor{}(), functional{}()]
+            symbol c{}() : SortS{} [constructor{}(), functional{}()]
+            symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol f{}(SortS{}) : SortS{} [function{}(), functional{}(), no-evaluators{}()]
+        endmodule []"#,
+    )
+    .expect("definition should parse");
+    let definition =
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+    let bound = vec![
+        Some(internal_term(&definition, "a{}()")),
+        Some(internal_term(&definition, "c{}()")),
+    ];
+    for (head, narrowed, values, conditions, bindings, instance_head) in [
+        (
+            "f",
+            false,
+            bound.clone(),
+            0,
+            Bindings::Sufficient,
+            Some("f"),
+        ),
+        ("f", true, vec![None, None], 1, Bindings::Forced, None),
+        ("g", false, bound.clone(), 0, Bindings::Forced, None),
+        ("g", true, bound.clone(), 0, Bindings::Forced, None),
+    ] {
+        let pattern = internal_term(
+            &definition,
+            &format!(
+                "mapConcat{{}}(mapItem{{}}(K:SortKey{{}}, {head}{{}}(X:SortS{{}})), REST:SortMap{{}})"
+            ),
+        );
+        let subject = internal_term(
+            &definition,
+            &format!(
+                r#"mapConcat{{}}(mapItem{{}}(\dv{{SortKey{{}}}}("k1"), {head}{{}}(a{{}}())), mapItem{{}}(\dv{{SortKey{{}}}}("k2"), {head}{{}}(c{{}}())))"#
+            ),
+        );
+        let pairs = [(pattern, subject)];
+        let solutions = if narrowed {
+            solve_with_test_frames(&definition, &pairs)
+        } else {
+            solve_collection_pairs_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                Substitution::new(),
+                &pairs,
+                None,
+            )
+        }
+        .unwrap_or_else(|| panic!("{head}, narrowed {narrowed}: the pair is decided"));
+        let x = variable("X", Sort::simple("SortS"));
+        let mut found = solutions
+            .iter()
+            .map(|solution| solution.matched.substitution().get(&x).cloned())
+            .collect::<Vec<_>>();
+        found.sort();
+        let mut values = values;
+        values.sort();
+        assert_eq!(found, values, "{head}, narrowed {narrowed}: {solutions:#?}");
+        for solution in &solutions {
+            assert_eq!(
+                solution.matched.conditions().len(),
+                conditions,
+                "{head}, narrowed {narrowed}: {solution:#?}"
+            );
+            assert_eq!(
+                solution.bindings, bindings,
+                "{head}, narrowed {narrowed}: {solution:#?}"
+            );
+            assert_eq!(
+                solution
+                    .instance_head
+                    .as_ref()
+                    .map(ToString::to_string)
+                    .as_deref(),
+                instance_head,
+                "{head}, narrowed {narrowed}: {solution:#?}"
+            );
+        }
+    }
 }

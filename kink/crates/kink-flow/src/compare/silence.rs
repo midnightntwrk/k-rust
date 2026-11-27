@@ -268,6 +268,7 @@ mod tests {
             cells: None,
             observations: None,
             metrics: None,
+            readings: BTreeSet::new(),
         }
     }
 

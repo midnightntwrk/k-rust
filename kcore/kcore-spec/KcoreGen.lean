@@ -103,6 +103,7 @@
 -/
 import KcoreSpec
 import KcoreSpec.RefusalKind
+import Lake.Toml.Load
 
 open KCore
 
@@ -243,7 +244,7 @@ partial def termAt : Term → List Nat → Option Term
 /-- Pairs of rules of one priority whose keys are compatible at the paths: those that reach
 `apart` in the determinism decision. -/
 def compatPairs (c : Semantics) (T : Tables) (paths : List (List Nat)) : List (Nat × Nat) :=
-  let ks := (c.rules.map (Det.ruleKeys c T paths)).toArray
+  let ks := (c.rules.map fun r => Det.ruleKeys c T paths r).toArray
   let ps := (c.rules.map (·.prio)).toArray
   (List.range ps.size).flatMap fun i => ((List.range ps.size).filter (i < ·)).filterMap fun j =>
     if ps[i]! == ps[j]! && Det.compat ks[i]! ks[j]! then some (i, j) else none
@@ -291,27 +292,9 @@ partial def termSize : Term → Nat
 
 /-! ## Run certificates from krust -/
 
-/-- A ground KORE pattern (a configuration krust prints) as a value, under the definition's
-numbers: constructors and their arguments, injections, domain values. -/
-partial def groundOf (c : Semantics) : Kore.Pattern → Option GroundTerm
-  | .and _ [p, .top _] => groundOf c p
-  | .app h [A, B] [p] => if h.ident.name == "inj" then do
-      pure (.inj (← srtId c A) (← srtId c B) (← groundOf c p)) else none
-  | .app h [] ps => do
-      let f ← symId c h.ident.name
-      pure (.ctor f (← ps.mapM (groundOf c)))
-  | .dv s l => do let s ← srtId c s; pure (.dv s (← Parse.lit? s l))
-  | _ => none
-where
-  symId (c : Semantics) (n : String) : Option Sym :=
-    match regSymNames.idxOf? n with
-    | some i => some i
-    | none => (c.symNames.idxOf? n).map (nRegSyms + ·)
-  srtId (c : Semantics) (s : Kore.KSort) : Option Srt := do
-    let n ← KoreAML.Parse.sortName? s
-    match regSortNames.idxOf? n with
-    | some i => some i
-    | none => (c.sortNames.idxOf? n).map (nRegSorts + ·)
+/-- Read a certificate configuration using the same names and canonical values as execution. -/
+def groundOf (c : Semantics) (p : Kore.Pattern) (rows : List CellCollection.Row := []) : Option GroundTerm :=
+  Cert.groundOf c rows (CExec.namesOf c) p
 
 /-- A value as Lean source, with the package's readable names. -/
 partial def Ctx.ground (g : Ctx) : GroundTerm → String
@@ -1945,7 +1928,7 @@ def {quoteId n}{binders} : {tm k.result} := ⟨.ctor {g.sym k.name} {vals}⟩
 theorem {quoteId n}.val_def{binders} : ({quoteId n}{app}).val = .ctor {g.sym k.name} {vals} := _root_.rfl"
   let subs := c.subsorts.filter fun (a, b) => a != b && b != Srt.k
   let coes := subs.map fun (a, b) =>
-    s!"scoped instance coe_{a}_{b} : _root_.Coe {tm a} {tm b} := ⟨KCore.Tm.inj⟩"
+    s!"scoped instance coe_{a}_{b} : _root_.Coe {tm a} {tm b} := ⟨coerceTm.val⟩"
   let top := match lookupSig c.ctorSigs topLabel with
     | some k => if k.args.isEmpty then "" else
       let xs := (List.range k.args.length).map (s!"x{·}")
@@ -1968,6 +1951,11 @@ namespace {ns}.Syntax
 open KCore
 
 /-! ## Subsorts: the injections, as coercions -/
+
+-- The compiled coercions specialize the canonical embedding at the intake table.
+-- The parsed semantics is needed only in the equality checked by the kernel.
+private def coerceTm \{a b : Srt} : \{ f : Tm a → Tm b // f = Tm.injAt c [] } :=
+  ⟨Tm.inj, rfl⟩
 
 {"\n".intercalate coes}
 
@@ -2984,7 +2972,9 @@ def account (koreFile : String) : IO UInt32 := do
         IO.println s!"        [{origin s}] {place}: {clip 400 (Kore.Printer.sentence s)}"
       | none => pure ()
   match Parse.finish m (Parse.scan m.sentences) with
-  | .error f => IO.println s!"finish: {(f.toRefusal off m).toText}"
+  | .error f =>
+    let refusal := (rs.find? (·.reason == .functionBoundConflict)).getD (f.toRefusal off m)
+    IO.println s!"finish: {refusal.toText}"
   | .ok d =>
     let un := Parse.unconsumed k d
     IO.println s!"read and not accounted for: {un.length}"
@@ -3826,11 +3816,9 @@ def agreeNote : String :=
   "CExec runs where CExec.execReady holds. Otherwise the verdict is unsupported with reason readiness. CExec.step_iff takes CoherentAll, not checked here. At the fixed fuel Exec.fuel: every successor listed is a Step successor (CExec.successorsN_sound); for CExec the listed successors are exactly the Step successors at every configuration a run expands, since a run stops (not-runnable) at one where CExec.outOfFuel holds (CExec.step_iff_at, given CoherentAll). search-final: the finals are the reached configurations at which no rule applies (N: every match the step lists of every rule has its requires false or undefined; CExec.noRule_of_ruleMatches gives NotApplies for every rule, at any fuel, from execReady alone; conversely CExec.noRule_iff, CExec.noRule_iff_at given CoherentAll), compared with the expected; those at which a rule applies (a listed match with requires true: CExec.applies_of_ruleMatches, CExec.not_notApplies_of_ruleMatches) with no Step successor (CExec.noStep_at, given CoherentAll) (U) are printed apart (undefined), not compared. Not checked here: CoherentAll; the input's evaluation and the expected's are sound at the fixed fuel (evalT_sound). A verdict whose run read the interpretation of the parameters (a parameter's value, a silent point, a function's rest; or a raw parameter's sort: the same run with the evaluation that has no result there, Executable.atNone, judges otherwise) is agree-at-none or differ-at-none, a verdict at HookParams.none only, counted apart from agree and differ"
 
 
-/-- The names `Parse.term` reads a definition's patterns with, from its semantics: its own sorts
-and symbols as numbered, and the registry's names that are also its own symbols (the library
-projections it defines) taken as its own. -/
+/-- The execution reader's names and literal carriers for a configuration of this semantics. -/
 def namesOf (c : Semantics) : Parse.Names :=
-  { sorts := c.sortNames, syms := c.symNames, own := c.symNames.filter (regSymNames.contains ·) }
+  CExec.namesOf c
 
 /-- A ground pattern as a value: read as a term with no variable (`Parse.term`, as the reader reads
 a rule's right-hand side), then evaluated (the executable's `evalT`), which applies the functions it
@@ -4132,24 +4120,220 @@ def oracleRun (c : CExec.Ready) (x : GroundTerm) (cap : Nat := 20000) : Except S
     frontier := next
   return out.toList
 
+/-- A constructor pattern as an oracle input. Collection constructors build KCore's collection
+values. A function application here needs an evaluation and cannot be used as an unevaluated start. -/
+private partial def startData (c : Semantics) : Term → Except String GroundTerm
+  | .dv s l => pure (.dv s l)
+  | .inj a b t => do
+    let v ← startData c t
+    unless c.sortOf v == some a && c.subsorts.contains (a, b) do throw "ill-sorted injection in the start"
+    return injNormal a b v
+  | .app f ts => do
+    let vs ← ts.mapM (startData c)
+    if c.isCtor f then return .ctor f vs
+    if c.allColls.any (fun k => f == k.unit || f == k.elem || f == k.concat) then
+      let some v := c.collVal f vs | throw s!"undefined collection constructor {c.symName f}"
+      return v
+    throw s!"the start requires the non-constructor {c.symName f}"
+  | _ => throw "the start is not a ground constructor pattern"
+
+private def startValue (c : Semantics) (p : Kore.Pattern) : Except String (GroundTerm × Srt) := do
+  let (t, _) ← (Parse.term (namesOf c) [] p).mapError fun f => s!"{f.reason.name} ({f.detail})"
+  let v ← startData c t
+  let some sort := c.sortOf v | throw "ill-sorted data in the start"
+  return (v, sort)
+
+private def initializerEq (eqs : List Parse.RawEqn) (name : String) : Except String Parse.RawEqn := do
+  let equations := eqs.filter (·.fn == name)
+  let [e] := equations | throw s!"initializer {name} has {equations.length} equations"
+  if KoreAML.Parse.hasAttr e.attrs Parse.sourceKey || Parse.nonExec e || e.req.isSome ||
+      e.ens.isSome || e.competitors.isSome || e.dom then
+    throw s!"{name} needs a single unconditional generated initializer equation"
+  return e
+
+private def pgmKey : Kore.Pattern :=
+  KoreAML.injP "KConfigVar" "KItem" (.dv (KoreAML.srt "KConfigVar") "$PGM")
+
+/-- Only the projection of the supplied singleton map's actual lookup yields the program.
+Both spellings are emitted by `initBody`, according to the definition's boxing convention. -/
+private def projectsProgram (c : Semantics) (h : String) (ps : List Kore.Pattern)
+    (map : Kore.Pattern) (sort : String) : Bool :=
+  let lookup := KoreAML.ap "LblMap'Coln'lookup" [map, pgmKey]
+  let input := if hasKconfig c then KoreAML.ap Parse.unboxName [lookup] else KoreAML.kseq1 lookup
+  h == KoreAML.projLabel sort && decide (ps = [input])
+
+/-- Substitute the variables bound by `rawEqn?` in each cell initializer. The projection is
+recognized after substitution, so an unrelated map or configuration variable cannot supply PGM.
+A bound value or the supplied program is returned verbatim. Other applications are rebuilt as
+syntax and must be constructor data when the start is converted to a configuration. -/
+private partial def unfoldStart (c : Semantics) (inits : List String) (eqs : List Parse.RawEqn)
+    (map pgm : Kore.Pattern) (sort : String) (canProject : Bool) (env : List (Kore.EVar × Kore.Pattern))
+    (stack : List String) : Kore.Pattern → Except String Kore.Pattern
+  | .var (.evar x) => do
+    let some v := env.lookup x | throw s!"unbound initializer variable {x.var.ident.name}"
+    return v
+  | .dv s l => pure (.dv s l)
+  | .app h ss ps => do
+    let name := h.ident.name
+    let args ← ps.mapM (unfoldStart c inits eqs map pgm sort canProject env stack)
+    if ss.isEmpty && projectsProgram c name args map sort then
+      unless canProject do throw s!"missing selector equation for {name} or its configuration-value unboxing"
+      return pgm
+    if !inits.contains name then return .app h ss args
+    if stack.contains name then throw s!"cyclic initializer {name}"
+    let e ← initializerEq eqs name
+    let some xs := Parse.distinctEVars? e.pats | throw s!"initializer {name} needs distinct variable arguments"
+    unless ss.isEmpty && xs.length == args.length do throw s!"initializer {name} argument mismatch"
+    -- Even a formal that does not occur in the RHS ranges over elements of its sort.
+    -- Discarding an argument whose value would require evaluation could invent a start.
+    for (x, arg) in xs.zip args do
+      let (_, s) ← startValue c arg
+      unless decide (srtOf c s = x.sort) do throw s!"ill-sorted argument of initializer {name}"
+    unfoldStart c inits eqs map pgm sort canProject (xs.zip args) (name :: stack) e.rhs
+  | _ => throw "unsupported pattern in an initializer"
+
+/-- Start at the value of the top initializer declared by this text. The reference library puts
+one KItem in its configuration map. The library with #KConfigValue boxes a K sequence instead. -/
+private def programStart (k : Kore.Definition) (d : Definition) (pgm : Kore.Pattern) :
+    Except String GroundTerm := do
+  let c := d.sem
+  let attrs := k.attributes.filter (·.head.ident.name == "topCellInitializer")
+  let [attr] := attrs | throw s!"expected one topCellInitializer, found {attrs.length}"
+  let some top := Parse.attrSym? [attr] "topCellInitializer" | throw "invalid topCellInitializer attribute"
+  let m := k.modules.getLastD default
+  let sc := Parse.scan m.sentences
+  unless sc.initializers.contains top do throw s!"{top} is not a declared cell initializer"
+  let e ← initializerEq sc.eqs top
+  let decls := k.scopeDecls (k.modules.length - 1)
+  unless (Kore.check decls pgm).isEmpty do throw "ill-sorted or undeclared pattern in PGM"
+  let some sort := (Kore.sortOf decls pgm).bind KoreAML.Parse.sortName? | throw "unknown PGM sort"
+  let item := if sort == "KItem" then pgm else KoreAML.injP sort "KItem" pgm
+  let payload ← if hasKconfig c then
+      pure (KoreAML.ap (c.symName kconfigValue) [if sort == "K" then pgm else KoreAML.kseq1 item])
+    else if sort != "K" || e.pats.isEmpty then pure item
+    else match pgm with
+      | .app h [] [v, tail] =>
+        if h.ident.name == "kseq" && decide (tail = KoreAML.ap "dotk" []) then pure v
+        else throw "PGM cannot be placed in the initializer's KItem map"
+      | _ => throw "PGM cannot be placed in the initializer's KItem map"
+  let map := KoreAML.ap (c.symName mapElem) [pgmKey, payload]
+  let args ← match e.pats with
+    | [] => pure []
+    | [.var (.evar x)] =>
+      unless decide (x.sort = KoreAML.srt "Map") do throw s!"{top} expects an argument other than the configuration map"
+      pure [KoreAML.ev "VarInit" (KoreAML.srt "Map")]
+    | _ => throw s!"{top} requires arguments beyond the configuration map"
+  -- The selector's equation licenses removing the projection on its image. A same-named
+  -- function with no such equation gives no start. Imported selectors count in module scope.
+  let equationsInScope := (k.scope (k.modules.length - 1)).flatMap fun i =>
+    (k.modules.getD i default).sentences.filterMap Parse.scanEqn
+  let selector := equationsInScope.any fun e => e.fn == KoreAML.projLabel sort && Parse.projEqnShape sort e
+  let unbox := equationsInScope.any fun e =>
+    e.fn == Parse.unboxName && e.req.isNone && e.ens.isNone && e.competitors.isNone &&
+    match e.pats, e.rhs with
+    | [.app box [] [.var (.evar x)]], .var (.evar y) => box.ident.name == c.symName kconfigValue && decide (x = y)
+    | _, _ => false
+  let p ← unfoldStart c sc.initializers sc.eqs map pgm sort (selector && (!hasKconfig c || unbox))
+    [(KoreAML.evar "VarInit" (KoreAML.srt "Map"), map)] [] (KoreAML.ap top args)
+  return (← startValue c p).1
+
+/-- CExec and the legacy reader do not trace individual open points. Report the whole mode:
+all defaults, all possible per-instance policy picks, and the reader and fixed-graph choices
+below. In particular the input convention for --pgm is the registry's initializer-value.
+Listing an unused hypothesis only restricts the claim. The adapter can also retain this output
+for failures before an oracle result exists. -/
+private def readOracleRegistry (registry path : String) : IO (List String) := do
+  let .ok table ← (Lake.Toml.loadToml (Lean.Parser.mkInputContext registry path)).toBaseIO
+    | throw (IO.userError "invalid oracle reading registry")
+  let some (.array _ rows) := table.find? `parameter | throw (IO.userError "missing registry parameters")
+  -- Constructor discrimination and token equality are reader hypotheses. Clause.aside
+  -- skips non-executable competitors, uncovered overload values retain their heads, and
+  -- fnRest at HookParams.none has empty closure. The frozen hook and literal interpretations
+  -- also fix points without a decided registry row (TieCount.graphPoints, SchemaDomainPoints).
+  let mut keys := [Spec.ReadingId.ctorNoConfusion.key, Spec.ReadingId.tokenDistinctElements.key,
+    Spec.ConvReading.eqNonExecOutsideOrder.key, Spec.ConvReading.overloadEqual.key,
+    "kk:t13-fn-no-equation#closure-none",
+    "kk:t13-fn-no-equation#rest", "kk:t447-replaceat-memset-negative-start#no-value",
+    "kk:t447-replaceat-memset-negative-start#rest", "kk:t448-replaceat-empty-off-range#letter",
+    "kk:t173-string2base-sign#signed", "kk:t181-pad-at-least#fewest",
+    "kk:t143-float-special-operands#signed-limits", "kk:t144-float-comparisons#ends",
+    "kk:t147-float-defined-ops#ends", "kk:t290-float-literal-neg-zero#written-sign", "kk:t90-float-literal-forms#prose-form"]
+  for row in rows do
+    let .table _ t := row | throw (IO.userError "invalid registry parameter")
+    let some (.string _ entry) := t.find? `entry | throw (IO.userError "missing registry entry")
+    let idPrefix ← match t.find? `point with
+      | none => pure entry
+      | some (.string _ point) => pure (entry ++ "/" ++ point)
+      | _ => throw (IO.userError s!"invalid registry point for {entry}")
+    match t.find? `default, t.find? `picks, t.find? `status with
+    | some (.string _ r), none, some (.string _ "decided") => keys := (idPrefix ++ "#" ++ r) :: keys
+    | none, some (.array _ rs), some (.string _ "decided") =>
+      for pick in rs do
+        let .string _ r := pick | throw (IO.userError s!"invalid policy reading for {entry}")
+        keys := (idPrefix ++ "#" ++ r) :: keys
+    | none, none, some (.string _ "undecided") => pure ()
+    | _, _, _ => throw (IO.userError s!"invalid default or policy for {entry}")
+  return keys.eraseDups.mergeSort
+
+-- Deduplicating readings must preserve "rest" at both of these points.
+#eval show IO Unit from do
+  let ids ← readOracleRegistry r#"
+[[parameter]]
+entry = "kk:t143-float-special-operands"
+point = "abs-nan"
+status = "decided"
+default = "rest"
+[[parameter]]
+entry = "kk:t143-float-special-operands"
+point = "neg-nan"
+status = "decided"
+default = "rest"
+"# "two-point registry"
+  let idPrefix := "kk:t143-float-special-operands/"
+  unless ids.contains (idPrefix ++ "abs-nan#rest") && ids.contains (idPrefix ++ "neg-nan#rest") do
+    throw (IO.userError "expected distinct rest IDs for abs-nan and neg-nan")
+
+open Lean Elab in
+elab "oracle_readings%" : term => do
+  let dir := (System.FilePath.mk (← readThe Core.Context).fileName).parent.getD "."
+  let path := dir / ".." / "open-points.toml"
+  return toExpr (← readOracleRegistry (← IO.FS.readFile path) path.toString)
+
+private def oracleReadings : List String := oracle_readings%
+
 /-- One oracle verdict, as a JSON object: KCore's own successors of every configuration reachable
 from the input, the sets N (no rule applies) and U (a rule applies, no successor), whether
 `CExec.execReady` holds and whether `CoherentAll` is decided (`coherentVerdict`); `oracle` is true
 when the reader and the account accept the text, `execReady` holds, the input is a configuration
 and no reached configuration has `outOfFuel`, and `exact` says what the lists then rest on. With an
 expected result (a case's `expected`), `vs_expected` compares N with it as `kcore agree` does. -/
-def oracleOne (path : String) (readInput : IO (Option String)) (expected : Option String) :
+def oracleOne (path : String) (readInput : IO (Option String)) (expected : Option String)
+    (fromProgram : Bool := false) (nativeRequest : Option (String × String) := none) :
     IO (List (String × Lean.Json)) := do
   let fail := fun (why : String) => pure [("oracle", Lean.Json.bool false), ("reason", Lean.Json.str why)]
   unless ← System.FilePath.pathExists path do return ← fail s!"no text at {path}"
   let .ok k := Kore.parseDefinition (← IO.FS.readFile path) | return ← fail "the text is not KORE"
+  if let some (requestedModule, hypotheses) := nativeRequest then
+    -- Parse.parse reads the last module. The oracle has its own fixed mode and
+    -- cannot select extra hypotheses supplied in the native READINGS input.
+    unless k.modules.getLast?.map (·.name.ident.name) == some requestedModule do
+      return ← fail s!"KCore can only read the final module; requested {requestedModule}"
+    let .ok (.app h [] []) := Kore.parsePattern hypotheses
+      | return ← fail "KCore requires the empty native READINGS assignment"
+    unless h.ident.name == "readings" do return ← fail "expected the native readings pattern"
   match Parse.parse k with
-  | .error r => fail s!"the text is refused by the reader ({r.toText})"
+  | .error r =>
+    let kind := r.reason.kind
+    let ticket := match kind with
+      | .unsupported => [("ticket", Lean.Json.str (Kore.Printer.strLit ("kcore:" ++ r.reason.name)))]
+      | _ => []
+    return [("oracle", .bool false), ("reason", .str s!"the text is refused by the reader ({r.toText})"),
+      ("refusal", .str r.reason.name), ("refusal_kind", .str kind.name), ("detail", .str r.detail)] ++ ticket
   | .ok d =>
     let c := d.sem
     let .ok ready := CExec.ready? c | return [("oracle", Lean.Json.bool false), ("execReady", Lean.Json.bool false),
       ("verdict", Lean.Json.str "unsupported"), ("reason", Lean.Json.str "readiness")]
-    let input ← readInput
+    let input ← try readInput catch e => return ← fail s!"cannot read the input: {e}"
     let refused := Parse.accountRefusals k d
     let (co, opn) := coherentVerdict c
     let head : List (String × Lean.Json) := [("execReady", Lean.Json.bool true), ("coherent", Lean.Json.str co),
@@ -4161,7 +4345,9 @@ def oracleOne (path : String) (readInput : IO (Option String)) (expected : Optio
     let pr := fun (v : GroundTerm) => Lean.Json.str (Kore.Printer.pattern (GroundTerm.kore c v))
     let run : Except String (Option (List Reached)) := do
       let some it := input | throw "no input"
-      let x ← (do valueOf? c ex (← pat it)).mapError (s!"the input: " ++ ·)
+      let x ← (do
+        let p ← pat it
+        if fromProgram then some <$> programStart k d p else valueOf? c ex p).mapError (s!"the input: " ++ ·)
       match x with
       | none => pure none
       | some x =>
@@ -4190,17 +4376,35 @@ def oracleOne (path : String) (readInput : IO (Option String)) (expected : Optio
          ("N", Lean.Json.arr (ns.map pr).toArray), ("U", Lean.Json.arr (us.map pr).toArray),
          ("vs_expected", Lean.Json.str vs)]
 
-/-- `kcore oracle DEFINITION.kore CONFIG.kore` or `kcore oracle CASES.jsonl...`: KCore's own verdict
+/-- `kcore oracle DEFINITION.kore --pgm PGM.kore` unfolds the text's cell initializer.
+`kcore oracle DEFINITION.kore CONFIG.kore` and `kcore oracle CASES.jsonl...` read a supplied start.
+`kcore oracle --native DEF PGM MODULE READINGS` reads the four native input files and uses PGM
+as the supplied start when MODULE and READINGS are supported.
+Each emits the conservative reading profile (`--readings` prints it alone) and KCore's verdict
 (`oracleOne`), one JSON line per definition and initial configuration (per case, with its `id`); it
 does not compare with a backend, except `vs_expected` where a case carries an expected result. -/
 def oracle (args : List String) : IO UInt32 := do
+  let readings := jsonStrs oracleReadings
+  let output (fields : List (String × Lean.Json)) :=
+    IO.println (Lean.Json.compress (Lean.Json.mkObj (("readings", readings) :: fields)))
   let unsupported (fs : List (String × Lean.Json)) := fs.lookup "verdict" == some (.str "unsupported")
   let mut hasUnsupported := false
   match args with
+  | ["--readings"] => output []; return 0
+  | ["--native", df, start, modFile, hypFile] =>
+    let requestedModule ← IO.FS.readFile modFile
+    let hypotheses ← IO.FS.readFile hypFile
+    let fields ← oracleOne df (some <$> IO.FS.readFile start) none false (some (requestedModule, hypotheses))
+    output (("definition", .str df) :: fields)
+    return if unsupported fields then CExec.readinessExit else 0
+  | [df, "--pgm", pgm] =>
+    let fields ← oracleOne df (some <$> IO.FS.readFile pgm) none true
+    output (("definition", .str df) :: fields)
+    return if unsupported fields then CExec.readinessExit else 0
   | [df, cf] =>
     if df.endsWith ".kore" && cf.endsWith ".kore" then
       let fields ← oracleOne df (some <$> IO.FS.readFile cf) none
-      IO.println (Lean.Json.compress (Lean.Json.mkObj ([("definition", Lean.Json.str df)] ++ fields)))
+      output (("definition", .str df) :: fields)
       return if unsupported fields then CExec.readinessExit else 0
   | _ => pure ()
   for f in args do
@@ -4213,7 +4417,7 @@ def oracle (args : List String) : IO UInt32 := do
         | .error e => IO.eprintln s!"{f}: {e}"; return 2
       let fields ← oracleOne cs.definition (pure cs.input) cs.expected
       hasUnsupported := hasUnsupported || unsupported fields
-      IO.println (Lean.Json.compress (Lean.Json.mkObj ([("id", Lean.Json.str cs.id)] ++ fields)))
+      output (("id", .str cs.id) :: fields)
       (← IO.getStdout).flush
   return if hasUnsupported then CExec.readinessExit else 0
 
@@ -5000,4 +5204,4 @@ def main (argv : List String) : IO UInt32 := do
     KcoreGen.gen kore out ns (certs := certs) (high := high) (keyed := keyed) (tie := rest.contains "--tie")
       (wfMods := rest.contains "--wf") (core := rest.contains "--core") (withSyntax := !rest.contains "--no-syntax")
       (asNotPlain := rest.contains "--as-not-plain") (refusalsJson := rest.contains "--refusals-json")
-  | _ => IO.eprintln "usage: kcore gen definition.kore OUTDIR NAME [--tie | --wf | --core [--no-syntax]] [--as-not-plain] [--refusals-json] [--cert NAME=RUN.json]... [--high CELL]... [--keyed CELL]...\n       kcore account definition.kore\n       kcore wf-parts definition.kore\n       kcore roundtrip definition.kore\n       kcore gap definition.kore [--all]\n       kcore agree CASES.jsonl...\n       kcore oracle definition.kore config.kore | kcore oracle CASES.jsonl...\n       kcore kk-native KK.kore CASES.jsonl [ID...]\n       kcore kk-native-hooks KK.kore\n       kcore exec definition.kore config.kore [--steps N] [--fuel F]\n       kcore exec-ready definition.kore\n       kcore rule-ids definition.kore\n       kcore sem-fields definition.kore\n       kcore scope-count definition.kore\n       kcore sentence-heads definition.kore\n       kcore encodable definition.kore | kcore encodable --library"; return 2
+  | _ => IO.eprintln "usage: kcore gen definition.kore OUTDIR NAME [--tie | --wf | --core [--no-syntax]] [--as-not-plain] [--refusals-json] [--cert NAME=RUN.json]... [--high CELL]... [--keyed CELL]...\n       kcore account definition.kore\n       kcore wf-parts definition.kore\n       kcore roundtrip definition.kore\n       kcore gap definition.kore [--all]\n       kcore agree CASES.jsonl...\n       kcore oracle --native DEF PGM MODULE READINGS | kcore oracle definition.kore --pgm pgm.kore | kcore oracle definition.kore config.kore | kcore oracle CASES.jsonl...\n       kcore kk-native KK.kore CASES.jsonl [ID...]\n       kcore kk-native-hooks KK.kore\n       kcore exec definition.kore config.kore [--steps N] [--fuel F]\n       kcore exec-ready definition.kore\n       kcore rule-ids definition.kore\n       kcore sem-fields definition.kore\n       kcore scope-count definition.kore\n       kcore sentence-heads definition.kore\n       kcore encodable definition.kore | kcore encodable --library"; return 2

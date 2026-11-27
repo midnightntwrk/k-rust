@@ -1,0 +1,67 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c69-d1-set-and-map.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int"); a sort C declared with hook{}("SET.Set") whose
+#   element{}() attribute names el, and a sort M declared with hook{}("MAP.Map") whose element{}()
+#   attribute names bind; symbols cat, el and nil hooked SET.concat at (C, C) : C, SET.element at
+#   (SortKItem{}) : C and SET.unit at () : C, and merge, bind and empty hooked MAP.concat at (M, M) : M,
+#   MAP.element at (SortKItem{}, SortKItem{}) : M and MAP.unit at () : M; constructors go, r at (C, M),
+#   constants a and b of SortKItem{} and k at (N) : SortKItem{}; the one-value axioms of every el- and
+#   bind-term, of go, of every r-term, of a, of b and of every k-term (each \exists{R}(Val, \equals(Val,
+#   h(K0, ..))) with distinct variable arguments; none for cat or merge: INTEG-E wrote them and INTEG-G
+#   dropped them, k-rust-a8's final ruling of 2026-11-27, since a total one-value sentence on cat (merge)
+#   contradicts SET.concat (MAP.concat) having no value where its operands share an item (a key), and
+#   the text then has no model); the apart axioms \not(\and(go, r(X0, X1))) and
+#   \not(\and(a, b)); k's one-way axiom; and the rewrite axiom
+#   go => r(cat(el(b), el(a)), merge(bind(k(\dv{N}("9")), a), bind(k(\dv{N}("10")), b))). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. C and M pass kk:t405-hook-attribute [ruling.kore] (2)'s test (their sort hooks, and
+#   element{}() symbols at (SortKItem{}) and (SortKItem{}, SortKItem{})), so the six symbols are the SET
+#   and MAP hooks they carry at sorts K's text states them at, and C and M have
+#   kk:t34-collection-values's values, finite sets and finite maps (t405 [ruling.kore] (3), last
+#   paragraph; t34 [ruling.kore] (3)).
+#   The values. a and b are one element each and different (their apart axiom); "9" and "10" are
+#   literals of the integers 9 and 10, apart (t405 [ruling] (D), [ruling.kore] (3); reason (11)), so k(9)
+#   and k(10) are one element each and different (an element of both would be k of an element of
+#   \and(9, 10) by k's one-way axiom, and that is empty). el(b), el(a), bind(k(9), a) and bind(k(10), b)
+#   are one element each by el's and bind's written sentences (no attribute is read for it: el's and
+#   bind's functional{}() alone is kk:t397-functional-attribute-alone's point): el(b) and el(a) sets of
+#   one item each with no item in common, the two bind-terms maps of one binding each with no key in
+#   common. The cat-term and the merge-term are one element each by their hooks, no written sentence: at
+#   two sets with no item in common SET.concat's value is the set of the items of both
+#   (kk:t35-set-concat-overlap [ruling]), and at two maps with no key in common MAP.concat's is the map
+#   of the pairs of both (kk:t36-map-concat [ruling]); each hook gives its symbol that value at every
+#   such pair of values, one element, at a signature that passes the test (kk:t405-hook-attribute
+#   [ruling] (A), and (B) for no value where an item or a key is shared; [ruling.kore] (2), the graph
+#   stated over values, and (4)). So cat(el(b), el(a)) is the set {a, b} and merge(bind(k(9), a),
+#   bind(k(10), b)) the map {k(9) |-> a, k(10) |-> b}. The text is consistent: it states no value of cat
+#   or merge where t35 or t36 states none.
+#   Recorded gap (KK-GUARDED-FACT, not built): kore.k asks every applied symbol's one value of a written
+#   sentence alone (valuesIn), so it does not use the hooks' one value at disjoint operands, and it
+#   answers unsupported("KK-WAVE0-L3-UNSTATED") here today; FLOW.toml waives this expectation until that
+#   ticket is built.
+#   The step. go steps to r of the two, one element by r's one-value axiom, and to no other
+#   (kk:t02-step-successors [ruling.kore] (2) and (3)); no r-term is go's element by the apart axiom, so
+#   it is final (kk:t06-final-configuration).
+#   The end: the finals pattern r(S, B), each collection written in ../SCHEMA.md 2.3's normal form of a
+#   library collection (a convention, not a ruling; an end is matched by meaning through it), each on its
+#   own: S's operands el(b) and el(a) differ first at their children, b and a, whose symbols' names first
+#   differ at their fourth byte, a (0x61) before b (0x62), so S is cat(el(a), el(b)). B's operands
+#   bind(k(\dv{N}("9")), a) and bind(k(\dv{N}("10")), b) differ first at their first children, k(..) and
+#   k(..), at their \dv children of one sort N, whose strings' code points first differ at their first,
+#   1 (U+0031) before 9 (U+0039); so the binding of k(10) comes first, whatever the values, and B is
+#   merge(bind(k(\dv{N}("10")), b), bind(k(\dv{N}("9")), a)). Both right-nested; "9" and "10" are
+#   Int2String's one spelling (domains.md:1822-1823). The orders written denote the same set and map (t34
+#   [ruling.kore] (2)(b)) and are not the normal form. No unsettled entry bears: the end is the same in
+#   every model.
+
+[inputs]
+DEF = { "$file" = "c69-d1-set-and-map.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C69-D1-SET-AND-MAP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblmerge\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -1,5 +1,6 @@
 id = "t35-set-concat-overlap"
 kind = "text"
+family = "collections"
 subject = "_Set_ on two sets with an element in common: domains.md calls the sets nilpotent and the concatenation #False; the declaration carries idem, an attribute the manual says indicates an idempotent production, and of which it writes no equation."
 retro = ["A3"]
 rests_on = ["kk:t31-int-division", "kk:t34-collection-values", "kk:t405-hook-attribute"]
@@ -34,10 +35,16 @@ reason = """
   - that the prose and S S = S at every set both hold: (4);
   - that the generated sentence S S = S holds and the prose is false: kk:t297-prose-against-sentence (3);
   - that "this may be silently allowed during concrete execution" (domains.md:705-709) gives two sets with an element in common a value, the merged set: (2);
+  - that the tutorial's "idempotent unordered collection where elements are deduplicated" (16_collections/README.md:278-281) states S S = S at every set, or gives two sets with an element in common the merged set: (8);
   - that the written text, which states idempotency, has the union as its value at two sets with an element in common, so that a disjoint concatenation is no model of it: [ruling.kore] (3) and (4);
   - that hook{}() states nothing of SET.concat's value, attributes being hints (kore-syntax.md:223-228), so that the written idempotency axiom stands beside no nilpotence (silent-hook): [ruling.kore] (6), commit be93bafb3; kk:t405-hook-attribute reason (2) and (3);
   - that the erratum holds only under a reading of the hook attribute: [ruling.kore] (4), commit be93bafb3;
-  - that implementations merge overlapping sets, so the merged set is the value (commit 83adac19a, whose merge 1fd02249b reversed): NORTH-STAR, Standing rules (implementations are evidence, never the reason) and The fixed point (a disagreement is a finding, never a rule to copy); implementations disagree among themselves, and none is a reason."""
+  - that implementations merge overlapping sets, so the merged set is the value (commit 83adac19a, whose merge 1fd02249b reversed): NORTH-STAR, Standing rules (implementations are evidence, never the reason) and The fixed point (a disagreement is a finding, never a rule to copy); implementations disagree among themselves, and none is a reason.
+(8) The tutorial's sentence on the Set sort (16_collections/README.md:278-281), a sentence of K's text this entry did not cite before 2026-11-27, weighed under (6)'s bar. It says that a set is "an idempotent unordered collection where elements are deduplicated", and that the sort K provides for it is the library's Set sort, in the SET module. Word by word:
+  - "unordered" is what comm on the declaration states (domains.md:721), and the statement already holds it: S T does not depend on the order of S and T.
+  - "idempotent" is the manual's word for what idem indicates (user_manual.md:958-963), here said of the Set sort. It is the word (3) reads, and the sentence says no more of it than the manual does: it names no operation, no pair of sets, no value and no equation. So the meaning (3) gives it, S S = S wherever S S has a value, is open to it as it is to the manual's.
+  - "elements are deduplicated", read as what a set is, says that no element is in a set twice: the "collection of unique items" of domains.md:705, already (1)'s. Read as what an operation does to an element added again, it names no operation, and the text names the one that does it: domains.md:705-709 sends the addition of an element that may already be present to |Set, whose value holds that element once.
+  Every word of the sentence is true of the Set sort with the nilpotence (2) states: no value of Set holds an element twice; S S is S at .Set, the only set at which S S has a value; and |Set adds an element already present without a repeat. By (3)'s test, a meaning that makes the sentence and domains.md:705-709 jointly true is what the text states, and under it the sentence states nothing beyond what (1)-(3) cite. What it does not state: a value of S T where S and T have an element in common, that _Set_ removes a repeat, or S S = S at a set with an element. Reading "deduplicated" or "idempotent" as stating any of these supplies an operation and a point the sentence does not name, and contradicts (2) at the point (2) rules, where a meaning true with both exists. So the sentence adds no reading and changes neither the statement nor the points. Were (3)'s reading of "idempotent" reversed ((5)), this sentence would be one more instance of that word, beside the manual's passage on the side of the answer SetItem(1) at SetItem(1) SetItem(1); it adds no third answer. The manual's "should be de-duplicated" at a type="Set" cell (kk:t207-hook-result-sort (5)) is another sentence: its subject is duplicate occurrences of a cell, and occurrences of a cell stand together in a collection as the concatenation of the collections of each, a cell written where the collection stands being the collection of that one instance (kk:t405-hook-attribute [ruling] A and reason (8)), so the de-duplication it asks for is the concatenation's value at a shared instance; the tutorial's sentence names neither occurrences nor an operation, and at the library's Set the text names |Set for adding an element that may be present."""
 
 [[ruling.basis]]
 source = "domains"
@@ -48,6 +55,11 @@ quote = "The `Set` sort represents a mathematical set (A collection of unique it
 source = "manual"
 locator = "docs/user_manual.md:958-963 (K 7.1.337)"
 quote = "These attributes are used to indicate whether a collection or a production is associative, commutative, idempotent, and/or has a unit. In general, you should not need to apply these attributes to productions yourself, however, they do have certain special meaning to K. K will generate axioms related to each of these concepts into your definition for you automatically."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:278-281 (K 7.1.337)"
+quote = "The final primary data structure sort in K is a set, i.e., an idempotent unordered collection where elements are deduplicated. The sort provided by K for this purpose is the `Set` sort and it is provided in `domains.md` in the `SET` module."
 
 [ruling.kore]
 statement = '''(1) The written text declares _Set_ hooked to SET.concat, with idem and unit(.Set) on the declaration (kk:t398-hooked-algebraic-attribute, kore.txt:4), and writes associativity, the two units, and idempotency as the axiom \equals{SortSet{}, R}(_Set_(K, K), K) [idem{}()] at every element K of Set, with no simplification attribute (kore.txt:19-22).

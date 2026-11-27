@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1-t409-alone.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, one rewrite axiom r = a => b whose priority attribute is
+#   priority{}("-1"), a string that is not digits only: the form of kk:t409-priority-not-numeral's
+#   point, its number open among the readings unread-is-50, unstated and as-integer
+#   (kk:t02-step-successors [ruling.kore] (1)). No other rewrite axiom stands at SortS{}. The text
+#   states that a and b each denote one element and that they share none.
+#   The end. kk:t409-priority-not-numeral [ruling.kore], "Where it bears": "Where r stands alone at S,
+#   its guard is \bottom{S}() under every candidate, and every sentence keeps its one form: the
+#   readings do not part there." So under every reading the theory is the one theory t02 gives with
+#   A_p = \bottom{SortS{}}(): r unrestricted by (1), and the closure (2) at SortS{} with r's disjunct
+#   alone. The element of a (one, stated) is in r's left side, and by r and the closure its successors
+#   are the element of b alone, which exists (one, stated), so the result restriction (3) keeps the
+#   instance. The element of b is not in r's left side (a and b share no element, stated), so by the
+#   closure it has no successor and is final (kk:t06-final-configuration). The end is {Lblb{}()}.
+
+[inputs]
+DEF = { "$file" = "c1-t409-alone.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1-T409-ALONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

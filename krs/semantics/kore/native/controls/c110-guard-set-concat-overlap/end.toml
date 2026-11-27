@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c110-guard-set-concat-overlap (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C110-GUARD-SET-CONCAT-OVERLAP"
+argument = '''
+KK-GUARDED-FACT's overlap control: a concatenation whose operands share an item gets no value, and
+so not the guarded one, even where its inner concatenation is disjoint.
+The text: KItem declared with hook{}("INT.Int"); T with hook{}("SET.Set"), its element{}() attribute
+naming item; sunit, item and sconcat with hook{}("SET.unit"), ("SET.element") and ("SET.concat") at
+() : T, (KItem) : T and (T, T) : T; c at (T) : S with its one-value axiom (every c-term one element);
+no written one-value sentence for sconcat, no idempotency axiom (so kk:t35-set-concat-overlap
+[ruling.kore] (3)-(4)'s erratum is not in the text), no rewrite axiom. The start is
+c(sconcat(sconcat(item(1), item(2)), item(1))). No name is read (kk:t405-hook-attribute [ruling.kore]
+(1) to (3)).
+The signatures. kk:t405-hook-attribute [ruling.kore] (2): each place is SortKItem{} or a sort declared
+with SET.Set whose element symbol is declared at (SortKItem{}). So T is the finite sets of elements
+of KItem (kk:t405-hook-attribute D; kk:t34-collection-values), and sconcat is SET.concat there.
+\dv{KItem}("1") and \dv{KItem}("2") are literals of the integers 1 and 2, different elements
+(kk:t405-hook-attribute [ruling.kore] (3)).
+The value. The inner sconcat(item(1), item(2)) joins two sets with no item in common, so its value is
+the set of 1 and 2 (kk:t35-set-concat-overlap [ruling], its point SetItem(1) SetItem(2)). The outer
+sconcat joins that set and the set of 1, which have the item 1 in common, so it has no value: the sets
+are nilpotent (kk:t35-set-concat-overlap [ruling], its point (SetItem(1) SetItem(2)) SetItem(1) is
+no value; domains.md:705-709). The hook gives sconcat a value only at operands with no item in common
+(kk:t405-hook-attribute [ruling] (A), (B)), so the guard of KK-GUARDED-FACT does not hold at the outer
+term and no sentence of the text gives it one. c at an argument with no value has none
+(kk:t10-fn-innermost (2)), its one-value axiom notwithstanding (it states one element at every element
+of T, and the argument denotes none): the start denotes nothing.
+The end: done of the empty set (kk:t07-undefined-initial-term). It holds no Set. No unsettled entry
+bears.
+'''
+
+[[end]]
+finals = []

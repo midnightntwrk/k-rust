@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c96-alias-recursive-unread (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C96-ALIAS-RECURSIVE-UNREAD"
+argument = '''
+The text: two sorts SortS{} and SortT{}; at SortS{} constants a and b, the one-value axiom of each,
+the apart axiom \not(\and(a, b)), and the rewrite axiom a => b; at SortT{} constants c and d, the
+alias loop{}(X:SortT{}) := loop{}(X:SortT{}), and the rewrite axiom c => loop(d). The start is a.
+The text is valid: loop's left side is one variable of the declared sort, its right side is of the
+declared result sort with no other free variable, and loop is declared in scope where its right
+side applies it (kore-syntax.md:310-314, 329; kk:t417-undeclared-use (2)).
+The alias. loop(d) is reached again in its own expansion: what it denotes is
+kk:t481-recursive-alias's open point. Under its reading undefined the axiom c => loop(d) is no
+pattern and the module has no theory, so the run from a has no end; under least-fixpoint loop(d)
+denotes nothing, the axiom is a rule at SortT{}, no rule or competitor of the run from a (kk:t02-step-successors
+[ruling.kore] (2)), and the end is {b}. The readings part the end though the run never reads
+c => loop(d), so the point bears (../SCHEMA.md 2.3, "Where a point bears"). An axiom stopped by
+recursion is never in the lazy class, whatever its sort (k-rust-a8, KK-ALIAS-2): the rewrite axiom
+at another sort that c93 leaves out for its capture is not left out here. kore.k computes neither
+reading's end and answers the alias's ticket.
+The end: unsupported("KK-WAVE0-S2-ALIAS-REC"). Strict mode's ruled end is open on t481.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-ALIAS-REC"

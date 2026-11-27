@@ -94,7 +94,7 @@ theorem absent : [U.ax163, U.ax360].all (fun ad => !(appHeadsOf ad.ax.pattern).a
 
 /-- `initLsCell` is no symbol of the registry or of the semantics, nor `inj` or `Lblite`, nor the
 head of an instance-named symbol. -/
-theorem ls_free : (regSymNames ++ c.symNames).contains "LblinitLsCell" = false ∧ c.instHeadFree "LblinitLsCell" = true := by
+theorem ls_free : (Faithful.allSymNames c).contains "LblinitLsCell" = false ∧ c.instHeadFree "LblinitLsCell" = true := by
   decide +kernel
 
 /-- `<ls>`: the constructor 418, from `LtCellList` (58) to `LsCell` (39). -/

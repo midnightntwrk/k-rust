@@ -460,11 +460,11 @@ theorem FnEqn.entailedLk {c : Semantics} (h : c.coreOK = true) {ls : List CtorSi
     exact ⟨fun h' => ⟨h', hb⟩, And.left⟩
 
 /-- `FnEqn.entailedLk` for an equation over the registry's names: the axiom's pattern is compared
-with a pattern that does not depend on the semantics. -/
+with a pattern rendered with the target names of its registry slots. -/
 theorem FnEqn.entailedLk_reg {c : Semantics} (h : c.coreOK = true) {ls : List CtorSig}
     {G : Sym → List GroundTerm → Option GroundTerm} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
-    (hI : I ⊧ᴵP Γ c) (hL : LackedDen c ls G I) (E : FnEqn) (hr : E.regular = true)
-    (ht : E.typedLk c.sortOf ls = true) (hE : E.HoldsLk c G) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR)
+    (hI : I ⊧ᴵP Γ c) (hL : LackedDen c ls G I) (E : FnEqn) (hr : E.regular c.registryNames = true)
+    (ht : E.typedLk c.sortOf ls = true) (hE : E.HoldsLk c G) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     ∀ e, AtValues c I e ad.ax → ∀ m, (KoreAML.trAxiom [] [] ad).pat.interpret I e m := by
   refine FnEqn.entailedLk h hI hL E ht hE ad (hp.trans (FnEqn.pattern_reg c hr).symm) hsv (fun i hi => ?_)
@@ -515,7 +515,7 @@ theorem functionalLk {c : Semantics} (h : c.coreOK = true) {ls : List CtorSig}
     (hI : I ⊧ᴵP Γ c) (hL : LackedDen c ls G I) {k : CtorSig} (hnh : isHook k.name = false)
     (hk : sigLk ls k.name = some k)
     (htot : ∀ ws, c.sortsOf ws = some k.args → ∃ v, G k.name ws = some v)
-    (hr : funReg k = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = funPatR k)
+    (hr : funReg c.registryNames k = true) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = funPatR c.registryNames k)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     ∀ e, AtValues c I e ad.ax → ∀ m, (KoreAML.trAxiom [] [] ad).pat.interpret I e m := by
   intro e hat m
@@ -531,7 +531,7 @@ theorem functionalLk {c : Semantics} (h : c.coreOK = true) {ls : List CtorSig}
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
     exact List.getElem_mem hi
   have hkeyR : ∀ i, i < (funVars k).length → vkey c (funVars k) i =
-      .evar ((funVars k).getD i ("", 0)).1 (regSrtK ((funVars k).getD i ("", 0)).2) := fun i hi => by
+      .evar ((funVars k).getD i ("", 0)).1 (c.registryNames.srt ((funVars k).getD i ("", 0)).2) := fun i hi => by
     unfold vkey
     rw [srtOf_reg c (hvR _ (hmemv i hi))]
   obtain ⟨σ, hσ, hel⟩ := subst_of_atValues h hI hat (funVars k) hvR (fun i hi => by
@@ -540,7 +540,7 @@ theorem functionalLk {c : Semantics} (h : c.coreOK = true) {ls : List CtorSig}
   have hpc : ad.ax.pattern = funPat c k := hp.trans (funPat_reg c hr).symm
   unfold KoreAML.trAxiom
   dsimp only
-  have htbl : KoreAML.tableOf ad.ax.sortVars ad.ax.pattern = KoreAML.tableOf [KoreAML.Rv] (funPatR k) := by
+  have htbl : KoreAML.tableOf ad.ax.sortVars ad.ax.pattern = KoreAML.tableOf [KoreAML.Rv] (funPatR c.registryNames k) := by
     rw [hsv, hp]
   generalize htb : KoreAML.tableOf ad.ax.sortVars ad.ax.pattern = t at hel htbl ⊢
   rw [interpret_impl]
@@ -741,11 +741,11 @@ theorem Eqn.entailedLk {c : Semantics} (h : c.coreOK = true) {ls : List CtorSig}
     exact ⟨fun h' => ⟨h', hb⟩, And.left⟩
 
 /-- `Eqn.entailedLk` for an equation over the registry's names: the axiom's pattern is compared
-with a pattern that does not depend on the semantics. -/
+with a pattern rendered with the target names of its registry slots. -/
 theorem Eqn.entailedLk_reg {c : Semantics} (h : c.coreOK = true) {ls : List CtorSig}
     {G : Sym → List GroundTerm → Option GroundTerm} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
-    (hI : I ⊧ᴵP Γ c) (hL : LackedDen c ls G I) (E : Eqn) (hr : E.regular = true)
-    (ht : E.typedLk c.sortOf ls = true) (hE : E.HoldsLk c G) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR)
+    (hI : I ⊧ᴵP Γ c) (hL : LackedDen c ls G I) (E : Eqn) (hr : E.regular c.registryNames = true)
+    (ht : E.typedLk c.sortOf ls = true) (hE : E.HoldsLk c G) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
     ∀ e, AtValues c I e ad.ax → ∀ m, (KoreAML.trAxiom [] [] ad).pat.interpret I e m := by
   refine Eqn.entailedLk h hI hL E ht hE ad (hp.trans (Eqn.pattern_reg c hr).symm) hsv (fun i hi => ?_)

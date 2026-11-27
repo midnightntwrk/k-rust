@@ -1,0 +1,19 @@
+[]
+module C91-ALIAS-APPLIED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // fwd{A}(X, Y) stands for the rewrite X => Y at the sort A
+  alias fwd{A}(A, A) : A where fwd{A}(X:A, Y:A) := \rewrites{A} (X:A, Y:A) []
+  // back{B}(X, Y) stands for fwd{B}(Y, X): the rewrite Y => X at the sort B
+  alias back{B}(B, B) : B where back{B}(X:B, Y:B) := fwd{B}(Y:B, X:B) []
+  // id{A}(@X) stands for its argument; the start applies it
+  alias id{A}(A) : A where id{A}(@X:A) := @X:A []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // back{SortS{}}(b, a): by its meaning the rewrite a => b at SortS{}
+  axiom{} back{SortS{}}(Lblb{}(), Lbla{}()) []
+endmodule []

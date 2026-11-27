@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c51-h2-int-hook-lit (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C51-H2-INT-HOOK-LIT"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); a symbol tdiv declared with hook{}("INT.tdiv")
+at (N, N) : N, function{}() and no total{}(); constants go and c of one argument at N; the one-value
+axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0))); and the one rewrite axiom
+go => c(tdiv(\dv{N}("7.0"), \dv{N}("2"))). The run starts at go. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signature. K's text states INT.tdiv at (Int, Int) : Int (domains.md:1256-1258), and every sort of
+tdiv is declared with INT.Int's sort hook, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s
+test, as in c46-h2-int-div-zero.
+At tdiv's first argument. "7.0" is no literal of Int: a literal is an optional sign and then one or
+more decimal digits, and K's text gives a \dv of an Int sort whose string is no literal no
+denotation, and the convention states nothing of it (kk:t405-hook-attribute reason (11);
+[ruling.kore] (3): such a \dv has none of the literal sentences). So no sentence the entries state
+names an element of \dv{N}("7.0"). The divisor 2 is not 0, so kk:t31-int-division's no-value point is
+not met: the value of tdiv there, if any, would be t-division's of an element no sentence names, and
+with it go's successors are not what any entry rules.
+The end: unsupported("KK-WAVE0-S2-HOOK-LIT"), the interim answer of the hook slices
+(native/HOOK-PLAN.md section 4 (a)): a hook applies only where every argument has a literal of the
+signature's sort as its value; a \dv whose string is no literal answers the hook's ticket, and no
+host operation is applied to it (c30-h0-int-not-literal's point, at a partial hook other than
+INT.add, native/TICKETS.toml). No catalogue end is stated for this point, so the ticket stands until
+one is.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-HOOK-LIT"

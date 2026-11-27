@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c111-guard-hookless-items.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   KK-GUARDED-FACT's unsettled control: the disjointness the guard needs rests on what two hookless
+#   literals denote, kk:t440-hookless-token-dv's open point, so the guard does not fire on its own.
+#   The text: KItem declared with hasDomainValues{}() and no hook{}(); T with hook{}("SET.Set"), its
+#   element{}() attribute naming item; sunit, item and sconcat with hook{}("SET.unit"), ("SET.element")
+#   and ("SET.concat") at () : T, (KItem) : T and (T, T) : T; the one-value axioms of every c-term and
+#   every item-term; no written one-value sentence for sconcat; no rewrite axiom. The start is
+#   c(sconcat(item(\dv{KItem}("k1")), item(\dv{KItem}("k2")))). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. T is declared with SET.Set and its element item at (SortKItem{}), so sconcat is
+#   SET.concat at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test; T has
+#   kk:t34-collection-values's values.
+#   The literals. KItem has no hook, so no literal sentence of kk:t405-hook-attribute D reaches its \dv;
+#   what \dv{KItem}("k1") and \dv{KItem}("k2") denote is kk:t440-hookless-token-dv's point, unsettled
+#   ([ruling] (4)): under distinct-elements they are two different elements; under every-string-one-element
+#   one element each, possibly the same; under distinct-texts apart, each possibly empty; under
+#   unconstrained any of these.
+#   The value. item(k1) and item(k2) are sets of their items (item's one-value axiom at each element).
+#   sconcat's value is the union where the two share no item (kk:t35-set-concat-overlap [ruling]) and
+#   none where they share one; so the start is c({k1, k2}) under distinct-elements, and has no value where
+#   k1 and k2 are one element (a reading of every-string-one-element or unconstrained), or where one of
+#   them is empty (item at no element is empty, so c of it denotes nothing: kk:t10-fn-innermost (2)). The
+#   readings part in the end: finals [c(sconcat(item(k1), item(k2)))] under distinct-elements, none in
+#   the models where the two share an element or one denotes nothing.
+#   The end, strict: open on kk:t440-hookless-token-dv. The registry default of its parameter
+#   hookless-token-literal is distinct-elements (t440 [default]); no default block is written here, since
+#   kore.k does not read that reading (READINGS.toml has no row for t440; a block naming it would make
+#   expect.ts refuse the document). Under that reading the end would be the one final
+#   c(sconcat(item(\dv{KItem}("k1")), item(\dv{KItem}("k2")))), "k1" before "k2" in ../SCHEMA.md 2.3's
+#   order.
+#   Recorded gap: kore.k's gate does not read a \dv of a sort with no INT.Int or BOOL.Bool hook in a
+#   start (TICKETS.toml, KK-WAVE0-S2-DV), so what it reaches today is stated apart, as this program's
+#   expectation waiver in FLOW.toml.
+
+[inputs]
+DEF = { "$file" = "c111-guard-hookless-items.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C111-GUARD-HOOKLESS-ITEMS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t440-hookless-token-dv\\\"\",\"String\")))" } }]

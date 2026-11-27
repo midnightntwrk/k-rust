@@ -10,6 +10,6 @@
   "end": "final",
   "format": "kink-k9-answer/1",
   "program": "native/controls/c25-t14-uninspected/kore-k.toml",
-  "protocol": "kink-implementation/5",
+  "protocol": "kink-implementation/6",
   "refused": null
 }

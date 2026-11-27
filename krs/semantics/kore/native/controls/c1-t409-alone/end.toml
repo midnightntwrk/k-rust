@@ -18,5 +18,5 @@ instance. The element of b is not in r's left side (a and b share no element, st
 closure it has no successor and is final (kk:t06-final-configuration). The end is {Lblb{}()}.
 '''
 
-[end]
+[[end]]
 finals = ["Lblb{}()"]

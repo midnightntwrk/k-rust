@@ -15,8 +15,8 @@
     writes as Γ does: Γ's axiom is its sentence with the conjunct `⌈r⌉` more on the left side
     (`TieRulePair.ruleTextB`). `rule189_from_text` (W1, every H): Γ's item of rule 15 is a
     consequence of sentence 189 alone (`TieRulePair.rule_weaker`).
-  - The other 26 rules (`litRowsApart`) are tied under a hypothesis on the interpretation, not by
-    the text alone: Γ's item applies the symbol of the datum's text, the sentence that of the text's
+  - The other 26 rules (`litRowsApart`) use agreement of the spellings: Γ's item applies
+    the symbol of the datum's text, the sentence that of the text's
     string (`lits_apart`), and no sentence of the text and no item of its signature relates two `\dv`
     symbols of Float (the signature's `\dv` items are arities). That the two strings denote one datum
     is the meaning of the Float literal (domains.md 1478-1490: a decimal rounded to the suffix's
@@ -28,6 +28,8 @@
     `TieRulePair.ruleTextB`. `rules_from_text_flt` (every H): Γ's item of each of the 26 rules holds
     in every model of its sentence with definedness at which `FloatLitDenotes` holds (the
     replacement keeps the interpretation there, `interp_replFlt`; then `TieRulePair.rule_weaker`).
+    For the five infinity rows, `rules_from_text_infinity` supplies this agreement from the
+    hooked-sort convention in `Spec.specFull`. The forward matcher is exercised below on the fixture.
   - Sentence 151 of `f2-examples/e3-eq-exists-ml-in-or-float.kompile.kore` (namespace `InOrFloat`),
     `f(X) = X #Or (#Exists B:Float. (B #And {B #Equals X +Float 1.0}))`, writes the literal of row 0
     (`1.0`), and Γ's item 0 of that text writes the datum's text in its place. With the sentence's
@@ -225,14 +227,13 @@ theorem rules_flt_tie : litRowsApart.all (fun row =>
     | _, _ => false) = true := by
   decide +kernel
 
-/-- **W1 for the 26 rules, under FloatLitDenotes**: for every H, Γ's item of rule j (row
-`(j, i, n, t, g)` of `litRowsApart`) holds in every model of sentence i (with definedness) in which
-the two literals of the row denote one element. -/
-theorem rules_from_text_flt (H : HookParams) :
+private theorem rule_from_text_of_denotes (H : HookParams) :
     ∀ row ∈ litRowsApart, ∀ ad, sentAt row.2.1 = some ad →
       ∀ it, (ruleItems (cH H))[row.1]? = some it →
         ∀ {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M},
-          I ⊧ᴵP TiePair.Texts [(trS ad).pat] → FloatLitDenotes I → I ⊧ᴵ it.pat := by
+          I ⊧ᴵP TiePair.Texts [(trS ad).pat] →
+          (∀ e m, (dvFloat row.2.2.2.1).interpret I e m ↔ (dvFloat row.2.2.2.2).interpret I e m) →
+          I ⊧ᴵ it.pat := by
   intro row hrow ad had it hit M _ I hI hF
   have hc := List.all_eq_true.mp rules_flt_tie row hrow
   rw [TiePair.ruleItems_withHooks] at hit
@@ -244,10 +245,71 @@ theorem rules_from_text_flt (H : HookParams) :
     rw [hr] at hit hc
     rw [had] at hc
     cases hit
-    have hrowL : row ∈ litRows := (List.mem_filter.mp hrow).1
     have ht : I ⊧ᴵ sentFlt row ad := fun e m =>
-      (interp_replFlt (hF row hrowL) _ e m).mpr (hI _ (Or.inl (List.mem_singleton_self _)) e m)
+      (interp_replFlt hF _ e m).mpr (hI _ (Or.inl (List.mem_singleton_self _)) e m)
     exact TieRulePair.rule_weaker (TiePair.defOK_texts hI) hc ht
+
+/-- W1 for the 26 rules under the original all-rows denotation hypothesis. -/
+theorem rules_from_text_flt (H : HookParams) :
+    ∀ row ∈ litRowsApart, ∀ ad, sentAt row.2.1 = some ad →
+      ∀ it, (ruleItems (cH H))[row.1]? = some it →
+        ∀ {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M},
+          I ⊧ᴵP TiePair.Texts [(trS ad).pat] → FloatLitDenotes I → I ⊧ᴵ it.pat := by
+  intro row hm ad ha it hi M _ I hT hF
+  exact rule_from_text_of_denotes H row hm ad ha it hi hT (hF row (List.mem_filter.mp hm).1)
+
+/-- The five changed spellings of infinity and their explicit-format partners. -/
+def infinityRows := litRowsApart.filter fun row => (Spec.infinityValue? row.2.2.2.1).isSome
+
+theorem infinity_indices : infinityRows.map (·.1) = [9, 10, 12, 13, 14] := by decide +kernel
+
+private theorem infinity_pairs : infinityRows.all (fun row =>
+    (Spec.infinityValue? row.2.2.2.1).any fun v =>
+      Spec.infinityValue? row.2.2.2.2 == some v) = true := by decide +kernel
+
+/-- For every hook interpretation, the hooked-sort sentences discharge the denotation premise
+of the written-rule proof for each infinity whose spelling changes. -/
+theorem rules_from_text_infinity (H : HookParams) :
+    ∀ row ∈ infinityRows, ∀ ad, sentAt row.2.1 = some ad →
+      ∀ it, (ruleItems (cH H))[row.1]? = some it →
+        ∀ {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M},
+          I ⊧ᴵP TiePair.Texts [(trS ad).pat] → I ⊧ᴵP Spec.specFull kore → I ⊧ᴵ it.pat := by
+  intro row hm ad ha it hi M _ I hT hI
+  have h := List.all_eq_true.mp infinity_pairs row hm
+  simp only [Option.any_eq_true, beq_iff_eq] at h
+  obtain ⟨v, hl, hr⟩ := h
+  exact rule_from_text_of_denotes H row (List.mem_filter.mp hm).1 ad ha it hi hT
+    (InfinityLiteral.same_denotation hI (s := "SortFloat") (by decide +kernel)
+      (ClosureEntail.memD_iff.mp (by decide +kernel)) hl hr)
+
+-- Check the executable certificate on the rule items built by the reader.
+#eval show IO Unit from do
+  let .ok k := Kore.parseDefinition (← IO.FS.readFile "f2-examples/e6-float-literals.kompile.kore")
+    | throw (IO.userError "unreadable Float fixture")
+  let .ok d := Parse.parse k | throw (IO.userError "Float fixture refused by reader")
+  let hits := (ruleItems d.sem).zipIdx.filterMap fun (it, i) =>
+    if InfinityLiteral.ruleMatch k it then some i else none
+  unless hits == [9, 10, 12, 13, 14] do
+    throw (IO.userError s!"infinity spelling certificates at rule indices {hits}")
+  let token : P := sym (.dv "+Infinity") ⬝ sym (.sort "SortString")
+  unless InfinityLiteral.normalize k token == token do
+    throw (IO.userError "infinity normalization changed a String literal")
+  let S := Spec.namedSort "SortFloat"
+  let emits (schema : Reverse.Schema) (args : Reverse.Arguments) := (schema.emit k args).isSome
+  unless emits (.infinityOne S) (.spelling "Infinity") &&
+      emits (.infinitySame S) (.spellings "+Infinity" "Infinityp53x11") &&
+      emits (.infinityApart S) (.spellings "-Infinity" "InfinityD") &&
+      emits (.infinityApart S) (.spellings "Infinity" "Infinityf") do
+    throw (IO.userError "missing Float infinity schema instance")
+  if emits (.infinitySame S) (.spellings "Infinity" "Infinityf") ||
+      emits (.infinityApart S) (.spellings "Infinityf" "+InfinityP24X8") ||
+      emits (.infinityOne S) (.spelling "NaN") || emits (.infinityOne S) (.spelling "1.0") then
+    throw (IO.userError "unexpected Float infinity schema instance")
+
+#guard Spec.infinityValue? "+InfinityP001X08" == some ⟨false, 1, 8⟩
+#guard Spec.infinityValue? "-Infinityp24x1" == some ⟨true, 24, 1⟩
+#guard ["1.0", "NaN", "NaNf", "+NaN", "infinity", "Infinityp0x8", "Infinityp24x0",
+        "Infinitypx8", "Infinityp24", "Infinityp24x8f"].all (fun l => (Spec.infinityValue? l).isNone)
 
 /-! ## What is shown of FloatLitDenotes, and why no model of Γ is -/
 

@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c64-c1-map-lookup-disjoint.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   A lookup through a concatenation of two disjoint maps, kk:t37-map-lookup-missing's own point
+#   (1 |-> 2) (3 |-> 4) [3] = 4.
+#   The text: c60-c1-map-lookup-present's, with the rewrite axiom
+#   go => c(lookup(concat(elem(1, 2), elem(3, 4)), 3)).
+#   The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c60; \dv{KItem}("1") to
+#   ("4") are the integers 1 to 4, one element each, pairwise apart (kk:t405-hook-attribute [ruling.kore]
+#   (3)).
+#   The value. elem(1, 2) and elem(3, 4) are the maps of the pairs 1 |-> 2 and 3 |-> 4
+#   (kk:t34-collection-values). Their keys 1 and 3 are apart, so they have no key in common, and concat
+#   gives the map of both pairs (kk:t36-map-concat, point (1 |-> 2) (3 |-> 4); [ruling.kore] (3)). 3 is a
+#   key of it, paired with 4 (one value per key, domains.md:223-225), so lookup gives 4, one element
+#   (kk:t37-map-lookup-missing).
+#   The step. As in c60: go steps to c(4) alone, which is final.
+#   The end: the finals pattern c(\dv{KItem}("4")). It holds no Map. No unsettled entry bears.
+
+[inputs]
+DEF = { "$file" = "c64-c1-map-lookup-disjoint.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C64-C1-MAP-LOOKUP-DISJOINT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

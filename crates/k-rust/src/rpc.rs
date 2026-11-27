@@ -1110,7 +1110,7 @@ impl RpcService {
             &[&associated],
             |definition, solver| {
                 let literals = request_literals(definition, &[&associated], &[]);
-                read_request_answer(mode, &literals, || {
+                read_request_answer(mode, definition, &literals, || {
                     simplify_admitted(definition, &associated, &syntax, solver)
                 })
             },
@@ -1145,17 +1145,19 @@ fn request_literals(
     literals
 }
 
-/// The answer of a request that is no run, `work` in reading mode `mode` over a request holding
-/// `literals` (`open_point::read_request`): `work`'s object with, in default mode, the
-/// readings it took as `readings` (a k-rust extension, absent when none); or, where the request
-/// takes no reading of a point it meets (strict mode), the object `{"open-point": <parameter>}`
-/// in place of an answer only one reading gives, whatever `work` answered.
+/// The answer of a request that is no run, `work` in reading mode `mode` over `definition` and a
+/// request holding `literals` (`open_point::read_request`): `work`'s object with, in default
+/// mode, the readings it took as `readings` (a k-rust extension, absent when none), those
+/// `definition`'s load rests on included; or, where the request takes no reading of a point it
+/// meets (strict mode), the object `{"open-point": <parameter>}` in place of an answer only one
+/// reading gives, whatever `work` answered.
 fn read_request_answer(
     mode: k_rust::k_rust_backend::open_point::ReadingMode,
+    definition: &k_rust::k_rust_backend::definition::BackendDefinition,
     literals: &[std::sync::Arc<str>],
     work: impl FnOnce() -> Result<RpcValue, RpcFault>,
 ) -> Result<RpcValue, RpcFault> {
-    match k_rust_backend::open_point::read_request(mode, literals, work) {
+    match k_rust_backend::open_point::read_request(mode, definition, literals, work) {
         k_rust_backend::open_point::RequestAnswer::Open(point) => Ok(RpcValue::object([(
             "open-point",
             RpcValue::from(Value::String(point.parameter.to_owned())),
@@ -1353,7 +1355,7 @@ impl RpcService {
                     &[&associated_antecedent, &associated_consequent],
                     &literal_sort_variables,
                 );
-                read_request_answer(mode, &literals, || {
+                read_request_answer(mode, definition, &literals, || {
                     implies_admitted(
                         &antecedent,
                         &consequent,
@@ -2560,8 +2562,9 @@ fn readings_value(readings: &[k_rust_backend::open_point::ParameterReading]) -> 
 /// `state`, an `execute` state object, with the answer of a state whose successors a step left
 /// undecided (`undecided`), as an `aborted` leaf of `execute` gives it (k-rust extensions):
 /// `reason` `aborted`; at an open point, its parameter (`open-point`) and, when `with_rule`, the
-/// rule whose attempt met it (`rule-id`); and the readings its path took (`readings`), absent
-/// when none. A next state's `rule-id` names the rule that produced it, so a remainder among
+/// rule whose attempt met it (`rule-id`); at an unstated symbol fact, no parameter but, when
+/// `with_rule`, the rule whose match needs the fact; and the readings its path took
+/// (`readings`), absent when none. A next state's `rule-id` names the rule that produced it, so a remainder among
 /// next states, which no rule produced, is given no rule.
 fn with_undecided_answer(
     mut state: RpcValue,
@@ -2574,13 +2577,22 @@ fn with_undecided_answer(
     };
     object.insert("reason".into(), Value::String("aborted".into()).into());
     let (point, rule) = match undecided {
-        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point }) => {
+        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+        | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint { rule_id, point }) => {
             (Some(point.parameter), Some(rule_id))
         }
         UndecidedStep::Simplification(SimplificationError::OpenPoint { point, .. }) => {
             (Some(point.parameter), None)
         }
-        UndecidedStep::Indeterminate(_) | UndecidedStep::Simplification(_) => (None, None),
+        // A fact of a symbol no sentence states (the injectivity of a non-free head a rule
+        // matched by one instance, kk:t493): no parameter, but the rule whose match needs it.
+        UndecidedStep::Indeterminate(IndeterminateReason::UnstatedFact { rule_id, .. })
+        | UndecidedStep::Incomplete(IndeterminateReason::UnstatedFact { rule_id, .. }) => {
+            (None, Some(rule_id))
+        }
+        UndecidedStep::Indeterminate(_)
+        | UndecidedStep::Incomplete(_)
+        | UndecidedStep::Simplification(_) => (None, None),
     };
     if let Some(parameter) = point {
         object.insert(
@@ -7102,6 +7114,146 @@ endmodule
         );
         assert!(result.get("readings").is_none(), "{response:#}");
         assert!(result.get("open-alternatives").is_none(), "{response:#}");
+    }
+
+    /// kk:t493 + a8 option 3: from `h(c())` through `h(X) => b(X)` with `h` a declared function,
+    /// a non-free head, the match `X = c()` is one instance, so its step is a step, but other
+    /// arguments with `h`'s value at `c()` may match too: the step's successor set is not shown
+    /// complete, for want of `h`'s injectivity, which no sentence states. `execute`, which stops
+    /// at branches, takes the step and goes on to `b(c())`; the open alternative is no next state
+    /// and does not make `h(c())` a branch point: the answer lists it under `open-alternatives`,
+    /// standing at `h(c())`, `aborted`, naming the rule (`rule-id`) and no `open-point`, since
+    /// the missing fact is no registry parameter. Contrast: with `h` a constructor the match is
+    /// the only one, and nothing is listed.
+    #[test]
+    fn execute_takes_an_instance_step_and_lists_its_open_alternative() {
+        let service = |role: &str| {
+            let text = format!(
+                r#"[]
+                module TEST
+                  sort SortS{{}} []
+                  symbol h{{}}(SortS{{}}) : SortS{{}} [{role}]
+                  symbol b{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+                  symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+                  axiom{{}} \rewrites{{SortS{{}}}}(\and{{SortS{{}}}}(h{{}}(X:SortS{{}}), \top{{SortS{{}}}}()), \and{{SortS{{}}}}(b{{}}(X:SortS{{}}), \top{{SortS{{}}}}())) [UNIQUE'Unds'ID{{}}("instance-step")]
+                endmodule []"#
+            );
+            RpcService::new(BackendSession::new(
+                parse_definition(&text).unwrap(),
+                "TEST",
+            ))
+        };
+        let state = encode_kore(&parse_pattern("h{}(c{}())").unwrap()).unwrap();
+        let initial = parse_pattern("h{}(c{}())").unwrap();
+        let successor = parse_pattern("b{}(c{}())").unwrap();
+
+        let mut function = service(r"function{}(), functional{}(), no-evaluators{}()");
+        let response = request(&mut function, 1, "execute", json!({ "state": state }));
+        let result = &response["result"];
+        assert_eq!(result["reason"], "stuck", "{response:#}");
+        assert_eq!(result["depth"], 1, "{response:#}");
+        assert_eq!(
+            answered_pattern(&result["state"]["term"]),
+            successor,
+            "{response:#}"
+        );
+        assert!(result.get("next-states").is_none(), "{response:#}");
+        let open = result["open-alternatives"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{response:#}"));
+        let [open] = open.as_slice() else {
+            panic!("one open alternative: {response:#}");
+        };
+        assert_eq!(answered_pattern(&open["term"]), initial, "{response:#}");
+        assert_eq!(open["reason"], "aborted", "{response:#}");
+        assert_eq!(open["rule-id"], "instance-step", "{response:#}");
+        assert!(open.get("open-point").is_none(), "{response:#}");
+
+        let mut constructor = service(r"constructor{}(), functional{}(), injective{}()");
+        let response = request(&mut constructor, 2, "execute", json!({ "state": state }));
+        let result = &response["result"];
+        assert_eq!(result["reason"], "stuck", "{response:#}");
+        assert_eq!(result["depth"], 1, "{response:#}");
+        assert_eq!(
+            answered_pattern(&result["state"]["term"]),
+            successor,
+            "{response:#}"
+        );
+        assert!(result.get("open-alternatives").is_none(), "{response:#}");
+    }
+
+    /// A set-variable candidate whose `requires` may fail: from `w(c(), N)` through
+    /// `w(@X, N) => b(@X) requires 0 < N`, the diagonal candidate covers the instances with
+    /// `0 < N`, and the step's remainder holds those with `N <= 0`, which no candidate covers.
+    /// That remainder is the one slot the open point takes, as undecided instances
+    /// (`UndecidedStep::Indeterminate`), not as withheld completeness: the step branches over
+    /// it. The remainder is a next state of the `branching` answer, carrying `reason`
+    /// `aborted`, `open-point` and `readings` but no `rule-id`, and nothing is listed under
+    /// `open-alternatives`.
+    #[test]
+    fn execute_branches_at_a_set_variable_candidate_whose_requires_may_fail() {
+        let mut service = RpcService::new(BackendSession::new(
+            parse_definition(
+                r#"[]
+                module TEST
+                  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                  sort SortS{} []
+                  symbol w{}(SortS{}, SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                  symbol b{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                  symbol c{}() : SortS{} [constructor{}(), functional{}()]
+                  symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), smt-hook{}("<")]
+                  axiom{} \rewrites{SortS{}}(
+                    \and{SortS{}}(
+                      w{}(@X:SortS{}, N:SortInt{}),
+                      \equals{SortBool{}, SortS{}}(
+                        lt{}(\dv{SortInt{}}("0"), N:SortInt{}),
+                        \dv{SortBool{}}("true")
+                      )
+                    ),
+                    \and{SortS{}}(b{}(@X:SortS{}), \top{SortS{}}())
+                  ) [UNIQUE'Unds'ID{}("guarded")]
+                endmodule []"#,
+            )
+            .unwrap(),
+            "TEST",
+        ));
+        let state = encode_kore(&parse_pattern("w{}(c{}(), N:SortInt{})").unwrap()).unwrap();
+        let response = request(
+            &mut service,
+            1,
+            "execute",
+            json!({ "state": state, "max-depth": 1 }),
+        );
+        let result = &response["result"];
+        assert_eq!(result["reason"], "branching", "{response:#}");
+        assert_eq!(result["depth"], 0, "{response:#}");
+        assert!(result.get("open-alternatives").is_none(), "{response:#}");
+        let next_states = result["next-states"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{response:#}"));
+        let [candidate, remainder] = next_states.as_slice() else {
+            panic!("the candidate and the remainder: {response:#}");
+        };
+        assert_eq!(candidate["rule-id"], "guarded", "{response:#}");
+        assert_eq!(
+            answered_pattern(&candidate["term"]),
+            parse_pattern("b{}(c{}())").unwrap(),
+            "{response:#}"
+        );
+        assert!(remainder.get("rule-id").is_none(), "{response:#}");
+        assert!(remainder.get("predicate").is_some(), "{response:#}");
+        assert_eq!(remainder["reason"], "aborted", "{response:#}");
+        assert_eq!(
+            remainder["open-point"], "rewrite-free-set-variable",
+            "{response:#}"
+        );
+        assert_eq!(
+            remainder["readings"],
+            json!([{ "parameter": "rewrite-free-set-variable", "reading": "model-condition" }]),
+            "{response:#}"
+        );
     }
 
     #[test]

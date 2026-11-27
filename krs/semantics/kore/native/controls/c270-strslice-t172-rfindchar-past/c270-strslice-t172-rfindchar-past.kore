@@ -1,0 +1,18 @@
+[]
+module C270-STRSLICE-T172-RFINDCHAR-PAST
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // rfch is STRING.rfindChar, by its hook: function, not total, as K's text declares it (domains.md:1780)
+  hooked-symbol Lblrfch{}(SortT{}, SortT{}, SortN{}) : SortN{} [function{}(), hook{}("STRING.rfindChar")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of the last character of "b" in "ab" from the index 3, past the length
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrfch{}(\dv{SortT{}}("ab"), \dv{SortT{}}("b"), \dv{SortN{}}("3")))) []
+endmodule []

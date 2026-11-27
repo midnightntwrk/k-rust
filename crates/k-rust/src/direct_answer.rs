@@ -709,10 +709,12 @@ fn class_and_row(class: &str, row: Option<&str>) -> String {
     }
 }
 
-/// The full id of a reading of an open parameter, `kk:<entry>#<reading>`: the parameter's
-/// catalogue entry (`open_point::Parameter::entry`) and the name of one of that entry's
-/// `[[reading]]` tables, the spelling `kcore/open-points.toml` writes a reading in (:131,
-/// `kk:t260-cell-collection-subsort#one-cell-collection`).
+/// The full id of a reading of an open parameter, `kk:<entry>#<reading>`, or
+/// `kk:<entry>/<point>#<reading>` for a parameter that decides one point of an entry of several
+/// (`open_point::Parameter::reading_id`, `open_point::Parameter::point`): the parameter's
+/// catalogue entry (`open_point::Parameter::entry`), its point where it has one, and the name of
+/// one of that entry's `[[reading]]` tables, the spelling `kcore/open-points.toml` writes a
+/// reading in (:131, `kk:t260-cell-collection-subsort#one-cell-collection`).
 ///
 /// # Errors
 /// [`DirectFailure`] for a parameter the registry does not name: a defect of krust.
@@ -722,7 +724,7 @@ pub fn reading_id(parameter: &str, reading: &str) -> Result<String, DirectFailur
             "a reading of {parameter}, which krust's registry does not name"
         ))
     })?;
-    Ok(format!("{}#{reading}", named.entry))
+    Ok(named.reading_id(reading))
 }
 
 /// Every reading the search recorded, each once, as full ids ([`reading_id`]), sorted: the
@@ -1004,4 +1006,34 @@ pub fn direct_record(
         answer: search_answer(&response, mode, end_is_term)?,
         readings: reading_ids(&response)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use k_rust_backend::open_point::{Choice, Parameter};
+
+    /// A reading of a registry parameter of an entry of one point is `kk:<entry>#<reading>`; a
+    /// reading of a parameter with a point is `kk:<entry>/<point>#<reading>`, spelled by the
+    /// same helper [`reading_id`] calls. No registry row carries a point yet, so the pointed
+    /// parameter is built here. A name the registry does not hold has no id.
+    #[test]
+    fn a_reading_id_spells_the_point_of_a_pointed_parameter() {
+        assert_eq!(
+            reading_id("cell-below-its-collection", "one-cell-collection").expect("named"),
+            "kk:t260-cell-collection-subsort#one-cell-collection"
+        );
+        let pointed = Parameter {
+            name: "neg-at-special-operand",
+            entry: "kk:t900-two-points",
+            point: Some("neg-special"),
+            readings: &["neg-flips", "rest"],
+            choice: Choice::Undecided,
+        };
+        assert_eq!(
+            pointed.reading_id("neg-flips"),
+            "kk:t900-two-points/neg-special#neg-flips"
+        );
+        assert!(reading_id("no-such-parameter", "rest").is_err());
+    }
 }

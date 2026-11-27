@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c184-endinorder-nested-fixed-point.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is c183-endinorder-fixed-point's, its module renamed, with one more constructor s at (C) :
+#   SortKItem{} and the one-value axiom of every s-term: sorts N (hook{}("INT.Int")), C (hook{}("SET.Set"),
+#   element el) and M (hook{}("MAP.Map"), element bind); cat, el, nil hooked SET.concat, SET.element,
+#   SET.unit and merge, bind, empty hooked MAP.concat, MAP.element, MAP.unit; the one-value axioms of every
+#   el- and bind-term, go, every r-term, a, b, every k-term and every s-term (none for cat or merge); the
+#   apart axioms of go and every r-term and of a and b; k's one-way axiom; and the one rewrite axiom go =>
+#   r(cat(el(b), el(a)), merge(bind(k(9), a), bind(k(10), b))). No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The start: r(cat(el(a), el(b)), merge(bind(k(\dv{N}("10")), s(cat(el(a), el(b)))), bind(k(\dv{N}("9")), a))),
+#   a map one of whose values holds a set. Its values: a and b apart, k(9) and k(10) apart by the literals
+#   and k's one-way axiom; el- and bind-terms one element by their written sentences; each cat-term the set
+#   {a, b} by its hook at operands with no item in common (kk:t35-set-concat-overlap [ruling],
+#   kk:t405-hook-attribute [ruling] (A)); s of that set one element by s's one-value axiom; the merge-term
+#   the map {k(10) |-> s({a, b}), k(9) |-> a} by its hook at operands with no key in common
+#   (kk:t36-map-concat [ruling]); the start one element, r of that set and that map, by r's one-value axiom
+#   (kk:t10-fn-innermost, kk:t07-undefined-initial-term: one element is where the search starts).
+#   The step. The one rewrite axiom's left side is go, and no r-term is go's element (the apart axiom), so
+#   no rule applies and the start is final (kk:t02-step-successors [ruling.kore] (2),
+#   kk:t06-final-configuration). No unsettled entry bears: the end is the same in every model.
+#   The end: the finals pattern of that one final, written in ../SCHEMA.md 2.3's normal form of a
+#   library collection (a convention, not a ruling), which the start already is, at both depths: in each
+#   cat-term el(a) comes before el(b) (the names Lbla, Lblb), and in the merge-term the binding of k(10)
+#   comes before the binding of k(9) (one symbol Lblbind, then the keys: one symbol Lblk, then the \dv
+#   texts "10" before "9"), the order deciding at the keys before it reads the values.
+#   What it checks (k-rust-a8). kore.k's end writer (endInOrder, section 13) writes each final by canonP,
+#   which writes every child of an application first (canonPs), so it writes the inner set, a child of s
+#   inside a value of the map, before it writes the map. Here it meets a final already in that form at
+#   both depths, and the end is that final as written: an instance of the writer's idempotence where it
+#   recurses into a collection's element, on which, with c183, the equivalence of the mutation
+#   ends-compared-before-order rests (MUTATIONS.toml).
+
+[inputs]
+DEF = { "$file" = "c184-endinorder-nested-fixed-point.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C184-ENDINORDER-NESTED-FIXED-POINT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblmerge\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbls\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c53-h3-lhs-int-one-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int"), a symbol c at (N, N) and a constant d, the
+#   one-value axioms of d and of every c-term, the apart axiom \not(\and(c(X0, X1), d)), c's one-way
+#   axiom, and one rewrite axiom r, c(\dv{N}("7"), \dv{N}("+07")) => d. The start is
+#   c(\dv{N}("07"), \dv{N}("7")). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals. N is the integers (t405 [ruling] (D)). "7", "07" and "+07" are literals of Int that
+#   write the one integer 7: an optional sign and decimal digits, leading zeros and a + changing nothing
+#   (t405 reason (11)). By [ruling.kore] (3) each is one element, and two literals of one integer are one
+#   element: \dv{N}("7"), \dv{N}("07") and \dv{N}("+07") denote the same element.
+#   The start. c at two elements is one element (its one-value axiom), so the start denotes one element,
+#   c of 7 and 7.
+#   The step. r's left side c(\dv{N}("7"), \dv{N}("+07")) denotes c of 7 and 7, the start's element, so r
+#   applies there (kk:t02-step-successors [ruling.kore] (1) and (2)): a left side that holds a \dv holds
+#   the element its literal writes, whatever its spelling. The result d denotes one element by its
+#   one-value axiom (t02 (3)), so the start steps to d and to no other. No c-term is d's element by the
+#   apart axiom, so r does not apply at d, and d is final (kk:t06-final-configuration).
+#   The end: the finals pattern d. No unsettled entry bears: the end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c53-h3-lhs-int-one-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C53-H3-LHS-INT-ONE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

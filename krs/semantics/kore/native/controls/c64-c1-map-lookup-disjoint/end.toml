@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c64-c1-map-lookup-disjoint (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C64-C1-MAP-LOOKUP-DISJOINT"
+argument = '''
+A lookup through a concatenation of two disjoint maps, kk:t37-map-lookup-missing's own point
+(1 |-> 2) (3 |-> 4) [3] = 4.
+The text: c60-c1-map-lookup-present's, with the rewrite axiom
+go => c(lookup(concat(elem(1, 2), elem(3, 4)), 3)).
+The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c60; \dv{KItem}("1") to
+("4") are the integers 1 to 4, one element each, pairwise apart (kk:t405-hook-attribute [ruling.kore]
+(3)).
+The value. elem(1, 2) and elem(3, 4) are the maps of the pairs 1 |-> 2 and 3 |-> 4
+(kk:t34-collection-values). Their keys 1 and 3 are apart, so they have no key in common, and concat
+gives the map of both pairs (kk:t36-map-concat, point (1 |-> 2) (3 |-> 4); [ruling.kore] (3)). 3 is a
+key of it, paired with 4 (one value per key, domains.md:223-225), so lookup gives 4, one element
+(kk:t37-map-lookup-missing).
+The step. As in c60: go steps to c(4) alone, which is final.
+The end: the finals pattern c(\dv{KItem}("4")). It holds no Map. No unsettled entry bears.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortKItem{}}("4"))''']

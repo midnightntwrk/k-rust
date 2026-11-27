@@ -560,9 +560,11 @@ impl<'a> Execution<'a> {
             // application is the unsupported-hook outcome.
             // The request's own out-of-range literals are read by every path: each takes their
             // reading, or, in strict mode, every initial state stops, taking no reading of them
-            // (`crate::literal`).
+            // (`crate::literal`). So are the readings the definition's load rests on
+            // (`BackendDefinition::load_readings`), which a strict run takes none of.
             let mut read = true;
             let (resumed, facts) = crate::path_facts::collect(|| {
+                crate::open_point::note_load_readings(definition.load_readings());
                 read = crate::literal::note_request_literals(&options.request_literals);
                 crate::deferred::resumed_constraints(
                     definition,
@@ -3076,17 +3078,19 @@ impl<'a> Execution<'a> {
     ) -> Phase<Vec<ExecutionState>> {
         record_trivial_candidates(&mut self.discarded, &trivial, &original, self.observation);
         let (branches, mut remainder) = self.read_stop_step(branches, remainder);
-        // An undecided remainder whose pattern is the step's whole subject, beside a candidate,
-        // holds no instance the candidates leave over: it stands for further successors of the
-        // same instances that the step does not name (the open alternative of
+        // A remainder of the kind `UndecidedStep::Incomplete`, beside a candidate, holds no
+        // instance the candidates leave over: it stands for further successors of the same
+        // instances that the step does not name (the open alternative of
         // `step::with_set_variable_alternative`). It is no successor state, so it does not make
         // the state a branch point: stopping at branches, it ends here as its undecided leaf, as
         // it would on the next pass exploring all paths, and the step goes on with its
-        // candidates alone. The leaf precedes every leaf of the path the step goes on with.
+        // candidates alone. The leaf precedes every leaf of the path the step goes on with. An
+        // undecided remainder of another kind holds instances no candidate covers, and the step
+        // branches over it below.
         if self.options.branch_mode == ExecutionBranchMode::StopAtBranch
             && !branches.is_empty()
             && remainder.as_ref().is_some_and(|candidate| {
-                candidate.indeterminate.is_some() && candidate.pattern == original
+                matches!(candidate.indeterminate, Some(UndecidedStep::Incomplete(_)))
             })
         {
             let open = remainder.take().expect("the open alternative is present");
@@ -6109,8 +6113,9 @@ mod tests {
             r#"[]
             module MAIN
                 sort SortS{{}} [hasDomainValues{{}}()]
-                symbol wrap{{}}(SortS{{}}) : SortS{{}}
-                    [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
+                sort SortC{{}} []
+                symbol wrap{{}}(SortS{{}}) : SortC{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}()]
                 {axioms}
@@ -6597,8 +6602,8 @@ mod tests {
     fn a_rules_steps_share_one_identity() {
         use crate::path_facts::ObservingRule;
         let definition = definition(
-            r#"axiom{} \rewrites{SortS{}}(
-                \and{SortS{}}(wrap{}(X:SortS{}), \top{SortS{}}()),
+            r#"axiom{} \rewrites{SortC{}}(
+                \and{SortC{}}(wrap{}(X:SortS{}), \top{SortC{}}()),
                 wrap{}(X:SortS{})
             ) [label{}("loop")]"#,
         );
@@ -7000,8 +7005,8 @@ mod tests {
     fn diamond_chain_axioms(diamonds: usize) -> String {
         let rule = |label: String, from: String, to: String| {
             format!(
-                r#"axiom{{}} \rewrites{{SortS{{}}}}(
-                    \and{{SortS{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortS{{}}}}()),
+                r#"axiom{{}} \rewrites{{SortC{{}}}}(
+                    \and{{SortC{{}}}}(wrap{{}}(\dv{{SortS{{}}}}("{from}")), \top{{SortC{{}}}}()),
                     wrap{{}}(\dv{{SortS{{}}}}("{to}"))
                 ) [label{{}}("{label}")]
                 "#

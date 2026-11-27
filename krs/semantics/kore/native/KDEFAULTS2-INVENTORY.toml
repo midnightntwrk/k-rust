@@ -1,0 +1,621 @@
+# KDEFAULTS slice 2: a read-only inventory of the registry's decided rows against the native kore.k.
+#
+# Standing decision: kore.k decides, with one answer per point, from the registry
+# (kcore/open-points.toml). For each [[parameter]] row with status "decided", this table records
+# whether kore.k (native/kore.k) computes the row's default. Taken at main 76b8804241, branch kdefaults2.
+#
+# Scope. open-points.toml holds 34 rows, 27 decided. Slice 1's t464 and t493 are not registry rows at
+# this commit (neither id occurs in open-points.toml), so all 27 decided rows are here. No registry
+# row carries a point key, and none of the 27 entries writes [[default]]: each has one [default].
+#
+# Verdict criterion. The verdict is what kore.k answers in the strict run ($READINGS = readings{}()),
+# since kore.k never holds which reading is a default (kore.k:4729-4730, README.md (d)) and the
+# standing decision asks kore.k itself to answer. Where a $READINGS hypothesis would give the
+# default's end, that is recorded in `readings_route`, not in the verdict.
+#   computes-default | computes-other(<reading>) | answers-open | not-a-kore.k-point | cannot-tell
+# `answer_kind` splits answers-open:
+#   point-ticket      a rule at the point answers a construct ticket (the point is reached);
+#   point-open        a rule at the point answers open(..)/openAt(..) (named silence);
+#   fork-open         the run forks over the readings and endsOf answers open where ends differ;
+#   gate-ticket-hook  the hooked symbol is in no table kore.k reads (H1 3669-3693, H2 3873-3883,
+#                     H3 4003-4004, C1 4105-4112), so the gate answers KK-WAVE0-S2-HOOK
+#                     (rhsAppGate 3585, addGate 3591, symGate/declGate 3596-3600) before any step:
+#                     the point is never reached;
+#   gate-ticket-dv    a \dv of a sort that is not INT.Int/BOOL.Bool-hooked (domainSort 3405-3406
+#                     requires a sort with no parameters) answers KK-WAVE0-S2-DV at the gate
+#                     (rhsGate 3578, dvRead/dvGate 3803-3810);
+#   gate-ticket-param an application with sort parameters answers KK-WAVE0-S2-PARAM at the gate
+#                     (lhsGate 3563, rhsGate 3577).
+# Gate tickets met together combine to the lesser by <String (andGate 3531-3535), so where a \dv of an
+# unread sort stands beside an unread hook the printed ticket is KK-WAVE0-S2-DV.
+#
+# `readings_row`: native/READINGS.toml has a [[hypothesis]] whose id is kk:<entry>#<default reading>
+# (for a policy row, each pick). Only kk:t03-applied-rule-blocks's two readings have rows.
+# `taken_mutants`: MUTATIONS.toml mutants whose misunderstanding takes one reading of the entry as the
+# ruling, with the reading; ids as written (t410's and t424's are not suffixed -taken).
+# `alternatives_without_mutant`: the non-default readings (for a policy, the readings no pick takes
+# at an instance) no such mutant takes.
+#
+# `entry_default_agrees`: the entry's [default] names the same parameter and the same reading (or
+# policy and picks) as the registry row; the reason texts were not compared word for word (t202's and
+# t208's are worded differently and say the same).
+#
+# Scope of the gate kinds: they hold for the start and for the rule sides at the start's sort, which
+# the gate reads. In an equation's premise or right side a hooked symbol or a \dv answers KK-EQ-S1
+# instead (kore.k:2187-2193, 3334-3335).
+#
+# Method. kore.k, the entry files and the docs were read with the Read tool. kore.k was searched by
+# fixed string for entry ids and parameter names, and for three rule names (fnSym, ctorSym, numNeed)
+# to locate their rules. Fixed-string grep/cut pipelines were also run over entry.toml files (to find
+# the [default] header lines and list the [[reading]] names) and over native/README.md, FLOW.toml,
+# HOOK-PLAN.md and TICKETS.toml (to find the t439/t440 lines); none touched KORE or K text. Registry,
+# READINGS and MUTATIONS rows were listed with Python over the TOML. Bases taken from a comment whose
+# rule was not read are marked "(comment, rule not read)". No run was made (no kink-flow, no krun).
+
+[[row]]
+entry = "kk:t03-applied-rule-blocks"
+parameter = "rule-blocks-with-undefined-result"
+point = ""
+default = "applied-blocks"
+entry_default = "texts/t03-applied-rule-blocks/entry.toml:153"
+entry_default_agrees = true
+korek_rules = [
+  "2148-2150 stepAt at stepEmpty with no pBlocks reading: fork(pBlocks, true, false)",
+  "2151-2152 pBlocks true (applied-blocks): T dropped, no successor, not final",
+  "2153-2155 pBlocks false (undefined-rhs-does-not-block): rules of I dropped, next number tried",
+  "4746-4759 hypotheses read: kk:t03#applied-blocks fixes pBlocks |-> true",
+  "3109-3124 endsOf: open only where the readings' ends differ (comment, rule not read)",
+]
+verdict = "answers-open"
+answer_kind = "fork-open"
+readings_route = "computes-default: under $READINGS kk:t03-applied-rule-blocks#applied-blocks, 2151-2152 compute applied-blocks (controls c75, c77)"
+reason = "In the strict run Sg holds no pBlocks reading, so 2148-2150 fork and endsOf answers open(kk:t03-applied-rule-blocks) where the two ends differ (control c75's strict block). The default's end is computed only when a document names the hypothesis."
+readings_row = true
+alternatives = ["undefined-rhs-does-not-block"]
+taken_mutants = ["t03-applied-blocks-taken (applied-blocks, the default)", "dd-assume-t03-swapped (both, swapped under hypotheses)"]
+alternatives_without_mutant = ["undefined-rhs-does-not-block"]
+notes = "t03-applied-blocks-taken kills taking the default in the strict run: it encodes the opposite of the standing decision and would have to be restated or retired if kore.k took the default itself."
+
+[[row]]
+entry = "kk:t207-hook-result-sort"
+parameter = "hook-at-declared-sort"
+point = ""
+default = "hook-carries"
+entry_default = "texts/t207-hook-result-sort/entry.toml:136"
+entry_default_agrees = true
+korek_rules = [
+  "3348-3354 comment: a hook at other sorts is t207's point and keeps ticketHook (ticketAddSig for INT.add)",
+  "3407-3412 h1Sym/sigPasses: an H1/H2/H3 hook only at the table's sorts",
+  "3585-3600 rhsAppGate/addGate/symGate: a hook at a failing signature answers KK-WAVE0-S2-HOOK (KK-WAVE0-S2-ADD-SIG for INT.add)",
+  "4124-4143 c1Sym/elemDeclPasses: a collection sort passes only with its element at SortKItem, so a cell collection's SET.concat/MAP.concat fails (comment 4055-4058, 4337-4338)",
+  "947-952 erratumOf (t35 form) requires instanceSort == noSort, so a cell collection's idem axiom is kept in the theory as written",
+]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none: no t207 hypothesis is read (KK-READINGS-UNREAD)"
+reason = "Neither a cell collection's concatenation nor a hook at an undeclared signature is read: the gate answers KK-WAVE0-S2-HOOK (or -ADD-SIG) before a step, where hook-carries would give the library operation (no value at overlapping cell Sets)."
+readings_row = false
+alternatives = ["dedup", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["dedup", "rest"]
+notes = "Latent divergence: t207 [ruling.kore] (3) holds the cell-collection idempotency axiom out of the theory under hook-carries (and rest); kore.k keeps it (erratumOf 947-952 excludes only the non-cell form), which is dedup's added-back sentence. Not observable today because the gate refuses the cell concatenation first. c1-set-concat-idempotent is t35's (library Set), not t207's."
+
+[[row]]
+entry = "kk:t396-ctor-attribute-alone"
+parameter = "constructor-attribute-meaning"
+point = ""
+default = "constructors-for-sort"
+entry_default = "texts/t396-ctor-attribute-alone/entry.toml:242"
+entry_default_agrees = true
+korek_rules = [
+  "1209-1213 comment: an apart or one-way fact from constructor{}() alone is t396's open point",
+  "1771-1773 apartWhy: both symbols constructor{}(), no written apart fact: why(openAt(SetItem(\"kk:t396-ctor-attribute-alone\")))",
+  "1781-1782 oneWayWhy: constructor{}(), no written injectivity: the same openAt",
+  "2277-2278 partialAnswer = unsupported(\"KK-EQ-OPEN-SET-PARTIAL\"); that openAt(..) reaches it (outAnswer) is from 1213 and 2266-2276 (comment, rule not read)",
+]
+verdict = "answers-open"
+answer_kind = "point-open"
+readings_route = "none: no t396 hypothesis is read"
+reason = "Where a step needs no-confusion or injectivity of constructor-attribute symbols and no sentence writes it, kore.k answers openAt(t396) (printed KK-EQ-OPEN-SET-PARTIAL); constructors-for-sort would state both facts (and no junk) and the step would run."
+readings_row = false
+alternatives = ["stated-laws-only", "no-confusion"]
+taken_mutants = []
+alternatives_without_mutant = ["stated-laws-only", "no-confusion"]
+notes = "No rule read here states no-junk (the sort's coverage); an uncovered application is t13's point (2203, 2266-2276)."
+
+[[row]]
+entry = "kk:t397-functional-attribute-alone"
+parameter = "functional-attribute-meaning"
+point = ""
+default = "functional-axiom"
+entry_default = "texts/t397-functional-attribute-alone/entry.toml:139"
+entry_default_agrees = true
+korek_rules = [
+  "1214-1215 comment: a one-value fact from functional{}() alone is t397's open point",
+  "1764 oneValueWhy: a written one-value sentence: noWhy",
+  "1765-1766 oneValueWhy: functional{}() and no written sentence: why(openAt(SetItem(\"kk:t397-functional-attribute-alone\")))",
+  "2277-2278 partialAnswer = unsupported(\"KK-EQ-OPEN-SET-PARTIAL\"); the route from openAt (comment, rule not read)",
+]
+verdict = "answers-open"
+answer_kind = "point-open"
+readings_route = "none: no t397 hypothesis is read"
+reason = "functional-axiom would give the symbol the one-value sentence; kore.k answers openAt(t397) wherever a step needs that fact and only the attribute stands."
+readings_row = false
+alternatives = ["stated-laws-only"]
+taken_mutants = []
+alternatives_without_mutant = ["stated-laws-only"]
+notes = ""
+
+[[row]]
+entry = "kk:t400-ctor-functional"
+parameter = "constructor-term-value-count"
+point = ""
+default = "one-value"
+entry_default = "texts/t400-ctor-functional/entry.toml:125"
+entry_default_agrees = true
+korek_rules = [
+  "1764 oneValueWhy: noWhy only where a one-value sentence is written (F in Fu)",
+  "1765-1769 oneValueWhy: otherwise openAt(t397) where functional{}() stands, else unsupported(KK-WAVE0-L3-UNSTATED)",
+  "903-963 erratumOf: no t400 form, so a written functional axiom is always kept (as one-value has it)",
+]
+verdict = "answers-open"
+answer_kind = "point-open or point-ticket: openAt(t397) where functional{}() stands, else KK-WAVE0-L3-UNSTATED"
+readings_route = "none: no t400 hypothesis is read"
+reason = "t400 [ruling.kore] (3)-(4) give a reader's test over the written text (a symbol sentence, result not SortK, none of function, sortInjection, anywhere, macro, alias) and state one-value's sentence at every symbol it selects, written or not. kore.k implements no such test: at a selected symbol without a written sentence it answers openAt(t397) or KK-WAVE0-L3-UNSTATED, never one value. Where kompile writes the axiom, kore.k reads it as a fact, which coincides with one-value."
+readings_row = false
+alternatives = ["at-least-one"]
+taken_mutants = []
+alternatives_without_mutant = ["at-least-one"]
+notes = "Comment and entry disagree: kore.k:1216-1218 says that with neither constructor nor functional nothing states the one-value fact under every reading of t396 and t397; under t400#one-value it is stated at every symbol (3)'s test selects, a plain attribute-less symbol among them (the KPLAIN controls c84-c86 write the fact explicitly, so they do not exercise this)."
+
+[[row]]
+entry = "kk:t410-two-priority-attributes"
+parameter = "rule-with-two-priorities"
+point = ""
+default = "priority-smaller"
+entry_default = "texts/t410-two-priority-attributes/entry.toml:82"
+entry_default_agrees = true
+korek_rules = [
+  "1363, 1328, 1341 numOfMarks/priorityEsc/addNum: two digit-only priorities give nums(N, K, span(Lo, Hi))",
+  "1467 ofForm(twoNumbers): size(N) >= 2",
+  "1471-1483 overlaps/meets/formMeets/orderVaries/numbersFixed",
+  "1624-1626 prepareAt: orderVaries(Rs, twoNumbers) answers open(SetItem(\"kk:t410-two-priority-attributes\"))",
+  "1585-1588 ruleList: elsewhere the rule runs at leastOf(spanOf(M)) = Lo, the least stated number",
+]
+verdict = "answers-open"
+answer_kind = "point-open"
+readings_route = "none: no t410 hypothesis is read (README.md (d), 'Not in slice 1')"
+reason = "Where another rule of the sort has a number in [Lo, Hi], the end is open(t410); priority-smaller would run the rule at Lo. Elsewhere ruleList uses Lo, which is the default's number, but every candidate gives the same order there, so the default is not observable."
+readings_row = false
+alternatives = ["priority-larger"]
+taken_mutants = ["priority-smaller-wins (priority-smaller, the default)", "priority-larger-wins (priority-larger)"]
+alternatives_without_mutant = []
+notes = "priority-smaller-wins kills taking the default: it encodes the opposite of the standing decision."
+
+[[row]]
+entry = "kk:t424-rewrite-owise-beside-another-priority"
+parameter = "rule-owise-beside-priority"
+point = ""
+default = "policy least-candidate, picks priority-attribute (N < 200), priority-owise (N > 200)"
+policy = "least-candidate"
+picks = ["priority-attribute", "priority-owise"]
+entry_default = "texts/t424-rewrite-owise-beside-another-priority/entry.toml:107"
+entry_default_agrees = true
+korek_rules = [
+  "1366-1367 numOfMarks: owise{}() beside one number N not 200: withOwise(N, span of N)",
+  "1440, 1451 candsOf/spanOf(withOwise): {N, 200}, span joined with 200",
+  "1468 ofForm(owisePair)",
+  "1627-1630 prepareAt: orderVaries(Rs, owisePair) answers open(SetItem(\"kk:t424-rewrite-owise-beside-another-priority\"))",
+  "1585-1588 ruleList: elsewhere leastOf(spanOf(withOwise)) = min(N, 200)",
+  "1370-1371 owise beside two or more numbers: 200 added to the candidates, t410's form",
+]
+verdict = "answers-open"
+answer_kind = "point-open"
+readings_route = "none: no t424 hypothesis is read"
+reason = "Where another rule's number lies between N and 200, the end is open(t424); the policy would run the rule at min(N, 200). Elsewhere ruleList uses min(N, 200), the policy's pick, but unobservably (every candidate gives one order)."
+readings_row = false
+alternatives = ["priority-owise at N < 200", "priority-attribute at N > 200"]
+taken_mutants = ["owise-pair-has-attribute-number (priority-attribute)", "owise-pair-has-200 (priority-owise)"]
+alternatives_without_mutant = []
+notes = "Comment 1290-1292 ('Sp is the span of Ns') is right of the stored span; spanOf (1451) adds 200, so the number used is min(N, 200), not N. Each mutant takes one pick at every N, so each is the policy at half the instances."
+
+[[row]]
+entry = "kk:t425-eq-owise-beside-another-priority"
+parameter = "equation-owise-beside-priority"
+point = ""
+default = "policy least-candidate, picks priority-attribute (N < 200), priority-owise (N > 200)"
+policy = "least-candidate"
+picks = ["priority-attribute", "priority-owise"]
+entry_default = "texts/t425-eq-owise-beside-another-priority/entry.toml:81"
+entry_default_agrees = true
+korek_rules = [
+  "2442-2445, 2455-2463 anyEqOpen/numOpen/numEntryOf/numParam: an equation stating two numbers (owise's 200 among them) has an open number pNum(I, t425)",
+  "2709-2727 applyEqs/numNeed/numNeedBy: f applied with such an equation and no reading in Sg: evNeeds(pNum, numReadings) (fork); two open equations at once: KK-EQ-S1",
+  "3154-3177 numReadings/candList: the readings are the stated numbers, 200 beside owise{}()",
+  "3109-3124 endsOf: open only where the readings' ends differ (comment, rule not read)",
+  "2452-2454 eqNumber: orDefault leastOf(spanOf) = min(N, 200), not reached at an open number (numNeed forks first)",
+]
+verdict = "answers-open"
+answer_kind = "fork-open"
+readings_route = "none: no t425 hypothesis is read (README.md (d): 't425's pick at numNeed', slice 2)"
+reason = "Every application of f with such an equation forks over N and 200, and the end is open(t425) wherever they give different ends; the policy would fix min(N, 200)."
+readings_row = false
+alternatives = ["priority-owise at N < 200", "priority-attribute at N > 200"]
+taken_mutants = ["eq-priority-attribute-taken (priority-attribute)", "eq-priority-owise-taken (priority-owise)"]
+alternatives_without_mutant = []
+notes = ""
+
+[[row]]
+entry = "kk:t427-mint-literal-width"
+parameter = "mint-literal-out-of-range"
+point = ""
+default = "residue"
+entry_default = "texts/t427-mint-literal-width/entry.toml:154"
+entry_default_agrees = true
+korek_rules = [
+  "3405-3406 domainSort: only a parameterless sort hooked INT.Int or BOOL.Bool is a domain (SortMInt{Sort64{}} has a parameter, MINT.MInt is no domain read)",
+  "3578, 3803-3810 rhsGate/dvRead/dvGate: a \\dv of another sort answers KK-WAVE0-S2-DV",
+  "3564, 4031-4034 lhsGate/dvLhsGate: in a left side KK-WAVE0-S2-DV-LHS",
+]
+verdict = "answers-open"
+answer_kind = "gate-ticket-dv"
+readings_route = "none"
+reason = "No MInt literal is read: the gate answers KK-WAVE0-S2-DV, so neither the residue nor any value is computed."
+readings_row = false
+alternatives = ["no-value", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["no-value", "rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t260-cell-collection-subsort"
+parameter = "cell-below-its-collection"
+point = ""
+default = "one-cell-collection"
+entry_default = "texts/t260-cell-collection-subsort/entry.toml:118"
+entry_default_agrees = true
+korek_rules = [
+  "953-962 erratumOf: t446's injection-only no-junk sentence at a cell collection's sort is left out (the premise of the default's reason)",
+  "3563, 3577 lhsGate/rhsGate: inj{XCell, XCellSet}(..), an application with sort parameters, answers KK-WAVE0-S2-PARAM",
+  "4124-4143 c1Sym: a cell collection's hooks fail the C1 test (KK-WAVE0-S2-HOOK)",
+]
+verdict = "answers-open"
+answer_kind = "gate-ticket-param"
+readings_route = "none"
+reason = "No rule reads inj{XCell, XCellSet}(c) as the one-instance collection: every inj in a side or the start answers KK-WAVE0-S2-PARAM at the gate. kore.k does leave out t446's erratum, which the default presupposes."
+readings_row = false
+alternatives = ["apart"]
+taken_mutants = []
+alternatives_without_mutant = ["apart"]
+notes = ""
+
+[[row]]
+entry = "kk:t439-kompiled-start"
+parameter = "start-counter"
+point = ""
+default = "initializer-value"
+entry_default = "texts/t439-kompiled-start/entry.toml:213"
+entry_default_agrees = true
+korek_rules = ["no rule: kore.k cites no t439 and reads no object-level initializer"]
+verdict = "not-a-kore.k-point"
+answer_kind = ""
+readings_route = "none"
+reason = "kore.k starts from $PGM as given (native/README.md:40, 225, 278); $PGM is the case's start.kore (native/README.md:46), so the object start, its generatedCounter included, is whatever that file holds. native/README.md:160 lists t439's start-counter as a hypothesis discharged where an input is written, not in slice 1."
+readings_row = false
+alternatives = ["counter-unstated"]
+taken_mutants = []
+alternatives_without_mutant = ["counter-unstated"]
+notes = "The writer of a kompiled case's start.kore for the native flow is not identified here: a fixed-string search for initGeneratedTopCell found nothing under native/tools or native/adapters. ../README.md:98 describes the other pipeline (kore.pgm, tools/expect.py), not native's start($DEF, $PGM, $MODULE). Whether a native start holds <generatedCounter>(0) was not checked."
+
+[[row]]
+entry = "kk:t202-int-pow-negative"
+parameter = "int-pow-negative"
+point = ""
+default = "policy stated-value-else-none, picks integer-power (|A| = 1), no-value (|A| > 1, A = 0)"
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+entry_default = "texts/t202-int-pow-negative/entry.toml:104"
+entry_default_agrees = true
+korek_rules = [
+  "3863-3864 comment: INT.pow's domain B >= 0; B < 0 is t202's, unsettled",
+  "3884 hookValue(\"INT.pow\") => h2Value(powDom(L), ..)",
+  "3923-3925 powDom: B < 0 answers h2Open(ticketPowNeg()), whatever A",
+  "3952, 3956 h2Value/encodeH: hTicket(T) => evStop(unsupported(T))",
+  "3959-3961 ticketPowNeg() = KK-WAVE0-S2-POW-NEG",
+]
+verdict = "answers-open"
+answer_kind = "point-ticket"
+readings_route = "none: no t202 hypothesis is read"
+reason = "At every B < 0 kore.k answers KK-WAVE0-S2-POW-NEG: at |A| = 1 the policy picks integer-power (1, or -1 at odd B), at |A| > 1 and A = 0 no-value (vals(.List), 3955)."
+readings_row = false
+alternatives = ["rest", "no-value at |A| = 1", "integer-power at |A| > 1 (states nothing there)"]
+taken_mutants = ["h2-pow-negative-guard-dropped (no-value at every B < 0)"]
+alternatives_without_mutant = ["rest"]
+notes = "h2-pow-negative-guard-dropped kills no-value at every B < 0, which the policy picks at |A| > 1 and A = 0: it would have to be narrowed to |A| = 1 (or restated) once kore.k takes the default."
+
+[[row]]
+entry = "kk:t208-int-powmod-negative"
+parameter = "int-powmod-negative"
+point = ""
+default = "policy stated-value-else-none, picks integer-power (|A| = 1), no-value elsewhere, by int-pow-negative's pick"
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+entry_default = "texts/t208-int-powmod-negative/entry.toml:43"
+entry_default_agrees = true
+korek_rules = [
+  "3865-3866 comment: INT.powmod's domain C not 0 and B >= 0; B < 0 at C not 0 is t208's, unsettled",
+  "3885 hookValue(\"INT.powmod\") => h2Value(powmodDom(L), ..)",
+  "3928 powmodDom: C = 0 gives h2None (t203), tested first",
+  "3929 powmodDom: C not 0 and B < 0 answers h2Open(ticketPowmodNeg())",
+  "3960-3962 ticketPowmodNeg() = KK-WAVE0-S2-POWMOD-NEG",
+]
+verdict = "answers-open"
+answer_kind = "point-ticket"
+readings_route = "none"
+reason = "At C not 0 and B < 0 kore.k answers KK-WAVE0-S2-POWMOD-NEG; the policy would give (A ^Int B) %Int C at |A| = 1 and no value elsewhere."
+readings_row = false
+alternatives = ["rest"]
+taken_mutants = []
+alternatives_without_mutant = ["rest"]
+notes = "h2-powmod-euclidean is t203's remainder sign, not t208's point."
+
+[[row]]
+entry = "kk:t175-replace-negative-count"
+parameter = "replace-negative-count"
+point = ""
+default = "no-value"
+entry_default = "texts/t175-replace-negative-count/entry.toml:49"
+entry_default_agrees = true
+korek_rules = ["no row for STRING.replace in hookSig (3669-3693, 3873-3883, 4003-4004) or cSigOf (4105-4112): 3585-3600 answer KK-WAVE0-S2-HOOK; a String \\dv answers KK-WAVE0-S2-DV (3578)"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "STRING.replace is not read; the gate refuses the text before a step, so the negative-count point is never reached."
+readings_row = false
+alternatives = ["some-value", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["some-value", "rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t179-memset-bounds"
+parameter = "memset-bounds"
+point = ""
+default = "no-value"
+entry_default = "texts/t179-memset-bounds/entry.toml:168"
+entry_default_agrees = true
+korek_rules = ["no row for BYTES.memset: 3585-3600 answer KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "BYTES.memset is not read; the point is never reached."
+readings_row = false
+alternatives = ["rest"]
+taken_mutants = []
+alternatives_without_mutant = ["rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t450-memset-value-range"
+parameter = "memset-value-range"
+point = ""
+default = "letter"
+entry_default = "texts/t450-memset-value-range/entry.toml:68"
+entry_default_agrees = true
+korek_rules = ["no row for BYTES.memset: 3585-3600 answer KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "BYTES.memset is not read; the point is never reached."
+readings_row = false
+alternatives = ["description", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["description", "rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t355-rangemap-off-domain"
+parameter = "rangemap-off-domain"
+point = ""
+default = "no-value"
+entry_default = "texts/t355-rangemap-off-domain/entry.toml:178"
+entry_default_agrees = true
+korek_rules = ["no row for any RANGEMAP hook: 3585-3600 answer KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "RangeMap's lookup, find_range and concat are not read; the point is never reached."
+readings_row = false
+alternatives = ["rest"]
+taken_mutants = []
+alternatives_without_mutant = ["rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t356-list-off-range"
+parameter = "list-off-range"
+point = ""
+default = "no-value"
+entry_default = "texts/t356-list-off-range/entry.toml:190"
+entry_default_agrees = true
+korek_rules = ["no row for any LIST hook (C1 reads MAP and SET only, 4105-4112): 3585-3600 answer KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "range, get, set, makeList, updateList and fillList are not read; the point is never reached."
+readings_row = false
+alternatives = ["from-back-update", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["from-back-update", "rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t174-chr-off-range"
+parameter = "chr-ord-off-range"
+point = ""
+default = "no-value"
+entry_default = "texts/t174-chr-off-range/entry.toml:49"
+entry_default_agrees = true
+korek_rules = ["no row for STRING.chr or STRING.ord: 3585-3600 answer KK-WAVE0-S2-HOOK; a String \\dv answers KK-WAVE0-S2-DV (3578)"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "chrChar and ordChar are not read; the point is never reached."
+readings_row = false
+alternatives = ["some-value", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["some-value", "rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t206-collection-order-choice"
+parameter = "collection-order-and-choice"
+point = ""
+default = "empty-no-value"
+entry_default = "texts/t206-collection-order-choice/entry.toml:85"
+entry_default_agrees = true
+korek_rules = ["cSigOf (4105-4112) has MAP.unit/element/concat/lookup and SET.unit/element/concat only; SET.choice and MAP.choice fall to 4112 noCSig and 3591-3600: KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "choice is not read; the empty-collection point is never reached."
+readings_row = false
+alternatives = ["empty-some-value", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["empty-some-value", "rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t451-collection-member-order"
+parameter = "collection-member-order"
+point = ""
+default = "value-order"
+entry_default = "texts/t451-collection-member-order/entry.toml:96"
+entry_default_agrees = true
+korek_rules = ["SET.choice, MAP.choice, Set2List, keys_list and values have no cSigOf row (4105-4112): 3591-3600 answer KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "None of the member-order hooks is read; the point is never reached."
+readings_row = false
+alternatives = ["least-first", "greatest-first", "values-per-key", "values-once", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["least-first", "greatest-first", "values-per-key", "values-once", "rest"]
+notes = "The registry reason calls least-first and greatest-first instances of value-order on integers; whether a -taken mutant is owed for each is the caller's call. kore.k's end order of Set/Map operands (section 13, D1-SORT) is a writing convention, not this point."
+
+[[row]]
+entry = "kk:t441-mint-division-by-zero"
+parameter = "mint-division-by-zero"
+point = ""
+default = "policy stated-value-else-none, picks modulus-dividend (%sMInt, %uMInt), no-value (/sMInt, /uMInt)"
+policy = "stated-value-else-none"
+picks = ["modulus-dividend", "no-value"]
+entry_default = "texts/t441-mint-division-by-zero/entry.toml:123"
+entry_default_agrees = true
+korek_rules = [
+  "3577 rhsGate: an application with sort parameters (MINT's sort-parametric operations) answers KK-WAVE0-S2-PARAM",
+  "3578, 3803-3810: an MInt \\dv answers KK-WAVE0-S2-DV (the lesser ticket, printed where both stand)",
+  "no MINT row in hookSig (3669-3693, 3873-3883)",
+]
+verdict = "answers-open"
+answer_kind = "gate-ticket-param"
+readings_route = "none"
+reason = "No MINT operation or literal is read; the gate refuses the text, so the zero-divisor point is never reached."
+readings_row = false
+alternatives = ["some-value", "rest", "no-value at %sMInt/%uMInt", "modulus-dividend at /sMInt/uMInt (states nothing there)"]
+taken_mutants = []
+alternatives_without_mutant = ["some-value", "rest"]
+notes = "That MINT's operations are declared with sort parameters is taken from the registry's lean (Parse.lean:7314-7322), not from a kompiled text read here."
+
+[[row]]
+entry = "kk:t442-float-nonpositive-format-field"
+parameter = "float-format-nonpositive-field"
+point = ""
+default = "no-value"
+entry_default = "texts/t442-float-nonpositive-format-field/entry.toml:140"
+entry_default_agrees = true
+korek_rules = ["no row for FLOAT.round, FLOAT.int2float, FLOAT.maxValue or FLOAT.minValue: 3585-3600 answer KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "No FLOAT hook is read; the point is never reached."
+readings_row = false
+alternatives = ["productions", "prose-form", "some-value", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["productions", "prose-form", "some-value", "rest"]
+notes = "productions and prose-form are the entry's readings of a zero field (after kk:t90-float-literal-forms) beside the value readings."
+
+[[row]]
+entry = "kk:t444-int2bytes-nolen-unsigned-negative"
+parameter = "int-to-bytes-unsigned-negative"
+point = ""
+default = "length-bound"
+entry_default = "texts/t444-int2bytes-nolen-unsigned-negative/entry.toml:110"
+entry_default_agrees = true
+korek_rules = ["no row for the BYTES Int2Bytes hooks: 3585-3600 answer KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "Int2Bytes without a length is not read; the point is never reached. (Under both readings no value is computed there; the readings differ in a length law only.)"
+readings_row = false
+alternatives = ["rest"]
+taken_mutants = []
+alternatives_without_mutant = ["rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t445-bytes2int-empty"
+parameter = "bytes-to-int-empty"
+point = ""
+default = "zero"
+entry_default = "texts/t445-bytes2int-empty/entry.toml:81"
+entry_default_agrees = true
+korek_rules = ["no row for BYTES.bytes2int or BYTES.empty: 3585-3600 answer KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "Bytes2Int is not read; 0 at .Bytes is never computed."
+readings_row = false
+alternatives = ["rest"]
+taken_mutants = []
+alternatives_without_mutant = ["rest"]
+notes = ""
+
+[[row]]
+entry = "kk:t440-hookless-token-dv"
+parameter = "hookless-token-literal"
+point = ""
+default = "distinct-elements"
+entry_default = "texts/t440-hookless-token-dv/entry.toml:213"
+entry_default_agrees = true
+korek_rules = [
+  "3405-3406, 3803-3810 domainSort/dvRead/dvGate: a \\dv of a sort with no INT.Int/BOOL.Bool hook answers KK-WAVE0-S2-DV",
+  "3578 rhsGate, 3564 lhsGate: the gate, before any item pair is crossed",
+]
+verdict = "answers-open"
+answer_kind = "gate-ticket-dv"
+readings_route = "none"
+reason = "Hookless token literals are not read, so whether two of them are apart (distinct-elements: they are, where their texts differ) is never decided; control c111 is waived at KK-WAVE0-S2-DV (README.md:128, 384, 731; TICKETS.toml KK-GUARD-HOOKLESS-T440, which waits on an owner decision)."
+readings_row = false
+alternatives = ["unconstrained", "distinct-texts", "every-string-one-element"]
+taken_mutants = []
+alternatives_without_mutant = ["unconstrained", "distinct-texts", "every-string-one-element"]
+notes = ""
+
+[[row]]
+entry = "kk:t178-replaceat-end-bound"
+parameter = "replaceat-end-bound"
+point = ""
+default = "description"
+entry_default = "texts/t178-replaceat-end-bound/entry.toml:56"
+entry_default_agrees = true
+korek_rules = ["no row for BYTES.replaceAt: 3585-3600 answer KK-WAVE0-S2-HOOK"]
+verdict = "answers-open"
+answer_kind = "gate-ticket-hook"
+readings_route = "none"
+reason = "BYTES.replaceAt is not read; the end-bound point is never reached."
+readings_row = false
+alternatives = ["letter", "rest"]
+taken_mutants = []
+alternatives_without_mutant = ["letter", "rest"]
+notes = ""

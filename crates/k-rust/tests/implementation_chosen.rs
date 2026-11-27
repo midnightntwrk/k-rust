@@ -435,7 +435,16 @@ fn float_letter_case_and_substitution_values_computed_at_run_time_are_marked() {
         "mixed(0.1f)",
         &[mark("FLOAT.add", "float-destination")],
     );
-    assert_marked(VALUES, "nan(0.0)", &[mark("FLOAT.sign", "nan-sign")]);
+    // `0.0 /Float 0.0` is t143 float-zero-divisor: rest, marked (outside-domain) where the run
+    // computes the NaN, before `signFloat` of that NaN is marked.
+    assert_marked(
+        VALUES,
+        "nan(0.0)",
+        &[
+            mark("FLOAT.div", "outside-domain"),
+            mark("FLOAT.sign", "nan-sign"),
+        ],
+    );
     assert_marked(
         VALUES,
         "b2s(255)",
@@ -744,9 +753,10 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     assert_marked(OUTSIDE_BOTTOM, "st(5, 0, ListItem(1))", &[]);
     // `replaceAtBytes(B, I, S)` is `#False` where `I + lengthBytes(S)` "is not a valid index".
     // Moved: a negative `I` whose end is an index (`rpl(-1)`) is the open point
-    // bytes-negative-start (kk:t447-replaceat-memset-negative-start), undecided, so a run stops
-    // there in both modes, no longer an `outside-domain` `\bottom` (moved again: it was refused
-    // as unsupported while the entry had no registry row); where `I + lengthBytes(S)` is the
+    // bytes-negative-start (kk:t447-replaceat-memset-negative-start), whose default `no-value` a
+    // default-mode run records as a parameter reading, no implementation-chosen mark, no longer
+    // an `outside-domain` `\bottom` (moved again: it was refused as unsupported while the entry
+    // had no registry row, then stopped in both modes while undecided); where `I + lengthBytes(S)` is the
     // length of `B` (`rpl(1)`) it is the open point replaceat-end-bound
     // (kk:t178-replaceat-end-bound), a reading, no longer AM-7's determined value. Neither is
     // marked. Below 0 or above the length the `#False` is stated (`rpl(-3)`, `rpl(2)`).

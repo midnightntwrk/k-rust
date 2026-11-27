@@ -1,0 +1,5 @@
+[]
+module C80-H1-UNHOOKED-SORTINT
+  // SortInt is declared with no hook attribute: its name is K's Int sort's, and says nothing
+  sort SortInt{} []
+endmodule []

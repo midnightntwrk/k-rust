@@ -10,7 +10,8 @@
 //!   under `[stop]`, a stop leaf with successors;
 //! - inconclusive: a `requires` on a partial function with no equation for the end's value, and a
 //!   pattern stating a cell the second slot leaves out, where one omitting it is met;
-//! - refused at admission: a pattern that does not parse (`inputs`/`expectation-value`), and an
+//! - refused at admission: a pattern that does not parse (`inputs`/`expectation-value`), one
+//!   whose set or map concatenation shares an element or a key (it has no value), and an
 //!   expectation of a value (`inputs`/`typed-expectation`, pointing to `ends`), in `coverage` and
 //!   `check` alike, and a pattern writing a capitalised name where the name is also a token
 //!   (R23), at a cell of a token sort and at one of sort `K`, whose token and cast forms are read;
@@ -540,6 +541,113 @@ fn a_pattern_that_does_not_parse_refuses_the_case() {
             assert_eq!(verdict(document, id), "inconclusive", "{id}: {document:#}");
         }
     }
+    assert_eq!(
+        verdict(&document, "cases/met.toml"),
+        "holds",
+        "{document:#}"
+    );
+}
+
+/// A definition with a set cell, `<seen>`, which `add N` grows, and a map cell, `<env>`, which
+/// `put K V` binds.
+const BAGS_K: &str = r#"
+module BAGS-SYNTAX
+  imports INT-SYNTAX
+  syntax Pgm ::= "add" Int [symbol(add)]
+               | "put" Int Int [symbol(put)]
+endmodule
+
+module BAGS
+  imports BAGS-SYNTAX
+  imports K-EQUAL
+  imports SET
+  imports MAP
+  imports INT
+  configuration <k> $PGM:Pgm </k> <seen> .Set </seen> <env> .Map </env>
+  rule [add]: <k> add I => .K ... </k> <seen> S => S SetItem(I) </seen>
+  rule [put]: <k> put A B => .K ... </k> <env> M => M [ A <- B ] </env>
+endmodule
+"#;
+
+/// An expectation whose configuration writes a set or map concatenation two of whose operands
+/// certainly share an element or a key states no end, since such a term has no value
+/// (kk:t35-set-concat-overlap): it is refused at admission (`inputs`/`expectation-value`),
+/// naming the concatenation and what its operands share, for a duplicate set element and a
+/// duplicate map key alike. One written only in a `requires` is not refused for it, as a function
+/// there is not, and the same patterns without the duplicate are met.
+#[test]
+fn an_expectation_whose_set_or_map_shares_an_element_is_refused() {
+    let dir = scratch("no-value");
+    write(&dir.join("bags.k"), BAGS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        "[spec]\nentry = \"bags.k\"\nmain_module = \"BAGS\"\nsyntax_module = \"BAGS-SYNTAX\"\n\n\
+         [[program]]\ncases = \"cases/*.toml\"\n",
+    );
+    for (file, text) in [
+        (
+            "met.toml",
+            case(
+                "add 1",
+                "ends = [\"<seen> SetItem(1) </seen> <env> .Map </env>\"]",
+            ),
+        ),
+        (
+            "set.toml",
+            case(
+                "add 1",
+                "ends = [\"<seen> SetItem(1) </seen>\", \"<seen> SetItem(1) SetItem(1) </seen>\"]",
+            ),
+        ),
+        (
+            "map.toml",
+            case("put 1 2", "ends = [\"<env> 1 |-> 2 1 |-> 3 </env>\"]"),
+        ),
+        (
+            "requires.toml",
+            case(
+                "add 1",
+                "ends = [\"<seen> S </seen> requires S =/=K SetItem(1) SetItem(1)\"]",
+            ),
+        ),
+    ] {
+        write(&dir.join("cases").join(file), &text);
+    }
+    let (document, _) = coverage(&dir);
+    // As `refusal`, but a row that is not refused reads as empty rather than panicking.
+    let cause = |id: &str| -> String {
+        let row = row(&document, id);
+        let text = row["cause"]
+            .as_str()
+            .or_else(|| row["detail"].as_str())
+            .unwrap_or_default();
+        row["reason"].as_str().map_or_else(
+            || text.to_owned(),
+            |reason| format!("inputs/{reason}: {text}"),
+        )
+    };
+    for (id, refusal) in [
+        (
+            "cases/set.toml",
+            "inputs/expectation-value: expect.ends[1]: the pattern's `_Set_` has two operands \
+             that share `SetItem ( 1 )`, so it has no value",
+        ),
+        (
+            "cases/map.toml",
+            "inputs/expectation-value: expect.ends[0]: the pattern's `_Map_` has two operands \
+             that share `1`, so it has no value",
+        ),
+    ] {
+        let refused = cause(id);
+        assert!(refused.starts_with(refusal), "{id}: {refused}");
+        assert_eq!(verdict(&document, id), "inconclusive", "{id}: {document:#}");
+    }
+    assert_eq!(cause("cases/requires.toml"), "", "{document:#}");
+    assert_ne!(
+        row(&document, "cases/requires.toml")["class"],
+        "refused",
+        "{document:#}"
+    );
     assert_eq!(
         verdict(&document, "cases/met.toml"),
         "holds",

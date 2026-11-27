@@ -410,7 +410,7 @@ theorem lits_false {σ : Subst} : ∀ {t : Term}, EvalTerm c σ t (some (bool fa
           | none => rw [hund (by simp [allSome])] at hr; cases hr
           | some w₂ =>
             have hv := hh [w₁, w₂] (by simp [allSome])
-            rw [Semantics.hookRes_of_notKey silentKey_boolAnd, hook_and, Option.some.injEq] at hv
+            rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey silentKey_boolAnd, hook_and, Option.some.injEq] at hv
             subst hv
             rcases hook_and_false hr.symm with rfl | rfl
             · obtain ⟨A, b, hm, he⟩ := lits_false h1
@@ -439,7 +439,7 @@ theorem lits_false {σ : Subst} : ∀ {t : Term}, EvalTerm c σ t (some (bool fa
         | none => rw [hund (by simp [allSome])] at hr; cases hr
         | some w =>
           have hv := hh [w] (by simp [allSome])
-          rw [Semantics.hookRes_of_notKey silentKey_boolNot, hook_not, Option.some.injEq] at hv
+          rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey silentKey_boolNot, hook_not, Option.some.injEq] at hv
           subst hv
           obtain ⟨x, hx, he⟩ := Option.map_eq_some_iff.mp hr.symm
           have := bool_inj he

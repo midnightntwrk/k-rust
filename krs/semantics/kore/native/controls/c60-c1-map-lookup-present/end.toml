@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c60-c1-map-lookup-present (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C60-C1-MAP-LOOKUP-PRESENT"
+argument = '''
+HOOK-PLAN.md section 5 (e)'s first control of slice C1: a lookup of a present key steps to its value.
+The text: KItem is declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element{}() attribute
+naming elem; unit, elem, concat and lookup with hook{}("MAP.unit"), ("MAP.element"), ("MAP.concat")
+and ("MAP.lookup") at () : M, (KItem, KItem) : M, (M, M) : M and (M, KItem) : KItem; constants go and
+c of one argument at KItem, the one-value axioms of go and of every c-term, the apart axiom
+\not(\and(go, c(X0))), and the rewrite axiom go => c(lookup(concat(unit, elem(3, 4)), 3)).
+The signatures. kk:t405-hook-attribute [ruling.kore] (2): each place is SortKItem{}, where K's text
+states these hooks at KItem (domains.md:240-271), or a sort declared with MAP.Map whose element
+symbol is declared at (SortKItem{}, SortKItem{}). So each symbol is its hook's operation there, and
+M is the finite maps of elements of KItem (kk:t405-hook-attribute D; kk:t34-collection-values). KItem
+is declared with INT.Int, so it is the integers, and \dv{KItem}("3") and ("4") are the integers 3 and
+4, one element each, apart (kk:t405-hook-attribute [ruling.kore] (3)). No name is read but the sort
+SortKItem{} that (2) names.
+The value. unit is the map with no pair (domains.md:245) and elem(3, 4) the map of the one pair
+3 |-> 4 (kk:t34-collection-values); they have no key in common, so concat gives the map of the pair
+3 |-> 4, .Map being its unit (kk:t36-map-concat, point (1 |-> 2) .Map). 3 is a key of it, paired with
+4, so lookup gives 4, one element (kk:t37-map-lookup-missing; its point (1 |-> 2) (3 |-> 4) [3] = 4).
+No sentence of the text applies these symbols, so nothing else is stated of them
+(kk:t405-hook-attribute A).
+The step. go is go's left side, and the result c(4) denotes one element by c's one-value axiom, so go
+steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)). At c(4) the one rule's
+left side is go, and no c-term is go's element by the apart axiom: it is final
+(kk:t06-final-configuration).
+The end: the finals pattern c(\dv{KItem}("4")), the value's one spelling (domains.md:1822-1823). It
+holds no Map: the map lives only inside the lookup. No unsettled entry bears.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortKItem{}}("4"))''']

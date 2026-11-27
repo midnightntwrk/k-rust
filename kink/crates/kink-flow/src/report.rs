@@ -43,9 +43,12 @@
 //! mutant (`unsupported`, status `unknown`, reason `unsupported-claims`).
 //!
 //! Re-pin R0c-fix-3 (version 5): every resolved mutation's row carries `inconsistent_pairs`,
-//! each `{first, second, position, reason}`: the pairs of equations k-rust's critical-pair check
-//! does not show to join, which refuse a mutant that is not a theory with models (status
-//! `not-admitted`, reason `inconsistent-mutant`, kink-native `consistency`); empty otherwise.
+//! each `{first, second, position, reason, differs}`: the pairs of equations k-rust's
+//! critical-pair check does not show to join, which refuse a mutant that is not a theory with
+//! models (status `not-admitted`, kink-native `consistency`); empty otherwise. `differs` says
+//! whether the check shows the pair to differ: the reason is `inconsistent-mutant` when some pair
+//! does, and `consistency-open` when the check decided none (not shown to be a slip, nor shown
+//! not to be one: a pair whose conditions the check could not decide may still give two values). Neither has a verdict.
 //!
 //! Re-pin L2-2-fix-1 (version 6): every row whose patch applies carries `typing_diagnostics`
 //! ([`typing_diagnostics_value`]): the edited rules' errors in compilation's typing view, which
@@ -725,14 +728,34 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
              covers, or change a right-hand side or a rewrite rule, or drop the mutation"
         }
         "not-admitted" if reason == Some("inconsistent-mutant") => {
-            "fix the mutation: two equations of one function are not shown to agree where both \
-             apply, so the mutant may have no model (inconsistent_pairs). If the edit widened a \
-             guard, make the guards exclusive or the results equal; if it only narrowed one (the \
+            "fix the mutation: k-rust's check shows two equations of one function to differ \
+             where both apply (inconsistent_pairs, a pair with differs: true), so the mutant may \
+             have no model. If the edit widened a guard, make the guards exclusive or the \
+             results equal; if it only narrowed one (the \
              equation gives every input it still covers the value the baseline gives) and \
              no equation of that function ranks after it (priority, owise), no program can kill \
              it whatever the check says, since the specification is one of its models: change a \
              right-hand side or a rewrite rule instead; a narrowing ranked before another \
              equation of its function widens that one, and the mutant may have no model"
+        }
+        "not-admitted" if reason == Some("consistency-open") => {
+            "rewrite the mutation, or wait for k-rust: k-rust's check could not decide whether \
+             two equations of one function agree where both apply (inconsistent_pairs, each \
+             with differs: false), so the mutant is not shown to have a model and no verdict is \
+             drawn; the mutation is not shown to be a slip, nor shown not to be one. A pair whose \
+             reason is that the conditions are neither refuted nor enough to join gives two \
+             different results, and the check could not decide whether both conditions can hold \
+             at once: if they can (as after a widened guard), the mutant has no model and the \
+             edit is a slip to fix; if they cannot (as with `C` against `notBool C`), it is a \
+             limit of the check. Any other reason is a limit of the check alone. Rewrite the \
+             guards or equations so the check can refute or join the pair. If the \
+             edit widened a guard, make the guards exclusive or the results equal; if it only \
+             narrowed one (the equation gives every input it still covers the value the \
+             baseline gives) and no equation of that function ranks after it (priority, owise), \
+             no program can kill it whatever the check says, since the specification is one of \
+             its models: change a right-hand side or a rewrite rule instead; a narrowing ranked \
+             before another equation of its function widens that one, and the mutant may have \
+             no model"
         }
         "not-admitted" if reason == Some(kink_native::plain::PLAIN_ONE_VALUE_REASON) => {
             "change the mutation, or wait for k-rust: the mutant declares a plain symbol (one with \
@@ -989,17 +1012,28 @@ pub fn census_clause(census: &LeafCensus) -> String {
         if total == 1 { "leaf" } else { "leaves" },
         census.deepest.unwrap_or_default()
     );
-    for (parameter, count) in &census.open_points {
-        clause.push_str(&format!(
-            "; {count} {} at a step depending on {parameter}, taking no reading of it",
-            if *count == 1 {
-                "leaf stopped"
-            } else {
-                "leaves stopped"
-            },
-        ));
-    }
+    clause.push_str(&open_point_clause(&census.open_points));
     clause
+}
+
+/// What a run's open-point leaves say, by the parameter each stopped at (`LeafCensus::open_points`,
+/// counted from each `Indeterminate` leaf's `SearchFailureOutput::OpenPoint` cause): `; 2 leaves
+/// stopped at a step depending on P, taking no reading of it` for each parameter, in name order,
+/// and nothing for a run without one.
+pub fn open_point_clause(open_points: &BTreeMap<String, usize>) -> String {
+    open_points
+        .iter()
+        .map(|(parameter, count)| {
+            format!(
+                "; {count} {} at a step depending on {parameter}, taking no reading of it",
+                if *count == 1 {
+                    "leaf stopped"
+                } else {
+                    "leaves stopped"
+                },
+            )
+        })
+        .collect()
 }
 
 /// What [`executed_cause`] reads of a mutant's run beyond the runner's evidence, when the session
@@ -1359,9 +1393,8 @@ pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> Strin
         }
         ExecutionFailureKind::ImplementationChosenValue => {
             "implementation-chosen-value: the mutant's run read a value the definition leaves \
-             open, which k-rust chose (k-rust's list of the run's open values: a map or set \
-             listing order, choice, mixed-format or NaN-sign Float, Base2String letter case, \
-             substOne names or a #read count)"
+             open, which k-rust chose (k-rust's list of the run's open values, each named by its \
+             class)"
                 .into()
         }
         ExecutionFailureKind::UnsupportedHook => {
@@ -1962,8 +1995,175 @@ pub fn check_expectations(
     json!(verdicts)
 }
 
+/// The verdict of a pending row's `expectation` ([`pending_expectation`]): a word that says the
+/// mutation's expectation was not checked, since the mutant has no verdict, and that a ticket
+/// accounts for that (`reference/checks.toml`, check `mutation-expectation`, `not_run`: status 0).
+pub const PENDING: &str = "pending";
+
+/// What became of a `pending` marker against its row ([`pending_expectation`]): it holds, it
+/// has lapsed, or the row is neither.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PendingOutcome {
+    /// `not-admitted` with reason `consistency-open`: the marker accounts for the row.
+    Pending,
+    /// A verdict (`killed`, `survived`, `equivalent`, `unkillable`): the check decides the
+    /// mutant now, so the ticket appears to have landed (status 1).
+    Lapsed,
+    /// Any other status or reason: the marker accounts for nothing, and the row's own status
+    /// stands.
+    NotPending,
+}
+
+impl PendingOutcome {
+    /// The outcome's name in documents (`expectation.pending.outcome`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Lapsed => "lapsed",
+            Self::NotPending => "not-pending",
+        }
+    }
+}
+
+/// The `expectation` of a row whose mutation states `pending` ([`crate::PendingMarker`]), from the
+/// one it has without the marker (`expectation`, [`implied_expectation`]; a pending mutation states
+/// no `expect` and takes no waiver). The marker changes no status and no verdict; it says only how
+/// the row is accounted for, in `pending: {ticket, reason, outcome, detail}`:
+///
+/// | Row | `expectation` | outcome | status |
+/// | --- | --- | --- | --- |
+/// | `not-admitted`, `consistency-open` | [`PENDING`] | `pending` | 0 |
+/// | `killed`, `survived`, `equivalent`, `unkillable` | as without the marker | `lapsed` | 1, joined with the expectation's |
+/// | any other | as without the marker, or inconclusive where it has none | `not-pending` | the row's own |
+///
+/// - A consistency-open row has no answer (status 3, [`crate::cli::mutation_exit_status`]): the
+///   check could not decide whether two of the mutant's equations give two values at one
+///   instance, so the mutant may have no model, and no run of it means anything. Retrying does
+///   not help until the check can decide such a pair, which is the ticket's work. The marker
+///   names that work, so the row is accounted for: no finding, and not unanswered either, since
+///   the author has said what would answer it. It stays visible (the row's `expectation` and the
+///   document's `pending`), it is counted neither killed nor waived nor accounted for by a
+///   verdict, and the mutation score, which counts verdicts, does not see it.
+/// - A verdict means the check decided the mutant: what the ticket waited for has happened, so
+///   the marker is stale, a finding that says to drop it. The verdict is reported as it would be
+///   without the marker, since the marker never claimed one.
+/// - Any other row (`inconsistent-mutant`, another refusal, `invalid-mutation`, `error`,
+///   `timeout`, `unknown`) is not what the marker accounts for, so its own status stands: an
+///   author's error stays 2, a run without an answer stays 3. A row with no expectation is
+///   given an inconclusive one, as a waiver's row is, which moves no status that 2 or 1 already
+///   gives.
+#[must_use]
+pub fn pending_expectation(
+    row: &Value,
+    expectation: Value,
+    marker: &crate::PendingMarker,
+) -> Value {
+    let status = row["status"].as_str().unwrap_or("no status");
+    let open = status == "not-admitted" && row["reason"] == crate::cli::CONSISTENCY_OPEN;
+    let (outcome, detail) = if open {
+        (
+            PendingOutcome::Pending,
+            format!(
+                "pending on `{}`: {}; k-rust's consistency check could not decide the mutant \
+                 (consistency-open), and the ticket names the work that would let it decide",
+                marker.ticket, marker.reason
+            ),
+        )
+    } else if matches!(
+        status,
+        "killed" | "survived" | "equivalent" | crate::search::UNKILLABLE
+    ) {
+        (
+            PendingOutcome::Lapsed,
+            format!(
+                "it is pending on `{}`, but the mutant now has a verdict ({status}): the ticket \
+                 appears to have landed, so drop `pending`",
+                marker.ticket
+            ),
+        )
+    } else {
+        (
+            PendingOutcome::NotPending,
+            format!(
+                "it is pending on `{}`, which accounts only for a mutant the consistency check \
+                 could not decide (not-admitted, consistency-open); this row is {}, whose own \
+                 status stands",
+                marker.ticket,
+                with_reason(row, status)
+            ),
+        )
+    };
+    let mut value = match outcome {
+        PendingOutcome::Pending => json!({
+            "verdict": PENDING,
+            "detail": detail,
+            "implied": true,
+        }),
+        _ if expectation.is_null() => json!({
+            "verdict": "inconclusive",
+            "detail": format!("it has no verdict: {}", with_reason(row, status)),
+            "implied": true,
+        }),
+        _ => expectation,
+    };
+    value["pending"] = json!({
+        "ticket": marker.ticket,
+        "reason": marker.reason,
+        "outcome": outcome.as_str(),
+        "detail": detail,
+    });
+    value
+}
+
+/// Whether `expectation`, a mutation row's `expectation` member, says that its `pending` marker
+/// holds ([`pending_expectation`]).
+#[must_use]
+pub fn pending_holds(expectation: &Value) -> bool {
+    expectation["pending"]["outcome"] == PendingOutcome::Pending.as_str()
+}
+
+/// Whether `expectation`, a mutation row's `expectation` member, says that its `pending` marker
+/// has lapsed ([`pending_expectation`]): status 1.
+#[must_use]
+pub fn pending_lapsed(expectation: &Value) -> bool {
+    expectation["pending"]["outcome"] == PendingOutcome::Lapsed.as_str()
+}
+
+/// Each row's `expectation` under its mutation's `pending` marker among `markers`
+/// ([`pending_expectation`]), after [`check_expectations`] gave it the one without. Returns the
+/// run document's `pending`, `{count, rows, lapsed}`: `rows` each row whose marker holds, `lapsed`
+/// each whose marker has lapsed, in row order, each as `{id, ticket}`, and `count` the number of
+/// `rows`; `None` where no marker names a row of the run, so a document without one is the
+/// document it was before markers.
+pub fn check_pending(mutations: &mut [Value], markers: &[crate::PendingMarker]) -> Option<Value> {
+    let mut held = Vec::new();
+    let mut lapsed = Vec::new();
+    let mut marked = false;
+    for row in mutations.iter_mut() {
+        let Some(marker) = markers
+            .iter()
+            .find(|marker| row["id"] == marker.mutation.as_str())
+        else {
+            continue;
+        };
+        marked = true;
+        let without = row["expectation"].take();
+        let expectation = pending_expectation(row, without, marker);
+        let entry = json!({"id": row["id"], "ticket": marker.ticket});
+        if pending_holds(&expectation) {
+            held.push(entry);
+        } else if pending_lapsed(&expectation) {
+            lapsed.push(entry);
+        }
+        row["expectation"] = expectation;
+    }
+    marked.then(|| json!({"count": held.len(), "rows": held, "lapsed": lapsed}))
+}
+
 /// One line per mutation row of a run document whose expectation does not hold, is inconclusive
-/// or has a lapsed waiver (`mutation ID: DETAIL`), in row order, and one per obligation of a
+/// or has a lapsed waiver (`mutation ID: DETAIL`), in row order, then one per row whose `pending`
+/// marker has lapsed ([`pending_lapsed`]), in row order, and one per obligation of a
 /// query document whose pattern's expectation is (`pattern ID: DETAIL`), which both front ends
 /// print on stderr whatever the output format: a command that fails on an expectation says
 /// which.
@@ -1987,6 +2187,23 @@ pub fn expectation_lines(document: &Value) -> Vec<String> {
                     row["expectation"]["detail"].as_str().unwrap_or("no detail")
                 )
             })
+            // A lapsed `pending` marker is a finding of its own, whatever the expectation says.
+            .chain(
+                document[key]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|row| pending_lapsed(&row["expectation"]))
+                    .map(|row| {
+                        format!(
+                            "{noun} {}: {}",
+                            row["id"].as_str().unwrap_or("?"),
+                            row["expectation"]["pending"]["detail"]
+                                .as_str()
+                                .unwrap_or("no detail")
+                        )
+                    }),
+            )
             .collect::<Vec<_>>()
     };
     let mut all = lines("mutations", "mutation");
@@ -2816,6 +3033,7 @@ mod tests {
             undefined_steps: false,
             one_sided_ends: BTreeSet::new(),
             stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
             payloads: BTreeMap::new(),
         }
     }
@@ -2835,6 +3053,47 @@ mod tests {
                 .map(|symbols| symbols.iter().map(|s| (*s).to_owned()).collect())
                 .collect(),
         }
+    }
+
+    /// The clause that names the open points a run's leaves stopped at (`open_point_clause`),
+    /// which a mutant's executed cause and a refused baseline's cause carry: one clause per
+    /// parameter, in name order, with the number of leaves that stopped there, and nothing for a
+    /// run without one. `census_clause` appends it after the leaf counts. The census is
+    /// synthetic: no registry row is undecided since k-rust's DECIDE4, so no default-mode run
+    /// stops at an open point (kink `trust.md`, "What every verdict holds under"); the
+    /// `OpenPoint` leaf a strict run gives is pinned by kink-native `tests/run_facts.rs`
+    /// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`. That
+    /// `LeafCensus::of` counts those leaves, and how a refused baseline's cause composes the
+    /// clause (kink-flow `results.rs`), need a run that stops at one, and are not pinned here.
+    #[test]
+    fn a_census_names_each_open_point_its_leaves_stopped_at() {
+        use kink_native::execution::HaltClass;
+        assert_eq!(open_point_clause(&BTreeMap::new()), "");
+        let open_points = BTreeMap::from([
+            ("bytes-negative-start".to_owned(), 1),
+            ("an-open-parameter".to_owned(), 2),
+        ]);
+        assert_eq!(
+            open_point_clause(&open_points),
+            "; 2 leaves stopped at a step depending on an-open-parameter, taking no reading of \
+             it; 1 leaf stopped at a step depending on bytes-negative-start, taking no reading of \
+             it"
+        );
+        let mut stopped = census(&[]);
+        stopped.leaves = BTreeMap::from([(HaltClass::Stuck, 1), (HaltClass::Indeterminate, 3)]);
+        stopped.deepest = Some(7);
+        stopped.open_points = open_points;
+        assert_eq!(
+            census_clause(&stopped),
+            "k-rust returned 4 leaves (stuck 1, indeterminate 3), the deepest at depth 7; 2 \
+             leaves stopped at a step depending on an-open-parameter, taking no reading of it; 1 \
+             leaf stopped at a step depending on bytes-negative-start, taking no reading of it"
+        );
+        stopped.open_points = BTreeMap::new();
+        assert_eq!(
+            census_clause(&stopped),
+            "k-rust returned 4 leaves (stuck 1, indeterminate 3), the deepest at depth 7"
+        );
     }
 
     /// A program is undecided by an open application only when every leaf whose path is

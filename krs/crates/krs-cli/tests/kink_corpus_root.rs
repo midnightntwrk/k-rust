@@ -67,7 +67,7 @@ const REFINED_MUTATIONS: &str = "[[mutation]]\nid = \"a\"\nmisunderstanding = \"
 
 /// An implementation that records each request beside the flow and applies no program.
 const ANSWER: &str = "#!/bin/sh\nrequest=$(cat)\nprintf '%s\\n' \"$request\" >> \
-                      requests.log\nprintf '{\"end\":\"could-not-apply\",\"reason\":\"records \
+                      requests.log\nprintf '{\"end\":\"could-not-apply\",\"readings\":[],\"reason\":\"records \
                       only\"}\\n'\n";
 
 /// A flow of `package` that reads the corpus root, with `rest` after its programs.

@@ -1,5 +1,5 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c45-h1-int-bare-literal.
-# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
@@ -13,15 +13,21 @@
 #   The step. go steps to c(7), one element by c's one-value axiom, and to no other
 #   (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so
 #   it is final (kk:t06-final-configuration).
-#   The end: the finals pattern c(\dv{N}("7")). Every literal of 7 denotes the same final; an end is
-#   compared as a term, so it is written in the value's one spelling, Int2String's, with no sign and no
-#   leading zero (domains.md:1822-1823; README.md, "The interface", (c)). No unsettled entry bears: the
-#   end is the same in every model.
+#   The end. Every literal of 7 denotes the same final, c(7): the integer standing in it is a value,
+#   and "+007" and "7" write it alike (kk:t405-hook-attribute [ruling] (D)). How the end writes that
+#   value is the end writer's canonical form, the one kore.k writes (intDv, README.md, "The interface",
+#   (c)), not as the right side writes it, and ends are compared after that form. This control holds
+#   that form: an end that kept "+007" as written is not in it (mutation int-literal-kept-as-written).
+#   The text applies no Int2String or Base2String, and no decision of the run reads a string, so
+#   kk:t466-string-int-conversions-off-syntax's point (9), which bears only where such a result string
+#   is observed, is not met (a8, 2026-11-27). The finals pattern c(\dv{N}("7")).
+#   No unsettled entry bears.
 
 [inputs]
 DEF = { "$file" = "c45-h1-int-bare-literal.kore" }
 PGM = { "$file" = "start.kore" }
 MODULE = "C45-H1-INT-BARE-LITERAL"
+READINGS = "readings{}()"
 
 [expect]
 ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -13,7 +13,7 @@ The walkthrough below runs the commands in the order a corpus author runs them a
 | `malformed/missing-semicolon.vend` | `coin 2 buy 2`: a session with a `;` missing. | `expect = { rejected = "parse" }` |
 | `MUTATIONS.toml` | Six rule mutations and one generated grammar set. | `expect` per projection, `grammar = "default"` |
 | `candidates/found.toml` | Two candidate cases found elsewhere, outside the corpus. | `admit` |
-| `vending.sh` | Another implementation of the machine: an interpreter of one session in POSIX `sh` and `awk`, with no other dependency. | `compare` (`kink-implementation/5`), `accept` |
+| `vending.sh` | Another implementation of the machine: an interpreter of one session in POSIX `sh` and `awk`, with no other dependency. | `compare` (`kink-implementation/6`), `accept` |
 
 Every output below is real: [`crates/kink-flow/tests/examples.rs`](../../crates/kink-flow/tests/examples.rs) follows this file on a fresh copy of the directory, runs each command shown, checks its exit status and checks that each JSON block is contained in the command's document at the JSON pointer its marker names (an object may leave keys out; an array lists every element, or ends in `"..."` where it lists the first ones), and that each line of a text block is a line of the command's `--output text`, in order.
 It also checks that each manifest excerpt is the file's text.
@@ -483,7 +483,8 @@ views = [
 It answers with one JSON document on its stdout, which it computes by its own reading of `vending.k`'s semantics: `final` where it ran every command, with the end's `<credit>` and `<vended>` as K text (`"cells": {"credit": "0", "vended": "1"}`); `rejected` where it stopped at a `buy` its credit does not cover, with its own `message` and the declared refused end it names (`refused`, `unpaid`); and `rejected` with a message and no `refused` where the text does not parse, since that rejection is no end of a run.
 Every such answer states a metric of its run, `commands`, the number of commands it executed.
 A slug is always returned: the definition lets the machine keep or return a worn coin, and `vending.sh` is the machine that returns it.
-Its protocol (`kink-implementation/5`, the one kink speaks) lets it answer `{"end": "unavailable", "reason": ...}`: `vending.sh` says so where `awk` is not on `PATH`, and `compare` then reports a failure of the run, as for a command that cannot be started, never a verdict about the case.
+Every answer also lists the readings of K's open points its run took (`"readings": []`: `vending.sh` is no K tool and takes none), which no comparison reads.
+Its protocol (`kink-implementation/6`, the one kink speaks) lets it answer `{"end": "unavailable", "readings": [], "reason": ...}`: `vending.sh` says so where `awk` is not on `PATH`, and `compare` then reports a failure of the run, as for a command that cannot be started, never a verdict about the case.
 
 kink-flow's own front end gives `vending-sh` the inputs alone (`given = "inputs"`) and compares it under three views: an acceptance view, the `session` projection; an end view of K cells, the `till` projection (`compare = ["credit", "vended"]`), whose cells the answer states as K text, each read as the content of its cell as a case's `ends` pattern is and matched against the definition's end ([kink-flow's README](../../crates/kink-flow/README.md), "Comparing implementations on a K flow"); and a metric view, `commands`:
 

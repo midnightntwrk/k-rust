@@ -1,0 +1,13 @@
+[]
+module C84-KPLAIN-ONE-VALUE-UNSTATED
+  sort SortS{} []
+  // no symbol carries an attribute
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // go denotes exactly one element; no written sentence states how many elements d denotes
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  // no element is both go and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []

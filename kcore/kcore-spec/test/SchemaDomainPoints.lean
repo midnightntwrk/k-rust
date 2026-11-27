@@ -51,10 +51,10 @@ private def points : List Point :=
    ⟨string2Base, [str "-10", int 2], .value (int (-2)), "kk:t173-string2base-sign", none⟩,
    ⟨floatLt, [f32 0xff800000, f32 0x7f800000], .value (bool true), "kk:t144-float-comparisons", none⟩,
    ⟨floatIsInfinite, [f32 0x7f800000], .value (bool true), "kk:t147-float-defined-ops", none⟩,
-   ⟨floatNeg, [f32 0x7f800000], .value (f32 0xff800000), "kk:t143-float-special-operands", none⟩,
-   ⟨floatAbs, [f32 0xff800000], .value (f32 0x7f800000), "kk:t143-float-special-operands", none⟩,
-   ⟨floatSub, [f32 0, f32 0], .value (f32 0), "kk:t143-float-special-operands", none⟩,
-   ⟨floatNeg, [f32 0x80000000], .value (f32 0), "kk:t143-float-special-operands", none⟩,
+   ⟨floatNeg, [f32 0x7f800000], .value (f32 0xff800000), "kk:t143-float-special-operands", some "float-neg-infinity"⟩,
+   ⟨floatAbs, [f32 0xff800000], .value (f32 0x7f800000), "kk:t143-float-special-operands", some "float-abs-infinity"⟩,
+   ⟨floatSub, [f32 0, f32 0], .value (f32 0), "kk:t143-float-special-operands", some "float-zero-result-sign"⟩,
+   ⟨floatNeg, [f32 0x80000000], .value (f32 0), "kk:t143-float-special-operands", some "float-neg-zero"⟩,
    ⟨intPow, [int 1, int (-3)], .fallback, "kk:t202-int-pow-negative", some "int-pow-negative"⟩,
    ⟨intPowMod, [int 1, int (-3), int 5], .fallback, "kk:t208-int-powmod-negative", some "int-powmod-negative"⟩,
    ⟨stringOrd, [str "ab"], .fallback, "kk:t174-chr-off-range", some "chr-ord-off-range"⟩,
@@ -119,11 +119,21 @@ private def checkRegistry : IO Unit := do
     let some (.string _ entry) := t.find? `entry | throw (IO.userError "missing entry")
     let some (.string _ name) := t.find? `name | throw (IO.userError s!"missing name for {entry}")
     return (entry, name)
+  -- An entry of several points has one registry row per point (kk:t143-float-special-operands's
+  -- nine): a point names the row of its own point, which must be among the entry's rows; a point
+  -- naming none requires the entry to have no row. The pinned answers above are KCore's hook
+  -- values; where a row's default differs (float-neg-infinity, float-abs-infinity,
+  -- float-zero-result-sign: rest), the row's lean column records the differ.
   let entries := otherPoints.map (fun p => (p.entry, p.parameter)) ++ points.map (fun p => (p.entry, p.parameter))
   for (entry, name) in entries.eraseDups do
     let actual := (bindings.filter (·.1 == entry)).map Prod.snd
-    unless actual == name.toList do
-      throw (IO.userError s!"{entry}: expected {name.toList}, found {actual}")
+    match name with
+    | some n =>
+      unless actual.contains n do
+        throw (IO.userError s!"{entry}: expected a row {n}, found {actual}")
+    | none =>
+      unless actual.isEmpty do
+        throw (IO.userError s!"{entry}: expected no row, found {actual}")
 
 #eval checkRegistry
 

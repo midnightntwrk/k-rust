@@ -27,8 +27,11 @@
 //! with the instance-normal scan as the evidence for an equation-head root). An equal-name
 //! application pair is decomposed into its argument pairs only when equal applications of the
 //! symbol have equal arguments on every instance: two fixed roots of one symbol (a free
-//! constructor, or an equation head whose two applications are both instance-normal), or a
-//! function declared injective without the `anywhere` attribute. An equation head's equations
+//! constructor, by the constructor readings kk:t396 constructors-for-sort and kk:t400 one-value,
+//! or an equation head whose two applications are both instance-normal). A function declared
+//! `injective{}()` is not decomposed: the attribute states one value per application (the
+//! decided unique-output reading of kk:t493), and that equal values have equal arguments is the
+//! alternative injectivity-axiom reading, which krust does not take. An equation head's equations
 //! may identify applications with different arguments (`wrap(s(z)) = wrap(z)` makes
 //! `wrap(s(X)) = wrap(z)` true for `X = z`), so decomposing such a pair could turn a
 //! satisfiable equation into a false clash; it stays a residual equation instead. The
@@ -155,12 +158,13 @@ pub enum UnificationFailure {
 /// Unify all `pairs` under an existing partial substitution.
 ///
 /// Bindings are symmetric: variables from either side may be solved. An equal-name application
-/// pair is replaced by its argument pairs when its head is a free constructor (a declared
-/// axiom), an equation head whose two applications are normal on every instance (derived from
-/// the definition's equations), or a function declared `injective` (a declared axiom that is not
-/// checked against those equations). This includes a non-`anywhere` `function` symbol with a
-/// user-written `injective` attribute. The `injective` attribute is ignored on `anywhere`
-/// symbols. Sort injections are also decomposed. Only distinct free-constructor, domain-value
+/// pair is replaced by its argument pairs when its head is a free constructor (kk:t396
+/// constructors-for-sort, kk:t400 one-value) or an equation head whose two applications are
+/// normal on every instance (derived from the definition's equations). The `injective`
+/// attribute is never read: under the decided unique-output reading (kk:t493) it states one
+/// value per application, so two applications of a function declared `injective` keep their
+/// equation. Sort injections are also decomposed (injection injectivity,
+/// `docs/compatibility.md`). Only distinct free-constructor, domain-value
 /// and injection roots clash; other equations are retained as constraints. AC collections are
 /// returned as unsupported so their dedicated multi-solution solvers can run.
 pub fn unify_term_pairs(
@@ -290,6 +294,47 @@ impl Unifier<'_> {
                     Err(UnificationFailure::DifferentValues(left, right))
                 }
             }
+            (
+                TermKind::Injection {
+                    source: left_source,
+                    target: left_target,
+                    term: left_term,
+                },
+                TermKind::Injection {
+                    source: right_source,
+                    target: right_target,
+                    term: right_term,
+                },
+            ) if left_target == right_target
+                && (self
+                    .definition
+                    .is_cell_collection_of(right_source, left_source)
+                    || self
+                        .definition
+                        .is_cell_collection_of(left_source, right_source)) =>
+            {
+                // A cell below its collection (registry row `cell-below-its-collection`, decided
+                // `one-cell-collection`): the operand at the instance sort is the one-instance
+                // collection; where that collection is not built (a Map instance whose key no
+                // constructor shows) the equation is kept, not refuted.
+                let lifted = if self
+                    .definition
+                    .is_cell_collection_of(right_source, left_source)
+                {
+                    self.definition
+                        .one_instance_collection(right_source, left_term)
+                        .map(|lifted| (lifted, right_term.clone()))
+                } else {
+                    self.definition
+                        .one_instance_collection(left_source, right_term)
+                        .map(|lifted| (left_term.clone(), lifted))
+                };
+                match lifted {
+                    Some(pair) => self.pending.push_back(pair),
+                    None => self.equations.push((left, right)),
+                }
+                Ok(())
+            }
             (TermKind::Injection { .. }, TermKind::Injection { .. }) => {
                 match match_injection_equality(Some(self.definition.sort_graph()), &left, &right) {
                     Some(InjectionEquality::Direct(left, right))
@@ -300,16 +345,16 @@ impl Unifier<'_> {
                     Some(InjectionEquality::Distinct) | None => {
                         Err(UnificationFailure::DifferentSorts(left, right))
                     }
-                    Some(InjectionEquality::Unknown) => {
+                    Some(InjectionEquality::Unknown | InjectionEquality::Withheld) => {
                         self.equations.push((left, right));
                         Ok(())
                     }
                 }
             }
             _ => {
-                let arguments = one_symbol(&left, &right);
-                let (left_head, right_head) = self.classify(&left, &right, arguments.is_some());
-                match unification_root_policy(left_head, right_head, arguments) {
+                let same_symbol = one_symbol(&left, &right).is_some();
+                let (left_head, right_head) = self.classify(&left, &right, same_symbol);
+                match unification_root_policy(left_head, right_head) {
                     UnifierStep::Decompose(decomposition) => {
                         self.decompose(decomposition);
                         Ok(())
@@ -383,9 +428,6 @@ impl Unifier<'_> {
                 same.pairs()
                     .map(|(left, right)| (left.clone(), right.clone())),
             ),
-            Decomposition::InjectiveFunction(left, right) => self
-                .pending
-                .extend(left.iter().cloned().zip(right.iter().cloned())),
         }
     }
 
@@ -455,28 +497,23 @@ enum Decomposition<'t> {
     /// Two fixed roots of one free symbol (`compare_roots`): the values are equal exactly when
     /// the arguments are.
     SameApplication(SameApplication<'t>),
-    /// Two applications of one function declared injective without `anywhere`, a declared axiom
-    /// the backend does not check against the function's equations (open question Q5).
-    InjectiveFunction(&'t [Term], &'t [Term]),
 }
 
 /// The unifier's root policy: what the roots of two terms, each classified as the value it
-/// denotes, decide. `arguments` are the argument slices when both terms are applications of one
-/// symbol with equal sort arguments (`one_symbol`). Pure.
+/// denotes, decide. Pure.
 ///
 /// Two fixed roots that differ refute the equation, unless one of them is an equation head's
 /// (open question Q4: an instance-normal equation head against another root stays an
-/// equation). Two fixed roots of one symbol, and two applications of one function declared
-/// injective, decompose; with different numbers of arguments they are an ill-formed pair. A
-/// collection is left to the collection solvers, and every other pair, among them a macro or
-/// alias root, keeps its equation.
+/// equation). Two fixed roots of one symbol decompose; with different numbers of arguments they
+/// are an ill-formed pair. A free constructor's applications are equal exactly when their
+/// arguments are by the constructor readings krust takes (kk:t396 constructors-for-sort,
+/// kk:t400 one-value); an instance-normal equation head's by its normal forms. A function
+/// application, declared `injective{}()` or not, is no fixed root, so it keeps its equation
+/// (kk:t493 unique-output). A collection is left to the collection solvers, and every other
+/// pair, among them a macro or alias root, keeps its equation.
 #[must_use]
 #[deny(clippy::wildcard_enum_match_arm)]
-fn unification_root_policy<'t>(
-    left: Head<'t>,
-    right: Head<'t>,
-    arguments: Option<(&'t [Term], &'t [Term])>,
-) -> UnifierStep<'t> {
+fn unification_root_policy<'t>(left: Head<'t>, right: Head<'t>) -> UnifierStep<'t> {
     if matches!(left, Head::Open(Open::Uninterpreted))
         || matches!(right, Head::Open(Open::Uninterpreted))
     {
@@ -508,27 +545,20 @@ fn unification_root_policy<'t>(
             },
             Head::Open(_) | Head::Residual => UnifierStep::Keep,
         },
-        Head::Open(Open::Function {
-            injective: true, ..
-        }) => match (right, arguments) {
-            (
-                Head::Open(Open::Function {
-                    injective: true, ..
-                }),
-                Some((left, right)),
-            ) => {
-                if left.len() == right.len() {
-                    UnifierStep::Decompose(Decomposition::InjectiveFunction(left, right))
-                } else {
-                    UnifierStep::ArgumentLengthsDiffer
-                }
-            }
-            (Head::Open(_) | Head::Fixed(_) | Head::Residual, _) => UnifierStep::Keep,
-        },
+        // A function application keeps its equation against every root, its own symbol's
+        // included: a declared `injective{}()` states one value per application (the decided
+        // unique-output reading of kk:t493), not that equal values have equal arguments, so
+        // `f(a) = f(b)` is no `a = b`, and `f(a)` against `f(b, c)` is no ill-formed pair either.
+        // This is the registry row `injective-attribute-meaning` (kcore/open-points.toml, entry
+        // kk:t493-injective-attribute-alone, default `unique-output`). One value per application
+        // says nothing of the values at two distinct arguments, so `state("l") = state("x")` with
+        // `"l"` and `"x"` distinct has models: those where `state` takes one value at both. The
+        // equation is then neither refuted nor decomposed, and a rule whose left side is
+        // `state("l")` applies to `state("x")` under it as a path condition, which is exact
+        // narrowing. An explore run need not end when such conditional steps cycle, since in some
+        // of those models the program loops.
         Head::Open(
-            Open::Function {
-                injective: false, ..
-            }
+            Open::Function { .. }
             | Open::Variable
             | Open::And
             | Open::EquationHead
@@ -750,44 +780,85 @@ mod tests {
         assert_eq!(result.constraints, [Predicate::Equals(left, right)]);
     }
 
+    /// `injective{}()` alone on a declared function licenses no decomposition and no clash: the
+    /// decided reading of the registry row `injective-attribute-meaning` (kk:t493,
+    /// unique-output) states exactly one value per application, and `f(a) = f(b)` implies
+    /// `a = b` only under the alternative injectivity-axiom reading, which krust does not take.
+    /// Cause: `f` (`function`, `total`, `injective`) keeps every equation exactly as `g`, the same
+    /// declaration without `injective`, does; `f(a) = f(b)` over two distinct constructors is
+    /// neither decomposed nor refuted. Contrast: a free constructor `c` (kk:t396
+    /// constructors-for-sort, kk:t400 one-value) and a sort injection (injection injectivity)
+    /// still decompose, and `c(a) = c(b)` is refuted.
     #[test]
-    fn decomposes_a_declared_injective_function_on_the_attribute() {
+    fn keeps_a_declared_injective_function_and_decomposes_constructors_and_injections() {
         let syntax = parse_definition(
             r#"[]
             module MAIN
                 sort SortS{} []
+                sort SortSub{} []
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                symbol a{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+                symbol b{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+                symbol c{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
                 symbol f{}(SortS{}) : SortS{}
                     [function{}(), total{}(), injective{}()]
+                symbol g{}(SortS{}) : SortS{}
+                    [function{}(), total{}()]
+                axiom{R} \exists{R}(Value:SortS{},
+                    \equals{SortS{}, R}(Value:SortS{}, inj{SortSub{}, SortS{}}(From:SortSub{})))
+                    [subsort{SortSub{}, SortS{}}()]
             endmodule []"#,
         )
         .expect("injective function definition should parse");
         let definition = BackendDefinition::internalize(&syntax, "MAIN")
             .expect("injective function definition should internalize");
-        let left = anywhere_term(&definition, "f{}(X:SortS{})");
-        let right = anywhere_term(&definition, "f{}(Y:SortS{})");
-        let TermKind::Application { symbol, .. } = left.kind() else {
-            panic!("f should be an application");
+        let unify = |left: &str, right: &str| {
+            unify_term_pairs(
+                &definition,
+                Substitution::new(),
+                [(
+                    anywhere_term(&definition, left),
+                    anywhere_term(&definition, right),
+                )],
+            )
         };
-        assert!(symbol.attributes.is_computed());
-        assert_eq!(
-            symbol.attributes.head_role(),
-            HeadRole::Function {
-                declared: true,
-                injective: true,
-                refutable_arguments: true
-            }
-        );
+        let kept = |result: UnificationResult| {
+            let UnificationResult::Unified(unified) = result else {
+                panic!("the equation should be kept, neither decomposed nor refuted: {result:?}");
+            };
+            assert!(unified.substitution.is_empty(), "{unified:?}");
+            assert_eq!(unified.constraints.len(), 1, "{unified:?}");
+        };
 
-        let UnificationResult::Unified(result) =
-            unify_term_pairs(&definition, Substitution::new(), [(left, right)])
+        // Cause.
+        kept(unify("f{}(X:SortS{})", "f{}(Y:SortS{})"));
+        kept(unify("g{}(X:SortS{})", "g{}(Y:SortS{})"));
+        kept(unify("f{}(a{}())", "f{}(b{}())"));
+        kept(unify("g{}(a{}())", "g{}(b{}())"));
+
+        // Contrast: a free constructor decomposes, and refutes at distinct constructor arguments.
+        let UnificationResult::Unified(constructor) = unify("c{}(X:SortS{})", "c{}(Y:SortS{})")
         else {
-            panic!("declared injectivity should decompose f(X) = f(Y)");
+            panic!("a free constructor should decompose c(X) = c(Y)");
         };
         assert_eq!(
-            result.substitution,
+            constructor.substitution,
             Substitution::from([(variable("X"), var("Y"))])
         );
-        assert!(result.constraints.is_empty());
+        assert!(constructor.constraints.is_empty());
+        assert!(matches!(
+            unify("c{}(a{}())", "c{}(b{}())"),
+            UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
+        ));
+        // Contrast: a sort injection decomposes.
+        let UnificationResult::Unified(injection) = unify(
+            "inj{SortSub{}, SortS{}}(X:SortSub{})",
+            "inj{SortSub{}, SortS{}}(Y:SortSub{})",
+        ) else {
+            panic!("a sort injection should decompose inj(X) = inj(Y)");
+        };
+        assert_eq!(injection.substitution.len(), 1, "{injection:?}");
+        assert!(injection.constraints.is_empty());
     }
 
     #[test]
@@ -1110,9 +1181,8 @@ mod tests {
         assert_eq!(clash.into_terms(), (left, right));
     }
 
-    /// Two applications of one symbol with different numbers of arguments are an ill-formed
-    /// pair, not a clash of roots, for a free constructor and a function declared injective
-    /// alike; the function has no root a clash could be built from.
+    /// Two applications of one free constructor with different numbers of arguments are an
+    /// ill-formed pair, not a clash of roots.
     #[test]
     fn reports_an_arity_mismatch_of_one_symbol() {
         let injective = {
@@ -1129,25 +1199,30 @@ mod tests {
         };
         let injective_application =
             |arguments| Term::application(injective.clone(), Vec::new(), arguments);
-        for (left, right) in [
-            (
-                constructor("f", vec![var("X")]),
-                constructor("f", vec![var("Y"), var("Z")]),
+        let (left, right) = (
+            constructor("f", vec![var("X")]),
+            constructor("f", vec![var("Y"), var("Z")]),
+        );
+        assert_eq!(
+            unify_term_pairs(
+                &definition(),
+                Substitution::new(),
+                [(left.clone(), right.clone())]
             ),
-            (
-                injective_application(vec![var("X")]),
-                injective_application(vec![var("Y"), var("Z")]),
-            ),
-        ] {
-            assert_eq!(
-                unify_term_pairs(
-                    &definition(),
-                    Substitution::new(),
-                    [(left.clone(), right.clone())]
-                ),
-                UnificationResult::Bottom(UnificationFailure::ArgumentLengthsDiffer(left, right))
-            );
-        }
+            UnificationResult::Bottom(UnificationFailure::ArgumentLengthsDiffer(left, right))
+        );
+        // A function declared `injective` is never compared by its arguments (kk:t493
+        // unique-output), so the pair is not even read as ill-formed: it keeps its equation.
+        let (left, right) = (
+            injective_application(vec![var("X")]),
+            injective_application(vec![var("Y"), var("Z")]),
+        );
+        let result = unify_term_pairs(&definition(), Substitution::new(), [(left, right)]);
+        let UnificationResult::Unified(unified) = result else {
+            panic!("a function declared injective keeps its equation: {result:?}");
+        };
+        assert!(unified.substitution.is_empty());
+        assert_eq!(unified.constraints.len(), 1);
     }
 
     /// `tag` is declared `constructor` and `anywhere`, `label` `constructor` and `macro`. An
@@ -1300,7 +1375,10 @@ mod tests {
                 definition.instance_normal(left).is_some()
                     && definition.instance_normal(right).is_some()
             }
-            HeadRole::Function { injective, .. } => injective,
+            // Second departure: the base decomposed two applications of a function declared
+            // `injective`, which is the injectivity-axiom reading of kk:t493; under the decided
+            // unique-output reading the pair keeps its equation.
+            HeadRole::Function { .. } => false,
             HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => false,
         };
         let rigid = |kind: &TermKind| match kind {
@@ -1387,9 +1465,9 @@ mod tests {
             (TermKind::DomainValue { .. }, TermKind::DomainValue { .. }) => "domain values",
             (TermKind::Injection { .. }, TermKind::Injection { .. }) => "injections",
             _ => {
-                let arguments = one_symbol(left, right);
-                let (left_head, right_head) = unifier.classify(left, right, arguments.is_some());
-                match unification_root_policy(left_head, right_head, arguments) {
+                let same_symbol = one_symbol(left, right).is_some();
+                let (left_head, right_head) = unifier.classify(left, right, same_symbol);
+                match unification_root_policy(left_head, right_head) {
                     UnifierStep::Decompose(_) => "decompose",
                     UnifierStep::ArgumentLengthsDiffer => "argument lengths differ",
                     UnifierStep::Refute(witness) => {

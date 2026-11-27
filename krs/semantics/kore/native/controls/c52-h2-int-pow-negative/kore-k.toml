@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c52-h2-int-pow-negative.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int"); a symbol pow declared with hook{}("INT.pow") at
+#   (N, N) : N, function{}() and no total{}(); constants go and c of one argument at N; the one-value
+#   axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0))); and the one rewrite axiom
+#   go => c(pow(\dv{N}("2"), \dv{N}("-1"))). The run starts at go. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signature. K's text states INT.pow at (Int, Int) : Int (domains.md:1250), and every sort of pow is
+#   declared with INT.Int's sort hook, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s test.
+#   The value of pow(2, -1). kk:t202-int-pow-negative leaves A ^Int B at B < 0 open in the text: it
+#   states no value where |A| is not 1, and no absence of one (its reasons (3) to (5)). The registry
+#   decides it, parameter int-pow-negative, policy stated-value-else-none (the entry's [default]): at
+#   |A| > 1 and at A = 0 the pick is no-value, since no integer is the power there and the pick names no
+#   integer no sentence names, ^Int being function and not total. kore.k computes the decided default in
+#   every run (KDEFAULTS, k-rust-a8's ruling (A) of 2026-11-27). So pow(2, -1) has no value, and
+#   c(pow(2, -1)) denotes nothing, an application to an argument that has no value having none
+#   (kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
+#   The step at go. The rule's left side holds go and its right side has no value:
+#   kk:t03-applied-rule-blocks's point (the right side empty by an operation with no value there, its
+#   reason (5)), whose readings part on whether the rule applies at go:
+#   - applied-blocks: the rule applies and gives go no successor; go is no final configuration
+#     (kk:t06-final-configuration; ../SCHEMA.md 2.3): the end is {};
+#   - undefined-rhs-does-not-block: the rule has been tried and failed; no other rule stands at S, so
+#     go is final: the end is {go}.
+#   The two readings give the ends {} and {Lblgo{}()}, which differ. The registry decides t03's point too
+#   (KDEFAULTS, k-rust-a8's ruling (A)): parameter rule-blocks-with-undefined-result, default
+#   applied-blocks, which kore.k computes in the strict run (blocksDefault). So the rule applies at go
+#   and gives it no successor, go is no final configuration, and the strict end is {}, done of the
+#   empty set, as at c46-h2-int-div-zero (KD-FORKCTL: before kdt03 merged, the strict end was t03's
+#   open point).
+#   Before KDEFAULTS the end was the interim ticket KK-WAVE0-S2-POW-NEG: under rest the run goes on from
+#   c(V), V an element no sentence names, so t202's readings could not all be run to an end, and by
+#   ruling (a) of k-rust-a8 with KCore on open-set completeness the answer was unsupported, never open.
+#   That ticket is now what rest and integer-power, each taken at the whole point, answer (the mutations
+#   t202-rest-taken and t202-integer-power-taken: at |A| not 1 neither states a value or its absence),
+#   which is not this end.
+
+[inputs]
+DEF = { "$file" = "c52-h2-int-pow-negative.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C52-H2-INT-POW-NEGATIVE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

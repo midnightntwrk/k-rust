@@ -20,5 +20,5 @@ ticket stands until one is. Since H0b the ticket is the construct's own, INT.add
 no literal of Int or holds a backslash (native/TICKETS.toml).
 '''
 
-[end]
+[[end]]
 unsupported = "KK-WAVE0-S2-ADD-LIT"

@@ -1,0 +1,16 @@
+[]
+module C95-ALIAS-VALIDITY-UNDECIDED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // fix{}(X) stands for \mu @Z. X, a fixpoint whose sort kore.k does not read; no pattern of the
+  // text applies fix
+  alias fix{}(SortS{}) : SortS{} where fix{}(X:SortS{}) := \mu{} (@Z:SortS{}, X:SortS{}) []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // a => b
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+endmodule []

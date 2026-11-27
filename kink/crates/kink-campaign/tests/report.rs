@@ -552,7 +552,9 @@ fn check_report(report: &CampaignReport) {
         ],
     );
     assert_eq!(v["schema"], "kink-campaign-report");
-    assert_eq!(v["version"], 6);
+    // Version 7: each inconsistent pair has `differs`, and `mutant_failure` may be
+    // `ConsistencyOpen` (a pair the consistency check could not decide).
+    assert_eq!(v["version"], 7);
     for baseline in array(&v["baseline"]) {
         keys(baseline, &["test_id", "run"]);
         check_side_run(&baseline["run"]);
@@ -614,7 +616,7 @@ fn check_report(report: &CampaignReport) {
             ],
         );
         for pair in array(&mutant["inconsistent_pairs"]) {
-            keys(pair, &["first", "second", "position", "reason"]);
+            keys(pair, &["first", "second", "position", "reason", "differs"]);
         }
         for sentence in array(&mutant["affected_sentences"]) {
             keys(
@@ -1340,6 +1342,7 @@ fn a_deep_end_is_written_as_kore_text_and_read_back() {
             undefined_steps: false,
             one_sided_ends: Default::default(),
             stop_ends: Default::default(),
+            end_readings: Default::default(),
             payloads: Default::default(),
         };
         CampaignReport::baseline_row(&evidence)

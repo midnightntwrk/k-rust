@@ -1,4 +1,4 @@
-//! `krs kink compare` on a trace view (`kink-implementation/5`): an implementation's record of
+//! `krs kink compare` on a trace view (`kink-implementation/6`): an implementation's record of
 //! the corpus's `[observe]` channels compared with the definition's, element by element, up to
 //! the horizon the definition's run was cut at.
 //!
@@ -199,9 +199,9 @@ channels="{\"name\":\"$channel\",\"kind\":\"point\",\"elements\":[$elements],\"c
 if [ "$mode" = no-channel ]; then channels=; fi
 observations="{\"schema\":\"krs-observations/1\",\"channels\":[$channels]}"
 if [ "$end" = horizon ]; then
-  printf '{"end":"horizon","observations":%s}\n' "$observations"
+  printf '{"end":"horizon","readings":[],"observations":%s}\n' "$observations"
 else
-  printf '{"end":"%s","cells":{"n":%s,"acc":%s},"observations":%s}\n' "$end" "$n" "$acc" "$observations"
+  printf '{"end":"%s","readings":[],"cells":{"n":%s,"acc":%s},"observations":%s}\n' "$end" "$n" "$acc" "$observations"
 fi
 "#;
 
@@ -219,7 +219,7 @@ while [ "$n" -gt 0 ]; do
   if [ -n "$count" ] && [ "$ticks" -eq $((count - 1)) ]; then end=stopped; break; fi
   acc=$((acc + n)); n=$((n - 1)); ticks=$((ticks + 1))
 done
-printf '{"end":"%s","cells":{"n":%s,"acc":%s}}\n' "$end" "$n" "$acc"
+printf '{"end":"%s","readings":[],"cells":{"n":%s,"acc":%s}}\n' "$end" "$n" "$acc"
 "#;
 
 /// One `[[implementation]]` `name` running `fake2.sh ARGUMENTS`, with one required trace
@@ -483,7 +483,7 @@ fn assert_agreement(package: &Package, document: &Value) {
     // The request: the channel in the declaration's vocabulary, and the positions to state.
     let log = requests(package, "kink", "agree.log");
     let request = request_of(&log, "s");
-    assert_eq!(request["protocol"], "kink-implementation/5");
+    assert_eq!(request["protocol"], "kink-implementation/6");
     assert_eq!(request.get("program"), None, "{request:#}");
     assert_eq!(
         request["observe"],
@@ -679,7 +679,7 @@ fn assert_v1(package: &Package, document: &Value) {
     assert_eq!(log.len(), 3, "{log:#?}");
     assert!(
         log.contains(
-            &r#"{"inputs":{"n":5},"protocol":"kink-implementation/5","stop":{"count":3}}"#
+            &r#"{"inputs":{"n":5},"protocol":"kink-implementation/6","stop":{"count":3}}"#
                 .to_owned()
         ),
         "{log:#?}"

@@ -7,7 +7,13 @@
 //! input with different values (a changed guard literal, a dropped `owise` or `priority`), the
 //! mutant has no model, and k-rust's verdict on it is the order in which it lists the equations,
 //! not the definition's. Such a mutant is invalid, like one that does not compile: kink-campaign
-//! refuses it as `inconsistent-mutant`, outside the score, never killed or survived.
+//! refuses it, outside the score, never killed or survived. The reason says what the check
+//! showed ([`Inconsistency::differs`]): `inconsistent-mutant` when some pair is shown to differ
+//! ([`differs`]: its reducts reach different terms where both equations apply, or its `ensures`
+//! differ there), `consistency-open` when the check decided no pair either way (a condition it
+//! neither refuted nor showed to hold, a shape the unifier does not decide, a join stopped or
+//! refused, a report on one equation, a precondition row, or a check that did not run). Neither
+//! has a verdict; the second is not shown to be a slip in the mutation.
 //!
 //! [`admit_mutant`] decides it with k-rust's own load-time critical-pair check
 //! (`k_rust_backend::confluence`, k-rust 501f18b9 `docs/compatibility.md`, "Anywhere rules"),
@@ -131,7 +137,7 @@ use k_rust::kast::{GeneratedLabel, Label};
 use k_rust::kore::parser::parse_definition;
 use k_rust::provenance::InputSpace;
 use k_rust_backend::{
-    confluence::UnjoinedPair,
+    confluence::{UnjoinedPair, UnjoinedReason},
     data_term::Finding,
     definition::BackendDefinition,
     rule::{PredicateRewriteRule, RewriteRule, RuleRhs, TermIndex, term_index},
@@ -170,10 +176,15 @@ pub struct UnjoinedEquations {
     pub position: Vec<usize>,
     /// k-rust's reason, as it prints it.
     pub reason: String,
+    /// Whether k-rust's check shows the pair to differ ([`differs`], read from its typed reason,
+    /// never from `reason`'s text): false for a pair the check could not decide, a report on one
+    /// equation, a precondition row and an unchecked mutant. The last field, so that the order of
+    /// pairs is that of their names, positions and reasons.
+    pub differs: bool,
 }
 
 impl UnjoinedEquations {
-    /// The record of the pair in a report: `{first, second, position, reason}`.
+    /// The record of the pair in a report: `{first, second, position, reason, differs}`.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
         serde_json::json!({
@@ -181,6 +192,7 @@ impl UnjoinedEquations {
             "second": self.second,
             "position": self.position,
             "reason": self.reason,
+            "differs": self.differs,
         })
     }
 }
@@ -215,7 +227,19 @@ impl Inconsistency {
                 second: String::new(),
                 position: Vec::new(),
                 reason: format!("the consistency check did not run: {why}"),
+                differs: false,
             }],
+        }
+    }
+
+    /// Whether some pair is shown to differ ([`UnjoinedEquations::differs`]): kink-campaign
+    /// then refuses the mutant as `inconsistent-mutant`, and otherwise as `consistency-open`, a
+    /// pair the check could not decide. An unchecked mutant shows no pair to differ.
+    #[must_use]
+    pub fn differs(&self) -> bool {
+        match self {
+            Self::Unjoined(pairs) => pairs.iter().any(|pair| pair.differs),
+            Self::Unchecked(_) => false,
         }
     }
 }
@@ -633,7 +657,8 @@ pub enum MutantFailure {
     /// The compiled definitions show an effect the source reading does not name, so the claims
     /// the edit leaves unbacked are not known: kink-campaign refuses it as `unsupported-claims`.
     UnreadEquations(Vec<UnreadEquation>),
-    /// The mutant is not shown to be a theory with models: `inconsistent-mutant`.
+    /// The mutant is not shown to be a theory with models: `inconsistent-mutant` when some pair
+    /// is shown to differ ([`Inconsistency::differs`]), `consistency-open` otherwise.
     Inconsistent(Inconsistency),
     /// The mutant declares a plain symbol that no written sentence states to have one value
     /// (the KORE names, sorted; [`crate::plain::plain_without_one_value`]), so k-rust's runs on it
@@ -1056,6 +1081,7 @@ fn check(facts: &DataFacts, heads: Option<&BTreeSet<String>>) -> Result<(), Inco
                     second: name,
                     position: Vec::new(),
                     reason: format!("outside the check: {}", violation.kind),
+                    differs: false,
                 });
             }
         }
@@ -1073,6 +1099,34 @@ fn unjoined(pair: &UnjoinedPair) -> UnjoinedEquations {
         second: name(&pair.second),
         position: pair.position.clone(),
         reason: pair.reason.to_string(),
+        differs: differs(&pair.reason),
+    }
+}
+
+/// Whether a pair not shown to join, for `reason`, is shown to differ: the join ended in two
+/// different terms ([`UnjoinedReason::DifferentResults`]: the check reports different results
+/// under conditions it neither refuted nor showed to hold as [`UnjoinedReason::ConditionOpen`]
+/// instead), or the two equations' `ensures` differ at the overlap
+/// ([`UnjoinedReason::EnsuresDiffer`]). A pair over a sort with no normal
+/// form ([`UnjoinedReason::UninhabitedSort`]) differs when its inner reason does: every model has
+/// an element of that sort, at which both equations hold. Every other reason is an answer short
+/// of a decision (a condition neither refuted nor shown to hold, a stopped or refused join, a
+/// shape the unifier does not decide, a right-hand side the join does not read) or a report on
+/// one equation ([`UnjoinedReason::describes_one_equation`]), which names no second value.
+#[must_use]
+pub fn differs(reason: &UnjoinedReason) -> bool {
+    match reason {
+        UnjoinedReason::DifferentResults | UnjoinedReason::EnsuresDiffer => true,
+        UnjoinedReason::UninhabitedSort { reason, .. } => differs(reason),
+        UnjoinedReason::JoinBudget
+        | UnjoinedReason::JoinRefused
+        | UnjoinedReason::ConditionOpen
+        | UnjoinedReason::Unresolved(_)
+        | UnjoinedReason::UnboundResultVariables
+        | UnjoinedReason::ComputedBelowRoot(_)
+        | UnjoinedReason::UnsupportedRightHandSide
+        | UnjoinedReason::UnmodelledHook(_)
+        | UnjoinedReason::OpenLiteral(_) => false,
     }
 }
 

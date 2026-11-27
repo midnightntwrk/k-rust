@@ -1,5 +1,6 @@
 id = "t01-rule-applies"
 kind = "text"
+family = "steps"
 subject = "When a rewrite rule applies: its left side matches and its requires evaluates to true. A requires that evaluates to false, or has no value, makes the rule not apply, give no step and block nothing."
 retro = ["R2"]
 

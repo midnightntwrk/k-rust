@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c122-kdefaults-t425-above-200 (README.md,
+# "Controls"; KDEFAULTS, k-rust-a8's ruling (A), slice KD-T03): the module whose theory is read,
+# its one strict [[end]] block, and the argument for it from the entries' rulings and the
+# registry's decided default. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C122-KDEFAULTS-T425-ABOVE-200"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
+owise{}() and priority{}("300"); e2, f(X0) = c where X0 is a, with priority{}("250"); the rewrite
+axiom d => f(a). Each constant denotes one element, and no two share one. It is
+c37-t425-ends-differ's text with e1's attribute number above 200 (300) and e2's number between
+200 and 300 (250), and the constant e left out.
+e1's form. owise{}() beside one priority attribute stating one number, 300, other than 200:
+kk:t425-eq-owise-beside-another-priority's form ([ruling.kore], "The form"), its candidates 300
+and 200. e2 has 250, a number in [200, 300], and its premise, X0 is a, holds together with e1's at
+a: t425's "Where it bears" is met at f(a), which the run reads at d's one step.
+The readings. Under kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations:
+with 300 (priority-attribute), e2 is unchanged and restricts e1 at a, so f(a) = c and d steps to
+c; with 200 (priority-owise), e1 is unchanged and restricts e2 at a, so f(a) = b and d steps to
+b. b and c have no successor (kk:t06-final-configuration), and they are apart, so the readings'
+ends {c} and {b} differ, and t425's [ruling.kore].end at such a text is its open point.
+The strict run (KDEFAULTS). The registry decides t425's point: parameter
+equation-owise-beside-priority, policy least-candidate, picks priority-attribute where N < 200
+and priority-owise where N > 200 (t425's [default]). Here N = 300 > 200, so the policy's pick is
+priority-owise: e1 has 200, the least of its candidates, e1 restricts e2 at a, f(a) = b, d steps
+to b, and the end is {b}: {Lblb{}()}. No other entry's point is met.
+What this control tells. Every other t425 control states N = 40 < 200, where the policy's pick is
+priority-attribute's number; this one is the instance where the pick is owise's 200. The mutation
+t425-priority-attribute-taken (the attribute's number at every N) gives e1 300 here and the end
+{c}, so this control kills it.
+'''
+
+[[end]]
+defaults = {equation-owise-beside-priority = "priority-owise"}
+finals = ["Lblb{}()"]

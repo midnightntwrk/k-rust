@@ -826,6 +826,7 @@ impl AlphaComparable for AppliedRule {
             || self.unique_id != other.unique_id
             || self.effects != other.effects
             || self.io != other.io
+            || self.instance_head != other.instance_head
         {
             return Err("non-pattern applied-rule fields differ".into());
         }
@@ -856,6 +857,7 @@ impl AlphaComparable for AppliedRule {
             bindings: Default::default(),
             diagnostics: self.diagnostics.rename_alpha(context)?,
             observations: self.observations.rename_alpha(context)?,
+            instance_head: self.instance_head.clone(),
         })
     }
 }
@@ -913,7 +915,8 @@ impl AlphaComparable for RemainderSimplification {
 impl AlphaComparable for UndecidedStep {
     fn collect_alpha(&self, other: &Self, context: &mut AlphaContext) -> Result<(), String> {
         match (self, other) {
-            (Self::Indeterminate(left), Self::Indeterminate(right)) => {
+            (Self::Indeterminate(left), Self::Indeterminate(right))
+            | (Self::Incomplete(left), Self::Incomplete(right)) => {
                 left.collect_alpha(right, context)
             }
             (Self::Simplification(left), Self::Simplification(right)) => {
@@ -926,6 +929,7 @@ impl AlphaComparable for UndecidedStep {
     fn rename_alpha(&self, context: &AlphaContext) -> Result<Self, String> {
         Ok(match self {
             Self::Indeterminate(reason) => Self::Indeterminate(reason.rename_alpha(context)?),
+            Self::Incomplete(reason) => Self::Incomplete(reason.rename_alpha(context)?),
             Self::Simplification(error) => Self::Simplification(error.rename_alpha(context)?),
         })
     }

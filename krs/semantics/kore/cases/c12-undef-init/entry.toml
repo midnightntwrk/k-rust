@@ -1,5 +1,6 @@
 id = "c12-undef-init"
 kind = "case"
+family = "steps"
 subject = "An initial term that is undefined (a division by zero in a function the term applies) is no configuration: there is no final one."
 rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t07-undefined-initial-term", "kk:t10-fn-innermost", "kk:t31-int-division", "kk:t405-hook-attribute"]
 
