@@ -1268,8 +1268,10 @@ mod tests {
     /// arguments that have values (kk:t465's `function` and `total`), does not decide whether
     /// it has one. The sites: a default-mode run, whose choice the declaration excludes (no
     /// reading); `rest` and `from-back-update` ("of the other points the text states nothing",
-    /// `Stated::Nothing`) under Explore, each recorded with no gap; work that withholds; and an
-    /// evaluation that reads only the definedness (`path_facts::suspend`). Only the item differs
+    /// `Stated::Nothing`) under Explore, each recorded with no gap; work that withholds, at the
+    /// exclusion and, answering `from-back-update` in place of the choice, at the withholding
+    /// arm; and an evaluation that reads only the definedness (`path_facts::suspend`). Each case
+    /// asserts the arm that answered (its detail). Only the item differs
     /// between the case and its contrast. Moved: over the residual item each was `defined:
     /// true`.
     #[test]
@@ -1309,18 +1311,40 @@ mod tests {
                 &mut None,
             )
         };
+        // The arm that answered, by its detail, and the definedness it gives.
+        #[derive(Debug, PartialEq)]
+        enum Arm {
+            Excluded,
+            Answered,
+            DefinednessRead,
+        }
         let left = |result: HookResult<BuiltinResult>| match result {
             Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined,
                 point: Some(at),
-                ..
-            })) if at == point => Some(defined),
+                detail,
+            })) if at == point => {
+                let arm = if detail.contains("excludes the reading") {
+                    Arm::Excluded
+                } else if detail.contains("no reading taken here gives") {
+                    Arm::Answered
+                } else if detail.contains("only its definedness is read") {
+                    Arm::DefinednessRead
+                } else {
+                    panic!("{detail}")
+                };
+                Some((arm, defined))
+            }
             _ => None,
         };
         for (item, defined) in [(item("a"), true), (residual, false)] {
             {
                 let scope = ReadingScope::enter(ReadingMode::Default);
-                assert_eq!(left(at_total(&item)), Some(defined), "default: {item:?}");
+                assert_eq!(
+                    left(at_total(&item)),
+                    Some((Arm::Excluded, defined)),
+                    "default: {item:?}"
+                );
                 assert_eq!(scope.readings(), vec![], "default: {item:?}");
             }
             for reading in [REST, FROM_BACK_UPDATE] {
@@ -1329,7 +1353,11 @@ mod tests {
                         .with(point.parameter, reading)
                         .expect("a reading of list-off-range"),
                 ));
-                assert_eq!(left(at_total(&item)), Some(defined), "{reading}: {item:?}");
+                assert_eq!(
+                    left(at_total(&item)),
+                    Some((Arm::Answered, defined)),
+                    "{reading}: {item:?}"
+                );
                 assert_eq!(
                     (scope.readings(), scope.gaps()),
                     (vec![ParameterReading::of(point, reading)], vec![]),
@@ -1337,13 +1365,28 @@ mod tests {
                 );
             }
             {
+                // The registry's choice gives no value, which the declaration excludes even in
+                // work that withholds; answering with `from-back-update` (which states nothing
+                // here) in its place reaches the withholding arm itself.
                 let withholding = ReadingScope::withholding();
-                assert_eq!(left(at_total(&item)), Some(defined), "withheld: {item:?}");
+                assert_eq!(
+                    left(at_total(&item)),
+                    Some((Arm::Excluded, defined)),
+                    "withheld, excluded: {item:?}"
+                );
+                ANSWERING.set(Some(FROM_BACK_UPDATE));
+                let withheld = at_total(&item);
+                ANSWERING.set(None);
+                assert_eq!(
+                    left(withheld),
+                    Some((Arm::Answered, defined)),
+                    "withheld: {item:?}"
+                );
                 assert_eq!(withholding.opened(), None, "withheld: {item:?}");
             }
             assert_eq!(
                 left(crate::path_facts::suspend(|| at_total(&item))),
-                Some(defined),
+                Some((Arm::DefinednessRead, defined)),
                 "definedness read: {item:?}"
             );
         }
