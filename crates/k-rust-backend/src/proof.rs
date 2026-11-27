@@ -219,6 +219,10 @@ pub enum ClaimIndeterminateReason {
         remainder: Vec<(Term, Term)>,
     },
     Smt(SmtError),
+    /// The claim matched the state by one instance at a non-free head, and does not apply at
+    /// that instance; that it applies at no other instance needs the fact, which no sentence
+    /// states (`MissingFact::Injectivity`, [`apply_claim`]).
+    UnstatedFact(crate::matching::MissingFact),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -2279,6 +2283,20 @@ enum ClaimApplication {
     Indeterminate(ClaimIndeterminateReason),
 }
 
+/// Apply `claim` to `subject` as a circularity.
+///
+/// A match whose collection pairs were solved by one instance at a non-free head
+/// (`CollectionSolution::instance_head`) binds the claim's variables so that its left-hand side
+/// is the subject's term, but another instance may do so too. A claim is applied as an
+/// implication from its left-hand side, so one instance justifies the application: the covered
+/// sub-case, where the claim's conditions hold at this instance, reaches the claim's right-hand
+/// side under its bindings, and the rest of the subject stays a state to prove, which is sound
+/// whatever covers it. What rests on the bindings being the only ones is every verdict that the
+/// claim does not apply (a clash, a false match condition or `requires`, a refuted coverage, a
+/// remainder of an earlier application): the search reads it as leaving the state to the
+/// semantics alone, and grades the state stuck or tries its terminal instance on that reading.
+/// Under an instance each such verdict is withheld as undecided, naming the head's missing
+/// injectivity.
 fn apply_claim(
     definition: &BackendDefinition,
     claim: &ReachabilityClaim,
@@ -2286,6 +2304,34 @@ fn apply_claim(
     options: ProofOptions,
     solver: &dyn SmtSolver,
     fresh_counter: &mut FreshCounter,
+) -> Stoppable<ClaimApplication> {
+    let mut instance = None;
+    let application = apply_claim_noting_instance(
+        definition,
+        claim,
+        subject,
+        options,
+        solver,
+        fresh_counter,
+        &mut instance,
+    )?;
+    Ok(match (application, instance) {
+        (ClaimApplication::NotApplicable, Some(head)) => ClaimApplication::Indeterminate(
+            ClaimIndeterminateReason::UnstatedFact(crate::matching::MissingFact::Injectivity(head)),
+        ),
+        (application, _) => application,
+    })
+}
+
+/// [`apply_claim`], recording in `instance` the head of the instance its match took, if any.
+fn apply_claim_noting_instance(
+    definition: &BackendDefinition,
+    claim: &ReachabilityClaim,
+    subject: &Pattern,
+    options: ProofOptions,
+    solver: &dyn SmtSolver,
+    fresh_counter: &mut FreshCounter,
+    instance: &mut Option<crate::term::Name>,
 ) -> Stoppable<ClaimApplication> {
     let claim = freshen_claim(claim, subject, fresh_counter);
     let claim_variables = variables_of_claim(&claim);
@@ -2362,7 +2408,9 @@ fn apply_claim(
                         } => {
                             // Collection pairs are beyond the syntactic unifier; solve them as
                             // rule application does (rewrite.rs recover_general_unification),
-                            // accepting a unique solution.
+                            // accepting a unique solution. An empty set is a refutation: the
+                            // solver leaves undecided what it could not continue past a
+                            // solution by one instance.
                             let solutions = solve_collection_pairs_in_definition(
                                 MatchMode::Rewrite,
                                 definition,
@@ -2373,6 +2421,9 @@ fn apply_claim(
                             match solutions.as_deref() {
                                 Some([]) => return Ok(ClaimApplication::NotApplicable),
                                 Some([collection]) => {
+                                    // One solution by one instance is the claim's match at
+                                    // that instance ([`apply_claim`]).
+                                    instance.clone_from(&collection.instance_head);
                                     let mut matched = MatchSolution::from_parts(
                                         collection.matched.substitution().clone(),
                                         solution.into_parts().1,

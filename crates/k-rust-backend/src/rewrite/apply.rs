@@ -780,7 +780,19 @@ impl RuleContext<'_> {
         }
     }
 
-    /// Whether this level's initial match took one instance ([`RuleContext::instance`]).
+    /// Record that this level's match took one instance at `head` beyond its initial match (a
+    /// collection solution's `instance_head`, `matching::CollectionSolution`), unless an instance
+    /// was recorded already: the attempt then applies by one instance ([`by_instance`]), as one
+    /// whose initial match took it does.
+    fn take_instance(&self, head: Option<crate::term::Name>) {
+        if let Some(head) = head
+            && !self.instance_taken()
+        {
+            self.instance.set(Some(head));
+        }
+    }
+
+    /// Whether this level's match took one instance ([`RuleContext::instance`]).
     fn instance_taken(&self) -> bool {
         let head = self.instance.take();
         let taken = head.is_some();
@@ -1477,9 +1489,21 @@ fn recover_by_split(
         remainder,
         fresh_counter,
     ) {
+        // No solution is a refutation: the solver leaves undecided every alternative it reached
+        // through a solution by one instance and could not continue, as that refutes the
+        // instance's bindings alone (`matching::collections`, `solve_collection_pair`).
         if matches.is_empty() {
             return Some(Ok(RuleAttempt::NotApplicable));
         }
+        // A solution by one instance at a non-free head: the rule applies by it, but another
+        // instance may match too, so the solutions are not shown to be every way the rule
+        // matches, and a condition false under one of them refutes nothing. The attempt applies
+        // by one instance as a whole ([`by_instance`]).
+        context.take_instance(
+            matches
+                .iter()
+                .find_map(|solution| solution.instance_head.clone()),
+        );
         return Some(combine_rule_attempts(matches.into_iter().map(|solution| {
             let (substitution, solution_conditions) = solution.matched.into_parts();
             let (substitution, _) = freshen_unbound_rule_variables(
@@ -1546,7 +1570,13 @@ fn recover_by_unification(
         fresh_counter,
         context.one_state(),
     ) {
-        GeneralUnificationRecovery::Unified(mut solutions) => {
+        GeneralUnificationRecovery::Unified {
+            mut solutions,
+            instance_head,
+        } => {
+            // A collection solution by one instance: the attempt applies by it, at this level
+            // whether its one solution goes on here or each re-enters ([`by_instance`]).
+            context.take_instance(instance_head);
             if solutions.len() == 1 {
                 Ok(solutions.pop().expect("one unification solution"))
             } else {

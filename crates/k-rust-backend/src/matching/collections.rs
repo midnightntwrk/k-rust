@@ -86,6 +86,25 @@ pub(crate) struct CollectionSolution {
     /// Whether every binding is forced by the subject, or some only suffices
     /// ([`Bindings::Sufficient`]).
     pub bindings: Bindings,
+    /// The head of the first pair of applications of one non-free symbol this solution was
+    /// matched through by one instance (`matching::Matcher::instance_application`), the symbol
+    /// whose injectivity would make its bindings the only ones; `None` where none was. Where it
+    /// is set the bindings are [`Bindings::Sufficient`]: the pattern holds at the subject under
+    /// them, so a rule or a claim applies by them, but another instance of the pattern may hold
+    /// too, so a caller reads neither a condition false under them nor the solution set as
+    /// every way the pattern holds, and names this head as the fact it misses.
+    pub instance_head: Option<Name>,
+}
+
+impl CollectionSolution {
+    /// Merge a later part's [`Bindings`] and instance head into this solution's: the weaker
+    /// reading of the bindings, and the first head an instance was taken at.
+    fn take_reading(&mut self, bindings: Bindings, instance_head: Option<Name>) {
+        self.bindings = self.bindings.max(bindings);
+        if self.instance_head.is_none() {
+            self.instance_head = instance_head;
+        }
+    }
 }
 
 /// Rewrite-side support for narrowing subject collection frames.
@@ -227,6 +246,7 @@ fn solve_collection_pairs(
         matched: MatchSolution::new(initial),
         fresh: BTreeSet::new(),
         bindings: Bindings::Forced,
+        instance_head: None,
     };
     let mut solved = solve_collection_pairs_from_solution(
         mode,
@@ -243,11 +263,12 @@ fn solve_collection_pairs(
         solution.matched.sort_conditions();
     }
     solutions.sort();
-    // One solution reached both ways keeps the weaker reading of its bindings.
+    // One solution reached both ways keeps the weaker reading of its bindings, and an instance
+    // head where either way took an instance.
     solutions.dedup_by(|later, earlier| {
         let same = later.matched == earlier.matched && later.fresh == earlier.fresh;
         if same {
-            earlier.bindings = earlier.bindings.max(later.bindings);
+            earlier.take_reading(later.bindings, later.instance_head.take());
         }
         same
     });
@@ -482,11 +503,12 @@ fn solve_term_pair_as_bound(
 ) -> PairSolution {
     let pattern = substitute(pattern, solution.matched.substitution());
     let subject = substitute(subject, solution.matched.substitution());
-    let (matched, bindings) = match_collection_part(mode, definition, &pattern, &subject);
+    let (matched, bindings, instance_head) =
+        match_collection_part(mode, definition, &pattern, &subject);
     match matched {
         MatchResult::Success(found) => {
             solution.matched.bind(&found);
-            solution.bindings = solution.bindings.max(bindings);
+            solution.take_reading(bindings, instance_head);
             PairSolution::Solved(vec![solution])
         }
         MatchResult::Failed(_) => PairSolution::NoSolution,
@@ -549,6 +571,7 @@ fn solve_term_pair_as_bound(
                             matched,
                             fresh: solution.fresh,
                             bindings: solution.bindings,
+                            instance_head: solution.instance_head,
                         });
                     }
                     MatchUnification::Bottom(_) => {}
@@ -571,12 +594,15 @@ fn solve_term_pair_as_bound(
 /// both sides undecided ([`UndecidedReason::SharedVariables`]), the pair is matched with the
 /// pattern's occurrences renamed apart ([`match_sharing_subject_variables`]). The answer then
 /// depends on the pair's terms, not on which names they share.
+///
+/// A pair of applications of one non-free symbol may match by one instance, its bindings
+/// `Sufficient`, with the instance's head ([`CollectionSolution::instance_head`]).
 fn match_collection_part(
     mode: MatchMode,
     definition: &BackendDefinition,
     pattern: &Term,
     subject: &Term,
-) -> (MatchResult, Bindings) {
+) -> (MatchResult, Bindings, Option<Name>) {
     match match_terms_with_context_reporting_bindings(
         mode,
         definition.sort_graph(),
@@ -586,7 +612,7 @@ fn match_collection_part(
         // A collection element is never the root an equation is tried on.
         false,
     ) {
-        (MatchResult::Undecided(UndecidedReason::SharedVariables(shared)), _)
+        (MatchResult::Undecided(UndecidedReason::SharedVariables(shared)), _, _)
             if mode == MatchMode::Evaluate =>
         {
             match_sharing_subject_variables(definition, pattern, subject, &shared)
@@ -613,7 +639,7 @@ fn match_sharing_subject_variables(
     pattern: &Term,
     subject: &Term,
     shared: &BTreeSet<Variable>,
-) -> (MatchResult, Bindings) {
+) -> (MatchResult, Bindings, Option<Name>) {
     let undecided = || {
         (
             MatchResult::Indeterminate {
@@ -621,6 +647,7 @@ fn match_sharing_subject_variables(
                 remainder: vec![(pattern.clone(), subject.clone())],
             },
             Bindings::Forced,
+            None,
         )
     };
     let taken = |name: &str| {
@@ -647,7 +674,7 @@ fn match_sharing_subject_variables(
         .iter()
         .map(|(variable, apart)| (variable.clone(), Term::variable(apart.clone())))
         .collect::<Substitution>();
-    let (matched, bindings) = match_terms_with_context_reporting_bindings(
+    let (matched, bindings, instance_head) = match_terms_with_context_reporting_bindings(
         MatchMode::Evaluate,
         definition.sort_graph(),
         Some(definition),
@@ -658,9 +685,11 @@ fn match_sharing_subject_variables(
     );
     let mut found = match matched {
         MatchResult::Success(found) => found,
-        MatchResult::Failed(reason) => return (MatchResult::Failed(reason), Bindings::Forced),
+        MatchResult::Failed(reason) => {
+            return (MatchResult::Failed(reason), Bindings::Forced, None);
+        }
         MatchResult::Undecided(reason) => {
-            return (MatchResult::Undecided(reason), Bindings::Forced);
+            return (MatchResult::Undecided(reason), Bindings::Forced, None);
         }
         MatchResult::Indeterminate { .. } => return undecided(),
     };
@@ -676,7 +705,7 @@ fn match_sharing_subject_variables(
             found.insert(variable, value);
         }
     }
-    (MatchResult::Success(found), bindings)
+    (MatchResult::Success(found), bindings, instance_head)
 }
 
 /// Re-run each residual AC-candidate pair in rewrite mode before symbolic unification.
@@ -734,11 +763,12 @@ fn solve_list_pair(
 ) -> Option<Vec<CollectionSolution>> {
     measure::bump(Counter::MatchingCollectionProblems);
     // `pattern` holds the bindings found so far, which may bring the subject's variables into it.
-    let (matched, bindings) = match_collection_part(mode, definition, pattern, subject);
+    let (matched, bindings, instance_head) =
+        match_collection_part(mode, definition, pattern, subject);
     match matched {
         MatchResult::Success(found) => {
             solution.matched.bind(&found);
-            solution.bindings = solution.bindings.max(bindings);
+            solution.take_reading(bindings, instance_head);
             return Some(vec![solution]);
         }
         MatchResult::Failed(_) => return Some(Vec::new()),
@@ -2779,7 +2809,11 @@ fn match_ways(
         complete: false,
         bounded: false,
     };
-    let (matched, bindings) = match_collection_part(mode, definition, pattern, subject);
+    // A list scan is pattern matching's (`ListPlacements::Scanned`, in `Implies` mode), which
+    // compares no pair as one instance, so no way has an instance head to carry.
+    let (matched, bindings, instance_head) =
+        match_collection_part(mode, definition, pattern, subject);
+    debug_assert!(instance_head.is_none(), "a list scan takes no instance");
     match matched {
         MatchResult::Success(found) => Ways {
             found: vec![(found, bindings)],
@@ -2801,6 +2835,7 @@ fn match_ways(
                 matched: MatchSolution::new(substitution),
                 fresh: BTreeSet::new(),
                 bindings,
+                instance_head: None,
             };
             let solved = solve_collection_pairs_from_solution(
                 mode,

@@ -1062,7 +1062,14 @@ fn match_terms_with_context(
     .0
 }
 
-/// [`match_terms_with_context`], with the [`Bindings`] of a successful match.
+/// [`match_terms_with_context`], taking a match by one instance at a non-free head
+/// ([`Matcher::instance_application`]), with the [`Bindings`] of a successful match and the
+/// head of the instance it was found by (`None` where its bindings are forced, and for every
+/// `Sufficient` match of an equation's algebraic decomposition, which no instance pair gives).
+/// The collection solver is the one caller: each of its solutions carries both
+/// (`collections::CollectionSolution`), so an equation's instances and a rule's or a claim's
+/// collection solutions (`rewrite::apply`, `rewrite::recover`, `proof::apply_claim`) read them,
+/// as a rule's initial match does (`match_rule_reporting_instance`).
 fn match_terms_with_context_reporting_bindings(
     mode: MatchMode,
     sorts: &SortGraph,
@@ -1070,8 +1077,8 @@ fn match_terms_with_context_reporting_bindings(
     pattern: &Term,
     subject: &Term,
     equation_root: bool,
-) -> (MatchResult, Bindings) {
-    match_terms_reporting_bindings(
+) -> (MatchResult, Bindings, Option<Name>) {
+    match_terms_reporting_instance(
         mode,
         sorts,
         definition,
@@ -1080,22 +1087,15 @@ fn match_terms_with_context_reporting_bindings(
         equation_root,
         &NO_FRAMES,
         Scopes::Unknown,
-        // A rule attempt carries a match by one instance from its initial match
-        // (`match_rule_reporting_instance`), but its collection solutions (`rewrite::apply`,
-        // `rewrite::recover`, `proof::apply_claim`) read a solution's bindings as forced and do
-        // not carry the instance's head, so only an equation's collection pairs take one.
-        if mode == MatchMode::Evaluate {
-            Instances::Taken
-        } else {
-            Instances::Withheld
-        },
+        Instances::Taken,
     )
 }
 
 /// Whether a match may succeed by one instance of a pair of applications of one non-free
 /// symbol, its bindings sufficient and not forced ([`Matcher::instance_application`]). Only a
-/// caller that reads the [`Bindings`] it is given takes such an instance; one that reads a
-/// [`MatchResult::Success`] alone as forced withholds it, and sees the pair open.
+/// caller that reads the [`Bindings`] it is given, and the instance's head where it has to name
+/// the missing fact, takes such an instance; one that reads a [`MatchResult::Success`] alone as
+/// forced withholds it, and sees the pair open.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Instances {
     Taken,

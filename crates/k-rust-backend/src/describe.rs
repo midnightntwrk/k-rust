@@ -349,6 +349,11 @@ impl Display for AtSort<'_, ProofIndeterminateReason> {
                     formatter,
                     "the solver failed on whether claim {claim_id} applies to the state: {error}"
                 ),
+                ClaimIndeterminateReason::UnstatedFact(fact) => write!(
+                    formatter,
+                    "claim {claim_id} matched the state by one instance and does not apply there, but deciding that it applies at no other instance needs {fact}, which no sentence states (the named silence {})",
+                    fact.silence()
+                ),
             },
         }
     }

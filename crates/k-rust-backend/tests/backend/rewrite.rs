@@ -16439,3 +16439,129 @@ fn an_instance_group_hands_no_remainder_to_a_lower_priority() {
         }
     }
 }
+
+/// The text of the collection instance tests: a map of `SortKey` keys to `SortS` values, `f` a
+/// declared function and `g` a constructor, and the one rewrite axiom
+/// `mapState(K |-> head(X) REST) => picked(X)`, `requires` a predicate of sort `SortState` or
+/// `None`. The left-hand side's key is a variable, so against a map of two entries the matcher
+/// leaves the pair to the collection solver, which tries each entry.
+fn instance_map_definition(head: &str, requires: Option<&str>) -> BackendDefinition {
+    let requires = requires.unwrap_or(r"\top{SortState{}}()");
+    let source = format!(
+        r#"[]
+        module MAIN
+            sort SortKey{{}} [hasDomainValues{{}}()]
+            sort SortS{{}} []
+            hooked-sort SortMap{{}}
+                [hook{{}}("MAP.Map"), unit{{}}(mapUnit{{}}()), element{{}}(mapItem{{}}()), concat{{}}(mapConcat{{}}())]
+            sort SortState{{}} []
+            hooked-symbol mapUnit{{}}() : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.unit")]
+            hooked-symbol mapItem{{}}(SortKey{{}}, SortS{{}}) : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.element")]
+            hooked-symbol mapConcat{{}}(SortMap{{}}, SortMap{{}}) : SortMap{{}} [function{{}}(), hook{{}}("MAP.concat"), assoc{{}}(), comm{{}}()]
+            symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+            symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+            symbol d{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+            symbol g{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol f{{}}(SortS{{}}) : SortS{{}} [function{{}}(), functional{{}}(), no-evaluators{{}}()]
+            symbol mapState{{}}(SortMap{{}}) : SortState{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol picked{{}}(SortS{{}}) : SortState{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            axiom{{}} \rewrites{{SortState{{}}}}(
+                \and{{SortState{{}}}}(
+                    mapState{{}}(mapConcat{{}}(mapItem{{}}(K:SortKey{{}}, {head}{{}}(X:SortS{{}})), REST:SortMap{{}})),
+                    {requires}
+                ),
+                picked{{}}(X:SortS{{}})
+            ) [UNIQUE'Unds'ID{{}}("map-instance")]
+        endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// The map `k1 |-> head(a) k2 |-> head(c)` in `mapState`.
+fn instance_map_subject(head: &str) -> String {
+    format!(
+        r#"mapState{{}}(mapConcat{{}}(mapItem{{}}(\dv{{SortKey{{}}}}("k1"), {head}{{}}(a{{}}())), mapItem{{}}(\dv{{SortKey{{}}}}("k2"), {head}{{}}(c{{}}()))))"#
+    )
+}
+
+/// A collection solution by one instance (rule application's collection pairs): the rule
+/// `mapState(K |-> f(X) REST) => picked(X)` against `k1 |-> f(a) k2 |-> f(c)` applies at each
+/// entry by the instance `X = a` and `X = c`, so the run reaches `picked(a)` and `picked(c)`;
+/// without `f`'s injectivity other arguments may give `f(a)` or `f(c)` too, so they are not
+/// shown to be every successor, and beside them the run ends the subject as an `Indeterminate`
+/// leaf naming the missing fact. Contrast: through the constructor `g`, `picked(a)` and
+/// `picked(c)` are the only leaves, with nothing open.
+#[test]
+fn a_collection_pair_at_a_non_free_head_steps_by_its_instances_beside_an_open_alternative() {
+    let definition = instance_map_definition("f", None);
+    let initial = instance_map_subject("f");
+    let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+    for successor in ["picked{}(a{}())", "picked{}(c{}())"] {
+        assert!(
+            leaves.iter().any(|leaf| {
+                leaf.pattern.term == internal_term(&definition, successor)
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+            }),
+            "{successor}: {leaves:#?}"
+        );
+    }
+    let open = leaves
+        .iter()
+        .find(|leaf| leaf.pattern.term == internal_term(&definition, &initial))
+        .unwrap_or_else(|| panic!("the open alternative is a leaf: {leaves:#?}"));
+    assert!(
+        names_missing_injectivity(open, "map-instance", "f"),
+        "{open:#?}"
+    );
+    assert_eq!(leaves.len(), 3, "{leaves:#?}");
+
+    let definition = instance_map_definition("g", None);
+    let exact = instance_step_leaves(
+        &definition,
+        &instance_map_subject("g"),
+        ExecutionBranchMode::ExploreAll,
+    );
+    assert_eq!(exact.len(), 2, "{exact:#?}");
+    for successor in ["picked{}(a{}())", "picked{}(c{}())"] {
+        assert!(
+            exact.iter().any(|leaf| {
+                leaf.pattern.term == internal_term(&definition, successor)
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+            }),
+            "{successor}: {exact:#?}"
+        );
+    }
+}
+
+/// `mapState(K |-> f(X) REST) => picked(X) requires X = d` against `k1 |-> f(a) k2 |-> f(c)`:
+/// both instances fail the `requires`, which refutes those instances only, so the subject is not
+/// stuck: the run ends it undecided, naming `f`'s injectivity. Contrast: through the constructor
+/// `g` no entry's value can equal `g(d)`, and the subject is stuck.
+#[test]
+fn a_requires_false_at_every_collection_instance_refutes_nothing() {
+    let requires = r"\equals{SortS{}, SortState{}}(X:SortS{}, d{}())";
+    let definition = instance_map_definition("f", Some(requires));
+    let initial = instance_map_subject("f");
+    let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &initial)
+                && names_missing_injectivity(leaf, "map-instance", "f")
+        ),
+        "{leaves:#?}"
+    );
+
+    let definition = instance_map_definition("g", Some(requires));
+    let initial = instance_map_subject("g");
+    let stuck = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+    assert!(
+        matches!(
+            stuck.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &initial)
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+        ),
+        "{stuck:#?}"
+    );
+}

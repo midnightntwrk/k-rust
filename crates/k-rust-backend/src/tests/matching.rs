@@ -190,6 +190,7 @@ fn symmetrically_unifies_a_closed_list_with_an_open_list() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 }
@@ -220,6 +221,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -231,6 +233,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         },
     ];
     expected.sort();
@@ -276,6 +279,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -291,6 +295,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         },
     ];
     expected.sort();
@@ -469,6 +474,7 @@ fn cancels_common_opaque_set_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 }
@@ -504,6 +510,7 @@ fn cancels_common_opaque_map_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 }
@@ -810,6 +817,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -824,6 +832,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -859,6 +868,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -883,6 +893,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -934,6 +945,7 @@ fn solves_one_sided_residuals_between_variable_list_frames() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
+            instance_head: None,
         }])
     );
 
@@ -3111,5 +3123,76 @@ fn a_declared_injective_function_is_not_matched_by_its_arguments() {
                 internal_term(&definition, "sa{}()")
             )]))
         );
+    }
+}
+
+/// A `Rewrite`-mode collection pair whose values are applications of a declared function `f`
+/// is solved by one instance at each entry: `K |-> f(X) REST` against `k1 |-> f(a) k2 |-> f(c)`
+/// has the solutions `X = a` and `X = c`, each with bindings that only suffice and naming `f`
+/// as the head whose injectivity would make them the only ones. Contrast: through the
+/// constructor `g` the same solutions are forced and name no head.
+#[test]
+fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
+    let syntax = parse_definition(
+        r#"[]
+        module MAIN
+            sort SortKey{} [hasDomainValues{}()]
+            sort SortS{} []
+            hooked-sort SortMap{}
+                [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+            hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+            hooked-symbol mapItem{}(SortKey{}, SortS{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+            hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+            symbol a{}() : SortS{} [constructor{}(), functional{}()]
+            symbol c{}() : SortS{} [constructor{}(), functional{}()]
+            symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+            symbol f{}(SortS{}) : SortS{} [function{}(), functional{}(), no-evaluators{}()]
+        endmodule []"#,
+    )
+    .expect("definition should parse");
+    let definition =
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+    for (head, bindings, instance_head) in [
+        ("f", Bindings::Sufficient, Some("f")),
+        ("g", Bindings::Forced, None),
+    ] {
+        let pattern = internal_term(
+            &definition,
+            &format!(
+                "mapConcat{{}}(mapItem{{}}(K:SortKey{{}}, {head}{{}}(X:SortS{{}})), REST:SortMap{{}})"
+            ),
+        );
+        let subject = internal_term(
+            &definition,
+            &format!(
+                r#"mapConcat{{}}(mapItem{{}}(\dv{{SortKey{{}}}}("k1"), {head}{{}}(a{{}}())), mapItem{{}}(\dv{{SortKey{{}}}}("k2"), {head}{{}}(c{{}}())))"#
+            ),
+        );
+        let solutions = solve_with_test_frames(&definition, &[(pattern, subject)])
+            .unwrap_or_else(|| panic!("{head}: the pair is decided"));
+        let x = variable("X", Sort::simple("SortS"));
+        let mut values = solutions
+            .iter()
+            .map(|solution| solution.matched.substitution().get(&x).cloned())
+            .collect::<Vec<_>>();
+        values.sort();
+        let mut expected = vec![
+            Some(internal_term(&definition, "a{}()")),
+            Some(internal_term(&definition, "c{}()")),
+        ];
+        expected.sort();
+        assert_eq!(values, expected, "{head}: {solutions:#?}");
+        for solution in &solutions {
+            assert_eq!(solution.bindings, bindings, "{head}: {solution:#?}");
+            assert_eq!(
+                solution
+                    .instance_head
+                    .as_ref()
+                    .map(ToString::to_string)
+                    .as_deref(),
+                instance_head,
+                "{head}: {solution:#?}"
+            );
+        }
     }
 }
