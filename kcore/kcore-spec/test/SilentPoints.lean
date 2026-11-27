@@ -305,13 +305,16 @@ theorem pts_undetermined : ∀ p ∈ pts,
 
 /-! ## `Bytes2Int` and `Int2Bytes` at an Endianness that is no constructor of BYTES -/
 
-/-- The next symbol number of `strbytes`. -/
-noncomputable def midN : Sym := c.symBase + (c.symNames.length - c.sortNames.length)
+/-- The next constructor number of `strbytes`, before its two `ite` parameters (`idsOK`). -/
+noncomputable def midN : Sym := c.symBase + (c.ctors.filter fun k => nRegSyms ≤ k.name).length
 
 /-- `strbytes` with one more constructor of sort Endianness: `coreOK` admits it (`c2_coreOK`), and
 `enumShapesOK` does not (the deciders count on `Bytes2Int`'s totality only under it). -/
 noncomputable def c2 : Semantics :=
-  { c with ctors := c.ctors ++ [⟨midN, [], Srt.endianness⟩], symNames := c.symNames ++ ["LblmidEndianBytes"] }
+  { c with ctors := c.ctors ++ [⟨midN, [], Srt.endianness⟩]
+           symNames := c.symNames.insertIdx (midN - nRegSyms) "LblmidEndianBytes"
+           params := c.params.map fun p =>
+             if midN ≤ p.sig.name then { p with sig.name := p.sig.name + 1 } else p }
 
 theorem c2_coreOK : c2.coreOK = true := by decide_cheap
 theorem c2_enumShapes : c2.enumShapesOK = false := by decide +kernel
