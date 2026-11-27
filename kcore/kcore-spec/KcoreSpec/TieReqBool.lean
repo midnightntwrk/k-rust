@@ -146,7 +146,7 @@ theorem boolTwoAt [Inhabited M] (hD : DefOK I) {c : Semantics} [OvlOK c] (hSig :
   obtain ⟨aF, haf, hif⟩ := TieRhs.den_single_dom hD hDom hsf e
   obtain ⟨aT, hat, hit⟩ := TieRhs.den_single_dom hD hDom hst e
   have htr : ∀ (n : String), tr ⟨t, []⟩ (.dv (srt B) n) = sym (.dv n) ⬝ sym (.sort ("Sort" ++ B)) := by
-    intro n; rw [tr, trSort_srt]; rfl
+    intro n; rw [tr, trSort_srt]
   rw [hn] at hif hit
   refine ⟨σB, aF, aT, hSB, hσB2, fun m => ?_, fun m => ?_, fun hfa => ?_,
     (interp_inhOf_of (S := sortP B) hσB1).mp hif, (interp_inhOf_of (S := sortP B) hσB1).mp hit⟩
