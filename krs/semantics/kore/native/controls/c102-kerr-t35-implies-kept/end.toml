@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c102-kerr-t35-implies-kept (README.md, "Controls";
+# KERR): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C102-KERR-T35-IMPLIES-KEPT"
+argument = '''
+The text: c101-kerr-t35-left-out's, with the idempotency equality written under a premise:
+axiom{R} \implies{R}(\top{R}(), \equals{SortC{}, R}(cat(K:SortC{}, K:SortC{}), K:SortC{})) [idem{}()].
+The start is r(cat(el(a), el(b))).
+Not the erratum. kk:t35-set-concat-overlap [ruling.kore] (4)'s form is unconditional, "no \implies,
+\and or requires around it"; this sentence has an \implies around it, so it is not of the form, and a
+sentence of the same meaning in another form stays in the theory with its own no-model ((4)). It is
+the variant just outside t35's form that must stay.
+Its meaning. By (3)'s steps the theory then has no model: at K = el(a), one element, cat(K, K) has no
+value (two sets with the item a in common, t35 [ruling]) while K has one.
+The end kore.k gives. The run evaluates the start's application of cat, a symbol hooked SET.concat
+at kk:t405-hook-attribute [ruling.kore] (2)'s signature, and a sentence of the text applies cat. Such
+an application is kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's point, which kore.k does not
+read: the interim unsupported("KK-WAVE0-S2-HOOK-EQ") (TICKETS.toml, since C1 a collection hook so
+applied). No answer kore.k gives names the no model of the whole text yet.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-HOOK-EQ"
