@@ -3,6 +3,9 @@
 #
 #   KRUST=…/krust ./parse-cases.sh
 #
+# The native-documents gate (check-documents.sh, scripts/gates.toml's kore-native-documents) runs it
+# with the debug krust it builds, and reads only its exit status.
+#
 # Two `krust kast` runs, one frontend session each, at module KORE-NATIVE-SYNTAX:
 # 1. one-construct KORE texts, each of which must parse (`--batch-case`);
 # 2. texts KORE does not admit, each of which must be refused (`--batch-reject-case`).
@@ -11,7 +14,7 @@
 # script exits 0 only if every accept case parses and every reject case is refused.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-krust=${KRUST:?set KRUST to a release krust}
+krust=${KRUST:?set KRUST to a krust binary}
 cd "$here"
 syn=(kore-syntax.k --module KORE-NATIVE-SYNTAX --output json)
 
