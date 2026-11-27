@@ -664,12 +664,12 @@ def probe (c : Semantics) (r : Res) (a : Kore.Axiom) (modes : List Mode := [.non
 /-- The off test reads the left side as a whole (`leftSideReads`): its head application and its
 arguments, not its head's symbol among what the whole sentence reached. On `ens.kompile.kore`, at the
 seven Int values from -3 to 3 of each variable:
-- `X ^Int Y = X ^Int (0 -Int Y)` reads the interpretation at Y > 0 (the right side's `^Int` at a
-  negative exponent, a silent point) where its left side reads nothing of it, so those 21 of its 49
+- `X ^Int Y = X ^Int (0 -Int Y)` reads the interpretation on the right alone at Y > 0 and X ≠ ±1.
+  There are three positive Y and five nonunit X, so those 15 of its 49
   points are off the left side though both sides apply `^Int`;
-- `X ^Int Y = X ^Int Y` reads it only at Y < 0, where its left side does: no point off;
-- `(X ^Int Y) ^Int Z = (X ^Int Y) ^Int Z` reads it at Y < 0 in its left side's argument, the inner
-  `^Int` (under `HookParams.none` the argument is ⊥ and the outer `^Int` is not applied): those 147
+- `X ^Int Y = X ^Int Y` reads it only at Y < 0 and X ≠ ±1, where its left side does: no point off;
+- `(X ^Int Y) ^Int Z = (X ^Int Y) ^Int Z` reads it at Y < 0 and X ≠ ±1 in its left side's argument, the inner
+  `^Int` (under `HookParams.none` the argument is ⊥ and the outer `^Int` is not applied): those 105
   of its 343 points read it below the left side's head only (`Res.hBelow`), and none is off. -/
 def checkLeftOwn : IO Unit := do
   let path := "f2-examples/ens.kompile.kore"
@@ -683,9 +683,9 @@ def checkLeftOwn : IO Unit := do
   let x := "X:SortInt{}"
   let pxy := pow x "Y:SortInt{}"
   let cases : List (String × Nat × Nat × Nat) :=
-    [(s!"\\equals\{SortInt\{}, R}({pxy}, {pow x "Lbl'Unds'-Int'Unds'{}(\\dv{SortInt{}}(\"0\"), Y:SortInt{})"})", 49, 21, 0),
+    [(s!"\\equals\{SortInt\{}, R}({pxy}, {pow x "Lbl'Unds'-Int'Unds'{}(\\dv{SortInt{}}(\"0\"), Y:SortInt{})"})", 49, 15, 0),
      (s!"\\equals\{SortInt\{}, R}({pxy}, {pxy})", 49, 0, 0),
-     (s!"\\equals\{SortInt\{}, R}({pow pxy "Z:SortInt{}"}, {pow pxy "Z:SortInt{}"})", 343, 0, 147)]
+     (s!"\\equals\{SortInt\{}, R}({pow pxy "Z:SortInt{}"}, {pow pxy "Z:SortInt{}"})", 343, 0, 105)]
   for (s, np, n, nb) in cases do
     let p ← match Kore.parsePattern s with
       | .ok p => pure p

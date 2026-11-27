@@ -673,10 +673,10 @@ def bytesPartial : List Sym :=
 
 /-- The interpreted symbols not known total here (`hook` gives no value somewhere: at a silent point, `silent`, the value is the interpretation's, and elsewhere there is none, which "undefined" says below): division and modulo,
 the two shifts (undefined at a negative amount) and `log2Int` (undefined at a number not above 0),
-`^%Int` (no value at a zero modulus, the interpretation's at a negative exponent, and elsewhere
+`^%Int` (no value at a zero modulus, the interpretation's at a negative exponent of a nonunit base, and elsewhere
 the truncating remainder of the power), `bitRangeInt` and
 `signExtendBitRangeInt` (undefined at a negative index or length, the second also at length 0),
-`^Int` (the interpretation's at a negative exponent), `L[I <- V]`, `makeList`, `updateList` and
+`^Int` (the interpretation's at a negative exponent of a nonunit base), `L[I <- V]`, `makeList`, `updateList` and
 `fillList` (the interpretation's off the ranges the text describes),
 `_Map_` and `_Set_` (undefined where the two collections share a key or a member), `Map:lookup` (undefined off the keys),
 `List:get` and `List:range` (the interpretation's off the list), and FLOAT's (the interpretation's on two formats, off the region the text states, or at a format without a model
