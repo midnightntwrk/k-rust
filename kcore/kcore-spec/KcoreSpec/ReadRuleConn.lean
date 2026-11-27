@@ -48,7 +48,7 @@ def parseWith (rd : Names → String → Kore.Axiom → Rd (Rule × RulePres)) (
     if k.modules.dropLast = preludeModules then
       let S := scan m.sentences
       match S.refused with
-      | [] => (finishWith rd m S).mapError (Fault.toRefusal (preludeLength k) m)
+      | [] => (finishWith rd m S).mapError fun f => (f.toRefusal (preludeLength k) m).checkFunctionBound k
       | _ :: _ => .error (classRefusal (preludeLength k) m)
     else .error (preludeRefusal k)
 
