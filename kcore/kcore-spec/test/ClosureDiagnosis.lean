@@ -21,11 +21,14 @@ def diagnoseClosure (path : String) : IO Unit := do
   for r in rs.filter (Spec.reaches · C) do
     let .ok cs := Spec.ruleState rs r | throw (IO.userError "priority unresolved")
     let some g := Spec.guardedLhs? .appliedBlocks r cs | throw (IO.userError "guard unformed")
-    let sd := specDisjunct t k.aliasNames (Spec.freeEVars r.ad.ax.pattern) g Y r.rhs
     let ee := [(t.ev (evarKey Y), closureVar c)]
-    let indices := (closureDisjuncts c).zipIdx.filterMap fun (gd, i) =>
-      if Rename.renLe TieAlpha.acFuel ee [] sd gd then some i else none
-    IO.println s!"sentence {r.ad.index}, competitors={cs.length}, matching Γ indices={indices}"
+    let indices := fun guard =>
+      let sd := specDisjunct t k.aliasNames (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs
+      (closureDisjuncts c).zipIdx.filterMap fun (gd, i) =>
+        if Rename.renLe TieAlpha.acFuel ee [] sd gd then some i else none
+    let withBottom := if cs.isEmpty || (trSort t r.sort).isFreeEvar topVar then []
+      else indices (guardWithBottom r cs)
+    IO.println s!"sentence {r.ad.index}, competitors={cs.length}, written={indices g}, withBottom={withBottom}"
 
 /-- Inspect each named definition in argument order. -/
 def main (paths : List String) : IO Unit := do
