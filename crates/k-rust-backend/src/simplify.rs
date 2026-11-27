@@ -6504,7 +6504,11 @@ fn match_predicate(
         }
         MatchResult::Failed(_) => PredicateMatch::Failed,
         MatchResult::Undecided(UndecidedReason::SharedVariables(_)) => PredicateMatch::SharedNames,
-        MatchResult::Undecided(UndecidedReason::Subsorting(_) | UndecidedReason::OpenSorts(..))
+        MatchResult::Undecided(
+            UndecidedReason::Subsorting(_)
+            | UndecidedReason::OpenSorts(..)
+            | UndecidedReason::UnstatedFact(_),
+        )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,
     }
 }

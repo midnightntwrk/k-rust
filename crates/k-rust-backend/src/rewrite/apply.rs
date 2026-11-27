@@ -56,7 +56,7 @@ use crate::{
     diagnostic::{self, Occurrences, Sequenced},
     fresh::{FreshCounter, fresh_variable},
     ite::SplitSide,
-    matching::{MatchResult, match_rule_in_definition},
+    matching::{MatchResult, UndecidedReason, match_rule_in_definition},
     rule::{Predicate, RewriteRule, RuleRhs, rename_apart},
     simplify::{
         BudgetPolicy, ConditionIndeterminacy, ContradictedTotal, RuleCondition,
@@ -1019,12 +1019,20 @@ fn dispatch_match(
     inherited_conditions: &mut Vec<Predicate>,
     inherited_knowledge: &mut Vec<Predicate>,
 ) -> Phase<(Substitution, Vec<Predicate>)> {
-    let undecided = || -> Phase<(Substitution, Vec<Predicate>)> {
+    let undecided = |reason: UndecidedReason| -> Phase<(Substitution, Vec<Predicate>)> {
+        let rule_id = context.rule.attributes.unique_id.clone();
         Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
-            IndeterminateReason::Match {
-                rule_id: context.rule.attributes.unique_id.clone(),
-                substitution: Substitution::new(),
-                remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
+            match reason {
+                UndecidedReason::UnstatedFact(fact) => {
+                    IndeterminateReason::UnstatedFact { rule_id, fact }
+                }
+                UndecidedReason::SharedVariables(_)
+                | UndecidedReason::Subsorting(_)
+                | UndecidedReason::OpenSorts(..) => IndeterminateReason::Match {
+                    rule_id,
+                    substitution: Substitution::new(),
+                    remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
+                },
             },
         )))
     };
@@ -1034,7 +1042,7 @@ fn dispatch_match(
             context.reached(RefutationSite::Match);
             Err(PhaseExit::Attempt(RuleAttempt::NotApplicable))
         }
-        MatchResult::Undecided(_) => undecided(),
+        MatchResult::Undecided(reason) => undecided(reason),
         MatchResult::Indeterminate {
             substitution,
             remainder,
@@ -1051,7 +1059,7 @@ fn dispatch_match(
                     measure::bump(Counter::RewriteMatchFailures);
                     Err(PhaseExit::Attempt(RuleAttempt::NotApplicable))
                 }
-                MatchResult::Undecided(_) => undecided(),
+                MatchResult::Undecided(reason) => undecided(reason),
                 MatchResult::Success(substitution) => Ok((substitution, Vec::new())),
                 MatchResult::Indeterminate {
                     substitution,

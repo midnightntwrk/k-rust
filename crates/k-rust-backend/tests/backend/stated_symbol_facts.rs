@@ -4,10 +4,15 @@
 
 use k_rust_backend::{
     definition::{BackendDefinition, DefinitionError},
+    fresh::FreshCounter,
+    matching::MissingFact,
+    rewrite::{IndeterminateReason, Pattern, RewriteResult, rewrite_step},
     rule::AxiomError,
-    term::HeadRole,
+    term::{HeadRole, Sort},
 };
 use k_rust_kore::kore::{parser::parse_definition, silence::Silence};
+
+use crate::support::internal_term;
 
 /// Two constructors of one argument, `c` and `d`, and a constant `a`, with `axioms` written
 /// after them, every axiom carrying no attribute.
@@ -193,4 +198,70 @@ fn a_unit_symbols_apartness_under_a_sort_parameter_loads_as_a_named_silence() {
             .apart_from("x")
     );
     assert!(without_unit.passed_silences().is_empty());
+}
+
+/// One rule `pair(X, X) => done` at a constructor `pair`, and a plain constant `g` (no
+/// attribute), with `axioms` written after them.
+fn non_linear_text(axioms: &str) -> String {
+    format!(
+        r#"[]
+    module MAIN
+        sort SortS{{}} []
+        symbol pair{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+        symbol done{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+        symbol g{{}}() : SortS{{}} []
+        axiom{{}} \rewrites{{SortS{{}}}}(\and{{SortS{{}}}}(\top{{SortS{{}}}}(), pair{{}}(X:SortS{{}}, X:SortS{{}})), \and{{SortS{{}}}}(\top{{SortS{{}}}}(), done{{}}())) []
+        {axioms}
+    endmodule []"#
+    )
+}
+
+/// The step from `pair(g, g)` at [`non_linear_text`] with `axioms`.
+fn non_linear_step(axioms: &str) -> (BackendDefinition, RewriteResult) {
+    let definition = internalize(&non_linear_text(axioms)).expect("the text loads");
+    let subject = Pattern {
+        term: internal_term(&definition, "pair{}(g{}(), g{}())"),
+        constraints: Vec::new(),
+    };
+    let step = rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        .expect("the step is not stopped");
+    (definition, step)
+}
+
+/// A variable written twice binds one element, so `pair(X, X)` matches `pair(g, g)` only where
+/// `g` denotes at most one element. No sentence states that of the plain constant `g`, so the
+/// step meets the named silence `unstated-symbol-fact`: the rule's attempt is unsupported, the
+/// step gives no successors, and the leaf's description names the silence. The contrast differs
+/// only in the one-value sentence of `g`: the rule applies, and the step reaches `done`.
+#[test]
+fn a_plain_application_bound_twice_needs_its_stated_one_value() {
+    let (_, step) = non_linear_step("");
+    let RewriteResult::Indeterminate { reason, .. } = &step else {
+        panic!("a non-linear binding of g without its one value is unsupported: {step:#?}");
+    };
+    let IndeterminateReason::UnstatedFact { fact, .. } = reason else {
+        panic!("the attempt names the missing fact: {reason:#?}");
+    };
+    assert_eq!(fact, &MissingFact::OneValue("g".into()));
+    assert_eq!(fact.silence(), Silence::UNSTATED_SYMBOL_FACT);
+    let detail = reason.at(&Sort::simple("SortS")).to_string();
+    assert!(
+        detail.contains("unstated-symbol-fact")
+            && detail.contains("kk:t423-unstated-fact-conditional-end"),
+        "{detail}"
+    );
+
+    let (definition, step) = non_linear_step(
+        r"axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(g{}(), V:SortS{})) []",
+    );
+    let done = internal_term(&definition, "done{}()");
+    let reached = match &step {
+        RewriteResult::Finished(applied) => vec![applied.pattern.term.clone()],
+        RewriteResult::Branch { branches, .. } => branches
+            .iter()
+            .map(|branch| branch.pattern.term.clone())
+            .collect(),
+        other => panic!("with g's one value stated the rule applies: {other:#?}"),
+    };
+    assert_eq!(reached, [done]);
 }

@@ -87,6 +87,7 @@ use std::{
 
 use rustc_hash::FxHashMap;
 
+use k_rust_kore::kore::silence::Silence;
 use k_rust_kore::measure::{self, Algorithm, Counter};
 
 use crate::{
@@ -275,6 +276,55 @@ pub enum UndecidedReason {
     /// two injections from sorts neither of which is below the other, whose having a common
     /// subsort depends on a sort variable.
     OpenSorts(Term, Term),
+    /// The match needs a fact of a symbol that no sentence of the definition states: the named
+    /// silence [`Silence::UNSTATED_SYMBOL_FACT`] ([`MissingFact::silence`]). The theory decides
+    /// neither the fact nor its negation, so the match is neither established nor refuted.
+    UnstatedFact(MissingFact),
+}
+
+/// A fact of a plain symbol ([`crate::term::SymbolAttributes::is_plain`]) that a decision needs
+/// and no sentence of the definition states (`k_rust_kore::kore::stated_facts`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MissingFact {
+    /// The symbol has at most one value at every argument (form F1 states exactly one). A
+    /// variable written twice in a pattern binds one element, so the subject must give one
+    /// element at both places: two occurrences of one term `t` give one element only where `t`
+    /// denotes at most one, since `f(t, t)` is the union of `f(a, b)` over every `a` and `b` of
+    /// `t`, `a` and `b` chosen independently.
+    OneValue(Name),
+}
+
+impl MissingFact {
+    /// The named silence a step meets where it needs this fact.
+    #[must_use]
+    pub fn silence(&self) -> Silence {
+        match self {
+            Self::OneValue(_) => Silence::UNSTATED_SYMBOL_FACT,
+        }
+    }
+}
+
+/// The first plain application in `term`, in pre-order, whose symbol has no stated bound of one
+/// value ([`crate::term::SymbolAttributes::at_most_one_value`]): the fact a decision that needs
+/// `term` to denote at most one element is missing. A term whose definedness owes nothing
+/// ([`crate::term::TermAttributes::ceil_free`]) holds none, since every application in it has
+/// exactly one value.
+fn missing_one_value(term: &Term) -> Option<MissingFact> {
+    if term.attributes().ceil_free() {
+        return None;
+    }
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if let TermKind::Application { symbol, .. } = term.kind()
+            && symbol.attributes.is_plain()
+            && !symbol.attributes.at_most_one_value()
+        {
+            return Some(MissingFact::OneValue(symbol.name.clone()));
+        }
+        let children = crate::term::immediate_children(term.kind());
+        pending.extend(children.into_iter().rev());
+    }
+    None
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -2688,7 +2738,12 @@ impl<'a> Matcher<'a> {
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), FailReason> {
         if let Some(old) = self.substitution.get(&variable) {
             if *old == term {
-                return Ok(());
+                // The variable binds one element at both places only where the term denotes at
+                // most one ([`MissingFact::OneValue`]).
+                return match missing_one_value(&term) {
+                    Some(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
+                    None => Ok(()),
+                };
             }
             let old = old.clone();
             if old.attributes().constructor_like && term.attributes().constructor_like {

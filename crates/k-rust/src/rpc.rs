@@ -2014,6 +2014,10 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
                 "A rule stopped at a step depending on a parameter, taking no reading of it",
                 Some(rule_id),
             ),
+            k_rust_backend::rewrite::IndeterminateReason::UnstatedFact { rule_id, .. } => (
+                "A rule's match needs a fact of a symbol that no sentence states",
+                Some(rule_id),
+            ),
         },
         // A stop at an open point met while normalising the state is no internal error: it is
         // the open answer of a rule's stop above, met outside any rule's attempt, so no rule is

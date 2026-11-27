@@ -14,7 +14,7 @@ use k_rust_kore::kore::printer::Printer;
 use crate::{
     builtin::BuiltinError,
     externalize,
-    matching::{SortError, UndecidedReason},
+    matching::{MissingFact, SortError, UndecidedReason},
     proof::{ClaimIndeterminateReason, ProofIndeterminateReason},
     rewrite::{AppliedRule, HaltReason, IndeterminateReason},
     rule::Predicate,
@@ -302,6 +302,11 @@ impl Display for AtSort<'_, IndeterminateReason> {
                 formatter,
                 "rule {rule_id} stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})), so the step gives no successors"
             ),
+            IndeterminateReason::UnstatedFact { rule_id, fact } => write!(
+                formatter,
+                "whether rule {rule_id} applies is unsupported: its match needs {fact}, which no sentence states (the named silence {}), so the step gives no successors",
+                fact.silence()
+            ),
         }
     }
 }
@@ -569,6 +574,22 @@ impl Display for UndecidedReason {
                 "the sorts of {} and {} are one sort only on some instances of their sort variables",
                 compact_term(pattern),
                 compact_term(subject)
+            ),
+            Self::UnstatedFact(fact) => write!(
+                formatter,
+                "the match needs {fact}, which no sentence states (the named silence {})",
+                fact.silence()
+            ),
+        }
+    }
+}
+
+impl Display for MissingFact {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::OneValue(symbol) => write!(
+                formatter,
+                "that {symbol} has at most one value, as a variable written twice binds one element"
             ),
         }
     }

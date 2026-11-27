@@ -2228,6 +2228,13 @@ fn indeterminate_failure_output<K: WireKore>(
             rule: Some(rule_id),
             term: None,
         },
+        // The match of the rule's left side was left undecided, as `Match` reports: the
+        // silence it names is the leaf's detail (`describe`), and the output adds no field.
+        IndeterminateReason::UnstatedFact { rule_id, .. } => SearchFailureOutput::Match {
+            rule: rule_id,
+            bindings: Vec::new(),
+            remainder: Vec::new(),
+        },
     })
 }
 

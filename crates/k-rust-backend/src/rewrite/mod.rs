@@ -608,6 +608,14 @@ pub enum IndeterminateReason {
         rule_id: String,
         point: crate::open_point::OpenPoint,
     },
+    /// The rule's match needs a fact of a symbol that no sentence of the definition states
+    /// ([`crate::matching::UndecidedReason::UnstatedFact`]): the step meets the named silence
+    /// `fact.silence()`, so whether the rule applies is unsupported, and the step gives no
+    /// successors and names the silence.
+    UnstatedFact {
+        rule_id: String,
+        fact: crate::matching::MissingFact,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
