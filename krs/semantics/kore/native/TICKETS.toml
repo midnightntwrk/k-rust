@@ -612,3 +612,53 @@ family = "KRS-SORTNAME"
 construct = "a sort of a builtin domain's KORE name without that domain's hook, at krs-exec's load"
 function = "none: not a kore.k point"
 prose = "krs-exec reads SortInt, SortBool, SortString, SortBytes, SortFloat, SortMap, SortList and SortSet by name as the builtin domains (console's #ostream descriptor and exit code, declared_ends::bool_value, the value index's builtin sorts and collection builders). A builtin domain is the sort its hook names, keyed on the attribute's string and not on the sort's name (kk:t405-hook-attribute, [ruling] D, [ruling.kore] (1) and (3)), so those reads are the domain's only where the sort of that name carries the domain's hook. krs-exec refuses at load (result_sort_hooks, check_builtin_sort_hooks) a definition that declares such a name with no hook or another hook. krust refuses another builtin's hook on these names at load; the hookless case (a sort SortInt of a text's own, as raw_k! or a hand-built Definition IR can write) loads, and this refusal is what stands there. Answered when krs-exec reads these values by the sort's hook at every site instead of by its name (values.rs's domain_value already does), so that a hookless SortInt is read as a sort of the text's own, whose \\dv is kk:t440-hookless-token-dv's open point."
+
+# FLOATSLICE, increment 1 (kore.k, FLOATSLICE): the Float points kore.k does not yet run to an end.
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-FORM"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatForm"
+prose = "A Float literal where kk:t90-float-literal-forms's readings part (productions, prose-form): a mantissa with no decimal point (1e3, digits alone), which the productions read and the prose's form does not, and a sign before a mantissa with no integer part (+.5), which the prose's form reads and the productions do not. No registry row decides t90."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-ROUND"
+family = "KK-WAVE0-S2"
+construct = "FLOAT literal"
+function = "ticketFloatRound"
+prose = "A Float literal whose rational value is no datum of its format (not a dyadic rational, or past the format's range), so that its value is the rounded one (domains.md:1478-1483). Nearest rounding at a value not midway is stated and is FLOATSLICE's second increment; the tie and a magnitude past the largest value are kk:t90-float-literal-forms (3)'s points."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-NEG-ZERO"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatNegZero"
+prose = "A zero literal with the sign - written, kk:t290-float-literal-neg-zero's point (written-sign, rest; no registry row), and a negative zero written in a term: no literal both readings read as negative zero, and kore.k carries a value between hooks as a written \\dv."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatInfinity"
+prose = "A FLOAT hook at the token Infinity (any sign or suffix) where its value depends on which value the token names: kk:t144-float-comparisons's point (ends, rest; no registry row), at the comparisons with no NaN operand, isNaN and signFloat; and kk:t143-float-special-operands's points neg-infinity and abs-infinity, decided rest (registry parameters float-neg-infinity, float-abs-infinity), whose strict answer this is."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-NAN"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatNaN"
+prose = "A FLOAT hook at a NaN literal where its value depends on which NaN the literal names (kk:t90-float-literal-forms (3)): signFloat; and kk:t143-float-special-operands's points neg-nan and abs-nan, decided rest (registry parameters float-neg-nan, float-abs-nan), whose strict answer this is. Also a NaN literal's one-value fact, which the text leaves open."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+family = "KK-WAVE0-S2"
+construct = "FLOAT literal"
+function = "ticketFloatFormat"
+prose = "A Float literal whose pNxM suffix has N or M below 2: kk:t442-float-nonpositive-format-field's point at 0 (decided no-value, registry parameter float-format-nonpositive-field, not yet a labelled rule) and kk:t141-float-thin-formats's formats at 1."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-UNNAMED"
+family = "KK-WAVE0-S2"
+construct = "FLOAT value"
+function = "ticketFloatUnnamed"
+prose = "A Float datum that no sentence names, which kore.k does not carry. No rule of kore.k as written produces it: it is what t143-abs-zero-rest-taken answers (kk:t143-float-special-operands/abs-zero#rest)."

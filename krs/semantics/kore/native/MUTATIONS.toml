@@ -1258,3 +1258,19 @@ misunderstanding = "L[I] at a non-negative index counts from 1, the first item a
   file = "kore.k"
   find = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I])) requires 0 <=Int I andBool I <Int size(Es)'''
   replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I -Int 1])) requires 0 <=Int I andBool I <Int size(Es)'''
+
+[[mutation]]
+id = "t143-abs-zero-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros and the end is a c-term; taken, KK-WAVE0-S2-FLOAT-UNNAMED. The point's other reading, keeps-zero, parts from the default at a negative zero only, which kore.k reads from no literal and carries in no term, so no control kills it yet"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-abs-positive-zero]: fAbs(N, M, fFin(_, 0, 0)) => hFloat(N, M, fFin(false, 0, 0))'''
+  replace = '''rule [t143-abs-positive-zero]: fAbs(_, _, fFin(_, 0, 0)) => hTicket(ticketFloatUnnamed())'''
+
+[[mutation]]
+id = "float-literal-exponent-unread"
+misunderstanding = "A Float literal's exponent is not read: the value is the mantissa alone, against domains.md:1478-1483 (the mantissa times 10 to the exponent). The edit is at fMant's rule for a mantissa with an integer part (kore.k, FLOATSLICE). native/controls/c320-floatslice-values kills it: 1.5E+3 is 1500 in binary64, written 1500.0p53x11; unread, 1.5p53x11"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''fExp(X) -Int (lengthString(Mn) -Int Pt -Int 1), N, M)'''
+  replace = '''0 -Int (lengthString(Mn) -Int Pt -Int 1), N, M)'''
