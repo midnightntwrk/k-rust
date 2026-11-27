@@ -2,6 +2,7 @@ import KcoreSpec.CellModel
 import KcoreSpec.CanonValue
 import KcoreSpec.CellCollectionTheory
 import KcoreSpec.CellCollectionCert
+import KcoreSpec.DecreasingL
 
 namespace CanonValueTest
 open KCore KCore.CellCollection
@@ -105,6 +106,35 @@ private def singleton := GroundTerm.set Y [tagged]
 #guard admit (written false) lower ss
 example : embed? lower ss K Y k₀ = some singleton ∧ embed lower ss Y I singleton = .inj K I k₀ ∧
     project lower ss C Y singleton = some tagged ∧ project lower ss Y I (.inj K I k₀) = some singleton := by
+  decide +kernel
+
+-- With K < C < Y, consider f(inj{C,Y}(cell(k))) = f(inj{K,Y}(k)).
+-- At k₀ the two ordinary tags weigh three and two. Both Set singletons weigh one.
+private def callPattern := Term.inj C Y (.app cell.name [.var 0])
+private def callArgument := Term.inj K Y (.var 0)
+private def recur : Fn :=
+  let f := nRegSyms + 6
+  { label := f, args := [Y], result := Y, clauses := [
+    { vars := [K], pats := [callPattern], req := none, rhs := .app f [callArgument], ens := none }] }
+private def recursiveSet := { lower with fns := [recur], symNames := lower.symNames ++ ["f"] }
+
+theorem singleton_call_weight :
+    admit (written false) recursiveSet ss = true ∧
+    sortOfTerm recursiveSet.patCtx [K] callPattern = some Y ∧
+    sortOfTerm (recursiveSet.rhsCtx [⟨recur.label, [Y], Y⟩]) [K] (.app recur.label [callArgument]) = some Y ∧
+    recursiveSet.decreasingOKL recur (some 0) = true ∧
+    sortOf recursiveSet ss k₀ = some K ∧ sortOf recursiveSet ss x = some C ∧
+    embed? recursiveSet ss C Y x = some sx ∧ embed? recursiveSet ss K Y k₀ = some singleton ∧
+    sortOf recursiveSet ss sx = some Y ∧ sortOf recursiveSet ss singleton = some Y ∧
+    sx.weight = 1 ∧ singleton.weight = 1 ∧
+    (embed recursiveSet [] K Y k₀).weight < (embed recursiveSet [] C Y x).weight := by
+  decide +kernel
+
+-- Testing just the target for a collection also misses the reverse weight change:
+-- lifting the image singleton out of Y exposes the whole cell at D.
+theorem singleton_lift_weight :
+    rowAt ss D = none ∧ embed? lower ss Y D sx = some (.inj C D x) ∧
+    sortOf lower ss (.inj C D x) = some D ∧ sx.weight + 1 < (GroundTerm.inj C D x).weight := by
   decide +kernel
 
 -- The curried application in the witnessed model follows the same graph.
