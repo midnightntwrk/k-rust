@@ -13,7 +13,7 @@
   - `LibEv.functional_ev`: it is entailed at values where the symbol has a value at every argument
     list of its sorts: off `partialHooks` `hook`'s; for a symbol of `totalSilentKeys` `hook`'s or,
     at a silent point, the interpretation's, where the interpretation gives one (`silentTotal`);
-    for `isNaN`, `precisionFloat` and `exponentBitsFloat` (`floatLitTotal`) `hook`'s, where every
+    for `--Float`, `isNaN`, `precisionFloat` and `exponentBitsFloat` (`floatLitTotal`) `hook`'s, where every
     Float value is a Float literal (`floatShapeOK`).
 -/
 import KcoreSpec.LibEv

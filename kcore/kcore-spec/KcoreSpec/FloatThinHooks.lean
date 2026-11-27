@@ -97,16 +97,7 @@ theorem thin_max_datum (ht : thinAt p e = true) {m : UnpackedFloat} (hm : KFloat
 /-- **`--Float` of the literal of the largest finite datum** is the literal of its negation. -/
 theorem thin_neg_val (ht : thinAt p e = true) {m : UnpackedFloat} (hm : KFloat.tnMax? p e = some m) :
     tfl1 (fun _ _ => KFloat.neg?) [tnFloatV p e m] = some (tnFloatV p e m.neg) := by
-  have hneg : KFloat.neg? m = some m.neg := by
-    match m, hm with
-    | .notANumber, hm =>
-      exfalso
-      unfold KFloat.tnMax? KFloat.tnMk? at hm
-      split at hm <;> split at hm <;> (try split at hm) <;> simp at hm
-    | .finite _ _ _ _, _ => rfl
-    | .zero _, _ => rfl
-    | .infinity _, _ => rfl
-  simp [tfl1, thin_asThin_tnFloatV ht (KFloat.tnMax?_datum hm), hneg]
+  simp [tfl1, thin_asThin_tnFloatV ht (KFloat.tnMax?_datum hm), KFloat.neg?]
 
 /-- The literal of the negation of the largest finite datum reads back as that negation. -/
 theorem thin_negmax_datum (ht : thinAt p e = true) {m : UnpackedFloat} (hm : KFloat.tnMax? p e = some m) :

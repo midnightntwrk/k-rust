@@ -13,6 +13,7 @@ open KCore.Faithful
 
 private inductive Answer where
   | value (v : GroundTerm)
+  | nan (v : GroundTerm)
   | bottom
   | fallback
 
@@ -66,14 +67,47 @@ private def points : List Point :=
    ⟨int2Float, [int 1, int 0, int 11], .fallback,
       "kk:t442-float-nonpositive-format-field", some "float-format-nonpositive-field"⟩]
 
+/-- The measured kk:t143-float-special-operands calls on the data of one format.
+The sign bit also distinguishes the two zeros when Float comparison equates them. -/
+private def specialOperands (p e one inf nan : Nat) : List Point := Id.run do
+  let f (bits : Nat) := GroundTerm.dv Srt.float (.float p e bits)
+  let sign := 2 ^ (p + e - 1)
+  let point (row : String) (op : Sym) (args : List Nat) (out : Nat) : Point :=
+    ⟨op, args.map f, if out = nan then .nan (f out) else .value (f out),
+      "kk:t143-float-special-operands", some row⟩
+  let div := point "float-zero-divisor" floatDiv
+  let add := point "float-zero-result-sign" floatAdd
+  let sub := point "float-zero-result-sign" floatSub
+  let floor := point "float-floor-infinity" floatFloor
+  return [
+    point "float-abs-nan" floatAbs [nan] nan, point "float-neg-nan" floatNeg [nan] nan,
+    point "float-abs-infinity" floatAbs [inf] inf, point "float-abs-infinity" floatAbs [sign + inf] inf,
+    point "float-neg-infinity" floatNeg [inf] (sign + inf), point "float-neg-infinity" floatNeg [sign + inf] inf,
+    div [one, 0] inf, div [sign + one, 0] (sign + inf), div [one, sign] (sign + inf), div [sign + one, sign] inf,
+    div [inf, 0] inf, div [sign + inf, 0] (sign + inf), div [inf, sign] (sign + inf), div [sign + inf, sign] inf,
+    div [0, 0] nan, div [0, sign] nan, div [sign, 0] nan, div [sign, sign] nan,
+    div [nan, 0] nan, div [nan, sign] nan, floor [inf] inf, floor [sign + inf] (sign + inf),
+    add [one, sign + one] 0, add [sign + one, one] 0, sub [one, one] 0, sub [sign + one, sign + one] 0,
+    add [0, 0] 0, add [0, sign] 0, add [sign, 0] 0, add [sign, sign] sign,
+    sub [0, 0] 0, sub [0, sign] 0, sub [sign, 0] sign, sub [sign, sign] 0]
+
+private def measured : List Point :=
+  specialOperands 53 11 0x3ff0000000000000 0x7ff0000000000000 0x7ff8000000000000 ++
+  specialOperands 24 8 0x3f800000 0x7f800000 0x7fc00000 ++
+  specialOperands 1 3 3 7 16 ++ specialOperands 3 1 2 4 16
+
 private def agrees (p : Point) : Bool :=
   match hook p.symbol p.args, p.answer with
   | some (some v), .value expected => GroundTerm.cmp v expected == .eq
+  | some (some v), .nan expected =>
+    GroundTerm.cmp v expected == .eq && ((hook floatIsNaN [v]).join.any fun b => GroundTerm.cmp b (bool true) == .eq)
   | some none, .bottom => !silent p.symbol p.args
   | some none, .fallback => silent p.symbol p.args
   | _, _ => false
 
 #guard points.all agrees
+#guard measured.all agrees
+
 
 /-- Points supplied by literal interpretation, declaration reach or library parameters. -/
 private structure OtherPoint where
@@ -121,10 +155,8 @@ private def checkRegistry : IO Unit := do
     return (entry, name)
   -- An entry of several points has one registry row per point (kk:t143-float-special-operands's
   -- nine): a point names the row of its own point, which must be among the entry's rows; a point
-  -- naming none requires the entry to have no row. The pinned answers above are KCore's hook
-  -- values; where a row's default differs (float-neg-infinity, float-abs-infinity,
-  -- float-zero-result-sign: rest), the row's lean column records the differ.
-  let entries := otherPoints.map (fun p => (p.entry, p.parameter)) ++ points.map (fun p => (p.entry, p.parameter))
+  -- naming none requires the entry to have no row.
+  let entries := otherPoints.map (fun p => (p.entry, p.parameter)) ++ (points ++ measured).map (fun p => (p.entry, p.parameter))
   for (entry, name) in entries.eraseDups do
     let actual := (bindings.filter (·.1 == entry)).map Prod.snd
     match name with

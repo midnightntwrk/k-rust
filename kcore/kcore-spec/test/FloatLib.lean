@@ -302,8 +302,8 @@ the smallest subnormal over 2 are no data: no value. -/
 example : hook floatDiv [f64 0x0010000000000000, f64 0x4010000000000000] = some (some (f64 0x0004000000000000)) ∧
     hook floatDiv [f64 1, f64 0x4000000000000000] = some none ∧
     hook floatDiv [f64 3, f64 0x4000000000000000] = some none := by decide +kernel
-/-- No value at a zero divisor or an infinite operand: `0 / 0`, `∞ − ∞`. -/
-example : hook floatDiv [f64 0, f64 0] = some none ∧
+/-- Zero over zero gives NaN. Infinity minus itself remains silent. -/
+example : hook floatDiv [f64 0, f64 0] = some (some (f64 0x7ff8000000000000)) ∧
     hook floatSub [f64 0x7FF0000000000000, f64 0x7FF0000000000000] = some none := by
   decide +kernel
 /-- Signed zeros compare equal, though they are two values; NaN is unordered, even with itself. -/
