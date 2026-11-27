@@ -3132,9 +3132,18 @@ fn run_with_gaps(
 /// answer (moved: an Explore run noted a gap there, `NamesNoValue`, for the very fact default
 /// mode records as followed); at bytes-negative-start, where `no-value` gives the application
 /// none, an answer too, `\bottom`; and at replaceat-end-bound, an ordinary default that names a
-/// value (`description`). The contrast is an assignment under which the step's code gives no
-/// answer of its own: `letter` at replaceat-empty-off-range, which states no value there and
-/// which the evaluator does not compute, a gap (`NotComputed`).
+/// value (`description`). At symbols declared `total` the same holds, one answer and one record
+/// in both modes: list-off-range's `no-value` at `totalGet(L, 2)`, which the declaration
+/// excludes, leaves a defined application unevaluated and records nothing (moved: an Explore run
+/// noted a gap there, `ExcludedByTotal`, at the answer default mode gives), and
+/// replaceat-end-bound's `description` at `totalReplaceAtBytes`, which gives a value, records
+/// it. An Explore assignment of a reading the declaration excludes is answered as the total
+/// rule answers it, as default mode would were that reading its choice: `no-value` at
+/// `totalPow(1, -3)` leaves the defined application unevaluated, with no reading and no gap
+/// (moved: an `ExcludedByTotal` gap), where the same assignment at the partial `1 ^Int -3`
+/// gives no value and records `no-value`. The contrast is an assignment under which the step's
+/// code gives no answer of its own: `letter` at replaceat-empty-off-range, which states no
+/// value there and which the evaluator does not compute, a gap (`NotComputed`).
 #[test]
 fn explore_under_the_default_assignment_answers_and_records_as_default_mode() {
     use k_rust_backend::open_point::{Assignment, ExploreGap};
@@ -3180,6 +3189,78 @@ fn explore_under_the_default_assignment_answers_and_records_as_default_mode() {
             "{application}"
         );
     }
+    let pair = list(&[1, 2]);
+    let totals: [(&str, String, Vec<(&str, &str)>); 2] = [
+        ("doneK", format!("totalGet{{}}({pair}, {})", int(2)), vec![]),
+        (
+            "doneB",
+            format!(
+                "totalReplaceAtBytes{{}}({}, {}, {})",
+                bytes("abc"),
+                int(1),
+                bytes("xy")
+            ),
+            vec![(OpenPoint::REPLACEAT_END_BOUND.parameter, "description")],
+        ),
+    ];
+    for (wrap, application, recorded) in totals {
+        let definition = totals_definition(wrap, &application);
+        let (default, default_gaps) = run_with_gaps(&definition, ReadingMode::Default);
+        let (explored, explored_gaps) = run_with_gaps(&definition, explore);
+        let default_leaves = leaves(&default);
+        assert!(
+            !default_leaves.is_empty()
+                && default_leaves
+                    .iter()
+                    .all(|leaf| leaf.1 == recorded && leaf.2.is_none()),
+            "{application} default: {default_leaves:?}"
+        );
+        assert_eq!(explored, default, "{application}");
+        assert_eq!(
+            (default_gaps, explored_gaps),
+            (vec![], vec![]),
+            "{application}"
+        );
+    }
+    let no_value = ReadingMode::explore(
+        Assignment::empty()
+            .with(OpenPoint::INT_POW_NEGATIVE.parameter, "no-value")
+            .expect("a reading of int-pow-negative"),
+    );
+    let total = totals_definition("doneI", &format!("totalPow{{}}({}, {})", int(1), int(-3)));
+    let (excluded, gaps) = run_with_gaps(&total, no_value);
+    assert_eq!(
+        (leaves(&excluded), gaps),
+        (
+            vec![(
+                format!(
+                    "{:?}",
+                    internal_term(
+                        &total,
+                        &format!("doneI{{}}(totalPow{{}}({}, {}))", int(1), int(-3))
+                    )
+                ),
+                vec![],
+                None
+            )],
+            vec![]
+        ),
+        "no-value at a total power"
+    );
+    let partial = definition(&go("go{}()", "doneI", &pow(1, -3)));
+    let (absent, gaps) = run_with_gaps(&partial, no_value);
+    assert_eq!(
+        (leaves(&absent), gaps),
+        (
+            vec![(
+                format!("{:?}", internal_term(&partial, "go{}()")),
+                vec![(OpenPoint::INT_POW_NEGATIVE.parameter, "no-value")],
+                None
+            )],
+            vec![]
+        ),
+        "no-value at a partial power"
+    );
     let definition = definition(&format!(
         "{declarations}\n{}",
         go("go{}()", "doneB", &replace_at_of("abcd", 5, ""))

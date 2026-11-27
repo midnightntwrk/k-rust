@@ -876,9 +876,6 @@ pub enum GapCause {
     NamesNoValue,
     /// The step's code computes another reading of the parameter, or none, at this instance.
     NotComputed,
-    /// The reading gives no value at an application whose symbol the definition declares
-    /// `total`, which excludes the reading there (`builtin::at_open_point`'s total guard).
-    ExcludedByTotal,
 }
 
 /// The readings of the innermost open [`ReadingScope`]: its mode, whether a step depending on a

@@ -2562,9 +2562,12 @@ pub(crate) fn declared_total() -> bool {
 /// step depends on the parameter there. No reading is taken or recorded, and nothing stops, in
 /// every reading mode and scope; the point is not answered. Where the choice gives a value, or
 /// takes no reading (an undecided parameter), the declaration excludes nothing that is read, and
-/// the point is answered as above. Under an Explore assignment of a reading that gives no value
-/// here, the declaration excludes the assigned reading: a gap of the run
-/// ([`crate::open_point::GapCause::ExcludedByTotal`]), with the same conclusion.
+/// the point is answered as above. An Explore assignment of a reading that gives no value here
+/// is answered exactly so, as default mode answers the same reading were it the choice: the
+/// declaration is a fact of the definition, under which the excluded reading has no model at
+/// this instance, so the model check removes it before any reading is chosen, the assigned one
+/// included. What is left is the declaration's conclusion, which holds under every reading it
+/// leaves: the same answer, no reading recorded, and no gap, in both modes.
 fn at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[Option<&'static str>],
@@ -2587,9 +2590,7 @@ fn at_open_point(
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         if let Some(BuiltinResult::Bottom(_)) = outcome {
-            // An Explore assignment of that reading is excluded here, which a comparison of the
-            // readings' ends does not yet read: it is a gap.
-            crate::open_point::note_gap(point, crate::open_point::GapCause::ExcludedByTotal);
+            // The declaration excludes the reading, an Explore assignment's as a default's.
             return Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     detail: format!(
