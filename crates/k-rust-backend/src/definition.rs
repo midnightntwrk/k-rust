@@ -3268,7 +3268,7 @@ impl BackendDefinition {
         }
 
         attach_collection_metadata(definition, &sorts, &mut symbols)?;
-        attach_cell_collections(definition, &mut sorts, &symbols);
+        attach_cell_collections(definition, &mut sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
         // collection sort wherever it is applied.
         reject_collection_role_misfits(ordered, &sorts, &symbols)?;
@@ -5649,7 +5649,7 @@ fn attach_collection_metadata(
 fn attach_cell_collections(
     definition: &kore::Definition,
     sorts: &mut BTreeMap<Name, SortInfo>,
-    symbols: &BTreeMap<Name, Arc<Symbol>>,
+    symbols: &mut BTreeMap<Name, Arc<Symbol>>,
 ) {
     let mut marked = Vec::new();
     for (sort_name, info) in sorts.iter() {
@@ -5698,6 +5698,10 @@ fn attach_cell_collections(
             },
         ));
     }
+    let instance_sorts = marked
+        .iter()
+        .map(|(_, cell_collection)| cell_collection.instance)
+        .collect::<BTreeSet<Sort>>();
     let mut instances: BTreeMap<Name, Vec<Name>> = BTreeMap::new();
     for (sort_name, cell_collection) in &marked {
         if let SortNode::Application { name, arguments } = cell_collection.instance.node()
@@ -5717,6 +5721,13 @@ fn attach_cell_collections(
     for (instance, collections) in instances {
         if let ([collection], Some(info)) = (collections.as_slice(), sorts.get_mut(&instance)) {
             info.instance_of = Some(collection.clone());
+        }
+    }
+    // Before any term is built from these symbols: a kept injection of an instance is not
+    // constructor-like (`SymbolAttributes::cell_collection_instance`).
+    for symbol in symbols.values_mut() {
+        if instance_sorts.contains(&symbol.result_sort) {
+            Arc::make_mut(symbol).attributes.cell_collection_instance = true;
         }
     }
 }

@@ -417,6 +417,16 @@ pub struct SymbolAttributes {
     /// The facts the written sentences state of this symbol, read through
     /// [`Self::stated_facts`].
     stated: StatedSymbolFacts,
+    /// The symbol's result sort is the instance sort `C` of a cell collection `Y` (the registry
+    /// row `cell-below-its-collection`, `definition::attach_cell_collections`). Under that row
+    /// `inj{C, T}(c)` for `T` at or above `Y` is `inj{Y, T}` of the one-instance collection of
+    /// `c`, so an injection of an application of this symbol that the definition kept (it did
+    /// not build that collection, `BackendDefinition::canonical_injection`) is not a normal
+    /// form, and two different such terms may be one value: such an injection is not
+    /// constructor-like (`synthesize_attributes`). Not part of the declaration
+    /// ([`SymbolDeclaration`]): it is read from another sort's collection once every sort is
+    /// known, so it is false until then.
+    pub(crate) cell_collection_instance: bool,
 }
 
 /// Every field of [`SymbolAttributes`], all visible inside the crate: the one way to build
@@ -479,6 +489,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             collection,
             result_collection,
             stated,
+            cell_collection_instance: false,
         }
     }
 }
@@ -506,6 +517,7 @@ impl SymbolAttributes {
             collection: None,
             result_collection: None,
             stated: StatedSymbolFacts::default(),
+            cell_collection_instance: false,
         }
     }
 
@@ -738,6 +750,8 @@ impl SymbolAttributes {
             collection,
             result_collection,
             stated,
+            // Read from another sort's cell collection, not declared by this symbol.
+            cell_collection_instance: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -3579,7 +3593,19 @@ fn synthesize_attributes(kind: &TermKind) -> (TermAttributes, bool) {
             variables: Variables::singleton(variable.clone()),
             ..TermAttributes::default()
         },
-        TermKind::Injection { term, .. } => term.attributes().clone(),
+        TermKind::Injection { term, .. } => {
+            let mut attributes = term.attributes().clone();
+            // A kept injection of a cell collection's instance is not a normal form: under the
+            // registry row `cell-below-its-collection` it is the one-instance collection the
+            // definition did not build, so it and that collection are two different terms of one
+            // value ([`SymbolAttributes::cell_collection_instance`]).
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.cell_collection_instance
+            {
+                attributes.constructor_like = false;
+            }
+            attributes
+        }
         TermKind::Map { entries, rest, .. } => {
             // The entries' summary: the conjunctions over their keys and values, the variables
             // they mention, and whether two adjacent keys (entries are sorted by key, so a

@@ -5,7 +5,9 @@
 //! compare two injections by the sort order alone (`match_injection_equality`: simplify, KEQUAL,
 //! definedness, the unifier) must not refute an instance's injection against its collection's.
 //! Each route is shown leaving that pair undecided, with the contrast that it still separates the
-//! instance's injection from an injection of a sort that shares no value with the collection.
+//! instance's injection from an injection of a sort that shares no value with the collection. A
+//! ground kept injection is not constructor-like, so the context-free truth of an equation
+//! (`rewrite::predicates::predicate_truth`) leaves it undecided against its collection too.
 
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
@@ -13,6 +15,7 @@ use crate::{
     definedness::terms_apart,
     definition::BackendDefinition,
     matching::{InjectionEquality, match_injection_equality},
+    rewrite::{Truth, predicates_truth},
     rule::Predicate,
     simplify::{SimplificationOptions, simplify_predicate_with_solver},
     smt::NoSolver,
@@ -124,11 +127,23 @@ fn definedness_apartness_does_not_separate_a_cell_from_its_collection() {
     assert!(terms_apart(sorts, &kept, &int).is_some());
 }
 
+/// The simplification of `left = right` with no assumption.
+fn simplified(definition: &BackendDefinition, left: &Term, right: &Term) -> Predicate {
+    simplify_predicate_with_solver(
+        definition,
+        &Predicate::Equals(left.clone(), right.clone()),
+        &[],
+        SimplificationOptions::default(),
+        &NoSolver,
+    )
+    .expect("no stop is armed")
+    .expect("the simplification succeeds")
+}
+
 /// The simplifier does not refute the equation of a kept injection, `inj{AcctCell, KItem}(A)`,
 /// and the one-instance map's injection; contrast: the equation with `inj{Int, KItem}(1)` is
-/// false. (A ground kept injection, as `inj{AcctCell, KItem}(acct(ida(), bal()))` here, is
-/// constructor-like, and `rewrite::predicates::predicate_root_truth` still reads two different
-/// constructor-like terms as unequal: that route is not yet routed through the row.)
+/// false. The ground kept injection is
+/// [`the_truth_of_a_ground_kept_injection_against_its_collection_is_withheld`]'s.
 #[test]
 fn the_simplifier_does_not_refute_a_cell_equal_to_its_collection() {
     let (definition, _, map, int) = fixture();
@@ -136,17 +151,50 @@ fn the_simplifier_does_not_refute_a_cell_equal_to_its_collection() {
         &definition,
         "inj{SortAcctCell{}, SortKItem{}}(A:SortAcctCell{})",
     );
-    let decide = |left: &Term, right: &Term| {
-        simplify_predicate_with_solver(
-            &definition,
-            &Predicate::Equals(left.clone(), right.clone()),
-            &[],
-            SimplificationOptions::default(),
-            &NoSolver,
-        )
-        .expect("no stop is armed")
-        .expect("the simplification succeeds")
+    assert_ne!(simplified(&definition, &kept, &map), Predicate::False);
+    assert_eq!(simplified(&definition, &kept, &int), Predicate::False);
+}
+
+/// A ground kept injection, `inj{AcctCell, KItem}(acct(ida(), bal()))` (no key equation, so the
+/// definition builds no map of it), is not constructor-like: it is the map `ida() |-> acct(..)`
+/// written in a form that is not a normal form. So the context-free truth of an equation
+/// (`rewrite::predicates::predicate_truth`, which every path condition's reader and the
+/// simplifier's normalization `predicate_root_truth` use) withholds on it against its one-instance
+/// map, at `KItem`, at the collection's own sort, and nested below a free constructor, and so
+/// does the simplifier. Contrast: two different maps are still unequal, by both.
+#[test]
+fn the_truth_of_a_ground_kept_injection_against_its_collection_is_withheld() {
+    let (definition, kept, map, _) = fixture();
+    assert!(!kept.attributes().constructor_like, "{kept:?}");
+    let other_map = term(
+        &definition,
+        "inj{SortAcctCellMap{}, SortKItem{}}(acctMapUnit{}())",
+    );
+    assert!(map.attributes().constructor_like && other_map.attributes().constructor_like);
+    let nested_kept = term(
+        &definition,
+        "accts{}(inj{SortAcctCell{}, SortAcctCellMap{}}(acct{}(ida{}(), bal{}())))",
+    );
+    let nested_map = term(
+        &definition,
+        "accts{}(acctMapItem{}(ida{}(), acct{}(ida{}(), bal{}())))",
+    );
+    let nested_other = term(&definition, "accts{}(acctMapUnit{}())");
+    assert!(
+        !nested_kept.attributes().constructor_like,
+        "the injection at the collection's own sort is kept too: {nested_kept:?}"
+    );
+    let truth = |left: &Term, right: &Term| {
+        predicates_truth(&[Predicate::Equals(left.clone(), right.clone())])
     };
-    assert_ne!(decide(&kept, &map), Predicate::False);
-    assert_eq!(decide(&kept, &int), Predicate::False);
+    for (left, right) in [(&kept, &map), (&nested_kept, &nested_map)] {
+        assert_eq!(truth(left, right), Truth::Unknown, "{left:?} = {right:?}");
+        assert_eq!(truth(right, left), Truth::Unknown, "{right:?} = {left:?}");
+        assert_ne!(simplified(&definition, left, right), Predicate::False);
+        assert_ne!(simplified(&definition, right, left), Predicate::False);
+    }
+    for (left, right) in [(&map, &other_map), (&nested_map, &nested_other)] {
+        assert_eq!(truth(left, right), Truth::False, "{left:?} = {right:?}");
+        assert_eq!(simplified(&definition, left, right), Predicate::False);
+    }
 }

@@ -1892,6 +1892,13 @@ impl<'a> Matcher<'a> {
                     OverloadLowering::Indeterminate => {}
                 }
             }
+            // A cell collection's instance against a sort sharing a value with the collection:
+            // under the registry row `cell-below-its-collection` the instance's injection is the
+            // collection's injection of its one-instance collection, which may be the other
+            // operand's value whatever its root ([`SortGraph::meets_cell_collection`]).
+            if self.sorts.meets_cell_collection(pattern_source, subject_source) {
+                return self.defer(pattern, subject);
+            }
             // Neither source is below the other on any instance of their sort variables, so a
             // common value is the injection of a value of a common subsort. A constructor-like
             // operand, built by a constructor of its own sort, is no such injection.
