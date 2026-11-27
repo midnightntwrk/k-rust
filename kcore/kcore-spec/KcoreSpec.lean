@@ -21,6 +21,7 @@ import KcoreSpec.FunctionBound
 import KcoreSpec.RefusalKind
 import KcoreSpec.RegistryIteExtension
 import KcoreSpec.SchemaObligations
+import KcoreSpec.SchemaDomainParameter
 import KcoreSpec.Account
 import KcoreSpec.Builtins
 import KcoreSpec.BuiltinData
