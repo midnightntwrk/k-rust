@@ -79,15 +79,11 @@ theorem sortOf_numbered (h : HypModelCore c) {v : GroundTerm} {s : Srt} (hv : c.
     exact (h.collSorts hk).1
 
 /-- The interpreted hooks have registry names, none an instance name. -/
-theorem hookSigs_noInst : ∀ k ∈ hookSigs, k.name < nRegSyms ∧ instDecode? (regSymNames.getD k.name "") = none := by
-  decide +kernel
+theorem hookSigs_noInst : ∀ k ∈ hookSigs, k.name < nRegSyms ∧ instDecode? (regSymNames.getD k.name "") = none :=
+  Faithful.hookSig_registry
 
-theorem hook_noInst {k : CtorSig} (hk : k ∈ hookSigs) : instDecode? (c.symName k.name) = none := by
-  obtain ⟨h1, h2⟩ := hookSigs_noInst k hk
-  unfold Semantics.symName
-  rw [if_pos h1]
-  exact h2
-
+theorem hook_noInst {k : CtorSig} (hk : k ∈ hookSigs) : instDecode? (c.symName k.name) = none :=
+  Faithful.hookName_plain hk
 
 /-! ## Applications at values, as the graphs write them -/
 

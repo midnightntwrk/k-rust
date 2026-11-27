@@ -379,7 +379,7 @@ private theorem unc_at (H : Admitted c es) (tr : Trans c) [ov : OvlOK c] (nonemp
   cases hw
   have miss' : project c es g.args[i] o.sig.args[i] vs[i] = none := by
     cases hp : present c es (origin es o.sig.args[i] vs[i]) g.args[i] with
-    | none => simp [project,ab,hws,nonempty,hp]
+    | none => simp [project,projectSorted,ab,hws,nonempty,hp]
     | some _ => exact (fail (by simp [ab,hp])).elim
   have ne : g.args[i] ≠ o.sig.args[i] := by
     intro eq

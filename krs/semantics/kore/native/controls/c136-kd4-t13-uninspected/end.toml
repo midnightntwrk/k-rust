@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c136-kd4-t13-uninspected (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C136-KD4-T13-UNINSPECTED"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol with function{}() alone (no functional{}(),
+no total{}(), and no one-value axiom for f); its one equation axiom, f(X0) = b where X0 is a. Each
+constant denotes one element, and no two share one. No rewrite axiom is written, and no other
+sentence applies f. The start is f(c).
+At f(c). The equation's premise fails at c (a and c are apart), so no equation applies there:
+kk:t13-fn-no-equation's point, a function applied at arguments where no equation applies; f carries
+function{}(), so f(c) denotes at most one element (t13 [ruling.kore]), and no written sentence says
+whether it denotes one, or which.
+The decided default. KCore's registry decides t13's point (parameter
+function-application-without-equation, default rest; KDEFAULTS, k-rust-a8's ruling (A) of
+2026-11-27: kore.k's no-hypothesis run is the decision). Under rest, f(c) is in each interpretation
+none or one element, as that interpretation gives. No rule applies to any state, so the start is
+final wherever it denotes a state (kk:t06-final-configuration): in an interpretation where f(c) is
+one element the end is that element, and where it is none the start denotes no state and there is
+no final configuration (kk:t07-undefined-initial-term). Rest computes nothing at f(c) (k-rust-a8,
+KDROWS3): the application stays as written, a residual, and the pattern Lblf{}(Lblc{}()) itself
+denotes exactly those finals in every model, its element where f(c) has one and nothing where it
+has none. The end turns on whether f(c) has a value, and the pattern carries that condition in its
+own structure: \and of it with \ceil(f(c)) is the pattern alone (absorption at depth 0, ../SCHEMA.md
+2.3's conditioned normal form). So the end is finals [Lblf{}(Lblc{}())], with no condition to
+write. (From KD-DECIDE4 to KDROWS3 kore.k answered the interim unsupported("KK-EQ-SILENT") here.)
+The alternatives: under closure-none f(c) denotes nothing, the start has no value, and the end is
+finals [] (mutation t13-closure-none-taken gives done of the empty set, killed here). Under
+any-member f(c) is one element, unnamed: the start is one state, final, and the end is f(c) itself
+(../SCHEMA.md 2.3, "A value the text names none of"; mutation t13-any-member-taken gives done of
+{f(c)}). Unlike c13, no left side is matched against the unnamed element, so any-member's end is
+exact here and is no ticket. That is the residual's pattern, so this control does not tell
+any-member apart; c182-t13-residual-in-successor does.
+'''
+
+[[end]]
+finals = ["Lblf{}(Lblc{}())"]

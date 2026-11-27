@@ -1,5 +1,6 @@
 id = "t213-rule-owise-prio40"
 kind = "text"
+family = "priority"
 subject = "A rewrite rule with both owise and priority(40), alone in the text: which priority the rule has, and what it states of a(X)."
 retro = ["P5"]
 origin = "kcore-spec fixture c3-rule-prio-owise-one"
@@ -16,7 +17,8 @@ reason = """
 What every reading shares:
 (1) The rule matches every a(x) and has no requires, and it is the one rule of the text: whatever its priority, it applies at a(x) and a(x) steps to b(x) alone (kk:t01-rule-applies, kk:t02-step-successors).
 What the text does not determine:
-(2) owise sets the rule's priority to 200 (user_manual.md:1739-1741) and priority(40) to 40 (user_manual.md:1732); no sentence says which of the two holds (kk:t04-rule-priority-owise gives each its number and says nothing of both on one rule). Beside another rule of a priority between 40 and 200 the two readings would give different successors; that text is kk:t112-prio-owise-written-rejected, which kompile rejects. Here the readings differ in the rule's number and in nothing it steps to."""
+(2) owise sets the rule's priority to 200 (user_manual.md:1739-1741) and priority(40) to 40 (user_manual.md:1732); no sentence says which of the two holds (kk:t04-rule-priority-owise gives each its number and says nothing of both on one rule). Beside another rule of a priority between 40 and 200 the two readings would give different successors; that text is kk:t112-prio-owise-written-rejected, which kompile rejects. Here the readings differ in the rule's number and in nothing it steps to.
+(3) The two readings are one decision with kk:t424-rewrite-owise-beside-another-priority's, the same two marks on a rewrite axiom, and are its readings by alias (same_as): priority-40 is its priority-attribute (the priority attribute's number holds, 40), and owise-200 its priority-owise (owise's 200 holds). Under either, a(1) steps to b(1); beside a rule of priority 50 that matches a(x), the rule of 40 would block it under priority-40, and that rule would block this one under owise-200."""
 
 [[ruling.basis]]
 source = "manual"
@@ -30,15 +32,11 @@ quote = "You can specify the priority of a rule with the `priority` attribute."
 
 [[reading]]
 name = "priority-40"
-statement = "priority(40) holds: the rule has priority 40."
-answer = "The rule has priority 40; a(1) steps to b(1)."
-consequence = "Beside a rule of priority 50 that matches a(x), the rule of 40 blocks it."
+same_as = "kk:t424-rewrite-owise-beside-another-priority#priority-attribute"
 
 [[reading]]
 name = "owise-200"
-statement = "owise holds: the rule has priority 200."
-answer = "The rule has priority 200; a(1) steps to b(1)."
-consequence = "Beside a rule of priority 50 that matches a(x), that rule blocks this one."
+same_as = "kk:t424-rewrite-owise-beside-another-priority#priority-owise"
 
 [ruling.kore]
 statement = "kompile writes the rule as one rewrite axiom with no premise about any other rule and both attributes, owise and priority 40 (kore.txt:96-103). The meaning of an attribute is implementation-defined (kore-syntax.md:222-228): the written sentence states that a(x) steps to b(x), and nothing of the rule's priority."

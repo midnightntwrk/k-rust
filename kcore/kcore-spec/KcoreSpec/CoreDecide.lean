@@ -60,17 +60,32 @@ theorem Faithful.regSymCodesCD_eq : regSymNames.map strCode = regSymCodesCD := b
 
 theorem Faithful.regSortCodesCD_eq : regSortNames.map strCode = regSortCodesCD := by decide +kernel
 
-/-- The codes of the numbered symbols' names: the registry's, then the definition's own. -/
-def Faithful.symCodesCD (c : Semantics) : List Nat := regSymCodesCD ++ c.symNames.map strCode
+/-- Read the cached codes where no registry identity is shadowed.
+Otherwise encode the names at their allocated numbers. -/
+def Faithful.numberedCodes (own canonical : List String) (cached : List Nat) : List Nat :=
+  (if own.any canonical.contains then (canonical.map (registrySpelling own)).map strCode else cached) ++ own.map strCode
 
-/-- The codes of the numbered sorts' names: the registry's, then the definition's own. -/
-def Faithful.sortCodesCD (c : Semantics) : List Nat := regSortCodesCD ++ c.sortNames.map strCode
+private theorem numberedCodes_eq (own canonical : List String) (cached : List Nat)
+    (h : canonical.map strCode = cached) :
+    ((canonical.map (registrySpelling own) ++ own).map strCode) = numberedCodes own canonical cached := by
+  rw [numberedCodes, List.map_append]
+  split
+  · rfl
+  · rename_i ha
+    have hm : ∀ n ∈ canonical, registrySpelling own n = n := by
+      intro n hn
+      have hno : n ∉ own := fun ho => ha (List.any_eq_true.mpr ⟨n, ho, List.contains_iff_mem.mpr hn⟩)
+      simp [registrySpelling, hno]
+    simp [List.map_congr_left hm, h]
 
-theorem Faithful.symCodesCD_eq (c : Semantics) : (allSymNames c).map strCode = symCodesCD c := by
-  rw [allSymNames, List.map_append, regSymCodesCD_eq, symCodesCD]
+def Faithful.symCodesCD (c : Semantics) : List Nat := numberedCodes c.symNames regSymNames regSymCodesCD
+def Faithful.sortCodesCD (c : Semantics) : List Nat := numberedCodes c.sortNames regSortNames regSortCodesCD
 
-theorem Faithful.sortCodesCD_eq (c : Semantics) : (allSortNames c).map strCode = sortCodesCD c := by
-  rw [allSortNames, List.map_append, regSortCodesCD_eq, sortCodesCD]
+theorem Faithful.symCodesCD_eq (c : Semantics) : (allSymNames c).map strCode = symCodesCD c :=
+  numberedCodes_eq _ _ _ regSymCodesCD_eq
+
+theorem Faithful.sortCodesCD_eq (c : Semantics) : (allSortNames c).map strCode = sortCodesCD c :=
+  numberedCodes_eq _ _ _ regSortCodesCD_eq
 
 /-- No registry symbol's name holds `{`: the registry's part of `instIdx` is empty. -/
 theorem Faithful.regInstIdxCD : idxWhere instCoded regSymCodesCD 0 = [] := by decide +kernel
@@ -90,12 +105,10 @@ theorem Faithful.regSym_noInst_irs {f : Sym} (hf : f < nRegSyms) : instDecode? (
     rw [regInstIdxCD] at hm
     cases hm
 
-/-- The definition's own symbols whose names' codes `instCoded` accepts, numbered from `nRegSyms`. -/
-def Faithful.instIdxCD (c : Semantics) : List Nat := idxWhere instCoded (c.symNames.map strCode) nRegSyms
+/-- The numbered symbols whose effective names encode sort instances. -/
+def Faithful.instIdxCD (c : Semantics) : List Nat := instIdx (symCodesCD c)
 
-theorem Faithful.instIdx_symCodesCD (c : Semantics) : instIdx (symCodesCD c) = instIdxCD c := by
-  rw [instIdx, symCodesCD, idxWhere_append, regInstIdxCD, List.nil_append, Nat.zero_add,
-    regSymCodesCD_length, instIdxCD]
+theorem Faithful.instIdx_symCodesCD (c : Semantics) : instIdx (symCodesCD c) = instIdxCD c := rfl
 
 /-- `namesNumbered`, decided on the names' codes. -/
 theorem Faithful.namesNumbered_of_codesCD (h : namesNumberedC c (instIdxCD c) = true) :

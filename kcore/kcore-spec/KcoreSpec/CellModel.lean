@@ -79,7 +79,7 @@ def ovlResult : Nat → CtorSig → List GroundTerm → Set Elem
     | some o =>
       let covered := covered c es o vs
       match covered.find? (fun (g,_) => c.ovlByFn g), covered.head? with
-      | some (g,args), _ => fun m => ∃ v, Eval c g.name args (some v) ∧ sortOf c es v = some g.result ∧
+      | some (g,args), _ => fun m => ∃ v, EvalAt c es g.name args (some v) ∧ sortOf c es v = some g.result ∧
           m = .val (embed c es g.result o.sig.result v)
       | none, some (g,args) => fun m => ∃ v, ovlResult n g args (.val v) ∧
           m = .val (embed c es g.result o.sig.result v)
@@ -87,12 +87,12 @@ def ovlResult : Nat → CtorSig → List GroundTerm → Set Elem
 
 def result (k : CtorSig) (vs : List GroundTerm) : Set Elem := fun m =>
   if c.isCtor k.name then m = .val (.ctor k.name vs)
-  else if isHook k.name then ∃ v, c.hookRes k.name vs = some (some v) ∧
+  else if isHook k.name then ∃ v, c.hookRes k.name vs (valueSort c es) = some (some v) ∧
     sortOf c es v = some k.result ∧ m = .val v
   else if let some p := c.lookupParam k.name then
     ∃ v, paramAnswer c p k.name vs = some v ∧ sortOf c es v = some p.sig.result ∧ m = .val v
   else if c.isOvl k.name then ovlResult c es (c.ovls.length + 1) k vs m
-  else ∃ v, Eval c k.name vs (some v) ∧ sortOf c es v = some k.result ∧ m = .val v
+  else ∃ v, EvalAt c es k.name vs (some v) ∧ sortOf c es v = some k.result ∧ m = .val v
 
 /-- The standard carrier at an explicit row table. Name resolution and curried
 application are shared with the production model. -/
@@ -185,7 +185,10 @@ private theorem element_of_hook (hn : NamesApartK c) (hc : collsNotCtors c = tru
     have hsort := congrArg CollSig.sort heq
     have hv' : v.withSort k.sort = v := hsort ▸ hb
     rw [sym (kernel_hook hk'), hv']
-    have answer : c.hookRes k.elem vs = some (some v) := he ▸ Semantics.hookRes_of_value hv
+    have hvHook : hook k.elem vs = some (some v) := he ▸ hv
+    have answer : c.hookRes k.elem vs (valueSort c es) = some (some v) := by
+      unfold Semantics.hookRes
+      split <;> simp [hvHook]
     rw [hv'] at hsv
     simp [result, sig, hnc, hh, answer, hsv]
   · have decl := collSymsOK_spec (collsOK_colls hd own)

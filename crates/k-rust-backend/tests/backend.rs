@@ -45,6 +45,8 @@ mod list_shared_subject_variables;
 mod literal_rows;
 #[path = "backend/load_provided_hooks.rs"]
 mod load_provided_hooks;
+#[path = "backend/load_readings.rs"]
+mod load_readings;
 #[path = "backend/matching.rs"]
 mod matching;
 #[path = "backend/mixed_float_formats.rs"]

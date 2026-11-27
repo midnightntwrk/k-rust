@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c173-nomodel-unit-c-unvalued (README.md,
+# "Controls"; NOMODEL, k-rust-a8's ruling (2) of 2026-11-28): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C173-NOMODEL-UNIT-C-UNVALUED"
+argument = '''
+The text: one sort S; e of no argument, carrying anywhere{}() alone; c of (S, S) to S, carrying
+anywhere{}(), constructor{}() and unit{}(e()); constants a and b with no attribute, each denoting
+exactly one element (their one-value axioms) and not the same one (the apart axiom). No rewrite
+axiom. The start is c(a, e).
+The unit law. c is declared by a symbol sentence with no sort parameter, at (S, S) : S, with exactly
+one unit attribute, unit{}(e()), e a symbol of no argument and result S: kk:t100-ctor-unit
+[ruling.kore] (2)'s convention adds c(K, e()) = K and c(e(), K) = K. anywhere{}() is no part of
+that condition.
+The facts. Under kk:t396-ctor-attribute-alone's constructors-for-sort c is one way (its no
+confusion with itself); no other symbol of S carries constructor{}(), so the attribute states no
+apart fact. kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) leaves e and c out, their
+attributes holding anywhere{}(), so t400's default states no one value of either; neither carries
+functional{}(), injective{}() or total{}(), so no other reading gives either a value. a and b are
+one value each (written, and selected by t400's test) and apart (written).
+Why no case of kore.k section 3's no-model check holds. (a): c is apart from no symbol (no written
+apart fact names it, and a, b and e carry no constructor{}()). (b): no symbol is apart from e. (c):
+e has no one-value fact. (d) asks c one way, c's term with a value at every argument, and two apart
+symbols of S whose terms have values: the first and the last hold (c's constructor{}(); a and b),
+and c's value is what this text drops. This is (d)'s near miss: one of its conditions fails.
+A model. (d)'s own countermodel: S = {0, 1}, a = {0}, b = {1}, e() = S, c(x, x) = {x} and c(x, y)
+empty for x not y. The law holds: c(K, e()) is the union of c(K, u) over u of S, which is {K}, and so
+is c(e(), K). c is one way: two of its applications meet only where all four arguments are one
+element x, and there both are {x}, within c(x and x, x and x). a and b are one element each and
+different. So the theory has a model, in which c(0, 1) is empty: c has no value at every argument.
+The end. By the law at K = a, c(a, e) denotes what a denotes, in every model (kore.k's unitVal, the
+arguments evaluated first). The text has no rewrite axiom, so a is final
+(kk:t06-final-configuration; kk:t02-step-successors (2)): the finals are {a}. No step is taken, so
+no fact of a's value is asked.
+The end rests on no decided default. Under t396's stated-laws-only c has no one-way fact, and the
+check finds no case still (each of (b) to (d) asks it; (a) asks an apart fact of c); the law still
+gives c(a, e) = a. Under t400's at-least-one, e and c stay out of the test and a and b are valued by
+their existence (valuedAt), so the check reads the same, and the start, which takes no step, reads
+no one value. So the finals are {a} under either reading of each.
+'''
+
+[[end]]
+finals = ['''Lbla{}()''']

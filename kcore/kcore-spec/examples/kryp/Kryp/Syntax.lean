@@ -9,39 +9,44 @@ open KCore
 
 /-! ## Subsorts: the injections, as coercions -/
 
-scoped instance coe_30_31 : _root_.Coe (KCore.Tm Kryp.Srt.«KCell») (KCore.Tm Kryp.Srt.«KCellOpt») := ⟨KCore.Tm.inj⟩
-scoped instance coe_19_20 : _root_.Coe (KCore.Tm KCore.Srt.counter) (KCore.Tm KCore.Srt.counterOpt) := ⟨KCore.Tm.inj⟩
-scoped instance coe_3_14 : _root_.Coe (KCore.Tm KCore.Srt.int) (KCore.Tm KCore.Srt.ioInt) := ⟨KCore.Tm.inj⟩
-scoped instance coe_12_14 : _root_.Coe (KCore.Tm KCore.Srt.ioError) (KCore.Tm KCore.Srt.ioInt) := ⟨KCore.Tm.inj⟩
-scoped instance coe_10_15 : _root_.Coe (KCore.Tm KCore.Srt.string) (KCore.Tm KCore.Srt.ioString) := ⟨KCore.Tm.inj⟩
-scoped instance coe_12_15 : _root_.Coe (KCore.Tm KCore.Srt.ioError) (KCore.Tm KCore.Srt.ioString) := ⟨KCore.Tm.inj⟩
-scoped instance coe_12_13 : _root_.Coe (KCore.Tm KCore.Srt.ioError) (KCore.Tm KCore.Srt.ioFile) := ⟨KCore.Tm.inj⟩
-scoped instance coe_4_1 : _root_.Coe (KCore.Tm KCore.Srt.kconfigVar) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_6_1 : _root_.Coe (KCore.Tm KCore.Srt.map) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_7_1 : _root_.Coe (KCore.Tm KCore.Srt.set) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_5_1 : _root_.Coe (KCore.Tm KCore.Srt.list) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_2_1 : _root_.Coe (KCore.Tm KCore.Srt.bool) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_3_1 : _root_.Coe (KCore.Tm KCore.Srt.int) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_11_1 : _root_.Coe (KCore.Tm KCore.Srt.float) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_10_1 : _root_.Coe (KCore.Tm KCore.Srt.string) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_21_1 : _root_.Coe (KCore.Tm (21 : KCore.Srt)) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_22_1 : _root_.Coe (KCore.Tm (22 : KCore.Srt)) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_23_1 : _root_.Coe (KCore.Tm (23 : KCore.Srt)) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_9_1 : _root_.Coe (KCore.Tm KCore.Srt.ident) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_12_1 : _root_.Coe (KCore.Tm KCore.Srt.ioError) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_13_1 : _root_.Coe (KCore.Tm KCore.Srt.ioFile) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_14_1 : _root_.Coe (KCore.Tm KCore.Srt.ioInt) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_15_1 : _root_.Coe (KCore.Tm KCore.Srt.ioString) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_16_1 : _root_.Coe (KCore.Tm KCore.Srt.stream) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_17_1 : _root_.Coe (KCore.Tm KCore.Srt.top) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_18_1 : _root_.Coe (KCore.Tm KCore.Srt.topFrag) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_30_1 : _root_.Coe (KCore.Tm Kryp.Srt.«KCell») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_31_1 : _root_.Coe (KCore.Tm Kryp.Srt.«KCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_19_1 : _root_.Coe (KCore.Tm KCore.Srt.counter) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_20_1 : _root_.Coe (KCore.Tm KCore.Srt.counterOpt) (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_32_1 : _root_.Coe (KCore.Tm Kryp.Srt.«G1Point») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_33_1 : _root_.Coe (KCore.Tm Kryp.Srt.«G2Point») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
-scoped instance coe_34_1 : _root_.Coe (KCore.Tm Kryp.Srt.«Item») (KCore.Tm KCore.Srt.kitem) := ⟨KCore.Tm.inj⟩
+-- The compiled coercions specialize the canonical embedding at the intake table.
+-- The parsed semantics is needed only in the equality checked by the kernel.
+private def coerceTm {a b : Srt} : { f : Tm a → Tm b // f = Tm.injAt c [] } :=
+  ⟨Tm.inj, rfl⟩
+
+scoped instance coe_30_31 : _root_.Coe (KCore.Tm Kryp.Srt.«KCell») (KCore.Tm Kryp.Srt.«KCellOpt») := ⟨coerceTm.val⟩
+scoped instance coe_19_20 : _root_.Coe (KCore.Tm KCore.Srt.counter) (KCore.Tm KCore.Srt.counterOpt) := ⟨coerceTm.val⟩
+scoped instance coe_3_14 : _root_.Coe (KCore.Tm KCore.Srt.int) (KCore.Tm KCore.Srt.ioInt) := ⟨coerceTm.val⟩
+scoped instance coe_12_14 : _root_.Coe (KCore.Tm KCore.Srt.ioError) (KCore.Tm KCore.Srt.ioInt) := ⟨coerceTm.val⟩
+scoped instance coe_10_15 : _root_.Coe (KCore.Tm KCore.Srt.string) (KCore.Tm KCore.Srt.ioString) := ⟨coerceTm.val⟩
+scoped instance coe_12_15 : _root_.Coe (KCore.Tm KCore.Srt.ioError) (KCore.Tm KCore.Srt.ioString) := ⟨coerceTm.val⟩
+scoped instance coe_12_13 : _root_.Coe (KCore.Tm KCore.Srt.ioError) (KCore.Tm KCore.Srt.ioFile) := ⟨coerceTm.val⟩
+scoped instance coe_4_1 : _root_.Coe (KCore.Tm KCore.Srt.kconfigVar) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_6_1 : _root_.Coe (KCore.Tm KCore.Srt.map) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_7_1 : _root_.Coe (KCore.Tm KCore.Srt.set) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_5_1 : _root_.Coe (KCore.Tm KCore.Srt.list) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_2_1 : _root_.Coe (KCore.Tm KCore.Srt.bool) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_3_1 : _root_.Coe (KCore.Tm KCore.Srt.int) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_11_1 : _root_.Coe (KCore.Tm KCore.Srt.float) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_10_1 : _root_.Coe (KCore.Tm KCore.Srt.string) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_21_1 : _root_.Coe (KCore.Tm (21 : KCore.Srt)) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_22_1 : _root_.Coe (KCore.Tm (22 : KCore.Srt)) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_23_1 : _root_.Coe (KCore.Tm (23 : KCore.Srt)) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_9_1 : _root_.Coe (KCore.Tm KCore.Srt.ident) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_12_1 : _root_.Coe (KCore.Tm KCore.Srt.ioError) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_13_1 : _root_.Coe (KCore.Tm KCore.Srt.ioFile) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_14_1 : _root_.Coe (KCore.Tm KCore.Srt.ioInt) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_15_1 : _root_.Coe (KCore.Tm KCore.Srt.ioString) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_16_1 : _root_.Coe (KCore.Tm KCore.Srt.stream) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_17_1 : _root_.Coe (KCore.Tm KCore.Srt.top) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_18_1 : _root_.Coe (KCore.Tm KCore.Srt.topFrag) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_30_1 : _root_.Coe (KCore.Tm Kryp.Srt.«KCell») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_31_1 : _root_.Coe (KCore.Tm Kryp.Srt.«KCellOpt») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_19_1 : _root_.Coe (KCore.Tm KCore.Srt.counter) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_20_1 : _root_.Coe (KCore.Tm KCore.Srt.counterOpt) (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_32_1 : _root_.Coe (KCore.Tm Kryp.Srt.«G1Point») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_33_1 : _root_.Coe (KCore.Tm Kryp.Srt.«G2Point») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
+scoped instance coe_34_1 : _root_.Coe (KCore.Tm Kryp.Srt.«Item») (KCore.Tm KCore.Srt.kitem) := ⟨coerceTm.val⟩
 
 /-! ## Constructors -/
 

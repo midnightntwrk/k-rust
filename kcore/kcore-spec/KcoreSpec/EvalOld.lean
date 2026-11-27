@@ -251,7 +251,7 @@ mutual
     | _, _, _, .call h hh hts hvs hf hp => .call h hh (EvalTerms.to_old hA hT hN hts) hvs (Eval.to_old hA hT hN hf) hp
     | _, _, _, .callUndef h hh hts hvs hp => .callUndef h hh (EvalTerms.to_old hA hT hN hts) hvs hp
     | _, _, _, .ovl h ho hts _ => .ovl h ho (EvalTerms.to_old hA hT hN hts)
-    | _, _, _, .ovlFn (f := f) (vs := vs) _ _ _ _ _ hcov _ => absurd hcov (by rw [hN f vs]; simp)
+    | _, _, _, .ovlFn (f := f) (vs := vs) _ _ _ _ _ hcov _ => absurd hcov (by simp [hN f vs])
   theorem EvalTerms.to_old {c : Semantics}
       (hA : ∀ {f : Sym} {fn : Fn}, c.lookupFn f = some fn → ∀ cl ∈ fn.clauses, cl.aside = false)
       (hT : ∀ {f : Sym} {fn : Fn}, c.lookupFn f = some fn → ∀ cl ∈ fn.clauses,

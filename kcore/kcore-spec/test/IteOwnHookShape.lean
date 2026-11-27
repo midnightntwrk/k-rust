@@ -8,8 +8,8 @@
     [hook{}("KEQUAL.ite")]` has the registry `ite`'s name, shape and hook (`regIteDeclIoh`): the
     text is read, every sentence accounted for.
   - The same name with another shape (arguments `S, Bool, S`; result `Bool`; two sort variables)
-    or another hook (`BOOL.and`, a registry hook of another symbol; `FOO.bar`, none) is a
-    declaration of the text's own under a registry symbol's name: refused `registrySymbolName`.
+    conflicts with a use in the fixture. With another hook (`BOOL.and` or `FOO.bar`),
+    the declaration supplies no conditional instance for the use at Foo.
     (kompile writes no definition for a sort-parametric hooked symbol whose hook is not
     `KEQUAL.ite`, fixture rdr-ite-own-hookand; these texts are the reader's test only.)
 -/
@@ -35,16 +35,21 @@ def verdict (by_ : String) : IO String := do
   | .error e => return s!"KORE read error {e}"
   | .ok k => return match Parse.parse k with
     | .ok d => s!"read; unaccounted {(Parse.unconsumed k d).map fun r => s!"{r.head}: {r.detail}"}"
-    | .error r => s!"{r.reason.name} {r.detail}"
+    | .error r => match Kore.valid k with
+      | .error v =>
+        let expected := Parse.validityRefusal k v
+        if r.reason == expected.reason && r.index == expected.index && r.detail == expected.detail
+        then "refused at ill-sorted use" else s!"{r.reason.name} {r.detail}"
+      | .ok () => s!"{r.reason.name} {r.detail}"
 
 /--
 info: read; unaccounted []
 read; unaccounted []
-registrySymbolName Lblite
-registrySymbolName Lblite
-registrySymbolName Lblite
-registrySymbolName Lblite
-registrySymbolName Lblite
+refused at ill-sorted use
+refused at ill-sorted use
+refused at ill-sorted use
+unknownSymbol Lblite{Foo}
+unknownSymbol Lblite{Foo}
 -/
 #guard_msgs in
 #eval show IO Unit from do

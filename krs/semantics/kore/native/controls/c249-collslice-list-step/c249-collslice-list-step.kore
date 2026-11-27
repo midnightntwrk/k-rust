@@ -1,0 +1,32 @@
+[]
+module C249-COLLSLICE-LIST-STEP
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; L is List's domain by its sort hook, its element el at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortL{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblnil{}())]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbla{}(SortL{}) : SortS{} []
+  symbol Lblb{}(SortKItem{}, SortN{}) : SortS{} []
+  // k is a constructor; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // cat, el, nil, get and size are LIST.concat, LIST.element, LIST.unit, LIST.get and LIST.size by
+  // their hooks; their names say nothing
+  hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblget{}(SortL{}, SortN{}) : SortKItem{} [function{}(), hook{}("LIST.get")]
+  hooked-symbol Lblsize{}(SortL{}) : SortN{} [function{}(), functional{}(), hook{}("LIST.size"), total{}()]
+  // go, every a-term and every b-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(X0:SortL{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(Y0:SortKItem{}, Z0:SortN{}))) []
+  // no element is two of go, an a-term and a b-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbla{}(X0:SortL{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblb{}(Y0:SortKItem{}, Z0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortL{}), Lblb{}(Y0:SortKItem{}, Z0:SortN{}))) []
+  // go steps to a of the list k(1), k(2), written with a unit among its operands
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbla{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("2"))), Lblnil{}())))) []
+  // a(X) steps to b of X's item at 1 and X's size
+  axiom{} \rewrites{SortS{}} (Lbla{}(X:SortL{}), Lblb{}(Lblget{}(X:SortL{}, \dv{SortN{}}("1")), Lblsize{}(X:SortL{}))) []
+endmodule []

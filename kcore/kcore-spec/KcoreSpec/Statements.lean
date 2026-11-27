@@ -116,7 +116,7 @@ def applies (c : Semantics) (r : Rule) (rp : RulePres) : Kore.Pattern :=
   let vs := KoreAML.varList (r.vars.map c.sortName) rp.names
   let bound := ((List.range r.vars.length).filter r.leftVars.contains).filterMap (vs[·]?)
   KoreAML.existsAll C (bound.map KoreAML.Var.kore)
-    (.and C ([Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre))
+    (.and C ([Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre))
 
 theorem filterMap_range_getElem? {α : Type} : ∀ (vs : List α),
     (List.range vs.length).filterMap (vs[·]?) = vs
@@ -139,7 +139,7 @@ theorem applies_top {c : Semantics} {r : Rule} (rp : RulePres) (hp : r.pre = .to
       (let C := srtOf c topCellSort
        let vs := KoreAML.varList (r.vars.map c.sortName) rp.names
        KoreAML.existsAll C (vs.map KoreAML.Var.kore)
-         (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))])) := by
+         (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))])) := by
   have hf : (List.range r.vars.length).filter r.leftVars.contains = List.range r.vars.length := by
     apply List.filter_eq_self.mpr
     intro i hi
@@ -162,7 +162,7 @@ theorem exclusion_top {c : Semantics} {f : Fn} {cl : Clause} (cp : ClausePres) (
     exclusion c f cl cp =
       (let ren := KoreAML.varList (cl.vars.map c.sortName) cp.exclNames
        KoreAML.existsAll KoreAML.R (ren.map KoreAML.Var.kore)
-         (premise (f.args.map c.sortName) (cl.req.map (Term.kore c ren)) (Term.koreList c ren cl.pats))) := by
+         (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c ren)) (Term.koreList c ren cl.pats))) := by
   have hf : (List.range cl.vars.length).filter cl.leftVars.contains = List.range cl.vars.length := by
     apply List.filter_eq_self.mpr
     intro i hi

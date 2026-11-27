@@ -1,0 +1,18 @@
+[]
+module C206-STRSLICE-T172-FIND-PAST
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // fnd is STRING.find, by its hook: function, not total, as K's text declares it (domains.md:1768)
+  hooked-symbol Lblfnd{}(SortT{}, SortT{}, SortN{}) : SortN{} [function{}(), hook{}("STRING.find")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of a search from index 5, past the end of "abc"
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfnd{}(\dv{SortT{}}("abc"), \dv{SortT{}}("c"), \dv{SortN{}}("5")))) []
+endmodule []

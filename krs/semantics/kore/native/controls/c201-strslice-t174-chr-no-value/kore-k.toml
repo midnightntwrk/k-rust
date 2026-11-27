@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c201-strslice-t174-chr-no-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); chr
+#   declared with hook{}("STRING.chr") at (N) : T, function{}() and no total{}(); constants go and c of
+#   one argument at T; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0))); and the one rewrite axiom go => c(chr(\dv{N}("-1"))). The run starts at go.
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
+#   by their sort hooks, and chr passes t405 (2)'s test at the sorts K's text states STRING.chr at,
+#   (Int) : String (domains.md:1742).
+#   The value of chr(-1). -1 is the Int literal of -1 (t405 (11)), and no code point has the number -1.
+#   kk:t174-chr-off-range leaves chrChar there open in the text: neither a value nor its absence is
+#   stated (its reason). The registry decides the point, parameter chr-ord-off-range, default no-value
+#   (the entry's [default]): chrChar has no value at a number that is no code point. kore.k computes the
+#   decided default in every run (rule t174-chr-no-value). So chr(-1) has no value, and c(chr(-1))
+#   denotes nothing, an application to an argument that has no value having none (kk:t10-fn-innermost;
+#   kk:t07-undefined-initial-term reason (2)).
+#   The step at go. The rule's left side holds go and its right side has no value:
+#   kk:t03-applied-rule-blocks's point, which the registry decides (parameter
+#   rule-blocks-with-undefined-result, default applied-blocks, which kore.k computes in the strict run).
+#   So the rule applies at go and gives it no successor, go is no final configuration
+#   (kk:t06-final-configuration; ../SCHEMA.md 2.3), and the end is {}, as at c52-h2-int-pow-negative.
+#   What this control tells. Under t174's reading some-value chr(-1) is a string no sentence names, which
+#   kore.k does not carry (KK-WAVE0-S2-STR-UNNAMED); under rest the run cannot be run to an end under
+#   every interpretation (KK-WAVE0-S2-CHR-ORD). Neither is {}.
+
+[inputs]
+DEF = { "$file" = "c201-strslice-t174-chr-no-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C201-STRSLICE-T174-CHR-NO-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

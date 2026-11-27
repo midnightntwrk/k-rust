@@ -10,8 +10,7 @@
   - A declaration of a K installation's `domains.md` of a sort no library text declares (`Array`)
     is read as a user's file's sort declaration is, and so is a constructor of that sort; the same
     sort named `Int` (a library sort, its declaration not the library's) is read as a user's
-    declaration of it is (`read`; the definition then refuses it, `registrySortName`, where no
-    imported module declares Int); a sort-parametric hooked symbol of a name of its own (MINT's `MInt2Unsigned`)
+    declaration of it is, with its own number; a sort-parametric hooked symbol of a name of its own (MINT's `MInt2Unsigned`)
     is not read (`unread parametricUnused`), as K-REFLECTION's `#unparseKORE`; a user's file's
     sort declaration is not affected.
   - Each kind of axiom, from a K installation's `domains.md` and from a user's file: an own sort's

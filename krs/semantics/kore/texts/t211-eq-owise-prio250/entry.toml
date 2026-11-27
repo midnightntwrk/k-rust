@@ -1,5 +1,6 @@
 id = "t211-eq-owise-prio250"
 kind = "text"
+family = "priority"
 subject = "A function equation of priority 250 beside an [owise] equation: f(X) => X [priority(250)] and f(_) => 0 [owise]. Which of the two gives f(3)."
 retro = ["P3"]
 origin = "kcore-spec fixture c3-eq-owise-sib-prio250"

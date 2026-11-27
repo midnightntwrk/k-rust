@@ -96,59 +96,50 @@ theorem bind_ok {α β : Type} {x : Parse.Rd α} {f : α → Parse.Rd β} {y : �
 /-- **The name of a symbol's number is the name numbered**, where `c` names the symbols of `N`. -/
 theorem symName_of_sym {N : Parse.Names} {c : Semantics} (hs : N.syms = c.symNames) {n : String} {f : Sym}
     (h : N.sym? n = some f) : c.symName f = n := by
-  have hmap : ∀ {g : Sym}, (N.syms.idxOf? n).map (nRegSyms + ·) = some g →
-      ∃ j, N.syms.idxOf? n = some j ∧ g = nRegSyms + j := by
-    intro g h
-    cases hj : N.syms.idxOf? n with
-    | none => rw [hj] at h; cases h
-    | some j => rw [hj] at h; exact ⟨j, rfl, (Option.some.inj h).symm⟩
-  have hreg : ∀ {g : Sym}, (match regSymNames.idxOf? n with
-        | some i => some i
-        | none => (N.syms.idxOf? n).map (nRegSyms + ·)) = some g →
-      (∃ i, regSymNames.idxOf? n = some i ∧ g = i) ∨ ∃ j, N.syms.idxOf? n = some j ∧ g = nRegSyms + j := by
-    intro g h
-    split at h
-    · rename_i i hi; exact .inl ⟨i, hi, (Option.some.inj h).symm⟩
-    · exact .inr (hmap h)
-  have key : (∃ i, regSymNames.idxOf? n = some i ∧ f = i) ∨ ∃ j, N.syms.idxOf? n = some j ∧ f = nRegSyms + j := by
-    unfold Parse.Names.sym? at h
-    dsimp only at h
-    simp only [Parse.regIdx?_eq] at h
-    split at h
-    · exact hreg h
-    · split at h
-      · exact .inr (hmap h)
-      · exact hreg h
-  rcases key with ⟨i, hi, rfl⟩ | ⟨j, hj, rfl⟩
-  · obtain ⟨hlt, hg⟩ := getD_of_idxOf hi
-    rw [Faithful.regSymNames_length] at hlt
+  unfold Parse.Names.sym? at h
+  cases hj : N.syms.idxOf? n with
+  | some j =>
+    rw [hj] at h
+    cases h
     unfold Semantics.symName
-    rw [ifP hlt]
-    exact hg
-  · unfold Semantics.symName
     rw [ifN (Nat.not_lt.mpr (Nat.le_add_right _ _)), Nat.add_sub_cancel_left, ← hs]
     exact (getD_of_idxOf hj).2
+  | none =>
+    simp only [hj] at h
+    split at h
+    · cases h
+    · split at h
+      · rw [Faithful.symName_eq_getD, Faithful.allSymNames, ← hs]
+        exact (getD_of_idxOf h).2
+      · rw [Parse.regIdx?_eq] at h
+        obtain ⟨hlt, hg⟩ := getD_of_idxOf h
+        rw [Faithful.regSymNames_length] at hlt
+        have absent := List.idxOf?_eq_none_iff.mp hj
+        rw [Semantics.symName, ifP hlt, hg, ← hs]
+        simp [registrySpelling, absent]
 
 /-- **The name of a sort's number is the name numbered**, where `c` names the sorts of `N`. -/
 theorem sortName_of_srt {N : Parse.Names} {c : Semantics} (hs : N.sorts = c.sortNames) {n : String} {s : Srt}
     (h : N.srt? n = some s) : c.sortName s = n := by
   unfold Parse.Names.srt? at h
-  split at h
-  · rename_i i hi
-    cases h
-    obtain ⟨hlt, hg⟩ := getD_of_idxOf hi
-    rw [Faithful.regSortNames_length] at hlt
-    unfold Semantics.sortName
-    rw [ifP hlt]
-    exact hg
-  · cases hj : N.sorts.idxOf? n with
-    | none => rw [hj] at h; cases h
-    | some j =>
-      rw [hj] at h
-      cases h
+  cases hj : N.sorts.idxOf? n with
+  | none =>
+    simp only [hj] at h
+    split at h
+    · rw [Faithful.sortName_eq_getD, Faithful.allSortNames, ← hs]
+      exact (getD_of_idxOf h).2
+    · obtain ⟨hlt, hg⟩ := getD_of_idxOf h
+      rw [Faithful.regSortNames_length] at hlt
       unfold Semantics.sortName
-      rw [ifN (Nat.not_lt.mpr (Nat.le_add_right _ _)), Nat.add_sub_cancel_left, ← hs]
-      exact (getD_of_idxOf hj).2
+      have absent := List.idxOf?_eq_none_iff.mp hj
+      rw [ifP hlt, hg, ← hs]
+      simp [registrySpelling, absent]
+  | some j =>
+    rw [hj] at h
+    cases h
+    unfold Semantics.sortName
+    rw [ifN (Nat.not_lt.mpr (Nat.le_add_right _ _)), Nat.add_sub_cancel_left, ← hs]
+    exact (getD_of_idxOf hj).2
 
 theorem symE_ok {N : Parse.Names} {n : String} {f : Sym} (h : N.symE n = .ok f) : N.sym? n = some f :=
   need_ok h
@@ -203,7 +194,7 @@ def dvRT (N : Parse.Names) (s : Kore.KSort) (text : String) : Bool :=
   match N.sortE s with
   | .ok s' =>
     match Parse.lit? (((N.carriers.find? (fun p => some p.1 == KoreAML.Parse.sortName? s)).bind
-        fun p => N.srt? p.2).getD s') text with
+        fun p => regSortNames.idxOf? p.2).getD s') text with
     | some l => l.text == text
     | none => false
   | .error _ => false

@@ -311,7 +311,7 @@ impl Grammar {
             overloads: overload_order,
             role,
             // A parse halts at a token whose lexing may depend on an open point
-            // (`Grammar::lexing_halt`), in the program view or in the rule and configuration
+            // (`Grammar::lexing_walk`), in the program view or in the rule and configuration
             // views, which hold K's lexemes (`kk:t437-lexemes-in-rule-view`).
             halt_view: Some(match role {
                 ParserRole::Program => LexingView::Program,

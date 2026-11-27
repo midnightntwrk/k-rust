@@ -110,17 +110,5 @@
   {
     "name": "float-rounding",
     "point": "Float2Int at a tie"
-  },
-  {
-    "name": "total-attribute-meaning",
-    "point": "a symbol declared total{}() without function{}() or functional{}() facts that give it a value"
-  },
-  {
-    "name": "injective-attribute-meaning",
-    "point": "what injective{}() alone states of a symbol: one value at every argument, or distinct values at distinct arguments"
-  },
-  {
-    "name": "anywhere-production-value",
-    "point": "an application of a non-function production under an anywhere rule, at arguments with values"
   }
 ]

@@ -1,5 +1,6 @@
 id = "t222-rule-lhs-fun-rejected"
 kind = "text"
+family = "validity"
 subject = "A function application under a constructor in a rewrite rule's left side, c(f(X:Int)) => d(X): whether the K text has a KORE text."
 retro = ["R6"]
 origin = "kcore-spec fixture e3-rule-lhs-fun"

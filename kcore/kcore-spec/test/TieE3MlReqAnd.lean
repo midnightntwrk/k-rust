@@ -954,7 +954,7 @@ theorem gamma_sub_text [Inhabited M] (hD : DefOK I) (hSig : I ⊧ᴵP ΓSig (cH 
   have hSC : ∀ b, (trSort tb q0.1).interpret I e b ↔ b = σC := by
     rw [C_eq, trSort_srt]; exact hσC1
   obtain ⟨σB, hσB1, hσB2⟩ := TieRhs.sortSing_sig hD hSig (bool_numbered (c := cH H))
-  rw [sortName_bool] at hσB1
+  rw [sortName_bool (c := cH H) (by decide +kernel : "Bool" ∉ c.sortNames)] at hσB1
   have hSB : ∀ b, (trSort tb (KoreAML.srt "Bool")).interpret I e b ↔ b = σB := by
     rw [trSort_srt]; exact hσB1
   have hTe : ∀ (p q : Kore.Pattern), tr ⟨tb, []⟩ (.equals (KoreAML.srt "Bool") q0.1 p q) =

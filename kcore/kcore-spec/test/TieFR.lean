@@ -303,7 +303,7 @@ theorem hFn_clauses : hFn.clauses = Parse.frClauses Srt.int [Srt.int] [.var 0] n
 
 /-- The last clause's right side `f(X) ∧ (false = true)`. -/
 def BNG : P := sAnd (altP c tblG vsC (fX, []))
-  (tr ⟨tblG, []⟩ (reqPat (srtOf c Srt.int) (some (Term.kore c vsC (Parse.boolT false)))))
+  (tr ⟨tblG, []⟩ (reqPat c (srtOf c Srt.int) (some (Term.kore c vsC (Parse.boolT false)))))
 
 /-- `Γ`'s items for h, with the premises `clauseQ`, `lastQ` of the general lemmas. -/
 theorem gamma_shapeG : (Faithful.kernelItems (Faithful.fnEquationsK c hFn)).map (·.pat) =
@@ -390,7 +390,7 @@ theorem readingsG (F : HoldsShape.NodeFacts c I) (hTS : Faithful.TermsInSort c I
     rw [interp_inhOf_of (hSA.den e)]
     exact hIn
   have hr' : sortGuard (tblG.ev (sortVarKey Rv)) ∈ ws := by rw [hr0]; exact hr
-  have R := readings_of_frT F (al := []) (prem := prem) frRead_eqT (by decide) (by decide) hr' hσ' hσS
+  have R := readings_of_frT F rfl (al := []) (prem := prem) frRead_eqT (by decide) (by decide) hr' hσ' hσS
     (by rw [hr0]; exact hin) (by rw [hr0]; exact hT) (en := enT) rfl (fun e a => hSA.den e a) tr_ofReader
   rw [hr0] at R
   exact ⟨σI, hSA, hσ', by rw [hrhs0]; exact R⟩

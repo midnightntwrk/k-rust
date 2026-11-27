@@ -1,5 +1,6 @@
 id = "t412-ill-sorted-application"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text whose rewrite axiom applies f, declared f{}(SortA{}) : SortB{}, on its right side to c{}(), declared of sort SortC{}, with no injection around it: whether the text is a theory at all. The validity conditions of a KORE pattern such a text fails, the class they rule (an argument of another sort, another number of sort parameters or of arguments, a connective's operand of another sort), and what an implementation does with the text."
 
 [text]

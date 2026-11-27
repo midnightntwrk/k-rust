@@ -1,0 +1,17 @@
+[]
+module C232-COLLSLICE-CELL-MAP-ORDER
+  sort SortS{} []
+  // I is Int's domain by its sort hook
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  sort SortXCell{} []
+  // XM is Map's domain by its sort hook; its element symbol xbind is declared at (I, XCell), the
+  // instance cell's first argument sort and result sort, not at KItem; its name says nothing
+  hooked-sort SortXM{} [concat{}(Lblxconcat{}()), element{}(Lblxbind{}()), hook{}("MAP.Map"), unit{}(Lblxunit{}())]
+  // the instance cell x and the collection cell xs, declared with cell{}()
+  symbol Lblx{}(SortI{}) : SortXCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblxs{}(SortXM{}) : SortS{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblxunit{}() : SortXM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblxbind{}(SortI{}, SortXCell{}) : SortXM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblxconcat{}(SortXM{}, SortXM{}) : SortXM{} [function{}(), hook{}("MAP.concat")]
+  // no axiom: the start is xs(xbind(2, x(2)) xbind(1, x(1))), its pairs written out of the end's order
+endmodule []

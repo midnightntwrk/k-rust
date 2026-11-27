@@ -1,5 +1,6 @@
 id = "t431-literal-keyword-and-token"
 kind = "text"
+family = "tokens"
 subject = '''One string, abc, as the keyword of an ordinary production Exp ::= "abc" and as the literal of a token production Foo ::= "abc" [token, prec(1)], in a module whose program sort Pgm ::= exp(Exp) | foo(Foo) observes how abc lexes: whether the keyword has a precedence at all, and which of the two abc is.'''
 rests_on = ["kk:t430-literal-two-prec", "kk:t432-literal-before-regex", "kk:t433-literal-own-prec-before-regex"]
 
@@ -19,7 +20,7 @@ reason = '''
 - per-production-token: Foo's abc is its production's own token, and the keyword has the default zero of user_manual.md:685-686 among literals, ahead of every regular expression as point (2) requires, so Foo's token, at 1, is tried first (user_manual.md:684-685).
 - per-production-arbitrary: Foo's abc is its production's own token, and the keyword has no precedence. No sentence orders a keyword against a literal token production of equal length, and where nothing orders two tokens the lexer chooses an arbitrary sort (user_manual.md:673-677).
 - one-terminal: abc is one terminal of the grammar, for Exp's production and for Foo's, as a literal is whichever productions write it (kk:t430-literal-two-prec, reading one-terminal), and the lexer gives one token for it; the parse chooses the production: Exp's constant abc, or a term which parses as Foo's production and is converted into a token of sort Foo (03_parsing/README.md:375-377).
-No sentence chooses among them.
+No sentence chooses among them. A program of the text parses only as exp(abc) or foo(abc), and the readings part only in how abc is lexed, so per-production-arbitrary is a family of two members, its open choice being one of them: the member keyword, abc lexed as the keyword at every input, and the member token, abc lexed as Foo's token at every input. per-production-keyword's one behaviour is the member keyword's and per-production-token's the member token's, so each is one hypothesis with its member, and exp(abc) and foo(abc) tell the two members apart.
 (4) A constraint between readings. per-production-token tries Foo's token before the keyword, and the keyword is taken ahead of every regular expression that matches it (kk:t432-literal-before-regex), so the reading takes Foo's literal ahead of every such regular expression too. That is kk:t433-literal-own-prec-before-regex's reading literal-first, and the reading does not stand with prec-order: in a text that added a regular expression of precedence above 1 matching abc, prec-order would try the regular expression before Foo's token, the reading Foo's token before the keyword, and kk:t432-literal-before-regex the keyword before the regular expression, and no order of trial (user_manual.md:684-685) has all three. In this text no regular expression matches abc in the program parser, so the reading's answer here does not depend on kk:t433-literal-own-prec-before-regex. per-production-keyword stands with either of its readings: it tries the keyword before Foo's token and before every regular expression, and states nothing of how Foo's literal stands against one. per-production-arbitrary and one-terminal state nothing of it either; in this text no regular expression matches abc, so their answers do not depend on kk:t433-literal-own-prec-before-regex.'''
 
 [[ruling.basis]]
@@ -105,6 +106,12 @@ name = "one-terminal"
 statement = '''abc, written in Exp's production and in Foo's, is one terminal of the grammar, and the lexer gives one token for it; which production it belongs to is the parse's choice, Exp's constant or Foo's token (03_parsing/README.md:375-377). Foo's precedence orders nothing, since the lexer is not choosing between two different tokens.'''
 answer = '''In the program parser abc is lexed as the one terminal abc. The program exp(abc) parses, to the constant abc of sort Exp, and the program foo(abc) parses, abc a token of sort Foo. The text is valid.'''
 consequence = "A consumer accepts the text and both programs; a context that admits both an Exp and a Foo at abc would be an ambiguous parse, which no program of this text has."
+
+[[reading]]
+name = "rest"
+statement = '''No sentence chooses among per-production-keyword, per-production-token, per-production-arbitrary and one-terminal (point (3)). The text holds what every reading holds: it is valid under each, and a program has a parse where every reading gives it the same one, and no stated parse where they differ.'''
+answer = '''The text is valid. The program exp(abc) parses under per-production-keyword and one-terminal and not under per-production-token; the program foo(abc) parses under per-production-token and one-terminal and not under per-production-keyword; per-production-arbitrary parses one of the two. The text states a parse of neither program.'''
+consequence = "A consumer accepts the text; it refuses exp(abc) and foo(abc), naming kk:t431-literal-keyword-and-token, as programs whose parse the text does not state."
 
 [[observe]]
 file = "kompile.txt"

@@ -1,0 +1,18 @@
+[]
+module C207-STRSLICE-T176-COUNT-EMPTY
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // cnt is STRING.countAllOccurrences, by its hook: function and total, as K's text declares it (domains.md:1855)
+  hooked-symbol Lblcnt{}(SortT{}, SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of the count of the empty needle in "ab"
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblcnt{}(\dv{SortT{}}("ab"), \dv{SortT{}}("")))) []
+endmodule []

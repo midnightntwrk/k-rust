@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c128-t409-nomodel-one-id (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C128-T409-NOMODEL-ONE-ID"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
+priority{}("-1"); e2, f(X0) = b where X0 is a, with no priority mark; q, the bare equality
+\equals(f(a), c); the rewrite axiom d => f(a). Each constant denotes one element, and no two share
+one. It is c21-t409-equation's text with e2 stating e1's value and c71-nomodel-one-id's q beside
+it (KD-FORKCTL: c71's fork was t425's, which the registry now decides, so c71 forks no more).
+The point. e1's priority attribute's string is not one or more digits only:
+kk:t409-priority-not-numeral's form, which covers equation axioms of a function symbol
+([ruling.kore], "The exact form of the point"). e2 has 50 (kk:t12-eq-priority-owise
+[ruling.kore]: neither mark, 50), and its premise holds with e1's at a, which the run reads at d's
+one step: "Where it bears on an equation axiom r of f" is met. The registry decides t409's point
+(parameter priority-not-a-numeral, default unstated; KDROWS3, k-rust-a8's ruling (A)): e1 has a
+natural number no sentence names, fixed by each interpretation, and the run takes one number of
+each class of its order against e2's 50: below 50, at 50, above 50. (Before KDROWS3 the run forked
+on the three readings, unread-is-50's 50 and as-integer's -1 beside unstated's classes; their
+ends are the classes' ends, below 50 and at 50, so the argument below holds of them too.)
+q is no equation axiom: kk:t12-eq-priority-owise [ruling.kore], 2nd bullet ("neither a bare
+\equals{S,R}(f(T1, ..., Tn), Q) nor ..."). So q is neither restricted nor a competitor, and is "a
+sentence of the theory as written" (3rd bullet): f(a) and c denote one set, under every reading.
+Under each reading. Below 50 (as-integer's -1, unstated below), e1 restricts e2 at a (t12's
+priority restriction of equations): the equation axioms state f(a) = b. Above 50 (unstated above),
+e2 restricts e1 at a: f(a) = b. At 50 (unread-is-50, unstated at 50), neither restricts the other,
+both hold at a and both state b: one value, f(a) = b. So under every reading the equation axioms,
+restricted, state f(a) = b, and q states f(a) = c. b and c are two elements, so no model makes the
+two values equal: "where it and an equation axiom of f, restricted, state values of one application
+that no model makes equal, the text has no model there" (t12 [ruling.kore], 3rd bullet, citing
+kk:t401-inj-ctor-distinct [ruling.kore] (7)). The run reaches f(a) at d: no model, ruled by
+kk:t12-eq-priority-owise, under every reading.
+The end. Every class ends in no model, so no interpretation of any number is a model, and the text
+has none there (rule t409-unstated-ends: every class without a model). Every class reaches no
+model under the one settled id kk:t12-eq-priority-owise, so the end is nomodel of that id (k-rust-a8's
+ruling (a), 2026-11-25, case 1): nomodel("kk:t12-eq-priority-owise").
+What this control tells. A fork whose classes all reach no model under one settled id keeps that
+id, whichever class ran first; under the mutation open-wherever-a-parameter-forks it answers
+open("kk:t409-priority-not-numeral") (KDROWS3's scratch run).
+'''
+
+[[end]]
+nomodel = "kk:t12-eq-priority-owise"

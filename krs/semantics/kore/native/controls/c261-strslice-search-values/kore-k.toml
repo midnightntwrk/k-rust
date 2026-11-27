@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c261-strslice-search-values.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); fch,
+#   rfnd and rfch declared with hook{}("STRING.findChar"), hook{}("STRING.rfind") and
+#   hook{}("STRING.rfindChar") at (T, T, N) : N, each function{}() and no total{}(); constants go and c
+#   of six arguments at N; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0, ..., X5))); and the one rewrite axiom go => c(fch("abc", "cb", 0),
+#   rfnd("abcb", "b", 3), rfnd("abc", "d", 1), rfch("abc", "ab", 1), fch("abc", "", 7), rfch("x", "",
+#   -2)). The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T
+#   is String's domain and N Int's by their sort hooks, and each symbol passes t405 (2)'s test at the
+#   sorts K's text states its hook at, (String, String, Int) : Int (domains.md:1769, 1779-1780).
+#   The values, each one every reading of the entries gives.
+#   - fch("abc", "cb", 0) = 1. By findChar's equation (domains.md:1891) it is findString("abc", "c", 0)
+#     = 2 and findChar("abc", "b", 0) combined, both found, so their least; findChar("abc", "b", 0) is
+#     findString("abc", "b", 0) = 1 and findChar("abc", "", 0) = -1 (1892), so 1. Each findString is at
+#     index 0 of "abc", inside kk:t172-find-out-of-range's stated domain (1763-1765).
+#   - rfnd("abcb", "b", 3) = 3. "b" occurs at 1 and 3, its last occurrence at the index 3:
+#     kk:t245-rfind-direction's common value, the index, under every reading.
+#   - rfnd("abc", "d", 1) = -1. "d" occurs at no position of "abc": t245's other common value, at 1,
+#     an index of "abc" under every reading (0 <= 1 < 3; t245 (4)). At the length, 3, it would not be
+#     every reading's: under t245 (4)'s length-past-the-end the length takes
+#     kk:t494-rfind-out-of-range's readings, whose no-value gives none.
+#   - rfch("abc", "ab", 1) = 1. The last position of "abc" holding a character of "ab" is 1, the
+#     index: t245 gives rfindChar's value by its own sentence (1774-1776) there, 1 under both
+#     directions, its instance rfindChar("abc", "ab", 1).
+#   - fch("abc", "", 7) = -1 and rfch("x", "", -2) = -1: findChar(_, "", _) => -1 and
+#     rfindChar(_, "", _) => -1 (1892, 1894) hold at every haystack and index, past the end and below 0
+#     too.
+#   So go steps to c(1, 3, -1, 1, -1, -1), a c-term, which no rule rewrites: the end is that one final
+#   (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c261-strslice-search-values.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C261-STRSLICE-SEARCH-VALUES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))))" } }]

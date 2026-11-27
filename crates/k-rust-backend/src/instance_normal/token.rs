@@ -12,6 +12,10 @@
 //! The equation-head and collection constructors also take an [`UntaintedIndex`] for the term's
 //! index, which only the definition's load-time verdict mints (`confluence::ValueClaims::admit`):
 //! no token is minted for an index the critical-pair check withdrew, nor while the check runs.
+//!
+//! [`Irreducible`] is the same scan of an equation-head application without the token: evidence
+//! that no equation applies, minted from the same ingredients, also at a head whose normal forms
+//! are not rigid, where no token is minted.
 
 use crate::{
     confluence::{GateSite, UntaintedIndex},
@@ -29,8 +33,8 @@ pub(crate) struct InstanceNormal(());
 /// scan, is instance-normal: the precondition of the scan's syntactic unification test, which
 /// reads the subject's equation-head subterms as the values they denote. A claim about the
 /// subterms, not about `subject`, so it is not an [`InstanceNormal`] and nothing converts it
-/// into one. Minted only by [`InstanceNormal::decide`], from the [`NormalSubterms`] of the
-/// subject it scans, and handed to the exclusion test.
+/// into one. Minted only by [`InstanceNormal::decide`] and [`Irreducible::decide`], from the
+/// [`NormalSubterms`] of the subject they scan, and handed to the exclusion test.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct NormalArguments<'t> {
     subject: &'t Term,
@@ -49,10 +53,59 @@ struct NoEquationReaches<'t> {
     subject: &'t Term,
 }
 
+/// No equation reduces any instance of some equation-head application, rigid or not: every
+/// equation equation selection could offer it fails to unify with it or to match it, its
+/// arguments are instance-normal, and its index is one the load-time critical-pair check leaves
+/// untainted. The same scan as an [`InstanceNormal`] token of an equation-head application, but
+/// a weaker claim: it says only that no equation applies, not that the application's root is
+/// the root of the value it denotes, so at a head without rigid normal forms (a plain `anywhere`
+/// symbol, `kk:t490`) it states no distinctness. It is not an [`InstanceNormal`], nothing
+/// converts it into one, and the scan's memo never holds it. Minted only by
+/// [`Irreducible::decide`]; read only by the definedness discharge of a `value-production`
+/// application (`BackendDefinition::irreducible_application_is_defined`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Irreducible(());
+
+impl Irreducible {
+    /// Whether no equation reduces any instance of `term`, an equation-head application: its
+    /// index is admitted at the scan's equation-head site, `subterm` finds each immediate subterm
+    /// instance-normal (the precondition of the syntactic unification test, which reads the
+    /// subject's equation-head subterms as the values they denote), and
+    /// [`NoEquationReaches::scan`] finds every candidate `excluded`, in a definition whose
+    /// equation selection is complete. The scan fixes the subject's own root as the root an
+    /// equation is tried on (`term::head::InheritedFromArguments`), which holds at a plain head
+    /// too. `None` for every other shape.
+    #[must_use]
+    pub(super) fn decide<'t>(
+        definition: &BackendDefinition,
+        term: &'t Term,
+        subterm: impl FnMut(&Term) -> Option<InstanceNormal>,
+        mut excluded: impl FnMut(&RewriteRule, NormalArguments<'t>) -> bool,
+    ) -> Option<Self> {
+        let Shape::Application(HeadRole::EquationHead) = term.shape() else {
+            return None;
+        };
+        let _untainted = definition.value_claims().admit_at(
+            definition,
+            &term_index(term),
+            GateSite::EquationHead,
+        )?;
+        let subterms = NormalSubterms::of(term, subterm)?;
+        let arguments = NormalArguments::of(&subterms);
+        let reach = NoEquationReaches::scan(
+            definition.equation_selection_complete()?,
+            definition,
+            term,
+            |rule| excluded(rule, arguments),
+        )?;
+        (subterms.holds_for(term) && reach.subject == term).then_some(Self(()))
+    }
+}
+
 /// ```toml algorithm-site
 /// id = "backend.normality.scan"
 /// role = "part"
-/// sites = ["InstanceNormal", "impl InstanceNormal", "NormalSubterms::of", "NoEquationReaches::scan"]
+/// sites = ["InstanceNormal", "impl InstanceNormal", "Irreducible::decide", "NormalSubterms::of", "NoEquationReaches::scan"]
 /// ```
 impl InstanceNormal {
     /// Whether every instance of `term` is a normal form (the parent module states the rules).
@@ -84,6 +137,15 @@ impl InstanceNormal {
             Shape::Application(role) => match role {
                 HeadRole::FreeConstructor => {
                     Self::of_free_constructor(term, NormalSubterms::of(term, subterm))
+                }
+                // An equation head without rigid normal forms (a plain `anywhere` symbol) is read
+                // as a plain application is: no token, since a token is evidence that the root is
+                // a value's root (`kk:t490`).
+                HeadRole::EquationHead
+                    if matches!(term.kind(), TermKind::Application { symbol, .. }
+                        if !symbol.attributes.has_rigid_normal_forms()) =>
+                {
+                    None
                 }
                 HeadRole::EquationHead => {
                     let untainted = definition.value_claims().admit_at(
