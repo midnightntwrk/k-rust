@@ -333,9 +333,9 @@ prose = "NOT BUILT; no run answers this name. erratumOf leaves kk:t35-set-concat
 [[ticket]]
 ticket = "KK-NOMODEL-UNIT-FACT"
 family = "KK-UNIT"
-construct = "no model of a written sentence against the unit law (NOT BUILT)"
-function = "evUnit"
-prose = "NOT BUILT; no answer of kore.k is this ticket. A sentence of another form than kk:t100-ctor-unit [ruling.kore] (4)'s that states the negation of the unit law stays in the theory, and the text has no model there by (3)'s principle (t100 (4)): for example (4)(b) with its inner pairs exchanged, which kore.k reads as a one-way fact. kore.k decides no model only at an application the run evaluates (section 7), never from a written fact against the law, so it gives such a text an end of its other sentences. The work that closes c106-kerr-t100-b-swapped's expectation waiver (native/FLOW.toml), whose ruled end is nomodel(kk:t100-ctor-unit). The function column names where the law is read; no kore.k function produces this ticket. KERR-4."
+construct = "no model of a written sentence against the unit law (BUILT by NOMODEL)"
+function = "unitNoModel"
+prose = "BUILT (NOMODEL, 2026-11-28); no answer of kore.k is this ticket. kore.k section 3's check \"no model under the unit law\" (unitNoModel, read at modelOf before any step) meets the law with the facts, written or by a decided default, and answers nomodel(kk:t100-ctor-unit); c106's expectation waiver is dropped. What follows is the ticket as written before. A sentence of another form than kk:t100-ctor-unit [ruling.kore] (4)'s that states the negation of the unit law stays in the theory, and the text has no model there by (3)'s principle (t100 (4)): for example (4)(b) with its inner pairs exchanged, which kore.k reads as a one-way fact. kore.k decides no model only at an application the run evaluates (section 7), never from a written fact against the law, so it gives such a text an end of its other sentences. The work that closes c106-kerr-t100-b-swapped's expectation waiver (native/FLOW.toml), whose ruled end is nomodel(kk:t100-ctor-unit). The function column names where the law is read; no kore.k function produces this ticket. KERR-4."
 
 [[ticket]]
 ticket = "KK-KOREK-FN-HARNESS"
@@ -579,6 +579,17 @@ family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketString2BaseDigits"
 prose = "String2Base at a radix in 2 to 36 and a string that, after an optional sign, is empty or holds a character that is no digit of the radix (\"12\" at 2, \"g\" at 16, \"\"), kk:t466-string-int-conversions-off-syntax (8)'s point (undecided: no-value, rest); a sign before such a string is open under t173 too, and this ticket is answered there (kore.k section 11, STRSLICE, string2BaseDom; HOOK-PLAN 6.1 (c))."
+
+# A work ticket (k-rust-a8's ruling 3, 2026-11-28): written before it is built. No run answers its
+# name, and no function of kore.k produces it: it names a change to how kore.k combines the tickets of
+# checks it makes together.
+
+[[ticket]]
+ticket = "KK-CHECK-TICKET-SET"
+family = "KK-CHECK"
+construct = "the tickets of checks combined by &&C"
+function = "none: not a kore.k point"
+prose = "NOT BUILT; no run answers this name. Where kore.k makes two checks together and both fail on a construct it does not read, the combinator &&C keeps one ticket, the lesser, and drops the other. So one unread construct hides another: a text holding two constructs kore.k does not read answers unsupported of the lesser ticket alone, and when that construct is read the answer moves to the second ticket, which no earlier answer named. An unsupported answer then names one reason the run stopped, not every reason, and what it names depends on the tickets' order, not on the text alone. The fix: combined checks keep every ticket, as a set, and unsupported names the set (or a stated choice from it whose rule reads every member). It touches what unsupported names everywhere a combined check stands, so every document whose end is unsupported is re-read under it, and the declared end's reason (native/README.md (e), answerReason) may become a set. Ticket only (a8's ruling 3): no fix is made here. Answered when &&C, and each combination of tickets like it, keeps the set."
 
 # A refusal ticket (k-rust-a8's by-hook audit, krs-exec): krs-exec's refusal
 # ExecError::BuiltinSortHook names it (krs_exec::BUILTIN_SORT_HOOK_TICKET). The audit record is

@@ -132,7 +132,7 @@ integer-power = ["c118-kdefaults-t202-unit-base"]
 no-value = ["c119-kdefaults-t208-no-value"]
 
 # kore.k section 3. Alternatives: stated-laws-only, t396-stated-laws-only-taken (c125) and, at the
-# apart fact, t396-stated-laws-only-taken-apart (waived, ticket NOMODEL); no-confusion is recorded in
+# apart fact, t396-stated-laws-only-taken-apart (c170-nomodel-t396-unit-ctor, since NOMODEL); no-confusion is recorded in
 # UNMUTATED.toml.
 [[default]]
 entry = "kk:t396-ctor-attribute-alone"

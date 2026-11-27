@@ -1,0 +1,8 @@
+[]
+module C170-NOMODEL-T396-UNIT-CTOR
+  sort SortS{} []
+  // e and c carry constructor{}(); c also carries unit{}(e()): the two symbols of S
+  symbol Lble{}() : SortS{} [constructor{}()]
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]
+  // no axiom: no rewrite axiom, the start is c(e, e)
+endmodule []

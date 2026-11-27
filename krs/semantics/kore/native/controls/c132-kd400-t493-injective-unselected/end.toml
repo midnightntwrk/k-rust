@@ -31,4 +31,5 @@ gives k(b) its one value under every reading of t493, so this text, not c114's, 
 '''
 
 [[end]]
+defaults = {injective-attribute-meaning = "unique-output"}
 finals = ["Lblk{}(Lblb{}())"]

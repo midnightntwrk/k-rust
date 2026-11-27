@@ -34,4 +34,5 @@ reading no t400 default.
 '''
 
 [[end]]
+defaults = {constructor-term-value-count = "one-value"}
 finals = ["Lbld{}()"]

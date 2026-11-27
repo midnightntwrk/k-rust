@@ -30,6 +30,9 @@
 // document is `kore-k.toml`; a block with readings has the document `kore-k.<R>.toml`, R its
 // hypotheses' read-table rows, each `<entry>.<reading>` from the row's two fields, sorted and joined
 // by `+` (never cut out of an id), matched by native/FLOW.toml's second controls [[program]].
+// END_DEFAULTS: the strict block may also hold `defaults = {parameter = reading}`, the decided
+// readings its end rests on, and `[[end.spurious]]` markers (`mutant`, `reason`); expect.ts checks
+// their shape and writes the same documents as without them (tools/check.py reads them).
 // MODULE_ABSENT: a control whose end.toml has `module_absent = true` asks of a module the text does
 // not have (kk:t462-requested-module-absent): its module must be none of the text's modules (the
 // module check inverted, never skipped), and each of its ends is `refused` by that entry.
@@ -530,9 +533,43 @@ function controlKeys(doc: Record<string, unknown>, where: string): void {
 
 // A control's blocks (END_BLOCKS), read from its end.toml's `end` value: each block's end and its
 // readings as written; the shape is checked here, the readings against the read-table by classify.
+// END_DEFAULTS (k-rust-a8's ruling 2, 2026-11-28): the strict block may state `defaults`, a table
+// parameter = reading of the decided readings its end rests on (each a registry parameter's default
+// reading, or the pick of its policy), and `[[end.spurious]]` markers, each exactly `mutant` and
+// `reason`, a kill of a decided parameter's alternative mutant that the end does not rest on. Neither
+// is a hypothesis: `readings` stays the list a document is run under, and neither changes which
+// documents are written or what they hold. Their shape is checked here; tools/check.py checks them
+// against the registry and the kills.
 interface Block {
   end: End;
   readings: string[];
+  defaults?: Record<string, string>;
+  spurious?: { mutant: string; reason: string }[];
+}
+
+const END_DEFAULTS = "a control's strict block may state defaults (parameter = reading) and [[end.spurious]] markers; neither is a hypothesis";
+
+function defaultsOfBlock(value: unknown, where: string): Record<string, string> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)
+    || Object.keys(value).length === 0 || !Object.values(value).every((r) => typeof r === "string" && r !== "")) {
+    throw new Refusal(`${where}: not a non-empty table of parameter = reading (${END_DEFAULTS})`);
+  }
+  return value as Record<string, string>;
+}
+
+function spuriousOfBlock(value: unknown, where: string): { mutant: string; reason: string }[] {
+  if (!Array.isArray(value) || value.length === 0) throw new Refusal(`${where}: not a non-empty array of [[end.spurious]] tables (${END_DEFAULTS})`);
+  const out = value.map((v, i) => {
+    const t = table(v, `${where}[${i}]`);
+    const keys = Object.keys(t).sort();
+    if (JSON.stringify(keys) !== JSON.stringify(["mutant", "reason"])
+      || typeof t.mutant !== "string" || t.mutant === "" || typeof t.reason !== "string" || t.reason.trim() === "") {
+      throw new Refusal(`${where}[${i}]: a marker is exactly a non-empty mutant and a non-empty reason (${END_DEFAULTS})`);
+    }
+    return { mutant: t.mutant, reason: t.reason };
+  });
+  if (new Set(out.map((s) => s.mutant)).size !== out.length) throw new Refusal(`${where}: a mutant marked twice (${END_DEFAULTS})`);
+  return out;
 }
 
 function blocksOf(value: unknown, where: string): Block[] {
@@ -542,8 +579,15 @@ function blocksOf(value: unknown, where: string): Block[] {
     const w = `${where}[${i}]`;
     const t = { ...table(v, w) };
     const readings = t.readings === undefined ? [] : readingIds(t.readings, `${w}.readings`);
+    const defaults = t.defaults === undefined ? undefined : defaultsOfBlock(t.defaults, `${w}.defaults`);
+    const spurious = t.spurious === undefined ? undefined : spuriousOfBlock(t.spurious, `${w}.spurious`);
+    if ((defaults !== undefined || spurious !== undefined) && readings.length !== 0) {
+      throw new Refusal(`${w}: defaults and spurious stand on the strict block only (${END_DEFAULTS})`);
+    }
     delete t.readings;
-    return { end: endOf(t, w), readings };
+    delete t.defaults;
+    delete t.spurious;
+    return { end: endOf(t, w), readings, ...(defaults ? { defaults } : {}), ...(spurious ? { spurious } : {}) };
   });
   const strict = blocks.filter((b) => b.readings.length === 0).length;
   if (strict !== 1) throw new Refusal(`${where}: ${strict} strict blocks, exactly one is (${END_BLOCKS})`);
@@ -990,6 +1034,19 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
     ["strict and each t03 reading", [{ open: "kk:t03-applied-rule-blocks" }, { finals: [], readings: [blocks] }, { unsupported: "KK-PLACEHOLDER", readings: [noBlock] }],
       [STRICT_DOCUMENT, "kore-k.t03-applied-rule-blocks.applied-blocks.toml", "kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"]],
     ["a block with two end keys", [{ finals: [], open: "kk:t03-applied-rule-blocks" }], "refused"],
+    // END_DEFAULTS: the keys change no document
+    ["strict with defaults", [{ finals: [], defaults: { "constructor-term-value-count": "one-value" } }], [STRICT_DOCUMENT]],
+    ["strict with defaults and a marker, beside a reading block",
+      [{ open: "kk:t03-applied-rule-blocks", defaults: { "constructor-term-value-count": "one-value" }, spurious: [{ mutant: "t400-at-least-one-taken", reason: "r" }] }, { finals: [], readings: [blocks] }],
+      [STRICT_DOCUMENT, "kore-k.t03-applied-rule-blocks.applied-blocks.toml"]],
+    ["defaults empty", [{ finals: [], defaults: {} }], "refused"],
+    ["defaults not a table", [{ finals: [], defaults: ["one-value"] }], "refused"],
+    ["a default's reading not a string", [{ finals: [], defaults: { "constructor-term-value-count": 1 } }], "refused"],
+    ["defaults on a reading block", [{ finals: [] }, { finals: [], readings: [blocks], defaults: { "constructor-term-value-count": "one-value" } }], "refused"],
+    ["a marker with no reason", [{ finals: [], spurious: [{ mutant: "t400-at-least-one-taken" }] }], "refused"],
+    ["a marker with a blank reason", [{ finals: [], spurious: [{ mutant: "t400-at-least-one-taken", reason: " " }] }], "refused"],
+    ["a marker with another key", [{ finals: [], spurious: [{ mutant: "m", reason: "r", readings: [] }] }], "refused"],
+    ["one mutant marked twice", [{ finals: [], spurious: [{ mutant: "m", reason: "r" }, { mutant: "m", reason: "s" }] }], "refused"],
   ];
   for (const [name, value, want] of shapes) {
     let got: string[] | "refused";
