@@ -2923,7 +2923,14 @@ pub(crate) fn builtin_power_ceil_equation(
 /// The open point an application of `^Int` or `^%Int` may be at, and the readings the policy
 /// takes at its base ([`negative_power`]): `None` for any other term and for an exponent that
 /// is a non-negative integer.
+///
+/// The point is the hook's, at integers: `None` too where an argument's sort is not read as
+/// the integers in `definition` ([`BackendDefinition::reads_as`]), as at a `SortInt` declared
+/// without the hook `INT.Int` (kk:t405-hook-attribute D). The hook does not compute there (the
+/// evaluation entry declines such arguments), and the exponent's text, `-1` included, is a
+/// value of a sort with no hook, no negative integer.
 pub(crate) fn power_point(
+    definition: &crate::definition::BackendDefinition,
     term: &Term,
 ) -> Option<(crate::open_point::OpenPoint, Vec<Option<&'static str>>)> {
     use crate::open_point::{OpenPoint, chosen_reading};
@@ -2938,6 +2945,12 @@ pub(crate) fn power_point(
         Some("INT.powmod") if arguments.len() == 3 => OpenPoint::INT_POWMOD_NEGATIVE,
         _ => return None,
     };
+    if !arguments
+        .iter()
+        .all(|argument| definition.reads_as(&argument.sort(), DomainKind::Int))
+    {
+        return None;
+    }
     if read_int(&arguments[1]).is_some_and(|exponent| exponent.sign() != Sign::Minus) {
         return None;
     }
@@ -2961,12 +2974,17 @@ pub(crate) fn power_point(
 /// at the base (`open_point::decides_symbolically`: a default-mode scope, which records them);
 /// elsewhere that equation is not read, and the definedness every reading gives stands
 /// (`definedness::power_domain_in_every_reading`). Every other ceil equation, a definition's own
-/// for those symbols included, may be read in every mode.
-pub(crate) fn ceil_equation_may_state(rule: &crate::rule::RewriteRule, term: &Term) -> bool {
+/// for those symbols included, may be read in every mode, and so may that equation where the
+/// application is at no point (an argument of a sort not read as the integers included).
+pub(crate) fn ceil_equation_may_state(
+    definition: &crate::definition::BackendDefinition,
+    rule: &crate::rule::RewriteRule,
+    term: &Term,
+) -> bool {
     if builtin_power_ceil_equation(rule).is_none() {
         return true;
     }
-    match power_point(term) {
+    match power_point(definition, term) {
         None => true,
         Some((point, readings)) => crate::open_point::decides_symbolically(point, &readings),
     }

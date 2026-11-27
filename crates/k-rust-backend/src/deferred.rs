@@ -1382,7 +1382,7 @@ fn ceil_equation(
             }
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
-            if !crate::builtin::ceil_equation_may_state(rule, term) {
+            if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
                 continue;
             }
             if let Some(decision) = ceil_equation_decision(definition, term, arguments, rule)? {

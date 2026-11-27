@@ -460,27 +460,40 @@ fn string_to_token_at_a_machine_integer_sort_of_unknown_width_is_not_decided() {
     );
 }
 
-/// A KORE string pattern is a value of `SortString`, validated for the kind the definition
-/// gives that sort as a `\dv` of it is: at a `SortString` hooked `INT.Int`, `"07"` is `7` and
-/// `"abc"` is refused.
+/// A KORE string pattern is a value of `SortString`, built with the kind the definition gives
+/// that sort as a `\dv` of it is: at a `SortString` hooked `STRING.String` `"07"` is the string
+/// `07`, and at one with no hook it is a text of a sort with no hook, marked as such. A
+/// `SortString` hooked `INT.Int` gives the pattern no third kind: the load refuses the
+/// definition (`DefinitionError::BuiltinNameWithOtherHook`), since the string readers would take
+/// its values for strings by the sort's name.
 #[test]
-fn a_string_pattern_is_validated_for_the_kind_of_sort_string() {
-    let definition = load(indoc! {r#"
-        []
-        module MAIN
-            hooked-sort SortString{} [hook{}("INT.Int"), hasDomainValues{}()]
-        endmodule []
-    "#});
+fn a_string_pattern_is_built_with_the_kind_of_sort_string() {
+    let declared = |declaration: &str| {
+        let source = format!("[] module MAIN {declaration} endmodule []");
+        BackendDefinition::internalize(&parse_definition(&source).unwrap(), "MAIN")
+    };
+    for hooked in [true, false] {
+        let definition = declared(if hooked {
+            r#"hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]"#
+        } else {
+            "sort SortString{} [hasDomainValues{}()]"
+        })
+        .expect("definition should internalize");
+        let pattern = term(&definition, r#""07""#);
+        assert_eq!(value_text(&BuiltinResult::Value(pattern.clone())), "07");
+        assert_eq!(
+            pattern.holds_hookless_literal(),
+            !hooked,
+            "hooked: {hooked}"
+        );
+    }
     assert_eq!(
-        value_text(&BuiltinResult::Value(term(&definition, r#""07""#))),
-        "7"
-    );
-    let refused = definition
-        .internalize_term(&parse_pattern(r#""abc""#).unwrap(), &[])
-        .expect_err("abc is no integer");
-    assert!(
-        refused.to_string().starts_with("Invalid domain value"),
-        "{refused}"
+        declared(r#"hooked-sort SortString{} [hook{}("INT.Int"), hasDomainValues{}()]"#)
+            .expect_err("SortString hooked INT.Int is refused"),
+        crate::definition::DefinitionError::BuiltinNameWithOtherHook {
+            sort: "SortString".to_owned(),
+            hook: "INT.Int".to_owned(),
+        }
     );
 }
 

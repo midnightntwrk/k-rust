@@ -846,3 +846,112 @@ fn a_failing_equality_with_true_at_an_unhooked_sort_bool_rests_on_hookless_apart
         );
     }
 }
+
+/// A simplification of a term-level conjunction (`B1 #And B2 => false`) reads the terms of its
+/// sides as conjuncts of any sort (`Predicate::Term`). At a `SortBool` hooked `BOOL.Bool` the
+/// conjunct `false` is the Boolean `false`, which fails: the conjunct and any conjunction holding
+/// it are `\bottom`, in every mode and taking no reading. At a `SortBool` without the hook the
+/// same text is a value of a sort with no hook, no Boolean, as a term of `SortInt` would be
+/// (whose conjunct is also undecided): nothing decides it, in a strict or a default scope,
+/// no reading is taken and no point is opened. Reading the text as the Boolean `false` there
+/// would answer which hookless text is the Boolean, silently.
+#[test]
+fn a_hookless_sort_bool_literal_as_a_conjunct_is_no_boolean() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    use crate::rewrite::{Truth, predicate_truth};
+    let axiom = format!(
+        r#"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortBool{{}}, R}}(
+            \and{{SortBool{{}}}}({B1}, {B2}), \and{{SortBool{{}}}}({FALSE}, \top{{SortBool{{}}}}())))
+            [simplification{{}}(""), label{{}}("lem")]"#
+    );
+    for bool in [HOOKED_BOOL, UNHOOKED_BOOL] {
+        let hooked = bool == HOOKED_BOOL;
+        let definition = load_with(bool, &axiom).expect("the simplification loads");
+        let rules = definition
+            .predicate_simplification_theory()
+            .values()
+            .flatten()
+            .collect::<Vec<_>>();
+        assert_eq!(rules.len(), 1, "{bool}");
+        let conjunct = Predicate::Term(term_of(&definition, FALSE));
+        assert!(
+            rules[0].rhs.contains(&conjunct),
+            "{bool}: {:?}",
+            rules[0].rhs
+        );
+        let conjunction = Predicate::And(
+            vec![Predicate::Term(term_of(&definition, B1)), conjunct.clone()].into(),
+        );
+        let expected = if hooked { Truth::False } else { Truth::Unknown };
+        assert_eq!(predicate_truth(&conjunct), expected, "{bool}");
+        assert_eq!(predicate_truth(&conjunction), expected, "{bool}");
+        // The contrast at another sort: a term of SortInt as a conjunct is undecided too.
+        let integer = Predicate::Term(term_of(&definition, &int(0)));
+        assert_eq!(predicate_truth(&integer), Truth::Unknown, "{bool}");
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let scope = ReadingScope::enter(mode);
+            let decided = crate::simplify::simplify_predicate_with_solver(
+                &definition,
+                &conjunct,
+                &[],
+                crate::simplify::SimplificationOptions::default(),
+                &crate::smt::NoSolver,
+            )
+            .expect("no stop is armed");
+            let (opened, readings) = (scope.opened(), scope.readings());
+            drop(scope);
+            if hooked {
+                assert_eq!(decided, Ok(Predicate::False), "{mode:?}");
+            } else {
+                assert_eq!(decided, Ok(conjunct.clone()), "{mode:?}");
+            }
+            assert_eq!((opened, readings), (None, vec![]), "{bool} {mode:?}");
+        }
+    }
+}
+
+/// The truth of a `SortBool` term as a predicate reads the sort's name, with the mark of a sort
+/// with no hook as the only sign that a value is no Boolean. At a `SortBool` hooked `BOOL.Bool`,
+/// `false` as a predicate is `False` and `true` is `True`; at one with no hook both are
+/// undecided (texts of a sort with no hook). A `SortBool` hooked otherwise (`STRING.String`, or
+/// a hook the backend does not know) would give unmarked values read as the Booleans: the load
+/// refuses it, naming the sort and the hook, rather than answer about strings as Booleans.
+#[test]
+fn a_builtin_named_sort_bool_is_a_boolean_by_its_hook_or_refused() {
+    use crate::rewrite::{Truth, predicate_truth};
+    for (bool, truths) in [
+        (HOOKED_BOOL, Some((Truth::False, Truth::True))),
+        (UNHOOKED_BOOL, Some((Truth::Unknown, Truth::Unknown))),
+        (
+            r#"hooked-sort SortBool{} [hook{}("STRING.String"), hasDomainValues{}()]"#,
+            None,
+        ),
+        (
+            r#"hooked-sort SortBool{} [hook{}("UNKNOWN.Bool"), hasDomainValues{}()]"#,
+            None,
+        ),
+    ] {
+        let loaded = load_with(bool, "");
+        let Some((false_truth, true_truth)) = truths else {
+            let refusal = loaded.as_ref().err();
+            let Some(DefinitionError::BuiltinNameWithOtherHook { sort, hook }) = refusal else {
+                panic!("{bool}: {refusal:?}");
+            };
+            assert_eq!(sort, "SortBool", "{bool}");
+            assert!(bool.contains(&format!(r#"("{hook}")"#)), "{bool}: {hook}");
+            assert_ne!(hook, "BOOL.Bool");
+            continue;
+        };
+        let definition = loaded.expect("the definition loads");
+        assert_eq!(
+            predicate_truth(&Predicate::Term(term_of(&definition, FALSE))),
+            false_truth,
+            "{bool}"
+        );
+        assert_eq!(
+            predicate_truth(&Predicate::Term(term_of(&definition, TRUE))),
+            true_truth,
+            "{bool}"
+        );
+    }
+}

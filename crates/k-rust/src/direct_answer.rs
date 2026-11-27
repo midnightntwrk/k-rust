@@ -258,7 +258,10 @@ pub fn load_reason(error: &DefinitionError) -> Reason {
         | DefinitionError::InvalidDomainValue { .. }
         // A domain value at a sort with no hook and sort arguments: outside the scope of
         // kk:t440-hookless-token-dv, so no value is built in any reading mode.
-        | DefinitionError::HooklessParametricDomainValue { .. } => {
+        | DefinitionError::HooklessParametricDomainValue { .. }
+        // A sort under a builtin's name declared with another hook: valid KORE whose values the
+        // backend's by-name readers would take for the builtin's.
+        | DefinitionError::BuiltinNameWithOtherHook { .. } => {
             Reason::Unsupported(tickets::DECLARATION)
         }
         DefinitionError::DuplicateRewriteOrderId(_)
