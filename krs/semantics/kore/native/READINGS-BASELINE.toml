@@ -38,8 +38,8 @@ strict = false
 "kk:c50-fn-ensures#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "RETIRE2" }
 "kk:c51-fn-ensures-owise#applied-blocks" = { status = "uncovered", waits_on = "RETIRE2" }
 "kk:c51-fn-ensures-owise#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "RETIRE2" }
-"kk:c59-eq-owise-prio40#owise-200" = { status = "covered-by-default" }
-"kk:c59-eq-owise-prio40#priority-40" = { status = "covered-by-default" }
+"kk:c59-eq-owise-prio40#owise-200" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:c59-eq-owise-prio40#priority-40" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t03-applied-rule-blocks#applied-blocks" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t104-kseq-attributes#free-sequences" = { status = "uncovered", waits_on = "MUTCOV" }

@@ -16,8 +16,7 @@ reason = """
 What every reading shares:
 (1) f(X) => X requires X >Int 0 has priority 50 (user_manual.md:1748-1749) and applies exactly at x > 0 (kk:t11-eq-applies; domains.md:1324-1325); f(_) => 0 matches every integer and has no requires. f(0 -Int 5) is f(-5) (domains.md:1238; kk:t10-fn-innermost), where only f(_) => 0 applies, so f(-5) = 0 in every reading. The one rule matches go(5) and applies (kk:t01-rule-applies), its one successor out(f(5), 0) (kk:t02-step-successors), and no rule's left side matches out(...), so that successor is the only final configuration (kk:t06-final-configuration).
 What the text does not determine:
-(2) owise sets the priority of the equation f(_) => 0 to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732-1733); it carries both, and no sentence says which holds (kk:t212-eq-owise-prio40). At 40 it is tried first and f(5) = 0; at 200 it is tried only where the equation of 50 has been shown not to apply (kk:t12-eq-priority-owise), and f(5) = 5. The readings are those of kk:t212-eq-owise-prio40.
-(3) They are one decision with kk:t425-eq-owise-beside-another-priority's, whose N = 40 instance this equation is, and are its readings by alias (same_as), as kk:t212-eq-owise-prio40's are: priority-40 is its priority-attribute (the priority attribute's number holds, 40), and owise-200 its priority-owise (owise's 200 holds). Under priority-40 the equation of priority 50 gives no value at 5, f(5) = 0, and the one final configuration is out(0, 0); under owise-200 it gives f(5) = 5, and the one final configuration is out(5, 0)."""
+(2) owise sets the priority of the equation f(_) => 0 to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732-1733); it carries both, and no sentence says which holds (kk:t212-eq-owise-prio40). At 40 it is tried first and f(5) = 0; at 200 it is tried only where the equation of 50 has been shown not to apply (kk:t12-eq-priority-owise), and f(5) = 5. The readings are those of kk:t212-eq-owise-prio40."""
 interpreter = "refused"
 
 [[ruling.basis]]
@@ -106,11 +105,15 @@ readings = { functional-attribute-meaning = "functional-axiom", start-counter = 
 
 [[reading]]
 name = "priority-40"
-same_as = "kk:t425-eq-owise-beside-another-priority#priority-attribute"
+statement = "priority(40) holds: the equation f(_) => 0 is tried first and applies at every integer (kk:t212-eq-owise-prio40, reading priority-40)."
+finals = ["out(0, 0)"]
+consequence = "The equation of priority 50 gives no value at 5."
 
 [[reading]]
 name = "owise-200"
-same_as = "kk:t425-eq-owise-beside-another-priority#priority-owise"
+statement = "owise holds: the equation f(_) => 0 has priority 200 and is tried only where the equation of 50 does not apply (kk:t212-eq-owise-prio40, reading owise-200)."
+finals = ["out(5, 0)"]
+consequence = "The equation of priority 50 gives f(5) = 5."
 
 [[note]]
 implementation = "kompile"
@@ -120,8 +123,3 @@ text = "Finding at the KORE level (T12-RERULE, 2026-11-25). The owise equation's
 implementation = "haskell"
 is = "difference"
 reason = "The haskell backend's search stops with an error and reports no final configuration: kore-exec refuses the axiom of f(_) => 0, which carries both owise and priority 40, as it refuses one with owise and priority 200 (kk:c54-eq-owise-prio200). An error is no reading."
-
-[[disposition]]
-implementation = "llvm"
-is = "reading:owise-200"
-reason = "The llvm backend's one final configuration is out(5, 0), the final [ruling].reason (3) gives the reading owise-200. The readings are aliases of kk:t425-eq-owise-beside-another-priority's (same_as), with no finals of their own, so the result is not compared mechanically."
