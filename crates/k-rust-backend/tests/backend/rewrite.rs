@@ -490,7 +490,7 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
 
 /// The spawning rule of `ground_cell_set_definition` over its hooked value sort, beside a total
 /// function `h` into that sort declared with `h_attributes`.
-fn pinned_value_sort_definition(h_attributes: &str) -> BackendDefinition {
+fn value_sort_beside_h_definition(h_attributes: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
             module MAIN
@@ -534,13 +534,15 @@ fn pinned_value_sort_definition(h_attributes: &str) -> BackendDefinition {
 /// `X = "a"` matches `f(X)` to `f("a")` as written, but a step must take every match, and `f(b)`
 /// is another one wherever it denotes the value `f("a")` does. Only a claim that `f`'s
 /// applications are distinct normal forms rules that out (the backend does not read `injective`
-/// on an `anywhere` symbol). A total injective `h` into the hooked sort that holds `f`'s and
-/// `g`'s applications withdraws that claim at load (precondition row "pinned by injective
-/// total"), so the step cannot say `X = "a"` is the only instance, and stops on `X` rather than
-/// drop a successor. The same definition with `h` not injective keeps the claim and spawns the
-/// cell. This holds before the hookless-literal reading too: the sort is hooked.
+/// on an `anywhere` symbol). A total `h` into the hooked sort that holds `f`'s and `g`'s
+/// applications would withdraw that claim at load only if no model could collapse it. Declared
+/// `injective` beside `function`, it states one value per application and nothing more
+/// (kk:t493 unique-output), which its totality already gives, so a model may collapse it like
+/// any other total function: it pins nothing, the claim stands, and the step spawns the cell,
+/// exactly as with `h` not injective. This holds before the hookless-literal reading too: the
+/// sort is hooked.
 #[test]
-fn spawning_under_a_withdrawn_claim_on_the_cell_value_head_leaves_its_variable_unbound() {
+fn spawning_beside_a_total_injective_function_into_the_value_sort_keeps_the_claim() {
     let subject_text = r#"spawnDistinct{}(setItem{}(cell{}(f{}(\dv{SortValue{}}("a")))))"#;
     let solver = FixedSolver {
         satisfiability: Ok(Satisfiability::Sat),
@@ -554,45 +556,25 @@ fn spawning_under_a_withdrawn_claim_on_the_cell_value_head_leaves_its_variable_u
         rewrite_step_with_solver(definition, &subject, &mut FreshCounter::default(), &solver)
     };
 
-    let pinned = pinned_value_sort_definition(
+    for h_attributes in [
         "function{}(), functional{}(), injective{}(), no-evaluators{}()",
-    );
-    let claims = pinned.value_claims();
-    assert!(
-        claims.violations().iter().any(|violation| violation.kind
-            == k_rust_backend::confluence::ViolationKind::PinnedByInjectiveTotal("h".into())),
-        "a total injective `h` into the hooked value sort is a precondition row: {:?}",
-        claims.violations()
-    );
-    let tainted = claims.tainted_symbols();
-    assert!(
-        tainted.iter().any(|symbol| &**symbol == "f")
-            && tainted.iter().any(|symbol| &**symbol == "g"),
-        "the row withdraws the claims on `f` and `g`: {tainted:?}"
-    );
-    let result = step(&pinned);
-    assert!(
-        matches!(
-            &result,
-            RewriteResult::Indeterminate {
-                reason: IndeterminateReason::Instantiation { rule_id, missing_variables },
-                ..
-            } if rule_id == "spawn-distinct"
-                && missing_variables.len() == 1
-                && missing_variables.iter().all(|variable| variable.name.ends_with('X'))
-        ),
-        "without the claim the step stops on `X`: {result:#?}"
-    );
-
-    let free = pinned_value_sort_definition("function{}(), functional{}(), no-evaluators{}()");
-    assert!(free.value_claims().violations().is_empty());
-    assert!(free.value_claims().tainted_symbols().is_empty());
-    let result = step(&free);
-    let RewriteResult::Finished(applied) = result else {
-        panic!("with the claim the rule spawns the cell: {result:#?}");
-    };
-    assert_eq!(applied.unique_id, "spawn-distinct");
-    assert!(applied.pattern.constraints.is_empty());
+        "function{}(), functional{}(), no-evaluators{}()",
+    ] {
+        let definition = value_sort_beside_h_definition(h_attributes);
+        let claims = definition.value_claims();
+        assert!(claims.violations().is_empty(), "{h_attributes}: {:?}", claims.violations());
+        assert!(
+            claims.tainted_symbols().is_empty(),
+            "{h_attributes}: {:?}",
+            claims.tainted_symbols()
+        );
+        let result = step(&definition);
+        let RewriteResult::Finished(applied) = result else {
+            panic!("{h_attributes}: with the claim the rule spawns the cell: {result:#?}");
+        };
+        assert_eq!(applied.unique_id, "spawn-distinct", "{h_attributes}");
+        assert!(applied.pattern.constraints.is_empty(), "{h_attributes}");
+    }
 }
 
 /// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
