@@ -1,5 +1,6 @@
 id = "t37-map-lookup-missing"
 kind = "text"
+family = "collections"
 subject = "The value of a map lookup M[K]: the value paired with K where K is a key of M, and none where it is not."
 retro = ["H7"]
 rests_on = ["kk:t31-int-division"]

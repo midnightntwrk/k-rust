@@ -1,5 +1,6 @@
 id = "t141-float-thin-formats"
 kind = "text"
+family = "float"
 subject = "Float formats pNxM with a precision or an exponent width of 1 (p1x8, p24x1): whether they are formats like any other."
 retro = ["FL2"]
 

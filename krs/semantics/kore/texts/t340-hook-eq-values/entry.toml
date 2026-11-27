@@ -1,5 +1,6 @@
 id = "t340-hook-eq-values"
 kind = "text"
+family = "equations"
 subject = "Equations of the text's own for symbols whose values hooks give, each false of those values: X +Int 1 => X; MyListItem(0) => .MyList on a sort of the text hooked to LIST.List; and (5 => 6) : _, with `:` a macro for ListItem(I) L, a rule of LIST's concatenation. What each states, and whether the text has a model."
 origin = "kcore-spec fixtures c3-hook-eq-false and c3-hook-eq-coll (their rules) and kcore-spec f2-examples/regeq.k (its macro and rule)"
 rests_on = ["kk:t193-hook-eq-user", "kk:t237-hook-eq-owed", "kk:t11-eq-applies", "kk:t34-collection-values", "kk:t10-fn-innermost"]

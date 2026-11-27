@@ -1,0 +1,41 @@
+[]
+module C184-ENDINORDER-NESTED-FIXED-POINT
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; C a Set sort and M a Map sort by theirs, their elements at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortC{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblr{}(SortC{}, SortM{}) : SortS{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  symbol Lblk{}(SortN{}) : SortKItem{} []
+  // s holds a set at KItem, so a map's value can hold a collection
+  symbol Lbls{}(SortC{}) : SortKItem{} []
+  // the collection symbols by their hooks; their names say nothing
+  hooked-symbol Lblcat{}(SortC{}, SortC{}) : SortC{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortC{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortC{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  // every el- and bind-term, go, every r-term, a, b and every k-term denote exactly one element; cat
+  // and merge have no written one-value sentence (SET.concat and MAP.concat have none where their
+  // operands share an item or a key)
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblel{}(K0:SortKItem{}))) []
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblbind{}(K0:SortKItem{}, K1:SortKItem{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortC{}, K1:SortM{}))) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblk{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbls{}(K0:SortC{}))) []
+  // no element is both go and an r-term; a and b are apart; k is injective
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblr{}(X0:SortC{}, X1:SortM{}))) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \implies{SortKItem{}} (\and{SortKItem{}} (Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}} (X0:SortN{}, Y0:SortN{}))) []
+  // c69-d1-set-and-map's text: go steps to r of the set {b, a} and the map k(9) |-> a, k(10) |-> b,
+  // each written out of order, as in c69; the start here is no go, so this rule does not apply
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblcat{}(Lblel{}(Lblb{}()), Lblel{}(Lbla{}())), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("9")), Lbla{}()), Lblbind{}(Lblk{}(\dv{SortN{}}("10")), Lblb{}())))) []
+endmodule []

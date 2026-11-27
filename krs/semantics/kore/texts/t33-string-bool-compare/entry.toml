@@ -1,5 +1,6 @@
 id = "t33-string-bool-compare"
 kind = "text"
+family = "strings"
 subject = "The values of ==String and <String on two strings, and of ==Bool on two Bool values."
 
 [text]

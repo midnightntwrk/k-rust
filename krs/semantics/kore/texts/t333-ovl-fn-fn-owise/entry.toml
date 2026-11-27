@@ -1,5 +1,6 @@
 id = "t333-ovl-fn-fn-owise"
 kind = "text"
+family = "sorts"
 subject = "Two overloaded function productions, neg at Exp and neg at Int [total], with the rules neg(I:Int) => 0 -Int I, neg(e) => e and neg(_:Exp) => e [owise]: whether the [owise] rule gives neg at Exp the value e at an injected integer, where the overload gives it the injection of neg at Int."
 origin = "kcore-spec fixture e5-ovl-fn-fn-owise"
 rests_on = ["kk:t196-overload-fn", "kk:t12-eq-priority-owise", "kk:t11-eq-applies", "kk:t16-match-inj"]

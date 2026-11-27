@@ -1,5 +1,6 @@
 id = "t104-kseq-attributes"
 kind = "text"
+family = "kequal"
 subject = "The K sequence ~> of KAST: what the K text states of it (associative with unit .K), and whether it states that sequences are free (distinct when built differently, every element of K a sequence)."
 retro = ["A5"]
 rests_on = ["kk:t231-generated-symbol-definition"]

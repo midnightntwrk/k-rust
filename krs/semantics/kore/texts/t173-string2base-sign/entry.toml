@@ -1,5 +1,6 @@
 id = "t173-string2base-sign"
 kind = "text"
+family = "strings"
 subject = 'String2Base of a string with a sign, here String2Base("-10", 2), and String2Base at a radix outside 2 to 36.'
 retro = ["ST4"]
 

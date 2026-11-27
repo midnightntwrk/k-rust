@@ -32,10 +32,15 @@
 #   ruling (a), 2026-11-25, case 2 (the ids differ, or some reading's no model is named by no settled
 #   id), the answer is the interim ticket, unsupported("KK-EQ-NO-MODEL"), which waits on a no-model
 #   answer that carries a set of ids (the ruling's (b)). Nothing here reads the order of the readings.
-#   What this control tells. e1's marks are written priority, then owise, so the reading whose no
-#   model is t12's is the one its first mark states; an answer that keeps the first reading's id gives
-#   nomodel("kk:t12-eq-priority-owise") here. c73-nomodel-ids-differ-swapped writes e1's marks in the
-#   other order, and ends alike.
+#   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
+#   equation-owise-beside-priority, policy least-candidate. e1's candidates are 40 and 200, so the
+#   strict run takes 40 (priority-attribute's pick, N < 200) and makes no fork: e1 restricts e2 at a,
+#   the equation axioms state f(a) = b, q states f(a) = c, and the run reaches f(a) at d: no model,
+#   ruled by kk:t12-eq-priority-owise (3rd bullet). The 200 reading is not run, so the end is
+#   nomodel("kk:t12-eq-priority-owise"), whichever order e1's marks are written in.
+#   What this control tells. Before KDEFAULTS, a fork whose readings reach no model under two ids
+#   (interim KK-EQ-NO-MODEL). In the strict run it is a no model at t425's default's number; the fork
+#   is reached only under a t425 hypothesis, which kore.k does not read.
 
 [inputs]
 DEF = { "$file" = "c72-nomodel-ids-differ.kore" }
@@ -44,4 +49,4 @@ MODULE = "C72-NOMODEL-IDS-DIFFER"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t12-eq-priority-owise\\\"\",\"String\"))" } }]

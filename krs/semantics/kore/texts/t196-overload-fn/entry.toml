@@ -1,5 +1,6 @@
 id = "t196-overload-fn"
 kind = "text"
+family = "sorts"
 subject = "Two overloaded productions that are both functions, neg at Exp and neg at Int: whether the text identifies neg at an injected integer with the injection of neg at Int, and what neg denotes there."
 retro = ["F9"]
 origin = "kcore-spec fixture e5-ovl-fn-fn"

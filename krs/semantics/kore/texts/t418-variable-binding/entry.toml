@@ -1,5 +1,6 @@
 id = "t418-variable-binding"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text whose axiom's pattern uses the sort variable R where the axiom's sort variable list is empty: whether the text is a valid KORE definition, and whether it would have a meaning. The class of validity conditions on how a variable's uses stand to what binds it (a sort variable used in a sentence and not in its list; a binder's variable and its free occurrences in the body at different sorts), which of its cases would have a definite theory, and what an implementation does with such a text."
 rests_on = ["kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration"]
 
@@ -63,5 +64,5 @@ text = "k-rust's validity check (kore::validity, main b6d783810, through the nap
 
 [[note]]
 implementation = "kompile"
-text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-sentences.ts: no sentence of the 79731 uses a sort variable its list does not hold (0 of 193 texts), and no binder of the 25946 has a free occurrence of its variable at another sort (0). The control text native/evidence/validity-census/controls/sentences is counted once for each."
+text = "Census of the 193 cached kompiled texts (K 7.1.337, each text's definition.kore in the kompiled cache's k-7.1.337-4a46d1231473 directory, KK_KOMPILED), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-sentences.ts: no sentence of the 79731 uses a sort variable its list does not hold (0 of 193 texts), and no binder of the 25946 has a free occurrence of its variable at another sort (0). The control text native/evidence/validity-census/controls/sentences is counted once for each."
 
