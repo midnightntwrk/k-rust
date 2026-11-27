@@ -1211,8 +1211,10 @@ module KORE-NATIVE
   //   - the symbols carry constructor{}() (apart, one way): kk:t396-ctor-attribute-alone's open
   //     point, openAt(SetItem("kk:t396-ctor-attribute-alone")), a named silence, which the
   //     answer gives as unsupported("KK-EQ-OPEN-SET-PARTIAL") (outAnswer: a lower bound only);
-  //   - the symbol carries functional{}() (one value): openAt(SetItem("kk:t397-functional-attribute-alone")),
-  //     the same;
+  //   - the symbol carries functional{}() (one value): kk:t397-functional-attribute-alone's point,
+  //     which the registry decides at functional-axiom; kore.k computes that default (section 3,
+  //     "the decided defaults"), under which the attribute states the fact, so no answer rests on
+  //     it (it was openAt(SetItem("kk:t397-functional-attribute-alone")) before KDEFAULTS);
   //   - neither: under every reading of both entries nothing states the fact (kk:t396 reason (6),
   //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and the
   //     answer is unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id. What the
@@ -1762,9 +1764,11 @@ module KORE-NATIVE
                | valuesInAll(Facts, KorePatterns)            [function, total, symbol(valuesInAll)]
                | termsValuesWhy(Facts, List)                 [function, total, symbol(termsValuesWhy)]
   // One value: a written sentence, or injective{}() under kk:t493-injective-attribute-alone's
-  // default unique-output (injectiveOneValue, below). Only then functional{}()'s point.
+  // default unique-output (injectiveOneValue, below). Only then functional{}() alone, which states
+  // the one value under kk:t397-functional-attribute-alone's default functional-axiom (section 3,
+  // "the decided defaults"; registry row t397, reading functional-axiom).
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => noWhy requires F in Fu orBool injectiveOneValue(At, F)
-  rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(openAt(SetItem(functionalAlone())))
+  rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => noWhy
     requires notBool F in Fu andBool notBool injectiveOneValue(At, F) andBool symHas(At, F, #token("functional", "KoreId"))
   // One value unstated: outside kk:t423-unstated-fact-conditional-end's ruling (its reason (7)).
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
@@ -1793,7 +1797,7 @@ module KORE-NATIVE
 
   // ---- the decided defaults kore.k reads (KDEFAULTS, k-rust-a8's ruling, 2026-11-27)
   //
-  // Two attributes whose meaning is an open point the registry decides: kore.k computes the
+  // Three attributes whose meaning is an open point the registry decides: kore.k computes the
   // decided default, in the strict run too, and each choice is one rule, so that an alternative
   // reading is an edit of that rule in place (MUTATIONS.toml, the "-taken" mutations). A
   // hypothesis naming the default is read (section 14) and fixes nothing more; a hypothesis of an
@@ -1814,6 +1818,18 @@ module KORE-NATIVE
                 | injectiveOneWay(Map, KoreSymbolId)   [function, total, symbol(injectiveOneWay)]
   rule injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))
   rule injectiveOneWay(_, _:KoreSymbolId) => false
+  //
+  // kk:t397-functional-attribute-alone, parameter functional-attribute-meaning, default
+  // functional-axiom. The reading's statement: functional{}() "states the pattern for all x there is
+  // y with f(x) = y: the symbol has exactly one value at every argument, as though that sentence were
+  // written". That pattern is the one-value fact of this section's head, so a symbol carrying
+  // functional{}() with no written one-value sentence has its one value. The choice is the rule
+  // [t397-functional-attribute-meaning] of oneValueWhy (above): where neither a written sentence nor
+  // injectiveOneValue gives the one value and the symbol carries functional{}(), it answers noWhy
+  // (kore.k answered openAt(SetItem(functionalAlone())) there before KDEFAULTS). The alternative
+  // stated-laws-only (mutation t397-stated-laws-only-taken: that rule answers
+  // why(unsupported(ticketUnstated()))) states nothing, so the symbol's one value is unstated, as at
+  // a symbol carrying no such attribute (oneValueWhy's third rule).
   //
   // kk:t464-total-attribute-alone, parameter total-attribute-meaning, default at-least-one. The
   // reading's statement: total{}() on a symbol that carries no function{}() "states that every
@@ -1847,8 +1863,8 @@ module KORE-NATIVE
   // over symsOf's Set of those symbols (kore.k before KK-POSTL6), which chose an element of the Set
   // and took the worse of its Why and the rest's. The Whys folded here are only oneWayWhy's (noWhy,
   // why(openAt(SetItem(ctorAlone()))), why(unsupported(ticketUnstated())), ranks 0, 1, 3) or only
-  // oneValueWhy's (noWhy, why(openAt(SetItem(functionalAlone()))), why(unsupported(ticketUnstated())),
-  // ranks 0, 1, 3). worse is commutative on every Why since KK-EQ-SILENT, and on these, where every
+  // oneValueWhy's (noWhy, why(unsupported(ticketUnstated())), ranks 0, 3; its openAt of
+  // functionalAlone(), rank 1, went with KDEFAULTS's t397 default). worse is commutative on every Why since KK-EQ-SILENT, and on these, where every
   // rank holds one Why, it is the maximum by rank, associative and idempotent, with noWhy its unit
   // (it was so on these before too, when it kept its first argument on a tie of rank). So the old
   // folds gave one answer whatever element was chosen first, the maximum over the set of symbols;

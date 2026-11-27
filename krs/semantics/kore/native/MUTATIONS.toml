@@ -111,10 +111,12 @@
 #     unit law"; KERR)
 #   defaults: where the registry decides an open point kore.k reads, kore.k computes the decided
 #     default in every run: total{}() on a symbol without function{}() states at least one value at
-#     every argument (kk:t464-total-attribute-alone, total-attribute-meaning, at-least-one), and
+#     every argument (kk:t464-total-attribute-alone, total-attribute-meaning, at-least-one),
 #     injective{}() states the symbol's one value and no injectivity
-#     (kk:t493-injective-attribute-alone, injective-attribute-meaning, unique-output) (kore.k
-#     section 3, "the decided defaults"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27)
+#     (kk:t493-injective-attribute-alone, injective-attribute-meaning, unique-output), and
+#     functional{}() states the symbol's one value (kk:t397-functional-attribute-alone,
+#     functional-attribute-meaning, functional-axiom) (kore.k section 3, "the decided defaults";
+#     KDEFAULTS, k-rust-a8's ruling of 2026-11-27)
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -872,3 +874,11 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axio
   file = "kore.k"
   find = '''rule injectiveOneWay(_, _:KoreSymbolId) => false'''
   replace = '''rule injectiveOneWay(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+
+[[mutation]]
+id = "t397-stated-laws-only-taken"
+misunderstanding = "kk:t397-functional-attribute-alone's reading stated-laws-only is taken: functional{}() adds nothing to the text's theory, so a symbol carrying it with no written one-value sentence (and no injective{}(), which kk:t493-injective-attribute-alone's default reads first) has no one-value fact, as a symbol carrying no such attribute (against the registry's decided default functional-axiom, parameter functional-attribute-meaning: the attribute states the pattern for all x there is y with f(x) = y, as though written, introduction-to-matching-logic.tex:960-964). The edit is in place, at oneValueWhy's rule [t397-functional-attribute-meaning], whose right side becomes the third rule's. native/controls/c126-kdefaults-t397-functional-value kills it: under the default a steps to k(b), the end {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => noWhy'''
+  replace = '''rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))'''
