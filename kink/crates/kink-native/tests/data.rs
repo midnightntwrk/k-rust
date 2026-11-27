@@ -670,6 +670,18 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// reclassification cannot drift unseen behind spans that only call them. The rest is
 /// byte-identical.
 ///
+/// Converted (pins are no evidence, owner, 2026-11-28: a digest of k-rust text is a change
+/// trigger, not evidence, and a function-body digest is dropped in favour of a probe of what kink
+/// derives from the function): the `symbol_attributes` entry is dropped. It turned red at k-rust's
+/// `cell-below-its-collection` change (branch `krust-blocked-cell-collection`, `09870c3330`),
+/// which changed only the comment above its returned declaration (the new
+/// `cell_collection_instance` field is set by `attach_cell_collections`, not decided from the
+/// declaration). What kink reads of the function is the class it gives each declaration, through
+/// the accessors and `head_role`: that is probed by
+/// [`the_symbol_classes_kink_reads_are_decided_by_the_declaration`], on one symbol of each class
+/// the KPLAIN entry above lists (the three typed classes, A to E, and F1's widening of a plain
+/// symbol). Every other entry is unchanged.
+///
 /// Plain `anywhere` heads are never rigid (branch `krust-plain-never-rigid`): a plain symbol
 /// with `anywhere` keeps `HeadRole::EquationHead`, but `anywhere{}()` adds no sentence
 /// (`kk:t490`), so no attribute states that two of its normal forms are different values.
@@ -718,7 +730,10 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// `symbol_attributes` entry (53889b77) is dropped with it: it is probed by
 /// `the_symbol_classes_kink_reads_are_decided_by_the_declaration` (row 4, branch
 /// `kink-row4-pins`, reaching this branch through main), and this branch drops the entry to
-/// match. Every other entry is unchanged.
+/// match. The `has_rigid_normal_forms` entry (70f454fe) is dropped too: what kink relies on
+/// of it, that a plain `anywhere` head is never rigid (kk:t490), so that the data heads lose
+/// exactly those heads, is probed in `the_symbol_classes_kink_reads_are_decided_by_the_declaration`.
+/// Every other entry is unchanged.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -836,14 +851,6 @@ fn the_data_judgement_kink_reads_is_pinned() {
             "is_value_production",
         ),
         (
-            method(
-                INSTANCE_NORMAL,
-                "pub(crate) ",
-                "irreducible_on_every_instance",
-            ),
-            "irreducible_on_every_instance",
-        ),
-        (
             between(OBSERVATION, "\npub(crate) fn selector_domain(", "\n}\n"),
             "selector_domain",
         ),
@@ -950,10 +957,6 @@ fn the_data_judgement_kink_reads_is_pinned() {
         ),
         (method(TERM, "pub ", "is_constructed"), "is_constructed"),
         (method(TERM, "pub ", "is_plain"), "is_plain"),
-        (
-            method(TERM, "pub ", "has_rigid_normal_forms"),
-            "has_rigid_normal_forms",
-        ),
     ]
     .map(|(text, name)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -1050,10 +1053,6 @@ fn the_data_judgement_kink_reads_is_pinned() {
             (
                 "is_value_production",
                 "b35a7fdec3a4e3f90cf62576ee1d6bfb8c88caa34e4959a933a123cb9cc3eb0d"
-            ),
-            (
-                "irreducible_on_every_instance",
-                "bc0569825aaf0a0c0848d19d2bb16bd7866bfa589be93faf5d54a69d9e1b3e64"
             ),
             (
                 "selector_domain",
@@ -1170,10 +1169,6 @@ fn the_data_judgement_kink_reads_is_pinned() {
             (
                 "is_plain",
                 "c4254c372ee76589d048a1829f800341e9a27464f2951749e52be09d8eb5775e"
-            ),
-            (
-                "has_rigid_normal_forms",
-                "70f454fe3af36ee887b1a7f6c0085ecc4ec4f2fa0319a653871b14df76512af8"
             ),
         ]
         .map(|(name, digest)| (name, digest.to_owned()))
@@ -1297,6 +1292,151 @@ fn a_function_declared_injective_is_no_constructor_head() {
         ],
         "a free constructor is decomposed on its declaration"
     );
+}
+
+/// What kink's data judgement reads of a symbol's declaration (k-rust-backend
+/// `symbol_attributes`, read by `application_owes_nothing`, `ceil_term_node`, `data_head_names`,
+/// `built_from_data`, `power_region` and `selector_checked` through the accessors and
+/// `head_role`), probed on one hand-written declaration of each class: the typed classes
+/// (constructor; `function` with `total`; `functional`; `function` alone), the KPLAIN classes A to
+/// E of [`the_data_judgement_kink_reads_is_pinned`] (A `total` alone, B `anywhere` alone, C
+/// `anywhere` with `total`, D no attribute or `injective` alone, all plain; E `total` with
+/// `macro`, partial), and F1's widening (a written `\exists V. V = f(X)` gives a plain symbol
+/// exactly one value, and nothing else). The soundness kink's walks rest on is in these answers:
+/// a symbol owes no definedness only where a declaration or a written sentence states exactly
+/// one value, and a plain symbol is never read as free.
+#[test]
+fn the_symbol_classes_kink_reads_are_decided_by_the_declaration() {
+    use k_rust_backend::term::HeadRole;
+    const FIXTURE: &str =
+        include_str!("../../../../crates/k-rust-backend/tests/fixtures/overloaded-list-owise.kore");
+    let (head, tail) = FIXTURE.rsplit_once("endmodule").expect("one module");
+    let source = format!(
+        r#"{head}
+    symbol clsCtor{{}}(SortVal{{}}) : SortVal{{}} [constructor{{}}()]
+    symbol clsTotalFn{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]
+    symbol clsFunctional{{}}(SortVal{{}}) : SortVal{{}} [functional{{}}()]
+    symbol clsPartialFn{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
+    symbol clsTotalAlone{{}}(SortVal{{}}) : SortVal{{}} [total{{}}()]
+    symbol clsAnywhere{{}}(SortVal{{}}) : SortVal{{}} [anywhere{{}}()]
+    symbol clsAnywhereStated{{}}(SortVal{{}}) : SortVal{{}} [anywhere{{}}()]
+    symbol clsAnywhereTotal{{}}(SortVal{{}}) : SortVal{{}} [anywhere{{}}(), total{{}}()]
+    symbol clsBare{{}}(SortVal{{}}) : SortVal{{}} []
+    symbol clsInjective{{}}(SortVal{{}}) : SortVal{{}} [injective{{}}()]
+    symbol clsBareStated{{}}(SortVal{{}}) : SortVal{{}} []
+    symbol clsMacroTotal{{}}(SortVal{{}}) : SortVal{{}} [macro{{}}(), total{{}}()]
+    axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, clsAnywhereStated{{}}(X:SortVal{{}}))) []
+    axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, clsBareStated{{}}(X:SortVal{{}}))) []
+endmodule{tail}"#
+    );
+    let definition = BackendDefinition::internalize(
+        &parse_definition(&source).unwrap(),
+        "OVERLOADED-LIST-OWISE",
+    )
+    .unwrap();
+    let function = HeadRole::Function {
+        declared: true,
+        refutable_arguments: true,
+    };
+    // (constructed, computed, exactly one value, at most one value, total function, partial
+    // function, plain, head role)
+    let expected = [
+        (
+            "clsCtor",
+            (true, false, true, true, false, false, false),
+            HeadRole::FreeConstructor,
+        ),
+        (
+            "clsTotalFn",
+            (false, true, true, true, true, false, false),
+            function,
+        ),
+        (
+            "clsFunctional",
+            (false, true, true, true, true, false, false),
+            HeadRole::Uninterpreted,
+        ),
+        (
+            "clsPartialFn",
+            (false, true, false, true, false, true, false),
+            function,
+        ),
+        (
+            "clsTotalAlone",
+            (false, false, false, false, false, false, true),
+            HeadRole::Plain,
+        ),
+        (
+            "clsAnywhere",
+            (false, true, false, false, false, true, true),
+            HeadRole::EquationHead,
+        ),
+        (
+            "clsAnywhereStated",
+            (false, true, true, true, true, false, true),
+            HeadRole::EquationHead,
+        ),
+        (
+            "clsAnywhereTotal",
+            (false, true, false, false, false, true, true),
+            HeadRole::EquationHead,
+        ),
+        (
+            "clsBare",
+            (false, false, false, false, false, false, true),
+            HeadRole::Plain,
+        ),
+        (
+            "clsInjective",
+            (false, false, false, false, false, false, true),
+            HeadRole::Plain,
+        ),
+        (
+            "clsBareStated",
+            (false, false, true, true, false, false, true),
+            HeadRole::Plain,
+        ),
+        (
+            "clsMacroTotal",
+            (false, true, false, true, false, true, false),
+            HeadRole::Residual,
+        ),
+    ];
+    for (name, properties, role) in expected {
+        let attributes = &definition
+            .symbols()
+            .get(name)
+            .unwrap_or_else(|| panic!("{name} is declared"))
+            .attributes;
+        assert_eq!(
+            (
+                attributes.is_constructed(),
+                attributes.is_computed(),
+                attributes.exactly_one_value(),
+                attributes.at_most_one_value(),
+                attributes.is_total_function(),
+                attributes.is_partial_function(),
+                attributes.is_plain(),
+            ),
+            properties,
+            "{name}"
+        );
+        assert_eq!(
+            attributes.owes_definedness(),
+            !properties.2,
+            "{name}: owes definedness"
+        );
+        assert_eq!(attributes.head_role(), role, "{name}: head role");
+        // Rigid normal forms (two irreducible applications are different values) only at an
+        // equation head that is not plain: none of these classes is one. A plain head with
+        // `anywhere` (B, C and its stated F1 widening) is an equation head, yet `anywhere{}()`
+        // adds no sentence (kk:t490), so nothing states its normal forms apart, and the data
+        // heads must not read them as values.
+        assert!(
+            !attributes.has_rigid_normal_forms(),
+            "{name}: rigid normal forms"
+        );
+    }
 }
 
 fn listrow_facts(names: &[String]) -> DataFacts {

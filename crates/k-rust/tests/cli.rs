@@ -2,6 +2,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    ffi::OsString,
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -1585,6 +1586,156 @@ endmodule
         output.contains(r#"\dv{SortHidden{}}("$hidden")"#),
         "expected the macro module's private token to survive expansion: {output}"
     );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A definition run from two configuration variables alone (it declares no `$PGM`).
+const CONFIG_FILE_DEFINITION: &str = r#"
+module MAIN
+  syntax Word ::= r"[a-z]+" [token]
+  configuration <v> $V:Word </v> <w> $W:Word </w>
+endmodule
+"#;
+
+/// `krun` on `definition` with `arguments` after its fixed ones.
+fn krun_config_file_run(definition: &Path, arguments: &[OsString]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args(["krun"])
+        .arg(definition)
+        .args(["-m", "MAIN", "-s", "Word", "--depth", "0"])
+        .args(arguments)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap()
+}
+
+/// The `--config-file` argument `NAME=PATH`.
+fn config_file_assignment(name: &str, path: &Path) -> OsString {
+    let mut assignment = OsString::from(format!("{name}="));
+    assignment.push(path);
+    assignment
+}
+
+/// `--config-file NAME=PATH` binds `NAME` to the file's whole contents as `-c NAME=VALUE` binds
+/// it to `VALUE`: the same bytes give the same configuration, whichever flag carries them.
+#[test]
+fn krun_config_file_binds_the_value_a_config_var_binds() {
+    let (root, definition) = fixture();
+    fs::write(&definition, CONFIG_FILE_DEFINITION).unwrap();
+    let value = "\n  hello\n";
+    let file = root.join("v.txt");
+    fs::write(&file, value).unwrap();
+
+    let by_var = krun_config_file_run(
+        &definition,
+        &[
+            "-c".into(),
+            format!("V={value}").into(),
+            "-c".into(),
+            "W=world".into(),
+        ],
+    );
+    let by_file = krun_config_file_run(
+        &definition,
+        &[
+            "--config-file".into(),
+            config_file_assignment("V", &file),
+            "-c".into(),
+            "W=world".into(),
+        ],
+    );
+    let by_var = compact_success(&by_var);
+    assert_eq!(compact_success(&by_file), by_var);
+    assert!(by_var.contains(r#"\dv{SortWord{}}("hello")"#), "{by_var}");
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A value longer than Linux's 128 KiB limit on one argument, which `-c` cannot carry, is passed
+/// through a file.
+#[test]
+fn krun_config_file_carries_a_value_longer_than_one_argument() {
+    let (root, definition) = fixture();
+    fs::write(&definition, CONFIG_FILE_DEFINITION).unwrap();
+    let value = "a".repeat(200 * 1024);
+    let file = root.join("v.txt");
+    fs::write(&file, &value).unwrap();
+
+    let output = krun_config_file_run(
+        &definition,
+        &[
+            "--config-file".into(),
+            config_file_assignment("$V", &file),
+            "-c".into(),
+            "W=world".into(),
+        ],
+    );
+    let output = compact_success(&output);
+    assert!(
+        output.contains(&format!(r#"\dv{{SortWord{{}}}}("{value}")"#)),
+        "the long value is not in the configuration"
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A name set twice, by `-c` and `--config-file` or by `--config-file` twice, is refused as two
+/// `-c` of it are; a file that cannot be read or is not UTF-8 is refused by its path, before the
+/// definition is read.
+#[test]
+fn krun_config_file_refuses_a_repeated_name_and_an_unreadable_file() {
+    let (root, definition) = fixture();
+    fs::write(&definition, CONFIG_FILE_DEFINITION).unwrap();
+    let file = root.join("v.txt");
+    fs::write(&file, "hello").unwrap();
+    let from_file = config_file_assignment("V", &file);
+    let repeated = "error: configuration variable `$V` was provided more than once";
+    let cases: [[OsString; 4]; 3] = [
+        [
+            "-c".into(),
+            "V=hello".into(),
+            "--config-file".into(),
+            from_file.clone(),
+        ],
+        [
+            "--config-file".into(),
+            from_file.clone(),
+            "--config-file".into(),
+            from_file.clone(),
+        ],
+        ["-c".into(), "V=hello".into(), "-c".into(), "V=hello".into()],
+    ];
+    for case in cases {
+        let mut arguments = case.to_vec();
+        arguments.extend(["-c".into(), "W=world".into()]);
+        let output = krun_config_file_run(&definition, &arguments);
+        assert_eq!(output.status.code(), Some(1), "{arguments:?}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains(repeated), "{arguments:?}: {stderr}");
+    }
+
+    let missing = root.join("missing.txt");
+    let not_utf8 = root.join("not-utf8.txt");
+    fs::write(&not_utf8, b"hel\xfflo").unwrap();
+    // The definition is unreadable too: the file is refused before it is read.
+    fs::remove_file(&definition).unwrap();
+    for (path, reason) in [
+        (&missing, "cannot read configuration file"),
+        (&not_utf8, "is not UTF-8"),
+    ] {
+        let output = krun_config_file_run(
+            &definition,
+            &["--config-file".into(), config_file_assignment("V", path)],
+        );
+        assert_eq!(output.status.code(), Some(1), "{}", path.display());
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains(reason), "{stderr}");
+        assert!(
+            stderr.contains(&format!("`{}`", path.display())),
+            "the error does not name the path: {stderr}"
+        );
+    }
 
     fs::remove_dir_all(root).unwrap();
 }
@@ -11840,8 +11991,119 @@ endmodule []
     fs::remove_dir_all(root).unwrap();
 }
 
+/// `--add-module` adds the rules `d -> e` and `e -> f` of module `NEW` to `MAIN`'s `a -> d`
+/// before execution, so `state("a")` runs to `state("f")`. `state` is a constructor over a
+/// domain-value sort: two of its applications at distinct values are distinct in every model, so
+/// each step is the one rule whose left side is the subject, and the run ends with no depth
+/// bound. It runs under the backend watchdog, so a run that does not end fails the test.
 #[test]
 fn kore_exec_adds_a_rule_module_before_execution() {
+    let (root, _) = fixture();
+    let definition = root.join("definition.kore");
+    let added_module = root.join("new-module.kore");
+    let program = root.join("program.kore");
+    fs::write(
+        &definition,
+        r#"[]
+module MAIN
+  sort SortValue{} [hasDomainValues{}()]
+  sort SortState{} []
+  symbol state{}(SortValue{}) : SortState{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortState{}}(
+    \and{SortState{}}(state{}(\dv{SortValue{}}("a")), \top{SortState{}}()),
+    \and{SortState{}}(state{}(\dv{SortValue{}}("d")), \top{SortState{}}())
+  ) [label{}("MAIN.AD")]
+endmodule []
+"#,
+    )
+    .unwrap();
+    fs::write(
+        &added_module,
+        r#"module NEW
+  import MAIN []
+  axiom{} \rewrites{SortState{}}(
+    \and{SortState{}}(state{}(\dv{SortValue{}}("d")), \top{SortState{}}()),
+    \and{SortState{}}(state{}(\dv{SortValue{}}("e")), \top{SortState{}}())
+  ) [label{}("NEW.DE")]
+  axiom{} \rewrites{SortState{}}(
+    \and{SortState{}}(state{}(\dv{SortValue{}}("e")), \top{SortState{}}()),
+    \and{SortState{}}(state{}(\dv{SortValue{}}("f")), \top{SortState{}}())
+  ) [label{}("NEW.EF")]
+endmodule []"#,
+    )
+    .unwrap();
+    fs::write(&program, r#"state{}(\dv{SortValue{}}("a"))"#).unwrap();
+
+    let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+    command.args([
+        "kore-exec",
+        definition.to_str().unwrap(),
+        "--module",
+        "NEW",
+        "--add-module",
+        added_module.to_str().unwrap(),
+        "--pattern",
+        program.to_str().unwrap(),
+    ]);
+    let output = watchdog::backend(command);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "state{}(\\dv{SortValue{}}(\"f\"))\n"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Under the decided `unique-output` reading of the registry row `injective-attribute-meaning`
+/// (kcore/open-points.toml, entry kk:t493-injective-attribute-alone), a `state` declared
+/// `function, injective, total` has one value per application, and nothing is said of its values
+/// at two distinct arguments. So `state("l") = state("x")` has models and is neither refuted nor
+/// decomposed, and each rule applies to `state("a")` under the equation of its left side with
+/// it. One step from `state("a")` over `a -> d`, `d -> e` and `e -> f` is therefore exactly three
+/// disjuncts, compared here as a set of configurations each with its set of conditions:
+/// `state("d")` with none, `state("e")` under `state("d") = state("a")`, and `state("f")` under
+/// `state("e") = state("a")`. No disjunct is `state("a")`: `a -> d` applies to it with no
+/// condition, so no model leaves it unrewritten.
+/// With no depth bound the same run need not end: in a model where `state("a") = state("d")` the
+/// program loops. So it runs at depth 1, under the backend watchdog and a 4 GiB address-space cap.
+///
+/// It kills the mutant `kk:t493-injective-attribute-alone#injectivity-axiom`. Under that reading
+/// distinct string literals make `state("d") = state("a")` and `state("e") = state("a")` ⊥, both
+/// conditional branches drop, and the step gives 1 disjunct (`state("d")`) against the 3 here.
+/// The contrast is `kore_exec_adds_a_rule_module_before_execution`: there `state` is a
+/// constructor, so no equation between its applications at distinct values has a model, and the
+/// same rules end at `state("f")` with no depth bound.
+#[test]
+fn kore_exec_applies_each_rule_under_an_unrefuted_function_equation_at_depth_one() {
+    /// The configuration of one disjunct and its conditions, each `\equals` with its sides in
+    /// one order (equality is symmetric), `\top` conjuncts dropped and the rest sorted.
+    fn configuration_and_conditions(disjunct: Pattern) -> (Pattern, Vec<Pattern>) {
+        let mut pending = vec![disjunct];
+        let mut configurations = Vec::new();
+        let mut conditions = Vec::new();
+        while let Some(mut pattern) = pending.pop() {
+            match &mut pattern {
+                Pattern::And { arguments, .. } => pending.extend(std::mem::take(arguments)),
+                Pattern::Top { .. } => {}
+                Pattern::Equals { left, right, .. } => {
+                    if left > right {
+                        std::mem::swap(left, right);
+                    }
+                    conditions.push(pattern);
+                }
+                _ => configurations.push(pattern),
+            }
+        }
+        assert_eq!(configurations.len(), 1, "{configurations:#?}");
+        conditions.sort();
+        (configurations.pop().unwrap(), conditions)
+    }
+
     let (root, _) = fixture();
     let definition = root.join("definition.kore");
     let added_module = root.join("new-module.kore");
@@ -11877,29 +12139,68 @@ endmodule []"#,
     .unwrap();
     fs::write(&program, r#"state{}(\dv{SortState{}}("a"))"#).unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args([
-            "kore-exec",
-            definition.to_str().unwrap(),
-            "--module",
-            "NEW",
-            "--add-module",
-            added_module.to_str().unwrap(),
-            "--pattern",
-            program.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    // `ulimit -v` caps the child's address space (KiB) before `exec`, so a run that grows
+    // without bound fails its allocation instead of taking the host's memory.
+    let mut command = Command::new("sh");
+    command.args([
+        "-c",
+        "ulimit -v 4194304 && exec \"$0\" \"$@\"",
+        env!("CARGO_BIN_EXE_krust"),
+        "kore-exec",
+        definition.to_str().unwrap(),
+        "--module",
+        "NEW",
+        "--add-module",
+        added_module.to_str().unwrap(),
+        "--pattern",
+        program.to_str().unwrap(),
+        "--depth",
+        "1",
+    ]);
+    let output = watchdog::backend(command);
 
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(
-        String::from_utf8(output.stdout).unwrap(),
-        "state{}(\\dv{SortState{}}(\"f\"))\n"
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let mut pending = vec![parse_pattern(&stdout).unwrap()];
+    let mut actual = Vec::new();
+    while let Some(mut pattern) = pending.pop() {
+        match &mut pattern {
+            Pattern::Or { arguments, .. } => pending.extend(std::mem::take(arguments)),
+            _ => actual.push(configuration_and_conditions(pattern)),
+        }
+    }
+    actual.sort();
+
+    let state = |value: &str| {
+        parse_pattern(&format!(r#"state{{}}(\dv{{SortState{{}}}}("{value}"))"#)).unwrap()
+    };
+    let under = |value: &str, left: &str, right: &str| {
+        configuration_and_conditions(
+            parse_pattern(&format!(
+                r#"\and{{SortState{{}}}}(state{{}}(\dv{{SortState{{}}}}("{value}")), \equals{{SortState{{}}, SortState{{}}}}(state{{}}(\dv{{SortState{{}}}}("{left}")), state{{}}(\dv{{SortState{{}}}}("{right}"))))"#
+            ))
+            .unwrap(),
+        )
+    };
+    let mut expected = vec![
+        (state("d"), Vec::new()),
+        under("e", "d", "a"),
+        under("f", "e", "a"),
+    ];
+    expected.sort();
+
+    assert_eq!(actual.len(), 3, "{stdout}");
+    assert!(
+        actual
+            .iter()
+            .all(|(configuration, _)| *configuration != state("a")),
+        "{stdout}"
     );
+    assert_eq!(actual, expected, "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -15128,10 +15429,11 @@ endmodule
 /// invalid sequence, a partial `String2Token` naming no element). So do the claims that hold
 /// only vacuously, from a `requires` that holds such an application, even under
 /// `--allow-vacuous`. `replaceAtBytes` at a negative index whose end is an index is the open
-/// point bytes-negative-start (kk:t447-replaceat-memset-negative-start), whose parameter is
-/// undecided: a proof stops at a step that depends on it in both modes, taking no reading, so
-/// its claims stay undecided too (moved: they stayed undecided because the application was
-/// refused as unsupported while the entry had no registry row). `L[I <- V]` past the end,
+/// point bytes-negative-start (kk:t447-replaceat-memset-negative-start), default `no-value`: a
+/// default-mode proof takes it and proves `rpl-negative` and `vac-rpl`, and a strict one leaves
+/// `rpl-negative` undecided (moved, t447 no-value: recorded; they stayed undecided
+/// while the parameter was undecided, and before that because the application was refused as
+/// unsupported while the entry had no registry row). `L[I <- V]` past the end,
 /// `range`, `updateList` past the end and
 /// at a negative index, `L[I]` past the end and `makeList` of a negative length are the open
 /// point list-off-range (kk:t356-list-off-range), and `ordChar("ab")` and `chrChar(-1)` the open
@@ -15214,9 +15516,12 @@ endmodule
     // `owise` claims on it and warns; a strict one takes no reading and proves none of them.
     // `ordChar("ab")` and `chrChar(-1)` are likewise the open point chr-ord-off-range
     // (kk:t174-chr-off-range), and `replaceAtBytes` at the end bound replaceat-end-bound
-    // (kk:t178-replaceat-end-bound). Moved: `ord-owise` was undecided (`outside-domain`),
+    // (kk:t178-replaceat-end-bound), and `replaceAtBytes` at a negative start whose end is an
+    // index bytes-negative-start (kk:t447-replaceat-memset-negative-start), whose `no-value` makes
+    // the `yes` rule's `requires` false. Moved: `ord-owise` was undecided (`outside-domain`),
     // `chr-owise` proven from a silent `\bottom` in both modes, `rpl-tail-*` decided by AM-7 in
-    // both modes.
+    // both modes, `rpl-negative` undecided while bytes-negative-start was (t447 no-value:
+    // recorded).
     let read_in_default_mode = [
         "upd-owise",
         "upd-negative",
@@ -15226,6 +15531,7 @@ endmodule
         "ord-owise",
         "chr-owise",
         "rpl-tail-yes",
+        "rpl-negative",
     ];
     for claim in read_in_default_mode {
         assert_eq!(
@@ -15238,6 +15544,7 @@ endmodule
         ("list-off-range", "no-value"),
         ("chr-ord-off-range", "no-value"),
         ("replaceat-end-bound", "description"),
+        ("bytes-negative-start", "no-value"),
     ] {
         assert!(
             output.contains(&format!(
@@ -15246,6 +15553,8 @@ endmodule
             "{parameter}: {output}"
         );
     }
+    // The open-point stop stays the strict utility: a strict proof stops at each of these steps,
+    // `rpl-negative`'s at bytes-negative-start included, and proves none of their claims.
     let (strict, strict_output) =
         claim_verdicts_with(&source, "OUTSIDE", "OUTSIDE-SPEC", &["--strict-readings"]);
     for claim in read_in_default_mode.into_iter().chain(["rpl-tail-no"]) {
@@ -15258,7 +15567,6 @@ endmodule
         "b2s-radix",
         "dec-owise",
         "tok-owise",
-        "rpl-negative",
         "ss-empty",
         "ss-other",
         "fnd-negative",
@@ -15318,13 +15626,21 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&vacuous, "OUTSIDE", "VACUOUS-SPEC", &["--allow-vacuous"]);
-    for claim in ["vac-rpl", "vac-ss", "vac-fnd", "vac-rfnd"] {
+    for claim in ["vac-ss", "vac-fnd", "vac-rfnd"] {
         assert_undecided(&verdicts, claim, &output);
     }
     // list-off-range's `no-value`, which a default-mode proof takes, makes these `requires`
     // false, as `L[5]`'s, and so does chr-ord-off-range's at `ordChar("ab")` (moved: `vac-ord`
-    // was undecided, `outside-domain`).
-    for claim in ["vac-upd", "vac-rng", "vac-get", "vac-fnd-end", "vac-ord"] {
+    // was undecided, `outside-domain`) and bytes-negative-start's at `replaceAtBytes(.., -1, ..)`
+    // (moved, t447 no-value: recorded; `vac-rpl` was undecided while the parameter was).
+    for claim in [
+        "vac-upd",
+        "vac-rng",
+        "vac-get",
+        "vac-fnd-end",
+        "vac-ord",
+        "vac-rpl",
+    ] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",

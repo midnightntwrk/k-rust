@@ -64,7 +64,7 @@ krs/semantics/kore/tools/expect.py PY.port-kk 3c1d53d4646287f312f02fde3a65de6ba6
 krs/semantics/kore/tools/korek.py PY.port-kk fbc764c54b82704d5f439f6135626b1d792b2dd6
 krs/semantics/kore/tools/test_case.py PY.port-kk 46fb8043af0ebe5559ad06be1ccd3003bf900ee3
 krs/semantics/kore/tools/test_check.py PY.port-kk 49c4e731eed70035e8e3b8504433e3b724122fc6
-krs/semantics/kore/tools/test_expect.py PY.port-kk b4084f4ffaa9f470cd327821c53dc73a1d6302af
+krs/semantics/kore/tools/test_expect.py PY.port-kk f9e823980b709cfef572aa44f313e5b1934afd78
 krs/semantics/kore/tools/test_korek.py PY.port-kk e15342cc6b8a9d3b1e8f5f487441577aeea74f95
 krs/tests/cli/verify.py PY.residual-k-text 71713cec446bdbdd53b5fc2519252173d49e69eb k-text
 krs/tests/repo-hygiene/verify.py PY.hygiene-into-guard 5bc88afbd9cc809ffe515589418cf9a5d7bd5829
@@ -81,7 +81,6 @@ importer kcore/kcore-spec/test/constructs/account-depth.py kcore/kcore-spec/test
 importer kcore/kcore-spec/test/constructs/modifiers.py kcore/kcore-spec/test/constructs/kfix.py
 importer kcore/kcore-spec/test/constructs/scope-count.py kcore/kcore-spec/test/constructs/kfix.py
 importer krs/semantics/kore/tools/check.py krs/semantics/kore/tools/korek.py
-importer krs/semantics/kore/tools/kcore.py krs/semantics/kore/tools/korek.py
 importer krs/tests/builtin-domains/verify.py krs/tests/support/fixture_gate.py
 importer krs/tests/configuration-cells/verify.py krs/tests/support/fixture_gate.py
 importer krs/tests/grammar-lexing/verify.py krs/tests/support/fixture_gate.py

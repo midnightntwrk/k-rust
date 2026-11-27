@@ -479,6 +479,59 @@ pub struct SortInfo {
     pub hook: Option<Name>,
     pub has_domain_values: bool,
     collection: Option<CollectionSort>,
+    /// At a cell collection's sort, its instance sort and how one instance is held
+    /// ([`CellCollection`]).
+    cell_collection: Option<CellCollection>,
+    /// At a cell collection's instance sort, the collection's sort, where the sort is the
+    /// instance sort of exactly one cell collection.
+    instance_of: Option<Name>,
+}
+
+/// A cell collection's sort `Y` (kk:t405-hook-attribute [ruling.kore] (5)'s reader test,
+/// `k_rust_kore::kore::query::cell_collection_parts`), as the registry row
+/// `cell-below-its-collection` (kk:t260-cell-collection-subsort, decided `one-cell-collection`)
+/// reads it: `inj{C, Y}(c)` is the collection of the one instance `c`
+/// ([`BackendDefinition::one_instance_collection`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct CellCollection {
+    /// The instance sort `C`.
+    instance: Sort,
+    /// The collection sort's description, the one its role symbols carry.
+    collection: CollectionMetadata,
+    /// At a `MAP.Map` collection, what each function of the definition whose one equation
+    /// projects the key out of an instance cell's application states ([`KeyProjection`]). The key
+    /// is read only where there is exactly one ([`CellCollection::key`]).
+    key_equations: Vec<KeyProjection>,
+}
+
+impl CellCollection {
+    /// The key equation, where exactly one function has one. With none there is nothing to read
+    /// the key from, and with several the text states no one key; either way no key is read and
+    /// every instance keeps its injection.
+    fn key(&self) -> Option<&KeyProjection> {
+        match self.key_equations.as_slice() {
+            [equation] => Some(equation),
+            _ => None,
+        }
+    }
+}
+
+/// The key of an instance of a `MAP.Map` cell collection, read from the one equation of the
+/// definition that states it (`k_rust_kore::kore::query::cell_collection_key_equations`): the
+/// function `f` declared at `(C) : K` whose only equation is `f(cell(X1, ..., Xn)) = Xi`, as the
+/// compiled `AcctCellMapKey(<acct>(Key, _)) = Key` (t39 kore.txt:325-341). That equation makes the
+/// key of the instance `cell(a1, ..., an)` its argument `ai`, so the instance's one-instance map
+/// is `ai |-> cell(a1, ..., an)`. The equation is found by its shape, used only where exactly one
+/// function of the definition has it; that the key is the instance's first subcell (k-tutorial
+/// 17_cell_multiplicity/README.md:90-92) agrees with it, and is no part of the reading.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct KeyProjection {
+    /// The key function `f`, whose equation supplies the key.
+    function: Name,
+    /// The instance cell `cell` the equation's left side applies.
+    cell: Name,
+    /// The position `i` of the argument the equation's right side is.
+    position: usize,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -3216,6 +3269,8 @@ impl BackendDefinition {
                     hook: attributes.string(KoreAttribute::Hook)?.map(Into::into),
                     has_domain_values: attributes.has(KoreAttribute::HasDomainValues),
                     collection,
+                    cell_collection: None,
+                    instance_of: None,
                 };
                 if sorts.insert(sort_name(name.as_str()), info).is_some() {
                     return Err(DefinitionError::DuplicateSort(name.clone()));
@@ -3339,6 +3394,7 @@ impl BackendDefinition {
         }
 
         attach_collection_metadata(definition, &sorts, &mut symbols)?;
+        attach_cell_collections(definition, &mut sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
         // collection sort wherever it is applied.
         reject_collection_role_misfits(ordered, &sorts, &symbols)?;
@@ -3507,7 +3563,13 @@ impl BackendDefinition {
         )
         .into_iter()
         .unzip();
-        let sort_graph = build_sort_graph(&sorts, subsorts);
+        let mut sort_graph = build_sort_graph(&sorts, subsorts);
+        for (name, info) in &sorts {
+            if let Some(cell_collection) = &info.cell_collection {
+                sort_graph
+                    .mark_cell_collection(cell_collection.instance, Sort::simple(name.clone()));
+            }
+        }
         reject_collection_hook_misfits(ordered, &symbols, &sort_graph)?;
         for (greater, lesser) in &overloads {
             if !symbols.contains_key(greater) {
@@ -4914,7 +4976,172 @@ impl BackendDefinition {
                 });
             }
         }
+        if syntax.is(WellKnownSymbol::Inj)
+            && let ([source, target], [argument]) =
+                (sort_arguments.as_slice(), arguments.as_slice())
+        {
+            return Ok(self.canonical_injection(*source, *target, argument.clone()));
+        }
         Ok(Term::application(symbol, sort_arguments, arguments))
+    }
+
+    /// The cell collection whose sort is `sort`, where it is one ([`CellCollection`]).
+    fn cell_collection(&self, sort: &Sort) -> Option<&CellCollection> {
+        let SortNode::Application { name, arguments } = sort.node() else {
+            return None;
+        };
+        if !arguments.is_empty() {
+            return None;
+        }
+        self.sorts.get(name)?.cell_collection.as_ref()
+    }
+
+    /// Whether `collection` is the sort of a cell collection whose instance sort is `instance`
+    /// ([`CellCollection`]).
+    pub(crate) fn is_cell_collection_of(&self, collection: &Sort, instance: &Sort) -> bool {
+        self.cell_collection(collection)
+            .is_some_and(|cell_collection| &cell_collection.instance == instance)
+    }
+
+    /// At the `MAP.Map` cell collection's sort `collection`, the functions whose one equation
+    /// projects the key out of an instance cell's application ([`KeyProjection`]), each with the
+    /// cell it reads and the argument position it projects; `None` at a sort that is no cell
+    /// collection's. The key is read only when there is exactly one.
+    #[must_use]
+    pub fn cell_collection_key_equations(
+        &self,
+        collection: &Sort,
+    ) -> Option<Vec<(&str, &str, usize)>> {
+        Some(
+            self.cell_collection(collection)?
+                .key_equations
+                .iter()
+                .map(|key| (&*key.function, &*key.cell, key.position))
+                .collect(),
+        )
+    }
+
+    /// The sort of the one cell collection whose instance sort is `sort`, where there is one.
+    fn instance_collection_sort(&self, sort: &Sort) -> Option<Sort> {
+        let SortNode::Application { name, arguments } = sort.node() else {
+            return None;
+        };
+        if !arguments.is_empty() {
+            return None;
+        }
+        let collection = self.sorts.get(name)?.instance_of.as_ref()?;
+        Some(Sort::simple(collection.clone()))
+    }
+
+    /// `inj{C, Y}(instance)` at the cell collection's sort `collection_sort` (`Y`, instance sort
+    /// `C`) as the registry row `cell-below-its-collection` reads it at its decided reading
+    /// `one-cell-collection` (kk:t260-cell-collection-subsort): the collection of the one
+    /// instance, `YItem(instance)` for a Set or a List, and for a Map the binding of the
+    /// instance's key to the instance. The key is what the definition's one key equation states
+    /// ([`KeyProjection`]): of an application `cell(a1, ..., an)` of the cell its left side
+    /// reads, the argument `ai` its right side projects. Of any other instance of a Map
+    /// collection (a variable, a function application, another cell), and of every instance where
+    /// the definition has no key equation or several, no key is computed here, and `None` is
+    /// answered, as it is at a sort that is no cell collection's or for an instance of another
+    /// sort: the caller keeps the injection, and leaves its comparison with a collection open.
+    pub(crate) fn one_instance_collection(
+        &self,
+        collection_sort: &Sort,
+        instance: &Term,
+    ) -> Option<Term> {
+        let cell_collection = self.cell_collection(collection_sort)?;
+        if instance.sort() != cell_collection.instance {
+            return None;
+        }
+        match &cell_collection.collection {
+            CollectionMetadata::Set(set) => {
+                Some(Term::set(set.clone(), vec![instance.clone()], None))
+            }
+            CollectionMetadata::List(list) => {
+                Some(Term::list(list.clone(), vec![instance.clone()], None))
+            }
+            CollectionMetadata::Map(map) => {
+                let key = cell_collection.key()?;
+                let TermKind::Application {
+                    symbol, arguments, ..
+                } = instance.kind()
+                else {
+                    return None;
+                };
+                if symbol.name != key.cell {
+                    return None;
+                }
+                let key = arguments.get(key.position)?;
+                if key.sort() != map.key_sort {
+                    return None;
+                }
+                Some(Term::map(
+                    map.clone(),
+                    vec![(key.clone(), instance.clone())],
+                    None,
+                ))
+            }
+        }
+    }
+
+    /// The instance `c` of which `collection`, a term of the cell collection's sort
+    /// `collection_sort`, is the one-instance collection ([`Self::one_instance_collection`]),
+    /// where it is one: a rest-free collection of one element (Set, List) or one binding (Map)
+    /// that the instance builds back.
+    pub(crate) fn sole_instance(&self, collection_sort: &Sort, collection: &Term) -> Option<Term> {
+        let instance = match collection.kind() {
+            TermKind::Set {
+                elements,
+                rest: None,
+                ..
+            } if elements.iter().count() == 1 => elements.iter().next()?.clone(),
+            TermKind::List {
+                heads, rest: None, ..
+            } if heads.iter().count() == 1 => heads.iter().next()?.clone(),
+            TermKind::Map {
+                entries,
+                rest: None,
+                ..
+            } if entries.iter().count() == 1 => entries.iter().next()?.1.clone(),
+            _ => return None,
+        };
+        (self
+            .one_instance_collection(collection_sort, &instance)
+            .as_ref()
+            == Some(collection))
+        .then_some(instance)
+    }
+
+    /// `inj{source, target}(term)` in the one form the registry row `cell-below-its-collection`
+    /// (decided `one-cell-collection`) leaves it, so that a cell's injection and the collection
+    /// of that one cell never coexist:
+    ///
+    /// - at a cell collection's sort `Y` with instance sort `source`, the one-instance collection
+    ///   ([`Self::one_instance_collection`]);
+    /// - at a sort `target` above `Y`, from `Y`'s instance sort `source`, the injection of that
+    ///   collection from `Y`: the written chain `C < Y < target` carries the injection triangle
+    ///   (kk:t399-inj-coherence-convention), so `inj{C, target}(c)` is
+    ///   `inj{Y, target}(inj{C, Y}(c))`, which the reading makes `inj{Y, target}({c})`.
+    ///
+    /// Where the collection is not built (a Map instance whose key no constructor shows), and at
+    /// every other pair of sorts, the injection is [`Term::injection`]'s.
+    pub(crate) fn canonical_injection(&self, source: Sort, target: Sort, term: Term) -> Term {
+        if source != target {
+            if let Some(collection) = self.one_instance_collection(&target, &term) {
+                return collection;
+            }
+            if let Some(collection_sort) = self.instance_collection_sort(&source)
+                && collection_sort != target
+                && matches!(
+                    self.sort_graph.check_subsort(&collection_sort, &target),
+                    Ok(true)
+                )
+                && let Some(collection) = self.one_instance_collection(&collection_sort, &term)
+            {
+                return Term::injection(collection_sort, target, collection);
+            }
+        }
+        Term::injection(source, target, term)
     }
 }
 
@@ -5377,8 +5604,9 @@ fn symbol_attributes(
     } else {
         smtlib.map(SmtType::Lib)
     };
-    // Every field is named, so a new field of `SymbolAttributes` does not compile here until
-    // the internalizer decides it from the declaration.
+    // Every field is named, so a new declared field of `SymbolAttributes` does not compile here
+    // until the internalizer decides it from the declaration (`cell_collection_instance` is not
+    // declared: `attach_cell_collections` sets it).
     Ok(SymbolDeclaration {
         symbol_type,
         declared_constructor: attributes.has(KoreAttribute::Constructor),
@@ -5574,6 +5802,100 @@ fn attach_collection_metadata(
         }
     }
     Ok(())
+}
+
+/// Marks each `SET.Set`, `MAP.Map` or `LIST.List` collection sort whose parts pass
+/// kk:t405-hook-attribute [ruling.kore] (5)'s reader test of a cell collection
+/// (`query::cell_collection_parts`, which reads a `LIST.List` sort's parts as a `SET.Set`
+/// sort's) with its [`CellCollection`], and its instance sort with the collection's sort where
+/// that sort is the instance of no other cell collection. Runs after `attach_collection_metadata`,
+/// whose description of the sort it reuses. At a `MAP.Map` collection the key is read from the
+/// definition's key equation where exactly one function has one
+/// (`query::cell_collection_key_equations`, [`KeyProjection`]).
+fn attach_cell_collections(
+    definition: &kore::Definition,
+    sorts: &mut BTreeMap<Name, SortInfo>,
+    symbols: &mut BTreeMap<Name, Arc<Symbol>>,
+) {
+    let mut marked = Vec::new();
+    for (sort_name, info) in sorts.iter() {
+        let (
+            Some(
+                CollectionSort::Set(names) | CollectionSort::Map(names) | CollectionSort::List(names),
+            ),
+            true,
+        ) = (&info.collection, info.parameters.is_empty())
+        else {
+            continue;
+        };
+        let Some(parts) = k_rust_kore::kore::query::cell_collection_parts(definition, sort_name)
+        else {
+            continue;
+        };
+        if !parts.passes() {
+            continue;
+        }
+        let Some(collection) = symbols
+            .get(&names.element)
+            .and_then(|element| element.attributes.collection.clone())
+        else {
+            continue;
+        };
+        let instance = match &collection {
+            CollectionMetadata::Set(set) => set.element_sort,
+            CollectionMetadata::Map(map) => map.value_sort,
+            CollectionMetadata::List(list) => list.element_sort,
+        };
+        let key_equations =
+            k_rust_kore::kore::query::cell_collection_key_equations(definition, &parts)
+                .iter()
+                .map(|equation| KeyProjection {
+                    function: Name::from(equation.function),
+                    cell: Name::from(equation.cell),
+                    position: equation.position,
+                })
+                .collect();
+        marked.push((
+            sort_name.clone(),
+            CellCollection {
+                instance,
+                collection,
+                key_equations,
+            },
+        ));
+    }
+    let instance_sorts = marked
+        .iter()
+        .map(|(_, cell_collection)| cell_collection.instance)
+        .collect::<BTreeSet<Sort>>();
+    let mut instances: BTreeMap<Name, Vec<Name>> = BTreeMap::new();
+    for (sort_name, cell_collection) in &marked {
+        if let SortNode::Application { name, arguments } = cell_collection.instance.node()
+            && arguments.is_empty()
+        {
+            instances
+                .entry(name.clone())
+                .or_default()
+                .push(sort_name.clone());
+        }
+    }
+    for (sort_name, cell_collection) in marked {
+        if let Some(info) = sorts.get_mut(&sort_name) {
+            info.cell_collection = Some(cell_collection);
+        }
+    }
+    for (instance, collections) in instances {
+        if let ([collection], Some(info)) = (collections.as_slice(), sorts.get_mut(&instance)) {
+            info.instance_of = Some(collection.clone());
+        }
+    }
+    // Before any term is built from these symbols: a kept injection of an instance is not
+    // constructor-like (`SymbolAttributes::cell_collection_instance`).
+    for symbol in symbols.values_mut() {
+        if instance_sorts.contains(&symbol.result_sort) {
+            Arc::make_mut(symbol).attributes.cell_collection_instance = true;
+        }
+    }
 }
 
 /// Rejects an element, key or value sort with a sort variable: the collection sort has no sort

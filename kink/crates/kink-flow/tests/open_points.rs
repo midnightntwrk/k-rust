@@ -1,34 +1,29 @@
-//! A run that stops at an open point (k-rust's reading modes). kink reads every request in
-//! k-rust's default mode (kink-native `execution::READING_MODE`): a step whose successors depend
-//! on a decided parameter of KCore's registry takes its default or policy pick and records it,
-//! and one whose successors depend on an undecided parameter takes no reading of it, and its
-//! leaf is `Indeterminate`, so the path is incomplete.
+//! Runs through the open point `bytes-negative-start` (`kk:t447-replaceat-memset-negative-start`),
+//! in kink's reading mode, k-rust's default mode (kink-native `execution::READING_MODE`): a step
+//! whose successors depend on a decided parameter of KCore's registry takes its default or
+//! policy pick and records it, and one whose successors depend on an undecided parameter takes
+//! no reading of it, and its leaf is `Indeterminate`, so the path is incomplete. Since k-rust's
+//! DECIDE4 every registry row is decided, `bytes-negative-start` at `no-value`, so no run here
+//! stops: each expects the default-mode answer, the decided path end to end, and the reading the
+//! mutant's leaves record. Every test was written for a stop at the then undecided point; what
+//! each pinned of the open-point handling is pinned at unit level on synthetic inputs, which its
+//! doc names (kink `trust.md`, "What every verdict holds under"):
 //!
-//! - A mutant whose end is open is no kill on that program: the row is `unknown`, and the
-//!   executed entry's cause names the parameter (`a_mutant_whose_end_is_open_...`).
-//! - A difference the mutant settled before the open point still kills: here an observed
-//!   channel's element, as any incomplete run's observed prefix does
-//!   (`a_difference_settled_before_the_open_point_still_kills`).
-//! - A final configuration settled on another path kills one-sidedly (kink-campaign `OneSided`,
-//!   v8): every step the run took is the same under every reading of the parameter it stopped
-//!   at, so the settled end is an end of the mutant under every such reading, and an open path
-//!   can only add ends (`a_settled_end_beside_open_paths_kills_one_sidedly`). It does not when
-//!   another path is cut by a bound the rule does not read, when the would-be killing value is
-//!   itself open, or when the other path reaches the open point through a right-hand side. An
-//!   `owise` equation beside an equation guarded at the point is left untried, so a value it
-//!   would give is no kill either
-//!   (`an_owise_equation_beside_a_guard_at_an_open_point_is_left_untried`). It does beside a
-//!   `Trivial` leaf no rule of a larger priority number may take.
-//! - An undefined step a lower rule may take reads `rule-blocks-with-undefined-result` at its
-//!   decided default `applied-blocks` (a strict run stopped there, v10), so the step has no
-//!   successor and its pre-step configuration is an end the mutant settled
-//!   (`an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks`).
+//! - one-sided kills beside open-point leaves (v8), and the runs they are not taken from: kink-native
+//!   `bridge::tests::work_bound_stuck_terminals_are_the_clean_ground_stuck_leaves_of_a_work_bound_run`;
+//! - the clause a cause names an open point by: kink-flow
+//!   `report::tests::a_census_names_each_open_point_its_leaves_stopped_at`;
+//! - the open-point leaf of a guard at the point, and the `owise` equation a strict run leaves
+//!   untried beside it: kink-native `tests/run_facts.rs`,
+//!   `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`, strict half.
 //!
-//! The fixture's open point is `bytes-negative-start` (`kk:t447-replaceat-memset-negative-start`),
-//! undecided in the registry, so a default-mode run stops at it as a strict one does. `mid(I)`
-//! steps to `lengthBytes(replaceAtBytes(b"abc", I -Int 7, b"xy"))`, at `I = 5` (and 6) a nonempty
-//! replacement at the negative index -2 (-1) whose end, 0 (1), is below the length 3, so what the
-//! application denotes is open, and the successor's normalization stops there. (Before KDEFRUN
+//! `mid(I)` steps to `lengthBytes(replaceAtBytes(b"abc", I -Int 7, b"xy"))`, at `I = 5` (and 6) a
+//! nonempty replacement at the negative index -2 (-1) whose end, 0 (1), is below the length 3:
+//! under `no-value` the application has no value, so `mid`'s step has no successor and `mid(5)`
+//! is a `Trivial` end recording the reading. An undefined step a lower rule may take reads
+//! `rule-blocks-with-undefined-result` at its decided default `applied-blocks` (a strict run
+//! stopped there, v10)
+//! (`an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks`). (Before KDEFRUN
 //! the point was `mint-literal-out-of-range`, guarding `mid`'s two rules with `511p8 ==K 255p8`;
 //! default mode decides it as `residue`, and the fixture needed Z3's sort inference for `MInt{8}`.
 //! It reads no machine integer now, so it runs in every profile.)
@@ -41,19 +36,20 @@ use serde_json::Value;
 use std::{fs, path::Path, path::PathBuf};
 
 /// The open application over the variable `var`: `replaceAtBytes` at the index `var - 7`, which
-/// at 5 and at 6 (`forks`) is negative with the end in range, the undecided point
-/// `bytes-negative-start`. The index is the rule's variable, so `forks`' second path, at 6, meets
-/// the point too.
+/// at 5 and at 6 (`forks`) is negative with the end in range, the point `bytes-negative-start`
+/// (decided `no-value` since DECIDE4: the application has no value). The index is the rule's
+/// variable, so `forks`' second path, at 6, meets the point too.
 fn open(var: &str) -> String {
     format!("lengthBytes(replaceAtBytes(b\"abc\", {var} -Int 7, b\"xy\"))")
 }
 
-/// `mid(I)`'s one rule, whose right-hand side is the open application: the successor of `mid(5)`
-/// stops in its normalization at the point, so `mid(5)` has no end. (A rule guarded by the open
-/// application gives the same open-point stop: its leaf's `OpenPoint` cause names the parameter,
-/// and k-rust lists nothing on the run's `unsupportedHooks`, so the run is not excluded. Checked
-/// in kink-native `tests/run_facts.rs`,
-/// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`.)
+/// `mid(I)`'s one rule, whose right-hand side is the open application: under `no-value` the step
+/// from `mid(5)` has no successor, so `mid(5)` is an end recording the reading (a strict run
+/// stops in the successor's normalization at the point, and `mid(5)` has no end there). A rule
+/// guarded by the open application stops a strict run the same way: its leaf's `OpenPoint` cause
+/// names the parameter, and k-rust lists nothing on the run's `unsupportedHooks`, so the run is
+/// not excluded (kink-native `tests/run_facts.rs`,
+/// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`).
 fn open_rules() -> String {
     let open = open("I");
     format!("  rule [a]: <k> mid(I:Int) => {open} ...</k>\n")
@@ -61,14 +57,14 @@ fn open_rules() -> String {
 
 /// `go(5)` steps to `keep(5)` and ends in 5. Each mutation of `mutations` replaces `keep(I)` in
 /// rule `go` by its text, one of the specification's other terms:
-/// - `mid(I)`, whose end is open;
+/// - `mid(I)`, whose step has no successor under `no-value`;
 /// - `fork(I)`, which ends in 9 on one path and steps to `mid(5)` on the other;
 /// - `forks(I)`, which ends in 9 and steps to `mid(5)` and to `mid(6)`;
 /// - `deep(I)`, which is `fork(I)` with a third path that climbs past `[budget] max_depth`;
 /// - `calc(I)`, which steps to `mid(5)` and to `f(5)`, a function whose one equation gives the
-///   open application, so the value of `f(5)` is open (with [`Function::Open`]), or whose
-///   equation guarded by the open application stands beside an `owise` one, neither of which
-///   applies at 5 (with [`Function::Guarded`]);
+///   open application, which has no value at 5 (with [`Function::Open`]), or whose equation
+///   guarded by the open application stands beside an `owise` one, which applies at 5 since the
+///   guard is not true there (with [`Function::Guarded`]);
 /// - `lit(I)`, which steps to `mid(5)` and to `wide(5)`, whose rule's right-hand side is the
 ///   open application itself;
 /// - `undef(I)`, which is `fork(I)` with a third path to `zap(5)`, whose one step's result is
@@ -138,8 +134,9 @@ enum Function {
     /// `f`'s one equation gives the open application.
     Open,
     /// `f`'s equation `f-open` gives `I` where the open application is positive, beside the
-    /// `owise` equation `f-owise`, which gives 0: `f-owise` applies only where `f-open`'s guard
-    /// is false, which at 5 is open, so neither applies there.
+    /// `owise` equation `f-owise`, which gives 0 where `f-open` does not apply: at 5 its guard
+    /// has no value under `no-value`, so `f-owise` gives 0 (a strict run leaves both untried
+    /// there, the guard being open).
     Guarded,
 }
 
@@ -162,7 +159,8 @@ fn f_rules(function: Function) -> String {
 }
 
 /// `go(5)` appends 5 to the observed log `out`, passes the point `said` and ends in 5.
-/// `say-louder` makes it append 6, pass `said` and step to `mid(5)`, whose end is open.
+/// `say-louder` makes it append 6, pass `said` and step to `mid(5)`, whose step has no successor
+/// under `no-value`.
 fn channel() -> (String, String, String) {
     let flow = "[spec]\nentry = \"open.k\"\nmain_module = \"OPEN\"\nsyntax_module = \
                 \"OPEN-SYNTAX\"\n\n[[observe.point]]\nname = \"said\"\nbefore = [\"OPEN.keep\", \
@@ -304,16 +302,74 @@ fn cause(row: &Value) -> &str {
     executed[0]["cause"].as_str().unwrap_or_default()
 }
 
-const STOPPED: &str = "1 leaf stopped at a step depending on bytes-negative-start, taking no \
-                       reading of it";
+/// `bytes-negative-start`'s decided reading, as a leaf records it.
+const NO_VALUE: &str = "kk:t447-replaceat-memset-negative-start#no-value";
 
+/// The clause a cause names an open point by (kink-flow `report::open_point_clause`), which no
+/// default-mode run gives since DECIDE4.
+const STOPPED: &str = "taking no reading of it";
+
+/// The halt and the readings of each of the mutant `id`'s leaves on `five`.
+fn leaf_readings(
+    name: &str,
+    fixture: (String, String, String),
+    id: &str,
+) -> Vec<(kink_native::execution::HaltClass, Vec<String>)> {
+    mutant_leaves(name, fixture, id)
+        .into_iter()
+        .map(|leaf| (leaf.halt, leaf.readings))
+        .collect()
+}
+
+/// The mutant's executed entry is killed two-sidedly by `five`: its whole-term slot
+/// distinguishes with the mutant's side complete, its cause names no open point, and it has
+/// `ends` final configurations.
+#[track_caller]
+fn killed_with_ends(row: &Value, ends: usize) {
+    assert_eq!(row["status"], "killed", "{row:#}");
+    assert_eq!(row["killer"], "five", "{row:#}");
+    let slot = whole_term(row);
+    assert_eq!(slot["outcome"], "distinguish", "{row:#}");
+    assert_eq!(
+        slot["subjects"]["mutant"]["complete"],
+        Value::Null,
+        "{row:#}"
+    );
+    assert_eq!(
+        slot["subjects"]["mutant"]["final_configurations"], ends,
+        "{row:#}"
+    );
+    let difference = &row["executed"][0]["difference"];
+    assert_eq!(difference["mutant"]["complete"], true, "{row:#}");
+    assert!(!cause(row).contains(STOPPED), "{row:#}");
+}
+
+/// `mid(5)`'s rule gives the open application, which has no value under `no-value`, so the step
+/// has no successor and `mid(5)` is the mutant's one end, a `Trivial` leaf recording the reading,
+/// against the baseline's 5. The open-point half of the test's name before DECIDE4 (a mutant
+/// whose end is open is no kill, and its cause names the point) is pinned without a run: no
+/// one-sided terminal comes of open-point leaves alone (kink-native
+/// `bridge::tests::work_bound_stuck_terminals_are_the_clean_ground_stuck_leaves_of_a_work_bound_run`,
+/// "only open points"), the clause naming the point at kink-flow
+/// `report::tests::a_census_names_each_open_point_its_leaves_stopped_at`, and the strict run's
+/// open-point leaf at kink-native `tests/run_facts.rs`
+/// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`.
 #[test]
-fn a_mutant_whose_end_is_open_is_no_kill_and_its_cause_names_the_open_point() {
-    let rows = rows("open", ends(&[("to-open", "mid(I)")], Function::None));
+fn a_mutant_ending_under_the_decided_no_value_is_killed_and_its_end_records_the_reading() {
+    use kink_native::execution::HaltClass::Trivial;
+    let fixture = || ends(&[("to-open", "mid(I)")], Function::None);
+    assert_eq!(
+        leaf_readings("open-leaves", fixture(), "to-open"),
+        [(Trivial, vec![NO_VALUE.to_owned()])]
+    );
+    let rows = rows("open", fixture());
     let open = row(&rows, "to-open");
-    assert_eq!(open["status"], "unknown", "{open:#}");
-    assert_eq!(open["killer"], Value::Null, "{open:#}");
-    assert!(cause(open).contains(STOPPED), "{open:#}");
+    killed_with_ends(open, 1);
+    let difference = &open["executed"][0]["difference"];
+    assert_eq!(
+        difference["mutant"]["end"]["head"]["text"], "mid ( 5 )",
+        "{open:#}"
+    );
 }
 
 /// The whole-term slot of the row's one executed entry.
@@ -321,22 +377,36 @@ fn whole_term(row: &Value) -> &Value {
     &row["executed"][0]["slots"]["whole-term"]
 }
 
-/// Cold, warm (from the outcome cache: the run no bound cut is served at every bound at least
-/// its count, `outcomes::RunPolls::serves`) and under `--verify`, which re-proves the cached kill.
+/// `fork(5)` ends in 9 and in `mid(5)` (a `Trivial` leaf recording `no-value`); `forks(5)` in 9,
+/// `mid(5)` and `mid(6)`. Each is killed two-sidedly, cold, warm (from the outcome cache: the run
+/// no bound cut is served at every bound at least its count, `outcomes::RunPolls::serves`) and
+/// under `--verify`, which re-proves the cached kill. Before DECIDE4 the `mid` paths stopped at
+/// the point and each kill was one-sided (v8); that rule beside open-point leaves, anywhere among
+/// the leaves and with or without a bound leaf last, is pinned at kink-native
+/// `bridge::tests::work_bound_stuck_terminals_are_the_clean_ground_stuck_leaves_of_a_work_bound_run`
+/// (its one-sided v8 rows). A one-sided kill's warm and `--verify` serving has no fixture now.
 #[test]
-fn a_settled_end_beside_open_paths_kills_one_sidedly() {
-    let runs = runs(
-        "fork",
+fn a_settled_end_beside_ends_under_the_decided_no_value_kills_cold_warm_and_verified() {
+    use kink_native::execution::HaltClass::{Stuck, Trivial};
+    let fixture = || {
         ends(
             &[("to-fork", "fork(I)"), ("to-forks", "forks(I)")],
             Function::None,
-        ),
+        )
+    };
+    assert_eq!(
+        leaf_readings("fork-leaves", fixture(), "to-fork"),
+        [(Trivial, vec![NO_VALUE.to_owned()]), (Stuck, Vec::new())]
+    );
+    let runs = runs(
+        "fork",
+        fixture(),
         &[RunMode::Search, RunMode::Search, RunMode::Verify],
     );
     for (run, (rows, clean)) in runs.iter().enumerate() {
         assert!(clean, "run {run}: {rows:#?}");
     }
-    for id in ["to-fork", "to-forks"] {
+    for (id, ends) in [("to-fork", 2), ("to-forks", 3)] {
         let cold = row(&runs[0].0, id);
         let warm = row(&runs[1].0, id);
         assert_eq!(warm["status"], "killed", "{warm:#}");
@@ -346,85 +416,101 @@ fn a_settled_end_beside_open_paths_kills_one_sidedly() {
             cold["executed"][0]["difference"]
         );
         assert_eq!(row(&runs[2].0, id)["status"], "killed");
-        let fork = cold;
-        assert_eq!(fork["status"], "killed", "{fork:#}");
-        assert_eq!(fork["killer"], "five", "{fork:#}");
-        let slot = whole_term(fork);
-        assert_eq!(slot["outcome"], "distinguish", "{fork:#}");
-        // Only the slot distinguishes: the mutant's side stays incomplete.
-        assert_eq!(slot["subjects"]["mutant"]["complete"], false, "{fork:#}");
-        let difference = &fork["executed"][0]["difference"];
-        assert_eq!(difference["outside"], "mutant", "{fork:#}");
-        assert_eq!(difference["mutant"]["complete"], false, "{fork:#}");
-        assert_eq!(difference["mutant"]["end"]["head"]["text"], "9", "{fork:#}");
+        killed_with_ends(cold, ends);
+        let difference = &cold["executed"][0]["difference"];
+        assert_eq!(difference["outside"], "mutant", "{cold:#}");
         assert_eq!(
             difference["baseline"]["end"]["head"]["text"], "5",
-            "{fork:#}"
+            "{cold:#}"
         );
     }
 }
 
+/// `deep(5)` ends in 9 and in `mid(5)` (under `no-value`) and climbs past `max_depth` on its
+/// third path: the run is incomplete, so no two-sided comparison is made, and a depth-bound leaf
+/// is no incompleteness the one-sided rule reads, so the row is `unknown`, its cause the depth
+/// bound and no open point. Before DECIDE4 the `mid` path stopped at the point; that an open point
+/// beside a depth bound gives no one-sided terminal is pinned at kink-native
+/// `bridge::tests::work_bound_stuck_terminals_are_the_clean_ground_stuck_leaves_of_a_work_bound_run`
+/// ("an open point and a depth bound").
 #[test]
-fn an_open_path_beside_a_path_cut_by_depth_is_no_one_sided_kill() {
+fn a_path_cut_by_depth_beside_settled_ends_is_no_kill() {
     let rows = rows("deep", ends(&[("to-deep", "deep(I)")], Function::None));
     let deep = row(&rows, "to-deep");
     assert_eq!(deep["status"], "unknown", "{deep:#}");
-    assert!(cause(deep).contains(STOPPED), "{deep:#}");
     assert!(cause(deep).contains("max_depth"), "{deep:#}");
+    assert!(!cause(deep).contains(STOPPED), "{deep:#}");
 }
 
+/// `calc(5)` steps to `mid(5)` and to `f(5)`, whose one equation gives the open application:
+/// under `no-value` `f(5)` has no value, so that candidate is undefined beside the defined one
+/// and is rolled back, leaving no end, and the mutant's one end is `mid(5)`. Before DECIDE4 both
+/// paths stopped at the point (an open value beside an open path, no kill), which is the
+/// bridge's "only open points" row (kink-native
+/// `bridge::tests::work_bound_stuck_terminals_are_the_clean_ground_stuck_leaves_of_a_work_bound_run`).
 #[test]
-fn an_open_value_beside_an_open_path_is_no_kill() {
-    // `f(5)`'s evaluation stops at the undecided point: a kill on its value would rest on a
-    // reading of `bytes-negative-start`.
+fn a_function_value_with_no_value_under_the_decided_reading_leaves_no_end() {
     let rows = rows("calc", ends(&[("to-calc", "calc(I)")], Function::Open));
-    let calc = row(&rows, "to-calc");
-    assert_eq!(calc["status"], "unknown", "{calc:#}");
-    assert_eq!(calc["killer"], Value::Null, "{calc:#}");
-    assert!(cause(calc).contains("bytes-negative-start"), "{calc:#}");
+    killed_with_ends(row(&rows, "to-calc"), 1);
 }
 
 /// `f(5)`'s equation `f-open` is guarded by the open application beside the `owise` equation
-/// `f-owise`: whether `f-open`'s guard holds at 5 is open, and so is whether `f-owise` applies,
-/// so the run leaves `f-owise` untried and stops at the point, which the cause names. Taking
-/// `f-owise` would give 0 against the baseline's 5, a kill resting on a reading of
-/// `bytes-negative-start`. (An equation's guard and a rewrite rule's guard at the point each keep
-/// the typed point on the leaf with nothing on the run's `unsupportedHooks`: kink-native
-/// `tests/run_facts.rs`,
-/// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook`.)
+/// `f-owise`: under `no-value` the guard is not true, so `f-open` does not apply and `f-owise`
+/// does, giving 0, and the mutant ends in 0 and in `mid(5)`. A strict run leaves `f-owise`
+/// untried and stops at the point, which the cause names; that is pinned on the strict run at
+/// kink-native `tests/run_facts.rs`,
+/// `a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook` (whose default
+/// run ends at its `owise` equation's value too), and the clause at kink-flow
+/// `report::tests::a_census_names_each_open_point_its_leaves_stopped_at`.
 #[test]
-fn an_owise_equation_beside_a_guard_at_an_open_point_is_left_untried() {
+fn an_owise_equation_beside_a_guard_with_no_value_under_the_decided_reading_applies() {
     let rows = rows(
         "calc-guarded",
         ends(&[("to-calc", "calc(I)")], Function::Guarded),
     );
-    let calc = row(&rows, "to-calc");
-    assert_eq!(calc["status"], "unknown", "{calc:#}");
-    assert_eq!(calc["killer"], Value::Null, "{calc:#}");
-    assert!(cause(calc).contains(STOPPED), "{calc:#}");
+    killed_with_ends(row(&rows, "to-calc"), 2);
 }
 
+/// `lit(5)` steps to `mid(5)` and to `wide(5)`, whose rule's right-hand side is the open
+/// application itself: under `no-value` neither step has a successor, so both are `Trivial`
+/// ends recording the reading. Before DECIDE4 both paths stopped at the point, the bridge's
+/// "only open points" row (kink-native
+/// `bridge::tests::work_bound_stuck_terminals_are_the_clean_ground_stuck_leaves_of_a_work_bound_run`).
 #[test]
-fn an_open_value_through_a_right_hand_side_is_no_kill() {
-    let rows = rows("lit", ends(&[("to-lit", "lit(I)")], Function::None));
-    let lit = row(&rows, "to-lit");
-    assert_eq!(lit["status"], "unknown", "{lit:#}");
-    assert_eq!(lit["killer"], Value::Null, "{lit:#}");
-    assert!(cause(lit).contains("bytes-negative-start"), "{lit:#}");
+fn a_right_hand_side_with_no_value_under_the_decided_reading_ends_its_step() {
+    use kink_native::execution::HaltClass::Trivial;
+    let fixture = || ends(&[("to-lit", "lit(I)")], Function::None);
+    let no_value = || (Trivial, vec![NO_VALUE.to_owned()]);
+    assert_eq!(
+        leaf_readings("lit-leaves", fixture(), "to-lit"),
+        [no_value(), no_value()]
+    );
+    let rows = rows("lit", fixture());
+    killed_with_ends(row(&rows, "to-lit"), 2);
 }
 
 /// `zap(5)`'s one rule has an undefined result and no rule of a larger priority number stands
 /// beside it, so the step has no successor under either reading of
-/// `rule-blocks-with-undefined-result`: its `Trivial` leaf is settled, and the 9 kills.
+/// `rule-blocks-with-undefined-result` and its `Trivial` leaf records none; `mid(5)`'s records
+/// `no-value`. The mutant ends in `mid(5)`, 9 and `zap(5)`, and the 9 kills. Before DECIDE4
+/// `mid(5)` stopped at the point and the kill was one-sided beside it; that a `Trivial` leaf
+/// beside an open point is settled is pinned at kink-native
+/// `bridge::tests::work_bound_stuck_terminals_are_the_clean_ground_stuck_leaves_of_a_work_bound_run`
+/// ("an open point beside an undefined step").
 #[test]
-fn a_settled_end_beside_an_open_path_and_an_undefined_step_kills_one_sidedly() {
-    let rows = rows("undef", ends(&[("to-undef", "undef(I)")], Function::None));
-    let undef = row(&rows, "to-undef");
-    assert_eq!(undef["status"], "killed", "{undef:#}");
-    assert_eq!(undef["killer"], "five", "{undef:#}");
-    let slot = whole_term(undef);
-    assert_eq!(slot["outcome"], "distinguish", "{undef:#}");
-    assert_eq!(slot["subjects"]["mutant"]["complete"], false, "{undef:#}");
+fn a_settled_end_beside_undefined_steps_kills() {
+    use kink_native::execution::HaltClass::{Stuck, Trivial};
+    let fixture = || ends(&[("to-undef", "undef(I)")], Function::None);
+    assert_eq!(
+        leaf_readings("undef-leaves", fixture(), "to-undef"),
+        [
+            (Trivial, vec![NO_VALUE.to_owned()]),
+            (Stuck, Vec::new()),
+            (Trivial, Vec::new())
+        ]
+    );
+    let rows = rows("undef", fixture());
+    killed_with_ends(row(&rows, "to-undef"), 3);
 }
 
 /// `zop(5)`'s rule has an undefined result and its `owise` rule would apply there: under
@@ -491,8 +577,19 @@ fn a_late_bottom_through_a_false_ceil_lemma_on_a_hook_is_no_kill() {
     assert!(cause(lh).contains("contradicted-claim"), "{lh:#}");
 }
 
+/// `say-louder` appends 6 where the baseline appends 5, then steps to `mid(5)`, whose step has no
+/// successor under `no-value`: the mutant's run is one `Trivial` leaf recording the reading, and
+/// the observed element kills. The end slots decide nothing here (`unknown`), so the kill rests
+/// on the element alone. Before DECIDE4 `mid(5)` stopped at the point, and the test pinned that an
+/// element settled before an open point kills; no unit test pins that on an open-point leaf, and
+/// a later undecided row gives it a fixture again.
 #[test]
-fn a_difference_settled_before_the_open_point_still_kills() {
+fn a_difference_settled_on_a_channel_before_the_mutants_end_kills() {
+    use kink_native::execution::HaltClass::Trivial;
+    assert_eq!(
+        leaf_readings("channel-leaves", channel(), "say-louder"),
+        [(Trivial, vec![NO_VALUE.to_owned()])]
+    );
     let rows = rows("channel", channel());
     let louder = row(&rows, "say-louder");
     assert_eq!(louder["status"], "killed", "{louder:#}");
@@ -515,7 +612,7 @@ fn a_difference_settled_before_the_open_point_still_kills() {
         slots["observations"]["subjects"]["mutant"]["item"]["text"],
         "6"
     );
-    // The mutant's end is open: its end slots decide nothing.
+    // The end slots decide nothing: the kill is the element's.
     assert_eq!(slots["whole-term"]["outcome"], "unknown", "{louder:#}");
     assert_eq!(slots["exit-stop"]["outcome"], "unknown", "{louder:#}");
 }
