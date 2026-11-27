@@ -1521,3 +1521,85 @@ mod kink_tier {
         });
     }
 }
+
+/// KDEFRUN: a guard at the undecided open point `bytes-negative-start` (`testdata/k/a1/
+/// openguard.k`). Both guarded steps stop with one `Indeterminate` leaf whose cause is the typed
+/// `OpenPoint` naming the parameter and the guarded axiom, in either reading mode, and the
+/// adapter keeps that cause (`AdaptedLeaf::of` reads it from the leaf): the point is not lost on
+/// the leaf. They differ at the run's level:
+///
+/// - `eq(5)`, an equation guarded by the open application beside an `owise` equation (`f`), lists
+///   nothing, so the run is not excluded, and kink reads its stop as an open-point leaf.
+/// - `rl(5)`, a rewrite rule guarded by the open application, also lists the application in
+///   k-rust's `unsupportedHooks` (hook `BYTES.replaceAt`, the parameter only in the record's free
+///   text), so the run is excluded as `UnsupportedHook` before its leaf is read. That is a k-rust
+///   gap, not worked around here: k-rust-backend `builtin.rs` `answered_at_open_point` gives
+///   `Unsupported` on `Answer::Withhold`, apparently on some evaluation of the rule's `requires`
+///   besides the one that stops (which one is not checked here), and the record carries no typed
+///   parameter, so kink cannot tell it from a hook
+///   k-rust does not implement. This test pins today's behaviour; when k-rust records the point
+///   instead, the `rl(5)` assertions move.
+///
+/// At `I = 7` both guards hold and both runs end, unexcluded, in `val(1)`.
+#[test]
+fn a_guard_at_an_open_point_stops_and_a_rule_guard_also_lists_an_unsupported_hook() {
+    on_a_big_stack(|| {
+        let (side, module) = fixture("openguard");
+        let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
+        let hook = |execution: &AdaptedExecution| {
+            execution
+                .facts()
+                .unsupported_hooks
+                .iter()
+                .map(|record| record.hook.clone())
+                .collect::<Vec<_>>()
+        };
+        for strict in [false, true] {
+            let run = |program| {
+                if strict {
+                    strict_run(&side, &module, program)
+                } else {
+                    run(&side, &module, program)
+                }
+            };
+            for (symbol, listed, exclusion) in [
+                ("eq", Vec::<String>::new(), None),
+                (
+                    "rl",
+                    vec!["BYTES.replaceAt".to_owned()],
+                    Some(Exclusion::UnsupportedHook),
+                ),
+            ] {
+                let label = format!("{symbol}(5) strict {strict}");
+                let execution = run(call(symbol, 5));
+                let [leaf] = execution.leaves() else {
+                    panic!("{label}: {:?}", execution.leaves())
+                };
+                assert_eq!(leaf.halt, HaltClass::Indeterminate, "{label}");
+                assert!(
+                    matches!(
+                        &leaf.cause,
+                        Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                            parameter,
+                            rule: Some(_),
+                            ..
+                        }) if parameter == "bytes-negative-start"
+                    ),
+                    "{label}: {:?}",
+                    leaf.cause
+                );
+                assert!(leaf.readings.is_empty(), "{label}");
+                assert_eq!(hook(&execution), listed, "{label}");
+                assert_eq!(exclusions.run_exclusion(&execution), exclusion, "{label}");
+
+                let control = run(call(symbol, 7));
+                let [end] = control.leaves() else {
+                    panic!("{symbol}(7): {:?}", control.leaves())
+                };
+                assert_eq!(end.halt, HaltClass::Stuck, "{symbol}(7)");
+                assert!(holds(end, "Lblval") && holds_value(end, "1"), "{symbol}(7)");
+                assert_eq!(exclusions.run_exclusion(&control), None, "{symbol}(7)");
+            }
+        }
+    });
+}
