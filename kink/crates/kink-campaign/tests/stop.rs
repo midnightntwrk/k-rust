@@ -956,52 +956,6 @@ fn an_undecided_or_refused_condition_is_unknown_on_either_side() {
     });
 }
 
-/// warp's -1 becomes 0: from `clock(0, 5)` the mutant's run explores warp's way first
-/// (`clock(100, 3)`), whose first arrival, at 101, the condition fails, and whose second, at 105,
-/// it holds; then skip's way, the baseline's, whose first arrival, at 5, it holds. Under a work
-/// budget too small for both ways ([`poll_ladder`]: a bound of polls) the run ends at the budget
-/// on skip's way, so its side is
-/// unknown, but its stop leaf `clock(105, 0)`, reached past an arrival decided to fail, is a
-/// final configuration of every completion of the run outside the baseline's ends: a one-sided
-/// kill. Without a budget both runs complete and the kill is two-sided.
-#[test]
-fn a_work_bound_mutant_is_killed_one_sidedly_at_a_condition_stop() {
-    on_a_big_stack(|| {
-        let validator = validator();
-        let five = [TestCase {
-            initial_state: clock(0, 5),
-            ..test("five")
-        }];
-        let campaign = campaign(&validator, &five);
-        let generation = warp(validator.baseline());
-        let stop = when(after_frame(1), "not 101", |n| decided(n != 101));
-        let unbounded = run(&campaign, &generation, options(stop));
-        assert_eq!(baseline_ends(&unbounded), [vec![clock(5, 0)]]);
-        assert_eq!(mutant_ends(&unbounded), [vec![clock(105, 0), clock(5, 0)]]);
-        assert_eq!(unbounded.mutants[0].report.status, MutantStatus::Killed);
-        let (one_sided, _) = poll_ladder(&campaign, &generation, options(stop))
-            .into_iter()
-            .find(|(run, cut)| {
-                *cut && run.mutants[0].report.status == MutantStatus::Killed
-                    && run.mutants[0].evidence[0].run
-                        == SideRun::Sides {
-                            sides: vec![OracleSide::Unknown],
-                        }
-            })
-            .expect("a budget that ends the mutant's run on skip's way, past warp's stop leaf");
-        let mutant = &one_sided.mutants[0];
-        assert_eq!(mutant.report.status, MutantStatus::Killed);
-        assert_eq!(
-            *outcomes(&one_sided),
-            TestRun::Compared(vec![OracleOutcome::Distinguish])
-        );
-        assert_eq!(
-            mutant.evidence[0].one_sided_ends.iter().collect::<Vec<_>>(),
-            [&clock(105, 0)]
-        );
-    });
-}
-
 /// From `clock(-16, 0)`, `split` branches off each frame's first tick, so each frame is reached
 /// two ways, by ticks to phase 3, where `frame` steps, and by `split` to phase 5, where `skip`
 /// steps, both to the same next state: a state set merges the two ways, a path set follows each.
@@ -1421,6 +1375,53 @@ mod kink_tier {
                 assert_eq!(mutant.report.status, MutantStatus::Killed);
                 assert!(mutant.evidence[0].one_sided_ends.is_empty());
             }
+        });
+    }
+
+    /// warp's -1 becomes 0: from `clock(0, 5)` the mutant's run explores warp's way first
+    /// (`clock(100, 3)`), whose first arrival, at 101, the condition fails, and whose second, at 105,
+    /// it holds; then skip's way, the baseline's, whose first arrival, at 5, it holds. Under a work
+    /// budget too small for both ways ([`poll_ladder`]: a bound of polls) the run ends at the budget
+    /// on skip's way, so its side is
+    /// unknown, but its stop leaf `clock(105, 0)`, reached past an arrival decided to fail, is a
+    /// final configuration of every completion of the run outside the baseline's ends: a one-sided
+    /// kill. Without a budget both runs complete and the kill is two-sided.
+    #[test]
+    #[ignore = "kink"]
+    fn a_work_bound_mutant_is_killed_one_sidedly_at_a_condition_stop() {
+        on_a_big_stack(|| {
+            let validator = validator();
+            let five = [TestCase {
+                initial_state: clock(0, 5),
+                ..test("five")
+            }];
+            let campaign = campaign(&validator, &five);
+            let generation = warp(validator.baseline());
+            let stop = when(after_frame(1), "not 101", |n| decided(n != 101));
+            let unbounded = run(&campaign, &generation, options(stop));
+            assert_eq!(baseline_ends(&unbounded), [vec![clock(5, 0)]]);
+            assert_eq!(mutant_ends(&unbounded), [vec![clock(105, 0), clock(5, 0)]]);
+            assert_eq!(unbounded.mutants[0].report.status, MutantStatus::Killed);
+            let (one_sided, _) = poll_ladder(&campaign, &generation, options(stop))
+                .into_iter()
+                .find(|(run, cut)| {
+                    *cut && run.mutants[0].report.status == MutantStatus::Killed
+                        && run.mutants[0].evidence[0].run
+                            == SideRun::Sides {
+                                sides: vec![OracleSide::Unknown],
+                            }
+                })
+                .expect("a budget that ends the mutant's run on skip's way, past warp's stop leaf");
+            let mutant = &one_sided.mutants[0];
+            assert_eq!(mutant.report.status, MutantStatus::Killed);
+            assert_eq!(
+                *outcomes(&one_sided),
+                TestRun::Compared(vec![OracleOutcome::Distinguish])
+            );
+            assert_eq!(
+                mutant.evidence[0].one_sided_ends.iter().collect::<Vec<_>>(),
+                [&clock(105, 0)]
+            );
         });
     }
 }

@@ -2065,6 +2065,48 @@ impl TranslationState {
 /// The SMT-LIB power operation as an `smt-hook` names it.
 const POWER: &str = "^";
 
+/// The encoding of `A ^%Int B C` (hook `INT.powmod`) that the solver reads in place of any
+/// `smt-hook` its declaration carries: the remainder of the t-division of the power
+/// `P = A ^Int B` by `C`, `(ite (>= P 0) (mod P C) (- (mod (- P) C)))`.
+///
+/// The value is the prose's: `A ^%Int B C` is equal in value to `(A ^Int B) %Int C`, and `%Int`
+/// at a nonzero divisor is the remainder of t-division, whose sign is that of the dividend
+/// (kk:t203-int-powmod (1)-(3), kk:t31-int-division). `domains.md`'s `smt-hook`
+/// `(mod (^ #1 #2) #3)` is SMT-LIB's Euclidean `mod`, 2 at `(-2) ^%Int 3 5` where the value is
+/// -3: it says how a query writes the production, not what its value is, and it does not encode
+/// the operation at a negative power that `C` does not divide (kk:t203-int-powmod (5)). Read as
+/// written, it would let the solver give such a term a value the evaluator does not.
+///
+/// SMT-LIB's `mod` by a nonzero `C` is in `[0, |C|)` whatever the sign of `C`, so at `P >= 0` it
+/// is the t-division remainder, and at `P < 0` the t-division remainder is the negation of that
+/// of `-P`. A zero `C` leaves `mod`, and so this term, unconstrained, a value read only under the
+/// domain, where `C` is not 0: the text states that `A ^%Int B 0` has no value, for every `A` and
+/// `B` (kk:t203-int-powmod (4), krs/semantics/kore/texts/t203-int-powmod/entry.toml:27), and the
+/// backend reads that domain in the form of AM-12's ceil equation (`domains.md`:3083)
+/// (`a_power_remainder_at_a_zero_modulus_decides_nothing` in `smt/z3.rs`). The power is `^`,
+/// guarded and read by its value's cases as every power of a template is (`guard_powers`), so a
+/// negative exponent, which is never a numeral of digits, still reads the uninterpreted value
+/// outside the integers, and no reading of int-powmod-negative is taken
+/// (`decides_no_power_remainder_at_a_negative_exponent` in `smt/z3.rs`).
+pub(crate) fn power_remainder_encoding() -> SExpr {
+    let power = || SExpr::application(POWER, vec![SExpr::atom("#1"), SExpr::atom("#2")]);
+    let modulus = SExpr::atom("#3");
+    SExpr::application(
+        "ite",
+        vec![
+            SExpr::application(">=", vec![power(), SExpr::atom("0")]),
+            SExpr::application("mod", vec![power(), modulus.clone()]),
+            SExpr::application(
+                "-",
+                vec![SExpr::application(
+                    "mod",
+                    vec![SExpr::application("-", vec![power()]), modulus],
+                )],
+            ),
+        ],
+    )
+}
+
 /// The uninterpreted function that stands for a power where no integer is its value
 /// (`guard_powers`), declared in the prelude of a definition whose `smt-hook`s use [`POWER`],
 /// with [`POWER_FUNCTION`] and [`POWER_VALUE`].
@@ -4785,7 +4827,12 @@ mod tests {
             symbol
         };
         let power = hooked("power", "(^ #1 #2)", "INT.pow", 2);
-        let power_modulo = hooked("powerModulo", "(mod (^ #1 #2) #3)", "INT.powmod", 3);
+        let power_modulo = hooked(
+            "powerModulo",
+            &power_remainder_encoding().to_string(),
+            "INT.powmod",
+            3,
+        );
         let x = Term::variable(Variable::new("X", int));
         let e = Term::variable(Variable::new("E", int));
         let natural = "(ite (>= SMT-2 0) (|KRUST-POWER-VALUE| SMT-1 SMT-2) \
@@ -4800,7 +4847,10 @@ mod tests {
         let powmod = Term::application(power_modulo, Vec::new(), vec![x, e, integer("5")]);
         for (term, expected) in [
             (&pow, natural.to_owned()),
-            (&powmod, format!("(mod {natural} 5)")),
+            (
+                &powmod,
+                format!("(ite (>= {natural} 0) (mod {natural} 5) (- (mod (- {natural}) 5)))"),
+            ),
         ] {
             // A default-mode scope, a strict one, a withholding one, and none.
             for opened in [0, 1, 2, 3] {

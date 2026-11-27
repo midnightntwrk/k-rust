@@ -355,3 +355,85 @@ fn a_sentence_has_its_pattern_ordered_and_its_attributes_kept() {
     assert_eq!(*pattern, parsed(&concat(SET, &set_item(1), &set_item(2))));
     assert_eq!(attributes.0, [parsed(&written)]);
 }
+
+/// `CollectionLaws::constructs` names the element, concatenation and unit symbols of the sorts
+/// the laws hold at, each told from its hook, never from its name: a symbol named `SetItem` that
+/// is declared without a hook is no collection symbol, nor is one of a sort that fails the test.
+#[test]
+fn the_collection_symbols_are_told_from_their_hooks() {
+    let laws = CollectionLaws::of(&definition());
+    for name in [
+        "LblSetItem",
+        SET,
+        "Lbl'Stop'Set",
+        "LblListItem",
+        LIST,
+        "Lbl'Stop'List",
+        "Lbl'UndsPipe'-'-GT-Unds'",
+        MAP,
+        "Lbl'Stop'Map",
+    ] {
+        assert!(laws.constructs(name), "{name}");
+    }
+    for name in [
+        "Lbl'Unds'BareSet'Unds'",
+        "Lbl'Unds'RangeMap'Unds'",
+        "LblBareSetItem",
+    ] {
+        assert!(!laws.constructs(name), "{name}");
+    }
+    let unhooked = parse_definition(
+        "[]\nmodule M\n  sort SortKItem{} []\n  sort SortSet{} []\n  \
+         symbol LblSetItem{}(SortKItem{}) : SortSet{} [function{}()]\n  \
+         symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{} [function{}()]\n\
+         endmodule []\n",
+    )
+    .unwrap();
+    let laws = CollectionLaws::of(&unhooked);
+    assert!(!laws.constructs("LblSetItem"));
+    assert!(!laws.constructs(SET));
+}
+
+/// The one sort of a definition whose element symbol `element` is declared with `arguments`.
+fn one_collection(sort: &str, hook: &str, element: &str, arguments: &str) -> Definition {
+    let definition = parse_definition(&format!(
+        "[]\nmodule M\n  sort SortKItem{{}} []\n  \
+         hooked-sort Sort{sort}{{}} [element{{}}({element}{{}}()), hook{{}}(\"{hook}.{sort}\"), \
+         unit{{}}(Lbl'Stop'{sort}{{}}())]\n  \
+         hooked-symbol Lbl'Stop'{sort}{{}}() : Sort{sort}{{}} [function{{}}(), \
+         hook{{}}(\"{hook}.unit\"), total{{}}()]\n  \
+         hooked-symbol {element}{{}}({arguments}) : Sort{sort}{{}} [function{{}}(), \
+         hook{{}}(\"{hook}.element\"), total{{}}()]\nendmodule []\n"
+    ))
+    .unwrap();
+    assert_eq!(violations(&definition), []);
+    definition
+}
+
+#[test]
+fn an_element_is_named_only_at_the_arity_its_hook_gives() {
+    const BINDING: &str = "Lbl'UndsPipe'-'-GT-Unds'";
+    // A map element is a key and a value.
+    let two = CollectionLaws::of(&one_collection(
+        "Map",
+        "MAP",
+        BINDING,
+        "SortKItem{}, SortKItem{}",
+    ));
+    assert!(two.constructs(BINDING));
+    // Contrast: one argument, or a set element of two, is given no meaning by the hook.
+    let one = CollectionLaws::of(&one_collection("Map", "MAP", BINDING, "SortKItem{}"));
+    assert!(!one.constructs(BINDING));
+    let set_two = CollectionLaws::of(&one_collection(
+        "Set",
+        "SET",
+        "LblSetItem",
+        "SortKItem{}, SortKItem{}",
+    ));
+    assert!(!set_two.constructs("LblSetItem"));
+    let set_one = CollectionLaws::of(&one_collection("Set", "SET", "LblSetItem", "SortKItem{}"));
+    assert!(set_one.constructs("LblSetItem"));
+    // These sorts have no concatenation, and the unit is named on the element's condition.
+    assert!(two.constructs("Lbl'Stop'Map"));
+    assert!(set_one.constructs("Lbl'Stop'Set"));
+}

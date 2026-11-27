@@ -816,7 +816,7 @@ const TRUSTED_CLAIM_PASSAGES: [passage::Passage; 18] = [
         anchor: "## Solver decisions over partial operations",
         opening: "A predicate is definedness-faithful when every K valuation",
         lines: 3,
-        digest: "06f1bdd33226940c3a77f600bf937ac94fe8601e4099065edee67ce69d9a612a",
+        digest: "ebebfb44bd8a8ae6a6b0cfe855b0f9d76d12738de50389ad4b33a5d1e480fccf",
     },
     passage::Passage {
         file: "docs/backend-port.md",

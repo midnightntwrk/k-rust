@@ -1,0 +1,990 @@
+//! krust's own answer to a native case, run directly: a KORE text, a start pattern and the module
+//! whose theory is read, answered in the vocabulary of the native flow's answers (kore.k's
+//! `Answer` sort, `krs/semantics/kore/native/README.md`, "The interface", (c) and (e)).
+//!
+//! The answer is one of
+//! - the final configurations from the start, a list of KORE patterns ([`DirectAnswer::Finals`]);
+//! - `refused(<entry>)`, the text is no valid KORE definition, naming the catalogue entry that
+//!   rules the condition it breaks ([`DirectAnswer::Refused`]);
+//! - `unsupported(<ticket>)`, a refusal of krust's that no entry rules, named by a ticket
+//!   ([`DirectAnswer::Unsupported`]);
+//! - `exhausted`, a deterministic budget of krust's own spent before the run ended
+//!   ([`DirectAnswer::Exhausted`]).
+//!
+//! It is never `open(..)` or `nomodel(..)`: krust stops at the first open point a strict run
+//! meets, so it cannot tell whether the readings' ends differ, and it states no model's absence.
+//! Each of those answers `unsupported` with a ticket of its own ([`tickets::STRICT_STOP`],
+//! [`tickets::NO_MODEL`]).
+//!
+//! **The table.** Every refusal krust gives, at load or in the search, has exactly one
+//! [`Reason`] here, by an exhaustive match over the types that carry it: a refusal kind added to
+//! the backend fails to compile until it has a row. Where an enum of another crate is
+//! `#[non_exhaustive]` (a hook module's exhausted resource), its row for future kinds answers
+//! [`tickets::UNMAPPED`], and so does a facade error that carries no kind: an unmapped kind is
+//! visible, never passed silently.
+//!
+//! A run that stops for a reason of the host (cancelled, a stack segment the system refused, a
+//! solver that could not be created, no solver in the build) has no answer at all: it is
+//! [`DirectFailure`], a failure of the run, since an answer must be a function of the case and
+//! the build.
+//!
+//! **The record.** Beside the answer, never inside it, a [`DirectRecord`] names the readings of
+//! open parameters the run used, by their full ids ([`reading_ids`]); its JSON document
+//! ([`RecordDocument`]) requires the list. A strict run (the native flow's leg) uses none.
+
+#![deny(clippy::wildcard_enum_match_arm)]
+
+use crate::backend::{
+    Backend, BackendDiagnosticOutput, BackendError, BackendErrorKind, BackendOptions,
+    ConditionIndeterminacyOutput, Exhausted, IncompleteSearchOutput, KoreSearchResponse,
+    ReadingModeArg, SearchFailureOutput, SearchRequest, SearchResponse, SearchTypeArg,
+    SmtFailureOutput, StopCause,
+};
+use k_rust_backend::definition::{BackendDefinition, DefinitionError};
+use k_rust_backend::session::BackendSession;
+use k_rust_kore::kore::ast::{Definition, Pattern};
+use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+use k_rust_kore::kore::validity::first_violation;
+
+/// The tickets of krust's `unsupported` answers: whole names, compared by whole-value equality
+/// only, in the spelling of kore.k's tickets (`native/TICKETS.toml`; `native/tools/expect.ts`'s
+/// ticket alphabet `^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$`). Nothing reads inside a name.
+/// The entry that rules a request whose `$MODULE` names no module of a valid text: it has no
+/// answer (kk:t462-requested-module-absent).
+pub const REQUESTED_MODULE_ABSENT: &str = "kk:t462-requested-module-absent";
+
+pub mod tickets {
+    /// A strict run stopped at an open point (`open-point`, or a machine-integer literal its
+    /// width cannot hold at load): the answer there is `open(S)` only once krust runs every
+    /// reading of the points it meets and compares the ends, which it does not yet. Until then it
+    /// cannot tell whether the ends differ, so it answers `unsupported`, never `open`
+    /// (NORTH-STAR, "The fixed point"). Proposed spelling, a decision of k-rust-a8.
+    pub const STRICT_STOP: &str = "KK-KRUST-E2-OPEN-SET";
+    /// The search refuses the start: it is no valid pattern of the theory (an undeclared symbol, a
+    /// sort mismatch), or one the backend does not take (a macro or alias left in it, a pattern it
+    /// does not internalize). krust's errors do not tell the two apart, so this is no refusal.
+    pub const START: &str = "KK-KRUST-L3-START";
+    /// krust's KORE parser refuses the text or the start, which kore.k's grammar parsed (kink
+    /// parses every input before it asks an implementation).
+    pub const UNPARSED: &str = "KK-KRUST-L3-UNPARSED";
+    /// A plain symbol (no constructor, function or anywhere role) that carries `hook{}(..)`: a
+    /// hook evaluates a computed symbol, so the backend does not run this one. Valid KORE, which
+    /// the backend does not execute (k-rust's ticket `hooked-symbol-without-function-role`).
+    pub const PLAIN_SYMBOL: &str = "KK-KRUST-L3-PLAIN-SYMBOL";
+    /// A check of the load that is also a condition of validity refused a text that
+    /// `kore::validity` finds valid: the two disagree, a defect of krust.
+    pub const LOAD_CHECK: &str = "KK-KRUST-L3-LOAD-CHECK";
+    /// An injection with no subsort path: valid KORE with a meaning
+    /// (`kk:t413-inj-no-subsort-pair` [ruling] (1)), which the backend does not execute.
+    pub const INJECTION: &str = "KK-KRUST-L3-INJECTION";
+    /// An axiom, claim or pattern of a valid text whose form the backend does not read (its rule,
+    /// equation, priority, claim and predicate readings, a macro or alias left in an executable
+    /// pattern, a predicate in term position).
+    pub const AXIOM: &str = "KK-KRUST-L3-AXIOM";
+    /// A declaration of a valid text the backend does not read: attributes, collections and their
+    /// hooks, domain values and their sorts, a constructor at a fixed sort, a sort parameter.
+    pub const DECLARATION: &str = "KK-KRUST-L3-DECLARATION";
+    /// Any other refusal of the load on a valid text (aliases, associative applications,
+    /// variable names, the rewrite order of a source-compiled definition).
+    pub const LOAD: &str = "KK-KRUST-L3-LOAD";
+    /// A step the search could not decide: a match, an instantiation, a rule's condition, a
+    /// solver's answer, a remainder, a premise; or a final whose equations' conditions were left
+    /// undecided, or whose start's definedness was.
+    pub const UNDECIDED: &str = "KK-KRUST-L3-UNDECIDED";
+    /// A hook the backend does not evaluate, or one that failed, so an application stays
+    /// unevaluated.
+    pub const HOOK: &str = "KK-KRUST-L3-HOOK";
+    /// The simplifier met an evaluation cycle.
+    pub const CYCLE: &str = "KK-KRUST-L3-CYCLE";
+    /// The run read a value the definition leaves open (an implementation-chosen value): in
+    /// another model the end may differ.
+    pub const CHOSEN_VALUE: &str = "KK-KRUST-L3-CHOSEN-VALUE";
+    /// The run found a claim of the definition contradicted by its own equations: the theory may
+    /// have no model there, an answer krust does not give (k-rust's ticket
+    /// `krust-no-model-unsupported`).
+    pub const NO_MODEL: &str = "KK-KRUST-L3-NO-MODEL";
+    /// The run used the strict definedness of an operand a short-circuiting reading skips.
+    pub const SHORT_CIRCUIT: &str = "KK-KRUST-L3-SHORT-CIRCUIT";
+    /// The run performed console or other effects, which no KORE text of the catalogue states.
+    pub const EFFECTS: &str = "KK-KRUST-L3-EFFECTS";
+    /// A final that is no term: it carries a condition or is a connective. No normal form of a
+    /// conditioned end is ruled yet, so every executor answers `unsupported` where one is due
+    /// (native/README.md, "The interface", (c), "No conditions").
+    pub const END_FORM: &str = "KK-KRUST-L3-END-FORM";
+    /// A refusal of a kind this table has no row for (a kind a `#[non_exhaustive]` enum adds, or
+    /// an error of the facade that carries no kind).
+    pub const UNMAPPED: &str = "KK-KRUST-L3-UNMAPPED";
+
+    /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
+    /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
+    /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction).
+    pub const ALL: [&str; 18] = [
+        STRICT_STOP,
+        START,
+        UNPARSED,
+        PLAIN_SYMBOL,
+        LOAD_CHECK,
+        INJECTION,
+        AXIOM,
+        DECLARATION,
+        LOAD,
+        UNDECIDED,
+        HOOK,
+        CYCLE,
+        CHOSEN_VALUE,
+        NO_MODEL,
+        SHORT_CIRCUIT,
+        EFFECTS,
+        END_FORM,
+        UNMAPPED,
+    ];
+}
+
+/// The K `String` whose value is `reason`, a full entry id or a ticket: the term kore.k's
+/// `refused(_)` and `unsupported(_)` hold (kore.k, `syntax Answer`), its token spelled as K
+/// quotes a string.
+#[must_use]
+pub fn reason_term(reason: &str) -> crate::kast::Term {
+    crate::kast::Term::Token {
+        token: crate::kast::string::quote(reason),
+        sort: crate::kast::Sort::new("String"),
+    }
+}
+
+/// What one refusal of krust's answers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Reason {
+    /// `refused(<entry>)`: the full id of the catalogue entry that rules the text invalid.
+    Refused(&'static str),
+    /// `unsupported(<ticket>)`.
+    Unsupported(&'static str),
+    /// `exhausted`: a deterministic budget of krust's own.
+    Exhausted,
+    /// No answer: the stop depends on the host, not on the case and the build.
+    HostDependent,
+}
+
+/// krust's answer to a native case.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DirectAnswer<K = Pattern> {
+    /// Every final configuration from the start, each once, in the search's order.
+    Finals(Vec<K>),
+    Refused {
+        entry: &'static str,
+        cause: String,
+    },
+    Unsupported {
+        ticket: &'static str,
+        cause: String,
+    },
+    Exhausted {
+        cause: String,
+    },
+}
+
+/// A run that gives no answer: a stop of the host, or a defect of krust (a strict search that
+/// took a reading). The text says which.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DirectFailure(pub String);
+
+impl std::fmt::Display for DirectFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for DirectFailure {}
+
+/// The reason of a load that refused `definition`, the parsed text, with `error`.
+///
+/// Validity is a property of the text alone, decided before anything else: whichever of the
+/// load's checks fired, a text that breaks a condition of validity is refused naming the first
+/// entry in the family's order (`kk:t414-duplicate-declaration` [ruling] reason (5), entry.toml:29:
+/// "An implementation refuses a text naming the first entry in that order whose condition the
+/// text fails"; [`first_violation`] keeps that order). So a load check that fires first on an
+/// invalid text (a duplicate module, a duplicate sort, an import of no module) still answers the
+/// entry the text's first violation names. Only on a valid text does the error itself decide.
+pub fn load_reason(definition: &Definition, error: &DefinitionError) -> Reason {
+    match first_violation(definition) {
+        Some(violation) => Reason::Refused(violation.condition.entry()),
+        None => valid_text_load_reason(error),
+    }
+}
+
+/// The reason of a load that refused a valid text with `error`.
+pub fn valid_text_load_reason(error: &DefinitionError) -> Reason {
+    match error {
+        // The entry the violation's condition names: `Condition::entry`, kk:t412 and kk:t414 to
+        // kk:t419, each the entry whose ruling refuses the condition.
+        DefinitionError::Invalid(violation) => Reason::Refused(violation.condition.entry()),
+        // A valid text whose `$MODULE` names none of its modules denotes no theory, so the
+        // request has no answer (kk:t462-requested-module-absent, settled); validity is decided
+        // first, above, so an invalid text is refused naming its validity entry instead.
+        DefinitionError::NoSuchModule(_) => Reason::Refused(REQUESTED_MODULE_ABSENT),
+        // The load's own checks of what validity also decides: on a valid text a defect.
+        DefinitionError::ImportCycle(_)
+        | DefinitionError::DuplicateModule(_)
+        | DefinitionError::DuplicateSort(_)
+        | DefinitionError::DuplicateSymbol(_)
+        | DefinitionError::DuplicateAlias(_)
+        | DefinitionError::DuplicateName { .. }
+        | DefinitionError::DuplicateParameter(_)
+        | DefinitionError::UnknownSort(_)
+        | DefinitionError::UnknownSymbol(_)
+        | DefinitionError::WrongSortArity { .. }
+        | DefinitionError::WrongSortArgumentCount { .. }
+        | DefinitionError::WrongSymbolArity { .. }
+        | DefinitionError::WrongAliasSortArgumentCount { .. }
+        | DefinitionError::WrongAliasArity { .. }
+        | DefinitionError::IncorrectArgumentSort { .. }
+        | DefinitionError::MalformedAlias(_) => Reason::Unsupported(tickets::LOAD_CHECK),
+        DefinitionError::HookedSymbolWithoutFunctionRole(_) => {
+            Reason::Unsupported(tickets::PLAIN_SYMBOL)
+        }
+        DefinitionError::NotSubsort { .. } | DefinitionError::UnlicensedInjection { .. } => {
+            Reason::Unsupported(tickets::INJECTION)
+        }
+        DefinitionError::Axiom(_)
+        | DefinitionError::PriorityConjunct { .. }
+        | DefinitionError::RulePattern(_)
+        | DefinitionError::AxiomReadsTermAsPredicate { .. }
+        | DefinitionError::Claim(_)
+        | DefinitionError::Verification(_)
+        | DefinitionError::UnstatedDefinedness(_)
+        | DefinitionError::MacroOrAliasInImplication(_)
+        | DefinitionError::MacroOrAliasInExecutablePattern(_)
+        | DefinitionError::PredicateInTermPosition { .. } => Reason::Unsupported(tickets::AXIOM),
+        DefinitionError::ConstructorAtFixedSort { .. }
+        | DefinitionError::InvalidSortParameter
+        | DefinitionError::MalformedAttribute(_)
+        | DefinitionError::MalformedCollection(_)
+        | DefinitionError::CollectionHookMisfit { .. }
+        | DefinitionError::CollectionRoleMisfit { .. }
+        | DefinitionError::SortWithoutDomainValues { .. }
+        | DefinitionError::InvalidDomainValue { .. } => Reason::Unsupported(tickets::DECLARATION),
+        DefinitionError::DuplicateRewriteOrderId(_)
+        | DefinitionError::MissingRewriteOrderIds(_)
+        | DefinitionError::AliasCycle(_)
+        | DefinitionError::ExpectedTerm(_)
+        | DefinitionError::EmptyAssociativeApplication(_)
+        | DefinitionError::VariableName { .. } => Reason::Unsupported(tickets::LOAD),
+        // A machine-integer literal its width cannot hold, read by no reading: the strict stop of
+        // the parameter mint-literal-out-of-range, at load.
+        DefinitionError::OpenLiteral(_) => Reason::Unsupported(tickets::STRICT_STOP),
+        // Resource bounds of k-rust fixed by the build: a function of the text.
+        DefinitionError::AliasUnfoldingTooLarge { .. }
+        | DefinitionError::DomainValueTooLarge { .. }
+        | DefinitionError::InsufficientStack { .. } => Reason::Exhausted,
+        DefinitionError::StackSegmentRefused { .. } => Reason::HostDependent,
+    }
+}
+
+/// The reason of a search that failed with `error` (no response).
+pub fn search_error_reason(error: &BackendError) -> Reason {
+    if let Some(cause) = error.stop_cause() {
+        return stop_reason(cause);
+    }
+    match error.kind() {
+        Some(BackendErrorKind::InvalidState | BackendErrorKind::StateNotInternalized) => {
+            Reason::Unsupported(tickets::START)
+        }
+        Some(BackendErrorKind::InsufficientStack) => Reason::Exhausted,
+        Some(BackendErrorKind::StackSegmentRefused | BackendErrorKind::SolverInit) => {
+            Reason::HostDependent
+        }
+        // A search sets no stop condition; should one be reported, it is a kind this table
+        // does not answer.
+        // BackendErrorKind is this crate's own, so a kind added to it fails to compile here until
+        // it has a row.
+        Some(BackendErrorKind::StopConditionRefused) | None => {
+            Reason::Unsupported(tickets::UNMAPPED)
+        }
+    }
+}
+
+/// The reason of a stopped operation.
+pub fn stop_reason(cause: &StopCause) -> Reason {
+    match cause {
+        StopCause::PollBound(_) => Reason::Exhausted,
+        StopCause::HookExhausted { resource, .. } => match resource {
+            Exhausted::Fuel | Exhausted::Memory => Reason::Exhausted,
+            Exhausted::Time | Exhausted::Stack => Reason::HostDependent,
+            // `Exhausted` is another crate's and `#[non_exhaustive]`: a resource it adds later
+            // answers UNMAPPED, visibly, until it has a row.
+            _ => Reason::Unsupported(tickets::UNMAPPED),
+        },
+        StopCause::Cancelled
+        | StopCause::Deadline(_)
+        | StopCause::StackExhausted(_)
+        | StopCause::SolverPrelude(_) => Reason::HostDependent,
+    }
+}
+
+/// The reason of a search failure, the cause of an incomplete entry or of a failed condition.
+pub fn failure_reason<K>(failure: &SearchFailureOutput<K>) -> Reason {
+    if failure.solver_unavailable() {
+        return Reason::HostDependent;
+    }
+    match failure {
+        SearchFailureOutput::OpenPoint { .. } => Reason::Unsupported(tickets::STRICT_STOP),
+        SearchFailureOutput::IterationLimit { .. }
+        | SearchFailureOutput::PredicateIterationLimit { .. } => Reason::Exhausted,
+        // The stack the wire reports exhausted may be the system's refusal of a segment, which
+        // the wire does not tell apart from the build's reservation.
+        SearchFailureOutput::StackExhausted => Reason::HostDependent,
+        SearchFailureOutput::EvaluationCycle { .. } => Reason::Unsupported(tickets::CYCLE),
+        SearchFailureOutput::Builtin { .. }
+        | SearchFailureOutput::InvalidBuiltinResultSymbol { .. }
+        | SearchFailureOutput::UnsupportedHook { .. } => Reason::Unsupported(tickets::HOOK),
+        SearchFailureOutput::UnstatedDefinedness { .. }
+        | SearchFailureOutput::SurvivingMacroOrAlias { .. }
+        | SearchFailureOutput::ConflictingResults { .. }
+        | SearchFailureOutput::Smt { .. }
+        | SearchFailureOutput::SmtPredicate { .. }
+        | SearchFailureOutput::InconsistentGroundTruth { .. }
+        | SearchFailureOutput::Match { .. }
+        | SearchFailureOutput::Instantiation { .. }
+        | SearchFailureOutput::Requires { .. }
+        | SearchFailureOutput::Concreteness { .. }
+        | SearchFailureOutput::Remainder { .. }
+        | SearchFailureOutput::UndecidedPremise { .. } => Reason::Unsupported(tickets::UNDECIDED),
+    }
+}
+
+/// The reason of an incomplete entry of a search.
+pub fn incomplete_reason<K>(entry: &IncompleteSearchOutput<K>) -> Reason {
+    match entry {
+        IncompleteSearchOutput::ResultBound
+        | IncompleteSearchOutput::DepthBound { .. }
+        | IncompleteSearchOutput::BreadthBound { .. }
+        | IncompleteSearchOutput::PlacementBound { .. } => Reason::Exhausted,
+        IncompleteSearchOutput::Indeterminate { reason, .. } => failure_reason(reason),
+        IncompleteSearchOutput::Simplification { error, .. } => failure_reason(error),
+        IncompleteSearchOutput::Cancelled { .. } => Reason::HostDependent,
+        // No solver in the build is a fact of the build, not of the case.
+        IncompleteSearchOutput::Smt {
+            error: SmtFailureOutput::Unavailable,
+            ..
+        } => Reason::HostDependent,
+        IncompleteSearchOutput::Match { .. } | IncompleteSearchOutput::Smt { .. } => {
+            Reason::Unsupported(tickets::UNDECIDED)
+        }
+    }
+}
+
+/// The reason of a diagnostic on a state's path.
+pub fn diagnostic_reason<K>(diagnostic: &BackendDiagnosticOutput<K>) -> Reason {
+    match diagnostic {
+        BackendDiagnosticOutput::UndecidedCondition { reason, .. }
+        | BackendDiagnosticOutput::UndecidedPredicate { reason, .. } => {
+            indeterminacy_reason(reason)
+        }
+        BackendDiagnosticOutput::SimplificationBudgetExhausted { .. }
+        | BackendDiagnosticOutput::RuleConditionUnsimplified { .. } => Reason::Exhausted,
+        BackendDiagnosticOutput::RuleConditionFailed { failure, .. } => failure_reason(failure),
+        BackendDiagnosticOutput::UnsupportedHookUnevaluated { .. } => {
+            Reason::Unsupported(tickets::HOOK)
+        }
+        BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
+            Reason::Unsupported(tickets::UNDECIDED)
+        }
+        BackendDiagnosticOutput::ImplementationChosenValue { .. } => {
+            Reason::Unsupported(tickets::CHOSEN_VALUE)
+        }
+        BackendDiagnosticOutput::ContradictedClaim(_) => Reason::Unsupported(tickets::NO_MODEL),
+    }
+}
+
+fn indeterminacy_reason<K>(reason: &ConditionIndeterminacyOutput<K>) -> Reason {
+    match reason {
+        ConditionIndeterminacyOutput::NoSolver => Reason::HostDependent,
+        ConditionIndeterminacyOutput::ImplicationIndeterminate
+        | ConditionIndeterminacyOutput::SmtUnknown { .. }
+        | ConditionIndeterminacyOutput::InconsistentPathCondition
+        | ConditionIndeterminacyOutput::Untranslatable { .. }
+        | ConditionIndeterminacyOutput::NonFunctionalBinding
+        | ConditionIndeterminacyOutput::UnboundResultVariables { .. } => {
+            Reason::Unsupported(tickets::UNDECIDED)
+        }
+    }
+}
+
+/// Whether a final is a term, as kore.k's ends are (native/README.md, "The interface", (c),
+/// "Terms only, ground" and "No conditions"): an application, a domain value or a string.
+#[must_use]
+pub fn end_is_term(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Application { .. } | Pattern::DomainValue { .. } | Pattern::String(_) => true,
+        Pattern::Variable(_)
+        | Pattern::Top { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::And { .. }
+        | Pattern::Or { .. }
+        | Pattern::Not { .. }
+        | Pattern::Next { .. }
+        | Pattern::Implies { .. }
+        | Pattern::Iff { .. }
+        | Pattern::Rewrites { .. }
+        | Pattern::Exists { .. }
+        | Pattern::Forall { .. }
+        | Pattern::Mu { .. }
+        | Pattern::Nu { .. }
+        | Pattern::Ceil { .. }
+        | Pattern::Floor { .. }
+        | Pattern::Equals { .. }
+        | Pattern::In { .. }
+        | Pattern::AssociativeApplication { .. } => false,
+    }
+}
+
+/// Combines the reasons of one case into its answer, whatever their order:
+/// 1. a stop of the host anywhere: no answer, since another host may answer otherwise;
+/// 2. else an `unsupported` anywhere: the least ticket in String order (kore.k's rule for two
+///    tickets that meet, native/README.md, "Where tickets meet"), with the first cause that
+///    names it; an `unsupported` branch is unsupported whatever the budget gives the others;
+/// 3. else a spent budget anywhere: `exhausted`;
+/// 4. else `finals`.
+///
+/// A refusal is decided at load, before any search, so it never meets another reason.
+fn combine<K>(
+    reasons: Vec<(Reason, String)>,
+    finals: Vec<K>,
+) -> Result<DirectAnswer<K>, DirectFailure> {
+    if let Some((_, cause)) = reasons
+        .iter()
+        .find(|(reason, _)| *reason == Reason::HostDependent)
+    {
+        return Err(DirectFailure(format!(
+            "the run stopped for a reason of the host: {cause}"
+        )));
+    }
+    let least = reasons
+        .iter()
+        .filter_map(|(reason, cause)| match reason {
+            Reason::Unsupported(ticket) => Some((*ticket, cause)),
+            Reason::Refused(_) | Reason::Exhausted | Reason::HostDependent => None,
+        })
+        .min_by_key(|(ticket, _)| *ticket);
+    if let Some((ticket, cause)) = least {
+        return Ok(DirectAnswer::Unsupported {
+            ticket,
+            cause: cause.clone(),
+        });
+    }
+    if let Some((_, cause)) = reasons
+        .iter()
+        .find(|(reason, _)| *reason == Reason::Exhausted)
+    {
+        return Ok(DirectAnswer::Exhausted {
+            cause: cause.clone(),
+        });
+    }
+    if let Some((Reason::Refused(entry), cause)) = reasons.first() {
+        return Ok(DirectAnswer::Refused {
+            entry,
+            cause: cause.clone(),
+        });
+    }
+    Ok(DirectAnswer::Finals(finals))
+}
+
+/// The answer of a `final` search's `response` in reading mode `mode`; `is_term` tells whether a
+/// final is a term ([`end_is_term`] for KORE patterns).
+///
+/// Every member of the response has a row: each incomplete entry, each diagnostic of a state's
+/// path (finals and entries alike), and the response's own lists: the values the definition
+/// leaves open that it read, contradicted claims, allowance refusals, unsupported hooks,
+/// short-circuit readings, effects, and readings. A strict search takes no reading, so one in
+/// its response is a defect, no answer; a default search's readings are no reason, they are the
+/// record's ([`reading_ids`]). A start found to have no instance (`initialBottom`)
+/// denotes no value, so it has no final configuration: `kk:t07-undefined-initial-term`
+/// [ruling] statement, entry.toml:12 ("An initial term that denotes no value puts nothing in
+/// the k cell: ... no configuration to rewrite and no final configuration").
+pub fn search_answer<K: Clone>(
+    response: &SearchResponse<K>,
+    mode: ReadingModeArg,
+    is_term: impl Fn(&K) -> bool,
+) -> Result<DirectAnswer<K>, DirectFailure> {
+    if mode == ReadingModeArg::Strict && !response.readings.is_empty() {
+        return Err(DirectFailure(format!(
+            "a strict search took {} reading(s) of an open parameter",
+            response.readings.len()
+        )));
+    }
+    if response.initial_bottom && !response.states.is_empty() {
+        return Err(DirectFailure(
+            "a search whose start has no instance reports final states".to_owned(),
+        ));
+    }
+    let mut reasons = Vec::new();
+    for entry in &response.incomplete {
+        reasons.push((incomplete_reason(entry), incomplete_cause(entry)));
+    }
+    let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
+        IncompleteSearchOutput::ResultBound => Vec::new(),
+        IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
+        IncompleteSearchOutput::DepthBound { state }
+        | IncompleteSearchOutput::Indeterminate { state, .. }
+        | IncompleteSearchOutput::Cancelled { state }
+        | IncompleteSearchOutput::Simplification { state, .. }
+        | IncompleteSearchOutput::Match { state, .. }
+        | IncompleteSearchOutput::PlacementBound { state, .. }
+        | IncompleteSearchOutput::Smt { state, .. } => vec![state],
+    });
+    for state in response.states.iter().chain(entry_states) {
+        for diagnostic in &state.diagnostics {
+            reasons.push((
+                diagnostic_reason(diagnostic),
+                format!("a path's diagnostic {}", diagnostic_name(diagnostic)),
+            ));
+        }
+    }
+    for chosen in &response.implementation_chosen_values {
+        reasons.push((
+            Reason::Unsupported(tickets::CHOSEN_VALUE),
+            format!(
+                "an implementation-chosen value of {} ({})",
+                chosen.hook, chosen.class
+            ),
+        ));
+    }
+    if !response.contradicted_claims.is_empty() {
+        reasons.push((
+            Reason::Unsupported(tickets::NO_MODEL),
+            format!(
+                "{} contradicted claim(s)",
+                response.contradicted_claims.len()
+            ),
+        ));
+    }
+    for refusal in &response.allowance_refusals {
+        reasons.push((
+            Reason::Exhausted,
+            format!("the memory allowance refused a result of {}", refusal.hook),
+        ));
+    }
+    for hook in &response.unsupported_hooks {
+        reasons.push((
+            Reason::Unsupported(tickets::HOOK),
+            format!("an unsupported hook {}: {}", hook.hook, hook.reason),
+        ));
+    }
+    if !response.short_circuit_readings.is_empty() {
+        reasons.push((
+            Reason::Unsupported(tickets::SHORT_CIRCUIT),
+            format!(
+                "{} short-circuit reading(s)",
+                response.short_circuit_readings.len()
+            ),
+        ));
+    }
+    if !response.effects.is_empty() {
+        reasons.push((
+            Reason::Unsupported(tickets::EFFECTS),
+            format!("{} effect(s)", response.effects.len()),
+        ));
+    }
+    if response.states.iter().any(|state| !is_term(&state.state)) {
+        reasons.push((
+            Reason::Unsupported(tickets::END_FORM),
+            "a final that is no term".to_owned(),
+        ));
+    }
+    let finals = response
+        .states
+        .iter()
+        .map(|state| state.state.clone())
+        .collect();
+    combine(reasons, finals)
+}
+
+fn incomplete_cause<K>(entry: &IncompleteSearchOutput<K>) -> String {
+    match entry {
+        IncompleteSearchOutput::ResultBound => "the result bound".to_owned(),
+        IncompleteSearchOutput::DepthBound { .. } => "the depth bound".to_owned(),
+        IncompleteSearchOutput::BreadthBound { .. } => "the breadth bound".to_owned(),
+        IncompleteSearchOutput::PlacementBound { bound, .. } => {
+            format!("the placement bound {bound}")
+        }
+        IncompleteSearchOutput::Indeterminate { reason, .. } => {
+            format!("an indeterminate step: {}", failure_cause(reason))
+        }
+        IncompleteSearchOutput::Simplification { error, .. } => {
+            format!("a simplification error: {}", failure_cause(error))
+        }
+        IncompleteSearchOutput::Cancelled { .. } => "cancelled".to_owned(),
+        IncompleteSearchOutput::Match { .. } => "an undecided match".to_owned(),
+        IncompleteSearchOutput::Smt { .. } => "an undecided solver query".to_owned(),
+    }
+}
+
+fn failure_cause<K>(failure: &SearchFailureOutput<K>) -> String {
+    match failure {
+        SearchFailureOutput::OpenPoint { parameter, .. } => {
+            format!("open-point (strict stop at the parameter {parameter})")
+        }
+        SearchFailureOutput::UnsupportedHook { hook, reason, .. } => {
+            format!("unsupported-hook {hook}: {reason}")
+        }
+        SearchFailureOutput::IterationLimit { limit, .. } => format!("iteration-limit {limit}"),
+        SearchFailureOutput::PredicateIterationLimit { limit, .. } => {
+            format!("predicate-iteration-limit {limit}")
+        }
+        SearchFailureOutput::EvaluationCycle { steps, .. } => format!("evaluation-cycle {steps}"),
+        SearchFailureOutput::UnstatedDefinedness { .. }
+        | SearchFailureOutput::StackExhausted
+        | SearchFailureOutput::SurvivingMacroOrAlias { .. }
+        | SearchFailureOutput::Builtin { .. }
+        | SearchFailureOutput::ConflictingResults { .. }
+        | SearchFailureOutput::Smt { .. }
+        | SearchFailureOutput::SmtPredicate { .. }
+        | SearchFailureOutput::InconsistentGroundTruth { .. }
+        | SearchFailureOutput::InvalidBuiltinResultSymbol { .. }
+        | SearchFailureOutput::Match { .. }
+        | SearchFailureOutput::Instantiation { .. }
+        | SearchFailureOutput::Requires { .. }
+        | SearchFailureOutput::Concreteness { .. }
+        | SearchFailureOutput::Remainder { .. }
+        | SearchFailureOutput::UndecidedPremise { .. } => failure_kind(failure).to_owned(),
+    }
+}
+
+fn failure_kind<K>(failure: &SearchFailureOutput<K>) -> &'static str {
+    match failure {
+        SearchFailureOutput::UnstatedDefinedness { .. } => "unstated-definedness",
+        SearchFailureOutput::StackExhausted => "stack-exhausted",
+        SearchFailureOutput::SurvivingMacroOrAlias { .. } => "surviving-macro-or-alias",
+        SearchFailureOutput::Builtin { .. } => "builtin",
+        SearchFailureOutput::ConflictingResults { .. } => "conflicting-results",
+        SearchFailureOutput::Smt { .. } => "smt",
+        SearchFailureOutput::SmtPredicate { .. } => "smt-predicate",
+        SearchFailureOutput::InconsistentGroundTruth { .. } => "inconsistent-ground-truth",
+        SearchFailureOutput::IterationLimit { .. } => "iteration-limit",
+        SearchFailureOutput::PredicateIterationLimit { .. } => "predicate-iteration-limit",
+        SearchFailureOutput::EvaluationCycle { .. } => "evaluation-cycle",
+        SearchFailureOutput::InvalidBuiltinResultSymbol { .. } => "invalid-builtin-result-symbol",
+        SearchFailureOutput::UnsupportedHook { .. } => "unsupported-hook",
+        SearchFailureOutput::Match { .. } => "match",
+        SearchFailureOutput::Instantiation { .. } => "instantiation",
+        SearchFailureOutput::Requires { .. } => "requires",
+        SearchFailureOutput::Concreteness { .. } => "concreteness",
+        SearchFailureOutput::Remainder { .. } => "remainder",
+        SearchFailureOutput::OpenPoint { .. } => "open-point",
+        SearchFailureOutput::UndecidedPremise { .. } => "undecided-premise",
+    }
+}
+
+fn diagnostic_name<K>(diagnostic: &BackendDiagnosticOutput<K>) -> String {
+    match diagnostic {
+        BackendDiagnosticOutput::UndecidedCondition { rule_id, .. } => {
+            format!("undecided-condition ({rule_id})")
+        }
+        BackendDiagnosticOutput::UndecidedPredicate { .. } => "undecided-predicate".to_owned(),
+        BackendDiagnosticOutput::SimplificationBudgetExhausted { limit, .. } => {
+            format!("simplification-budget-exhausted {limit}")
+        }
+        BackendDiagnosticOutput::RuleConditionUnsimplified { rule_id, .. } => {
+            format!("rule-condition-unsimplified ({rule_id})")
+        }
+        BackendDiagnosticOutput::RuleConditionFailed { failure, .. } => {
+            format!("rule-condition-failed: {}", failure_cause(failure))
+        }
+        BackendDiagnosticOutput::UnsupportedHookUnevaluated { hook, reason } => {
+            format!("unsupported-hook-unevaluated {hook}: {reason}")
+        }
+        BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
+            "undefined-initial-instances".to_owned()
+        }
+        BackendDiagnosticOutput::ImplementationChosenValue { hook, class } => {
+            format!("implementation-chosen-value {hook} ({class})")
+        }
+        BackendDiagnosticOutput::ContradictedClaim(_) => "contradicted-claim".to_owned(),
+    }
+}
+
+/// The full id of a reading of an open parameter, `kk:<entry>#<reading>`: the parameter's
+/// catalogue entry (`open_point::Parameter::entry`) and the name of one of that entry's
+/// `[[reading]]` tables, the spelling `kcore/open-points.toml` writes a reading in (:131,
+/// `kk:t260-cell-collection-subsort#one-cell-collection`).
+///
+/// # Errors
+/// [`DirectFailure`] for a parameter the registry does not name: a defect of krust.
+pub fn reading_id(parameter: &str, reading: &str) -> Result<String, DirectFailure> {
+    let named = k_rust_backend::open_point::Parameter::named(parameter).ok_or_else(|| {
+        DirectFailure(format!(
+            "a reading of {parameter}, which krust's registry does not name"
+        ))
+    })?;
+    Ok(format!("{}#{reading}", named.entry))
+}
+
+/// Every reading the search recorded, each once, as full ids ([`reading_id`]), sorted: the
+/// response's own list, which holds those of work on no reported path too, and those of each
+/// state's path, the finals' and the incomplete entries'. Where a reading was taken stays in
+/// krust's own detail (the states' `readings`, the trace).
+///
+/// # Errors
+/// [`DirectFailure`] for a reading of a parameter the registry does not name.
+pub fn reading_ids<K>(response: &SearchResponse<K>) -> Result<Vec<String>, DirectFailure> {
+    let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
+        IncompleteSearchOutput::ResultBound => Vec::new(),
+        IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
+        IncompleteSearchOutput::DepthBound { state }
+        | IncompleteSearchOutput::Indeterminate { state, .. }
+        | IncompleteSearchOutput::Cancelled { state }
+        | IncompleteSearchOutput::Simplification { state, .. }
+        | IncompleteSearchOutput::Match { state, .. }
+        | IncompleteSearchOutput::PlacementBound { state, .. }
+        | IncompleteSearchOutput::Smt { state, .. } => vec![state],
+    });
+    let mut ids = std::collections::BTreeSet::new();
+    for reading in response.readings.iter().chain(
+        response
+            .states
+            .iter()
+            .chain(entry_states)
+            .flat_map(|state| state.readings.iter()),
+    ) {
+        ids.insert(reading_id(&reading.parameter, &reading.reading)?);
+    }
+    Ok(ids.into_iter().collect())
+}
+
+/// krust's record of a native case: its answer, and beside it, never inside it, the readings of
+/// open parameters the run used, as full reading ids (k-rust-a8's ruling: every leg's record
+/// carries `readings`; an empty list says no reading was used). A strict run uses none; an answer
+/// decided before the search (at parse or load) uses none.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DirectRecord {
+    pub answer: DirectAnswer,
+    pub readings: Vec<String>,
+}
+
+/// The kind of answer of a [`RecordDocument`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnswerKind {
+    Finals,
+    Refused,
+    Unsupported,
+    Exhausted,
+}
+
+/// The reason of a refused or unsupported answer: the entry id or ticket, and the K `String`
+/// kore.k's answer holds for it ([`reason_term`]) as KAST JSON v4 and as K text.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReasonDocument {
+    pub value: String,
+    pub kast: String,
+    pub text: String,
+}
+
+/// A [`DirectRecord`] as JSON, the document the binding gives an adapter:
+/// `{answer, finals?, reason?, cause?, readings}`, `finals` each a KORE JSON v1 document (a
+/// string). `readings` is required: a document without it does not read.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecordDocument {
+    pub answer: AnswerKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finals: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<ReasonDocument>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<String>,
+    pub readings: Vec<String>,
+}
+
+impl RecordDocument {
+    /// Reads a record document, refusing one without `readings` or with another member.
+    ///
+    /// # Errors
+    /// The JSON reader's error.
+    pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(json)
+    }
+}
+
+impl DirectRecord {
+    /// The record as its JSON document.
+    ///
+    /// # Errors
+    /// [`DirectFailure`] where a final or a reason cannot be written.
+    pub fn document(&self) -> Result<RecordDocument, DirectFailure> {
+        let reason = |value: &str| -> Result<ReasonDocument, DirectFailure> {
+            let term = reason_term(value);
+            Ok(ReasonDocument {
+                value: value.to_owned(),
+                kast: crate::kast::json::to_string(&term)
+                    .map_err(|error| DirectFailure(error.to_string()))?,
+                text: crate::kast::printer::Printer::new()
+                    .try_print_term(&term)
+                    .map_err(|error| DirectFailure(error.to_string()))?,
+            })
+        };
+        let (answer, finals, reason, cause) = match &self.answer {
+            DirectAnswer::Finals(finals) => (
+                AnswerKind::Finals,
+                Some(
+                    finals
+                        .iter()
+                        .map(k_rust_kore::kore::json::to_string)
+                        .collect::<Result<Vec<_>, _>>()
+                        .map_err(|error| DirectFailure(error.to_string()))?,
+                ),
+                None,
+                None,
+            ),
+            DirectAnswer::Refused { entry, cause } => (
+                AnswerKind::Refused,
+                None,
+                Some(reason(entry)?),
+                Some(cause.clone()),
+            ),
+            DirectAnswer::Unsupported { ticket, cause } => (
+                AnswerKind::Unsupported,
+                None,
+                Some(reason(ticket)?),
+                Some(cause.clone()),
+            ),
+            DirectAnswer::Exhausted { cause } => {
+                (AnswerKind::Exhausted, None, None, Some(cause.clone()))
+            }
+        };
+        Ok(RecordDocument {
+            answer,
+            finals,
+            reason,
+            cause,
+            readings: self.readings.clone(),
+        })
+    }
+}
+
+fn reason_answer<K>(reason: Reason, cause: String) -> Result<DirectAnswer<K>, DirectFailure> {
+    match reason {
+        Reason::Refused(entry) => Ok(DirectAnswer::Refused { entry, cause }),
+        Reason::Unsupported(ticket) => Ok(DirectAnswer::Unsupported { ticket, cause }),
+        Reason::Exhausted => Ok(DirectAnswer::Exhausted { cause }),
+        Reason::HostDependent => Err(DirectFailure(format!(
+            "the run stopped for a reason of the host: {cause}"
+        ))),
+    }
+}
+
+/// The search's own budget, counted in steps and states, never in time or memory, so that a run
+/// that spends it answers `exhausted` the same way on every host.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Budget {
+    /// The rewrite steps of a path (`maxDepth`): past them, a `depth-bound` entry.
+    pub max_depth: u64,
+    /// The states of the search's frontier (`maxBreadth`): a frontier that holds more is a
+    /// `breadth-bound` entry, so a branching run is bounded in states as a deep one is in steps.
+    pub max_breadth: usize,
+}
+
+/// krust's answer to a native case: the KORE text `definition_kore`, the theory of its module
+/// `module_name`, and a strict `final` search from the pattern `start_kore` within `budget`
+/// ([`direct_record`] in strict mode, whose record holds no reading).
+///
+/// # Errors
+/// [`DirectFailure`] where the run gives no answer: a stop of the host, or a defect of krust.
+pub fn direct_answer(
+    definition_kore: &str,
+    module_name: &str,
+    start_kore: &str,
+    budget: Budget,
+) -> Result<DirectAnswer, DirectFailure> {
+    direct_record(
+        definition_kore,
+        module_name,
+        start_kore,
+        budget,
+        ReadingModeArg::Strict,
+    )
+    .map(|record| record.answer)
+}
+
+/// krust's record of a native case: the KORE text `definition_kore`, the theory of its module
+/// `module_name`, and a `final` search in reading mode `mode` from the pattern `start_kore`,
+/// within `budget`, with the backend's default solver budget (Z3 resource units, never the
+/// clock). The native flow's leg asks for `strict`; `default` gives the end under the
+/// registry's decided readings, which the record names.
+///
+/// # Errors
+/// [`DirectFailure`] where the run gives no answer: a stop of the host, or a defect of krust.
+pub fn direct_record(
+    definition_kore: &str,
+    module_name: &str,
+    start_kore: &str,
+    budget: Budget,
+    mode: ReadingModeArg,
+) -> Result<DirectRecord, DirectFailure> {
+    let before_search = |answer: Result<DirectAnswer, DirectFailure>| {
+        answer.map(|answer| DirectRecord {
+            answer,
+            readings: Vec::new(),
+        })
+    };
+    let definition = match parse_definition(definition_kore) {
+        Ok(definition) => definition,
+        Err(error) => {
+            return before_search(Ok(DirectAnswer::Unsupported {
+                ticket: tickets::UNPARSED,
+                cause: format!("krust's KORE parser refuses the text: {error}"),
+            }));
+        }
+    };
+    let loaded = match BackendDefinition::internalize(&definition, module_name) {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            return before_search(reason_answer(
+                load_reason(&definition, &error),
+                format!("the load refuses the text: {error}"),
+            ));
+        }
+    };
+    let start = match parse_pattern(start_kore) {
+        Ok(start) => start,
+        Err(error) => {
+            return before_search(Ok(DirectAnswer::Unsupported {
+                ticket: tickets::UNPARSED,
+                cause: format!("krust's KORE parser refuses the start: {error}"),
+            }));
+        }
+    };
+    let mut backend = match Backend::from_session(
+        BackendSession::with_definition(loaded),
+        BackendOptions::DEFAULT,
+        None,
+    ) {
+        Ok(backend) => backend,
+        Err(error) => {
+            return before_search(reason_answer(
+                search_error_reason(&error),
+                format!("the backend could not be created: {error}"),
+            ));
+        }
+    };
+    let request = SearchRequest {
+        search_type: SearchTypeArg::Final,
+        max_depth: Some(budget.max_depth),
+        max_breadth: Some(budget.max_breadth),
+        reading_mode: mode,
+        ..SearchRequest::new(start)
+    };
+    let response: KoreSearchResponse = match backend.search_kore(request) {
+        Ok(response) => response,
+        Err(error) => {
+            return before_search(reason_answer(
+                search_error_reason(&error),
+                format!("the search refuses: {error}"),
+            ));
+        }
+    };
+    Ok(DirectRecord {
+        answer: search_answer(&response, mode, end_is_term)?,
+        readings: reading_ids(&response)?,
+    })
+}

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use k_rust_backend::builtin::UnsupportedHookReason;
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::evaluation::EvaluationMode;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{GapCause, OpenPoint, ReadingMode};
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
 };
@@ -145,7 +145,7 @@ fn run(
     initial: &str,
     mode: ReadingMode,
 ) -> k_rust_backend::rewrite::ExecutionResult {
-    execute(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, initial),
@@ -155,6 +155,7 @@ fn run(
             reading_mode: mode,
             ..ExecutionOptions::default()
         },
+        &k_rust_backend::smt::NoSolver,
     )
 }
 
@@ -480,11 +481,108 @@ fn a_negative_power_is_the_point_int_pow_negative() {
     }
 }
 
+/// What an Explore run gives: its leaves, the point it first needed, and its gaps' (point,
+/// reading, cause).
+type Explored = (
+    Vec<Leaf>,
+    Option<OpenPoint>,
+    Vec<(OpenPoint, &'static str, GapCause)>,
+);
+
+/// The run of `definition` from `initial` under the Explore mode of `assignment` ([`Explored`]).
+fn explored(
+    definition: &BackendDefinition,
+    initial: &str,
+    assignment: &[(&str, &str)],
+) -> Explored {
+    let (result, needed, gaps) = crate::support::execute_explored(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions::default(),
+        assignment,
+    );
+    (
+        leaves(&result),
+        needed,
+        gaps.iter()
+            .map(|gap| (gap.point, gap.reading, gap.cause))
+            .collect(),
+    )
+}
+
+/// int-pow-negative under an Explore assignment, at `2 ^Int -1` and `1 ^Int -3`: the empty
+/// assignment stops before the step as strict mode does and needs the point; `no-value` is
+/// read at both bases (no value, so `go()` is the leaf at 2, and at 1 too, unlike the policy,
+/// which picks `integer-power` there); `integer-power` gives 1 at base 1 and states nothing at
+/// base 2, a gap, as `rest` is at both, a reading that names no value.
+#[test]
+fn an_assignment_reads_int_pow_negative_or_records_a_gap() {
+    let point = OpenPoint::INT_POW_NEGATIVE;
+    for (base, exponent) in [(2, -1), (1, -3)] {
+        let definition = definition(&go("go{}()", "doneI", &pow(base, exponent)));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let start = printed("go{}()");
+        assert_eq!(
+            explored(&definition, "go{}()", &[]),
+            (
+                vec![(start.clone(), vec![], Some(point))],
+                Some(point),
+                vec![]
+            ),
+            "{base}: the empty assignment"
+        );
+        assert_eq!(
+            explored(&definition, "go{}()", &[("int-pow-negative", "no-value")]),
+            (
+                vec![(start.clone(), vec![("int-pow-negative", "no-value")], None)],
+                None,
+                vec![]
+            ),
+            "{base}: no-value"
+        );
+        let integer_power = explored(
+            &definition,
+            "go{}()",
+            &[("int-pow-negative", "integer-power")],
+        );
+        if base == 1 {
+            assert_eq!(
+                integer_power,
+                (
+                    vec![(
+                        printed(&format!("doneI{{}}({})", int(1))),
+                        vec![("int-pow-negative", "integer-power")],
+                        None
+                    )],
+                    None,
+                    vec![]
+                ),
+                "{base}: integer-power"
+            );
+        } else {
+            assert_eq!(
+                (integer_power.1, integer_power.2),
+                (None, vec![(point, "integer-power", GapCause::NotComputed)]),
+                "{base}: integer-power"
+            );
+        }
+        let rest = explored(&definition, "go{}()", &[("int-pow-negative", "rest")]);
+        assert_eq!(
+            (rest.1, rest.2),
+            (None, vec![(point, "rest", GapCause::NamesNoValue)]),
+            "{base}: rest"
+        );
+    }
+}
+
 /// kk:t208-int-powmod-negative's instances: at a negative exponent and a modulus that is not 0,
 /// the open point int-powmod-negative, whose policy picks as int-pow-negative's at the same base
-/// and exponent: `1 ^%Int -3 5 = 1`, and `2 ^%Int -1 5` has no value. (The entry's
-/// `(-1) ^%Int -3 5 = -1` is the t-division remainder; k-rust's remainder there is Euclidean,
-/// 4, a separate question this test does not settle.) A zero modulus is no point.
+/// and exponent: `1 ^%Int -3 5 = 1` and `(-1) ^%Int -3 5 = -1`, the t-division remainder of the
+/// power (krs/semantics/kore/texts/t208-int-powmod-negative/entry.toml:34, kk:t203-int-powmod),
+/// and `2 ^%Int -1 5` has no value. A zero modulus is no point.
 #[test]
 fn a_negative_power_modulo_is_the_point_int_powmod_negative() {
     let point = OpenPoint::INT_POWMOD_NEGATIVE;
@@ -494,6 +592,13 @@ fn a_negative_power_modulo_is_the_point_int_powmod_negative() {
         point,
         "integer-power",
         Pick::Value(int(1)),
+    );
+    assert_reads(
+        "doneI",
+        &powmod(-1, -3, 5),
+        point,
+        "integer-power",
+        Pick::Value(int(-1)),
     );
     assert_reads("doneI", &powmod(2, -1, 5), point, "no-value", Pick::NoValue);
     let definition = definition(&go("go{}()", "doneI", &powmod(2, -1, 0)));
@@ -796,7 +901,7 @@ fn execution(
     initial: &str,
     mode: ReadingMode,
 ) -> k_rust_backend::rewrite::ExecutionResult {
-    execute(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, initial),
@@ -807,6 +912,7 @@ fn execution(
             evaluation: EvaluationMode::Execution,
             ..ExecutionOptions::default()
         },
+        &k_rust_backend::smt::NoSolver,
     )
 }
 
@@ -1008,6 +1114,162 @@ fn a_discarded_listing_is_no_step_at_collection_member_order() {
             "{mode:?}"
         );
     }
+}
+
+/// `andBool`, beside the prelude's `Bool` hooks.
+const AND_BOOL: &str = r#"
+  hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+    [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+"#;
+
+/// The rewrite axiom `go() => doneI(1) requires condition`, labelled `go`.
+fn go_requires(condition: &str) -> String {
+    format!(
+        r#"axiom{{}} \rewrites{{SortC{{}}}}(
+            \and{{SortC{{}}}}(go{{}}(),
+                \equals{{SortBool{{}}, SortC{{}}}}({condition}, \dv{{SortBool{{}}}}("true"))),
+            doneI{{}}({})
+        ) [label{{}}("go")]"#,
+        int(1)
+    )
+}
+
+/// The leaves of a strict run from `go()` of `go_requires(condition)` (which checks that the
+/// empty Explore assignment reads alike), and the point an Explore run under the empty
+/// assignment needed.
+fn strict_from_go(condition: &str) -> (Vec<Leaf>, Option<OpenPoint>) {
+    let definition = definition(&format!("{AND_BOOL}\n{}", go_requires(condition)));
+    let strict = leaves(&run(&definition, "go{}()", ReadingMode::Strict));
+    let (_, needed, gaps) = crate::support::execute_explored(
+        &definition,
+        Pattern {
+            term: internal_term(&definition, "go{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions::default(),
+        &[],
+    );
+    assert_eq!(
+        gaps,
+        [],
+        "{condition}: the empty assignment assigns nothing"
+    );
+    (strict, needed)
+}
+
+/// A rule whose `requires` is false whatever an open point it reads gives does not depend on
+/// the point: `B andBool false` and `false andBool B` are `false` where `B` has a value and
+/// `\bottom` where it has none, so no instance satisfies the condition under any reading of
+/// int-pow-negative at `2 ^Int -1` (kk:t202-int-pow-negative), which `B` reads. A strict run
+/// does not stop at the step: the rule is refuted, and `go()` is a leaf of no open point, and
+/// an Explore run under the empty assignment needs no point. The contrast is the same rule with
+/// `true` for `false`, whose condition is `B`: it stops with open(int-pow-negative), naming
+/// the rule, and the Explore run needs that point.
+/// (Moved: the refuted rule stopped with open(int-pow-negative).)
+#[test]
+fn a_requires_false_in_every_reading_of_a_point_it_reads_does_not_stop() {
+    let reader = format!("eqInt{{}}(pow{{}}({}, {}), {})", int(2), int(-1), int(0));
+    let (f, t) = (r#"\dv{SortBool{}}("false")"#, r#"\dv{SortBool{}}("true")"#);
+    let start = |condition: &str| {
+        let definition = definition(&format!("{AND_BOOL}\n{}", go_requires(condition)));
+        format!("{:?}", internal_term(&definition, "go{}()"))
+    };
+    for condition in [
+        format!("andBool{{}}({reader}, {f})"),
+        format!("andBool{{}}({f}, {reader})"),
+    ] {
+        assert_eq!(
+            strict_from_go(&condition),
+            (vec![(start(&condition), vec![], None)], None),
+            "{condition}"
+        );
+    }
+    let contrast = format!("andBool{{}}({reader}, {t})");
+    assert_eq!(
+        strict_from_go(&contrast),
+        (
+            vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+            Some(OpenPoint::INT_POW_NEGATIVE)
+        ),
+        "{contrast}"
+    );
+}
+
+/// A rule whose work met an open point on a route that reads it as undecided, here the
+/// definedness of the operand `2 ^Int -1` a decided `ite` discards (int-pow-negative,
+/// kk:t202-int-pow-negative: whether the power has a value there is the point), and whose
+/// `requires` is false all the same, is refuted under every reading: a strict run does not stop
+/// at the step, and an Explore run under the empty assignment needs no point. The contrast is
+/// the same rule whose `requires` is the operand's definedness alone (`ite` is strict in its
+/// operands), which stops with open(int-pow-negative).
+/// (Moved: the refuted rule stopped with open(int-pow-negative).)
+#[test]
+fn a_rule_refuted_past_a_stop_read_as_undecided_does_not_stop() {
+    let discarded = format!(
+        "eqInt{{}}(ite{{}}(\\dv{{SortBool{{}}}}(\"true\"), {}, pow{{}}({}, {})), {})",
+        int(1),
+        int(2),
+        int(-1),
+        int(1)
+    );
+    let (f, t) = (r#"\dv{SortBool{}}("false")"#, r#"\dv{SortBool{}}("true")"#);
+    let start = |condition: &str| {
+        let definition = definition(&format!("{AND_BOOL}\n{}", go_requires(condition)));
+        format!("{:?}", internal_term(&definition, "go{}()"))
+    };
+    let refuted = format!("andBool{{}}({discarded}, {f})");
+    assert_eq!(
+        strict_from_go(&refuted),
+        (vec![(start(&refuted), vec![], None)], None),
+        "{refuted}"
+    );
+    let contrast = format!("andBool{{}}({discarded}, {t})");
+    assert_eq!(
+        strict_from_go(&contrast),
+        (
+            vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+            Some(OpenPoint::INT_POW_NEGATIVE)
+        ),
+        "{contrast}"
+    );
+}
+
+/// over-stop (accepted, named so that its open answer is visibly temporary): a function
+/// equation whose condition is false in every reading of a point it reads (`B andBool false`,
+/// `B` reading int-pow-negative at `2 ^Int -1`) still stops a strict run with
+/// open(int-pow-negative) when the run evaluates the function, where the same condition as a
+/// rewrite rule's `requires` does not stop (above). The cause is the point: the equation with
+/// the condition `false` alone does not stop.
+#[test]
+fn an_equation_condition_false_in_every_reading_still_stops_an_over_stop() {
+    let reader = format!("eqInt{{}}(pow{{}}({}, {}), {})", int(2), int(-1), int(0));
+    let points = |condition: &str| {
+        let equation = format!(
+            r#"axiom{{R}} \implies{{R}}(
+                \and{{R}}(\equals{{SortBool{{}}, R}}({condition}, \dv{{SortBool{{}}}}("true")),
+                    \and{{R}}(\in{{SortInt{{}}, R}}(X0:SortInt{{}}, VarX:SortInt{{}}), \top{{R}}())),
+                \equals{{SortInt{{}}, R}}(f{{}}(X0:SortInt{{}}), \and{{SortInt{{}}}}({}, \top{{SortInt{{}}}}()))
+            ) [label{{}}("f")]"#,
+            int(1)
+        );
+        let definition = definition(&format!(
+            "{AND_BOOL}\n{equation}\n{}",
+            go("go{}()", "doneI", &format!("f{{}}({})", int(0)))
+        ));
+        strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict))
+            .into_iter()
+            .map(|(_, _, point)| point)
+            .collect::<Vec<_>>()
+    };
+    let f = r#"\dv{SortBool{}}("false")"#;
+    assert_eq!(
+        points(&format!("andBool{{}}({reader}, {f})")),
+        [Some(OpenPoint::INT_POW_NEGATIVE)]
+    );
+    assert!(
+        points(f).iter().all(Option::is_none),
+        "the condition false alone stops at no point"
+    );
 }
 
 /// The predicate `\ceil(application)` simplifies to over `SCALARS` and `MEMBER_ORDER`, without a
@@ -2309,6 +2571,51 @@ fn a_symbolic_power_domain_is_read_only_in_default_mode() {
     );
 }
 
+/// k-rust's own ceil equation of `^Int` states the policy's definedness (defined at `|B| = 1`),
+/// not an assigned reading's, so an Explore run never reads it: under `no-value` the open region
+/// `V < 0` has no value whatever the base, which the open region's own reading states, and the
+/// step from `goI(V)` splits on `V >= 0`, its successor under it, taking `no-value`. The
+/// contrast is a default-mode run of the same text, which reads the equation and gives one
+/// successor, defined at every `V` (`1 ^Int V`, `integer-power`).
+#[test]
+fn an_explore_run_reads_no_power_ceil_equation_of_k_rust_s_own() {
+    let x = "X:SortInt{}";
+    let rule = go(
+        &format!("goI{{}}({x})"),
+        "doneI",
+        &format!("pow{{}}({}, {x})", int(1)),
+    );
+    let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
+    let start = "goI{}(V:SortInt{})";
+    let successor = format!(
+        "{:?}",
+        internal_term(
+            &definition,
+            &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(1))
+        )
+    );
+    assert_eq!(
+        leaves(&run(&definition, start, ReadingMode::Default)),
+        [(
+            successor.clone(),
+            vec![("int-pow-negative", "integer-power")],
+            None
+        )],
+        "default"
+    );
+    let (leaves, needed, gaps) = explored(&definition, start, &[("int-pow-negative", "no-value")]);
+    assert_eq!((needed, gaps), (None, vec![]), "{leaves:#?}");
+    assert_eq!(leaves.len(), 2, "{leaves:#?}");
+    assert!(
+        leaves
+            .iter()
+            .any(|(term, readings, open)| *term == successor
+                && *readings == [("int-pow-negative", "no-value")]
+                && open.is_none()),
+        "{leaves:#?}"
+    );
+}
+
 /// The run of `definition` from `start` under the path condition `constraint`, in `mode`, with
 /// `solver`.
 fn run_under(
@@ -2318,7 +2625,7 @@ fn run_under(
     mode: ReadingMode,
     solver: &dyn k_rust_backend::smt::SmtSolver,
 ) -> k_rust_backend::rewrite::ExecutionResult {
-    k_rust_backend::rewrite::execute_with_solver(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, start),
@@ -2572,7 +2879,7 @@ fn a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode() {
 /// one pick, `integer-power`.
 #[test]
 fn a_power_and_its_remainder_at_one_base_and_exponent_take_one_pick() {
-    for (base, power, remainder) in [(1, 1, 1), (-1, -1, 4)] {
+    for (base, power, remainder) in [(1, 1, 1), (-1, -1, -1)] {
         let definition = definition(&go(
             "go{}()",
             "doneII",

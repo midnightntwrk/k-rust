@@ -18,3 +18,4 @@ pub(crate) use ast::NodeHead;
 pub use ast::{Label, ProductionIdentity, Sort, Term, TermMetadata, TermParts, TermSpan};
 pub use names::{FrontendSort, GeneratedCell, GeneratedLabel, InternalLabel, WellKnownModule};
 pub(crate) use sort_role::SortRole;
+pub use string::{StringValueError, string_value};

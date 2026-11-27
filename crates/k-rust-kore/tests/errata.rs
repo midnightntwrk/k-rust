@@ -1,3 +1,5 @@
+//! The compiler errata's forms ([`matching`]).
+//!
 //! kk:t35's erratum form, [ruling.kore] (4): the unconditional idempotence axiom
 //! `axiom{R} \equals{S, R}(f(K:S, K:S), K:S)` of a symbol `f` declared once, without sort
 //! parameters, with `hook{}("SET.concat")`, at the library's Set sort (t405 (2): hooked `SET.Set`,
@@ -5,10 +7,13 @@
 //! of the fixture is labelled with the case it is; the label is an attribute, which the match
 //! ignores.
 
-use k_rust_kore::kore::ast::{Definition, Sentence};
+use k_rust_kore::kore::ast::{Definition, Pattern, Sentence, Sort, Symbol, Variable};
 use k_rust_kore::kore::errata::{Erratum, matching};
 use k_rust_kore::kore::parser::parse_definition;
-use k_rust_kore::kore::query::{attribute_string, sentence_attributes};
+use k_rust_kore::kore::query::{
+    attribute_string, cell_collection_instance_sort, cell_collection_parts, cell_collection_sort,
+    collections, library_set_sort, sentence_attributes,
+};
 
 fn definition() -> Definition {
     parse_definition(include_str!("fixtures/errata.kore")).unwrap()
@@ -231,5 +236,286 @@ fn the_t100_form_matches_the_three_errata_of_t100s_kompiled_text() {
         scanned,
         [Erratum::T100; 3],
         "the indexed and the scanning reads agree"
+    );
+}
+
+// kk:t446-cell-collection-nojunk-erratum's form, [ruling.kore] (1): the axiom
+// `axiom{} \or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)), \bottom{Y}())`, `inj` the symbol declared with
+// `sortInjection{}()`, `Y` a `SET.Set` or `MAP.Map` sort that passes kk:t405-hook-attribute
+// [ruling.kore] (5)'s test of a cell collection's sort, and `C` that test's instance sort. Each
+// negative below differs from a matching sentence in its cause alone: a form negative is the
+// matching Set sentence with one change, and a scope negative is the form at a sort whose
+// answer to the t405 (5) test is asserted beside it.
+
+fn cell_collection_definition() -> Definition {
+    parse_definition(include_str!("fixtures/errata-cell-collection-nojunk.kore")).unwrap()
+}
+
+/// The axiom labelled `label` in the fixture's module.
+fn labelled(definition: &Definition, label: &str) -> Sentence {
+    definition.modules[0]
+        .sentences
+        .iter()
+        .find(|sentence| {
+            matches!(sentence, Sentence::Axiom { .. })
+                && attribute_string(sentence_attributes(sentence), "label") == Some(label)
+        })
+        .unwrap()
+        .clone()
+}
+
+fn sort(name: &str) -> Sort {
+    Sort::Application {
+        name: name.to_owned(),
+        arguments: Vec::new(),
+    }
+}
+
+/// `sentence`'s `\or` operands, to change.
+fn disjuncts(sentence: &mut Sentence) -> &mut Vec<Pattern> {
+    let Sentence::Axiom { pattern, .. } = sentence else {
+        panic!("an axiom");
+    };
+    let Pattern::Or { arguments, .. } = pattern.as_mut() else {
+        panic!("an \\or");
+    };
+    arguments
+}
+
+/// The `\exists` operand's bound variable and body, to change.
+fn binder_and_body(sentence: &mut Sentence) -> (&mut Variable, &mut Pattern) {
+    let Pattern::Exists { variable, body, .. } = &mut disjuncts(sentence)[0] else {
+        panic!("an \\exists first");
+    };
+    (variable.as_mut(), body.as_mut())
+}
+
+#[test]
+fn the_set_and_map_cell_collection_forms_match_and_nothing_else_in_the_fixture() {
+    let definition = cell_collection_definition();
+    let verdicts = verdicts(&definition);
+    let matched = verdicts
+        .iter()
+        .filter(|(_, erratum)| erratum.is_some())
+        .map(|(label, erratum)| (label.as_str(), *erratum))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        matched,
+        [
+            ("set-collection", Some(Erratum::T446)),
+            ("map-collection", Some(Erratum::T446)),
+        ]
+    );
+    assert_eq!(Erratum::T446.id(), "kk:t446-cell-collection-nojunk-erratum");
+    assert_eq!(verdicts.len(), 6, "every case of the fixture is read");
+}
+
+/// The form is matched up to renaming `V`, and the axiom's own attributes, `constructor{}()`
+/// among them, are not part of it.
+#[test]
+fn the_form_matches_with_v_renamed_and_without_its_attributes() {
+    let definition = cell_collection_definition();
+    let mut renamed = labelled(&definition, "set-collection");
+    {
+        let (variable, body) = binder_and_body(&mut renamed);
+        variable.name = "Instance".to_owned();
+        let Pattern::Application { arguments, .. } = body else {
+            panic!("an application");
+        };
+        let [Pattern::Variable(argument)] = arguments.as_mut_slice() else {
+            panic!("one variable");
+        };
+        argument.name = "Instance".to_owned();
+    }
+    assert_eq!(matching(&definition, &renamed), Some(Erratum::T446));
+    let Sentence::Axiom { attributes, .. } = &mut renamed else {
+        unreachable!()
+    };
+    attributes.0.clear();
+    assert_eq!(matching(&definition, &renamed), Some(Erratum::T446));
+}
+
+/// A sentence at `Y` with a further disjunct, the unit, is not of the form (t446 (4)).
+#[test]
+fn a_further_disjunct_is_not_the_form() {
+    let definition = cell_collection_definition();
+    let mut sentence = labelled(&definition, "set-collection");
+    assert_eq!(matching(&definition, &sentence), Some(Erratum::T446));
+    disjuncts(&mut sentence).push(Pattern::Application {
+        symbol: Symbol {
+            name: "Lbl'Stop'XCellSet".to_owned(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: Vec::new(),
+    });
+    assert_eq!(matching(&definition, &sentence), None);
+}
+
+/// A sentence of the same meaning in another form is not the erratum (t446 (4)): the operands
+/// in the other order, or the body `\and{Y}(inj{C, Y}(V:C), \top{Y}())`.
+#[test]
+fn the_same_meaning_in_another_form_is_not_the_form() {
+    let definition = cell_collection_definition();
+    let mut swapped = labelled(&definition, "set-collection");
+    disjuncts(&mut swapped).swap(0, 1);
+    assert_eq!(matching(&definition, &swapped), None);
+
+    let mut conjoined = labelled(&definition, "set-collection");
+    let (_, body) = binder_and_body(&mut conjoined);
+    let injection = body.clone();
+    *body = Pattern::And {
+        sort: sort("SortXCellSet"),
+        arguments: vec![
+            injection,
+            Pattern::Top {
+                sort: sort("SortXCellSet"),
+            },
+        ],
+    };
+    assert_eq!(matching(&definition, &conjoined), None);
+}
+
+/// The axiom has no sort parameter (t446 (1)); the same pattern under `axiom{R}` is not the form.
+#[test]
+fn an_axiom_with_a_sort_parameter_is_not_the_form() {
+    let definition = cell_collection_definition();
+    let mut sentence = labelled(&definition, "set-collection");
+    let Sentence::Axiom { parameters, .. } = &mut sentence else {
+        unreachable!()
+    };
+    parameters.push("R".to_owned());
+    assert_eq!(matching(&definition, &sentence), None);
+}
+
+/// `C` is the test's instance sort: the injection of another sort into the collection's sort is
+/// not the form, though `Y` passes the test.
+#[test]
+fn an_injection_of_another_sort_than_the_instance_is_not_the_form() {
+    let definition = cell_collection_definition();
+    assert_eq!(
+        cell_collection_instance_sort(&definition, "SortXCellSet"),
+        Some(&sort("SortXCell"))
+    );
+    let mut sentence = labelled(&definition, "set-collection");
+    let (variable, body) = binder_and_body(&mut sentence);
+    variable.sort = sort("SortInt");
+    let Pattern::Application { symbol, arguments } = body else {
+        panic!("an application");
+    };
+    symbol.sort_parameters[0] = sort("SortInt");
+    let [Pattern::Variable(argument)] = arguments.as_mut_slice() else {
+        panic!("one variable");
+    };
+    argument.sort = sort("SortInt");
+    assert_eq!(matching(&definition, &sentence), None);
+}
+
+/// `inj` is the symbol declared with `sortInjection{}()`: the same body applying `notInj`,
+/// declared at the same signature without it, is not the form.
+#[test]
+fn a_symbol_not_declared_as_the_sort_injection_is_not_the_form() {
+    let definition = cell_collection_definition();
+    let mut sentence = labelled(&definition, "set-collection");
+    let (_, body) = binder_and_body(&mut sentence);
+    let Pattern::Application { symbol, .. } = body else {
+        panic!("an application");
+    };
+    symbol.name = "notInj".to_owned();
+    assert_eq!(matching(&definition, &sentence), None);
+}
+
+/// The form at the library's `SortSet` and `SortMap` is not the erratum: they carry the hooks,
+/// but no cell holds them, so they fail t405 (5)'s test (a), and their element is declared at
+/// `SortKItem{}`, not at a cell's sort.
+#[test]
+fn the_form_at_the_library_set_and_map_sorts_is_not_the_erratum() {
+    let definition = cell_collection_definition();
+    for (label, name) in [("library-set", "SortSet"), ("library-map", "SortMap")] {
+        assert_eq!(
+            matching(&definition, &labelled(&definition, label)),
+            None,
+            "{label}"
+        );
+        let parts = cell_collection_parts(&definition, name).unwrap();
+        assert!(parts.collection_cells.is_empty(), "{label}");
+        assert!(!cell_collection_sort(&definition, name), "{label}");
+        assert_eq!(parts.instance_sort(), None, "{label}");
+    }
+    assert!(library_set_sort(&definition, "SortSet"));
+    assert!(cell_collection_sort(&definition, "SortXCellSet"));
+    assert!(cell_collection_sort(&definition, "SortAcctCellMap"));
+    assert_eq!(
+        cell_collection_instance_sort(&definition, "SortAcctCellMap"),
+        Some(&sort("SortAcctCell"))
+    );
+}
+
+/// An optional cell's no-junk is not the erratum (t446 (4)): its sort carries no collection hook,
+/// so it has no parts of the t405 (5) test. That is the cause, not only its further disjunct
+/// `noTCell`: without that disjunct the sentence is still not the form.
+#[test]
+fn an_optional_cells_no_junk_is_not_the_erratum() {
+    let definition = cell_collection_definition();
+    let mut sentence = labelled(&definition, "optional-cell");
+    assert_eq!(matching(&definition, &sentence), None);
+    assert!(cell_collection_parts(&definition, "SortTCellOpt").is_none());
+    disjuncts(&mut sentence).remove(0);
+    assert_eq!(matching(&definition, &sentence), None);
+}
+
+/// A `List` cell collection's no-junk is not the erratum (t446 (4)): t405 (5)'s test is stated at
+/// `SET.Set` and `MAP.Map` only, and leaves `LIST.List` to kk:t207-hook-result-sort. The sort is
+/// a collection that holds the `<item>` cells all the same.
+#[test]
+fn a_list_cell_collections_no_junk_is_not_the_erratum() {
+    let definition = cell_collection_definition();
+    assert_eq!(
+        matching(&definition, &labelled(&definition, "list-collection")),
+        None
+    );
+    assert!(cell_collection_parts(&definition, "SortItemCellList").is_none());
+    let list = collections(&definition)
+        .into_iter()
+        .find(|collection| collection.hook == "LIST.List")
+        .unwrap();
+    let cells = list
+        .cells
+        .iter()
+        .map(|cell| match cell.located.sentence {
+            Sentence::SymbolDeclaration { symbol, .. } => symbol.name.as_str(),
+            _ => unreachable!(),
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(cells, ["Lbl'-LT-'item'-GT-'"]);
+}
+
+/// A text kompile 7.1.337 wrote, the catalogue's c131 (a library `Set` beside a cell `Set`
+/// collection `XCellSet`): exactly two of its sentences are errata, the library `_Set_`'s idem
+/// axiom (t35) and the no-junk sentence of `XCellSet` (t446 [ruling.kore] (2) lists it). The
+/// no-junk sentences of its other sorts, `XCell`'s among them, are none.
+#[test]
+fn a_kompiled_text_with_a_cell_set_collection_has_one_erratum_of_each_form() {
+    let definition = parse_definition(include_str!(
+        "../../../krs/semantics/kore/cases/c131-set-overlap-library-and-cell/definition.kompile-7.1.337-haskell.kore"
+    ))
+    .unwrap();
+    let errata = definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| matching(&definition, sentence).map(|erratum| (erratum, sentence)))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        errata
+            .iter()
+            .map(|(erratum, _)| *erratum)
+            .collect::<Vec<_>>(),
+        [Erratum::T35, Erratum::T446]
+    );
+    let Sentence::Axiom { pattern, .. } = errata[1].1 else {
+        panic!("an axiom");
+    };
+    assert!(
+        matches!(pattern.as_ref(), Pattern::Or { sort: written, .. } if *written == sort("SortXCellSet"))
     );
 }

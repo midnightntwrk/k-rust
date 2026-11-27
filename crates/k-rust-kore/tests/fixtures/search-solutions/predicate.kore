@@ -1,0 +1,9 @@
+\or{SortGeneratedTopCell{}}(
+  \and{SortGeneratedTopCell{}}(
+    \ceil{SortInt{}, SortGeneratedTopCell{}}(VarX:SortInt{}),
+    \and{SortGeneratedTopCell{}}(
+      \equals{SortGeneratedTopCell{}, SortGeneratedTopCell{}}(VarResult:SortGeneratedTopCell{}, Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(VarX:SortInt{}), dotk{}())))),
+      \not{SortGeneratedTopCell{}}(\equals{SortInt{}, SortGeneratedTopCell{}}(VarX:SortInt{}, \dv{SortInt{}}("0"))))),
+  \and{SortGeneratedTopCell{}}(
+    \equals{SortGeneratedTopCell{}, SortGeneratedTopCell{}}(VarResult:SortGeneratedTopCell{}, Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(VarX:SortInt{}), dotk{}())))),
+    \equals{SortInt{}, SortGeneratedTopCell{}}(VarX:SortInt{}, \dv{SortInt{}}("0"))))

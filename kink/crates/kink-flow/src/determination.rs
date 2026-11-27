@@ -30,7 +30,7 @@ pub enum Determination {
     DoesNotHold,
     Inconclusive,
     /// It does not hold, and a waiver the author wrote covers it (`[[waiver]]`: of an
-    /// expectation, an obligation, a view or a mutation).
+    /// expectation, an obligation, a view or a mutation, or of a `[[check]]` of the flow).
     Waived,
 }
 

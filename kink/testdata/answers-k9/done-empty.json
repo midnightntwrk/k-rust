@@ -1,0 +1,13 @@
+{
+  "answer": {
+    "finals": []
+  },
+  "case": "done-empty",
+  "cell_kore": "Lbldone{}(Lbl'Stop'Set{}())",
+  "cell_text": "done(`.Set`(.KList))",
+  "end": "final",
+  "format": "kink-k9-answer/1",
+  "program": "native/controls/c17-t07-start-empty/kore-k.toml",
+  "protocol": "kink-implementation/5",
+  "refused": null
+}
