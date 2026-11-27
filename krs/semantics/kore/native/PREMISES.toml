@@ -107,3 +107,4 @@ t396-stated-laws-only-apart-taken = ["defaults"]
 # kk:t396-ctor-attribute-alone's no-confusion has no mutation and so no entry: no in-place edit of
 # kore.k expresses it (MUTATIONS.toml's header, "A reading with no mutation").
 t397-stated-laws-only-taken = ["defaults"]
+t400-at-least-one-taken = ["defaults"]

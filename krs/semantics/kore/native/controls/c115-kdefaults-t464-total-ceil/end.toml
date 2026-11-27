@@ -24,10 +24,16 @@ reads f(a) as one element, which at-least-one does not state (its consequence: d
 value).
 Under the hypothesis kk:t464-total-attribute-alone#at-least-one the run is the same, and the end is
 {b}.
-Under states-nothing (no hypothesis kore.k reads; the mutation t464-states-nothing-taken) the premise
-rests on f(a)'s existence, which nothing written states, and the end differs by models (g() = b, or
-g() uncovered at a function symbol with no one-value fact): kore.k answers the missing fact's ticket,
-unsupported("KK-WAVE0-L3-UNSTATED"), which is not {b}.
+Since KD-T400 f is also a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3):
+a symbol sentence, result sort S, none of the excluded attributes; total{}() is not among them), and
+t400's decided default one-value (parameter constructor-term-value-count) makes f(a) one element, so
+not empty, whatever t464's reading.
+Under states-nothing (no hypothesis kore.k reads; the mutation t464-states-nothing-taken) total{}()
+states nothing, but t400's default gives f(a) its one value, so the premise holds and the end stays
+{b}: this text no longer tells t464's readings apart, and
+native/controls/c134-kd400-t464-total-unselected, this text with f also carrying anywhere{}(), which
+t400's test leaves out, is the mutation's killer. Before KD-T400 kore.k answered the missing fact's
+ticket here under states-nothing.
 '''
 
 [[end]]

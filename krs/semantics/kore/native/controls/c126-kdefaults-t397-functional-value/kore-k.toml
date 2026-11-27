@@ -13,13 +13,19 @@
 #   functional-axiom (parameter functional-attribute-meaning). Under functional-axiom the attribute
 #   "states the pattern for all x there is y with f(x) = y: the symbol has exactly one value at every
 #   argument, as though that sentence were written" (the reading's statement), so k(b) is one element.
-#   k carries no injective{}(), so kk:t493-injective-attribute-alone's point is not met.
-#   The strict run. kore.k computes the decided default in every run (KDEFAULTS): a steps to k(b). k(b)
+#   k carries no injective{}(), so kk:t493-injective-attribute-alone's point is not met. Since KD-T400
+#   k is also a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3): a symbol
+#   sentence, result sort S, none of the excluded attributes), and t400's decided default one-value
+#   (parameter constructor-term-value-count) states k's one value as well.
+#   The strict run. kore.k computes the decided defaults in every run (KDEFAULTS): a steps to k(b). k(b)
 #   has no successor: the one rule's left side a and k(b) are apart by the written axiom, so no rule
 #   applies (kk:t06-final-configuration). The end is {k(b)}.
 #   Under stated-laws-only (no hypothesis kore.k reads; the mutation t397-stated-laws-only-taken) the
-#   attribute states nothing, so k(b) may be empty or several elements, and the end differs by models:
-#   kore.k answers the missing fact's ticket, unsupported("KK-WAVE0-L3-UNSTATED"), which is not {k(b)}.
+#   attribute states nothing, but t400's default still states k's one value, so the end stays {k(b)}:
+#   this text no longer tells t397's readings apart, and
+#   native/controls/c131-kd400-t397-functional-unselected, this text with k also carrying anywhere{}(),
+#   which t400's test leaves out, is the mutation's killer. Before KD-T400 kore.k answered the missing
+#   fact's ticket here under stated-laws-only.
 
 [inputs]
 DEF = { "$file" = "c126-kdefaults-t397-functional-value.kore" }

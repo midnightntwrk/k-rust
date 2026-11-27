@@ -1209,19 +1209,26 @@ module KORE-NATIVE
   // A fact holds where the text writes its sentence, in the forms below, or where a decided default
   // states it (section 3, "the decided defaults"): where the symbols carry constructor{}() (apart,
   // one way), kk:t396-ctor-attribute-alone's default constructors-for-sort states the fact
-  // (ctorApart, ctorOneWay); where the symbol carries functional{}() (one value),
-  // kk:t397-functional-attribute-alone's default functional-axiom states it (oneValueWhy's rule
-  // t397-functional-attribute-meaning). Before KDEFAULTS each was its entry's open point,
+  // (ctorApart, ctorOneWay); where kk:t400-ctor-functional's reader's test selects the symbol (one
+  // value), t400's default one-value states it (oneValueStated's rule
+  // t400-constructor-term-value-count); where the symbol carries injective{}() (one value),
+  // kk:t493-injective-attribute-alone's default unique-output states it (injectiveOneValue); where
+  // the symbol carries functional{}() (one value), kk:t397-functional-attribute-alone's default
+  // functional-axiom states it (oneValueWhy's rule t397-functional-attribute-meaning). Before
+  // KDEFAULTS each of t396's and t397's was its entry's open point,
   // openAt(SetItem("kk:t396-ctor-attribute-alone")) or openAt(SetItem("kk:t397-functional-attribute-alone")),
   // a named silence, which the answer gave as unsupported("KK-EQ-OPEN-SET-PARTIAL"); no answer of
   // the step rests on either now. Where the step needs a fact the text does not write and no
   // default states:
-  //   - one value without functional{}() or injective{}(); apart where one of the two symbols
-  //     carries no constructor{}(); one way where the symbol carries none, injective{}() aside,
-  //     which states none under t493's default:
-  //     under every reading of both entries nothing states the fact (kk:t396 reason (6),
-  //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and the
-  //     answer is unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id. What the
+  //   - one value at a symbol t400's test does not select (a hooked-symbol or alias sentence, the
+  //     result sort SortK{}, or one of function{}(), sortInjection{}(), anywhere{}(), macro{}(),
+  //     macro-rec{}(), alias{}(), alias-rec{}()) and that carries neither functional{}() nor
+  //     injective{}(); apart where one of the two symbols carries no constructor{}(); one way where
+  //     the symbol carries none, injective{}() aside, which states none under t493's default:
+  //     under every reading of t396 and t397 nothing states the fact (kk:t396 reason (6),
+  //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and t400
+  //     speaks of no symbol its test leaves out ((3)); the answer is
+  //     unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id. What the
   //     ticket now covers differs by fact (apartWhy, oneWayWhy, oneValueWhy below):
   //       apart: kk:t423-unstated-fact-conditional-end rules the end, a finals list whose patterns
   //         carry the missing fact as a condition (the start inside the left side, or outside it);
@@ -1773,16 +1780,23 @@ module KORE-NATIVE
                | valuesIn(Facts, KorePattern)                [function, total, symbol(valuesIn)]
                | valuesInAll(Facts, KorePatterns)            [function, total, symbol(valuesInAll)]
                | termsValuesWhy(Facts, List)                 [function, total, symbol(termsValuesWhy)]
-  // One value: a written sentence, or injective{}() under kk:t493-injective-attribute-alone's
-  // default unique-output (injectiveOneValue, below). Only then functional{}() alone, which states
-  // the one value under kk:t397-functional-attribute-alone's default functional-axiom (section 3,
-  // "the decided defaults"; registry row t397, reading functional-axiom).
-  rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => noWhy requires F in Fu orBool injectiveOneValue(At, F)
-  rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => noWhy
-    requires notBool F in Fu andBool notBool injectiveOneValue(At, F) andBool symHas(At, F, #token("functional", "KoreId"))
+  // One value: a written sentence, or a symbol kk:t400-ctor-functional's reader's test selects,
+  // under its default one-value (oneValueStated, below); or injective{}() under
+  // kk:t493-injective-attribute-alone's default unique-output (injectiveOneValue, below). Only then
+  // functional{}() alone, which states the one value under kk:t397-functional-attribute-alone's
+  // default functional-axiom (section 3, "the decided defaults"; registry row t397, reading
+  // functional-axiom). The three rules read one guard G, oneValueStated(..) orBool
+  // injectiveOneValue(..): the first holds where G holds; the other two where it does not, the
+  // second where the symbol carries functional{}() and the third where it does not. So exactly one
+  // rule applies to each symbol whatever G computes, and so under each -taken mutation of t400,
+  // t493 and t397 too, which edits G's parts or the second rule's right side and no guard.
+  rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
+    requires oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)
+  rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
+    requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool symHas(At, F, #token("functional", "KoreId"))
   // One value unstated: outside kk:t423-unstated-fact-conditional-end's ruling (its reason (7)).
-  rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool F in Fu andBool notBool injectiveOneValue(At, F) andBool notBool symHas(At, F, #token("functional", "KoreId"))
+  rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
+    requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool notBool symHas(At, F, #token("functional", "KoreId"))
   // Apart: a written sentence, or ctorApart (below: both symbols carry constructor{}(), under
   // kk:t396-ctor-attribute-alone's default constructors-for-sort). Two rules, one the negation of
   // the other's guard.
@@ -1804,9 +1818,10 @@ module KORE-NATIVE
 
   // ---- the decided defaults kore.k reads (KDEFAULTS, k-rust-a8's ruling, 2026-11-27)
   //
-  // Four attributes whose meaning is an open point the registry decides: kore.k computes the
-  // decided default, in the strict run too, and each choice is one rule, so that an alternative
-  // reading is an edit of that rule in place (MUTATIONS.toml, the "-taken" mutations). A
+  // Four attributes whose meaning is an open point the registry decides, and one point on what the
+  // written text states (t400's, below t397's): kore.k computes the decided default, in the strict
+  // run too, and each choice is one rule, so that an alternative reading is an edit of that rule in
+  // place (MUTATIONS.toml, the "-taken" mutations; t400's alternative also edits someIn). A
   // hypothesis naming the default is read (section 14) and fixes nothing more; a hypothesis of an
   // alternative reading is not read (KK-READINGS-UNREAD).
   //
@@ -1831,14 +1846,52 @@ module KORE-NATIVE
   // y with f(x) = y: the symbol has exactly one value at every argument, as though that sentence were
   // written". That pattern is the one-value fact of this section's head, so a symbol carrying
   // functional{}() with no written one-value sentence has its one value. The choice is the rule
-  // [t397-functional-attribute-meaning] of oneValueWhy (above): where neither a written sentence nor
-  // injectiveOneValue gives the one value and the symbol carries functional{}(), it answers noWhy
+  // [t397-functional-attribute-meaning] of oneValueWhy (above): where neither a written sentence,
+  // t400's default (oneValueStated, below) nor injectiveOneValue gives the one value and the symbol
+  // carries functional{}(), it answers noWhy
   // (kore.k answered openAt of t397 there before KDEFAULTS, through a ticket function, functionalAlone,
   // that KDEFAULTS removed with its last use; so did uncoveredBy, now [t397-functional-uncovered],
   // section 7). The alternative
   // stated-laws-only (mutation t397-stated-laws-only-taken: that rule answers
   // why(unsupported(ticketUnstated()))) states nothing, so the symbol's one value is unstated, as at
   // a symbol carrying no such attribute (oneValueWhy's third rule).
+  //
+  // kk:t400-ctor-functional, parameter constructor-term-value-count, default one-value. The point
+  // is not an attribute's meaning but a reader's test over the written text ([ruling.kore] (3)):
+  // the symbols it speaks of are those declared by a symbol sentence, not a hooked-symbol sentence
+  // (nor an alias sentence), with a result sort other than SortK{}, whose attributes hold none of
+  // function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}() and
+  // alias-rec{}() (ctorSelected). The test reads the attributes in the form (3) writes them, N{}()
+  // (symHas); alias{}() is written alias'Kywd'{}() in a KORE text, alias being a keyword of KORE
+  // that no identifier spells (kore-syntax.k, KoreId; texts/t166-macro/kore.txt:2). It reads no
+  // constructor{}(), no assoc, comm, idem or unit, and no sort parameter ((3)). Under one-value
+  // each symbol it selects has, as a sentence, \exists Val. Val = c(K0, ..., Kn-1) at every
+  // argument ((4)), the one-value fact of this section's head, written or not; where it is written
+  // the theory adds nothing ((4)). The choice is the rule [t400-constructor-term-value-count] of
+  // oneValueStated(W, Sy, At, F), W whether a one-value sentence of F is written: one value where
+  // it is written or the test selects F. kore.k answered one value at a selected symbol only where
+  // the sentence was written, else t493's or t397's default or KK-WAVE0-L3-UNSTATED, before this
+  // rule.
+  // The alternative at-least-one (mutation t400-at-least-one-taken) states \ceil(c(K0, ..., Kn-1))
+  // at each selected symbol and no upper bound, and reads a written one-value sentence of such a
+  // symbol as its at-least part, its at-most part an erratum ((1), (4)): the rule's right side
+  // becomes W andBool notBool ctorSelected(Sy, At, F), and someIn reads the selected symbol's
+  // existence as it reads totalAtLeastOne's (below). Where the symbol also carries functional{}()
+  // or injective{}(), t397's or t493's default still gives the one value (oneValueWhy's rules).
+  syntax Bool ::= oneValueStated(Bool, Map, Map, KoreSymbolId) [function, total, symbol(oneValueStated)]  // written, symbols, attributes
+                | ctorSelected(Map, Map, KoreSymbolId)         [function, total, symbol(ctorSelected)]
+                | ctorDecl(SymDecl)                            [function, total, symbol(ctorDecl)]
+                | ctorExcluded(Map, KoreSymbolId)              [function, total, symbol(ctorExcluded)]
+  rule [t400-constructor-term-value-count]: oneValueStated(W:Bool, Sy, At, F:KoreSymbolId) => W orBool ctorSelected(Sy, At, F)
+  rule ctorSelected(Sy, At, F:KoreSymbolId) => ctorDecl({Sy[F]}:>SymDecl) andBool notBool ctorExcluded(At, F) requires F in_keys(Sy)
+  rule ctorSelected(_, _, _) => false [owise]
+  rule ctorDecl(sym(_, _, R:KoreSort, false)) => R =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+  rule ctorDecl(_) => false [owise]   // a hooked-symbol sentence, an alias sentence
+  rule ctorExcluded(At, F:KoreSymbolId)
+    => symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("sortInjection", "KoreId"))
+       orBool symHas(At, F, #token("anywhere", "KoreId")) orBool symHas(At, F, #token("macro", "KoreId"))
+       orBool symHas(At, F, #token("macro-rec", "KoreId")) orBool symHas(At, F, #token("alias'Kywd'", "KoreId"))
+       orBool symHas(At, F, #token("alias-rec", "KoreId"))
   //
   // kk:t396-ctor-attribute-alone, parameter constructor-attribute-meaning, default
   // constructors-for-sort. The reading's statement: constructor{}() "marks the symbol as one of the
